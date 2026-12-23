@@ -285,7 +285,7 @@ MCP 没有安装或升级的工具。
 
 - `plugin_id`、`method`、`correlation_id`
 - `granted_capabilities`（这次调用实际拥有的权限）
-- `fuel_used`、`mem_peak_bytes`、`elapsed_ms`（前两项目前没有测量，始终是 0）
+- `elapsed_ms`
 - `error`（成功时为空，否则是 `capability_denied: …` 等）
 
 服务端的活动日志里也有安装、卸载和启用的记录。两者合在一起，可以查到：哪个管理员安装了由哪个密钥签名的哪个插件，

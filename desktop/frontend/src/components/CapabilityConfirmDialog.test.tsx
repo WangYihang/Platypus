@@ -5,24 +5,9 @@ import CapabilityConfirmDialog, {
     DeclaredCapability,
 } from "./CapabilityConfirmDialog";
 
-// CapabilityConfirmDialog is the gate before any plugin install.
-// Contract:
-//   1. Default state grants nothing — a hostile or buggy plugin
-//      install must NEVER yield permissions the operator didn't
-//      explicitly tick.
-//   2. Operators usually pick a COLLECTION (preset bundle) instead
-//      of ticking individual capabilities. Collections are the
-//      primary affordance; per-capability checkboxes are an
-//      "Advanced" reveal so the dialog stays scannable.
-//   3. Selecting a collection grants ONLY the families the plugin
-//      actually declared — granting a family the plugin never
-//      asked for would be meaningless.
-//   4. The structured upper-bound the manifest declared (paths,
-//      commands, hosts) is shown read-only beneath each family in
-//      the advanced panel so the operator can see WHAT they're
-//      approving, not just an opaque label.
-//   5. onApprove receives the selected family-name set; cancel
-//      doesn't fire it.
+// The gate before every plugin install: nothing is granted by default, a collection grants
+// only what the plugin declares, the scopes of the manifest are shown, and onApprove gets
+// the chosen families.
 
 const declared: DeclaredCapability[] = [
     {
@@ -51,10 +36,6 @@ function baseProps(overrides: Partial<React.ComponentProps<typeof CapabilityConf
     } as React.ComponentProps<typeof CapabilityConfirmDialog>;
 }
 
-function openAdvanced() {
-    fireEvent.click(screen.getByRole("button", { name: /show advanced/i }));
-}
-
 describe("<CapabilityConfirmDialog>", () => {
     it("shows the plugin name + version in the header", () => {
         render(<CapabilityConfirmDialog {...baseProps()} />);
@@ -62,11 +43,8 @@ describe("<CapabilityConfirmDialog>", () => {
         expect(screen.getByText(/1\.0\.0/)).toBeInTheDocument();
     });
 
-    it("shows the collection grid above the advanced panel", () => {
+    it("offers the collections", () => {
         render(<CapabilityConfirmDialog {...baseProps()} />);
-        // Each preset shows up as a button with its label. The
-        // operator's primary affordance is picking one of these,
-        // not ticking individual rows.
         expect(screen.getByRole("button", { name: /read-only inspection/i })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: /file management/i })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: /process control/i })).toBeInTheDocument();
@@ -74,9 +52,8 @@ describe("<CapabilityConfirmDialog>", () => {
         expect(screen.getByRole("button", { name: /full access/i })).toBeInTheDocument();
     });
 
-    it("renders one row per declared capability under advanced", () => {
+    it("renders one row per declared capability", () => {
         render(<CapabilityConfirmDialog {...baseProps()} />);
-        openAdvanced();
         // Family labels come from capabilityMeta — match against the
         // human-readable label so the test stays decoupled from the
         // raw family string.
@@ -97,7 +74,6 @@ describe("<CapabilityConfirmDialog>", () => {
         const onApprove = vi.fn();
         render(<CapabilityConfirmDialog {...baseProps({ onApprove })} />);
 
-        openAdvanced();
         const fsRead = screen.getByRole("checkbox", { name: /filesystem read/i });
         fireEvent.click(fsRead);
 
@@ -144,9 +120,8 @@ describe("<CapabilityConfirmDialog>", () => {
         });
     });
 
-    it("renders the manifest's path / command upper bounds in the advanced panel", () => {
+    it("shows every path and command without a click", () => {
         render(<CapabilityConfirmDialog {...baseProps()} />);
-        openAdvanced();
         expect(screen.getByText("/proc")).toBeInTheDocument();
         expect(screen.getByText("/etc")).toBeInTheDocument();
         expect(screen.getByText("/usr/bin/curl")).toBeInTheDocument();
@@ -154,10 +129,16 @@ describe("<CapabilityConfirmDialog>", () => {
 
     it("marks high-risk collections so an operator review notices them", () => {
         render(<CapabilityConfirmDialog {...baseProps()} />);
-        // Collections + (after opening advanced) per-cap rows can each
-        // carry a "High risk" badge. Just assert at least one is
-        // present at the default (collection-only) view.
         expect(screen.getAllByText(/high risk/i).length).toBeGreaterThan(0);
+    });
+
+    it("cannot be approved before the capabilities are read, or when they cannot be", () => {
+        const props = baseProps({ declared: undefined });
+        const { rerender } = render(<CapabilityConfirmDialog {...props} />);
+        expect(screen.getByRole("button", { name: /^install$/i })).toBeDisabled();
+        rerender(<CapabilityConfirmDialog {...props} error={new Error("no such version")} />);
+        expect(screen.getByText(/no such version/i)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /^install$/i })).toBeDisabled();
     });
 
     it("Cancel does not call onApprove", () => {
@@ -169,9 +150,8 @@ describe("<CapabilityConfirmDialog>", () => {
         expect(onOpenChange).toHaveBeenCalledWith(false);
     });
 
-    it("orders high-risk families above low-risk ones in the advanced panel", () => {
+    it("orders high-risk families above low-risk ones", () => {
         render(<CapabilityConfirmDialog {...baseProps()} />);
-        openAdvanced();
         const labels = screen
             .getAllByRole("checkbox")
             .map((cb) => cb.getAttribute("aria-label") ?? "");

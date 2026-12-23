@@ -13,27 +13,12 @@ import (
 	"github.com/jedisct1/go-minisign"
 )
 
-// This file implements the producer side of minisign that the upstream
-// jedisct1/go-minisign library doesn't ship. We need it so:
-//   - the platypus CLI can keygen and sign plugin .wasm artefacts
-//     without shelling out to the minisign(1) binary
-//   - integration tests can produce valid signatures inline rather
-//     than checking in fixtures
+// The signing side of minisign, which jedisct1/go-minisign does not have.
 //
-// Wire format compatibility:
-//   - Public keys produced here are byte-identical to minisign(1)'s
-//     output (algo='Ed', 8-byte key id, 32-byte ed25519 pubkey, all
-//     base64-encoded under a 1-line comment). They Verify cleanly with
-//     minisign(1) and vice versa.
-//   - Signatures use the non-prehashed Ed25519 algorithm
-//     (SignatureAlgorithm = "Ed"), the same one minisign(1) writes by
-//     default for short-message signing, including the trusted-comment
-//     global-signature step.
-//   - Secret keys use a Platypus-INTERNAL format: a single base64 blob
-//     of (keyId(8) || ed25519-private(64)) under a comment line. This
-//     is NOT compatible with minisign(1)'s encrypted .key format (we
-//     don't implement scrypt in MVP). The CLI surfaces this difference
-//     in `platypus plugin keygen --help`.
+// Public keys and signatures (algorithm "Ed", not prehashed, with the global
+// signature of the trusted comment) are those of minisign(1). Secret keys are
+// not: base64 of key id and Ed25519 private key under a comment line, without
+// encryption.
 
 // trustedCommentPrefix is the literal string the verifier strips
 // before recomputing the global-signature payload (see go-minisign
@@ -147,7 +132,7 @@ func EncodePublicKey(pk minisign.PublicKey, comment string) string {
 
 // PublicKeyLine is the key line of pk's minisign .pub file (base64 of
 // algorithm, key id and key): the key without its comment, the form
-// the server stores and compares (#475).
+// the server stores and compares.
 func PublicKeyLine(pk minisign.PublicKey) string {
 	body := append([]byte{}, pk.SignatureAlgorithm[:]...)
 	body = append(body, pk.KeyId[:]...)
@@ -155,12 +140,10 @@ func PublicKeyLine(pk minisign.PublicKey) string {
 	return base64.StdEncoding.EncodeToString(body)
 }
 
-// EncodeSecretKey serialises a SecretKey to the Platypus-internal
-// (UNencrypted) format: header line + base64(keyId(8) || priv(64)).
-// Suitable for the CLI's `--key` file path; NOT compatible with
-// minisign(1)'s encrypted .key files. Operators who want the upstream
-// encrypted-key format should run `minisign -G` directly and import
-// the resulting pubkey via `platypus plugin import-key`.
+// EncodeSecretKey returns the key in our own format, not encrypted, for the
+// CLI's --key: a header line and base64(keyId(8) || priv(64)). minisign(1)
+// cannot read it; who wants an encrypted key uses `minisign -G` and `platypus
+// plugin import-key`.
 func EncodeSecretKey(sk SecretKey) string {
 	body := append([]byte{}, sk.KeyID[:]...)
 	body = append(body, sk.Ed25519...)

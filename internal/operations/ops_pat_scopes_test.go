@@ -17,7 +17,7 @@ func patCaller(base *Caller, mode authz.ScopeMode, origin Origin, scopes ...stri
 
 // A token's effective permissions in a project are its scopes
 // intersected with its owner's role in that project, on REST and MCP
-// alike (#441). The owner here is a global viewer who is operator in
+// alike. The owner here is a global viewer who is operator in
 // project A.
 func TestPATScopesIntersectProjectRole(t *testing.T) {
 	f := newFixture(t)

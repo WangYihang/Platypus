@@ -132,14 +132,19 @@ func (f *tunnelFixture) open(t *testing.T, caller string) *openTunnel {
 	}
 	mine, theirs := net.Pipe()
 	o := &openTunnel{Tunnel: tn, ended: make(chan string, 1)}
+	done := make(chan struct{})
 	go func() {
+		defer close(done)
 		o.ended <- tn.Serve(drain.WithState(t.Context(), f.drain), theirs, func(string) { _ = theirs.Close() })
 	}()
 	o.sess, err = link.NewClientSession(mine)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = o.sess.Close() })
+	t.Cleanup(func() {
+		_ = o.sess.Close()
+		<-done // it still writes to the database, which is closed next
+	})
 	return o
 }
 
@@ -774,7 +779,7 @@ func TestTunnel_StreamsLeftOpen(t *testing.T) {
 		data := make([]byte, 256<<10-4)
 		binary.BigEndian.PutUint32(data, maxTunnelHeader+1)
 		var opened atomic.Int64
-		for range 4 * (maxTunnelStreams + maxTunnelWaiting) {
+		for range 4 * (maxTunnelStreams + forward.MaxWaiting) {
 			go func() {
 				s, err := tn.sess.OpenRaw()
 				if err != nil {
@@ -787,7 +792,7 @@ func TestTunnel_StreamsLeftOpen(t *testing.T) {
 		}
 		// 256 KiB a stream, as much again for how buffers grow, and 16 MiB
 		// for all else, such as the CLI's end.
-		const most = (maxTunnelStreams+maxTunnelWaiting)*512<<10 + 16<<20
+		const most = (maxTunnelStreams+forward.MaxWaiting)*512<<10 + 16<<20
 		top := 0
 		for start := time.Now(); time.Since(start) < 10*time.Minute; time.Sleep(5 * time.Second) {
 			used := heap() - before

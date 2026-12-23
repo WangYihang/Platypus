@@ -6,8 +6,8 @@ import (
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
 )
 
-// ObservePluginPools exports each loaded plugin's wasm instance pool
-// (#429): its cap, live and busy instances, and how long calls and
+// ObservePluginPools exports each loaded plugin's wasm instance pool:
+// its cap, live and busy instances, and how long calls and
 // streams waited for an instance. Plugin labels are ids of plugins
 // loaded on this agent.
 func (m *Metrics) ObservePluginPools(stats func() []pluginrt.PoolStats) {

@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Comparing hosts (#473). A section (environment, packages, ...) of a
+// Comparing hosts. A section (environment, packages, ...) of a
 // host is a CompareSide: items by key. Compare lines the sides up in rows
 // and says of each whether the hosts agree. What is not known about a
 // host, and what is hidden from the caller, is never reported as a

@@ -11,16 +11,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// AgentPluginsHandler exposes per-agent plugin lifecycle operations
-// over REST: thin adapters over the plugin operations
-// (internal/operations), which authorize the caller, reach the agent's
-// plugin manager and record the activity.
-//
-// Per-op flow lives in the sibling files:
-//
-//	handler_plugins_install.go   POST   .../plugins (streaming install)
-//	handler_plugins_readonly.go  GET    .../plugins, GET .../logs (single-frame replies)
-//	handler_plugins_mutate.go    DELETE / PATCH .../plugins/:plugin_id
+// AgentPluginsHandler serves the plugins of an agent, over the plugin
+// operations: installs in handler_plugins_install.go, reads in
+// handler_plugins_readonly.go, changes in handler_plugins_mutate.go.
 type AgentPluginsHandler struct {
 	svc          *core.AgentLinkService
 	catalog      MarketplaceCatalog // optional; when nil install_marketplace returns 503
@@ -95,15 +88,10 @@ func (h *AgentPluginsHandler) WithBulkTasks(tasks *operations.BulkTasks) *AgentP
 	return h
 }
 
-// RegisterV1AgentPluginRoutes mounts the per-agent plugin endpoints.
-// Authentication only: the operations authorize (plugins:read for the
-// list, logs and compatibility report, plugins:manage for the
-// changes), and the agent must belong to the project. Also mounts
-// POST /api/v1/plugins/inspect.
-//
-// The `:agent_id` path param has to match the existing fs / terminal /
-// upgrade routes under the same prefix so Gin's trie doesn't reject
-// the registration on startup.
+// RegisterV1AgentPluginRoutes mounts the plugin routes of an agent and POST
+// /api/v1/plugins/inspect, with authentication only: the operations authorize.
+// The parameter must be named `:agent_id`, as gin panics on two names under
+// one prefix.
 func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rbac *RBAC) {
 	if h.tasks == nil {
 		h.tasks = operations.NewBulkTasks(rbac.storage, h.svc, nil)
@@ -127,12 +115,13 @@ func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rba
 		admin.POST("/:agent_id/plugins/:plugin_id/upgrade_preview", h.UpgradePreview)
 		admin.POST("/:agent_id/plugins/:plugin_id/upgrade", h.Upgrade)
 		admin.GET("/:agent_id/plugin_compat", h.Compat)
-		// One build on many agents (#508); beside the other
+		// One build on many agents; beside the other
 		// /agents/bulk routes, but it needs this handler's sources.
 		admin.POST("/bulk/install_plugin", h.BulkInstall)
 		admin.POST("/bulk/upgrade_plugin", h.BulkUpgrade)
 	}
 	// Reading a manifest the caller uploads touches no project or
-	// agent, so it needs authentication only (#509).
+	// agent, so it needs authentication only.
 	engine.POST("/api/v1/plugins/inspect", rbac.RequireAuth(), h.Inspect)
+	engine.GET("/api/v1/marketplace/plugins/:id/versions/:version", rbac.RequireAuth(), h.InspectMarketplace)
 }

@@ -189,12 +189,8 @@ func TestExtractFromCast_MatchesWholeStringReference(t *testing.T) {
 	}
 }
 
-// Memory must stay bounded regardless of recording size: the old code
-// held the whole decoded output twice (~2× the recording). We feed a
-// large synthetic recording through a generating reader (so the test's
-// own footprint stays small) and sample the heap while ExtractFromCast
-// is mid-stream. Peak growth must be a small multiple of the cap, far
-// below the recording size.
+// The memory must not grow with the recording. A generated one is read, and
+// the heap measured meanwhile.
 func TestExtractFromCast_MemoryBounded(t *testing.T) {
 	// Tighten GC so HeapAlloc tracks the live set rather than
 	// accumulated garbage from the per-event JSON decode.

@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Host annotations (#487): a free-form note and a set of key/value
+// Host annotations: a free-form note and a set of key/value
 // tags an operator attaches to a host. Both live in side tables keyed
 // by host_id and cascade on host delete, so a host that takes over a
 // conflicting row (ReplaceWithConflicting keeps the target's id) keeps

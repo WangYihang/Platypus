@@ -61,7 +61,7 @@ type LoginRules struct {
 }
 
 // SharedLogins keeps the counts of wrong passwords in the database, so
-// all replicas count together (#505).
+// all replicas count together.
 type SharedLogins struct {
 	rows  *storage.LoginThrottleRepo
 	key   []byte

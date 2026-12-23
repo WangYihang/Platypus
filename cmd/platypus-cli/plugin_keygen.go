@@ -7,17 +7,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// pluginKeygenCmd writes a new ed25519 keypair as two files:
-// `--out-public` is a minisign-format pubkey (sent with each install,
-// which the agent pins to its key id) and `--out-secret` is a Platypus-internal
-// unencrypted secret key (suitable for `platypus-cli plugin sign
-// --key`). The split avoids accidentally distributing the secret
-// alongside the pubkey.
-//
-// SECRET KEY ENCRYPTION: minisign(1) encrypts secret keys with scrypt
-// + a passphrase. We don't (yet) — the file is plaintext. Operators
-// who need encrypted-at-rest keys should generate with `minisign -G`
-// and import the pubkey via the (TBD) `import-key` subcommand.
+// pluginKeygenCmd writes a new key pair: the public key in the format of
+// minisign, sent with each install, and the secret key for `platypus-cli
+// plugin sign --key`. Unlike minisign's, the secret file is not encrypted.
 type pluginKeygenCmd struct {
 	OutSecret string `name:"out-secret" required:"" help:"Path to write the secret key file. Keep this private."`
 	OutPublic string `name:"out-public" required:"" help:"Path to write the public key file (sent with each install; agents pin it to its key id)."`

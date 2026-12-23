@@ -10,7 +10,7 @@ import (
 )
 
 // PluginInstallBlock records that the server refused to put a plugin
-// version on an agent because the agent cannot run it (#406). See
+// version on an agent because the agent cannot run it. See
 // migration 000038.
 type PluginInstallBlock struct {
 	AgentID   string
@@ -103,7 +103,7 @@ func (r *PluginInstallBlockRepo) Clear(ctx context.Context, agentID, pluginID st
 // DeleteMany deletes the blocks for (agent, plugin) across every
 // pluginID in one statement, and returns how many rows were removed.
 // Empty pluginIDs is a no-op. Used by the connect-time reconciler to
-// clear stale refusals without a DELETE per installed plugin (#436).
+// clear stale refusals without a DELETE per installed plugin.
 func (r *PluginInstallBlockRepo) DeleteMany(ctx context.Context, agentID string, pluginIDs []string) (int64, error) {
 	if agentID == "" || len(pluginIDs) == 0 {
 		return 0, nil

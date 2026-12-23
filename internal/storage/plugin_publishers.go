@@ -7,7 +7,7 @@ import (
 )
 
 // PluginPublisher is a plugin publisher key the server has seen, and
-// whether an admin trusts it (#475). See migration 000068.
+// whether an admin trusts it. See migration 000068.
 type PluginPublisher struct {
 	// KeyID is the key's human id (16 hex characters).
 	KeyID string

@@ -31,7 +31,7 @@ func (f *fixture) addHost(t *testing.T, name, agentID string) *storage.Host {
 
 // Archiving a host cancels both its running and its waiting
 // (agent-offline) jobs with the reason, and leaves other hosts' jobs
-// alone. The waiting state (#432) must stay cancellable so #411 keeps
+// alone. The waiting state must stay cancellable so #411 keeps
 // working.
 func TestRunner_CancelForHostCancelsRunningAndWaiting(t *testing.T) {
 	t.Parallel()

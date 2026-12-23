@@ -85,7 +85,7 @@ bulk task have codes of their own and are not part of this list.
 * An unknown path under `/api/` answers as before with and without a token, so
   that it does not tell which routes exist.
 * **Not covered**, because no API client reads them: the agent link and
-  enrollment, the mesh link, install scripts, probes, and `/api/v1/mcp`, whose
+  enrollment, install scripts, probes, and `/api/v1/mcp`, whose
   errors have the format of MCP.
 
 ## Existing clients

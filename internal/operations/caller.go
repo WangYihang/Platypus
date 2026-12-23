@@ -42,7 +42,7 @@ type Caller struct {
 	// this caller, whatever its inventory:secrets permission. The MCP
 	// adapter sets it unless the server runs with
 	// --mcp-allow-secret-values, so values do not reach a model
-	// provider by default (#472).
+	// provider by default.
 	MaskInventoryValues bool
 }
 

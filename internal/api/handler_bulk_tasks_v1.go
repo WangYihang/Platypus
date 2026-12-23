@@ -58,7 +58,7 @@ type BulkTaskRetryRequest struct {
 	scopeApprovalJSON
 }
 
-// registerV1BulkTaskRoutes mounts the stored bulk tasks (#533). The
+// registerV1BulkTaskRoutes mounts the stored bulk tasks. The
 // routes only authenticate; the operations ask for the permission of
 // what each task does.
 func registerV1BulkTaskRoutes(engine *gin.Engine, ops *operations.Service, rbac *RBAC) {

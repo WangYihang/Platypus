@@ -16,7 +16,7 @@ import (
 )
 
 // Repeated /fs/list and /fs/stat calls fold into one row each, while
-// every /exec keeps its own row (#427).
+// every /exec keeps its own row.
 func TestRPCv2_ReadsCoalesceExecDoesNot(t *testing.T) {
 	env := setupRPCAgent(t, "coalesce-agent", func(req *v2pb.RpcRequest) *v2pb.RpcResponse {
 		switch {

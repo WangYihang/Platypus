@@ -1,5 +1,5 @@
 // Package containers holds the containers and images of a host as the
-// server keeps them (#446) and the rules that turn them into findings.
+// server keeps them and the rules that turn them into findings.
 // Collecting is internal/inventory's job.
 package containers
 

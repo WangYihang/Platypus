@@ -1,17 +1,5 @@
-// Lazy loader for asciinema-player. The library + its embedded WASM
-// VT module + CSS together add ~150KB gzipped, so we load them with a
-// dynamic import on first preview rather than paying for them in the
-// main app chunk. Vite splits this into its own chunk and the CSS
-// import side-effect is hoisted into that same chunk's stylesheet,
-// so subsequent previews resolve from cache.
-//
-// We deliberately do NOT load from a CDN. The desktop build runs
-// inside a Wails webview that may have no outbound network (offline
-// or air-gapped deployments) or a CSP that blocks external scripts —
-// either of which silently breaks playback (the play button renders
-// but click does nothing because driver init fails). Bundling with
-// Vite makes recording playback work in every environment the rest
-// of the app works in.
+// Loads asciinema-player, some 150 KB, at the first preview. It is bundled and not from a
+// CDN, which an offline network or the Content-Security-Policy would block.
 
 interface PlayerOptions {
     cols?: number;

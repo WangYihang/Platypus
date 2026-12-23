@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// What is known of a machine on the networks of a project's hosts (#490). It
+// What is known of a machine on the networks of a project's hosts. It
 // is the first of these that applies.
 const (
 	// MachineAgent: its MAC is one of a host of the project.

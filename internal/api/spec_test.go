@@ -14,7 +14,6 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/mcpserver"
-	"github.com/WangYihang/Platypus/internal/mesh"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/ops"
 	"github.com/WangYihang/Platypus/internal/webui"
@@ -36,7 +35,6 @@ var internalRoutes = map[string]string{
 	"DELETE /api/v1/mcp":                  "MCP has its own protocol (docs/mcp.md)",
 	"POST /api/v1/agents/enroll":          "only agents call it",
 	"GET /api/v1/agent/link":              "only agents call it, a WebSocket",
-	"GET " + mesh.LinkPath:                "only agents call it, a WebSocket",
 	"GET /v1/manifest/:channel":           "only agents and install scripts call it",
 	"GET /v1/manifest/:channel/signature": "only agents and install scripts call it",
 	"GET /v1/artifacts/:os/:arch/*ref":    "only agents and install scripts call it",
@@ -60,7 +58,6 @@ func mountServer(t *testing.T) *gin.Engine {
 	RegisterMCPRoutes(r, core.NewAgentLinkService(), f.RBAC, nil, mcpserver.Options{})
 	core.RegisterDistributorRoutes(r, core.DistributorArgs{})
 	webui.RegisterRoutes(r)
-	r.GET(mesh.LinkPath, func(*gin.Context) {}) // as main.go does
 	return r
 }
 
@@ -75,6 +72,7 @@ var ownNames = map[string]string{
 	"list_install_platforms":     "no operation",
 	"issue_ws_ticket":            "no operation",
 	"inspect_plugin":             "no operation",
+	"inspect_marketplace_plugin": "no operation: like inspect_plugin",
 	"install_marketplace_plugin": "install_plugin with a build of the marketplace",
 	"install_system_plugin":      "install_plugin with a build of the server",
 	"update_project":             "no operation of its own: each setting has one",
@@ -206,8 +204,7 @@ func TestSpec_Operations(t *testing.T) {
 }
 
 // TestSpec_SeesEveryRegistration: mountServer calls each function that
-// registers routes, and the server registers none by itself besides the
-// mesh link.
+// registers routes, and the server registers none by itself.
 func TestSpec_SeesEveryRegistration(t *testing.T) {
 	read := func(globs ...string) string {
 		var b strings.Builder
@@ -231,7 +228,7 @@ func TestSpec_SeesEveryRegistration(t *testing.T) {
 	}
 	mounts := read("errors_test.go", "spec_test.go")
 	source := read("*.go", "../core/*.go", "../webui/*.go")
-	server := read("../../cmd/platypus-server/*.go")
+	server := read("../server/*.go")
 	for _, m := range regexp.MustCompile(`(?m)^func (Register\w*Routes?)\(`).FindAllStringSubmatch(source, -1) {
 		if !strings.Contains(server+source, "."+m[1]+"(") && !strings.Contains(source, "\t"+m[1]+"(") {
 			t.Errorf("nothing calls %s", m[1])
@@ -241,7 +238,7 @@ func TestSpec_SeesEveryRegistration(t *testing.T) {
 		}
 	}
 	own := regexp.MustCompile(`\brest\.(GET|POST|PUT|PATCH|DELETE|Any|Handle)\([^,]*`).FindAllString(server, -1)
-	if !slices.Equal(own, []string{"rest.GET(mesh.LinkPath"}) {
+	if len(own) > 0 {
 		t.Errorf("the server registers %v itself: add them to mountServer", own)
 	}
 }

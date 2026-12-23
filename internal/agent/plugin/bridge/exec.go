@@ -13,12 +13,8 @@ import (
 // manifest, so the host runtime still gates each call independently.
 const execPluginID = "com.platypus.sys-process"
 
-// Exec is the plugin-backed replacement for agent.HandleExec.
-//
-// stdout / stderr come back as JSON strings; the legacy handler used
-// raw bytes. We round-trip via string-encoded bytes here, which is
-// correct for UTF-8 output and lossy only for arbitrary binary
-// stdout (rare for agent-launched commands but worth noting).
+// Exec runs a command through the plugin. Its output passes through JSON
+// strings, so output that is not UTF-8 changes.
 func Exec(reg *plugin.Registry) func(ctx context.Context, req *v2pb.ExecRequest) *v2pb.ExecResponse {
 	return func(ctx context.Context, req *v2pb.ExecRequest) *v2pb.ExecResponse {
 		envCopy := map[string]string{}

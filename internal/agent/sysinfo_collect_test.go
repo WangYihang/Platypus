@@ -7,7 +7,7 @@ import (
 )
 
 // Off Linux the sys-info plugin knows only the OS, so what the agent
-// collects itself has to show through (#486).
+// collects itself has to show through.
 func TestFillGaps(t *testing.T) {
 	got := fillGaps(
 		&v2pb.SysInfoResponse{Os: "windows", Hostname: "plugin", Error: "e"},

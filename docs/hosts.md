@@ -177,7 +177,8 @@ The agent runs [as a Windows service](agent-link.md#as-a-windows-service) when a
 
 | Check | Finding | Severity |
 |---|---|---|
-| `windows.defender` | real-time protection is off | high |
+| `windows.defender` | on a desktop: Defender does not run, and no other antivirus is registered | high |
+| | real-time protection is off | high |
 | | the definitions are older than 7 days | medium |
 | `windows.firewall` | a profile is off, or lets everything in | medium |
 | `windows.rdp` | remote desktop is on without network level authentication | medium |
@@ -194,8 +195,8 @@ The agent runs [as a Windows service](agent-link.md#as-a-windows-service) when a
 - A setting of a policy counts before that of the host. The evidence then says
   so, and it has to be changed in the policy.
 - What cannot be read is shown as an error of the check, not as passed. So is
-  Defender on a server where it is passive, stopped or not installed: Windows
-  Server does not say whether another antivirus runs.
+  Defender where it is passive or not installed, or stopped on a server:
+  Windows does not say then whether another antivirus runs.
 - Groups and accounts are found by their SID, so the language of Windows does
   not matter. Members of domain groups are not looked up.
 - Of a password in the registry only that there is one leaves the host.

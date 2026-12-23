@@ -13,7 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// The SSH audit collector (#444). There is one for Linux; on any other
+// The SSH audit collector. There is one for Linux; on any other
 // OS it is not installed and the status says so.
 const (
 	SSHAuditPluginID = "com.platypus.sys-ssh-audit-linux"

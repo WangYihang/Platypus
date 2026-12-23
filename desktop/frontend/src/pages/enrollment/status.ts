@@ -1,14 +1,5 @@
-// Enrollment status vocabulary, shared across the install-command and
-// PAT lifecycles. Two parallel maps so the back-end's lifecycle words
-// ("pending" / "consumed") never reach the screen as-is — users read
-// "pending" + green and conclude the action has succeeded; the actual
-// success state is "consumed", which we surface as "Used" in green.
-//
-// Tones are those of ui/badge. "pending" used to
-// be "neutral" (gray), which read as inert/disabled — operators saw
-// "Unused" + gray and assumed the install command had gone stale.
-// Switching to "info" (blue) signals "ready, waiting for the agent",
-// keeping "consumed" / "expired" / "revoked" for terminal states.
+// What the UI calls the states of install commands and tokens, and their tones (ui/badge).
+// "pending" is blue, "ready to be used": green would read as done and grey as stale.
 
 import type { ReactNode } from "react";
 import { t } from "@/i18n";

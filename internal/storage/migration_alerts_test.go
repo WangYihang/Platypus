@@ -9,7 +9,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// The migrations alerts and alert_finding_kinds (#467) make what is stored at the upgrade due for its
+// The migrations alerts and alert_finding_kinds make what is stored at the upgrade due for its
 // first evaluation, the baseline, and the first gives the alert permissions to the
 // roles that hold all of the operator's or the admin's.
 func TestMigrationAlerts(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// What a host listens on now, and the processes behind it (#447).
+// What a host listens on now, and the processes behind it.
 //
 // Command lines are masked under the host's policy, as in the environment
 // view. The names of containers are inventory data, so they need

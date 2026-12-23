@@ -9,13 +9,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// A login of an unknown user takes as long as one with a wrong password:
-// it checks the password against a dummy hash. At the real cost that is
-// about 250 ms, while a login without it is under 5 ms, so 30 ms tells
-// them apart also on a slow machine.
+// Signing in as an unknown user takes as long as with a wrong password, as it
+// checks a dummy hash. That is 250 ms, against 5 ms without, so 30 ms tells
+// them apart on a slow machine too.
 //
-// The hash is built once per process, at the cost of whichever test came
-// first; this one builds its own, before it starts the clock.
+// The hash is built once per process; this test builds its own before it
+// starts the clock.
 func TestLogin_UnknownUser_TimingFlat(t *testing.T) {
 	user.SetPasswordHashCostForTest(t, 12)
 	shared, own := loginDummyHash, newLoginDummyHash()

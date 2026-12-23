@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Tunnel is one tunnel that may live (#491). It ends when its row is gone.
+// Tunnel is one tunnel that may live. It ends when its row is gone.
 type Tunnel struct {
 	ID        string
 	ProjectID string

@@ -204,13 +204,10 @@ func (s *Service) scopeHost(ctx context.Context, c *Call, sc Scope) error {
 	return nil
 }
 
-// scopeAgents resolves a bulk request's agents into c.Hosts and
-// c.Resource. The project is authorized first, so a caller without
-// access learns nothing about its hosts. Agents are taken in order,
-// the way the bulk routes always checked them: an empty id is invalid,
-// and the first agent that is unknown or in another project stops the
-// walk, so authz refuses it by name. An unknown agent is resolved to a
-// host of no project, which authz refuses like a host elsewhere.
+// scopeAgents resolves the agents of a bulk request into c.Hosts and
+// c.Resource. The project is authorized first, so that a caller without access
+// learns nothing about its hosts. The first agent that is unknown or elsewhere
+// ends it: as a host of no project, which authz refuses by name.
 func (s *Service) scopeAgents(ctx context.Context, c *Call, sc Scope) error {
 	res := authz.Resource{ProjectID: sc.Project, NameHosts: true}
 	if err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, res); err != nil {
@@ -281,7 +278,7 @@ func (s *Service) scopeObject(ctx context.Context, c *Call, sc Scope) error {
 
 // authorizeBulkTask resolves a request naming a bulk task into c.Object
 // and authorizes it for what the task does: whoever may run commands
-// here may read, cancel and retry them, whoever started them (#533). A
+// here may read, cancel and retry them, whoever started them. A
 // task that is not in the project, or of a kind this server does not
 // know, is not found for a caller with the operation's own permission.
 func (s *Service) authorizeBulkTask(ctx context.Context, c *Call, sc Scope) error {
@@ -346,12 +343,9 @@ func (s *Service) scopeOwnAgent(ctx context.Context, c *Call, sc Scope) error {
 	return nil
 }
 
-// rateLimitInterceptor draws one token from the caller's RPC budget
-// for operations that declare RateLimited, whatever the transport. It
-// runs after authorize, so a refused call is answered 403 and costs
-// nothing, and once per call, so a REST request is charged exactly
-// once (its route carries no limiter of its own). Running out is a
-// refusal: the operation did not run.
+// rateLimitInterceptor takes one token of the caller's RPC budget for an
+// operation with RateLimited, whatever the transport. It comes after
+// authorize, so a refused call costs nothing.
 func (s *Service) rateLimitInterceptor(next Handler) Handler {
 	return func(ctx context.Context, c *Call) (any, error) {
 		if key := c.Caller.rateKey(); c.Spec.RateLimited && s.limiter != nil && !s.limiter.Allow(key) {

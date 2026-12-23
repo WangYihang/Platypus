@@ -13,20 +13,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Dial wraps: HTTP(S) dial, WS Upgrade, websocket.NetConn, and
-// NewClientSession into a single agent-side constructor. The
-// counterpart on the server side (ServeWS in II.9) accepts the
-// upgraded connection and builds NewServerSession.
-
-// fakeLinkServer stands up an httptest.Server that, on WS upgrade,
-// runs a yamux server session and serves streams off it until the
-// client hangs up. Used to exercise Dial without building the real
-// AgentLink handler.
-//
-// It deliberately mirrors the real handler in outliving each
-// individual stream. An earlier version returned as soon as it had
-// handled one, which tore the whole yamux session down underneath a
-// client that was still inside its own Open call — see the loop below.
+// fakeLinkServer serves the streams of a yamux session until the client hangs
+// up, as the real handler does.
 func fakeLinkServer(t *testing.T, tl *testLink, onStream func(hdr *v2pb.StreamHeader, stream interface{ Write(p []byte) (int, error) })) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -50,20 +38,9 @@ func fakeLinkServer(t *testing.T, tl *testLink, onStream func(hdr *v2pb.StreamHe
 		}
 		defer sess.Close()
 
-		// Serve until the client closes the session, rather than
-		// tearing everything down after the first stream.
-		//
-		// Session.Open writes the StreamHeader through yamux, and
-		// yamux's Stream.Write does not return until the send loop
-		// reports back on that frame. The bytes reach the peer before
-		// that report does, so a server that accepted the header,
-		// finished with the stream and closed the session could win
-		// the race and leave Open returning ErrSessionShutdown for a
-		// write whose bytes had in fact been delivered — the flake
-		// read `Open: link: write header: ... session shutdown` and
-		// hit roughly 1.5% of runs under load. Nothing was wrong on
-		// the wire, and nothing was wrong in Session.Open; the
-		// harness simply hung up sooner than any real peer would.
+		// Serve until the client closes the session. Open returns only after
+		// yamux reports its frame as sent, which can be after this side has
+		// read it: closing here at once would fail an Open that worked.
 		for {
 			hdr, stream, err := sess.Accept()
 			if err != nil {

@@ -139,18 +139,8 @@ export function preferredOrder(priority: string[]): (a: string, b: string) => nu
 
 
 /**
- * Produces the PlatformsState above from the install manifest.
- *
- * The wizard and the management-page dialog each built this by hand,
- * in eighteen identical lines: a listInstallPlatforms() call, a
- * length check to tell "empty" from "ready", and a catch mapping the
- * failure into { status: "error" }. Two copies of a four-case state
- * machine is two places for a case to be handled differently, on a
- * type whose whole reason for existing is that "no manifest
- * published" and "request failed" must not be conflated.
- *
- * Backed by a query, so opening the dialog after the wizard (or the
- * other way round) reuses the manifest rather than refetching it.
+ * The platforms there are agents for. "No manifest" and "the request failed" are different
+ * states.
  */
 export function useInstallPlatforms(enabled = true): PlatformsState {
     const q = useQuery({

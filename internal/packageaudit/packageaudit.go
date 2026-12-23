@@ -1,6 +1,6 @@
 // Package packageaudit holds how far behind a host's packages are, how old
 // that answer is, and whom its package manager trusts, as the server keeps
-// it (#451), and the rules that turn that into findings. Collecting is
+// it, and the rules that turn that into findings. Collecting is
 // internal/inventory's job.
 package packageaudit
 

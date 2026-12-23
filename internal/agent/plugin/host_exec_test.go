@@ -156,3 +156,15 @@ func lastN(s string, n int) string {
 	}
 	return s[len(s)-n:]
 }
+
+func TestSignedExitCode(t *testing.T) {
+	for in, want := range map[uint32]int32{0: 0, 1: 1, 259: 259, 0x7fffffff: 2147483647, 0x80131506: -2146233082, 0xffffffff: -1} {
+		if got := signedExitCode(int(in)); got != want {
+			t.Errorf("exit code %#x is %d, want %d", in, got, want)
+		}
+	}
+	// The end of a process by a signal.
+	if got := signedExitCode(-1); got != -1 {
+		t.Errorf("-1 is %d", got)
+	}
+}

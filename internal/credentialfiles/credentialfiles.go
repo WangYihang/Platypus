@@ -1,5 +1,5 @@
 // Package credentialfiles holds the files of a host that tools keep
-// credentials in, as the server keeps them (#478), and the rules that turn
+// credentials in, as the server keeps them, and the rules that turn
 // them into findings. The collector says who can get at a file, here is how
 // serious that is. Nobody has opened the files. Collecting is
 // internal/inventory's job.

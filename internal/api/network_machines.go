@@ -8,7 +8,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Routes of the machines on the networks of the hosts (#490): thin adapters
+// Routes of the machines on the networks of the hosts: thin adapters
 // over the operations of ops_network_machines.go.
 
 func registerNetworkMachinesRoutes(g *gin.RouterGroup, h *HostsHandler) {

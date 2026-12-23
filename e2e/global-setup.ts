@@ -16,8 +16,6 @@ import {
     ADMIN_USERNAME,
     AGENT_BINARY,
     BACKEND_HOST,
-    MESH_PSK,
-    MESH_PSK_FILENAME,
     REPO_ROOT,
     SEEDED_PROJECTS,
     SERVER_BINARY,
@@ -89,11 +87,6 @@ async function startStack(env: StackEnv, stack: number): Promise<void> {
     const tmpdir = env.PLATYPUS_E2E_TMPDIR;
     const backendURL = serverURL(stack);
 
-    // Mesh PSK lives at <data-dir>/mesh.psk; presence of that file is
-    // what enables the mesh subsystem at server boot. Drop it now so
-    // agents enrolled later can look it up via the same convention.
-    writeFileSync(path.join(tmpdir, MESH_PSK_FILENAME), MESH_PSK, "utf8");
-
     const backend = spawnBackend(tmpdir, "pipe", stack);
 
     // Safety net: if globalSetup or any spec throws and Node exits before
@@ -149,7 +142,7 @@ async function startStack(env: StackEnv, stack: number): Promise<void> {
 
     // After /auth/login starts answering, the secret should be readable.
     // Preferred path: <data-dir>/bootstrap.secret, written 0600 on first
-    // boot when the users table is empty (cmd/platypus-server/main.go).
+    // boot when the users table is empty (internal/server/firstrun.go).
     // Fallback: scan stdout for a legacy "bootstrap_secret":"<hex>" line
     // in case we're running against an older binary.
     const bootstrapSecretFile = path.join(tmpdir, "bootstrap.secret");

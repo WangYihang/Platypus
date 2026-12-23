@@ -14,16 +14,14 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Generic plugin calls: a call that names a plugin and a method, one-shot
-// (bulk_plugin_call) or as a resumable job or its schedule. A third-party
-// plugin needs rpc:invoke. A method of a system plugin also needs what the
-// operation that offers it needs, as systemPluginRules says; this file is
-// the one place that decides it.
+// Calls that name a plugin and a method, one-shot (bulk_plugin_call), as a
+// resumable job or its schedule. A third-party plugin needs rpc:invoke; a
+// method of a system plugin also what systemPluginRules says, which is decided
+// only here.
 //
-// A method of a system plugin that is not in the table is refused, for
-// everyone, rather than allowed to whoever holds the strictest permission:
-// nobody has said yet what it does, whether its answer must be masked or
-// how the activity log should name it, and no permission makes up for that.
+// A method of a system plugin that is not in the table is refused for
+// everyone: nobody has said yet what it does, whether its answer must be
+// masked or how to log it, and no permission makes up for that.
 
 // systemPluginPrefix is what the id of every system plugin begins with,
 // and no other plugin's may.

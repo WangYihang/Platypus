@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Tunnels are the settings of port forwarding (#491). 0 is no limit.
+// Tunnels are the settings of port forwarding. 0 is no limit.
 type Tunnels struct {
 	Enabled                              bool
 	MaxPerUser, MaxPerHost, MaxPerServer int

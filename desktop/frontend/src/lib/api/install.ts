@@ -12,19 +12,8 @@ export type IssueInstallResponse = api.IssueInstallResponse;
 
 export type IssueInstallRequest = api.IssueInstallRequest;
 
-/**
- * The atomic deployment unit for a plugin. Same shape across every
- * layer that ships plugin deployment intent — saved presets,
- * install bundles, host state, wire requests. PR 4 lands the
- * schema-driven editor that produces these from the operator's
- * inputs; for now the FE keeps emitting the legacy ID list and the
- * server projects between the two.
- *
- * config_overrides is the operator's delta over the manifest's
- * schema defaults. Values may be SecretRefs ({"$secret":"sec_..."})
- * for fields marked sensitive in the manifest; the server resolves
- * them before pushing to the agent.
- */
+/** A plugin to install, with its settings. The settings are stored and sent as
+ *  they are: a reference to a project secret is not replaced by its value. */
 export type PluginSpecRef = api.PluginSpec;
 
 // One page of the project's install links, newest first (#518).

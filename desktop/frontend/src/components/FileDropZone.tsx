@@ -23,22 +23,11 @@ interface Props {
 }
 
 /**
- * FileDropZone wraps its children with a drag-and-drop file overlay.
- * Drag-enter shows a dashed-border overlay over the entire wrapped
- * region; dropping invokes onDrop with the File[] from
- * dataTransfer.files. Drags that don't carry files (text selection,
- * tab reorder, etc.) are ignored — see the dataTransfer.types check.
+ * FileDropZone shows an overlay while files are dragged over its children and gives them to
+ * onDrop. Other drags, such as text, are ignored.
  *
- * Implementation notes:
- *   * dragEnter / dragLeave bookkeeping uses a counter rather than
- *     a single boolean — each child element fires its own
- *     enter/leave when the cursor crosses its boundary, so a naive
- *     boolean would flicker the overlay off as the cursor moves
- *     between children. The counter goes up on enter, down on
- *     leave; overlay is visible whenever counter > 0.
- *   * preventDefault on dragOver is mandatory — without it the
- *     browser's default "open this file in a new tab" behavior
- *     wins on drop and our handler never fires.
+ * Enter and leave are counted, as every child fires its own; a boolean would flicker.
+ * dragOver needs preventDefault, or the browser opens the file.
  */
 export default function FileDropZone({ children, onDrop, disabled }: Props) {
     const t = useT();

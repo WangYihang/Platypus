@@ -4,13 +4,8 @@ import (
 	"testing"
 )
 
-// L1: the previous WebSocket upgrade in handler_terminal_v2 set
-// InsecureSkipVerify:true unconditionally. That disabled
-// coder/websocket's built-in same-origin check on every browser
-// upgrade — defence-in-depth gone, even though authn was already
-// bearer-token-based. The audit's call was to gate the relaxation
-// behind PLATYPUS_DEV so production deployments enforce same-origin
-// while local dev (Vite at :5173 + backend at :7332) keeps working.
+// A browser may open the terminal's WebSocket only from the server's own
+// origin. PLATYPUS_DEV relaxes that, for Vite on another port.
 
 func TestWSAcceptOptions_StrictByDefault(t *testing.T) {
 	t.Setenv("PLATYPUS_DEV", "")

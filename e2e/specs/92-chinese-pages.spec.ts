@@ -26,7 +26,7 @@ const read = (file: string): unknown => JSON.parse(readFileSync(path.join(I18N, 
 // of the fixtures. Abbreviations in capitals and the names of permissions are
 // always allowed.
 const TERMS = `
-    agent mesh shell swap socket rootless capabilities masked rebase asciinema wasm mDNS systemd init udev
+    agent shell swap socket rootless capabilities masked rebase asciinema wasm mDNS systemd init udev
     sudo sudoers su cron at sysctl sshd authorized_keys fstab inittab nftables iptables journal legacy publickey
     pacman apk apt pip Snap Flatpak containerd ping mtr rc ntfy smartctl inode nginx Apache HAProxy ci
     srv opt www var etc env ssl pki letsencrypt kubernetes
@@ -86,6 +86,9 @@ function english(text: string, data: string[]): string[] {
     return (rest.match(/[A-Za-z][\w'’]*[A-Za-z]/g) ?? []).filter((word) => !allowed.has(word) && !/^[A-Z\d_]+$/.test(word));
 }
 
+// Reading every page takes minutes, so the workers share them.
+test.describe.configure({ mode: "parallel" });
+
 const P = "/projects/default";
 const HOST = `${P}/hosts/host-web`;
 
@@ -137,45 +140,62 @@ async function start(page: Page): Promise<Walk> {
     return new Walk(page);
 }
 
-test("the pages of a project", async ({ page }) => {
-    test.setTimeout(180_000);
-    const walk = await start(page);
-    await fakeOverview(page, busyProject());
-    await fakeTopology(page);
-    await fakeAlerts(page);
-    await fakeTasks(page);
-    await fakeTransfers(page);
-    await fakeInspections(page);
-    // The real answer has the processes of this machine.
-    await page.route(/\/inventory\/env\/search/, (route) =>
-        route.fulfill({ json: { items: [], hosts_scanned: 4, redaction: "none" } }),
-    );
+// The tabs of a project, in groups that take about as long. A page that
+// belongs to none of them fails every group.
+const TABS = [["overview", "hosts"], ["alerts", "activity"], ["security", "inventory", "settings"]];
+const START: Record<string, string[]> = { hosts: ["hosts/topology", "hosts/map"], activity: ["activity/tasks/task-command"] };
 
-    const pages = new Set([`${P}/overview`, `${P}/hosts/topology`, `${P}/hosts/map`, `${P}/activity/tasks/task-command`]);
-    // A set also visits what is added on the way: the sub-tabs of each tab.
-    for (const address of pages) {
-        await walk.read(address);
-        for (const link of await walk.links()) if (link.startsWith(P) && !/\/hosts\/host-/.test(link)) pages.add(link);
-    }
-    expect(pages.size).toBeGreaterThan(20);
-    walk.done();
-});
+for (const tabs of TABS) {
+    test(`the pages of a project: ${tabs.join(", ")}`, async ({ page }) => {
+        test.setTimeout(120_000);
+        const walk = await start(page);
+        await fakeOverview(page, busyProject());
+        await fakeTopology(page);
+        await fakeAlerts(page);
+        await fakeTasks(page);
+        await fakeTransfers(page);
+        await fakeInspections(page);
+        // The real answer has the processes of this machine.
+        await page.route(/\/inventory\/env\/search/, (route) =>
+            route.fulfill({ json: { items: [], hosts_scanned: 4, redaction: "none" } }),
+        );
+
+        const tabOf = (link: string) => link.slice(P.length + 1).split(/[/?]/)[0];
+        const pages = new Set(tabs.flatMap((tab) => [tab, ...(START[tab] ?? [])]).map((at) => `${P}/${at}`));
+        const others = new Set<string>();
+        // A set also visits what is added on the way: the sub-tabs of each tab.
+        for (const address of pages) {
+            await walk.read(address);
+            for (const link of await walk.links()) {
+                if (!link.startsWith(`${P}/`) || /\/hosts\/host-/.test(link)) continue;
+                (tabs.includes(tabOf(link)) ? pages : others).add(link);
+            }
+        }
+        expect(pages.size).toBeGreaterThan(5);
+        expect([...others].filter((link) => !TABS.flat().includes(tabOf(link)))).toEqual([]);
+        walk.done();
+    });
+}
 
 // The views that the faked fleet has no answers for. They are read on the
 // agent of this run.
 const LIVE = ["reports", "files", "processes", "security", "config", "plugins"];
 
-test("the views of a host", async ({ page, inventory }) => {
-    test.setTimeout(180_000);
-    const walk = await start(page);
-    await inventory.fake();
+const PARTS = 3;
+for (let part = 0; part < PARTS; part++) {
+    test(`the views of a host, part ${part + 1} of ${PARTS}`, async ({ page, inventory }) => {
+        test.setTimeout(120_000);
+        const walk = await start(page);
+        await inventory.fake();
 
-    await walk.read(`${HOST}/info`);
-    const views = (await walk.links()).filter((link) => link.startsWith(`${HOST}/`) && link !== `${HOST}/info`);
-    expect(views.length).toBeGreaterThan(20);
-    for (const view of views) if (!LIVE.some((v) => view === `${HOST}/${v}`)) await walk.read(view);
-    walk.done();
-});
+        await walk.read(`${HOST}/info`);
+        const views = (await walk.links()).filter((link) => link.startsWith(`${HOST}/`) && link !== `${HOST}/info`);
+        expect(views.length).toBeGreaterThan(20);
+        const faked = views.filter((view) => !LIVE.some((v) => view === `${HOST}/${v}`));
+        for (const [i, view] of faked.entries()) if (i % PARTS === part) await walk.read(view);
+        walk.done();
+    });
+}
 
 test("the views of a live host", async ({ page }) => {
     const walk = await start(page);

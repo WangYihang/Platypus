@@ -327,16 +327,11 @@ func (x *PluginCallRequest) GetAcceptGzip() bool {
 // capability — never on transport failures (those bubble up as the
 // outer RpcResponse.error).
 //
-// fuel_used and mem_peak_bytes are accounting fields populated by the
-// agent runtime so the server-side audit log can spot misbehaving
-// plugins (a plugin chewing through fuel on every call gets visibility
-// even if its caller doesn't notice).
+// 3 and 4 were fuel_used and mem_peak_bytes, which were always 0.
 type PluginCallResponse struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	Payload      []byte                 `protobuf:"bytes,1,opt,name=payload,proto3" json:"payload,omitempty"`
-	Error        string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
-	FuelUsed     uint64                 `protobuf:"varint,3,opt,name=fuel_used,json=fuelUsed,proto3" json:"fuel_used,omitempty"`
-	MemPeakBytes uint64                 `protobuf:"varint,4,opt,name=mem_peak_bytes,json=memPeakBytes,proto3" json:"mem_peak_bytes,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Payload []byte                 `protobuf:"bytes,1,opt,name=payload,proto3" json:"payload,omitempty"`
+	Error   string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
 	// payload is compressed with gzip. Only when the request accepts it.
 	PayloadGzip   bool `protobuf:"varint,5,opt,name=payload_gzip,json=payloadGzip,proto3" json:"payload_gzip,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -385,20 +380,6 @@ func (x *PluginCallResponse) GetError() string {
 		return x.Error
 	}
 	return ""
-}
-
-func (x *PluginCallResponse) GetFuelUsed() uint64 {
-	if x != nil {
-		return x.FuelUsed
-	}
-	return 0
-}
-
-func (x *PluginCallResponse) GetMemPeakBytes() uint64 {
-	if x != nil {
-		return x.MemPeakBytes
-	}
-	return 0
 }
 
 func (x *PluginCallResponse) GetPayloadGzip() bool {
@@ -852,7 +833,7 @@ type PluginInstallRequest struct {
 	GrantedCapabilities []string `protobuf:"bytes,30,rep,name=granted_capabilities,json=grantedCapabilities,proto3" json:"granted_capabilities,omitempty"`
 	// Operator string for the audit log (e.g. "user:alice").
 	Actor string `protobuf:"bytes,40,opt,name=actor,proto3" json:"actor,omitempty"`
-	// Resolved (post-secret-substitution) plugin config blob. Bytes
+	// Plugin config blob, as the operator saved it. Bytes
 	// are a JSON object matching the manifest's config.schema. Empty
 	// when the plugin declares no config block, or when the operator
 	// installed it without overrides. The agent's plugin runtime is
@@ -2131,13 +2112,11 @@ const file_plugin_proto_rawDesc = "" +
 	"\n" +
 	"timeout_ms\x18\x04 \x01(\rR\ttimeoutMs\x12\x1f\n" +
 	"\vaccept_gzip\x18\x05 \x01(\bR\n" +
-	"acceptGzip\"\xaa\x01\n" +
+	"acceptGzip\"s\n" +
 	"\x12PluginCallResponse\x12\x18\n" +
 	"\apayload\x18\x01 \x01(\fR\apayload\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error\x12\x1b\n" +
-	"\tfuel_used\x18\x03 \x01(\x04R\bfuelUsed\x12$\n" +
-	"\x0emem_peak_bytes\x18\x04 \x01(\x04R\fmemPeakBytes\x12!\n" +
-	"\fpayload_gzip\x18\x05 \x01(\bR\vpayloadGzip\"c\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\x12!\n" +
+	"\fpayload_gzip\x18\x05 \x01(\bR\vpayloadGzipJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05\"c\n" +
 	"\x12PluginContinuation\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x127\n" +
 	"\bprogress\x18\x02 \x01(\v2\x1b.platypus.v2.PluginProgressR\bprogress\"N\n" +

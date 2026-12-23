@@ -6,18 +6,9 @@ import (
 	"testing"
 )
 
-// TestInstallDownloaders_RenderShape covers every entry in the
-// registry across the full {script, bundle} × {insecure, strict}
-// matrix:
-//
-//   - the insecure flavour MUST contain a per-tool skip-cert marker
-//   - the strict flavour MUST NOT contain that marker
-//   - script commands end with "| sh" (unix) or "| iex\"" (windows)
-//   - bundle commands wrap the fetch in `platypus-agent` (unix) or
-//     a PowerShell `& platypus-agent.exe (...)` invocation (windows)
-//   - Windows templates additionally lock in the TLS 1.2 protocol
-//     force regardless of trust mode (protocol-layer fix, not a
-//     verification one)
+// Every downloader, for a script and a bundle: only the insecure one has the
+// option that skips the check of the certificate, a script is piped into a
+// shell, a bundle goes to platypus-agent, and Windows always forces TLS 1.2.
 func TestInstallDownloaders_RenderShape(t *testing.T) {
 	const url = "https://example.test:9443/api/v1/install/dl_abc.def"
 	cases := []struct {
@@ -33,7 +24,7 @@ func TestInstallDownloaders_RenderShape(t *testing.T) {
 		{name: "curl", insecureMarker: "-k ", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(curl `},
 		{name: "wget", insecureMarker: "--no-check-certificate", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(wget `},
 		{name: "python3", insecureMarker: "_create_unverified_context", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(python3 `},
-		{name: "php", insecureMarker: "verify_peer'=>false", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(php `},
+		{name: "php", insecureMarker: "verify_peer\"=>false", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(php `},
 		{name: "ruby", insecureMarker: "ssl_verify_mode: 0", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(ruby `},
 		{name: "fetch", insecureMarker: "--no-verify-peer --no-verify-hostname", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(fetch `},
 		{name: "ftp-openbsd", insecureMarker: "-S dont", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(ftp `},
@@ -104,9 +95,18 @@ func TestInstallDownloaders_RenderShape(t *testing.T) {
 // zsh reads an unquoted "?" as a pattern and stops.
 func TestInstallDownloaders_QuoteTheURL(t *testing.T) {
 	const url = "https://example.test/api/v1/install/dl_abc.def?download_tls=insecure"
+	const odd = "https://a'b\u2019c\u2018/?x"
 	for _, d := range installDownloaders {
-		if got := d.render(url, renderOpts{insecure: true}); !strings.Contains(got, "'"+url+"'") {
-			t.Errorf("%s: the URL is not quoted: %s", d.name, got)
+		wantOdd := `'https://a'\''b` + "\u2019c\u2018/?x'"
+		if d.osFamily == osFamilyWindows {
+			wantOdd = "'https://a''b\u2019\u2019c\u2018\u2018/?x'"
+		}
+		for _, opts := range []renderOpts{{}, {insecure: true}, {asBundle: true}, {asBundle: true, insecure: true}} {
+			for u, want := range map[string]string{url: "'" + url + "'", odd: wantOdd} {
+				if got := d.render(u, opts); strings.Count(got, want) != 1 {
+					t.Errorf("%s %+v: want %s in %s", d.name, opts, want, got)
+				}
+			}
 		}
 	}
 }

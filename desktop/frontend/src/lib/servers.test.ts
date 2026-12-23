@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -21,19 +22,8 @@ import {
     useServersStore,
 } from "./servers";
 
-// servers.ts is being migrated from a hand-rolled
-// `Set<listener> + emit()` registry to a zustand store. This spec
-// pins the public API contract so the migration is a pure
-// implementation change — every assertion below must keep passing
-// before, during, and after the swap.
-//
-// Coverage targets the surfaces every consumer touches:
-//   · CRUD: add / rename / remove / reorder
-//   · Active pointer: get/set, fall-through on remove, persistence
-//   · Notifications: onServersChange fires on every mutation
-//   · Pure helpers: normaliseURL / hostnameFromURL / avatarBg /
-//     avatarFor (no localStorage; sanity-checked for stability)
-//   · Limits: MAX_SERVERS cap throws TooManyServersError
+// The store of the saved servers: add, rename, remove, reorder, the active one, its
+// listeners, the helpers and MAX_SERVERS.
 
 beforeEach(() => {
     window.localStorage.clear();

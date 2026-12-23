@@ -10,7 +10,7 @@
   "website/src/i18n/compatibility.zh.yaml": "ca10c74f297a44c9",
   "docs/zh/install.md": "ea81afb28cb71568",
   "docs/zh/quickstart.md": "0d03d37979b711c2",
-  "website/data/changelog.yaml#zh": "8b8a9f160785249f",
+  "website/data/changelog.yaml#zh": "479768f282fa585a",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
@@ -63,6 +63,7 @@
   "website/src/i18n/directory.zh.yaml#limits/sys-net-darwin": "d9b1523325e5458c",
   "website/src/i18n/directory.zh.yaml#limits/sys-net-security-linux": "6c6235df37bdbd52",
   "website/src/i18n/directory.zh.yaml#limits/sys-pkg-audit-linux": "b0345a16dc193efd",
+  "website/src/i18n/directory.zh.yaml#limits/sys-pkg-audit-windows": "9357a7e24f02948a",
   "website/src/i18n/directory.zh.yaml#limits/sys-pkg-darwin": "fcf990d924795129",
   "website/src/i18n/directory.zh.yaml#limits/sys-pkg-linux": "7d7c072733ab0d45",
   "website/src/i18n/directory.zh.yaml#limits/sys-pkg-windows": "e121817fb979006d",
@@ -114,6 +115,7 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-net-windows": "6d4707152ff8dd54",
   "website/src/i18n/directory.zh.yaml#plugins/sys-net-security-linux": "e58225d208828348",
   "website/src/i18n/directory.zh.yaml#plugins/sys-pkg-audit-linux": "5ba6d82fe4e10257",
+  "website/src/i18n/directory.zh.yaml#plugins/sys-pkg-audit-windows": "965ab63c2187b761",
   "website/src/i18n/directory.zh.yaml#plugins/sys-pkg-linux": "eb911089672dd365",
   "website/src/i18n/directory.zh.yaml#plugins/sys-pkg-darwin": "a1940ee19b41ce2e",
   "website/src/i18n/directory.zh.yaml#plugins/sys-pkg-windows": "159d9430019449e3",
@@ -121,6 +123,7 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-procs-darwin": "8c6e9745841d7b26",
   "website/src/i18n/directory.zh.yaml#plugins/sys-procs-windows": "cda6b66c1a7eb96d",
   "website/src/i18n/directory.zh.yaml#plugins/sys-security": "c6eb10fab77d6670",
+  "website/src/i18n/directory.zh.yaml#plugins/sys-security-windows": "a38062bd922125bb",
   "website/src/i18n/directory.zh.yaml#plugins/sys-systemd-linux": "0338f9357c6b35cf",
   "website/src/i18n/directory.zh.yaml#plugins/sys-services-darwin": "862c19dab3bd3fd5",
   "website/src/i18n/directory.zh.yaml#plugins/sys-services-windows": "f5d8d24dafea9b42",
@@ -129,7 +132,7 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-darwin": "e5c3fae8a1f11ee5",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
   "docs/zh/agent-link.md": {
-    "hash": "89d390ba70e1cb51",
+    "hash": "14867f3bc3ca3bd9",
     "date": "2026-12-23"
   },
   "docs/zh/alert-webhook.md": {
@@ -141,11 +144,11 @@
     "date": "2026-12-23"
   },
   "docs/zh/api.md": {
-    "hash": "7a573b243cdce26b",
+    "hash": "7c5e4606f2b86642",
     "date": "2026-12-23"
   },
   "docs/zh/configuration.md": {
-    "hash": "13acbeda62d53fe9",
+    "hash": "47a057cb1b425b48",
     "date": "2026-12-23"
   },
   "docs/zh/database.md": {
@@ -153,15 +156,15 @@
     "date": "2026-12-23"
   },
   "docs/zh/deploy-compose.md": {
-    "hash": "e398714aa6e5cb0e",
+    "hash": "9de0879c468702cb",
     "date": "2026-12-23"
   },
   "docs/zh/deploy-kubernetes.md": {
-    "hash": "96522203596906aa",
+    "hash": "4869eb31084b5ac2",
     "date": "2026-12-23"
   },
   "docs/zh/hardening.md": {
-    "hash": "f4850262b8fcf0e3",
+    "hash": "3ab976047e1decef",
     "date": "2026-12-23"
   },
   "docs/zh/host-inventory.md": {
@@ -177,7 +180,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/hosts.md": {
-    "hash": "7ab2514a7a15a557",
+    "hash": "1297f2ae9fe3cd9b",
     "date": "2026-12-23"
   },
   "docs/zh/inspections.md": {
@@ -205,7 +208,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/inventory/software.md": {
-    "hash": "b412fd50a7aee52e",
+    "hash": "8b5718a67c000751",
     "date": "2026-12-23"
   },
   "docs/zh/mcp.md": {
@@ -217,7 +220,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/object-storage.md": {
-    "hash": "8acdf7f7dfda16ea",
+    "hash": "9561e4d6beab39bc",
     "date": "2026-12-23"
   },
   "docs/zh/observability.md": {
@@ -237,11 +240,11 @@
     "date": "2026-12-23"
   },
   "docs/zh/plugins/SECURITY.md": {
-    "hash": "d19920b26569d8fb",
+    "hash": "93afffe10e4c81bd",
     "date": "2026-12-23"
   },
   "docs/zh/plugins/USERS.md": {
-    "hash": "0970cdcf6d392c40",
+    "hash": "448ce2ae244ff461",
     "date": "2026-12-23"
   },
   "docs/zh/plugins/WEB_SERVERS.md": {
@@ -249,7 +252,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/port-forwarding.md": {
-    "hash": "aa5180dee7fbc03f",
+    "hash": "63c572f8842c81d9",
     "date": "2026-12-23"
   },
   "docs/zh/terminal.md": {
@@ -265,7 +268,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/whats-new.md": {
-    "hash": "e7afa7a9d110d77f",
+    "hash": "04ab80ace4f69ea8",
     "date": "2026-12-23"
   }
 }

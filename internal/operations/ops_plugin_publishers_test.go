@@ -22,7 +22,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// testPublisher is a publisher key for the trust tests (#475).
+// testPublisher is a publisher key for the trust tests.
 type testPublisher struct {
 	sk   pluginbundle.SecretKey
 	pk   minisign.PublicKey
@@ -574,7 +574,7 @@ func TestPluginPublisherOperations(t *testing.T) {
 	}
 }
 
-// The server verifies a build itself, before any agent gets it (#568):
+// The server verifies a build itself, before any agent gets it:
 // agents built before that do not compare the manifest.
 func TestInstallVerifiesPackage(t *testing.T) {
 	p := newTestPublisher()

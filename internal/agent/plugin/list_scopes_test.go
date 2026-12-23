@@ -10,7 +10,7 @@ import (
 )
 
 // The agent reports the installed manifest's declared scopes in List
-// (#475), so the server can diff an upgrade against them.
+// so the server can diff an upgrade against them.
 func TestList_ReportsDeclaredScopes(t *testing.T) {
 	sk, pk, _ := pluginbundle.GenerateKeyPair()
 	manifest := strings.Replace(installManifestFor("com.example.scopes", "1.0.0", pluginbundle.HumanKeyID(pk)),

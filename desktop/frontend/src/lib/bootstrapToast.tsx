@@ -1,11 +1,6 @@
-// Shared post-bootstrap "Admin created" toast. The server deletes
-// <data-dir>/bootstrap.secret right after the first admin is created;
-// the toast says so and reminds the operator of copies made elsewhere.
-//
-// We render it sticky (no auto-dismiss) with an explicit "Got it"
-// dismiss action — the previous 8s auto-dismiss meant operators
-// reading the wizard's last step would miss it entirely. Centralising
-// the wording so Onboarding / Login / AddServerDialog can't drift.
+// The toast after the first admin was created: the server has deleted bootstrap.secret,
+// copies elsewhere remain. It stays until it is dismissed, as people read the last step
+// first.
 
 import { toast } from "sonner";
 

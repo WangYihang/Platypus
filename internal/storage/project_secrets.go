@@ -19,19 +19,9 @@ import (
 // can errors.Is() it without string-matching.
 var ErrSecretRevoked = errors.New("project_secrets: secret revoked")
 
-// ProjectSecret is one row in project_secrets — a named, encrypted
-// value scoped to a project. The plaintext exists only in memory at
-// create time and during resolution; the row carries AES-256-GCM
-// (nonce, ciphertext) under the operator-supplied PLATYPUS_CA_KEK,
-// the same KEK that wraps project CAs.
-//
-// Mutability: values are immutable. An operator who needs to change
-// the value of, say, "datadog_api_key", revokes the old row and
-// creates a new one — usually under the same name, since the partial
-// UNIQUE index on (project_id, name) ignores revoked rows. Plugin
-// configs that referenced the old secret_id keep working until they're
-// re-saved against the new one; the resolver surfaces a clear error
-// when a referenced secret is revoked.
+// ProjectSecret is a named value of a project, sealed with the server's key
+// (internal/cryptobox). It cannot be changed: revoke it and create a new one,
+// which may have the same name.
 type ProjectSecret struct {
 	SecretID      string
 	ProjectID     string

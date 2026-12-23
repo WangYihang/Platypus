@@ -11,7 +11,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// The installed-plugin snapshot (#475): every time the server lists an
+// The installed-plugin snapshot: every time the server lists an
 // agent's plugins it rewrites the host's host_plugins rows, and an
 // install, upgrade, uninstall or enable updates them. The rows answer
 // plugin_updates without asking every agent; nothing that decides

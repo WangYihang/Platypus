@@ -6,7 +6,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// SSH audit routes (#444): thin adapters over the SSH audit operations.
+// SSH audit routes: thin adapters over the SSH audit operations.
 
 func registerSSHAuditRoutes(g *gin.RouterGroup, h *HostsHandler) {
 	g.GET("/hosts/:hid/ssh-audit", h.GetHostSSHAudit)

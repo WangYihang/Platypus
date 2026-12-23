@@ -8,7 +8,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Routes of what is broken on the hosts (#583, #584, #585): thin adapters over
+// Routes of what is broken on the hosts: thin adapters over
 // the operations of ops_problems.go.
 
 func registerProblemsRoutes(g *gin.RouterGroup, h *HostsHandler) {

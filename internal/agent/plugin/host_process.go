@@ -21,32 +21,16 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// host_process_* gives plugins streaming process spawn — the wasm
-// migration target for the legacy STREAM_TYPE_PROCESS_OPEN handler.
-// Three host fns:
+// Processes with streams, with CapProcess.
 //
-//   host_process_spawn(spec_json) -> {handle_id, pid}
-//     Validates the requested command against the manifest's
-//     capabilities.process.commands allowlist, spawns a child
-//     (PTY-backed when spec.pty=true), records a per-plugin handle,
-//     returns the OS pid.
+//   - host_process_spawn(spec_json) -> {handle_id, pid} starts a command
+//     that capabilities.process.commands allows, on a terminal if spec.pty.
+//   - host_process_relay(handle_id) -> {exit_code, signal, error} carries
+//     its input and output over the active stream until it exits or the
+//     stream closes.
+//   - host_process_kill(handle_id) -> ok|error
 //
-//   host_process_relay(handle_id) -> {exit_code, signal, error}
-//     Runs the bidirectional pump on the host: server-side wire ↔
-//     child stdin/stdout/stderr. Blocks until the child exits or
-//     the wire closes. The wasm method is single-threaded so no
-//     other host fn runs on this plugin during the relay; the host
-//     owns the wire bytes for the relay's lifetime.
-//
-//   host_process_kill(handle_id) -> ok|error
-//     Best-effort kill. Mostly used by plugin shutdown paths so a
-//     mid-flight orphaned process gets reaped.
-//
-// All three require CapProcess in the granted set.
-//
-// Per-plugin handle table lives on pluginCtx; cleanup runs when the
-// plugin instance is torn down. Handles are uint32 not uint64 so the
-// JSON envelope stays small.
+// The handles are in pluginCtx and end with the instance.
 
 // processHandleRequest is the JSON arg for host_process_spawn.
 // Mirrors v2pb.ProcessOpenRequest's fields, hand-modeled here so the
@@ -274,11 +258,8 @@ func (h *processHandle) kill() {
 	}
 }
 
-// relayProcess runs the bidirectional pump on the wire ↔ child. Same
-// semantics as the legacy process_stream.go's pumpPTY / pumpPipes,
-// hoisted here so the wasm bridge owns the byte-pumping
-// infrastructure while the wasm plugin owns spawn policy. Blocks
-// until the child exits.
+// relayProcess copies between the stream and the child until that exits. The
+// plugin decides what is started, this moves the bytes.
 func relayProcess(ctx context.Context, wire io.ReadWriter, h *processHandle) processHandleRelayResponse {
 	// Without it a child that outlives ctx would hold the relay.
 	exited := context.AfterFunc(ctx, h.kill)
@@ -293,12 +274,10 @@ func relayProcess(ctx context.Context, wire io.ReadWriter, h *processHandle) pro
 // terminal after the child exits before it closes the terminal.
 const ptyDrainGrace = 300 * time.Millisecond
 
-// closePTYAfterDrain closes s once the child has exited, after giving
-// its reader (which closes readerDone when Read fails) a moment to
-// drain what the child wrote: on Unix, closing the master discards
-// unread output. On Windows the console's output stays open after the
-// child exits, so the reader only finishes after Close and this waits
-// out the grace.
+// closePTYAfterDrain closes s once the child has exited, and first gives its
+// reader a moment: on Unix, closing the master discards unread output. On
+// Windows the reader ends only after Close, so this waits for the whole
+// moment.
 func closePTYAfterDrain(s ptySession, readerDone <-chan struct{}) error {
 	select {
 	case <-readerDone:
@@ -438,20 +417,13 @@ func relayPipes(ctx context.Context, wire io.ReadWriter, h *processHandle) proce
 		}
 	}()
 
-	// Drain both pipes to EOF *before* Wait. cmd.StdoutPipe and
-	// cmd.StderrPipe hand back pipes that Wait closes the moment it
-	// reaps the process, which is why os/exec documents that "it is
-	// incorrect to call Wait before all reads from the pipe have
-	// completed". Waiting first raced the two reader goroutines: for a
-	// short-lived command the close often won, the pending Read
-	// returned an error instead of the bytes, and the consumer saw an
-	// exit frame with no stdout frame at all. `/bin/echo hello` lost
-	// its output roughly one run in three.
+	// Read both pipes to the end before Wait, which closes them as soon as the
+	// process is gone: waiting first lost the output of `/bin/echo hello`
+	// about one time in three.
 	//
-	// Not calling Wait yet is safe: the process keeps running, and its
-	// exit is what closes the write ends and lands us here. The
-	// ctx.Done() escapes bound the case where a forked child inherits
-	// the pipes and holds them open past its parent's exit.
+	// The process runs on without Wait, and its exit ends the reads. ctx
+	// bounds the case of a child that inherits the pipes and holds them open
+	// longer.
 	select {
 	case <-stdoutDone:
 	case <-ctx.Done():
@@ -470,20 +442,12 @@ func relayPipes(ctx context.Context, wire io.ReadWriter, h *processHandle) proce
 	}
 }
 
-// waitInfoFor turns os/exec's wait result into the proto ExitInfo
-// shape. Mirrors the helper in internal/agent/process_stream.go;
-// duplicated here rather than imported to keep the agent → plugin
-// dependency direction one-way.
-//
-// The proto's ExitInfo carries `code` (int32) + `signal` (string).
-// We populate code from cmd.ProcessState.ExitCode(); a child killed
-// by a signal lands as exit code -1 with no separate signal field
-// today (matches the legacy handler's behaviour, which also dropped
-// signal name on the floor).
+// waitInfoFor returns how a process ended. One killed by a signal has code -1;
+// the name of the signal is not set.
 func waitInfoFor(cmd *exec.Cmd, waitErr error) *v2pb.ExitInfo {
 	info := &v2pb.ExitInfo{}
 	if cmd.ProcessState != nil {
-		info.Code = int32(cmd.ProcessState.ExitCode())
+		info.Code = signedExitCode(cmd.ProcessState.ExitCode())
 	} else if waitErr != nil {
 		info.Code = -1
 	}
@@ -512,9 +476,8 @@ func readUint32Arg(p *extism.CurrentPlugin, ptr uint64) (uint32, error) {
 	return v, nil
 }
 
-// reaperOnClose iterates any orphaned handles and kills them. Called
-// by Registry.Close (or per-plugin teardown) so a plugin that crashed
-// mid-relay doesn't leak a child.
+// reapProcessHandles kills the processes that are left, so that a plugin that
+// crashed during a relay leaves none.
 func (pctx *pluginCtx) reapProcessHandles() {
 	pctx.processMu.Lock()
 	handles := pctx.processHandles
@@ -522,12 +485,10 @@ func (pctx *pluginCtx) reapProcessHandles() {
 	pctx.processMu.Unlock()
 	for _, h := range handles {
 		h.kill()
-		// A relay owns Wait and Close of its child. For a child that was
-		// never relayed, claim it so a late relay is refused, then reap
-		// it: Kill alone leaves a zombie and its pipes or the pty master
-		// fd (Unix), or the pseudo console, its conhost, pipes and job
-		// (Windows). Wait comes before Close because Close releases the
-		// process handle Wait uses on Windows.
+		// A relay waits for its child and closes it. Claim a child that was
+		// never relayed, so that a late relay is refused, and do the same
+		// here: Kill alone leaves a zombie and its pipes. Wait comes before
+		// Close, which on Windows releases the handle that Wait uses.
 		if h.relayed.CompareAndSwap(false, true) {
 			go func() {
 				if h.pty == nil {

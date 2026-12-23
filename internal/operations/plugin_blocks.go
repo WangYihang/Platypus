@@ -64,7 +64,7 @@ func (b *PluginBlocks) DeleteMany(ctx context.Context, agentID string, pluginIDs
 }
 
 // SystemScopeChange is how upgrading installed to the system build
-// with manifest, granted granted, changes what it may do (#475).
+// with manifest, granted granted, changes what it may do.
 func SystemScopeChange(installed *v2pb.PluginInfo, manifest []byte, granted []string) (*ScopeChange, error) {
 	m, err := pluginbundle.ParseManifest(manifest)
 	if err != nil {
@@ -76,7 +76,7 @@ func SystemScopeChange(installed *v2pb.PluginInfo, manifest []byte, granted []st
 // RecordSystemScopeWidened logs that the reconcile upgraded a system
 // plugin on agentID to a build that widens its scope, and records an
 // activity row (plugin.system.scope_widened). System plugins need no
-// approval (#475); the row lets an operator see what changed.
+// approval; the row lets an operator see what changed.
 func (b *PluginBlocks) RecordSystemScopeWidened(ctx context.Context, agentID string, ch *ScopeChange) {
 	log.Warn("plugin sync: system plugin %s %s -> %s on %s widens its scope (known=%v added=%v widened=%v)",
 		ch.PluginID, ch.FromVersion, ch.ToVersion, agentID, ch.Known, ch.AddedFamilies, ch.Widened)

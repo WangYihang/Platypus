@@ -11,22 +11,8 @@ import { useSeamDrag } from "@/lib/useSeamDrag";
 
 const STORAGE_PREFIX = "platypus.split.";
 
-// `<Split>` is a two-pane layout with a draggable seam in between.
-// The two children render as flex items that share the cross axis;
-// the first child gets `pct%` of the main axis, the second gets the
-// rest. Drag the seam → `pct` updates → optional persistence to
+// Two panes with a seam to drag. The first gets `pct` percent, which can be kept in
 // localStorage.
-//
-// Replaces the previous `react-resizable-panels` + shadcn-wrapper
-// combo. The library bought us percentage layouts and an imperative
-// resize() API, but the only real use-site (FileBrowser's preview
-// split) needed neither — just a percent-stored seam between two
-// flex children. The wrapper's arbitrary-variant CSS picked the
-// descendant combinator (`[data-panel-group-direction=vertical]_&]`)
-// for its vertical-orientation overrides, which silently matched any
-// vertical-Group ancestor and devoured the inner row's width when
-// two Groups were nested. Custom-rolling avoids that whole class of
-// surprise.
 
 export interface SplitProps {
     /** Layout direction. `"row"` → vertical seam, panes side-by-side

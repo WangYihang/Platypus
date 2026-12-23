@@ -23,7 +23,7 @@ const (
 	servicesMaxAge = 24 * time.Hour
 )
 
-// Backups (#585). sys-files-read looks for the files, and what the kind services
+// Backups. sys-files-read looks for the files, and what the kind services
 // has stored says when a unit last ended well.
 var hostBackups = &auditKind{
 	kind: storage.InventoryKindBackups, plugins: map[string]string{"": FilesPluginID}, view: "Backups",

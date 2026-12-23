@@ -36,7 +36,7 @@ func setupPluginsAgent(
 	onMgmt func(*v2pb.PluginMgmtRequest, io.ReadWriteCloser),
 ) *pluginsTestAgent {
 	t.Helper()
-	// Installs list the agent's plugins first (#475): answer with
+	// Installs list the agent's plugins first: answer with
 	// none, so onMgmt sees the requests its test is about.
 	return setupPluginsListAgent(t, agentID, func(req *v2pb.PluginMgmtRequest, stream io.ReadWriteCloser) {
 		if req.GetList() != nil {

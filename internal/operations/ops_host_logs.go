@@ -11,7 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// The recent log lines a host's agent forwarded (#418), out of the
+// The recent log lines a host's agent forwarded, out of the
 // server's in-memory window, and the project's forwarding level. Host
 // and plugin logs can carry operational detail the rest of the host
 // view does not show, so they need hosts:logs.

@@ -1,11 +1,6 @@
-// Package telemetry wires OpenTelemetry tracing and continuous
-// profiling (Pyroscope push) into the server and the agent. Both are
-// off by default: with no OTEL_* / Pyroscope settings nothing here
-// starts an exporter, a goroutine or a network connection, and the
-// global tracer provider stays the OpenTelemetry no-op.
-//
-// Tracing follows the standard OTEL_* environment variables; see
-// docs/observability.md for the ones most people need.
+// Package telemetry sets up tracing with OpenTelemetry and profiling with
+// Pyroscope for the server and the agent. Without their settings it starts
+// nothing. Tracing goes by the OTEL_* variables, see docs/observability.md.
 package telemetry
 
 import (

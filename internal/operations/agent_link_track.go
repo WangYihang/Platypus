@@ -8,12 +8,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 )
 
-// Track remembers that conn is this agent's live link, let in with the
-// certificate accept_agent_link was given, so revoking the certificate
-// (or any other of its key), rejecting or archiving the host, or the
-// periodic re-check (RecheckLinks, which also ends it once that
-// certificate expires) ends it. Call the returned func when the link
-// ends.
+// Track remembers conn as the live link of this agent. It is closed when its
+// certificate or another of the same key is revoked, the host is rejected or
+// archived, or RecheckLinks finds the certificate expired. Call untrack when
+// the link ends.
 func (l *AgentLink) Track(conn io.Closer) (untrack func()) {
 	if l.s.links == nil {
 		return func() {}

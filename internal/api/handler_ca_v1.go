@@ -137,7 +137,7 @@ func (h *CAHandler) InitCA(c *gin.Context) {
 }
 
 // ListCerts handles GET /api/v1/projects/:pid/certs.
-// ?active=true (default) hides revoked and expired rows. Paged (#518),
+// ?active=true (default) hides revoked and expired rows. Paged,
 // highest serial first: ?limit= (default 50, at most 200) and ?cursor=
 // (next_cursor of the previous page).
 //

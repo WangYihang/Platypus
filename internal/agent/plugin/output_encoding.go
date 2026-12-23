@@ -4,8 +4,8 @@ import "unicode/utf8"
 
 // outputText is the captured output of a command as UTF-8. On Windows a
 // program that writes to a pipe uses the system's OEM code page (936 on a
-// Chinese system, 850 on a Western one), which JSON would turn into U+FFFD
-// (#492). Output that is UTF-8 already, as plugins ask PowerShell for, is
+// Chinese system, 850 on a Western one), which JSON would turn into U+FFFD.
+// Output that is UTF-8 already, as plugins ask PowerShell for, is
 // kept.
 func outputText(b []byte) string { return decodeOutput(b, fromOEM) }
 

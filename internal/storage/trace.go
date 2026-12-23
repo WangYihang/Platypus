@@ -9,13 +9,9 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// dbTraceOptions instruments the database driver: one span per query,
-// exec and transaction (statement text with placeholders, never the
-// bound arguments). Spans are only made inside an existing trace (an
-// HTTP request, an agent RPC, a resumable segment), so background
-// sweeps and metric scrapes do not mint a root trace per query. With
-// tracing off the global no-op provider makes every span free.
-// The db.system.name attribute names the backend (sqlite or postgresql).
+// dbTraceOptions adds a span per query, exec and transaction, with the
+// statement but never the arguments. Only inside an existing trace, so that
+// background work does not start one per query.
 func dbTraceOptions(dialect Dialect) []otelsql.Option {
 	system := semconv.DBSystemNameSQLite
 	if dialect.Name() == dialectPostgres {

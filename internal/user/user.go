@@ -55,17 +55,9 @@ func ParseRole(s string) (Role, error) {
 // always a bug upstream — fail loudly at the boundary.
 var ErrEmptyPassword = errors.New("password must not be empty")
 
-// PasswordHashCost is the bcrypt cost HashPassword uses. Default 12
-// (≈250ms / hash on 2025-2026 hardware) — interactive-login fast, but
-// 4× the offline-brute-force budget vs. bcrypt's DefaultCost of 10.
-//
-// Exposed as a var (not a const) so tests can lower it to bcrypt
-// minimum (4) for the duration of a package run via
-// SetPasswordHashCostForTest — running real cost-12 hashing inside
-// every auth test, especially under -race overhead, blows past
-// reasonable per-package timeouts. The cost is encoded in each
-// resulting hash so verification works regardless of the cost the
-// hash was produced with.
+// PasswordHashCost is the bcrypt cost of HashPassword, about 250 ms. Each hash
+// holds its cost, so changing it does not break old ones. A variable only for
+// the tests.
 var PasswordHashCost = 12
 
 // HashPassword returns a bcrypt hash usable as users.password_hash.

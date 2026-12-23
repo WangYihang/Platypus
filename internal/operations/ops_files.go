@@ -18,12 +18,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// ListDirAgentPageMax is the most entries an agent returns in one
-// list_dir reply: the host_fs_listdir(_page) hard maximum (#403). An
-// agent that cannot page (built before #409, or running a
-// sys-files-read older than 1.0.3) cuts a bigger directory at exactly
-// this many entries without saying so, so a non-paged reply of this
-// size may be incomplete.
+// ListDirAgentPageMax is the most entries in one list_dir reply. An agent that
+// cannot page cuts a bigger directory there without saying so, so its reply of
+// exactly this size may be incomplete.
 const ListDirAgentPageMax = 10_000
 
 // ListDirCannotPagePrefix starts the error an agent's list_dir bridge

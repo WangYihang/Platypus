@@ -1,4 +1,6 @@
-// Package settings is the runtime-tunable policy layer for the server.
+// Package settings holds what an administrator changes while the server runs,
+// such as lifetimes of tokens and the release channel. What the server needs
+// to start is in internal/utils/config.
 //
 // The server carries two kinds of config today:
 //   - Bootstrap config (YAML/env): infrastructure that the process needs
@@ -6,7 +8,7 @@
 //     Lives in internal/utils/config and is read once on startup.
 //   - Policy config (this package): admin-tunable knobs that operators
 //     legitimately want to change without editing YAML + restarting the
-//     server. Token TTLs, release channel, mesh discovery cadence.
+//     server. Token TTLs, release channel.
 //
 // Policy reads go through Registry. Resolution order is:
 //  1. in-process cache                      (hot path)
@@ -33,15 +35,11 @@ const (
 	KeyAuthPATDefaultTTL          = "auth.pat_default_ttl"
 	KeyDistributorChannel         = "distributor.channel"
 	KeyDistributorPresignedTTL    = "distributor.presigned_ttl"
-	KeyMeshEnabled                = "mesh.enabled"
-	KeyMeshDiscoveryLAN           = "mesh.discovery_lan"
-	KeyMeshDiscoveryIntervalSec   = "mesh.discovery_interval_seconds"
 	KeyAuditRetentionDays         = "audit.retention_days"
-	KeyMeshPeers                  = "mesh.peers"
 	KeyEnrollmentRequireApproval  = "enrollment.require_approval"
 	KeyResumableJobRetentionDays  = "resumable.retention_days"
 	KeyClosedSessionRetentionDays = "sessions.retention_days"
-	// Host inventory storage lifecycle (#465).
+	// Host inventory storage lifecycle.
 	KeyInventoryHistoryRetentionDays     = "inventory.history_retention_days"
 	KeyInventoryHistoryMaxEntriesPerHost = "inventory.history_max_entries_per_host"
 	KeyInventoryAuthEventsRetentionDays  = "inventory.auth_events_retention_days"
@@ -54,30 +52,30 @@ const (
 	KeyInventoryScheduleIntervalHours    = "inventory.schedule_interval_hours"
 	KeyInventoryAccessIntervalHours      = "inventory.access_interval_hours"
 	KeyInventoryServicesIntervalMinutes  = "inventory.services_interval_minutes"
-	// Plugin publisher trust (#475).
+	// Plugin publisher trust.
 	KeyPluginsAllowUnknownPublishers = "plugins.allow_unknown_publishers"
-	// The official plugin directory (#552).
+	// The official plugin directory.
 	KeyPluginsOfficialIndex = "plugins.official_index"
-	// Terminal recording switch and retention (#519).
+	// Terminal recording switch and retention.
 	KeyRecordingsEnabled       = "recordings.enabled"
 	KeyRecordingsRetentionDays = "recordings.retention_days"
-	// Bulk task retention (#533).
+	// Bulk task retention.
 	KeyBulkTaskRetentionDays = "bulk_tasks.retention_days"
-	// Alert retention (#467).
+	// Alert retention.
 	KeyAlertRetentionDays = "alerts.retention_days"
-	// Host report retention (#471).
+	// Host report retention.
 	KeyReportRetentionDays = "reports.retention_days"
 	// KeyInspectionRetentionDays bounds how long the runs of inspections are
-	// kept (#470).
+	// kept.
 	KeyInspectionRetentionDays = "inspections.retention_days"
-	// Uploads in parts (#565).
+	// Uploads in parts.
 	KeyUploadKeepDays  = "uploads.keep_days"
 	KeyUploadMaxSizeMB = "uploads.max_size_mb"
-	// Resource usage of hosts over time (#553).
+	// Resource usage of hosts over time.
 	KeyMetricsIntervalMinutes      = "metrics.interval_minutes"
 	KeyMetricsMinutesRetentionDays = "metrics.minutes_retention_days"
 	KeyMetricsHoursRetentionDays   = "metrics.hours_retention_days"
-	// Port forwarding (#491).
+	// Port forwarding.
 	KeyTunnelsEnabled               = "tunnels.enabled"
 	KeyTunnelsMaxPerUser            = "tunnels.max_per_user"
 	KeyTunnelsMaxPerHost            = "tunnels.max_per_host"
@@ -96,11 +94,8 @@ const (
 	DefaultPATDefaultTTL      = time.Hour
 	DefaultDistributorChannel = "stable"
 	DefaultPresignedTTL       = 5 * time.Minute
-	// Off in a new deployment (#569). Migration 000085 wrote "on" for
+	// Off in a new deployment. Migration 000085 wrote "on" for
 	// the deployments that existed before the setting.
-	DefaultMeshEnabled          = false
-	DefaultMeshDiscoveryLAN     = true
-	DefaultMeshDiscoveryIntSecs = 30
 	// 0 = keep forever. Default is conservative: don't silently
 	// delete user audit data. Admins can set a finite value when
 	// disk / compliance constraints require it.
@@ -146,34 +141,34 @@ const (
 	DefaultTunnelsIdleMinutes           = 30
 	DefaultTunnelsMaxHours              = 0
 	// Command history entries not seen on their host for this many
-	// days are pruned by the inventory GC (#465). 0 = keep forever.
+	// days are pruned by the inventory GC. 0 = keep forever.
 	DefaultInventoryHistoryRetentionDays = 180
-	// Per-host cap on stored command history entries (#465); the
+	// Per-host cap on stored command history entries; the
 	// least recently seen go first. 0 = no cap.
 	DefaultInventoryHistoryMaxEntriesPerHost = 100000
-	// Login events (#445) are kept forever, on every host, unless an
+	// Login events are kept forever, on every host, unless an
 	// admin sets a limit.
 	DefaultInventoryAuthEventsRetentionDays = 0
 	DefaultInventoryAuthEventsMaxPerHost    = 0
-	// Changes between collections (#453) are pruned as command history is.
+	// Changes between collections are pruned as command history is.
 	DefaultInventoryChangesRetentionDays = 180
 	DefaultInventoryChangesMaxPerHost    = 20000
-	// Versions of watched files (#466) are kept forever unless an admin
+	// Versions of watched files are kept forever unless an admin
 	// sets a limit.
 	DefaultInventoryFileVersionsRetention = 0
-	// Machines on the networks of the hosts (#490) are kept forever unless an
+	// Machines on the networks of the hosts are kept forever unless an
 	// admin sets a limit.
 	DefaultInventoryNeighboursRetentionDays = 0
-	// The newest backups over time (#585) are kept forever unless an admin sets
+	// The newest backups over time are kept forever unless an admin sets
 	// a limit.
 	DefaultInventoryBackupHistoryRetention = 0
-	// Connected hosts are re-collected this often (#461). 0 turns
+	// Connected hosts are re-collected this often. 0 turns
 	// scheduled collection off.
 	DefaultInventoryScheduleIntervalHours = 24
-	// The SSH audit and the login events, which alert rules read (#467),
+	// The SSH audit and the login events, which alert rules read,
 	// are collected more often.
 	DefaultInventoryAccessIntervalHours = 1
-	// A failed service is noticed within this time (#583).
+	// A failed service is noticed within this time.
 	DefaultInventoryServicesIntervalMinutes = 5
 	// Strict by default — every fresh agent enrollment lands in
 	// `pending` until an admin clicks Approve. Operators can flip
@@ -181,26 +176,24 @@ const (
 	// to be friendly (dev clusters, ephemeral CI fleets).
 	DefaultEnrollmentRequireApproval = true
 	// Refuse plugin installs signed by a publisher key that is not
-	// trusted (#475). The migration that added the setting seeded it
+	// trusted. The migration that added the setting seeded it
 	// true on a deployment that already had data, so only fresh
 	// deployments start strict.
 	DefaultPluginsAllowUnknownPublishers = false
-	// A server asks the website for plugins only when an admin said so
-	// (#552).
+	// A server asks the website for plugins only when an admin said so.
 	DefaultPluginsOfficialIndex = false
 	// Terminal sessions are recorded unless an admin turns it off
 	// (#519).
 	DefaultRecordingsEnabled = true
 	// Finished recordings are deleted (cast and row) after this many
-	// days (#519). 0 = keep forever, the default for new and upgraded
+	// days. 0 = keep forever, the default for new and upgraded
 	// deployments alike: recordings are audit evidence, so nothing is
 	// deleted until an admin opts in.
 	DefaultRecordingsRetentionDays = 0
 )
 
-// valueType tags determine how the registry and HTTP layer serialise
-// / validate a setting. Matches the descriptor Type field surfaced
-// to the Web UI.
+// How the server and the web UI read and check a setting: the Type of its
+// descriptor.
 const (
 	typeDurationSeconds = "duration_seconds"
 	typeBool            = "bool"

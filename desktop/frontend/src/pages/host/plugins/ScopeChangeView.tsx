@@ -39,7 +39,10 @@ function wideningLines(ch: ScopeChange): Line[] {
         out.push({ key: "publisher", text: t("plugins:scope.publisher", { from: ch.from_key_id || t("plugins:none"), to: ch.to_key_id }), widens: true });
     }
     for (const f of ch.added_families ?? []) {
-        out.push({ key: `added-${f}`, text: t("plugins:scope.added", { family: f }), widens: true });
+        const e = (ch.scopes ?? []).filter((s) => s.family === f).flatMap(entries);
+        const text = t("plugins:scope.added", { family: f });
+        // An unknown change lists every scope above.
+        out.push({ key: `added-${f}`, text: ch.known && e.length ? `${text}: ${e.join(", ")}` : text, widens: true });
     }
     for (const [f, e] of Object.entries(ch.widened ?? {})) {
         out.push({ key: `widened-${f}`, text: t("plugins:scope.widened", { family: f, entries: e.join(", ") }), widens: true });

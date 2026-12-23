@@ -23,15 +23,9 @@ func securityPluginID(goos string) string {
 	return "com.platypus.sys-security"
 }
 
-// SecurityScan is the plugin-backed replacement for
-// agent.HandleSecurityScan.
-//
-// Wall-clock metadata (started_at_unix, elapsed_ms) is filled in by
-// the bridge, not the plugin: wasm has no host_clock host fn, and
-// asking every check author to thread time through the wasm boundary
-// is the wrong layer. The bridge captures `time.Now()` around the
-// invocation and patches both fields when the plugin left them at
-// zero — preserves any future plugin that does report its own timing.
+// SecurityScan runs the checks of the security plugin. The bridge fills in
+// started_at_unix and elapsed_ms if the plugin left them at 0, as a plugin has
+// no clock from the host.
 func SecurityScan(reg *plugin.Registry) func(ctx context.Context, req *v2pb.SecurityScanRequest) *v2pb.SecurityScanResponse {
 	return func(ctx context.Context, req *v2pb.SecurityScanRequest) *v2pb.SecurityScanResponse {
 		body, err := protojson.Marshal(req)

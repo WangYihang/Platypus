@@ -1,28 +1,8 @@
 import { ENTRY_NAME_ATTR } from "./useRowDropTarget";
 
-// shouldSkipBrowserShortcut decides whether the FileBrowser's global
-// keyboard listener should bow out for a particular keystroke.
-//
-// Two skip reasons:
-//
-//  1. The user is typing inside a real text-input control —
-//     <input>, <textarea>, anything contenteditable, anything with
-//     role="textbox", or any descendant of a CodeMirror editor (the
-//     editor renders into a contenteditable wrapped under
-//     `.cm-editor` / `.cm-content`).
-//
-//  2. The file editor is open at all. None of the FileBrowser's
-//     shortcuts (Backspace = up a directory, F2 = rename,
-//     Delete = delete selection, Ctrl/Cmd+N = new folder,
-//     Enter = open) make sense while the operator is editing a
-//     file, and even a stray focus on the surrounding document
-//     should not surface Backspace as "navigate up" while the
-//     editor is mounted.
-//
-// The previous implementation only checked `<input>, <textarea>`,
-// which let CodeMirror's contenteditable through. Operators
-// reported the editor closing on Backspace, with the FileBrowser
-// then jumping up a level — exactly what this guard prevents.
+// Whether the shortcuts of the file browser must leave a key alone: in an input, a
+// textarea, a contenteditable, a role="textbox" or CodeMirror, and always while the editor
+// is open, wherever the focus is.
 export function shouldSkipBrowserShortcut(
     target: EventTarget | null,
     hasOpenEditor: boolean,

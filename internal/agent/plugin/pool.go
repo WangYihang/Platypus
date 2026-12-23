@@ -13,48 +13,31 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// Instance pool (#429).
+// Instance pool. A plugin is compiled once and served by several
+// instances, so that a long call or stream does not hold up short ones. An
+// instance is not safe for concurrent use: each call or stream has its own.
 //
-// Each plugin is compiled once (extism.CompiledPlugin) and served by a
-// small pool of wasm instances made from it, so a long call or stream
-// (a folder archive, a large download, a sys-files scan) holds one
-// instance while short calls (stat, list_dir) take another. extism
-// instances are not goroutine-safe, so an instance runs one call at a
-// time; the pool hands each call or stream its own.
+// Size: defaultMaxInstances, with streams up to MaxManifestInstances, or
+// resources.max_instances (1 for a plugin that keeps state in wasm memory).
+// wazero limits the memory of each instance, so the number is also capped to
+// keep instances × max_memory_mb within poolMemoryBudgetMB. Unused plugins are
+// unloaded (pool_idle.go).
 //
-// Size. A plugin gets up to defaultMaxInstances instances, one with
-// streams up to MaxManifestInstances, or its manifest's
-// resources.max_instances (1 = every call and stream on
-// one instance, the behaviour before pooling, for plugins that keep
-// global state in wasm memory). Both are then capped so
-// instances × resources.max_memory_mb stays within poolMemoryBudgetMB:
-// wazero's memory limit is per instance, so a plugin's linear memory
-// never exceeds max(max_memory_mb, poolMemoryBudgetMB). Instances are
-// created lazily, and a plugin nobody uses is unloaded (pool_idle.go).
+// A stream holds its instance as long as it lasts, a terminal for days. So
+// streams together leave one instance for calls, if there are two or more.
 //
-// A stream holds its instance for as long as it lasts, a terminal for
-// days. So streams together leave one instance for calls, if there are
-// two or more.
+// Each instance has its own pluginCtx (forInstance) with the state of the call
+// in flight: the active stream, open directories, the correlation id,
+// processes and connections. The log, the KV store, the browse snapshots and
+// the capabilities are shared and safe for concurrent use.
 //
-// Per-instance state. Every instance has its own pluginCtx (see
-// pluginCtx.forInstance) for the state a host function keeps for the
-// call in flight: the active stream, the directory walk handles of
-// host_fs_listdir_page (#413), the correlation id host_log stamps
-// (#418), and the process / TCP handle tables. The rest is shared by
-// the plugin's instances and safe for concurrent use: the log ring,
-// the KV store (file per key, atomic rename), the browse snapshot
-// store (#414), and the capability grant.
+// An instance whose call failed is closed, as a trap, a timeout or an error
+// can leave its memory in a state that the next call must not see.
 //
-// Failure. An instance whose call fails is closed, not returned to
-// the pool: a trap, a timeout (wazero closes the module when the call's
-// context ends) or a guest error can leave wasm memory in a state the
-// next call must not see. The next acquire makes a fresh instance.
-//
-// Close. Reload, upgrade and uninstall close the pool: new acquires
-// fail, idle instances close at once, and close waits up to
-// poolDrainTimeout (or its context) for busy instances to finish. Any
-// still running then have their child processes and connections
-// reaped and the runtime closed under them.
+// Reload, upgrade and uninstall close the pool: no new calls, idle instances
+// close at once, and busy ones have poolDrainTimeout (or the context). Then
+// their processes and connections are ended and the runtime is closed under
+// them.
 const (
 	defaultMaxInstances = 4 // of a plugin without streams
 	poolMemoryBudgetMB  = 512

@@ -21,7 +21,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// A bulk command is a stored bulk task of kind "exec" (#533): the call
+// A bulk command is a stored bulk task of kind "exec": the call
 // stores it, the runner (BulkTasks) sends it to each host at most once,
 // and the caller waits for the task to end.
 
@@ -29,7 +29,7 @@ import (
 const bulkKindExec = "exec"
 
 // MaxBulkExecOutputBytes caps each host's stdout and stderr in a bulk
-// exec reply, and what is stored of them (#502).
+// exec reply, and what is stored of them.
 const MaxBulkExecOutputBytes = 16 * 1024
 
 // BulkExecRequest runs one command on every agent.

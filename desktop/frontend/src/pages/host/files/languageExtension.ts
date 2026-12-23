@@ -5,20 +5,8 @@ import { inferLanguage } from "./paths";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
 
 /**
- * Lazily loads the CodeMirror grammar for a file, keyed on the
- * language rather than the path.
- *
- * The editor did this in an effect: null the extension, run a switch
- * of dynamic imports, and set the result unless a cancelled flag had
- * been flipped. Two things were wrong with that. It is a pure
- * "language in, extension out" lookup, so it does not need a
- * cancellation dance — and it was keyed on the path, so opening a
- * second .py file re-ran the whole thing for a grammar already in
- * memory.
- *
- * The variants CodeMirror wants for one grammar (jsx / typescript)
- * are part of the key, so .ts and .tsx get their own entries instead
- * of sharing one and picking up whichever loaded first.
+ * Loads the CodeMirror grammar of a language. The variants (jsx, typescript) are in the
+ * key, so .ts and .tsx do not share one.
  */
 async function loadExtension(lang: string, jsx: boolean, typescript: boolean): Promise<Extension | null> {
     switch (lang) {

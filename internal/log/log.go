@@ -1,9 +1,7 @@
-// Package log provides JSON-formatted structured logging built on
-// log/slog. The server logs JSON to stdout, and also to a rotating
-// file when one is configured (Init); the agent installs its own
-// handler (SetHandler) so it can forward lines to the server. It keeps
-// the legacy format-string API (Info/Warn/Error/etc.) so existing call
-// sites keep working while emitting JSON on the wire.
+// Package log writes JSON lines with log/slog. The server writes to stdout and
+// to a rotating file if configured (Init); the agent sets a handler of its own
+// (SetHandler), which also sends them to the server. Info, Warn and the like
+// take a format string.
 package log
 
 import (
@@ -179,12 +177,9 @@ func Close() error {
 	return nil
 }
 
-// SetBaseFields permanently extends L with a fixed set of attributes
-// emitted on every subsequent log line. Call exactly once at process
-// startup with whatever always-on context the binary has —
-// service, hostname, agent_id, version. Not safe to call concurrently
-// with active log calls; the contract is "wire it in main() before
-// goroutines spawn".
+// SetBaseFields adds attributes, such as service and version, to every line
+// from now on. Call it once in main before goroutines log: it is not safe
+// beside them.
 func SetBaseFields(attrs ...any) {
 	mu.Lock()
 	defer mu.Unlock()

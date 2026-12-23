@@ -13,17 +13,15 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Reconnect delays (#438). When a server replica drains or dies, all
-// its agents lose their link at about the same time. Retrying at once,
-// or on a fixed schedule, would land them on the other replicas in one
-// burst. The agent instead waits a random delay:
+// Reconnect delays. When a replica of the server ends, all its agents
+// lose their link at once. A random delay keeps them from landing on the
+// others in one burst:
 //
-//   - after a failure, "full jitter": uniform in [0, min(Cap, Base*2^n))
-//     for the n-th failure in a row;
-//   - after a drain notice (STREAM_TYPE_LINK_DRAIN), uniform in
-//     [0, the bound the server sent), then the failure schedule again.
+//   - after the n-th failure in a row, uniform in [0, min(Cap, Base*2^n));
+//   - after a drain notice (STREAM_TYPE_LINK_DRAIN), uniform in [0, the
+//     bound the server sent), then as after a failure.
 //
-// A link that stayed up for StableAfter resets the failure count.
+// A link that stayed up for StableAfter resets the count.
 
 // Reconnect backoff defaults.
 const (

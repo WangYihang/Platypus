@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { toast } from "sonner";
 import { beforeEach, expect, it, vi } from "vitest";
 

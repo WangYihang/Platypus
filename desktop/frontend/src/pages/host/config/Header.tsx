@@ -17,14 +17,8 @@ interface Props {
     onReauditAll: () => void;
 }
 
-// Header is the persistent top strip of the Config tab. Three jobs:
-//   1. Identify the surface (icon + "Configuration audit" label) so a
-//      first-time visitor knows they're not in the security tab.
-//   2. Show the most recent audit's wall-clock + risk histogram so
-//      the operator gets the headline number at a glance.
-//   3. Provide the single "Re-audit" affordance that triggers a fresh
-//      full audit. Disabled while any audit (full or partial) is
-//      running — partial-row reruns are wired via the auditor list.
+// The top of the tab: when the last audit was, its risks, and the button for a full one,
+// which waits while any audit runs.
 export function Header({ audit, isAnyRunning, onReauditAll }: Props) {
     const t = useT();
     const counts = audit?.risk_counts ?? { high: 0, medium: 0, low: 0, info: 0 };

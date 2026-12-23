@@ -15,18 +15,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// noopWasm is the minimal valid WebAssembly module exporting one
-// function `noop` that takes no params, returns nothing, and just
-// executes `end`. Hand-assembled to avoid pulling Rust into the
-// integration test toolchain.
-//
-// Layout (per WebAssembly Core 1 spec):
-//
-//	magic + version (8 bytes)
-//	type section:    one ()->() func type
-//	function section: one function of type 0
-//	export section:  "noop" -> function 0
-//	code section:    one body, no locals, just `end`
+// noopWasm is the smallest module that exports a function: `noop`, without
+// parameters or result. By hand, so that these tests need no Rust: magic and
+// version, one type ()->(), one function of it, its export and its body.
 var noopWasm = []byte{
 	0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, // \0asm v1
 	0x01, 0x04, 0x01, 0x60, 0x00, 0x00, // type: func ()->()
@@ -59,12 +50,7 @@ signature:
   sig_file: noop.wasm.minisig
 `
 
-// TestEndToEnd_InstallAndInvoke exercises the runtime's full happy path
-// without any wire transport: produce a fresh keypair + signed wasm,
-// run handleInstall through an in-memory pipe, then call Invoke and
-// assert success. Smoke test that proves manifest parsing, signature
-// verification, atomic extract, hot-load, and dispatch all fit
-// together end-to-end.
+// Install a signed plugin over a pipe, then call it.
 func TestEndToEnd_InstallAndInvoke(t *testing.T) {
 	root := t.TempDir()
 	paths := NewPaths(root)
@@ -212,12 +198,8 @@ func TestEndToEnd_BadSignatureRejected(t *testing.T) {
 
 // ---- in-memory stream + frame helpers ---------------------------------
 
-// pipeStream is a bidirectional in-memory stream pair built on
-// net.Pipe. The agent reads chunks + writes progress frames on
-// `server`; the test writes chunks + reads progress frames on
-// `client`. Both ends are synchronous, so all writes need a concurrent
-// reader to avoid deadlock — the helpers below run their reads/writes
-// in goroutines.
+// pipeStream is a net.Pipe: the agent has `server`, the test `client`. A write
+// blocks until the other side reads, so the helpers use goroutines.
 type pipeStream struct {
 	server net.Conn
 	client net.Conn

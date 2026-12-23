@@ -64,9 +64,8 @@ steps for each deployment.
   [configuration](configuration.md).
 - **Several servers:** `PLATYPUS_REPLICA_SECRET` needs at least 32 bytes; with a
   shorter one the server does not start.
-- **The mesh** stays on in a deployment that you upgrade and is off in a new
-  one. No host needs it, so you can turn it off. See
-  [the mesh](agent-link.md#the-mesh).
+- **The mesh** is gone, with its settings. No host used it, so there is nothing
+  to do.
 - **Your own TLS certificate:** rc.1 replaced a `cert.pem` in the data
   directory that did not also name `localhost`. Check that the server uses
   yours.

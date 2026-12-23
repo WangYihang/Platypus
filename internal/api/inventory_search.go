@@ -11,7 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Fleet-wide inventory search and export (#464): thin adapters over
+// Fleet-wide inventory search and export: thin adapters over
 // the search_* and export_* operations.
 
 func registerInventorySearchRoutes(g *gin.RouterGroup, h *HostsHandler) {

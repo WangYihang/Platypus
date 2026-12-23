@@ -9,7 +9,7 @@ import (
 )
 
 // networkMachineTools are the tools for the machines on the networks of the
-// hosts (#490).
+// hosts.
 func networkMachineTools(ops *operations.Service) []Tool {
 	return []Tool{
 		toolFor(ops.GetHostNeighbours,

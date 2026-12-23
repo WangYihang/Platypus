@@ -2,7 +2,6 @@
     "firstLoad": 280,
     "page": 97,
     "pages": {
-        "src/components/topology/LinkRateChart.tsx": 109,
         "src/pages/fleet/HostTopology.tsx": 115,
         "src/pages/fleet/TopologyPanel.tsx": 117,
         "src/pages/host/PluginReport.tsx": 221,

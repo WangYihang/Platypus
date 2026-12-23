@@ -12,13 +12,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// The session, terminal and recording routes carry authentication
-// only; their operations decide (#441 batch 6). These tests pin that
-// the decisions and denial bodies for the builtin roles are the ones
-// the removed middleware (RequireProjectRole, RequireAgentInProject)
-// and the handlers' own checks gave:
-// TestSessionTerminalRecordingRoutes_DenialsMatchMiddleware passes
-// against the code from before the migration too.
+// These routes only authenticate; their operations decide. The decisions and
+// the refusals of the builtin roles must stay those of the role checks that
+// the routes had before.
 
 // setupSessionAuthzEnv is setupHostAuthzEnv's project, members and
 // second project with the batch-6 routes mounted, a finished and a

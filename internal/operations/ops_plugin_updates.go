@@ -15,7 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// Available plugin updates (#475), read from the installed-plugin
+// Available plugin updates, read from the installed-plugin
 // snapshot and the marketplace index: per plugin and publisher key,
 // the versions a project's hosts run, the newest version the index
 // lists signed by the same key, and how many hosts run an older one.

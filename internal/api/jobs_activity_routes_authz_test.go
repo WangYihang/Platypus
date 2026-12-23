@@ -17,12 +17,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// The resumable-job, activity and host-log routes carry authentication
-// only; their operations decide (#441 batch 4). These tests pin that
-// the decisions and denial bodies for the builtin roles are the ones
-// the removed middleware (RequireProjectRole, RequireGlobalRole) and
-// the handlers' own checks gave: TestJobActivityLogRoutes_DenialsMatchMiddleware
-// passes against the code from before the migration too.
+// These routes only authenticate; their operations decide. The decisions and
+// the refusals of the builtin roles must stay those of the role checks that
+// the routes had before.
 
 // setupJobActivityAuthzEnv is setupHostAuthzEnv's project, members and
 // second project with the batch-4 routes mounted, plus a job and a

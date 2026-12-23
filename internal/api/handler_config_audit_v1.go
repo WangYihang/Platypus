@@ -12,19 +12,11 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// --- Config audit (sensitive-info leak detection) ---
+// Config audit: configuration files with secrets in them
 //
-// The handlers here are the sensitive-info-leak sibling of the
-// security scan endpoints in handler_hosts_v1.go. They share the
-// HostsHandler struct (so they get the same DB + AgentLinkService)
-// but live in their own file because the request/response shapes,
-// the storage tables, and the RPC payloads are independent.
-//
-// The wire types deliberately mirror the security ones (same field
-// naming style, same status taxonomy) so the frontend can reuse most
-// of its rendering, but the keys differ (`risk` vs `severity`,
-// `leaks` vs `findings`, `auditors` vs `checks`) so a typo doesn't
-// silently merge the two domains in either direction.
+// Like the security scan in handler_hosts_v1.go, whose handler it shares, but
+// with other names (`risk`, `leaks`, `auditors` instead of `severity`,
+// `findings`, `checks`), so that the two are not mixed up.
 
 type auditResponse struct {
 	ID            string             `json:"id"`

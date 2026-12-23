@@ -33,7 +33,11 @@ type Project struct {
 }
 
 func (db *DB) Projects() *ProjectRepo {
-	return &ProjectRepo{db: db.DB}
+	r := &ProjectRepo{db: db.DB}
+	if dialectOf(db) == dialectPostgres {
+		r.forUpdate = " FOR UPDATE"
+	}
+	return r
 }
 
 // execer runs a statement: *sql.DB, or *sql.Tx inside a transaction.
@@ -44,6 +48,8 @@ type execer interface {
 
 type ProjectRepo struct {
 	db *sql.DB
+	// forUpdate locks the rows a SELECT finds. SQLite has one writer anyway.
+	forUpdate string
 }
 
 func (r *ProjectRepo) Create(ctx context.Context, p *Project) error {
@@ -136,12 +142,87 @@ func (r *ProjectRepo) ListForUser(ctx context.Context, userID string, globalRole
 	return out, rows.Err()
 }
 
-func (r *ProjectRepo) Delete(ctx context.Context, id string) error {
-	res, err := r.db.ExecContext(ctx, `DELETE FROM projects WHERE id = ?`, id)
+// DeletedProject is what a deleted project leaves outside the database.
+type DeletedProject struct {
+	Name, Slug string
+	// AgentIDs are the agents of its hosts, whose links are to be closed.
+	AgentIDs []string
+	// Recordings have only the ID and the FilePath of their casts.
+	Recordings []*TerminalRecording
+}
+
+// deleteProjectRows remove what the foreign keys to a project do not: they
+// have no ON DELETE CASCADE or are missing. The activity log is kept.
+var deleteProjectRows = []string{
+	`DELETE FROM sessions WHERE project_id = ?`,
+	`DELETE FROM install_download_tokens WHERE project_id = ?`, // refer to enrollment_tokens
+	`DELETE FROM plugin_install_blocks WHERE agent_id IN (SELECT agent_id FROM hosts WHERE project_id = ?)`,
+	`DELETE FROM agent_upgrade_batches WHERE project_id = ?`,
+	`DELETE FROM machine_stats WHERE project_id = ?`,
+	`DELETE FROM mesh_link_stats WHERE project_id = ?`,
+	`DELETE FROM projects WHERE id = ?`,
+	`DELETE FROM host_list_revs WHERE project_id = ?`, // the deletion of its hosts writes one
+}
+
+// Delete deletes the project and everything in it but its activity log, or
+// returns ErrNotFound.
+func (r *ProjectRepo) Delete(ctx context.Context, id string) (*DeletedProject, error) {
+	p := &DeletedProject{}
+	err := inTx(ctx, r.db, func(tx *sql.Tx) error {
+		// The locks make an agent that connects now wait, and then fail.
+		err := tx.QueryRowContext(ctx, `SELECT name, slug FROM projects WHERE id = ?`+r.forUpdate, id).Scan(&p.Name, &p.Slug)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if err := r.readDeleted(ctx, tx, id, p); err != nil {
+			return err
+		}
+		for _, q := range deleteProjectRows {
+			if _, err := tx.ExecContext(ctx, q, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+func (r *ProjectRepo) readDeleted(ctx context.Context, tx *sql.Tx, id string, p *DeletedProject) error {
+	if err := eachRow(ctx, tx, func(rows *sql.Rows) error {
+		var agent sql.NullString
+		err := rows.Scan(&agent)
+		if agent.String != "" {
+			p.AgentIDs = append(p.AgentIDs, agent.String)
+		}
+		return err
+	}, `SELECT agent_id FROM hosts WHERE project_id = ? ORDER BY id`+r.forUpdate, id); err != nil {
+		return err
+	}
+	return eachRow(ctx, tx, func(rows *sql.Rows) error {
+		rec := &TerminalRecording{ProjectID: id}
+		p.Recordings = append(p.Recordings, rec)
+		return rows.Scan(&rec.ID, &rec.FilePath)
+	}, `SELECT id, file_path FROM terminal_recordings WHERE project_id = ?`, id)
+}
+
+func eachRow(ctx context.Context, tx *sql.Tx, scan func(*sql.Rows) error, query string, args ...any) error {
+	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return err
 	}
-	return expectOneRow(res)
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		if err := scan(rows); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
 }
 
 // AddMember upserts a project_members row. Re-calling it with a new role

@@ -13,14 +13,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Bus carries small events between replicas: token, user and role
-// revocations, /notify events, cache invalidations. Delivery is best
-// effort and at most once; a subscriber that may have missed events
-// (the listener reconnected) is told through OnResync and must drop
-// whatever it caches.
-//
-// An event published on a replica is not delivered back to it: the
-// publisher has already applied it locally.
+// Bus carries small events between replicas, such as revocations and /notify
+// events, at most once and not surely. A subscriber that may have missed some
+// is told through OnResync and must drop what it caches. The publisher does
+// not get its own events.
 type Bus interface {
 	Publish(topic string, data any)
 	Subscribe(topic string, fn func(data json.RawMessage))

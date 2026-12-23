@@ -97,6 +97,15 @@ vars:
   # clean` removes it) rather than ~340 MB per crate.
   COMPLEXITY_TARGET_DIR: '{{.COMPLEXITY_TARGET_DIR | default "build/complexity-target"}}'
 
+  # The plugin crates compile the crates they share once, in here (cargo
+  # 1.91; older ones ignore it). The wasm stays in target/ of each crate.
+  PLUGIN_BUILD_DIR: '{{.ROOT_DIR}}/{{.BUILD_DIR}}/plugin-build'
+
+  # The race detector is off inside SQLite's translated C code, where most
+  # of its time went. Not for packages that use sync.Map or other generics of
+  # the standard library: the linker may take their copy for the whole program.
+  RACE: -race -gcflags=modernc.org/sqlite/lib=-race=false -gcflags=modernc.org/libc=-race=false
+
   # Arguments after `--`, comma- or space-separated.
   ARGS: '{{.CLI_ARGS | replace "," " "}}'
 
@@ -180,6 +189,11 @@ tasks:
       - for: { var: ALL }
         task: '_test:{{.ITEM}}'
         if: '{{has .ITEM (splitList " " .SCOPES)}}'
+
+  test:quick:
+    desc: 'The tests for the change at hand, in one to three minutes; says what it did not run  [-- <commit>]'
+    cmds:
+      - scripts/test-quick.sh {{.CLI_ARGS}}
 
   lint:
     desc: 'Plugin warnings, vet + golangci-lint, tsc + oxlint, complexity  [-- rust go desktop ts docs python complexity]'
@@ -993,7 +1007,7 @@ tasks:
     dir: '{{.CRATE}}'
     sources: [src/**/*, Cargo.toml, Cargo.lock, '{{.ROOT_DIR}}/examples/plugins/shared/*/src/**/*', '{{.ROOT_DIR}}/examples/plugins/shared/*/Cargo.toml']
     generates: [target/wasm32-unknown-unknown/release/*.wasm]
-    env: { RUSTFLAGS: -D warnings }
+    env: { RUSTFLAGS: -D warnings, CARGO_BUILD_BUILD_DIR: '{{.PLUGIN_BUILD_DIR}}' }
     cmds:
       - cargo build -q --release --target wasm32-unknown-unknown
 
@@ -1057,6 +1071,9 @@ tasks:
     internal: true
     env:
       CARGO_TARGET_DIR: '{{.ROOT_DIR}}/{{.BUILD_DIR}}/plugin-test-target'
+      # A few tests go through megabytes. Overflow checks and debug
+      # assertions stay on.
+      CARGO_PROFILE_TEST_OPT_LEVEL: '1'
     vars:
       CRATES:
         sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml examples/plugins/shared/*/Cargo.toml
@@ -1089,14 +1106,32 @@ tasks:
       # rolling-upgrade done-when tests (#438).
       - cmd: 'echo "WARNING: PLATYPUS_SKIP_S3=1 - the S3 tests (object store, multi-replica, rolling upgrade) are NOT running" >&2'
         if: '[ "${PLATYPUS_SKIP_S3:-}" = 1 ] && [ -z "${PLATYPUS_TEST_S3_URL:-}" ]'
-      - '{{.GO}} test -race -count=1 -timeout=1800s ./...'
+      - task: _go:suite
+
+  # The largest tests of internal/agent/plugin run beside everything else.
+  # In turn with the others, one core worked for minutes after the rest was
+  # done. What one part skips, the other runs.
+  _go:suite:
+    internal: true
+    vars:
+      LARGE: ^(TestArchive_FolderOfManyPages|TestNewestFiles_LargeDirectory|TestInventoryChanges_RealCollectors|TestFiles(Read|Write)_LargerThanPluginMemory)$
+    deps:
+      - task: _go:tests
+        vars: { SELECT: "-p 3 -skip '{{.LARGE}}'" }
+      - task: _go:tests
+        vars: { SELECT: "-p 1 -run '{{.LARGE}}'", PACKAGES: ./internal/agent/plugin }
+
+  _go:tests:
+    internal: true
+    cmds:
+      - '{{.GO}} test {{.RACE}} -count=1 -timeout=1800s {{.SELECT}} {{.PACKAGES | default "./..."}}'
 
   # `go test ./...` already runs the S3 variants (and fails without an
   # S3 service unless PLATYPUS_SKIP_S3=1); this scope runs only them.
   _test:s3:
     internal: true
     cmds:
-      - '{{.GO}} test -race -count=1 -timeout=900s -run "S3|Presigned|ObjectsMigrate|MultiReplica|RollingUpgrade" ./internal/objstore/... ./internal/recording/ ./internal/releases/ ./internal/api/ ./cmd/platypus-server/'
+      - '{{.GO}} test {{.RACE}} -count=1 -timeout=900s -run "S3|Presigned|ObjectsMigrate|MultiReplica|RollingUpgrade" ./internal/objstore/... ./internal/recording/ ./internal/releases/ ./internal/api/ ./cmd/platypus-server/'
 
   # `go test ./...` already runs the storage suite on PostgreSQL alongside
   # SQLite (internal/storage/pgtest); this scope runs only the PostgreSQL
@@ -1106,8 +1141,8 @@ tasks:
     env:
       PLATYPUS_TEST_DB: postgres
     cmds:
-      - '{{.GO}} test -race -count=1 -timeout=900s ./internal/storage/...'
-      - '{{.GO}} test -race -count=1 -timeout=900s -run MigrateToPostgres ./cmd/platypus-server/'
+      - '{{.GO}} test {{.RACE}} -count=1 -timeout=900s ./internal/storage/...'
+      - '{{.GO}} test {{.RACE}} -count=1 -timeout=900s -run MigrateToPostgres ./cmd/platypus-server/'
 
   _test:desktop:
     internal: true
@@ -1135,6 +1170,7 @@ tasks:
   # replays its warnings, so this really checks every crate every time.
   _lint:rust:
     internal: true
+    env: { CARGO_BUILD_BUILD_DIR: '{{.PLUGIN_BUILD_DIR}}' }
     vars:
       CRATES:
         sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml

@@ -8,7 +8,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Host notes and tags (#487): thin adapters over the host-annotation
+// Host notes and tags: thin adapters over the host-annotation
 // operations. Reading needs hosts:read, editing hosts:annotate; the
 // operations enforce both. Notes and tags are returned verbatim and
 // are never HTML — clients render them safely.

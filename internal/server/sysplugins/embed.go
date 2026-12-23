@@ -1,19 +1,9 @@
-// Package sysplugins owns the system-plugin bundles the server binary
-// ships with and the resolver that picks between an operator-staged
-// override (<data-dir>/system-plugins/) and the embedded prebuilt
-// tree.
-//
-// The bundles themselves are produced by `go run
-// ./scripts/stage_system_plugins` from the rust artefacts under
-// examples/plugins/system/; that helper writes
+// Package sysplugins has the system plugins that the server ships, embedded
+// from what scripts/stage_system_plugins writes:
 //
 //	embedded/system-plugins/
 //	  publisher.pub
 //	  <plugin-id>/<version>/{plugin.yaml,*.wasm,*.minisig}
-//
-// which we go:embed below. The reconciler in internal/api consumes
-// whatever fs.FS Resolve returns; it doesn't know (and doesn't need
-// to know) whether the bytes came from disk or from the binary.
 package sysplugins
 
 import (
@@ -52,25 +42,14 @@ func PrebuiltFS() fs.FS {
 // the operator did not opt in with --system-plugins-custom-key.
 var ErrCustomPublisherKey = errors.New("sysplugins: system-plugins override is signed with a key other than the built-in system publisher key")
 
-// Resolve picks the active system-plugins source. Operators who want
-// to override the binary's bundles (e.g. air-gapped environments
-// vendoring a custom signing key) drop their tree under
-// <data-dir>/system-plugins/ and that wins.
+// Resolve returns the system plugins of <data-dir>/system-plugins/ when it has
+// a publisher.pub, else the embedded ones. An empty directory does not count,
+// as a playbook may have made it. An empty dataDir means the embedded ones.
 //
-// Detection: we look for publisher.pub at the disk root. An empty
-// (mkdir-only) system-plugins/ directory does NOT count — a fresh
-// install where a playbook ran `mkdir -p data-dir/system-plugins`
-// should still get the embedded plugins, not an empty catalog with
-// silent reconcile failures.
-//
-// publisher.pub is the trust anchor the server hands every agent with
-// each system plugin, so an override must not swap it silently: one
-// signed with the embedded key is used as is; one with any other key
-// (or an unreadable one) is refused with ErrCustomPublisherKey unless
-// allowCustomKey (--system-plugins-custom-key) is set, and then used
-// with a warning. The caller refuses to start on the error.
-//
-// dataDir == "" disables the disk override entirely; tests use this.
+// publisher.pub is the key that every agent is told to trust, so it must not
+// change silently: another key than the embedded one is refused with
+// ErrCustomPublisherKey, on which the server does not start, unless
+// allowCustomKey (--system-plugins-custom-key) is set.
 func Resolve(dataDir string, allowCustomKey bool) (fs.FS, error) {
 	if dataDir == "" {
 		return PrebuiltFS(), nil

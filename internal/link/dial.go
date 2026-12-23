@@ -12,21 +12,14 @@ import (
 	"github.com/coder/websocket"
 )
 
-// Subprotocol is the WebSocket Sec-WebSocket-Protocol header value
-// both sides negotiate. Bumping this string means "incompatible
-// wire format" — readers on the current code path refuse to speak
-// to peers that didn't offer it, so old/new agents don't silently
-// talk past each other. v3 runs a Noise handshake inside the
-// WebSocket before yamux.
+// Subprotocol is the version of the link, negotiated in
+// Sec-WebSocket-Protocol: peers of another version refuse each other. Change
+// it with an incompatible change. v3 has the Noise handshake before yamux.
 const Subprotocol = "ptps-link-v3"
 
-// DialOptions configures a single Dial attempt.
-//
-// TLSConfig only governs the outer HTTPS hop, which may end at any
-// proxy; it is not what authenticates the server. That is ServerKey:
-// the server's Noise static key pinned at install. HTTPClient is an
-// optional override for tests; production callers leave it nil and
-// get a fresh client with TLSConfig applied to the transport.
+// DialOptions is one attempt to connect. ServerKey, pinned at the install,
+// authenticates the server; TLSConfig is only for the HTTPS around it, which
+// may end at a proxy. HTTPClient is for tests.
 type DialOptions struct {
 	URL        string
 	TLSConfig  *tls.Config
@@ -64,20 +57,11 @@ var ErrPendingApproval = errors.New("link: agent awaiting admin approval")
 // agent should exit rather than retry forever.
 var ErrApprovalRejected = errors.New("link: agent enrollment rejected by administrator")
 
-// Dial performs the agent-side link bring-up: WebSocket Upgrade to
-// opts.URL (with the link subprotocol), the Noise XK handshake against
-// the pinned server key, then a yamux client Session over the
-// encrypted channel. On any step's failure the connection is closed
-// before returning.
-//
-// The server's verdict arrives inside the encrypted channel:
-// ErrPendingApproval, ErrApprovalRejected and ErrLinkDenied classify
-// the refusals so the agent retry loop can decide between "wait
-// quietly" and "exit loudly".
-//
-// Each Dial reports its result and the resulting link state to the
-// observer installed with SetClientObserver; closing the returned
-// Session reports StateDisconnected.
+// Dial connects the agent to the server: WebSocket, the Noise XK handshake
+// against the pinned server key, then a yamux session over it.
+// ErrPendingApproval, ErrApprovalRejected and ErrLinkDenied tell a caller
+// whether to wait or to give up. The observer of SetClientObserver hears of
+// the result and of the end of the session.
 func Dial(ctx context.Context, opts DialOptions) (*Session, error) {
 	notifyState(StateConnecting)
 	sess, err := dial(ctx, opts)

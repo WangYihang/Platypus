@@ -8,14 +8,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/log"
 )
 
-// hostLog is implicitly granted to every plugin (CapLog is added in
-// loader/install). The wasm side passes (level i32, msg_offset i64)
-// and gets back an i32 status; level mapping lives in decodeLogLevel.
-//
-// Two sinks: the per-plugin in-memory ring (logSink, served back by
-// PluginGetLogsResponse) and the host's structured log
-// (log.L), so operators can correlate plugin output with the rest of
-// the agent's activity stream by plugin_id + correlation_id.
+// hostLog, which every plugin may call, takes a level and an offset and
+// returns an i32. A line goes to the plugin's ring, for PluginGetLogsResponse,
+// and to the agent's log with plugin_id and correlation_id.
 func (pctx *pluginCtx) hostLog(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	level := decodeLogLevel(uint32(stack[0]))
 	msg, err := readStringArg(p, stack[1])

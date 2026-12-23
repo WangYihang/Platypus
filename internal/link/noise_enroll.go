@@ -7,18 +7,13 @@ import (
 	"github.com/flynn/noise"
 )
 
-// Enrollment runs over a single HTTPS POST that may cross a
-// TLS-terminating proxy. The body is a preamble plus the first message
-// of Noise NK, carrying the enroll request (and its install token)
-// encrypted to the server's static key; the response body is the
-// second NK message, whose payload only the holder of that static key
-// could have produced. A proxy can neither read the install token nor
-// forge the certificate the agent receives.
+// Enrollment is one HTTPS POST: the request and the response are the two
+// messages of Noise NK. A proxy can neither read the install token nor forge
+// the certificate.
 //
-// The request message alone is not replay-protected (NK's first
-// message has no responder randomness): a captured request could be
-// re-sent, but the server redeems the install token again (the token's
-// use count bounds that) and the replayer cannot read the response.
+// A captured request can be sent again, as NK does not protect its first
+// message from that. The number of uses of the token bounds it, and the sender
+// cannot read the response.
 
 // maxEnrollPayload is the largest payload one NK message can carry:
 // the Noise limit minus the ephemeral key and the AEAD tag.

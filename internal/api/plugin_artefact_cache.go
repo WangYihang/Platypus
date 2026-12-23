@@ -12,13 +12,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// pluginArtefactPrefix is where verified marketplace artefacts are
-// cached in the object store:
+// pluginArtefactPrefix is where verified plugins from the marketplace are
+// cached:
 //
 //	plugin-artifacts/<plugin id>/<version>/<wasm sha256>/{manifest,plugin.wasm,signature}
 //
-// The wasm hash is part of the key, so an entry is write-once: every
-// replica caching the same release writes the same bytes.
+// With the hash in the key, every replica writes the same bytes.
 const pluginArtefactPrefix = "plugin-artifacts/"
 
 // WithArtefactCache caches marketplace artefacts in store once they

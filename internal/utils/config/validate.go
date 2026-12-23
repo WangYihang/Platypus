@@ -19,12 +19,9 @@ import (
 // "bad configuration" from I/O errors.
 var ErrInvalid = errors.New("invalid configuration")
 
-// Check validates the resolved options and returns every problem at
-// once (joined), each naming the setting and how to fix it.
-//
-// It is deliberately not named Validate: kong calls Validate() on the
-// target during Parse, before *_FILE secrets and derived defaults are
-// resolved.
+// Check validates the resolved options and returns all problems at once, each
+// with the setting and how to fix it. It is not called Validate, as kong would
+// call that before secrets and defaults are resolved.
 func (o *Options) Check() error {
 	checks := []func() error{
 		o.validateExternalAddr,
@@ -32,7 +29,7 @@ func (o *Options) Check() error {
 		o.validateMetricsListen,
 		o.validateDataDir,
 		o.validateDatabaseURL,
-		o.validateMeshProject,
+		o.validateServerCertProject,
 		o.validateKEK,
 		o.validateLogLevel,
 		o.validateMaxRequestSize,
@@ -139,9 +136,9 @@ func (o *Options) validateDatabaseURL() error {
 	}
 }
 
-func (o *Options) validateMeshProject() error {
-	if strings.TrimSpace(o.MeshProjectID) == "" {
-		return errors.New("--mesh-project (PLATYPUS_MESH_PROJECT) must not be empty")
+func (o *Options) validateServerCertProject() error {
+	if strings.TrimSpace(o.ServerCertProject) == "" {
+		return errors.New("--server-cert-project (PLATYPUS_SERVER_CERT_PROJECT) must not be empty")
 	}
 	return nil
 }

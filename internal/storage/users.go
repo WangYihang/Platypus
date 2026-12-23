@@ -49,12 +49,10 @@ func (r *UserRepo) Create(ctx context.Context, u *user.User, memberships ...Memb
 // exists.
 var ErrUsersExist = errors.New("storage: a user already exists")
 
-// CreateFirst creates u only if no human user exists yet, as one
-// atomic step, so two concurrent bootstraps cannot both create a first
-// admin: the insert and its NOT EXISTS check run in one write
-// transaction, which takes the database's write lock on both backends
-// (SQLite BEGIN IMMEDIATE, the PostgreSQL write advisory lock). Returns
-// ErrUsersExist when a user was already there.
+// CreateFirst creates u if no human user exists, else it returns
+// ErrUsersExist. Check and insert are one write transaction, which takes the
+// write lock on both backends, so two at once cannot both create a first
+// admin.
 func (r *UserRepo) CreateFirst(ctx context.Context, u *user.User) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -167,19 +165,10 @@ func (r *UserRepo) Delete(ctx context.Context, id string) error {
 	return expectOneRow(res)
 }
 
-// DeleteKeepProjectAdmins deletes the user unless that would leave some
-// project without an admin — a project where the user holds adminPerm
-// (through their role) and no other member does. It returns
-// ErrLastProjectAdmin in that case and changes nothing.
-//
-// project_members.user_id is ON DELETE CASCADE, so deleting a user also
-// removes their memberships; without this check a user delete could
-// silently strip a project's last admin, which the project member
-// guards (SetMemberRoleKeepAdmin / RemoveMemberKeepAdmin) otherwise
-// refuse. The check and the delete share one write transaction — which
-// holds the write lock on SQLite and PostgreSQL — so a concurrent change
-// cannot slip an admin away between them. ErrNotFound when no such user
-// exists.
+// DeleteKeepProjectAdmins deletes the user, or returns ErrLastProjectAdmin
+// when some project would have nobody left with adminPerm: the memberships go
+// with the user. Check and delete are one write transaction, so that no other
+// change comes between. ErrNotFound when there is no such user.
 func (r *UserRepo) DeleteKeepProjectAdmins(ctx context.Context, id, adminPerm string) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {

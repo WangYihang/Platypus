@@ -1,35 +1,26 @@
-// Package plugin implements the agent-side plugin runtime: discovery,
-// signature verification, sandboxed execution via Extism (atop wazero),
-// capability-checked host functions, and the STREAM_TYPE_PLUGIN_MGMT
-// install/uninstall/list/enable/get_logs handler.
+// Package plugin runs plugins in the agent: it installs and verifies them,
+// runs them in Extism (on wazero) and gives them host functions within their
+// capabilities.
 //
-// On-disk layout under <identityDir>/plugins/:
+// Files under <identityDir>/plugins/:
 //
-//	plugins/
-//	  catalog.json                        installed-plugin state (enabled, granted caps, …)
-//	  publishers/<key_id>.pub             trusted minisign pubkeys
-//	  installed/<plugin_id>/<version>/
-//	      plugin.yaml                     manifest
-//	      <entry>.wasm                    binary
-//	      <entry>.wasm.minisig            detached signature
-//	      state/                          host_kv_* backing store, mode 0700
-//	  quarantine/<plugin_id>/             binaries that failed verification
-//	  uploads/<upload_id>.json            file uploads in parts, unfinished or lately finished
-//
-// All paths are anchored under the agent's identity dir so test isolation
-// (PLATYPUS_IDENTITY_DIR) keeps working unchanged.
+//	catalog.json                        installed plugins: enabled, capabilities, …
+//	publishers/<key_id>.pub             trusted minisign keys
+//	installed/<plugin_id>/<version>/
+//	    plugin.yaml                     manifest
+//	    <entry>.wasm
+//	    <entry>.wasm.minisig
+//	    state/                          store of host_kv_*, mode 0700
+//	quarantine/<plugin_id>/             binaries that failed verification
+//	uploads/<upload_id>.json            file uploads in parts, unfinished or lately finished
 package plugin
 
 import (
 	"path/filepath"
 )
 
-// Paths centralises the per-runtime directory layout. Construct with
-// NewPaths(identityRoot) — identityRoot is the same value
-// agent.ResolveIdentityDir returns, NOT the per-CA subdirectory.
-// Plugins live above the per-CA layer because a single host may serve
-// multiple projects but operators expect plugins to be a property of
-// the host, not of the enrollment.
+// Paths has the directories of the plugins, under the identity root and not
+// under that of a CA: plugins belong to the host, not to an enrollment.
 type Paths struct {
 	root string // <identityRoot>/plugins
 }

@@ -65,7 +65,7 @@ func (r *IssuedCertRepo) InsertTx(ctx context.Context, tx *sql.Tx, c *IssuedCert
 // (highest serial) first, and the cursor of the next page ("" on the
 // last). Set activeOnly=true to filter out revoked + expired rows (hot
 // path for the admin "active certs" view). Every issue and renewal
-// adds a row, so the list is paged in SQL (#518).
+// adds a row, so the list is paged in SQL.
 func (r *IssuedCertRepo) ListByProject(ctx context.Context, projectID string, activeOnly bool, now time.Time, page PageOpts) ([]*IssuedCert, string, error) {
 	q := `
 		SELECT serial, project_id, agent_id, cert_pem, pubkey_pem,
@@ -138,15 +138,14 @@ func (r *IssuedCertRepo) Revoke(ctx context.Context, projectID string, serial in
 // been renewed.
 var ErrCertSuperseded = errors.New("storage: certificate already renewed")
 
-// LockActiveTx locks, inside tx, the unrevoked certificate serial of
-// agentID in projectID, so a concurrent revocation or renewal waits for
-// tx to end (or, having run first, makes this fail). Returns
-// ErrNotFound when there is no such certificate: unknown, issued to
-// another agent, or revoked; ErrCertSuperseded when a newer unrevoked
-// certificate of the same key exists (serials only grow). The no-op
-// UPDATE is the row lock both backends understand (SQLite holds the
-// database write lock anyway); the check after it is a new statement,
-// so on PostgreSQL it sees a renewal committed while this one waited.
+// LockActiveTx locks the unrevoked certificate serial of agentID inside tx, so
+// that a revocation or renewal waits for its end, or makes this fail when it
+// came first. ErrNotFound when there is none; ErrCertSuperseded when the same
+// key has a newer one.
+//
+// An UPDATE that changes nothing is the row lock that both backends know. The
+// check after it is a statement of its own, so that PostgreSQL shows a renewal
+// committed while this one waited.
 func (r *IssuedCertRepo) LockActiveTx(ctx context.Context, tx *sql.Tx, projectID string, serial int64, agentID string) error {
 	res, err := tx.ExecContext(ctx, `
 		UPDATE issued_certs SET serial = serial
@@ -196,22 +195,16 @@ func (r *IssuedCertRepo) LatestActiveForKey(ctx context.Context, projectID, agen
 	return c, err
 }
 
-// RevokeKey revokes a certificate and every other unrevoked
-// certificate of the same agent and public key in the project (the
-// renewals of one key: revoking any of them revokes the key), in one
-// transaction. It returns serial plus the serials it revoked besides,
-// so the caller can close the links that proved any of them. Revoking
-// an already revoked certificate is not an error: its siblings are
-// still swept. ErrNotFound when serial was never issued.
+// RevokeKey revokes a certificate and every other one of the same agent and
+// key in the project, in one transaction, and returns the serials, so that the
+// caller can close their links. ErrNotFound when serial was never issued; one
+// already revoked is no error, its siblings still go.
 //
-// The UPDATE repeats until it revokes nothing: on PostgreSQL a
-// statement that waited for a renewal's lock on its parent
-// (LockActiveTx) does not see the certificate that renewal then
-// committed; the next statement does. A renewal that has not locked
-// its parent yet finds it revoked. Target and siblings are revoked by
-// the same statement, so two revocations of one key lock its rows in
-// the same order. A renewal committed after at was taken is revoked
-// at its own issued_at (revoked_at may not precede issued_at).
+// The UPDATE repeats until it revokes nothing: on PostgreSQL a statement that
+// waited for a renewal (LockActiveTx) does not see the certificate of that
+// renewal, the next one does. One statement revokes all, so that two
+// revocations lock the rows in the same order. A certificate issued after at
+// is revoked at its issued_at, as revoked_at may not be earlier.
 func (r *IssuedCertRepo) RevokeKey(ctx context.Context, projectID string, serial int64, byUser, reason string, at time.Time) ([]int64, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {

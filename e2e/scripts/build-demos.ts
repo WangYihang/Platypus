@@ -44,7 +44,7 @@ const META: Record<string, DemoMeta> = {
     "03-fleet-views": {
         title: "Fleet · Table / Timeline / Graph",
         caption:
-            "One Fleet route, three views toggled by URL. Hosts table → Sessions timeline → Mesh topology graph.",
+            "One Fleet route, three views toggled by URL. Hosts table → Sessions timeline → Topology graph.",
     },
     "04-terminal-persistence": {
         title: "Terminal dock survives navigation",

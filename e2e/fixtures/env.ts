@@ -42,9 +42,6 @@ export const DEV_PORT = 5174;
 export const ADMIN_USERNAME = "admin";
 export const ADMIN_PASSWORD = "admin12345";
 
-export const MESH_PSK = "e2e-mesh-psk-must-be-32-chars-long!!";
-export const MESH_PSK_FILENAME = "mesh.psk";
-
 // Two seeded projects.
 export const SEEDED_PROJECTS = [
     { slug: "default", name: "Default" },

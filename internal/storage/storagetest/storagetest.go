@@ -1,10 +1,6 @@
-// Package storagetest builds large fixtures for scale tests and
-// benchmarks: a fleet of projects and hosts, command history and
-// environment snapshots of a given size (#480). List endpoints that
-// grow with the fleet (#518) can reuse the same fleet.
-//
-// Only tests import it. Fixtures are written through the repositories,
-// so they exercise the same code paths as production writes.
+// Package storagetest builds a fleet for scale tests and benchmarks: projects,
+// hosts, command history and environment snapshots. It writes through the
+// repositories, as the server does. Only tests import it.
 package storagetest
 
 import (
@@ -105,11 +101,9 @@ func SeedFleet(tb testing.TB, db *storage.DB, projects, hostsPer int) *Fleet {
 	return f
 }
 
-// History returns n entries of one history file, oldest first, each
-// command cmdBytes long (at least the "echo N" prefix). Every tenth
-// command contains "needle", for searches. Stamped entries carry the
-// time the shell recorded; unstamped ones do not, as bash writes its
-// history by default, so they all sort on the time they were first
+// History returns n entries of one history file, oldest first, with commands
+// of cmdBytes. Every tenth contains "needle". Without stamped they have no
+// time, as bash writes them by default, and all sort by when they were
 // collected.
 func History(n, cmdBytes int, stamped bool) []*storage.CommandHistoryEntry {
 	out := make([]*storage.CommandHistoryEntry, n)

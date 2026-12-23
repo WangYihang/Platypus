@@ -18,14 +18,10 @@ type Cache struct {
 // NewCache returns an empty cache.
 func NewCache() *Cache { return &Cache{m: map[string]Requirements{}} }
 
-// ForVersion returns the requirements of (pluginID, version) from the
-// given source (e.g. "system"), calling load for the wasm bytes only on
-// a miss. Use it for sources whose bytes are fixed per version, such as
-// the staged system bundle, so a steady reconcile never re-reads the
-// wasm. Errors are not cached.
-//
-// load returns the build's wasm and its plugin.yaml; the manifest's
-// requires_features join the wasm-derived requirements.
+// ForVersion returns the requirements of a version of a plugin from source
+// (such as "system"). It calls load only on a miss, so use it where a version
+// always has the same bytes. Errors are not cached. The requires_features of
+// the manifest are added to those of the wasm.
 func (c *Cache) ForVersion(source, pluginID, version string, load func() (wasm, manifest []byte, err error)) (Requirements, error) {
 	return c.get(source+":"+pluginID+"@"+version, load)
 }

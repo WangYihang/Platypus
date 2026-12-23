@@ -9,7 +9,7 @@ import (
 
 // HeldBack returns, by plugin id, the inventory collector builds the
 // server holds back from agentID because the agent cannot run them
-// (#463), e.g. an agent built before host_fs_listdir_page existed.
+// e.g. an agent built before host_fs_listdir_page existed.
 func HeldBack(ctx context.Context, db *storage.DB, agentID string) (map[string]*storage.PluginInstallBlock, error) {
 	out := map[string]*storage.PluginInstallBlock{}
 	if agentID == "" {

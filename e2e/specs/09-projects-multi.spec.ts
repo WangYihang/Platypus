@@ -15,9 +15,6 @@ test.describe("projects multi", () => {
         // selection).
         await page.getByTestId("project-switcher-trigger").click();
 
-        // Wait for popover animation.
-        await page.waitForTimeout(500);
-
         // Both projects appear in the popover.
         await expect(page.getByRole("option", { name: /Default/ })).toBeVisible();
         await expect(page.getByRole("option", { name: /Staging/ })).toBeVisible();

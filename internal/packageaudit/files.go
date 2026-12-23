@@ -11,7 +11,7 @@ import (
 )
 
 // FileCheck is the last comparison of installed programs and libraries with
-// their packages (#476). It reads every installed file, so it only runs when
+// their packages. It reads every installed file, so it only runs when
 // someone asks for it.
 type FileCheck struct {
 	Manager      string `json:"manager"`

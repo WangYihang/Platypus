@@ -7,7 +7,7 @@ import (
 )
 
 // meshEnabledMigration is the version of the migration that keeps the mesh
-// on where it ran before it had a setting (#569).
+// on where it ran before it had a setting.
 const meshEnabledMigration = "000085"
 
 func meshAfterMigration(t *testing.T, seed func(*DB)) (*AdminSetting, error) {

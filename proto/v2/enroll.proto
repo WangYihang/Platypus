@@ -95,7 +95,7 @@ message EnrollResponse {
 
   // PEM-encoded chain of issuer certs ending at the project root.
   // Agents must store this and use it as ClientCAs when they
-  // later want to verify peer certs (e.g. in mesh).
+  // later want to verify peer certs (e.g. of other hosts).
   bytes ca_pem = 2;
 
   // Stable agent id the server bound the cert to. Also appears in

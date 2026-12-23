@@ -13,12 +13,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// DefaultMaxOutputBytes bounds a captured stream when a host_exec
-// request omits max_output_bytes (0). Generous so plugins built before
-// the cap existed keep working — their output is almost always far
-// smaller — while still removing the unbounded buffer: a command that
-// floods (package lists, journalctl, `log show`, Windows event logs)
-// can no longer grow the agent's memory without limit.
+// DefaultMaxOutputBytes limits a stream of host_exec when the request has no
+// max_output_bytes, so that a command that floods cannot fill the agent's
+// memory. It is large because plugins built before the limit do not ask for
+// more.
 const DefaultMaxOutputBytes = 16 << 20 // 16 MiB
 
 // hardMaxOutputBytes caps whatever a request asks for, so a plugin
@@ -30,13 +28,9 @@ const hardMaxOutputBytes = 64 << 20 // 64 MiB
 // its output open.
 const execWaitDelay = 5 * time.Second
 
-// host_exec lets a plugin spawn one of an explicit command allowlist
-// (manifest.capabilities.exec.commands) and capture its stdout +
-// stderr. Capability gate: CapExec.
-//
-// Two enforcement layers: the operator-confirmed CapExec grant
-// (catalog) and the manifest's per-command allowlist. Both must be
-// present for the call to proceed.
+// host_exec runs a command and returns its output. It takes both: the
+// operator's grant of CapExec, and the command in the manifest's
+// capabilities.exec.commands.
 
 type execRequest struct {
 	Command   string            `json:"command"`
@@ -44,27 +38,27 @@ type execRequest struct {
 	Env       map[string]string `json:"env"`
 	CWD       string            `json:"cwd"`
 	TimeoutMS uint32            `json:"timeout_ms"`
-	// MaxOutputBytes caps each captured stream independently. 0 (the
-	// field absent, as in every plugin built before the cap existed)
-	// means DefaultMaxOutputBytes; any value is clamped to
-	// hardMaxOutputBytes. When a stream overflows, its TAIL is kept —
-	// the end of a command's output (the final lines of a log, the
-	// error that ended it) is what a plugin usually needs — and the
-	// matching *Truncated flag is set. Plugins that rely on the cap
-	// being enforced or on the truncated flags must declare the
-	// plugincompat.FeatureExecMaxOutput feature; an older agent
-	// ignores this field and never truncates.
+	// MaxOutputBytes caps each stream: 0 means DefaultMaxOutputBytes, and no
+	// more than hardMaxOutputBytes. Of a longer stream the end is kept, which
+	// says most, and *Truncated is set. A plugin that relies on this requires
+	// plugincompat.FeatureExecMaxOutput, as older agents ignore the field.
 	MaxOutputBytes uint64 `json:"max_output_bytes"`
 }
 
 type execResponse struct {
-	ExitCode int    `json:"exit_code"`
+	ExitCode int32  `json:"exit_code"`
 	Stdout   string `json:"stdout"`
 	Stderr   string `json:"stderr"`
 	// StdoutTruncated / StderrTruncated report that the stream
 	// produced more than MaxOutputBytes and only its tail was kept.
 	StdoutTruncated bool `json:"stdout_truncated"`
 	StderrTruncated bool `json:"stderr_truncated"`
+}
+
+// signedExitCode is the exit code as plugins and the protocol take it. Windows
+// has codes over an int32, such as 0x80131506: those become negative.
+func signedExitCode(code int) int32 {
+	return int32(uint32(code)) //nolint:gosec // G115: the same 32 bits
 }
 
 // resolveMaxOutputBytes applies the default for an absent field and
@@ -163,14 +157,9 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 		}
 		cmd.Env = env
 	}
-	// Capture stdout + stderr into separate bounded buffers. The
-	// previous cmd.Output() form lost stderr on exit_code=0 because
-	// *only* ExitError carries the .Stderr fallback; a successful run
-	// with stderr writes (e.g. progress messages) silently dropped
-	// them. tailCapture keeps only the last max bytes of each stream
-	// so a flooding command cannot grow the agent's memory without
-	// bound; the tail is kept because the end of the output is what a
-	// plugin usually needs.
+	// Not cmd.Output, which loses stderr when the command succeeds. The end of
+	// each stream is kept, so a command that floods does not fill the agent's
+	// memory.
 	limit := resolveMaxOutputBytes(req.MaxOutputBytes)
 	stdout := &tailCapture{limit: limit}
 	stderr := &tailCapture{limit: limit}
@@ -187,7 +176,7 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 		StderrTruncated: stderr.truncated(),
 	}
 	if exitErr, ok := err.(*exec.ExitError); ok {
-		resp.ExitCode = exitErr.ExitCode()
+		resp.ExitCode = signedExitCode(exitErr.ExitCode())
 		if errors.Is(cctx.Err(), context.DeadlineExceeded) {
 			// On Windows a killed process just exits with 1; say why.
 			resp.Stderr += fmt.Sprintf("timed out after %d ms", req.TimeoutMS)

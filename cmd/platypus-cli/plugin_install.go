@@ -9,7 +9,7 @@ import (
 )
 
 // pluginInstallCmd installs a plugin the operator built and signed
-// onto one agent through the server's inline install route (#509).
+// onto one agent through the server's inline install route.
 // It authenticates with a personal access token (Account → Tokens in
 // the web UI); the token's owner needs plugins:manage in the project.
 type pluginInstallCmd struct {

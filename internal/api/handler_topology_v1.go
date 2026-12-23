@@ -4,7 +4,6 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -16,18 +15,16 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// TopologyHandler serves the per-project mesh + machine topology
-// snapshot used by the Topology page, over the topology operations: the
-// hosts with their open sessions and which of them are online, and the
-// history from the time-series tables populated by
-// core.StartTopologyStream.
+// TopologyHandler serves the per-project snapshot of the Topology page,
+// over the topology operations: the hosts with their open sessions, which
+// of them are online, and the traffic of their links.
 type TopologyHandler struct {
 	db *storage.DB
 	// ops is nil without persistence.
 	ops *operations.Service
 }
 
-// NewTopologyHandler wires in the storage handle for history queries.
+// NewTopologyHandler wires in the storage handle.
 // db may be nil when the server is started without persistence; the
 // endpoints then degrade to empty responses.
 func NewTopologyHandler(db *storage.DB) *TopologyHandler {
@@ -51,12 +48,11 @@ func (h *TopologyHandler) WithAgentLinks(links *core.AgentLinkService, reg *sett
 // Field naming mirrors the TypeScript TopologySnapshot exactly so a
 // rename on either side surfaces at compile time.
 type topologySnapshot struct {
-	GeneratedAt string                `json:"generated_at"`
-	ProjectID   string                `json:"project_id"`
-	MeshEnabled bool                  `json:"mesh_enabled"`
-	Machines    []topologyMachine     `json:"machines"`
-	MeshNodes   []topologyMeshNodeRef `json:"mesh_nodes"`
-	Links       []topologyLink        `json:"links"`
+	GeneratedAt string            `json:"generated_at"`
+	ProjectID   string            `json:"project_id"`
+	Machines    []topologyMachine `json:"machines"`
+	Nodes       []topologyNode    `json:"mesh_nodes"`
+	Links       []topologyLink    `json:"links"`
 }
 
 type topologySysInfo struct {
@@ -81,7 +77,6 @@ type topologySession struct {
 	Version        string       `json:"version,omitempty"`
 	ConnectedAt    string       `json:"connected_at"`
 	DisconnectedAt string       `json:"disconnected_at,omitempty"`
-	MeshNodeID     string       `json:"mesh_node_id,omitempty"`
 	Active         bool         `json:"active"`
 }
 
@@ -105,7 +100,7 @@ type topologyMachine struct {
 	Sessions []topologySession        `json:"sessions"`
 }
 
-type topologyMeshNodeRef struct {
+type topologyNode struct {
 	NodeID    string `json:"node_id"`
 	Kind      string `json:"kind" enums:"agent,self,unknown"` // "self" | "agent" | "unknown"
 	HostID    string `json:"host_id,omitempty"`
@@ -113,21 +108,15 @@ type topologyMeshNodeRef struct {
 }
 
 type topologyLink struct {
-	A        string `json:"a"`
-	B        string `json:"b"`
-	Up       bool   `json:"up"`
-	RTTNs    int64  `json:"rtt_ns,omitempty"`
-	BytesIn  int64  `json:"bytes_in"`
-	BytesOut int64  `json:"bytes_out"`
-	MsgsIn   int64  `json:"msgs_in"`
-	MsgsOut  int64  `json:"msgs_out"`
-	Since    string `json:"since,omitempty"`
+	A     string `json:"a"`
+	B     string `json:"b"`
+	Up    bool   `json:"up"`
+	RTTNs int64  `json:"rtt_ns,omitempty"`
 }
 
 // Get handles GET /api/v1/projects/:pid/topology.
 //
-// The mesh does not report its links here yet, so the graph is built from
-// what the server knows itself, whether the mesh is on or off:
+// The graph is built from what the server knows itself:
 //
 //   - one "self" node for the server;
 //   - one machine per host of the project, in every state of approval;
@@ -152,9 +141,8 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 	snap := topologySnapshot{
 		GeneratedAt: now.Format(time.RFC3339Nano),
 		ProjectID:   pid,
-		MeshEnabled: false,
 		Machines:    []topologyMachine{},
-		MeshNodes:   []topologyMeshNodeRef{},
+		Nodes:       []topologyNode{},
 		Links:       []topologyLink{},
 	}
 
@@ -164,7 +152,7 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 	//    expect at least the controller they're talking to to show
 	//    up; a blank canvas reads like a broken UI.
 	const serverNodeID = "server"
-	snap.MeshNodes = append(snap.MeshNodes, topologyMeshNodeRef{
+	snap.Nodes = append(snap.Nodes, topologyNode{
 		NodeID:    serverNodeID,
 		Kind:      "self",
 		ProjectID: pid,
@@ -188,7 +176,7 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 		snap.Machines = append(snap.Machines, machine)
 	}
 
-	// 3. Live agent mesh nodes + reachability links. Only hosts that
+	// 3. Live agent nodes + reachability links. Only hosts that
 	//    are online get a node + edge — that's
 	//    the thing the graph is uniquely positioned to surface vs. a
 	//    flat table.
@@ -196,14 +184,14 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 		if host.AgentID == "" || !res.Linked[host.AgentID] {
 			continue
 		}
-		meshID := agentNodeID(host.AgentID)
-		snap.MeshNodes = append(snap.MeshNodes, topologyMeshNodeRef{
-			NodeID:    meshID,
+		nodeID := agentNodeID(host.AgentID)
+		snap.Nodes = append(snap.Nodes, topologyNode{
+			NodeID:    nodeID,
 			Kind:      "agent",
 			HostID:    host.ID,
 			ProjectID: pid,
 		})
-		link := topologyLink{A: serverNodeID, B: meshID, Up: true}
+		link := topologyLink{A: serverNodeID, B: nodeID, Up: true}
 		if host.LatencyMS != nil {
 			// Under a millisecond is stored as 0, which would read as not
 			// measured.
@@ -255,86 +243,6 @@ func topologyMachineOf(host *storage.Host, live []*storage.Session) topologyMach
 		machine.Sessions = append(machine.Sessions, ts)
 	}
 	return machine
-}
-
-// linkHistoryPoint is the JSON shape for a single row returned by
-// GetLinkHistory. RttNs is only set when the sample recorded an RTT.
-type linkHistoryPoint struct {
-	At       time.Time `json:"at"`
-	BytesIn  int64     `json:"bytes_in"`
-	BytesOut int64     `json:"bytes_out"`
-	MsgsIn   int64     `json:"msgs_in"`
-	MsgsOut  int64     `json:"msgs_out"`
-	RTTNs    *int64    `json:"rtt_ns,omitempty"`
-}
-
-// GetLinkHistory handles
-// GET /api/v1/projects/:pid/topology/links/:a/:b/stats?since=&until=&max=
-//
-// since / until are RFC3339 timestamps; when omitted the handler
-// defaults to [now-1h, now]. max caps the points (default 500, at most
-// 2000, #518): a window holding more samples is thinned server-side to
-// that many evenly-spaced ones, first and last included.
-//
-// @Summary     Get the traffic of a mesh link over time
-// @Description Needs hosts:read.
-// @ID          link_history
-// @Tags        topology
-// @Produce     json
-// @Param       pid path string true "Project ID"
-// @Param       a path string true "Node ID of one end"
-// @Param       b path string true "Node ID of the other end"
-// @Param       since query string false "From this time (RFC3339; default an hour ago)"
-// @Param       until query string false "Until this time (RFC3339; default now)"
-// @Param       max query int false "At most this many points, evenly spaced (default 500, max 2000)"
-// @Success     200 {object} object{points=[]linkHistoryPoint}
-// @Failure     403 {object} deniedJSON "missing hosts:read"
-// @Failure     404 {object} errorJSON "no such project"
-// @Security    BearerAuth
-// @Router      /api/v1/projects/{pid}/topology/links/{a}/{b}/stats [get]
-func (h *TopologyHandler) GetLinkHistory(c *gin.Context) {
-	if h.ops == nil {
-		c.JSON(http.StatusOK, gin.H{"points": []linkHistoryPoint{}})
-		return
-	}
-	res, err := h.ops.LinkHistory.Do(c.Request.Context(), restCaller(c), &operations.LinkHistoryRequest{
-		Project: c.Param("pid"), A: c.Param("a"), B: c.Param("b"), Opts: parseHistoryOpts(c),
-	})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	out := make([]linkHistoryPoint, 0, len(res.Points))
-	for _, r := range res.Points {
-		out = append(out, linkHistoryPoint{
-			At: r.At, BytesIn: r.BytesIn, BytesOut: r.BytesOut,
-			MsgsIn: r.MsgsIn, MsgsOut: r.MsgsOut, RTTNs: r.RTTNs,
-		})
-	}
-	c.JSON(http.StatusOK, gin.H{"points": out})
-}
-
-func parseHistoryOpts(c *gin.Context) storage.LinkHistoryOpts {
-	now := time.Now().UTC()
-	since := now.Add(-1 * time.Hour)
-	until := now
-	if v := c.Query("since"); v != "" {
-		if t, err := time.Parse(time.RFC3339, v); err == nil {
-			since = t
-		}
-	}
-	if v := c.Query("until"); v != "" {
-		if t, err := time.Parse(time.RFC3339, v); err == nil {
-			until = t
-		}
-	}
-	maxPoints := 0
-	if v := c.Query("max"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			maxPoints = n
-		}
-	}
-	return storage.LinkHistoryOpts{Since: since, Until: until, MaxPoints: maxPoints}
 }
 
 type topologyTraffic struct {
@@ -399,6 +307,5 @@ func RegisterV1TopologyRoutes(engine *gin.Engine, h *TopologyHandler, rbac *RBAC
 	{
 		grp.GET("", h.Get)
 		grp.GET("/traffic", h.GetTraffic)
-		grp.GET("/links/:a/:b/stats", h.GetLinkHistory)
 	}
 }

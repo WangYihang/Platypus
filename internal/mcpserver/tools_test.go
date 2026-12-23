@@ -93,7 +93,7 @@ func TestToolTable(t *testing.T) {
 	}
 }
 
-// Stored bulk tasks (#533) stay out of reach of AI agents: neither
+// Stored bulk tasks stay out of reach of AI agents: neither
 // starting one nor reading its output, cancelling or retrying it is a
 // tool, whatever the server's flags allow.
 func TestBulkTasksNotExposed(t *testing.T) {
@@ -155,7 +155,7 @@ func TestActionsGate(t *testing.T) {
 	if off["get_host_environment_summary"] == nil || !off["get_host_environment_summary"].Annotations.ReadOnlyHint {
 		t.Fatalf("read-only inventory tool missing: %v", off["get_host_environment_summary"])
 	}
-	// The plugin tools are read-only and need no flag (#475).
+	// The plugin tools are read-only and need no flag.
 	for _, name := range []string{"list_plugins", "plugin_updates", "get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys", "list_auth_events", "search_auth_events", "list_host_autostart", "list_host_containers", "list_host_container_images", "list_host_credential_files", "list_host_network_security", "list_host_package_audit", "list_host_hardware", "list_host_developer_tools", "list_host_git_repositories", "list_file_changes", "list_host_neighbours", "list_network_machines", "list_problems", "compare_hosts"} {
 		if tl := off[name]; tl == nil || !tl.Annotations.ReadOnlyHint || !strings.Contains(schemaKeys(tl.InputSchema), `"cursor"`) {
 			t.Errorf("%s: %+v, want a read-only paged tool", name, tl)

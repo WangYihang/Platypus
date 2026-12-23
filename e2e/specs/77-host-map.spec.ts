@@ -100,7 +100,7 @@ test("a globe that nobody touches turns, unless less motion is wanted", async ({
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.reload();
     const still = await at();
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(500); // time to turn, which must not happen
     expect(await at()).toEqual(still);
 });
 

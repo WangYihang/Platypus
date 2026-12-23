@@ -23,24 +23,16 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// CertPoolFunc and ProjectCAFunc live in internal/authn with the CA
-// pool; the aliases keep the handler wiring's names.
-type (
-	CertPoolFunc  = authn.CertPoolFunc
-	ProjectCAFunc = authn.ProjectCAFunc
-)
+// ProjectCAFunc lives in internal/authn with the CA pool; the alias keeps
+// the handler wiring's name.
+type ProjectCAFunc = authn.ProjectCAFunc
 
-// AgentLinkHandler serves the v2 agent link endpoint. Agents dial
-// here over WebSocket — through any number of TLS-terminating
-// proxies — and run a Noise XK handshake against the server's static
-// key (internal/link). The handshake proves the agent holds its
-// identity key; the handler then checks the certificate the agent
-// sent inside it (chain to the agent's project CA, ClientAuth usage,
-// issued by this server and not revoked, key equal to the handshake
-// key, host approved), answers with an encrypted welcome, wraps the
-// encrypted connection in a yamux server Session, and registers that
-// Session in the process-wide AgentLinkService so other API handlers
-// can open streams against the agent.
+// AgentLinkHandler serves the link endpoint of the agents: a WebSocket with a
+// Noise XK handshake (internal/link), which proves the agent's key through any
+// proxy that ends TLS. The handler then checks the certificate: from the CA of
+// the agent's project, for ClientAuth, issued here and not revoked, with the
+// key of the handshake, for an approved host. It registers the yamux session
+// with AgentLinkService, through which others open streams.
 type AgentLinkHandler struct {
 	svc       *core.AgentLinkService
 	projectCA ProjectCAFunc
@@ -64,21 +56,21 @@ type AgentLinkHandler struct {
 	// logs, when set, serves the agents' log forwarding streams.
 	// Nil refuses them, and agents stop forwarding on that link.
 	logs *logingest.Hub
-	// metrics, when set, takes in the agents' usage samples (#553).
+	// metrics, when set, takes in the agents' usage samples.
 	metrics *hostmetrics.Hub
 	// pki, when set, renews agent certificates over the link
 	// (STREAM_TYPE_CERT_RENEW). Nil answers renewals unavailable.
 	pki *pki.Service
 
 	// sysCatalog is the enumerate-once snapshot of systemBundle, built
-	// lazily on the first connect and reused thereafter (#436).
+	// lazily on the first connect and reused thereafter.
 	sysCatalogOnce sync.Once
 	sysCatalog     *systemPluginCatalog
 	sysCatalogErr  error
 
 	// onAgentConnect, when set, is called with the agent id after a
 	// successful link registration. Wires the resumable runner's
-	// agent-connect wake (#432); nil disables it.
+	// agent-connect wake; nil disables it.
 	onAgentConnect func(agentID string)
 
 	// draining, when set and true, refuses new links before the
@@ -126,12 +118,8 @@ func (h *AgentLinkHandler) WithAnnouncedKeys(fn func(context.Context) ([]string,
 	return h
 }
 
-// WithSystemBundle wires the system-plugin bundle resolved at server
-// boot — the operator's <data-dir>/system-plugins/ override, or the
-// server binary's prebuilt embed.FS when the override is absent. On
-// every successful agent connect the handler spawns a reconciliation
-// goroutine that pushes any plugins missing from the agent's runtime
-// catalog. nil = sync disabled.
+// WithSystemBundle sets the system plugins that a connecting agent gets when
+// it lacks them. nil turns that off.
 func (h *AgentLinkHandler) WithSystemBundle(bundle fs.FS) *AgentLinkHandler {
 	h.systemBundle = bundle
 	return h
@@ -161,7 +149,7 @@ func (h *AgentLinkHandler) WithPKI(svc *pki.Service) *AgentLinkHandler {
 // WithAgentConnectHook registers fn to run on each successful agent
 // connect, after the link is registered (so the agent reads as online).
 // The resumable runner uses it to wake jobs that were waiting on the
-// agent (#432). Repeated calls replace the hook.
+// agent. Repeated calls replace the hook.
 func (h *AgentLinkHandler) WithAgentConnectHook(fn func(agentID string)) *AgentLinkHandler {
 	h.onAgentConnect = fn
 	return h
@@ -183,14 +171,12 @@ func (h *AgentLinkHandler) operations() *operations.Service {
 	return h.ops
 }
 
-// Handle is the Gin handler: WebSocket upgrade, Noise handshake,
-// identity checks, encrypted welcome, then the yamux accept loop. A
-// refused agent learns why from the welcome; nothing about the
-// refusal travels in clear.
+// Handle serves the agent link: WebSocket, Noise handshake, identity checks,
+// encrypted welcome, then the streams. A refused agent learns the reason from
+// the welcome, never in clear.
 //
-// The handshake and certificate authenticate the agent
-// (authn.AgentVerifier); letting it in is operations'
-// accept_agent_link, called as that agent, which also runs the link.
+// The handshake and the certificate authenticate the agent
+// (authn.AgentVerifier); accept_agent_link decides and runs the link.
 func (h *AgentLinkHandler) Handle(c *gin.Context) {
 	linkStart := time.Now()
 	if h.draining != nil && h.draining() {
@@ -309,7 +295,7 @@ func (h *AgentLinkHandler) reconcilePlugins(ctx context.Context, sess *link.Sess
 }
 
 // systemCatalog returns the system-bundle snapshot, enumerating it at
-// most once per handler (#436). The bundle is fixed at boot, so every
+// most once per handler. The bundle is fixed at boot, so every
 // connect reuses this instead of re-walking + reparsing manifests.
 func (h *AgentLinkHandler) systemCatalog() (*systemPluginCatalog, error) {
 	h.sysCatalogOnce.Do(func() {

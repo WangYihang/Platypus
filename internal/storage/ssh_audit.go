@@ -61,7 +61,7 @@ type SharedKey struct {
 type SharedKeys map[string]map[string]SharedKey
 
 // SSHAuditRepo stores each host's SSH audit: its snapshot, its keys and
-// its findings (#444).
+// its findings.
 type SSHAuditRepo struct {
 	db     *sql.DB
 	common *commonSSHKeys

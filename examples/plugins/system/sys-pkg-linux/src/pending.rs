@@ -223,7 +223,7 @@ pub const RPM_INSTALLED: Command = short(
     &[
         "-qa",
         "--qf",
-        "%{NAME}\\t%|EPOCH?{%{EPOCH}:}:{}|%{VERSION}-%{RELEASE}\\t%{ARCH}\\n",
+        "%{NAME}\\t%|EPOCH?{%{EPOCH}:}:{}|%{VERSION}-%{RELEASE}\\t%{ARCH}\\t%{SOURCERPM}\\n",
     ],
 );
 const RPM_KEYS: Command = short(
@@ -236,7 +236,7 @@ const APK: Command = long("/sbin/apk", &["--no-network", "list", "--upgradable"]
 
 pub const DPKG_INSTALLED: Command = long(
     "/usr/bin/dpkg-query",
-    &["-W", "-f=${Package}\\t${Version}\\t${Architecture}\\n"],
+    &["-W", "-f=${Package}\\t${Version}\\t${Architecture}\\t${source:Package}\\t${source:Version}\\t${db:Status-Abbrev}\\n"],
 );
 pub const PACMAN_INSTALLED: Command = long("/usr/bin/pacman", &["-Q"]);
 

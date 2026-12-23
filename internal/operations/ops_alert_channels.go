@@ -18,7 +18,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Channels that alerts are sent to (#467). All of it needs alerts:manage.
+// Channels that alerts are sent to. All of it needs alerts:manage.
 // Its settings, such as a URL, often are credentials, so they are never
 // returned or audited: the target stands for them.
 

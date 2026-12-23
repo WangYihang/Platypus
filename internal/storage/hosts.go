@@ -51,39 +51,26 @@ type Host struct {
 	PrimaryMAC      string
 	BootTimeUnix    int64
 
-	// Egress / public IP (migrations 000024 + 000027). EgressIP is
-	// whatever the server saw as RemoteAddr on the agent-link WS
-	// upgrade — the authoritative "where on the internet did this
-	// connection come from" signal. PublicIPv4 / PublicIPv6 are the
-	// agent's own DNS-TXT probes of o-o.myaddr.l.google.com forced
-	// over each transport family, so a dual-stack host can report both
-	// addresses (with different country / ISP attribution). PublicIP is
-	// the legacy single-family column kept around so older read paths
-	// keep working; the server fills it with whichever family came
-	// back. Any of these may diverge from EgressIP under mesh relay.
-	// All optional; populated on the next agent link-up after migration.
+	// EgressIP is the address that the server saw the link come from.
+	// PublicIPv4 and PublicIPv6 are what the agent found out about itself, one
+	// per family; PublicIP is one of the two, for older readers. They can
+	// differ from EgressIP behind a relay. All are optional.
 	EgressIP   string
 	PublicIP   string
 	PublicIPv4 string
 	PublicIPv6 string
 
-	// Build identity (migration 000023). Populated from the agent's
-	// pkg/version at enroll time and refreshed on every SysInfo
-	// reconnect. All advisory; never gates security decisions.
-	// BuildVersion is semver, BuildCommit is short git SHA, BuildDate
-	// is RFC3339. ProtocolVersion is a separate monotonic uint32 used
-	// for capability gating — see internal/link.ProtocolVersion.
+	// The build of the agent, from the enrollment and each SysInfo. It is only
+	// information: nothing about security may depend on it. ProtocolVersion is
+	// a number of its own, see internal/link.ProtocolVersion.
 	BuildVersion    string
 	BuildCommit     string
 	BuildDate       string
 	ProtocolVersion uint32
 
-	// --- Hardware / chassis classification (migration 000012). All
-	// optional; MachineType is the high-level category surfaced in
-	// the hosts list ("container" / "vm" / "bare_metal" / "laptop" /
-	// "desktop" / "unknown"). GPUSummary is a short
-	// "NVIDIA RTX 4090; Intel UHD 770" blurb built server-side from
-	// the first few entries of the live GPU list.
+	// Hardware, all optional. MachineType is "container", "vm", "bare_metal",
+	// "laptop", "desktop" or "unknown"; GPUSummary is such as "NVIDIA RTX
+	// 4090; Intel UHD 770".
 	MachineType   string
 	ChassisType   string
 	ProductVendor string
@@ -92,24 +79,17 @@ type Host struct {
 	BIOSVersion   string
 	GPUSummary    string
 
-	// --- Admin approval gate (migration 000022). Every fresh
-	// enrollment lands as "pending" unless the redeemed PAT had its
-	// auto_approve flag set; admins flip the state via the
-	// /hosts/:hid/approve|reject endpoints. Link handler refuses WS
-	// upgrades for non-approved hosts so a leaked PAT can't reach the
-	// agent runtime even after a successful enroll. ---
+	// A new host is pending unless its token had auto_approve, and an admin
+	// approves or rejects it. The link of one that is not approved is refused,
+	// so a leaked token does not get an agent in.
 	ApprovalStatus    HostApprovalStatus
 	ApprovalDecidedAt *time.Time
 	ApprovalDecidedBy string
 	ApprovalReason    string
 
-	// PluginSpecs is the operator's system-plugin allowlist:
-	// plugin_id + version + granted_capabilities +
-	// config_overrides + schema_version per entry. Persisted as a
-	// JSON array in the plugin_specs column. The agent-link
-	// reconciler reads this on every connect and pushes each
-	// missing plugin to the agent with the operator's full
-	// deployment intent.
+	// PluginSpecs are the plugins that the operator chose for this host, with
+	// version, grants and config. At each connect the agent gets those it
+	// lacks.
 	PluginSpecs []PluginSpec
 
 	// --- Archive (migration 000036). A soft delete: archived hosts
@@ -128,13 +108,11 @@ type Host struct {
 	// Written only by SetAgentSupport, never by Upsert.
 	AgentSupport *plugincompat.Advertisement
 
-	// --- Identity conflict (migration 000062). Set on a pending row
-	// created for an agent that reported the machine id or fingerprint
-	// of a host already bound to another agent: ConflictHostID is that
-	// host, ConflictField the identifier that matched ("machine_id" or
-	// "fingerprint"). The existing host is never re-bound by what an
-	// agent reports; an admin approves this row as a new host (which
-	// clears the mark) or lets it replace the existing one
+	// --- Identity conflict. Set on a pending row for an agent that reported
+	// the machine id or fingerprint ("machine_id" or "fingerprint" in
+	// ConflictField) of ConflictHostID, which is bound to another agent. What
+	// an agent reports never binds that host again: an admin approves this row
+	// as a new host or lets it replace the existing one
 	// (ReplaceWithConflicting). ---
 	ConflictHostID string
 	ConflictField  string
@@ -191,12 +169,8 @@ type HostIdentity struct {
 	// none when the agent does not say (host_addresses).
 	Addresses []string
 
-	// Egress / public IP. Server callers prefer SetEgressIP for the
-	// hot connect path; PublicIPv4 / PublicIPv6 ride through this
-	// struct from the SysInfo refresh, so the regular Upsert merges
-	// them in. PublicIP is the legacy single-family field — Upsert
-	// auto-derives it from the v4/v6 pair when callers don't set it
-	// explicitly.
+	// SetEgressIP writes EgressIP at a connect; the others come with SysInfo
+	// through Upsert, which derives PublicIP from them when it is not set.
 	EgressIP   string
 	PublicIP   string
 	PublicIPv4 string
@@ -228,9 +202,7 @@ type HostRepo struct {
 	db *sql.DB
 }
 
-// hostAllCols is the canonical ordered projection used by every
-// scanHost* helper. Change it in one place and every query that
-// feeds into scanHostRow keeps working.
+// hostAllCols are the columns that scanHostRow reads, in its order.
 var hostAllCols = `id, project_id, machine_id, fingerprint, fingerprint_fallback,
        hostname, primary_alias, os, first_seen_at, last_seen_at,
        agent_id, arch, platform, platform_family, platform_version,
@@ -248,29 +220,19 @@ var hostAllCols = `id, project_id, machine_id, fingerprint, fingerprint_fallback
        conflict_host_id, conflict_field,
        latency_ms, ` + hostUnlinkedSQL("hosts")
 
-// Upsert merges the given identity into the hosts table. Matching order:
+// Upsert stores what an agent reports. It updates the row of its agent id,
+// else the one with its machine id, else the one with its fingerprint, else it
+// adds one.
 //
-//  1. If ident carries an AgentID and a row with that agent_id exists, update it.
-//  2. Else if (project_id, machine_id) exists and machine_id != "", that row matches.
-//  3. Else if (project_id, fingerprint) exists, that row matches.
-//  4. Else insert a new row.
+// A row found by machine id or fingerprint is updated only when it has the
+// same agent. These two are only claims, and any holder of an enrollment token
+// can enroll an agent, so they never bind a host to another one: the newcomer
+// gets a pending row marked as conflicting, whatever approval its token gives,
+// and an admin decides (ReplaceWithConflicting).
 //
-// A row found by 2 or 3 is updated only when it is bound to the same
-// agent (in practice: neither carries one). Machine id and fingerprint
-// are reported by the agent, and any holder of an enrollment token for
-// the project can enroll one, so they never re-bind a host to another
-// agent, approved, pending or archived: the newcomer gets a new pending
-// row marked as conflicting with the matched host instead (ConflictHostID,
-// ConflictField), whatever approval its token would have given it. An
-// admin then approves it as a new host or lets it replace the existing
-// one (ReplaceWithConflicting).
-//
-// Updating its own row, an agent refreshes its identity fields, unless
-// the machine id or fingerprint it now reports belongs to another row:
-// those two then keep their stored values.
-//
-// Returns the resulting Host, always with FirstSeenAt preserved across
-// updates and LastSeenAt set to SeenAt.
+// An agent keeps the stored machine id or fingerprint when the one it reports
+// now belongs to another row. FirstSeenAt never changes; LastSeenAt becomes
+// SeenAt.
 func (r *HostRepo) Upsert(ctx context.Context, ident *HostIdentity) (*Host, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -735,14 +697,9 @@ func (r *HostRepo) GetByAgentID(ctx context.Context, agentID string) (*Host, err
 	return h, nil
 }
 
-// TouchLastSeen bumps last_seen_at for the host identified by
-// agent_id. Cheap one-row UPDATE; the agent-link handler runs this on
-// a heartbeat tick so the Web UI's online window (60s lookback over
-// last_seen_at) reflects long-lived links accurately. Returns
-// ErrNotFound when no row claims the agent_id yet — callers should
-// treat that as transient (the enroll-time Upsert may still be in
-// flight) and let the next tick try again. latencyMS is the round trip
-// measured on the link; nil keeps the last one.
+// TouchLastSeen sets last_seen_at of the agent's host, on every heartbeat.
+// ErrNotFound may only mean that enrollment is not finished: try again at the
+// next one. latencyMS is the round trip of the link; nil keeps the last.
 func (r *HostRepo) TouchLastSeen(ctx context.Context, agentID string, at time.Time, latencyMS *int64) error {
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE hosts SET last_seen_at = ?, latency_ms = COALESCE(?, latency_ms) WHERE agent_id = ?`,
@@ -760,13 +717,9 @@ func (r *HostRepo) TouchLastSeen(ctx context.Context, agentID string, at time.Ti
 	return nil
 }
 
-// SetEgressIP records the server-derived egress IP (the WS upgrade
-// peer address) on the hosts row identified by id. Empty ip clears
-// the column. Used on the link hot path so we don't run a full Upsert
-// just to stamp a connect IP. Returns ErrNotFound when the host row
-// hasn't been created yet — callers should treat that as transient
-// (the enroll-time Upsert may still be in flight) and let the next
-// reconnect retry.
+// SetEgressIP stores the address that the link came from; an empty one clears
+// it. It spares the connect a full Upsert. ErrNotFound can mean that the row
+// is not there yet: the next connect tries again.
 func (r *HostRepo) SetEgressIP(ctx context.Context, hostID, ip string) error {
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE hosts SET egress_ip = ? WHERE id = ?`,
@@ -981,12 +934,9 @@ func scanHostRow(s rowScanner) (*Host, error) {
 	return &h, nil
 }
 
-// scanHostSingle returns (nil, sql.ErrNoRows) when the row is empty, so
-// Upsert can distinguish "no match" from "scan failure".
-// SetAgentSupport stores the agent's plugin-runtime advertisement on
-// its host row. nil stores NULL: an agent that stops advertising (a
-// downgrade to a pre-#406 build) is legacy again. Returns ErrNotFound
-// when no host has that agent id.
+// SetAgentSupport stores what the agent says its plugin runtime can do. nil is
+// an agent that says nothing, such as after a downgrade. ErrNotFound when no
+// host has that agent id.
 func (r *HostRepo) SetAgentSupport(ctx context.Context, agentID string, adv *plugincompat.Advertisement) error {
 	var v any
 	if adv != nil {
@@ -1038,12 +988,9 @@ func nullIfEmpty(s string) any {
 	return s
 }
 
-// Approve transitions a host from `pending` (or even `rejected`) to
-// `approved` and stamps the decision metadata. Idempotent on rows
-// already approved by the same user — re-approval is a no-op write.
-// A row marked as conflicting with another host is approved as a new
-// host and loses the mark. Returns ErrNotFound when the id doesn't
-// match any row.
+// Approve makes a pending or rejected host approved and records who did it.
+// One that conflicts with another host becomes a host of its own and loses the
+// mark. ErrNotFound for an unknown id.
 func (r *HostRepo) Approve(ctx context.Context, id, byUser, reason string, at time.Time) error {
 	return inTx(ctx, r.db, func(tx *sql.Tx) error {
 		// First, so its row lock has one of two at once tell of it.
@@ -1202,14 +1149,10 @@ func (r *HostRepo) SetPluginSpecs(ctx context.Context, hostID string, specs []Pl
 	return nil
 }
 
-// Archive soft-deletes a host: it drops out of ListByProject and the
-// approval queue, but the row and everything referencing it — terminal
-// recordings, security scans, config audits, transfers — stay exactly
-// where they were.
-//
-// This is the only "delete" a host has. A cascade would take the
-// evidence with it, and an operator clearing a stale row off a list is
-// not making a retention decision. Reversible via Restore.
+// Archive hides a host from the lists and keeps its row and everything that
+// belongs to it, such as recordings and scans. It is the only "delete" of a
+// host: whoever clears a list does not decide to destroy evidence. Restore
+// undoes it.
 func (r *HostRepo) Archive(ctx context.Context, id, byUser, reason string, at time.Time) error {
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE hosts

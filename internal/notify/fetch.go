@@ -11,14 +11,11 @@ import (
 	"time"
 )
 
-// NewFetchClient builds the client for URLs that a document names, and
-// for the document itself: the plugin index and the builds it lists. The
-// operator chose the document's address, trusted, so its host may be
-// anywhere (an internal mirror). Any other host, also one a redirect
-// leads to, follows the rules of WebhookClient: public addresses, and
-// the allowed ones. Unlike a webhook it follows redirects, as downloads
-// of releases do, takes plain http://, as builds are signed, and uses
-// the server's proxy.
+// NewFetchClient returns the client for a document and the URLs in it: the
+// plugin index and its builds. The operator chose the document's address,
+// trusted, so its host may be anywhere. Any other host, also after a redirect,
+// follows the rules of WebhookClient. Unlike that, it follows redirects, takes
+// http://, as builds are signed, and uses the server's proxy.
 func NewFetchClient(trusted string, allowed Allowed, timeout time.Duration) *http.Client {
 	return newFetchClient(trusted, allowed, timeout, http.ProxyFromEnvironment)
 }

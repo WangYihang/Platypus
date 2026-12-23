@@ -221,7 +221,7 @@ func (s *Service) inventorySecurity(ctx context.Context, hostID string) (*storag
 
 // withInventory puts the findings of the host's SSH audit into its
 // current result, in place of the ssh.config check unless the audit is
-// stale (#444). Only the answer changes, not the stored scan.
+// stale. Only the answer changes, not the stored scan.
 func (s *Service) withInventory(ctx context.Context, hostID string, res *SecurityScanResult) (*SecurityScanResult, error) {
 	inv, replaced, err := s.inventorySecurity(ctx, hostID)
 	if err != nil {
@@ -362,12 +362,8 @@ func buildStorageRows(projectID, hostID string, src *v2pb.SecurityScanResponse) 
 	return scan, findings
 }
 
-// mergePartialScan folds a partial scan (only the targeted checks ran)
-// into the prior one, so the new row carries every check's latest
-// state: the checks the agent ran this time keep their fresh data; the
-// others' findings and check entries are copied from the prior scan,
-// re-stamped onto the new one. Without it, re-running ssh.config alone
-// would save a scan with no kernel or sysctl findings.
+// mergePartialScan adds to a scan of only some checks the results of the
+// others from prior, so that the new row has the latest state of every check.
 func mergePartialScan(
 	freshScan *storage.SecurityScan,
 	freshFindings []*storage.SecurityFinding,

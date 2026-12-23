@@ -1,16 +1,10 @@
-// stage_releases reads goreleaser's dist/artifacts.json, lays the
-// platypus-agent binaries out under <releases-dir>/artifacts/<version>/
-// <os>/<arch>/, builds the signed release manifest at
-// <releases-dir>/manifest/<channel>.json{,.sig}, and exits.
+// stage_releases puts the agent binaries of goreleaser's dist/ under
+// <releases-dir>/artifacts/<version>/<os>/<arch>/ and writes the signed
+// manifest to <releases-dir>/manifest/<channel>.json{,.sig}, as
+// internal/core/distributor.go reads them.
 //
-// Run via `task release:dev` — `goreleaser build` is expected to
-// have run first so `dist/artifacts.json` is present. The privkey
-// path points at a PEM-encoded Ed25519 secret key (the dev keypair
-// that task mints under scripts/ on first run).
-//
-// The output schema mirrors internal/core/distributor.go's Manifest /
-// ManifestArtifact types so the server's existing parser eats it
-// without modification.
+// `task release:dev` runs it after `goreleaser build`, with the dev key that
+// it creates under scripts/.
 package main
 
 import (

@@ -6,20 +6,15 @@ import (
 	"time"
 )
 
-// Unloading (#562).
+// Unloading. A plugin holds about 1 MB of machine code and at least 2
+// MB for each instance, whose memory never shrinks. After idleInstancesAfter
+// without use it gives up its instances, which take less than 1 ms to make,
+// and after idleUnloadAfter the code too, which takes about 0.1 s to compile.
+// The clock stands while a call or stream is in flight.
 //
-// A loaded plugin holds about 1 MB of machine code, and 2 MB for each
-// instance, or up to max_memory_mb: the memory of an instance never
-// shrinks. So one that nobody used for idleInstancesAfter gives up its
-// instances, which take less than 1 ms to make, and after idleUnloadAfter
-// the machine code too: the next call compiles it again, about 0.1 s. The
-// clock runs only while no call or stream is in flight, however long that
-// one takes.
-//
-// A plugin stays loaded when it could lose something: when it asks for
-// one instance (resources.max_instances: 1, the way to keep state in
-// wasm memory), and while an instance still has a child process or a
-// connection open.
+// A plugin stays loaded when it could lose something: with
+// resources.max_instances: 1, the way to keep state in wasm memory, and while
+// an instance has a process or a connection open.
 const (
 	idleInstancesAfter = 15 * time.Second
 	idleUnloadAfter    = 5 * time.Minute

@@ -49,7 +49,7 @@ func installWithFeatures(t *testing.T, id string, features ...string) (*v2pb.Plu
 }
 
 // The agent refuses a plugin whose manifest requires a feature it does
-// not implement, even when the server's gate was bypassed (#411).
+// not implement, even when the server's gate was bypassed.
 func TestInstall_RefusesMissingRequiredFeature(t *testing.T) {
 	failed, err := installWithFeatures(t, "com.example.future",
 		plugincompat.FeatureContinuation, "teleport")

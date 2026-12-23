@@ -9,7 +9,7 @@ import (
 )
 
 // pluginScanMigration is the version of the migration that adds
-// plugins:read, plugins:manage and hosts:scan (#441).
+// plugins:read, plugins:manage and hosts:scan.
 const pluginScanMigration = "000056"
 
 // TestMigrationPluginScan_KeepsRoleGates: the plugin permissions go to

@@ -140,13 +140,11 @@ func (s HostSort) Valid() bool {
 // hostSearchCols are the columns Query matches.
 var hostSearchCols = []string{"hostname", "primary_alias", "id", "agent_id", "primary_ip", "os", "platform"}
 
-// ListPage returns one page of the live hosts matching o. The filters
-// and the order run in SQL, so only the page's rows are read; Total is
-// one COUNT over the same filter. The cursor is the last row's sort
-// value, hostname and id, so a page boundary stays put when hosts are
-// added or removed elsewhere in the list (#518). It also carries the
-// order, which must be asked for again, and OnlineAfter, so who counts
-// as online does not change in the middle of a walk.
+// ListPage returns one page of the live hosts that match o. SQL filters, sorts
+// and counts. The cursor has the sort value, hostname and id of the last row,
+// so changes elsewhere in the list do not move a page. It also has the order,
+// which must be the same again, and OnlineAfter, so that who is online does
+// not change during a walk.
 func (r *HostRepo) ListPage(ctx context.Context, o HostListOpts) (*HostPage, error) {
 	if len(o.ProjectIDs) == 0 {
 		return &HostPage{Hosts: []*Host{}}, nil
@@ -180,7 +178,7 @@ func (r *HostRepo) ListPage(ctx context.Context, o HostListOpts) (*HostPage, err
 	}
 	q := `SELECT ` + hostAllCols + ` FROM (SELECT hosts.*, ` + by.expr + ` AS sort_key FROM hosts WHERE ` + where + `) AS hosts` //nolint:gosec // G202: constant fragments, values bound via args
 	if from != nil {
-		// The leading comparison is implied by the rest; an index can seek to it (#518).
+		// The leading comparison is implied by the rest; an index can seek to it.
 		q += ` WHERE sort_key ` + after + `= ? AND (sort_key ` + after + ` ? OR (sort_key = ? AND (` +
 			hostnameExpr + ` > ? OR (` + hostnameExpr + ` = ? AND id > ?))))`
 	}

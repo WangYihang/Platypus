@@ -18,13 +18,10 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// The interactive terminal (#441 batch 6) keeps its WebSocket bridge,
-// recording and drain handling in the HTTP handler: that is transport
-// work. What it needs from here is the decision and the resolution:
-// may this caller open a shell on this host, which host is it, is its
-// agent connected (here or, with several replicas, on the replica
-// holding its link, #425). open_terminal answers that and hands back
-// a Terminal, which opens the agent's process stream and nothing else.
+// The interactive terminal. The WebSocket, the recording and the drain are in
+// the HTTP handler. open_terminal decides whether the caller may open a shell
+// on this host and whether its agent is connected, and returns a Terminal,
+// which opens the process stream and nothing else.
 
 // TerminalRequest names the host a terminal opens on and, optionally,
 // the shell to run. An empty Shell takes the host's per-OS default.
@@ -76,7 +73,7 @@ func (t *Terminal) OpenShell(ctx context.Context, req *v2pb.ProcessOpenRequest) 
 }
 
 // Moving reports whether the host's agent link is being handed over
-// by a draining server (#438), so a terminal it cut is told the
+// by a draining server, so a terminal it cut is told the
 // connection moved.
 func (t *Terminal) Moving() bool { return t.links.Moving(t.Host.AgentID) }
 

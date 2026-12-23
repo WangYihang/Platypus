@@ -17,14 +17,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// loaded is the live representation of one installed plugin: its
-// manifest, granted capabilities, the compiled module and the pool of
-// instances made from it (pool.go), and the log buffer host_log
-// writes into.
-//
-// The module is compiled on first use and instances are made lazily, so
-// cold start stays cheap: the first call pays the wazero compile, later
-// instances only instantiate.
+// loaded is one installed plugin: its manifest, capabilities, compiled module,
+// pool of instances (pool.go) and log. The module is compiled at the first
+// use, and instances are made when they are needed.
 type loaded struct {
 	id       string
 	manifest *pluginbundle.Manifest
@@ -103,11 +98,9 @@ func (l *loaded) compile(ctx context.Context, runtime wazero.RuntimeConfig) (com
 		return nil, fmt.Errorf("plugin: re-verify on load: %w", err)
 	}
 
-	// Build the manifest as extism understands it. We deliberately do
-	// NOT pass AllowedHosts / AllowedPaths — every IO goes through our
-	// host functions so the capability check is centralised in
-	// host_funcs.go rather than split across two enforcement layers.
-	// The memory limit applies to each instance.
+	// AllowedHosts and AllowedPaths stay unset: all IO goes through our host
+	// functions, which check the capabilities. The memory limit is per
+	// instance.
 	emanifest := extism.Manifest{
 		Wasm: []extism.Wasm{extism.WasmData{Data: wasm, Name: l.id}},
 		Memory: &extism.ManifestMemory{
@@ -115,12 +108,8 @@ func (l *loaded) compile(ctx context.Context, runtime wazero.RuntimeConfig) (com
 		},
 		Timeout: l.manifest.Resources.MaxInvocationMS,
 	}
-	// Surface the operator's resolved config to the plugin via
-	// Extism's built-in config map. The plugin SDK's GetConfig
-	// helper wraps pdk.GetConfig("platypus_config") so plugin
-	// authors don't have to know the key. Skip the entry entirely
-	// when no config was supplied — the plugin SDK then returns
-	// "" and the plugin author can branch on it.
+	// The plugin reads its config as "platypus_config" (GetConfig of the SDK),
+	// which returns "" when there is none.
 	if len(l.entry.ConfigJSON) > 0 {
 		emanifest.Config = map[string]string{
 			"platypus_config": string(l.entry.ConfigJSON),
@@ -221,7 +210,7 @@ func LoadAll(ctx context.Context, paths Paths, cat *Catalog, pubResolver Publish
 	}
 	if len(unsigned) > 0 {
 		// Once per start, not per plugin: after an upgrade it is most of
-		// them, until each gets its next version (#568).
+		// them, until each gets its next version.
 		log.L.Warn("plugin.load.manifest_not_signed", "count", len(unsigned), "plugin_ids", unsigned)
 	}
 	return out

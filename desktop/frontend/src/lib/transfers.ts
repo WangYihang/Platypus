@@ -1,20 +1,6 @@
-// transfers.ts — REST + WS data layer for the file-transfer task list.
-//
-// Two pieces:
-//
-//   createTransfersStore({ projectId?, hostId? })
-//     A scoped, observable list of transfers. The constructor decides
-//     which REST endpoint to call (per-host > per-project > global)
-//     based on the supplied filters; load() seeds the list from REST,
-//     after which an internal WS subscription keeps it in sync.
-//     Snapshot is sorted newest-first by started_at.
-//
-//   cancelTransfer({ projectId, transferId })
-//     POSTs to the cancel endpoint; resolves on 202 Accepted, rejects
-//     with the server's body text on any other status.
-//
-// Designed to be UI-framework agnostic — the React file browser and
-// the transfers drawer both subscribe via the same store.
+// The list of transfers, from REST and kept current over the WebSocket: of a host, a
+// project or all, newest first. cancelTransfer resolves when the server accepted it and
+// rejects with its text.
 
 import { authFetch, authJSON } from "./auth";
 import { formatUptimeSeconds } from "./format";
@@ -239,17 +225,7 @@ export const TERMINAL_STATUSES: ReadonlySet<TransferStatus> = new Set([
     "canceled",
 ]);
 
-/**
- * transferDirectionTone returns a tone token for the leading icon
- * shared between the /transfers table and the drawer:
- *   * download → "success" (green) — bytes are arriving from the host
- *   * upload   → "info"    (blue)  — bytes are leaving to the host
- *
- * Pinned in transfers.test.ts so the two surfaces never drift. Both
- * call sites map the tone to a `palette.<tone>` colour locally; a
- * tone string instead of a colour value keeps the helper independent
- * of the theme module.
- */
+/** The tone of the icon of a transfer: green for a download, blue for an upload. */
 export type TransferDirectionTone = "success" | "info";
 
 export function transferDirectionTone(it: TransferItem): TransferDirectionTone {
@@ -257,16 +233,8 @@ export function transferDirectionTone(it: TransferItem): TransferDirectionTone {
 }
 
 /**
- * transferProgressPct is the canonical "what does the bar render?"
- * helper. Returns:
- *   * `null` for indeterminate progress (running with no known total —
- *     happens only when the pre-scan failed)
- *   * `100` for terminal `done` rows regardless of byte mismatch
- *   * the clamped 0..100 percentage otherwise
- *
- * The clamp matters because the agent's source counter is sampled
- * asynchronously and may briefly exceed the pre-scan total when files
- * grow during the walk.
+ * The percentage for the bar: 100 when done, null when the total is unknown. It is clamped,
+ * as files can grow after the total was counted.
  */
 export function transferProgressPct(it: TransferItem): number | null {
     if (it.status === "done") return 100;
@@ -276,13 +244,8 @@ export function transferProgressPct(it: TransferItem): number | null {
 }
 
 /**
- * transferCompressionRatio returns the ratio of *wire bytes* to *source
- * bytes* — i.e. how much smaller (or bigger, for tar headers) the
- * encoded body was than the raw input. Returns `null` when there's
- * nothing meaningful to display: no source bytes seen yet, or the two
- * counters are equal (plain transfers). Values <1 mean compression
- * happened; values >1 mean the encoding added overhead (rare —
- * uncompressed `tar` of many tiny files).
+ * Sent bytes per source byte: below 1 it was compressed, above 1 tar added more than that.
+ * null when nothing was read yet or both are equal.
  */
 export function transferCompressionRatio(it: TransferItem): number | null {
     if (it.bytes_transferred <= 0) return null;
@@ -291,15 +254,8 @@ export function transferCompressionRatio(it: TransferItem): number | null {
 }
 
 /**
- * transferAverageSpeed returns the average source-byte throughput in
- * bytes per second over the transfer's wall-clock lifetime. We use
- * source bytes (not wire bytes) because that's what the operator
- * intuitively cares about — "how fast is my data being processed" —
- * regardless of the on-the-wire compression ratio.
- *
- * Returns `null` for rows that haven't accumulated enough wall time
- * (<250 ms — speed swings wildly while the first chunk is in flight)
- * or have no progress yet.
+ * Source bytes per second since the start, whatever the compression. null in the first 250
+ * ms, when it jumps, and without progress.
  */
 export function transferAverageSpeed(it: TransferItem, now: Date = new Date()): number | null {
     if (it.bytes_transferred <= 0) return null;

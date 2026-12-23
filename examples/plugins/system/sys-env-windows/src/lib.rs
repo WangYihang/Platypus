@@ -13,6 +13,8 @@ use serde::Deserialize;
 
 const POWERSHELL: &str = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
 const SCRIPT: &str = include_str!("probe.ps1");
+const ENVIRONMENT: &str =
+    "$environment = [Environment]::GetEnvironmentVariables('Process')\n";
 const MACHINE: &str =
     "registry:HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment";
 
@@ -23,7 +25,9 @@ mod entry_point {
     use extism_pdk::*;
 
     fn run() -> Result<collector::host::ExecOutput, collector::host::HostError> {
-        let args = ["-NoProfile", "-NonInteractive", "-Command", crate::SCRIPT];
+        // The path of the modules is set after the environment was read.
+        let script = format!("{}{}{}", crate::ENVIRONMENT, powershell::MODULES, crate::SCRIPT);
+        let args = ["-NoProfile", "-NonInteractive", "-Command", &script];
         // With the agent's environment, which the script reports.
         exec(
             crate::POWERSHELL,

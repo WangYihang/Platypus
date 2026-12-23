@@ -21,7 +21,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Bulk plugin installs and upgrades as stored bulk tasks (#533). The
+// Bulk plugin installs and upgrades as stored bulk tasks. The
 // build is kept in the object store under the hash of its content, so
 // that another replica or the next process can go on with the task and a
 // retry sends the same bytes; SweepBuilds removes the builds no task

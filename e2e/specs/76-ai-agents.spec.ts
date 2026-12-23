@@ -54,7 +54,9 @@ test("An AI agent is connected, used and revoked", async ({ page }) => {
 
     // A REST request with the token is not a connection.
     await fetch(`${backendURL}/api/v1/projects`, { headers: server.headers });
-    await page.waitForTimeout(3500);
+    // The page asks again and again. The second answer from now on was asked
+    // for after the request.
+    for (let i = 0; i < 2; i++) await page.waitForResponse(/\/account\/pat\/[^/]+$/);
     await expect(waiting).toBeVisible();
 
     expect((await connect(server)).status).toBe(200);

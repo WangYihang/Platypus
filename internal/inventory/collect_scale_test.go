@@ -12,7 +12,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// The collection loops' bounds (#480): the server stops paging at the
+// The collection loops' bounds: the server stops paging at the
 // process, byte, page and entry caps, and at a page that makes no
 // progress, and marks the result truncated. The benchmarks time a
 // collection at the caps through a fake agent:

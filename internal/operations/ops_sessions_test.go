@@ -18,7 +18,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// The session, terminal and recording operations (#441 batch 6),
+// The session, terminal and recording operations,
 // addressed the way the REST routes address them, in project A.
 
 var sessionOps = []string{
@@ -313,7 +313,7 @@ func TestTerminalActivityRows(t *testing.T) {
 }
 
 // The statistics count every session, not a page of them; live follows
-// the rule of a live list: the agent is registered now (#526).
+// the rule of a live list: the agent is registered now.
 func TestSessionStatsAndSearch(t *testing.T) {
 	f := newSessionFixture(t)
 	ctx := context.Background()

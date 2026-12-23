@@ -13,19 +13,15 @@ import (
 	"sync"
 )
 
-// MachineID returns a stable, per-machine identifier computed once at first
-// call and cached for the lifetime of the process. Preferred sources, in
-// order:
+// MachineID returns an identifier of the machine, read once:
 //
 //  1. Linux:   /etc/machine-id
 //  2. macOS:   IOPlatformUUID via `ioreg -rd1 -c IOPlatformExpertDevice`
 //  3. Windows: HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid via `reg`
-//  4. Fallback: sha256(hostname + sorted MACs). Lossy — a container
-//     recreated with a new MAC looks like a different host — but stable
-//     enough for the merge-by-machine-id flow to degrade gracefully.
+//  4. Else:    sha256(hostname + sorted MACs); a container made again with
+//     another MAC looks like another host.
 //
-// The empty string is returned if nothing works; the server treats that
-// as "use fingerprint fallback only" without prompting the user.
+// If it is empty, the server goes by the fingerprint alone.
 func MachineID() string {
 	return machineIDOnce()
 }

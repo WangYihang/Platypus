@@ -9,7 +9,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Plugin upgrade and rollback (#475): REST adapters over the
+// Plugin upgrade and rollback: REST adapters over the
 // plugin_updates, plugin_upgrade_preview, upgrade_plugin and
 // bulk_upgrade_plugin operations. Upgrades fetch the target version
 // from the marketplace; a rollback is an upgrade to an older version.
@@ -27,6 +27,7 @@ type pluginUpgradeRequest struct {
 	Version             string   `json:"version" binding:"required"`
 	GrantedCapabilities []string `json:"granted_capabilities,omitempty"`
 	scopeApprovalJSON
+	reviewedBuildJSON
 }
 
 // pluginUpgradeResponse is an upgrade's progression and the change it made.
@@ -47,15 +48,17 @@ type bulkPluginUpgradeRequest struct {
 	// confirm_scope_change needs scope_digest: it approves the agents
 	// whose change has that digest.
 	scopeApprovalJSON
+	reviewedBuildJSON
 	// Async answers 202 with the stored bulk task at once instead of
 	// waiting for the agents.
 	Async bool `json:"async,omitempty"`
 }
 
-// marketplaceResolver fetches pluginID@version from the marketplace.
-func (h *AgentPluginsHandler) marketplaceResolver(pluginID, version string) func(context.Context) (*operations.PluginBuild, error) {
+// marketplaceResolver fetches pluginID@version from the marketplace, and
+// refuses other files than those sha256 names, if it is set.
+func (h *AgentPluginsHandler) marketplaceResolver(pluginID, version, sha256 string) func(context.Context) (*operations.PluginBuild, error) {
 	return func(ctx context.Context) (*operations.PluginBuild, error) {
-		return h.marketplaceBuildFrom(ctx, &installMarketplaceRequest{PluginID: pluginID, Version: version})
+		return h.marketplaceBuildFrom(ctx, &installMarketplaceRequest{PluginID: pluginID, Version: version, reviewedBuildJSON: reviewedBuildJSON{sha256}})
 	}
 }
 
@@ -94,7 +97,7 @@ func (h *AgentPluginsHandler) UpgradePreview(c *gin.Context) {
 	pluginID := c.Param("plugin_id")
 	res, err := h.ops.PluginUpgradePreview.Do(c.Request.Context(), restCaller(c), &operations.PluginUpgradePreviewRequest{
 		HostTarget: restAgentTarget(c), PluginID: pluginID, Version: body.Version,
-		GrantedCapabilities: body.GrantedCapabilities, Resolve: h.marketplaceResolver(pluginID, body.Version),
+		GrantedCapabilities: body.GrantedCapabilities, Resolve: h.marketplaceResolver(pluginID, body.Version, ""),
 	})
 	if err != nil {
 		writeError(c, err)
@@ -128,7 +131,7 @@ func (h *AgentPluginsHandler) UpgradePreview(c *gin.Context) {
 // @Failure     400 {object} errorJSON
 // @Failure     403 {object} deniedJSON "no plugins:manage"
 // @Failure     404 {object} errorJSON "no such marketplace version, or the plugin is not installed on the agent"
-// @Failure     409 {object} scopeChangeJSON "the scope change needs approval (code scope_change_needs_approval), the publisher key is refused (publisherRefusedJSON), or the agent cannot run the version (incompatibleJSON)"
+// @Failure     409 {object} scopeChangeJSON "the scope change needs approval (code scope_change_needs_approval), the publisher key is refused (publisherRefusedJSON), the agent cannot run the version (incompatibleJSON), or the files are not those of build_sha256 (code build_changed)"
 // @Failure     502 {object} errorJSON
 // @Failure     503 {object} errorJSON
 // @Security    BearerAuth
@@ -143,7 +146,7 @@ func (h *AgentPluginsHandler) Upgrade(c *gin.Context) {
 	res, err := h.ops.UpgradePlugin.Do(c.Request.Context(), restCaller(c), &operations.UpgradePluginRequest{
 		HostTarget: restAgentTarget(c), PluginID: pluginID, Version: body.Version,
 		GrantedCapabilities: body.GrantedCapabilities, ScopeApproval: body.approval(),
-		Resolve: h.marketplaceResolver(pluginID, body.Version),
+		Resolve: h.marketplaceResolver(pluginID, body.Version, body.BuildSHA256),
 	})
 	if err != nil {
 		writeError(c, err)
@@ -202,7 +205,7 @@ func (h *AgentPluginsHandler) BulkUpgrade(c *gin.Context) {
 		BulkRequest: bulkTargets(c, body.AgentIDs, 0, body.Selector),
 		PluginID:    body.PluginID, Version: body.Version, GrantedCapabilities: body.GrantedCapabilities,
 		ScopeApproval: body.approval(), BulkTaskOptions: operations.BulkTaskOptions{Async: body.Async},
-		Resolve: h.marketplaceResolver(body.PluginID, body.Version),
+		Resolve: h.marketplaceResolver(body.PluginID, body.Version, body.BuildSHA256),
 	})
 	writeBulkPluginResult(c, res, err)
 }

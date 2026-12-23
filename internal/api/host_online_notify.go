@@ -82,7 +82,7 @@ func hostOnlinePayload(h *storage.Host, at time.Time) HostOnlinePayload {
 
 // publishHostOnline sends HostOnlineNotifyEvent for one host to this
 // replica's eligible /notify connections. Every replica runs its own
-// HostListNotifier, so the event stays local to avoid duplicates (#425).
+// HostListNotifier, so the event stays local to avoid duplicates.
 func publishHostOnline(hub *NotifyHub, projectID string, host *storage.Host, at time.Time) {
 	hub.PublishLocal(ProjectScope(projectID), HostOnlineNotifyEvent, hostOnlinePayload(host, at))
 }

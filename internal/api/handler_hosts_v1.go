@@ -80,12 +80,8 @@ func (h *HostsHandler) WithHostJobs(c HostJobCanceller) *HostsHandler {
 	return h
 }
 
-// hostResponse is the JSON shape of a Host on the wire. Keeps the internal
-// HostIdentity fields out of the response and stamps booleans in the
-// underscore_case expected by the frontend. Extended fields (arch,
-// kernel, CPU, memory, etc.) come from the last SysInfo snapshot the
-// agent shared with the server — they're populated at enrollment and
-// refreshed on every agent reconnect.
+// hostResponse is a Host in the API, without the fields that are only for the
+// server. System and hardware are from the last SysInfo of the agent.
 type hostResponse struct {
 	ID                  string    `json:"id"`
 	ProjectID           string    `json:"project_id"`
@@ -280,7 +276,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 // List handles GET /projects/:pid/hosts. The list_hosts operation
 // refuses non-members (403) before anything is read.
 //
-// The list is filtered, ordered and paged in SQL (#518, #530), so a page
+// The list is filtered, ordered and paged in SQL, so a page
 // costs the same however large the fleet is; one extra query merges the
 // page's security-scan summaries. Hosts without a scan keep nil counts,
 // so the UI stays honest about "never scanned" vs "scanned and clean".
@@ -706,7 +702,7 @@ func (h *HostsHandler) Summary(c *gin.Context) {
 }
 
 // ListArchived handles GET /projects/:pid/hosts/archived — the view an
-// operator opens to find something to restore. Paged (#518): ?limit=
+// operator opens to find something to restore. Paged: ?limit=
 // (default 50, at most 200) hosts, most recently archived first, and
 // next_cursor, passed back as ?cursor=, for the next page.
 //
@@ -900,12 +896,8 @@ func (h *HostsHandler) Restore(c *gin.Context) {
 	hostDecision(c, h.ops.RestoreHost, "restored")
 }
 
-// RegisterV1HostsRoutes mounts the per-project host routes under
-// /api/v1/projects/:pid/hosts. The routes served by operations carry
-// authentication only: the operation authorizes (hosts:read for the
-// reads, hosts:exec to rotate the control proof, hosts:manage for
-// approve / reject / archive / restore / replace). The inventory and security
-// scan routes keep their project-role middleware until they move too.
+// RegisterV1HostsRoutes mounts the hosts of a project. The routes only
+// authenticate, their operations decide.
 func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	hosts := engine.Group("/api/v1/projects/:pid/hosts")
 	hosts.Use(rbac.RequireAuth())

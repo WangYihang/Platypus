@@ -1,34 +1,5 @@
-// Baseline plugin presets — one-click bundles for the Enroll
-// wizard's plugin picker. Operators rarely want to think in terms
-// of individual plugin ids; they want to think in terms of intent
-// ("I need to inspect this host", "I need to manage files",
-// "I need shell"). Presets map intent → plugin IDs.
-//
-// Conventions:
-//   · IDs are full reverse-DNS form so they round-trip into the
-//     install bundle without any client-side prefixing.
-//   · Each preset is a SUBSET of what the system catalog ships.
-//     If a preset references a plugin the catalog doesn't have
-//     (older server, slimmed publisher run), the wizard
-//     gracefully filters it down to what's available.
-//   · Presets are intentionally cumulative: "Process control"
-//     includes everything in "Read-only inspection" + the process
-//     bits, "Full" is every plugin. Operators stop at the lowest
-//     tier that lets the host do what they need.
-//
-// Post-merge plugin layout (8 system plugins; was 14):
-//   · sys-info            — host overview RPC + hostname
-//   · sys-procs-linux     — process list RPC (linux only; the
-//                           sys-procs-darwin / sys-procs-windows
-//                           variants ship separately)
-//   · sys-files-read      — list_dir + stat + file_read + file_scan
-//                           + file_archive (every fs.read use)
-//   · sys-files-write     — mkdir + chmod + delete + rename +
-//                           file_write (every fs.write use)
-//   · sys-process         — exec RPC + process_open stream
-//                           (declares both `exec` and `process` caps)
-//   · sys-security        — security scan RPCs
-//   · sys-config-audit    — config-audit RPCs
+// Sets of plugins for the wizard, by what one wants to do with the host. Plugins that the
+// server does not have are left out.
 
 import { t } from "@/i18n";
 

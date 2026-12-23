@@ -33,7 +33,7 @@ func (f fakeRetention) ReportRetentionDays() int        { return f.reports }
 func (f fakeRetention) InspectionRetentionDays() int    { return f.inspections }
 
 // TestReaper_SweepPrunesFinishedJobs proves the existing retention
-// reaper also prunes finished resumable jobs per the setting (#432),
+// reaper also prunes finished resumable jobs per the setting,
 // leaving active jobs and recent finished jobs alone. 0 days disables
 // the sweep.
 func TestReaper_SweepPrunesFinishedJobs(t *testing.T) {
@@ -90,7 +90,7 @@ func TestReaper_SweepPrunesFinishedJobs(t *testing.T) {
 }
 
 // Finished bulk tasks are kept forever by default and pruned once an
-// admin sets a limit (#533); unfinished ones never are.
+// admin sets a limit; unfinished ones never are.
 func TestReaper_SweepPrunesFinishedBulkTasks(t *testing.T) {
 	t.Setenv(cryptobox.EnvVar, strings.Repeat("5a", 32))
 	db, err := storage.Open(":memory:")
@@ -135,7 +135,7 @@ func TestReaper_SweepPrunesFinishedBulkTasks(t *testing.T) {
 }
 
 // TestReaper_SweepPrunesHostReports: reports older than the setting are
-// deleted; with 0, the default, all are kept (#471).
+// deleted; with 0, the default, all are kept.
 func TestReaper_SweepPrunesHostReports(t *testing.T) {
 	db, err := storage.Open(":memory:")
 	if err != nil {

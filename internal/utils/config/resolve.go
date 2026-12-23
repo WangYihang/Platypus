@@ -30,6 +30,9 @@ func (o *Options) Resolve() error {
 	o.resolveExternalAddr()
 	o.resolveWebURL()
 	o.resolveKEKDefault()
+	if o.OldMeshProject != "" && o.ServerCertProject == "default" {
+		o.ServerCertProject = o.OldMeshProject
+	}
 	if err := o.resolveListen(); err != nil {
 		return err
 	}
@@ -135,12 +138,10 @@ func (o *Options) resolveWebURL() {
 	}
 }
 
-// resolveExternalAddr derives --external-addr when it is empty: the
-// address of the interface that routes to the internet, else
-// localhost, on DefaultPort. This lets a bare `platypus-server` start;
-// install links then point at that address until it is set explicitly.
-// With --listen it is the port of that, and its host unless that means
-// every interface: nothing listens elsewhere.
+// resolveExternalAddr fills an empty --external-addr, so that a bare
+// `platypus-server` starts: the address of the interface to the internet, else
+// localhost, on DefaultPort. With --listen it takes the port of that, and its
+// host unless that means all interfaces.
 func (o *Options) resolveExternalAddr() {
 	if o.ExternalAddr != "" {
 		return

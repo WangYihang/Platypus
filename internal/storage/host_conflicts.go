@@ -26,22 +26,15 @@ type HostReplacement struct {
 	RevokedCerts int64
 }
 
-// ReplaceWithConflicting is an admin's decision that the agent of
-// conflictingID, a row marked as conflicting with targetID, is the
-// machine of targetID now (it reinstalled its agent, say). In one
-// transaction:
+// ReplaceWithConflicting makes the agent of conflictingID the agent of
+// targetID, on an admin's decision (it was installed again, say). In one
+// transaction the conflicting row is deleted, targetID gets the agent, is
+// approved and un-archived and keeps the rest, and the old agent's live
+// certificates are revoked.
 //
-//   - the conflicting row is deleted (it was never approved, so nothing
-//     of the machine's history hangs off it);
-//   - targetID is bound to the new agent, approved by byUser and
-//     un-archived; its id, name, tags, plugin baseline and history stay;
-//   - every live certificate of the old agent is revoked, so it cannot
-//     link again.
-//
-// Closing the old agent's open link is the caller's. ErrNotFound when
-// either row is missing or they are in different projects;
-// ErrNoHostConflict when conflictingID is not marked as conflicting
-// with targetID.
+// The caller closes the old agent's link. ErrNotFound when either row is
+// missing or they are in different projects; ErrNoHostConflict when
+// conflictingID is not marked as conflicting with targetID.
 func (r *HostRepo) ReplaceWithConflicting(ctx context.Context, conflictingID, targetID, byUser, reason string, at time.Time) (*HostReplacement, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {

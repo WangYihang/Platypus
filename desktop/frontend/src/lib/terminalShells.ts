@@ -1,16 +1,12 @@
-// Shell choice for a terminal session (#500, on the #485 backend).
+// The shell of a terminal. Without ?shell= the server tries those usual for the system
+// (defaultShells in ./hostSystem). A named one is started as it is, and if the host lacks
+// it the terminal closes with the error; the agent's allowlist still applies.
 //
-// The terminal WebSocket takes an optional ?shell=<command>. Without
-// it the server picks a per-OS chain and starts the first shell the
-// agent can (defaultShells in ./hostSystem). A named shell is taken
-// verbatim with no fallback: if the host lacks it the terminal closes
-// with the agent's error. The agent runs it directly (not through a
-// shell), and its process allowlist still gates every command.
-//
-// The agent does not report which shells a host has, so the picker
-// offers the usual ones for the host's OS plus a custom path.
+// The agent does not say which shells a host has, so the picker offers the usual ones and a
+// path.
 
 import { getActiveServerId } from "./servers";
+import { hasControlChar, shellQuoted } from "./shellWord";
 import { systemOf } from "./hostSystem";
 import { t } from "@/i18n";
 
@@ -29,15 +25,23 @@ export function defaultShellLabel(os?: string): string {
     return t("common:shell.default", { shells: systemOf(os).defaultShells.map(shellName).join(" → ") });
 }
 
-// cdCommand is what to type into the shell to go to a directory. The name of
-// a directory must not be able to run anything. It ends as Enter does: a
-// Windows console takes a line feed for another line of the command.
-export function cdCommand(dir: string, os: string | undefined, shell: string): string {
-    if (!systemOf(os).drives) return `cd '${dir.replace(/'/g, "'\\''")}'\r`;
-    // No name on Windows has a double quote.
-    if (/^cmd(\.exe)?$/i.test(shellName(shell))) return `cd /d "${dir}"\r`;
+const POSIX_SHELLS = new Set(["sh", "bash", "dash", "ash", "zsh", "ksh", "mksh"]);
+
+// cdCommand is what to type into shell, the one that started, to go to a
+// directory, or null if its name cannot be typed safely there. It ends as Enter
+// does: a Windows console takes a line feed for another line of the command.
+export function cdCommand(dir: string, shell: string): string | null {
+    // Quotes do not hold what a terminal takes for a key, such as Ctrl-U.
+    if (hasControlChar(dir)) return null;
+    const name = shellName(shell).toLowerCase().replace(/\.exe$/, "");
+    if (POSIX_SHELLS.has(name)) return `cd ${shellQuoted(dir)}\r`;
+    if (name === "fish") return `cd '${dir.replace(/[\\']/g, "\\$&")}'\r`;
     // PowerShell takes the typographic quotes for quotes too.
-    return `cd -LiteralPath '${dir.replace(/['\u2018-\u201b]/g, "$&$&")}'\r`;
+    if (name === "powershell" || name === "pwsh") return `cd -LiteralPath '${dir.replace(/['\u2018-\u201b]/g, "$&$&")}'\r`;
+    // cmd replaces %NAME% between quotes too, and nothing escapes it.
+    if (name === "cmd") return /["%]/.test(dir) ? null : `cd /d "${dir}"\r`;
+    // Other shells have quotes of their own, but these characters need none.
+    return /^[\p{L}\p{N}/._+:@-]+$/u.test(dir) ? `cd ${dir}\r` : null;
 }
 
 // shellError mirrors the server's validateShell: it returns why a
@@ -48,14 +52,6 @@ export function shellError(shell: string): string | null {
     if (shell !== shell.trim()) return t("common:shell.spaces");
     if (hasControlChar(shell)) return t("common:shell.control");
     return null;
-}
-
-function hasControlChar(s: string): boolean {
-    for (let i = 0; i < s.length; i++) {
-        const c = s.charCodeAt(i);
-        if (c < 0x20 || c === 0x7f) return true;
-    }
-    return false;
 }
 
 // The last shell chosen for a host, per server, like the drawer's

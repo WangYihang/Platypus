@@ -12,7 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 )
 
-// Rolling upgrades (#438): two releases open one database at the same
+// Rolling upgrades: two releases open one database at the same
 // time. These tests simulate the next releases with their own migration
 // sets on top of the embedded one.
 

@@ -2,14 +2,7 @@ import { useCallback, useMemo } from "react";
 
 import { usePreference } from "../../../lib/preferences";
 
-// usePreviewPane is the storage layer behind the Quick-Look style
-// preview pane. It tracks open/closed state only — the split width
-// between the file list and the preview is owned by the
-// ResizablePanelGroup in FileBrowser (see autoSaveId="files-preview-split"
-// in localStorage), so we don't duplicate the persistence here.
-//
-// Backed by `ui.files.previewOpen` in the typed preference registry —
-// previously a hand-rolled `files.previewOpen` localStorage key.
+// Whether the preview is open, as a preference.
 
 export interface PreviewPane {
     open: boolean;

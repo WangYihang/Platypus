@@ -7,7 +7,7 @@ import (
 )
 
 // pluginPublishersMigration is the version of the migration that adds
-// plugin_publishers and seeds plugins.allow_unknown_publishers (#475).
+// plugin_publishers and seeds plugins.allow_unknown_publishers.
 const pluginPublishersMigration = "000068"
 
 func allowUnknownSeed(t *testing.T, seed func(*DB)) (*AdminSetting, error) {

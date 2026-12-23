@@ -109,7 +109,7 @@ func bulkInlineBody(t *testing.T, pub testPublisher, agentIDs []string) string {
 }
 
 // A build signed by a key the server does not trust is refused once,
-// as publisherRefusedJSON, before any agent gets it (#475).
+// as publisherRefusedJSON, before any agent gets it.
 func TestBulkInstallPlugin_UntrustedPublisherRefusedOnce(t *testing.T) {
 	a, srv := bulkInstallServer(t, func(*v2pb.PluginMgmtRequest, io.ReadWriteCloser) {
 		t.Error("no install may reach the agent")

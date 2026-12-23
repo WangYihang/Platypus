@@ -10,7 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Routes of what changed in the inventory (#453): thin adapters over the
+// Routes of what changed in the inventory: thin adapters over the
 // operations of ops_inventory_changes.go.
 
 func registerInventoryChangesRoutes(g *gin.RouterGroup, h *HostsHandler) {

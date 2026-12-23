@@ -9,52 +9,23 @@ import (
 	"testing"
 )
 
-// Regression tests for the dependency-hygiene state of the repo.
-//
-// Both modules in this repo (root + desktop/) and the SPA's
-// package.json have been historically affected by transitive vulns
-// that landed via toolchain / package-manager defaults rather than
-// any direct require. This file pins the floors that matter so a
-// future "I'll just bump go.mod by hand" or "let me remove that
-// pnpm override, who needs it" regression fails the test rather
-// than reaching production.
-//
-// The tests are deliberately stringy (file-content assertions) so
-// they can run without network access — they don't actually re-run
-// govulncheck or pnpm audit, they just lock in the rule those
-// tools would have caught.
+// These tests hold the floors of versions and the overrides that keep known
+// vulnerabilities out of the two Go modules and the web UI. They only read
+// files, so they need no network; govulncheck and pnpm audit are run
+// elsewhere.
 
-// minDesktopToolchainMinor / minDesktopToolchainPatch are the floor
-// the desktop module's build must meet, as a (minor, patch) pair
-// compared lexicographically. Both halves matter: a bare patch floor
-// would reject a perfectly good go1.27.0 for having patch 0, and a
-// bare minor floor would let the module drift back onto an unpatched
-// .0 of the minor it is already on.
-//
-// Update these constants and the version lines in go.mod and
-// desktop/go.mod together when you intentionally raise the floor —
-// tying the assertion to a single source of truth keeps drift loud.
+// The floor of the Go version for the desktop module, compared as a pair: a
+// patch alone would refuse go1.27.0, a minor alone would allow an unpatched
+// .0. Raise it together with go.mod and desktop/go.mod.
 const (
 	minDesktopToolchainMinor = 27
 	minDesktopToolchainPatch = 5
 )
 
-// TestDesktopGoModEffectiveToolchainFloor guards the stdlib the desktop
-// submodule actually builds against.
-//
-// The concrete regression: the module once declared `go 1.25.0` while
-// the patch-level stdlib fixes it needed had landed in 1.25.9, so a
-// contributor on a stock 1.25.0 toolchain inherited all 16 vulns
-// govulncheck reports (GO-2025-4007 through GO-2026-4947 across
-// crypto/x509, crypto/tls, net/url, net/http, encoding/asn1,
-// encoding/pem, os). A `toolchain go1.25.9` line closed that gap.
-//
-// What matters is therefore the *effective* floor — max(go directive,
-// toolchain pin) — not the presence of any particular line. An earlier
-// version of this test demanded a literal `toolchain` line, which is
-// wrong in both directions: `go mod tidy` deletes that line as
-// redundant whenever it equals the `go` directive, and a `toolchain`
-// line alone says nothing if the `go` directive is what's too low.
+// TestDesktopGoModEffectiveToolchainFloor checks the standard library that the
+// desktop module builds with: the higher of the go directive and the toolchain
+// line. The toolchain line alone says nothing, and go mod tidy deletes it when
+// both are equal.
 func TestDesktopGoModEffectiveToolchainFloor(t *testing.T) {
 	repoRoot := repoRoot(t)
 	body, err := os.ReadFile(filepath.Join(repoRoot, "desktop", "go.mod"))

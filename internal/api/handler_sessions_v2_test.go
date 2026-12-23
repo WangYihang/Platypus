@@ -39,11 +39,8 @@ func sessionsV2TestSetup(t *testing.T) (*gin.Engine, *storage.DB, *core.AgentLin
 
 const testIngressAddr = "0.0.0.0:9443"
 
-// seedSessionRow inserts the minimum set of rows (host + session) and
-// returns the storage objects the test can reference. The host gets
-// agent_id="agent-<sessionID>" stamped so resolveLiveAgentForSession
-// can map session → host → agent without relying on a separate
-// enrollment fixture.
+// seedSessionRow inserts a host and a session of it. The host's agent is
+// "agent-<sessionID>".
 func seedSessionRow(t *testing.T, db *storage.DB, project *storage.Project, sessionID string, disconnect bool) (*storage.Host, *storage.Session) {
 	t.Helper()
 	ctx := context.Background()
@@ -120,10 +117,8 @@ func TestSessionsV2_ListForProject_FiltersLiveAndSince(t *testing.T) {
 	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
 	proj := seedProjectForAPITest(t, db, "prod", admin)
 
-	// One closed session 2 days ago; one live now. The live row's
-	// agent must be registered with AgentLinkService — that's the
-	// SoT for liveness now, and the handler intersects the DB rows
-	// against it. nil session pointer is fine for presence-only.
+	// One session ended two days ago, one is live. Live needs the agent in
+	// AgentLinkService too; a nil session is enough for that.
 	host, _ := seedSessionRow(t, db, proj, "live-now", false)
 	links.Register("agent-live-now", nil)
 	_ = db.Sessions().Insert(ctx, &storage.Session{
@@ -252,13 +247,9 @@ func TestSessionsV2_Dispatch_NoLiveSessions_EmptyResults(t *testing.T) {
 	}
 }
 
-// A "live" sessions row whose agent isn't registered in the
-// in-memory AgentLinkService is an audit-tail leak — typically a
-// previous server instance crashed before stamping disconnected_at.
-// Dispatch silently skips the row rather than producing a confusing
-// "session runtime missing" error: the SSOT model says liveness is
-// owned by AgentLinkService, and an unregistered agent simply isn't
-// live, regardless of what the DB still has open.
+// A session that is live in the database but has no agent connected is a
+// leftover of a server that crashed. Dispatch leaves it out: only
+// AgentLinkService says who is connected.
 func TestSessionsV2_Dispatch_AuditTailRow_SilentlySkipped(t *testing.T) {
 	r, db, _ := sessionsV2TestSetup(t)
 	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)

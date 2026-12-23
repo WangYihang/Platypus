@@ -17,7 +17,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// The sections of a host report (#471). The loaders are those of the
+// The sections of a host report. The loaders are those of the
 // views, as the report's caller may see them; what is here only makes
 // them shorter.
 
@@ -716,7 +716,7 @@ func (b *reportBuild) processes(sec *ReportSection) error {
 
 // --- lists read on request ---
 
-// ReportItems is a list read from the host on request (#473).
+// ReportItems is a list read from the host on request.
 type ReportItems struct {
 	// Source is where it is from, such as the package manager.
 	Source string `json:"source,omitempty"`

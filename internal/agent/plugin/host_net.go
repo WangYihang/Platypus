@@ -14,30 +14,13 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// host_net_* gives plugins raw outbound TCP. Framework primitive
-// reserved as an extension point for future port-forward / proxy
-// plugins; no system plugin currently declares CapNetDial. Three
-// host fns:
+// Raw outgoing TCP, with CapNetDial. No system plugin asks for it.
 //
-//   host_net_dial(spec_json) -> {handle, resolved_addr}
-//     Validates the requested target against the manifest's
-//     capabilities.net.dial.targets allowlist, dials over TCP with a
-//     bounded timeout, records a per-plugin handle, returns the
-//     resolved peer address (useful for the audit log + the operator
-//     UI's "actual address dialed" surface).
-//
-//   host_net_relay(handle) -> ok|error
-//     Splices the dialed conn ↔ the active stream's wire raw bytes
-//     until either side closes. No framing — the wire after the ack
-//     is plain TCP both ways. Blocks for the connection's lifetime;
-//     the instance runs one call at a time, so no other host fn on
-//     it races.
-//
-//   host_net_close(handle) -> ok|error
-//     Best-effort close. Used by plugin shutdown paths so a mid-flight
-//     orphaned conn gets reaped.
-//
-// All three require CapNetDial in the granted set.
+//   - host_net_dial(spec_json) -> {handle, resolved_addr} dials a target
+//     that capabilities.net.dial.targets allows.
+//   - host_net_relay(handle) -> ok|error carries bytes between it and the
+//     active stream, without framing, until one side closes.
+//   - host_net_close(handle) -> ok|error
 
 // netDialRequest is the JSON arg for host_net_dial.
 type netDialRequest struct {
@@ -50,11 +33,8 @@ type netDialSpawnResponse struct {
 	ResolvedAddr string `json:"resolved_addr"`
 }
 
-// netHandle is the per-dial / per-accepted-conn state. Holds the
-// live net.Conn until host_net_relay drains both directions and
-// closes; closed handles are removed from the table. The same table
-// also stores listener handles via netListener (kind="listener");
-// host_net_close handles either kind.
+// netHandle is a connection that a plugin dialed or accepted, or a listener.
+// host_net_close closes either; a connection ends with its relay too.
 type netHandle struct {
 	id      uint32
 	conn    net.Conn
@@ -179,12 +159,9 @@ func (pctx *pluginCtx) hostNetRelay(ctx context.Context, p *extism.CurrentPlugin
 	defer s.clock.resume(&moved)
 	defer context.AfterFunc(ctx, func() { _ = h.conn.Close() })()
 
-	// Bidirectional splice. Two goroutines, whichever side finishes
-	// first triggers the other to unwind. Wire side closes via
-	// h.conn.Close() (closing the dialed conn unblocks the
-	// wire→conn copy on its next read). The wire itself has no
-	// Close method available here (it's the bridge wire), so the
-	// dispatcher's deferred stream.Close handles its teardown.
+	// Copy both ways; the side that ends first ends the other. Closing the
+	// dialed connection unblocks its reader; the wire is closed by the
+	// dispatcher.
 	done := make(chan struct{}, 2)
 	go func() {
 		_, _ = io.Copy(h.conn, wire)
@@ -205,15 +182,9 @@ func (pctx *pluginCtx) hostNetRelay(ctx context.Context, p *extism.CurrentPlugin
 	returnEnvelope(p, stack, envelope{Ok: true})
 }
 
-// hostNetClose best-effort closes a handle. Mostly defensive — relay
-// is the normal happy-path exit; close is for the wasm wanting an
-// early termination. Handles either dial-style net.Conn handles
-// or listen-style net.Listener handles (the wasm doesn't have to
-// remember which kind a given id was; close is symmetric).
-//
-// Capability check accepts CapNetDial OR CapNetListen — close is
-// trust-symmetric (the plugin is just disposing of a resource it
-// already created legitimately).
+// hostNetClose closes a connection or a listener. It takes CapNetDial or
+// CapNetListen: the plugin only gives back what it had opened with one of
+// them.
 func (pctx *pluginCtx) hostNetClose(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[pluginbundle.CapNetDial] && !pctx.granted[pluginbundle.CapNetListen] {
 		returnEnvelope(p, stack, denied("net.dial or net.listen"))
@@ -253,14 +224,8 @@ type netListenResponse struct {
 	BoundAddr string `json:"bound_addr"`
 }
 
-// hostNetListen binds a TCP listener on the requested address. The
-// returned handle is the input to host_net_accept; subsequent
-// host_net_close releases the listener.
-//
-// "0.0.0.0:0" / "127.0.0.1:0" idioms work: the kernel picks a free
-// port, BoundAddr in the response carries the actual port. Plugins
-// that want to publish their bound address back to the operator
-// (e.g. a SOCKS5 server announcing where to connect) read this.
+// hostNetListen listens on a TCP address and returns a handle for
+// host_net_accept. With port 0 the system picks one, and BoundAddr says which.
 func (pctx *pluginCtx) hostNetListen(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[pluginbundle.CapNetListen] {
 		returnEnvelope(p, stack, denied("net.listen"))
@@ -322,24 +287,12 @@ type netAcceptResponse struct {
 	PeerAddr   string `json:"peer_addr"`
 }
 
-// hostNetAccept blocks on the listener identified by `handle` until
-// the next inbound connection arrives, then registers a fresh
-// netHandle for the accepted conn. The plugin then drives the conn
-// via host_net_relay (existing).
+// hostNetAccept waits for the next connection of a listener and returns a
+// handle for host_net_relay. It has no deadline, and the instance runs nothing
+// else meanwhile; closing the listener ends the wait with an error.
 //
-// The accept blocks indefinitely — extism's per-plugin call
-// serialisation means no other host fn can run on the same plugin
-// concurrently. A plugin wanting to "accept loop while doing other
-// work" needs to architect around this (close the listener from
-// another invocation context, or use multiple plugin instances).
-//
-// Per-conn deadline / closing: not implemented in v1. Plugin can
-// host_net_close the listener to break the accept (which returns
-// "use of closed network connection" up through the wasm side).
-//
-// Argument shape mirrors host_net_relay / host_net_close: a bare
-// uint32 handle as a JSON number string (not an envelope). Keeps
-// the SDK's shape uniform across the net family.
+// The argument is the handle as a JSON number, as in host_net_relay and
+// host_net_close.
 func (pctx *pluginCtx) hostNetAccept(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[pluginbundle.CapNetListen] {
 		returnEnvelope(p, stack, denied("net.listen"))

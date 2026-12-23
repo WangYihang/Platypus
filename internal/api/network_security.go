@@ -6,7 +6,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Network security routes (#477): thin adapters over the operations of
+// Network security routes: thin adapters over the operations of
 // ops_audits.go.
 
 func registerNetworkSecurityRoutes(g *gin.RouterGroup, h *HostsHandler) {

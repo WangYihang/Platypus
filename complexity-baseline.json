@@ -35,7 +35,7 @@
       "metric": "cognitive",
       "file": "internal/agent/plugin/host_process.go",
       "func": "relayPTY",
-      "score": 28
+      "score": 26
     },
     {
       "lang": "go",
@@ -166,37 +166,9 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/core/plugin/secret_resolver.go",
-      "func": "resolveValue",
-      "score": 17
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/llm/extract.go",
       "func": "ExtractFromCast",
       "score": 17
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/mesh/node.go",
-      "func": "(*Node).reconcileLoop",
-      "score": 24
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/mesh/stream.go",
-      "func": "(*streamManager).pumpInbound",
-      "score": 22
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/mesh/topology.go",
-      "func": "(*Node).Topology",
-      "score": 24
     },
     {
       "lang": "go",
@@ -323,13 +295,6 @@
       "file": "desktop/frontend/src/components/RemoteAddr.tsx",
       "func": "RemoteAddrTooltipBody",
       "score": 17
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/components/SchemaForm.tsx",
-      "func": "LeafField",
-      "score": 16
     },
     {
       "lang": "ts",

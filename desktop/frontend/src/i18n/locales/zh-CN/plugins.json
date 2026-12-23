@@ -72,17 +72,18 @@
     "none": "无",
     "grant": {
         "title": "安装 <name/> <version/>",
-        "description": "选择够插件使用的最小一组权限，也可以在“高级”里逐项选择。没有授予的权限在运行时会被拒绝，插件用到它时就会出错。",
+        "description": "这里列出了插件要求的全部内容：每一条命令、每一个路径和地址。只勾选它完成工作所需的最少权限。没有授予的权限在运行时会被拒绝，插件用到它时就会出错。",
         "noneDeclared": "这个插件没有声明任何权限。它在沙箱里运行，不能读取文件、运行命令或访问网络。",
-        "hideAdvanced": "收起高级（逐项选择）",
-        "showAdvanced": "展开高级（逐项选择）",
-        "advanced": "高级：逐项选择权限",
         "granted": "已选 {{n}} / {{of}} 项权限",
         "matches": " · 符合“{{collection}}”",
         "collections": "权限组合",
         "grants": "包含 {{of}} 项权限，其中 {{n}} 项是这个插件声明的",
         "custom": "自定义 / 清空",
-        "customNote": "取消全部授予，再在下面的“高级”里逐项勾选。"
+        "customNote": "取消全部勾选，再在上面逐项勾选。",
+        "what": "插件要求的权限",
+        "asksFor": "插件要求的权限",
+        "orCollection": "或者选择一个权限组合",
+        "anything": "*（任何内容，没有限制）"
     },
     "spec": {
         "configuration": "配置",
@@ -124,16 +125,8 @@
     },
     "form": {
         "required": "必填",
-        "removeItem": "移除第 {{n}} 项"
-    },
-    "secret": {
-        "select": "选择项目密钥",
-        "none": "这个项目还没有保存密钥。",
-        "create": "新建密钥…",
-        "clear": "清除选择",
-        "name": "名称",
-        "value": "值",
-        "failed": "无法创建"
+        "removeItem": "移除第 {{n}} 项",
+        "storedInClear": "以明文保存和显示：请不要填写密码或令牌。"
     },
     "market": {
         "synced_other": "插件市场已同步，共 {{count}} 个插件版本",
@@ -304,7 +297,8 @@
         "notTrusted": "服务端不信任这个插件的签名密钥 {{key}}。让服务端管理员在“插件发布者”里信任它，再重新安装。",
         "keyConflict": "服务端上密钥 ID {{key}} 对应的是另一个公钥。用那个密钥签名，或者用 platypus-cli plugin keygen 生成新密钥（密钥 ID 也是新的）。",
         "agentTooOld": "这个 agent 的版本太旧，用不了这个插件（缺少 {{missing}}）。先升级 agent，再安装。",
-        "unsupported": "任何 agent 都无法运行这个插件：它导入了 {{imports}}，而 Platypus 不提供。"
+        "unsupported": "任何 agent 都无法运行这个插件：它导入了 {{imports}}，而 Platypus 不提供。",
+        "buildChanged": "你审核之后，插件市场里的这个插件发生了变化。没有安装任何内容。请查看它现在要求的权限，再重新批准。"
     },
     "over": {
         "noChange": "这个插件已经安装。覆盖安装会改变它的权限范围，需要批准。在主机的“插件”页用“更换版本”查看变化。",

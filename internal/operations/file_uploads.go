@@ -20,7 +20,7 @@ import (
 )
 
 // Uploads in parts that survive a broken connection, a restart of the
-// server and a reload of the page (#565, docs/design/resumable-upload.md).
+// server and a reload of the page (docs/design/resumable-upload.md).
 // The contents are on the host only. The database has the position and
 // the checksum so far, so any replica can take the next request.
 

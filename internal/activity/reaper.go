@@ -14,20 +14,19 @@ import (
 type RetentionProvider interface {
 	AuditRetentionDays() int
 	// ResumableJobRetentionDays bounds how long finished resumable jobs
-	// are kept (#432).
+	// are kept.
 	ResumableJobRetentionDays() int
 	// ClosedSessionRetentionDays bounds how long closed sessions are
-	// kept (#431).
+	// kept.
 	ClosedSessionRetentionDays() int
 	// BulkTaskRetentionDays bounds how long finished bulk tasks are
-	// kept (#533).
+	// kept.
 	BulkTaskRetentionDays() int
-	// AlertRetentionDays bounds how long finished alerts are kept (#467).
+	// AlertRetentionDays bounds how long finished alerts are kept.
 	AlertRetentionDays() int
-	// ReportRetentionDays bounds how long host reports are kept (#471).
+	// ReportRetentionDays bounds how long host reports are kept.
 	ReportRetentionDays() int
-	// InspectionRetentionDays bounds how long inspection runs are kept
-	// (#470).
+	// InspectionRetentionDays bounds how long inspection runs are kept.
 	InspectionRetentionDays() int
 }
 

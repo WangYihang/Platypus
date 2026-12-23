@@ -7,16 +7,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// logBuffer is a per-plugin bounded ring of log entries. Used by
-// host_log to retain recent lines for the operator's "show me what
-// this plugin printed last" view (PluginGetLogsRequest), without
-// letting a chatty plugin grow unbounded memory.
-//
-// Entries older than `cap` are dropped silently. That's a deliberate
-// trade-off: server-side persistence is the right place for permanent
-// records (the activity recorder picks up every host-side line via
-// log.L), and the in-memory buffer is just for the live "last N
-// lines" panel.
+// logBuffer keeps the last lines of a plugin for PluginGetLogsRequest and
+// drops older ones. All of them are in the agent's log too.
 type logBuffer struct {
 	mu      sync.Mutex
 	cap     int

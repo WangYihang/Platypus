@@ -12,18 +12,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// HandleMgmt is the agent-side dispatcher for STREAM_TYPE_PLUGIN_MGMT.
-// Bound into AgentHandlerDeps.PluginMgmt at startup; the StreamHeader
-// metadata is unmarshalled into req by the link layer before this is
-// called.
-//
-// Stream lifecycle by op:
-//   - install: agent emits a series of PluginInstallProgress frames
-//     until a terminal PHASE_INSTALLED / PHASE_FAILED is written. The
-//     stream stays open across the whole install so the operator UI
-//     can render a live progress bar.
-//   - uninstall / list / enable / get_logs: agent writes one
-//     PluginMgmtResponse and closes.
+// HandleMgmt serves STREAM_TYPE_PLUGIN_MGMT. An install sends
+// PluginInstallProgress until PHASE_INSTALLED or PHASE_FAILED; any other
+// request gets one PluginMgmtResponse.
 func (r *Registry) HandleMgmt(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.PluginMgmtRequest) error {
 	defer func() { _ = stream.Close() }()
 

@@ -13,7 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// The login event collector (#445). There is one for Linux; on any other
+// The login event collector. There is one for Linux; on any other
 // OS it is not installed and the status says so.
 const (
 	AuthEventsPluginID = "com.platypus.sys-logins-linux"
@@ -39,12 +39,11 @@ const (
 	authMaxPath     = 4 << 10
 )
 
-// authLogGroups are the logs in the order they are read. The journal and
-// the text logs go together, because the journal decides what the text
-// logs are read for. They come before wtmp and btmp, whose records say
-// less, so that theirs become the duplicates. share is when in the
-// budget a log must be done, so that a flood in one leaves time for the
-// others.
+// authLogGroups are the logs in the order they are read. The journal and the
+// text logs go together, because the journal decides what the others are read
+// for; before wtmp and btmp, which say less, so that those become the
+// duplicates. share is when in the budget a log must be done, so that a flood
+// in one leaves time for the rest.
 var authLogGroups = []struct {
 	name    string
 	sources []string

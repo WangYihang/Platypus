@@ -16,12 +16,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// InstallPluginRequest installs a plugin build on a host. Where the
-// build comes from (inline upload, the marketplace, the server's
-// system bundle) is the adapter's business: Resolve fetches it once
-// the call is authorized, so a caller who may not install learns
-// nothing and costs no fetch. An error from Resolve is returned
-// unchanged, for the adapter to render as it always has.
+// InstallPluginRequest installs a plugin build. Resolve fetches it, from
+// wherever, only once the call is authorized, so that a caller who may not
+// install learns nothing. Its error is returned unchanged.
 type InstallPluginRequest struct {
 	HostTarget
 	// Source names where the build came from, for the activity row
@@ -48,7 +45,7 @@ type PluginBuild struct {
 	GrantedCapabilities []string
 	// ListedPubkey is the publisher key file the marketplace index
 	// lists for this plugin version, if it lists the version: a build
-	// signed with that key is trusted implicitly (#475).
+	// signed with that key is trusted implicitly.
 	ListedPubkey []byte
 	// Requirements is what the build imports; RequirementsErr is set
 	// when they could not be read, and the check is then left to
@@ -58,6 +55,24 @@ type PluginBuild struct {
 	// verified: verifyBuild passed. A bulk task checks its build once,
 	// not for every host.
 	verified bool
+}
+
+// SHA256 names the manifest and wasm of b. A client that showed them sends
+// it back, so that what was approved is what is installed.
+func (b *PluginBuild) SHA256() string {
+	return sha256Hex([]byte(sha256Hex(b.Manifest) + sha256Hex(b.Wasm)))
+}
+
+// InspectBuild says what b asks for, once its signature is checked.
+func InspectBuild(b *PluginBuild) (*pluginbundle.BundleInfo, error) {
+	pk, _, err := parsePublisherKey(b.PublisherPubkey)
+	if err != nil {
+		return nil, Errorf(apierror.CodeInvalidArgument, "publisher_pubkey: %v", err)
+	}
+	if err := verifyBuild(b, pk); err != nil {
+		return nil, err
+	}
+	return pluginbundle.InspectBundle(b.Manifest, b.PublisherPubkey)
 }
 
 // PluginInstallOutcome is an install's progression; the last entry is
@@ -104,7 +119,7 @@ func (s *Service) installPlugin(ctx context.Context, c *Call, req *InstallPlugin
 		return nil, err
 	}
 	// Over an installed plugin an install is an upgrade: the same
-	// scope check applies (#475).
+	// scope check applies.
 	plan, err := s.planHost(ctx, c.Host, &pushPlan{build: build, pub: pub, approval: req.ScopeApproval})
 	if err != nil {
 		return nil, err
@@ -350,14 +365,12 @@ const (
 // have installed it.
 var errBuildCutShort = errors.New("the agent did not receive the whole plugin build, so it was not installed")
 
-// InstallOverStream sends a build over an open install stream and
-// returns the agent's progression, ending with its terminal phase, or an
-// error if there is none: one that wraps errBuildCutShort when the agent
-// certainly did not install, else the outcome is unknown. It closes
-// stream.
+// InstallOverStream sends a build and returns the agent's progress up to its
+// last phase, or an error without one: errBuildCutShort when the agent
+// certainly did not install, else the outcome is unknown. It closes stream.
 //
-// The push runs beside the drain: the agent reports progress, or refuses
-// the build, while the push may be waiting for it to read.
+// It reads while it sends, as the agent may report or refuse while the push
+// waits for it.
 func InstallOverStream(ctx context.Context, stream io.ReadWriteCloser, manifest, wasm, sig []byte) ([]*v2pb.PluginInstallProgress, error) {
 	defer func() { _ = stream.Close() }()
 	ctx, cancel := context.WithCancel(ctx)

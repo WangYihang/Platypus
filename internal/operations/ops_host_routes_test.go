@@ -17,14 +17,14 @@ import (
 )
 
 // The host lifecycle, live RPC, bulk, topology and upgrade operations
-// (#441 batch 2), addressed the way the REST routes address them:
+// addressed the way the REST routes address them:
 // project A plus a host id or an agent id.
 
 // hostOps lists those operations in an order that leaves the fixture
 // usable (archive before restore).
 var hostOps = []string{
 	"agent_sysinfo", "host_sysinfo", "list_pending_hosts", "count_pending_hosts", "list_archived_hosts", "host_summary",
-	"get_control_proof", "topology", "link_history", "link_traffic", "host_metrics", "upgrade_summary",
+	"get_control_proof", "topology", "link_traffic", "host_metrics", "upgrade_summary",
 	"rotate_control_proof", "bulk_exec", "bulk_sysinfo", "bulk_plugin_call",
 	"approve_host", "reject_host", "archive_host", "restore_host", "replace_host",
 	"upgrade_agent", "start_upgrade_batch", "get_upgrade_batch",
@@ -57,8 +57,6 @@ func (f *fixture) callHostOp(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.RotateControlProof.Do(ctx, c, &GetHostRequest{HostTarget: byID})
 	case "topology":
 		_, err = f.svc.Topology.Do(ctx, c, &ProjectRequest{Project: "A"})
-	case "link_history":
-		_, err = f.svc.LinkHistory.Do(ctx, c, &LinkHistoryRequest{Project: "A", A: "server", B: "agent:" + h.AgentID})
 	case "link_traffic":
 		_, err = f.svc.LinkTraffic.Do(ctx, c, &ProjectRequest{Project: "A"})
 	case "host_metrics":
@@ -112,7 +110,7 @@ func TestHostOperationsAuthorizationMatrix(t *testing.T) {
 	f := newFixture(t)
 	reads := []string{
 		"agent_sysinfo", "host_sysinfo", "list_pending_hosts", "count_pending_hosts", "list_archived_hosts", "host_summary",
-		"get_control_proof", "topology", "link_history", "link_traffic", "host_metrics", "upgrade_summary",
+		"get_control_proof", "topology", "link_traffic", "host_metrics", "upgrade_summary",
 	}
 	operator := append(slices.Clone(reads), "rotate_control_proof", "bulk_exec", "bulk_sysinfo", "bulk_plugin_call")
 	want := map[string][]string{

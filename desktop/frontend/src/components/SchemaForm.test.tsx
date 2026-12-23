@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import SchemaForm, { JSONSchema, SecretWidgetProps } from "./SchemaForm";
+import SchemaForm, { JSONSchema } from "./SchemaForm";
 
 // Harness wraps SchemaForm in a stateful parent so userEvent.type
 // produces the realistic per-keystroke behaviour (each keystroke
@@ -14,13 +14,11 @@ function Harness({
     schema,
     initialValue,
     secretFields,
-    renderSecretWidget,
     onChange,
 }: {
     schema: JSONSchema;
     initialValue: Record<string, unknown>;
     secretFields: string[];
-    renderSecretWidget?: (p: SecretWidgetProps) => React.ReactNode;
     onChange?: (v: Record<string, unknown>) => void;
 }) {
     const [v, setV] = useState(initialValue);
@@ -33,30 +31,12 @@ function Harness({
                 onChange?.(next);
             }}
             secretFields={secretFields}
-            renderSecretWidget={renderSecretWidget}
         />
     );
 }
 
-// SchemaForm renders a JSON-Schema-driven form for plugin config.
-// Scope is intentionally narrow:
-//   - top-level object only (the plan's "2 levels max" soft rule
-//     is enforced via UI rendering — deep schemas show a raw JSON
-//     fallback)
-//   - leaf types: string, integer, number, boolean
-//   - arrays of primitives
-//   - JSON Pointer paths in `secretFields` are routed to a custom
-//     widget (an embedded SecretPicker mock here — the real one
-//     wires up in PluginSpecEditor)
-//
-// Behaviour pinned by the tests:
-//   1. Fields render labels from the schema's `description:` (or
-//      property name, fallback).
-//   2. Default values are pre-filled from the schema's `default:`.
-//   3. Editing a field calls onChange with the full updated value.
-//   4. Required fields are flagged in the UI.
-//   5. Secret-marked fields render the supplied SecretWidget instead
-//      of a plaintext input.
+// A form from a JSON Schema: labels, defaults, required and secret fields. Deeper objects
+// are edited as JSON.
 
 describe("<SchemaForm>", () => {
     it("renders string + boolean leaves with descriptions and defaults", () => {
@@ -162,31 +142,18 @@ describe("<SchemaForm>", () => {
         expect(optional.textContent).not.toContain("*");
     });
 
-    it("routes secret-marked fields to the custom widget", () => {
-        const SecretWidget = vi.fn(({ value, path }) => (
-            <span data-testid={`secret-widget-${path}`}>
-                {String(value ?? "")}
-            </span>
-        ));
+    it("masks a secret-marked field and says that it is stored in clear", () => {
         render(
             <SchemaForm
-                schema={{
-                    type: "object",
-                    properties: {
-                        token: { type: "string" },
-                        debug: { type: "boolean" },
-                    },
-                }}
-                value={{ token: { $secret: "sec_abc" } }}
+                schema={{ type: "object", properties: { token: { type: "string" }, name: { type: "string" } } }}
+                value={{}}
                 onChange={vi.fn()}
                 secretFields={["/token"]}
-                renderSecretWidget={SecretWidget}
             />,
         );
-        // Secret field used the custom widget; non-secret field
-        // fell through to the standard input.
-        expect(screen.getByTestId("secret-widget-/token")).toBeInTheDocument();
-        expect(screen.getByLabelText(/^debug$/i)).toBeInTheDocument();
+        expect(screen.getByLabelText("token")).toHaveAttribute("type", "password");
+        expect(screen.getByLabelText("name")).toHaveAttribute("type", "text");
+        expect(screen.getAllByText(/stored and shown in clear/i)).toHaveLength(1);
     });
 
     it("renders array-of-strings as a dynamic list with add/remove", async () => {

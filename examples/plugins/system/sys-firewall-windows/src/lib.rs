@@ -243,7 +243,7 @@ fn run_powershell(script: &str, timeout_ms: u32) -> Result<ExecResponse, String>
             "-OutputFormat".to_string(),
             "Text".to_string(),
             "-Command".to_string(),
-            script.to_string(),
+            format!("{}{}", powershell::MODULES, script),
         ],
         timeout_ms,
     };

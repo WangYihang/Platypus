@@ -9,7 +9,7 @@ import (
 )
 
 // recordingPermsMigration is the version of the migration that adds
-// recordings:read and recordings:manage (#441).
+// recordings:read and recordings:manage.
 const recordingPermsMigration = "000060"
 
 // TestMigrationRecordingPermissions_KeepsRoleGates: recordings:read

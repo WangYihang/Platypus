@@ -21,17 +21,8 @@ import AccountTokensTab from "./account/AccountTokensTab";
 import AIAgentsTab from "./account/agents/AIAgentsTab";
 import CheckboxLabel from "@/components/CheckboxLabel";
 
-// Account is the home of *user-level, server-side* settings:
-//
-//   • Identity   — read-only username / role / id card
-//   • Password   — change-password form (ends other sessions; can also
-//                  revoke the caller's PATs)
-//   • Tokens     — manage user-self PATs (`pat_*`)
-//   • AI agents  — the tokens AI agents connect with over MCP
-//
-// The tab is in the address: /account/tokens.
-//
-// Distinct from /preferences (browser-local).
+// Account has what the server keeps about the user: identity, password, tokens (pat_…) and
+// those of AI agents. The tab is in the address. What the browser keeps is in /preferences.
 const passwordSchema = z
     .object({
         old_password: z.string().min(1, { error: () => t("account:password.currentRequired") }),

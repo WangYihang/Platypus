@@ -47,14 +47,9 @@ interface TileProps {
     currentPath: string;
 }
 
-// Tile is one memoised grid cell (#414), the grid's twin of FileTable's
-// FileRow: stable callbacks and booleans as props, so a selection
-// change re-renders only the tiles whose selection changed. It is a
-// drag source only; the context menu and the drop target are handled
-// once for the whole listing through the data-entry-* attributes.
-//
-// Native `title` for grid hovers; the list view, where the cell
-// content is a plain div, gets the prettier Radix tooltip.
+// A tile, memoised like FileTable's FileRow, so that a selection draws only the changed
+// ones. It is only a drag source: the menu and the drop target are one for the whole list
+// and find it by data-entry-*. It has a native `title`, not the tooltip of the list.
 const Tile = memo(function Tile({
     entry,
     isSelected,

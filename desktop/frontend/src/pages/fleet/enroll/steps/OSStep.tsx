@@ -13,16 +13,8 @@ interface Props {
     onChange: (next: string) => void;
 }
 
-// OSStep is the manual OS picker. ToggleGroup is `single` so leaving
-// it deselected — by clicking the active item again or by never
-// picking — yields an empty `value`, which the caller maps to
-// "auto-detect at runtime" on the wire. We don't enforce a pick.
-//
-// One-click presets (Linux x86_64, Windows x64, macOS Apple Silicon)
-// used to live here as a "Quick start" row sourced from a static
-// table; they now live in the wizard's first step (PickPresetStep)
-// as persisted, project-scoped presets the operator owns. This step
-// stays focused on the manual override.
+// The system of the host. Choosing none, or the active one again, means that the script
+// finds out.
 export default function OSStep({
     platforms,
     osList,

@@ -5,21 +5,10 @@ import (
 	"sync"
 )
 
-// TransferCancelRegistry maps transfer IDs to context cancel
-// functions for in-flight transfers. The archive HTTP handler
-// registers each transfer as it kicks off and removes it as the
-// stream finishes. The cancel HTTP handler looks up the entry by
-// ID and invokes its cancel function, which propagates through the
-// in-flight goroutine and tears down the agent stream + HTTP
-// response.
-//
-// Implementation notes:
-//   - The registry is a process-local in-memory map. With several
-//     replicas (#425) a cancel for a transfer another replica runs is
-//     relayed over the cluster bus (WithRemote / CancelAnywhere).
-//   - Cancel returns false when the ID is unknown — useful so the
-//     HTTP cancel handler can respond 404 cleanly rather than
-//     pretending the cancel succeeded.
+// TransferCancelRegistry holds the cancel function of every transfer that runs
+// on this server. Cancel returns false for an unknown one, so that the route
+// can answer 404. WithRemote and CancelAnywhere pass a cancel on to the other
+// replicas.
 type TransferCancelRegistry struct {
 	mu      sync.Mutex
 	cancels map[string]context.CancelFunc

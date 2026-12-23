@@ -10,22 +10,21 @@ import (
 )
 
 // SystemUserID is the fixed id of the "system" pseudo-user that owns
-// server-initiated rows whose creator isn't a real admin (mesh CA,
+// server-initiated rows whose creator isn't a real admin (project CAs,
 // seed-time project, future automation). The username is the same
 // literal; the password_hash is empty so bcrypt.Compare can never
 // succeed and the account is unreachable through /login.
 const SystemUserID = "system"
 
-// DefaultProjectID is the fixed project row id that the mesh config's
-// `project_id: "default"` resolves to. Using a literal rather than a
-// UUID lets cfg.Mesh.ProjectID point at a stable row that exists
-// before the first admin bootstrap.
+// DefaultProjectID is the fixed row id of the first project. A literal
+// rather than a UUID, so that --server-cert-project can name a row that
+// exists before the first admin bootstrap.
 const DefaultProjectID = "default"
 
 // EnsureSystemUser inserts the system pseudo-user if it isn't already
 // there, and returns its id. Idempotent on every boot. The row is used
 // as the `created_by` / `created_by_user` FK target for server-initiated
-// records (seed-time project, mesh project CA) so those tables'
+// records (seed-time project, the project CA) so those tables'
 // foreign keys are satisfied before any human has logged in.
 func EnsureSystemUser(ctx context.Context, db *DB) (string, error) {
 	if _, err := db.Users().GetByID(ctx, SystemUserID); err == nil {
@@ -47,7 +46,7 @@ func EnsureSystemUser(ctx context.Context, db *DB) (string, error) {
 }
 
 // EnsureDefaultProject inserts the "default" project if missing. Its
-// id is the literal DefaultProjectID so cfg.Mesh.ProjectID = "default"
+// id is the literal DefaultProjectID so --server-cert-project's default
 // points at a real row from the first boot onwards; the admin bootstrap
 // path in handler_auth_v1 still runs its own GetBySlug guard but now
 // always finds this row and skips creation.

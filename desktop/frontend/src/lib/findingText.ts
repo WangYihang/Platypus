@@ -1,4 +1,5 @@
 import { allFindingTexts, findingTexts } from "@/i18n";
+import { withWord } from "./shellWord";
 
 interface Sent {
     title?: string;
@@ -21,12 +22,19 @@ export function findingText<F extends Sent>(id: string, sent: F): F {
     };
     const out = { ...sent, ...texts };
     out.title = out.title?.replace("{{name}}", name);
-    // A leak in a file is at "path" or "path:line".
-    if (texts.remediation) {
-        out.remediation = texts.remediation.replace("{{path}}", () => sent.location?.replace(/:\d+$/, "") ?? "");
-    }
+    if (texts.remediation) out.remediation = remedyOf(texts.remediation, sent.location);
     if (texts.description) out.description = texts.description + noteOf(kind, sent.description);
     return out;
+}
+
+const SHELL_PATH = "{{shellPath}}";
+
+// The place of a leak with a command is the path, of others "path:line".
+function remedyOf(text: string, location = "") {
+    if (!text.includes(SHELL_PATH)) return text.replace("{{path}}", () => location.replace(/:\d+$/, ""));
+    const remedy = withWord(text, SHELL_PATH, location);
+    if (remedy !== text) return remedy;
+    return text.replaceAll(SHELL_PATH, "<path>") + (findingTexts("findings:note", "path.not_shown")?.text ?? "");
 }
 
 /** The findings with q in the title that the user reads, for the server, which

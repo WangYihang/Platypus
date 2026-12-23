@@ -10,34 +10,18 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 )
 
-// The PostgreSQL connection is the pgx stdlib driver wrapped so that the
-// repositories, written for SQLite, run unchanged on Postgres:
+// The pgx driver, wrapped so that the repositories, written for SQLite, run on
+// PostgreSQL:
 //
-//   - Placeholders. Every query is written with '?' positional
-//     placeholders; queries that carry arguments are rebound to $1, $2, …
-//     (postgresDialect.Rebind). Argument-less statements — migration
-//     bodies with dollar-quoted PL/pgSQL — are passed through verbatim.
-//
-//   - Booleans. SQLite has no boolean type: flags are INTEGER 0/1 columns
-//     and the Go code passes bool arguments, which modernc.org/sqlite
-//     stores as 1/0. The Postgres schema keeps the same integer columns,
-//     so bool arguments are converted to 1/0 here. Scanning an integer
-//     back into a bool already works through database/sql.
-//
-//   - Timestamps. TIMESTAMPTZ keeps microseconds, Go times carry
-//     nanoseconds, and PostgreSQL rounds the difference away. time.Time
-//     arguments are truncated to the microsecond here instead, so a
-//     stored time is always the Go time truncated — predictable for
-//     callers comparing what they wrote with what they read back.
-//
-//   - Write serialisation. The SQLite DSN sets _txlock=immediate: every
-//     BEGIN takes the database write lock up front, and several
-//     read-modify-write transactions (activity coalescing, single-use
-//     token redemption, …) rely on that. A Postgres write transaction
-//     takes a transaction-scoped advisory lock right after BEGIN — the
-//     same guarantee, database-wide and therefore across replicas.
-//     Read-only transactions, plain reads and autocommit statements do
-//     not take it and run concurrently. See docs/design/postgres.md.
+//   - '?' placeholders become $1, $2, … (postgresDialect.Rebind), except in
+//     statements without arguments, such as migrations.
+//   - bool arguments become 1 or 0: the flags are integer columns, as in
+//     SQLite.
+//   - Times are truncated to microseconds, which PostgreSQL would round.
+//   - A write transaction takes one advisory lock right after BEGIN, as
+//     _txlock=immediate does in SQLite: several transactions that read and
+//     then write rely on it. It holds for all replicas. Reads and single
+//     statements do not take it. See docs/design/postgres.md.
 
 // pgWriteLockKey is the advisory lock key every Postgres write
 // transaction takes ("plat" in ASCII).

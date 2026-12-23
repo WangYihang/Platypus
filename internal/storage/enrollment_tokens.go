@@ -9,14 +9,9 @@ import (
 	"time"
 )
 
-// EnrollmentToken mirrors one row in enrollment_tokens. The plaintext
-// secret exists only in memory during the minting flow; the stored
-// value is SHA-256(secret).
-//
-// The on-the-wire shape is the historical "PAT" — the row id is
-// `plt_<...>` and the admin REST surface still says /pat-tokens — but
-// these tokens are one-shot agent-enrollment credentials, not
-// long-lived user PATs. The struct name matches the lifecycle.
+// EnrollmentToken is a token to enroll agents with; SecretHash is all that
+// is kept of the secret. The prefix `plt_` and the API (/pat-tokens) call it PAT for
+// historical reasons, but it is not a user's personal access token.
 type EnrollmentToken struct {
 	TokenID      string
 	SecretHash   []byte
@@ -36,12 +31,8 @@ type EnrollmentToken struct {
 	BindingMachineID string
 	BindingHostAlias string
 	Description      string
-	// AutoApprove pre-authorizes the host that redeems this token —
-	// the resulting hosts row is stamped `approved` instead of the
-	// default `pending`. Mirrors Tailscale's --preauthorized auth-key
-	// flag: the safer "manual review" stays the default and admins
-	// have to opt in explicitly when minting the PAT (e.g. for
-	// automation / CI).
+	// AutoApprove makes the host that uses this token approved at once instead
+	// of pending.
 	AutoApprove   bool
 	Revoked       bool
 	RevokedAt     *time.Time
@@ -49,12 +40,7 @@ type EnrollmentToken struct {
 	RevokedReason string
 }
 
-// EnrollmentTokenOutcome is the typed classification TryConsume
-// returns. Replacing the previous bare-string contract with a
-// defined type catches misspellings ("success " with a trailing
-// space, or "unknown-token" with the wrong dash convention) at
-// compile time, and lets exhaustive linters flag missing cases
-// in callers' switches.
+// EnrollmentTokenOutcome is what became of a token in TryConsume.
 type EnrollmentTokenOutcome string
 
 const (
@@ -168,7 +154,7 @@ func (r *EnrollmentTokenRepo) Get(ctx context.Context, tokenID string) (*Enrollm
 // newest first (then by id), and the cursor of the next page ("" on
 // the last). includeInactive=false hides revoked rows (expired and
 // used-up ones stay; callers filter by status in-app). Expired rows
-// are kept, so the list is paged in SQL (#518).
+// are kept, so the list is paged in SQL.
 func (r *EnrollmentTokenRepo) ListByProject(ctx context.Context, projectID string, includeInactive bool, page PageOpts) ([]*EnrollmentToken, string, error) {
 	q := `
 		SELECT token_id, secret_hash, project_id, issued_by_user, issued_at,
@@ -192,22 +178,11 @@ func (r *EnrollmentTokenRepo) ListByProject(ctx context.Context, projectID strin
 		func(t *EnrollmentToken) []string { return []string{timeKey(t.IssuedAt), t.TokenID} })
 }
 
-// TryConsume atomically verifies a token for use and increments its
-// uses counter if (and only if) the token is still redeemable. The
-// check+increment happens in a single SQL statement so two concurrent
-// redemption attempts can never both succeed.
-//
-// Semantics (returning a classification string that callers log verbatim):
-//
-//	"success"                    — token valid and consumed this call
-//	"unknown_token"              — no row with that token_id
-//	"invalid_secret"             — hash mismatch
-//	"expired"                    — expires_at <= now
-//	"revoked"                    — admin killed it
-//	"max_uses_reached"           — uses >= max_uses
-//	"binding_machine_mismatch"   — binding_machine_id set and ≠ provided
-//
-// On "success" the returned *EnrollmentToken reflects post-increment state.
+// TryConsume checks a token and counts one use, in one statement, so that two
+// attempts cannot both take the last one. The outcome goes to the logs:
+// "success", "unknown_token", "invalid_secret", "expired", "revoked",
+// "max_uses_reached" or "binding_machine_mismatch". On success the returned
+// token already has the new count.
 func (r *EnrollmentTokenRepo) TryConsume(ctx context.Context, tokenID string, secret []byte, machineID string, now time.Time) (*EnrollmentToken, EnrollmentTokenOutcome, error) {
 	// BEGIN IMMEDIATE grabs a RESERVED lock up-front in SQLite, forcing
 	// concurrent writers to queue. This is how we make the

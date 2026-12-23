@@ -10,7 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Login timeline routes (#445): thin adapters over the login event
+// Login timeline routes: thin adapters over the login event
 // operations.
 
 func registerAuthEventRoutes(g *gin.RouterGroup, h *HostsHandler) {

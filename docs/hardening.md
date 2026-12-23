@@ -29,7 +29,6 @@ commands on every host, so treat it like a jump host.
 | User | `install`: an unprivileged system user, sandboxed. Images: uid 65532, no capabilities, read-only root filesystem | do not run a bare `platypus-server` as root |
 | Files | the data directory is created 0700; keys and the one-time secret are 0600 | keep the directory's mode when you restore a backup |
 | New hosts | wait for an admin's approval | keep *Require admin approval* on |
-| [Mesh](agent-link.md#the-mesh) and its LAN discovery (mDNS) | off; on in a deployment made before the setting existed | keep *Admin → Settings → Mesh overlay → Run the mesh* off: hosts do not need it. A change takes effect when the server restarts |
 | Grafana of the Compose profile | `127.0.0.1:3000`, `admin` / `admin` | set `GRAFANA_ADMIN_PASSWORD` in `.env` before the first start |
 | Outgoing | agent binaries, geo data from github.com, checked against the release key | `PLATYPUS_RELEASE_URL=off`, or a mirror |
 

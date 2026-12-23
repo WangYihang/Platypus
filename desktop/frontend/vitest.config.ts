@@ -27,11 +27,29 @@ export default defineConfig({
     // A test reads a Go file of the repository.
     server: { fs: { allow: [path.resolve(import.meta.dirname, "../..")] } },
     test: {
-        environment: "jsdom",
         globals: false,
         maxWorkers: "100%", // the default leaves one core idle
         setupFiles: ["./src/test/setup.ts"],
-        include: ["src/**/*.{test,spec}.{ts,tsx}", "vite/**/*.test.ts"],
+        // Making a DOM takes longer than most files' tests. A .test.ts file
+        // that needs one says "@vitest-environment jsdom" in its first line.
+        projects: [
+            {
+                extends: true,
+                test: {
+                    name: "node",
+                    environment: "node",
+                    include: ["src/**/*.{test,spec}.ts", "vite/**/*.test.ts"],
+                },
+            },
+            {
+                extends: true,
+                test: {
+                    name: "dom",
+                    environment: "jsdom",
+                    include: ["src/**/*.{test,spec}.tsx"],
+                },
+            },
+        ],
         // Vitest blanks CSS by default; designTokens.test.ts reads it.
         css: { include: /\/src\/.*\.css/ },
     },

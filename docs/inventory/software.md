@@ -161,9 +161,10 @@ restart. The checks are `security_updates_pending`, `lists_outdated` (by the
 last search) and `restart_needed`.
 
 **Windows is never told to search.** The view shows what Windows found by
-itself. The updates are *Not known*, with the reason, when it has never
-searched, no longer has the result, has the update service turned off, or does
-not answer within 80 seconds.
+itself. To answer, it may start its update service if that was stopped. The
+updates are *Not known*, with the reason, when it has never searched, no longer
+has the result, has the update service turned off, or does not answer within 80
+seconds.
 
 After 80 seconds the reason is *PowerShell took too long*, and nothing of this
 collection is known, the restart included. That is no sign that the host is up

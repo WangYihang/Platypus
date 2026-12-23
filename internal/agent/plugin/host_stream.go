@@ -11,47 +11,17 @@ import (
 	extism "github.com/extism/go-sdk"
 )
 
-// host_stream_read / host_stream_write / host_stream_close are the
-// primitives a wasm-streaming plugin uses to do IO mid-stream.
-//
-// The wasm side does NOT pass a stream id — the agent's dispatcher
-// sets pctx.activeStream just before invoking the wasm method, and
-// each host fn dereferences it. extism.Plugin is not goroutine-safe,
-// so the pool runs one call at a time per instance and each instance
-// has its own pluginCtx: at most one stream is in flight per instance
-// + a single active-stream slot is sufficient.
-//
-// Lifecycle (Phase-2; the dispatchWasmStream landing this surface
-// is the next TDD step — today's host fns return stream_not_found
-// because nothing sets activeStream):
-//
-//   1. Agent's stream dispatcher receives FILE_READ (or any other
-//      type the manifest's claim resolved to "wasm:method").
-//   2. Allocates a *streamCtx, calls pctx.setActiveStream(s).
-//   3. Spawns two pumps: wire→s.inbound, s.outbound→wire.
-//   4. Calls extism.Plugin.Call(method, marshalled metadata).
-//   5. Wasm reads via host_stream_read, writes via
-//      host_stream_write, signals end-of-output via
-//      host_stream_close.
-//   6. Wasm returns; dispatcher closes s.inbound, joins pumps,
-//      writes terminal frame, calls pctx.clearActiveStream().
+// How a plugin reads and writes the stream that it serves. The functions take
+// no id: the dispatcher sets pctx.activeStream before the call and clears it
+// after, and an instance runs one call at a time.
 
-// streamCtx is per-active-stream state. Two backend modes:
+// streamCtx is the state of one stream. It has either wire or the channels,
+// and host_stream_* go by that:
 //
-//   - PLUGIN_STREAM (envelope mode): channels feed
-//     pumpInboundFrames / pumpOutboundFrames which wrap chunks in
-//     PluginStreamFrame envelopes on the wire. wire is nil.
-//
-//   - typed-stream (raw wire mode): host_stream_read /
-//     host_stream_write read & write length-prefixed proto frames
-//     directly on `wire`, matching the byte format
-//     internal/link.{ReadFrame,WriteFrame} use. wire is non-nil and
-//     the channels are unused. Set up by DispatchLegacyWasmStream
-//     (legacy name kept; the dispatcher itself is fine — only the
-//     host_link_*_frame fns it relied on were retired in E6).
-//
-// Exactly one of {channels, wire} is populated for any given
-// streamCtx; host_stream_* routes based on which is non-nil.
+//   - PLUGIN_STREAM: pumpInboundFrames and pumpOutboundFrames carry the
+//     channels, in PluginStreamFrame.
+//   - A typed stream (DispatchLegacyWasmStream): host_stream_* read and
+//     write frames with a length on wire, as link.ReadFrame and WriteFrame.
 type streamCtx struct {
 	id          uint32
 	inbound     chan []byte // pump-mode: wire → wasm reader
@@ -59,15 +29,8 @@ type streamCtx struct {
 	writeClosed atomic.Bool // host_stream_close → outbound closed; subsequent writes fail
 	inboundEOF  atomic.Bool // wire EOF observed; subsequent reads return empty
 
-	// wire is the raw agent stream for typed-stream-type dispatch
-	// (DispatchLegacyWasmStream). Non-nil → host_stream_read /
-	// host_stream_write operate directly on this with length-
-	// prefixed framing. Bidirectional (io.ReadWriter) so plugins
-	// like sys-files-write can both ack with an outbound frame and
-	// consume incoming chunked-input frames over the same stream.
-	// Synchronised by the pool: at most one wasm call is in flight
-	// per instance, so direct reads/writes don't race with each
-	// other.
+	// wire is the agent's stream of a typed stream, for both directions; nil
+	// otherwise. No lock: an instance runs one call at a time.
 	wire io.ReadWriter
 
 	// appendMode: the stream is a FILE_WRITE with append set, so
@@ -83,14 +46,14 @@ type streamCtx struct {
 	clock *streamClock
 }
 
-// freeLastResult frees the block the previous host call of a typed
-// stream returned. The Rust PDK copies a result and never frees it, and
-// extism frees only when the plugin method returns: without this, a
-// stream dies once the bytes it moved reach the plugin's max_memory_mb.
+// freeLastResult frees the block the previous host call of a typed stream
+// returned. The Rust PDK copies a result and never frees it, and extism frees
+// only when the plugin method returns: without this, a stream dies once the
+// bytes it moved reach the plugin's max_memory_mb.
 //
-// So in a typed stream a result is valid until the next host call. args
-// are that call's own blocks: a plugin that did free the result may have
-// got the same block back for one of them.
+// So in a typed stream a result is valid until the next host call. args are
+// that call's own blocks: a plugin that did free the result may have got the
+// same block back for one of them.
 func (s *streamCtx) freeLastResult(p *extism.CurrentPlugin, args []uint64) {
 	if s.lastResult != 0 && !slices.Contains(args, s.lastResult) {
 		_ = p.Free(s.lastResult)
@@ -122,25 +85,12 @@ func (pctx *pluginCtx) clearActiveStream() {
 	pctx.activeStreamPtr.Store(nil)
 }
 
-// hostStreamRead pulls one frame off the inbound stream. Wire shape:
-// envelope.Data is a base64-encoded JSON string; the plugin's PDK
-// decodes it on the wasm side. Returns empty data on EOF.
+// hostStreamRead returns the next frame, as base64 in the envelope, or no data
+// at the end: from wire in a typed stream, else from the channel of
+// pumpInboundFrames.
 //
-// Two backend modes:
-//   - raw-wire mode (s.wire != nil; set up by DispatchLegacyWasmStream
-//     for typed stream types): reads a length-prefixed frame straight
-//     off the wire. Matches the wire shape the server-side typed
-//     stream-type handlers (FILE_WRITE etc) emit.
-//   - pump mode (s.wire == nil; set up by DispatchPluginStream): pulls
-//     one already-decoded chunk off the inbound channel that
-//     pumpInboundFrames feeds.
-//
-// On the pump-mode path we don't short-circuit on s.inboundEOF here
-// even though the pump sets it on close: the pump may have pushed a
-// final DATA chunk into the cap=1 buffer and *then* closed the
-// channel + set the flag, so reading the flag without first draining
-// would lose that last chunk. The receive's `!ok` detection on a
-// closed channel is correct regardless of buffer state.
+// It does not look at s.inboundEOF: the pump may have put a last chunk into
+// the channel before it closed it.
 func (pctx *pluginCtx) hostStreamRead(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	s := pctx.activeStream()
 	if s == nil {
@@ -190,17 +140,9 @@ func (pctx *pluginCtx) hostStreamRead(ctx context.Context, p *extism.CurrentPlug
 	}
 }
 
-// hostStreamWrite emits one frame on the outbound side of the stream.
-//
-// Two backend modes:
-//   - raw-wire mode (s.wire != nil; set up by DispatchLegacyWasmStream
-//     for typed stream types): writes a length-prefixed frame straight
-//     to the wire. Matches the format the server-side typed stream
-//     handlers read with `link.ReadFrame(stream, &TypedResponse{})`.
-//   - pump mode (s.wire == nil; set up by DispatchPluginStream):
-//     enqueues onto the outbound channel that pumpOutboundFrames wraps
-//     in PluginStreamFrame envelopes. Blocking on a full channel is
-//     the natural backpressure mechanism.
+// hostStreamWrite sends one frame: to wire in a typed stream, as
+// link.ReadFrame takes it, else to the channel of pumpOutboundFrames, where a
+// full channel holds the plugin back.
 func (pctx *pluginCtx) hostStreamWrite(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	s := pctx.activeStream()
 	if s == nil {

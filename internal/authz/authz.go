@@ -1,19 +1,11 @@
-// Package authz is the server's authorization layer: one decision,
-// "may this principal perform this action on this resource?", taken
-// in one place for every transport (HTTP, MCP, later CLI).
+// Package authz answers one question for every transport: may this principal
+// do this action on this resource? internal/authn checks the credential
+// before, and internal/operations declares the Action of each operation and
+// finds its Resource.
 //
-// Authentication is not done here: adapters verify the credential and
-// hand over a Principal. Business logic is not done here either: the
-// operation layer (internal/operations) declares which Action each
-// operation needs and resolves the Resource from its request; this
-// package only decides.
-//
-// The model is the one already in the database: an Action is a
-// permission slug (role_permissions.perm_slug, e.g. hosts:read), a
-// global admin passes every project check, any other principal needs
-// a project_members row whose role holds the permission. A personal
-// access token is additionally limited to the scopes stored on it,
-// which are permission slugs as well.
+// An Action is a permission slug such as hosts:read. A global admin passes
+// every check of a project; anybody else needs a role in the project that has
+// the permission. A personal access token is also limited to its own scopes.
 package authz
 
 import (
@@ -45,7 +37,7 @@ const (
 	FilesWrite    Action = "files:write"
 	FilesDelete   Action = "files:delete"
 
-	// Host inventory (#460), seeded by migration 000052. Reading the
+	// Host inventory, seeded by migration 000052. Reading the
 	// inventory at all shows variable names and masked values; the
 	// unredacted values and the command history are separate
 	// permissions because they routinely hold credentials.
@@ -54,12 +46,12 @@ const (
 	InventoryHistory Action = "inventory:history"
 	InventoryRefresh Action = "inventory:refresh"
 	InventoryPolicy  Action = "inventory:policy"
-	// InventoryAccept accepts changes of watched files (#466) and marks
-	// problems as expected (#581), seeded by migration 000108.
+	// InventoryAccept accepts changes of watched files and marks
+	// problems as expected, seeded by migration 000108.
 	InventoryAccept Action = "inventory:accept"
 )
 
-// Host lifecycle and agent RPC actions (#441 batch 2). HostsManage and
+// Host lifecycle and agent RPC actions. HostsManage and
 // HostsUpgrade are seeded by migration 000051.
 const (
 	// RPCInvoke covers the programmatic fan-out RPCs (bulk sysinfo,
@@ -71,7 +63,7 @@ const (
 	HostsUpgrade Action = "hosts:upgrade"
 )
 
-// Plugin and host security actions (#441 batch 3), seeded by migration
+// Plugin and host security actions, seeded by migration
 // 000056.
 const (
 	// PluginsRead lists the plugins installed on a host, reads their
@@ -85,7 +77,7 @@ const (
 	HostsScan Action = "hosts:scan"
 )
 
-// Activity log and host log actions (#441 batch 4). ActivityRead and
+// Activity log and host log actions. ActivityRead and
 // ActivityExport are seeded by migration 000019, HostsLogs by 000058.
 const (
 	// ActivityRead lists and searches a project's activity log.
@@ -97,7 +89,7 @@ const (
 	HostsLogs Action = "hosts:logs"
 )
 
-// Host annotation actions (#487), seeded by migration 000063. Reading
+// Host annotation actions, seeded by migration 000063. Reading
 // a host's notes and tags uses HostsRead; editing them needs
 // HostsAnnotate, a permission below host lifecycle (HostsManage) so an
 // operator can label hosts without approving or archiving them.
@@ -106,7 +98,7 @@ const (
 	HostsAnnotate Action = "hosts:annotate"
 )
 
-// Project, user and role administration actions (#441 batch 5).
+// Project, user and role administration actions.
 // ProjectsSecrets is seeded by migration 000059, the others by 000019.
 const (
 	// ProjectsCreate creates projects: a server permission (the
@@ -126,7 +118,7 @@ const (
 	AdminSettings Action = "admin:settings"
 )
 
-// Terminal recording actions (#441 batch 6), seeded by migration
+// Terminal recording actions, seeded by migration
 // 000060. Opening a terminal and dispatching a command to a project's
 // sessions are HostsExec; listing sessions is HostsRead.
 const (
@@ -137,7 +129,7 @@ const (
 	RecordingsManage Action = "recordings:manage"
 )
 
-// Alert actions (#467), seeded by migration 000073. Reading alerts and
+// Alert actions, seeded by migration 000073. Reading alerts and
 // rules needs HostsRead and the permission to read what they are about.
 const (
 	// AlertsAck acknowledges alerts.
@@ -145,11 +137,11 @@ const (
 	// AlertsManage changes alert rules.
 	AlertsManage Action = "alerts:manage"
 
-	// TunnelsOpen forwards ports through a host (#491).
+	// TunnelsOpen forwards ports through a host.
 	TunnelsOpen Action = "tunnels:open"
 )
 
-// Account, enrollment and agent actions (#441 batch 5b). HostsEnroll
+// Account, enrollment and agent actions. HostsEnroll
 // and ProjectsPKI are seeded by migration 000061.
 const (
 	// Public needs no principal at all: the request carries its own
@@ -243,8 +235,8 @@ type Principal struct {
 	Agent *Agent
 }
 
-// TokenScopeMode says where the scopes of a personal access token bind
-// (#441). Tokens issued since scopes bind on REST too are enforced;
+// TokenScopeMode says where the scopes of a personal access token bind.
+// Tokens issued since scopes bind on REST too are enforced;
 // older ones keep the behaviour they were issued with: scopes on MCP
 // only, the owner's access on REST. A token with no scopes recorded
 // keeps its owner's access everywhere.
@@ -330,12 +322,10 @@ type Resource struct {
 	// must hold the action itself. ProjectID, when set, only names the
 	// project the call is about (a deletion), it is not checked.
 	Server bool
-	// Grants are permissions the action hands to someone or acts over
-	// (the role a member or user is given, the role a user holds, the
-	// permissions of a role being edited). The principal must hold
-	// each of them itself, in its global role for a Server resource,
-	// in its project role otherwise, so nobody grants or takes over
-	// more than they have. A global admin holds everything.
+	// Grants are the permissions that the action gives to someone or acts
+	// over. The principal must hold each of them itself, so that nobody gives
+	// or takes over more than they have: in the global role for a Server
+	// resource, else in the project role.
 	Grants []string
 	// ProjectGrants are permissions a Server action acts over in single
 	// projects, by project id (the project roles of a user it changes).
@@ -457,9 +447,8 @@ func (a *Authorizer) userAllows(ctx context.Context, p *Principal, action Action
 	return a.holdsGrants(ctx, p, res.ProjectID, res.Grants)
 }
 
-// serverAllows applies the rule for server permissions: a global
-// admin passes, anyone else needs a global role holding the action.
-// The denial reads like the removed RequireGlobalRole middleware's.
+// serverAllows is the rule of server permissions: a global admin passes,
+// anyone else needs a global role with the action.
 func (a *Authorizer) serverAllows(ctx context.Context, p *Principal, action Action) error {
 	if p.IsGlobalAdmin() {
 		return nil
@@ -538,12 +527,10 @@ func (a *Authorizer) holdsGrants(ctx context.Context, p *Principal, projectID st
 	return nil
 }
 
-// owns applies the ownership rule: every host and object the resource
-// names belongs to its project. A host the caller named but that does
-// not exist comes with an empty ProjectID and is refused like one in
-// another project, so agent ids do not leak. A host elsewhere is forbidden (the
-// REST routes name hosts by agent id, and have always answered "agent
-// not in project"); an object elsewhere is not found.
+// owns requires that every host and object of the resource belongs to its
+// project. An unknown host has no project and is refused like one of another
+// project, so that agent ids do not leak: as forbidden, which is what the
+// routes always answered. An object elsewhere is not found.
 func owns(res Resource) error {
 	for _, h := range res.Hosts {
 		if h.ProjectID == res.ProjectID {

@@ -131,12 +131,8 @@ func TestRenderInstallScriptPS1_SystemTrustByDefault(t *testing.T) {
 	}
 }
 
-// TestRenderInstallScript_DownloadCascade locks in the multi-tool
-// fallback that solves the macOS LibreSSL "unsupported algorithm"
-// cascade: the inner script must probe curl → wget → python3 →
-// fetch → ftp and proceed with the first one that's installed AND
-// succeeds. Without this, a single broken curl on the target host
-// blocks the whole install even though wget / python3 would work.
+// The script tries curl, wget, python3, fetch and ftp until one works: the
+// curl of macOS cannot read some self-signed certificates.
 func TestRenderInstallScript_DownloadCascade(t *testing.T) {
 	got := renderInstallScript(testConsume(), testPinsWithCA, "distributor.example.com", false)
 
@@ -146,7 +142,7 @@ func TestRenderInstallScript_DownloadCascade(t *testing.T) {
 		t.Fatalf("script missing download_with_fallback function:\n%s", got)
 	}
 	if !strings.Contains(got, "download_with_fallback "+
-		"https://distributor.example.com/v1/artifacts/\"$OS\"/\"$ARCH\"/latest \"$BIN\"") {
+		"'https://distributor.example.com'/v1/artifacts/\"$OS\"/\"$ARCH\"/latest \"$BIN\"") {
 		t.Errorf("script does not invoke download_with_fallback for the binary download:\n%s", got)
 	}
 
@@ -201,13 +197,9 @@ func TestRenderInstallScript_ForceInsecureDownload(t *testing.T) {
 	}
 }
 
-// TestRenderInstallScriptPS1_ForceInsecureDownload covers the Windows
-// half of the same thread-through: force-insecure mode must install
-// an accept-all callback (so IWR succeeds against any cert) and must
-// drop the BITS fallback. BITS uses the Windows system trust store
-// and IGNORES the SPM callback — falling through to it would replace
-// the IWR result with a misleading "certificate authority is invalid"
-// error from the BITS layer.
+// Without certificate checks the PowerShell script accepts any, and does not
+// fall back to BITS, which ignores that and would replace the error with a
+// misleading one.
 func TestRenderInstallScriptPS1_ForceInsecureDownload(t *testing.T) {
 	got := renderInstallScriptPS1(testConsume(), testPinsWithCA, "distributor.example.com", true)
 	if !strings.Contains(got, PS1AcceptAnyCert) || !strings.Contains(got, "['Invoke-WebRequest:SkipCertificateCheck'] = $true") {
@@ -243,6 +235,28 @@ func TestRenderInstallScriptPS1_Service(t *testing.T) {
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("script lacks %q\n%s", want, got)
+		}
+	}
+}
+
+// Whatever the values hold, they stay strings of the script.
+func TestRenderInstallScript_Quotes(t *testing.T) {
+	odd := &enrollment.ConsumeResult{ServerEndpoint: "a;b:443\u2019; x; '", PATPlaintext: "$(x)"}
+	const host = "d;x&\u2018'"
+	sh := renderInstallScript(odd, testPinsWithCA, host, false)
+	ps := renderInstallScriptPS1(odd, testPinsWithCA, host, false)
+	for _, c := range []struct{ script, want string }{
+		{sh, "\nAGENT_HOST='a;b'\n"},
+		{sh, "\nAGENT_PORT='443\u2019; x; '\\'''\n"},
+		{sh, "\nAGENT_TOKEN='$(x)'\n"},
+		{sh, "\ndownload_with_fallback 'https://d;x&\u2018'\\'''/v1/artifacts/\"$OS\""},
+		{ps, "\n$AgentHost = 'a;b'\r\n"},
+		{ps, "\n$AgentPort = '443\u2019\u2019; x; '''\r\n"},
+		{ps, "\n$AgentToken = '$(x)'\r\n"},
+		{ps, "\n$DistBase  = 'https://d;x&\u2018\u2018'''\r\n"},
+	} {
+		if !strings.Contains(c.script, c.want) {
+			t.Errorf("no %q in\n%s", c.want, c.script)
 		}
 	}
 }

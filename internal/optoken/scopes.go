@@ -18,16 +18,10 @@ const (
 	KindInstall         Kind = "install"
 )
 
-// Wire-format prefixes. Visible in logs / git / Slack so secret
-// scanners can match each kind the way they do GitHub's `ghp_`. The
-// trailing underscore is part of the prefix — included so a substring
-// like "pst_" never appears mid-id.
-//
-// EnrollmentTokenPrefix keeps the historical literal "plt_" so that
-// already-deployed agents and operator scripts (which pasted the prefix
-// into config files) continue to work unchanged. PATPrefix follows the
-// GitHub `ghp_` convention so leak scanners (TruffleHog, gitleaks,
-// GitHub's own secret scanning) can match it without a custom rule.
+// The prefixes make a leaked token visible to people and to secret scanners,
+// as GitHub's `ghp_` does. The underscore is part of the prefix, so that it
+// cannot occur inside an id. EnrollmentTokenPrefix keeps its old "plt_", which
+// is in deployed configuration files.
 const (
 	UserSessionPrefix     = "pst_"
 	PATPrefix             = "pat_"
@@ -141,13 +135,8 @@ func HasScope(granted []string, want string) bool {
 	return false
 }
 
-// IntersectScopes returns the scopes present in both a and b,
-// preserving a's ordering. Used by the verifier to enforce that a
-// scoped token (issued at time T1 with scope set S) cannot exceed the
-// holder's role-derived scope set at time T2 if the role was
-// downgraded between T1 and T2 — the cap shrinks but never grows.
-//
-// Returns a fresh slice; callers can safely retain it.
+// IntersectScopes returns a new slice with the scopes in both, in a's order. A
+// token never has more than its owner's role has now.
 func IntersectScopes(a, b []string) []string {
 	if len(a) == 0 || len(b) == 0 {
 		return nil

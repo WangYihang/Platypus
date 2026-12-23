@@ -1,5 +1,5 @@
 // Package inspections judges the hosts of a project against a set of checks
-// (#470, docs/design/inspections.md). It reads what is stored already and
+// (docs/design/inspections.md). It reads what is stored already and
 // asks no agent.
 package inspections
 

@@ -25,16 +25,17 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Port forwarding (#491, docs/design/port-forwarding.md). A tunnel is one
+// Port forwarding (docs/design/port-forwarding.md). A tunnel is one
 // WebSocket of the CLI; each connection in it is a stream here and one to
 // the agent.
 
+// TunnelCheckInterval is shorter than that of a terminal: with no longest
+// life, the check is the only sure end of a busy tunnel. Tests set it.
+var TunnelCheckInterval = 10 * time.Second
+
 const (
-	// A tunnel is checked more often than a terminal: with no longest life,
-	// this is the only sure end of a busy one.
-	tunnelCheckInterval = 10 * time.Second
-	tunnelCheckTimeout  = 5 * time.Second
-	tunnelUnknownFor    = 30 * time.Second
+	tunnelCheckTimeout = 5 * time.Second
+	tunnelUnknownFor   = 30 * time.Second
 
 	// Both on this replica. A user's tunnels to one host share the first.
 	maxTunnelUserConns = 128 // of one user through one host
@@ -47,7 +48,6 @@ const (
 	// twice that: 96 MiB for all 192. The accepted ones are the connections and some that are refused or
 	// end; if the CLI leaves those open, it gets no others.
 	maxTunnelStreams = maxTunnelUserConns + 32
-	maxTunnelWaiting = 32 // not accepted yet
 	// tunnelCloseWait is how long the CLI may take to close a stream that
 	// the server has closed. Longer than any queue: yamux gives up a write
 	// after 10 s.
@@ -241,7 +241,7 @@ func (s *Service) newTunnel(row *storage.Tunnel, host *storage.Host, caller *Cal
 	t.allowed = func(ctx context.Context) error { return s.mayStillUse(ctx, &t.caller, authz.TunnelsOpen, host) }
 	every := s.accessRecheck
 	if every <= 0 {
-		every = tunnelCheckInterval
+		every = TunnelCheckInterval
 	}
 	t.hostAccess = &hostAccess{check: t.check, every: every, timeout: tunnelCheckTimeout, unknownFor: tunnelUnknownFor, now: t.poke}
 	t.log = newTunnelLog(s.db, func() activity.Input {
@@ -409,7 +409,7 @@ func (t *Tunnel) Serve(ctx context.Context, conn net.Conn, onEnd func(reason str
 // tunnel, and closing before it closes conn, which then waits for the
 // streams.
 func (t *Tunnel) accept(ctx context.Context, conn net.Conn, fail context.CancelCauseFunc, closing func()) {
-	sess, err := link.NewLimitedServerSession(conn, maxTunnelWaiting, tunnelCloseWait)
+	sess, err := link.NewLimitedServerSession(conn, forward.MaxWaiting, tunnelCloseWait)
 	if err != nil {
 		_ = conn.Close()
 		return

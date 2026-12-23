@@ -1,15 +1,8 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
-// archive-download.ts is the streaming-download primitive shared by
-// the file browser (folder downloads) and the transfers tab (retry).
-// It POSTs to /fs/archive, drains the streaming response, and either:
-//   * writes through a File System Access API FileSystemWritableFileStream
-//     when window.showSaveFilePicker is available, OR
-//   * accumulates chunks in-memory and triggers an <a download> blob URL.
-//
-// Progress reaches the UI via the onProgress callback (called as bytes
-// flow through) AND via the optional WS event subscription separately
-// (not exercised here).
+// The download of an archive goes to disk through showSaveFilePicker where that exists,
+// else through a blob URL, and reports its progress.
 
 vi.mock("./auth", () => ({
     authFetch: vi.fn(),

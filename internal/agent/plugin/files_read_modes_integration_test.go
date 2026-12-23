@@ -84,7 +84,7 @@ func checkModes(t *testing.T, entries []*v2pb.FileEntry, want map[string]modeWan
 	}
 }
 
-// Listings and stat carry the modes `ls -l` shows, and links as links (#566).
+// Listings and stat carry the modes `ls -l` shows, and links as links.
 func TestFilesRead_RealModes(t *testing.T) {
 	reg := sourceSysFilesRead(t)
 	dir, want := modeFixture(t)

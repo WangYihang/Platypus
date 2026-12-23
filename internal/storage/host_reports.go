@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// HostReport is a stored report on a host (#471). It never changes.
+// HostReport is a stored report on a host. It never changes.
 type HostReport struct {
 	ID          string
 	ProjectID   string

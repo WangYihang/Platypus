@@ -10,7 +10,7 @@ import (
 )
 
 // What a host can write in one stream depends on its agent and on its
-// sys-files-write (#567). An older pair keeps every frame it received in
+// sys-files-write. An older pair keeps every frame it received in
 // the plugin's 16 MiB of memory, so a stream dies after 11 MiB and leaves
 // a cut file; and an older agent writes an append from the start of the
 // file. Both are refused before the agent opens, and so empties, the file.

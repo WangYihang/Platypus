@@ -77,24 +77,18 @@ type SeverityCounts struct {
 	Info     int `json:"info"`
 }
 
-// ScanSummary is the per-host snapshot the hosts list endpoint
-// returns. ScannedAt is the wall clock of the most recent scan;
-// Counts is its denormalised severity histogram. Hosts that have
-// never been scanned simply don't appear in the map (NOT a zero-
-// value summary — "never scanned" must be UI-distinct from "scanned
-// and clean").
+// ScanSummary is the latest scan of a host in the hosts list: its time, and
+// the findings by severity. A host that was never scanned is not in the map,
+// which the UI must not show as "clean".
 type ScanSummary struct {
 	ScanID        string         `json:"scan_id"`
 	StartedAtUnix int64          `json:"started_at_unix"`
 	Counts        SeverityCounts `json:"counts"`
 }
 
-// ListFindingsFilter is the search shape for the project-level
-// Security page. Empty slices = no filter on that axis. HostID = ""
-// = all hosts. Q is a case-insensitive substring match on title
-// and evidence; empty = no text filter. Cursor is the opaque
-// NextCursor of the previous page ("" = first page); Limit is the
-// page size (0 = 50, capped at 200).
+// ListFindingsFilter selects findings of a project; an empty field does not
+// filter. Q is a substring of title or evidence, in any case. Cursor is the
+// NextCursor of the page before; Limit is 50 by default and at most 200.
 type ListFindingsFilter struct {
 	Severity []string
 	Category []string
@@ -131,14 +125,9 @@ func (db *DB) SecurityScans() *SecurityScansRepo {
 	return &SecurityScansRepo{db: db.DB}
 }
 
-// Save inserts one scan and its findings in a single transaction.
-// The denormalised severity counters on SecurityScan are recomputed
-// from the supplied findings rather than trusted from the caller —
-// that way the scan row and the findings table can never disagree.
-//
-// As part of the same transaction, scans for HostID older than
-// SCAN_KEEP_PER_HOST are deleted. The CASCADE on host_security_findings
-// removes their findings.
+// Save stores a scan and its findings in one transaction. The counts by
+// severity come from the findings, not from the caller, so that they agree. It
+// also deletes the host's scans beyond SCAN_KEEP_PER_HOST.
 func (r *SecurityScansRepo) Save(ctx context.Context, scan *SecurityScan, findings []*SecurityFinding) error {
 	if scan == nil {
 		return fmt.Errorf("security_scans: Save with nil scan")
@@ -197,12 +186,9 @@ func (r *SecurityScansRepo) Save(ctx context.Context, scan *SecurityScan, findin
 		return fmt.Errorf("security_scans: prune retention: %w", err)
 	}
 
-	// Point the host at its newest remaining scan. Done after the prune
-	// so the pointer can never name a deleted scan; an index seek on
-	// (host_id, started_at_unix DESC). Among scans that started in the
-	// same second the last one saved wins: the scan being saved, else
-	// the one the pointer already names (portable stand-ins for SQLite's
-	// rowid order, which PostgreSQL does not have).
+	// Point the host at its newest scan, after the pruning, so that it never
+	// names a deleted one. Of two in the same second the one saved last wins:
+	// the one being saved, else the one it names already.
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO host_security_latest_scans (host_id, project_id, scan_id, started_at_unix)
 		SELECT host_id, project_id, id, started_at_unix
@@ -290,13 +276,10 @@ func (r *SecurityScansRepo) ListScansForHost(ctx context.Context, hostID string,
 	return out, rows.Err()
 }
 
-// LatestSummariesForProject returns one entry per host in projectID,
-// keyed by host_id, populated from each host's most recent scan.
-// Hosts with no scans are absent from the map unless their inventory
-// has findings, then with no scan id or time (callers that need a
-// dense map per host id supply their own zero value). Reads the
-// latest-scan pointer, so it costs one index range plus one primary-key
-// lookup per scanned host, whatever the retained history.
+// LatestSummariesForProject returns the latest scan of each host by host id. A
+// host without one is there only if its inventory has findings, then without a
+// scan id and time. It reads the pointer to the latest scan, so its cost does
+// not grow with the history.
 func (r *SecurityScansRepo) LatestSummariesForProject(ctx context.Context, projectID string) (map[string]ScanSummary, error) {
 	return r.latestSummaries(ctx, `l.project_id = ?`, projectID)
 }
@@ -497,7 +480,7 @@ func (r *SecurityScansRepo) countCategories(ctx context.Context, out *FindingsSu
 	return rows.Err()
 }
 
-// SSHConfigCheckID is the check the SSH audit replaces (#444), see
+// SSHConfigCheckID is the check the SSH audit replaces, see
 // sshAuditReplaces: the audit's ssh_audit.* findings cover it with more
 // detail.
 const SSHConfigCheckID = "ssh.config"

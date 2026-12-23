@@ -50,7 +50,7 @@ type CertSource struct {
 	KeyFile  string
 
 	// InMemoryCert, if non-nil, is used directly without reading from
-	// disk. This is the path cmd/platypus-server takes when no cert
+	// disk. This is the path internal/server takes when no cert
 	// file is configured: it self-issues a leaf from the project CA
 	// so agents pinning the same CA pass the handshake. Takes
 	// precedence over CertFile / KeyFile.

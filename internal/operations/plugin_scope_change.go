@@ -12,12 +12,10 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Scope changes on upgrade (#475). Installing a build over a plugin an
-// agent already has is an upgrade, whatever route it takes: what the
-// new build may do is compared with what the installed one may do,
-// over the families granted after the change, and a change that
-// widens it needs the operator's approval unless the build is the
-// system publisher's.
+// An install over a plugin that the agent has is an upgrade, whatever route it
+// takes. What the new build may do is compared with the installed one, over
+// the families granted afterwards; if it is more, the operator must approve,
+// unless the system publisher signed it.
 
 // CodeScopeChangeNeedsApproval: the build widens what the installed
 // plugin may do and the request did not approve that change.

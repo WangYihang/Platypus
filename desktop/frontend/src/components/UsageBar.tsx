@@ -4,16 +4,8 @@ import { font, palette, radius } from "../layout/theme";
 import { useT } from "@/i18n";
 import { isHighUsage } from "@/lib/usage";
 
-// UsageBar renders the thin "[▰▰▰░░] 42%" style inline progress bar
-// the redesign uses for CPU / MEM / DISK on every host listing. The
-// bar is neutral until the value needs attention: see isHighUsage.
-//
-// Callers can override `color` for non-percentage uses (e.g. a
-// disk-usage bar that should always read green until 95%).
-//
-// The component renders `<div role="progressbar" aria-valuenow={…}>`
-// + a count label so screenreaders + the e2e specs both
-// pick up the value without ambiguity.
+// UsageBar is the small bar of a percentage in lists. It is neutral until the value is high
+// (isHighUsage), unless `color` is given.
 
 interface Props {
     value: number;       // 0–100

@@ -2,14 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { basename, formatBytes, formatUptimeSeconds } from "./format";
 
-// formatBytes / formatUptimeSeconds back the status-bar telemetry
-// pills. The contract is mostly UX:
-//
-//   · formatBytes returns a short human string ("47 MiB", "1.2 GiB").
-//     1024-based — the status bar runs against runtime.MemStats.Alloc
-//     which counts in binary units, so "MB" would be misleading.
-//   · formatUptimeSeconds returns "Nd Mh", "Mh Ks", or "Ss" — the
-//     two most-significant units, capped so the pill stays readable.
+// Bytes are 1024-based, as the server's memory is counted; an uptime has its two largest
+// units.
 
 describe("formatBytes", () => {
     it("returns 0 B for zero", () => {

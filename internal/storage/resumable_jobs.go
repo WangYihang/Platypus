@@ -17,7 +17,7 @@ const (
 	// ResumableStateWaiting parks a job whose agent is offline. It is
 	// an active state (the runner still owns it and CancelActiveForHost
 	// still cancels it) but it is not due until the agent connects or
-	// the slow safety re-check horizon in next_run_at elapses (#432).
+	// the slow safety re-check horizon in next_run_at elapses.
 	ResumableStateWaiting   = "waiting"
 	ResumableStateDone      = "done"
 	ResumableStateFailed    = "failed"
@@ -26,7 +26,7 @@ const (
 
 // activeResumableStates is the SQL list literal shared by every query
 // that selects jobs the runner still drives. Kept in one place so the
-// `waiting` addition (#432) stays consistent across the one-active
+// `waiting` addition stays consistent across the one-active
 // uniqueness index, the due scan, and the cancel/update guards.
 const activeResumableStates = `'running','paused','waiting'`
 
@@ -249,8 +249,8 @@ type DueJob struct {
 // ListDue returns active jobs whose next_run_at <= now, soonest first,
 // capped at limit (<= 0 means no cap). It reads only the scheduling
 // columns and is backed by idx_resumable_jobs_active_due, so a tick
-// with thousands of parked `waiting` rows touches only the due ones
-// (#432). limit should be the number of free segment slots.
+// with thousands of parked `waiting` rows touches only the due ones.
+// limit should be the number of free segment slots.
 func (r *ResumableJobsRepo) ListDue(ctx context.Context, now int64, limit int) ([]DueJob, error) {
 	q := `SELECT id, agent_id, state, next_run_at FROM resumable_jobs
 		WHERE state IN (` + activeResumableStates + `) AND next_run_at <= ?
@@ -298,7 +298,7 @@ func (r *ResumableJobsRepo) MarkWaiting(ctx context.Context, id, reason string, 
 
 // WakeAgentJobs makes every parked `waiting` job of agentID due now, so
 // the next tick dispatches it. Returns how many it woke. Called from
-// the agent-connect event (#432).
+// the agent-connect event.
 func (r *ResumableJobsRepo) WakeAgentJobs(ctx context.Context, agentID string, now int64) (int64, error) {
 	if agentID == "" {
 		return 0, nil
@@ -315,7 +315,7 @@ func (r *ResumableJobsRepo) WakeAgentJobs(ctx context.Context, agentID string, n
 // DeleteFinishedOlderThan removes terminal (done / failed / cancelled)
 // jobs whose finished_at is older than cutoff (unix ms), returning how
 // many rows it deleted. Active jobs are never touched. Backs finished-
-// job retention (#432).
+// job retention.
 func (r *ResumableJobsRepo) DeleteFinishedOlderThan(ctx context.Context, cutoffMs int64) (int64, error) {
 	res, err := r.db.ExecContext(ctx, `
 		DELETE FROM resumable_jobs
@@ -344,12 +344,10 @@ func (r *ResumableJobsRepo) queryJobs(ctx context.Context, q string, args ...any
 	return out, rows.Err()
 }
 
-// UpdateActive writes every mutable field of j, but only while the
-// stored row is still active (running / paused). Returns false when
-// the row was concurrently moved to a terminal state (e.g. the
-// operator cancelled it while a segment was in flight), in which case
-// nothing is written. When withResult is false the stored result is
-// left untouched.
+// UpdateActive writes j only while the stored job is still running or paused.
+// It returns false, and writes nothing, if that ended meanwhile, for example
+// because the operator cancelled it. Without withResult the stored result
+// stays.
 func (r *ResumableJobsRepo) UpdateActive(ctx context.Context, j *ResumableJob, withResult bool) (bool, error) {
 	q := `UPDATE resumable_jobs SET
 		state = ?, token = ?, progress_done = ?, progress_total = ?, progress_note = ?,

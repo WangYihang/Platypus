@@ -13,7 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/httpgzip"
 )
 
-// exportFile is the file of an export that is read page by page (#561). It
+// exportFile is the file of an export that is read page by page. It
 // is kept compressed until it is complete: what the headers say is known
 // only then, an error on the way is still an answer of its own, and nothing
 // is read from the database while a slow client takes the file.

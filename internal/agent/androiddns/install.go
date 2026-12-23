@@ -18,18 +18,13 @@ var (
 	socketAvailableTimeout = 5 * time.Second
 )
 
-// Install wires the pure-Go resolver to Android's netd when the process
-// has no usable /etc/resolv.conf. It reports whether the resolver was
-// changed.
+// Install has Go ask Android's netd when there is no usable /etc/resolv.conf,
+// and reports whether it did. Without cgo Go cannot use bionic's getaddrinfo;
+// it would ask 127.0.0.1:53 and fail. netd's dnsproxyd socket is what every
+// app uses, with the VPN and Private DNS.
 //
-// A CGO_ENABLED=0 Go binary cannot use bionic's getaddrinfo, and Android
-// has no /etc/resolv.conf. Go's resolver consequently falls back to
-// 127.0.0.1:53 / [::1]:53 and every lookup fails with connection refused.
-// netd's dnsproxyd socket is the same resolver every Android app uses; it
-// follows the active network, VPN and Private DNS settings.
-//
-// It is a no-op on ordinary Linux: there /etc/resolv.conf exists, or the
-// bionic property-service marker (/dev/__properties__) is absent.
+// It does nothing on other Linux systems, which have /etc/resolv.conf or lack
+// /dev/__properties__.
 func Install() bool {
 	if !onAndroid() || hasResolvConf() || !dnsproxydAvailable() {
 		return false

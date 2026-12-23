@@ -14,45 +14,22 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// AgentHandlerDeps bundles the agent's per-stream handler entry
-// points. The wire-level dispatch table is intentionally tiny now:
-//
-//   - RPC          — STREAM_TYPE_RPC, the unary-RPC carrier
-//   - Upgrade      — STREAM_TYPE_AGENT_UPGRADE, agent self-update
-//   - PluginMgmt   — STREAM_TYPE_PLUGIN_MGMT, install/uninstall/list
-//   - TCPConnect   — STREAM_TYPE_TCP_CONNECT, port forwarding
-//   - DiskSpace    — STREAM_TYPE_DISK_SPACE, what uses the space
-//   - PluginStream — pre-dispatch hook owned by the plugin runtime
-//
-// Every other stream type (file_read, file_write, file_scan,
-// file_archive, process_open) is owned by a system wasm plugin: the
-// plugin's manifest claims the stream type, the runtime registers
-// the claim with the registry, and PluginStream dispatches the wire
-// frames straight into the wasm sandbox. The previous Go-resident
-// handlers (HandleFileReadStream et al.) are gone — their
-// byte-for-byte wire equivalents now live inside
-// examples/plugins/system/sys-{file,process}-* and are delivered to
-// the agent via the system-plugin bundle.
+// AgentHandlerDeps has the handlers of the streams that the agent serves
+// itself. Every other type (file_read, process_open, …) belongs to a system
+// plugin that claims it in its manifest, and goes to PluginStream.
 type AgentHandlerDeps struct {
 	RPC        AgentRPCHandlers
 	Upgrade    UpgradeHandler
 	PluginMgmt PluginMgmtHandler
 	DiskSpace  DiskSpaceHandler
 
-	// TCPConnect serves STREAM_TYPE_TCP_CONNECT, port forwarding (#491):
+	// TCPConnect serves STREAM_TYPE_TCP_CONNECT, port forwarding:
 	// (*forward.Connector).Serve. Its ctx also ends with the link. Nil
 	// (--no-forwarding) rejects the stream type.
 	TCPConnect func(ctx context.Context, stream io.ReadWriteCloser, metadata []byte) error
 
-	// PluginStream is the dispatch hook the plugin runtime injects.
-	// Called before the per-type switch below; when it returns
-	// handled=true the switch is skipped. Used by system plugins
-	// that have claimed ownership of a stream type via their
-	// manifest's `streams:` arm.
-	//
-	// When nil (the plugin runtime didn't initialise — e.g. unit
-	// tests that don't need the wasm path), the type switch handles
-	// only the four built-ins above and rejects everything else.
+	// PluginStream is asked first; if it handled the stream, the switch below
+	// is skipped. Without it (nil) the types of the plugins are rejected.
 	PluginStream PluginStreamDispatcher
 
 	// OnDrain hears the server's drain notice (STREAM_TYPE_LINK_DRAIN,
@@ -61,27 +38,15 @@ type AgentHandlerDeps struct {
 	OnDrain func(within time.Duration, reason string)
 }
 
-// PluginStreamDispatcher is the signature for the
-// AgentHandlerDeps.PluginStream hook. Implementations live in
-// internal/agent/plugin (Registry.DispatchStream); declared here so
-// the agent package doesn't need to import the plugin package.
-//
-// Contract:
-//   - (true, nil)   plugin owned + ran the stream successfully
-//   - (true, err)   plugin owned the stream but the provider errored
-//   - (false, nil)  no plugin claimed this type → fall through to the
-//     built-in switch in dispatchAgentStream (RPC /
-//     upgrade / plugin-mgmt) or end with a reject
+// PluginStreamDispatcher is Registry.DispatchStream of internal/agent/plugin,
+// which this package must not import. It returns false when no plugin claims
+// the type; with true, the error is that of the plugin.
 type PluginStreamDispatcher func(ctx context.Context, t v2pb.StreamType, stream io.ReadWriteCloser, metadata []byte) (handled bool, err error)
 
-// UpgradeHandler processes one STREAM_TYPE_AGENT_UPGRADE stream.
-// Terminal: when the install phase succeeds the handler emits a final
-// PHASE_EXITING progress frame and then replaces the process by the
-// new binary; the handler therefore never returns from a successful upgrade. Errors
-// are reported on-stream as PHASE_FAILED frames and surface here as
-// non-nil returns for the dispatch loop to log.
-//
-// Production impl: (*UpgradeRunner).Handle in upgrade_stream.go.
+// UpgradeHandler serves STREAM_TYPE_AGENT_UPGRADE, see
+// (*UpgradeRunner).Handle. After PHASE_EXITING it replaces the process, so it
+// does not return from an upgrade that worked. An error is sent as
+// PHASE_FAILED and returned for the log.
 type UpgradeHandler func(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.AgentUpgradeRequest) error
 
 // PluginMgmtHandler processes one STREAM_TYPE_PLUGIN_MGMT stream:
@@ -94,14 +59,9 @@ type PluginMgmtHandler func(ctx context.Context, stream io.ReadWriteCloser, req 
 // impl: (*diskspace.Searcher).Handle in internal/agent/diskspace.
 type DiskSpaceHandler func(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.DiskSpaceRequest) error
 
-// ServeLink is the agent-side accept loop. For each incoming yamux
-// stream it reads the StreamHeader (already done by sess.Accept),
-// routes by Type, and invokes the appropriate per-type handler on
-// its own goroutine so a slow handler can't starve the loop.
-//
-// Returns nil on clean session close; non-nil on a session-level
-// error that should terminate the agent (or at least trigger a
-// reconnect).
+// ServeLink accepts the streams of the link and gives each to the handler of
+// its type, in a goroutine of its own. It returns nil when the session was
+// closed, and an error after which the agent should connect again.
 func ServeLink(ctx context.Context, sess *link.Session, deps AgentHandlerDeps) error {
 	// Close the session when ctx cancels so the blocked Accept
 	// returns; normal peer-initiated close unwinds through
@@ -116,12 +76,8 @@ func ServeLink(ctx context.Context, sess *link.Session, deps AgentHandlerDeps) e
 		}
 	}()
 
-	// Join in-flight per-stream handlers before returning so the
-	// reconnect loop in cmd/platypus-agent doesn't race a fresh
-	// Bootstrap/Serve cycle against goroutines from the previous
-	// session that are still in synchronous cleanup (fsync on a
-	// file write, kill+wait on a process). Without this, repeated
-	// reconnects on a flapping link compound goroutines over time.
+	// Wait for the handlers in flight, which may still sync a file or kill a
+	// process. Otherwise they would pile up with each reconnect.
 	var wg sync.WaitGroup
 	defer wg.Wait()
 
@@ -148,11 +104,8 @@ func ServeLink(ctx context.Context, sess *link.Session, deps AgentHandlerDeps) e
 			if ctx.Err() != nil {
 				return nil
 			}
-			// Anything else (server hangup → io.EOF, yamux session
-			// teardown, network blip) is an unintended drop. Return a
-			// non-nil error so the BackoffRetry loop in main.go
-			// reconnects with exponential backoff + jitter rather
-			// than treating it as success and exiting the process.
+			// Anything else is a lost link. With an error main.go connects
+			// again; nil would end the process.
 			return fmt.Errorf("agent: ServeLink accept: %w", err)
 		}
 		wg.Add(1)

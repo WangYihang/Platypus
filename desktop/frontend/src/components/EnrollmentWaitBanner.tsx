@@ -10,22 +10,11 @@ import { hostHref } from "@/layout/nav";
 import { hostName } from "@/lib/hostName";
 import { useT } from "@/i18n";
 
-// EnrollmentWaitBanner is the "did my agent show up yet?" affordance
-// shown above Fleet after a user has just generated an install
-// command. Without it, the path "Generate command → run on box → ???
-// → check Fleet" left the user wondering whether anything happened —
-// no signal that we're actively watching, no confirmation when the
-// agent dialled back.
+// EnrollmentWaitBanner tells whether the agent of a new install command has shown up. With
+// `?await=enroll` it asks for the newest hosts every 3 s and reports one that was not there
+// on mount; after 90 s it says that it still waits.
 //
-// Activates only when the URL carries `?await=enroll`. Every 3s it asks
-// for the newest hosts and switches into a green "agent enrolled" state
-// once one is newer than those there on mount. After 90s without any new
-// host the wording gracefully degrades to a "still waiting" message, so a
-// user who walks away comes back to honest copy.
-//
-// The component intentionally has no fetch error handling beyond
-// silently resetting the spinner — if the API is failing, the rest
-// of Fleet will surface the same error in its own toast.
+// It shows no errors of its own: the page behind it has the same.
 
 const POLL_MS = 3000;
 const STALE_AFTER_MS = 90_000;

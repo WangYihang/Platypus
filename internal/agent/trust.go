@@ -16,13 +16,9 @@ const ALPNAgent = "http/1.1"
 // no parseable CERTIFICATE block.
 var ErrTLSCANoCerts = errors.New("agent: TLS CA bundle holds no valid CERTIFICATE block")
 
-// OuterTLSConfig returns the TLS configuration for the agent's HTTPS
-// hop to the server (enrollment, the agent link WebSocket, upgrade
-// downloads). That hop may end at any TLS-terminating proxy, ingress
-// or CDN, so it is ordinary web PKI: the system roots, plus extraCAPEM
-// when the server (or an internal proxy) uses a private CA. Server
-// identity is not established here but by the pinned Noise server key
-// inside the link and the enrollment exchange.
+// OuterTLSConfig returns the TLS configuration of the HTTPS hop to the server,
+// which may end at any proxy: the system roots, plus extraCAPEM for a private
+// CA. It is the pinned Noise key inside that tells who the server is.
 func OuterTLSConfig(extraCAPEM []byte) (*tls.Config, error) {
 	cfg := &tls.Config{
 		MinVersion: tls.VersionTLS12,

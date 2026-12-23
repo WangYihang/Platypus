@@ -6,7 +6,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Hardware routes (#449): thin adapters over the operations of
+// Hardware routes: thin adapters over the operations of
 // ops_hardware.go.
 
 func registerHardwareRoutes(g *gin.RouterGroup, h *HostsHandler) {

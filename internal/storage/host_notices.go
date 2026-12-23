@@ -8,7 +8,7 @@ import (
 )
 
 // Hosts that go online or offline, told to the channels that want to
-// know (#541). They join the messages about alerts.
+// know. They join the messages about alerts.
 
 // A channel is told of a host hostNoticesFree times within
 // hostNoticesWindow; what comes after waits, and is one notice with the

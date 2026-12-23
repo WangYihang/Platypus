@@ -20,7 +20,7 @@ import (
 const retryBase = 5 * time.Minute
 
 // RefreshEnvironment collects the host's environment and records the
-// attempt in host_inventory_status (#461).
+// attempt in host_inventory_status.
 func RefreshEnvironment(
 	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, trigger string,
 ) (*Snapshot, error) {
@@ -32,7 +32,7 @@ func RefreshEnvironment(
 
 // RefreshCommandHistory collects the host's command history and
 // records the attempt, with the collector's warnings, in
-// host_inventory_status (#461, #512).
+// host_inventory_status.
 func RefreshCommandHistory(
 	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, trigger string,
 ) (HistoryCollection, error) {
@@ -42,8 +42,7 @@ func RefreshCommandHistory(
 }
 
 // RefreshSSHAudit collects the host's SSH audit and records the
-// attempt, with the notes it also returns, in host_inventory_status
-// (#444).
+// attempt, with the notes it also returns, in host_inventory_status.
 func RefreshSSHAudit(
 	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, trigger string,
 ) (*sshaudit.Audit, []string, error) {
@@ -54,7 +53,7 @@ func RefreshSSHAudit(
 }
 
 // RefreshAutostart collects what starts by itself on the host and
-// records the attempt, with the notes it also returns (#443).
+// records the attempt, with the notes it also returns.
 func RefreshAutostart(
 	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, trigger string,
 ) (*autostart.Audit, []string, error) {
@@ -65,7 +64,7 @@ func RefreshAutostart(
 }
 
 // RefreshContainers collects the host's containers and images and records
-// the attempt, with the notes it also returns (#446).
+// the attempt, with the notes it also returns.
 func RefreshContainers(
 	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, trigger string,
 ) (*containers.Audit, []string, error) {
@@ -76,8 +75,7 @@ func RefreshContainers(
 }
 
 // RefreshAuthEvents collects the host's login events and records the
-// attempt, with the warnings it also returns, in host_inventory_status
-// (#445).
+// attempt, with the warnings it also returns, in host_inventory_status.
 func RefreshAuthEvents(
 	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, trigger string,
 ) (AuthCollection, error) {
@@ -129,14 +127,10 @@ func record(db *storage.DB, host *storage.Host, kind, trigger, msg string, warni
 	return db.InventoryStatuses().RecordFrom(ctx, host.ID, host.ProjectID, kind, trigger, time.Now().UTC().Unix(), msg, warnings, version)
 }
 
-// NextRun is when the scheduler next collects kind on hostID given the
-// last attempt st (nil when never collected) and the schedule
-// interval: never collected is due now (0); after a failure, a
-// backoff from the last attempt; otherwise the host's next turn. Every
-// host and kind has its turn at a time of its own within the interval,
-// so the fleet is spread over it however the hosts connected. A turn
-// that comes within a tenth of the interval of the last success is
-// left out.
+// NextRun is when kind is next collected on hostID: at once if it never was,
+// after a delay when the last attempt st failed, else at the host's own time
+// within the interval, which spreads the fleet over it. A turn soon after a
+// success, within a tenth of the interval, is left out.
 func NextRun(st *storage.InventoryStatus, hostID, kind string, interval time.Duration) int64 {
 	if st == nil || st.LastAttemptUnix == 0 {
 		return 0

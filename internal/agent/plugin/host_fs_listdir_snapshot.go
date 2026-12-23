@@ -15,46 +15,29 @@ import (
 	"time"
 )
 
-// Browse snapshots (#414).
-//
-// The file browser pages a directory across separate requests and
-// wants sorted pages, a total, page jumps and search over the whole
-// directory. Any sorted view needs one full read of the directory, so
-// instead of paying that O(n) on every page (name-order cursors) the
-// agent reads the directory once and keeps a snapshot:
+// Browse snapshots: sorted pages, a total, jumps and a search over a
+// whole directory for the file browser, with one read of the directory instead
+// of one for each page.
 //
 //	{"path": "/var/log", "order": "snapshot", "snapshot": "<id>",
 //	 "offset": 200, "limit": 100, "sort": "size", "desc": true,
 //	 "dirs_first": true, "hide_hidden": true, "filter": "log"}
 //
-// The first request (no snapshot id) reads the directory once, keeps
-// only {name, type} per entry sorted by name, and answers with the
-// snapshot id, the total and when it was taken. Every page is then a
-// slice of the snapshot plus an lstat of just the entries on it: O(k).
-// Offsets give page jumps; the filter (case-insensitive substring,
-// plus hide_hidden for dot files) runs over the whole snapshot in
-// memory. Sorting by size, mtime or mode needs an lstat of every entry,
-// which is done once per snapshot and only when such a sort is asked
-// for. The last sorted/filtered view is cached on the snapshot.
+// The first request has no id. It keeps {name, type} of each entry and answers
+// with the id, the total and the time. A page is a slice of that and an lstat
+// of its entries. Sorting by size, mtime or mode needs an lstat of every
+// entry, once per snapshot; the last view is cached.
 //
-// Snapshots live in the agent process (browseSnapshots), not in the
-// plugin's wasm memory, so only one page crosses the network per
-// request. They are capped:
-//   - entries per snapshot (browseMaxEntries): a bigger directory gets
-//     no snapshot and the response says too_large; the caller then
-//     pages it in filesystem order by offset ("fs_order": true), which
-//     needs no snapshot but cannot sort, filter, count or jump;
-//   - memory across all snapshots (browseMaxBytes, estimated), with
-//     least-recently-used eviction;
-//   - idle time (browseIdleTTL): a snapshot not read for that long is
-//     dropped.
+// Snapshots live in the agent, not in the plugin's memory. Their limits:
+//   - browseMaxEntries in each: a bigger directory gets too_large, and is
+//     paged with "fs_order": true, which cannot sort, filter, count or jump;
+//   - browseMaxBytes for all, estimated: the least recently used one goes;
+//   - browseIdleTTL without a read.
 //
-// An expired or evicted id is rebuilt transparently: the response
-// carries the new id and taken_at. A snapshot is scoped to the plugin,
-// the resolved path and the plugin's fs.read allowlist it was built
-// under; an id presented with any other scope is treated as unknown
-// and a fresh snapshot is built for the requested path, after the same
-// allowlist check every listing gets.
+// For an id that is gone the answer has a new one and its taken_at. A snapshot
+// belongs to the plugin, the resolved path and the allowlist it was made
+// under; with any other an id is unknown, and the path is checked as in every
+// listing.
 const (
 	// listdirOrderSnapshot is the request/response "order" of browse
 	// snapshot pages. Agents without it ignore the field and answer in

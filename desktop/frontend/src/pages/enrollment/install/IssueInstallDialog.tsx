@@ -29,6 +29,9 @@ interface Props {
     projectID: string;
 }
 
+// A URL leaves out the usual port, but agents need one.
+const withPort = (u: URL) => `${u.hostname}:${u.port || "443"}`;
+
 // IssueInstallDialog is the management-page form for generating a new
 // install command. Distinct from the four-step EnrollAgentWizard on
 // FleetPage — that flow is for day-to-day onboarding; this dialog is
@@ -71,7 +74,7 @@ export default function IssueInstallDialog({
         if (!open) return;
         // Not the page's own address: that of the desktop app is no server.
         const session = getSession();
-        const signedInAt = session ? new URL(session.serverURL).host : "";
+        const signedInAt = session ? withPort(new URL(session.serverURL)) : "";
         getServerInfo()
             .then((info) => {
                 const endpoint = info.public_addr || signedInAt;

@@ -9,7 +9,7 @@ import (
 // REST rate limiting happens inside the operation chain (trace → audit
 // → authorize → rate_limit → run), not in route middleware: a refused
 // caller gets its 403 and is not charged, and an allowed request is
-// charged exactly once (#441).
+// charged exactly once.
 func TestRESTRateLimit_AfterAuthorizationAndOnce(t *testing.T) {
 	e := setupHostAuthzEnv(t)
 	throttle := e.fixture.RBAC.RPCThrottle()

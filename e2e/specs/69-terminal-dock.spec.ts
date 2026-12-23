@@ -1,3 +1,7 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures/test";
@@ -120,9 +124,67 @@ test("tabs, height and maximize", async ({ page }) => {
     await page.reload();
     await expect(openButton(page)).toBeEnabled({ timeout: 15_000 });
     await expect(dock(page)).toHaveAttribute("data-open", "false");
-    await page.waitForTimeout(1_000);
+    await page.waitForTimeout(1_000); // time for a shell to open, which must not happen
     await expect(page.locator(".xterm")).toHaveCount(0);
     expect(await shellsStarted()).toBe(started);
     await page.keyboard.press("Control+Backquote");
     expect(Math.abs((await height()) - after)).toBeLessThanOrEqual(1);
+});
+
+test("a terminal opened from a menu has the keyboard, and Escape gives it back", async ({ page }) => {
+    const terminals = dock(page).getByRole("tab");
+    const typing = page.locator(".xterm-helper-textarea:visible");
+    const arrow = page.getByRole("button", { name: "Open terminal with a shell" });
+    await arrow.click();
+    await page.keyboard.press("Escape");
+    await expect(arrow).toBeFocused();
+    await arrow.click();
+    await page.getByRole("menuitemradio").first().click();
+    await expect(terminals).toHaveCount(1);
+    await expect(typing).toBeFocused();
+
+    await dock(page).getByRole("button", { name: "Choose a shell or host" }).click();
+    await page.getByRole("menuitemradio").first().click();
+    await expect(terminals).toHaveCount(2);
+    await expect(typing).toBeFocused();
+
+    await page.getByTestId("host-view-files").click();
+    const folder = page.getByRole("row").filter({ has: page.getByText("etc", { exact: true }) });
+    await folder.click({ button: "right" });
+    await page.keyboard.press("Escape");
+    await expect(folder).toBeFocused();
+    await folder.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Open in terminal here" }).click();
+    await expect(terminals).toHaveCount(3);
+    await expect(typing).toBeFocused();
+});
+
+test("the file browser opens a shell in a folder, but types no name with control characters", async ({ page }) => {
+    const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "platypus-e2e-dir-")));
+    try {
+        writeFileSync(path.join(dir, "file.txt"), "");
+        mkdirSync(path.join(dir, "it's $(here)"));
+        // Ctrl-U empties the line of the shell.
+        mkdirSync(path.join(dir, "odd\x15echo ran-$((40+2)) #"));
+        await page.goto(`${page.url().replace(/\/hosts\/([^/?]+).*/, "/hosts/$1")}/files?file=${path.join(dir, "file.txt")}`);
+        // ?file= leaves only that file in the list.
+        await page.getByLabel("Filter files").fill("");
+        let shells = 0;
+        const openIn = async (name: RegExp) => {
+            await page.locator("[data-entry-name]").filter({ hasText: name }).click({ button: "right" });
+            await page.getByRole("menuitem", { name: "Open in terminal here" }).click();
+            await expect(page.getByTestId("terminal-started-shell")).toHaveCount(++shells, { timeout: 15_000 });
+            await expect(page.locator(".xterm-helper-textarea:visible")).toBeFocused();
+        };
+        await openIn(/here/);
+        await page.keyboard.type("pwd | tr a-z A-Z\n");
+        await expect(rows(page)).toContainText("IT'S $(HERE)", { timeout: 10_000 });
+        await openIn(/odd/);
+        await expect(page.getByText("characters that cannot be typed into")).toBeVisible();
+        await page.keyboard.type("echo usable-$((40+2))\n");
+        await expect(page.locator(".xterm-rows").last()).toContainText("usable-42", { timeout: 10_000 });
+        await expect(page.locator(".xterm-rows").last()).not.toContainText("ran-");
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });

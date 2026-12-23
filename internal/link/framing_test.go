@@ -66,12 +66,9 @@ func TestReadFrame_UnexpectedEOFAfterHeader(t *testing.T) {
 }
 
 func TestReadFrame_EnforcesMaxSize(t *testing.T) {
-	// Header claims a body bigger than FrameMaxBytes. Even though the
-	// underlying reader could in theory supply those bytes, we refuse
-	// on the header alone — attacker-controlled large frames must not
-	// get to io.ReadFull'd into RAM.
-	//
-	// The second length does not fit the int of a 32-bit system.
+	// A length above FrameMaxBytes is refused before anything is read, so that
+	// a peer cannot fill the memory. The second does not fit the int of a
+	// 32-bit system.
 	for _, oversized := range []uint32{FrameMaxBytes + 1, math.MaxUint32} {
 		buf := bytes.NewBuffer(binary.BigEndian.AppendUint32(nil, oversized))
 		var h v2pb.StreamHeader

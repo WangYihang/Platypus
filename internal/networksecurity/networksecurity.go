@@ -1,6 +1,6 @@
 // Package networksecurity holds what can be reached on a host, what filters
 // it, who answers its DNS questions and which TLS certificates it has, as the
-// server keeps it (#477), and the rules that turn that into findings. Nothing
+// server keeps it, and the rules that turn that into findings. Nothing
 // was looked up or connected to. Collecting is internal/inventory's job.
 package networksecurity
 

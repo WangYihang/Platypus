@@ -11,13 +11,11 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Identity conflicts. An agent that reports the machine id or
-// fingerprint of a host bound to another agent is recorded on a new
-// pending row marked as conflicting with that host (storage
-// HostRepo.Upsert); agent-reported identifiers never re-bind a host.
-// The admin's decision is approve_host (a new host; the mark goes) or
-// replace_host below (the machine of the existing host now runs the
-// new agent, e.g. it was reinstalled).
+// Identity conflicts. An agent that reports the machine id or fingerprint of a
+// host bound to another agent gets a new pending row, marked as conflicting
+// (HostRepo.Upsert): what an agent reports never takes over a host. The admin
+// decides: approve_host, it is a new host, or replace_host, the machine was
+// reinstalled.
 
 // ReplaceHostRequest names a pending host marked as conflicting with
 // another host, and that host, whose row the pending host's agent
@@ -46,14 +44,10 @@ func (s *Service) registerHostConflicts() {
 	}, s.replaceHost)
 }
 
-// replaceHost binds the conflicting host's agent to the host it
-// conflicts with: that host keeps its id, name, tags and history and
-// is approved; the pending row is removed; the old agent's
-// certificates are revoked and its link on this replica closed.
-//
-// A link the old agent holds on another replica stays up until it
-// drops, but nothing reaches it any more: the host resolves to the new
-// agent, and the revoked certificate cannot link again.
+// replaceHost binds the conflicting host's agent to the host it conflicts
+// with. The pending row goes, and the old agent's certificates are revoked and
+// its link on this replica closed. On another replica that link stays until it
+// drops, but nothing uses it any more and it cannot be made again.
 func (s *Service) replaceHost(ctx context.Context, c *Call, req *ReplaceHostRequest) (*HostReplaced, error) {
 	if req.ReplaceHostID == "" {
 		return nil, Errorf(apierror.CodeInvalidArgument, "replace_host_id is required")

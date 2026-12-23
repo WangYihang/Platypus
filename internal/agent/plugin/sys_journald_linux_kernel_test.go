@@ -12,7 +12,7 @@ import (
 )
 
 // TestSysJournald_Kernel: with kernel only what the kernel logged comes
-// back (#449). It runs the build from source; versions before 1.1.0
+// back. It runs the build from source; versions before 1.1.0
 // ignore the field.
 func TestSysJournald_Kernel(t *testing.T) {
 	const id = "com.platypus.sys-journald-linux"

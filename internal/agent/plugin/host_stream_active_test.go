@@ -5,18 +5,8 @@ import (
 	"time"
 )
 
-// TDD for the simplified "active stream" API: instead of the wasm
-// side passing a stream id to host_stream_*, the dispatcher sets
-// the per-plugin activeStream pointer before calling the wasm
-// method, and host_stream_* dereferences it. extism plugin
-// instances aren't goroutine-safe (we already serialise on
-// loaded.mu) so a single active stream per plugin instance is
-// safe.
-//
-// These tests exercise the activeStream lifecycle directly — set,
-// observe, clear — without going through the wasm runtime. The
-// host fn integration is covered by the dispatchWasmStream tests
-// (next TDD step).
+// Setting, reading and clearing the active stream, without wasm. The tests of
+// the dispatchers cover the host functions.
 
 func TestActiveStream_SetAndClear(t *testing.T) {
 	pctx := &pluginCtx{}

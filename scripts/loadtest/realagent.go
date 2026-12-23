@@ -116,7 +116,7 @@ func (a *realAgent) install(ctx context.Context, c config, more []string) error 
 	run := append([]string{"run", "-d", "--name", agentContainer, "--network", "host", "-v", binary + ":/platypus-agent:ro",
 		"-e", "PLATYPUS_SERVER=" + addr, "-e", "PLATYPUS_INSTALL_TOKEN=" + enrolToken, "-e", "PLATYPUS_SERVER_KEY=" + t.ServerKey,
 		"-e", "PLATYPUS_TLS_CA=" + base64.StdEncoding.EncodeToString([]byte(t.TLSCA))}, more...)
-	return docker(ctx, nil, append(run, "--entrypoint", "/platypus-agent", c.image, "--no-mesh-discovery")...)
+	return docker(ctx, nil, append(run, "--entrypoint", "/platypus-agent", c.image)...)
 }
 
 // forward passes connections on to addr and counts what they carry.

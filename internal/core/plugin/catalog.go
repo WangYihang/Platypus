@@ -1,20 +1,6 @@
-// Package plugin (server-side) caches the marketplace index repo
-// (com.platypus.platypus-plugins-style git tree) into SQLite so the
-// operator UI can browse / search without round-tripping to GitHub
-// per click, and so the per-agent install flow can fetch the
-// matching wasm + signature URLs deterministically.
-//
-// The cache is one-direction: the index repo is the source of truth,
-// the catalog is a denormalised SELECT-friendly mirror. Refreshes
-// happen on a periodic worker (RefreshLoop) plus on explicit
-// operator-triggered refresh via the REST endpoint.
-//
-// The "index format" the catalog expects is the JSON file the index
-// repo's CI generates from the per-plugin manifests; see
-// docs/plugins/AUTHORS.md (Marketplace section) for the contract.
-// Format is simple enough that the server doesn't need a
-// platypus-plugins SDK — encoding/json + this struct set is
-// sufficient.
+// Package plugin caches the index of the marketplace in the database, so that
+// browsing and installing do not depend on GitHub. The index is the source of
+// truth, and its format is in docs/plugins/AUTHORS.md (Marketplace).
 package plugin
 
 import (
@@ -119,19 +105,11 @@ func (c *Catalog) WithSystemKey(key []byte) *Catalog {
 // Configured says whether there is an index to refresh from.
 func (c *Catalog) Configured() bool { return c.index() != "" }
 
-// RefreshLoop runs Refresh on a kick-start tick and then every
-// `interval` until ctx is cancelled. Errors are logged via the
-// recordRefresh status row (`marketplace_refresh_status` table) so
-// the operator UI can surface them via GET /marketplace/status —
-// the loop never propagates an error up that would kill the
-// goroutine. A wedged upstream index doesn't take the worker down.
+// RefreshLoop runs Refresh now and then every interval, until ctx ends. An
+// error is recorded for GET /marketplace/status and does not end the loop.
 //
 // Without an index or interval it only drops what another index listed, so
 // callers run it always. The official index is asked once a day at most.
-//
-// Spawned by main.go alongside the rest of the per-process workers;
-// the operator's manual REST POST /marketplace/refresh path keeps
-// working independently for "I just published, I want it now".
 func (c *Catalog) RefreshLoop(ctx context.Context, interval time.Duration) {
 	if (c.own == "" && c.official == "") || interval <= 0 {
 		if err := c.DropOthers(ctx); err != nil {

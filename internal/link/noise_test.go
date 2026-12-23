@@ -421,3 +421,18 @@ func TestNormalizeHost(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckEndpoint(t *testing.T) {
+	for in, ok := range map[string]bool{
+		"srv.example.com:443": true, "10.0.0.1:1": true, "[::1]:65535": true,
+		"srv.example.com": false, "srv.example.com:": false, ":443": false, "::1": false,
+		"srv.example.com:0": false, "srv.example.com:65536": false, "srv.example.com:-1": false,
+		"srv.example.com:+443": false, "srv.example.com:https": false, "srv.example.com:443 ": false,
+		"srv.example.com:443'; x; '": false, "srv.example.com:443\u2019; x; \u2018": false,
+		"srv.example.com:$(x)": false, "srv.example.com:443\n": false, "srv.example.com:\u0664\u0664\u0663": false,
+	} {
+		if err := CheckEndpoint(in); (err == nil) != ok {
+			t.Errorf("CheckEndpoint(%q) = %v, want ok %v", in, err, ok)
+		}
+	}
+}

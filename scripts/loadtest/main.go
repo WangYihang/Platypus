@@ -1,5 +1,5 @@
 // Command loadtest measures a server with a fleet of simulated agents and
-// a year of data (#560). `scripts/task perf` builds and runs it;
+// a year of data. `scripts/task perf` builds and runs it;
 // docs/design/performance.md says what the numbers mean.
 //
 //	loadtest [flags] sqlite|postgres HOSTS

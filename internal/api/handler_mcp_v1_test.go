@@ -261,7 +261,7 @@ func TestMCP_ReadTools(t *testing.T) {
 	if len(hosts.Hosts) != 1 || hosts.Hosts[0].Hostname != "host-mcp-agent" {
 		t.Fatalf("hosts = %+v", hosts)
 	}
-	// list_hosts filters by tag (#503) and shows each host's tags.
+	// list_hosts filters by tag and shows each host's tags.
 	if err := env.fixture.DB.HostAnnotations().SetTag(context.Background(), hosts.Hosts[0].ID, env.fixture.ProjectID, "role", "dc", "admin", 1); err != nil {
 		t.Fatal(err)
 	}

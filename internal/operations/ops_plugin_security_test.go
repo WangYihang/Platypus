@@ -17,7 +17,7 @@ import (
 )
 
 // The plugin, marketplace, security-scan and config-audit operations
-// (#441 batch 3), addressed the way the REST routes address them:
+// addressed the way the REST routes address them:
 // plugins by agent id, scans and audits by host id, all in project A.
 
 var pluginScanOps = []string{

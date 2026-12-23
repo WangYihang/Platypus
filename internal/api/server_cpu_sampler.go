@@ -10,27 +10,12 @@ import (
 	procinfo "github.com/shirou/gopsutil/v4/process"
 )
 
-// CPUPercent is the package-level hook the /api/v1/info handler reads
-// to populate `cpu_percent`. Production wires this to a sampler's
-// Percent method from cmd/platypus-server/main.go; tests that don't
-// care leave the default no-op (returns 0) so the response shape
-// stays stable.
-//
-// Kept as a function var rather than an interface to mirror the
-// existing LiveAgentCounter / Counts pattern in handler_info_v1.go —
-// no abstraction tax, no DI plumbing.
+// CPUPercent gives /api/v1/info its cpu_percent. The server sets it to the
+// Percent of a sampler (internal/server/engine.go).
 var CPUPercent func() float64 = func() float64 { return 0 }
 
-// CPUSampler periodically samples the running process's CPU
-// percentage so the /api/v1/info handler doesn't have to pay the
-// gopsutil-blocks-for-1s tax on every poll. The percentage is
-// per-core normalised (matches gopsutil/v4/process.Process.Percent's
-// default), so it can exceed 100% under multi-core load — the
-// status-bar tooltip explains that.
-//
-// Read concurrency is unbounded — Percent() decodes a single
-// atomic.Uint64 (float64 bit pattern). Write concurrency is bounded
-// to the single Start goroutine.
+// CPUSampler measures the CPU use of this process in the background, as each
+// measurement takes a second. The value is by core, so it can exceed 100 %.
 type CPUSampler struct {
 	proc *procinfo.Process
 	pct  atomic.Uint64 // float64 bit pattern; load with math.Float64frombits
@@ -48,15 +33,8 @@ func NewCPUSampler() (*CPUSampler, error) {
 	return &CPUSampler{proc: p}, nil
 }
 
-// Start launches a single goroutine that samples the process CPU%
-// every second until ctx is cancelled. Each iteration calls
-// proc.Percent(time.Second) which blocks for ~1s while it computes
-// the delta against its own previous sample — that's why the work
-// belongs in a background goroutine and not the request path.
-//
-// On error (process gone, permission denied — none expected on the
-// happy path) we keep the previous value so transient failures
-// don't blank the chip.
+// Start measures every second until ctx ends. After an error the last value
+// stays.
 func (s *CPUSampler) Start(ctx context.Context) {
 	go func() {
 		for {

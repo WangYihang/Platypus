@@ -341,6 +341,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "shell"
+version = "0.1.0"
+
+[[package]]
 name = "smallvec"
 version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -370,12 +374,13 @@ dependencies = [
 
 [[package]]
 name = "sys-config-audit"
-version = "3.2.1"
+version = "3.2.2"
 dependencies = [
  "extism-pdk",
  "regex",
  "serde",
  "serde_json",
+ "shell",
 ]
 
 [[package]]

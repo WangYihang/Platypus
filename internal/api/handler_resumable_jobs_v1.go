@@ -12,13 +12,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// --- Resumable plugin jobs (#404) ---
-//
-// A resumable job runs plugin work that cannot finish in one
-// invocation as server-driven segments (see internal/resumable for
-// the protocol and the runner). These endpoints start / list / get /
-// cancel jobs and manage their optional schedules through the
-// resumable-job operations (internal/operations), which authorize.
+// Resumable plugin jobs: work too long for one call runs in segments, see
+// internal/resumable. These routes start, list and cancel jobs and manage
+// their schedules.
 
 // ResumableJobsHandler serves the resumable-job routes.
 type ResumableJobsHandler struct {

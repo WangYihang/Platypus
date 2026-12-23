@@ -25,6 +25,7 @@ import {
 } from "@/lib/capabilities";
 import { severityTone } from "@/lib/severity";
 import ChoiceCard from "@/components/ChoiceCard";
+import StateView from "@/components/StateView";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
 
@@ -46,61 +47,45 @@ export interface CapabilityConfirmDialogProps {
     pluginID: string;
     pluginVersion: string;
     pluginName: string;
-    declared: DeclaredCapability[];
+    // Undefined until it is read: nothing can be approved unseen.
+    declared: DeclaredCapability[] | undefined;
+    // Why it could not be read.
+    error?: unknown;
+    onRetry?: () => unknown;
     // Called with the operator-approved subset (family-name list)
     // when the operator clicks Install. Cancel doesn't fire this.
     onApprove: (granted: string[]) => Promise<void> | void;
 }
 
-// CapabilityConfirmDialog gates every plugin install behind an
-// explicit capability approval. Two layers, both opt-in:
-//
-//   1. COLLECTIONS — preset bundles ("Read-only inspection", "File
-//      management", "Process control", "Network access", "Full
-//      access"). Operators usually pick a collection that matches
-//      the plugin's purpose and stop there.
-//
-//   2. ADVANCED — per-capability checkboxes for operators who want
-//      to grant a custom subset. Selecting a collection pre-fills
-//      these; ticking individual ones clears the collection
-//      highlight (we recompute matchingCollection on every toggle).
-//
-// Default state is "no collection picked, no boxes ticked" — the
-// secure-by-default posture: pressing Install with nothing chosen
-// yields a permission-less plugin that fails on its first host_*
-// call. Path / command / host scope strings come straight from the
-// manifest and surface beneath the per-family rows; they're
-// informational because the agent's host fns enforce them.
+const NOTHING: DeclaredCapability[] = [];
+
+// CapabilityConfirmDialog asks what a plugin may do before it is installed. Each family has
+// a box, with every path, command and host under it; a collection ticks several. Nothing is
+// ticked at first, so a plugin gets only what somebody chose. The agent enforces the entries.
 export default function CapabilityConfirmDialog({
     open,
     onOpenChange,
     pluginID,
     pluginVersion,
     pluginName,
-    declared,
+    declared: read,
+    error,
+    onRetry,
     onApprove,
 }: CapabilityConfirmDialogProps) {
     const t = useT();
+    const declared = read ?? NOTHING;
     // Ticked families. A Set for O(1) toggle, reset whenever the
     // dialog's subject changes — re-using state across opens would
     // surprise an operator who expected each install confirmation to
     // be independent.
     const [granted, setGranted] = useState<Set<string>>(() => new Set());
     const [submitting, setSubmitting] = useState(false);
-    const [advancedOpen, setAdvancedOpen] = useState(false);
 
-    // pluginID / pluginVersion are triggers, not values the body
-    // reads: the form must reset when the dialog is pointed at a
-    // different plugin, not only when it opens. That is what the rule
-    // reads as an extra dependency.
-    // Keyed on the dialog's subject, not just `open`: pluginID and
-    // pluginVersion were in the dependency array for exactly that
-    // reason, and needed a suppression because the body read neither.
-    // Naming the tuple says it directly.
+    // Reset for another plugin too, not only when the dialog opens.
     useOnValueChange(`${open}:${pluginID}:${pluginVersion}`, () => {
         if (!open) return;
         setGranted(new Set());
-        setAdvancedOpen(false);
         setSubmitting(false);
     });
 
@@ -179,46 +164,33 @@ export default function CapabilityConfirmDialog({
                     {pluginID}
                 </div>
 
-                {sorted.length === 0 ? (
+                {!read ? (
+                    <StateView state="loading" what={t("plugins:grant.what")} error={error} onRetry={onRetry} />
+                ) : sorted.length === 0 ? (
                     <p className="text-sm text-muted-foreground italic px-2 py-3">
                         {t("plugins:grant.noneDeclared")}
                     </p>
                 ) : (
                     <ScrollArea className="max-h-[55vh] pr-2">
                         <div className="flex flex-col gap-3 py-2">
+                            {/* Always open and first: whoever approves has to see every command. */}
+                            <ul aria-label={t("plugins:grant.asksFor")} className="flex flex-col gap-2">
+                                {sorted.map((cap) => (
+                                    <CapabilityRow
+                                        key={cap.family}
+                                        cap={cap}
+                                        checked={granted.has(cap.family)}
+                                        onToggle={() => toggle(cap.family)}
+                                    />
+                                ))}
+                            </ul>
+                            <div className="text-sm font-medium">{t("plugins:grant.orCollection")}</div>
                             <CollectionsGrid
                                 declaredSet={declaredSet}
                                 activeID={activeCollection?.id ?? null}
                                 onPick={selectCollection}
                                 onClear={clearAll}
                             />
-
-                            <Button
-                                type="button"
-                                variant="link"
-                                size="sm"
-                                className="self-start px-0"
-                                aria-expanded={advancedOpen}
-                                onClick={() => setAdvancedOpen((o) => !o)}
-                            >
-                                {advancedOpen ? t("plugins:grant.hideAdvanced") : t("plugins:grant.showAdvanced")}
-                            </Button>
-
-                            {advancedOpen && (
-                                <ul
-                                    aria-label={t("plugins:grant.advanced")}
-                                    className="flex flex-col gap-2"
-                                >
-                                    {sorted.map((cap) => (
-                                        <CapabilityRow
-                                            key={cap.family}
-                                            cap={cap}
-                                            checked={granted.has(cap.family)}
-                                            onToggle={() => toggle(cap.family)}
-                                        />
-                                    ))}
-                                </ul>
-                            )}
                         </div>
                     </ScrollArea>
                 )}
@@ -242,6 +214,7 @@ export default function CapabilityConfirmDialog({
                     <Button
                         type="button"
                         onClick={handleSubmit}
+                        disabled={!read}
                         loading={submitting}
                     >
                         {t("common:actions.install")}
@@ -338,7 +311,7 @@ function CapabilityRow({
                                 key={i}
                                 className="text-xs font-mono text-foreground/80 break-all"
                             >
-                                {line}
+                                {line === "*" ? t("plugins:grant.anything") : line}
                             </li>
                         ))}
                     </ul>

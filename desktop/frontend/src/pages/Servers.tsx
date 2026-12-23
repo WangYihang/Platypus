@@ -26,17 +26,8 @@ import StateView from "@/components/StateView";
 import Card from "@/components/Card";
 import { useT } from "@/i18n";
 
-// Servers is the global "/servers" page — promoted from the legacy
-// ManageServersDialog so the same surface bookmarks, deep-links, and
-// fits the Vercel-style flat top-bar IA. The page reuses
-// SortableServerRow (drag-to-reorder, rename, sign-out, remove) so the
-// dropdown switcher and this page stay visually identical.
-//
-// Activation differs from the dropdown: clicking a row here switches
-// the active server in-place. It does *not* navigate away — the user
-// is on /servers, which is a global route, so the switch only updates
-// connection state. If the user isn't logged in on the target server
-// we redirect to /login like the dropdown does.
+// The page of the saved servers, with the rows of the switcher. A click makes a server the
+// active one and stays here, or goes to /login when not signed in there.
 export default function Servers() {
     const t = useT();
     const profiles = useServerList();

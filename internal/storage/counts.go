@@ -5,14 +5,8 @@ import (
 	"time"
 )
 
-// Counts is the server-wide telemetry roll-up the status-bar
-// endpoint surfaces. Cross-project — every project on this server
-// contributes — so operators see "is the whole server healthy" at
-// a glance, not per-project.
-//
-// LiveHosts uses an `onlineWindow` parameter rather than a const so
-// the same threshold the UI uses (60s by default in lib/time.ts)
-// stays the source of truth and isn't duplicated server-side.
+// Counts is the totals of the whole server, all projects, for the status bar.
+// The caller says with onlineWindow when a host counts as online.
 type Counts struct {
 	// Hosts is the total host row count across every project.
 	Hosts int

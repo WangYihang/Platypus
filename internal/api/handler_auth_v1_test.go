@@ -24,14 +24,8 @@ const bootstrapSecret = "bootstrap-secret"
 // HTTP path and assert against the underlying rows.
 func authTestSetup(t *testing.T) (*gin.Engine, *storage.DB) {
 	t.Helper()
-	// bcrypt at production cost 12 takes ~250ms / hash on 2025 hardware,
-	// or ~1.5-2s under -race overhead. The auth tests run several
-	// hashes per case (bootstrap, dummy-bcrypt timing flatten on
-	// every wrong-password attempt, plus rate-limit isolation that
-	// fires 5 wrong-password attempts in a row). At cost 12 the
-	// `internal/api` package alone exceeds the Taskfile's
-	// per-package timeout. Drop to bcrypt minimum for tests; the
-	// resulting hash still verifies, so the test path is end-to-end.
+	// Production hashes take a quarter of a second each, and several times
+	// that with -race; the lowest cost keeps the package within its timeout.
 
 	gin.SetMode(gin.TestMode)
 	db, err := storage.Open(":memory:")

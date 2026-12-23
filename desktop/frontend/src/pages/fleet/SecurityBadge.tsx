@@ -17,18 +17,8 @@ interface Props {
     compact?: boolean;
 }
 
-// SecurityBadge renders one of three states from the host's most-recent
-// scan summary:
-//
-//   counts == null/undefined          → host never scanned, no badge.
-//   counts present, every severity 0  → tiny green check ("clean").
-//   counts present, any severity > 0  → coloured pill keyed off the
-//                                       worst severity present.
-//
-// The "never scanned" state deliberately renders nothing rather than
-// a grey placeholder — it keeps unscanned hosts visually identical to
-// pre-feature builds, so adopting persistence doesn't make every
-// existing card sprout a "no data" pill on first load.
+// The latest scan of a host: a check when it is clean, else a pill with the worst severity.
+// Nothing when it was never scanned.
 export default function SecurityBadge({ counts, scannedAtUnix, compact = false }: Props) {
     const t = useT();
 

@@ -6,7 +6,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Container routes (#446): thin adapters over the container operations.
+// Container routes: thin adapters over the container operations.
 
 func registerContainersRoutes(g *gin.RouterGroup, h *HostsHandler) {
 	g.GET("/hosts/:hid/containers", h.GetHostContainers)

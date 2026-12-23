@@ -112,12 +112,9 @@ func AdvertisementProto() *v2pb.AgentSupport {
 // same code for its own compatibility gate.
 const CodeNeedsAgentUpgrade = "needs_agent_upgrade"
 
-// checkRequiredFeatures refuses a manifest whose requires_features
-// names a flag this agent build does not implement. The server gates
-// installs on the same check against the agent's advertisement; this
-// is the agent's own copy of that gate, for installs that bypass it.
-// The message reads "<id>@<version>: needs agent upgrade: missing
-// feature X".
+// checkRequiredFeatures refuses a manifest that needs a feature this agent
+// does not have. The server checks the same before an install; this is for
+// installs that come another way.
 func checkRequiredFeatures(m *pluginbundle.Manifest) error {
 	features := plugincompat.NormalizeFeatures(m.RequiresFeatures)
 	support := plugincompat.Resolve(&plugincompat.Advertisement{Features: SupportedFeatures()})

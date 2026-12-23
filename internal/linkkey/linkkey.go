@@ -1,13 +1,10 @@
-// Package linkkey manages the server's Noise static keys: the keys
-// agents pin at install and authenticate the server with on every link
-// handshake and enrollment (see internal/link).
+// Package linkkey manages the server's Noise keys, which agents pin at the
+// install and check at every connect and enrollment (internal/link). They are
+// in server_link_keys, the private halves sealed under the KEK.
 //
-// Keys live in the server_link_keys table, private halves sealed under
-// the KEK (internal/cryptobox) exactly like project CA keys. One key
-// is primary: install commands carry it and every agent is told to
-// pin it when it connects. Rotation adds a new primary and keeps the
-// old one answering ("accepted") until the operator retires it, after
-// every agent has reconnected and picked up the new key.
+// One key is primary: install commands have it, and agents are told to pin it
+// when they connect. A rotation adds a new primary; the old one still answers
+// until the operator retires it, once every agent has the new key.
 package linkkey
 
 import (

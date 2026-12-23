@@ -11,23 +11,8 @@ import {
 import type { FileEntryDTO } from "@/platform/App.web";
 import { type T, useT } from "@/i18n";
 
-// FileContextMenu is the right-click overlay for the file pane. Two
-// variants share the primitive:
-//
-//   row    — over a file or folder row (or a multi-selection); hosts
-//            Open/Preview, Download, Rename, Chmod, Copy path/name,
-//            Delete.
-//   empty  — over the blank area of the pane; hosts New file, New
-//            folder, Upload here, Paste (placeholder), Refresh.
-//
-// Selection management lives outside this component: the row's
-// onContextMenu wiring is responsible for selecting the row before
-// opening the menu (matching OS conventions). The component just
-// renders whichever entries you hand it.
-//
-// Items hide when the corresponding callback isn't wired so callers
-// can scope which actions are exposed (e.g. a viewer-tier user without
-// delete perms simply doesn't pass onDelete).
+// The context menu of the files: for a row or a selection, and for the empty area. The
+// caller selects the row before it opens. An action without a callback is not shown.
 
 type Variant = { kind: "row"; entries: FileEntryDTO[] } | { kind: "empty" };
 

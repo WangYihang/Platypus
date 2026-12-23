@@ -61,6 +61,7 @@ limits:
   sys-net-darwin: [不显示连接属于哪个进程。]
   sys-net-security-linux: [防火墙的状态来自 sys-firewall-linux。如果主机上的 iptables-save 是 nftables 版本，就看不到 iptables-legacy 的规则。]
   sys-pkg-audit-linux: [待安装的更新来自 sys-pkg-linux。]
+  sys-pkg-audit-windows: [更新信息来自 Windows 自己最近一次的检查，插件不会联网查找。]
   sys-pkg-darwin: [只包含 Homebrew 软件包，不包含从 App Store 或用安装程序安装的软件。]
   sys-pkg-linux: [使用 dnf 5 时，只有 agent 以 root 运行才能查看可用的更新。换成其他用户，它会先复制全部软件包列表。]
   sys-pkg-windows: [查看可用的更新需要 winget。]
@@ -154,6 +155,7 @@ plugins:
   sys-net-windows: { reads: 通过 PowerShell 运行 Get-NetTCPConnection，只包括 TCP。 }
   sys-net-security-linux: { reads: /proc、域名解析的配置文件，以及服务器常用位置的证书。不查询域名，也不连接任何地址。 }
   sys-pkg-audit-linux: { reads: apt、dnf、yum、zypper、pacman 和 apk 的软件源和密钥，以及软件包列表是多久以前更新的。 }
+  sys-pkg-audit-windows: { reads: Windows 已经找到但还没有安装的更新、最近一次检查更新的时间，以及是否需要重启。 }
   sys-pkg-linux: { reads: 主机的包管理器，即 apt、dnf、yum、zypper、pacman 或 apk。不会刷新软件包列表。 }
   sys-pkg-darwin: { reads: Homebrew。 }
   sys-pkg-windows: { reads: 通过 PowerShell 运行 Get-Package 和 winget。 }
@@ -161,6 +163,7 @@ plugins:
   sys-procs-darwin: { reads: ps 的输出。 }
   sys-procs-windows: { reads: 通过 PowerShell 查询 Win32_Process。 }
   sys-security: { reads: /proc、/sys、/etc 和常见的程序目录。 }
+  sys-security-windows: { reads: Defender、防火墙、远程桌面、文件共享、账号和 BitLocker 的设置，从注册表和 Windows 自身读取。 }
   sys-systemd-linux: { reads: 用 systemctl 查看、启动、停止、重启、启用和禁用单元，并找出失败或反复重启的服务。使用 OpenRC 的主机上改用 rc-status。 }
   sys-services-darwin: { reads: 用 launchctl 查看、启动、停止、启用和禁用任务。 }
   sys-services-windows: { reads: 通过 PowerShell 运行 Get-Service，可以启动、停止、重启、暂停和恢复服务。 }

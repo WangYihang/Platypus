@@ -15,7 +15,7 @@ import (
 )
 
 // Reading a host's packages, services and listening ports for a
-// comparison (#473), through the plugins the host's views use. They are
+// comparison, through the plugins the host's views use. They are
 // read on request only, and the last list read is stored.
 
 // HostList is one list of a host, reduced to what is compared.

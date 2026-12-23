@@ -21,7 +21,7 @@ import (
 )
 
 // Files larger than a plugin's memory limit, through the shipped
-// plugins (#567). The Rust PDK never frees what a host function returned,
+// plugins. The Rust PDK never frees what a host function returned,
 // so without the agent freeing it (streamCtx.freeLastResult) a stream
 // dies once the results add up to max_memory_mb.
 

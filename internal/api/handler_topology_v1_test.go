@@ -19,7 +19,7 @@ import (
 
 // TestTopologyV1_EmptyProjectStillEmitsServerNode pins the contract
 // the redesign locked in: the snapshot must always include a "self"
-// mesh node even when no hosts have enrolled yet. A blank graph
+// node even when no hosts have enrolled yet. A blank graph
 // reads to operators as "the UI is broken" — they expect at least
 // the controller they're talking to to show up.
 func TestTopologyV1_EmptyProjectStillEmitsServerNode(t *testing.T) {
@@ -48,31 +48,27 @@ func TestTopologyV1_EmptyProjectStillEmitsServerNode(t *testing.T) {
 		t.Fatalf("status = %d; want 200", resp.StatusCode)
 	}
 	var got struct {
-		Machines  []map[string]any `json:"machines"`
-		MeshNodes []map[string]any `json:"mesh_nodes"`
-		Links     []map[string]any `json:"links"`
+		Machines []map[string]any `json:"machines"`
+		Nodes    []map[string]any `json:"mesh_nodes"`
+		Links    []map[string]any `json:"links"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if len(got.MeshNodes) != 1 {
-		t.Fatalf("mesh_nodes = %+v; want 1 (self)", got.MeshNodes)
+	if len(got.Nodes) != 1 {
+		t.Fatalf("mesh_nodes = %+v; want 1 (self)", got.Nodes)
 	}
-	if got.MeshNodes[0]["kind"] != "self" {
-		t.Errorf("kind = %v; want \"self\"", got.MeshNodes[0]["kind"])
+	if got.Nodes[0]["kind"] != "self" {
+		t.Errorf("kind = %v; want \"self\"", got.Nodes[0]["kind"])
 	}
 	if len(got.Machines) != 0 {
 		t.Errorf("machines = %+v; want 0", got.Machines)
 	}
 }
 
-// TestTopologyV1_LiveAgentAddsMeshNodeAndLink covers the case the
-// graph view actually exists for: an agent has enrolled AND its
-// link.Session is currently registered. The snapshot must surface
-// (1) the host as a machine compound, (2) an "agent" mesh node for
-// it, and (3) a server↔agent link so the view actually shows
-// reachability.
-func TestTopologyV1_LiveAgentAddsMeshNodeAndLink(t *testing.T) {
+// A connected agent shows as a machine, an agent node and a link to the
+// server.
+func TestTopologyV1_LiveAgentAddsNodeAndLink(t *testing.T) {
 	a := newAgentRouteFixture(t, "topology-live-agent")
 
 	gin.SetMode(gin.TestMode)
@@ -129,7 +125,7 @@ func TestTopologyV1_LiveAgentAddsMeshNodeAndLink(t *testing.T) {
 			ApprovalStatus string `json:"approval_status"`
 			Usage          map[string]any
 		} `json:"machines"`
-		MeshNodes []struct {
+		Nodes []struct {
 			NodeID string `json:"node_id"`
 			Kind   string `json:"kind"`
 		} `json:"mesh_nodes"`
@@ -158,7 +154,7 @@ func TestTopologyV1_LiveAgentAddsMeshNodeAndLink(t *testing.T) {
 	// guaranteed.
 	hasSelf := false
 	hasAgent := false
-	for _, n := range got.MeshNodes {
+	for _, n := range got.Nodes {
 		if n.Kind == "self" {
 			hasSelf = true
 		}
@@ -167,7 +163,7 @@ func TestTopologyV1_LiveAgentAddsMeshNodeAndLink(t *testing.T) {
 		}
 	}
 	if !hasSelf || !hasAgent {
-		t.Errorf("mesh_nodes = %+v; want both self and agent", got.MeshNodes)
+		t.Errorf("mesh_nodes = %+v; want both self and agent", got.Nodes)
 	}
 	if len(got.Links) != 1 || !got.Links[0].Up || got.Links[0].RTTNs != 12e6 {
 		t.Errorf("links = %+v; want one up link with 12 ms", got.Links)

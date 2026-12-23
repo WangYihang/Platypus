@@ -99,6 +99,7 @@ Every error is JSON with two fields that are always there:
 | `publisher_not_trusted` | 409 | The server does not trust the plugin's publisher: `key_id`. | after trusting the key |
 | `publisher_key_conflict` | 409 | The server knows this key id with another key: `key_id`. | no |
 | `scope_change_needs_approval` | 409 | The plugin asks for more than before: `scope_change`. | with the approval |
+| `build_changed` | 409 | The marketplace now gives other files than those approved (`build_sha256`). | after reviewing the plugin again |
 | `upload_position` | 409 | The upload is at another place: `upload`. | from the position in the answer |
 | `gone` | 410 | It existed and was removed for good. | no |
 | `too_large` | 413 | The request is larger than the server accepts. | no |

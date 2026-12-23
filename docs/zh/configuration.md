@@ -65,7 +65,7 @@ plugin-index: https://plugins.example.com/index.json
 | `--database-url-file` | `PLATYPUS_DATABASE_URL_FILE` |  | 从这个文件读取 --database-url（去掉末尾的换行），用于 Docker 或 Kubernetes 的 secret，因为 URL 里有 Postgres 的密码。不能和 --database-url 同时设置。 |
 | `--database-max-connections` | `PLATYPUS_DATABASE_MAX_CONNECTIONS` | `30` | 这个服务端最多打开多少个数据库连接；超出的查询会等待空闲的连接。使用 PostgreSQL 时，所有副本的连接加起来必须小于它的 max_connections（默认 100），滚动更新期间会多运行一个副本，那时也不能超过。 |
 | `--listen` | `PLATYPUS_LISTEN` |  | 监听地址。默认是 0.0.0.0:&lt;external-addr 的端口&gt;。 |
-| `--listen-plain` | `PLATYPUS_LISTEN_PLAIN` |  | 在 --listen 上提供明文 HTTP（没有 TLS），用于前面有可信的反向代理、Ingress 或 CDN 终止 TLS 的情况。agent 连接和注册仍然是端到端加密的（Noise，固定的服务端密钥）；网页界面和 API 的 TLS 由代理负责。agent 与服务端之间的 mesh 连接需要服务端自己的 TLS，在这种方式下不能用。只有代理能连到这个地址时，才可以这样设置。 |
+| `--listen-plain` | `PLATYPUS_LISTEN_PLAIN` |  | 在 --listen 上提供明文 HTTP（没有 TLS），用于前面有可信的反向代理、Ingress 或 CDN 终止 TLS 的情况。agent 连接和注册仍然是端到端加密的（Noise，固定的服务端密钥）；网页界面和 API 的 TLS 由代理负责。只有代理能连到这个地址时，才可以这样设置。 |
 | `--shutdown-grace` | `PLATYPUS_SHUTDOWN_GRACE` | `20s` | 收到 SIGTERM 后，服务端开始收尾：/readyz 立刻返回 503，不再接受新的 agent 连接，并交出已有的 agent 连接（使用 --cluster 时交给其他副本）；正在处理的请求、终端和文件传输最多还有这么长时间，到时间会以 "connection moved" 为原因关闭。它要比编排工具强制结束进程的时限（Kubernetes 的 terminationGracePeriodSeconds、Docker 的停止超时）至少短 15 秒左右。见 docs/upgrading.md。 |
 | `--trusted-proxy` | `PLATYPUS_TRUSTED_PROXIES` |  | 信任哪些反向代理（IP 或 CIDR，例如 10.0.0.0/8）用 X-Forwarded-For / X-Real-IP 请求头给出的客户端地址。登录限速、活动日志和注册记录都使用客户端地址。留空（默认）表示不信任任何代理：TCP 连接的对端地址就是客户端，忽略这些请求头。请填 Ingress 控制器或负载均衡器的地址范围，绝不要填 0.0.0.0/0。可以重复使用；在环境变量里用逗号分隔。 |
 | `--allow-internal-address` | `PLATYPUS_ALLOW_INTERNAL_ADDRESS` |  | 允许服务端连接的内网地址（IP 或 CIDR，例如 10.0.5.20 或 10.0.5.0/24），用于项目的告警渠道（对这些地址也可以用明文的 `http://`），以及下载插件索引里列出的构建文件。渠道的 URL 由项目管理员填写，请求却从服务端所在的网络发出，所以默认拒绝环回、私有、链路本地和其他非公网地址。请只允许接收方的地址，不要允许整个网络。设置了 --alert-channel-proxy 时，也可以填完整的主机名，例如 chat.example.com，表示可以通过代理访问它；没有代理时，主机名不起作用。可以重复使用；在环境变量里用逗号分隔。见 docs/alerts.md。 |
@@ -94,7 +94,7 @@ plugin-index: https://plugins.example.com/index.json
 | `--pyroscope-password` | `PLATYPUS_PYROSCOPE_PASSWORD` |  | **机密信息** --pyroscope-url 的 HTTP basic auth 密码或 API 令牌。要和 --pyroscope-user 一起设置。 |
 | `--pyroscope-password-file` | `PLATYPUS_PYROSCOPE_PASSWORD_FILE` |  | 从这个文件读取 --pyroscope-password（去掉末尾的换行）。不能和 --pyroscope-password 同时设置。 |
 | `--pyroscope-tenant` | `PLATYPUS_PYROSCOPE_TENANT` |  | 多租户 Pyroscope 的租户 ID（X-Scope-OrgID）。 |
-| `--mesh-project` | `PLATYPUS_MESH_PROJECT` | `default` | 服务端给自己签发的证书，由哪个项目的 CA 签名，这里填项目 ID。这些证书用于服务端自己的 TLS 端口和它的 mesh 节点。只有在“管理”→“设置”→“mesh 网络”里开启，mesh 网络才会运行。多数部署保持 default 就行。 |
+| `--server-cert-project` | `PLATYPUS_SERVER_CERT_PROJECT` | `default` | 服务端给自己的 TLS 端口签发的证书，由哪个项目的 CA 签名，这里填项目 ID。多数部署保持 default 就行。 |
 | `--mcp-enabled` | `PLATYPUS_MCP_ENABLED` | `true` | 提供 Model Context Protocol 接口 /api/v1/mcp。AI 客户端（Claude Code、Cursor 或任何 MCP 客户端）用个人访问令牌连接它，按令牌所有者的角色列出项目和主机、列出进程、读取文件。--mcp-enabled=false（或 --no-mcp-enabled）表示关闭。见 docs/mcp.md。 |
 | `--mcp-allow-exec` | `PLATYPUS_MCP_ALLOW_EXEC` |  | 在 /api/v1/mcp 上也提供 exec 工具：AI 客户端可以在令牌所有者有 hosts:exec 的主机上运行命令。默认关闭。见 docs/mcp.md。 |
 | `--mcp-allow-actions` | `PLATYPUS_MCP_ALLOW_ACTIONS` |  | 在 /api/v1/mcp 上也提供让主机马上响应的工具：令牌所有者有 inventory:refresh 时，AI 客户端可以马上采集主机资产；有 rpc:invoke 时，可以读取监听的端口、服务和软件包。默认关闭。有哪些工具，见 docs/mcp.md。 |
@@ -174,8 +174,3 @@ Go 自己的 GOGC 变量对 agent 也有效。没有设置时，agent 用的是 
 | `--pyroscope-password` | `PLATYPUS_AGENT_PYROSCOPE_PASSWORD` |  | **机密信息** --pyroscope-url 的 HTTP basic auth 密码或 API 令牌。 |
 | `--pyroscope-password-file` | `PLATYPUS_AGENT_PYROSCOPE_PASSWORD_FILE` |  | 从这个文件读取 --pyroscope-password（去掉末尾的换行）。不能和 --pyroscope-password 同时设置。 |
 | `--pyroscope-tenant` | `PLATYPUS_AGENT_PYROSCOPE_TENANT` |  | 多租户 Pyroscope 的租户 ID（X-Scope-OrgID）。 |
-| `--mesh-listen` |  |  | 接受其他 agent 的 mesh 连接的地址。留空则不接受。它和其他 mesh 参数目前都不起作用：agent 还不会加入 mesh 网络，而是直接连接服务端。 |
-| `--mesh-discovery` |  | `true` | 开启局域网内的 mDNS 发现。 |
-| `--mesh-discovery-interval` |  | `30` | mDNS 扫描的间隔（秒）。 |
-| `--mesh-advertise` |  |  | 用这些地址代替自动得到的 mesh 监听地址，告诉其他节点。可以重复使用。 |
-| `--peers` |  |  | 明确指定的 mesh 引导节点。可以重复使用。 |

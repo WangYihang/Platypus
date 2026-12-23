@@ -15,7 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Stored host reports (#471). Reading one gives nobody more than the views
+// Stored host reports. Reading one gives nobody more than the views
 // do: each section needs what its view needs when it is read, whoever made
 // the report.
 

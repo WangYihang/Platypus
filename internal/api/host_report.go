@@ -14,7 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Host report routes (#471): thin adapters over the host report operations.
+// Host report routes: thin adapters over the host report operations.
 
 func registerHostReportRoutes(g *gin.RouterGroup, h *HostsHandler) {
 	g.GET("/hosts/:hid/report/contents", h.GetHostReportContents)

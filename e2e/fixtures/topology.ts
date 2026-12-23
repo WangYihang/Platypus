@@ -28,7 +28,7 @@ export const hostID = (name: string) => `host-${name}`;
 /** The answer for these hosts. also are links between two of them. */
 export function topologyOf(hosts: Sample[], also: [string, string, number][] = []) {
     const link = (a: string, b: string, up: boolean, ms: number) => ({
-        a, b, up, ...(up && { rtt_ns: ms * 1e6 }), bytes_in: 0, bytes_out: 0, msgs_in: 0, msgs_out: 0,
+        a, b, up, ...(up && { rtt_ns: ms * 1e6 }),
     });
     const named = hosts.map((h, i) => ({
         ...h,
@@ -42,7 +42,6 @@ export function topologyOf(hosts: Sample[], also: [string, string, number][] = [
     return {
         generated_at: ago(0),
         project_id: "p",
-        mesh_enabled: also.length > 0 || hosts.some((h) => h.through),
         machines: named.map(({ name, state, usage }, i) => {
             const { os, ...system } = SYSTEMS[i % SYSTEMS.length];
             return {

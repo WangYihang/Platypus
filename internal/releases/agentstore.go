@@ -69,12 +69,10 @@ type agentManifest struct {
 	Artifacts []manifestArtifact `json:"artifacts"`
 }
 
-// AgentStore is an artifact.Store backed by a GitHub Release. The
-// signed agent manifest is fetched on first use and served, unchanged,
-// for every channel (agents verify the same signature again before
-// self-upgrading). An agent binary is downloaded the first time it is
-// asked for, checked against the manifest's sha256, and cached in the
-// object store; later requests (from any replica) stream from there.
+// AgentStore is an artifact.Store over a GitHub Release. It serves the signed
+// manifest unchanged for every channel. A binary is downloaded when first
+// asked for, checked against the manifest and cached in the object store for
+// all replicas.
 type AgentStore struct {
 	Client *Client
 	// Objects caches the manifest and binaries of this one release

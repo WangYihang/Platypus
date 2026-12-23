@@ -15,15 +15,8 @@ interface Props {
     serverURL: string;
 }
 
-// UserMenu is the menu behind the user's initials in the top bar. It has
-// personal destinations only; Admin is a tab.
-//
-// Account vs Preferences:
-//   · Account → /account → user-self, server-side state (password,
-//     identity). Bookmarkable, deep-linkable.
-//   · Preferences → /preferences → browser-local state (UI density,
-//     terminal font, default Fleet view). Lives in localStorage and
-//     doesn't sync across devices.
+// UserMenu is the menu behind the user's initials. Account is what the server knows of the
+// user, Preferences what only this browser keeps. Admin is a tab.
 export default function UserMenu({ user, serverURL }: Props) {
     const t = useT();
     const initials = (user.username || "?").slice(0, 2).toUpperCase();

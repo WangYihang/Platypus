@@ -4,12 +4,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// RegisterV1AuthRoutes mounts the auth + user-management endpoints
-// on the supplied engine. Public routes (info / bootstrap / login)
-// are unauthenticated; refresh is a deprecation shim that returns
-// 410. Logout / change-password / sessions all live behind
-// RequireAuth so the handler can read the caller's session id from
-// the principal — no body-token handling needed.
+// RegisterV1AuthRoutes mounts sign-in and the management of users. info,
+// bootstrap and login are public; refresh answers 410 for old clients; the
+// rest needs RequireAuth.
 func RegisterV1AuthRoutes(engine *gin.Engine, auth *AuthHandler, users *UsersHandler, rbac *RBAC) {
 	pub := engine.Group("/api/v1/auth")
 	pub.GET("/info", auth.PublicInfo)

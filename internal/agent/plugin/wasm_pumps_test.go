@@ -10,18 +10,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// TDD for the wire-frame pumps that bridge a wasm-streaming plugin
-// to the wire. Two pumps per stream:
-//
-//   pumpInboundFrames   reads PluginStreamFrame from the wire and
-//                       feeds DATA frames' bytes onto s.inbound;
-//                       closes s.inbound on KIND_EOF or wire close.
-//   pumpOutboundFrames  drains s.outbound and writes one
-//                       OUTBOUND DATA frame per chunk; emits
-//                       OUTBOUND EOF when the channel closes.
-//
-// These run as a goroutine pair around runActiveStream's wasm
-// invocation. The dispatcher (next test) plumbs them.
+// The pumps between the wire and the channels of a stream, without wasm.
 
 func TestPumpInboundFrames_DataFrameDeliveredToChannel(t *testing.T) {
 	a, b := net.Pipe()

@@ -14,15 +14,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// host_kv_get / host_kv_put give plugins a tiny per-plugin scratch
-// store on disk, scoped to <stateDir>/kv/<key>. Sufficient for caching
-// last-seen state across invocations or keeping rolling counters; not
-// a database. Backed by a plain file-per-key layout — atomic on rename,
-// no compaction, no eviction. A plugin may keep maxKVKeys keys and
-// maxKVBytes in all.
-//
-// Capability gate: CapKV. The validKVKey check is what keeps a
-// malicious plugin from escaping the per-plugin namespace via
+// A small store for each plugin with CapKV, one file per key in
+// <stateDir>/kv/, replaced by rename. At most maxKVKeys keys and maxKVBytes in
+// all. validKVKey keeps a plugin from leaving its directory with
 // "../../etc/passwd".
 
 func (pctx *pluginCtx) hostKVGet(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {

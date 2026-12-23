@@ -30,7 +30,7 @@ func (db *DB) SchemaVersion(ctx context.Context) (int64, error) {
 
 // SchemaRequires returns the oldest schema version a server must know
 // to run on this database: the highest `requires` of the contract
-// migrations applied so far (#438), 0 when there are none.
+// migrations applied so far, 0 when there are none.
 func (db *DB) SchemaRequires(ctx context.Context) (int64, error) {
 	var v int64
 	if err := db.QueryRowContext(ctx,

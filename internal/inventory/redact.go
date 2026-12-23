@@ -263,13 +263,10 @@ func (r *Redactor) replace(re *regexp.Regexp, s string) string {
 	return re.ReplaceAllString(s, "${keep}"+Mask+"${end}")
 }
 
-// Command masks secrets in a recorded command line: values assigned
-// to names matching the policy, and secrets found by shape. Only the
-// host's policy masks commands: they are shown in full to callers
-// allowed to read the history, so RedactAll does not apply to them,
-// but a masked policy does whatever the caller may see (#472: a
-// caller without inventory:secrets used to get process command lines
-// unmasked under a masked policy).
+// Command masks secrets in a command line: values of names that match the
+// policy, and what looks like a secret. Under a "masked" policy that is for
+// every caller. RedactAll does not apply: who may read the history sees the
+// commands.
 func (r *Redactor) Command(cmd string) string {
 	if !r.policy {
 		return cmd

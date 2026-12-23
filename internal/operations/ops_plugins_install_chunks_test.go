@@ -22,7 +22,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Plugin builds larger than one link frame (#534).
+// Plugin builds larger than one link frame.
 
 const bigWasm = 5 << 20
 

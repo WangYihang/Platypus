@@ -98,7 +98,7 @@ test.describe("as an admin", () => {
 
     test("rz puts chosen files on the host", async ({ page }) => {
         const data = [randomBytes(300_000), randomBytes(10), Buffer.alloc(0)];
-        const names = ["ünï côde.bin", "b.txt", "empty"];
+        const names = ["ünï côde.bin", "b.txt", "zero.bin"];
         await run(page, "rz");
         await expect(panel(page)).toContainText("The host is waiting for files.", { timeout: 15_000 });
         const chooser = page.waitForEvent("filechooser");
@@ -106,7 +106,7 @@ test.describe("as an admin", () => {
         await (await chooser).setFiles(
             names.map((name, i) => ({ name, mimeType: "application/octet-stream", buffer: data[i] })),
         );
-        await expect(rows(page)).toContainText("[empty, 0 B: uploaded]", { timeout: 15_000 });
+        await expect(rows(page)).toContainText("[zero.bin, 0 B: uploaded]", { timeout: 15_000 });
         await expectUsable(page);
         names.forEach((name, i) => expect(readFileSync(path.join(dir, name)).equals(data[i])).toBe(true));
     });
@@ -184,7 +184,7 @@ test.describe("as an admin", () => {
         writeFileSync(path.join(dir, "capture.log"), "**\x18B00000000000000\r\n");
         makeFile("a.txt", 10);
         await run(page, "clear; cat capture.log; sleep 5; sz a.txt");
-        await page.waitForTimeout(7_000);
+        await page.waitForTimeout(7_000); // sz has started, and nothing is offered
         await expect(panel(page)).toHaveCount(0);
         await page.keyboard.press("Enter");
         await expect(panel(page)).toContainText("Save a.txt", { timeout: 20_000 }); // sz repeats its start

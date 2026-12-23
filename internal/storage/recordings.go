@@ -172,7 +172,7 @@ func (r *RecordingsRepo) Delete(ctx context.Context, id string) error {
 
 // ListFinishedBefore returns up to limit finished (completed or failed)
 // recordings that started before cutoff, oldest first: the retention
-// sweep's batch (#519). A recording still in progress is never
+// sweep's batch. A recording still in progress is never
 // returned, however old.
 func (r *RecordingsRepo) ListFinishedBefore(ctx context.Context, cutoff time.Time, limit int) ([]*TerminalRecording, error) {
 	return r.query(ctx, "SELECT "+recordingColumns+` FROM terminal_recordings
@@ -255,9 +255,8 @@ func (r *RecordingsRepo) Count(ctx context.Context, f RecordingFilter) (int, err
 	return n, nil
 }
 
-// MarkAbandonedRecording transitions every row still in `recording`
-// state to `failed` with a generic error_message. Run at server boot
-// to close audit windows the previous instance left open.
+// MarkAbandoned marks every recording that is still open as failed, with msg.
+// It runs at the start, for those of a server that crashed.
 func (r *RecordingsRepo) MarkAbandoned(ctx context.Context, msg string, at time.Time) (int64, error) {
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE terminal_recordings
@@ -271,7 +270,7 @@ func (r *RecordingsRepo) MarkAbandoned(ctx context.Context, msg string, at time.
 }
 
 // MarkAbandonedReclaimable is MarkAbandoned for a multi-replica
-// deployment (#425): only the recordings this replica (replicaID) or a
+// deployment: only the recordings this replica (replicaID) or a
 // dead replica (no heartbeat after liveSince) was writing are closed,
 // never one another live replica is still recording.
 func (r *RecordingsRepo) MarkAbandonedReclaimable(ctx context.Context, msg string, at time.Time, replicaID string, liveSince time.Time) (int64, error) {
@@ -287,7 +286,7 @@ func (r *RecordingsRepo) MarkAbandonedReclaimable(ctx context.Context, msg strin
 }
 
 // MarkDeadReplicasAbandoned closes the recordings of replicas without a
-// heartbeat after liveSince (#425): their writer is gone.
+// heartbeat after liveSince: their writer is gone.
 func (r *RecordingsRepo) MarkDeadReplicasAbandoned(ctx context.Context, msg string, at, liveSince time.Time) (int64, error) {
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE terminal_recordings

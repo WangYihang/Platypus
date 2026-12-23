@@ -1571,6 +1571,72 @@
                 }
             }
         },
+        "/api/v1/marketplace/plugins/{id}/versions/{version}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Fetches the version, checks its signature and returns its manifest: the\ncapabilities with every command, path and host. Send build_sha256 back with\nthe install, so that only the files read here are installed.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Read what a marketplace version asks for",
+                "operationId": "inspect_marketplace_plugin",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Plugin ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Version",
+                        "name": "version",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.marketplaceBuildInfo"
+                        }
+                    },
+                    "400": {
+                        "description": "the signature or the manifest is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such version",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "no marketplace",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/marketplace/refresh": {
             "post": {
                 "security": [
@@ -2014,7 +2080,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "With its hosts, activity and everything else in it. Needs projects:delete\non the server.",
+                "description": "With its hosts, recordings and everything else in it; only its activity log\nstays. Its agents are disconnected and refused from then on. Needs\nprojects:delete on the server.",
                 "produces": [
                     "application/json"
                 ],
@@ -2044,6 +2110,12 @@
                     },
                     "404": {
                         "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "its CA signs the server's own certificate",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -2776,7 +2848,7 @@
                         }
                     },
                     "409": {
-                        "description": "the publisher key is refused (code publisher_not_trusted or publisher_key_conflict); nothing was sent to any agent",
+                        "description": "the publisher key is refused (code publisher_not_trusted or publisher_key_conflict), or the files are not those of build_sha256 (code build_changed); nothing was sent to any agent",
                         "schema": {
                             "$ref": "#/definitions/internal_api.publisherRefusedJSON"
                         }
@@ -5419,7 +5491,7 @@
                         }
                     },
                     "409": {
-                        "description": "the scope change needs approval (code scope_change_needs_approval), the publisher key is refused (publisherRefusedJSON), or the agent cannot run the version (incompatibleJSON)",
+                        "description": "the scope change needs approval (code scope_change_needs_approval), the publisher key is refused (publisherRefusedJSON), the agent cannot run the version (incompatibleJSON), or the files are not those of build_sha256 (code build_changed)",
                         "schema": {
                             "$ref": "#/definitions/internal_api.scopeChangeJSON"
                         }
@@ -20384,93 +20456,6 @@
                 }
             }
         },
-        "/api/v1/projects/{pid}/topology/links/{a}/{b}/stats": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Needs hosts:read.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "topology"
-                ],
-                "summary": "Get the traffic of a mesh link over time",
-                "operationId": "link_history",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Project ID",
-                        "name": "pid",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Node ID of one end",
-                        "name": "a",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Node ID of the other end",
-                        "name": "b",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "From this time (RFC3339; default an hour ago)",
-                        "name": "since",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Until this time (RFC3339; default now)",
-                        "name": "until",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "At most this many points, evenly spaced (default 500, max 2000)",
-                        "name": "max",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "object",
-                            "properties": {
-                                "points": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/definitions/internal_api.linkHistoryPoint"
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "missing hosts:read",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.deniedJSON"
-                        }
-                    },
-                    "404": {
-                        "description": "no such project",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    }
-                }
-            }
-        },
         "/api/v1/projects/{pid}/topology/traffic": {
             "get": {
                 "security": [
@@ -21635,6 +21620,7 @@
                 "publisher_not_trusted",
                 "publisher_key_conflict",
                 "scope_change_needs_approval",
+                "build_changed",
                 "manifest_not_signed",
                 "plugin_not_installed",
                 "upload_position",
@@ -21643,6 +21629,7 @@
             "x-enum-comments": {
                 "CodeAlreadyExists": "The name is taken.",
                 "CodeAlreadyRunning": "Such a job is running already (active_job_id).",
+                "CodeBuildChanged": "The marketplace now gives other files than those approved (build_sha256).",
                 "CodeCanceled": "Somebody canceled the transfer.",
                 "CodeConflict": "The current state does not allow this.",
                 "CodeForbidden": "The role or the token does not allow this.",
@@ -21697,6 +21684,7 @@
                 "The server does not trust the plugin's publisher (key_id).",
                 "The server knows this key id with another key (key_id).",
                 "The plugin asks for more than before (scope_change).",
+                "The marketplace now gives other files than those approved (build_sha256).",
                 "The plugin's signature does not cover plugin.yaml.",
                 "The host lacks the plugin that does this (plugin_id).",
                 "The upload is at another place (upload).",
@@ -21728,6 +21716,7 @@
                 "CodePublisherNotTrusted",
                 "CodePublisherKeyConflict",
                 "CodeScopeChangeNeedsApproval",
+                "CodeBuildChanged",
                 "CodeManifestNotSigned",
                 "CodePluginNotInstalled",
                 "CodeUploadPosition",
@@ -21808,7 +21797,7 @@
                     "type": "object"
                 },
                 "config_schema": {
-                    "description": "ConfigSchema, ConfigDefaults, ConfigSecretFields, and\nConfigSchemaVersion surface the manifest's config block so the\nFE can render a schema-driven editor and so server-side\nvalidation has the schema available without re-fetching the\nmanifest. All four are absent for plugins that don't declare a\nconfig block — the FE renders no config form in that case and\nthe validator allows empty configs only.\n\nSchema and Defaults are pass-through json.RawMessage. The\ncatalog ingester normalises the YAML into JSON; the FE feeds\nthese into ajv / RJSF directly.",
+                    "description": "ConfigSchema, ConfigDefaults, ConfigSecretFields, and\nConfigSchemaVersion surface the manifest's config block so the\nweb UI can make a form of it. All four are absent for plugins\nwithout a config block. The server does not check a\nconfiguration against the schema.",
                     "type": "object"
                 },
                 "config_schema_version": {
@@ -30599,6 +30588,7 @@
         "github_com_WangYihang_Platypus_internal_operations.PluginUpgradePreview": {
             "type": "object",
             "required": [
+                "build_sha256",
                 "compatible",
                 "direction",
                 "from_version",
@@ -30609,6 +30599,10 @@
                 "to_version"
             ],
             "properties": {
+                "build_sha256": {
+                    "description": "BuildSHA256 names the files previewed; an upgrade that sends it back\ninstalls no others.",
+                    "type": "string"
+                },
                 "compatible": {
                     "description": "Compatible is false when the agent cannot run the target\nversion; Incompatible then says why.",
                     "type": "boolean"
@@ -34933,7 +34927,7 @@
             ],
             "properties": {
                 "config_overrides": {
-                    "description": "ConfigOverrides holds the operator's deltas over the manifest's\nschema defaults. json.RawMessage so we never round-trip through\na Go-typed AST: the schema is plugin-author-controlled, so the\nserver passes the bytes through and validates against the schema\nelsewhere.",
+                    "description": "ConfigOverrides is the configuration that the plugin receives, as it\nis: it is not checked against the plugin's schema, the defaults are\nnot merged in, and it is stored in clear.",
                     "type": "object"
                 },
                 "granted_capabilities": {
@@ -34947,7 +34941,7 @@
                     "type": "string"
                 },
                 "schema_version": {
-                    "description": "SchemaVersion pins which version of the manifest's config_schema\nthese overrides were authored against. The agent and the server\nvalidator both refuse to apply a spec whose schema_version\ndoesn't match the manifest currently published — without that,\na manifest update that adds a required field would silently\nproduce undefined behaviour on every previously-deployed host.",
+                    "description": "SchemaVersion is the version of the plugin's config_schema that\nconfig_overrides was written for. It is stored, but not compared with\nthat of the plugin.",
                     "type": "integer"
                 },
                 "version": {
@@ -36741,6 +36735,10 @@
                     "description": "Async answers 202 with the stored bulk task at once instead of\nwaiting for the agents.",
                     "type": "boolean"
                 },
+                "build_sha256": {
+                    "description": "BuildSHA256 is the build_sha256 of the version as it was shown. If the\nmarketplace now gives other files, the answer is 409 build_changed.",
+                    "type": "string"
+                },
                 "confirm_scope_change": {
                     "description": "ConfirmScopeChange approves the change.",
                     "type": "boolean"
@@ -36827,6 +36825,10 @@
                 "async": {
                     "description": "Async answers 202 with the stored bulk task at once instead of\nwaiting for the agents.",
                     "type": "boolean"
+                },
+                "build_sha256": {
+                    "description": "BuildSHA256 is the build_sha256 of the version as it was shown. If the\nmarketplace now gives other files, the answer is 409 build_changed.",
+                    "type": "string"
                 },
                 "confirm_scope_change": {
                     "description": "ConfirmScopeChange approves the change.",
@@ -37971,6 +37973,10 @@
                 "version"
             ],
             "properties": {
+                "build_sha256": {
+                    "description": "BuildSHA256 is the build_sha256 of the version as it was shown. If the\nmarketplace now gives other files, the answer is 409 build_changed.",
+                    "type": "string"
+                },
                 "confirm_scope_change": {
                     "description": "ConfirmScopeChange approves the change.",
                     "type": "boolean"
@@ -38517,36 +38523,6 @@
                 }
             }
         },
-        "internal_api.linkHistoryPoint": {
-            "type": "object",
-            "required": [
-                "at",
-                "bytes_in",
-                "bytes_out",
-                "msgs_in",
-                "msgs_out"
-            ],
-            "properties": {
-                "at": {
-                    "type": "string"
-                },
-                "bytes_in": {
-                    "type": "integer"
-                },
-                "bytes_out": {
-                    "type": "integer"
-                },
-                "msgs_in": {
-                    "type": "integer"
-                },
-                "msgs_out": {
-                    "type": "integer"
-                },
-                "rtt_ns": {
-                    "type": "integer"
-                }
-            }
-        },
         "internal_api.listActivitiesResponse": {
             "type": "object",
             "required": [
@@ -38659,6 +38635,66 @@
                 },
                 "user": {
                     "$ref": "#/definitions/internal_api.userBody"
+                }
+            }
+        },
+        "internal_api.marketplaceBuildInfo": {
+            "type": "object",
+            "required": [
+                "author",
+                "build_sha256",
+                "capabilities",
+                "description",
+                "entry",
+                "manifest_key_id",
+                "name",
+                "plugin_id",
+                "sig_file",
+                "version"
+            ],
+            "properties": {
+                "author": {
+                    "type": "string"
+                },
+                "build_sha256": {
+                    "description": "BuildSHA256 names the files read; an install that sends it back\ninstalls no others.",
+                    "type": "string"
+                },
+                "capabilities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope"
+                    }
+                },
+                "description": {
+                    "type": "string"
+                },
+                "entry": {
+                    "type": "string"
+                },
+                "manifest_key_id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "publisher_key_id": {
+                    "type": "string"
+                },
+                "requires_features": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "sig_file": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
                 }
             }
         },
@@ -38991,6 +39027,10 @@
                 "version"
             ],
             "properties": {
+                "build_sha256": {
+                    "description": "BuildSHA256 is the build_sha256 of the version as it was shown. If the\nmarketplace now gives other files, the answer is 409 build_changed.",
+                    "type": "string"
+                },
                 "confirm_scope_change": {
                     "description": "ConfirmScopeChange approves the change.",
                     "type": "boolean"
@@ -39683,10 +39723,6 @@
             "required": [
                 "a",
                 "b",
-                "bytes_in",
-                "bytes_out",
-                "msgs_in",
-                "msgs_out",
                 "up"
             ],
             "properties": {
@@ -39696,23 +39732,8 @@
                 "b": {
                     "type": "string"
                 },
-                "bytes_in": {
-                    "type": "integer"
-                },
-                "bytes_out": {
-                    "type": "integer"
-                },
-                "msgs_in": {
-                    "type": "integer"
-                },
-                "msgs_out": {
-                    "type": "integer"
-                },
                 "rtt_ns": {
                     "type": "integer"
-                },
-                "since": {
-                    "type": "string"
                 },
                 "up": {
                     "type": "boolean"
@@ -39811,7 +39832,7 @@
                 }
             }
         },
-        "internal_api.topologyMeshNodeRef": {
+        "internal_api.topologyNode": {
             "type": "object",
             "required": [
                 "kind",
@@ -39861,9 +39882,6 @@
                 "id": {
                     "type": "string"
                 },
-                "mesh_node_id": {
-                    "type": "string"
-                },
                 "remote_addr": {
                     "type": "string"
                 },
@@ -39884,7 +39902,6 @@
                 "generated_at",
                 "links",
                 "machines",
-                "mesh_enabled",
                 "mesh_nodes",
                 "project_id"
             ],
@@ -39904,13 +39921,10 @@
                         "$ref": "#/definitions/internal_api.topologyMachine"
                     }
                 },
-                "mesh_enabled": {
-                    "type": "boolean"
-                },
                 "mesh_nodes": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/internal_api.topologyMeshNodeRef"
+                        "$ref": "#/definitions/internal_api.topologyNode"
                     }
                 },
                 "project_id": {

@@ -24,12 +24,9 @@ import (
 // exchange (/api/v1/auth/token) stays valid.
 const LegacyTokenTTL = time.Hour
 
-// Auth manages Bearer Token authentication for the API.
-//
-// The legacy single-secret path (/api/v1/auth/token) exchanges the
-// first-run bootstrap secret for a short-lived token. It only works
-// while no user exists: once the first admin is created, the exchange
-// is refused and the tokens it issued stop working.
+// Auth authenticates bearer tokens. The exchange of the bootstrap secret for a
+// short-lived token (/api/v1/auth/token) works only while no user exists;
+// after that the tokens it issued stop working too.
 type Auth struct {
 	mu     sync.RWMutex
 	tokens map[string]time.Time // legacy single-secret tokens and their expiry
@@ -40,12 +37,8 @@ type Auth struct {
 	bootstrapped atomic.Bool
 	now          func() time.Time
 	wsTickets    authn.Tickets // short-lived one-shot tickets for WS auth
-	// opaqueVerifier, if set, lets Middleware also accept opaque
-	// session tokens alongside the legacy single-secret path.
-	// Wired by main.go after the verifier is constructed so that
-	// browser clients (which carry pst_ session tokens) can hit
-	// endpoints still mounted under the legacy middleware —
-	// notably /api/v1/ws/ticket.
+	// opaqueVerifier, if set, makes Middleware accept session tokens too,
+	// which browsers need for /api/v1/ws/ticket.
 	opaqueVerifier *TokenVerifier
 }
 
@@ -140,7 +133,7 @@ func (a *Auth) GetSecret() string {
 }
 
 // UseSharedWSTickets keeps WebSocket tickets in the database, so a
-// ticket minted on one replica opens a socket on another (#425). Call
+// ticket minted on one replica opens a socket on another. Call
 // at startup, before SetOpaqueVerifier.
 func (a *Auth) UseSharedWSTickets(db *storage.DB) {
 	a.wsTickets = authn.NewDBTickets(db)

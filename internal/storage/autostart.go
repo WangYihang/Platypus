@@ -85,7 +85,7 @@ type AutostartEntry struct {
 }
 
 // AutostartRepo stores what starts by itself on each host: the head of
-// the last collection, its entries and its findings (#443).
+// the last collection, its entries and its findings.
 type AutostartRepo struct {
 	db *sql.DB
 }

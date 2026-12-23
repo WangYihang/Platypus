@@ -20,16 +20,16 @@ type GCSettings interface {
 	InventoryAuthEventsMaxPerHost() int
 	InventoryChangesRetentionDays() int
 	InventoryChangesMaxPerHost() int
-	// InventoryFileVersionsRetentionDays is about watched files (#466).
+	// InventoryFileVersionsRetentionDays is about watched files.
 	InventoryFileVersionsRetentionDays() int
 	InventoryNeighboursRetentionDays() int
-	// InventoryBackupHistoryRetentionDays is about backups (#585).
+	// InventoryBackupHistoryRetentionDays is about backups.
 	InventoryBackupHistoryRetentionDays() int
 }
 
 // GC prunes command history, login events, changes, network machines and backups by age,
 // the first three also by per-host count,
-// and publishes inventory storage metrics (#465). Environment snapshots need no
+// and publishes inventory storage metrics. Environment snapshots need no
 // pruning: there is one row per host, removed with the host.
 type GC struct {
 	db       *storage.DB

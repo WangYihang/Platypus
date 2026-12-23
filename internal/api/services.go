@@ -6,7 +6,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Service routes (#583): thin adapters over the operations of
+// Service routes: thin adapters over the operations of
 // ops_services.go.
 
 func registerServicesRoutes(g *gin.RouterGroup, h *HostsHandler) {

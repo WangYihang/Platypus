@@ -92,6 +92,7 @@
         "deleted_other": "Deleted {{count}} items",
         "moved": "Moved {{name}} → {{to}}",
         "copiedPath": "Copied path",
+        "notCopied": "Not copied: the name has characters that cannot be typed.",
         "copiedName": "Copied name"
     },
     "uploading": "Uploading {{name}} ({{n}}/{{total}})",

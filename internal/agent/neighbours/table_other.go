@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// Only Linux is read (#490). The server does not ask others.
+// Only Linux is read. The server does not ask others.
 func table() ([]neighbour, error) { return nil, errors.New("neighbours: not supported on this system") }
 
 func gateways() map[string]bool { return nil }

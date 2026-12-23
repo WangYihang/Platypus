@@ -6,7 +6,7 @@ import (
 )
 
 // BundleInfo is what an operator needs to see before installing a
-// plugin built outside the marketplace (#509): who it claims to be,
+// plugin built outside the marketplace: who it claims to be,
 // which publisher key signed it and what it asks for. The web UI's
 // "Install from files" dialog and `platypus-cli plugin install` both
 // read it.

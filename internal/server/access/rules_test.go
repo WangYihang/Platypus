@@ -1,0 +1,518 @@
+package access
+
+import (
+	"strings"
+	"testing"
+)
+
+// What a caller needs that is not a permission.
+const (
+	needNothing   = "nothing"           // or the request carries its own credential
+	needAgentCert = "agent certificate" // no user gets in
+	needSignedIn  = "signed in"
+	needPerson    = "a person" // signed in, not with an access token
+)
+
+// routeRules says what each route needs: a line for the need, then the
+// routes that need it. A new route fails TestEveryRouteHasARule until it
+// is here, and TestRoutesNeedTheirPermission checks that the line is true.
+// Permissions are those of docs/permissions.md. A caller needs all of
+// those in a line; after "everywhere", also the admin role on the server.
+const routeRules = `
+nothing
+	GET /
+	GET /api/v1/agent/link
+	POST /api/v1/agents/enroll
+	POST /api/v1/auth/bootstrap
+	GET /api/v1/auth/info
+	POST /api/v1/auth/login
+	POST /api/v1/auth/refresh
+	POST /api/v1/auth/token
+	GET /api/v1/install/:token
+	GET /api/v1/tunnels/:id/ws
+	GET /api/v1/version
+	GET /assets/*filepath
+	HEAD /assets/*filepath
+	GET /favicon.ico
+	GET /healthz
+	GET /livez
+	GET /readyz
+	GET /swagger/*any
+	GET /v1/artifacts/:os/:arch/*ref
+	GET /v1/manifest/:channel
+	GET /v1/manifest/:channel/signature
+signed in
+	GET /api/v1/account/access
+	GET /api/v1/account/mcp
+	GET /api/v1/account/pat
+	DELETE /api/v1/account/pat/:tid
+	GET /api/v1/account/pat/:tid
+	GET /api/v1/account/permissions
+	POST /api/v1/auth/logout
+	PATCH /api/v1/auth/password
+	GET /api/v1/auth/sessions
+	DELETE /api/v1/auth/sessions/:sid
+	GET /api/v1/info
+	GET /api/v1/install/platforms
+	GET /api/v1/install/trust
+	GET /api/v1/ipinfo
+	GET /api/v1/marketplace/plugins
+	GET /api/v1/marketplace/plugins/:id/versions
+	GET /api/v1/marketplace/plugins/:id/versions/:version
+	GET /api/v1/marketplace/status
+	DELETE /api/v1/mcp
+	GET /api/v1/mcp
+	POST /api/v1/mcp
+	POST /api/v1/plugins/inspect
+	GET /api/v1/projects
+	GET /api/v1/system-plugins
+	POST /api/v1/ws/ticket
+	GET /notify
+a person
+	POST /api/v1/account/pat
+everywhere activity:read
+	GET /api/v1/activities
+everywhere activity:export
+	GET /api/v1/activities/export
+everywhere files:read
+	GET /api/v1/transfers
+everywhere plugins:manage
+	POST /api/v1/marketplace/refresh
+hosts:read hosts:manage
+	DELETE /api/v1/projects/:pid/hosts/:hid/reports/:rid
+activity:export
+	GET /api/v1/projects/:pid/activities/export
+activity:read
+	GET /api/v1/projects/:pid/activities
+admin:roles
+	GET /api/v1/admin/permissions
+	GET /api/v1/admin/roles
+	POST /api/v1/admin/roles
+	DELETE /api/v1/admin/roles/:slug
+	GET /api/v1/admin/roles/:slug
+	PATCH /api/v1/admin/roles/:slug
+admin:settings
+	GET /api/v1/admin/settings
+	DELETE /api/v1/admin/settings/:key
+	PUT /api/v1/admin/settings/:key
+	GET /api/v1/plugins/publishers
+	DELETE /api/v1/plugins/publishers/:key_id
+	PUT /api/v1/plugins/publishers/:key_id
+admin:users
+	GET /api/v1/users
+	POST /api/v1/users
+	DELETE /api/v1/users/:id
+	GET /api/v1/users/:id
+	PATCH /api/v1/users/:id
+	GET /api/v1/users/roles
+alerts:ack
+	POST /api/v1/projects/:pid/alerts/acknowledge
+alerts:manage
+	GET /api/v1/projects/:pid/alert_channels
+	POST /api/v1/projects/:pid/alert_channels
+	DELETE /api/v1/projects/:pid/alert_channels/:id
+	PATCH /api/v1/projects/:pid/alert_channels/:id
+	GET /api/v1/projects/:pid/alert_channels/:id/deliveries
+	POST /api/v1/projects/:pid/alert_channels/:id/test
+	POST /api/v1/projects/:pid/alert_deliveries/:id/retry
+	POST /api/v1/projects/:pid/alert_rules
+	DELETE /api/v1/projects/:pid/alert_rules/:id
+	PATCH /api/v1/projects/:pid/alert_rules/:id
+	POST /api/v1/projects/:pid/alert_rules/preview
+	POST /api/v1/projects/:pid/inspections
+	DELETE /api/v1/projects/:pid/inspections/:id
+	PATCH /api/v1/projects/:pid/inspections/:id
+files:delete
+	DELETE /api/v1/projects/:pid/agents/:agent_id/fs/remove
+files:read
+	GET /api/v1/projects/:pid/hosts/:hid/disk-space
+	POST /api/v1/projects/:pid/hosts/:hid/disk-space/search
+	GET /api/v1/projects/:pid/hosts/:hid/file-integrity/changes/:id/diff
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/archive
+	GET /api/v1/projects/:pid/agents/:agent_id/fs/list
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/preview-token
+	GET /api/v1/projects/:pid/agents/:agent_id/fs/read
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/scan
+	GET /api/v1/projects/:pid/agents/:agent_id/fs/stat
+	GET /api/v1/projects/:pid/hosts/:hid/transfers
+	GET /api/v1/projects/:pid/transfers
+files:write
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/mkdir
+	PATCH /api/v1/projects/:pid/agents/:agent_id/fs/mode
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/rename
+	PUT /api/v1/projects/:pid/agents/:agent_id/fs/upload
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads
+	GET /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id
+	PUT /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id/finish
+	PUT /api/v1/projects/:pid/agents/:agent_id/fs/write
+	POST /api/v1/projects/:pid/transfers/:id/cancel
+hosts:annotate
+	PUT /api/v1/projects/:pid/hosts/:hid/note
+	DELETE /api/v1/projects/:pid/hosts/:hid/tags
+	POST /api/v1/projects/:pid/hosts/:hid/tags
+	POST /api/v1/projects/:pid/hosts/bulk/tags
+	PUT /api/v1/projects/:pid/network-machines/:mac
+hosts:enroll
+	GET /api/v1/projects/:pid/enrollment-presets
+	POST /api/v1/projects/:pid/enrollment-presets
+	DELETE /api/v1/projects/:pid/enrollment-presets/:rid
+	GET /api/v1/projects/:pid/enrollment-presets/:rid
+	PUT /api/v1/projects/:pid/enrollment-presets/:rid
+	POST /api/v1/projects/:pid/enrollment-presets/seed
+	GET /api/v1/projects/:pid/install-artifacts
+	POST /api/v1/projects/:pid/install-artifacts
+	DELETE /api/v1/projects/:pid/install-artifacts/:did
+	GET /api/v1/projects/:pid/install-artifacts/:did
+	GET /api/v1/projects/:pid/pat-tokens
+	POST /api/v1/projects/:pid/pat-tokens
+	DELETE /api/v1/projects/:pid/pat-tokens/:tid
+	GET /api/v1/projects/:pid/pat-tokens/:tid
+hosts:exec
+	POST /api/v1/projects/:pid/agents/:agent_id/exec
+	GET /api/v1/projects/:pid/agents/:agent_id/terminal/ws
+	POST /api/v1/projects/:pid/agents/bulk/connect
+	POST /api/v1/projects/:pid/agents/bulk/exec
+	GET /api/v1/projects/:pid/bulk_tasks/:id
+	POST /api/v1/projects/:pid/bulk_tasks/:id/cancel
+	GET /api/v1/projects/:pid/bulk_tasks/:id/hosts
+	GET /api/v1/projects/:pid/bulk_tasks/:id/hosts/:seq
+	POST /api/v1/projects/:pid/bulk_tasks/:id/retry
+	POST /api/v1/projects/:pid/dispatch
+	POST /api/v1/projects/:pid/hosts/:hid/control-proof/rotate
+hosts:logs
+	GET /api/v1/projects/:pid/hosts/:hid/logs
+hosts:manage
+	DELETE /api/v1/projects/:pid/hosts/:hid
+	POST /api/v1/projects/:pid/hosts/:hid/approve
+	POST /api/v1/projects/:pid/hosts/:hid/reject
+	POST /api/v1/projects/:pid/hosts/:hid/replace
+	POST /api/v1/projects/:pid/hosts/:hid/restore
+hosts:read
+	GET /api/v1/projects/:pid/agent_upgrades/summary
+	GET /api/v1/projects/:pid/agents/:agent_id/sys
+	GET /api/v1/projects/:pid/alert_rules
+	GET /api/v1/projects/:pid/alerts
+	GET /api/v1/projects/:pid/alerts/:id
+	GET /api/v1/projects/:pid/alerts/summary
+	GET /api/v1/projects/:pid/bulk_tasks
+	GET /api/v1/projects/:pid/hosts
+	GET /api/v1/projects/:pid/hosts/:hid
+	GET /api/v1/projects/:pid/hosts/:hid/annotations
+	GET /api/v1/projects/:pid/hosts/:hid/config-audit
+	GET /api/v1/projects/:pid/hosts/:hid/config-auditors
+	GET /api/v1/projects/:pid/hosts/:hid/config-audits
+	GET /api/v1/projects/:pid/hosts/:hid/control-proof
+	GET /api/v1/projects/:pid/hosts/:hid/processes
+	GET /api/v1/projects/:pid/hosts/:hid/report/contents
+	GET /api/v1/projects/:pid/hosts/:hid/reports
+	POST /api/v1/projects/:pid/hosts/:hid/reports
+	GET /api/v1/projects/:pid/hosts/:hid/reports/:rid
+	GET /api/v1/projects/:pid/hosts/:hid/security-checks
+	GET /api/v1/projects/:pid/hosts/:hid/security-scan
+	GET /api/v1/projects/:pid/hosts/:hid/security-scans
+	GET /api/v1/projects/:pid/hosts/:hid/sessions
+	GET /api/v1/projects/:pid/hosts/:hid/sysinfo
+	GET /api/v1/projects/:pid/hosts/archived
+	GET /api/v1/projects/:pid/hosts/by-tag
+	GET /api/v1/projects/:pid/hosts/filters
+	GET /api/v1/projects/:pid/hosts/pending
+	GET /api/v1/projects/:pid/hosts/pending/count
+	GET /api/v1/projects/:pid/hosts/places
+	GET /api/v1/projects/:pid/hosts/summary
+	GET /api/v1/projects/:pid/inspection_runs/:id
+	GET /api/v1/projects/:pid/inspection_runs/:id/results
+	GET /api/v1/projects/:pid/inspection_runs/:id/results/export
+	GET /api/v1/projects/:pid/inspections
+	GET /api/v1/projects/:pid/inspections/:id/runs
+	GET /api/v1/projects/:pid/resumable-job-schedules
+	GET /api/v1/projects/:pid/resumable-jobs
+	GET /api/v1/projects/:pid/resumable-jobs/:jid
+	GET /api/v1/projects/:pid/security-findings
+	GET /api/v1/projects/:pid/security-findings/summary
+	GET /api/v1/projects/:pid/sessions
+	GET /api/v1/projects/:pid/sessions/stats
+	GET /api/v1/projects/:pid/topology
+	GET /api/v1/projects/:pid/topology/traffic
+	GET /api/v1/projects/:pid/hosts/:hid/metrics
+	GET /api/v1/projects/:pid/hosts/:hid/timeline
+hosts:scan
+	POST /api/v1/projects/:pid/hosts/:hid/config-audit
+	POST /api/v1/projects/:pid/hosts/:hid/security-scan
+	POST /api/v1/projects/:pid/inspections/:id/run
+hosts:upgrade
+	POST /api/v1/projects/:pid/agent_upgrades
+	GET /api/v1/projects/:pid/agent_upgrades/:batch_id
+	POST /api/v1/projects/:pid/agents/:agent_id/upgrade
+inventory:accept
+	DELETE /api/v1/projects/:pid/problems/expected
+	POST /api/v1/projects/:pid/hosts/:hid/file-integrity/accept
+	POST /api/v1/projects/:pid/inventory/file-changes/accept
+	PUT /api/v1/projects/:pid/problems/expected
+inventory:history
+	GET /api/v1/projects/:pid/hosts/:hid/auth-events
+	GET /api/v1/projects/:pid/hosts/:hid/auth-events/summary
+	GET /api/v1/projects/:pid/hosts/:hid/command-history
+	GET /api/v1/projects/:pid/inventory/auth-events/export
+	GET /api/v1/projects/:pid/inventory/auth-events/search
+	GET /api/v1/projects/:pid/inventory/command-history/export
+	GET /api/v1/projects/:pid/inventory/command-history/search
+inventory:policy
+	PUT /api/v1/projects/:pid/hosts/:hid/inventory/policy
+	DELETE /api/v1/projects/:pid/inventory/backup-checks/:cid
+	POST /api/v1/projects/:pid/inventory/backup-checks
+	PUT /api/v1/projects/:pid/inventory/backup-checks/:cid
+	PUT /api/v1/projects/:pid/inventory/file-watch
+	PUT /api/v1/projects/:pid/inventory/policy
+inventory:read
+	GET /api/v1/projects/:pid/hosts/:hid/autostart
+	GET /api/v1/projects/:pid/hosts/:hid/autostart/entries
+	GET /api/v1/projects/:pid/hosts/:hid/containers
+	GET /api/v1/projects/:pid/hosts/:hid/containers/images
+	GET /api/v1/projects/:pid/hosts/:hid/containers/list
+	GET /api/v1/projects/:pid/hosts/:hid/credential-files
+	GET /api/v1/projects/:pid/hosts/:hid/credential-files/files
+	GET /api/v1/projects/:pid/hosts/:hid/developer-tools
+	GET /api/v1/projects/:pid/hosts/:hid/developer-tools/items
+	GET /api/v1/projects/:pid/hosts/:hid/env
+	GET /api/v1/projects/:pid/hosts/:hid/env/summary
+	GET /api/v1/projects/:pid/hosts/:hid/changes
+	GET /api/v1/projects/:pid/hosts/:hid/file-integrity
+	GET /api/v1/projects/:pid/hosts/:hid/file-integrity/changes
+	GET /api/v1/projects/:pid/hosts/:hid/file-integrity/files
+	GET /api/v1/projects/:pid/hosts/:hid/git-repositories
+	GET /api/v1/projects/:pid/hosts/:hid/git-repositories/items
+	GET /api/v1/projects/:pid/hosts/:hid/neighbours
+	GET /api/v1/projects/:pid/hosts/:hid/neighbours/items
+	GET /api/v1/projects/:pid/hosts/:hid/hardware
+	GET /api/v1/projects/:pid/hosts/:hid/hardware/items
+	GET /api/v1/projects/:pid/hosts/:hid/backups
+	GET /api/v1/projects/:pid/hosts/:hid/backups/:cid
+	GET /api/v1/projects/:pid/hosts/:hid/services
+	GET /api/v1/projects/:pid/hosts/:hid/services/items
+	GET /api/v1/projects/:pid/hosts/:hid/inventory/policy
+	GET /api/v1/projects/:pid/hosts/:hid/inventory/status
+	GET /api/v1/projects/:pid/hosts/:hid/network-security
+	GET /api/v1/projects/:pid/hosts/:hid/network-security/items
+	GET /api/v1/projects/:pid/hosts/:hid/package-audit
+	GET /api/v1/projects/:pid/hosts/:hid/package-audit/items
+	GET /api/v1/projects/:pid/hosts/:hid/ssh-audit
+	GET /api/v1/projects/:pid/hosts/:hid/ssh-keys
+	GET /api/v1/projects/:pid/inventory/compare
+	GET /api/v1/projects/:pid/inventory/compare/export
+	GET /api/v1/projects/:pid/inventory/env/export
+	GET /api/v1/projects/:pid/inventory/changes
+	GET /api/v1/projects/:pid/inventory/env/search
+	GET /api/v1/projects/:pid/inventory/file-changes
+	GET /api/v1/projects/:pid/inventory/backup-check-preview
+	GET /api/v1/projects/:pid/inventory/backup-checks
+	GET /api/v1/projects/:pid/inventory/backup-checks/:cid/hosts
+	GET /api/v1/projects/:pid/inventory/file-watch
+	GET /api/v1/projects/:pid/inventory/policy
+	GET /api/v1/projects/:pid/inventory/ssh-keys/search
+	GET /api/v1/projects/:pid/network-machines
+	GET /api/v1/projects/:pid/problems
+inventory:refresh
+	POST /api/v1/projects/:pid/hosts/:hid/auth-events/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/autostart/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/command-history/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/containers/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/credential-files/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/developer-tools/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/env/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/file-integrity/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/git-repositories/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/hardware/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/backups/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/services/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/neighbours/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/network-security/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/package-audit/check-files
+	POST /api/v1/projects/:pid/hosts/:hid/package-audit/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/ssh-audit/refresh
+plugins:manage
+	POST /api/v1/projects/:pid/agents/:agent_id/plugins
+	DELETE /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id
+	PATCH /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id
+	POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade
+	POST /api/v1/projects/:pid/agents/:agent_id/plugins/install_marketplace
+	POST /api/v1/projects/:pid/agents/:agent_id/plugins/install_system
+	POST /api/v1/projects/:pid/agents/bulk/install_plugin
+	POST /api/v1/projects/:pid/agents/bulk/upgrade_plugin
+plugins:read
+	POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade_preview
+	GET /api/v1/projects/:pid/agents/:agent_id/plugin_compat
+	GET /api/v1/projects/:pid/agents/:agent_id/plugins
+	GET /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/logs
+	GET /api/v1/projects/:pid/plugins/updates
+projects:create
+	POST /api/v1/projects
+projects:delete
+	DELETE /api/v1/projects/:pid
+projects:pki
+	GET /api/v1/projects/:pid/ca
+	POST /api/v1/projects/:pid/ca
+	GET /api/v1/projects/:pid/certs
+	DELETE /api/v1/projects/:pid/certs/:serial
+	GET /api/v1/projects/:pid/crl
+projects:read
+	GET /api/v1/projects/:pid
+	GET /api/v1/projects/:pid/members
+	GET /api/v1/projects/:pid/roles
+	GET /api/v1/projects/:pid/tunnel_policy
+	GET /api/v1/projects/:pid/tunnels
+projects:read projects:settings
+	DELETE /api/v1/projects/:pid/tunnels/:id
+projects:secrets
+	GET /api/v1/projects/:pid/secrets
+	POST /api/v1/projects/:pid/secrets
+	DELETE /api/v1/projects/:pid/secrets/:sid
+projects:settings
+	PATCH /api/v1/projects/:pid
+	POST /api/v1/projects/:pid/members
+	DELETE /api/v1/projects/:pid/members/:uid
+	PUT /api/v1/projects/:pid/tunnel_policy
+recordings:manage
+	DELETE /api/v1/projects/:pid/recordings/:id
+	PATCH /api/v1/projects/:pid/recordings/:id
+recordings:read
+	GET /api/v1/projects/:pid/recordings
+	GET /api/v1/projects/:pid/recordings/:id
+	GET /api/v1/projects/:pid/recordings/:id/cast
+	GET /api/v1/projects/:pid/recordings/:id/download_url
+rpc:invoke
+	GET /api/v1/projects/:pid/hosts/:hid/listeners
+	POST /api/v1/projects/:pid/agents/bulk/plugin_call
+	POST /api/v1/projects/:pid/agents/bulk/sys_info
+	POST /api/v1/projects/:pid/inventory/compare/read
+	POST /api/v1/projects/:pid/resumable-job-schedules
+	DELETE /api/v1/projects/:pid/resumable-job-schedules/:sid
+	POST /api/v1/projects/:pid/resumable-jobs
+	POST /api/v1/projects/:pid/resumable-jobs/:jid/cancel
+tunnels:open
+	POST /api/v1/projects/:pid/tunnels
+`
+
+// toolRules is routeRules for the MCP tools.
+const toolRules = `
+signed in
+	list_projects
+hosts:read
+	get_alert
+	get_host
+	get_host_annotations
+	host_metrics
+	list_alert_rules
+	list_alerts
+	list_host_timeline
+	list_hosts
+	list_inspection_results
+	list_inspection_runs
+	list_inspections
+	list_processes
+hosts:exec
+	exec
+files:read
+	fs_list
+	fs_read
+	get_host_disk_space
+plugins:read
+	list_plugins
+	plugin_updates
+inventory:read
+	compare_hosts
+	get_host_autostart
+	get_host_containers
+	get_host_credential_files
+	get_host_developer_tools
+	get_host_environment_summary
+	get_host_file_integrity
+	get_host_git_repositories
+	get_host_neighbours
+	get_host_hardware
+	get_host_backups
+	get_host_services
+	get_host_network_security
+	get_host_package_audit
+	get_host_ssh_audit
+	get_inventory_status
+	list_file_changes
+	list_host_autostart
+	list_host_container_images
+	list_host_containers
+	list_host_credential_files
+	list_host_developer_tools
+	list_host_env_variables
+	list_host_changes
+	list_host_git_repositories
+	list_host_neighbours
+	list_network_machines
+	list_problems
+	list_inventory_changes
+	list_host_hardware
+	list_backup_check_hosts
+	list_backup_checks
+	list_host_backups
+	list_host_services
+	list_host_network_security
+	list_host_package_audit
+	list_host_ssh_keys
+	search_environment
+	search_ssh_keys
+inventory:history
+	get_auth_events_summary
+	list_auth_events
+	list_command_history
+	search_auth_events
+	search_command_history
+inventory:refresh
+	refresh_auth_events
+	refresh_command_history
+	refresh_host_autostart
+	refresh_host_containers
+	refresh_host_credential_files
+	refresh_host_developer_tools
+	refresh_host_environment
+	refresh_host_file_integrity
+	refresh_host_git_repositories
+	refresh_host_neighbours
+	refresh_host_hardware
+	refresh_host_backups
+	refresh_host_services
+	refresh_host_network_security
+	refresh_host_package_audit
+	refresh_host_ssh_audit
+rpc:invoke
+	list_host_listeners
+	read_host_lists
+`
+
+// parseRules returns the need of each route or tool.
+func parseRules(t *testing.T, rules string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	need := ""
+	for _, line := range strings.Split(rules, "\n") {
+		name, indented := strings.CutPrefix(line, "\t")
+		switch {
+		case line == "":
+		case !indented:
+			need = line
+		case out[name] != "":
+			t.Fatalf("%s has two rules", name)
+		default:
+			out[name] = need
+		}
+	}
+	return out
+}
+
+// routeBodies are the bodies of routes that refuse {} before they look at
+// the caller.
+var routeBodies = map[string]string{
+	"POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade":         `{"version":"1.0.0"}`,
+	"POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade_preview": `{"version":"1.0.0"}`,
+	"POST /api/v1/projects/:pid/agents/bulk/install_plugin":                          `{"source":"marketplace","plugin_id":"p","version":"1.0.0","agent_ids":["agent-here"]}`,
+	"POST /api/v1/projects/:pid/agents/bulk/upgrade_plugin":                          `{"plugin_id":"p","version":"1.0.0","agent_ids":["agent-here"]}`,
+	"POST /api/v1/projects/:pid/tunnels":                                             `{"host":"host-here","mode":"ports"}`,
+}

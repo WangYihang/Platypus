@@ -9,11 +9,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// TokenVerifier turns a raw opaque token off the wire into an
-// authenticated *Principal. It owns the cache + DB lookup decision and
-// the prefix-to-kind dispatch — the HTTP adapter's RequireAuth
-// delegates here once it has stripped the Bearer scheme. JWT verification stays in
-// TokenIssuer; this verifier is exclusively for opaque kinds.
+// TokenVerifier returns the Principal of a raw token, from the cache or the
+// database.
 type TokenVerifier struct {
 	db    *storage.DB
 	cache *optoken.Cache
@@ -46,18 +43,10 @@ func (v *TokenVerifier) WithClock(now func() time.Time) *TokenVerifier {
 // of the hard ExpiresAt.
 const SessionIdleWindow = 24 * time.Hour
 
-// Verify resolves the raw token and returns the authenticated principal
-// alongside a reason string callers log to the audit trail. The reason
-// is one of:
-//
-//	"success"      — *Principal populated
-//	"unrecognized" — prefix doesn't match any known kind (incl. JWTs)
-//	"malformed"    — prefix matches but body is invalid
-//	"unknown" / "invalid_secret" / "expired" / "idle_expired" / "revoked"
-//	               — storage.AuthTokens.Verify reasons
-//
-// On any non-success reason the principal is nil; the caller maps the
-// reason to a 401 / 403 with a generic body.
+// Verify returns the principal of a raw token, and a reason for the logs:
+// "success", "unrecognized" (no known prefix), "malformed", or one of
+// storage.AuthTokens.Verify. The principal is nil for any other reason than
+// "success"; do not tell the caller which it was.
 func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, string, error) {
 	kind, prefix, ok := optoken.DetectKind(raw)
 	if !ok {
@@ -112,12 +101,10 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, str
 	return PrincipalFromVerified(verified), "success", nil
 }
 
-// cached returns the principal of a cached token whose secret, kind and
-// deadlines still check out; anything off drops the entry, so a fresh
-// DB lookup gives the authoritative reason. The secret is checked
-// against the cached hash so a token id seen in a log does not
-// impersonate its holder; the cache TTL only bounds a missed
-// invalidation, it does not replace the per-row expiries.
+// cached returns the principal of a cached token if the secret, the kind and
+// the deadlines still hold. Otherwise it drops the entry, and the database
+// gives the reason. The secret is compared too, so that a token id from a log
+// is of no use.
 func (v *TokenVerifier) cached(id string, secret []byte, kind optoken.Kind, now time.Time) *Principal {
 	c, hit := v.cache.Get(id)
 	if !hit {
@@ -131,14 +118,10 @@ func (v *TokenVerifier) cached(id string, secret []byte, kind optoken.Kind, now 
 	return nil
 }
 
-// refreshOwner gives a session or PAT its owner's live username and
-// role; a session also gets the role's permissions as its scopes. The
-// admin user and role handlers clear the cache on every change, so a
-// demotion applies on the next request (the cache TTL bounds a missed
-// one). A PAT keeps its stored scopes: authz intersects them on every
-// call with the owner's live role in the project the call acts on (the
-// global role for server permissions). A deleted owner or a missing
-// role row reports false (treated as revoked).
+// refreshOwner gives a session or PAT its owner's live username and role, and
+// a session the role's permissions as its scopes. A PAT keeps its stored
+// scopes: authz intersects them on every call with the owner's live role. It
+// reports false, treated as revoked, when the owner or the role is gone.
 func (v *TokenVerifier) refreshOwner(ctx context.Context, verified *optoken.Verified, kind optoken.Kind) bool {
 	u, err := v.db.Users().GetByID(ctx, verified.UserID)
 	if err != nil {
@@ -155,38 +138,25 @@ func (v *TokenVerifier) refreshOwner(ctx context.Context, verified *optoken.Veri
 	return true
 }
 
-// Revocation and the verification cache (#439)
+// Revocation and the verification cache
 //
-// Verify caches a successful lookup for the cache TTL (30s in
-// production), so every write that revokes a token or changes what
-// it grants must also clear the cache, or the old grant keeps
-// working until the entry ages out. The write paths call:
+// Verify caches a success for the cache TTL, so every write that revokes a
+// token or changes what it grants must also clear the cache, after the commit
+// and before the response:
 //
-//	Invalidate(tokenID)   logout, session revocation, PAT revocation,
-//	                      the other sessions on an own-password change
-//	InvalidateUser(id)    admin password reset, admin role change,
-//	                      user delete (UsersHandler's change hook)
-//	InvalidateRole(slug)  role permission edits (AdminRolesHandler)
+//	Invalidate(tokenID)   a session or PAT ends, also the other
+//	                      sessions when a password changes
+//	InvalidateUser(id)    password reset, role change, deleted user
+//	InvalidateRole(slug)  the permissions of a role
 //
-// always after the storage write commits and before the response is
-// written, so the caller's next request already sees the change.
-// Each call clears this verifier's cache and then tells the
-// listeners registered with OnInvalidate / OnInvalidateUser (the
-// /notify hub, the WebSocket ticket store), which are the only other
-// in-memory state keyed by token or user. RBAC project gates read
-// project_members on every request and cache nothing.
+// Each one also tells the listeners of OnInvalidate and OnInvalidateUser: the
+// /notify hub and the ticket store hold state by token or user too. Gates of a
+// project read project_members on every request and cache nothing.
 //
-// Multiple replicas (#425): the cluster bus registers with
-// OnInvalidate, OnInvalidateUser and OnInvalidateRole to publish what
-// this replica revoked, and every other replica applies what it
-// receives with InvalidateLocal / InvalidateUserLocal /
-// InvalidateRoleLocal (plus its own /notify hub; WebSocket tickets
-// live in the database there). The *Local forms do not notify
-// listeners, so a received event is not republished. When the bus
-// listener reconnects (it may have missed events) InvalidateAllLocal
-// empties the cache. An alternative that needs no bus is a per-user
-// revocation generation column checked on every cache hit, which costs
-// the DB read the cache exists to avoid.
+// With several replicas the cluster bus publishes these events, and the others
+// apply them with the *Local forms, which do not notify, so nothing is
+// published twice. A bus that reconnects may have missed events and calls
+// InvalidateAllLocal.
 
 // Invalidate drops the cache entry for tokenID and notifies the
 // listeners. Called by the token revoke handlers after the storage
@@ -260,13 +230,10 @@ func (v *TokenVerifier) OnInvalidateUser(fn func(userID string)) {
 	v.onInvalidateUser = append(v.onInvalidateUser, fn)
 }
 
-// Refresh re-reads an already-authenticated principal's token row and
-// user, without the secret: ok is false once the token is revoked or
-// expired (sessions: idle-expired too) or the user is gone, and the
-// principal returned carries the user's current role and scopes. The
-// /notify hub calls it so an open socket follows revocation and role
-// changes. It does not push the idle window forward. A lookup that
-// fails is false too; Recheck tells the two apart.
+// Refresh reads the token and the user of a known principal again, without the
+// secret, and returns it with the current role and scopes. ok is false once
+// the token or the user is gone, and also when the lookup fails; Recheck tells
+// the two apart. It does not extend an idle session.
 func (v *TokenVerifier) Refresh(ctx context.Context, p *Principal) (*Principal, bool) {
 	cur, err := v.Recheck(ctx, p)
 	return cur, err == nil

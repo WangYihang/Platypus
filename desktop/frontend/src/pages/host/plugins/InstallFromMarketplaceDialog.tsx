@@ -12,7 +12,6 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 
-import CapabilityConfirmDialog from "../../../components/CapabilityConfirmDialog";
 import {
     InstallResult,
     type ScopeApproval,
@@ -23,14 +22,14 @@ import ApproveScopeChange from "./ApproveScopeChange";
 import { InstallingView, InstallResultView } from "./InstallProgressView";
 import { explainInstallError, scopeChangeOf } from "@/pages/host/plugins/installErrors";
 import type { MarketplacePlugin } from "../../../lib/api/marketplace";
-import { MarketplacePicker, pickedDeclared } from "./MarketplacePicker";
+import ConfirmMarketplacePlugin, { type MarketplaceApproval } from "./ConfirmMarketplacePlugin";
+import { MarketplacePicker } from "./MarketplacePicker";
 import { Alert } from "@/components/ui/alert";
 import { useT } from "@/i18n";
 
-interface InstallVars {
+interface InstallVars extends MarketplaceApproval {
     pluginID: string;
     version: string;
-    granted: string[];
     approve?: ScopeApproval;
 }
 
@@ -46,17 +45,8 @@ interface Props {
     onInstalled: (pluginID: string) => void;
 }
 
-// InstallFromMarketplaceDialog drives the three phases of an
-// install-from-catalog click:
-//
-//   1. PICK     — search/browse the marketplace catalog, click a row
-//   2. CONFIRM  — CapabilityConfirmDialog shows the plugin's declared
-//                 caps; operator ticks the ones to grant
-//   3. PROGRESS — install fires; phases stream back; we render
-//                 verify_sig → extract → load → installed/failed
-//
-// The dialog is the user's only point of contact for the whole flow,
-// even though phase 2 is a separate Radix Dialog stacked on top.
+// Installs a plugin from the marketplace: pick it, confirm its capabilities in a dialog of
+// its own, watch the progress.
 export default function InstallFromMarketplaceDialog({
     open,
     projectID,
@@ -76,6 +66,7 @@ export default function InstallFromMarketplaceDialog({
             installFromMarketplace(projectID, agentID, {
                 pluginID: vars.pluginID,
                 version: vars.version,
+                buildSHA256: vars.buildSHA256,
                 grantedCapabilities: vars.granted,
                 approve: vars.approve,
             }),
@@ -155,24 +146,15 @@ export default function InstallFromMarketplaceDialog({
                 </DialogContent>
             </Dialog>
 
-            <CapabilityConfirmDialog
-                open={picked !== null}
-                onOpenChange={(next) => {
-                    if (!next) setPicked(null);
-                }}
-                pluginID={picked?.plugin_id ?? ""}
-                pluginVersion={picked?.version ?? ""}
-                pluginName={picked?.name ?? ""}
-                declared={pickedDeclared(picked)}
-                onApprove={(granted) => {
-                    if (!picked) return;
-                    install.mutate({
-                        pluginID: picked.plugin_id,
-                        version: picked.version,
-                        granted,
-                    });
-                }}
-            />
+            {picked && (
+                <ConfirmMarketplacePlugin
+                    picked={picked}
+                    onCancel={() => setPicked(null)}
+                    onApprove={(approval) =>
+                        install.mutate({ pluginID: picked.plugin_id, version: picked.version, ...approval })
+                    }
+                />
+            )}
         </>
     );
 }

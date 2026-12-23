@@ -108,7 +108,7 @@ func errorAnswer(info *types.Info, call *ast.CallExpr) string {
 }
 
 // TestErrorsHaveOneWriter: every error answer is written by writeError or
-// apierror.Write, which give it a code (#547).
+// apierror.Write, which give it a code.
 func TestErrorsHaveOneWriter(t *testing.T) {
 	if testing.Short() {
 		t.Skip("type-checks packages")

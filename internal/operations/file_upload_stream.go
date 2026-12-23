@@ -16,7 +16,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// The agent's side of an upload in parts (#565): one stream per step,
+// The agent's side of an upload in parts: one stream per step,
 // see proto/v2/file_upload.proto.
 
 // UploadPartSize is how many bytes a part has, but for the last one.

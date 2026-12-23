@@ -22,26 +22,9 @@ func (e *ErrAgentNotConnected) Error() string {
 	return fmt.Sprintf("core: no live v2 session for agent %q", e.AgentID)
 }
 
-// CallAgentRPC is the one-call helper REST handlers use to invoke
-// an RPC on a v2-connected agent. It looks up the Session in svc
-// and delegates to link.CallRPC; if the agent is not connected, it
-// returns a typed error so callers can map it to the right HTTP
-// status without string-matching.
-//
-// Each call emits one structured log line per outcome under the
-// `rpc.call.*` namespace:
-//
-//	rpc.call.start          -> always, before dispatch
-//	rpc.call.ok             -> handler ran cleanly
-//	rpc.call.app_error      -> handler ran but reported a service error
-//	rpc.call.transport_error-> link / yamux / framing failure
-//	rpc.call.agent_offline  -> no live session for agent_id
-//
-// Every line carries the same context envelope: agent_id,
-// project_id (when known), link_session_id, correlation_id,
-// rpc_method, plus a `request` slog.Group with the relevant
-// payload fields. Success and failure lines additionally carry
-// elapsed_ms and a `response` group (ok path only).
+// CallAgentRPC calls the agent over its link, with a typed error when it is
+// not connected. It logs rpc.call.start and then one of rpc.call.ok, app_error
+// (the agent reports a failure), transport_error or agent_offline.
 func CallAgentRPC(ctx context.Context, svc *AgentLinkService, agentID string, req *v2pb.RpcRequest) (*v2pb.RpcResponse, error) {
 	if svc == nil {
 		return nil, fmt.Errorf("core: CallAgentRPC: nil AgentLinkService")

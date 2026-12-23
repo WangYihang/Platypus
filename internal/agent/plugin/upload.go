@@ -26,12 +26,11 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// File uploads in parts (#565, docs/design/resumable-upload.md). Go code
-// rather than a plugin: it keeps the owner of a replaced file, flushes to
-// disk and hashes what is there. It writes only what sys-files-write
-// may write, through the same path check, and not without that plugin.
-// Each step opens the folder that was checked once (uploadDir) and reaches
-// the target and the part file through it, not by their paths.
+// File uploads in parts, see docs/design/resumable-upload.md. Go code and not
+// a plugin: it keeps the owner of a replaced file, flushes to disk and hashes
+// what is there. It writes only where sys-files-write may, and not without
+// that plugin. Each step opens the checked folder once (uploadDir) and reaches
+// the files through it, not by path.
 
 const (
 	uploadPluginID      = "com.platypus.sys-files-write"

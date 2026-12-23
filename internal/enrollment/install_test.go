@@ -92,10 +92,8 @@ func TestConsumeInstallDownload_HappyPath(t *testing.T) {
 	}
 }
 
-// BaselinePluginIDs survive the round trip from Mint → DB → Consume →
-// caller. The list is what the agent will use to filter system plugins
-// at boot, so any drop-on-the-floor here would silently re-enable the
-// unrestricted boot mode.
+// The plugins chosen for an install link come out of ConsumeInstallDownload
+// unchanged.
 func TestConsumeInstallDownload_PreservesBaselinePluginIDs(t *testing.T) {
 	svc := newSvc(t)
 	admin, proj := bootstrap(t, svc.DB())

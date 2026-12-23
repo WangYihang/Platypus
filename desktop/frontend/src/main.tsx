@@ -17,14 +17,8 @@ import { openLinksInBrowser } from "./platform/desktop";
 
 openLinksInBrowser();
 
-// Single QueryClient for the whole app — every page uses it via
-// `useQuery` / `useInfiniteQuery` so cross-page reads share the
-// cache (e.g. opening a host then bouncing back to Fleet doesn't
-// re-fetch the host row). Defaults are tuned for an admin-console
-// workload: 30 s stale time keeps fresh data fresh without
-// hammering the API; refetch-on-focus picks up server-side changes
-// after the operator alt-tabs back in; one retry is enough for a
-// transient network blip but doesn't mask real outages.
+// One QueryClient for all pages. Data is fresh for 30 s and read again on focus; one retry
+// bridges a short failure without hiding a real one.
 const queryClient = new QueryClient({
     defaultOptions: {
         queries: {
@@ -50,23 +44,8 @@ const App = () => (
             <TooltipProvider delayDuration={200}>
                 <RouterProvider router={router} />
                 <UploadQuestions />
-                {/* Sonner v2 measures `offset` from the viewport edge to
-                    the toast container, but the rendered <li> picks up
-                    additional internal padding/transforms that the
-                    boundingBox-based 34-toast-statusbar-overlap spec
-                    measures. The exact loss has drifted with Chromium
-                    point-versions: started at ~13px (offset 44 → gap
-                    ~3px, F4 audit), we then went to offset 60 → gap ~19px
-                    stable. After a transitive lockfile refresh in 3ab377c
-                    the loss grew to ~32px, which collapsed the previous
-                    comfortable 19px gap into 0.37px and re-tripped the
-                    spec.
-
-                    Lift the offset to 88 so even with the new internal
-                    overhead the effective gap stays comfortably above
-                    the 8px AA floor:
-                        88 (offset) − 32 (StatusBar) − ~32 (internal)
-                      = ~24px gap. */}
+                {/* 88 keeps the toast clear of the status bar (32 px): sonner's own padding
+                    takes about as much again. A test in e2e measures the gap. */}
                 <Toaster position="bottom-right" offset={88} richColors closeButton />
             </TooltipProvider>
             {import.meta.env.DEV && <ReactQueryDevtools buttonPosition="bottom-left" initialIsOpen={false} />}

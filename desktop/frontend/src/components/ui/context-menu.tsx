@@ -3,6 +3,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui";
 
 import { cn } from "@/lib/cn";
+import { onMenuCloseAutoFocus } from "@/lib/returnFocus";
 
 // Thin wrapper around @radix-ui/react-context-menu with the same
 // styling vocabulary as dropdown-menu.tsx so the two surfaces feel
@@ -36,6 +37,7 @@ function ContextMenuContent({
         <ContextMenuPrimitive.Portal>
             <ContextMenuPrimitive.Content
                 data-slot="context-menu-content"
+                onCloseAutoFocus={onMenuCloseAutoFocus}
                 className={cn(
                     // Sit above dnd-kit drag overlays which use z-40 by
                     // default — the right-click menu must always win.

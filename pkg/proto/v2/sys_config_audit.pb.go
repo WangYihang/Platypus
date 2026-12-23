@@ -258,10 +258,8 @@ type AuditorResult struct {
 	Category string                 `protobuf:"bytes,2,opt,name=category,proto3" json:"category,omitempty"`
 	// "ok"        = auditor ran cleanly and covered its whole scope
 	// "truncated" = auditor ran but did not cover its whole scope (a
-	//
-	//	budget, page limit or queue cap cut it short); see
-	//	coverage. Never to be read as a pass.
-	//
+	//               budget, page limit or queue cap cut it short); see
+	//               coverage. Never to be read as a pass.
 	// "skipped"   = not applicable on this host
 	// "error"     = auditor ran and failed
 	Status    string `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`

@@ -76,39 +76,11 @@ var allDescriptors = []descriptorMeta{
 		Description: "How long S3 presigned download links stay valid, in seconds. Inert on the built-in filesystem store, which streams artifact bytes directly; applies once an object-store backend is configured.",
 	},
 	{
-		Key:         KeyMeshEnabled,
-		Type:        typeBool,
-		Section:     "mesh",
-		Label:       "Run the mesh",
-		Description: "Run the server's node of the mesh, a network between the server and the agents beside their own links. Hosts do not need it: every agent connects to the server directly, and agents do not join the mesh yet. Takes effect when the server restarts; the agents need no restart.",
-	},
-	{
-		Key:         KeyMeshDiscoveryLAN,
-		Type:        typeBool,
-		Section:     "mesh",
-		Label:       "LAN discovery (mDNS)",
-		Description: "While the mesh runs: announce the server via mDNS and look for other members on the local network.",
-	},
-	{
-		Key:         KeyMeshDiscoveryIntervalSec,
-		Type:        typeDurationSeconds,
-		Section:     "mesh",
-		Label:       "Discovery interval",
-		Description: "Seconds between mesh mDNS discovery cycles.",
-	},
-	{
 		Key:         KeyAuditRetentionDays,
 		Type:        typeInt,
 		Section:     "audit",
 		Label:       "Retention (days)",
 		Description: "Delete audit entries older than this many days. 0 = keep forever.",
-	},
-	{
-		Key:         KeyMeshPeers,
-		Type:        typeStringList,
-		Section:     "mesh",
-		Label:       "Bootstrap peers",
-		Description: "host:port addresses the mesh node dials at boot and on every reconcile tick. Live-editable; the Node picks up adds/removes on the next tick.",
 	},
 	{
 		Key:         KeyBulkTaskRetentionDays,
@@ -447,8 +419,6 @@ var intDefaults = map[string]int{
 // boolDefaults are the hardcoded defaults of the plain boolean
 // settings, described generically.
 var boolDefaults = map[string]bool{
-	KeyMeshEnabled:                   DefaultMeshEnabled,
-	KeyMeshDiscoveryLAN:              DefaultMeshDiscoveryLAN,
 	KeyEnrollmentRequireApproval:     DefaultEnrollmentRequireApproval,
 	KeyPluginsAllowUnknownPublishers: DefaultPluginsAllowUnknownPublishers,
 	KeyPluginsOfficialIndex:          DefaultPluginsOfficialIndex,
@@ -480,23 +450,13 @@ func (r *Registry) describeDefault(m descriptorMeta) any {
 		return DefaultDistributorChannel
 	case KeyDistributorPresignedTTL:
 		return int64(DefaultPresignedTTL.Seconds())
-	case KeyMeshDiscoveryIntervalSec:
-		return int64(DefaultMeshDiscoveryIntSecs)
-	case KeyMeshPeers:
-		return []string{}
 	}
 	return nil
 }
 
-// describeYAML returns the operator-supplied bootstrap value for
-// m.Key, or nil when the bootstrap layer doesn't carry one.
-//
-// Phase 1 had a YAML config file with overrides for several runtime
-// settings (channel, TTL, mesh discovery). Those YAML fields were
-// retired alongside viper — the bootstrap layer is now flag/env-only
-// and never carries runtime-policy values. This stub stays so the
-// admin Settings UI's payload schema doesn't churn; it always returns
-// nil now, which the UI renders as "default in code".
+// describeYAML is the value from the configuration of the server, which has
+// none of these settings any more: always nil. The field stays in the payload
+// for the UI.
 func (r *Registry) describeYAML(m descriptorMeta) any {
 	return nil
 }
@@ -560,10 +520,6 @@ func (r *Registry) describeEffective(m descriptorMeta) any {
 		return r.DistributorChannel()
 	case KeyDistributorPresignedTTL:
 		return int64(r.DistributorPresignedTTL().Seconds())
-	case KeyMeshDiscoveryIntervalSec:
-		return int64(r.MeshDiscoveryInterval().Seconds())
-	case KeyMeshPeers:
-		return r.MeshPeers()
 	}
 	return nil
 }

@@ -73,7 +73,7 @@
             "title": "The system drive of a portable device is encrypted"
         },
         "windows.defender": {
-            "description": "Looks at real-time protection and at the age of the definitions. Not judged where another antivirus has registered. Where Defender is passive, stopped or not installed, Windows Server does not say whether another one runs, so the result is not known.",
+            "description": "Looks at real-time protection and at the age of the definitions. Not judged where another antivirus has registered. A desktop without any is reported. Where Defender is passive or not installed, or stopped on Windows Server, Windows does not say whether another one runs, so the result is not known.",
             "title": "Microsoft Defender protects the host"
         },
         "windows.firewall": {
@@ -512,7 +512,7 @@
         },
         "fs.path_writable": {
             "description": "Any local user can replace binaries in this directory. The next time root (or any other account) invokes a command that resolves here, it executes attacker-controlled code.",
-            "remediation": "chmod o-w {dir}; investigate how the directory got created with this mode (often a packaging bug or a misconfigured deploy script).",
+            "remediation": "chmod o-w {path}; investigate how the directory got created with this mode (often a packaging bug or a misconfigured deploy script).",
             "title": "World-writable directory on PATH"
         },
         "fs.suid_outlier": {
@@ -1093,6 +1093,11 @@
             "remediation": "If no update is under way, turn it on again: `Resume-BitLocker -MountPoint C:`. See first that the recovery key is stored outside the host.",
             "title": "BitLocker protection is suspended"
         },
+        "windows.defender.off": {
+            "description": "Microsoft Defender does not run, and no other antivirus has registered with Windows. Malware that gets onto the host can run.",
+            "remediation": "If the host has an antivirus that does not register with Windows, nothing is to be done. Otherwise turn Defender on under Windows Security, Virus & threat protection. If it does not stay on, look for a policy that turns it off (`HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender`).",
+            "title": "No antivirus protects the host"
+        },
         "windows.defender.realtime_off": {
             "description": "Defender is the antivirus of this host, but does not look at files and programs when they are opened. Malware that gets onto the host can run.",
             "remediation": "Turn it on: `Set-MpPreference -DisableRealtimeMonitoring $false`. If the evidence names a policy, change it there, as a change on the host does not last. If another antivirus protects the host, set Defender to passive mode or uninstall it, so that it is clear which one is in charge.",
@@ -1151,6 +1156,9 @@
         },
         "network_security.medium": {
             "text": "Confidence: medium. A port says what usually runs there, and a firewall outside this host may be in between."
+        },
+        "path.not_shown": {
+            "text": "The name of the file or directory has control characters, so `<path>` stands for it here. Type the command yourself and let the shell complete the name with Tab."
         },
         "ssh_audit.low": {
             "text": "Confidence: low. sshd -T could not be run, and the files do not set this: it is the default documented in sshd_config(5), which this sshd may not share."

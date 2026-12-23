@@ -22,8 +22,8 @@ import (
 )
 
 // Operations of the kinds that have their items in host_audit_items:
-// credential files (#478), network security (#477), the package audit (#451)
-// and hardware (#449). inventory:read shows all of an item but its
+// credential files, network security, the package audit
+// and hardware. inventory:read shows all of an item but its
 // hostaudit.Private values, which are masked as environment variables are.
 
 // MaxAuditRows cuts each list of a head for bounded origins (MCP).

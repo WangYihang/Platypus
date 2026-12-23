@@ -177,7 +177,6 @@ the English for what it means and write that; do not follow its sentences.
 | settings, preferences | 设置, 偏好设置 | |
 | marketplace, publisher | 插件市场, 发布者 | |
 | expires | 过期时间 | |
-| mesh | mesh 网络 | |
 | report | 报告 | |
 | enable, disable | 启用, 停用 | |
 | retry, refresh, cancel, close | 重试, 刷新, 取消, 关闭 | |

@@ -18,19 +18,12 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// EnrollOptions carries the inputs needed for a single POST to
-// /api/v1/agents/enroll.
+// EnrollOptions is the input of Enroll. The request is a Noise NK message
+// sealed to ServerKey, and the answer must come from that key. TLSConfig is
+// only for the HTTPS around it, which may end at a proxy: that reads neither
+// the PAT nor the certificate and cannot answer itself.
 //
-// The request travels as a Noise NK message sealed to ServerKey (the
-// server static key pinned by the install command), and the response
-// must authenticate under the same key. TLSConfig only governs the
-// outer HTTPS hop, which may end at a TLS-terminating proxy: neither
-// the PAT nor the issued certificate is readable there, and a proxy
-// cannot substitute its own response.
-//
-// HTTPClient is an optional override so tests can inject a stub
-// server's client — production callers leave it nil and get a
-// freshly-built client with a 30s timeout.
+// HTTPClient is for tests; nil is a client with a timeout of 30 s.
 type EnrollOptions struct {
 	ServerURL  string
 	PAT        string
@@ -64,10 +57,8 @@ type EnrollOptions struct {
 	SysInfo *v2pb.SysInfoResponse
 }
 
-// EnrollResult is what Enroll returns on success: the freshly-
-// minted identity material ready to hand to SaveIdentity, plus the
-// server-reported agent/project identifiers and cert expiry.
-// Distinct from the v1 in-band EnrollmentResult in enrollment.go.
+// EnrollResult is what Enroll returns: the identity for SaveIdentity, the ids
+// that the server assigned, and when the certificate expires.
 type EnrollResult struct {
 	Identity  Identity
 	AgentID   string
@@ -85,14 +76,9 @@ type EnrollResult struct {
 // problem" from "PAT is invalid".
 var ErrEnrollBadResponse = errors.New("agent: enroll: unexpected server response")
 
-// Enroll performs one PAT-authenticated enrollment. It builds a
-// fresh Ed25519 keypair + CSR, sends the protobuf request, parses
-// the response, and returns everything SaveIdentity needs.
-//
-// On any non-2xx HTTP status we surface the status code and body so
-// operators can see exactly what the server said (PAT rejected,
-// PKI misconfigured, etc.) without having to turn on server-side
-// trace logging.
+// Enroll enrolls once with a PAT, for a new key, and returns what SaveIdentity
+// needs. The error for another status than 2xx has the status and the body, so
+// that an operator sees what the server said.
 func Enroll(ctx context.Context, opts EnrollOptions) (*EnrollResult, error) {
 	if opts.ServerURL == "" {
 		return nil, errors.New("agent: Enroll: ServerURL required")

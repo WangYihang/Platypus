@@ -12,7 +12,7 @@ import (
 )
 
 // ClusterRelay names the in-process state that has to follow events
-// taken on other replicas (#425). Verifier and Notify are required;
+// taken on other replicas. Verifier and Notify are required;
 // the rest is optional.
 type ClusterRelay struct {
 	Verifier  *TokenVerifier
@@ -80,7 +80,7 @@ func ResumableRelay(b cluster.Bus) resumable.Option {
 }
 
 // wireAuthRelay: a revoked token, user or role is dropped from every
-// replica's cache and its /notify sockets closed at once (#439).
+// replica's cache and its /notify sockets closed at once.
 func wireAuthRelay(b cluster.Bus, v *TokenVerifier, n *NotifyHub) {
 	v.OnInvalidate(func(id string) { b.Publish(cluster.TopicTokenInvalidate, id) })
 	v.OnInvalidateUser(func(id string) { b.Publish(cluster.TopicUserInvalidate, id) })

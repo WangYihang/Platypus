@@ -21,13 +21,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// chooseCaps prefers the operator-authored grant set on a PluginSpec
-// over the manifest's full declared set, then projects to the
-// `[]string` shape protobuf's PluginInstallRequest expects. Sharing
-// one helper keeps the "operator authority wins" rule in one place
-// — and easy to audit if it ever needs to flip. The proto wire is
-// the only `[]string` consumer of capability lists; everywhere
-// else uses the typed CapabilityID.
+// chooseCaps returns the operator's grants if there are any, else all that the
+// manifest declares.
 func chooseCaps(specGrants []pluginbundle.CapabilityID, manifestDeclared []pluginbundle.CapabilityID) []string {
 	chosen := specGrants
 	if len(chosen) == 0 {
@@ -36,20 +31,10 @@ func chooseCaps(specGrants []pluginbundle.CapabilityID, manifestDeclared []plugi
 	return pluginbundle.CapabilityIDsToStrings(chosen)
 }
 
-// mandatorySystemPlugins is the set every host gets regardless of the
-// operator's baseline pick. It covers the bundled system plugins that
-// power the host UI out of the box: file browsing/management, shell
-// and process list, host inspection tabs, inventory collectors, and
-// security/config audit. OS-specific entries are filtered by the
-// reconciler using each manifest's os_targets, so Linux, macOS and
-// Windows agents only receive the matching variants (and their shared
-// universal plugins).
-//
-// An entry missing from the bundle is skipped: the hosts get the rest,
-// and the collection status says the collector is not installed.
-//
-// Mutable from tests via TestMain only — production callers should
-// treat this as a const.
+// mandatorySystemPlugins is what every host gets, whatever was chosen for it:
+// the plugins behind the pages of a host. The manifest's os_targets decide
+// which of them fit a system. One that is missing from the bundle is skipped,
+// and the collection status says so. Only tests change it.
 var mandatorySystemPlugins = []string{
 	// Core host info, inventory and bootstrap persistence.
 	"com.platypus.sys-info",
@@ -118,12 +103,9 @@ var mandatorySystemPlugins = []string{
 // that all is well without having looked at anything.
 var notOnWindows = []string{"com.platypus.sys-security", "com.platypus.sys-config-audit"}
 
-// systemPluginCatalog is the enumerate-once snapshot of a system
-// bundle: the latest staged version of each plugin, and the publisher
-// public key. It depends only on the bundle, which is fixed at boot,
-// so the agent link enumerates it once (via the gate) and reuses it on
-// every connect instead of walking + parsing every manifest per
-// connect (#436).
+// systemPluginCatalog has the latest version of each system plugin and the
+// publisher's key. The bundle is fixed at the start, so it is read once and
+// not at every connect.
 type systemPluginCatalog struct {
 	latestByID map[string]systemPluginInfo
 	pubkey     []byte
@@ -188,43 +170,20 @@ func warnNotBundled(id string) {
 	}
 }
 
-// reconcileSystemPlugins brings the agent's installed plugin catalog
-// in line with hostBaseline ∪ mandatorySystemPlugins. Idempotent: a
-// re-run when every plugin is already installed is a single
-// PluginMgmt:list and zero installs.
+// reconcileSystemPlugins installs what the agent lacks of
+// mandatorySystemPlugins and hostSpecs, with the configuration and
+// capabilities of the spec. It asks for the list first, so it may run again at
+// any time.
 //
-// systemBundle is rooted such that "publisher.pub" + each
-// "<plugin_id>/<version>/{plugin.yaml,*.wasm,*.minisig}" path
-// resolves with fs.ReadFile. The internal/server/sysplugins
-// resolver picks between an operator's <data-dir>/system-plugins/
-// override and the server binary's prebuilt embed.FS; this function
-// can't tell which.
+// systemBundle is the tree of internal/server/sysplugins; nil turns this off,
+// and a plugin missing from it is logged and skipped. A plugin whose
+// os_targets or arch_targets exclude the agent's is skipped too; an empty
+// agentOS or agentArch excludes nothing.
 //
-// agentOS / agentArch are the agent's reported runtime.GOOS /
-// runtime.GOARCH (e.g. "linux"/"amd64"). The reconciler skips any
-// plugin whose manifest declares non-empty os_targets/arch_targets
-// that don't include the agent's pair. Empty / "" input is treated
-// as "no filter" — preserves backward compat for fixtures that
-// don't populate the host record yet.
-//
-// nil bundle → returns nil (reconciliation disabled). Missing
-// entries in the bundle are logged and skipped; the agent surfaces
-// plugin_not_installed when an RPC actually tries to use them.
-// reconcileSystemPlugins is the agent-link reconciler. Takes the
-// host's PluginSpec rows and pushes whatever's missing relative to
-// the agent's reported catalog, threading per-spec
-// config_overrides + granted_capabilities + schema_version onto
-// each wire request so the agent's plugin runtime can hand them to
-// OnInstall hooks. Empty / nil specs → only the mandatory core
-// plugins get installed.
-//
-// gate (#406) holds what the agent advertised it can run. A staged
-// version whose wasm imports something the agent lacks is not pushed:
-// the agent keeps the version it has, and the refusal is recorded on
-// the gate (shown in the plugin UI, logged once per agent / plugin /
-// version). Once the agent re-advertises with the missing pieces, the
-// next reconcile installs the version and clears the record. nil gate
-// = legacy agent, refusals logged only.
+// gate has what the agent can run. A version that needs more is not
+// sent: the agent keeps the one it has, and the refusal is recorded for the
+// web UI until a later agent can take it. A nil gate is an agent that does not
+// say; refusals are only logged.
 func reconcileSystemPlugins(
 	ctx context.Context,
 	sess pluginSyncSession,
@@ -240,7 +199,7 @@ func reconcileSystemPlugins(
 	if gate == nil {
 		gate = &pluginGate{support: plugincompat.Resolve(nil), now: time.Now, warnf: log.Warn, reqs: pluginRequirements}
 	}
-	// Batched block deletions (#436): clear() queues, flush() issues
+	// Batched block deletions: clear() queues, flush() issues
 	// one DELETE at the end.
 	defer gate.flush(ctx, agentID)
 
@@ -266,11 +225,8 @@ func reconcileSystemPlugins(
 	if err != nil {
 		return fmt.Errorf("list installed: %w", err)
 	}
-	// Track installed version per id so the reconciler upgrades in
-	// place when the staged version is newer than what the agent
-	// has. Same id, different version → re-run install: the agent's
-	// catalog hot-swap handles the in-place replace (see
-	// edge_cases_test.go: UpgradePathReplacesEarlierVersion).
+	// What is installed, by plugin id, to see what is missing or in another
+	// version.
 	haveInfo := make(map[string]*v2pb.PluginInfo, len(installed))
 	keyIDs := make([]string, 0, len(installed))
 	for _, p := range installed {
@@ -278,13 +234,13 @@ func reconcileSystemPlugins(
 		keyIDs = append(keyIDs, p.GetPublisherKeyId())
 	}
 	// Keys of plugins installed before the server kept a trust list
-	// (#475) show up there, untrusted, for an admin to decide on.
+	// show up there, untrusted, for an admin to decide on.
 	gate.blocks.RecordSeenPublishers(ctx, agentID, keyIDs)
-	// The installed-plugin snapshot (#475), refreshed again below
+	// The installed-plugin snapshot, refreshed again below
 	// when the reconcile changed anything.
 	gate.blocks.SnapshotInstalled(ctx, agentID, installed)
 
-	// Enumerate-once (#436): the agent link primes gate.catalog with
+	// Enumerate-once: the agent link primes gate.catalog with
 	// the boot-time snapshot; a nil catalog (tests / legacy) enumerates
 	// the bundle lazily here.
 	cat := gate.catalog
@@ -385,7 +341,7 @@ func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginI
 		return false
 	}
 	if widened != nil {
-		// System plugins need no approval (#475); the widening
+		// System plugins need no approval; the widening
 		// is logged and recorded for operators to see.
 		gate.blocks.RecordSystemScopeWidened(ctx, agentID, widened)
 	}
@@ -495,12 +451,9 @@ func installOneViaMgmt(
 			Source: &v2pb.PluginInstallRequest_Inline{Inline: &v2pb.PluginInlineSource{
 				WasmSizeBytes: uint64(len(wasmBytes)),
 			}},
-			// Capability source-of-truth: when the host's PluginSpec
-			// carries an explicit grant set (the operator authored it
-			// via the wizard / preset), trust that. Falls back to the
-			// manifest's declared full set when the spec is empty —
-			// the legacy "system-plugin trust boundary is publisher
-			// signing key" posture, preserved for un-migrated specs.
+			// The operator's grants if there are any, else all that the
+			// manifest declares: the signature of the system publisher vouches
+			// for those.
 			GrantedCapabilities: chooseCaps(spec.GrantedCapabilities, info.Capabilities),
 			Actor:               "system:reconcile",
 			ConfigJson:          spec.ConfigOverrides,

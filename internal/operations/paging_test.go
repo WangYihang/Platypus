@@ -7,11 +7,11 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Topology history is thinned to 500 points by default and at most
-// 2000, whoever asks (#518).
-func TestBoundedHistory(t *testing.T) {
+// The points of the host metrics are 500 by default and at most 2000,
+// whoever asks.
+func TestMetricsPoints(t *testing.T) {
 	for asked, want := range map[int]int{0: 500, -3: 500, 120: 120, 2000: 2000, 1_000_000: 2000} {
-		if got := boundedHistory(storage.LinkHistoryOpts{MaxPoints: asked}).MaxPoints; got != want {
+		if got := boundedLimit(asked, metricsPoints); got != want {
 			t.Errorf("MaxPoints %d -> %d; want %d", asked, got, want)
 		}
 	}

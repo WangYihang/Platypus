@@ -10,14 +10,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// agentRouteFixture bundles everything an agent-route test needs to
-// drive the new project-scoped endpoints under
-// /api/v1/projects/:pid/agents/:agent_id/...
-//
-// It seeds an admin user, a project, and a host row stamped with the
-// supplied agent_id so RequireAgentInProject finds the host and matches
-// it to the project. Tests build URLs as
-// fixture.URL("/fs/list?path=/tmp") to keep the prefix in one place.
+// agentRouteFixture has an admin, a project and a host with the given agent
+// id, as RequireAgentInProject needs. fixture.URL("/fs/list?path=/tmp")
+// returns the URL of a route of that agent.
 type agentRouteFixture struct {
 	DB        *storage.DB
 	RBAC      *RBAC

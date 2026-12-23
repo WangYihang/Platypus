@@ -12,18 +12,10 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// The operation-layer guard (#441). A handler in internal/api is a
-// thin adapter: it authenticates the caller, parses the request, calls
-// an operation (internal/operations) and maps its error. It does not
-// reach storage or the agent link itself, nor write the activity log:
-// the operation does, behind its authorization and audit.
-//
-// TestHandlersGoThroughOperations fails when a non-test file of this
-// package calls a method of storage.DB or of a storage repository, a
-// method of core.AgentLinkService or link.Session, or a function that
-// takes one of them (core.CallAgentRPC), or writes the activity log
-// itself (activity.Record and friends, an activity.Recorder). There is
-// no allowlist: every handler goes through an operation.
+// Handlers go through operations: a handler authenticates, parses,
+// calls an operation and maps its error. TestHandlersGoThroughOperations fails
+// when a file of this package calls the storage or an agent's link itself, or
+// writes the activity log. There is no list of exceptions.
 
 const modulePath = "github.com/WangYihang/Platypus/internal/"
 

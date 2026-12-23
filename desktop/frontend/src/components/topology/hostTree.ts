@@ -28,7 +28,7 @@ export interface HostTree {
 
 type Between = HostTree["others"][number];
 
-/** The links with the hosts at their ends in place of the nodes of the mesh,
+/** The links with the hosts at their ends in place of the nodes,
  *  without those of a host that is not known. */
 function linksBetween(nodes: TopologySnapshot["mesh_nodes"], links: TopologyLink[], known: Map<string, unknown>): Between[] {
     const ends = new Map<string, string>();

@@ -11,31 +11,11 @@ interface Props {
     mime?: string;
 }
 
-// Not react-query: this caches object URLs, which have an explicit
-// lifetime (createObjectURL / revokeObjectURL) and are shared by
-// several mounted tiles at once. Caching the bytes in the query layer
-// instead would mint a fresh URL per consumer and leak every one of
-// them, so the refcount and the eviction below are doing something the
-// query cache does not do. The bytes are read through the same helper
-// the other viewers use; only the pooling is local.
+// A cache of object URLs, not react-query: they must be revoked, and several tiles share
+// one. Without it, scrolling through a folder of images would read them again and again.
 //
-// Shared in-memory LRU keyed by `(sessionHash, path)`. Without this,
-// scrolling a large image-heavy directory back-and-forth re-issues
-// ReadFile RPCs each time tiles cycle through the IntersectionObserver
-// — that's wasteful (the agent re-streams the same bytes) and
-// noticeably stutters on slower connections. We hold up to N
-// outstanding object URLs; once the cap is hit we evict the
-// least-recently-used and revoke its URL so the browser frees the
-// blob.
-//
-// Eviction is FIFO-with-promotion (Map insertion order + delete +
-// re-set on hit) — the same pattern shadcn / TanStack codebases use
-// for similar caches. 64 entries is enough for one screenful at the
-// current grid density (~12 cols × ~5 rows on a 1440 viewport)
-// without bloating renderer memory if the user navigates around a
-// lot. Each entry is at most MAX_THUMB_BYTES (2 MiB) so the worst
-// case is ~128 MiB of resident blobs — fine for a desktop / browser
-// session.
+// The least recently used goes first. 64 entries are a screen of tiles; at MAX_THUMB_BYTES
+// each that is 128 MiB at most.
 
 const LRU_LIMIT = 64;
 
@@ -46,14 +26,8 @@ interface CacheEntry {
 
 const lru = new Map<string, CacheEntry>();
 
-// NUL as the separator: it cannot occur in a session hash or a
-// POSIX path, so the two fields cannot be confused for one
-// another however they are spelled.
-//
-// Written as the escape \0 rather than a literal NUL byte. The
-// literal made git classify this source file as binary, so
-// `git diff` reported "Binary files differ" and every change to
-// it was invisible to review, blame and grep.
+// NUL cannot occur in a session hash or a path. Keep the escape \0: with a literal NUL git
+// treats this file as binary.
 function cacheKey(sessionHash: string, path: string): string {
     return `${sessionHash}\0${path}`;
 }

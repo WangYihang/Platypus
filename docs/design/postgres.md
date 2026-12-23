@@ -31,7 +31,7 @@ The survey of SQLite-specific SQL found a small, bounded set:
 | Construct | Where | Resolution |
 |---|---|---|
 | `?` placeholders | every repository | rebound to `$n` by the driver wrapper (§2) |
-| `INSERT OR IGNORE` | `enrollment_presets.go`, `mesh_stats.go` | `INSERT … ON CONFLICT DO NOTHING` (valid on both) |
+| `INSERT OR IGNORE` | `enrollment_presets.go` | `INSERT … ON CONFLICT DO NOTHING` (valid on both) |
 | `ON CONFLICT(cols) DO UPDATE … excluded.x` | several | already portable |
 | `res.LastInsertId()` | `activities.go` | `INSERT … RETURNING id` (SQLite ≥ 3.35 and PG) |
 | reserved words as columns | `sessions.user`, `hosts.current_user` | quoted (`"user"`, `"current_user"`) on both |

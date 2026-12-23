@@ -6,8 +6,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// inventoryChangesTools are the tools for what changed between collections
-// (#453).
+// inventoryChangesTools are the tools for what changed between collections.
 func inventoryChangesTools(ops *operations.Service) []Tool {
 	const about = "what appeared, went or changed in what is collected of hosts (programs, variables, ports, autostart, containers, SSH, hardware, tools, package sources and more) between two collections, the last seen first, optionally by kind, change, severity, user, time or substring of the title or path. " +
 		"It happened between after_at_unix and seen_at_unix; who did it is not known. Commands are masked. Paginated: pass next_cursor back as cursor."

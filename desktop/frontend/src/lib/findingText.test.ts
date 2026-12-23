@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { allFindingTexts, loadTexts, setLanguage } from "@/i18n";
@@ -59,7 +60,11 @@ describe("the texts of a finding", () => {
     it("name the file in what to do about a leak", async () => {
         await setLanguage("zh-CN");
         const remediation = (id: string, location: string) => findingText(id, { ...sent, location }).remediation;
-        expect(remediation("cloud.aws.world_readable", "/home/a/$&.txt")).toContain("`chmod 600 /home/a/$&.txt`");
+        expect(remediation("cloud.aws.world_readable", "/home/a/$&{{path}}.txt")).toContain("`chmod 600 '/home/a/$&{{path}}.txt'`");
+        expect(remediation("webapp.config.world_readable", "/srv/it's;id:1")).toContain("`chmod 640 '/srv/it'\\''s;id:1'`");
+        const unshown = remediation("ssh.private_keys.unencrypted_private", "/home/a/.ssh/k\u0015id");
+        expect(unshown).toContain("`ssh-keygen -p -f <path>`");
+        expect(unshown).toMatch(/这里用 `<path>` 代替。.*Tab/);
         expect(remediation("shell.history.gitleaks.jwt", "/root/.bash_history:12")).toContain("从 /root/.bash_history 中");
     });
 

@@ -1,15 +1,9 @@
-// Package logingest is the server side of agent log forwarding
-// (#418). Agents open a STREAM_TYPE_LOG_FORWARD stream on their link
-// and ship batches of their own and their plugins' log lines; the
-// Hub enforces per-agent ingest limits and size caps, writes every
-// accepted line to the server's own log stream with bounded labels
-// (stdout JSON, the optional log file and the optional OTLP export),
-// keeps a bounded recent window per host for the Web UI, and pushes
-// each project's forwarding level to its agents.
+// Package logingest takes the log lines that agents forward. The Hub
+// limits each agent, writes the lines to the server's own log with bounded
+// labels, keeps the last ones of each host for the web UI and tells agents the
+// level of their project.
 //
-// Nothing is persisted: long-term storage and search belong to the
-// collector that reads the server's output (Promtail, Alloy, Fluent
-// Bit, Vector, or an OTLP backend).
+// Nothing is stored: that is for whoever collects the server's output.
 package logingest
 
 import (

@@ -8,16 +8,11 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// Anti-rollback for self-upgrade. A signed manifest stays valid
-// forever, so without this check anyone able to answer the agent's
-// manifest request (a compromised or malicious server, or whatever
-// sits in front of it) could replay an older signed release and walk
-// the agent back to a version with known bugs. The agent therefore
-// only installs a manifest whose version is strictly newer than the
-// build it is running.
+// Anti-rollback for self-upgrade. A signed manifest stays valid for ever, so
+// whoever answers the agent's request could send an older release with known
+// bugs. The agent therefore installs only a version newer than its own.
 //
-// The server has no downgrade operation, so there is no override.
-// Downgrading an agent means reinstalling it from an install command.
+// There is no override: to downgrade, install the agent again.
 
 // isDevBuild reports whether v is an unreleased build (pre-release
 // identifiers containing "dev", e.g. v0.0.0-dev+abc123). Dev builds

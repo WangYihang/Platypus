@@ -18,35 +18,11 @@ interface Props {
     aspect?: number;
 }
 
-// RecordingThumbnail mounts a chrome-less asciinema-player inside a
-// recording card so the operator can recognise the session at a
-// glance instead of staring at six lines of metadata. Implementation
-// details:
+// A still of a recording for its card, from the first 1.5 s.
 //
-//   · Lazy-mount via IntersectionObserver. Listing pages can carry
-//     20+ cards and we don't want to fetch + parse + render N cast
-//     files for cards the operator never scrolls to. The placeholder
-//     stays in the layout so the card height doesn't jump when the
-//     player attaches.
-//
-//   · `poster: "npt:0:1.5"` replays the first 1.5 s of the cast
-//     and renders the resulting terminal as a static frame. That's
-//     usually the prompt + first command, which is the most
-//     recognisable thumbnail content for a shell session. Without
-//     `poster` the player paints a black grid until the first play
-//     click — useless as a preview.
-//
-//   · v3 doesn't expose a `controls: false` option, so the bottom
-//     control bar AND the `.ap-overlay-start` big-play SVG are
-//     suppressed via the scoped CSS at the bottom of this file. We
-//     also clamp `pointer-events: none` on the player so its own
-//     click-to-play handler can't fire — the card-level button owns
-//     the gesture.
-//
-//   · We do NOT pass `fit: "width"`. The player's auto-fit pass
-//     interferes with the wrapper's overflow-clip, leaving a
-//     letterbox; sizing the wrapper and letting the player render at
-//     its natural cols/rows is more predictable across cast widths.
+// It is loaded when the card comes into view, and the placeholder keeps the height. The
+// player has no option without controls, so the CSS below hides them, and pointer-events:
+// none leaves the click to the card. No fit: "width", which leaves a letterbox.
 export default function RecordingThumbnail({
     projectId,
     recordingId,

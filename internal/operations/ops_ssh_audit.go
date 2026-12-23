@@ -15,14 +15,13 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// SSH audit operations (#444): what the SSH collector stored for a host,
-// its public keys, a project-wide key search and collecting now.
+// SSH audit: what the collector stored for a host, its public keys, and
+// a search for a key in a project.
 //
-// inventory:read shows all of it but the values that may be secrets:
-// commands in the sshd configuration (ForceCommand and the like) and
-// the values of options before an authorized key. Those need
-// inventory:secrets, like environment values, and a "masked" policy
-// masks secrets in them for everyone.
+// inventory:read shows all but what may be a secret: commands in the
+// configuration of sshd and the values of options of an authorized key. Those
+// need inventory:secrets, and the policy "masked" masks secrets in them for
+// everyone.
 
 // Bounds for bounded origins (MCP).
 const (

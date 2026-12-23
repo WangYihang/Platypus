@@ -120,14 +120,15 @@ To change
 
 - **what the server does**: the three files of one area, for hosts
   `internal/operations/ops_hosts.go` (the rule), `internal/storage/hosts.go`
-  (the data) and `internal/api/handler_hosts_v1.go` (the route). See
+  (the data) and `internal/api/handler_hosts_v1.go` (the route);
+  `internal/server/engine.go` mounts the routes. See
   [Adding an operation](docs/contributing/operations.md).
 - **a page**: `desktop/frontend/src/pages`, the web UI of the server as well
   as of the desktop app.
 - **what happens on a host**: `internal/agent`, or a plugin in
   `examples/plugins/system`. The product ships those plugins, they are not
   examples; they move to `plugins/` later.
-- **what both ends share**: `internal/link`, `internal/mesh`, `proto`.
+- **what both ends share**: `internal/link`, `proto`.
 
 At the top:
 
@@ -145,10 +146,12 @@ At the top:
 
 In `internal`, besides `agent`:
 
+- the whole server: `server` puts it together, `server/access` tests who may
+  do what on it; `cmd/platypus-server` has the flags and subcommands
 - a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
 - who may do what: `authn`, `authz`, `user`, `optoken`, `enrollment`
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
-- connections: `link`, `mesh`, `core`, `cluster`, `drain`,
+- connections: `link`, `core`, `cluster`, `drain`,
   `forward` (port forwarding), `ipranges` (address lists for checks)
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
@@ -157,10 +160,10 @@ In `internal`, besides `agent`:
 - watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
 - plugins and shipped files: `pluginbundle` (manifest, signature and
-  permissions, for both sides; `internal/agent/plugin` runs it), `server`,
-  `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
+  permissions, for both sides; `internal/agent/plugin` runs it),
+  `server/sysplugins`, `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
-- the rest: `settings`, `utils`, `apierror`, `httpgzip`, `llm`,
+- the rest: `settings`, `utils`, `apierror`, `httpgzip`, `llm`, `shellquote`,
   `ipinfo`, `geoplace`, `recording`, `zmodem`, `website` (its address)
 
 `.golangci.yml` says which of these may not import each other. Only the agent
@@ -181,6 +184,14 @@ you're in there, that's a second PR — it makes both easier to review and
 to revert.
 
 ## Tests
+
+While you work, `task test:quick` runs the tests for what changed since
+`main`, committed or not; `-- <commit>` compares with another commit. Go
+keeps the results of packages the change does not reach, so do not add
+`-count=1`. It takes one to two minutes for most changes, longer for the
+storage, the agent and the plugins. At the end it says what it did not run,
+such as the race detector, PostgreSQL and the browser: `task check` and
+`task e2e:run` do that before you push.
 
 New behaviour needs a test. Bug fixes need one that fails without the
 fix; if you can't write one, say so in the PR and explain why.

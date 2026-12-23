@@ -167,7 +167,7 @@ func TestBulkExec_OfflineAgent(t *testing.T) {
 	}
 }
 
-// TestBulkExec_Bounds (#502): more than 500 agent_ids is a 400; the
+// TestBulkExec_Bounds: more than 500 agent_ids is a 400; the
 // timeout is clamped to 5 min; output is clipped to 16 KiB per stream
 // with *_truncated / *_bytes; an offline host gets its own row.
 func TestBulkExec_Bounds(t *testing.T) {

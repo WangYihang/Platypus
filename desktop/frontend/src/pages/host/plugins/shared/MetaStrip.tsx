@@ -1,14 +1,5 @@
-// <MetaStrip> — the "Updated 12s ago · 30s ▾" strip rendered
-// above any tabular / live data view.
-//
-// Two slots on the right, after the caller's own choices:
-//   - relative "Updated …" indicator, sourced from the caller's
-//     query.dataUpdatedAt and ticked every 5s so the string stays
-//     current between refetches.
-//   - auto-refresh interval picker (Off / 5s / 10s / 15s / 30s /
-//     1m / 5m). The choice is owned by the caller via the
-//     `useRefreshInterval` hook, which transparently persists per
-//     (pluginID, agentID) to localStorage so it survives reloads.
+// When the data was read, and how often it is read again. The caller keeps the interval
+// with useRefreshInterval.
 
 import { type ReactNode, useEffect, useState } from "react";
 
@@ -82,22 +73,8 @@ export function formatRelativeAge(ageMs: number): string {
     return ago("h", 3_600_000);
 }
 
-// useRefreshInterval — co-located so callers that need polling
-// behaviour (refetchInterval on a useQuery) get the same persisted
-// state as the MetaStrip selector without re-implementing it.
-//
-//   const { effectiveMs, chooseInterval } = useRefreshInterval(
-//       PLUGIN_ID, agentID, /* default */ 5000,
-//   );
-//   const query = useQuery({
-//       ...,
-//       refetchInterval: effectiveMs > 0 ? effectiveMs : false,
-//   });
-//   <MetaStrip
-//       dataUpdatedAt={query.dataUpdatedAt}
-//       intervalMs={effectiveMs}
-//       onIntervalChange={chooseInterval}
-//   />
+// The interval for a query's refetchInterval and <MetaStrip>, kept per plugin and agent in
+// localStorage. 0 is off.
 export function useRefreshInterval(
     pluginID: string,
     agentID: string,

@@ -30,12 +30,10 @@ func SysInfo(reg *plugin.Registry) func(ctx context.Context, req *v2pb.SysInfoRe
 		} else if err := protoUnmarshalLenient.Unmarshal(r.GetPayload(), out); err != nil {
 			out = &v2pb.SysInfoResponse{Error: fmt.Sprintf("bridge: unmarshal protojson: %v", err)}
 		}
-		// What the agent itself is, on every reply, failed ones
-		// included, and never taken from the plugin's payload. The
-		// server reads agent_support to decide which plugin versions it
-		// may push ("sys-info not installed yet" is one of the states
-		// that decision has to fix), and the build to know the agent's
-		// version after an upgrade.
+		// What the agent itself is, also in a failed answer and never from the
+		// plugin: the server decides by agent_support which plugins it may
+		// push, sys-info included, and sees by the build whether an upgrade
+		// worked.
 		out.AgentSupport = plugin.AdvertisementProto()
 		agent.StampBuild(out)
 		return out

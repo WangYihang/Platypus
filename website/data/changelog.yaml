@@ -31,7 +31,7 @@ versions:
         - "A second agent with the same data directory exits. To move a host to another server, stop its agent first."
         - "An agent that enrolls with the identifiers of another agent's host becomes a new host that waits for approval. This also happens when the agent of a machine is installed again."
         - "A new server refuses plugins from unknown publishers. An existing deployment keeps accepting them until you change the setting. A plugin upgrade that asks for more permissions needs your approval."
-        - "The mesh is off in new deployments and stays on in existing ones. No host needs it."
+        - "The mesh is gone, with its settings. No host used it."
         - "The server opens at most 30 connections to PostgreSQL. Change this with `--database-max-connections`."
     zh:
       new:
@@ -56,7 +56,7 @@ versions:
         - "同一个数据目录只能运行一个 agent，第二个会退出。要把主机换到另一个服务端，先停掉它的 agent。"
         - "如果 agent 注册时上报的标识属于另一个 agent 的主机，它会成为一台等待批准的新主机。在同一台机器上重装 agent 也是这样。"
         - "新部署的服务端会拒绝未知发布者的插件。已有的部署仍然接受，直到你修改这项设置。插件升级时如果要求更多权限，需要你批准。"
-        - "新部署默认关闭 mesh，已有的部署保持开启。没有主机必须依赖它。"
+        - "mesh 网络及其设置已移除。没有主机用过它。"
         - "服务端最多打开 30 个 PostgreSQL 连接，可以用 `--database-max-connections` 修改。"
   - heading: v2.0.0-rc.1
     slug: v2.0.0-rc.1

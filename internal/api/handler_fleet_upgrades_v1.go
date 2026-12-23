@@ -11,19 +11,13 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// FleetUpgradesHandler is the project-level view of "agents too old
-// for the current plugins" (#408) and the bulk agent upgrade that
-// fixes it, over the upgrade operations.
+// FleetUpgradesHandler shows the agents of a project that are too old for the
+// current plugins and upgrades them.
 //
-// The summary aggregates plugin_install_blocks (versions the reconcile
-// holds back, #406) with each host's build version against the
-// distributor's current agent build. The bulk upgrade runs the same
-// flow as the single-host endpoint on many agents, a bounded number at
-// a time, in the background; the operator polls the batch for per-host
-// progress. After an agent upgrades it reconnects, re-advertises on
-// its SysInfo hello, and the reconcile installs the held-back versions
-// and clears the blocks, so the summary empties without further
-// action.
+// The summary joins plugin_install_blocks, the versions the reconciler holds
+// back, with the build of each host. An upgraded agent reconnects and says
+// what it supports; the reconciler then installs those versions and clears the
+// blocks, so the summary empties by itself.
 type FleetUpgradesHandler struct {
 	db  *storage.DB
 	svc *core.AgentLinkService
@@ -142,12 +136,10 @@ func getBatch(ops *operations.Service) gin.HandlerFunc {
 	}
 }
 
-// RegisterV1FleetUpgradeRoutes mounts the project-level upgrade
-// endpoints. They carry authentication only: the operations authorize.
-// The summary needs hosts:read, like the host list it annotates;
-// starting and polling a bulk upgrade need hosts:upgrade, as the
-// single-host upgrade does, and starting one also spends the
-// principal's RPC rate-limit budget, after authorization.
+// RegisterV1FleetUpgradeRoutes mounts the upgrades of a project. The routes
+// only authenticate. The summary needs hosts:read; starting and polling an
+// upgrade need hosts:upgrade, and starting one costs the caller a token of the
+// RPC limit.
 func RegisterV1FleetUpgradeRoutes(engine *gin.Engine, h *FleetUpgradesHandler, rbac *RBAC) {
 	ops := operations.New(operations.Deps{
 		DB: rbac.storage, Links: h.svc, Limiter: rbac.RPCThrottle(), BulkTasks: h.tasks,

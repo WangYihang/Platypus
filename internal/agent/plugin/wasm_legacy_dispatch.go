@@ -13,31 +13,13 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// DispatchLegacyWasmStream is the dispatch path for typed stream
-// types (FILE_READ, FILE_WRITE, PROCESS_OPEN, …) — server opens the
-// stream with a typed metadata payload (FileReadRequest etc) and
-// expects to read length-prefixed typed-response frames back. The
-// "Legacy" in the name is historical: post-E6 the plugin reads &
-// writes via the unified host_stream_*, the same host fns the
-// PLUGIN_STREAM path uses; the dispatcher just runs in raw-wire
-// mode (streamCtx.wire != nil) so host_stream_* skips its envelope
-// wrapping and operates directly on the wire.
+// DispatchLegacyWasmStream serves a typed stream (FILE_READ, PROCESS_OPEN, …).
+// Unlike in DispatchPluginStream there is no PluginStreamFrame and no pump:
+// metadata, the typed request, is the input of the method, and host_stream_*
+// read and write frames with a length on the wire (streamCtx.wire), as the
+// server expects them.
 //
-// Differences from DispatchPluginStream (the PLUGIN_STREAM path):
-//   - No PluginStreamFrame wrapping. The wire IS a sequence of
-//     length-prefixed proto frames matching the existing wire
-//     contract — server-side readers don't change.
-//   - No inbound pump. The request is in `metadata` (the typed
-//     proto bytes the server put in the stream header) and is
-//     passed directly to the wasm method as input. host_stream_read
-//     in raw-wire mode reads any subsequent inbound frames the
-//     server emits (the FILE_WRITE chunks, in particular).
-//   - No outbound pump. Wasm calls host_stream_write which, in
-//     raw-wire mode, emits length-prefixed frames straight to the
-//     wire; the streamCtx's `wire` field is the destination.
-//
-// Holds one pooled instance for the wasm call's duration; other calls
-// and streams on the same plugin use the pool's other instances.
+// It holds one instance of the pool until the method returns.
 func (r *Registry) DispatchLegacyWasmStream(
 	ctx context.Context,
 	t v2pb.StreamType,

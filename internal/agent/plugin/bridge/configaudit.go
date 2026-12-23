@@ -15,13 +15,8 @@ import (
 // forwarding shape as sys-security.
 const configAuditPluginID = "com.platypus.sys-config-audit"
 
-// ConfigAudit is the plugin-backed replacement for
-// agent.HandleConfigAudit.
-//
-// Wall-clock metadata (started_at_unix, elapsed_ms) is filled in by
-// the bridge. Same rationale as bridge.SecurityScan: wasm has no
-// host_clock host fn, and forcing every auditor author to thread time
-// through the boundary is the wrong layer.
+// ConfigAudit runs the audit through the plugin. The times are added here, as
+// a plugin has no clock.
 func ConfigAudit(reg *plugin.Registry) func(ctx context.Context, req *v2pb.ConfigAuditRequest) *v2pb.ConfigAuditResponse {
 	return func(ctx context.Context, req *v2pb.ConfigAuditRequest) *v2pb.ConfigAuditResponse {
 		body, err := protojson.Marshal(req)

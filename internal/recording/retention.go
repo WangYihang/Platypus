@@ -31,12 +31,9 @@ func (e *Expired) add(rec *storage.TerminalRecording) {
 	e.Projects[rec.ProjectID]++
 }
 
-// DeleteFinishedBefore deletes the finished recordings that started
-// before cutoff: the cast from the store, then the row, so a failed
-// store delete leaves the row for the next sweep to retry. Recordings
-// still in progress are never deleted. It stops at the first error.
-// Both deletes are idempotent, so a concurrent sweep or a manual
-// delete of the same recording is harmless.
+// DeleteFinishedBefore deletes the finished recordings that started before
+// cutoff: first the cast, then the row, so that a failure leaves the row for
+// the next sweep. It stops at the first error. Two sweeps at once do no harm.
 func (m *Manager) DeleteFinishedBefore(ctx context.Context, cutoff time.Time) (Expired, error) {
 	var res Expired
 	if m.db == nil || m.objects == nil {
@@ -63,7 +60,7 @@ func (m *Manager) DeleteFinishedBefore(ctx context.Context, cutoff time.Time) (E
 	}
 }
 
-// Reaper deletes recordings older than the retention window (#519),
+// Reaper deletes recordings older than the retention window,
 // hourly. Run it on one replica only (the cluster leader); running it
 // on several at once is still safe, see DeleteFinishedBefore.
 type Reaper struct {

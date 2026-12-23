@@ -27,17 +27,8 @@ function renderInRouter(ui: React.ReactElement) {
     return render(<MemoryRouter>{ui}</MemoryRouter>);
 }
 
-// UserMenu is the avatar popover in TopBar's right cluster. Personal-
-// settings only — Account, Preferences, Logout. Admin destinations
-// (Users / Access Control / Settings) used to sit here for admins
-// but moved to a dedicated /admin top-tab in the 2026-04 IA pass, so
-// the menu is identical for every role.
-//
-// Contract pinned here:
-//   1. The popover surfaces an Account NavLink → /account
-//   2. The popover surfaces a Preferences NavLink → /preferences
-//   3. Admin-only links no longer appear (regardless of role) —
-//      they're a top-level nav-row tab now.
+// The menu has Account, Preferences and sign-out for every role, and nothing for admins,
+// who have a tab.
 
 describe("<UserMenu>", () => {
     it("opens the popover and surfaces Account + Preferences links", async () => {

@@ -50,7 +50,7 @@ describe("hostTree", () => {
         expect(parents(t)).toEqual({ a: SERVER, b: "a", c: "a" });
     });
 
-    it("connects hosts without a link to the server: offline, pending, or with the mesh off", () => {
+    it("connects hosts without a link to the server: offline or pending", () => {
         const machines = [machine("off", { online: false }), machine("wait", { online: false, approval_status: "pending" }), machine("on")];
         const t = hostTree({ machines, mesh_nodes: [{ node_id: "s", kind: "self" }], links: [link("s", "unknown")] });
         expect(t.hosts.map((h) => [h.id, h.parent, h.state, h.link])).toEqual([

@@ -9,7 +9,7 @@ import (
 )
 
 // logActivityMigration is the version of the migration that adds
-// hosts:logs and grants activity:export (#441).
+// hosts:logs and grants activity:export.
 const logActivityMigration = "000058"
 
 // TestMigrationLogActivity_KeepsRoleGates: hosts:logs goes to exactly

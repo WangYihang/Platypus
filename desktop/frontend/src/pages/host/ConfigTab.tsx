@@ -43,23 +43,9 @@ const CONFIG_REFRESH_KEY = "builtin-config";
 // the background panel: long audits are split into segments (#404).
 const CONFIG_AUDIT_PLUGIN_ID = "com.platypus.sys-config-audit";
 
-// ConfigTab is the host-level entrypoint for the sensitive-information
-// audit. It wires three data sources together:
-//
-//   1. listAvailableAuditors() — every registered auditor on the
-//      agent, used to render the coverage panel even when no audit
-//      has run. Returns null when the agent is offline; the UI then
-//      falls back to deriving the auditor list from the persisted
-//      audit's auditors[] array.
-//   2. getHostConfigAudit() — the latest persisted audit + leaks.
-//      Returns null when the host has never been audited; the UI
-//      shows the placeholder empty state with a single "Run audit"
-//      button in that case.
-//   3. reauditHost() mutation — POSTs the rescan; partial re-audits
-//      pass auditor_ids so a per-row "Run" click only re-evaluates
-//      that one auditor (the server merges with the prior audit).
-//
-// Both queries are gated on `active` so a hidden tab does no work.
+// The audit for secrets in configuration files. The list of auditors comes from the agent,
+// or from the last audit when it is offline. A run of one auditor is merged into that by
+// the server. Nothing is asked while the tab is hidden.
 export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
     const t = useT();
     const queryClient = useQueryClient();

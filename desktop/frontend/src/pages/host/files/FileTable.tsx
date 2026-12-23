@@ -69,16 +69,9 @@ interface Props {
     density?: Density;
 }
 
-// FileRow is one memoised table row (#414). Its props are the entry,
-// two booleans and callbacks of stable identity, so a selection
-// change re-renders only the rows whose selection changed, not the
-// whole page.
-//
-// The row is a drag source only. The context menu and the drop
-// target are handled once for the whole listing (FileBrowser's
-// container handler and useRowDropTarget), which find the row through
-// its data-entry-* attributes, instead of a Radix trigger and a
-// dnd-kit droppable registered per row.
+// A row, memoised: its props are the entry, booleans and stable callbacks, so that a
+// selection draws only the changed ones. It is only a drag source: the menu and the drop
+// target are one for the whole list and find it by data-entry-*.
 interface FileRowProps {
     entry: FileEntryDTO;
     currentPath: string;
@@ -206,17 +199,10 @@ export default function FileTable({
         [t, modes],
     );
 
-    // Sorting is applied by the agent (or, without browse snapshots,
-    // by FileBrowser) so the same key reorders both the list and the
-    // grid view. We still pass the
-    // sort state into the table so the column header renders the
-    // correct asc/desc indicator, but skip getSortedRowModel to avoid
-    // double-sorting (and to support sort ids — e.g. "type" — that
-    // don't have a corresponding column accessor).
-    // Column-sizing is fully managed by us so the user's choices
-    // survive cd / refetch / reload. We mirror tanstack's local
-    // state into the typed preference registry so the same widths
-    // apply across host pages and tabs.
+    // The agent sorts, or FileBrowser; the table only shows the order in its header.
+    //
+    // The column widths are a preference, so that they are the same in every folder and on
+    // every host.
     const [persistedSizes, setPersistedSizes] = usePreference("ui.files.columnWidths");
     const [columnSizing, setColumnSizing] = React.useState<ColumnSizingState>(
         () => persistedSizes,
@@ -256,14 +242,8 @@ export default function FileTable({
             data-density={density}
             className={cn(
                 density === "compact" &&
-                    // Override the shadcn defaults: TableHead is `h-10` (40px)
-                    // and TableCell is `p-2` (8px) — both designed for cards
-                    // with a few rows. The file browser routinely shows
-                    // hundreds of entries, so collapse the row height by
-                    // tightening padding and clamping <th> height. The
-                    // 2026-04 density pass tightens further: header h-6,
-                    // 11px caps; rows py-0.5 + leading-tight + 12px text
-                    // so a row is 24 px, the least for a finger.
+                    // Rows of 24 px, the least for a finger: the defaults of the table are
+                    // for a few rows, and folders have hundreds.
                     "[&_th]:h-6 [&_th]:py-0 [&_th]:text-xs [&_td]:h-6 [&_td]:py-0.5 [&_td]:text-xs [&_td]:leading-tight",
             )}
         >
@@ -305,14 +285,8 @@ export default function FileTable({
                                             ))}
                                     </div>
                                     {canResize && (
-                                        // The resize handle has to sit on top of
-                                        // the sort click target, so we use a
-                                        // small absolute strip on the right edge
-                                        // of the header. mousedown/touchstart go
-                                        // straight to tanstack's resize tracker;
-                                        // the click event is stopped so the
-                                        // sort handler upstream doesn't fire on
-                                        // the same gesture.
+                                        // The handle lies over the header, where a click
+                                        // sorts: it must not get that click.
                                         <div
                                             onMouseDown={header.getResizeHandler()}
                                             onTouchStart={header.getResizeHandler()}

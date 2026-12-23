@@ -32,15 +32,8 @@ interface Props {
     onDeleted: (presetID: string) => void;
 }
 
-// PickPresetStep is the new landing screen for the Enroll Agent
-// wizard. It shows the project's saved enrollment presets so repeat
-// operators can collapse the 11-step flow to one click; "Start blank"
-// keeps the legacy authoring path available unchanged.
-//
-// Edit-in-place isn't here — clicking Edit jumps the operator into the
-// existing 11-step wizard with the preset's values prefilled, then the
-// Review step's "Save as preset" updates the same row. That keeps the
-// pick screen lean: cards + actions, not a second mini-form.
+// The first step: the saved presets of the project, or a blank start. Editing one opens the
+// wizard with its values, and the review saves it again.
 export default function PickPresetStep({
     projectID,
     state,

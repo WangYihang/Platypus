@@ -1,16 +1,8 @@
 import { z } from "@/lib/zod";
 import { t } from "@/i18n";
 
-// Shared zod schemas for the two issue-flow forms on the Enrollment
-// management page (Audit → Enrollment). Lives here so the form
-// components and any future automation surface (CLI helper, scripted
-// issue flow) can validate against the same wire shape without
-// importing a panel.
-//
-// All optional fields stay optional; the backend fills in defaults.
-// Numeric fields coerce empty strings to undefined so RHF's
-// optional-number round-trip works without manual coercion at every
-// onChange.
+// The schemas of the two forms. What is optional may be missing, the server has the
+// defaults; an empty number field is undefined.
 
 export const installSchema = z.object({
     server_endpoint: z.string().min(1, { error: () => t("enrollment:form.required") }),

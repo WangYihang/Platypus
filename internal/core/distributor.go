@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -21,7 +22,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/core/artifact"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/httpgzip"
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/shellquote"
 	"github.com/WangYihang/Platypus/pkg/installbundle"
 )
 
@@ -91,12 +94,9 @@ func RegisterDistributorRoutes(engine *gin.Engine, cfg DistributorArgs) *Distrib
 	// agents up to v2.0.0-rc.1 ask by it.
 	engine.GET("/v1/artifacts/:os/:arch/*ref", d.handleArtifact)
 
-	// GET /api/v1/install/<dl-token> returns a runnable shell script
-	// with the minted PAT hard-coded into the agent command line.
-	// Single-use: the install token gets marked consumed atomically on
-	// first valid hit, and subsequent curls receive 404. Public (no
-	// JWT) — the bootstrap script must be reachable before the agent
-	// has any credential to authenticate with.
+	// GET /api/v1/install/<token> returns the install script with a new PAT in
+	// it and uses up the token; when it has no uses left, the answer is 404.
+	// It is public, as the host has no credential yet.
 	engine.GET("/api/v1/install/:token", d.serveInstallScript)
 
 	return d
@@ -381,14 +381,9 @@ type Platforms struct {
 // manifestTimeout is how long LivePlatforms waits for the store.
 const manifestTimeout = 5 * time.Second
 
-// LivePlatforms loads the active channel's manifest and returns the
-// (os, arch) pairs it pins, alongside the channel name and version.
-// A missing or unreadable manifest yields no Artifacts and
-// no error so the install dialog can render an explicit "publish first"
-// hint instead of failing the request — matches the rest of the
-// distributor's "best-effort, never block the UI" stance. The
-// underlying error is still logged for operator visibility. Without a
-// distributor or a store there are no platforms either.
+// LivePlatforms returns the systems in the manifest of the active channel.
+// Without a readable manifest there are none and the error is only logged, so
+// that the install dialog can say "publish first".
 func (d *Distributor) LivePlatforms(ctx context.Context) Platforms {
 	if d == nil || d.Store == nil {
 		return Platforms{}
@@ -439,21 +434,21 @@ func (m *Manifest) findArtifact(os, arch string) *ManifestArtifact {
 	return nil
 }
 
-// serveInstallScript handles GET /api/v1/install/<dl_id>.<secret>. It is the
-// public, auth-free counterpart to POST /api/v1/projects/:pid/install-
-// artifacts. The default response is a POSIX shell script the admin
-// pastes into `curl ... | sh`; with ?format=bundle the response is a
-// single-line `pinst_<base64>` token the user pastes straight into
-// `platypus-agent` for offline / scripted bootstrap.
-//
-// Either format consumes the install token exactly once. Choosing
-// the format at curl time means the admin doesn't have to mint two
-// separate install tokens for the two flows.
+// serveInstallScript handles GET /api/v1/install/<dl_id>.<secret>, without a
+// session. It answers with a shell script, or for ?format=bundle with a
+// `pinst_` token for platypus-agent. Either one uses up the install token.
 func (d *Distributor) serveInstallScript(c *gin.Context) {
 	token := c.Param("token")
 	if token == "" {
 		c.String(http.StatusBadRequest, "missing install token")
 		return
+	}
+	// The script downloads from the address it was asked for at.
+	if _, port, err := net.SplitHostPort(c.Request.Host); err == nil {
+		if err := link.CheckPort(port); err != nil {
+			c.String(http.StatusBadRequest, "Host header: %s", err)
+			return
+		}
 	}
 	// Resolve the server key before consuming the token: a script
 	// without it could not enroll, and the token would be burnt.
@@ -519,6 +514,11 @@ func consumeOutcomeStatus(outcome string) (int, string) {
 
 // writeInstallResponse renders the bundle, PowerShell or POSIX form.
 func writeInstallResponse(c *gin.Context, res *enrollment.ConsumeResult, pins installPins, platforms []ManifestArtifact) {
+	// Links made by earlier versions may hold any port.
+	if err := link.CheckEndpoint(res.ServerEndpoint); err != nil {
+		c.String(http.StatusBadRequest, "this install link has a bad server address (%s); make a new one", err)
+		return
+	}
 	if c.Query("format") == "bundle" {
 		bundle, err := installbundle.Encode(installbundle.Bundle{
 			Server:    res.ServerEndpoint,
@@ -553,36 +553,20 @@ func writeInstallResponse(c *gin.Context, res *enrollment.ConsumeResult, pins in
 	c.String(http.StatusOK, script)
 }
 
-// renderInstallScriptForPlatforms builds the POSIX shell script that
-// downloads the agent binary from the current channel's manifest and
-// runs it with the freshly-minted PAT and the pinned server key.
+// renderInstallScriptForPlatforms builds the POSIX script that downloads the
+// agent for the host's system and runs it with the new token and the pinned
+// server key. It only offers what platforms lists, or the release matrix when
+// that is empty.
 //
-// The script detects GOOS/GOARCH via `uname` at run time and pulls from
-// /v1/artifacts/{os}/{arch}/latest — the distributor resolves "latest"
-// against the current signed manifest and 302-redirects to a short-
-// lived presigned URL from the object store. When platforms is
-// non-empty (the live manifest was available at render time), the
-// script's allowlist is intersected with it so it never tries a
-// combination the channel does not publish. An empty/nil platforms
-// falls back to the canonical release matrix.
-//
-// The detection case statements are generated from the canonical Go
-// tables in install_platforms.go so the shell and Go stay in sync.
-//
-// The script checks the downloaded binary against the sha256 the live
-// manifest lists for the platform, embedded in the script itself (so
-// it reaches the host over the same channel as the script), and
-// refuses to run it on a mismatch or when the server listed none.
-//
-// Kept deliberately tiny — admins and security reviewers should be able
-// to read the whole thing in one screen and verify it doesn't do
-// anything surprising.
+// It refuses a binary without the sha256 that the live manifest lists, which
+// is embedded in the script. Keep it short enough to be read by whoever has to
+// trust it.
 func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPins, distributorHost string, forceInsecureDownload bool, platforms []ManifestArtifact) string {
 	host, port := splitHostPort(r.ServerEndpoint)
 	// The distributor base URL (scheme://host[:port]) the agent
 	// binary is fetched from. Always HTTPS: either the server's own
 	// listener or the TLS-terminating proxy in front of it.
-	base := "https://" + shellQuoteHostInline(distributorHost)
+	base := shellquote.Sh("https://" + distributorHost)
 	lines := []string{
 		"#!/bin/sh",
 		"# Platypus agent bootstrap — generated by the server.",
@@ -590,18 +574,18 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		"# burnt on first successful hit.",
 		"set -eu",
 		"umask 077",
-		"AGENT_HOST=" + shellQuote(host),
-		"AGENT_PORT=" + shellQuote(port),
-		"AGENT_TOKEN=" + shellQuote(r.PATPlaintext),
+		"AGENT_HOST=" + shellquote.Sh(host),
+		"AGENT_PORT=" + shellquote.Sh(port),
+		"AGENT_TOKEN=" + shellquote.Sh(r.PATPlaintext),
 		// The server's link key: the agent authenticates the server
 		// by it end to end, whatever terminates TLS in between.
-		"AGENT_SERVER_KEY=" + shellQuote(pins.ServerKey),
+		"AGENT_SERVER_KEY=" + shellquote.Sh(pins.ServerKey),
 		// Marks a bootstrap start: the agent keeps a copy of this
 		// (verified) binary and persists an @reboot command for the
 		// cron-reboot plugin that runs that local copy. Nothing is
 		// downloaded at boot, and no install token is needed: after
 		// enrollment the persisted identity authenticates.
-		"PLATYPUS_ARTIFACT_BASE=" + shellQuote("https://"+distributorHost),
+		"PLATYPUS_ARTIFACT_BASE=" + shellquote.Sh("https://"+distributorHost),
 		"export PLATYPUS_ARTIFACT_BASE",
 	}
 	if pins.TLSCAPEM != "" {
@@ -609,7 +593,7 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		// the PEM's newlines survive the shell round trip; the agent
 		// reads PLATYPUS_TLS_CA and adds it to the system roots.
 		lines = append(lines,
-			"PLATYPUS_TLS_CA="+shellQuote(base64.StdEncoding.EncodeToString([]byte(pins.TLSCAPEM))),
+			"PLATYPUS_TLS_CA="+shellquote.Sh(base64.StdEncoding.EncodeToString([]byte(pins.TLSCAPEM))),
 			"export PLATYPUS_TLS_CA",
 		)
 	}
@@ -634,13 +618,10 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		"chmod 700 \"$BIN\"",
 		// exec replaces the shell, so the EXIT trap would not run.
 		"if [ -n \"$CA_FILE\" ]; then rm -f \"$CA_FILE\"; fi",
-		// Pass bootstrap values through the agent's supported env vars
-		// instead of positional argv. This avoids CLI arg-parsing quirks
-		// on constrained shells and keeps the PAT out of `ps` output;
-		// the agent clears the token env var right after parsing.
-		// --detach backgrounds the agent (setsid, init adopts it) and
-		// --self-delete unlinks this temporary bootstrap binary once the
-		// detached child is running.
+		// Give the agent its settings in the environment and not as arguments,
+		// which keeps the PAT out of `ps`; the agent removes the variable
+		// after reading it. --detach puts it into the background,
+		// --self-delete removes this temporary file once it runs.
 		"export PLATYPUS_SERVER=\"$AGENT_HOST:$AGENT_PORT\"",
 		"export PLATYPUS_SERVER_KEY=\"$AGENT_SERVER_KEY\"",
 		"export PLATYPUS_INSTALL_TOKEN=\"$AGENT_TOKEN\"",
@@ -649,14 +630,10 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// posixTempDirSetup picks a usable directory for the downloaded
-// binary and any temporary CA bundle. Android/Termux has no usable
-// /tmp: $TMPDIR (when set) is tried first, then /tmp and /var/tmp,
-// then Termux's $PREFIX/tmp and finally $HOME. Never falls back to
-// cwd because it may be a shared directory without sticky bit. Each
-// candidate must pass a real mktemp + noexec probe: a directory can
-// be writable yet still reject file creation or execution (mount
-// policy, SELinux, ...).
+// posixTempDirSetup picks a directory for the binary: $TMPDIR, /tmp, /var/tmp,
+// then Termux's $PREFIX/tmp (Android has no usable /tmp) and $HOME. Never the
+// current directory, which others may write to. Each one is tried with a real
+// file, as a mount option or SELinux can refuse what the permissions allow.
 var posixTempDirSetup = []string{
 	"platypus_pick_tmp_dir() {",
 	"  for _d in \"${TMPDIR:-}\" /tmp /var/tmp \"${PREFIX:+$PREFIX/tmp}\" \"${HOME:-}\"; do",
@@ -713,7 +690,7 @@ func posixChecksumLines(platforms []ManifestArtifact) []string {
 		if !ok {
 			continue
 		}
-		lines = append(lines, "  "+shellQuote(a.OS+"/"+a.Arch)+") WANT_SHA256="+shellQuote(sum)+" ;;")
+		lines = append(lines, "  "+shellquote.Sh(a.OS+"/"+a.Arch)+") WANT_SHA256="+shellquote.Sh(sum)+" ;;")
 	}
 	lines = append(lines, "esac")
 	return append(lines, posixVerifyFunc...)
@@ -757,20 +734,9 @@ var posixVerifyFunc = []string{
 	"}",
 }
 
-// posixDownloadFunc fetches $1 → $2 by trying curl, then wget, then
-// python3, then fetch (FreeBSD), then the ftp of OpenBSD and NetBSD,
-// the only one those two have on a new system, in that order. Each branch honours
-// $TLS_MODE. Returns 0 on first success, 1 if every tool either is
-// missing or failed. Keeping the cascade inline (instead of a helper
-// script) preserves the "auditable in one screen" property of the
-// install payload.
-//
-// Why a cascade is necessary even after the outer one-liner works:
-// macOS ships curl linked against an old LibreSSL that throws
-// "unsupported algorithm" against some self-signed server certs. The
-// outer command may have used wget/python3 to get past that, but the
-// inner fetch of the agent binary hits the same broken curl unless we
-// fall through.
+// posixDownloadFunc fetches $1 to $2 with the first of curl, wget, python3,
+// fetch (FreeBSD) and ftp (OpenBSD, NetBSD) that works. It tries on after a
+// failure, as the curl of macOS cannot read some self-signed certificates.
 var posixDownloadFunc = []string{
 	"download_with_fallback() {",
 	"  _url=$1",
@@ -818,25 +784,9 @@ var posixDownloadFunc = []string{
 	"}",
 }
 
-// renderInstallScriptPS1ForPlatforms builds the PowerShell counterpart
-// to renderInstallScript for Windows targets. Same shape as the POSIX
-// script: download the agent for the detected arch from the current
-// channel's manifest, then exec it with the freshly-minted PAT and
-// the pinned server key. When platforms is non-empty the script's
-// target allowlist is intersected with the live manifest, just like
-// the POSIX script.
-//
-// Reachable only via `?os=windows` on the install endpoint — the
-// admin-facing one-liner forces that query string when the wizard's
-// OS picker is `windows`. Stock Windows ships with PowerShell but not
-// curl, so the unix script wouldn't run there.
-//
-// Like the POSIX script, it checks the download against the sha256
-// the live manifest lists, embedded in the script.
-//
-// Kept short for the same reason the unix script is: an operator (or
-// SOC reviewer) should be able to read the whole thing in one screen
-// and verify it does nothing surprising.
+// renderInstallScriptPS1ForPlatforms is the PowerShell script for Windows, for
+// ?os=windows. It does what the POSIX script does, with the same check of the
+// sha256, and stays as short.
 func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins installPins, distributorHost string, forceInsecureDownload bool, platforms []ManifestArtifact) string {
 	host, port := splitHostPort(r.ServerEndpoint)
 	base := "https://" + distributorHost
@@ -847,24 +797,19 @@ func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins instal
 		// Windows PowerShell redraws its progress bar for every chunk,
 		// which makes the download in a console many times slower.
 		"$ProgressPreference = 'SilentlyContinue'",
-		// Force TLS 1.2 on the .NET ServicePointManager — Windows
-		// PowerShell 5.1 defaults to Ssl3|Tls (TLS 1.0), which the
-		// ingress listener (MinVersion=TLS 1.2) rejects with the
-		// misleading "Could not create SSL/TLS secure channel"
-		// error. Setting this here is defensive: the outer iwr|iex
-		// one-liner already forces it, but a paste of the bare
-		// script body via a different harness would otherwise miss
-		// the override and fail.
+		// Windows PowerShell 5.1 starts with TLS 1.0, which the ingress
+		// refuses with a misleading error. The one-liner sets this too, but
+		// the script may be pasted without it.
 		"[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12",
-		"$AgentHost = " + psQuote(host),
-		"$AgentPort = " + psQuote(port),
-		"$AgentToken = " + psQuote(r.PATPlaintext),
-		"$AgentServerKey = " + psQuote(pins.ServerKey),
-		"$DistBase  = " + psQuote(base),
+		"$AgentHost = " + shellquote.PowerShell(host),
+		"$AgentPort = " + shellquote.PowerShell(port),
+		"$AgentToken = " + shellquote.PowerShell(r.PATPlaintext),
+		"$AgentServerKey = " + shellquote.PowerShell(pins.ServerKey),
+		"$DistBase  = " + shellquote.PowerShell(base),
 	}
 	if pins.TLSCAPEM != "" {
 		lines = append(lines,
-			"$env:PLATYPUS_TLS_CA = "+psQuote(base64.StdEncoding.EncodeToString([]byte(pins.TLSCAPEM))),
+			"$env:PLATYPUS_TLS_CA = "+shellquote.PowerShell(base64.StdEncoding.EncodeToString([]byte(pins.TLSCAPEM))),
 		)
 	}
 	lines = append(lines, ps1TLSValidation(pins, forceInsecureDownload)...)
@@ -883,14 +828,9 @@ func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins instal
 		"} catch {",
 	)
 	if forceInsecureDownload {
-		// Start-BitsTransfer goes through BITS, which uses Windows'
-		// system trust store and IGNORES the per-process SPM
-		// callback. In force-insecure mode the operator has
-		// explicitly opted out of cert verification — falling
-		// through to BITS would replace one misleading error with
-		// another ("certificate authority is invalid or incorrect"
-		// from BITS even though IWR accepts the cert).
-		// Surface the IWR failure instead.
+		// No Start-BitsTransfer here: BITS ignores the callback that accepts
+		// the certificate, so it would only replace the error of
+		// Invoke-WebRequest with a misleading one.
 		lines = append(lines,
 			"  Write-Error \"Invoke-WebRequest failed in force-insecure mode: $($_.Exception.Message)\"; exit 1",
 		)
@@ -935,7 +875,7 @@ func ps1ChecksumLines(platforms []ManifestArtifact) []string {
 		if !ok || a.OS != "windows" {
 			continue
 		}
-		lines = append(lines, "if ($Arch -eq "+psQuote(a.Arch)+") { $WantSha256 = "+psQuote(sum)+" }")
+		lines = append(lines, "if ($Arch -eq "+shellquote.PowerShell(a.Arch)+") { $WantSha256 = "+shellquote.PowerShell(sum)+" }")
 	}
 	return append(lines,
 		"if (-not $WantSha256) { Remove-Item -Force -LiteralPath $Bin; Write-Error \"platypus: the server lists no sha256 for windows/$Arch; refusing to run an unverified agent binary\"; exit 1 }",
@@ -944,19 +884,15 @@ func ps1ChecksumLines(platforms []ManifestArtifact) []string {
 	)
 }
 
-// PS1AcceptAnyCert makes Windows PowerShell 5.1 accept any TLS
-// certificate. The callback is compiled: .NET calls it on a thread
-// without a PowerShell runspace, where a script block ({ $true }) fails
-// with "There is no Runspace available" and the request with it. It
-// holds neither `$` nor `"`, so it also fits the install command, which
-// is pasted in PowerShell as well as in cmd.exe.
+// PS1AcceptAnyCert makes Windows PowerShell 5.1 accept any certificate. The
+// callback is compiled, as .NET calls it on a thread without a runspace, where
+// a script block fails. It has neither `$` nor `"`, so that it can be pasted
+// into cmd.exe too.
 const PS1AcceptAnyCert = "Add-Type 'public class PlatypusAnyCert{public static void On(){System.Net.ServicePointManager.ServerCertificateValidationCallback=delegate{return true;};}}';[PlatypusAnyCert]::On()"
 
-// ps1TLSValidation installs the download's certificate check: accept
-// anything when the operator forced insecure mode; with the server's
-// own CA, accept a chain the system trusts or one ending at that CA,
-// for the name asked for;
-// otherwise leave the system trust store in charge. PowerShell 7 does
+// ps1TLSValidation sets how the download checks the certificate: not at all
+// when the operator chose that; with the server's own CA, by the system or
+// that CA, for the name asked for; else by the system alone. PowerShell 7 does
 // not use ServicePointManager.
 func ps1TLSValidation(pins installPins, forceInsecureDownload bool) []string {
 	switch {
@@ -994,32 +930,6 @@ func ps1TLSValidation(pins installPins, forceInsecureDownload bool) []string {
 	default:
 		return nil
 	}
-}
-
-// psQuote wraps a string for safe interpolation inside a PowerShell
-// single-quoted literal. Inside single quotes PowerShell only treats
-// `'` specially (escaped by doubling), so this is sufficient for the
-// values we splice (host, port, token, base URL).
-func psQuote(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
-}
-
-// shellQuote returns the input wrapped in single quotes, with any
-// embedded single quote escaped. Robust against the (unexpected) case
-// of a malformed endpoint.
-func shellQuote(s string) string {
-	// Replace ' with '\'' then wrap.
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
-}
-
-// shellQuoteHostInline returns a Host string safe to splice into a
-// shell URL literal. If the host contains shell-special characters we
-// fall back to a printf %s subshell so nothing gets interpreted.
-func shellQuoteHostInline(s string) string {
-	if strings.ContainsAny(s, " '\"$`\n") {
-		return "$(printf %s " + shellQuote(s) + ")"
-	}
-	return s
 }
 
 // splitHostPort divides "host:port". Returns (s, "") if malformed.

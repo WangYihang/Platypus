@@ -33,7 +33,7 @@ func auditMeta(t *testing.T, f *fixture, rec *activity.Recorder, action string) 
 	return meta
 }
 
-// Bulk exec bounds every origin (#502): the timeout is clamped, each
+// Bulk exec bounds every origin: the timeout is clamped, each
 // host's output is clipped to MaxBulkExecOutputBytes, offline hosts are
 // reported per host, and the activity row counts the outcomes and
 // records the selector.

@@ -17,22 +17,13 @@ type NotSentError struct{ Err error }
 func (e *NotSentError) Error() string { return e.Err.Error() }
 func (e *NotSentError) Unwrap() error { return e.Err }
 
-// CallRPC is the caller-side RPC primitive. It opens a new
-// STREAM_TYPE_RPC stream on sess, writes exactly one RpcRequest
-// frame, reads exactly one RpcResponse frame, and closes the
-// stream. Context cancellation / deadline aborts the call at once,
-// also when the peer stays silent (see OpenContext).
+// CallRPC opens a stream on sess, writes req and reads one response. The end
+// of ctx aborts it at once, also when the peer stays silent. correlationID
+// goes into the logs of both sides.
 //
-// correlationID identifies a single request/response pair and is
-// echoed in StreamHeader.correlation_id so both peers can grep one
-// round-trip out of the log stream. The link-session id (stable for
-// the lifetime of the agent connection) is read off sess itself —
-// callers no longer need to thread it explicitly.
-//
-// Errors mean "the RPC did not complete"; callers must not
-// interpret a nil err + populated RpcResponse.Error as anything
-// other than a service-level failure reported by the peer. An error
-// wrapping *NotSentError means the request never left.
+// An error means that the call did not complete, and one wrapping
+// *NotSentError that the request never left. A failure the peer reports is in
+// RpcResponse.Error, with a nil error.
 func CallRPC(ctx context.Context, sess *Session, req *v2pb.RpcRequest, correlationID string) (*v2pb.RpcResponse, error) {
 	if req == nil {
 		return nil, errors.New("link: CallRPC: nil request")

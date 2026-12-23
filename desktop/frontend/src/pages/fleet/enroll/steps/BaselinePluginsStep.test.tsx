@@ -15,22 +15,6 @@ vi.mock("../../../../lib/api/system_plugins", () => ({
     listSystemPlugins: vi.fn(),
 }));
 
-// PR 5.1 mounted PluginSpecEditor inline; the editor's
-// SecretPicker reads from project_secrets which the step now
-// fetches via useCurrentProject + useQuery. Stubbing both keeps
-// the test focused on the picker UI.
-vi.mock("../../../../lib/api/project_secrets", () => ({
-    listProjectSecrets: vi.fn().mockResolvedValue([]),
-    createProjectSecret: vi.fn(),
-}));
-vi.mock("../../../../layout/ProjectShell", () => ({
-    useCurrentProject: () => ({
-        id: "p1",
-        slug: "test-project",
-        name: "Test Project",
-    }),
-}));
-
 import { listSystemPlugins, type SystemPlugin } from "../../../../lib/api/system_plugins";
 import BaselinePluginsStep from "./BaselinePluginsStep";
 import { nth } from "@/lib/list";

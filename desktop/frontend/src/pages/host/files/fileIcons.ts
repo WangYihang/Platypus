@@ -17,20 +17,8 @@ import type { ComponentType } from "react";
 
 import type { FileEntryDTO } from "../../../platform/App.web";
 
-// pickFileIcon picks the lucide icon + tint that best represents an
-// entry. Folders, symlinks, and the generic "regular file" fallback
-// stay aligned with the previous hard-coded triple — anything that
-// matched a known extension before still does — but specific
-// extensions now route to a tighter icon (PDF, DOCX, archive, code,
-// image, …) so a typical directory becomes scannable at a glance.
-//
-// We accept an extension-keyed table rather than a MIME-keyed one
-// because:
-//   · the v2 wire shape includes MIME, but the desktop FileEntryDTO
-//     does not always populate it for very old agents — extension is
-//     the only universally available signal;
-//   · the user's request specifically called out filename suffixes
-//     (PDF / DOC), so an explicit ext map is the simplest to extend.
+// The icon and tint of an entry, by its extension. Not by MIME type, as old agents do not
+// send one.
 
 export interface FileIconSpec {
     Icon: ComponentType<{ className?: string }>;

@@ -131,6 +131,11 @@ func TestRecordingUploadRetryAndRecover(t *testing.T) {
 	}
 
 	// A cast left by a crash.
+	if err := db.TerminalRecordings().Create(ctx, &storage.TerminalRecording{
+		ID: "deadbeef", ProjectID: "p1", HostID: "h1", FilePath: "deadbeef.cast", Status: storage.RecordingStatusFailed, StartedAt: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(spool, "deadbeef.cast"), []byte("{}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -144,6 +149,29 @@ func TestRecordingUploadRetryAndRecover(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(spool, "deadbeef.cast")); !os.IsNotExist(err) {
 		t.Error("recovered cast still spooled")
+	}
+}
+
+// A terminal that is open when its project is deleted leaves no cast.
+func TestRecordingOfADeletedProject(t *testing.T) {
+	ctx, db, dir, spool := t.Context(), seedProject(t), t.TempDir(), t.TempDir()
+	store, err := objstore.NewLocal(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess, err := NewWithStore(db, store, "recordings/", spool, true).Begin(ctx, BeginInput{ProjectID: "p1", HostID: "h1", Cols: 80, Rows: 24})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess.WriteOutput([]byte("x"))
+	if _, err := db.Projects().Delete(ctx, "p1"); err != nil {
+		t.Fatal(err)
+	}
+	sess.Finish(ctx, "")
+	left, _ := filepath.Glob(filepath.Join(dir, "recordings", "*"))
+	spooled, _ := filepath.Glob(filepath.Join(spool, "*"))
+	if len(left)+len(spooled) != 0 {
+		t.Errorf("left: %v %v", left, spooled)
 	}
 }
 

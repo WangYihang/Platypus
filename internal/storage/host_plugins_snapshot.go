@@ -11,7 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// The installed-plugin snapshot (#475): what each agent last reported
+// The installed-plugin snapshot: what each agent last reported
 // installed, kept in host_plugins so the fleet's available updates can
 // be listed without asking every agent. A cache only: the server
 // decides grants and scope changes on a live list from the agent.

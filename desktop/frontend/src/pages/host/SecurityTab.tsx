@@ -64,14 +64,9 @@ const SECURITY_REFRESH_KEY = "builtin-security";
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 
-// Per-row status drives the icon + label on each checklist entry.
-//   not_run        — never persisted + not currently scanning
-//   running        — mutation in flight covering this check
-//   pass           — last run was ok with zero findings
-//   findings       — last run was ok with N findings
-//   skipped        — last run reported the check as not applicable
-//   error          — last run errored (agent could not read the data)
-//   not_applicable — Applicable() = false at enumeration time
+// The state of a check: not_run was never run, running is under way, pass and findings are
+// results, skipped did not apply in the last scan, error could not read its data,
+// not_applicable does not apply to this host.
 type RowStatus =
     | "not_run"
     | "running"
@@ -92,22 +87,9 @@ interface RowModel {
     findings: SecurityFinding[];
 }
 
-// SecurityTab renders the host's hardening posture as an interactive
-// checklist. The data sources stack:
-//
-//   1. listAvailableChecks() — every checker the agent has registered,
-//      whether or not it has ever run. Renders "not run yet" rows on
-//      a fresh host so the operator can see what'll happen before
-//      clicking.
-//   2. getHostSecurityScan() — the latest persisted scan. Per-row
-//      status (pass / findings / skipped / error) and findings come
-//      from here.
-//   3. rescanHost() — fires either the full registry or one check id.
-//      Server-side merge logic keeps non-targeted findings intact, so
-//      re-running ssh.config doesn't blank kernel/sysctl rows.
-//
-// While a mutation is in flight we mark only the *targeted* rows as
-// "running" so the operator sees per-check spinners on partial reruns.
+// The security checks of a host: all that the agent has, also before the first scan, with
+// the results of the last one. Running a single check keeps the results of the others, and
+// only that row shows as running.
 export default function SecurityTab({
     projectID,
     hostID,
@@ -642,18 +624,9 @@ function FindingDetail({ f }: { f: SecurityFinding }) {
     );
 }
 
-// buildRows fuses three data sources into one displayable list:
-//   - available: ListSecurityChecks RPC (ground truth for "what
-//     checks exist", regardless of whether they've run)
-//   - scan.checks + scan.findings: per-check last-known status +
-//     findings from the persisted scan
-//   - runningSet: which check ids are currently being re-scanned
-//
-// Precedence: an entry in `available` always wins on identity (ids,
-// applicability). When the agent is offline (`available` is null)
-// we degrade to deriving the row set from the persisted scan's
-// checks[]; if neither source exists, we render zero rows and the
-// caller surfaces the never-scanned empty state.
+// Joins the checks that the agent has, the results of the last scan and the ones that run
+// now. When the agent is offline the scan names the checks; without either there are no
+// rows.
 function buildRows(
     available: AvailableCheck[] | null | undefined,
     scan: HostSecurityScan | null | undefined,

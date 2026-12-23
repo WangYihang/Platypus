@@ -19,12 +19,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// v2 file endpoints (project-scoped):
-//   GET  /api/v1/projects/:pid/agents/:agent_id/fs/read?path=...   — download (mounted by RegisterV2FileArchiveRoutes; tracked)
-//   PUT  /api/v1/projects/:pid/agents/:agent_id/fs/write?path=...  — upload (mounted by RegisterV2FileRoutes; un-tracked)
-//
-// Both look up the agent in AgentLinkService and open the matching
-// STREAM_TYPE_FILE_* stream on its link.Session.
+// The file routes: GET …/fs/read and PUT …/fs/write, each over a stream of the
+// agent's link.
 
 // fileTestAgent registers a Session under agentID that spawns a
 // handler per stream type. onRead / onWrite get the stream + parsed
@@ -225,10 +221,7 @@ func TestFileV2_UploadHappy(t *testing.T) {
 	}
 }
 
-// UnknownAgent404 covers the case where the agent_id is in the project
-// (host row exists) but no live link.Session is registered. The
-// project + agent middleware lets the request through, then lookupAgent
-// 404s on the missing presence entry.
+// The host is in the project, but its agent is not connected: 404.
 func TestFileV2_UnknownAgent404(t *testing.T) {
 	fixture := newAgentRouteFixture(t, "ghost")
 	gin.SetMode(gin.TestMode)

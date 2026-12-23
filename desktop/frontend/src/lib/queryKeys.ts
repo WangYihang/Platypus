@@ -1,13 +1,5 @@
-// queryKeys is the centralised registry of every react-query
-// `queryKey` shape we use. Pages compose keys from `qk.X(args)` so
-// invalidations after mutations (`queryClient.invalidateQueries({
-// queryKey: qk.X(args) })`) match exactly the same tuple shape that
-// the original `useQuery` produced.
-//
-// Why a flat object instead of nested factories? It keeps the
-// keyspace discoverable in a single grep, and the `as const` tuples
-// give react-query proper structural-equality matching without
-// hand-rolling a comparator.
+// All query keys. Pages build them here, so that an invalidation matches the key of the
+// query.
 
 import type { ListProjectFindingsOpts } from "./api";
 

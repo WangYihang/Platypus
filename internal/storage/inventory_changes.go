@@ -39,8 +39,8 @@ type ChangeDetail struct {
 	Omitted bool `json:"omitted,omitempty"`
 }
 
-// InventoryChange is a difference between two collections of a host's inventory
-// (#453). Times are Unix seconds, 0 when not known.
+// InventoryChange is a difference between two collections of a host's inventory.
+// Times are Unix seconds, 0 when not known.
 type InventoryChange struct {
 	ID        string
 	HostID    string

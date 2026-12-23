@@ -31,7 +31,7 @@ test("a terminal opens on click only, and then stays open", async ({ page }) => 
     await expect(openButton(page)).toBeEnabled({ timeout: 15_000 });
     await expect(page.getByText("etc", { exact: true })).toBeVisible({ timeout: 15_000 });
     await page.getByTestId("host-view-info").click();
-    await page.waitForTimeout(1_500);
+    await page.waitForTimeout(1_500); // time for a shell to open, which must not happen
     await expect(page.locator(".xterm")).toHaveCount(0);
     expect(await openShellCount()).toBe(before);
 

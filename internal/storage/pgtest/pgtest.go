@@ -1,16 +1,10 @@
-// Package pgtest gives tests throwaway PostgreSQL databases, so the
-// storage suite (and anything else that wants to) runs on both backends.
-//
-// The PostgreSQL server comes from, in order:
+// Package pgtest gives tests PostgreSQL databases of their own, from:
 //
 //  1. PLATYPUS_TEST_POSTGRES_URL, a URL whose role may create databases,
 //     e.g. postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable;
-//  2. a throwaway container from the pinned Image when `docker info`
-//     works;
-//  3. otherwise the PostgreSQL run FAILS: the two backends must not drift,
-//     so `go test` (and `task check`) never skips it silently. Machines
-//     without Docker opt out explicitly with PLATYPUS_SKIP_POSTGRES=1,
-//     which skips it with a loud warning.
+//  2. a container of the pinned Image when `docker info` works;
+//  3. otherwise the run fails, as the two backends must not drift.
+//     PLATYPUS_SKIP_POSTGRES=1 skips it with a warning.
 //
 // A package whose whole suite should run on both backends calls Main from
 // its TestMain: the tests run on SQLite while the same test binary runs
@@ -82,14 +76,10 @@ func noServer(err error) string {
 		err, Image, EnvURL, EnvSkip)
 }
 
-// Main runs the package's tests and exits. In a default (SQLite) process
-// it also runs the same test binary with PLATYPUS_TEST_DB=postgres,
-// concurrently with the SQLite tests, and prints its output afterwards;
-// a PostgreSQL server that cannot be found or started fails the run
-// unless PLATYPUS_SKIP_POSTGRES=1. With PLATYPUS_TEST_DB=postgres set by
-// the caller it runs the tests once, on PostgreSQL. Any container it
-// started is removed before exiting. Use it as
-// `func TestMain(m *testing.M) { pgtest.Main(m) }`.
+// Main runs the tests of a package and exits, for `func TestMain(m *testing.M)
+// { pgtest.Main(m) }`. They run on SQLite and at the same time, in a second
+// process with PLATYPUS_TEST_DB=postgres, on PostgreSQL. With that variable
+// already set they run once, on PostgreSQL. Containers it started are removed.
 func Main(m *testing.M) {
 	var pg *pgRun
 	pgErr := 0

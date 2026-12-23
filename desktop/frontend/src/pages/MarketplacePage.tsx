@@ -26,14 +26,9 @@ import StateView from "@/components/StateView";
 import PageShell from "@/components/PageShell";
 import { locale, useT, word } from "@/i18n";
 
-// /marketplace — global page (not project-scoped) listing plugins
-// from the server's cached marketplace catalog. The cache is a
-// mirror of the platypus-plugins index repo (see
-// internal/core/plugin/catalog.go); a refresh hits the index URL
-// configured via PLATYPUS_PLUGIN_INDEX server env. Without one there is
-// nothing to refresh, and the page says what to do instead.
-//
-// Installing starts from a host's Plugins view.
+// The plugins of the marketplace, from the server's copy of the index
+// (PLATYPUS_PLUGIN_INDEX, internal/core/plugin/catalog.go). Without an index the page says
+// what to do. Installing starts at a host's Plugins view.
 export default function MarketplacePage() {
     const t = useT();
     const [query, setQuery] = useState("");

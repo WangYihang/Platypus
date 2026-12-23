@@ -10,7 +10,7 @@ import (
 )
 
 // hostLifecycleMigration is the version of the migration that adds
-// hosts:manage and hosts:upgrade (#441).
+// hosts:manage and hosts:upgrade.
 const hostLifecycleMigration = "000051"
 
 // TestMigrationHostLifecycle_KeepsAdminGate: the new permissions go to

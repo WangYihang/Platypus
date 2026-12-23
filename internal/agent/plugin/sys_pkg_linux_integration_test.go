@@ -121,14 +121,9 @@ func TestSysPkgLinux_ListInstalled_RoundTrip(t *testing.T) {
 	}
 }
 
-// TestSysPkgLinux_TypedBridge_RoundTrip exercises the typed bridge
-// (bridge.PkgListInstalled). The point of this test is to fail loudly
-// if proto/v2/sys_pkg.proto drifts from the JSON shape the plugin
-// actually emits — protojson.Unmarshal would surface a "proto:
-// (line 1:N): unknown field …" error in that case.
-//
-// Linux-only because the bridge dispatches on runtime.GOOS, and we
-// only stage the linux variant here.
+// bridge.PkgListInstalled reads what the plugin sends: this fails when
+// proto/v2/sys_pkg.proto and the plugin's JSON differ. Linux only, as the
+// bridge goes by runtime.GOOS and only that plugin is here.
 func TestSysPkgLinux_TypedBridge_RoundTrip(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("sys-pkg-linux is linux-only")

@@ -26,14 +26,12 @@ const (
 	knownUserFor = 30 * 24 * time.Hour
 )
 
-// The per-username backoff ignores the client address, so spreading
-// guesses over many addresses does not buy more of them. The first
-// userFreeFailures consecutive failures cost nothing; each one after
-// locks the username for userBaseLock, doubling up to userMaxLock.
-// Attempts refused while locked do not count, so the lock never grows
-// past userMaxLock and an attacker must keep guessing to keep a user
-// out. A failure streak is forgotten userForgetAfter after its last
-// failure, and at once on a successful sign-in.
+// The delay per user name ignores the address, so that many addresses do not
+// give more guesses. The first userFreeFailures in a row are free; each one
+// after locks the name for userBaseLock, doubled up to userMaxLock. Attempts
+// while it is locked do not count, so keeping a user out takes constant
+// guessing. A success ends the count, as does userForgetAfter without a
+// failure.
 const (
 	userFreeFailures = 10
 	userBaseLock     = 30 * time.Second
@@ -49,20 +47,18 @@ const (
 // still being checked, not because of failures.
 const retrySoon = time.Second
 
-// loginThrottle limits password attempts: per (address, username) and
-// per address over a rolling window, and per username with an
-// exponential backoff (userLock) that ignores the address. An attempt
-// is reserved before the password is checked and counts against every
-// limit until its outcome is known. A success gives the attempt back and clears the failures of its user.
+// loginThrottle limits password attempts: for an address and username, for an
+// address, and for a username with a growing delay whatever the address
+// (userLock). An attempt is reserved before the password is checked and counts
+// until its outcome is known; a success gives it back and clears the user's
+// failures.
 //
-// The state is in memory and a restart forgets it. The replicas of a
-// cluster count failures together in shared, and go by their own count
-// when the database does not answer (docs/design/multi-replica.md).
+// The state is in memory. Replicas count failures together in shared, and go
+// by their own count when the database does not answer
+// (docs/design/multi-replica.md).
 //
-// Concurrent access is gated by a single mutex. The maps are capped at maxKeys and
-// evict the oldest entry when one exceeds (best-effort, the cap is a
-// memory bound, not a security guarantee). Attempts under way are
-// counted apart from those maps, so an eviction does not lose them.
+// The maps hold at most maxKeys and drop the oldest entry, to bound memory.
+// Attempts under way are counted apart, so that this does not lose them.
 type loginThrottle struct {
 	mu      sync.Mutex
 	now     func() time.Time

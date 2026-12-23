@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -7,14 +8,8 @@ import {
     writePreference,
 } from "./preferences";
 
-// preferences.ts is a localStorage-backed registry of client-local
-// settings. These tests pin the contract every consumer relies on:
-//   · readPreference returns the default if no value has been written
-//   · writePreference round-trips through localStorage
-//   · resetPreference removes the key so subsequent reads see the default
-//   · malformed JSON in localStorage falls back to the default
-// They also serve as the smoke check that the vitest + jsdom harness
-// is wired up — if these fail, every other test in this repo is too.
+// Preferences return the default when nothing is stored or it is malformed, and what was
+// written otherwise; reset removes the key.
 
 describe("preferences", () => {
     beforeEach(() => {

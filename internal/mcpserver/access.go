@@ -7,7 +7,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// What an AI agent can be given (#550), worked out from the tool table so
+// What an AI agent can be given, worked out from the tool table so
 // that a new tool cannot be forgotten.
 
 // Permission is a permission that tools need.

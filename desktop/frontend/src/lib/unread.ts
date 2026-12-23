@@ -1,13 +1,5 @@
-// Per-server unread aggregator. Subscribes once to notify fan-out
-// events that matter across workspaces (new session, host seen) and
-// tracks a count per serverId. ServerSwitcher consumes counts via
-// `useUnread(id)`; clears happen on switchServer.
-//
-// Backed by a zustand store (replaced the previous hand-rolled
-// `Map<serverId, count> + Set<listener> + emit()` registry). The
-// counts slot is an immutable Record so zustand selectors stay
-// referentially stable per-server until that server's count
-// changes.
+// Counts per server the events since one last looked at it, for the switcher; switchServer
+// clears them.
 
 import { create } from "zustand";
 

@@ -68,7 +68,7 @@ func TestProjects_AdminCreatesAndLists(t *testing.T) {
 	}
 }
 
-// A project is created with its CA (#523), or, when the CA cannot be
+// A project is created with its CA, or, when the CA cannot be
 // created, not at all.
 // The answer to creating a project is the project as it is stored, also in
 // what the database chose.

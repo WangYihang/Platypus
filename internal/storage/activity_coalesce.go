@@ -14,17 +14,14 @@ import (
 // measured from the row's first call (At), not its latest.
 const DefaultCoalesceWindow = 5 * time.Minute
 
-// coalescibleActions is the explicit allow-list of read-only actions
-// whose repeats may share a row. Default deny: anything not listed —
-// writes, deletes, uploads / downloads, command execution, sessions,
-// auth and permission changes, exports — is always recorded one row per
-// call. Only add an action here if it cannot change state and carries
-// no security signal beyond "who looked at what, when".
+// coalescibleActions are the reads whose repeats may share a row; everything
+// else has one row per call. Add an action only if it changes nothing and says
+// no more than who looked at what.
 var coalescibleActions = map[string]struct{}{
 	"file.list":     {}, // GET /fs/list: one directory page
 	"file.stat":     {}, // GET /fs/stat: metadata of one path
 	"agent.sysinfo": {}, // GET /sys: host info snapshot
-	// Inventory views (#460): repeats of the same view (same caller,
+	// Inventory views: repeats of the same view (same caller,
 	// host and filters) share a row with a count; every refresh and
 	// policy change keeps its own.
 	"inventory.env.view":              {},
@@ -87,12 +84,10 @@ func coalescible(e *Activity) bool {
 	return e.Outcome == OutcomeSuccess && IsCoalescibleAction(e.Action)
 }
 
-// coalesceKey hashes the fields that make two calls "the same": who
-// (actor type, user, token, IP), where (project, host), what (category,
-// action, target, meta — the path and listing options live in meta) and
-// session. Fields that vary per call without changing what was looked
-// at (request id, duration, user agent) are left out; the row keeps the
-// first call's values for them.
+// coalesceKey hashes what makes two calls the same: who, where, what (with
+// meta, which has the path and the options) and the session. The request id,
+// the duration and the user agent do not count; the row keeps those of the
+// first call.
 func coalesceKey(e *Activity) string {
 	project := ""
 	if e.ProjectID != nil {
@@ -111,12 +106,10 @@ func coalesceKey(e *Activity) string {
 	return hex.EncodeToString(h.Sum(nil)[:16])
 }
 
-// recordCoalesced folds e into the latest row with the same key whose
-// first call lies within window of e, or inserts a new row. Both steps
-// run in one transaction; the DSN's _txlock=immediate makes BEGIN take
-// SQLite's write lock up front, so two concurrent calls serialise: the
-// second sees the first's row and bumps its count instead of inserting
-// a twin, and no increment is lost.
+// recordCoalesced adds e to the latest row with the same key if that began
+// less than window ago, else inserts one. Both in one transaction that takes
+// the write lock at its start, so that two calls at once do not make two rows
+// or lose a count.
 func (r *ActivityRepo) recordCoalesced(ctx context.Context, e *Activity, window time.Duration) (bool, error) {
 	key := coalesceKey(e)
 	at := e.At.UTC()

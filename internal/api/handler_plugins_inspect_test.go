@@ -79,7 +79,7 @@ func TestInspectPluginManifestRejects(t *testing.T) {
 	}
 }
 
-// Inspect says how an install would classify the key (#475): unknown
+// Inspect says how an install would classify the key: unknown
 // until an admin trusts it.
 func TestInspectPluginManifestPublisherStatus(t *testing.T) {
 	f := newAgentRouteFixture(t, "agent-inspect-status")

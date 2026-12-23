@@ -97,14 +97,7 @@ func TestInstallTokens_BaselinePluginIDs_Roundtrip(t *testing.T) {
 	}
 }
 
-// TestInstallTokens_PluginSpecs_RoundtripPreservesRichFields: the
-// rich PluginSpec shape (version + granted_capabilities +
-// config_overrides + schema_version) round-trips through the
-// install_download_tokens.plugin_specs JSON column without loss.
-// Pinning this is the whole point of PR 3 — until now the
-// enrollment.Service only handed [string] of plugin ids to
-// storage; PR 3 plumbs the rich shape end-to-end so the wire path
-// (PR 3.5+) has data to forward.
+// A PluginSpec comes back whole from the plugin_specs column.
 func TestInstallTokens_PluginSpecs_RoundtripPreservesRichFields(t *testing.T) {
 	db := newTestDB(t)
 	admin := seedUser(t, db, "admin", user.RoleAdmin)

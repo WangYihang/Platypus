@@ -96,14 +96,8 @@ const SORT_OPTIONS: NonEmpty<SortOption> = [
 ];
 
 /**
- * What the file browser's keyboard shortcuts need the chrome to do.
- *
- * These are actions, not state, and expressing them as actions is the
- * point: they used to be numbers the parent incremented, which the
- * chrome watched with an effect. A counter cannot say "do this now"
- * without also being a value, so the child needed a `=== 0` guard to
- * ignore the first render, and the effect that read the current path
- * had to depend on it — re-firing on navigation.
+ * What the shortcuts ask of the chrome. Methods and not props, as these are actions and not
+ * state.
  */
 export interface FilesChromeHandle {
     openPathInput: () => void;

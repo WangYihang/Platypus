@@ -16,7 +16,7 @@ import (
 // chmod) are thin adapters over the file operations
 // (internal/operations): parse the query, call the operation, map
 // its error. Who may call them is the operations' decision; their
-// routes carry authentication only (#441).
+// routes carry authentication only.
 
 // registerV2FileRPCRoutes mounts the file RPC routes on base, which
 // carries RequireAuth. The mutations draw on the per-principal RPC
@@ -55,7 +55,7 @@ var listDirSorts = map[string]bool{"": true, "name": true, "size": true, "mtime"
 //     returned exactly listDirAgentPageMax entries (it may have cut the
 //     directory there). On browse pages: no page follows this one.
 //
-// Browse snapshots (#414), on requests with ?browse=1 or any of
+// Browse snapshots, on requests with ?browse=1 or any of
 // ?snapshot= ?offset= ?sort= ?q=:
 //
 //   - browse: the agent served the page from a browse snapshot, so

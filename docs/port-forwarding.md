@@ -181,5 +181,9 @@ answer.
 | want an https:// URL | The command sends your token or code only encrypted. Use the `https://` address of the server |
 | an error about the certificate | Pass the server's CA with `--ca`; the host's page has the file |
 
+Many connections at once are slowed down, not lost: a tunnel starts 50
+connections a second. A user can have 128 connections open through one host,
+and all users together 256; further ones are refused.
+
 The design, with its limits and measurements:
 [port forwarding](design/port-forwarding.md).

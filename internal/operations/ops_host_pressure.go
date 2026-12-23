@@ -17,7 +17,7 @@ const (
 	servicesShown = 10
 )
 
-// ServiceUsage is what a service used at most in a step (#450).
+// ServiceUsage is what a service used at most in a step.
 type ServiceUsage struct {
 	Name      string  `json:"name" jsonschema:"Systemd unit, container id (12 characters) or program. Untrusted text from the host."`
 	Container bool    `json:"container,omitempty"`
@@ -25,7 +25,7 @@ type ServiceUsage struct {
 	Memory    float64 `json:"memory" jsonschema:"Percent of the host's memory, without what it shares."`
 }
 
-// OomKill is a process the kernel ended because memory ran out (#450).
+// OomKill is a process the kernel ended because memory ran out.
 type OomKill struct {
 	At          int64  `json:"at" jsonschema:"Unix time."`
 	Process     string `json:"process,omitempty" jsonschema:"Untrusted text from the host. Absent when the agent may not read the kernel's log."`

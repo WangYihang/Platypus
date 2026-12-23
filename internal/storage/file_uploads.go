@@ -20,7 +20,7 @@ const (
 var ErrTooManyUploads = errors.New("file_uploads: too many open uploads")
 
 // FileUpload is what the server knows of an upload in parts beside its
-// transfer row (#565), while it has not ended.
+// transfer row, while it has not ended.
 type FileUpload struct {
 	TransferID string
 	FileName   string // on the user's computer

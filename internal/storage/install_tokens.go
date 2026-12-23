@@ -9,14 +9,8 @@ import (
 	"time"
 )
 
-// InstallTokenOutcome is the typed classification TryConsume
-// returns. Distinct from EnrollmentTokenOutcome because the
-// surface area differs slightly (install tokens have an
-// "already_consumed" path the enrollment token doesn't, since
-// install tokens are mint-once-consume-once whereas enrollment
-// tokens can have max_uses > 1). The naming convention matches
-// EnrollmentTokenOutcome — pre-typed return saves callers from
-// switch-on-string mistakes.
+// InstallTokenOutcome is the answer of TryConsume. Unlike an enrollment token,
+// an install token can be "already_consumed".
 type InstallTokenOutcome string
 
 const (
@@ -34,12 +28,9 @@ const (
 	InstallOutcomeMalformed InstallTokenOutcome = "malformed"
 )
 
-// InstallDownloadToken backs one row in install_download_tokens. It is
-// minted by an admin and can be consumed up to MaxUses times (default 1)
-// by `curl /api/v1/install/<id>`. Each successful consume atomically
-// mints a fresh PAT and burns one use; the plaintext secret only exists
-// in memory at mint and at consume time; the stored column is
-// SHA-256(secret).
+// InstallDownloadToken is an install link, which works MaxUses times (default
+// 1) at /api/v1/install/<id>. Each use creates a new PAT. Only a hash of the
+// secret is stored.
 type InstallDownloadToken struct {
 	DownloadID          string
 	SecretHash          []byte
@@ -68,13 +59,9 @@ type InstallDownloadToken struct {
 	// the resulting host enrolls straight to `approved` instead of
 	// the default `pending`. See migration 000022.
 	AutoApprove bool
-	// PluginSpecs captures the operator's chosen baseline at mint
-	// time: plugin_id + version + granted_capabilities +
-	// config_overrides + schema_version per entry. Persisted as a
-	// JSON array in the plugin_specs column. ConsumeInstallDownload
-	// hands these to handler_enroll_v2 which stamps them onto the
-	// host record so the agent-link reconciler can install each
-	// plugin with full deployment intent.
+	// PluginSpecs are the plugins that the operator chose for hosts of this
+	// link, with version, grants and config. The host gets them when it
+	// enrolls.
 	PluginSpecs   []PluginSpec
 	Revoked       bool
 	RevokedAt     *time.Time
@@ -178,18 +165,11 @@ func (r *InstallDownloadTokenRepo) Get(ctx context.Context, id string) (*Install
 	return scanInstallDownloadSingle(row)
 }
 
-// GetByConsumedPATID looks up the install token that was consumed to
-// mint a given PAT id. Used at enroll time to recover the operator's
-// baseline plugin allowlist (which is stored on the install token row,
-// not the PAT) and copy it onto the freshly-created hosts row.
-//
-// A reusable install link mints a fresh PAT on every fetch, so the
-// mapping lives in install_download_pats; the legacy consumed_pat_id
-// fallback keeps older rows (and tests that insert directly) working.
-//
-// Returns ErrNotFound when no install token claims that PAT — either
-// the PAT was minted directly via /api/v1/pat-tokens (no install
-// flow) or the join is broken.
+// GetByConsumedPATID returns the install token that minted the enrollment
+// token patID, to give a new host the plugins chosen for it. A reusable link
+// mints one at every fetch, so install_download_pats has them; older rows have
+// consumed_pat_id. ErrNotFound also when patID was minted without an install
+// token.
 func (r *InstallDownloadTokenRepo) GetByConsumedPATID(ctx context.Context, patID string) (*InstallDownloadToken, error) {
 	row := r.db.QueryRowContext(ctx, installDownloadColumns+`
 		WHERE consumed_pat_id = ?
@@ -198,12 +178,9 @@ func (r *InstallDownloadTokenRepo) GetByConsumedPATID(ctx context.Context, patID
 	return scanInstallDownloadSingle(row)
 }
 
-// ListByProject returns one page of a project's install tokens,
-// newest first (then by id), and the cursor of the next page ("" on
-// the last). `includeInactive=false` hides revoked rows but NOT
-// expired or consumed ones (the distinction between "never used" and
-// "used" matters for admins more than the revoked flag). Expired rows
-// are kept, so the list is paged in SQL (#518).
+// ListByProject returns one page of the install links, newest first, and the
+// cursor of the next, "" on the last. Without includeInactive it hides the
+// revoked ones, but not those that expired or were used.
 func (r *InstallDownloadTokenRepo) ListByProject(ctx context.Context, projectID string, includeInactive bool, page PageOpts) ([]*InstallDownloadToken, string, error) {
 	q := installDownloadColumns + ` WHERE project_id = ?`
 	args := []any{projectID}
@@ -222,19 +199,8 @@ func (r *InstallDownloadTokenRepo) ListByProject(ctx context.Context, projectID 
 		func(t *InstallDownloadToken) []string { return []string{timeKey(t.IssuedAt), t.DownloadID} })
 }
 
-// TryConsume atomically burns one use of a download token if it is
-// still redeemable (Uses < MaxUses, unrevoked, unexpired). Returns a
-// status string for audit; callers must log the returned outcome
-// verbatim whether or not the token was consumed. On "success" the
-// token's uses / consumed_at / consumed_ip / consumed_ua /
-// consumed_pat_id columns are persisted and the returned struct
-// reflects that. consumed_* always describes the most recent fetch;
-// install_download_events keeps the full attempt history.
-//
-// The patID parameter is the id of the PAT that the enrollment service
-// just minted — it's passed in here so the two rows are linked inside
-// the same transaction, ensuring the mint and the consume either both
-// happen or neither does.
+// installTokenRejection says why a token cannot be used, or that it can
+// (InstallOutcomeSuccess).
 func installTokenRejection(
 	t *InstallDownloadToken, secret []byte, now time.Time,
 ) InstallTokenOutcome {
@@ -295,6 +261,10 @@ func consumeInstallDownloadTx(
 	return true, nil
 }
 
+// TryConsume counts one use of a token that can still be used, and links
+// it to patID, the token just minted for it, in one transaction. The
+// outcome goes to the logs in any case. The consumed_* columns describe the
+// latest fetch; install_download_events has them all.
 func (r *InstallDownloadTokenRepo) TryConsume(
 	ctx context.Context,
 	downloadID string,

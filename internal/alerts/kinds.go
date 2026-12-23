@@ -1,4 +1,4 @@
-// Package alerts is the alert rules engine (#467, docs/design/alerts.md).
+// Package alerts is the alert rules engine (docs/design/alerts.md).
 // It compares what the server stores about a host with what it knew
 // before, its baseline, and opens an alert for what is new.
 package alerts

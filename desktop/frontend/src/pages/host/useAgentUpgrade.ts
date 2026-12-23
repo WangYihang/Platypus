@@ -10,20 +10,11 @@ import { humanizeError } from "../../lib/humanizeError";
 import { qk } from "../../lib/queryKeys";
 import { t } from "@/i18n";
 
-// useAgentUpgradeMutation centralises the trigger-upgrade mutation.
-// Lifted out of HostView so the toast vocabulary + invalidation list
-// stays in one place — drift here would silently leave the host's
-// build-version row stale after a successful upgrade.
+// The mutation behind the upgrade buttons, with its toasts. It invalidates the list and the
+// host, not hostSysInfo: the agent restarts, and the next heartbeat brings that.
 //
-// On success we invalidate hosts() so the list view refreshes any
-// "outdated" pills, plus host(projectID, hostID) for the detail
-// view's build-version row. We don't invalidate hostSysInfo: the
-// agent will reconnect and the next heartbeat will refresh it
-// naturally, and a stale-while-the-agent-restarts read shows the
-// pre-upgrade values harmlessly.
-//
-// The endpoint is keyed by agent id, which is not the host row id;
-// agentID defaults to hostID only for callers that know them equal.
+// The route takes the agent's id, which is not that of the host; agentID defaults to hostID
+// only for callers that know them equal.
 export function useAgentUpgradeMutation(
     projectID: string,
     hostID: string,

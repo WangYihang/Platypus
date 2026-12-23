@@ -11,7 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// bulkInstallRequest is the POST body of a bulk plugin install (#508):
+// bulkInstallRequest is the POST body of a bulk plugin install:
 // the agents, and one build, either inline (the fields of
 // installRequest) or from the marketplace (plugin_id and version).
 type bulkInstallRequest struct {
@@ -32,6 +32,8 @@ type bulkInstallRequest struct {
 	// Approves the scope change on agents that already have the
 	// plugin: confirm_scope_change needs scope_digest here.
 	scopeApprovalJSON
+	// Marketplace source only.
+	reviewedBuildJSON
 	// Async answers 202 with the stored bulk task at once instead of
 	// waiting for the agents.
 	Async bool `json:"async,omitempty"`
@@ -72,7 +74,7 @@ type bulkInstallResponse struct {
 // @Failure     400 {object} errorJSON "invalid body, agent_ids (none, or more than 500) or artefacts"
 // @Failure     403 {object} deniedJSON "no plugins:manage, or an agent not in the project"
 // @Failure     404 {object} errorJSON "no such marketplace version"
-// @Failure     409 {object} publisherRefusedJSON "the publisher key is refused (code publisher_not_trusted or publisher_key_conflict); nothing was sent to any agent"
+// @Failure     409 {object} publisherRefusedJSON "the publisher key is refused (code publisher_not_trusted or publisher_key_conflict), or the files are not those of build_sha256 (code build_changed); nothing was sent to any agent"
 // @Failure     502 {object} errorJSON
 // @Failure     503 {object} errorJSON
 // @Security    BearerAuth
@@ -113,6 +115,7 @@ func (h *AgentPluginsHandler) bulkBuild(body *bulkInstallRequest) func(context.C
 		if body.Source == "marketplace" {
 			return h.marketplaceBuildFrom(ctx, &installMarketplaceRequest{
 				PluginID: body.PluginID, Version: body.Version, GrantedCapabilities: body.GrantedCapabilities,
+				reviewedBuildJSON: body.reviewedBuildJSON,
 			})
 		}
 		if body.PublisherPubkey == "" || body.ManifestB64 == "" || body.WasmB64 == "" || body.SignatureB64 == "" {

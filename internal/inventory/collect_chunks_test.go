@@ -12,8 +12,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// A process larger than a page arrives in chunks that the server joins
-// (#521). These tests drive collectEnvProcesses with scripted pages.
+// A process larger than a page arrives in chunks that the server joins.
+// These tests drive collectEnvProcesses with scripted pages.
 
 type envReq struct {
 	AfterPID     int              `json:"after_pid"`

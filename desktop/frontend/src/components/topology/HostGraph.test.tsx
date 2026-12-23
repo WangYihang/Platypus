@@ -27,7 +27,7 @@ const machine = (id: string, more: Partial<TopologyMachine> = {}) =>
         sessions: [],
         ...more,
     }) as TopologyMachine;
-const link = (a: string, b: string, ms: number) => ({ a, b, up: true, rtt_ns: ms * 1e6, bytes_in: 0, bytes_out: 0, msgs_in: 0, msgs_out: 0 }) as TopologyLink;
+const link = (a: string, b: string, ms: number) => ({ a, b, up: true, rtt_ns: ms * 1e6 }) as TopologyLink;
 
 function show(machines: TopologyMachine[], links: TopologyLink[] = [], pageScrolls = false) {
     vi.mocked(fetchTopologySnapshot).mockResolvedValue({

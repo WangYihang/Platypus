@@ -14,18 +14,13 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// The source-built sys-config-audit finds a running app's directory
-// from /proc/<pid>/cwd via host_fs_readlink (#410), not from the PWD
-// the process was started with: the child below runs `sh -c ... app.py`
-// in root/app with a stale PWD pointing at root/stale. Only derived
-// dirs are walked (no extra roots, no broad walk), so a leak found in
-// root/app proves the derivation, and none in root/stale proves PWD
-// was not used.
+// sys-config-audit finds the directory of a running app from /proc/<pid>/cwd
+// not from the PWD it was started with: the child runs in root/app
+// with PWD at root/stale. Only derived directories are walked, so a leak found
+// in root/app and none in root/stale prove it.
 //
-// The plugin sees a /proc holding only that child (fakeProcFor), not
-// the host's: other processes on a busy machine add derived dirs of
-// their own, and one that is an ancestor of the fixture (anything
-// under /tmp, with the default excludes replaced) would absorb it.
+// The plugin sees a /proc with only that child (fakeProcFor): another process
+// on a busy machine could add a directory that contains this one.
 func TestConfigAudit_SourcePluginProcessCwd(t *testing.T) {
 	root := t.TempDir()
 	if r, err := filepath.EvalSymlinks(root); err == nil {
@@ -86,14 +81,11 @@ func TestConfigAudit_SourcePluginProcessCwd(t *testing.T) {
 	}
 }
 
-// fakeProcFor builds a stand-in /proc under root that lists only pid
-// (plus self). What the plugin reads about pid is the kernel's: its
-// cmdline, environ, cgroup and ns entries link to the live /proc/<pid>
-// files, and exe / cwd are symlinks with the targets the kernel reports
-// for /proc/<pid>/exe and cwd (a real directory is needed so the
-// listing reports pid as a directory, which a symlink to /proc/<pid>
-// would not be). The cwd target must be wantCwd: the child really runs
-// there.
+// fakeProcFor makes a /proc under root with only pid and self. What the plugin
+// reads of pid is the kernel's: cmdline, environ, cgroup and ns link to the
+// live files, and exe and cwd have the targets that the kernel reports. pid
+// itself must be a real directory, so that the listing says so. The child must
+// run in wantCwd.
 func fakeProcFor(t *testing.T, root string, pid int, wantCwd string) string {
 	t.Helper()
 	real := filepath.Join("/proc", strconv.Itoa(pid))

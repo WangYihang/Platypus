@@ -105,17 +105,9 @@ func TestFileRead_PreviewToken_Tampered(t *testing.T) {
 
 	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "/x")
 
-	// Tamper in signature space, not base64 space. The token is a
-	// 32-byte HMAC in RawURLEncoding, i.e. 43 characters of which the
-	// last carries only 4 significant bits + 2 slack bits that Go's
-	// non-strict decoder ignores. Substituting that final character
-	// for another one in the same 4-value group therefore decodes to
-	// the *identical* signature and the request is legitimately
-	// allowed through: the old "swap A for B, anything else for A"
-	// trick hit that case whenever the token ended in "A" (1 run in
-	// 16, since a valid encoding always leaves the slack bits zero)
-	// and flaked with 200 instead of 401. Flipping a bit of the
-	// decoded MAC is unambiguous.
+	// Change a bit of the decoded MAC, not a character of its base64: the last
+	// character has two bits that the decoder ignores, so another one there
+	// can be the same signature.
 	raw, err := base64.RawURLEncoding.DecodeString(tok)
 	if err != nil {
 		t.Fatalf("decode minted token: %v", err)

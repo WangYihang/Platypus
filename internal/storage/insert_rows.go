@@ -11,7 +11,7 @@ import (
 // bound parameters a row it stays far under SQLite's and PostgreSQL's
 // limits. One statement per row cost a round trip per row on
 // PostgreSQL, about 175 ms for a page of 500 entries, all of it under
-// the database-wide write lock (#480).
+// the database-wide write lock.
 const historyChunk = 100
 
 // insertRows inserts rows into table, historyChunk at a time, and

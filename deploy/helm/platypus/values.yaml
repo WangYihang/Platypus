@@ -63,8 +63,7 @@ server:
   # Serve plain HTTP on the main port (--listen-plain) and leave TLS to
   # the Ingress or Gateway. auto: plain when ingress or httpRoute is
   # enabled, the server's own TLS otherwise (a LoadBalancer Service).
-  # Agent links stay end-to-end encrypted (Noise) either way; in plain
-  # mode the mesh, off by default, is unavailable.
+  # Agent links stay end-to-end encrypted (Noise) either way.
   listenPlain: auto
   # Proxies whose X-Forwarded-For names the client (--trusted-proxy):
   # the address the login throttle, audit rows and enrollment records
@@ -130,15 +129,13 @@ secrets:
   # Or set them here (the chart then stores them in <fullname>-secrets).
   llmApiKey: ""
   pyroscopePassword: ""
-  # PostgreSQL connection URL (--database-url), for a high-availability
-  # deployment. Empty keeps the single-file SQLite store on the
-  # persistence volume (one replica only). The URL carries the
-  # password, so it goes through a Secret, not a plain env var.
+  # PostgreSQL URL (--database-url), required for replicaCount > 1. Empty
+  # keeps SQLite on the persistence volume. It has the password, so the chart
+  # puts it into a Secret.
   #
-  # This chart does NOT bundle a production PostgreSQL: point this at a
-  # managed database (RDS, Cloud SQL, …) or one run by an operator such
-  # as CloudNativePG or the Zalando postgres-operator. See
-  # docs/database.md. Required for replicaCount > 1.
+  # The chart brings no PostgreSQL: use a managed one or an operator such as
+  # CloudNativePG, see docs/database.md.
+  #
   #   databaseUrl: postgres://platypus:pass@db.example:5432/platypus?sslmode=require
   databaseUrl: ""
 

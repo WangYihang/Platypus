@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"crypto/ed25519"
 	"fmt"
 	"io"
@@ -11,7 +10,6 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/log"
-	"github.com/WangYihang/Platypus/pkg/options"
 )
 
 // The agent logger tees every line at or above the forwarding level
@@ -50,17 +48,5 @@ func TestLogHasTheAgentID(t *testing.T) {
 				t.Errorf("want %s once in %s", want, line)
 			}
 		}
-	}
-}
-
-// Agents do not join the mesh yet, whatever their options say.
-func TestEnrolledAgentDoesNotJoinTheMesh(t *testing.T) {
-	root := t.TempDir()
-	enrollTestIdentity(t, root, time.Now().Add(time.Hour))
-	opts := &options.Options{MeshListen: "127.0.0.1:0", MeshDiscoveryLAN: true}
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	if node := tryStartMesh(ctx, quietLogger(), root, []string{"127.0.0.1:1"}, opts); node != nil {
-		t.Error("an enrolled agent joined the mesh")
 	}
 }

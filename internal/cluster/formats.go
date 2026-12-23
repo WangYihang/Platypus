@@ -7,12 +7,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// FormatReady implements storage.FormatGate (#484): a new on-disk
-// format is written only once every live replica, this one included,
-// advertises that it reads it. During a rolling upgrade that is once
-// the last replica of the previous release has gone. The live rows are
-// cached for one heartbeat interval; on an error the answer is no, so
-// the writer keeps the format every replica reads.
+// FormatReady implements storage.FormatGate: a new format is written only once
+// every live replica says that it reads it, which in a rolling upgrade is when
+// the last old one is gone. On an error the answer is no. The rows are cached
+// for one heartbeat.
 func (n *Node) FormatReady(ctx context.Context, format string) bool {
 	live, err := n.liveReplicas(ctx)
 	if err != nil {

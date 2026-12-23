@@ -18,14 +18,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Plugin publisher trust (#475). Every plugin is signed with a
-// minisign key; the agent checks the signature against the key the
-// server sends with it, so the server decides which keys may sign
-// what it installs. A key is trusted when it is the system publisher
-// key compiled into the server, when an admin trusted it
-// (plugin_publishers), or when the marketplace index lists it for the
-// version being installed and no admin decided against it. Installs signed by any other key are refused
-// unless plugins.allow_unknown_publishers is on.
+// Trust in publishers of plugins. The agent checks a plugin with the
+// key that the server sends, so the server decides whose plugins it installs:
+// a key is trusted when it is the server's own for system plugins, when an
+// admin trusted it, or when the marketplace lists it for this version and no
+// admin decided against it. Others are refused unless
+// plugins.allow_unknown_publishers is on.
 
 // Publisher statuses, strongest first.
 const (
@@ -75,12 +73,10 @@ func parsePublisherKey(raw []byte) (minisign.PublicKey, string, error) {
 	return pluginbundle.LoadPublicKeyFromBytes([]byte(text))
 }
 
-// checkPublisher vets the key that signs build before anything reaches
-// an agent, and returns its status: the manifest must name the key,
-// the key must not conflict with the one stored for its id, and it
-// must be trusted unless unknown publishers are allowed. The first
-// sight of a key is recorded, untrusted. The audit row gets the key id
-// and status.
+// checkPublisher checks the key of a build before anything reaches an agent:
+// the manifest must name it, it must be the one stored for its id, and it must
+// be trusted unless unknown publishers are allowed. A new key is recorded as
+// untrusted.
 func (s *Service) checkPublisher(ctx context.Context, c *Call, b *PluginBuild) (vettedPublisher, error) {
 	keyID, status, err := s.classifyPublisher(ctx, c, b)
 	if err != nil {
@@ -241,7 +237,7 @@ func listedKey(listed []byte, line string) bool {
 
 // RecordSeenPublishers records the publisher keys of plugins agentID
 // reports installed, by id, untrusted, when the server has not seen
-// them yet (#475): keys installed before the server kept a trust list
+// them yet: keys installed before the server kept a trust list
 // show up there for an admin to decide on. The system key is skipped.
 // Failures are logged only.
 func (b *PluginBlocks) RecordSeenPublishers(ctx context.Context, agentID string, keyIDs []string) {

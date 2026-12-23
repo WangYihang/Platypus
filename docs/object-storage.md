@@ -65,9 +65,10 @@ The names are the same in the bucket and in the data directory:
 | `plugin-artifacts/` | Plugins from the marketplace. |
 | `bulk-builds/` | Plugins of [bulk tasks](hosts.md#bulk-tasks). |
 
-The server deletes recordings, when you do or when their time is over, and
-`bulk-builds/` that no task needs any more. If you set lifecycle rules in the
-bucket, note that a recording that they delete stays in the list.
+The server deletes recordings, when you delete them or their project or when
+their time is over, and `bulk-builds/` that no task needs any more. If you set
+lifecycle rules in the bucket, note that a recording that they delete stays in
+the list.
 
 The rest stays in the data directory of each replica: the SQLite database,
 recordings of open terminals, and small caches. `cert.pem`, `key.pem`, `ca.kek` and

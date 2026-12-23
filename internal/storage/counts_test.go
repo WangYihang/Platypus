@@ -9,13 +9,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// TestDB_Counts_HostsAndSessions pins the contract the status-bar
-// telemetry endpoint relies on. The aggregate is server-wide (across
-// every project) and keeps "live" decoupled from "total" so a host
-// going offline doesn't drop out of the historical counter.
-//
-// Live host criterion: last_seen_at within `onlineWindow` of `now`.
-// Live session criterion: disconnected_at IS NULL.
+// The counts are of all projects. A host is live if it was seen within
+// onlineWindow, a session if it has no disconnected_at; the totals keep those
+// that are not.
 func TestDB_Counts_HostsAndSessions(t *testing.T) {
 	db := newTestDB(t)
 	ctx := context.Background()

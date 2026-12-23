@@ -24,7 +24,7 @@ func sharedLoginRules() authn.LoginRules {
 
 // ShareLoginThrottle counts wrong passwords, at sign-in and when changing
 // the password, together with the other replicas, which hold the same
-// clusterSecret (#505). Call at startup.
+// clusterSecret. Call at startup.
 func (h *AuthHandler) ShareLoginThrottle(db *storage.DB, clusterSecret []byte) *AuthHandler {
 	login := newLoginThrottle()
 	login.shared = authn.NewSharedLogins(db, clusterSecret, "login", sharedLoginRules())
@@ -35,12 +35,11 @@ func (h *AuthHandler) ShareLoginThrottle(db *storage.DB, clusterSecret []byte) *
 	return h
 }
 
-// reserveShared is reserve with the counts of all replicas. Attempts
-// under way are known only here, so replicas do not see each other's.
+// reserveShared is reserve with the counts of all replicas; attempts under way
+// are known only here.
 //
-// The counts are read without holding lt.mu. When an attempt ended
-// meanwhile, its failure may be in neither them nor the attempts under
-// way, so they are read again.
+// The counts are read without holding lt.mu. If an attempt ended meanwhile,
+// its failure may be missing in both, so they are read again.
 func (lt *loginThrottle) reserveShared(key authn.LoginKey) (time.Duration, bool) {
 	for range 3 {
 		lt.mu.Lock()

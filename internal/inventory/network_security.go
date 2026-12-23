@@ -10,7 +10,7 @@ import (
 )
 
 // NetworkSecurityPluginID collects listeners, resolvers and certificates
-// (#477), for Linux only.
+// for Linux only.
 const NetworkSecurityPluginID = "com.platypus.sys-net-security-linux"
 
 // firewallPluginID says what the firewall does. It is also installed on

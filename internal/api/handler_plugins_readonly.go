@@ -10,7 +10,7 @@ import (
 
 // List handles GET .../plugins. Returns the agent's installed-plugin
 // inventory as a JSON array, each plugin with its publisher key's
-// status (#475).
+// status.
 //
 // @Summary     List the plugins of a host
 // @Description Needs plugins:read.

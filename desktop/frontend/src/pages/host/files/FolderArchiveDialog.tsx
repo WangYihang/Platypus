@@ -25,17 +25,8 @@ interface Props {
     onConfirm: (format: ArchiveFormat) => void | Promise<void>;
 }
 
-// FolderArchiveDialog is the modal that appears when a download
-// includes one or more folders. The native browser save dialog can
-// only accept a single file, so we have to package the folder(s)
-// before that dialog opens. Format choice happens here:
-//
-//   tar.gz  — most common Linux operator pick (default)
-//   tar     — uncompressed, faster for already-compressed payloads
-//
-// On confirm we hand the chosen format up to FileBrowser, which then
-// asks the OS for a save location and streams the archive in chunks
-// (the actual archive build is server-side).
+// Asks for the format when folders are downloaded, as the browser can only save one file.
+// The agent builds the archive.
 export default function FolderArchiveDialog({
     open,
     onOpenChange,

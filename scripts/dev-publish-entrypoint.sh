@@ -1,22 +1,13 @@
 #!/usr/bin/env bash
 #
-# dev-publish-entrypoint.sh — `agent-publisher` compose sidecar entrypoint.
+# Entrypoint of the `agent-publisher` service of docker-compose.dev.yml. It
+# publishes signed agents with scripts/release-publish.sh into the server's
+# data volume, once per `up`; the server waits for it. Without them every
+# install link answers 404.
 #
-# Wraps scripts/release-publish.sh so a fresh `docker compose up` lands a
-# signed manifest + agent binaries on the platypus-server's data volume
-# at /app/data/releases/. Without this the enrollment flow renders but
-# every install link 404s on the manifest fetch. Runs once per `up`;
-# the platypus-server service waits on it completing successfully.
-#
-# Persistent state lives in /keys (a docker volume) so the dev signing
-# keypair survives compose down/up — agents installed in earlier sessions
-# keep validating manifests on upgrade. First invocation generates the
-# pair; subsequent invocations reuse it.
-#
-# Source tree is bind-mounted read-only at /workspace; Go module + build
-# caches mount at /cache/go-mod and /cache/go-build (GOMODCACHE +
-# GOCACHE in the publisher image) to keep iteration fast (cold publish
-# ~90 s on this matrix; warm publish ~10 s).
+# The signing key is in the volume /keys, so that agents of earlier runs
+# still accept an upgrade. The source is mounted read-only at /workspace, the
+# Go caches at /cache.
 set -euo pipefail
 
 KEYS_DIR="/keys"
@@ -55,19 +46,9 @@ mkdir -p "$RELEASES_DIR"
 
 bash scripts/release-publish.sh
 
-# Plugin marketplace bundle for dev mode.
-#
-# After agent binaries are signed + published, build the example wasm
-# plugins, sign them with a per-volume dev publisher key, stage them
-# under /output/plugin-marketplace/, and write an index.json the
-# server can refresh from. docker-compose.dev.yml points the server's
-# PLATYPUS_PLUGIN_INDEX at
-#   file:///app/data/plugin-marketplace/index.json
-# (and --dev auto-detects it), so a fresh `docker compose up` lands a
-# working marketplace with no extra setup.
-#
-# Skipped when SKIP_PLUGIN_MARKETPLACE=1 — useful when iterating on
-# the agent layer and the marketplace is slow to rebuild.
+# A marketplace for development: build the example plugins, sign them with a
+# key of this volume and write an index, which docker-compose.dev.yml names
+# in PLATYPUS_PLUGIN_INDEX. SKIP_PLUGIN_MARKETPLACE=1 leaves it out.
 if [[ "${SKIP_PLUGIN_MARKETPLACE:-0}" == "1" ]]; then
     echo "→ skipping plugin marketplace bundle (SKIP_PLUGIN_MARKETPLACE=1)"
     exit 0
@@ -91,16 +72,9 @@ if [[ ! -f "$PLUGIN_KEY_SECRET" || ! -f "$PLUGIN_KEY_PUBLIC" ]]; then
         --force
 fi
 
-# /workspace is bind-mounted RO, so cargo can't write `./target/`
-# next to each Cargo.toml. Use a per-plugin CARGO_TARGET_DIR under
-# the writable /cache/cargo-target volume (cached across runs);
-# keep them per-plugin so the lib name collisions don't bite (each
-# crate's [lib] name is unique inside its own target dir).
-#
-# Done inline rather than via `task plugins` because the Taskfile
-# reads `<plugin_dir>/target/` literal paths that only work on a
-# writable workspace. Local dev still uses the Taskfile; the
-# publisher container needs this RO-aware variant.
+# /workspace is read-only, so cargo builds under /cache, with a folder per
+# plugin. `task plugins` cannot be used, as it expects target/ beside the
+# source.
 echo "→ building + signing example plugins"
 rm -rf "$MARKETPLACE_OUT"
 mkdir -p "$MARKETPLACE_OUT/plugins"
@@ -157,19 +131,10 @@ done
 
 echo "→ staged plugin bundle under $MARKETPLACE_OUT"
 
-# System plugins: examples/plugins/system/*/ holds the wasm
-# replacements for the legacy Go stream handlers (file_read,
-# file_write, file_scan, file_archive, process_open, tunnel_pull).
-# These are NOT marketplace plugins — they're meant to be installed
-# automatically on agent boot, gated by the operator's enroll-time
-# baseline allowlist (see Phase A).
-#
-# Layout matches what system.ResolveSource expects in
-# <data-dir>/system-plugins/: publisher.pub at the root, then
-# <plugin_id>/<version>/ subdirs each holding plugin.yaml + .wasm
-# + .minisig. Same minisign key as the marketplace bundle: in dev
-# mode there's only one publisher, and the agent verifies all
-# system plugins against that one pubkey at boot.
+# The system plugins, laid out as the server expects them in
+# <data-dir>/system-plugins/: publisher.pub, and <plugin_id>/<version>/ with
+# the manifest, the wasm and its signature. For development they are signed
+# with the key of the marketplace.
 SYSTEM_OUT="/output/system-plugins"
 echo "→ building + signing system plugins"
 rm -rf "$SYSTEM_OUT"

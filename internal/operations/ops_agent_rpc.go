@@ -28,7 +28,7 @@ type SysInfoResult struct {
 }
 
 // MaxBulkAgents caps the agents one bulk call (RPC fan-out or upgrade
-// batch) may name, for every origin (#502).
+// batch) may name, for every origin.
 const MaxBulkAgents = 500
 
 // BulkRequest names the agents of one project a bulk RPC goes to.

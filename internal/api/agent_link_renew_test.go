@@ -333,7 +333,7 @@ func TestCertRenew_ConcurrentRevoke(t *testing.T) {
 }
 
 // The periodic re-check closes a link once the certificate of its
-// handshake expires (#507), even though the agent renewed it over that
+// handshake expires, even though the agent renewed it over that
 // link. The agent takes the close as an ordinary disconnect, not a
 // refusal: it reconnects at once with the renewed certificate (the one
 // it saved to disk), and that link survives the same re-check.

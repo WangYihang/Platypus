@@ -11,10 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// PrincipalFromClaims was removed alongside the JWT path. The
-// equivalent test now exercises PrincipalFromVerified for a
-// user_session-kind Verified — that's the production constructor for
-// human principals after the AAT removal.
+// A session token gives a principal with the user's id and role.
 func TestPrincipalFromVerified_UserSession(t *testing.T) {
 	t.Parallel()
 	v := &optoken.Verified{

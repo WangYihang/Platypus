@@ -9,7 +9,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// ServicesPluginID collects the services and timers (#583), on Linux only.
+// ServicesPluginID collects the services and timers, on Linux only.
 const ServicesPluginID = "com.platypus.sys-systemd-linux"
 
 var hostServices = &auditKind{

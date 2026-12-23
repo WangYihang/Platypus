@@ -14,7 +14,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Version skew (#438): during a rolling upgrade replicas of release N
+// Version skew: during a rolling upgrade replicas of release N
 // and N-1 (or N+1) share the cluster. These tests stand in for the
 // other release with hand-written frames.
 

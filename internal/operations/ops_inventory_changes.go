@@ -13,7 +13,7 @@ import (
 )
 
 // Operations on what changed in the inventory of hosts between two
-// collections (#453). internal/changes finds it, internal/alerts records it.
+// collections. internal/changes finds it, internal/alerts records it.
 // Commands are masked as in the views of their kinds.
 
 // InventoryChangeFilter selects changes.

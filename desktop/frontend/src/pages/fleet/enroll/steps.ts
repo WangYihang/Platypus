@@ -1,12 +1,4 @@
-// Linear step model for the EnrollAgentWizard. Kept as a tiny
-// const-tuple instead of an enum so step ordering is obvious at the
-// callsite and TypeScript still catches typos.
-//
-// `PlatformsState` (the live install-manifest fetch lifecycle) lives
-// in pages/enrollment/platforms.ts because the same shape is reused
-// by the management-page picker; re-export through here for
-// consumers inside the wizard subtree so they don't have to know
-// where it physically lives.
+// The steps of the wizard, in order.
 export { type PlatformsState } from "../../enrollment/platforms";
 
 export const STEPS = [

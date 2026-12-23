@@ -2,12 +2,8 @@ package plugin
 
 import "testing"
 
-// parseWasmHandler is the marker-string parser the agent's stream
-// dispatcher uses to tell wasm-mediated streams (manifest's
-// host_handler starts with "wasm:") apart from claim-only legacy
-// providers ("agent.X" / any other registered name). Tests live
-// here because the parsing rules are stable + cheap to assert; a
-// regression in this helper would silently misroute every stream.
+// parseWasmHandler tells the streams that a plugin's wasm serves ("wasm:…" as
+// host_handler) from those that it only claims.
 
 func TestParseWasmHandler(t *testing.T) {
 	cases := []struct {
@@ -19,8 +15,7 @@ func TestParseWasmHandler(t *testing.T) {
 		{"wasm:file_read", "file_read", true},
 		{"wasm:process_open", "process_open", true},
 		{"wasm:a", "a", true},
-		// Legacy claim-only markers — host fn names registered via
-		// SetStreamProvider. Must NOT be misclassified as wasm.
+		// Markers of handlers that are not wasm.
 		{"agent.file_read", "", false},
 		{"agent.process", "", false},
 		// Edge cases the parser must reject as "not wasm" so the

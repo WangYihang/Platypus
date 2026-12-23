@@ -11,12 +11,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 )
 
-// BenchmarkInventoryMigrations times opening a database, which runs
-// every pending migration (#480): an empty one (all migrations), and
-// one holding a fleet's inventory, where the inventory migrations
-// (000053 adds columns and indexes, 000055 and 000065 add indexes) run
-// over the seeded tables. Part of
-// `scripts/task bench:inventory`.
+// BenchmarkInventoryMigrations times opening a database, which runs the
+// migrations: an empty one, and one with the inventory of a fleet, over which
+// the later ones build their indexes. Part of `scripts/task bench:inventory`.
 func BenchmarkInventoryMigrations(b *testing.B) {
 	engine := "sqlite"
 	if onPostgres() {
@@ -44,7 +41,7 @@ func BenchmarkInventoryMigrations(b *testing.B) {
 		}
 	})
 	// From schema 52 every inventory migration runs over the seeded
-	// tables; from 64, only 000065 (#480).
+	// tables; from 64, only 000065.
 	const hosts, rows = 1000, 200
 	for _, from := range []string{"000053", "000065"} {
 		b.Run(fmt.Sprintf("%s/seeded/hosts=%d/history=%d/from=%s", engine, hosts, hosts*rows, from), func(b *testing.B) {

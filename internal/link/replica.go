@@ -1,19 +1,12 @@
 package link
 
-// Replica-to-replica channel (#425). Server replicas forward agent
-// streams to the replica that holds an agent's link over a direct,
-// cluster-internal TCP connection. Every connection runs a
-// Noise_NNpsk0_25519_ChaChaPoly_SHA256 handshake keyed by the
-// deployment's shared replica secret, so both ends prove they know it
-// (mutual authentication) and everything after the handshake is
-// encrypted. The first message carries the initiator's hello and the
-// second the responder's, both opaque to this package (internal/cluster
-// puts the replica id and the supported protocol versions in them).
+// The channel between replicas over a direct TCP connection in the
+// cluster: Noise_NNpsk0 with the shared replica secret, which both ends prove
+// to know. The first two messages carry the hellos of internal/cluster.
 //
-// A cleartext version byte precedes the first message and is bound into
-// the prologue; bump ReplicaWireVersion with any incompatible change to
-// this handshake. Protocol versions above it are negotiated in the
-// hellos, so a rolling upgrade (#438) runs N and N-1 side by side.
+// Bump ReplicaWireVersion, which is bound into the prologue, with an
+// incompatible change of this handshake. Versions above it are negotiated in
+// the hellos, so that a rolling upgrade can run N and N-1.
 
 import (
 	"crypto/sha256"

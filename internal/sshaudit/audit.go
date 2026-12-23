@@ -1,5 +1,5 @@
 // Package sshaudit holds the SSH audit of a host as the server keeps it
-// (#444) and the rules that turn it into findings. The rules are pure
+// and the rules that turn it into findings. The rules are pure
 // functions of the audit: collecting is internal/inventory's job.
 package sshaudit
 

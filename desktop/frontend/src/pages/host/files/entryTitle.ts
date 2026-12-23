@@ -14,18 +14,8 @@ export function entryKind(entry: FileEntryDTO): string {
     return ext ? t("files:entry.fileOf", { type: ext.toUpperCase() }) : t("files:entry.file");
 }
 
-// entryTitleText renders the same metadata bundle as <EntryTooltip>
-// into a multi-line plain-text string suitable for an HTMLElement's
-// `title` attribute. Used by the grid view, where wrapping a Radix
-// Tooltip around the per-tile context-menu trigger doesn't compose
-// cleanly with `asChild`. The list view uses the richer Radix
-// tooltip directly because its cell renders a plain <div>.
-//
-// Tradeoff: native browser tooltips don't honour styling and only
-// some browsers respect newlines (Chrome and Firefox do; Safari
-// flattens them to spaces). We accept that — the alternative is
-// re-architecting the per-row context menu which would touch a lot
-// of unrelated code.
+// The text of <EntryTooltip> for a `title`, which the grid uses: the tooltip does not go
+// together with the context menu's `asChild` there. Safari shows it in one line.
 export function entryTitleText(entry: FileEntryDTO, fullPath: string): string {
     const space = t("common:space");
     const lines: string[] = [];

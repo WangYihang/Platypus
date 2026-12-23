@@ -39,6 +39,7 @@
 
 use extism_pdk::*;
 use serde::{Deserialize, Serialize};
+use shell::remedy;
 
 mod derive;
 mod host;
@@ -891,7 +892,7 @@ fn audit_cloud_dotfiles(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak>
                         match_redacted: format!("mode={:04o}", entry.mode & 0o7777),
                         pattern: "behavior:world-readable".to_string(),
                         description: "This credential file's permission mode allows any local user to read it. AWS / gcloud / kube CLIs default to 600 — loosening that exposes the credentials to every process on the host.".to_string(),
-                        remediation: format!("Restore restrictive permissions: chmod 600 {path}."),
+                        remediation: remedy("Restore restrictive permissions: chmod 600 {path}.", &path),
                         references: Vec::new(),
                     });
                 }
@@ -938,7 +939,7 @@ fn audit_ssh_keys(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak> {
                         match_redacted: "PEM PRIVATE KEY without passphrase".to_string(),
                         pattern: "behavior:ssh-key-unencrypted".to_string(),
                         description: "This file contains a PEM-encoded SSH private key with no passphrase. Anyone who can read the file can use it to authenticate as its owner.".to_string(),
-                        remediation: format!("Add a passphrase: `ssh-keygen -p -f {path}`. Better, store the key in an agent (`ssh-add`) and rotate any keys that may have been exposed. A program that uses the key by itself cannot type a passphrase: limit such a key on the other side with `from=` and `restrict,command=` instead."),
+                        remediation: remedy("Add a passphrase: `ssh-keygen -p -f {path}`. Better, store the key in an agent (`ssh-add`) and rotate any keys that may have been exposed. A program that uses the key by itself cannot type a passphrase: limit such a key on the other side with `from=` and `restrict,command=` instead.", &path),
                         references: Vec::new(),
                     });
                 }
@@ -953,7 +954,7 @@ fn audit_ssh_keys(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak> {
                         match_redacted: format!("mode={:04o}", e.mode & 0o7777),
                         pattern: "behavior:ssh-key-world-readable".to_string(),
                         description: "OpenSSH refuses to use a private key whose mode allows reads from anyone other than the owner — the file is also a leak via every other process on the host.".to_string(),
-                        remediation: format!("Restore restrictive permissions: chmod 600 {path}."),
+                        remediation: remedy("Restore restrictive permissions: chmod 600 {path}.", &path),
                         references: Vec::new(),
                     });
                 }
@@ -1471,7 +1472,7 @@ fn scan_webapp_file(path: &str, raw: &str, mode: u32) -> Vec<ConfigLeak> {
             match_redacted: format!("mode={:04o}", mode & 0o7777),
             pattern: "behavior:world-readable".to_string(),
             description: "This config file's permission mode allows any local user to read it. If it contains secrets the blast radius is the entire host, not just the web-app's own UID.".to_string(),
-            remediation: format!("Tighten with `chmod 640 {path}` (or 600) and ensure it's owned by the web-app user."),
+            remediation: remedy("Tighten with `chmod 640 {path}` (or 600) and ensure it's owned by the web-app user.", path),
             references: Vec::new(),
         });
     }
@@ -1618,6 +1619,21 @@ mod tests {
         let mut h = host::fake::FakeHost::new();
         h.add_file(path, body);
         run_config_audit(&mut h, &AuditRequest::default(), &AuditConfig::default())
+    }
+
+    #[test]
+    fn remedies_quote_the_path() {
+        let key = "-----BEGIN RSA PRIVATE KEY-----\n";
+        for (name, want) in [
+            ("id_rsa", "`ssh-keygen -p -f /home/a/.ssh/id_rsa`"),
+            ("k;id", "`ssh-keygen -p -f '/home/a/.ssh/k;id'`"),
+            ("k\u{15}id", "`ssh-keygen -p -f <path>`"),
+        ] {
+            let leaks = all_of(&format!("/home/a/.ssh/{name}"), key).leaks;
+            assert!(leaks.iter().any(|l| l.remediation.contains(want)), "{want}: {leaks:?}");
+        }
+        let file = scan_webapp_file("/srv/a b/.env", "", 0o644).remove(0);
+        assert!(file.remediation.contains("`chmod 640 '/srv/a b/.env'`"), "{}", file.remediation);
     }
 
     /// No answer may hold the secret or a part of it, found or not. found

@@ -1,5 +1,5 @@
 // Package hostmetrics is the server side of the usage history of hosts
-// (#553, docs/design/host-metrics.md). The Hub takes the samples agents
+// (docs/design/host-metrics.md). The Hub takes the samples agents
 // push on their links, one per interval, and writes them in batches; the
 // Condenser turns minutes into hours and deletes what is too old.
 package hostmetrics

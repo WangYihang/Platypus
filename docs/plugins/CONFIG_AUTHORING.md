@@ -99,9 +99,7 @@ Write **JSON Schema draft 2020-12**, with an object at the top.
 
 A form in the web UI made from the schema, a check of the values against
 the schema and its version, secrets that arrive as values, and a config
-for plugins that are not system plugins. Parts of the code exist
-(`internal/core/plugin/resolve_and_validate.go`,
-`desktop/frontend/src/components/SchemaForm.tsx`), but no install uses them.
+for plugins that are not system plugins.
 
 ## See also
 

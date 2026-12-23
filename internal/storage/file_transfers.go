@@ -27,19 +27,12 @@ const (
 	TransferStatusCanceled = "canceled"
 )
 
-// FileTransfer is one row in file_transfers. PathsJSON stores the
-// source paths as a JSON array; UI renders them, the backend uses
-// them only for display/audit.
+// FileTransfer is one row in file_transfers. PathsJSON, a JSON array, is only
+// for display.
 //
-// BytesTransferred and WireBytes split what used to be a single
-// counter:
-//   - BytesTransferred is the *uncompressed source* progress — bytes
-//     read from disk (or written to disk for uploads). Comparable to
-//     TotalBytes, so the UI can render a meaningful percentage.
-//   - WireBytes is the *post-encoding* count — what flowed through
-//     the HTTP response body. For archive downloads this is gzip /
-//     deflate output; for plain transfers it equals BytesTransferred.
-//     The UI uses it to surface compression ratio + network speed.
+// BytesTransferred counts bytes of the files, like TotalBytes. WireBytes
+// counts what went through the response: less for an archive, which is
+// compressed, else the same.
 type FileTransfer struct {
 	ID               string
 	ProjectID        string
@@ -187,7 +180,7 @@ func (r *FileTransfersRepo) Finish(ctx context.Context, id, status string, bytes
 // List returns one page of rows newest first (started_at, then id),
 // optionally filtered, and the cursor of the next page ("" on the
 // last). The keyset order keeps a page boundary in place while new
-// transfers start (#518).
+// transfers start.
 func (r *FileTransfersRepo) List(ctx context.Context, f FileTransferFilter) ([]*FileTransfer, string, error) {
 	conds, args := buildTransferWhere(f)
 	after, afterArgs, err := afterTimeID(f.Cursor, "started_at", "id")

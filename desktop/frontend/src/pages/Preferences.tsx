@@ -27,21 +27,8 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import OptionSelect from "@/components/OptionSelect";
 
-// Preferences is the *client-local* settings surface. Storage scope is
-// "this browser × this server profile" (see lib/preferences.ts), which
-// is why it lives at /preferences (top-level, account-flavoured)
-// rather than under /projects/:slug/settings — switching projects
-// must not reset these, and they don't sync across browsers / devices.
-//
-// Four tabs:
-//   · Display       — UI density, default Fleet view, Activities default range
-//   · Terminal      — xterm font size, cursor blink, scrollback
-//   · Behaviour     — confirmation prompts and other ad-hoc client flags
-//   · Notifications — browser permission + host-online desktop alerts
-//
-// Every value flows through usePreference / writePreference; no server
-// round-trip. To add a preference: declare it in PreferenceDefs +
-// DEFAULTS in lib/preferences.ts and add a SettingRow here.
+// What only this browser keeps, per server; so it is not below a project. A new one needs
+// an entry in PreferenceDefs and DEFAULTS (lib/preferences.ts) and a SettingRow here.
 export default function Preferences() {
     const t = useT();
     return (

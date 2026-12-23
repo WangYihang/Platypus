@@ -13,7 +13,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Agent sessions (#441 batch 6): the session history of a project and
+// Agent sessions: the session history of a project and
 // of a host, and the group dispatch of one command to every live
 // session of a project that opted in.
 
@@ -257,8 +257,7 @@ func (s *Service) liveAgents() map[string]struct{} {
 }
 
 // liveAgentByHost maps hostID to agentID for every host of the project
-// whose agent is registered now: one host query for the whole page
-// (#431).
+// whose agent is registered now: one host query for the whole page.
 func (s *Service) liveAgentByHost(ctx context.Context, projectID string) (map[string]string, error) {
 	hosts, err := s.db.Hosts().ListByProject(ctx, projectID)
 	if err != nil {
@@ -319,7 +318,7 @@ func (s *Service) dispatch(ctx context.Context, c *Call, req *DispatchRequest) (
 	}
 	timeout := time.Duration(req.Timeout) * time.Second
 	// Every host runs in parallel (capped), each with its own timeout,
-	// so the batch takes as long as the slowest host (#431).
+	// so the batch takes as long as the slowest host.
 	fanRes := core.FanOutRPC(ctx, agentIDs, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{Command: req.Command}},
 	}, core.FanOutOptions{}, func(fctx context.Context, agentID string, rq *v2pb.RpcRequest) (*v2pb.RpcResponse, error) {

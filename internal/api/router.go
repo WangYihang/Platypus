@@ -4,12 +4,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// RegisterV1Routes wires the v1 API surface that the v2 rewrite did
-// NOT delete: server info, the WebSocket auth-ticket exchange. All
-// per-session endpoints (sessions CRUD, file R/W, tunnels, etc.) have
-// moved to /api/v1/agents/:agent_id/* (handler_file_v2.go,
-// handler_rpc_v2.go, handler_terminal_v2.go). handler_sessions_v2
-// still owns /api/v1/projects/:pid/sessions for the admin listing.
+// RegisterV1Routes mounts the exchange of the bootstrap secret, the version,
+// the server's info and the WebSocket tickets.
 func RegisterV1Routes(engine *gin.Engine, auth *Auth) {
 	// Public: token endpoint + build trio. /version is the strict
 	// subset of /info that's safe to leak to unauthenticated callers

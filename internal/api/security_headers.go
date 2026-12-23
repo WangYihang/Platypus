@@ -8,20 +8,17 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ContentSecurityPolicy is the policy of every response but the
-// swagger UI. It allows only the server's own scripts, so markup that
-// reaches the page (a file name, a host label, a plugin's output)
-// cannot run script. The web UI needs:
+// ContentSecurityPolicy is the policy of every response but the swagger UI.
+// Only the server's own scripts run, so markup in a file name or a plugin's
+// output cannot. The web UI needs:
 //
-//   - 'wasm-unsafe-eval': the asciinema player decodes terminal
-//     output in WebAssembly;
-//   - style-src 'unsafe-inline': React, Radix and the code editor set
-//     inline styles; styles cannot run script;
-//   - blob: images, media and workers: file previews and the PDF
-//     viewer's worker;
-//   - data: images and fonts: icons inlined by the bundler.
+//   - 'wasm-unsafe-eval': the player of recordings uses WebAssembly;
+//   - style-src 'unsafe-inline': React, Radix and the editor set styles,
+//     which cannot run script;
+//   - blob: file previews and the worker of the PDF viewer;
+//   - data: icons and fonts inlined by the bundler.
 //
-// connect-src 'self' covers the same-origin WebSocket endpoints.
+// connect-src 'self' covers the WebSockets.
 const ContentSecurityPolicy = "default-src 'self'; " +
 	"script-src 'self' 'wasm-unsafe-eval'; " +
 	"style-src 'self' 'unsafe-inline'; " +

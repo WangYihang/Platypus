@@ -9,15 +9,10 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 
 import { font, palette, radius, space } from "../../../../layout/theme";
 import { capabilityMeta, sortCapabilities } from "../../../../lib/capabilities";
-import { useCurrentProject } from "../../../../layout/ProjectShell";
 import {
     SystemPlugin,
     listSystemPlugins,
 } from "../../../../lib/api/system_plugins";
-import {
-    createProjectSecret,
-    listProjectSecrets,
-} from "../../../../lib/api/project_secrets";
 import {
     BASELINE_PRESETS,
     BaselinePreset,
@@ -42,36 +37,14 @@ interface Props {
     onChange: (next: PluginSpecDraft[]) => void;
 }
 
-// BaselinePluginsStep is the wizard's per-enrollment plugin picker.
-// Source of truth is the server's system-plugin catalog
-// (<data-dir>/system-plugins/), populated by the agent-publisher in
-// dev mode and seeded manually in production. We deliberately don't
-// fall back to the marketplace catalog: marketplace plugins are
-// signed by a different publisher key and run in the post-enroll
-// flow, never the install bundle.
-//
-// Contract:
-//   - Defaults to nothing selected. The server's mandatory system
-//     plugins are installed on every host regardless of this picker;
-//     selections here only add extra baseline intent.
-//   - Selection is just a list of plugin IDs; the install bundle
-//     carries them forward and the agent's allowlist filter applies
-//     at first boot.
+// The plugins of a new host, from those that the server has. The ones that every host gets
+// are not listed as a choice, so nothing is chosen at first. Plugins of the marketplace
+// have another publisher and are installed later.
 export default function BaselinePluginsStep({ value, onChange }: Props) {
     const t = useT();
-    const project = useCurrentProject();
     const plugins = useQuery({
         queryKey: ["enroll", "system-plugins-pool"],
         queryFn: () => listSystemPlugins(),
-        refetchOnWindowFocus: false,
-    });
-    // Project-scoped secrets feed the inline PluginSpecEditor's
-    // SecretPicker. Fetched lazily — most plugins won't reach for
-    // it, but having the list ready means there's no UI churn the
-    // moment an operator opens a Configure panel.
-    const secrets = useQuery({
-        queryKey: ["enroll", "project-secrets", project.id],
-        queryFn: () => listProjectSecrets(project.id),
         refetchOnWindowFocus: false,
     });
     // Inline editor expansion state — keyed by plugin_id. Stored
@@ -178,8 +151,6 @@ export default function BaselinePluginsStep({ value, onChange }: Props) {
                                 spec={spec}
                                 selected={isSel}
                                 expanded={isExpanded}
-                                projectID={project.id}
-                                secrets={secrets.data ?? []}
                                 onToggleSelected={() => toggle(p.id)}
                                 onToggleExpanded={() =>
                                     setExpanded((prev) => {
@@ -194,14 +165,6 @@ export default function BaselinePluginsStep({ value, onChange }: Props) {
                                         s.plugin_id === p.id ? updated : s,
                                     );
                                     onChange(next);
-                                }}
-                                onCreateSecret={async (req) => {
-                                    const r = await createProjectSecret(
-                                        project.id,
-                                        req,
-                                    );
-                                    await secrets.refetch();
-                                    return r;
                                 }}
                             />
                         );
@@ -270,44 +233,24 @@ function PresetGrid({
     );
 }
 
-// PluginRow renders one plugin in the baseline picker plus, when
-// the operator both selects and expands the row, the
-// PluginSpecEditor for per-plugin capabilities + config. The
-// editor is the user-facing payoff of the PluginSpec atom that
-// PR 1-4 plumbed end-to-end: every spec the operator authors here
-// flows through the wire as-is to the agent's plugin runtime.
-//
-// SystemPlugin → MarketplacePlugin coercion is necessary because
-// the editor is shape-agnostic but typed against MarketplacePlugin
-// (the marketplace + system flows are gradually converging on a
-// shared "PluginManifestInfo" shape; until then the inline
-// coercion keeps the editor's surface narrow).
+// A plugin in the picker, with its capabilities and settings when it is chosen and open.
+// The editor takes a MarketplacePlugin, so a SystemPlugin is converted.
 function PluginRow({
     plugin,
     spec,
     selected,
     expanded,
-    projectID,
-    secrets,
     onToggleSelected,
     onToggleExpanded,
     onSpecChange,
-    onCreateSecret,
 }: {
     plugin: SystemPlugin;
     spec: PluginSpecDraft | undefined;
     selected: boolean;
     expanded: boolean;
-    projectID: string;
-    secrets: import("../../../../lib/api/project_secrets").ProjectSecretRedacted[];
     onToggleSelected: () => void;
     onToggleExpanded: () => void;
     onSpecChange: (next: PluginSpecDraft) => void;
-    onCreateSecret: (
-        req: import("../../../../lib/api/project_secrets").CreateProjectSecretRequest,
-    ) => Promise<
-        import("../../../../lib/api/project_secrets").ProjectSecretRedacted
-    >;
 }) {
     const t = useT();
     const caps = sortCapabilities(
@@ -466,12 +409,9 @@ function PluginRow({
                     }}
                 >
                     <PluginSpecEditor
-                        projectID={projectID}
                         plugin={editorPlugin}
-                        secrets={secrets}
                         value={spec}
                         onChange={onSpecChange}
-                        onCreateSecret={onCreateSecret}
                     />
                 </div>
             )}

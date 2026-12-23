@@ -35,12 +35,9 @@ func endServeSpan(span trace.Span, resp *v2pb.RpcResponse) {
 	}
 }
 
-// startStreamSpan opens an agent.stream span for a non-RPC stream
-// (file scan, plugin management, ...) whose header carried the
-// server's trace context; RPC streams get rpc.serve instead, and a
-// stream without a remote parent (terminals, untraced servers) gets
-// no span, so long-lived streams never start their own traces. The
-// returned function ends the span.
+// startStreamSpan opens a span for a stream other than RPC when the server
+// sent a trace context. Without one there is none, so that long-lived streams
+// do not start traces of their own. The returned function ends the span.
 func startStreamSpan(ctx context.Context, hdr *v2pb.StreamHeader) (context.Context, func()) {
 	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_RPC || !trace.SpanContextFromContext(ctx).IsRemote() {
 		return ctx, func() {}

@@ -47,7 +47,11 @@
 
 ## 安装到一个 agent
 
-插件市场里的插件，在主机的**插件**标签页安装（**从插件市场安装**）。你或同事自己构建并签名的插件
+插件市场里的插件，在主机的**插件**标签页安装（**从插件市场安装**）。不论安装到一台还是多台主机，安装前都会有对话框列出这个版本要求的全部内容，
+即已签名的清单里的每一条命令、每一个路径和地址。服务端只安装当时显示的文件；如果插件市场给出的文件已经不同，
+服务端会拒绝（`build_changed`），请重新查看。
+
+你或同事自己构建并签名的插件
 （见英文的 [AUTHORS.md](../../plugins/AUTHORS.md)）是四个文件：
 
 - `plugin.yaml`，即清单
@@ -421,7 +425,7 @@ GET /api/v1/projects/:pid/agents/:agent_id/plugins/com.acme.disk-monitor/logs?ta
 ## 审计
 
 每次安装、卸载、启用和调用插件，agent 都会写入自己的结构化日志，包括 `plugin_id`、`granted_capabilities`、
-`fuel_used`、`mem_peak_bytes`、`correlation_id`，以及操作的人（`actor`）。目前还没有测量 `fuel_used` 和 `mem_peak_bytes`，它们始终是 0。
+`correlation_id`，以及操作的人（`actor`）。
 服务端的活动日志里也有安装、卸载和启用的记录，可以用来查看所有主机的情况。
 
 ## 排查问题

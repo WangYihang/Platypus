@@ -1,11 +1,10 @@
-// Package hostreport turns a host report (#471) into one HTML file that
-// needs nothing else: no script, no font, no image. It prints well, so
-// the browser's print dialog makes the PDF.
+// Package hostreport turns a host report into one HTML file without
+// scripts, fonts or images, which prints well.
 //
-// Nearly all of its text comes from the host and is untrusted.
-// html/template escapes it, showInvisible makes characters visible that
-// would hide or reorder text, no link is made from it, and the file
-// forbids scripts and requests by a Content-Security-Policy of its own.
+// Nearly all of its text comes from the host and is untrusted. html/template
+// escapes it, showInvisible shows characters that would hide or reorder text,
+// no link is made from it, and a Content-Security-Policy in the file forbids
+// scripts and requests.
 package hostreport
 
 import (

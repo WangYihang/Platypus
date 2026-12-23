@@ -196,6 +196,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "powershell"
+version = "0.1.0"
+dependencies = [
+ "collector",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "proc-macro-crate"
 version = "3.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -348,10 +357,11 @@ dependencies = [
 
 [[package]]
 name = "sys-env-windows"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "collector",
  "extism-pdk",
+ "powershell",
  "serde",
  "serde_json",
 ]

@@ -147,7 +147,6 @@ agent 连接的是 `externalAddr`，默认是 `<hostname>:443`。用其他名称
 Ingress 终止 TLS，再用明文 HTTP 访问 pod。这种方式最简单，对任何控制器都适用。
 
 * agent 连接和注册过程仍然是端到端加密的。
-* 明文模式下，服务端没有自己的 TLS 监听端口。只有 [mesh](agent-link.md#mesh-网络)（默认关闭）需要它。
 * 要限制集群内谁能访问这个明文端口，把 `networkPolicy.ingressFrom` 设为你的控制器所在的命名空间。
 
 如果想让 Ingress 后面这一段仍然用服务端自己的 TLS（重新加密），设置 `server.listenPlain: false`，

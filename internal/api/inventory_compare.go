@@ -10,7 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Host comparison routes (#473): thin adapters over compare_hosts,
+// Host comparison routes: thin adapters over compare_hosts,
 // export_host_comparison and read_host_lists.
 
 func registerInventoryCompareRoutes(g *gin.RouterGroup, h *HostsHandler) {

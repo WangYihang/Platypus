@@ -11,7 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/optoken"
 )
 
-// Deliberate changes of the host route migration (#441): checks the
+// Deliberate changes of the host route migration: checks the
 // removed middleware did not make.
 func TestHostRoutes_ProjectChecksAddedByOperations(t *testing.T) {
 	e := setupHostAuthzEnv(t)

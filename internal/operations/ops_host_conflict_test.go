@@ -50,12 +50,10 @@ func (f *fixture) approveHostA(t *testing.T) {
 	}
 }
 
-// Regression: an agent enrolling with any enrollment token of the
-// project and reporting an approved host's machine id used to take that
-// host's row over, approval included, so its link was let in and the
-// operators' terminals, commands and uploads for the host reached it.
-// It gets a pending row of its own now, even with an auto-approving
-// token, and the host stays with its agent.
+// An agent that enrolls with any token of the project and reports the machine
+// id of an approved host must not take over that host: it would get the
+// operators' terminals and uploads. It gets a pending row, even with a token
+// that approves.
 func TestEnrollWithAnotherHostsMachineIDGetsConflictingRow(t *testing.T) {
 	for _, approval := range []storage.HostApprovalStatus{storage.HostApprovalPending, storage.HostApprovalApproved} {
 		t.Run(string(approval), func(t *testing.T) {

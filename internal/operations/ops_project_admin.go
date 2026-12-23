@@ -17,12 +17,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// Project administration (#441 batch 5): creating and deleting
-// projects (server permissions: projects:create, projects:delete),
-// reading one (projects:read), its settings and members
-// (projects:settings). Giving a member a role needs every permission
-// of that role (authz grants), so a member cannot hand out more than
-// they hold.
+// Creates and deletes projects, reads them, and changes their settings and
+// members. Giving a member a role needs every permission of that role, so
+// nobody hands out more than they hold.
 
 // SlugPattern matches "prod", "staging-eu", "red_team_2026": no
 // slashes, colons or whitespace, so a slug is safe in routes and logs.
@@ -133,7 +130,7 @@ func (s *Service) registerProjectAdmin() {
 }
 
 // createProject creates the project together with its CA, so agents can
-// enroll into it straight away (#523); without the PKI key nothing is
+// enroll into it straight away; without the PKI key nothing is
 // created.
 func (s *Service) createProject(ctx context.Context, c *Call, req *CreateProjectRequest) (*ProjectRow, error) {
 	if !SlugPattern.MatchString(req.Slug) {
@@ -178,14 +175,33 @@ func (s *Service) getProject(ctx context.Context, c *Call, _ *ProjectRequest) (*
 
 func (s *Service) deleteProject(ctx context.Context, c *Call, req *DeleteProjectRequest) (*Done, error) {
 	c.setTarget("project", req.Project, req.Project)
-	err := s.db.Projects().Delete(ctx, req.Project)
+	if req.Project == s.certProject {
+		return nil, Errorf(apierror.CodeConflict, "the CA of this project signs the server's own TLS certificate, "+
+			"which agents of every project may trust: it cannot be deleted while the server uses it (--server-cert-project)")
+	}
+	p, err := s.db.Projects().Delete(ctx, req.Project)
 	if errors.Is(err, storage.ErrNotFound) {
 		return nil, Errorf(apierror.CodeNotFound, "project not found")
 	}
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "delete project", Err: err}
 	}
+	c.setTarget("project", req.Project, p.Slug)
+	c.setMeta("name", p.Name)
+	c.setMeta("hosts", len(p.AgentIDs))
+	c.setMeta("recordings", len(p.Recordings))
 	s.tunnels.Recheck()
+	if s.links != nil {
+		for _, agent := range p.AgentIDs {
+			s.links.RevokeAgent(agent)
+		}
+	}
+	if s.recordings != nil {
+		// Also when the caller does not wait for it.
+		if left := s.recordings.DeleteFiles(context.WithoutCancel(ctx), p.Recordings); left > 0 {
+			c.setMeta("recording_files_left", left)
+		}
+	}
 	return &Done{}, nil
 }
 

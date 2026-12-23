@@ -11,15 +11,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// AgentRPCHandlers is the per-payload-type registry. Each field is
-// a function that takes the specific payload and returns the
-// matching response. Nil handlers produce an RpcResponse.Error of
-// "unsupported" so clients can distinguish "server-doesn't-
-// implement-this-yet" from "handler ran and failed".
-//
-// Nil handlers are the default: agents only wire the handlers for
-// RPCs they actually support. Adding a new RPC = adding a new
-// field here and a new case in the dispatch switch below.
+// AgentRPCHandlers has a function for each kind of request. A nil one answers
+// "unsupported", so that the server can tell it from a failure.
 type AgentRPCHandlers struct {
 	Exec               func(ctx context.Context, req *v2pb.ExecRequest) *v2pb.ExecResponse
 	ListDir            func(ctx context.Context, req *v2pb.ListDirRequest) *v2pb.ListDirResponse
@@ -89,12 +82,9 @@ func LinkSessionIDFromContext(ctx context.Context) string {
 	return l
 }
 
-// ServeRPCStream is the agent-side entrypoint for a single accepted
-// STREAM_TYPE_RPC stream: read one RpcRequest, dispatch to the
-// matching field of handlers, write one RpcResponse, close.
-// Returns any wire-level error so the outer stream dispatcher can
-// log it; service-level errors are carried inside RpcResponse.Error
-// (distinguishable from wire failures).
+// ServeRPCStream reads one RpcRequest, calls the handler for it, writes one
+// RpcResponse and closes the stream. It returns only errors of the wire; those
+// of the handler are in RpcResponse.Error.
 func ServeRPCStream(ctx context.Context, stream io.ReadWriteCloser, handlers AgentRPCHandlers) error {
 	defer func() { _ = stream.Close() }()
 
@@ -109,21 +99,10 @@ func ServeRPCStream(ctx context.Context, stream io.ReadWriteCloser, handlers Age
 	return nil
 }
 
-// dispatchRPC wraps dispatchRPCInner with structured start / end
-// logs. The split keeps the pure routing logic unit-testable while
-// still covering every case arm with a single log pair.
-//
-// Events emitted (`rpc.serve.*` namespace mirrors the server-side
-// `rpc.call.*`):
-//
-//	rpc.serve.start          -> always, before handler runs
-//	rpc.serve.ok             -> handler returned a clean response
-//	rpc.serve.app_error      -> handler returned non-empty Error
-//	rpc.serve.empty_response -> handler returned nil response
-//
-// The emitted `correlation_id` and `link_session_id` come straight
-// from StreamHeader, so server-side and agent-side log lines for one
-// round-trip share both ids and a single grep ties them together.
+// dispatchRPC logs the start and the end of dispatchRPCInner: rpc.serve.start,
+// then .ok, .app_error (the answer has an Error) or .empty_response.
+// correlation_id and link_session_id are those of the StreamHeader, so one
+// search finds the lines of both sides.
 func dispatchRPC(ctx context.Context, req *v2pb.RpcRequest, h AgentRPCHandlers) *v2pb.RpcResponse {
 	start := time.Now()
 	method := log.RPCMethodName(req.GetPayload())

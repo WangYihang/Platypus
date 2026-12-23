@@ -5,20 +5,8 @@ import { ReadFile } from "@/platform/App.web";
 import { fsReadPreviewURL } from "@/lib/fs-preview";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
 
-// Shared plumbing for "read a file off the agent and show it".
-//
-// Six viewers each carried their own copy of bytesFromWailsRead and two
-// carried their own decodeText, and every one of them hand-rolled the
-// same load: a cancelled flag, setLoading/setError before the await,
-// a try/catch that has to re-check cancelled in both arms, and a
-// cleanup that flips the flag. That is what useQuery does, and this
-// project already uses it for every other kind of fetch — these
-// predate that, or were written without noticing.
-//
-// The copies had already started to disagree: Thumbnail's
-// bytesFromWailsRead returned null where the other five threw, so a
-// malformed read was a silent blank tile there and a visible error
-// everywhere else.
+// Reading a file of a host, for all viewers. A malformed answer is an error, not an empty
+// view.
 
 // bytesFromWailsRead checks what ReadFile hands back.
 export function bytesFromWailsRead(raw: unknown): Uint8Array {
@@ -79,14 +67,7 @@ export interface RemoteObjectURLArgs extends RemoteFileArgs {
     mime?: string;
 }
 
-/**
- * Whole-file read exposed as an object URL, revoked when it changes or
- * the caller unmounts.
- *
- * The URL is derived rather than pushed into state, so nothing here
- * writes state from an effect; the effect exists only to own the
- * revoke, which is the one genuinely external thing in the chain.
- */
+/** A whole file as an object URL, revoked when it changes or the caller unmounts. */
 export function useRemoteObjectURL(args: RemoteObjectURLArgs) {
     const { mime, ...fileArgs } = args;
     const q = useRemoteFileBytes(fileArgs);
@@ -129,14 +110,8 @@ export interface RemoteFileRangeArgs extends RemoteFileArgs {
 }
 
 /**
- * A byte range of a remote file, decoded as text.
- *
- * Keyed on the range as well as the path, so paging through a large
- * file walks the cache rather than refetching a page the operator
- * already visited — and, more to the point, so the offset drives the
- * read. The paged viewer used to have that backwards: a loadPage()
- * callback fetched and then set the offset it had just used, which
- * made the offset a result of the fetch instead of its input.
+ * A part of a file as text. The offset is in the key, so pages that were read come from the
+ * cache.
  */
 export function useRemoteFileRangeText(args: RemoteFileRangeArgs) {
     const { projectID, sessionHash, path, offset, length, enabled = true } = args;

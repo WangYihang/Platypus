@@ -17,7 +17,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/sentence"
 )
 
-// Kinds of alert rules (#467). internal/alerts has what each looks for.
+// Kinds of alert rules. internal/alerts has what each looks for.
 const (
 	AlertSSHKeyAdded        = "ssh_key_added"
 	AlertLoginAfterFailures = "login_after_failures"

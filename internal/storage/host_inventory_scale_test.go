@@ -11,9 +11,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
 
-// Scale tests and benchmarks of the host inventory tables (#480). The
-// tests are small and assert the caps; the benchmarks run the same
-// queries on fleet-sized data:
+// The tests assert the caps on small data, the benchmarks run the same queries
+// on a fleet:
 //
 //	scripts/task bench:inventory
 //
@@ -104,12 +103,10 @@ func TestCommandHistoryPagingLimits(t *testing.T) {
 	}
 }
 
-// TestCommandHistoryPagesNeedNoSort: one host's history and a
-// project's are read newest first straight from an index. Bash keeps no
-// timestamps by default, so every entry of a collection has the same
-// sort time; without the entry index and id in the index, each page
-// sorted the host's whole collection, and a deep page every entry
-// before it (#480).
+// The history of a host and of a project is read from an index, newest first.
+// bash keeps no times by default, so all entries of a collection have the same
+// one; the entry's index and id must be in the index too, or each page sorts
+// the whole collection.
 func TestCommandHistoryPagesNeedNoSort(t *testing.T) {
 	storage.SkipOnPostgres(t, "EXPLAIN QUERY PLAN is SQLite's")
 	db := storage.OpenTestDB(t, ":memory:")

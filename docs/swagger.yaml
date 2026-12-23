@@ -140,6 +140,7 @@ definitions:
     - publisher_not_trusted
     - publisher_key_conflict
     - scope_change_needs_approval
+    - build_changed
     - manifest_not_signed
     - plugin_not_installed
     - upload_position
@@ -148,6 +149,8 @@ definitions:
     x-enum-comments:
       CodeAlreadyExists: The name is taken.
       CodeAlreadyRunning: Such a job is running already (active_job_id).
+      CodeBuildChanged: The marketplace now gives other files than those approved
+        (build_sha256).
       CodeCanceled: Somebody canceled the transfer.
       CodeConflict: The current state does not allow this.
       CodeForbidden: The role or the token does not allow this.
@@ -201,6 +204,7 @@ definitions:
     - The server does not trust the plugin's publisher (key_id).
     - The server knows this key id with another key (key_id).
     - The plugin asks for more than before (scope_change).
+    - The marketplace now gives other files than those approved (build_sha256).
     - The plugin's signature does not cover plugin.yaml.
     - The host lacks the plugin that does this (plugin_id).
     - The upload is at another place (upload).
@@ -231,6 +235,7 @@ definitions:
     - CodePublisherNotTrusted
     - CodePublisherKeyConflict
     - CodeScopeChangeNeedsApproval
+    - CodeBuildChanged
     - CodeManifestNotSigned
     - CodePluginNotInstalled
     - CodeUploadPosition
@@ -282,15 +287,9 @@ definitions:
         description: |-
           ConfigSchema, ConfigDefaults, ConfigSecretFields, and
           ConfigSchemaVersion surface the manifest's config block so the
-          FE can render a schema-driven editor and so server-side
-          validation has the schema available without re-fetching the
-          manifest. All four are absent for plugins that don't declare a
-          config block — the FE renders no config form in that case and
-          the validator allows empty configs only.
-
-          Schema and Defaults are pass-through json.RawMessage. The
-          catalog ingester normalises the YAML into JSON; the FE feeds
-          these into ajv / RJSF directly.
+          web UI can make a form of it. All four are absent for plugins
+          without a config block. The server does not check a
+          configuration against the schema.
         type: object
       config_schema_version:
         type: integer
@@ -6876,6 +6875,11 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.PluginUpgradePreview:
     properties:
+      build_sha256:
+        description: |-
+          BuildSHA256 names the files previewed; an upgrade that sends it back
+          installs no others.
+        type: string
       compatible:
         description: |-
           Compatible is false when the agent cannot run the target
@@ -6908,6 +6912,7 @@ definitions:
       to_version:
         type: string
     required:
+    - build_sha256
     - compatible
     - direction
     - from_version
@@ -10096,11 +10101,9 @@ definitions:
     properties:
       config_overrides:
         description: |-
-          ConfigOverrides holds the operator's deltas over the manifest's
-          schema defaults. json.RawMessage so we never round-trip through
-          a Go-typed AST: the schema is plugin-author-controlled, so the
-          server passes the bytes through and validates against the schema
-          elsewhere.
+          ConfigOverrides is the configuration that the plugin receives, as it
+          is: it is not checked against the plugin's schema, the defaults are
+          not merged in, and it is stored in clear.
         type: object
       granted_capabilities:
         description: |-
@@ -10120,12 +10123,9 @@ definitions:
         type: string
       schema_version:
         description: |-
-          SchemaVersion pins which version of the manifest's config_schema
-          these overrides were authored against. The agent and the server
-          validator both refuse to apply a spec whose schema_version
-          doesn't match the manifest currently published — without that,
-          a manifest update that adds a required field would silently
-          produce undefined behaviour on every previously-deployed host.
+          SchemaVersion is the version of the plugin's config_schema that
+          config_overrides was written for. It is stored, but not compared with
+          that of the plugin.
         type: integer
       version:
         type: string
@@ -11474,6 +11474,11 @@ definitions:
           Async answers 202 with the stored bulk task at once instead of
           waiting for the agents.
         type: boolean
+      build_sha256:
+        description: |-
+          BuildSHA256 is the build_sha256 of the version as it was shown. If the
+          marketplace now gives other files, the answer is 409 build_changed.
+        type: string
       confirm_scope_change:
         description: ConfirmScopeChange approves the change.
         type: boolean
@@ -11543,6 +11548,11 @@ definitions:
           Async answers 202 with the stored bulk task at once instead of
           waiting for the agents.
         type: boolean
+      build_sha256:
+        description: |-
+          BuildSHA256 is the build_sha256 of the version as it was shown. If the
+          marketplace now gives other files, the answer is 409 build_changed.
+        type: string
       confirm_scope_change:
         description: ConfirmScopeChange approves the change.
         type: boolean
@@ -12386,6 +12396,11 @@ definitions:
     type: object
   internal_api.installMarketplaceRequest:
     properties:
+      build_sha256:
+        description: |-
+          BuildSHA256 is the build_sha256 of the version as it was shown. If the
+          marketplace now gives other files, the answer is 409 build_changed.
+        type: string
       confirm_scope_change:
         description: ConfirmScopeChange approves the change.
         type: boolean
@@ -12821,27 +12836,6 @@ definitions:
     - risk
     - title
     type: object
-  internal_api.linkHistoryPoint:
-    properties:
-      at:
-        type: string
-      bytes_in:
-        type: integer
-      bytes_out:
-        type: integer
-      msgs_in:
-        type: integer
-      msgs_out:
-        type: integer
-      rtt_ns:
-        type: integer
-    required:
-    - at
-    - bytes_in
-    - bytes_out
-    - msgs_in
-    - msgs_out
-    type: object
   internal_api.listActivitiesResponse:
     properties:
       items:
@@ -12921,6 +12915,51 @@ definitions:
     - idle_expires_at
     - session_token
     - token_id
+    type: object
+  internal_api.marketplaceBuildInfo:
+    properties:
+      author:
+        type: string
+      build_sha256:
+        description: |-
+          BuildSHA256 names the files read; an install that sends it back
+          installs no others.
+        type: string
+      capabilities:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope'
+        type: array
+      description:
+        type: string
+      entry:
+        type: string
+      manifest_key_id:
+        type: string
+      name:
+        type: string
+      plugin_id:
+        type: string
+      publisher_key_id:
+        type: string
+      requires_features:
+        items:
+          type: string
+        type: array
+      sig_file:
+        type: string
+      version:
+        type: string
+    required:
+    - author
+    - build_sha256
+    - capabilities
+    - description
+    - entry
+    - manifest_key_id
+    - name
+    - plugin_id
+    - sig_file
+    - version
     type: object
   internal_api.mcpInfoResponse:
     properties:
@@ -13154,6 +13193,11 @@ definitions:
     type: object
   internal_api.pluginUpgradeRequest:
     properties:
+      build_sha256:
+        description: |-
+          BuildSHA256 is the build_sha256 of the version as it was shown. If the
+          marketplace now gives other files, the answer is 409 build_changed.
+        type: string
       confirm_scope_change:
         description: ConfirmScopeChange approves the change.
         type: boolean
@@ -13675,27 +13719,13 @@ definitions:
         type: string
       b:
         type: string
-      bytes_in:
-        type: integer
-      bytes_out:
-        type: integer
-      msgs_in:
-        type: integer
-      msgs_out:
-        type: integer
       rtt_ns:
         type: integer
-      since:
-        type: string
       up:
         type: boolean
     required:
     - a
     - b
-    - bytes_in
-    - bytes_out
-    - msgs_in
-    - msgs_out
     - up
     type: object
   internal_api.topologyLinkTraffic:
@@ -13765,7 +13795,7 @@ definitions:
     - project_id
     - sessions
     type: object
-  internal_api.topologyMeshNodeRef:
+  internal_api.topologyNode:
     properties:
       host_id:
         type: string
@@ -13796,8 +13826,6 @@ definitions:
         type: string
       id:
         type: string
-      mesh_node_id:
-        type: string
       remote_addr:
         type: string
       remote_info:
@@ -13823,11 +13851,9 @@ definitions:
         items:
           $ref: '#/definitions/internal_api.topologyMachine'
         type: array
-      mesh_enabled:
-        type: boolean
       mesh_nodes:
         items:
-          $ref: '#/definitions/internal_api.topologyMeshNodeRef'
+          $ref: '#/definitions/internal_api.topologyNode'
         type: array
       project_id:
         type: string
@@ -13835,7 +13861,6 @@ definitions:
     - generated_at
     - links
     - machines
-    - mesh_enabled
     - mesh_nodes
     - project_id
     type: object
@@ -15331,6 +15356,52 @@ paths:
       summary: List the versions of a marketplace plugin
       tags:
       - plugins
+  /api/v1/marketplace/plugins/{id}/versions/{version}:
+    get:
+      description: |-
+        Fetches the version, checks its signature and returns its manifest: the
+        capabilities with every command, path and host. Send build_sha256 back with
+        the install, so that only the files read here are installed.
+      operationId: inspect_marketplace_plugin
+      parameters:
+      - description: Plugin ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Version
+        in: path
+        name: version
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.marketplaceBuildInfo'
+        "400":
+          description: the signature or the manifest is not valid
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "404":
+          description: no such version
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: no marketplace
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Read what a marketplace version asks for
+      tags:
+      - plugins
   /api/v1/marketplace/refresh:
     post:
       description: Needs plugins:manage on the server.
@@ -15610,8 +15681,9 @@ paths:
   /api/v1/projects/{pid}:
     delete:
       description: |-
-        With its hosts, activity and everything else in it. Needs projects:delete
-        on the server.
+        With its hosts, recordings and everything else in it; only its activity log
+        stays. Its agents are disconnected and refused from then on. Needs
+        projects:delete on the server.
       operationId: delete_project
       parameters:
       - description: Project ID
@@ -15630,6 +15702,10 @@ paths:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
           description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: its CA signs the server's own certificate
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
@@ -17553,8 +17629,9 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
           description: the scope change needs approval (code scope_change_needs_approval),
-            the publisher key is refused (publisherRefusedJSON), or the agent cannot
-            run the version (incompatibleJSON)
+            the publisher key is refused (publisherRefusedJSON), the agent cannot
+            run the version (incompatibleJSON), or the files are not those of build_sha256
+            (code build_changed)
           schema:
             $ref: '#/definitions/internal_api.scopeChangeJSON'
         "502":
@@ -18029,7 +18106,8 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
           description: the publisher key is refused (code publisher_not_trusted or
-            publisher_key_conflict); nothing was sent to any agent
+            publisher_key_conflict), or the files are not those of build_sha256 (code
+            build_changed); nothing was sent to any agent
           schema:
             $ref: '#/definitions/internal_api.publisherRefusedJSON'
         "502":
@@ -28401,63 +28479,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Get a project's topology
-      tags:
-      - topology
-  /api/v1/projects/{pid}/topology/links/{a}/{b}/stats:
-    get:
-      description: Needs hosts:read.
-      operationId: link_history
-      parameters:
-      - description: Project ID
-        in: path
-        name: pid
-        required: true
-        type: string
-      - description: Node ID of one end
-        in: path
-        name: a
-        required: true
-        type: string
-      - description: Node ID of the other end
-        in: path
-        name: b
-        required: true
-        type: string
-      - description: From this time (RFC3339; default an hour ago)
-        in: query
-        name: since
-        type: string
-      - description: Until this time (RFC3339; default now)
-        in: query
-        name: until
-        type: string
-      - description: At most this many points, evenly spaced (default 500, max 2000)
-        in: query
-        name: max
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            properties:
-              points:
-                items:
-                  $ref: '#/definitions/internal_api.linkHistoryPoint'
-                type: array
-            type: object
-        "403":
-          description: missing hosts:read
-          schema:
-            $ref: '#/definitions/internal_api.deniedJSON'
-        "404":
-          description: no such project
-          schema:
-            $ref: '#/definitions/internal_api.errorJSON'
-      security:
-      - BearerAuth: []
-      summary: Get the traffic of a mesh link over time
       tags:
       - topology
   /api/v1/projects/{pid}/topology/traffic:

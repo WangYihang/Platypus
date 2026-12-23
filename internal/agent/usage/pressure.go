@@ -21,7 +21,7 @@ const (
 )
 
 // readPressure returns the time in which something waited since the host
-// started, as the kernel's pressure stall information has it (#450). A
+// started, as the kernel's pressure stall information has it. A
 // kernel may be too old for it or have it switched off.
 func readPressure(proc string) (out [3]counters) {
 	for i, name := range pressureFiles {

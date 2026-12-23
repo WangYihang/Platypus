@@ -16,12 +16,9 @@ import (
 // CheckKey refuses dot-segments, so no key can name one.
 const tmpPrefix = ".tmp-"
 
-// Local is a Store over a directory: object key a/b/c is the file
-// <root>/a/b/c. Put writes a temporary file next to the target and
-// renames it into place, so readers never see a partial object.
-//
-// Local suits a single server (or replicas sharing one POSIX volume).
-// Replicas on separate disks need the S3 backend.
+// Local is a Store over a directory: key a/b/c is the file <root>/a/b/c. Put
+// renames a finished file into place, so readers never see half an object.
+// Replicas without a common volume need S3.
 type Local struct {
 	root string
 }

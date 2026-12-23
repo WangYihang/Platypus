@@ -38,7 +38,7 @@ pub const CHECKS: &[Check] = &[
         category: "system",
         part: "defender",
         title: "Microsoft Defender protects the host",
-        description: "Looks at real-time protection and at the age of the definitions. Not judged where another antivirus has registered. Where Defender is passive, stopped or not installed, Windows Server does not say whether another one runs, so the result is not known.",
+        description: "Looks at real-time protection and at the age of the definitions. Not judged where another antivirus has registered. A desktop without any is reported. Where Defender is passive or not installed, or stopped on Windows Server, Windows does not say whether another one runs, so the result is not known.",
         judge: defender,
     },
     Check {
@@ -123,11 +123,19 @@ fn defender(p: &Probe) -> Judged {
     let Some(d) = &p.defender else {
         return not_read();
     };
-    if d.registered
-        .iter()
-        .any(|guid| !guid.eq_ignore_ascii_case(DEFENDER))
-    {
+    let other = |guid: &String| !guid.eq_ignore_ascii_case(DEFENDER);
+    if d.registered.iter().flatten().any(other) {
         return NotApplicable;
+    }
+    if p.product == "WinNT" && d.registered.is_some() && d.start.is_some() && !d.running {
+        return Found(vec![SecurityFinding {
+            id: "windows.defender.off",
+            severity: "high",
+            title: "No antivirus protects the host",
+            description: "Microsoft Defender does not run, and no other antivirus has registered with Windows. Malware that gets onto the host can run.",
+            remediation: "If the host has an antivirus that does not register with Windows, nothing is to be done. Otherwise turn Defender on under Windows Security, Virus & threat protection. If it does not stay on, look for a policy that turns it off (`HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender`).",
+            evidence: format!("the service WinDefend is not running (Start = {}), and no other antivirus is registered", d.start.unwrap_or_default()),
+        }]);
     }
     let passive = d.forced_passive == Some(1) || d.passive.get().is_some_and(|v| v != 0);
     if d.start.is_none() || !d.running || passive || d.off.get() == Some(1) {

@@ -93,14 +93,12 @@ type bulkOutcome struct {
 	result           string
 }
 
-// BulkTasks runs stored bulk tasks (#533): the server's one runner,
-// shared by the operations that create tasks. Set the exported fields
-// before the first task; Run picks up what a stopped server left.
+// BulkTasks runs stored bulk tasks. Set the exported fields before the first
+// task; Run goes on with what a stopped server left.
 //
-// Nothing is sent to a host before a claim (storage.BulkTasksRepo.Claim)
-// has committed, and no path makes a claimed host claimable again, so
-// whatever stops at whatever point an operation reaches a host at most
-// once.
+// Nothing is sent to a host before its claim (storage.BulkTasksRepo.Claim) is
+// committed, and a claimed host is never claimable again: an operation reaches
+// a host at most once, wherever it stops.
 type BulkTasks struct {
 	db    *storage.DB
 	links *core.AgentLinkService

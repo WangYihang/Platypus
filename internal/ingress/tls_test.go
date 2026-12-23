@@ -9,12 +9,8 @@ import (
 	"testing"
 )
 
-// TestBuildTLSConfig_SelfSignedPersist exercises the self-signed
-// fallback path with PersistTo set: the freshly-minted PEMs must
-// land at the configured paths so the next startup can load them via
-// the CertFile branch and keep the leaf fingerprint stable across
-// restarts. This is the regression net for the "every Docker restart
-// asks me to trust the cert again" bug.
+// With PersistTo the self-signed certificate is written and loaded at the next
+// start, so that a restart does not ask everyone to trust a new one.
 func TestBuildTLSConfig_SelfSignedPersist(t *testing.T) {
 	dir := t.TempDir()
 	certPath := filepath.Join(dir, "cert.pem")

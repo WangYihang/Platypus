@@ -161,7 +161,7 @@ COPY --from=builder /out/xdb/ip2region_v4.xdb /usr/local/bin/data/ip2region_v4.x
 COPY --from=builder /out/xdb/ip2region_v6.xdb /usr/local/bin/data/ip2region_v6.xdb
 COPY --from=builder --chown=nonroot:nonroot /out/data /app/data
 # The agents of this version: <exec dir>/../share/platypus/releases
-# (cmd/platypus-server/agent_releases.go). Empty without the release key.
+# (internal/server/agent_releases.go). Empty without the release key.
 COPY --from=builder /out/share/ /usr/local/share/
 # A release build has the licence texts of the libraries in the second file
 # (scripts/licenses); it takes the place of the one in the repository.

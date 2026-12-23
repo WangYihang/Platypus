@@ -1,19 +1,5 @@
-// humanizeError maps a thrown Error / rejected promise into a short
-// user-facing string suitable for a toast or inline error banner.
-//
-// The previous default — `toast.error(\`x: \${String(e)}\`)` — surfaced
-// raw HTTP shapes like "Error: 403: {\"error\":\"insufficient role\"}"
-// or a JS network failure like "TypeError: Failed to fetch". Neither is
-// actionable for a non-engineer. Map by the signals we have (status
-// code, message shape, error type) into something the user can read
-// and act on without opening DevTools.
-//
-// Anything that doesn't match a known shape falls through to a cleaned
-// version of the underlying message — never undefined, never blank.
-//
-// Pure function: no DOM, no toast invocation, no React imports — call
-// sites stay free to render however they like (toast.error, inline,
-// alert dialog, etc.).
+// Turns an error into a short text for a toast or a banner, by status, code and message.
+// What it does not know keeps its own message, cleaned; never empty.
 
 import { ApiError, deniedPermission } from "./apiError";
 import { t, translated } from "@/i18n";
@@ -32,31 +18,12 @@ function isNetworkError(e: unknown): boolean {
 }
 
 /**
- * humanizeError converts an arbitrary error into a short, user-facing
- * string. Returns:
- *
- *   · 401  "Session expired — please log in again."
- *   · 403  "Your role does not allow this. …", with the permission if known
- *   · 404  "That resource no longer exists. Refresh and try again."
- *   · 409  "Conflict: <server message or fallback>."
- *   · 5xx  "Server error (<code>) — try again in a moment.", unless the
- *          server's code says more (BY_CODE)
- *   · network "Cannot reach the server. Check your connection."
- *   · otherwise: the underlying message with leading "Error: "
- *     stripped, which is at least readable.
+ * Returns a text by status (401, 403, 404, 409, 5xx) or the server's code (BY_CODE), for a
+ * failed connection, or else the message without "Error: ".
  */
-// errorText coerces an unknown throw into readable text.
-//
-// The naive String(e) is what this whole module exists to replace, and
-// it was still the last line of the fallback path: anything that
-// reached it as a plain object — a parsed JSON error body, a rejected
-// value that isn't an Error — rendered as the literal string
-// "[object Object]" in the user's toast. That is strictly worse than
-// the raw message it was meant to improve on.
-//
-// Order matters: prefer a message-shaped field over JSON, because an
-// API body like {"error":"insufficient role"} should read as
-// "insufficient role", not as its own JSON source.
+// The text of anything thrown. A field with a message comes before JSON:
+// {"error":"insufficient role"} reads "insufficient role". String(e) would give "[object
+// Object]".
 function errorText(e: unknown): string {
     if (e === null || e === undefined) return "";
     if (typeof e === "string") return e;
@@ -179,17 +146,8 @@ function pluginIDDisplay(id: string): string {
 }
 
 /**
- * tryParsePluginNotInstalled looks for the agent-side error string
- * format "plugin_not_installed: <plugin_id>" anywhere in the error
- * text. The agent emits this when a stream type lands at
- * Registry.DispatchStream and no claim is registered, or when the
- * registered claim points at a wasm method that isn't loaded. Both
- * cases mean the operator's baseline didn't include the plugin
- * that owns the requested capability.
- *
- * Returns the human-display plugin id ("sys-file-read"), or null if
- * the error text doesn't carry the marker. The full id stays
- * available in the original message for log/copy purposes.
+ * Finds "plugin_not_installed: <id>" in the error and returns the short id, or null. The
+ * agent answers that when no installed plugin serves the request.
  */
 function tryParsePluginNotInstalled(e: unknown): string | null {
     if (e instanceof ApiError && e.body.plugin_id && e.code === "plugin_not_installed") return pluginIDDisplay(e.body.plugin_id);

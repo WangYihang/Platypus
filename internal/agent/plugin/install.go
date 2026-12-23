@@ -12,12 +12,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// handleInstall executes the install protocol over an open
-// STREAM_TYPE_PLUGIN_MGMT stream. The streaming-specific work
-// (chunk reads + progress emission) lives here; the verify / extract
-// / load / register pipeline lives in InstallFromBytes so non-stream
-// callers — most importantly the system-plugin bootstrap — can reuse
-// the exact same correctness guarantees without simulating a stream.
+// handleInstall reads the package from the stream and sends the progress;
+// InstallFromBytes does the rest, as for installs without a stream.
 func (r *Registry) handleInstall(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.PluginInstallRequest) error {
 	if err := validateInstallRequest(req); err != nil {
 		return failInstall(stream, "invalid_request", err)
@@ -83,14 +79,9 @@ type InstallParams struct {
 	// REST.
 	System bool
 
-	// ConfigJSON is the operator's resolved (post-secret-substitution)
-	// plugin config blob. Server populates it from the host's stored
-	// PluginSpec.ConfigOverrides before pushing the install request;
-	// the agent persists it on the catalog row so a re-instantiation
-	// after agent restart sees the same config the plugin was
-	// originally installed with. Empty when the plugin declares no
-	// config block — the loader's manifest gets no platypus_config
-	// entry in that case.
+	// ConfigJSON is the operator's config for the plugin
+	// (PluginSpec.ConfigOverrides). It is kept in the catalog, so that the
+	// plugin has it again after a restart. Empty when there is none.
 	ConfigJSON []byte
 
 	// ConfigSchemaVersion pins which version of the manifest's

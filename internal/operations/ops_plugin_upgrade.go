@@ -10,13 +10,10 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// Plugin upgrade and rollback (#475): replace an installed plugin with
-// another marketplace version, keeping the host's grant. A rollback is
-// an upgrade to an older version. The publisher trust gate applies as
-// for an install; a version that widens what the plugin may do (a
-// family added, an entry widened, another publisher, or a change the
-// agent cannot describe) needs the operator's approval unless the
-// system publisher signed it.
+// Replaces an installed plugin with another version and keeps the grant; a
+// rollback is an upgrade to an older one. The publisher must be trusted, as
+// for an install. A version that may do more needs the operator's approval,
+// unless the system publisher signed it.
 
 // UpgradePluginRequest upgrades (or rolls back) one plugin on a host
 // to Version. Resolve fetches the build of PluginID@Version from the
@@ -79,6 +76,9 @@ type PluginUpgradePreview struct {
 	// NeedsApproval: the upgrade must send confirm_scope_change (the
 	// change widens the scope and the publisher is not the system).
 	NeedsApproval bool `json:"needs_approval"`
+	// BuildSHA256 names the files previewed; an upgrade that sends it back
+	// installs no others.
+	BuildSHA256 string `json:"build_sha256"`
 }
 
 // PublisherVerdict is a build's publisher key, its status and whether
@@ -206,6 +206,7 @@ func (s *Service) pluginUpgradePreview(ctx context.Context, c *Call, req *Plugin
 		Direction: direction(hp.was.GetVersion(), build.Version), Publisher: verdict,
 		Compatible: true, ScopeChange: hp.change,
 		NeedsApproval: hp.change.Widens && verdict.Status != PublisherSystem,
+		BuildSHA256:   build.SHA256(),
 	}
 	var inc *PluginIncompatible
 	if err := checkPluginCompat(c.Host, hp.build); errors.As(err, &inc) {

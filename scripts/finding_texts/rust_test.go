@@ -37,6 +37,12 @@ var filledIn = []string{"id", "sysctl.*", "shell.history.behavior.*"}
 
 // rustTexts adds the findings, checks and auditors of the plugins.
 func rustTexts(t *testing.T, into texts) {
+	const shell = "examples/plugins/shared/shell/src/lib.rs"
+	raw, err := os.ReadFile(root + shell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	into.add("note", "path.not_shown", map[string]string{"text": source{t, shell, tokens(string(raw))}.constant("NOT_SHOWN")})
 	for _, plugin := range []string{"sys-security", "sys-security-windows", "sys-config-audit"} {
 		files, err := filepath.Glob(plugins + plugin + "/src/*.rs")
 		if err != nil || len(files) == 0 {

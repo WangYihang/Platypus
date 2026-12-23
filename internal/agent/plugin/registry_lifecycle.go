@@ -91,22 +91,11 @@ func (r *Registry) SetEnabled(pluginID string, enabled bool) error {
 // reinstall the plugin on the next boot anyway).
 var ErrPluginIsSystem = errors.New("plugin: cannot uninstall system plugin")
 
-// Remove uninstalls one plugin: drops it from the catalog, closes the
-// instance, deletes the on-disk version directory. When purgeState is
-// true the plugin's state/ dir is also removed; otherwise it's
-// preserved for a future reinstall.
+// Remove uninstalls a plugin and deletes its files. That includes state/,
+// which is inside its directory, whatever purgeState says.
 //
-// Returns ErrPluginIsSystem when the catalog entry has System=true —
-// system plugins are owned by the agent build and the bundled
-// bootstrap will reinstate them on the next start, so we refuse the
-// transient remove rather than letting it succeed and confuse
-// operators.
-//
-// Note on state preservation: the current layout has state/ inside
-// PluginDir, so an uninstall removes it either way. The purge_state
-// flag is wired through for forward compatibility with the planned
-// Phase 2 split that will move state/ outside PluginDir so it can
-// genuinely survive a remove+install cycle.
+// A system plugin is refused with ErrPluginIsSystem: it would be back at the
+// next start.
 func (r *Registry) Remove(ctx context.Context, pluginID string, purgeState bool) error {
 	_ = purgeState // see comment above
 	if e, ok := r.catalog.Get(pluginID); ok && e.System {

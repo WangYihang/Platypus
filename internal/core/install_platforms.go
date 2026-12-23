@@ -1,6 +1,10 @@
 package core
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/WangYihang/Platypus/internal/shellquote"
+)
 
 // agentTarget is one (GOOS, GOARCH) pair published by the agent release
 // matrix.
@@ -146,7 +150,7 @@ func formatTargetList(targets []agentTarget) string {
 // Every alias comes from the canonical Go tables above.
 func posixPlatformDetectionLines(targets []agentTarget) []string {
 	lines := []string{
-		"SUPPORTED_TARGETS=" + shellQuote(formatTargetList(targets)),
+		"SUPPORTED_TARGETS=" + shellquote.Sh(formatTargetList(targets)),
 		"unsupported_platform() {",
 		"  echo \"platypus: no agent for $1\" >&2",
 		"  echo \"platypus: supported targets: $SUPPORTED_TARGETS\" >&2",
@@ -239,7 +243,7 @@ func archAliasPairs(aliases []unameArchAlias) [][2]string {
 // target allowlist check from the canonical tables.
 func ps1PlatformDetectionLines(targets []agentTarget) []string {
 	lines := []string{
-		"$SupportedTargets = " + psQuote(formatTargetList(targets)),
+		"$SupportedTargets = " + shellquote.PowerShell(formatTargetList(targets)),
 		"$ProcArch = $env:PROCESSOR_ARCHITECTURE",
 		"if ($env:PROCESSOR_ARCHITEW6432) { $ProcArch = $env:PROCESSOR_ARCHITEW6432 }",
 		"switch (\"$ProcArch\".ToUpperInvariant()) {",

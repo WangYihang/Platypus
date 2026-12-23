@@ -132,7 +132,6 @@ forwarded is never forwarded again (`cluster.IsForwarded`).
 These stay on the owning replica and need no forwarding:
 
 * Streams the agent opens to the server, such as log forwarding.
-* Mesh links, which each replica runs for itself.
 * Things done when an agent connects: system plugin reconcile and
   waking its resumable jobs. These are partitioned by agent, so no
   singleton is needed.

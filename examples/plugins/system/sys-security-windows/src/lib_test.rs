@@ -108,8 +108,19 @@ fn defender() {
     );
     assert!(after(d, |v| v["defender"]["forced_passive"] = 1.into())
         .starts_with("error Defender is passive"));
+    // A desktop knows that there is no other.
     assert!(after(d, |v| v["defender"]["running"] = false.into())
-        .starts_with("error Defender is not running"));
+        .starts_with(".off high: the service WinDefend is not running (Start = 2)"));
+    assert!(after(d, |v| {
+        v["defender"]["running"] = false.into();
+        v["defender"]["registered"] = ().into();
+    })
+    .starts_with("error Defender is not running"));
+    assert!(after(d, |v| {
+        v["defender"]["running"] = false.into();
+        v["product"] = "ServerNT".into();
+    })
+    .starts_with("error Defender is not running"));
     assert!(
         after(d, |v| v["defender"] = serde_json::json!({"start": null}))
             .starts_with("error Defender is not installed")

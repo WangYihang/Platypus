@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { loginWithForm, openBaselineHost } from "../fixtures/auth";
 import { killBackend, restartBackend } from "../fixtures/backend";
@@ -41,15 +41,18 @@ test.afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
 });
 
-async function choose(page: Page, button: string, file: string) {
-    const chooser = page.waitForEvent("filechooser");
-    await page.getByRole("button", { name: button, exact: true }).click();
+async function choose(button: Locator, file: string) {
+    const chooser = button.page().waitForEvent("filechooser");
+    await button.click();
     await (await chooser).setFiles(file);
 }
 
-const upload = (page: Page) => choose(page, "Upload", src);
+const upload = (page: Page) => choose(page.getByRole("button", { name: "Upload", exact: true }), src);
 
 const rowOf = (page: Page) => page.getByTestId("transfers-drawer-row").filter({ hasText: target });
+
+// In the row of this upload: the list also has what earlier tests left.
+const chooseAgain = (page: Page, file: string) => choose(rowOf(page).getByRole("button", { name: "Choose file" }), file);
 
 const untilSent = (from: number, bytes: number) =>
     expect.poll(() => line.sent() - from, { timeout: 30_000, intervals: [50] }).toBeGreaterThan(bytes);
@@ -87,7 +90,7 @@ test("an upload goes on after the server was killed and started again", async ({
     await upload(page);
     await untilSent(before, 30 * MiB);
     killBackend();
-    await page.waitForTimeout(1_500);
+    await page.waitForTimeout(1_500); // the server is away for so long
     await restartBackend();
     await expectArrived(page);
     expect(line.sent() - before).toBeLessThan(SIZE + PART + 2 * MiB);
@@ -118,11 +121,11 @@ for (const [where, size] of [["a desktop", { width: 1440, height: 900 }], ["a ph
         }
         const other = path.join(dir, "other.bin");
         writeFileSync(other, randomBytes(SIZE));
-        await choose(page, "Choose file", other);
+        await chooseAgain(page, other);
         await expect(page.getByText(/not the same file/)).toBeVisible();
 
         const again = line.sent();
-        await choose(page, "Choose file", src);
+        await chooseAgain(page, src);
         await expectArrived(page);
         expect(line.sent() - again).toBeLessThan(SIZE - 2 * PART);
     });
@@ -136,7 +139,7 @@ test("a paused upload sends nothing until it is continued", async ({ page }) => 
     await rowOf(page).getByRole("button", { name: "Pause" }).click();
     await expect(rowOf(page)).toContainText("Paused");
     const paused = line.sent();
-    await page.waitForTimeout(2_000);
+    await page.waitForTimeout(2_000); // time to send something, which must not happen
     expect(line.sent() - paused).toBeLessThan(64 * 1024); // the page's own requests
     await rowOf(page).getByRole("button", { name: "Continue" }).click();
     await expectArrived(page);

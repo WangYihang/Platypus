@@ -23,8 +23,7 @@ var errCommandNotAllowed = errors.New("command_not_in_allowlist")
 //     resolves to must be in the allowlist too. The resolved path is
 //     returned, so that is what runs.
 //
-// The caller keeps command as argv[0]: programs such as busybox pick
-// their function by it.
+// The caller keeps command as argv[0]: busybox picks its function by it.
 func allowedProgram(allowlist []string, command string) (string, error) {
 	for _, entry := range allowlist {
 		if entry == "*" || entry == command {

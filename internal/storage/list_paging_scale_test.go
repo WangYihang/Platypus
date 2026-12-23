@@ -10,7 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
 
-// Benchmarks of the paged REST lists (#518) on a fleet-sized project:
+// Benchmarks of the paged REST lists on a fleet-sized project:
 //
 //	go test ./internal/storage -run '^$' -bench ListPaging -benchtime 20x
 //
@@ -142,7 +142,7 @@ func BenchmarkListPaging(b *testing.B) {
 
 // BenchmarkHostList is what the web UI's host list asks for: a page of
 // 100 in every order and with filters, from the start and from the
-// middle, and the counts beside it (#530).
+// middle, and the counts beside it.
 func BenchmarkHostList(b *testing.B) {
 	db := storagetest.OpenDB(b)
 	f := storagetest.SeedFleet(b, db, 1, benchListRows)

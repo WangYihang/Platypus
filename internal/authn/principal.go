@@ -5,12 +5,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// PrincipalKind tags the credential the request was authenticated with.
-// User-kind principals are humans (browser session today). PrincipalPATKind
-// is the scoped-opaque-token shape for any non-session bearer — today
-// it covers user-issued personal access tokens; the constant is shared
-// so future scoped-token kinds can flow through the same code path
-// without each adding their own enum value.
+// PrincipalKind is the credential of the request. PrincipalUser is a browser
+// session, PrincipalPATKind a token with scopes.
 type PrincipalKind int
 
 const (

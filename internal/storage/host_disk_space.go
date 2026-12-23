@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// The last search for what uses the space of a file system (#582) is a row in
+// The last search for what uses the space of a file system is a row in
 // host_audits. Its kind is this prefix and the mount point.
 const diskSpaceKind = "disk_space:"
 

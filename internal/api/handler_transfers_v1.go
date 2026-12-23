@@ -22,20 +22,16 @@ type TransferRoutesDeps struct {
 	Uploads *operations.FileUploads
 }
 
-// RegisterV1TransferRoutes mounts:
+// RegisterV1TransferRoutes mounts, with authentication only (the operations
+// authorize):
 //
 //	GET  /api/v1/projects/:pid/transfers
 //	GET  /api/v1/projects/:pid/hosts/:hid/transfers
 //	POST /api/v1/projects/:pid/transfers/:id/cancel
-//	GET  /api/v1/transfers              (admin only — global)
+//	GET  /api/v1/transfers              (admin only, all projects)
 //
-// The lists page like every other list (#518): ?limit= (default 50,
-// at most 200) and ?cursor= the next_cursor of the previous page,
-// newest first; filters are ?status= and, on the global list, ?host_id=.
-//
-// All read endpoints are viewer-tier; cancel is operator-tier
-// (mutating effect on an in-flight resource). The routes carry
-// authentication only: the transfer operations decide (#441).
+// The lists have pages, newest first, and the filters ?status= and, for all
+// projects, ?host_id=.
 func RegisterV1TransferRoutes(engine *gin.Engine, deps TransferRoutesDeps) {
 	if deps.Cancels == nil {
 		deps.Cancels = NewTransferCancelRegistry()

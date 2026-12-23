@@ -448,19 +448,10 @@ func parseActivityListQuery(c *gin.Context) (storage.ActivityFilter, error) {
 	return f, nil
 }
 
-// expandSourceAlias maps a high-level source bucket to the raw
-// actor_type values stored on the row. Unknown aliases yield nil so
-// they're skipped silently — the caller-side behaviour matches an
-// "all sources" query, which is the safer fallback than 400'ing on a
-// typo. Buckets:
-//
-//   - human  → user, api_token   (anything a person initiated, directly
-//     or via an automation token issued to them)
-//   - agent  → agent             (link lifecycle and agent-side
-//     handshake events)
-//   - system → system, anonymous (server lifecycle, retention sweeps,
-//     and pre-auth events whose origin couldn't be attributed to any
-//     principal)
+// expandSourceAlias maps a source of the web UI to the actor_type values of
+// the rows. An unknown one gives nil and is skipped, so a typo shows all
+// sources instead of an error. "system" includes anonymous: what happens
+// before anybody is authenticated.
 func expandSourceAlias(alias string) []string {
 	switch strings.ToLower(strings.TrimSpace(alias)) {
 	case "human", "users", "user":

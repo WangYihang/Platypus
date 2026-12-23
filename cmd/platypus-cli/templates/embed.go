@@ -1,9 +1,5 @@
-// Package templates carries the embedded scaffolder template tree.
-// The rust/ directory holds the .tmpl files rendered via
-// text/template against a templateContext built by plugin_new.go.
-// The .tmpl suffix is stripped at write time so the emitted project
-// looks idiomatic to cargo — a Rust crate has Cargo.toml (not
-// Cargo.toml.tmpl), etc.
+// Package templates embeds the files of a new plugin project. plugin_new.go
+// renders them with text/template and drops the .tmpl suffix.
 package templates
 
 import "embed"

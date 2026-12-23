@@ -24,7 +24,7 @@ func InspectionsNotifier(hub NotifyPublisher) func(projectID string) {
 	}
 }
 
-// RegisterV1InspectionRoutes mounts the inspections and their runs (#470).
+// RegisterV1InspectionRoutes mounts the inspections and their runs.
 // The routes only authenticate; the operations authorize.
 func RegisterV1InspectionRoutes(engine *gin.Engine, db *storage.DB, rbac *RBAC, changed func(projectID string)) {
 	ops := operations.New(operations.Deps{DB: db, Hooks: operations.Hooks{InspectionsChanged: changed}})

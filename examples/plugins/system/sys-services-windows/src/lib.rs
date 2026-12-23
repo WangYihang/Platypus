@@ -296,9 +296,7 @@ pub fn unit_action(req: Json<UnitActionRequest>) -> FnResult<String> {
 }
 
 // build_action_script translates the action to the PowerShell verb
-// that targets the service. The service Name is double-quoted in
-// the script string; validate_service_name rejects double-quote
-// characters so injection isn't possible.
+// that targets the service.
 pub fn build_action_script(action: &str, name: &str) -> String {
     let cmdlet = match action {
         "start" => "Start-Service",
@@ -308,9 +306,15 @@ pub fn build_action_script(action: &str, name: &str) -> String {
         "continue" => "Resume-Service",
         _ => "Get-Service", // unreachable due to ALLOWED_ACTIONS
     };
+    // Not -Name, which takes a pattern: * would stop every service.
     format!(
-        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; {} -Name \"{}\" -ErrorAction Stop",
-        cmdlet, name
+        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; \
+         $service = Get-Service -ErrorAction SilentlyContinue | \
+         Where-Object {{ [string]::Equals($_.Name, {}, 'OrdinalIgnoreCase') }}; \
+         if (-not $service) {{ throw 'there is no service with this name' }}; \
+         $service | {} -ErrorAction Stop",
+        powershell::literal(name),
+        cmdlet
     )
 }
 
@@ -347,7 +351,7 @@ fn run_powershell(script: &str, timeout_ms: u32) -> Result<ExecResponse, String>
         "-OutputFormat".to_string(),
         "Text".to_string(),
         "-Command".to_string(),
-        script.to_string(),
+        format!("{}{}", powershell::MODULES, script),
     ];
     let req = ExecRequest {
         command: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe".to_string(),
@@ -436,8 +440,11 @@ mod tests {
     fn build_action_script_quotes_name() {
         let s = build_action_script("start", "Spooler");
         assert!(s.contains("Start-Service"));
-        assert!(s.contains("\"Spooler\""));
+        assert!(s.contains(" 'Spooler', "));
+        assert!(!s.contains("-Name"));
         assert!(s.contains("ErrorAction Stop"));
+        let s = build_action_script("stop", "a$(b)'\u{2019}");
+        assert!(s.contains(" 'a$(b)''\u{2019}\u{2019}', "));
     }
 
     #[test]

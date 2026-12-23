@@ -101,7 +101,7 @@ func TestHostAnnotations_Validation(t *testing.T) {
 }
 
 // list_hosts filters by tag before paging, so the total and cursors
-// count matching hosts only (#503).
+// count matching hosts only.
 func TestListHosts_TagFilter(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()

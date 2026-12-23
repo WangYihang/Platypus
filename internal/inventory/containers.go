@@ -12,7 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// The container collector (#446), for Linux only.
+// The container collector, for Linux only.
 const (
 	ContainersPluginID = "com.platypus.sys-containers-linux"
 	containersMethod   = "collect_containers"

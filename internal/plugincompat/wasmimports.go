@@ -1,16 +1,10 @@
-// Package plugincompat decides whether an agent can run a given plugin
-// build (#406).
+// Package plugincompat decides whether an agent can run a build of a plugin. A
+// plugin that imports a host function the agent does not have fails to load,
+// so every path that sends one first compares (Check) what the agent
+// advertises (Advertisement) with what the wasm imports (RequirementsOf).
 //
-// A wasm plugin's host imports are resolved when the agent loads it, so
-// a plugin built against a host function the agent does not register
-// fails to load. The agent therefore advertises what it supports
-// (Advertisement), the server reads what a plugin needs from the
-// plugin's import section (ParseImports / RequirementsOf), and every
-// path that puts a plugin on an agent checks the two against each
-// other (Check) before it sends anything.
-//
-// The package is dependency-free (stdlib only) so that the agent, the
-// storage layer and the API layer can all import it.
+// It uses only the standard library, as the agent, the storage and the API all
+// import it.
 package plugincompat
 
 import (

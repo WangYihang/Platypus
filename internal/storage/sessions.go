@@ -157,7 +157,7 @@ func (r *SessionRepo) listPaged(ctx context.Context, where []string, args []any,
 // DeleteClosedOlderThan removes closed (disconnected_at set) session
 // rows whose disconnect is older than cutoff, returning how many it
 // deleted. Live rows (disconnected_at NULL) are never touched. Backs
-// closed-session retention (#431).
+// closed-session retention.
 func (r *SessionRepo) DeleteClosedOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
 	res, err := r.db.ExecContext(ctx,
 		`DELETE FROM sessions WHERE disconnected_at IS NOT NULL AND disconnected_at < ?`,
@@ -178,21 +178,10 @@ func (r *SessionRepo) MarkDisconnected(ctx context.Context, id string) error {
 	return err
 }
 
-// StampOpenAuditRowsClosed stamps disconnected_at on every sessions
-// row whose disconnected_at is still NULL at server startup. No link
-// is open then, so every host is offline until its agent is back
-// (hostUnlinkedSQL). Who can be called right now is still up to
-// core.AgentLinkService.
-//
-// Why this exists at all: a previous instance that exited via SIGKILL
-// or OOM kill never got to run the per-link defer that stamps
-// disconnected_at, leaving rows with an open audit window. Without
-// this sweep those windows would stretch forever and skew historical
-// queries ("how long was agent X connected on Tuesday"). Stamping at
-// startup uses "now" as the close time, which is approximate but
-// bounded by the gap between crash and restart.
-//
-// Returns the number of rows touched so the caller can log a heads-up.
+// StampOpenAuditRowsClosed closes every open row of sessions when the server
+// starts, and returns how many. No link is open then; a server that was killed
+// could not close its rows, and they would count as connected for ever. The
+// time is that of the start, so it may be late.
 func (r *SessionRepo) StampOpenAuditRowsClosed(ctx context.Context) (int64, error) {
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE sessions SET disconnected_at = ? WHERE disconnected_at IS NULL`,
@@ -204,7 +193,7 @@ func (r *SessionRepo) StampOpenAuditRowsClosed(ctx context.Context) (int64, erro
 }
 
 // StampReclaimableAuditRowsClosed is StampOpenAuditRowsClosed for a
-// multi-replica deployment (#425): it closes only the rows of this
+// multi-replica deployment: it closes only the rows of this
 // replica (replicaID) or of a dead one (no heartbeat after liveSince),
 // never a link another live replica still holds.
 func (r *SessionRepo) StampReclaimableAuditRowsClosed(ctx context.Context, replicaID string, liveSince time.Time) (int64, error) {
@@ -218,7 +207,7 @@ func (r *SessionRepo) StampReclaimableAuditRowsClosed(ctx context.Context, repli
 }
 
 // StampDeadReplicaRowsClosed closes the open rows of replicas without a
-// heartbeat after liveSince (#425).
+// heartbeat after liveSince.
 func (r *SessionRepo) StampDeadReplicaRowsClosed(ctx context.Context, liveSince time.Time) (int64, error) {
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE sessions SET disconnected_at = ? WHERE disconnected_at IS NULL AND `+deadOwnerClause,

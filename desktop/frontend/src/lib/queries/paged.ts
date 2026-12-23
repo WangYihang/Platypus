@@ -37,14 +37,12 @@ export const pagedQuery = <T, P extends Page<T> = Page<T>>(
 });
 
 /**
- * usePagedList reads a server-paged list (#518) page by page: the
- * first page on mount, the next one on loadMore. items are the rows of
- * every page fetched so far; hasMore says the server has another page.
- * first is the first page, for what comes with it.
- * Invalidating queryKey refetches the pages already shown. With
- * keepPrevious the old rows stay (isPlaceholderData) until the first
- * page of a new queryKey is there. With once, only a new queryKey, more
- * pages or refetch ask the server: for lists whose every read is audited.
+ * usePagedList reads a list page by page: the first on mount, the next on loadMore. items
+ * are the rows so far, first is the first page.
+ *
+ * Invalidating queryKey asks for the shown pages again. With keepPrevious the old rows stay
+ * until a new queryKey has its first page. With once, only a new queryKey, more pages or
+ * refetch ask the server: for lists whose every read is audited.
  */
 export function usePagedList<T, P extends Page<T> = Page<T>>(
     queryKey: readonly unknown[],

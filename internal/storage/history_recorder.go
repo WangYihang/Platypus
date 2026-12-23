@@ -16,7 +16,7 @@ const historyWindow = 2000
 // HistoryRecorder stores one collection of a host's command history. A
 // shell that reached its size limit drops the oldest lines of its file, so
 // a command is recognised by its place in the sequence and not by its
-// position in the file, which moves (#572). EntryIndex of a stored entry is
+// position in the file, which moves. EntryIndex of a stored entry is
 // therefore its position counted from the first collection.
 type HistoryRecorder struct {
 	repo              *CommandHistoryRepo

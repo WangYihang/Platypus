@@ -12,39 +12,26 @@ import (
 	"sync/atomic"
 )
 
-// Streaming directory listing (#413).
-//
-// host_fs_listdir_page in name order re-reads the whole directory for
-// every page (see readDirPage), so walking an n-entry directory costs
-// O(n²/limit). A plugin that only needs every entry once can ask for
-// filesystem order instead:
+// Listing a directory in the order of the file system, for a plugin
+// that needs every entry once: O(n), where pages in the order of names read
+// the whole directory each time (readDirPage).
 //
 //	{"path": "/proc", "order": "fs", "cursor": "<opaque>", "limit": N}
 //
-// The first request (no cursor) opens the directory and keeps the
-// handle in the current plugin call's dirStreamTable. Each page is read
-// straight from readdir, and next_cursor is a token naming that handle
-// and the page (plugins took an unchanged cursor for the end),
-// so a full walk reads every entry once: O(n) time, O(limit) memory.
-// The page carries "order": "fs" so the plugin can tell it got this
-// mode; an agent without it ignores the request field and answers in
-// name order with a name cursor, which a plugin that treats next_cursor
-// as opaque handles the same way.
+// The first request, without a cursor, opens the directory and keeps the
+// handle in the dirStreamTable of the plugin call. next_cursor names the
+// handle and the page (plugins took an unchanged cursor for the end). The
+// answer has "order": "fs"; an older agent ignores the field and pages by
+// name, which a plugin that treats the cursor as opaque does not notice.
 //
-// Handles live only for the plugin call that opened them. The
-// dispatcher wraps every wasm call in beginCall / end, and end closes
-// whatever is still open however the call finished (return, error,
-// timeout, stream end), so a handle never outlives its call. A cursor
-// from another call, or from another plugin, is rejected as
-// invalid_cursor. At most listdirMaxOpenStreams handles may be open in
-// one call; a walker that stops early can release its handle with
-// {"path": ..., "order": "fs", "cursor": "<token>", "close": true}.
+// A handle ends with the plugin call that opened it, however that ends; a
+// cursor of another call or plugin is invalid_cursor. At most
+// listdirMaxOpenStreams are open in a call; "close": true with the cursor
+// gives one back.
 //
-// Entries added or removed while a directory is open may or may not be
-// seen, as with readdir(3); every entry present for the whole walk is
-// returned exactly once. Permission checks are those of the name-order
-// mode: the path is allowlist-checked (symlinks resolved) when the
-// handle is opened, and later pages must name the same path.
+// Entries that come or go meanwhile may be seen or not, as with readdir(3);
+// the others are returned once. The path is checked when the handle is opened,
+// and later pages must name the same.
 const (
 	// listdirOrderFS is the request/response value of "order" for
 	// filesystem-order streaming.

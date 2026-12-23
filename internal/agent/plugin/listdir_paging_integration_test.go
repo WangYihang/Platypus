@@ -216,7 +216,7 @@ func bridgeWalk(t *testing.T, reg *plugin.Registry, dir string, limit uint32) ([
 }
 
 // The bridge forwards cursor/limit to sys-files-read and returns its
-// next_cursor (#409).
+// next_cursor.
 func TestListDirBridge_PassesCursorAndLimit(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("unix-only fixture")

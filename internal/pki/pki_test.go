@@ -151,7 +151,7 @@ func TestIssueAgentCert_ValidChain(t *testing.T) {
 	if leaf.Subject.CommonName != "agent-1" {
 		t.Fatalf("leaf CN = %q", leaf.Subject.CommonName)
 	}
-	// NodeID-binding SAN URIs: mesh & AgentLink key off these.
+	// NodeID-binding SAN URIs: the agent link keys off these.
 	wantURIs := map[string]bool{
 		"platypus://agent/agent-1": false,
 		"platypus://project/":      false, // project id is random; prefix check only
@@ -169,11 +169,8 @@ func TestIssueAgentCert_ValidChain(t *testing.T) {
 			t.Fatalf("leaf missing expected URI SAN prefix %q; got %v", want, leaf.URIs)
 		}
 	}
-	// EKU must include BOTH clientAuth AND serverAuth: the agent uses
-	// the cert as a client when dialing the server, AND as a server
-	// cert when running its own mesh peer listener (--mesh-listen, the
-	// NAT-relay scenario). Locking this in test because the
-	// mesh peer-listening relies on the same cert serving both roles.
+	// Both: the agent is a client of the server, and hosts that carry
+	// others are servers to them with the same certificate.
 	gotEKU := map[x509.ExtKeyUsage]bool{}
 	for _, eku := range leaf.ExtKeyUsage {
 		gotEKU[eku] = true
@@ -197,14 +194,13 @@ func TestIssueAgentCert_ValidChain(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("leaf failed to verify against CA: %v", err)
 	}
-	// Same chain must validate against ServerAuth — that's the
-	// path the mesh peer listener will take when an agent dials in.
+	// The same chain must validate against ServerAuth.
 	if _, err := leaf.Verify(x509.VerifyOptions{
 		Roots:       pool,
 		CurrentTime: time.Now(),
 		KeyUsages:   []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	}); err != nil {
-		t.Fatalf("leaf failed to verify as ServerAuth (needed for --mesh-listen): %v", err)
+		t.Fatalf("leaf failed to verify as ServerAuth: %v", err)
 	}
 }
 
@@ -449,9 +445,7 @@ func TestIssueServerCert_IngressLeafIsECDSAWithSHA256(t *testing.T) {
 		t.Fatalf("ingress leaf does not verify against project CA: %v", err)
 	}
 
-	// Mesh peers extract NodeID from this URI SAN after mTLS, so
-	// it's the regression lock for the server's mesh identity.
-	// Format must be platypus://server/<projectID>.
+	// The URI SAN names the server. Format must be platypus://server/<projectID>.
 	want := "platypus://server/" + proj.ID
 	var found bool
 	for _, u := range leaf.URIs {
@@ -461,17 +455,15 @@ func TestIssueServerCert_IngressLeafIsECDSAWithSHA256(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("ingress leaf missing mesh URI SAN %q; got %v", want, leaf.URIs)
+		t.Fatalf("ingress leaf missing URI SAN %q; got %v", want, leaf.URIs)
 	}
 
-	// EKU must include ClientAuth — the server uses the same cert
-	// when it dials an agent's mesh peer listener.
 	gotEKU := map[x509.ExtKeyUsage]bool{}
 	for _, eku := range leaf.ExtKeyUsage {
 		gotEKU[eku] = true
 	}
 	if !gotEKU[x509.ExtKeyUsageClientAuth] {
-		t.Errorf("ingress leaf missing ExtKeyUsageClientAuth (needed for server-as-mesh-client); got %v", leaf.ExtKeyUsage)
+		t.Errorf("ingress leaf missing ExtKeyUsageClientAuth; got %v", leaf.ExtKeyUsage)
 	}
 	if !gotEKU[x509.ExtKeyUsageServerAuth] {
 		t.Errorf("ingress leaf missing ExtKeyUsageServerAuth; got %v", leaf.ExtKeyUsage)

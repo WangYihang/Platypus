@@ -5,17 +5,10 @@ import (
 	"strings"
 )
 
-// Redact strips secret-shaped substrings from terminal-output text
-// before it goes to a third-party LLM. Best-effort, not bulletproof:
-// a determined operator pasting a credential CAN still leak it (the
-// LLM might infer it from context elsewhere in the buffer). The
-// goal is to catch the common shapes operators encounter without
-// realising — `export TOKEN=...`, `Authorization: Bearer ...`,
-// PEM blocks, raw API-key blobs.
-//
-// Returns (cleaned text, count of redactions). Callers log the
-// count so suspiciously-high redaction can prompt the operator to
-// double-check what they pasted.
+// Redact removes what looks like a secret from terminal output before it goes
+// to a third party, and returns how often. Best effort: it knows the common
+// shapes (`export TOKEN=...`, `Authorization: Bearer ...`, PEM blocks, API
+// keys), not every pasted credential.
 func Redact(s string) (string, int) {
 	count := 0
 	out := make([]string, 0, 256)
@@ -69,16 +62,10 @@ var (
 	// The header / footer lines start with `-----` and skip this.
 	pemBodyRe = regexp.MustCompile(`^[A-Za-z0-9+/]{60,}={0,2}$`)
 
-	// Common secret-naming patterns followed by `=` or `:` and a
-	// non-whitespace value. We deliberately do NOT require a word
-	// boundary before the keyword: real-world env var names are
-	// underscore-prefixed (`ANTHROPIC_API_KEY`, `DB_PASSWORD`),
-	// and `\b` would treat `_` as a word char and refuse to match.
-	// The trade-off is false positives on prose like "your
-	// password is required" — for a redaction pass aimed at
-	// keeping secrets out of LLM input, "redact too much" beats
-	// "leak". Capture group 1 covers the KEY+separator so the
-	// redactor can preserve it. (?i) makes it case-insensitive.
+	// A name that sounds like a secret, then `=` or `:` and a value. There is
+	// no word boundary before the name, as `\b` would miss `DB_PASSWORD`. That
+	// also redacts some prose: too much is better than a leak. Group 1, the
+	// name and the separator, stays.
 	envSecretRe = regexp.MustCompile(
 		`(?i)((?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|access[_-]?token|auth[_-]?token|bearer[_-]?token|client[_-]?secret|private[_-]?key|token)\s*[:=]\s*)\S+`)
 

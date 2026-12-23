@@ -16,19 +16,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// TestEchoStream_RustExamplePluginRoundTrip drives the wasm-streaming
-// path end-to-end using the real Rust example plugin from
-// examples/plugins/echo-stream/. Same skip semantics as the RPC echo
-// integration test next door — without the .wasm built we can't
-// exercise the runtime, so we skip rather than fail.
-//
-// Verifies:
-//   - the Rust extism PDK's host_stream_read / host_stream_write /
-//     host_stream_close calls cross the wasm boundary correctly
-//   - DispatchPluginStream parses the metadata, instantiates the
-//     plugin, runs the pumps, and joins everything cleanly
-//   - bytes written on the inbound side come back on the outbound
-//     side, terminated with KIND_EOF
+// The real Rust plugin of examples/plugins/echo-stream reads, writes and
+// closes a stream; the end arrives as KIND_EOF. Skipped while its .wasm is not
+// built.
 func TestEchoStream_RustExamplePluginRoundTrip(t *testing.T) {
 	wasmPath := echoStreamWasmPath(t)
 	wasm, err := os.ReadFile(wasmPath)

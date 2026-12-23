@@ -17,25 +17,14 @@ const (
 	CapFSRead  CapabilityID = "fs.read"  // host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
 	CapFSWrite CapabilityID = "fs.write" // host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
 	CapNetHTTP CapabilityID = "net.http" // host_http; requires Capabilities.NetHTTP.Hosts
-	// CapProcess gates streaming process spawn — host_process_spawn /
-	// _relay / _kill — used by the wasm replacement for the legacy
-	// STREAM_TYPE_PROCESS_OPEN handler. Distinct from CapExec because
-	// the blast radius is different: exec captures stdout+stderr after
-	// the child completes (short-lived, bounded), whereas process spawn
-	// gives the wasm an interactive PTY with stdin from the network
-	// (long-lived, an operator's full shell). An operator may want to
-	// grant exec without granting process; the manifest splits them so
-	// the install dialog can ask separately.
+	// CapProcess gates streaming process spawn. It is apart from CapExec,
+	// which runs a short command and returns its output: this is an
+	// interactive terminal, an operator's full shell.
 	CapProcess CapabilityID = "process"
-	// CapNetDial gates outbound TCP dial — host_net_dial / _relay /
-	// _close. Distinct from CapNetHTTP because the blast radius is
-	// fundamentally different: HTTP is a scoped request/response with
-	// declared hosts, whereas net.dial gives the wasm a raw
-	// bidirectional byte pipe to anywhere on the agent's network —
-	// effectively SSRF capability if granted to "*". The install
-	// dialog flags this prominently. No system plugin currently
-	// declares it; reserved as an extension point for future port-
-	// forward / proxy plugins.
+	// CapNetDial gates outbound TCP. It is apart from CapNetHTTP, which is
+	// limited to declared hosts: this is a raw connection to anything the
+	// agent can reach. The install dialog warns of it. No system plugin
+	// declares it.
 	CapNetDial CapabilityID = "net.dial"
 	// CapNetListen gates inbound TCP listen — host_net_listen /
 	// _accept. Distinct from CapNetDial because listening on a port
@@ -45,14 +34,8 @@ const (
 	CapNetListen CapabilityID = "net.listen"
 )
 
-// AllCapabilityIDs is the canonical authority list — the order
-// every UI / scaffold / docs surface uses to render or iterate
-// over capability families. Code that registers per-capability
-// metadata (the scaffolder's YAML / SDK-hint / description
-// renderers, the FE's capability-meta table) reads this list at
-// init time and asserts coverage; a future capability addition
-// dropped into the constants block forces every registry to
-// follow or fail loudly at startup.
+// AllCapabilityIDs is every capability in the order of display. Code with data
+// for each capability checks at its start that it covers this list.
 var AllCapabilityIDs = []CapabilityID{
 	CapLog, CapKV, CapSysInfo,
 	CapExec, CapFSRead, CapFSWrite,
@@ -81,12 +64,8 @@ var allCapabilities = func() map[CapabilityID]struct{} {
 	return m
 }()
 
-// ParseCapabilityID returns the typed CapabilityID for a wire-name
-// string (e.g. the "fs.read" the scaffolder receives via
-// --capabilities) or false when the string isn't one of the
-// declared families. Centralising parsing means a typo at the CLI
-// boundary fails before any file is written, with a clear list of
-// the valid options.
+// ParseCapabilityID returns the capability with that name, false if there is
+// none.
 func ParseCapabilityID(s string) (CapabilityID, bool) {
 	c := CapabilityID(s)
 	_, ok := allCapabilities[c]
@@ -96,13 +75,8 @@ func ParseCapabilityID(s string) (CapabilityID, bool) {
 	return c, true
 }
 
-// CapabilityIDsFromStrings is the proto-side adapter: protobuf
-// generates `[]string` for repeated capability fields, and we
-// promote at the boundary to the typed slice every internal Go
-// caller works with. Unknown families are silently dropped — the
-// agent's separate ValidateGranted call surfaces the rejection
-// with a precise reason; this function is for "convert what came
-// off the wire".
+// CapabilityIDsFromStrings converts the names in a protobuf message and drops
+// unknown ones; ValidateGranted is what rejects them with a reason.
 func CapabilityIDsFromStrings(in []string) []CapabilityID {
 	if len(in) == 0 {
 		return nil
@@ -162,29 +136,15 @@ type Manifest struct {
 	Config ManifestConfig `yaml:"config,omitempty"`
 }
 
-// ManifestConfig is the authoring-side declaration of a plugin's
-// deployment-time configuration. The shape mirrors what the
-// frontend's schema-driven editor consumes:
+// ManifestConfig declares the configuration a plugin takes.
 //
-//   - Schema: a JSON Schema (draft 2020-12 by convention) describing
-//     valid configurations. We pass the schema through verbatim — Go
-//     never materialises it as an AST. yaml.Node is the
-//     pass-through-friendly representation; validation happens via
-//     gojsonschema (or similar) in manifest_validate.go.
-//   - Defaults: optional initial values that get merged with the
-//     schema's `default:` keywords at resolve time. Saved configs
-//     store only the operator's overrides; this lets plugin authors
-//     change defaults without rewriting every deployed config.
-//   - SecretFields: JSON Pointer-style paths into the schema marking
-//     fields as sensitive. The UI renders password inputs / "use
-//     saved secret" pickers for these; storage swaps the inline
-//     value for a {"$secret": "sec_..."} reference; logs and
-//     responses redact them.
-//   - SchemaVersion: bumped on breaking changes. PluginSpec carries
-//     the schema_version it was authored against; the resolver
-//     refuses to deploy a config whose schema_version doesn't match
-//     the manifest currently published, surfacing a clear
-//     "operator must reauthor" prompt rather than silent breakage.
+//   - Schema: a JSON Schema (draft 2020-12), passed on as it is.
+//   - Defaults: values for the reader; they are not merged into what the
+//     plugin receives.
+//   - SecretFields: JSON pointers of sensitive fields. The web UI masks their
+//     input, but the values are stored in clear.
+//   - SchemaVersion: bumped on breaking changes. Stored and sent with
+//     the configuration, not compared.
 type ManifestConfig struct {
 	Schema        yaml.Node `yaml:"schema,omitempty"`
 	Defaults      yaml.Node `yaml:"defaults,omitempty"`
@@ -228,18 +188,9 @@ type ManifestRuntime struct {
 	// it's not a security boundary.
 	Lang string `yaml:"lang,omitempty"`
 
-	// OSTargets / ArchTargets restrict which agents the server's
-	// reconciler will push this plugin to. Values are Go's
-	// runtime.GOOS / runtime.GOARCH strings ("linux", "darwin",
-	// "windows" / "amd64", "arm64", ...). Empty slice = match all,
-	// which preserves backward compatibility with manifests written
-	// before these fields existed.
-	//
-	// The check is enforced server-side in reconcileSystemPlugins;
-	// the agent itself doesn't validate OSTargets at install time
-	// (an operator who manually pushes a linux-only plugin to a
-	// darwin agent will simply see the wasm fail to do anything
-	// useful — the host_fs_read of /proc returns "not found").
+	// OSTargets and ArchTargets are the GOOS and GOARCH the server pushes this
+	// plugin to; empty means all. Only the server checks them, in
+	// reconcileSystemPlugins, not the agent at an install.
 	OSTargets   []string `yaml:"os_targets,omitempty"`
 	ArchTargets []string `yaml:"arch_targets,omitempty"`
 }
@@ -322,16 +273,9 @@ type CapNetDialSpec struct {
 	Targets []string `yaml:"targets"`
 }
 
-// CapNetListenSpec.Binds is the allowlist of bind addresses
-// host_net_listen will accept. Each entry is a literal "host:port"
-// or a glob (`127.0.0.1:1080`, `0.0.0.0:8080`, `*:1080`,
-// `127.0.0.1:1024-65535` is NOT supported — use repeat entries or
-// a glob like `127.0.0.1:*` and trust the operator's review).
-//
-// The implicit unrestricted entry is "*:*" — operators should think
-// twice before granting it because a plugin with this allowance can
-// bind privileged ports (1-1023) if the agent runs as root and use
-// them as covert exfil endpoints.
+// Binds are the addresses host_net_listen accepts: "host:port" or a glob such
+// as `127.0.0.1:*`, not a range of ports. "*:*" allows privileged ports too
+// when the agent runs as root.
 type CapNetListenSpec struct {
 	Binds []string `yaml:"binds"`
 }
@@ -339,15 +283,13 @@ type CapNetListenSpec struct {
 type ManifestResources struct {
 	MaxMemoryMB     uint32 `yaml:"max_memory_mb"`     // mapped to wazero MemoryLimitPages
 	MaxInvocationMS uint64 `yaml:"max_invocation_ms"` // of a call; a stream: plugin/stream_clock.go
-	MaxFuel         uint64 `yaml:"max_fuel"`          // 0 = unbounded; reserved for Phase 2
+	MaxFuel         uint64 `yaml:"max_fuel"`          // accepted, as signed manifests may have it, but not applied
 
-	// MaxInstances caps how many wasm instances of this plugin the
-	// agent keeps in its pool (internal/agent/plugin/pool.go). 0 = the
-	// default (4, or 16 with streams); 1
-	// serialises every call and stream, as before pooling, for a
-	// plugin whose wasm keeps global state between calls. The agent
-	// lowers it further so instances × max_memory_mb stays within the
-	// per-plugin memory budget.
+	// MaxInstances limits the instances of this plugin in the agent's pool
+	// (internal/agent/plugin/pool.go). 0 is the default, 4, or 16 with
+	// streams. 1 runs one call after the other, for wasm that keeps state
+	// between calls. The agent may use fewer, to stay within the memory
+	// budget.
 	MaxInstances uint32 `yaml:"max_instances"`
 }
 

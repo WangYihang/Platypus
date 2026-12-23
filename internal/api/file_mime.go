@@ -52,13 +52,9 @@ func EnrichFileEntries(entries []*v2pb.FileEntry) []*RestFileEntry {
 	return out
 }
 
-// MimeFromEntry returns a MIME type for a directory entry based on its
-// name and mode. Detection is intentionally extension-only so it can run
-// over a directory listing without extra I/O. Directories and symlinks
-// are reported with the "inode/" prefix used by file(1) so the frontend
-// can short-circuit non-file rendering.
-//
-// Unknown types fall back to application/octet-stream.
+// MimeFromEntry returns the MIME type by name and mode alone, so that a
+// listing needs no more reads. Directories and symlinks are "inode/…", as
+// file(1) says; what it does not know is application/octet-stream.
 func MimeFromEntry(name string, mode uint32, symlinkTarget string) string {
 	fm := operations.GoFileMode(mode)
 	if fm.IsDir() {

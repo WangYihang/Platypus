@@ -17,13 +17,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Comparing hosts side by side (#473), one section at a time, from what
-// the server has stored about them. Each host's data is redacted as in
-// its own views before it is compared, and masked values are not
-// compared at all: "same" or "different" would let a caller test guesses.
+// Compares two hosts, one section at a time, from what is stored. Each side is
+// redacted as in its own views, and masked values are not compared: "same" or
+// "different" would let a caller test guesses.
 //
-// The snapshots are compressed documents, so a page is cut from the
-// computed rows and not in SQL. Its cursor is the last row's key.
+// The snapshots are compressed documents, so the page is cut from the computed
+// rows and not in SQL; the cursor is the last key.
 
 // Hosts per comparison.
 const (

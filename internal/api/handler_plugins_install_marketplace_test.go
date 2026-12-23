@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -16,19 +18,10 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Coverage for the install_marketplace handler. Two paths:
-//
-//  1. Happy path: catalog has the row + the publisher key, fetcher
-//     returns the artefacts, agent reports PHASE_INSTALLED.
-//  2. Missing publisher key: catalog has the row but pubkey is empty
-//     (legacy index without publisher_pubkey_b64) — the handler
-//     short-circuits with 502 Bad Gateway, never opens the
-//     mgmt stream.
-//
-// We don't re-cover the agent-side install pipeline here; that's
-// owned by handler_plugins_v1_test.go's TestAgentPluginsV1_Install.
-// This file's contract is "did the marketplace pre-stage step do
-// the right thing?".
+// install_marketplace: with a row, a publisher key and an agent that installs
+// it works; without the publisher key (an old index) it answers 502 and opens
+// no stream to the agent. The install on the agent is tested in
+// TestAgentPluginsV1_Install.
 
 // stubFetcher is an in-memory ArtefactFetcher keyed by URL.
 type stubFetcher map[string][]byte
@@ -42,8 +35,8 @@ func (s stubFetcher) Fetch(_ context.Context, url string) ([]byte, error) {
 
 func TestInstallFromMarketplace_HappyPath(t *testing.T) {
 	wasm := []byte("FAKE-WASM-BYTES")
-	// The key the index lists for the row is trusted implicitly
-	// (#475): nothing stored, unknown publishers not allowed.
+	// The key the index lists for the row is trusted implicitly:
+	// nothing stored, unknown publishers not allowed.
 	pub := newTestPublisher(t)
 	manifest := pub.manifest("com.example.x", "1.0.0")
 	sig := pub.sign(t, manifest, wasm)
@@ -87,6 +80,7 @@ func TestInstallFromMarketplace_HappyPath(t *testing.T) {
 		},
 	)
 
+	files := stubFetcher{catalogRow.ManifestURL: manifest, catalogRow.WasmURL: wasm, catalogRow.SignatureURL: sig}
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	h := NewAgentPluginsHandler(a.svc).WithMarketplace(
@@ -96,18 +90,37 @@ func TestInstallFromMarketplace_HappyPath(t *testing.T) {
 			}
 			return MarketplaceRow{}, false, nil
 		}),
-		stubFetcher{
-			catalogRow.ManifestURL:  manifest,
-			catalogRow.WasmURL:      wasm,
-			catalogRow.SignatureURL: sig,
-		},
+		files,
 	)
 	RegisterV1AgentPluginRoutes(r, h, a.fixture.RBAC)
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 
-	body := `{"plugin_id":"com.example.x","version":"1.0.0","granted_capabilities":["log"]}`
-	resp := a.authed(t, http.MethodPost, srv.URL, "/plugins/install_marketplace", body)
+	// What the dialog shows names the files, and only those are installed.
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/marketplace/plugins/com.example.x/versions/1.0.0", nil)
+	req.Header.Set("Authorization", "Bearer "+a.fixture.Token)
+	view, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer view.Body.Close()
+	var shown marketplaceBuildInfo
+	if err := json.NewDecoder(view.Body).Decode(&shown); err != nil || shown.BundleInfo == nil || len(shown.Capabilities) == 0 {
+		t.Fatalf("shown = %+v, %v", shown, err)
+	}
+	install := func(sha256 string) *http.Response {
+		return a.authed(t, http.MethodPost, srv.URL, "/plugins/install_marketplace",
+			`{"plugin_id":"com.example.x","version":"1.0.0","granted_capabilities":["log"],"build_sha256":"`+sha256+`"}`)
+	}
+	files[catalogRow.ManifestURL] = append(slices.Clone(manifest), '\n')
+	files[catalogRow.SignatureURL] = pub.sign(t, files[catalogRow.ManifestURL], wasm)
+	refused := install(shown.BuildSHA256)
+	defer refused.Body.Close()
+	if b, _ := io.ReadAll(refused.Body); refused.StatusCode != http.StatusConflict || !strings.Contains(string(b), `"build_changed"`) {
+		t.Fatalf("other files: %d %s", refused.StatusCode, b)
+	}
+	files[catalogRow.ManifestURL], files[catalogRow.SignatureURL] = manifest, sig
+	resp := install(shown.BuildSHA256)
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(resp.Body)

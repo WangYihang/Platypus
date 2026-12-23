@@ -1,17 +1,11 @@
-// Package version is the single source of truth for the build version
-// of every Platypus binary (server, agent, CLI).
-//
-// Release builds inject the git tag at link time:
+// Package version is the version of every Platypus binary. goreleaser and
+// `task build` set it:
 //
 //	-ldflags "-X github.com/WangYihang/Platypus/pkg/version.Version=v2.0.0-rc.1
 //	          -X github.com/WangYihang/Platypus/pkg/version.Commit=<sha>
 //	          -X github.com/WangYihang/Platypus/pkg/version.Date=<RFC 3339>"
 //
-// (goreleaser and `task build` do this). A build without those flags,
-// such as `go run` or `go build`, reports a dev version derived from
-// the VCS stamp Go embeds: v0.0.0-dev+<short sha>. The --version flag,
-// the platypus_build_info metric, agent sysinfo and the release
-// fetcher all read Version from here.
+// Any other build is v0.0.0-dev+<short sha>, from what Go embeds.
 package version
 
 import (

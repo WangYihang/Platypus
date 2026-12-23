@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { setLanguage } from "@/i18n";
 import { ApiError } from "@/lib/apiError";
 import { describe, expect, it } from "vitest";

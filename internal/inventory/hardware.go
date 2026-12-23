@@ -11,7 +11,7 @@ import (
 )
 
 // HardwarePluginID collects the hardware, the kernel modules and the state of
-// the kernel (#449), for Linux only.
+// the kernel, for Linux only.
 const HardwarePluginID = "com.platypus.sys-hardware-linux"
 
 var hardwareAudit = &auditKind{

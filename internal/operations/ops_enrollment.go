@@ -14,7 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Enrolling hosts into a project (#441 batch 5b): its enrollment
+// Enrolling hosts into a project: its enrollment
 // tokens (the /pat-tokens routes), install links and enrollment
 // presets. All of it is hosts:enroll in the project. Tokens, links and
 // presets named by id must belong to the project in the request:
@@ -287,7 +287,18 @@ func errAgentHost(host string) error {
 		"use the host of --external-addr or add it with --agent-hostname", host)
 }
 
+func checkServerEndpoint(endpoint string) error {
+	if err := link.CheckEndpoint(endpoint); err != nil {
+		return Errorf(apierror.CodeInvalidArgument, "server_endpoint: %s", err)
+	}
+	return nil
+}
+
 func (s *Service) issueInstallArtifact(ctx context.Context, c *Call, req *IssueInstallArtifactRequest) (*enrollment.InstallArtifact, error) {
+	req.ServerEndpoint = strings.TrimSpace(req.ServerEndpoint)
+	if err := checkServerEndpoint(req.ServerEndpoint); err != nil {
+		return nil, err
+	}
 	if s.agentHostAllowed != nil {
 		if host := link.NormalizeHost(req.ServerEndpoint); !s.agentHostAllowed(host) {
 			return nil, errAgentHost(host)
@@ -359,13 +370,16 @@ func errDuplicatePreset(c *Call) error {
 	return Errorf(apierror.CodeAlreadyExists, "a preset with that name already exists in this project")
 }
 
-// validPresetName trims the name and requires one.
-func validPresetName(f *PresetFields) error {
+// validPreset trims the name and requires one. The server address may be empty.
+func validPreset(f *PresetFields) error {
 	f.Name = strings.TrimSpace(f.Name)
 	if f.Name == "" {
 		return Errorf(apierror.CodeInvalidArgument, "name is required")
 	}
 	f.ServerEndpoint = strings.TrimSpace(f.ServerEndpoint)
+	if f.ServerEndpoint != "" {
+		return checkServerEndpoint(f.ServerEndpoint)
+	}
 	return nil
 }
 
@@ -379,7 +393,7 @@ func applyPreset(p *storage.EnrollmentPreset, f *PresetFields) {
 }
 
 func (s *Service) createPreset(ctx context.Context, c *Call, req *CreatePresetRequest) (*storage.EnrollmentPreset, error) {
-	if err := validPresetName(&req.PresetFields); err != nil {
+	if err := validPreset(&req.PresetFields); err != nil {
 		return nil, err
 	}
 	c.Meta = metaOf(req.PresetFields)
@@ -416,7 +430,7 @@ func (s *Service) getPreset(_ context.Context, c *Call, _ *PresetRequest) (*stor
 }
 
 func (s *Service) updatePreset(ctx context.Context, c *Call, req *UpdatePresetRequest) (*storage.EnrollmentPreset, error) {
-	if err := validPresetName(&req.PresetFields); err != nil {
+	if err := validPreset(&req.PresetFields); err != nil {
 		return nil, err
 	}
 	c.Meta = metaOf(req.PresetFields)

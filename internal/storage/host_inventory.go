@@ -21,7 +21,7 @@ func (db *DB) EnvSnapshots() *EnvSnapshotRepo {
 	formatReady := db.FormatReady
 	return &EnvSnapshotRepo{store: snapshotStore{
 		db: db.DB, table: "host_env_snapshots",
-		// Compressed payloads came after the table (#484): wait until
+		// Compressed payloads came after the table: wait until
 		// every server sharing the database reads them.
 		gzipReady: func(ctx context.Context) bool { return formatReady(ctx, FormatEnvGzip) },
 	}}
@@ -450,7 +450,7 @@ func scanHistoryEntry(s rowScanner) (*CommandHistoryEntry, error) {
 }
 
 // CommandHistorySearch filters command history across a project's
-// hosts (#464). Empty fields do not filter. Since/Until bound the
+// hosts. Empty fields do not filter. Since/Until bound the
 // entry's time: when the shell recorded it, else when it was first
 // collected. Limit defaults to 200 and is capped at MaxSearchLimit.
 type CommandHistorySearch struct {

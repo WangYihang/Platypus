@@ -14,6 +14,7 @@ import (
 	"strings"
 	"text/template"
 
+	"github.com/WangYihang/Platypus/internal/server"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
@@ -143,7 +144,7 @@ func install(cfg *config.Options, cmd installCmd, out io.Writer) error {
 		}
 	}
 	_, _ = fmt.Fprintf(out, "\nInstalled. Logs: journalctl -u %s -f\nFirst admin: open %s and paste the secret from /var/lib/platypus/bootstrap.secret\n",
-		unitName, bootstrapURL(cfg.ExternalAddr, ""))
+		unitName, server.BootstrapURL(cfg.ExternalAddr, ""))
 	return nil
 }
 

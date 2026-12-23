@@ -1,23 +1,8 @@
-// Streaming archive download.
+// Downloads an archive that the agent builds, as a stream: to disk through the File System
+// Access API where that exists, else through a blob URL, so that a large folder need not
+// fit into memory. An AbortSignal cancels it.
 //
-// Replaces the legacy "fetch one 256 KiB chunk per HTTP request, build a
-// tar in browser memory" path with a single fetch() to /fs/archive
-// whose body is a real (compressed) archive built on the agent. Goals:
-//
-//   * end-to-end streaming so a multi-GB folder never sits in memory;
-//   * progress reporting both via the response Content-Length /
-//     X-Total-Bytes headers AND a per-chunk callback so progress bars
-//     in the file browser update smoothly (the transfers tab gets the
-//     same data via the WS event channel and renders independently);
-//   * direct-to-disk save through the File System Access API where it
-//     exists, falling back to a blob URL <a download> trigger;
-//   * cancellation by AbortSignal so a "Cancel" button on the UI
-//     tears down the in-flight fetch + closes the writable stream.
-//
-// Production callers wire onProgress to a UI hook OR rely on the WS
-// FileTransferUpdated events; either is fine. The function returns
-// the X-Transfer-Id header so the UI can correlate later WS events
-// with this download (e.g. to flip a "downloading…" toast to "done").
+// It returns the X-Transfer-Id, by which the WebSocket events name this download.
 
 import { authFetch } from "./auth";
 

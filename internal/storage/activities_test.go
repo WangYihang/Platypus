@@ -208,12 +208,8 @@ func TestActivities_Filter_Combinations(t *testing.T) {
 	}
 }
 
-// TestActivities_Filter_ActorTypes covers the ActorTypes IN (...)
-// branch — the dimension the activities page exposes as a "Users /
-// Agents / System" segment. Mixed actor types are the realistic
-// case (a project's audit log has user actions, agent link events,
-// and a server lifecycle row), so we seed each and confirm the
-// filter narrows correctly and the union case still works.
+// Filter by one type of actor and by several, over rows of users, agents and
+// the server.
 func TestActivities_Filter_ActorTypes(t *testing.T) {
 	db := newTestDB(t)
 	ctx := context.Background()

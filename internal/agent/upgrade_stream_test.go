@@ -75,11 +75,8 @@ func (f *fakeDistributor) handler() http.Handler {
 	return mux
 }
 
-// buildFakeRelease creates an Ed25519 keypair, signs a manifest for
-// the running test platform, and returns everything the runner needs
-// to walk one happy-path upgrade. binaryBytes is the payload that
-// will be written into BinaryPath after the upgrade — tests assert
-// it landed by reading the file back.
+// buildFakeRelease signs a manifest for this platform with a new key and
+// returns what the runner needs for an upgrade.
 func buildFakeRelease(t *testing.T, version string) (*fakeDistributor, string, ed25519.PrivateKey) {
 	t.Helper()
 	return buildRelease(t, version, []byte("#!/bin/sh\necho fake-agent-"+version+"\n"))

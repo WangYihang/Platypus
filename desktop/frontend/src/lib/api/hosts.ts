@@ -438,7 +438,7 @@ export async function listHostProcesses(
 }
 
 // Ad-hoc enrichment for an IP that didn't ride along on a richer
-// payload (e.g. sysinfo's public_ip, mesh link telemetry). The
+// payload (e.g. sysinfo's public_ip). The
 // server caches lookups in-process, and React Query dedupes by IP
 // on the client, so a dashboard rendering N copies of the same IP
 // only triggers one round trip.
@@ -499,19 +499,12 @@ export async function getSessionStats(pid: string): Promise<SessionStats> {
 // channel="" defaults to "stable" server-side.
 export type AgentUpgradeRequest = api.UpgradeRequest;
 
-// AgentUpgradeResponse is the synchronous response from the trigger
-// endpoint. The server holds the HTTP request open while the agent
-// runs the install, then returns the terminal phase + any error.
+// The answer to an upgrade, once the agent has ended it or the server stopped waiting:
 //
-// status:
-//   "exited"      — agent reached PHASE_EXITING and restarts as
-//                   the new binary
-//   "failed"      — agent reported PHASE_FAILED (see error_code /
-//                   error_message for the kind)
-//   "in_progress" — server timed out waiting for terminal frame
-//                   (slow link); upgrade may still complete
-//   "unknown"     — drainUpgradeProgress saw a non-terminal phase
-//                   and gave up (proto-version drift)
+//   "exited"       the agent restarts as the new binary
+//   "failed"       see error_code and error_message
+//   "in_progress"  the server stopped waiting; it may still work
+//   "unknown"      the progress ended with a phase that is no end
 export type AgentUpgradeResponse = api.UpgradeResponse;
 
 // triggerAgentUpgrade kicks off a server-driven upgrade against a
@@ -556,17 +549,9 @@ export interface RescanHostOpts {
     per_check_timeout_ms?: number;
 }
 
-// AvailableCheck describes one registered checker on the agent. The
-// UI renders a checklist of these before any scan runs, so users see
-// the full set of what *would* be evaluated. `applicable` reflects
-// the agent's Applicable() decision at enumeration time — non-
-// applicable checks render dimmed (e.g. ssh.config when sshd_config
-// is missing).
-//
-// title / description / references come from the Checker's
-// Metadata() and power the Coverage panel — operators see what we
-// inspect, what we don't, and how each check maps to standards
-// (CIS sections, CVE ids).
+// A check that the agent has, listed before any scan. `applicable` is false when the host
+// has nothing to check, for example no sshd_config. title, description and references say
+// what is checked and by which standard.
 export type AvailableCheck = api.AvailableCheckResponse;
 
 // listAvailableChecks proxies the agent's ListSecurityChecks RPC.
@@ -603,15 +588,8 @@ export interface ListProjectFindingsOpts {
 // counting at a cap; total_capped marks it as a lower bound.
 export type ProjectFindingsPage = PageOf<api.FindingsPageResponse, "findings">;
 
-// getHostSecurityScan returns the latest persisted scan, or null when
-// the host has never been scanned. Distinguishing "never scanned"
-// from "scanned, all clean" is part of the UI's job — keep the null
-// pathway intact rather than throwing on 404.
-//
-// scanID, when supplied, picks one historical scan from the
-// per-host history dropdown. ErrNotFound on a stranger's scan id is
-// the server's responsibility (handler_hosts_v1 enforces it); we
-// surface it as null here for the same reason.
+// Returns the latest scan, or the one with scanID. null when there is none: the UI must
+// tell "never scanned" from "clean".
 export async function getHostSecurityScan(
     pid: string,
     hid: string,

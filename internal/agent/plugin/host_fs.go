@@ -19,24 +19,13 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// host_fs_read / host_fs_listdir(_page) / host_fs_stat / host_fs_readlink
-// give plugins read-only filesystem access bounded to
-// manifest.capabilities.fs.read.paths.
-// Symlinks are resolved before the allowlist check so a symlink under
-// an allowed dir pointing somewhere unallowed (e.g. /etc/nginx/foo ->
-// /etc/shadow) is rejected. host_fs_readlink is the exception: it reads
-// the link itself, so its last component is checked unresolved (see
-// checkFSReadlinkPath).
-//
-// Capability gate: CapFSRead (plus per-path manifest spec).
+// Reading files, within capabilities.fs.read.paths and with CapFSRead. Links
+// are followed before the check, so one that leads out of an allowed directory
+// is refused. host_fs_readlink reads the link itself, see checkFSReadlinkPath.
 
-// posixMode converts an os.FileMode into the POSIX mode bits the
-// kernel exposes via stat(2): the low 9 bits are rwx perms, plus
-// SUID (0o4000), SGID (0o2000), and sticky (0o1000). Go encodes
-// those three bits in non-POSIX positions (ModeSetuid<<23, etc.),
-// so we have to translate. Used by listdir + stat so plugins that
-// inspect special bits — sys-security's fs.suid_outliers — get the
-// shape they expect.
+// posixMode returns the mode as stat(2) has it: rwx, SUID, SGID and sticky. Go
+// keeps the last three in other places, and plugins such as sys-security look
+// at them.
 func posixMode(m os.FileMode) uint32 {
 	out := uint32(m.Perm())
 	if m&os.ModeSetuid != 0 {
@@ -58,16 +47,9 @@ type fsListEntry struct {
 	IsDir   bool   `json:"is_dir"`
 	Size    int64  `json:"size"`
 	ModTime int64  `json:"mtime_unix"`
-	// Mode carries the POSIX mode bits the kernel exposes via stat:
-	// the low 9 are the rwx perms; the next 3 are SUID (0o4000),
-	// SGID (0o2000), sticky (0o1000). Added originally for the
-	// archive walker (sys-file-archive) so tar headers can
-	// round-trip executability + readability when an operator
-	// downloads a tree. The SUID / SGID / sticky bits were folded in
-	// later for sys-security's fs.suid_outliers check; existing
-	// plugins that mask with `& 0o777` keep working. Always sent, so
-	// that a missing mode means "unknown" and never 0; agents before
-	// #566 left 0 out.
+	// Mode has the permission bits, and SUID (0o4000), SGID (0o2000) and
+	// sticky (0o1000). Always sent, so that a missing mode means unknown and
+	// not 0; agents before #566 left 0 out.
 	Mode uint32 `json:"mode"`
 	// IsLink marks a symbolic link; Mode and Size are then the link's
 	// own. Absent from agents before #566, which list a link like a
@@ -132,14 +114,8 @@ func (pctx *pluginCtx) hostFSRead(_ context.Context, p *extism.CurrentPlugin, st
 			"file_too_large: size=%d max=%d", st.Size(), pctx.maxFileReadSize)))
 		return
 	}
-	// io.ReadAll bounded by maxFileReadSize+1 — a Stat()-reported
-	// size is meaningless for /proc and /sys virtual files (they
-	// report size=0 but stream real content on read). Capping at
-	// maxFileReadSize+1 lets the per-plugin limit still bite for
-	// genuinely large files while letting /proc/meminfo etc. flow
-	// through. Allocates only what's read; no upfront pre-allocation
-	// hurts reading large real files but the write-then-cap shape is
-	// far less subtle than "trust st.Size()".
+	// Not limited by st.Size(): files of /proc and /sys say 0 and have
+	// content. One byte more than allowed shows that a file is too large.
 	limited := io.LimitReader(f, pctx.maxFileReadSize+1)
 	data, err := io.ReadAll(limited)
 	if err != nil {
@@ -185,13 +161,9 @@ type fsReadRangeResponse struct {
 // downstream legacy bridge path.
 const maxFileReadRangeBytes = 256 * 1024
 
-// hostFSReadRange reads a specific byte slice of a regular file.
-// Stateless on the host side: opens, seeks, reads, closes per call.
-// Per-chunk overhead is a few syscalls — fine for the sequential
-// streaming pattern this fn is intended for, where each chunk is
-// 64-256 KiB. A handle-based API would amortise the syscalls but
-// requires per-plugin state lifecycle that's not worth the
-// complexity for the (rare-in-practice) high-throughput case.
+// hostFSReadRange reads a part of a regular file. It opens the file at each
+// call: with chunks of 64 to 256 KiB that costs little, and there is no handle
+// to keep for a plugin.
 func (pctx *pluginCtx) hostFSReadRange(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[pluginbundle.CapFSRead] {
 		returnEnvelope(p, stack, denied("fs.read"))
@@ -258,37 +230,23 @@ func (pctx *pluginCtx) hostFSReadRange(_ context.Context, p *extism.CurrentPlugi
 	returnEnvelope(p, stack, okData(resp))
 }
 
-// Directory listings are paginated so a plugin's memory use is set by
-// the page it asks for, not by how many entries happen to be on disk.
-//
-// host_fs_listdir_page takes a JSON request
+// Pages of a directory, so that a plugin's memory depends on the page and not
+// on the directory. host_fs_listdir_page takes and returns, in the usual
+// envelope,
 //
 //	{"path": "/abs/dir", "cursor": "<opaque>", "limit": N}
-//
-// and returns, inside the usual envelope,
-//
 //	{"entries": [fsListEntry...], "next_cursor": "<opaque>"}
 //
-// Pages follow byte-wise sorted name order. The cursor encodes the
-// name of the last entry selected for the page, and the next page holds
-// the entries whose names sort strictly after it. Because a cursor
-// names a position in the order rather than an offset, it stays valid
-// when entries are added or removed between calls: a removed entry is
-// simply absent, an added one shows up on a later page if it sorts
-// after the cursor, and nothing already returned is returned again.
-// next_cursor is empty on the last page.
+// in the byte order of the names. The cursor holds the last name of a page and
+// the next one starts after it, so it stays valid when entries come or go. It
+// is empty on the last page.
 //
-// With "order": "fs" the request instead streams the directory in
-// filesystem order for the rest of the plugin call; see
-// host_fs_listdir_stream.go. With "order": "snapshot" it pages a
-// point-in-time snapshot kept across calls, by offset, sorted and
-// filtered on request; see host_fs_listdir_snapshot.go.
+// "order": "fs" lists in the order of the file system
+// (host_fs_listdir_stream.go), "order": "snapshot" pages a copy that can be
+// sorted and filtered (host_fs_listdir_snapshot.go).
 //
-// host_fs_listdir (plain path in, bare JSON array out) is kept for
-// plugins built before pagination existed. It returns the first page
-// at the hard maximum size, with no error and no cursor: a directory
-// larger than that is truncated rather than failing, and callers that
-// need the rest must move to host_fs_listdir_page.
+// host_fs_listdir, for old plugins, takes a path and returns the first page at
+// the largest size, without a word on what is missing.
 const (
 	// listdirDefaultLimit is the page size when the request's limit is
 	// zero or negative.
@@ -313,7 +271,7 @@ type fsListdirPageRequest struct {
 	// Close, with Order "fs" and a stream cursor, releases that stream.
 	Close bool `json:"close,omitempty"`
 
-	// Browse-snapshot fields, used with Order "snapshot" (#414); see
+	// Browse-snapshot fields, used with Order "snapshot"; see
 	// host_fs_listdir_snapshot.go.
 	Snapshot   string `json:"snapshot,omitempty"`
 	Offset     int    `json:"offset,omitempty"`
@@ -382,23 +340,13 @@ func (h *dirEntryMaxHeap) Pop() any {
 	return x
 }
 
-// readDirPage returns the first limit entries of d, just opened, in sorted name
-// order, whose names sort strictly after `after` ("" = from the start),
-// and whether more such entries exist.
+// readDirPage returns the first limit entries of d, just opened, whose names
+// sort after `after` ("" = from the start), and whether there are more.
 //
-// Memory trade-off: directory order on disk is arbitrary, so finding
-// the next page in sorted order needs a look at every entry. Rather
-// than sort the whole directory, this streams it in ReadDir batches of
-// listdirReadBatch and keeps only the limit+1 smallest qualifying
-// entries in a bounded max-heap. Peak memory is therefore one read
-// batch plus limit+1 entries regardless of directory size; the extra
-// entry tells us whether another page follows. The cost moves to time:
-// every page re-reads the whole directory, O(n log limit) per page and
-// O(n²/limit · log limit) to walk all of it. For a 289k-entry directory
-// at the default 1,000 page size that is ~290 full scans, which is the
-// price of bounded memory plus stateless, add/delete-tolerant cursors.
-// Plugins are expected to stop paging once their own caps are reached,
-// so most never walk a huge directory to the end.
+// It reads the whole directory for each page and keeps the limit+1 smallest
+// names in a heap: memory is bounded and the cursor needs no state, but all
+// pages of n entries take O(n²/limit). For 289,000 entries and pages of 1,000
+// that is 290 full reads; plugins stop at their own limits before.
 func readDirPage(d *fsDir, after string, limit int) ([]fs.DirEntry, bool, error) {
 	keep := limit + 1
 	h := make(dirEntryMaxHeap, 0, keep)
@@ -695,24 +643,18 @@ func (pctx *pluginCtx) fsReadlink(path string) envelope {
 	return okData(fsReadlinkResult{Target: target})
 }
 
-// checkFSReadlinkPath is checkFSReadPath for host_fs_readlink, where the
-// object being read is the link itself. checkFSReadPath resolves every
-// symlink eagerly, final component included, so it would check (and
-// return) the link's target instead: a link inside the allowlist
-// pointing out of it would be denied, and one outside pointing in would
-// be allowed. Here:
+// checkFSReadlinkPath is checkFSReadPath for host_fs_readlink, which reads the
+// link itself. checkFSReadPath would judge the target instead. Here:
 //
-//   - the path must be absolute and is cleaned lexically, so ".." can
-//     only climb within the string ("/allowed/../etc/x" is "/etc/x");
-//   - every component except the last is resolved (resolveForCreate on
-//     the parent), so a parent directory that is itself a symlink out
-//     of the allowlist is judged by where it really points, and a
-//     missing parent below such a symlink is not an existence oracle;
-//   - the last component is not resolved: the resolved parent joined
-//     with the link's own name must be inside the allowlist.
+//   - the path must be absolute, and ".." can only climb within the string
+//     ("/allowed/../etc/x" is "/etc/x");
+//   - every component except the last is resolved, so a parent that is a
+//     link out of the allowlist is judged by where it leads, and a missing
+//     parent below such a link does not tell what exists;
+//   - the last is not resolved: the resolved parent with the link's own
+//     name must be inside the allowlist.
 //
-// The returned path is the one to pass to readlinkChecked: its parent
-// has no symlinks left.
+// The result is for readlinkChecked: its parent has no links left.
 func (pctx *pluginCtx) checkFSReadlinkPath(path string) (string, error) {
 	if pctx.manifest == nil || pctx.manifest.Capabilities.FSRead == nil {
 		return "", errors.New("capability_denied: fs.read (no manifest spec)")
@@ -735,17 +677,14 @@ func (pctx *pluginCtx) checkFSReadlinkPath(path string) (string, error) {
 	return link, nil
 }
 
-// checkFSReadPath resolves the requested path, verifies it does not
-// escape the manifest's allowlist via symlinks or "..", and returns
-// the resolved absolute path. Symlinks are resolved eagerly so a
-// symlink from /etc/nginx/foo -> /etc/shadow is rejected even though
-// /etc/nginx is allowed.
+// checkFSReadPath resolves path with all its links and returns it if that is
+// inside the allowlist: a link from /etc/nginx/foo to /etc/shadow is refused
+// although /etc/nginx is allowed.
 //
-// The returned path is for the *Checked functions in host_fs_at.go,
-// which open it without following links again. A path that does not
-// resolve is not returned at all: usually it does not exist, and the
-// error (an *fs.PathError, see isUnresolved) says so instead of
-// "denied" when the path as given is inside the allowlist.
+// The result is for the *Checked functions in host_fs_at.go, which open it
+// without following links again. For a path that does not resolve, usually
+// because it does not exist, the error says so (isUnresolved) instead of
+// "denied", if the path as given is inside the allowlist.
 func (pctx *pluginCtx) checkFSReadPath(path string) (string, error) {
 	if pctx.manifest.Capabilities.FSRead == nil {
 		return "", errors.New("capability_denied: fs.read (no manifest spec)")
@@ -876,32 +815,21 @@ func pathHasPrefix(p, prefix string) bool {
 	return len(rest) > 0 && rest[0] == filepath.Separator
 }
 
-// resolveForCreate turns a cleaned absolute path into one with every
-// symlink already followed, so an allowlist prefix check on the result
-// says something true about where the bytes will actually land.
+// resolveForCreate returns a cleaned absolute path with every link followed,
+// so that a check of it says where the bytes will land.
 //
-// filepath.EvalSymlinks fails outright when any component is missing,
-// which is the normal case for a write: the plugin is creating the
-// file. Resolving just the immediate parent (what this used to do) is
-// only enough when exactly one component is missing. With two or more
-// — /allowed/link/a/b, where /allowed/link is a symlink out of the
-// tree — the parent (/allowed/link/a) does not exist either, so
-// resolution failed there too and the raw, unresolved path was handed
-// to the prefix check. It starts with /allowed, so it passed, and
-// MkdirAll then walked straight through the symlink and wrote outside
-// the allowlist.
+// filepath.EvalSymlinks fails when a component is missing, as for a new file.
+// Resolving only the parent is not enough: with /allowed/link leading out, the
+// parent of /allowed/link/a/b is missing too, and the path as given would pass
+// the check. So this resolves the deepest ancestor that exists and appends the
+// rest, which has no ".." after Clean. If a link in the rest does not resolve,
+// the result names the link itself.
 //
-// So walk up to the deepest ancestor that does exist, resolve that,
-// and re-attach the components below it. Clean has already removed any
-// "..", so the join cannot climb. One of those components can still be
-// a link, one that does not resolve; the result names the link itself.
+// Any error but "does not exist" is returned: what cannot be resolved must not
+// be allowed.
 //
-// Anything other than "does not exist" (a permission error partway up,
-// say) is returned rather than swallowed: failing closed on a path we
-// could not resolve is the safe direction for a capability check.
-//
-// The result is for the *Checked functions in host_fs_at.go, which act on
-// it without following links.
+// The result is for the *Checked functions in host_fs_at.go, which act on it
+// without following links.
 func resolveForCreate(clean string) (string, error) {
 	var missing []string
 	cur := clean

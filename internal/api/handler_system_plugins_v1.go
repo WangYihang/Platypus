@@ -13,21 +13,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// SystemPluginsHandler exposes the catalogue of system-eligible
-// plugins to the admin / enroll wizard. systemBundle is the fs.FS
-// the resolver picked at boot (operator-staged disk override or the
-// server binary's prebuilt tree); the handler can't tell which.
-//
-// Two reasons to keep this distinct from the marketplace handler:
-//
-//  1. System plugins are signed by the SYSTEM publisher key, not
-//     the marketplace publisher key. Mixing them would force the
-//     wizard to render two different "trust this signer?"
-//     confirmations.
-//  2. System plugins are pre-installable from the install bundle
-//     (Phase A's baseline_plugin_ids). Marketplace plugins are
-//     ALWAYS post-enroll opt-in. The semantics differ enough that
-//     conflating the two would lead to surprising operator decisions.
+// SystemPluginsHandler lists the system plugins, from the operator's directory
+// or from the binary (systemBundle). They are apart from the marketplace, as
+// another key signs them and as they can be chosen when an agent is enrolled.
 type SystemPluginsHandler struct {
 	systemBundle fs.FS
 }
@@ -94,15 +82,9 @@ func (h *SystemPluginsHandler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, systemPluginsResponse{Plugins: entries})
 }
 
-// enumerateSystemPlugins walks <plugin_id>/<version>/ for plugin.yaml
-// entries on the supplied fs.FS and parses each. Returns a sorted
-// slice (id asc, then version asc) so the wizard ordering is stable.
-//
-// nil fs.FS → returns ([], nil). The picker treats that as an empty
-// state, not an error.
-//
-// Per-bundle parse failures are dropped silently; one corrupt
-// manifest doesn't blank the whole picker.
+// enumerateSystemPlugins parses every <plugin_id>/<version>/plugin.yaml,
+// sorted by id and version. A manifest that does not parse is left out, so
+// that it does not hide the others. Without fsys the list is empty.
 func enumerateSystemPlugins(fsys fs.FS) ([]systemPluginInfo, error) {
 	if fsys == nil {
 		return []systemPluginInfo{}, nil

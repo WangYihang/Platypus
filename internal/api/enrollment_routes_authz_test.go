@@ -15,14 +15,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// The enrollment-token, enrollment-preset, install-artifact and CA
-// routes, and the account and auth routes, carry authentication only;
-// their operations decide (#441 batch 5b). These tests pin that the
-// decisions and denial bodies for the builtin roles are the ones the
-// removed middleware (RequireProjectRole(admin)) and the handlers' own
-// checks gave: TestEnrollmentAndCARoutes_DenialsMatchMiddleware and
-// TestAccountAndAuthRoutes_DenialsMatchMiddleware pass against the
-// code from before the migration too.
+// These routes only authenticate; their operations decide. The decisions and
+// the refusals of the builtin roles must stay those of the role checks that
+// the routes had before.
 
 // setupEnrollmentAuthzEnv is setupHostAuthzEnv's project, members and
 // second project with the batch-5b routes mounted and a preset in the
@@ -107,6 +102,7 @@ func TestEnrollmentAndCARoutes_DenialsMatchMiddleware(t *testing.T) {
 		routeCase{role: "admin", method: "PUT", path: presets + otherPreset, body: `{"name":"x"}`, status: 404, want: `{"error":"preset not found"}`},
 		routeCase{role: "admin", method: "DELETE", path: presets + otherPreset, status: 404},
 		routeCase{role: "admin", method: "POST", path: proj + "/enrollment-presets", body: `{"name":" "}`, status: 400, want: `{"error":"name is required"}`},
+		routeCase{role: "admin", method: "POST", path: proj + "/enrollment-presets", body: `{"name":"x","server_endpoint":"srv:0"}`, status: 400},
 		routeCase{role: "admin", method: "POST", path: proj + "/enrollment-presets", body: `{"name":"mine"}`, status: 201},
 		routeCase{role: "admin", method: "POST", path: proj + "/enrollment-presets", body: `{"name":"mine"}`, status: 409,
 			want: `{"error":"a preset with that name already exists in this project"}`},

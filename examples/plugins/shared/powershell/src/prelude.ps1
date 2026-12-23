@@ -1,7 +1,4 @@
 $ErrorActionPreference = 'Stop'
-# An agent that was started from PowerShell 7 hands on its modules, which do not
-# load here.
-$env:PSModulePath = "$PSHOME\Modules"
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
 # Words of Windows depend on its language, so errors leave as numbers.
 $out = @{ errors = @{} }

@@ -17,18 +17,14 @@ import (
 	"github.com/WangYihang/Platypus/internal/metrics"
 )
 
-// The replica-to-replica channel. One TCP connection per pair of
-// replicas (dialled on first use, redialled when it drops) runs the
-// Noise_NNpsk0 handshake of link.ReplicaClientHandshake, then yamux.
-// Every forwarded agent stream or HTTP request is one yamux stream that
-// starts with a request frame and its response frame (u32 length +
-// JSON, see request / response), then carries raw bytes.
+// The channel between replicas: one TCP connection for each pair, dialled on
+// first use, with the Noise handshake of link.ReplicaClientHandshake and then
+// yamux. Every stream is one forwarded agent stream or HTTP request: a request
+// frame, a response frame (u32 length and JSON), then raw bytes.
 //
-// Versioning (#438): the hellos exchange the range of protocol versions
-// each side speaks and the connection uses the highest common one;
-// every request carries it. New fields are added, never repurposed, and
-// unknown ops are refused with code unsupported_op, so a replica of the
-// next release talks to one of this release.
+// The hellos agree on the highest common protocol version, so that a rolling
+// upgrade works: add fields, never reuse one; an unknown op is refused
+// with unsupported_op.
 
 // Protocol versions this build speaks.
 const (

@@ -19,12 +19,8 @@ var idRegexp = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9]
 // or build metadata). MVP keeps it tight; extensions can come later.
 var versionRegexp = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 
-// ValidatePluginID is the public wrapper around idRegexp the
-// scaffolder CLI's huh.Validate callback calls. Returns nil for a
-// valid reverse-DNS id (lowercase, dot-separated segments, each
-// alphanumeric-or-hyphen) and a descriptive error otherwise.
-// Sharing one regex with the manifest validator means the wizard
-// never produces an id the server-side validator would reject.
+// ValidatePluginID checks a reverse-DNS id: lowercase segments of letters,
+// digits and hyphens. The form of the CLI uses the same rule as the server.
 func ValidatePluginID(id string) error {
 	if id == "" {
 		return errors.New("plugin id is required")
@@ -144,17 +140,9 @@ func (m *Manifest) Validate() error {
 	return errors.Join(errs...)
 }
 
-// isAbsCrossPlatform accepts paths absolute under either POSIX OR
-// Windows conventions, regardless of the host OS doing validation.
-// stdlib's filepath.IsAbs is host-native (linux server can't validate
-// "C:\\..." manifests); we need explicit cross-platform recognition
-// since the same staged manifest tree is consumed by linux + darwin
-// + windows agents from a single server build.
-//
-// Accepted forms:
-//   - "/abs/posix/path"
-//   - "C:\\Windows\\..." or "C:/Windows/..." (any drive letter)
-//   - "\\\\server\\share\\..." (UNC)
+// isAbsCrossPlatform reports whether p is absolute on POSIX or on Windows
+// (with a drive letter, or UNC). filepath.IsAbs only knows the system it runs
+// on, and a Linux server checks manifests for Windows agents.
 func isAbsCrossPlatform(p string) bool {
 	// Not filepath.IsAbs: on Windows it is false for "/", and the agent
 	// then refused every system plugin with a POSIX path in its manifest.
@@ -196,12 +184,9 @@ func (c ManifestCapabilities) validateFSWrite() error {
 	return errors.Join(errs...)
 }
 
-// IsHomeRelativePath accepts a manifest allowlist path rooted at the
-// agent user's home directory, written "~/..." (or "~\\..." for a
-// Windows-flavoured manifest). The suffix must be non-empty and must
-// not contain a ".." component: expanding `~/../etc` against home
-// would climb out of the directory the manifest promised. The path is
-// expanded at runtime by checkFSWritePath.
+// IsHomeRelativePath accepts "~/…" (or "~\…") with something after it and
+// without "..", which would leave the home that the manifest named.
+// checkFSWritePath expands it.
 func IsHomeRelativePath(p string) bool {
 	if !strings.HasPrefix(p, "~/") && !strings.HasPrefix(p, `~\`) {
 		return false

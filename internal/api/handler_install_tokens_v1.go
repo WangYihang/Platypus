@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -14,22 +15,17 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// InstallTokensHandler serves the admin side of the "download link →
-// embedded PAT" bootstrap flow. Links are one-shot by default and can
-// be made reusable with max_uses; each fetch still mints a fresh PAT.
-// The public counterpart lives on the Distributor
-// (core.CreateDistributorServer); this handler only mints, lists, and
-// revokes.
+// InstallTokensHandler creates, lists and revokes install links. A link works
+// once unless max_uses says more, and each use creates a new PAT. The
+// distributor serves the links (internal/core).
 type InstallTokensHandler struct {
 	db     *storage.DB
 	enroll *enrollment.Service
 	ops    *operations.Service
 
-	// defaultDistributorBase is what we prepend to "/api/v1/install/<id>" when
-	// composing the curl command we hand back to admins. Exposed as a
-	// field so server bootstrap can inject something like
-	// "http://1.2.3.4:13339" derived from distributor config.
-	defaultDistributorBase string
+	// distributorBase is what "/api/v1/install/<id>" is appended to in the
+	// commands for admins. It is configured, never taken from a request.
+	distributorBase string
 
 	// allowHost, when set, vets the host of server_endpoint: agents
 	// bind that hostname into the link handshake and the server only
@@ -42,10 +38,10 @@ type InstallTokensHandler struct {
 
 func NewInstallTokensHandler(db *storage.DB, enroll *enrollment.Service, distributorBase string, dist *core.Distributor) *InstallTokensHandler {
 	h := &InstallTokensHandler{
-		db:                     db,
-		enroll:                 enroll,
-		defaultDistributorBase: distributorBase,
-		dist:                   dist,
+		db:              db,
+		enroll:          enroll,
+		distributorBase: distributorBase,
+		dist:            dist,
 	}
 	h.ops = h.newOps()
 	return h
@@ -243,8 +239,8 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		return
 	}
 
-	scriptInsecure, scriptStrict, scriptDefault, _ := h.renderInstallCommands(c.Request, res.PlaintextDownloadToken, res.TargetOS)
-	bundleInsecure, bundleStrict, _, _ := h.renderBundleCommands(c.Request, res.PlaintextDownloadToken, res.TargetOS)
+	scriptInsecure, scriptStrict, scriptDefault, _ := h.renderInstallCommands(res.PlaintextDownloadToken, res.TargetOS)
+	bundleInsecure, bundleStrict, _, _ := h.renderBundleCommands(c.Request.Context(), res.PlaintextDownloadToken, res.TargetOS)
 	c.JSON(http.StatusCreated, issueInstallResponse{
 		DownloadID:            res.DownloadID,
 		DownloadToken:         res.PlaintextDownloadToken,
@@ -259,55 +255,20 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		InstallCommandsStrict: scriptStrict,
 		BundleCommands:        bundleInsecure,
 		BundleCommandsStrict:  bundleStrict,
-		BundleURL:             h.distributorBase(c.Request) + "/api/v1/install/" + res.PlaintextDownloadToken + "?format=bundle",
+		BundleURL:             h.distributorBase + "/api/v1/install/" + res.PlaintextDownloadToken + "?format=bundle",
 	})
 }
 
-// distributorBase resolves the base URL the install endpoints sit
-// under. Same precedence chain as renderInstallCommand uses; pulled
-// out here so the bundle command renderer can share it.
-func (h *InstallTokensHandler) distributorBase(req *http.Request) string {
-	base := h.defaultDistributorBase
-	if base != "" {
-		return base
-	}
-	scheme := "http"
-	if fwd := req.Header.Get("X-Forwarded-Proto"); fwd != "" {
-		scheme = fwd
-	} else if req.TLS != nil {
-		scheme = "https"
-	}
-	host := req.Host
-	if fwd := req.Header.Get("X-Forwarded-Host"); fwd != "" {
-		host = fwd
-	}
-	return scheme + "://" + host
-}
-
-// renderInstallCommands builds the family of bootstrap one-liners we
-// hand back to the admin: one per supported downloader (curl, wget,
-// python3, php, ruby on unix; powershell, pwsh on windows). The
-// caller stores the whole map in install_commands so the FE picker
-// can switch between them without re-issuing the install token, and
-// also picks the family default for the legacy install_command
-// field.
+// renderInstallCommands returns the one-liner for every downloader
+// (install_downloaders.go), as a system's own curl may not get along with the
+// server's certificate. One token serves all of them.
 //
-// Why a registry instead of OS-dispatch shell text inline: the
-// macOS LibreSSL "unsupported algorithm" cascade taught us that one
-// downloader is never enough — operators need a fallback when their
-// system curl is broken against the server's TLS cert. Pre-rendering
-// every variant lets the wizard offer the choice without an extra
-// round-trip and keeps every clipboard-bound shape reviewable in one
-// file (see internal/api/install_downloaders.go).
-//
-// The download token is base32-alphabet plus "." and "_" — safe to
-// embed in a single-quoted shell string without escaping. The render
-// helpers in the registry rely on that.
+// The token has only base32 characters, "." and "_", so it needs no escaping in
+// a URL.
 func (h *InstallTokensHandler) renderInstallCommands(
-	req *http.Request, token, targetOS string,
+	token, targetOS string,
 ) (insecure, strict map[string]string, insecureDefault, strictDefault string) {
-	base := h.distributorBase(req)
-	url := base + "/api/v1/install/" + token
+	url := h.distributorBase + "/api/v1/install/" + token
 	if downloaderOSFamily(targetOS) == osFamilyWindows {
 		// Server-side os hint helps the distributor pick PS1 vs the
 		// POSIX script when it serves the URL. Unix targets get the
@@ -323,24 +284,20 @@ func (h *InstallTokensHandler) renderInstallCommands(
 	return renderCommandsForURLs(insecureURL, url, targetOS, false, "")
 }
 
-// renderBundleCommands is the bundle-shape sibling — same registry,
-// same flavours, but each command runs `platypus-agent` on the
-// fetched pinst_ token instead of piping it to a shell. The bundle
-// URL uses `?format=bundle` so the distributor returns the bare
-// pinst_ token instead of the install script. The os hint is
-// orthogonal: bundle responses are OS-agnostic (the agent CLI parses
-// the token).
+// renderBundleCommands is the same for bundles: `?format=bundle` returns only
+// the pinst_ token, and the command gives that to platypus-agent instead of
+// piping a script to a shell. A bundle is the same for every system.
 func (h *InstallTokensHandler) renderBundleCommands(
-	req *http.Request, token, targetOS string,
+	ctx context.Context, token, targetOS string,
 ) (insecure, strict map[string]string, insecureDefault, strictDefault string) {
-	bundleURL := h.distributorBase(req) + "/api/v1/install/" + token + "?format=bundle"
+	bundleURL := h.distributorBase + "/api/v1/install/" + token + "?format=bundle"
 	// Best effort: without the key the bundle's own copy applies.
-	serverKey, _ := core.InstallServerKey(req.Context())
+	serverKey, _ := core.InstallServerKey(ctx)
 	return renderBundleCommandsFor(bundleURL, targetOS, serverKey)
 }
 
 // List handles GET /projects/:pid/install-artifacts.
-// ?include_inactive=true to also show revoked rows. Paged (#518),
+// ?include_inactive=true to also show revoked rows. Paged,
 // newest first: ?limit= (default 50, at most 200) and ?cursor=
 // (next_cursor of the previous page).
 //

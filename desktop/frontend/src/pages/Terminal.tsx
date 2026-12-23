@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Terminal as Xterm, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { toast } from "sonner";
 import "@xterm/xterm/css/xterm.css";
 
 import {
@@ -15,6 +16,7 @@ import { loadFont } from "@/lib/fonts";
 import { cssValue } from "@/lib/cssValue";
 import { readPreference } from "../lib/preferences";
 import { terminalClosedMessage } from "../lib/terminalClose";
+import { cdCommand, shellName } from "../lib/terminalShells";
 import { touchScroll } from "@/lib/touchScroll";
 import { tellPaneSize } from "@/terminal/paneSize";
 import { useTerminals } from "../terminal/terminals";
@@ -208,6 +210,13 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
                 });
                 EventsOn(`terminal:shell:${id}`, (started: string) => {
                     onShellStartedRef.current?.(started);
+                    // "Open in terminal here" of the file browser. How to quote
+                    // the directory depends on the shell that started.
+                    const dir = useTerminals.getState().takeInitialDir(shellId);
+                    if (!dir) return;
+                    const command = cdCommand(dir, started);
+                    if (command) void SendTerminalInput(id, Array.from(encoder.encode(command)));
+                    else toast.warning(t("terminal:notTyped", { shell: shellName(started) }));
                 });
                 EventsOn(`terminal:transfer:${id}`, onTransfer);
                 EventsOn(`terminal:closed:${id}`, (reason?: string) => {
@@ -225,14 +234,6 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
                 // The server waits for a size before anything else.
                 size = tellPaneSize(measure, ({ cols, rows }) => void ResizeTerminal(id, cols, rows));
                 cleanupFns.push(size.stop);
-
-                // Type the shell's one-shot command. The "Open in terminal here"
-                // action in the file browser sets this to a
-                // `cd /some/path\n` so the operator lands directly
-                // in the directory they were just browsing instead
-                // of having to retype the cd by hand.
-                const cmd = useTerminals.getState().takeInitialCommand(shellId);
-                if (cmd) void SendTerminalInput(id, Array.from(encoder.encode(cmd)));
             })
             .catch((err: unknown) => {
                 xterm.write(`\r\n[${t("terminal:notOpened", { error: String(err) })}]\r\n`);

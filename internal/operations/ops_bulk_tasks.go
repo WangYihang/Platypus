@@ -15,7 +15,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Reading, cancelling and retrying stored bulk tasks (#533). The
+// Reading, cancelling and retrying stored bulk tasks. The
 // permission is that of what a task does (Scope.BulkTask), not of who
 // started it. None of these is a tool for AI agents: their output comes
 // from many hosts at once.

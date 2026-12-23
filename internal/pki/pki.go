@@ -1,8 +1,5 @@
-// Package pki holds the per-project certificate authority + cert
-// issuance logic used by the enrollment flow. It is deliberately
-// small: one self-signed ECDSA P-256 root per project, short-lived
-// leaf certs binding (agent_id, pubkey). No intermediate CAs, no
-// cross-signing.
+// Package pki is the certificate authority of each project: one self-signed
+// root and short-lived leaves for agents and the server, no intermediates.
 //
 // Why ECDSA P-256 (and not Ed25519, the previous choice): browsers,
 // macOS LibreSSL curl, and Windows PowerShell 5.1's Schannel all
@@ -12,15 +9,12 @@
 // override can't bypass the failure. ECDSA P-256 is universally
 // supported (CA/Browser Forum default, Let's Encrypt, every modern
 // TLS stack since ~2010) and the leaf already uses it. Agent
-// identities, mesh gossip keys, and the agent upgrade-manifest
+// identities and the agent upgrade-manifest
 // signing key all stay Ed25519 — none of those are TLS server cert
 // signatures parsed by browsers / curl / PowerShell.
 //
-// The private key for each project CA is encrypted on disk using
-// AES-256-GCM with a KEK supplied by the operator via PLATYPUS_CA_KEK
-// (hex-encoded 32 bytes). Losing the DB alone can't forge certs;
-// losing both KEK and DB can. Future work: wrap the CA key with HSM /
-// cloud KMS so the KEK never sits on the server host.
+// The private keys are sealed with the operator's key (PLATYPUS_CA_KEK, see
+// internal/cryptobox): the database alone cannot forge a certificate.
 package pki
 
 import (
@@ -63,7 +57,7 @@ const (
 	// server accepts.
 	MinAgentCertTTL = time.Hour
 
-	// ServerCertTTL is the lifetime of the server's own ingress / mesh
+	// ServerCertTTL is the lifetime of the server's own ingress
 	// leaf (IssueServerCert), minted afresh at every start. It used to
 	// share DefaultAgentCertTTL and keeps that value.
 	ServerCertTTL = 30 * 24 * time.Hour
@@ -207,22 +201,9 @@ func NewCA(projectID, createdBy string) (*storage.ProjectCA, error) {
 	}, nil
 }
 
-// IssueAgentCert signs a short-lived cert binding (agent_id, pubkey).
-// Called during PAT redemption and session rotation; the cert PEM is
-// embedded in AgentEnrollResponse so the agent persists it alongside
-// its session token.
-//
-// The operation is transactional:
-//
-//  1. Allocate a fresh serial via ProjectCA.AllocateSerial (this is the
-//     only row-level locking point; storage's SetMaxOpenConns(1)
-//     serialises writers anyway, but BEGIN IMMEDIATE guarantees the
-//     semantics explicitly).
-//  2. Build and sign the leaf cert.
-//  3. Insert the issued_certs row.
-//
-// If step 2 or 3 fails we roll back — no mismatched serial / cert
-// leaks out.
+// IssueInput is what IssueAgentCert needs to sign a certificate that binds an
+// agent id to a public key. The serial, the certificate and its row are made
+// in one transaction, so none is there without the others.
 type IssueInput struct {
 	ProjectID    string
 	AgentID      string
@@ -230,12 +211,10 @@ type IssueInput struct {
 	TTL          time.Duration // default: the service's agent certificate lifetime
 	Reason       string        // "enroll" | "rotation" | "reissue" | "admin"
 	IssuedByUser string        // "" for auto issuance during enrollment
-	// Parent, when non-zero, is the serial of the certificate this one
-	// renews. It must be an unrevoked certificate of AgentID in
-	// ProjectID; it is locked in the issuing transaction, so a
-	// concurrent revocation either lands first (ErrParentInactive) or
-	// waits and then sees, and revokes, the new certificate too
-	// (storage.IssuedCertRepo.RevokeKey).
+	// Parent is the serial of the certificate that this one renews, an
+	// unrevoked one of the same agent and project. It is locked while issuing:
+	// a revocation at the same time comes first (ErrParentInactive), or waits
+	// and then revokes the new one too (IssuedCertRepo.RevokeKey).
 	Parent int64
 }
 
@@ -365,16 +344,8 @@ type ServerCertResult struct {
 	CAPem   string
 }
 
-// IssueServerCert mints a short-lived TLS server leaf signed by the
-// project CA, with DNSNames / IPAddresses populated from `hosts` so
-// the cert passes hostname verification. Returns the cert + its
-// freshly-generated private key — agents pinning the same project CA
-// will accept the cert without any further trust-store wiring.
-//
-// This is the counterpart to IssueAgentCert for the "who watches the
-// watcher" problem: without it the ingress falls back to a stand-alone
-// self-signed leaf which nothing in the agent trust graph chains to,
-// and agents would need a separately distributed TLS CA for the
+// IssueServerCert mints a TLS leaf for hosts, signed by the project CA, with a
+// new key. Agents that trust the CA accept it without a separate one for the
 // HTTPS hop.
 func (s *Service) IssueServerCert(ctx context.Context, projectID string, hosts []string, issuedByUser string) (*ServerCertResult, error) {
 	if len(hosts) == 0 {
@@ -423,9 +394,6 @@ func (s *Service) IssueServerCert(ctx context.Context, projectID string, hosts [
 
 	notBefore := time.Now().Add(-5 * time.Minute).UTC()
 	notAfter := notBefore.Add(ServerCertTTL + 5*time.Minute)
-	// Mesh peer identity rides in the same cert via a URI SAN
-	// (platypus://server/<projectID>). Mesh peers extract NodeID
-	// from this after mTLS.
 	uris, err := serverURISANs(projectID)
 	if err != nil {
 		return nil, err
@@ -473,18 +441,10 @@ func (s *Service) IssueServerCert(ctx context.Context, projectID string, hosts [
 }
 
 // signServerLeaf stamps DNS / IP SANs for hostname verification plus
-// URI SANs that double as the server's mesh-peer identity. hosts can
-// be a mix of hostnames and numeric IPs; net.ParseIP decides the
-// bucket. Both leaf and CA are ECDSA P-256; the resulting leaf's
+// the URI SAN that names the server. hosts can be a mix of hostnames
+// and numeric IPs; net.ParseIP decides the bucket. Both leaf and CA are ECDSA P-256; the resulting leaf's
 // SignatureAlgorithm is ECDSAWithSHA256, which every Schannel /
 // Secure Transport / OpenSSL build parses fine.
-//
-// The cert advertises BOTH serverAuth and clientAuth EKUs. serverAuth
-// is for the obvious ingress role (browsers, agents dialing in);
-// clientAuth lets the server act as an mTLS client when it dials an
-// agent's mesh peer listener (the NAT-traversal case where an
-// isolated agent reaches the server through a peer relay — see the
-// /api/v1/mesh/link handler).
 func signServerLeaf(caPriv *ecdsa.PrivateKey, caPEM string, hosts []string, uris []*url.URL, pub *ecdsa.PublicKey, serial int64, notBefore, notAfter time.Time) (string, error) {
 	caCert, err := parseCAFromPEM(caPEM)
 	if err != nil {
@@ -526,12 +486,8 @@ func signServerLeaf(caPriv *ecdsa.PrivateKey, caPEM string, hosts []string, uris
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})), nil
 }
 
-// serverURISANs builds the URI SAN list for the server's
-// ingress+mesh leaf. The single SAN platypus://server/<projectID>
-// gives mesh peers a stable NodeID to bind to: when an agent's mesh
-// dialer completes mTLS against the server, it extracts this URI
-// from the verified peer cert and uses "server-<projectID>" as the
-// peer's mesh identity.
+// serverURISANs is platypus://server/<projectID>, the name of the server
+// in its certificate.
 func serverURISANs(projectID string) ([]*url.URL, error) {
 	if projectID == "" {
 		return nil, errors.New("pki: serverURISANs: empty projectID")
@@ -605,12 +561,9 @@ func makeSelfSignedRoot(projectID string, priv *ecdsa.PrivateKey) (string, error
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})), nil
 }
 
-// signLeaf issues a leaf cert for an agent. The agent's pubkey stays
-// Ed25519; the resulting leaf is Ed25519-public-key + ECDSAWithSHA256
-// signed-by-CA, which Go x509 stitches together fine. The subject CN
-// embeds the agent_id for easy identification in a packet capture /
-// openssl view; the actual trust binding is the pubkey the cert
-// commits to.
+// signLeaf signs a certificate for an agent's Ed25519 key with the CA's ECDSA
+// key. The CN has the agent's id for people who read it; what counts is the
+// key.
 func signLeaf(caPriv *ecdsa.PrivateKey, caPEM, agentID string, pub ed25519.PublicKey, uris []*url.URL, serial int64, notBefore, notAfter time.Time) (string, error) {
 	caCert, err := parseCAFromPEM(caPEM)
 	if err != nil {

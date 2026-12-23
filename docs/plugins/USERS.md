@@ -77,7 +77,13 @@ index entry like it is ignored (the server's log names it).
 ## Installing on one agent
 
 Plugins from the marketplace are installed from the host's **Plugins**
-tab (**Install from Marketplace**). A plugin you or a colleague built
+tab (**Install from Marketplace**). Before anything is installed, on one host or
+many, a dialog shows what the version asks for: every command, path and address
+of its signed manifest. The server installs only the files that were shown; if
+the marketplace gives others by then, it refuses (`build_changed`) and you look
+again.
+
+A plugin you or a colleague built
 and signed (see [AUTHORS.md](AUTHORS.md)) is four files:
 
 - `plugin.yaml`, the manifest
@@ -578,9 +584,8 @@ log + per-plugin log buffer.
 
 Every plugin install / uninstall / enable / invoke is recorded in the
 agent's structured log with `plugin_id`, `granted_capabilities`,
-`fuel_used`, `mem_peak_bytes`, `correlation_id`, and the operator
-who triggered the action (`actor`). `fuel_used` and `mem_peak_bytes`
-are not measured yet and always 0. The server's activity log mirrors
+`correlation_id`, and the operator
+who triggered the action (`actor`). The server's activity log mirrors
 the install / uninstall / enable rows for fleet-wide forensics.
 
 ## Troubleshooting

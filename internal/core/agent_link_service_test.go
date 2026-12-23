@@ -45,13 +45,8 @@ func TestAgentLinkService_Unregister(t *testing.T) {
 	}
 }
 
-// Reconnect-displacement race: the displaced session's defer calls
-// Unregister after Register has already replaced the entry with the
-// new session. The old code keyed Unregister by agent_id alone, so
-// the late call removed the live new-session entry — handlers
-// looking up the agent then saw "not connected" even though the
-// link was healthy. Fix: Unregister compares the session pointer
-// and only deletes if it still matches.
+// The Unregister of a displaced session comes after the Register of the new
+// one and must leave that in place.
 func TestAgentLinkService_UnregisterDisplacedDoesNotRemoveLive(t *testing.T) {
 	s := NewAgentLinkService()
 	first := &link.Session{}
@@ -97,12 +92,9 @@ func TestAgentLinkService_DuplicateRegisterReturnsPrevious(t *testing.T) {
 	}
 }
 
-// Register stamps a freshly generated session_id on every call, and
-// the same id surfaces through both GetWithSessionID and SessionIDFor.
-// This is the link.session_id every log line on this connection
-// carries; collisions across reconnects would silently merge log
-// streams from unrelated agents on the operator side, so this is a
-// regression test more than a feature test.
+// Each Register gives a new session id, the same from GetWithSessionID and
+// SessionIDFor. All log lines of a link have it, so two links must not share
+// one.
 func TestAgentLinkService_RegisterStampsSessionID(t *testing.T) {
 	s := NewAgentLinkService()
 	id, _ := s.Register("a-1", &link.Session{})

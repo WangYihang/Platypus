@@ -52,7 +52,7 @@ export const PROJECT_NAV = named([
         count: "pending",
         children: [
             { path: "hosts", label: "layout:nav.hosts" },
-            { path: "hosts/topology", label: "layout:nav.topology", keywords: "mesh graph network", view: true },
+            { path: "hosts/topology", label: "layout:nav.topology", keywords: "graph network", view: true },
             { path: "hosts/map", label: "layout:nav.map", keywords: "globe world places location geo", view: true },
             {
                 path: "hosts/enrollment",

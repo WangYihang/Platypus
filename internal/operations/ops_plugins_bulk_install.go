@@ -12,12 +12,10 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Bulk plugin install (#508): one plugin build on every agent of a
-// bulk request, as a stored bulk task (#533, bulk_plugins.go). The build
-// is resolved once (uploaded once, or fetched from the marketplace once)
-// and streamed to each agent, a few at a time; each agent verifies the
-// signature itself, as for a single install. One activity row records the
-// selector and the outcome counts.
+// Installs one plugin build on many hosts, as a stored bulk task
+// (bulk_plugins.go). The build is fetched once and sent to a few agents at a
+// time; each verifies the signature. One activity row has the selector and the
+// counts.
 
 // BulkInstallConcurrency caps the installs in flight in one bulk
 // install.
@@ -39,7 +37,7 @@ const (
 	BulkInstallOffline = "offline"
 	// BulkInstallNeedsApproval: the agent has the plugin and the build
 	// widens what it may do; the request did not approve this change
-	// (ScopeChange says what changes). Nothing was sent (#475).
+	// (ScopeChange says what changes). Nothing was sent.
 	BulkInstallNeedsApproval = "needs_approval"
 	// BulkInstallUpToDate: an upgrade found the agent already running
 	// the version; nothing was sent.

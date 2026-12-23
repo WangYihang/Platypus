@@ -21,20 +21,9 @@ interface Props {
     onClose: () => void;
 }
 
-// IssuedInstallDialog renders the freshly-issued install command in
-// two parallel shapes:
-//
-//  • script — `curl ... | sh` — the default; downloads the agent
-//    binary + runs it. Fastest path on a stock Linux box.
-//  • bundle — `platypus-agent <pinst_…>` — for offline / scripted
-//    flows (Ansible, cloud-init, air-gapped) where shell-script
-//    execution isn't desirable. The agent binary is presumed to
-//    already be on the box.
-//
-// Both consume the same install token (one use per fetch), so the
-// operator picks one or the other for this push. After dismissing the
-// dialog, the page redirects to Fleet with `?await=enroll` so the
-// EnrollmentWaitBanner picks up the next dial-back.
+// Shows a new install command, as a script (`curl … | sh`) and as a bundle (`platypus-agent
+// <pinst_…>`) for a host that has the agent already. Both use the same token, so only one
+// of them is to be run. Closing goes to the hosts with `?await=enroll`.
 export default function IssuedInstallDialog({
     result,
     projectSlug,

@@ -12,12 +12,9 @@ const (
 	DefaultMaxBackups = 5
 )
 
-// RotatingFile is an append-only log file that rotates by size: when a
-// write would take it past maxBytes, path is renamed to path.1 (path.1
-// to path.2, and so on, keeping maxBackups files) and a fresh file is
-// opened. It is the whole of what the server needs from a rotation
-// library (no time-based rotation, no compression), so it is kept here
-// rather than adding a dependency.
+// RotatingFile is a log file that is renamed to path.1, that to path.2 and so
+// on, before a write would take it over maxBytes; maxBackups are kept. That is
+// all the server needs, so there is no library for it.
 type RotatingFile struct {
 	mu         sync.Mutex
 	path       string

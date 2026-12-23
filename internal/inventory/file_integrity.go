@@ -15,7 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Watched files (#466), on Linux only: sys-files-read looks at them, and
+// Watched files, on Linux only: sys-files-read looks at them, and
 // sys-pkg-linux says which are as their package delivers them.
 const (
 	FilesPluginID      = "com.platypus.sys-files-read"

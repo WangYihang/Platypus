@@ -111,12 +111,9 @@ func GetServerInfoV1(c *gin.Context) {
 
 		PublicAddr: PublicAddr,
 
-		// Legacy session_count remains tied to the in-memory live
-		// agent registry (LiveAgentCounter) for backwards-compat
-		// with older clients. New live_session_count comes from
-		// counts.LiveSessions (DB ground truth — sessions with no
-		// disconnected_at). The two normally agree; the DB value
-		// is authoritative.
+		// session_count is what this server has in memory, for older clients;
+		// live_session_count comes from the database and is the one that
+		// counts.
 		SessionCount:      live,
 		LiveSessionCount:  counts.LiveSessions,
 		TotalSessionCount: counts.Sessions,

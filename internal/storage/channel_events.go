@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Events of a project beyond alerts that channels can be told of (#549).
+// Events of a project beyond alerts that channels can be told of.
 const (
 	EventHostPending            = "host.pending"
 	EventHostApproved           = "host.approved"

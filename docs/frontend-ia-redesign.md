@@ -722,7 +722,7 @@ processes / tunnels) stay the same so deep links keep working.
 | Search + facets + count + ⟳        | `components/FilterToolbar.tsx`                           |
 | KPI tiles                          | `components/MetricCard.tsx`                              |
 | Charts                             | `components/charts/LineChartCard.tsx`, `BarChartCard.tsx`|
-| Mesh graph                         | `components/topology/HostGraph.tsx`                      |
+| Topology graph                     | `components/topology/HostGraph.tsx`                      |
 | Status badges                      | `components/ui/badge.tsx`                                |
 | Loading, empty, error, no access   | `components/StateView.tsx`, `InlineError.tsx`            |
 | Dialogs                            | `components/FormDialog.tsx`, `ConfirmDialog.tsx`,        |

@@ -109,8 +109,7 @@ func (r *ProjectCARepo) AllocateSerial(ctx context.Context, tx *sql.Tx, projectI
 	return serial, nil
 }
 
-// BeginTx is a tiny convenience so the enrollment service doesn't reach
-// through *DB.DB. Matches the idiom AgentSessions uses for RotateTo.
+// BeginTx starts a transaction on the database of r.
 func (r *ProjectCARepo) BeginTx(ctx context.Context) (*sql.Tx, error) {
 	return r.db.BeginTx(ctx, nil)
 }

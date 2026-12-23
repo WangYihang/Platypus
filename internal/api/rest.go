@@ -12,14 +12,11 @@ import (
 	"github.com/WangYihang/Platypus/internal/ops"
 )
 
-// CreateRESTfulAPIServer assembles the bare gin engine with the HTTP
-// metrics and CORS middleware.
-// Routes are registered separately via RegisterWebSocketRoutes and
-// RegisterV1Routes — both wired up by the caller.
+// CreateRESTfulAPIServer returns the gin engine with metrics and CORS; the
+// caller registers the routes.
 //
-// The engine trusts no proxy: c.ClientIP() is the TCP peer, whatever
-// X-Forwarded-For says, until SetTrustedProxies names the proxies in
-// front of the server.
+// It trusts no proxy: c.ClientIP() is the TCP peer, whatever X-Forwarded-For
+// says, until SetTrustedProxies names the proxies.
 func CreateRESTfulAPIServer() *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	gin.DefaultWriter = io.Discard

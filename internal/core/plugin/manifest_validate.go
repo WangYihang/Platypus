@@ -12,43 +12,17 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// ValidateConfig checks an operator-supplied config blob against a
-// plugin manifest's declared schema. The function is the single
-// shared callsite the server uses to enforce config correctness:
-// the install handler runs it before pushing to an agent, the preset
-// handler runs it before storing a PluginSpec, and the host-plugins
-// repo treats validate-then-write as one atomic step. Sharing one
-// validator means every entry point — REST API, CLI, future
-// reconcilers — agrees on what counts as valid.
-//
-// Returns nil if the config validates. Returns an error whose
-// message names the JSON pointer of the failing field plus the
-// schema rule it violated (e.g. `/destination: required`,
-// `/port: must be <= 65535`). Callers surface those verbatim to the
-// operator — the messages are designed to read naturally in a UI
-// "fix the following" list.
-//
-// configJSON is the resolved (post-secret-substitution) bytes; this
-// function deliberately doesn't see secret refs. The caller is
-// responsible for substitution before validation. That ordering is
-// what lets the validator produce useful errors against actual
-// values rather than against the {"$secret":"..."} placeholders.
-//
-// schemaVersion is the version the config was authored against. The
-// validator refuses configs whose version doesn't match the
-// manifest's current schema_version — schema migrations are a future
-// feature, and silently applying a v1 config against a v2 schema
-// risks security regressions (a removed required field, a tightened
-// allowlist).
+// ValidateConfig checks a configuration against the schema of the manifest.
+// The error names the JSON pointer of the field and the broken rule. A
+// configuration for another schema_version is refused: a new version may
+// need a field that the old one does not have. The server does not call it
+// yet, only the test of the template that `plugin new` writes.
 func ValidateConfig(manifest *pluginbundle.Manifest, configJSON []byte, schemaVersion int) error {
 	if manifest == nil {
 		return errors.New("plugin: manifest is nil")
 	}
-	// The config block is optional. A plugin that doesn't declare a
-	// schema accepts any (or no) config. PR 1 lands the validator
-	// API; later PRs add stricter "no schema means no config
-	// allowed" enforcement once the install path can carry rich
-	// PluginSpecs end-to-end.
+	// The config block is optional; without a schema only an empty config is
+	// accepted.
 	if manifest.Config.Schema.IsZero() {
 		if len(configJSON) > 0 && string(configJSON) != "null" && string(configJSON) != "{}" {
 			return fmt.Errorf("plugin %q declares no config schema but a non-empty config was supplied", manifest.ID)
@@ -106,12 +80,9 @@ func yamlNodeToJSON(n *yaml.Node) ([]byte, error) {
 	return json.Marshal(v)
 }
 
-// normaliseYAMLValue rewrites map[interface{}]interface{} (which
-// gopkg.in/yaml.v3 emits for nested maps) into
-// map[string]interface{} so encoding/json can serialise it. JSON
-// keys must be strings; YAML keys can be anything, so we coerce
-// non-string keys via fmt.Sprintf — schemas with non-string keys
-// are pathological and very rare, but we don't want to panic.
+// normaliseYAMLValue turns map[interface{}]interface{}, as YAML can give, into
+// map[string]interface{} for encoding/json. Keys that are no strings are
+// formatted.
 func normaliseYAMLValue(v interface{}) interface{} {
 	switch t := v.(type) {
 	case map[string]interface{}:

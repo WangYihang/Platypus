@@ -167,12 +167,9 @@ func TestEnrollmentTokens_TryConsume_Classifications(t *testing.T) {
 	})
 }
 
-// Concurrency safety: N parallel goroutines racing on a single-use
-// enrollment token; exactly one must succeed and the others must get
-// max_uses_reached. Uses a temp file DB because modernc.org/sqlite's
-// ":memory:" driver creates one database per connection — the shared
-// schema only materialises when all queries go through the same
-// underlying *sqlite.conn.
+// Many goroutines use a single-use token at once: one succeeds, the others get
+// max_uses_reached. It needs a file, as each connection to ":memory:" has a
+// database of its own.
 func TestEnrollmentTokens_TryConsume_Concurrent(t *testing.T) {
 	db := newTestDBFile(t)
 	admin := seedUser(t, db, "admin", user.RoleAdmin)

@@ -7,22 +7,9 @@ import (
 	"time"
 )
 
-// TDD for the per-stream orchestrator that the production agent
-// stream dispatcher will sit on top of. runActiveStream's job is
-// the choreography only:
-//
-//   1. allocate a fresh streamCtx + install it as pctx.activeStream
-//   2. invoke the wasm method (via injectable invokerFn — production
-//      wraps extism.Plugin.CallWithContext) on a goroutine
-//   3. when invoker returns, clear pctx.activeStream + close the
-//      outbound channel (idempotent — covers the case where the
-//      plugin already called host_stream_close)
-//   4. surface invoker's (output, err) via the returned channel
-//
-// The byte-pumping (wire ↔ s.inbound / s.outbound channels) is
-// the dispatcher's responsibility, not runActiveStream's. Keeping
-// these layers split makes runActiveStream pure-state-machine
-// and unit-testable without a wire transport.
+// runActiveStream sets the active stream, calls the method, then clears it,
+// closes the output and passes on the result. The method is a fake here, and
+// no bytes move.
 
 func TestRunActiveStream_InvokerCalledWithMethodAndPayload(t *testing.T) {
 	pctx := &pluginCtx{}

@@ -18,7 +18,7 @@ import (
 
 // Every revocation path must clear the REST token verification cache,
 // so the revoked token is refused on the very next request rather
-// than after the cache TTL (#439). Each test primes the cache with a
+// than after the cache TTL. Each test primes the cache with a
 // successful request first; the TTL is an hour so only an explicit
 // invalidation can make the next request fail.
 
@@ -31,7 +31,7 @@ type revocationEnv struct {
 }
 
 // newRevocationEnv wires the auth, users and PAT routes the way
-// cmd/platypus-server does.
+// internal/server does.
 func newRevocationEnv(t *testing.T) *revocationEnv {
 	t.Helper()
 	gin.SetMode(gin.TestMode)

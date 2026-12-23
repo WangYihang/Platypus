@@ -168,8 +168,6 @@ TLS and talks plain HTTP to the pod. This is the simplest setup and
 works the same with every controller.
 
 * Agent links and enrollment stay end-to-end encrypted.
-* Plain mode gives up the server's own TLS listener. Only the
-  [mesh](agent-link.md#the-mesh), off by default, needs it.
 * To limit who can reach the plain port inside the cluster, set
   `networkPolicy.ingressFrom` to your controller's namespace.
 

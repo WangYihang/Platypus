@@ -1,11 +1,6 @@
-// Project-level agent upgrades (#408). Mirrors the shapes in
-// internal/api/handler_fleet_upgrades_v1.go.
-//
-// The summary lists the hosts that need an agent upgrade: those the
-// server holds plugin versions back from because their agent is too
-// old (#406), and those whose build trails the distributor's current
-// one. A bulk upgrade runs the single-host upgrade on many agents as a
-// bulk task (bulk.ts), a few at a time.
+// Agent upgrades of a project (internal/api/handler_fleet_upgrades_v1.go). The summary has
+// the hosts whose agent is too old for a plugin or older than the current release. A bulk
+// upgrade is a bulk task (bulk.ts).
 
 import { authJSON } from "../auth";
 import { postJSON } from "./bulk";

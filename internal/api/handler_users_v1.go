@@ -162,8 +162,7 @@ func (h *UsersHandler) Get(c *gin.Context) {
 
 // Update changes a user's role, password or both. A password reset
 // revokes every session of the user; the change hook runs before the
-// response is written, so the user's cached tokens are refused at once
-// (#439).
+// response is written, so the user's cached tokens are refused at once.
 //
 // @Summary     Change the role or password of a user
 // @Description A new password signs the user out everywhere and revokes their tokens. The

@@ -89,12 +89,10 @@ func (w *whereBuilder) project(pid *string, includeGlobal bool, globalActor stri
 	}
 }
 
-// search narrows to rows whose action, target_label or meta match the
-// free-text query. On SQLite that is the activities_fts FTS5 index: the
-// subquery yields only the matching rowids, so the cost follows the
-// matches rather than the table size. On PostgreSQL it is the GIN-indexed
-// activities.search_vec tsvector, queried with the same semantics (see
-// tsMatchQuery). A query with no searchable term matches nothing.
+// search keeps rows whose action, target_label or meta match. SQLite has the
+// FTS5 index activities_fts, PostgreSQL the column search_vec with a GIN index
+// and the same semantics (tsMatchQuery). A query without a word matches
+// nothing.
 func (w *whereBuilder) search(s string) {
 	if strings.TrimSpace(s) == "" {
 		return
@@ -111,12 +109,10 @@ func (w *whereBuilder) search(s string) {
 	w.add(`1 = 0`)
 }
 
-// tsMatchQuery is ftsMatchQuery for a PostgreSQL tsquery. Each term is
-// split into its letter/digit runs the way the indexing side
-// (activities_search_vector) splits documents; the runs must appear
-// adjacent and in order (<->), the last as a prefix (:*), and the terms
-// are ANDed: the FTS5 prefix-phrase semantics. Lower-casing and accent
-// folding happen in SQL so they match the index exactly.
+// tsMatchQuery is ftsMatchQuery for PostgreSQL. A term is split into runs of
+// letters and digits as activities_search_vector splits documents. They must
+// follow each other (<->), the last as a prefix (:*); all terms must match.
+// SQL lowers case and accents, as in the index.
 func tsMatchQuery(s string) string {
 	var parts []string
 	for _, term := range strings.Fields(s) {
@@ -132,13 +128,10 @@ func tsMatchQuery(s string) string {
 	return strings.Join(parts, " & ")
 }
 
-// ftsMatchQuery turns free text into an FTS5 query: every
-// whitespace-separated term becomes a quoted prefix phrase, and the
-// terms are ANDed. Quoting keeps FTS5 operators and punctuation in user
-// input from being parsed as query syntax ("/etc/pass" becomes the
-// phrase "etc pass*", "file.list" the phrase "file list*"). Terms with no
-// letter or digit are dropped since the tokenizer would index nothing
-// for them.
+// ftsMatchQuery makes every word of the text a quoted prefix phrase; all must
+// match. The quotes keep operators in the input from being parsed: "/etc/pass"
+// is the phrase "etc pass*". Words without a letter or digit are dropped, as
+// the index has none.
 func ftsMatchQuery(s string) string {
 	var parts []string
 	for _, term := range strings.Fields(s) {

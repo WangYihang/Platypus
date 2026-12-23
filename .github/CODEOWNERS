@@ -29,7 +29,6 @@
 /internal/storage/roles.go      @WangYihang
 
 # Peer-to-peer links — cert verification and stream adoption.
-/internal/mesh/                 @WangYihang
 
 # --- Contracts ------------------------------------------------------
 # Wire format. A change here is a compatibility decision for every

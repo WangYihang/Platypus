@@ -1,4 +1,4 @@
-// Package apierror is the error answer of the HTTP API (#547): one JSON
+// Package apierror is the error answer of the HTTP API: one JSON
 // shape with a stable code, the list of codes, and the one function that
 // writes it. See docs/design/error-codes.md.
 package apierror
@@ -44,6 +44,7 @@ const (
 	CodePublisherNotTrusted      Code = "publisher_not_trusted"       // The server does not trust the plugin's publisher (key_id).
 	CodePublisherKeyConflict     Code = "publisher_key_conflict"      // The server knows this key id with another key (key_id).
 	CodeScopeChangeNeedsApproval Code = "scope_change_needs_approval" // The plugin asks for more than before (scope_change).
+	CodeBuildChanged             Code = "build_changed"               // The marketplace now gives other files than those approved (build_sha256).
 	CodeManifestNotSigned        Code = "manifest_not_signed"         // The plugin's signature does not cover plugin.yaml.
 	CodePluginNotInstalled       Code = "plugin_not_installed"        // The host lacks the plugin that does this (plugin_id).
 	CodeUploadPosition           Code = "upload_position"             // The upload is at another place (upload).
@@ -76,6 +77,7 @@ var Codes = []Info{
 	{CodePublisherNotTrusted, http.StatusConflict, "after trusting the key"},
 	{CodePublisherKeyConflict, http.StatusConflict, "no"},
 	{CodeScopeChangeNeedsApproval, http.StatusConflict, "with the approval"},
+	{CodeBuildChanged, http.StatusConflict, "after reviewing the plugin again"},
 	{CodeUploadPosition, http.StatusConflict, "from the position in the answer"},
 	{CodeGone, http.StatusGone, "no"},
 	{CodeTooLarge, http.StatusRequestEntityTooLarge, "no"},

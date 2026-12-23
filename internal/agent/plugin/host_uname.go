@@ -10,23 +10,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// host_uname returns the host's os/arch/kernel info — primitives the
-// plugin can't derive itself because it executes as wasm32, so
-// runtime.GOOS / runtime.GOARCH from inside the wasm sandbox would
-// say "wasi"/"wasm32" not "linux"/"amd64".
+// host_uname returns what a plugin cannot know, as its own GOOS and GOARCH are
+// those of wasm. It needs CapSysInfo:
 //
-// This is intentionally NOT a domain-shaped response (no parsing
-// logic, no field combinations) — it's a syscall-equivalent
-// primitive. Plugins that need richer info compose it themselves
-// from this + host_fs_read of /proc/version, /proc/cpuinfo, etc.
+//	{"os": "linux", "arch": "amd64", "go_version": "go1.25.9"}
 //
-// Capability gate: CapSysInfo. Returned shape:
-//
-//	{
-//	  "os":             "linux"  | "darwin" | "windows" | ...
-//	  "arch":           "amd64"  | "arm64"  | ...
-//	  "go_version":     "go1.25.9"
-//	}
+// Anything more a plugin reads itself, from /proc/version and the like.
 
 type unameJSON struct {
 	OS        string `json:"os"`

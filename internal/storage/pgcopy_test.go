@@ -11,12 +11,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// A SQLite database copied into PostgreSQL comes out whole: every
-// table's count verified, rows readable through the repositories,
-// search and the host list revision working, ids continuing past the
-// copied ones. A second copy into the now-populated target is refused
-// without overwrite and leaves it untouched; with overwrite it replaces
-// the data.
+// A SQLite database copied into PostgreSQL is complete: counts, rows, search,
+// the revision of the host list, and new ids after the copied ones. A second
+// copy is refused and changes nothing, unless with overwrite.
 func TestCopySQLiteToPostgres(t *testing.T) {
 	if !storage.OnPostgres() {
 		t.Skip("PostgreSQL run only (PLATYPUS_TEST_DB=postgres)")
@@ -40,7 +37,7 @@ func TestCopySQLiteToPostgres(t *testing.T) {
 	}
 	for table, min := range map[string]int64{
 		"users": 2, "projects": 1, "hosts": 1, "sessions": 1, "activities": 3, "roles": 4,
-		"role_permissions": 32, "enrollment_tokens": 1, "mesh_link_stats": 1, "host_list_revs": 1,
+		"role_permissions": 32, "enrollment_tokens": 1, "host_list_revs": 1,
 		"host_security_scans": 1, "host_security_latest_scans": 1,
 	} {
 		if counts[table] < min {
@@ -89,10 +86,6 @@ func seedCopySource(t *testing.T, db *storage.DB) (hostID string, lastActivity i
 	if err := db.SecurityScans().Save(ctx, &storage.SecurityScan{ID: "scan-1", ProjectID: proj.ID,
 		HostID: host.ID, StartedAtUnix: 100}, nil); err != nil {
 		t.Fatalf("scan: %v", err)
-	}
-	if err := db.MeshStats().InsertLinkStats(ctx, []storage.MeshLinkStat{{At: time.Now().UTC(),
-		ProjectID: proj.ID, NodeA: "a", NodeB: "b", BytesIn: 1}}); err != nil {
-		t.Fatalf("mesh: %v", err)
 	}
 	for _, label := range []string{"/etc/passwd", "carol", "Café menu"} {
 		e := &storage.Activity{Category: storage.CategoryFile, Action: "download.file", TargetLabel: label}

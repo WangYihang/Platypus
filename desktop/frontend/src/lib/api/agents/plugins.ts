@@ -119,6 +119,8 @@ export type InstallResult = api.InstallResponse;
 export interface InstallFromMarketplaceArgs {
     pluginID: string;
     version: string;
+    /** The files that were shown: the server installs no others. */
+    buildSHA256: string;
     grantedCapabilities: string[];
     /** Approves the scope change of an install over the installed
      *  plugin (#475): the digest of the change reviewed. */
@@ -131,14 +133,11 @@ function approvalBody(approve?: ScopeApproval) {
 }
 
 /**
- * Install a plugin from the marketplace catalog. Server fetches the
- * artefacts (no CORS), verifies sha256, then streams into the agent's
- * install pipeline. Returns the full progress array — last entry's
- * phase is INSTALLED on the happy path.
+ * Installs a plugin from the marketplace and returns the progress; the last phase is
+ * INSTALLED when it worked.
  *
- * 503 = catalog/marketplace not configured on the server.
- * 502 = catalog row exists but has no publisher pubkey (sync needed).
- * 404 = no row matching plugin_id+version.
+ * 503: no marketplace configured. 502: the publisher's key is missing in the index. 404: no
+ * such version.
  */
 export async function installFromMarketplace(
     pid: string,
@@ -153,6 +152,7 @@ export async function installFromMarketplace(
             body: JSON.stringify({
                 plugin_id: args.pluginID,
                 version: args.version,
+                build_sha256: args.buildSHA256,
                 granted_capabilities: args.grantedCapabilities,
                 ...approvalBody(args.approve),
             }),
@@ -161,22 +161,16 @@ export async function installFromMarketplace(
 }
 
 /**
- * Install a SYSTEM plugin from the server's local catalog under
- * <data-dir>/system-plugins/. Distinct from the marketplace path
- * because system plugins are signed by the system publisher key
- * and live on the server's local disk (the publisher writes them
- * there at compose-up; production seeds them out-of-band). Same
- * agent-side install pipeline — verify_sig, sha256, load — so the
- * progress array shape matches.
+ * Installs a system plugin that the server has, signed by the system publisher. The
+ * progress is that of any install.
  *
- * 503 = WithSystemBundle was not called on the handler (no data-dir).
- * 404 = the plugin / version isn't staged on this server.
- * 503 = system bundle is missing publisher.pub at its root.
+ * 503: the server has no system plugins, or no publisher.pub with them. 404: no such plugin
+ * or version.
  */
 export async function installFromSystem(
     pid: string,
     agentID: string,
-    args: InstallFromMarketplaceArgs,
+    args: Omit<InstallFromMarketplaceArgs, "buildSHA256">,
 ): Promise<InstallResult> {
     return authJSON<InstallResult>(
         `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins/install_system`,
@@ -234,14 +228,11 @@ export interface InstallFromFilesArgs {
 }
 
 /**
- * Install a plugin the operator built and signed (#509): the manifest,
- * wasm and signature go inline, base64-encoded, with the publisher's
- * public key. The agent verifies the signature and pins the key to its
- * key id on first use.
+ * Installs a plugin from files: manifest, wasm, signature and the publisher's public key.
+ * The agent verifies the signature and pins the key to its id at first use.
  *
- * 409 = the agent cannot run this build (code needs_agent_upgrade or
- * unsupported_plugin). Agent-side failures (bad signature, a key that
- * conflicts with the pinned one) come back as status "failed".
+ * 409: the agent cannot run this build (needs_agent_upgrade or unsupported_plugin). What
+ * the agent refuses, such as a bad signature, comes back as status "failed".
  */
 export async function installFromFiles(
     pid: string,
@@ -271,7 +262,7 @@ export async function installFromFiles(
  *  built and signed, or a marketplace version. */
 export type BulkInstallSource =
     | { kind: "files"; build: InstallFromFilesArgs }
-    | { kind: "marketplace"; pluginID: string; version: string; grantedCapabilities: string[] };
+    | { kind: "marketplace"; pluginID: string; version: string; buildSHA256: string; grantedCapabilities: string[] };
 
 /** One agent's outcome of a bulk install or upgrade. Mirrors
  *  operations.BulkInstallReply. */
@@ -308,6 +299,7 @@ export async function startBulkInstall(
                   source: "marketplace",
                   plugin_id: source.pluginID,
                   version: source.version,
+                  build_sha256: source.buildSHA256,
                   granted_capabilities: source.grantedCapabilities,
               };
     return postJSON(`/api/v1/projects/${encodeURIComponent(pid)}/agents/bulk/install_plugin`, {
@@ -362,12 +354,14 @@ export async function upgradePlugin(
     agentID: string,
     pluginID: string,
     version: string,
+    /** The files previewed: the server installs no others. */
+    buildSHA256: string,
     approve?: ScopeApproval,
 ): Promise<UpgradeResult> {
     return authJSON<UpgradeResult>(agentPluginPath(pid, agentID, pluginID, "upgrade"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ version, ...approvalBody(approve) }),
+        body: JSON.stringify({ version, build_sha256: buildSHA256, ...approvalBody(approve) }),
     });
 }
 
@@ -417,22 +411,8 @@ export function startBulkPluginUpgrade(
     });
 }
 
-// ---------------------------------------------------------------------------
-// invokePluginRPC — single-agent wrapper around POST .../bulk/plugin_call
-// ---------------------------------------------------------------------------
-//
-// The dedicated single-agent plugin_call endpoint doesn't exist on the
-// server; we piggy-back on the bulk endpoint with a one-element
-// agent_ids list. That endpoint is well-tested
-// (handler_bulk_plugin_call_v2_test.go, 5 specs) and already enforces
-// the cross-project pivot guard, the operator role, and the RPC rate
-// limiter. Adding a separate single-agent endpoint would be
-// redundant plumbing for zero new behaviour.
-//
-// Wire encoding: the payload field on both directions is Go []byte,
-// which JSON-marshals as base64. We do the round-trip inside this
-// helper so callers see only the high-level JSON object on both
-// sides (the per-plugin RPC's request body / response body).
+// A call of a plugin on one agent goes through the bulk route with one agent; there is no
+// other. The payloads are []byte in Go, so base64 here.
 
 type BulkPluginCallResponse = api.BulkPluginCallResponse;
 
@@ -444,19 +424,9 @@ export class PluginRPCError extends Error {
 }
 
 /**
- * invokePluginRPC fires a single plugin RPC against a single agent.
- *
- * `request` is the high-level JSON payload the plugin's wasm method
- * expects (as defined by the plugin's manifest rpc.<name>.request);
- * the helper handles the base64 wire encoding internally.
- *
- * `Resp` is the high-level shape the plugin's wasm returns. Caller
- * supplies the type; the helper just JSON.parses the (base64-decoded)
- * response payload and casts.
- *
- * Throws PluginRPCError on any non-OK outcome (transport error,
- * agent_offline, plugin app error). Returns the parsed plugin
- * response body on success.
+ * invokePluginRPC calls a method of a plugin on one agent. request and Resp are JSON as the
+ * plugin defines them; Resp is not checked. It throws PluginRPCError for whatever goes
+ * wrong.
  */
 export async function invokePluginRPC<Resp = unknown>(
     pid: string,
