@@ -437,6 +437,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (ui) Tables with more than 200 rows draw only the ones in view, so a list of
+  1,000 hosts answers a click at once. Ctrl+F, Ctrl+A and printing still get
+  every row (#562).
 - (server) Exports of logins, shell history and environment variables need much
   less memory on the server, above all when several people export at once
   (#561).
@@ -480,7 +483,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   sshd's log has more than fits (#562). Failed logins that are left out are
   read later, as before. Needs `sys-logins-linux` 1.1.0.
 - (ui) After an update of the server, an open page whose code is gone loads
-  again and says why (#562).
+  again and says why. With open terminals, running transfers or unsaved
+  changes it stays, and says what a reload would cost (#562).
+- (ui) Taking back the last tick in the host list no longer jumps to its top
+  (#562).
 - (ui) The link panel of the topology no longer shows rates that were always
   0 B/s (#562).
 - (server, agent) **An agent can upgrade itself.** It never could: it asked
