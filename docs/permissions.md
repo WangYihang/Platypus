@@ -46,7 +46,7 @@ role lost [reading files](#reading-files).
 | `rpc:invoke` | Bulk sysinfo and [calling a plugin by id and method](#calling-a-plugin-by-id-and-method); cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison; see what a host listens on | | ✓ | ✓ |
 | `hosts:scan` | Run security scans and config audits; start [inspections](inspections.md) | | ✓ | ✓ |
 | `recordings:manage` | Rename and delete recordings | | ✓ | ✓ |
-| `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, and names in failed logins that may be passwords | | ✓ | ✓ |
+| `inventory:secrets` | See environment values; commands in the SSH audit, in autostart entries and of containers, and the values of SSH key options; serial numbers and UUIDs, kernel module parameters and the kernel command line in the hardware inventory; commands, key options, serial numbers and the kernel command line in the [changes](host-inventory.md#changes) of a host; names in failed logins that may be passwords | | ✓ | ✓ |
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
 | `inventory:accept` | Accept changes of [watched files](host-inventory.md#file-integrity), so that later scans compare with them | | ✓ | ✓ |

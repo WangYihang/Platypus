@@ -73,7 +73,8 @@ const tests = {
         assert.equal(await page.locator("#docker-compose").isVisible(), true);
         await button(); await is("/docs/install/?a=1#docker-compose");
     }),
-    "A page that exists in English only stays": () => visit({ languages: ["zh-CN"] }, async ({ open, is }) => { await open("/docs/hardening/"); await is("/docs/hardening/"); }),
+    // The docs of a release are never translated.
+    "A page that exists in English only stays": () => visit({ languages: ["zh-CN"] }, async ({ open, is }) => { await open("/docs/v2.0.0-rc.1/configuration/"); await is("/docs/v2.0.0-rc.1/configuration/"); }),
     "English chosen in a Chinese browser": () => visit({ languages: ["zh-CN"] }, async ({ open, is, button, page }) => {
         await open("/"); await is("/zh/");
         await button(); await is("/");
@@ -91,10 +92,10 @@ const tests = {
         await open("/"); await is("/", "the last choice counts");
     }),
     "Back shows what was there": () => visit({ languages: ["zh-CN"] }, async ({ open, is, button, page }) => {
-        await open("/docs/hardening/");
+        await open("/docs/v2.0.0-rc.1/configuration/");
         await page.evaluate(() => { location.href = document.querySelector(".brand").href; });
         await page.waitForURL(at("/zh/")); await is("/zh/");
-        await page.goBack(); await is("/docs/hardening/", "one step, not trapped by the page that moved on");
+        await page.goBack(); await is("/docs/v2.0.0-rc.1/configuration/", "one step, not trapped by the page that moved on");
         await page.goForward(); await is("/zh/");
         await button(); await is("/");
         await page.goBack(); await is("/zh/");
@@ -134,6 +135,28 @@ const tests = {
         page.goto(at("/")).catch(() => {});
         await page.waitForURL(at("/zh/"));
         assert.deepEqual([...seen].filter((s) => s.startsWith("seen en")), ["seen en hidden blank"]);
+    }),
+    "An address that does not exist": () => visit({ languages: ["zh-CN"] }, async ({ open, is, button, page }) => {
+        await open("/nothing/here/"); await is("/zh/nothing/here/");
+        assert.equal(await page.locator("html").getAttribute("lang"), "zh-Hans");
+        await button(); await is("/nothing/here/");
+        assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    }),
+    "Search on a Chinese page": () => visit({ languages: ["zh-CN"] }, async ({ open, is, page }) => {
+        await open("/plugins/"); await is("/zh/plugins/");
+        const search = async (words) => {
+            await page.locator("dialog.search input").fill(words);
+            await page.waitForTimeout(1000);
+            return page.locator("dialog.search li a").evaluateAll((all) => all.map((a) => ({ url: a.getAttribute("href"), english: Boolean(a.querySelector(".english")) })));
+        };
+        await page.keyboard.press("/");
+        // Words without spaces between them, and inside of a longer sentence.
+        for (const [words, url] of [["磁盘用量", "/zh/plugins/disks/"], ["防火墙规则", "/zh/plugins/firewall/"], ["恢复备份", "/zh/changelog/"], ["反向代理", "/zh/docs/quickstart/"]])
+            assert.ok((await search(words)).some((r) => r.url.startsWith(BASE + url)), `${words} finds ${url}`);
+        const found = await search("Helm"), first = found.findIndex((r) => r.english);
+        assert.ok(first > 0 && found.slice(first).every((r) => r.english), "Chinese pages first, then marked English ones");
+        assert.ok(found.every((r) => r.english !== r.url.startsWith(`${BASE}/zh/`)));
+        assert.ok(!found.some((r) => r.url.startsWith(`${BASE}/docs/install/`)), "a page that exists in Chinese is not listed in English");
     }),
     "Links between the languages are the same in both": async () => {
         await visit({ languages: ["en-US"], javaScriptEnabled: false }, async ({ page }) => {

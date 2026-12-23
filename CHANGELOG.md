@@ -439,6 +439,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (website) A browser set to Chinese gets the Chinese page of an address that
   exists in both languages. The language button is remembered in the browser
   and decides from then on (#493).
+- (website) The plugin directory and the pages of the plugins in Chinese, and a
+  search on Chinese pages that lists Chinese pages first and marks English
+  ones (#493).
+- (docs) Twelve guides in Chinese: Docker Compose, Kubernetes, upgrading,
+  hardening, permissions, hosts, alerts, notifications, MCP, the terminal, file
+  transfers and the host report. A page whose English is newer says so (#493).
 - (website) "Just have a look", in English and Chinese: the server and three
   demo hosts in containers, from one file (`deploy/compose/demo/compose.yaml`),
   removed with one command. The hosts hold invented mistakes to find (#493).
