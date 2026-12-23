@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-// The agent decides which capabilities exist.
-import manifest from "../../../../internal/pluginbundle/manifest.go?raw";
 import { CAPABILITY_COLLECTIONS, capabilityMeta } from "./capabilities";
 
+// The agent decides which capabilities exist.
+const manifest = readFileSync(path.resolve(import.meta.dirname, "../../../../internal/pluginbundle/manifest.go"), "utf8");
 const families = [...manifest.matchAll(/CapabilityID = "([^"]+)"/g)].map((m) => m[1]);
 
 describe("capabilities", () => {
