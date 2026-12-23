@@ -50,7 +50,7 @@ var stubHTML []byte
 // apiPrefixes lists the path prefixes owned by the API/WebSocket layer.
 // A NoRoute miss under any of these returns a JSON 404 so curl clients
 // don't get an HTML body for a missing /api/v1/foo. Keep this list in
-// sync with the route registrations in cmd/platypus-server/main.go.
+// sync with the route registrations in internal/server/engine.go.
 var apiPrefixes = []string{
 	"/api/",
 	"/swagger/",

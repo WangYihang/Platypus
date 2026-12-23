@@ -108,14 +108,14 @@ the tests.
 |---|---|---|
 | SRV-1 | Without a valid token, only sign-in, enrollment, install links, release files and health checks answer, and the WebSocket of a tunnel, which takes a code instead (FWD-3). | `api/rbac.go:87-118`; an operation cannot be built without the permission check, `operations/registry.go:253-262`; an operation without a permission is refused, `authz/authz.go:409-411` |
 | SRV-2 | A user reaches nothing in a project they are not in, and does not learn what is there. | The project is checked before the host is looked up, `operations/interceptors.go:178-205`, `214-243`, `267-280`; ownership, `authz/authz.go:541-560` |
-| SRV-3 | Each permission allows what [permissions](../permissions.md) says and no more, over REST, WebSocket and MCP. | One permission for each operation, checked for all three, `operations/registry.go:253-262`. Tests call every route and every tool as each kind of caller, `cmd/platypus-server/access_matrix_test.go`, `cmd/platypus-server/access_mcp_test.go` |
+| SRV-3 | Each permission allows what [permissions](../permissions.md) says and no more, over REST, WebSocket and MCP. | One permission for each operation, checked for all three, `operations/registry.go:253-262`. Tests call every route and every tool as each kind of caller, `internal/server/access/matrix_test.go`, `internal/server/access/mcp_test.go` |
 | SRV-4 | Nobody gives a role, token or account more than they hold. Only a server admin makes another one. | `authz/authz.go:484-533`; `operations/ops_account_tokens.go:119-132` |
 | SRV-5 | A token does no more than its owner may do now. A changed role, a password reset by an admin and a revocation take effect at once. | `authn/verifier.go:85-90`, `142-156`; `operations/ops_users.go:347-364` |
 | SRV-6 | Guessing passwords is slow, from many addresses too. | Limits for each user name, each address and, for changing a password, each session, `api/login_rate.go:12-45`. The replicas of a cluster count together ([several replicas](multi-replica.md), #505). Passwords are stored with bcrypt, `user/user.go:58-62` |
 | SRV-7 | The first-run secret stops working once a user exists. | `api/auth.go:79-91`, `227-230` |
-| SRV-8 | Paths, archives, uploads, searches and oversized requests cannot leave their place or run something. | A body has a limit, `api/body_limit.go:55-90`. Tests send hostile input to every route, `cmd/platypus-server/access_input_test.go` |
-| SRV-9 | Secrets do not appear in logs, errors, traces, exports or the activity log. | A test looks for planted secrets in answers, logs, traces, the activity log and the database, `cmd/platypus-server/access_secrets_test.go`. |
-| SRV-10 | One user, or somebody without an account, cannot stop the server for others. | Limits for the size of a body and the time to send it, `api/body_limit.go:55-90` ([limits](../api.md#limits)). Without a session they are smaller, `cmd/platypus-server/access_body_test.go`. See R-17 |
+| SRV-8 | Paths, archives, uploads, searches and oversized requests cannot leave their place or run something. | A body has a limit, `api/body_limit.go:55-90`. Tests send hostile input to every route, `internal/server/access/input_test.go` |
+| SRV-9 | Secrets do not appear in logs, errors, traces, exports or the activity log. | A test looks for planted secrets in answers, logs, traces, the activity log and the database, `internal/server/access/secrets_test.go`. |
+| SRV-10 | One user, or somebody without an account, cannot stop the server for others. | Limits for the size of a body and the time to send it, `api/body_limit.go:55-90` ([limits](../api.md#limits)). Without a session they are smaller, `internal/server/access/body_test.go`. See R-17 |
 
 ### Web UI (A1, A2, A4)
 
@@ -207,7 +207,7 @@ The model in detail: [plugin security](../plugins/SECURITY.md).
 |---|---|---|
 | DATA-1 | A copy of the database without the KEK gives no CA key, link key, project secret or bulk command. | AES-256-GCM, `cryptobox/kek.go:164-191`, used in `pki/pki.go:195`, `linkkey/linkkey.go:120`, `storage/project_secrets.go:113`, `storage/bulk_tasks.go:729-738` |
 | DATA-2 | It gives no usable token either. | Only hashes are stored, `authn/verifier.go:126`, `enrollment/enrollment.go:121-122` |
-| DATA-3 | On the server's machine, only the server's account reads its data. | Directory 0700, `cmd/platypus-server/main.go:126-133`; SQLite files 0600, `storage/db.go:102-112`, `storage/private_unix.go:19-60` |
+| DATA-3 | On the server's machine, only the server's account reads its data. | Directory 0700, `internal/server/run.go:71-85`; SQLite files 0600, `storage/db.go:102-112`, `storage/private_unix.go:19-60` |
 
 ### Outgoing messages (A2, A3)
 
@@ -255,12 +255,12 @@ other tests or were only read. No outside party took part.
 
 | What | Where |
 |---|---|
-| Every route and every MCP tool has a rule for who may call it; each kind of caller is refused without the permission; objects of another project are not found; a lost role ends the access at once (SRV-1 to SRV-5, MCP-1) | `cmd/platypus-server/access_rules_test.go`, `access_matrix_test.go`, `access_mcp_test.go` |
-| Hostile and oversized input to the routes (SRV-8, SRV-10) | `cmd/platypus-server/access_input_test.go`, `access_body_test.go`, `body_limit_test.go` |
-| Secrets stay out of answers, logs, traces and plain columns of the database (SRV-9, DATA-1) | `cmd/platypus-server/access_secrets_test.go` |
-| Live events need a ticket; a terminal ends with the access (WEB-2, WEB-4) | `cmd/platypus-server/access_open_test.go`, `access_terminal_test.go` |
-| A tunnel ends with the access, on one server and on several replicas; a name that changes its address; the limits (FWD-1 to FWD-6) | `cmd/platypus-server/access_tunnel_test.go`, `internal/operations/tunnels_test.go`, `internal/forward/address_test.go`, `forward_test.go` |
-| Parallel guesses of a password (SRV-6) | `cmd/platypus-server/access_open_test.go` |
+| Every route and every MCP tool has a rule for who may call it; each kind of caller is refused without the permission; objects of another project are not found; a lost role ends the access at once (SRV-1 to SRV-5, MCP-1) | `internal/server/access/rules_test.go`, `matrix_test.go`, `mcp_test.go` |
+| Hostile and oversized input to the routes (SRV-8, SRV-10) | `internal/server/access/input_test.go`, `body_test.go`, `body_limit_test.go` |
+| Secrets stay out of answers, logs, traces and plain columns of the database (SRV-9, DATA-1) | `internal/server/access/secrets_test.go` |
+| Live events need a ticket; a terminal ends with the access (WEB-2, WEB-4) | `internal/server/access/open_test.go`, `terminal_test.go` |
+| A tunnel ends with the access, on one server and on several replicas; a name that changes its address; the limits (FWD-1 to FWD-6) | `internal/server/access/tunnel_test.go`, `internal/operations/tunnels_test.go`, `internal/forward/address_test.go`, `forward_test.go` |
+| Parallel guesses of a password (SRV-6) | `internal/server/access/open_test.go` |
 | Frames and handshakes of the link and of enrollment (LINK-1, LINK-3, AGT-2) | `internal/link/fuzz_test.go` |
 | Manifest, signature and imports of a plugin (PLG-1) | `internal/pluginbundle/fuzz_test.go`, `internal/plugincompat/fuzz_test.go` |
 | Terminal recordings, install bundles, continued uploads | `internal/llm/fuzz_test.go`, `pkg/installbundle/fuzz_test.go`, `internal/resumable/fuzz_test.go` |

@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"bytes"
@@ -174,11 +174,6 @@ func readLeaf(path string) *x509.Certificate {
 	return leaf
 }
 
-// tryStartServerMesh self-issues a cert-bound mesh identity for the
-// server against the configured project CA and starts the mesh
-// node. Any step failure is logged and returns nil — mesh is
-// optional; we never abort server startup over it.
-//
 // issueIngressLeafFromProjectCA self-issues a server TLS leaf from
 // the project CA. Agents do not need to trust it for identity (the
 // link authenticates the server by its pinned Noise key); install

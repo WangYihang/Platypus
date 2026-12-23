@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"context"
@@ -46,6 +46,11 @@ func startMeshIfEnabled(ctx context.Context, db *storage.DB, pkiSvc *pki.Service
 	return tryStartServerMesh(ctx, db, pkiSvc, cfg, publicAddr, settingsReg)
 }
 
+// tryStartServerMesh self-issues a cert-bound mesh identity for the
+// server against the configured project CA and starts the mesh
+// node. Any step failure is logged and returns nil — mesh is
+// optional; we never abort server startup over it.
+//
 // Project scoping: cfg.MeshProjectID picks which project's CA to
 // chain the server's leaf to. Agents in the same project will
 // trust the resulting identity via the same CA.

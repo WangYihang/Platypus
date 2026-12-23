@@ -20,6 +20,7 @@ import (
 
 	"github.com/alecthomas/kong"
 
+	"github.com/WangYihang/Platypus/internal/server"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 	"github.com/WangYihang/Platypus/pkg/version"
 )
@@ -30,7 +31,7 @@ func main() {
 	if code, ok := runSubcommand(cli, command); ok {
 		os.Exit(code)
 	}
-	run(cfg)
+	server.Run(cfg)
 }
 
 // serverCLI is the kong command tree: the server options at the top

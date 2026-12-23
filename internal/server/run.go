@@ -1,4 +1,6 @@
-package main
+// Package server puts the server together: it opens what the configuration
+// names, mounts every route and runs until it is told to stop.
+package server
 
 import (
 	"context"
@@ -30,9 +32,9 @@ import (
 // drain (recording summaries, leaving the cluster) before giving up.
 const shutdownSlack = 10 * time.Second
 
-// run runs the server until it is told to stop. cfg was checked. What
+// Run runs the server until it is told to stop. cfg was checked. What
 // keeps the server from starting ends the process.
-func run(cfg *config.Options) {
+func Run(cfg *config.Options) {
 	// JSON to stdout, plus the rotating --log-file when one is set.
 	logFileErr := log.Init(cfg.LogFileConfig())
 	hostname, _ := os.Hostname()
@@ -96,7 +98,7 @@ func run(cfg *config.Options) {
 
 	// KEK source policy lives in config.Options.Check; by now one of
 	// --ca-kek(-file), --ca-kek-generate or --dev is known to be set.
-	if err := configureKEK(cfg); err != nil {
+	if err := ConfigureKEK(cfg); err != nil {
 		log.Error("CA key-encryption-key: %v", err)
 		os.Exit(1)
 	}
@@ -132,8 +134,8 @@ func run(cfg *config.Options) {
 	//
 	// With --cluster only this replica's rows and those of dead
 	// replicas are closed: the others' links are live (#425).
-	cl := setupCluster(cfg, db)
-	cl.startBus(ctx)
+	cl := NewCluster(cfg, db)
+	cl.StartBus(ctx)
 	warnUnclustered(ctx, cfg, db)
 	if n, err := cl.closeAuditTails(ctx, db); err != nil {
 		log.L.Warn("historical_session_audit_close_failed", "error", err.Error())
@@ -151,9 +153,9 @@ func run(cfg *config.Options) {
 	publicAddr := cfg.ExternalAddr
 	api.PublicAddr = publicAddr
 
-	// pkiSvc is constructed here (rather than inside buildRESTEngine)
+	// pkiSvc is constructed here (rather than inside NewEngine)
 	// so the mesh bring-up below can self-issue the server's leaf
-	// cert against the configured project CA. buildRESTEngine
+	// cert against the configured project CA. NewEngine
 	// receives the same instance. Agent certificates (enrollment and
 	// renewal) last --agent-cert-ttl.
 	pkiSvc := pki.New(db).WithAgentCertTTL(cfg.AgentCertTTL)
@@ -186,8 +188,8 @@ func run(cfg *config.Options) {
 	})
 
 	objects := openObjects(ctx, cfg)
-	rest, agentLinkSvc, recMgr := buildRESTEngine(ctx, cfg, db, pkiSvc, settingsReg, meshNode, linkKeys, objects, cl)
-	if _, err := setupObservability(ctx, cfg, db, rest, agentLinkSvc, objects, cl.dr.Check()); err != nil {
+	rest, agentLinkSvc, recMgr := NewEngine(ctx, cfg, db, pkiSvc, settingsReg, meshNode, linkKeys, objects, cl)
+	if _, err := SetupObservability(ctx, cfg, db, rest, agentLinkSvc, objects, cl.dr.Check()); err != nil {
 		log.Error("observability: %v (set --metrics-listen to another address, or off to disable)", err)
 		os.Exit(1)
 	}
@@ -202,7 +204,7 @@ func run(cfg *config.Options) {
 	cl.elector.Add("inventory-gc", inventory.NewGC(db, settingsReg, log.L).Run)
 	cl.elector.Add("recording-retention", recording.NewReaper(recMgr, log.L).Run)
 	cl.elector.Add("inventory-scheduler", inventory.NewScheduler(db, agentLinkSvc, settingsReg, log.L).Run)
-	cl.start(ctx, rest)
+	cl.Start(ctx, rest)
 
 	httpSrv := &http.Server{
 		Handler:           cl.dr.Handler(rest),
@@ -256,7 +258,7 @@ func run(cfg *config.Options) {
 	// before the LLM answers), so without this the process could exit
 	// with a summary half-written.
 	recMgr.Wait()
-	cl.close(shutdownCtx)
+	cl.Close(shutdownCtx)
 	stopRun()
 	log.Success("Server stopped cleanly")
 }
@@ -292,7 +294,7 @@ func storageLabel(db *storage.DB, cfg *config.Options) string {
 	return cfg.DBPath()
 }
 
-// configureKEK points cryptobox at the KEK source chosen by the
+// ConfigureKEK points cryptobox at the KEK source chosen by the
 // configuration and loads it once, so a bad or unwritable key file
 // fails at startup rather than at the first seal.
 //
@@ -300,7 +302,7 @@ func storageLabel(db *storage.DB, cfg *config.Options) string {
 //     PLATYPUS_CA_KEK, which cryptobox reads at use time.
 //  2. --ca-kek-generate: cryptobox creates --ca-kek-file on first use.
 //  3. --dev: cryptobox uses (or creates) <data-dir>/ca.kek.
-func configureKEK(cfg *config.Options) error {
+func ConfigureKEK(cfg *config.Options) error {
 	switch {
 	case cfg.CAKEK != "":
 		_ = os.Setenv(cryptobox.EnvVar, cfg.CAKEK)

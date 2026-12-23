@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"context"
@@ -20,11 +20,11 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// clusterRuntime is this process's place in a multi-replica deployment
+// Cluster is this process's place in a multi-replica deployment
 // (#425). On a single server node is nil, the bus drops every event
 // and the elector always leads, so the code wiring it needs no
 // branches.
-type clusterRuntime struct {
+type Cluster struct {
 	node    *cluster.Node // nil on a single server
 	bus     cluster.Bus
 	pgBus   *cluster.PGBus // nil on a single server
@@ -45,11 +45,11 @@ const drainSpread = 5 * time.Second
 // agents of a stopping replica over the others.
 const reconnectWithin = 3 * time.Second
 
-// setupCluster builds the cluster runtime. With --cluster it stamps the
+// NewCluster builds the cluster runtime. With --cluster it stamps the
 // replica id on the rows this process writes and builds the bus and
-// the replica node; nothing runs until startCluster.
-func setupCluster(cfg *config.Options, db *storage.DB) *clusterRuntime {
-	cl := &clusterRuntime{
+// the replica node; nothing runs until Start.
+func NewCluster(cfg *config.Options, db *storage.DB) *Cluster {
+	cl := &Cluster{
 		bus:     cluster.LocalBus{},
 		elector: cluster.NewLocalElector(),
 		links:   core.NewAgentLinkService(),
@@ -81,10 +81,10 @@ func setupCluster(cfg *config.Options, db *storage.DB) *clusterRuntime {
 	return cl
 }
 
-// startBus starts listening for the other replicas' events. It waits a
+// StartBus starts listening for the other replicas' events. It waits a
 // few seconds for the first LISTEN so the replica does not serve
 // requests while deaf to revocations.
-func (cl *clusterRuntime) startBus(ctx context.Context) {
+func (cl *Cluster) StartBus(ctx context.Context) {
 	if cl.pgBus == nil {
 		return
 	}
@@ -100,7 +100,7 @@ func (cl *clusterRuntime) startBus(ctx context.Context) {
 // closeAuditTails closes the sessions rows a previous run left open:
 // all of them on a single server, only this replica's and dead
 // replicas' with --cluster (another replica's live links stay open).
-func (cl *clusterRuntime) closeAuditTails(ctx context.Context, db *storage.DB) (int64, error) {
+func (cl *Cluster) closeAuditTails(ctx context.Context, db *storage.DB) (int64, error) {
 	if cl.node == nil {
 		return db.Sessions().StampOpenAuditRowsClosed(ctx)
 	}
@@ -109,7 +109,7 @@ func (cl *clusterRuntime) closeAuditTails(ctx context.Context, db *storage.DB) (
 
 // forgetTunnels deletes the rows of the tunnels a previous run held, as
 // closeAuditTails chooses them.
-func (cl *clusterRuntime) forgetTunnels(ctx context.Context, db *storage.DB) {
+func (cl *Cluster) forgetTunnels(ctx context.Context, db *storage.DB) {
 	var err error
 	if cl.node == nil {
 		_, err = db.Tunnels().DeleteHeld(ctx)
@@ -125,7 +125,7 @@ func (cl *clusterRuntime) forgetTunnels(ctx context.Context, db *storage.DB) {
 // as failed: all of them on a single server, only this replica's and
 // dead replicas' with --cluster, so restarting one replica does not
 // fail the recordings live on another.
-func (cl *clusterRuntime) abandonRecordings(ctx context.Context, db *storage.DB, msg string) (int64, error) {
+func (cl *Cluster) abandonRecordings(ctx context.Context, db *storage.DB, msg string) (int64, error) {
 	now := time.Now().UTC()
 	if cl.node == nil {
 		return db.TerminalRecordings().MarkAbandoned(ctx, msg, now)
@@ -144,7 +144,7 @@ type clusterHooks struct {
 // previewSigner returns the file-preview URL signer: per process on a
 // single server, derived from the replica secret with --cluster so a
 // URL minted by one replica verifies on all.
-func (cl *clusterRuntime) previewSigner() (*api.PreviewSigner, error) {
+func (cl *Cluster) previewSigner() (*api.PreviewSigner, error) {
 	if cl.node != nil {
 		return api.NewSharedPreviewSigner(cl.secret), nil
 	}
@@ -153,7 +153,7 @@ func (cl *clusterRuntime) previewSigner() (*api.PreviewSigner, error) {
 
 // sharedTickets moves the WebSocket tickets into the database with
 // --cluster. Call before auth.SetOpaqueVerifier.
-func (cl *clusterRuntime) sharedTickets(auth *api.Auth, db *storage.DB) {
+func (cl *Cluster) sharedTickets(auth *api.Auth, db *storage.DB) {
 	if cl.node != nil {
 		auth.UseSharedWSTickets(db)
 	}
@@ -161,7 +161,7 @@ func (cl *clusterRuntime) sharedTickets(auth *api.Auth, db *storage.DB) {
 
 // sharedLogins counts wrong passwords together with the other replicas
 // with --cluster (#505).
-func (cl *clusterRuntime) sharedLogins(authH *api.AuthHandler, db *storage.DB) {
+func (cl *Cluster) sharedLogins(authH *api.AuthHandler, db *storage.DB) {
 	if cl.node != nil {
 		authH.ShareLoginThrottle(db, cl.secret)
 	}
@@ -169,7 +169,7 @@ func (cl *clusterRuntime) sharedLogins(authH *api.AuthHandler, db *storage.DB) {
 
 // wire relays the in-process events between replicas and, with
 // --cluster, attaches the node to the handlers that forward or drain.
-func (cl *clusterRuntime) wire(h clusterHooks) {
+func (cl *Cluster) wire(h clusterHooks) {
 	api.WireClusterBus(cl.bus, h.relay)
 	h.agentLink.WithDraining(cl.dr.Draining)
 	if cl.node == nil {
@@ -182,7 +182,7 @@ func (cl *clusterRuntime) wire(h clusterHooks) {
 // it stops claiming when the server drains and, with --cluster, runs
 // under the node's identity, whose heartbeat tells the other replicas
 // it is alive. The plugin builds of its tasks are kept in objects.
-func (cl *clusterRuntime) wireBulkTasks(b *operations.BulkTasks, hub *api.NotifyHub, objects objstore.Store) *operations.BulkTasks {
+func (cl *Cluster) wireBulkTasks(b *operations.BulkTasks, hub *api.NotifyHub, objects objstore.Store) *operations.BulkTasks {
 	b.Drain, b.Notify, b.Builds = cl.dr, api.BulkTaskNotifier(hub), objects
 	if cl.node != nil {
 		b.Runner, b.LiveSince = cl.node.Holder(), cl.node.LiveSince
@@ -192,11 +192,11 @@ func (cl *clusterRuntime) wireBulkTasks(b *operations.BulkTasks, hub *api.Notify
 	return b
 }
 
-// start joins the cluster (with --cluster) and starts the elector,
+// Start joins the cluster (with --cluster) and starts the elector,
 // which runs the singleton work on one replica at a time. rest serves
 // the requests other replicas forward here. Call after every elector
 // task was added.
-func (cl *clusterRuntime) start(ctx context.Context, rest http.Handler) {
+func (cl *Cluster) Start(ctx context.Context, rest http.Handler) {
 	if cl.node != nil {
 		cl.node.SetHTTPHandler(cl.dr.Handler(rest))
 		if err := cl.node.Start(ctx); err != nil {
@@ -216,7 +216,7 @@ func (cl *clusterRuntime) start(ctx context.Context, rest http.Handler) {
 // --cluster so the other replicas are not stampeded; a single server
 // has nowhere to send them and closes them as soon as they are idle)
 // and in-flight requests and streams get grace.
-func (cl *clusterRuntime) shutdown(ctx context.Context, srv *http.Server, grace time.Duration) {
+func (cl *Cluster) shutdown(ctx context.Context, srv *http.Server, grace time.Duration) {
 	opts := core.HandoverOptions{ReconnectWithin: reconnectWithin}
 	if cl.node != nil {
 		opts.Spread = drainSpread
@@ -245,16 +245,16 @@ func (cl *clusterRuntime) shutdown(ctx context.Context, srv *http.Server, grace 
 
 // wireMetrics takes in the usage of the hosts linked here (#553); the
 // leader condenses it.
-func (cl *clusterRuntime) wireMetrics(ctx context.Context, db *storage.DB, reg *settings.Registry) *hostmetrics.Hub {
+func (cl *Cluster) wireMetrics(ctx context.Context, db *storage.DB, reg *settings.Registry) *hostmetrics.Hub {
 	cl.metrics = hostmetrics.NewHub(db, reg, log.L)
 	go cl.metrics.Run(ctx)
 	cl.elector.Add("host-metrics", hostmetrics.NewCondenser(db, reg, log.L).Run)
 	return cl.metrics
 }
 
-// close writes the last usage samples and leaves the cluster once the
+// Close writes the last usage samples and leaves the cluster once the
 // HTTP server stopped.
-func (cl *clusterRuntime) close(ctx context.Context) {
+func (cl *Cluster) Close(ctx context.Context) {
 	if cl.metrics != nil {
 		if err := cl.metrics.Flush(ctx); err != nil {
 			log.L.Warn("host_metrics_not_written", "error", err.Error())

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/linkkey"
+	"github.com/WangYihang/Platypus/internal/server"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
@@ -30,7 +31,7 @@ func runLinkKey(cfg *config.Options, sub string, out io.Writer) int {
 		return 1
 	}
 	defer db.Close()
-	if err := configureKEK(cfg); err != nil {
+	if err := server.ConfigureKEK(cfg); err != nil {
 		fmt.Fprintln(os.Stderr, "platypus-server: key-encryption-key:", err)
 		return 1
 	}

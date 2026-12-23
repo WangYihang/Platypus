@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/WangYihang/Platypus/internal/objstore"
+	"github.com/WangYihang/Platypus/internal/server"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
@@ -38,8 +39,8 @@ func runObjects(cfg *config.Options, c objectsMigrateCmd, out io.Writer) int {
 		fmt.Fprintln(os.Stderr, "platypus-server: error:", err)
 		return 1
 	}
-	fmt.Fprintf(out, "copying %v from %s to s3://%s/%s\n", objectPrefixes, cfg.DataDir, cfg.ObjectsS3Bucket, cfg.ObjectsS3Prefix)
-	stats, err := objstore.Copy(ctx, src, dst, objectPrefixes, objstore.CopyOptions{
+	fmt.Fprintf(out, "copying %v from %s to s3://%s/%s\n", server.ObjectPrefixes, cfg.DataDir, cfg.ObjectsS3Bucket, cfg.ObjectsS3Prefix)
+	stats, err := objstore.Copy(ctx, src, dst, server.ObjectPrefixes, objstore.CopyOptions{
 		Verify: c.Verify, DryRun: c.DryRun,
 		Progress: func(key string, size int64, action objstore.CopyAction) {
 			fmt.Fprintf(out, "%-10s %12d  %s\n", action, size, key)

@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"context"
@@ -63,7 +63,7 @@ func resolvePluginIndex(cfg *config.Options) string {
 // startHostPresenceNotifications wires the Feishu host online/offline
 // notifier. It runs only on the elected leader so a multi-replica
 // deployment sends one message per transition.
-func startHostPresenceNotifications(cfg *config.Options, db *storage.DB, cl *clusterRuntime) {
+func startHostPresenceNotifications(cfg *config.Options, db *storage.DB, cl *Cluster) {
 	if cfg.FeishuWebhook == "" {
 		return
 	}
@@ -132,7 +132,7 @@ func changesKey() changes.Key {
 	return key
 }
 
-func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store, objects objstore.Store, cl *clusterRuntime) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
+func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store, objects objstore.Store, cl *Cluster) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
 	rest := api.CreateRESTfulAPIServer()
 	if err := api.SetTrustedProxies(rest, cfg.TrustedProxies); err != nil {
 		log.Error("--trusted-proxy: %v", err)
@@ -499,7 +499,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 
 	// Sample the server process's CPU% in the background so the
 	// /api/v1/info handler doesn't pay the gopsutil-blocks-1s tax
-	// on every poll. Uses the same ctx as the rest of main so it
+	// on every poll. Uses the same ctx as the rest of the server so it
 	// stops cleanly on shutdown. NewCPUSampler can technically
 	// fail; we degrade by leaving api.CPUPercent at its no-op
 	// default rather than aborting startup over a status-bar field.

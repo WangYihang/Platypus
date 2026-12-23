@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"context"
@@ -45,13 +45,13 @@ func readinessProbes(cfg *config.Options, db *storage.DB, objects objstore.Store
 	return ops.NewProbes(append(checks, extra...)...), nil
 }
 
-// setupObservability mounts the probes on the public engine and
+// SetupObservability mounts the probes on the public engine and
 // starts the ops listener (/metrics plus the probes) unless
 // --metrics-listen is off. It returns the ops listener's address (nil
 // when off), and an error when the listener cannot bind, so a
 // misconfigured port fails startup visibly.
 // extra adds readiness checks (the drain state).
-func setupObservability(ctx context.Context, cfg *config.Options, db *storage.DB, rest *gin.Engine, agents *core.AgentLinkService, objects objstore.Store, extra ...ops.Check) (net.Addr, error) {
+func SetupObservability(ctx context.Context, cfg *config.Options, db *storage.DB, rest *gin.Engine, agents *core.AgentLinkService, objects objstore.Store, extra ...ops.Check) (net.Addr, error) {
 	probes, err := readinessProbes(cfg, db, objects, extra...)
 	if err != nil {
 		return nil, err

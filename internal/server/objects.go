@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"context"
@@ -23,8 +23,8 @@ const (
 	pluginsPrefix      = "plugin-artifacts/"
 )
 
-// objectPrefixes is everything objects migrate copies.
-var objectPrefixes = []string{recordingsPrefix, releasesPrefix, releaseCachePrefix, pluginsPrefix, operations.BuildsPrefix}
+// ObjectPrefixes is everything objects migrate copies.
+var ObjectPrefixes = []string{recordingsPrefix, releasesPrefix, releaseCachePrefix, pluginsPrefix, operations.BuildsPrefix}
 
 // objectsProbeTTL caches the /readyz object-store check.
 const objectsProbeTTL = 10 * time.Second

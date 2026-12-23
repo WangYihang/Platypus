@@ -1,4 +1,4 @@
-package main
+package access
 
 import (
 	"bytes"
@@ -15,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/pki"
+	"github.com/WangYihang/Platypus/internal/server"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
@@ -53,8 +54,8 @@ func routeServer(t *testing.T) (*storage.DB, http.Handler, map[string]bool) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { activity.SetRecorder(nil) })
-	engine, _, _ := buildRESTEngine(ctx, cfg, db, pki.New(db), settings.New(db, cfg), nil,
-		linkkey.New(db), objects, setupCluster(cfg, db))
+	engine, _, _ := server.NewEngine(ctx, cfg, db, pki.New(db), settings.New(db, cfg), nil,
+		linkkey.New(db), objects, server.NewCluster(cfg, db))
 	routes := map[string]bool{}
 	for _, r := range engine.Routes() {
 		routes[r.Method+" "+r.Path] = true

@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"context"
@@ -55,7 +55,7 @@ func handleBootstrapSecret(ctx context.Context, cfg *config.Options, db *storage
 	}
 	log.L.Info("bootstrap_secret_written",
 		"path", path,
-		"bootstrap_url", bootstrapURL(cfg.ExternalAddr, ""),
+		"bootstrap_url", BootstrapURL(cfg.ExternalAddr, ""),
 		"hint", "open the URL and paste the secret from this file to create the first admin; it stops working once one exists",
 	)
 	if isTerminal(os.Stderr) {
@@ -79,9 +79,9 @@ func removeBootstrapSecret(cfg *config.Options) {
 	}
 }
 
-// bootstrapURL is the web UI address; with a secret it pre-fills the
+// BootstrapURL is the web UI address; with a secret it pre-fills the
 // first-admin form (#bootstrap=<secret>).
-func bootstrapURL(externalAddr, secret string) string {
+func BootstrapURL(externalAddr, secret string) string {
 	u := url.URL{Scheme: "https", Host: externalAddr, Path: "/"}
 	if secret != "" {
 		u.Fragment = "bootstrap=" + secret
@@ -97,7 +97,7 @@ func printBootstrapBanner(w io.Writer, externalAddr, secret, path string) {
 
   (one-time link; the secret is also in %s)
 
-`, bootstrapURL(externalAddr, secret), path)
+`, BootstrapURL(externalAddr, secret), path)
 }
 
 func isTerminal(f *os.File) bool {

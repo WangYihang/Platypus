@@ -1,4 +1,4 @@
-package main
+package access
 
 import (
 	"fmt"
@@ -241,7 +241,7 @@ var permissionRow = regexp.MustCompile("^\\| `([a-z]+:[a-z_]+)` \\|.*\\| (✓?) 
 // docs/permissions.md.
 func documentedRoles(t *testing.T) map[string][]string {
 	t.Helper()
-	doc, err := os.ReadFile("../../docs/permissions.md")
+	doc, err := os.ReadFile("../../../docs/permissions.md")
 	must(t, err)
 	out := map[string][]string{}
 	for _, line := range strings.Split(string(doc), "\n") {

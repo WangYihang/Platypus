@@ -1,4 +1,4 @@
-package main
+package access
 
 import (
 	"bytes"
@@ -26,6 +26,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/pki"
+	"github.com/WangYihang/Platypus/internal/server"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
@@ -33,7 +34,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
-// accessServer is the REST engine as main builds it, every route and MCP
+// accessServer is the REST engine as the server builds it, every route and MCP
 // tool included, over a database with two projects of one host each.
 // Nothing runs in the background and no agent is connected.
 type accessServer struct {
@@ -89,15 +90,15 @@ func (s *accessServer) run(t *testing.T, dir string, cfg *config.Options) {
 	must(t, err)
 	t.Cleanup(func() { activity.SetRecorder(nil) })
 	certs := pki.New(db)
-	cl := setupCluster(cfg, db)
-	cl.startBus(ctx)
-	engine, links, _ := buildRESTEngine(ctx, cfg, db, certs, settings.New(db, cfg), idleMeshNode(t, db, certs), linkkey.New(db), objects, cl)
-	_, err = setupObservability(ctx, cfg, db, engine, links, objects)
+	cl := server.NewCluster(cfg, db)
+	cl.StartBus(ctx)
+	engine, links, _ := server.NewEngine(ctx, cfg, db, certs, settings.New(db, cfg), idleMeshNode(t, db, certs), linkkey.New(db), objects, cl)
+	_, err = server.SetupObservability(ctx, cfg, db, engine, links, objects)
 	must(t, err)
 	s.engine = engine
 	if cfg.Cluster {
-		cl.start(ctx, engine)
-		t.Cleanup(func() { cl.close(context.Background()) })
+		cl.Start(ctx, engine)
+		t.Cleanup(func() { cl.Close(context.Background()) })
 	}
 }
 
@@ -110,7 +111,7 @@ func idleMeshNode(t *testing.T, db *storage.DB, certs *pki.Service) *mesh.Node {
 	must(t, err)
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	must(t, err)
-	leaf, err := issueServerMeshLeaf(ctx, certs, storage.DefaultProjectID, pub)
+	leaf, err := certs.IssueAgentCert(ctx, pki.IssueInput{ProjectID: storage.DefaultProjectID, AgentID: "server", AgentPubKey: pub})
 	must(t, err)
 	der, err := x509.MarshalPKCS8PrivateKey(priv)
 	must(t, err)
@@ -118,7 +119,7 @@ func idleMeshNode(t *testing.T, db *storage.DB, certs *pki.Service) *mesh.Node {
 	must(t, err)
 	pool := x509.NewCertPool()
 	pool.AppendCertsFromPEM([]byte(leaf.CAPem))
-	node, err := mesh.NewNode(mesh.Config{Identity: id, TrustedCAs: pool, Role: "server", ProjectID: storage.DefaultProjectID, VerifyPeer: meshPeerVerifier(db, storage.DefaultProjectID)}, nil)
+	node, err := mesh.NewNode(mesh.Config{Identity: id, TrustedCAs: pool, Role: "server", ProjectID: storage.DefaultProjectID}, nil)
 	must(t, err)
 	return node
 }
