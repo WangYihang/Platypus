@@ -71,7 +71,7 @@
         "kernel": "内核",
         "lastSeen": "最近在线",
         "memory": "内存总量",
-        "uptime": "运行时长",
+        "uptime": "运行时间",
         "hours": "{{n}} 小时",
         "hardware": "硬件"
     }

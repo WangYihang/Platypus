@@ -67,7 +67,7 @@
         "all": "默认值：{{values}}",
         "reset": "恢复默认值",
         "name": {
-            "density": "密度",
+            "density": "行距",
             "columns": "列",
             "defaultRange": "时间范围",
             "fontSize": "字号",

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { CompleteColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +7,7 @@ import ViewTabs from "@/components/ViewTabs";
 import type { PluginUIProps } from "../registry";
 import { field } from "@/components/tableField";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
+import { type T, useT, word } from "@/i18n";
 
 interface User {
     username?: string;
@@ -36,45 +37,47 @@ interface ListUsersResponse extends PluginAnswer {
     sudoers?: SudoEntry[];
 }
 
-const status = (u: User) => (u.isLocked ? "Locked" : "Active");
+const status = (u: User) => (u.isLocked ? "locked" : "active");
+const statusLabel = (s: string) => word("system:users.states", s);
 
-const USERS: readonly CompleteColumn<User>[] = [
-    field("username", "User", { primary: true }),
+const userColumns = (t: T): readonly CompleteColumn<User>[] => [
+    field("username", t("system:columns.user"), { primary: true }),
     field("uid", "UID", { mono: true, phone: "left" }),
-    field("fullName", "Full name", { cut: true }),
-    field("shell", "Shell", { mono: true, filter: true, phone: "right" }),
-    field("home", "Home", { mono: true, cut: true }),
-    field("isLocked", "Status", {
+    field("fullName", t("system:users.fullName"), { cut: true }),
+    field("shell", t("system:users.shell"), { mono: true, filter: true, phone: "right" }),
+    field("home", t("system:users.home"), { mono: true, cut: true }),
+    field("isLocked", t("system:columns.status"), {
         text: status,
+        label: statusLabel,
         filter: true,
         phone: "beside",
-        cell: (u) => <Badge tone={u.isLocked ? "warning" : "success"}>{status(u)}</Badge>,
+        cell: (u) => <Badge tone={u.isLocked ? "warning" : "success"}>{statusLabel(status(u))}</Badge>,
     }),
-    field("groups", "Groups", { cut: true, text: (u) => u.groups?.join(", ") }),
+    field("groups", t("system:users.groups"), { cut: true, text: (u) => u.groups?.join(", ") }),
 ];
 
-const GROUPS: readonly CompleteColumn<Group>[] = [
-    field("name", "Group", { primary: true }),
+const groupColumns = (t: T): readonly CompleteColumn<Group>[] => [
+    field("name", t("system:users.group"), { primary: true }),
     field("gid", "GID", { mono: true, phone: "left" }),
-    field("members", "Members", { cut: true, phone: "below", text: (g) => g.members?.join(", ") }),
+    field("members", t("system:users.members"), { cut: true, phone: "below", text: (g) => g.members?.join(", ") }),
 ];
 
-const SUDOERS: readonly CompleteColumn<SudoEntry>[] = [
-    field("who", "Who", { primary: true }),
-    field("how", "How", { cut: true, phone: "below" }),
-    field("source", "Source", { mono: true, cut: true }),
+const sudoerColumns = (t: T): readonly CompleteColumn<SudoEntry>[] => [
+    field("who", t("system:users.who"), { primary: true }),
+    field("how", t("system:users.how"), { cut: true, phone: "below" }),
+    field("source", t("system:columns.source"), { mono: true, cut: true }),
 ];
 
 type View = "users" | "groups" | "sudoers";
 
-const TOGGLES = [{ id: "include_system", label: "Include system accounts" }];
-
 export function Users(plugin: PluginUIProps) {
+    const t = useT();
+    const columns = useMemo(() => ({ users: userColumns(t), groups: groupColumns(t), sudoers: sudoerColumns(t) }), [t]);
     const [view, setView] = useState<View>("users");
     const list = {
         plugin,
         method: "list_users",
-        toggles: TOGGLES,
+        toggles: [{ id: "include_system", label: t("system:users.includeSystem") }],
         request: (on: readonly string[]) => ({ include_system: on.includes("include_system") }),
     };
     return (
@@ -83,9 +86,9 @@ export function Users(plugin: PluginUIProps) {
                 value={view}
                 onChange={setView}
                 options={[
-                    { value: "users", label: "Users" },
-                    { value: "groups", label: "Groups" },
-                    { value: "sudoers", label: "Sudoers" },
+                    { value: "users", label: t("system:users.users") },
+                    { value: "groups", label: t("system:users.groups") },
+                    { value: "sudoers", label: t("system:users.sudoers") },
                 ]}
             />
             {view === "users" && (
@@ -95,9 +98,9 @@ export function Users(plugin: PluginUIProps) {
                     noun="user"
                     rowsFrom={(r) => r.users}
                     rowID={(u) => `${u.uid} ${u.username}`}
-                    columns={USERS}
-                    search="Search name, group or shell"
-                    empty="No accounts but those of the system"
+                    columns={columns.users}
+                    search={t("system:users.searchUsers")}
+                    empty={t("system:users.none")}
                 />
             )}
             {view === "groups" && (
@@ -107,9 +110,9 @@ export function Users(plugin: PluginUIProps) {
                     noun="group"
                     rowsFrom={(r) => r.groups}
                     rowID={(g) => `${g.gid} ${g.name}`}
-                    columns={GROUPS}
-                    search="Search name or member"
-                    empty="No groups but those of the system"
+                    columns={columns.groups}
+                    search={t("system:users.searchGroups")}
+                    empty={t("system:users.noGroups")}
                 />
             )}
             {view === "sudoers" && (
@@ -119,9 +122,9 @@ export function Users(plugin: PluginUIProps) {
                     noun="entry"
                     rowsFrom={(r) => r.sudoers}
                     rowID={(s) => JSON.stringify(s)}
-                    columns={SUDOERS}
-                    search="Search"
-                    empty="Nobody may use sudo"
+                    columns={columns.sudoers}
+                    search={t("system:users.search")}
+                    empty={t("system:users.noSudoers")}
                 />
             )}
         </div>

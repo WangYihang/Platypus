@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+
 import type { CompleteColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import type { Tone } from "@/layout/theme";
@@ -5,6 +7,7 @@ import type { Tone } from "@/layout/theme";
 import type { PluginUIProps } from "../registry";
 import { field } from "@/components/tableField";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
+import { locale, type T, t, useT, word } from "@/i18n";
 
 interface ScheduledTaskAction {
     execute?: string;
@@ -28,52 +31,55 @@ interface ListTasksResponse extends PluginAnswer {
 
 const STATE_TONE: Record<string, Tone> = { Ready: "success", Running: "success", Queued: "warning" };
 
-const state = (t: ScheduledTask) => t.state || "Unknown";
-const at = (unix?: number) => (unix && unix > 0 ? new Date(unix * 1000).toLocaleString() : "—");
+const state = (t: ScheduledTask) => t.state || "Unknown"; // i18n-ignore: a state of Windows
+const at = (unix?: number) => (unix && unix > 0 ? new Date(unix * 1000).toLocaleString(locale()) : "—");
 
 function action({ actions = [] }: ScheduledTask) {
     if (actions.length === 0) return undefined;
     const [{ execute = "—", arguments: args }] = actions;
-    const more = actions.length > 1 && `(+${actions.length - 1} more)`;
+    const more = actions.length > 1 && t("system:tasks.moreActions", { n: actions.length - 1 });
     return [execute, args, more].filter(Boolean).join(" ");
 }
 
-const COLUMNS: readonly CompleteColumn<ScheduledTask>[] = [
-    field("taskName", "Task", { primary: true }),
-    field("taskPath", "Path", { mono: true, cut: true, phone: "below" }),
-    field("state", "State", {
+const stateLabel = (s: string) => word("system:tasks.states", s);
+
+const columns = (t: T): readonly CompleteColumn<ScheduledTask>[] => [
+    field("taskName", t("system:tasks.task"), { primary: true }),
+    field("taskPath", t("system:columns.path"), { mono: true, cut: true, phone: "below" }),
+    field("state", t("system:columns.state"), {
         text: state,
+        label: stateLabel,
         filter: true,
         phone: "beside",
-        cell: (t) => <Badge tone={STATE_TONE[state(t)] ?? "neutral"}>{state(t)}</Badge>,
+        cell: (task) => <Badge tone={STATE_TONE[state(task)] ?? "neutral"}>{stateLabel(state(task))}</Badge>,
     }),
-    field("triggers", "Triggers", { cut: true, text: (t) => t.triggers?.join("; ") }),
-    field("actions", "Action", { mono: true, cut: true, text: action }),
-    field("nextRunUnix", "Next run", { phone: "left", search: undefined, cell: (t) => at(t.nextRunUnix) }),
-    field("lastRunUnix", "Last run", { search: undefined, cell: (t) => at(t.lastRunUnix) }),
-    field("runAsUser", "Run as", { filter: true, phone: "right" }),
+    field("triggers", t("system:tasks.triggers"), { cut: true, text: (task) => task.triggers?.join("; ") }),
+    field("actions", t("system:tasks.action"), { mono: true, cut: true, text: action }),
+    field("nextRunUnix", t("system:tasks.nextRun"), { phone: "left", search: undefined, cell: (task) => at(task.nextRunUnix) }),
+    field("lastRunUnix", t("system:tasks.lastRun"), { search: undefined, cell: (task) => at(task.lastRunUnix) }),
+    field("runAsUser", t("system:tasks.runAs"), { filter: true, phone: "right" }),
 ];
 
-const TOGGLES = [{ id: "include_disabled", label: "Include disabled" }];
 const BY_NAME = { id: "taskName", desc: false };
 
 export function Tasks(plugin: PluginUIProps) {
+    const t = useT();
     return (
         <PluginTable<ListTasksResponse, ScheduledTask>
             plugin={plugin}
             method="list_tasks"
             id="scheduled-tasks"
             noun="task"
-            toggles={TOGGLES}
+            toggles={[{ id: "include_disabled", label: t("system:shared.includeDisabled") }]}
             request={(on) => ({ include_disabled: on.includes("include_disabled") })}
             paged
             hostSearch="filter"
             rowsFrom={(r) => r.tasks}
-            rowID={(t) => `${t.taskPath}${t.taskName}`}
-            columns={COLUMNS}
+            rowID={(task) => `${task.taskPath}${task.taskName}`}
+            columns={useMemo(() => columns(t), [t])}
             defaultSort={BY_NAME}
-            search="Search name, path or action"
-            empty="No scheduled tasks"
+            search={t("system:tasks.search")}
+            empty={t("system:tasks.none")}
         />
     );
 }

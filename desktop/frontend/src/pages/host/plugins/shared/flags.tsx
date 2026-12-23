@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import type { InventoryFinding, Severity } from "@/lib/api";
 import { type Noun, nameOf, spaced } from "@/lib/nouns";
 import { severityTone } from "@/lib/severity";
-import { t, type TextKey } from "@/i18n";
+import { t, type TextKey, useT } from "@/i18n";
 
 // Flags mark the rows of an inventory that a rule applies to.
 
@@ -45,7 +45,7 @@ export function flagsColumn<R extends { flags?: { flag: string; severity: Severi
                     ))}
                 </div>
             ) : (
-                <span className="text-text-muted max-md:hidden">{t("system:shared.flags.none")}</span>
+                <span className="text-text-muted max-md:hidden">{t("system:shared.none")}</span>
             ),
     };
 }
@@ -62,6 +62,7 @@ export function ShowFlagged({
     noun: Noun;
     show: (flag: string) => void;
 }) {
+    const t = useT();
     const flag = finding.check_id.replace(/^[a-z_]+\./, "");
     // A flag this version does not know has no filter.
     if (!(flag in labels)) return null;

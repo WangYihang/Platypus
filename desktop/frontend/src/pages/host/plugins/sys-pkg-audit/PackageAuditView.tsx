@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PackageCheck } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -17,21 +18,22 @@ import AuditFindings, { AuditCoverage } from "../shared/AuditFindings";
 import AuditHead from "../shared/AuditHead";
 import ItemSection, { showIn } from "../shared/ItemSection";
 import FileLink, { linkClass } from "../shared/FileLink";
-import { ShowFlagged } from "../shared/flags";
+import { ShowFlagged, labelled } from "../shared/flags";
 import InstalledFiles from "./InstalledFiles";
 import {
-    KEY_COLUMNS,
     type KeyRow,
-    REPOSITORY_COLUMNS,
     REPOSITORY_FLAGS,
     type RepositoryRow,
-    UPDATE_COLUMNS,
     UPDATE_FLAGS,
     type UpdateRow,
+    keyColumns,
+    repositoryColumns,
     signedLabel,
+    updateColumns,
 } from "./packageAuditColumns";
 import { usePackageSummary } from "./usePackageSummary";
-import { type TextKey, useT } from "@/i18n";
+import { locale, t, type TextKey, useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 const FILTERS = ["flags"] as const;
 const REPO_FILTERS = ["repo_flags"] as const;
@@ -49,18 +51,22 @@ export default function PackageAuditView({ projectID, hostID, active }: PluginUI
     // Searches of their own: ?q= is the updates'.
     const repositories = useTableState(REPO_FILTERS, undefined, "repo");
     const keys = useTableState(NONE, undefined, "key");
+    const columns = useMemo(
+        () => ({ updates: updateColumns(t), repositories: repositoryColumns(t), keys: keyColumns(t) }),
+        [t],
+    );
     const audit = query.data;
     if (!audit) {
-        return <StateView state="loading" what="the updates" error={query.error} onRetry={query.refetch} />;
+        return <StateView state="loading" what={t("system:packageAudit.these")} error={query.error} onRetry={query.refetch} />;
     }
     const host = { projectID, hostID, active };
     const items = { ...host, audit, api: packageAudit, queryKey: key };
     const more = (finding: InventoryFinding) => (
         <>
-            <ShowFlagged finding={finding} labels={UPDATE_FLAGS} noun="update" show={(flag) => showIn("updates", () => updates.setFilter("flags", [flag]))} />
+            <ShowFlagged finding={finding} labels={labelled(UPDATE_FLAGS)} noun="update" show={(flag) => showIn("updates", () => updates.setFilter("flags", [flag]))} />
             <ShowFlagged
                 finding={finding}
-                labels={REPOSITORY_FLAGS}
+                labels={labelled(REPOSITORY_FLAGS)}
                 noun="repository"
                 show={(flag) => showIn("repositories", () => repositories.setFilter("repo_flags", [flag]))}
             />
@@ -75,7 +81,7 @@ export default function PackageAuditView({ projectID, hostID, active }: PluginUI
                 query={query}
                 queryKey={key}
                 collect={() => packageAudit.refresh(projectID, hostID)}
-                collected={(res) => `${res.items} items`}
+                collected={(res) => t("system:shared.items", { n: res.items })}
             />
             {audit.collected ? (
                 <>
@@ -85,43 +91,43 @@ export default function PackageAuditView({ projectID, hostID, active }: PluginUI
                         {...items}
                         type="update"
                         id="updates"
-                        title="Pending updates"
+                        title={t("system:packageAudit.updates.title")}
                         aside={t("system:packageAudit.updates.aside")}
                         none={t("system:packageAudit.updates.none")}
                         state={updates}
                         noun="update"
                         flags={updates.filters.flags}
-                        columns={UPDATE_COLUMNS}
+                        columns={columns.updates}
                         rowID={({ update: u }) => `${u.name} ${u.arch} ${u.available}`}
-                        search="Search package, version or advisory"
+                        search={t("system:packageAudit.updates.search")}
                     />
                     <ItemSection<RepositoryRow>
                         {...items}
                         type="repository"
                         id="repositories"
-                        title="Repositories"
+                        title={t("system:packageAudit.repositories.title")}
                         aside={t("system:packageAudit.repositories.aside")}
                         none={t("system:packageAudit.repositories.none")}
                         state={repositories}
                         noun="repository"
                         flags={repositories.filters.repo_flags}
-                        columns={REPOSITORY_COLUMNS}
+                        columns={columns.repositories}
                         rowID={({ repository: r }) => `${r.path}:${r.line} ${r.name}`}
-                        search="Search name, address or file"
+                        search={t("system:packageAudit.repositories.search")}
                         detail={(row) => <RepositoryDetails row={row} />}
                     />
                     <ItemSection<KeyRow>
                         {...items}
                         type="key"
                         id="keys"
-                        title="Trusted keys"
+                        title={t("system:packageAudit.keys.title")}
                         aside={t("system:packageAudit.keys.aside")}
                         none={t("system:packageAudit.keys.none")}
                         state={keys}
                         noun="key"
-                        columns={KEY_COLUMNS}
+                        columns={columns.keys}
                         rowID={({ key: k }) => `${k.path} ${k.fingerprint}`}
-                        search="Search name, fingerprint or file"
+                        search={t("system:packageAudit.keys.search")}
                     />
                     <InstalledFiles {...host} listed={audit.types.changed_file ?? 0} />
                     <Coverage audit={audit} />
@@ -130,8 +136,8 @@ export default function PackageAuditView({ projectID, hostID, active }: PluginUI
                 <StateView
                     state="empty"
                     icon={<PackageCheck />}
-                    title="The updates were not collected yet"
-                    description="They are read when the agent connects, on a schedule, and with “Collect now”. The host refreshes no lists and installs nothing."
+                    title={t("system:packageAudit.notCollected")}
+                    description={t("system:packageAudit.hint")}
                 />
             )}
         </div>
@@ -151,43 +157,45 @@ function State({ label, tone, children }: { label: string; tone: Tone; children?
     );
 }
 
-const RESTART: Record<string, [string, Tone]> = {
-    needed: ["Needed", "warning"],
-    not_needed: ["Not needed", "success"],
+const RESTART: Record<string, [TextKey, Tone]> = {
+    needed: ["system:packageAudit.restart.needed", "warning"],
+    not_needed: ["system:packageAudit.restart.notNeeded", "success"],
 };
-const AUTOMATIC: Record<string, [string, Tone]> = {
-    on: ["Installs updates", "success"],
-    lists_only: ["Only looks for them", "neutral"],
-    off: ["Not set up", "neutral"],
+const AUTOMATIC: Record<string, [TextKey, Tone]> = {
+    on: ["system:packageAudit.automatic.on", "success"],
+    lists_only: ["system:packageAudit.automatic.listsOnly", "neutral"],
+    off: ["system:packageAudit.automatic.off", "neutral"],
 };
+const NOT_KNOWN: [TextKey, Tone] = ["system:shared.notKnown", "neutral"];
 
 function Summary(props: HostProps) {
+    const t = useT();
     const { data, error, refetch } = usePackageSummary(props);
-    if (!data) return <StateView state="loading" what="the summary" error={error} onRetry={refetch} />;
+    if (!data) return <StateView state="loading" what={t("system:packageAudit.summary")} error={error} onRetry={refetch} />;
     const find = <K extends keyof PackageAuditItem>(key: K) => data.items.find((i) => i[key])?.[key];
     const restart = find("restart");
     const automatic = find("automatic_updates");
-    const [restartLabel, restartTone] = RESTART[restart?.state ?? ""] ?? ["Not known", "neutral"];
-    const [automaticLabel, automaticTone] = AUTOMATIC[automatic?.state ?? ""] ?? ["Not known", "neutral"];
+    const [restartLabel, restartTone] = RESTART[restart?.state ?? ""] ?? NOT_KNOWN;
+    const [automaticLabel, automaticTone] = AUTOMATIC[automatic?.state ?? ""] ?? NOT_KNOWN;
     return (
-        <Section title="Updates" aside="As of the last collection">
+        <Section title={t("system:packageAudit.title")} aside={t("system:shared.asOfLast")}>
             <DataList
                 items={[
                     ...updateRows(find("updates"), data.items.flatMap((i) => i.patch ?? [])),
                     {
-                        label: "By itself",
+                        label: t("system:packageAudit.automatic.label"),
                         value: (
-                            <State label={automaticLabel} tone={automaticTone}>
+                            <State label={t(automaticLabel)} tone={automaticTone}>
                                 {automatic?.settings.map((s) => `${s.name}: ${s.value}`).join(", ")}
                             </State>
                         ),
                     },
                     {
-                        label: "Restart",
+                        label: t("system:packageAudit.restart.label"),
                         value: (
-                            <State label={restartLabel} tone={restartTone}>
+                            <State label={t(restartLabel)} tone={restartTone}>
                                 {restart?.reason}
-                                {restart?.running && ` Running: ${restart.running}.`}
+                                {restart?.running && ` ${t("system:packageAudit.restart.running", { kernel: restart.running })}`}
                             </State>
                         ),
                     },
@@ -202,47 +210,43 @@ function updateRows(u: PendingUpdates | undefined, patches: { name: string; seve
     const known = u?.total !== undefined;
     return [
         {
-            label: "Security updates",
+            label: t("system:packageAudit.securityUpdates"),
             value: <SecurityUpdates updates={u} />,
         },
         ...(patches.length
             ? [
                   {
-                      label: "Security patches",
+                      label: t("system:packageAudit.securityPatches"),
                       value: (
                           <span className="font-mono text-xs wrap-anywhere">
-                              {patches
-                                  .slice(0, MAX_PATCHES)
-                                  .map((p) => (p.severity ? `${p.name} (${p.severity})` : p.name))
-                                  .join(", ")}
-                              {patches.length > MAX_PATCHES && " and more"}
+                              {patchNames(patches)}
                           </span>
                       ),
                   },
               ]
             : []),
         {
-            label: "All updates",
+            label: t("system:packageAudit.allUpdates"),
             value: known ? (
                 <span>
                     {u.total}
-                    {u.total! > u.listed && <span className={note}> · the first {u.listed} are listed</span>}
+                    {u.total! > u.listed && <span className={note}> · {t("system:shared.firstListed", { n: u.listed })}</span>}
                 </span>
             ) : (
-                <State label="Not known" tone="neutral">
+                <State label={t("system:shared.notKnown")} tone="neutral">
                     {u?.unknown}
                 </State>
             ),
         },
         {
-            label: "Lists refreshed",
+            label: t("system:packageAudit.listsRefreshed"),
             value: u?.refreshed_unix ? (
-                <span title={new Date(u.refreshed_unix * 1000).toLocaleString()}>
+                <span title={new Date(u.refreshed_unix * 1000).toLocaleString(locale())}>
                     {fromNow(new Date(u.refreshed_unix * 1000))}
-                    {u.repository && <span className={note}> · the oldest, {u.repository}</span>}
+                    {u.repository && <span className={note}> · {t("system:packageAudit.oldest", { repository: u.repository })}</span>}
                 </span>
             ) : (
-                "Not known"
+                t("system:shared.notKnown")
             ),
         },
     ];
@@ -250,10 +254,19 @@ function updateRows(u: PendingUpdates | undefined, patches: { name: string; seve
 
 const MAX_PATCHES = 20;
 
+function patchNames(patches: { name: string; severity?: string }[]) {
+    const items = patches
+        .slice(0, MAX_PATCHES)
+        .map((p) => (p.severity ? `${p.name} (${p.severity})` : p.name))
+        .join(", ");
+    return patches.length > MAX_PATCHES ? t("system:packageAudit.andMore", { items }) : items;
+}
+
 function SecurityUpdates({ updates: u }: { updates?: PendingUpdates }) {
+    const t = useT();
     if (u?.security_total === undefined) {
         return (
-            <State label="Not known" tone="neutral">
+            <State label={t("system:shared.notKnown")} tone="neutral">
                 {u?.security_reason ?? u?.unknown}
             </State>
         );
@@ -263,19 +276,26 @@ function SecurityUpdates({ updates: u }: { updates?: PendingUpdates }) {
     // None that is marked is not none.
     const tone = n > 0 ? "warning" : left > 0 ? "neutral" : "success";
     return (
-        <State label={n > 0 ? `${n} pending` : left > 0 ? "None that is marked" : "None"} tone={tone}>
-            {left > 0 && `Not known for ${left} more: the repository does not say.`}
+        <State
+            label={
+                n > 0 ? t("system:packageAudit.pending", { n }) : t(left > 0 ? "system:packageAudit.noneMarked" : "system:shared.none")
+            }
+            tone={tone}
+        >
+            {left > 0 && t("system:packageAudit.notMarked", { n: left })}
         </State>
     );
 }
 
 function RepositoryDetails({ row: { repository: r } }: { row: RepositoryRow }) {
+    const t = useT();
     const left = r.urls_total - r.urls.length;
+    const urls = r.urls.join(", ") || t("system:shared.none");
     return (
         <DataList
             items={[
                 {
-                    label: "File",
+                    label: t("system:columns.file"),
                     value: (
                         <FileLink path={r.path}>
                             {r.path}:{r.line}
@@ -283,17 +303,16 @@ function RepositoryDetails({ row: { repository: r } }: { row: RepositoryRow }) {
                     ),
                 },
                 {
-                    label: "Addresses",
+                    label: t("system:packageAudit.details.addresses"),
                     value: (
                         <span className="font-mono wrap-anywhere">
-                            {r.urls.join(", ") || "None"}
-                            {left > 0 && ` and ${left} more`}
+                            {left > 0 ? t("system:shared.andMore", { items: urls, n: left }) : urls}
                         </span>
                     ),
                 },
-                { label: "Signature", value: r.setting ? `${signedLabel(r)}: ${r.setting}` : signedLabel(r) },
-                { label: "Keys", value: <span className="font-mono wrap-anywhere">{r.keys.join(", ") || "Not limited to a key"}</span> },
-                { label: "Login", value: r.login ? "Needs one, which was not collected" : "None" },
+                { label: t("system:columns.signature"), value: r.setting ? `${signedLabel(r)}: ${r.setting}` : signedLabel(r) },
+                { label: t("system:packageAudit.details.keys"), value: <span className="font-mono wrap-anywhere">{r.keys.join(", ") || t("system:packageAudit.details.anyKey")}</span> },
+                { label: t("system:packageAudit.details.login"), value: t(r.login ? "system:packageAudit.details.needsLogin" : "system:shared.none") },
             ]}
         />
     );
@@ -308,14 +327,10 @@ function Coverage({ audit }: { audit: HostAudit }) {
             counts={COUNTS}
             of="thing"
         >
-            The package lists were not refreshed, so newer updates are not seen. pacman and apk never say what fixes a
-            security flaw. Not seen: software installed without the package manager, such as Snap, Flatpak, pip and
-            container images, and services that still use an old library. That an update is missing does not prove that the
-            flaw can be used. See{" "}
-            <Link to="../packages" relative="path" className={linkClass}>
-                Packages
-            </Link>{" "}
-            for what is installed right now.
+            <Trans
+                k="system:packageAudit.coverage"
+                parts={{ packages: <Link to="../packages" relative="path" className={linkClass} /> }}
+            />
         </AuditCoverage>
     );
 }

@@ -82,9 +82,7 @@ few other cases a comment on the line or above it says why:
 - `tsc` fails on a key that does not exist.
 - `src/i18n/texts.test.ts`: both languages have the same keys, values, tags and
   plural forms, every key is used, and every page loads its namespaces.
-- `src/i18n/visibleText.test.ts` finds text written in the code.
-  `src/i18n/untranslated.json` lists the files that still have some. It may
-  only get shorter: take a file out when it is done.
+- `src/i18n/visibleText.test.ts` fails on text written in the code.
 - All other tests run in English and fail on a key or value that is missing.
 
 ## Chinese
@@ -151,3 +149,19 @@ the English for what it means and write that; do not follow its sentences.
 | report | 报告 | |
 | enable, disable | 启用, 停用 | |
 | retry, refresh, cancel, close | 重试, 刷新, 取消, 关闭 | |
+| capability (of a plugin) | 能力 | permission of a user: 权限; the Linux ones stay capabilities |
+| manifest | 清单 | |
+| roll back | 回滚 | |
+| channel (of releases) | 发布渠道 | |
+| issue (a token) | 签发 | |
+| baseline | 基线 | |
+| credential files | 凭据文件 | |
+| watched file | 受监控的文件 | |
+| autostart entry | 自启动项 | |
+| neighbours | 网络邻居 | |
+| repository | 软件源, 代码仓库 | of packages; of Git |
+| flag (on an entry) | 风险标记 | |
+| timeline | 时间线 | |
+| review | 审核 | |
+| snapshot | 快照 | |
+| fingerprint | 指纹 | |
