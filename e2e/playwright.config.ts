@@ -25,6 +25,9 @@ export default defineConfig({
     workers: 4, // each with a server, an agent and a browser
     reporter: [["html", { open: "never" }], ["list"]],
     timeout: 60_000,
+    // Four browsers share the cores: a page may need longer than the 5 s
+    // that are the default.
+    expect: { timeout: 15_000 },
     use: {
         baseURL,
         // Recording pages and videos of every test took a third of the run.
