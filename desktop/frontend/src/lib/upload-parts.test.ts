@@ -156,6 +156,22 @@ describe("uploadInParts", () => {
         await expect(through(uploadInParts(ctx({ file: f })))).rejects.toThrow("changed, moved or deleted");
     });
 
+    it("does not finish a mix of an old and a new file in Firefox, which reads on", async () => {
+        vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 Gecko/20100101 Firefox/150.0");
+        const f = file(data(250));
+        await through(uploadInParts(ctx({ file: f })));
+        expect(server.files.get("/d/f.bin")).toEqual(data(250));
+
+        server = new FakeUploadServer(PART);
+        const changed = file(data(250).map((b) => b ^ 1));
+        let puts = 0;
+        server.before = (method) => {
+            if (method === "PUT" && ++puts === 2) vi.spyOn(f, "slice").mockImplementation((a, b) => changed.slice(a, b));
+        };
+        await expect(through(uploadInParts(ctx({ file: f })))).rejects.toThrow("changed, moved or deleted");
+        expect(server.files.has("/d/f.bin")).toBe(false);
+    });
+
     it("finishes again after a passing fault, and gives up on one that stays", async () => {
         server.finishErrors = ["link lost"];
         await through(uploadInParts(ctx()));
