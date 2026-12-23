@@ -5,18 +5,9 @@ import { getSession, onSessionChange, refresh } from "../lib/auth";
 import { getActiveServer, listServers } from "../lib/servers";
 import StateView from "@/components/StateView";
 
-// RequireAuth gates the protected route subtree on having a valid JWT
-// session. On first mount we try to rehydrate from the active server's
-// persisted refresh token (browser reload, app relaunch). Until that
-// resolves we show a spinner so the UI doesn't flash the login page.
-//
-// Three terminal states:
-//   · session present → render <Outlet />
-//   · no session, at least one server saved → /login (with the active
-//     profile's URL pre-filled via state so the user just types the
-//     password)
-//   · no session, no servers saved → /onboarding (the three-step
-//     welcome wizard)
+// RequireAuth shows the pages only to a signed-in user. It first restores the stored
+// session, with a spinner. Without one it goes to /login, or to /onboarding if no server is
+// saved.
 export default function RequireAuth() {
     const [ready, setReady] = useState(false);
     const [hasSession, setHasSession] = useState(false);

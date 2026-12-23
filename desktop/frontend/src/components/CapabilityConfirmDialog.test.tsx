@@ -5,24 +5,9 @@ import CapabilityConfirmDialog, {
     DeclaredCapability,
 } from "./CapabilityConfirmDialog";
 
-// CapabilityConfirmDialog is the gate before any plugin install.
-// Contract:
-//   1. Default state grants nothing — a hostile or buggy plugin
-//      install must NEVER yield permissions the operator didn't
-//      explicitly tick.
-//   2. Operators usually pick a COLLECTION (preset bundle) instead
-//      of ticking individual capabilities. Collections are the
-//      primary affordance; per-capability checkboxes are an
-//      "Advanced" reveal so the dialog stays scannable.
-//   3. Selecting a collection grants ONLY the families the plugin
-//      actually declared — granting a family the plugin never
-//      asked for would be meaningless.
-//   4. The structured upper-bound the manifest declared (paths,
-//      commands, hosts) is shown read-only beneath each family in
-//      the advanced panel so the operator can see WHAT they're
-//      approving, not just an opaque label.
-//   5. onApprove receives the selected family-name set; cancel
-//      doesn't fire it.
+// The gate before every plugin install: nothing is granted by default, a collection grants
+// only what the plugin declares, the scopes of the manifest are shown, and onApprove gets
+// the chosen families.
 
 const declared: DeclaredCapability[] = [
     {
