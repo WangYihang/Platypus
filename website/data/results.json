@@ -1199,7 +1199,7 @@
         },
         "com.platypus.sys-files-read": {
           "result": "pass",
-          "detail": "listed and read, at commit cf1ff5515a16",
+          "detail": "listed and read",
           "version": "1.2.0"
         },
         "com.platypus.sys-files-write": {
@@ -1209,7 +1209,7 @@
         },
         "com.platypus.sys-info": {
           "result": "pass",
-          "detail": "windows, amd64, at commit cf1ff5515a16",
+          "detail": "windows, amd64",
           "version": "2.0.5"
         },
         "com.platypus.sys-log-windows": {
