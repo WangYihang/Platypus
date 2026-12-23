@@ -173,6 +173,15 @@ func (f *fleet) connect(ctx context.Context, h host, backoff *agent.Backoff, up,
 		deps = hanging()
 	}
 	deps.OnDrain = func(within time.Duration, _ string) { backoff.Drained(within) }
+	linkCtx, ended := context.WithCancel(ctx)
+	defer ended()
+	if !f.hangs(h) {
+		go func() {
+			if err := h.sendUsage(linkCtx, sess); err != nil && linkCtx.Err() == nil {
+				f.lastError.Store("usage: " + err.Error())
+			}
+		}()
+	}
 	err = agent.ServeLink(ctx, sess, deps)
 	return time.Since(begin), err
 }

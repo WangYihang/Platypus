@@ -47,6 +47,7 @@ type config struct {
 	agent    string
 	image    string
 	prepare  bool
+	more     bool
 }
 
 func numCPU() int { return runtime.NumCPU() }
@@ -84,6 +85,7 @@ func main() {
 	flag.StringVar(&c.image, "image", "postgres:17", "container image the agent runs in; any Linux")
 	flag.IntVar(&c.hang, "hang", 0, "how many hosts connect but answer nothing the server asks; only the restart is measured")
 	flag.IntVar(&c.sooner, "sooner", 0, "how many hosts have a suspicious login at once, and are collected sooner; only that is measured")
+	flag.BoolVar(&c.more, "more", false, "measure large recordings and exports, and something new on every host with every alert rule on, in place of the work")
 	flag.BoolVar(&c.prepare, "prepare", false, "only make the data")
 	flag.Parse()
 	if err := c.parse(flag.Args()); err != nil {
