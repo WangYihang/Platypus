@@ -93,8 +93,13 @@ What it shows:
 - A server silent for 6 s, a line that swings between 0 and 0.6 s, and a cable out for
   1.5 s ended no link with a terminal open, in the same simulation.
 
-Not tried: this inside the real agent, a new host without a certificate over several
-hops, hundreds of hosts, hours of running, wireless lines, Windows and BSD.
+`scripts/relay_nettest` does it with the real server and agents, five in containers: a
+host without its network is back in 2 to 5 s, 0.2 to 1 s after its gateway was killed. A
+new host enrolls, is upgraded and rejected behind another one. The same goes with two
+servers, and with the release before on the other side.
+
+Not tried: a new host without a certificate over several hops outside of memory, hundreds
+of hosts, hours of running, wireless lines. For Windows and BSD the agent is only built.
 
 ## An existing library instead?
 
