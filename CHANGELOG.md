@@ -12,6 +12,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   command lines in the stored results of the configuration audit; this cannot
   be undone. The findings, their places and times stay. Backups made before
   the upgrade still contain the passwords.
+- (cli) `platypus-cli plugin install --server` takes only `https://`, because the
+  access token goes along; `http://` still works for this machine itself. A
+  redirect away from https is not followed.
 - (plugins) `platypus-cli plugin sign` and `plugin verify` need `--manifest
   plugin.yaml`, and `--comment` is gone (#568). The server verifies the
   signature of a plugin before it sends it to an agent, and leaves out
