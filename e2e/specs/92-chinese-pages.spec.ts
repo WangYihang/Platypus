@@ -74,8 +74,9 @@ const whole = (d: string) => new RegExp(`(?<!\\w)${d.replace(/[.*+?^${}()|[\]\\]
 
 /** The words of a text that are neither Chinese, allowed nor data. */
 function english(text: string, data: string[]): string[] {
-    let rest = oneLine(text).replace(/\b[a-z]+:[a-z]+\b|SHA256:\S+/g, " ");
+    let rest = oneLine(text);
     for (const d of data) if (rest.includes(d)) rest = rest.replace(whole(d), " ");
+    rest = rest.replace(/\b[a-z]+:[a-z]+\b|SHA256:\S+/g, " ");
     return (rest.match(/[A-Za-z][\w'’]*[A-Za-z]/g) ?? []).filter((word) => !allowed.has(word) && !/^[A-Z\d_]+$/.test(word));
 }
 
