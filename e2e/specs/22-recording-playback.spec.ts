@@ -90,8 +90,9 @@ test.describe("recording playback", () => {
                 // back. The xterm canvas is keyboard-focused once
                 // mounted; just type into the page.
                 await page.locator(".xterm-helper-textarea").first().focus();
-                await page.keyboard.type("echo platypus-rec-marker\n");
-                await page.waitForTimeout(800);
+                await page.keyboard.type("echo platypus-rec-$((40+2))\n");
+                // Closing asks only once the shell has started.
+                await expect(page.locator(".xterm-rows").first()).toContainText("platypus-rec-42", { timeout: 30_000 });
 
                 // Close the terminal so the recording is finalised on
                 // the server side. The drawer "Close" button finalises
