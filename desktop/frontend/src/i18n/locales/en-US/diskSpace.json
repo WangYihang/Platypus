@@ -12,11 +12,9 @@
     "usageOf": "Usage of {{mount}}",
     "used": "{{used}} of {{total}} used on <mono>{{device}}</mono> ({{type}})",
     "search": {
-        "reads": "Reads the names and sizes of all files on <mono>{{mount}}</mono>, at the lowest priority. No file is opened.",
-        "last": "The last search was {{time}} and took {{took}}.",
+        "known": "Reads the names and sizes of all files on <mono>{{mount}}</mono>, at the lowest priority. No file is opened. The last search was {{time}} and took {{took}}. You can cancel it at any time.",
+        "never": "Reads the names and sizes of all files on <mono>{{mount}}</mono>, at the lowest priority. No file is opened. Not searched yet: a million files take seconds on an SSD and minutes on a hard disk. It ends after 10 minutes at the latest. You can cancel it at any time.",
         "instant": "less than a second",
-        "never": "Not searched yet: a million files take seconds on an SSD and minutes on a hard disk. It ends after 10 minutes at the latest.",
-        "mayCancel": "You can cancel it at any time.",
         "cancel": "Cancel",
         "first": "Search what uses the space",
         "again": "Search again",

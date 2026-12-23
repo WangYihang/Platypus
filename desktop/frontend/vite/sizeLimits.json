@@ -6,6 +6,7 @@
         "src/pages/fleet/HostTopology.tsx": 204,
         "src/pages/fleet/TopologyPanel.tsx": 207,
         "src/pages/host/UsageTab.tsx": 344,
+        "src/pages/host/diskspace/DiskSpaceView.tsx": 226,
         "src/pages/host/files/FileEditor.tsx": 354,
         "src/pages/host/files/FileViewerPaged.tsx": 354,
         "src/pages/host/files/ImageViewer.tsx": 215,

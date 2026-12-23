@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { useT } from "@/i18n";
 import UsageBar from "@/components/UsageBar";
+import { Button } from "@/components/ui/button";
 import { palette } from "@/layout/theme";
 import type { DiskSpaceTree } from "@/lib/api";
 import { formatBytes, formatCount } from "@/lib/format";
@@ -41,15 +42,15 @@ function Entry({ entry: e, path, total, level, indent }: { entry: DiskSpaceTree;
             <div className={ROW} style={indent}>
                 <span className="flex min-w-0 items-center gap-1.5">
                     {inside ? (
-                        <button
-                            type="button"
+                        <Button
+                            variant="ghost"
+                            size="icon-xs"
                             aria-expanded={open}
                             aria-label={t("diskSpace:tree.entriesOf", { name: e.name })}
                             onClick={() => setOpen((v) => !v)}
-                            className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
                         >
                             <ChevronRight className={`size-3.5 transition-transform ${open ? "rotate-90" : ""}`} />
-                        </button>
+                        </Button>
                     ) : (
                         <span className="w-6 shrink-0" />
                     )}

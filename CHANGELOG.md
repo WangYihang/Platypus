@@ -429,7 +429,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (inventory) **Problems of all hosts in one list** (#581): *Inventory →
   Problems* has a row for each thing that is broken, such as a RAID without a
   disk, and says on how many hosts nothing is known. A known problem can be
-  marked as expected, on one host or on all; it then opens no alert. The API
+  marked as expected, on one host or on all; it then opens no alert. *Needs
+  attention* of the Overview names the worst one, and *Info* of a host shows its
+  own. The API
   has it under `/api/v1/projects/{pid}/problems`, MCP as `list_problems`. See
   [problems](docs/host-inventory.md#problems).
 - (agent, server, ui) What uses the space of a file system (#582): *Disk

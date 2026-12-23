@@ -1,7 +1,6 @@
 import type { ComponentType } from "react";
 
 import ConfigTab from "../ConfigTab";
-import DiskSpaceView from "../diskspace/DiskSpaceView";
 import FilesTab from "../FilesTab";
 import InfoTab from "../InfoTab";
 import LogsTab from "../logs/LogsTab";
@@ -41,6 +40,7 @@ import { withTexts } from "@/i18n";
 // The only view with charts, whose library is as large as all the others.
 const UsageTab = lazyPart(() => import("../UsageTab"));
 // A large view that few open: not part of every page of a host.
+const DiskSpaceView = lazyPart(withTexts(() => import("../diskspace/DiskSpaceView"), "diskSpace"));
 const HardwareView = lazyPart(withTexts(() => import("./sys-hardware/HardwareView"), "hardware", "logs", "security"));
 
 // PluginUIProps is what every host view receives. A view that needs the

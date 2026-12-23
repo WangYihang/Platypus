@@ -10,7 +10,6 @@ import UsageBar from "@/components/UsageBar";
 import Trans from "@/i18n/Trans";
 import { t, useT } from "@/i18n";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { type DiskSpaceProgress, type FileSystemSpace, getDiskSpaceResult, getHostDiskSpace, searchDiskSpace } from "@/lib/api";
 import { ApiError } from "@/lib/apiError";
 import { formatBytes, formatCount } from "@/lib/format";
@@ -107,11 +106,15 @@ function FileSystem({ projectID, hostID, fs, blocked, choose }: Props) {
                 ) : (
                     <>
                         <p className="min-w-0 flex-1 basis-72 text-text-secondary">
-                            <Trans k="diskSpace:search.reads" values={{ mount: fs.mountpoint }} parts={{ mono: <Mono /> }} />{" "}
-                            {last
-                                ? t("diskSpace:search.last", { time: clockTime(last.searched_at_unix * 1000) ?? "", took: took(last.duration_ms) })
-                                : t("diskSpace:search.never")}{" "}
-                            {t("diskSpace:search.mayCancel")}
+                            <Trans
+                                k={last ? "diskSpace:search.known" : "diskSpace:search.never"}
+                                values={{
+                                    mount: fs.mountpoint,
+                                    time: (last && clockTime(last.searched_at_unix * 1000)) ?? "",
+                                    took: last ? took(last.duration_ms) : "",
+                                }}
+                                parts={{ mono: <Mono /> }}
+                            />
                         </p>
                         <HostActionButton needs="files:read" size="sm" disabled={blocked} onClick={() => void search.start()}>
                             {t(last ? "diskSpace:search.again" : "diskSpace:search.first")}
@@ -128,8 +131,7 @@ function FileSystem({ projectID, hostID, fs, blocked, choose }: Props) {
 function Progress({ files, bytes, elapsed_ms }: DiskSpaceProgress) {
     const t = useT();
     return (
-        <span role="status" className="flex items-center gap-2 tabular-nums">
-            <Spinner />
+        <span role="status" className="tabular-nums">
             {t("diskSpace:search.progress", { count: files, n: formatCount(files), size: formatBytes(bytes), time: formatSeconds(elapsed_ms / 1000) })}
         </span>
     );

@@ -301,7 +301,7 @@ function ExpectDialog({ problem, projectID, close, done }: { problem: Problem; p
     const [note, setNote] = useState("");
     const [everywhere, setEverywhere] = useState(false);
     const key = { kind, item, problem: id };
-    const what = [problemTitle(problem), problem.name].filter(Boolean).join(", ");
+    const what = problem.name ? t("problems:mark.what", { title: problemTitle(problem), name: problem.name }) : problemTitle(problem);
     const save = async () => {
         if (expected) await unexpectProblem(projectID, expected.everywhere ? key : { ...key, host_id });
         else await expectProblem(projectID, everywhere ? key : { ...key, host_id }, note.trim());

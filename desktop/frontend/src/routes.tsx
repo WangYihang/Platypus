@@ -40,7 +40,7 @@ const HostsView = page(() => import("./pages/fleet/HostsView"), "security");
 const MapPanel = page(() => import("./pages/fleet/MapPanel"));
 const TopologyPanel = page(() => import("./pages/fleet/TopologyPanel"));
 const ArchivedHostsPage = page(() => import("./pages/fleet/ArchivedHostsPage"));
-const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "diskSpace", "files", "logs", "problems", "security");
+const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "files", "logs", "problems", "security");
 const AlertsShell = page(() => import("./pages/alerts/AlertsShell"));
 const AlertsPage = page(() => import("./pages/alerts/AlertsPage"));
 const AlertRulesPage = page(() => import("./pages/alerts/AlertRulesPage"));

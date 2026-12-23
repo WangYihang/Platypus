@@ -62,7 +62,8 @@
         "undoHost": "{{what}}: it counts as a problem again and can open an alert.",
         "undoAll": "{{what}}: it counts as a problem again on all hosts and can open an alert.",
         "undoSubmit": "Remove mark",
-        "undone": "No longer marked"
+        "undone": "No longer marked",
+        "what": "{{title}}, {{name}}"
     },
     "title": {
         "memory_uncorrected": "Memory had errors that could not be corrected",

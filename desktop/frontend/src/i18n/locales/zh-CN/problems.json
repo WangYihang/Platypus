@@ -8,7 +8,7 @@
     },
     "host": {
         "title": "故障",
-        "all_other": "查看全部 {{count}} 个故障"
+        "all_other": "查看 {{count}} 个故障"
     },
     "search": "搜索故障或主机",
     "showExpected": "显示 {{n}} 个预期内的",
@@ -56,7 +56,8 @@
         "undoHost": "{{what}}：重新算作故障，可能触发告警。",
         "undoAll": "{{what}}：在所有主机上重新算作故障，可能触发告警。",
         "undoSubmit": "取消标记",
-        "undone": "已取消标记"
+        "undone": "已取消标记",
+        "what": "{{title}}（{{name}}）"
     },
     "title": {
         "memory_uncorrected": "内存出现了无法纠正的错误",

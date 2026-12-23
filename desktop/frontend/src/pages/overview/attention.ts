@@ -90,6 +90,9 @@ function settled(s: Source<unknown>) {
     return { error: s.error, done: s.data !== undefined, refetch: s.refetch };
 }
 
+// noProblem says so only where hosts were looked at.
+const noProblem = (p?: ProblemsPage) => p?.coverage.some((c) => c.checked > 0) && t("problems:overview.none");
+
 // allClear is what "Nothing needs attention" rests on, and what it does
 // not cover: hosts nobody has seen for long or never scanned.
 export function allClear(access: Access, hosts: HostSummary, findings: FindingsSummary, problems?: ProblemsPage): string {
@@ -103,7 +106,7 @@ export function allClear(access: Access, hosts: HostSummary, findings: FindingsS
     ].filter((w) => w !== false);
     return [
         "No alert is open.",
-        problems?.coverage.some((c) => c.checked > 0) && t("problems:overview.none"),
+        noProblem(problems),
         gone === 0 && "Every host is online.",
         gone > 0 && gone < hosts.approved && `${plural(gone, "host has", "hosts have")} ${away}; the rest are online.`,
         gone > 0 && gone === hosts.approved && `Every host has ${away}.`,
