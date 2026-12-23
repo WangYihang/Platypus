@@ -42,12 +42,11 @@ const (
 	// overhead is what a piece costs beside its bytes: its head, its
 	// confirmation, and what the layers below add.
 	overhead = 64
-	// streamWindow is how much a connection may have sent and not yet
-	// passed on. A yamux stream takes 256 KiB, but the receiver may keep
-	// half of that to itself before it says that there is room again. This
-	// and the confirmations of as much in the other direction fit into the
-	// rest. So a confirmation can
-	// always be sent, and the two sides never wait for each other.
+	// streamWindow is how much may be sent and not yet passed on. A yamux
+	// stream takes 256 KiB, but the receiver may keep half of that to itself.
+	// This and as many confirmations the other way fit into the rest, so a
+	// confirmation can always be sent and the two sides never wait for each
+	// other.
 	streamWindow = 112 << 10
 )
 
