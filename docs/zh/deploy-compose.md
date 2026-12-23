@@ -1,8 +1,8 @@
 # 用 Docker Compose 部署
 
 `deploy/compose/docker-compose.yml` 用发布的镜像运行 `platypus-server`。数据放在命名卷里，CA 的密钥加密密钥
-（KEK）作为 Compose secret 传入。另外有两个可选的 profile：一个加上本机的可观测性组件，
-一个加上自动申请 HTTPS 证书的反向代理。
+（KEK）作为 Compose secret 传入。另外有两个可选的 profile：一个在本机运行可观测性组件，
+一个在前面加上自动申请 HTTPS 证书的反向代理。
 
 | 服务 | Profile | 对外端口 | 用途 |
 |---|---|---|---|
@@ -16,7 +16,7 @@
 它会构建镜像，并运行开发用的 agent 发布程序。
 
 * [快速开始](#快速开始)
-* [沿用单文件安装的数据](#沿用单文件安装的数据)
+* [沿用简易 Compose 文件的数据](#沿用简易-compose-文件的数据)
 * [配置](#配置)
 * [升级](#升级)
 * [备份和恢复](#备份和恢复)
@@ -106,10 +106,10 @@ cd Platypus/deploy/compose
 日志以 JSON 格式写到标准输出，用 `docker compose logs -f platypus-server` 查看。每个容器的日志由 json-file
 日志驱动保留 5 个文件，每个 50 MB。
 
-## 沿用单文件安装的数据
+## 沿用简易 Compose 文件的数据
 
-[安装](install.md#docker-compose)里有一种更简单的方式：只用一个文件 `deploy/compose/quick/compose.yaml`，
-不需要下载源码。那种方式由服务端自己生成 KEK，放在 `platypus_platypus_key` 卷里，和数据在同一台机器上。
+[安装](install.md#docker-compose)里有一种更简单的方式：只用一个简易的 Compose 文件
+`deploy/compose/quick/compose.yaml`，不需要下载源码。那种方式由服务端自己生成 KEK，放在 `platypus_platypus_key` 卷里，和数据在同一台机器上。
 本文的配置使用相同的项目名和数据卷，所以会接着用那里的数据。这时不要执行第 2 步生成新的 KEK，
 而是把原来的带过来（`<folder>` 是 `compose.yaml` 所在的目录）：
 
@@ -124,7 +124,7 @@ docker compose up -d --wait
 ## 配置
 
 配置来自 `.env`（参考 `.env.example`）。[配置参考](../configuration.md)里的所有服务端设置，
-也都可以写在覆盖文件的 `environment:` 下面。有几项与容器的目录和端口有关，Compose 文件已经固定：
+也都可以写在覆盖文件的 `environment:` 下面。有几项由容器的目录和端口决定，已经在 Compose 文件里写死：
 `PLATYPUS_LISTEN=0.0.0.0:9443`、`PLATYPUS_METRICS_LISTEN=0.0.0.0:9464`、`PLATYPUS_DATA_DIR=/app/data` 和
 `PLATYPUS_CA_KEK_FILE=/run/secrets/platypus_ca_kek`。
 
@@ -192,10 +192,10 @@ secrets:
 
 升级就是一次重启。Compose 只运行一个服务端，没有别的可以接替，所以新容器启动期间会中断几秒。
 执行 `docker compose up` 时，旧容器收到 SIGTERM，最多用 `PLATYPUS_SHUTDOWN_GRACE`（20 秒）收尾：
-处理完正在进行的请求，通知 agent 重新连接。到时间仍打开的终端会被关闭，并显示“connection moved”，重新打开即可。
+处理完正在进行的请求，通知 agent 重新连接。到时间还开着的终端会关闭，并显示 “connection moved” 消息，重新打开即可。
 
 数据库迁移在启动时执行，完成之前 `/readyz` 和健康检查都不会通过。agent 会自己重新连接。
-迁移只能向前，要退回旧版本，只能恢复升级前的备份。更多内容见[升级服务端](upgrading.md)。
+迁移不能撤销，要退回旧版本，只能恢复升级前的备份。更多内容见[升级服务端](upgrading.md)。
 
 ## 备份和恢复
 
@@ -257,7 +257,7 @@ Grafana 监听 `127.0.0.1:3000`（端口由 `GRAFANA_PORT` 设置），用 `ssh 
 
 - **Platypus / Server**：HTTP 流量、延迟和错误，agent 连接，服务端到 agent 的 RPC 速率、错误和延迟，插件调用，
   可续传的任务，日志的接收和丢弃，数据库，Go 运行时，以及服务端的日志。
-- **Platypus / Fleet**：按操作系统和版本统计的已注册和已连接的 agent，连接的频繁变动，插件和 RPC 的使用情况，
+- **Platypus / Fleet**：按操作系统和版本统计的已注册和已连接的 agent，连接断开和重连的频率，插件和 RPC 的使用情况，
   agent 日志的转发和丢弃，agent 转发来的日志，以及警告和错误最多的主机。
 
 在 Grafana 里，可以从日志跳到对应的链路（`trace_id`），也可以从链路跳回日志。在 Loki 里，流标签有

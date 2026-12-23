@@ -10,7 +10,7 @@
 2. **不要把 KEK 和数据放在一起**，备份时也一样：同时拿到两者的人，能解开所有 CA 私钥。
    `platypus-server install`、Compose 和 Helm 已经分开存放；直接运行 `platypus-server` 时，`ca.kek` 在数据目录里，
    日志里会有警告（`ca_kek_in_data_dir`）。见 [KEK](../configuration.md#the-ca-key-encryption-key)。
-3. **给浏览器一张能验证的证书**（见[下文](#tls)）。
+3. **使用浏览器能验证的证书**（见[下文](#tls)）。
 4. **限制谁能访问 9443 端口。** agent 和浏览器共用这个端口。如果所有主机都在同一个网络或 VPN 里，就只在那里开放
    （`--listen 10.0.0.5:9443`、Compose 的 `PLATYPUS_BIND`、Helm 的 `networkPolicy.ingressFrom`，或防火墙）。
 
@@ -29,8 +29,8 @@
 
 ## TLS
 
-agent 用连接内部的一个固定密钥识别服务端（见 [agent 连接的安全](../agent-link.md)）。但和浏览器、安装命令一样，
-agent 也需要外层有一张有效的证书。有三种做法：
+agent 用连接内部的一个固定密钥识别服务端（见 [agent 连接的安全](../agent-link.md)）。但外层的 TLS 证书也必须有效，
+浏览器、安装命令和 agent 都会检查它。有三种做法：
 
 - **使用反向代理或 Ingress**，配公开受信任的证书：Compose 有[反向代理 profile](deploy-compose.md#反向代理-profile)，
   Kubernetes 有 [Ingress](deploy-kubernetes.md#tls-终止)。不要对外开放服务端自己的端口。在 `PLATYPUS_TRUSTED_PROXIES`

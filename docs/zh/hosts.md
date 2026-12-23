@@ -69,7 +69,7 @@ curl -H "$H" "$API/hosts?limit=200&cursor=$NEXT"   # until next_cursor is absent
 ```
 
 凡是会随数据增长的 REST 列表，分页方式都一样。`limit` 默认 50，最多 200：更大的值会降到 200，负数或非数字返回 400。
-`cursor` 填上一页的 `next_cursor`；它的内容没有公开含义，无法解码时返回 400。分页在数据库里按稳定的键进行，
+`cursor` 填上一页的 `next_cursor`，原样传回即可，不要解析它；无法解码时返回 400。分页在数据库里按稳定的键进行，
 所以即使同时有新的行加入，从头翻到尾，每一行也只会返回一次。
 
 分页的列表有：主机列表、`hosts/archived`、传输列表（`transfers`、`hosts/{hid}/transfers`、`/api/v1/transfers`）、
@@ -191,7 +191,7 @@ agent 会测量主机的资源用量，每分钟发送一次：CPU、内存、sw
 各个数值的含义：
 
 - **CPU** 是所有处理器合在一起的使用率，不包括等待磁盘的时间。**内存**是程序无法再使用的那部分；ZFS 缓存算作已使用。
-- **磁盘**是最大的 16 个文件系统，与 `df` 显示的一致。不包括网络文件系统，因为如果它的服务器没有了，会把 agent 卡住。
+- **磁盘**是最大的 16 个文件系统，与 `df` 显示的一致。不包括网络文件系统，因为它的服务器失联时，会把 agent 卡住。
 - **网络**是所有物理网卡的总和，所以网桥和 VPN 不会重复计算。没有物理网卡的主机没有这个值。
 - **在容器里**，内核显示的是整台机器的 CPU、内存和负载，不考虑容器自己的上限。
 
@@ -205,7 +205,7 @@ agent 会测量主机的资源用量，每分钟发送一次：CPU、内存、sw
 
 服务端每 10 秒写入一次。5,000 台主机全部繁忙时，一次写入 830 行，SQLite 上约 34 毫秒，PostgreSQL 上约 43 毫秒；
 这时服务端 99 % 的其他写入在 1.3 毫秒内完成（SQLite 上是 0.6 毫秒，不记录用量时是 0.2 毫秒）。
-汇总 5,000 台主机一小时的记录，两者分别需要 2 秒和 6 秒，在后台进行。每个 agent 每分钟大约用 1 毫秒的处理器时间，
+汇总 5,000 台主机一小时的记录，SQLite 需要 2 秒，PostgreSQL 需要 6 秒，在后台进行。每个 agent 每分钟大约用 1 毫秒的处理器时间，
 发送约 110 字节（加密前）；连同心跳和加密在内，它的全部流量是每分钟 3.3 KB。
 
 还没有这个功能的 agent 仍能正常工作，但在[升级](#升级-agent)之前没有历史记录。
@@ -263,7 +263,7 @@ MCP 的 `list_hosts` 工具用 `tags` 接受同样的筛选（`["env=prod", "rol
 | Agents | 在线的 agent 中，比当前版本旧，或旧到不能用某个插件版本的 | 管理员 |
 | Plugins | 同一发布者有更新版本，并且至少有一台在线主机版本落后的插件 | 管理员 |
 
-已归档的主机和它们的安全问题都不计算在内，在 Security 页面上也一样。离线超过 7 天的主机不再计入这一行，但旁边的
+已归档的主机和它们的安全问题都不计算在内，在 Security 页面上也一样。离线超过 7 天的主机不再计入 Offline 这一行，但旁边的
 *Fleet* 仍会计算它。不再使用的主机请归档。只有所有数据都读到以后，才会显示 *Nothing needs attention*；
 读取失败的部分会写明是哪一个。
 
@@ -303,7 +303,7 @@ MCP 的 `list_hosts` 工具用 `tags` 接受同样的筛选（`["env=prod", "rol
 
 在主机列表里勾选主机，会出现一个工具栏，可以对它们执行 **Run command…**、**Tag…**、**Upgrade…** 和 **Install plugin…**。
 表头的复选框会勾选已经加载的主机；之后点击 **Select all N hosts**，会加载并勾选符合搜索和筛选条件的所有主机。
-改变搜索或筛选条件会清除勾选。如果正在按标签筛选，并且至少有一台主机符合，**Bulk actions (N)** 可以不用勾选，直接对所有符合的主机执行同样的操作。
+改变搜索或筛选条件会清除勾选。正在按标签筛选，并且至少有一台主机符合时，不用勾选，点击 **Bulk actions (N)** 就能对所有符合的主机执行同样的操作。
 
 除了标签操作，每个对话框打开时，都会记下当时的主机，每台一个复选框，默认全部勾选。没有 agent 的主机会列出来，但不能选择；
 离线的主机可以选择，结果会显示为离线。请求只发给勾选的主机的 agent ID，不会发给之后才符合标签的主机。
@@ -354,7 +354,7 @@ curl -X POST -H "$H" "$API/agents/bulk/exec" -d '{
 }'
 ```
 
-- `timeout_ms` 按每台主机计算：不填或为 0 时是 30 000，超过 300 000（5 分钟）时降为 300 000。
+- `timeout_ms` 是每台主机的超时时间：不填或为 0 时是 30 000，超过 300 000（5 分钟）时按 300 000 计算。
 - 每台主机的 `stdout` 和 `stderr`（在 JSON 里是 base64）只保留开头的 16 KiB。`stdout_truncated` / `stderr_truncated`
   说明有没有被截断，`stdout_bytes` / `stderr_bytes` 是完整的大小。
 - 每一行要么有 `ok`（命令运行了，结果看 `exit_code`），要么有 `error`（agent 离线时以 `agent_offline:` 开头）。
@@ -369,70 +369,72 @@ curl -X POST -H "$H" "$API/agents/bulk/exec" -d '{
 
 ### 批量任务
 
-每次批量运行命令、批量升级 agent、批量安装或升级插件，都会保存为一个**批量任务**，每台主机一行。
-即使调用、浏览器或启动它的服务端已经不在了，任务也会继续执行，结果也一直可以查看。
+每次批量运行命令、批量升级 agent、批量安装或升级插件，服务端都会保存一个**批量任务**，里面每台主机有一行。
+任务开始以后，调用者断开、浏览器关闭或服务端重启都不影响它继续执行，结果也一直可以查看。
 
-**在网页界面里**，Operator 和 Admin 可以在 *Activity → Tasks* 里找到它们，正在运行的会显示在状态栏上。列表显示做了什么、
-谁做的、什么时候，以及各种结果的主机数；可以按种类和 **Running** 筛选。任务页面会实时更新，并列出每台主机和它的结果：
-可以筛选主机，复制失败的（或筛选出来的）主机名称，点开一台还能看到完整的输出。
+**在网页界面里**，Operator 和 Admin 可以在 *Activity → Tasks* 里找到这些任务，正在运行的还会显示在状态栏上。
+列表显示做了什么、谁做的、什么时候，以及每种结果各有多少台主机；可以按种类筛选，或用 **Running** 只看正在运行的。
+任务页面会实时更新，列出每台主机的结果。在这里可以筛选主机，复制失败的（或筛选出来的）主机名称，也可以点开一台查看完整的输出。
 
 ![一个已完成的批量命令的页面：成功、失败、离线和结果未知的主机各有多少，以及每台主机的退出码和输出](../screenshots/bulk-task.png)
 
-- **Cancel task…** 停止还没开始的主机。正在运行的不能停止。
-- **Retry…** 为失败和离线的主机启动一个新任务。结果是 **Unknown** 的主机也会列出，但不会替你勾选，因为命令可能已经在上面运行过。
-  重试命令时，如果超过一台主机，要再次输入主机的数量。
-- 插件任务会把等待批准的主机显示为 **Needs approval**，与失败的分开（在 API 里，它们是 `failed`，代码是 `needs_approval`），
-  并列出它们的权限范围变更，每个 digest 一项；批准其中一项，就只对相应的主机重新执行。
+- **Cancel task…** 取消还没开始的主机。已经在运行的停不下来。
+- **Retry…** 为失败和离线的主机启动一个新任务。结果是 **Unknown** 的主机也会列出，但默认不勾选，因为命令可能已经在上面运行过。
+  重试的是命令，并且超过一台主机时，要再输入一次主机的数量。
+- 有些主机要等你批准才能安装或升级插件，因为插件的新版本能做的事比原来多（称为 scope change）。
+  任务页面把它们显示为 **Needs approval**，与失败的分开，并列出每种变更；在 API 里，它们的状态是 `failed`，代码是
+  `needs_approval`，每种变更有一个 digest。批准一种变更，就会对等待它的主机重新执行任务。
 
-| `kind` | 由什么启动 | 权限 | `request` |
+| `kind` | 由什么启动 | 权限 | `request` 的内容 |
 |---|---|---|---|
 | `exec` | [`agents/bulk/exec`](#运行命令) | `hosts:exec` | 命令、`args`、`cwd`、`timeout_ms`、`env_names` |
 | `agent_upgrade` | [`agent_upgrades`](#升级-agent) | `hosts:upgrade` | `target_version`、`channel` |
 | `plugin_install` | [`agents/bulk/install_plugin`](#安装插件) | `plugins:manage` | `plugin_id`、`version`、`source`、`publisher_key_id`、`wasm_sha256`、`granted_capabilities`，以及已批准的 `scope_digest` |
-| `plugin_upgrade` | [`agents/bulk/upgrade_plugin`](../plugins/USERS.md#upgrading-and-rolling-back) | `plugins:manage` | 同上；`granted_capabilities` 是在每台主机原有的基础上额外授予的 |
+| `plugin_upgrade` | [`agents/bulk/upgrade_plugin`](../plugins/USERS.md#upgrading-and-rolling-back) | `plugins:manage` | 同上；`granted_capabilities` 是在每台主机已有的能力之外，额外授予的能力 |
 
-| 路由，在 `/api/v1/projects/{pid}/bulk_tasks` 下 | 返回 |
+| 路由，都在 `/api/v1/projects/{pid}/bulk_tasks` 下 | 作用 |
 |---|---|
-| `GET /` | 项目的任务，从新到旧（`kind=exec,agent_upgrade`；`active=true` 只列出未完成的；用 `limit` 和 `cursor` 分页） |
-| `GET /{id}` | 一个任务：`state`（`running` 或 `finished`），按主机状态统计的 `counts`，按主机代码统计的 `codes`，以及 `request` |
-| `GET /{id}/hosts` | 它的主机，按请求中的顺序（`state=failed,unknown`、`code=needs_approval`；分页）。状态后面可以加代码来缩小范围：`state=offline,failed:!needs_approval` 表示离线的主机，以及失败但代码不是 `needs_approval` 的主机。`upgrade` 是 agent 升级的进度，`plugin` 是批量插件接口返回的那一行；命令有 `exit_code`，`output` 里是输出的前 200 字节（失败时取 `stderr`） |
-| `GET /{id}/hosts/{seq}` | 一台主机；对于命令，`result` 就是批量调用返回的那一行，包括输出 |
+| `GET /` | 列出项目的任务，从新到旧。`kind=exec,agent_upgrade` 按种类筛选，`active=true` 只列出未完成的；用 `limit` 和 `cursor` 分页 |
+| `GET /{id}` | 返回一个任务：`state`（`running` 或 `finished`）、每种主机状态的数量 `counts`、每种主机代码的数量 `codes`，以及 `request` |
+| `GET /{id}/hosts` | 分页列出任务的主机，顺序与请求相同。可以按状态（`state=failed,unknown`）和代码（`code=needs_approval`）筛选，也可以在状态后面加上代码：`state=offline,failed:!needs_approval` 表示离线的主机，以及失败但代码不是 `needs_approval` 的主机。每一行里，`upgrade` 是 agent 升级的进度，`plugin` 是批量插件接口返回的那一行；命令有 `exit_code`，以及输出的前 200 字节 `output`（失败时取 `stderr`） |
+| `GET /{id}/hosts/{seq}` | 返回一台主机。对于命令，`result` 与批量调用返回的那一行相同，包括输出 |
 | `POST /{id}/cancel` | 取消还没开始的主机；正在运行的会执行完 |
-| `POST /{id}/retry` | 返回 202 和一个新任务，对象是 `{"states": [...], "codes": [...]}` 指定的主机 |
+| `POST /{id}/retry` | 用 `{"states": [...], "codes": [...]}` 选出主机，为它们启动一个新任务，返回 202 |
 
-这些接口都需要任务所做操作的权限（见上表），不管任务是谁启动的。列表需要 `hosts:read`，调用者无权查看的不会列出。
-任务有变化时，`/notify` 会把 `bulk_task_updated`（只有 `project_id`、`task_id`、`kind`）推送给有 `hosts:read` 的人，
-最多大约每秒一次；收到后请重新读取任务。
+不管任务是谁启动的，查看和操作它都需要`kind` 表里对应的权限。列出任务需要 `hosts:read`，你无权查看的任务不会列出。
+任务有变化时，`/notify` 会向有 `hosts:read` 的人推送 `bulk_task_updated`，最多大约每秒一次。
+推送里只有 `project_id`、`task_id` 和 `kind`，收到后请重新读取任务。
 
 | 主机状态 | 含义 |
 |---|---|
 | `queued`、`running` | 还没开始；已经开始 |
-| `succeeded` | 命令以 0 退出；agent 已安装新版本并正在重启；插件已安装，或本来就是这个版本（`up_to_date`） |
-| `failed` | 退出码不是 0（`exit_nonzero`），或 agent 返回错误（`agent_error`）。其他代码都表示什么也没有执行：`not_sent`（也包括插件文件没有完整送达，agent 不会安装这样的插件）、`request_unreadable`（[KEK](../configuration.md#the-ca-key-encryption-key) 换了，或插件文件已经不在）、`busy`（另一个批次正在升级这个 agent）、`needs_approval`、`incompatible`、`plugin_not_installed`、`publisher_not_trusted`、`publisher_key_conflict` 或 `manifest_not_signed` |
+| `succeeded` | 命令以 0 退出；或 agent 已安装新版本，正在重启；或插件已安装，包括原来就是这个版本（`up_to_date`） |
+| `failed` | 命令的退出码不是 0（`exit_nonzero`），或 agent 返回错误（`agent_error`）。如果是其他代码，说明什么也没有执行：`not_sent`（没有发出；也包括插件文件没有完整送达，这样的插件 agent 不会安装）、`request_unreadable`（保存的请求读不出来，因为 [KEK](../configuration.md#the-ca-key-encryption-key) 换了，或插件文件已经不在）、`busy`（另一个批次正在升级这个 agent）、`needs_approval`、`incompatible`、`plugin_not_installed`、`publisher_not_trusted`、`publisher_key_conflict` 或 `manifest_not_signed` |
 | `offline` | agent 没有连接，什么也没有发送 |
-| `cancelled` | 什么也没有发送：任务被取消，创建者失去了权限（`forbidden`），或主机已归档、被拒绝或移走 |
-| `unknown` | 请求可能已经发出，但服务端停止了（`server_stopped`），或者连接中断或超时（`no_reply`）。**命令可能已经运行；升级或安装可能仍会完成。** |
+| `cancelled` | 什么也没有发送，因为任务被取消，创建者失去了权限（`forbidden`），或者主机被归档、拒绝或移走 |
+| `unknown` | 请求可能已经发出，但随后服务端停止了（`server_stopped`），或者连接中断或超时（`no_reply`）。**命令可能已经运行；升级或安装可能仍会完成。** |
 
-- **最多一次。** 不管什么停止或重启，对同一个任务，服务端都不会向同一台主机发送两次请求。
-  服务端停止时还没开始的主机，会在它恢复后继续，或由另一个副本继续。
-- **处理每台主机之前**，服务端都会再次检查：创建者在项目里仍有这个权限，使用的令牌仍然有效并且在权限范围内，
-  主机仍在项目里，没有归档，也没有被拒绝。对于插件，还会再次检查发布者的密钥和这台主机的权限范围变更。
-- **重试**会以调用者的身份启动一个新任务（`retry_of`），对象是 `failed` 和 `offline` 的主机。要重试 `unknown` 或
-  `cancelled` 的主机，需要明确写出；用 `codes` 可以缩小范围，例如只重试 `incompatible`。和主机列表一样，`states` 也接受
-  `failed:!needs_approval`。带有环境变量值的命令不能重试，因为这些值已经删除，请重新发送。插件任务会再次发送同一个构建。
-- **批准并重试。** 对于插件任务，`{"confirm_scope_change": true, "scope_digest": "…"}` 会批准这一项权限范围变更
-  （`needs_approval` 的主机里的 `plugin.scope_change.digest`），并且只对等待它的主机重新执行。
-- **保存什么。** 请求的内容（例如命令、参数和工作目录）用 [KEK](../configuration.md#the-ca-key-encryption-key) 加密保存。
-  `env` 的值也会加密，从不返回（只返回名称，即 `env_names`），任务结束时删除。没有 KEK 时，批量调用会被拒绝，返回 503。
-  **输出按主机发来的原样保存，不脱敏，也不加密**，每个流最多 16 KiB，所以不要打印密钥。
-  插件任务的构建（清单、wasm、签名和发布者公钥，不包括从哪里获取）在[对象存储](../object-storage.md#key-layout)里只存一份，
-  引用它的最后一个任务删除后，大约两小时内清除。
-- **默认永久保留。** 用 *Admin → Settings* 里的 `bulk_tasks.retention_days`，可以在任务结束这么多天后删除任务和输出
-  （0 = 从不删除）；清理每小时运行一次。
-- **活动日志**：批量调用自己的记录（`command.exec.bulk`、`agent.upgrade.bulk`、`plugin.install.bulk`、
-  `plugin.upgrade.bulk`），带有 `task_id`；任务结束时有一条 `bulk_task.end`；另外还有 `bulk_task.cancel` 和 `bulk_task.retry`。
-  这些记录里都没有输出，也没有环境变量的名称或值。
-- AI agent 没有操作批量任务的工具，也没有执行这些批量操作的工具（见 [MCP](mcp.md)）。
+- **每台主机最多执行一次。** 无论中途哪里停止或重启，同一个任务都不会向同一台主机发送两次请求。
+  服务端停止时还没开始的主机，会在它恢复后继续，或者由另一个副本接着执行。
+- **处理每台主机之前，服务端都会重新检查**：创建者在项目里仍有这个权限；使用的令牌仍然有效，权限范围也够；
+  主机仍在项目里，没有被归档或拒绝。对于插件，还会重新检查发布者的密钥和这台主机的 scope change。
+- **重试**会启动一个新任务，创建者是重试的人，`retry_of` 指向原来的任务。默认只包括 `failed` 和 `offline` 的主机；
+  `unknown` 和 `cancelled` 的要在 `states` 里写明。`codes` 可以缩小范围，例如只重试 `incompatible` 的主机；
+  `states` 也可以写成 `failed:!needs_approval`，与列出主机时一样。
+  带有环境变量值的命令不能重试，因为这些值已经删除，只能重新发送。插件任务会再次发送同一份插件文件。
+- **批准并重试。** 对于插件任务，`{"confirm_scope_change": true, "scope_digest": "…"}` 会批准这一种 scope change，
+  并且只对等待它的主机重新执行。digest 就是状态为 `needs_approval` 的主机里的 `plugin.scope_change.digest`。
+- **保存哪些内容。** 请求（例如命令、参数和工作目录）用 [KEK](../configuration.md#the-ca-key-encryption-key) 加密保存。
+  `env` 里的值也加密，任务结束时删除，任何接口都不会返回这些值，只返回名称（`env_names`）。没有 KEK 时，批量调用会返回 503。
+  **输出按主机发来的原样保存，不脱敏，也不加密**，`stdout` 和 `stderr` 各最多 16 KiB，所以不要在命令里打印密钥。
+  插件任务用到的文件（清单、wasm、签名和发布者公钥，不记录下载地址）在[对象存储](../object-storage.md#key-layout)里只存一份；
+  使用它的最后一个任务删除后，大约两小时内清除。
+- **默认永久保留。** 要自动删除，在 *Admin → Settings* 里设置 `bulk_tasks.retention_days`：
+  任务结束这么多天后，连同输出一起删除（0 = 从不删除）。每小时清理一次。
+- **活动日志**里有：批量调用本身（`command.exec.bulk`、`agent.upgrade.bulk`、`plugin.install.bulk`、
+  `plugin.upgrade.bulk`），带有 `task_id`；任务结束时的一条 `bulk_task.end`；以及 `bulk_task.cancel` 和 `bulk_task.retry`。
+  这些记录都不包含输出，也不包含环境变量的名称和值。
+- AI agent 没有查看或操作批量任务的工具，也没有执行这些批量操作的工具（见 [MCP](mcp.md)）。
 
 ### 升级 agent
 
@@ -445,7 +447,7 @@ curl -X POST -H "$H" "$API/agent_upgrades" \
 curl -H "$H" "$API/agent_upgrades/$BATCH_ID"     # progress
 ```
 
-用 `{"all_affected": true}` 代替 `agent_ids`，会升级概况（`GET .../agent_upgrades/summary`）列出的所有主机；
+用 `{"all_affected": true}` 代替 `agent_ids`，就会升级“升级概况”（`GET .../agent_upgrades/summary`）里列出的所有主机；
 500 个 agent 的上限对它同样有效（超过返回 400）。`target_version` 和 `channel`（默认 `stable`）决定用哪个版本；
 默认同时升级 4 个，可以用 `max_concurrency` 调低。这个批次就是 ID 相同的[批量任务](#批量任务)，服务端重启后仍会继续。
 
@@ -454,19 +456,22 @@ agent 只能升级到更新的版本（见 [agent 连接](../agent-link.md#reboo
 
 ### 安装插件
 
-这个对话框在勾选的主机上安装同一个构建：插件市场里的某个版本，或者你自己构建并签名的插件的四个文件
+这个对话框在勾选的主机上安装同一份插件：可以是插件市场里的某个版本，也可以是你自己构建并签名的四个文件
 （`plugin.yaml`、`.wasm`、它的 `.minisig` 和发布者的 `.pub`，与 **Install from files** 相同）。
-插件需要的能力只授予一次，对所有主机有效，然后选择主机并确认。这个构建只上传或从插件市场下载一次，服务端同时在四台主机上安装；关闭标签页不影响安装，服务端重启后也会继续。通过 REST 调用时，每台主机会得到下面的一种状态：
+先授予插件需要的能力，只需一次，对所有主机有效；然后选择主机并确认。
+
+插件文件只上传或从插件市场下载一次，服务端每次在四台主机上安装。关闭标签页不影响安装，服务端重启后也会继续。
+通过 REST 调用时，每台主机会得到下面的一种状态：
 
 | 状态 | 含义 |
 |---|---|
 | `installed` | 已安装。 |
 | `failed` | agent 拒绝安装或安装失败；原因见 `code` 和 `error`（例如 `signature_mismatch` 或 `publisher_key_conflict`）。 |
-| `incompatible` | 什么也没有发送：agent 不能运行这个构建（`code` 是 `needs_agent_upgrade` 或 `unsupported_plugin`，`missing` 列出缺少什么）。 |
+| `incompatible` | 什么也没有发送：agent 不能运行这份插件（`code` 是 `needs_agent_upgrade` 或 `unsupported_plugin`，`missing` 列出缺少什么）。 |
 | `offline` | agent 没有连接；不会重试。 |
 | `in_progress` | 进度流在安装完成之前就结束了，结果未知。 |
 
-通过 REST 时，请求体包含 `agent_ids`、`selector`、`source` 和构建：`"source": "marketplace"` 时是 `plugin_id` 和 `version`；
+通过 REST 时，请求体包含 `agent_ids`、`selector`、`source`，以及要安装的插件：`"source": "marketplace"` 时是 `plugin_id` 和 `version`；
 `"source": "inline"` 时，还要有[单台安装](../plugins/USERS.md#rest)的那些字段（`publisher_pubkey`、`manifest_b64`、
 `wasm_b64`、`signature_b64`）。`granted_capabilities` 对所有 agent 有效。所有 agent 都处理完后，调用才返回，每个 agent 一行
 （`agent_id`、`status`、`code`、`error`、`missing`、`progress`）。

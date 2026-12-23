@@ -1,16 +1,16 @@
 # 权限和角色
 
-每次 API 调用、MCP 工具调用和网页上的操作，都对应一个操作。每个操作会声明自己需要哪一个权限，
+每次 API 调用、每个 MCP 工具和网页上的每个操作，都需要一个对应的权限，
 有的只要求已登录（`internal/authz`、`internal/operations`）。用户在项目里有哪些权限，取决于他在该项目里的角色。
 内置的角色有三个。管理员可以在 *Admin → Access control* 里创建其他角色，也可以修改任何角色的权限。
 
 - **全局管理员**（自身角色是 `admin` 的用户）在所有项目里都能通过权限检查。
 - **服务端权限**（`admin:*`、`projects:create`、`projects:delete`）看的是用户自身的（全局）角色，不是项目里的角色。
-- 任何人都不能授予、修改或删除**超出自己权限的东西**。要处理一个角色、一个用户或用户的密码，
+- 任何人都不能授予、修改或删除**超出自己权限的东西**。要改动一个角色、一个用户或用户的密码，
   必须在涉及的每个项目里，都拥有相关角色的全部权限。只有全局管理员能创建或修改全局管理员。
 - **个人访问令牌**只能做它的权限范围里列出的事，而且只限于令牌所有者的角色允许的地方。
 - 被拒绝的调用返回 403，并给出缺少的权限
-  （`{"error": "...", "code": "forbidden", "permission": "hosts:annotate"}`）。如果调用者根本不在这个项目里，就不会给出。
+  （`{"error": "...", "code": "forbidden", "permission": "hosts:annotate"}`）。调用者根本不在这个项目里时，不会说明缺少什么。
 
 ## 内置角色
 
@@ -58,7 +58,7 @@
 
 有了 `inventory:refresh`，就能让容器采集程序在主机上运行 `docker`、`podman` 和 `crictl`。参数是固定的，只会读取，
 调用者不能更改。Docker 停止时，它不会启动 Docker。agent 以 root 运行或属于 `docker` 组时，
-这个插件的能力意味着什么，见[主机资产](../host-inventory.md#what-the-collector-may-run)。
+这个插件的能力相当于多大的权限，见[主机资产](../host-inventory.md#what-the-collector-may-run)。
 
 `enrollment:issue` 和 `enrollment:revoke` 仍会创建（Operator 和 Admin 拥有），但没有任何操作检查它们；
 注册需要的是 `hosts:enroll`。

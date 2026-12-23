@@ -21,7 +21,7 @@ Helm chart `deploy/helm/platypus` 以 StatefulSet 运行 `platypus-server`，数
 | 依赖 `prometheus`、`grafana`、`loki`、`tempo`、`pyroscope` | 可观测性组件（`observability.enabled`） |
 
 使用默认的 SQLite 数据库和本地对象存储时，chart 只运行一个服务端。`replicaCount > 1` 需要 PostgreSQL 和 S3，
-否则 schema 和模板会报错。
+缺少时 chart 会报错，不会安装。
 
 * [安装](#安装)
 * [配置项](#配置项)
@@ -111,9 +111,9 @@ Helm chart `deploy/helm/platypus` 以 StatefulSet 运行 `platypus-server`，数
 | `resources` | 请求 100m CPU 和 256Mi 内存，内存上限 2Gi | |
 | `networkPolicy.enabled` | `true` | 主端口对所有来源开放，或只对 `networkPolicy.ingressFrom` 开放。运维端口对本命名空间和 `networkPolicy.metricsFrom` 开放。出站不受限制，除非设置了 `networkPolicy.egress`。 |
 | `replicaCount`、`cluster.*` | `1` | 见[多副本](#多副本)。 |
-| `server.shutdownGraceSeconds`、`server.preStopDelaySeconds`、`terminationGracePeriodSeconds` | `20`、`5`、`45` | 平稳停止：先执行 preStop 等待，再在限定时间内收尾（`--shutdown-grace`）。如果 `terminationGracePeriodSeconds` 小于 preStop + 收尾时间 + 15 秒，chart 会报错。见[升级服务端](upgrading.md#kubernetes)。 |
+| `server.shutdownGraceSeconds`、`server.preStopDelaySeconds`、`terminationGracePeriodSeconds` | `20`、`5`、`45` | 停止 pod 时的三个时间，单位是秒。依次是：处理完现有请求和连接的时限（`--shutdown-grace`）、在这之前的 preStop 等待、强制结束 pod 之前的总时限。总时限小于前两者之和加 15 秒时，chart 会报错。见[升级服务端](upgrading.md#kubernetes)。 |
 | `rollout.partition` | `0` | StatefulSet 的 `rollingUpdate.partition`：只更新序号大于或等于它的 pod，用于先升级一部分。 |
-| `podDisruptionBudget.enabled` | `false` | 只有一个副本时，`minAvailable: 1` 会让节点排空一直等待，直到你自己删除 pod。多副本时始终会创建 PDB，`maxUnavailable` 为 1。 |
+| `podDisruptionBudget.enabled` | `false` | 只有一个副本时，`minAvailable: 1` 会让排空节点（drain）的操作一直等待，直到你自己删除 pod。多副本时始终会创建 PDB，`maxUnavailable` 为 1。 |
 | `metrics.serviceMonitor.enabled`、`metrics.prometheusRule.enabled` | `false` | 供 Prometheus Operator 使用。 |
 | `observability.enabled` | `true` | 集群内的可观测性组件，见[可观测性](#可观测性)。 |
 | `server.env`、`server.envFrom`、`server.extraArgs` | | 其他任何设置。`server.env` 里的值优先于 chart 设置的值。 |
@@ -145,7 +145,7 @@ agent 连接的是 `externalAddr`，默认是 `<hostname>:443`。用其他名称
 ### TLS 终止
 
 启用 `ingress.enabled` 或 `httpRoute.enabled` 后，服务端以 `--listen-plain` 运行（`server.listenPlain: auto`）：
-Ingress 终止 TLS，再用明文 HTTP 访问 pod。这种方式最简单，用哪种控制器都一样。
+Ingress 终止 TLS，再用明文 HTTP 访问 pod。这种方式最简单，对任何控制器都适用。
 
 * agent 连接和注册过程仍然是端到端加密的。
 * 明文模式下，服务端没有自己的 TLS 监听端口。只有 [mesh](../agent-link.md#the-mesh)（默认关闭）需要它。
@@ -156,7 +156,7 @@ Ingress 终止 TLS，再用明文 HTTP 访问 pod。这种方式最简单，用�
 
 * ingress-nginx：`nginx.ingress.kubernetes.io/backend-protocol: HTTPS`。
 * Traefik：Service 端口名为 `https` 时会自动使用 HTTPS，chart 用的正是这个名字。
-  另外还需要一个设置了 `insecureSkipVerify` 或该 CA 的 ServersTransport。
+  另外还需要一个 ServersTransport，在里面设置 `insecureSkipVerify`，或者填上该 CA。
 * Gateway API：使用 BackendTLSPolicy。
 
 ### 客户端地址
@@ -178,7 +178,7 @@ server:
 
 ### 浏览器响应头
 
-服务端在每个响应里都会带上自己的 `Content-Security-Policy`（只允许来自服务端的脚本，禁止被嵌入框架）、
+服务端在每个响应里都会带上自己的 `Content-Security-Policy`（只允许来自服务端的脚本，禁止其他页面嵌入）、
 `X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff` 和 `Referrer-Policy: same-origin`。从主机读取的文件，
 一律作为下载发送（`Content-Disposition: attachment`）。请让代理原样传递这些响应头。
 如果代理再加一条更严格的策略，两条会同时生效，网页界面可能因此无法正常使用。
@@ -248,7 +248,7 @@ httpRoute:
     - {name: public, namespace: gateway-system, sectionName: https}
 ```
 
-chart 只创建 HTTPRoute。TLS 在你自己管理的 Gateway 的 HTTPS 监听器上终止。如果 Gateway 带有
+chart 只创建 HTTPRoute。Gateway 由你自己管理，TLS 在它的 HTTPS 监听器上终止。如果 Gateway 带有
 `cert-manager.io/cluster-issuer` 注解，并且 cert-manager 打开了 Gateway API 功能，它就能填好 Gateway 的 Secret。
 Envoy Gateway、Cilium、Istio 等实现默认允许 WebSocket 升级。如果你的实现设置了请求超时或空闲超时，
 请把它调到一分钟以上。
@@ -274,7 +274,7 @@ externalAddr: platypus.example.com:9443   # the name or IP of the load balancer
 * 丢了 KEK，所有已注册的 agent 都要重新安装；
 * 同时拿到 KEK 和数据卷副本的人，能解开 CA 私钥。
 
-所以 chart 不会在每次升级都重新渲染的模板里生成它。提供 KEK 有两种方式：
+所以 KEK 不能在升级时重新生成，chart 也不会这样做。提供 KEK 有两种方式：
 
 * **`kek.existingSecret`**。推荐这种方式。使用 Argo CD、`helm template` 模式的 Flux、kustomize，
   或其他不连接集群就渲染的工具时，必须用这种方式。Secret 由你手动创建，或者用 Sealed Secrets、
@@ -302,7 +302,7 @@ LLM 的 API key（用于生成录像摘要）和 Pyroscope 密码的用法相同
 ## 多副本
 
 多个副本共用一个 PostgreSQL 数据库和一个 S3 存储桶。agent 和浏览器通过 Service 可以连到任意一个副本。
-如果请求要找的 agent 连在另一个副本上，会通过内部的加密通道转发过去。吊销和实时事件会传到所有副本；
+发给某个 agent 的请求，会通过内部的加密通道转发到它所连接的副本。吊销和实时事件会传到所有副本；
 后台任务由选举出来的一个副本执行。设计、限制和指标见[多副本设计](../design/multi-replica.md)。
 
 ```yaml
@@ -323,7 +323,7 @@ cluster:
 * 设置 `PLATYPUS_CLUSTER`，用 pod 名称作为副本 ID，并在 `cluster.port`（9444）上监听 pod IP，也把它告诉其他副本；
 * 创建 headless Service `<release>-replicas`，并在 NetworkPolicy 里加一条规则，只允许其他副本访问这个端口。
   主 Service 上没有这个端口，所以 `service.type: LoadBalancer` 不会把它暴露出去。请保持 `networkPolicy.enabled` 开启，
-  或者用别的办法限制这个端口：能访问到它的人，只差一个副本密钥；
+  或者用别的办法限制这个端口：能访问它的人，只要再拿到副本密钥就能连上；
 * 创建 `maxUnavailable: 1` 的 PodDisruptionBudget。
 
 如果设置了 `replicaCount > 1`（或 `cluster.enabled`），却使用 SQLite、本地对象存储或 `persistence.existingClaim`，
@@ -331,19 +331,22 @@ cluster:
 
 工作负载仍然是 StatefulSet：
 
-* 每个副本重启后 ID 不变，所以能立刻接管自己原来的记录；
+* 每个副本重启后 ID 不变，所以能立刻接管数据库里自己原来的记录；
 * 每个副本有自己的卷，用来暂存录像；
 * 滚动更新按顺序进行，一次替换一个副本。
 
-副本收到 SIGTERM 后开始收尾：`/readyz` 立刻变为失败，不再接受新的 agent 连接，交出 leader 角色，
-并把自己的 agent 交给其他副本（每条连接会等正在使用的流结束）；正在处理的请求最多有
-`server.shutdownGraceSeconds` 的时间完成。因此逐个替换副本就是一次不停机的滚动升级
-（见[升级服务端](upgrading.md#kubernetes)）。
+副本收到 SIGTERM 后不会立刻退出，而是先收尾：
+
+* `/readyz` 立刻变为失败，不再接受新的 agent 连接，并交出 leader 角色；
+* 把自己的 agent 交给其他副本，每条连接要等上面的终端、文件传输等结束以后才交出；
+* 正在处理的请求，最多有 `server.shutdownGraceSeconds` 的时间完成。
+
+所以逐个替换副本就能不停机地升级（见[升级服务端](upgrading.md#kubernetes)）。
 
 从一个副本改为多个副本：
 
-1. 先在一个副本时迁移到 PostgreSQL 和 S3。
-2. 可以先设置 `cluster.enabled: true`，这一步可选。
+1. 仍然只运行一个副本，先换成 PostgreSQL 和 S3。
+2. 设置 `cluster.enabled: true`（可选）。
 3. 调大 `replicaCount`。
 
 agent 不需要任何改动。
@@ -370,7 +373,7 @@ StatefulSet 会替换 pod。只有一个服务端时，新 pod 启动期间会�
 相关的设置（`server.shutdownGraceSeconds`、`server.preStopDelaySeconds`、`terminationGracePeriodSeconds`，
 以及用于先升级一部分的 `rollout.partition`），和两个版本能同时运行的规则，见[升级服务端](upgrading.md)。
 
-迁移只能向前。要退回旧版本，只能恢复升级前的备份。
+迁移不能撤销。要退回旧版本，只能恢复升级前的备份。
 
 ## 备份和恢复
 
@@ -411,7 +414,7 @@ kubectl -n platypus scale statefulset/platypus --replicas=1
 kubectl -n platypus exec -i platypus-backup -- sh -c 'rm -rf /data/* && tar xzf - -C /data' < platypus-data-<date>.tar.gz
 ```
 
-恢复到哪个 release，它的 KEK Secret 里就必须是做这份备份时使用的密钥。
+用来恢复的 release，KEK Secret 里必须是做这份备份时使用的密钥。
 
 ## 可观测性
 
@@ -465,7 +468,7 @@ grafanaDashboards: {namespace: monitoring}    # where your Grafana's sidecar loo
 grafanaDatasources: {enabled: true, namespace: monitoring}
 ```
 
-URL 留空，对应的数据就不发送。请求头、采样等其他 `OTEL_*` 设置，请用 `server.env`，见[可观测性](../observability.md)。
+URL 留空时，不发送对应的数据。请求头、采样等其他 `OTEL_*` 设置，请用 `server.env`，见[可观测性](../observability.md)。
 
 使用 kube-prometheus-stack 时：
 
@@ -559,11 +562,11 @@ helm template platypus deploy/helm/platypus -n platypus -f my-values.yaml > plat
   * `files/grafana` 里的副本是最新的；
   * 用默认配置和每一个 `ci/*-values.yaml`，`helm lint --strict` 和 `helm template`（包括配置项的 schema）都能通过。
     这些文件覆盖了：Ingress 加已有的 Secret 和 operator 对象、Gateway API 加已有的后端，以及 LoadBalancer；
-  * schema 会拒绝该拒绝的内容；
+  * schema 能拦住错误的配置；
   * kustomize 的 base 是最新的。
 
   没有 `helm` 时，只检查副本，其余的跳过并给出提示。
-* 依赖的版本在 `Chart.yaml` 里固定，由 `Chart.lock` 锁定；只有锁文件会提交。检查脚本会运行
+* 依赖的版本在 `Chart.yaml` 里固定，由 `Chart.lock` 锁定；依赖本身不提交到仓库，只提交锁文件。检查脚本会运行
   `deploy/helm/deps.sh`，用单独的仓库配置把依赖下载到 `charts/`。也可以手动下载：
 
   ```bash
@@ -577,7 +580,7 @@ helm template platypus deploy/helm/platypus -n platypus -f my-values.yaml > plat
 * `scripts/task k8s:smoke` 在一个临时的 kind 集群里测试 chart。它会：
   1. 创建集群并安装 chart；
   2. 等 Service 和运维端口上的 `/readyz` 就绪；
-  3. 升级成使用 Ingress 的方式（明文 HTTP），检查自动生成的 KEK 没有变，agent 连接的 WebSocket 升级也正常；
+  3. 升级为使用 Ingress 的配置（明文 HTTP），检查自动生成的 KEK 没有变，agent 连接的 WebSocket 升级也正常；
   4. 删除集群。
 
   选项：
