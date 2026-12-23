@@ -626,6 +626,11 @@ server. An agent whose link breaks before it reports the end shows
 unfinished batch is `skipped_busy`. Agents only upgrade to a strictly
 newer version ([agent link](agent-link.md#reboot-persistence-and-self-upgrade)).
 
+An agent has about 25 MB. For an upgrade the server compresses it to about 11 MB
+on the way, for up to 4 downloads at a time; others get it uncompressed. The
+server waits 5 minutes for the result. An agent with a slow connection goes on
+for up to 30 minutes, and shows `in_progress` until it reports.
+
 ### Install a plugin
 
 The dialog installs one build on the ticked hosts: a marketplace

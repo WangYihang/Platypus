@@ -14,8 +14,7 @@
 // through QEMU user emulation and is recorded as emulated. That needs
 //   docker run --privileged --rm tonistiigi/binfmt --install all
 // or the packages qemu-user-static and binfmt-support. These runs also move a
-// larger file, upgrade the agent and stop it. The agents are packed with upx
-// where those of a release are; UNPACKED=1 leaves that out, to compare the two.
+// larger file, upgrade the agent and stop it.
 //
 // --versions runs each of two agents, that of a release and the one just built,
 // against each of the two servers. The folder has platypus-server and
@@ -122,7 +121,6 @@ class Server {
                 ...process.env, VERSION, CHANNEL: "stable", RELEASES_DIR: path.join(this.dir, dir), AGENT_SIGNING_PRIVKEY_PEM: key,
                 AGENT_SIGNING_PUBKEY_B64: Buffer.from(publicKey.export({ format: "jwk" }).x, "base64url").toString("base64"),
                 PLATFORMS: chosen.map((t) => `linux/${t.id}`).join(" "),
-                UPX_PLATFORMS: chosen.filter(packed).map((t) => `linux/${t.id}`).join(" "),
             },
         });
     }
@@ -386,7 +384,7 @@ async function testTarget(s, target) {
         if (!archs) return { release, image: digest, results };
         const collection = await collect(s, host, plugins, results, sh);
         for (const [key, fn] of Object.entries(last)) await check(`core.${key}`, () => fn(s, agent, { sh, name, target }));
-        return { release, image: digest, emulated: target.emulated, packed: packed(target), collection, results };
+        return { release, image: digest, emulated: target.emulated, collection, results };
     } finally {
         if (process.env.KEEP) console.log(`  kept container ${name}`);
         else try { await docker("rm", "-f", name); await docker("rmi", `${name}:prepared`); } catch { /* never started */ }
@@ -439,8 +437,7 @@ const versions = process.argv[2] === "--versions";
 const programs = process.argv[2] === "--programs", pairs = versions || programs;
 const only = pairs ? ["debian"] : process.argv.slice(archs ? 3 : 2);
 const [INSTALLED, OFFERED] = ["0.0.1", "0.0.2"];
-const { builds, upx: [upx] } = load(readFileSync(path.join(REPO, ".goreleaser.yaml"), "utf8"));
-const packed = (target) => !process.env.UNPACKED && upx.goos.includes("linux") && upx.goarch.includes(target.id);
+const { builds } = load(readFileSync(path.join(REPO, ".goreleaser.yaml"), "utf8"));
 const host = await docker("version", "-f", "{{.Server.Arch}}");
 const emulated = (arch) => arch !== host && !(arch === "386" && host === "amd64");
 const chosen = (archs ? architectures.map((a) => ({ ...a, emulated: emulated(a.id) })) : targets).filter((t) => t.image && (!only.length || only.includes(t.id)));

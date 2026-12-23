@@ -454,6 +454,9 @@ curl -H "$H" "$API/agent_upgrades/$BATCH_ID"     # progress
 agent 在报告结束之前断开连接时，显示为 `in_progress`，因为它仍可能完成。已经在另一个未完成批次里的 agent 是 `skipped_busy`。
 agent 只能升级到更新的版本（见 [agent 连接](../agent-link.md#reboot-persistence-and-self-upgrade)）。
 
+agent 的文件大约 25 MB。升级时服务端边压缩边发送，实际传输约 11 MB，最多同时压缩 4 个下载，其余的不压缩。
+服务端等待结果 5 分钟。网络慢的 agent 最多可以下载 30 分钟，在它报告结果之前显示为 `in_progress`。
+
 ### 安装插件
 
 这个对话框在勾选的主机上安装同一份插件：可以是插件市场里的某个版本，也可以是你自己构建并签名的四个文件
