@@ -491,6 +491,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (ui, server) A terminal in a small pane tells the shell its real size.
+  Below 10 rows or 40 columns full-screen programs were drawn for a larger
+  one.
 - (plugins, server) A collection takes successful logins and sudo first when
   sshd's log has more than fits (#562). Failed logins that are left out are
   read later, as before. Needs `sys-logins-linux` 1.1.0.
