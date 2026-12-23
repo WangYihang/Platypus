@@ -5,9 +5,10 @@ description: Platypus 由一个服务端和装在每台主机上的 agent 组成
 h1: Platypus
 sub: 开源的主机管理工具
 lead: Platypus 由一个服务端和装在每台主机上的 agent 组成。装好以后，可以在浏览器里开终端、传文件、查看主机信息、接收告警。
-ways: 安装方式
-guide: 首次登录、升级和卸载
-install: 请把 <code>platypus.example.com</code> 换成你的服务器的域名或地址。
+start: 快速开始
+version: 当前版本 {version}
+test: 当前版本 {version}，测试版
+# 用在快速开始和下载页的命令旁边。
 warning: <strong>目前装到的是 {release}，还是测试版。</strong>请先在内网试用，不要放到公网上。下一个版本会带来安全方面的改进。
 stage:
   alt: 示意图：地球上分布着多台主机。选中其中一台，它的终端就在下方打开，并执行几条命令：法兰克福的 web-01 没有失败的服务；新加坡的 files-01 磁盘快满了，占空间的是一份旧备份；圣保罗的 pi-home 在路由器后面，照样能连上。然后轮到下一台。
@@ -73,9 +74,9 @@ figures:
   h: GitHub 上的数据
   stars: Star
   forks: Fork
-  contributors: 贡献者（不含机器人）
-  downloads: "[since] 年以来发布文件的下载次数（所有版本）"
-  note: "截至 [day]。下载次数中，[downloads2] 次是第 2 版（刚发布不久），其余都是第 1 版。"
+  contributors: 贡献者
+  downloads: "自 [since] 年以来的下载"
+  note: "截至 [day]。下载次数中第 1 版 [downloads1] 次，第 2 版 [downloads2] 次。"
 comments:
   h: 关于第 1 版的评论
   p: 以下是 GitHub 上关于第 1 版的评论。第 1 版是反弹 shell 管理工具，第 2 版是重新写的程序。
@@ -83,6 +84,11 @@ comments:
   contributor: 贡献者
   original: 原文
   translation: 译文：
+people:
+  contributors: 贡献者
+  sponsors: 赞助者
+  more: '<a href="/zh/sponsor/">赞助页面</a>'
+  none: '曾经的赞助者、赞助等级和其他帮助方式见<a href="/zh/sponsor/">赞助页面</a>。'
 limits:
   h: 开始之前
   items:

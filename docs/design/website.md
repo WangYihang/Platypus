@@ -17,25 +17,26 @@ The address is in one place, `website/site.config.mjs`. Pages link from the root
 
 | Page | What it is for | Where the content comes from |
 | --- | --- | --- |
-| `/`, `/zh/` | What Platypus is, how to install it, what it cannot do yet | The words in `src/i18n`; the globe from the web UI; the grid of squares comes from the test results; the pictures from `docs/screenshots` |
+| `/`, `/zh/` | What Platypus is, what it cannot do yet | The words in `src/i18n`; the globe from the web UI; the grid of squares comes from the test results; the pictures from `docs/screenshots` |
+| `/quickstart/`, `/zh/quickstart/` | Start the server, create the first admin, add a host | The words in `src/i18n`; the commands from `docs/install.md` |
 | `/platforms/` | What works on which system | Manifests, `platforms.yaml`, `results.json`, `since.json`, `.goreleaser.yaml` |
 | `/changelog/`, `/zh/changelog/` | What changed in each version, and what to do when upgrading. Each has an Atom feed of the releases, `atom.xml` | `CHANGELOG.md`, and the summaries in `data/changelog.yaml` |
 | `/plugins/`, `/plugins/<function>/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the registry |
 | `/plugins/index.json` | The marketplace index a server reads. Written only when there are packages, so not published yet | The same packages |
 | `/download/`, `/zh/download/` | The newest release: every program with size and sha256, and how to check a download | GitHub's release API, asked by the build. `data/release.json` when it does not answer; the words in `src/i18n` |
-| `/sponsor/`, `/zh/sponsor/` | How to give money, and other ways to help | The words in `src/i18n`; the supporters by hand from Open Collective |
+| `/sponsor/`, `/zh/sponsor/` | How to give money, and other ways to help | The words in `src/i18n`; the sponsors from Open Collective |
 | `/docs/…`, `/docs/v2.0.0-rc.1/…` | The guides, for main and for each release | `docs/`, in the tree and at the tag. Nothing is copied into the repository |
-| `/docs/install/` | The shortest commands for each way to run the server | `docs/install.md`; its first commands are also the box on the first page |
+| `/docs/install/` | The shortest commands for each way to run the server | `docs/install.md`; the quick start takes its commands from it |
 | `/zh/docs/install/`, `/zh/docs/quickstart/` | The same page and the quickstart in Chinese | `docs/zh/` |
 | `/v1/`, 404 | Where people with old links end up | Written by hand |
 
-The navigation is five tabs, Overview, Platforms, Plugins, Docs and Download, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. The first page shows further down one square per recorded check, with the failed and the skipped ones visible.
+The navigation is six tabs, Overview, Quick start, Platforms, Plugins, Docs and Download, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. The first page shows further down one square per recorded check, with the failed and the skipped ones visible.
 
 ## The first screen
 
 A globe with example hosts turns until one of them is in the middle, and the terminal of that host opens below it and runs a few commands; then the next host. The globe is the web UI's `MapEngine` (`desktop/frontend/src/components/hostmap`), imported as it is, so the dots, the colours and the projection are the same. `Stage.astro` has the hosts and the commands, `stage.ts` shows them bit by bit. The hosts and the output are made up, and the caption says so.
 
-It costs about 20 KB, compressed. The script is loaded when the picture is seen and the page is idle, so the headline and the install command never wait for it; without it the first terminal is there as plain text. It stops when it is out of view, in a hidden tab and with the button, and stands still when the reader prefers reduced motion. A text for screen readers says what it shows. A phone gets the globe above the text of the terminal, no names of hosts but the picked one, and fewer commands.
+It costs about 20 KB, compressed. The script is loaded when the picture is seen and the page is idle, so the headline and the buttons never wait for it; without it the first terminal is there as plain text. It stops when it is out of view, in a hidden tab and with the button, and stands still when the reader prefers reduced motion. A text for screen readers says what it shows. A phone gets the globe above the text of the terminal, no names of hosts but the picked one, and fewer commands.
 
 ## Pictures
 
@@ -47,25 +48,48 @@ A mark opens a box with the version that first had the feature on that system, t
 
 ## Figures and comments
 
-The figures on the first page come from the GitHub API during the build (`scripts/figures.mjs`), or from `data/figures.json` when GitHub refuses; the page names the day. The comments are in `data/comments.yaml`, word for word, with a link to the original, and all of them are about version 1. To remove one, delete its entry. `pnpm figures:save` saves the present figures and compares the comments with the originals.
+The figures on the first page are in the first screen, below the buttons (`Figures.astro`); the line under them says how many downloads each version has. They come from the GitHub API during the build (`scripts/figures.mjs`), or from `data/figures.json` when GitHub refuses; the page names the day. The comments, further down, are in `data/comments.yaml`, word for word, with a link to the original, and all of them are about version 1. To remove one, delete its entry. `pnpm figures:save` saves the present figures and compares the comments with the originals.
+
+## Contributors and sponsors
+
+`scripts/people.mjs` asks GitHub and Open Collective during the build and writes `.people.json` and the pictures in `public/people/`, so that a visitor's browser asks nobody else. When one of them does not answer, or a picture is missing, the copy in `data/people.json` and `data/people/` is used; `pnpm people:save` writes it. The number of contributors among the figures is the length of this list. The README shows `/people/contributors.png`, all contributors in one picture, made by the same script.
+
+Contributors are in GitHub's order, without bots. Who gave money without a name, as "Guest" or "Incognito", is only counted.
+
+**Levels.** `scripts/sponsors.mjs` works them out from the payments in the public GraphQL API of Open Collective, in US dollars: 5, 25 and 100 a month.
+
+- A monthly payment counts for one month, a yearly one and a one-off one for 12 months at a twelfth. What runs at the same time is added up.
+- Of a payment that repeats, only the last one counts. While it goes on, it lasts 7 days longer, for cards that are charged late. A cancelled or paused one ends with the time that was paid.
+- Payments that were refunded or are disputed do not count.
+- The end is a day of the month in UTC, and the first day without the level.
+
+The level is worked out at the build, and the site is built on a push to main only. Without a push, a level starts late and ends late; the sponsor page says that a change can take some days.
+
+**By hand.** `data/people.yaml` leaves somebody out, changes the name, the link, the logo or the level up to a day, and adds sponsors from outside of Open Collective. It is also for people who ask not to be shown. Everybody who pays appears by himself with the next build, and there are accounts that sponsor projects only to get a link; look at the list in the build log.
+
+Names, links and pictures come from strangers. Pictures are taken from `avatars.githubusercontent.com` and `images.opencollective.com` only, read only as JPEG, PNG, GIF or WebP, and made again as small WebP files, so an SVG is never passed on. Links must be https; those of sponsors have `rel="sponsored"`, as search engines ask for links that came with money. A dark logo without a ground of its own gets a light tile.
 
 ## Install
 
-`docs/install.md` is an ordinary page. Each section with commands is one way to run the server; `Doc.astro` shows them as tabs and follows the `#` of the address, and without a script they stand one below the other. `Ways.astro` puts the first commands of each way on the first page, as tabs made of radio buttons.
+The first page has no commands, only a button to the quick start and one to the docs, and a line with the present version, which says when that is a test version.
+
+`docs/install.md` is an ordinary page. Each section with commands is one way to run the server; `Doc.astro` shows them as tabs and follows the `#` of the address, and without a script they stand one below the other.
+
+`/quickstart/` is the short path for newcomers, in three steps. It has six choices: Linux and macOS are the one file, Windows is the `.exe` of the release, and the others are ways of `docs/install.md`. `src/lib/system.ts` reads the system from the user agent, here and on the download page, and the quick start marks and chooses it. Phones and unknown systems get Linux without the mark. The choices are radio buttons, so they work without a script and with the arrow keys; a choice by hand goes into the address after the `#`, for sharing, and nowhere else.
 
 The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder of its own because Docker Compose would take it instead of `docker-compose.yml` beside it.
 
-`scripts/check-install.mjs`, part of `pnpm check`, fails when the versions on the page, in both Compose files, in the chart and in `RELEASE` differ, when the quick file is less strict than the full one, and when the page names a file or a setting that does not exist. It runs none of the commands: at a release, run them once from an empty folder.
+`scripts/check-install.mjs`, part of `pnpm check`, fails when the versions on the page, in both Compose files, in the chart and in `RELEASE` differ, when the quick file is less strict than the full one, when the page names a file or a setting that does not exist, and when the built quick start shows other commands than the page. It runs none of the commands: at a release, run them once from an empty folder.
 
 ## Chinese
 
-The first page, the download page, the sponsor page, the install page, the quickstart and the changelog exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). Everything else is English, and links to it from Chinese pages are marked 英文, by the middleware. Search covers the English pages only.
+The first page, the quick start, the download page, the sponsor page, the install page, the quickstart and the changelog exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). Everything else is English, and links to it from Chinese pages are marked 英文, by the middleware. Search covers the English pages only.
 
 `pnpm check` fails when an English text changed and its Chinese one did not follow: `src/i18n/zh.json` holds a hash of the English text each translation was made from. Change the Chinese, then run `pnpm zh:done`. The check also compares the commands of the two docs pages. It cannot tell whether the translation is right.
 
 ## At a release
 
-Change `RELEASE` in `site.config.mjs`, and run `pnpm since` with the new tag and `pnpm release:save`, which writes `data/release.json`; `pnpm check` fails when the places that name a release differ. The download page shows a new release with the next build. When rc.2 is out, the Helm way in `docs/install.md` can take the chart from the registry. In `data/changelog.yaml`, give the summary of `Unreleased` the heading and the slug of the release; `pnpm check` fails while a release of version 2 has none. When the new release is fit for the open internet, take the warning away beside the install command: `warning` in both files of `src/i18n`, the paragraph above the ways in `docs/install.md`, and the one after the command in `docs/quickstart.md`, each also in `docs/zh/`.
+Change `RELEASE` in `site.config.mjs`, and run `pnpm since` with the new tag and `pnpm release:save`, which writes `data/release.json`; `pnpm check` fails when the places that name a release differ. The download page shows a new release with the next build. When rc.2 is out, the Helm way in `docs/install.md` can take the chart from the registry. In `data/changelog.yaml`, give the summary of `Unreleased` the heading and the slug of the release; `pnpm check` fails while a release of version 2 has none. When the new release is fit for the open internet, take the warning away beside the commands: `warning` in both files `src/i18n/landing.*.yaml`, which the quick start and the download page show, the paragraph above the ways in `docs/install.md`, and the one after the command in `docs/quickstart.md`, each also in `docs/zh/`.
 
 ## Generator: Astro, not Docusaurus
 

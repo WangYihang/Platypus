@@ -5,6 +5,7 @@
 //   public/docs-images/<version>/                       (from docs/screenshots)
 //   .versions/<tag>/docs                                (from the git tags)
 //   .release.json, .figures.json                        (from GitHub, or the copies in data/)
+//   .people.json, public/people/                         (from GitHub and Open Collective, or the copies in data/)
 //
 // A package that fails a check stops the build, so nothing unsigned is listed.
 import { execFileSync } from "node:child_process";
@@ -14,6 +15,7 @@ import { load } from "js-yaml";
 import { EMBEDDED, REPO, readTree, readBundle, systemPlugins, verify } from "./plugins.mjs";
 import { FETCHED, fetchAll, pubFile, readEntries, safe } from "./registry.mjs";
 import { prepareFigures } from "./figures.mjs";
+import { preparePeople } from "./people.mjs";
 import { prepareRelease } from "./release.mjs";
 import { SITE } from "../site.config.mjs";
 
@@ -55,7 +57,7 @@ for (const root of [FETCHED, PACKAGES]) for (const latest of readTree(root)) {
 // No package, no index: a server must not be pointed at an empty one.
 if (plugins.length) writeFileSync(path.join(OUT, "index.json"), JSON.stringify({ generated_at_unix: Math.floor(Date.now() / 1000), plugins }, null, 2) + "\n");
 
-await Promise.all([prepareRelease(), prepareFigures()]);
+await Promise.all([prepareRelease(), prepareFigures(), preparePeople()]);
 
 // ---- the docs of each version ----
 

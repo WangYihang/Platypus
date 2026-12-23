@@ -29,6 +29,9 @@ importers:
       pagefind:
         specifier: ^1.6.0
         version: 1.6.0
+      sharp:
+        specifier: ^0.35.6
+        version: 0.35.6
 
 packages:
 
@@ -1535,8 +1538,7 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@img/colour@1.1.0':
-    optional: true
+  '@img/colour@1.1.0': {}
 
   '@img/sharp-darwin-arm64@0.35.6':
     optionalDependencies:
@@ -2357,8 +2359,7 @@ snapshots:
 
   sax@1.6.1: {}
 
-  semver@7.8.6:
-    optional: true
+  semver@7.8.6: {}
 
   sharp@0.35.6:
     dependencies:
@@ -2391,7 +2392,6 @@ snapshots:
       '@img/sharp-win32-arm64': 0.35.6
       '@img/sharp-win32-ia32': 0.35.6
       '@img/sharp-win32-x64': 0.35.6
-    optional: true
 
   shiki@4.8.1:
     dependencies:

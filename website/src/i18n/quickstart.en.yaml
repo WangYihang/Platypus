@@ -1,0 +1,52 @@
+# The words of /quickstart/. quickstart.zh.yaml has the same keys. After a
+# change here, change the Chinese too, then run "pnpm zh:done". The commands
+# come from docs/install.md.
+title: Quick start, Platypus
+description: How to install the Platypus server on Linux, macOS, Windows, Docker or Kubernetes, create the first admin and add a host.
+crumb: Quick start
+h1: Quick start
+lead: How to start the server, create the first admin and add a host.
+see: What you see
+start:
+  h: Install and start the server
+  choose: Choose the system of the machine that will run the server. It may be another one than the computer you are reading this on. If that machine has Docker or Kubernetes, you can also take Docker, Docker Compose or Helm.
+  label: Where the server will run
+  yours: Your system
+  name: Put the name or IP address of your server in place of <code>platypus.example.com</code>. Browsers and hosts will connect to it there.
+  file:
+    install: Install the program. The script may ask for your password, because it puts the program in <code>/usr/local/bin</code>.
+    run: Start the server. It keeps its data in <code>data</code>, a new folder below the current one.
+    see: The terminal says “Platypus is running”, with a link below it. The server stops when you close the terminal.
+    service: 'On Linux you can also <a href="/docs/install/#one-file">run it as a service</a>.'
+  macos: There is no recorded test of Platypus on macOS yet.
+  windows:
+    get: Download {amd64}. For a computer with an ARM processor take {arm64}, and use that name in the command below.
+    run: Open PowerShell in the folder with the file and start the server. It keeps its data in <code>data</code>, a new folder there.
+    untested: There is no recorded test of Platypus on Windows yet.
+  docker:
+    see: Docker prints the ID of the new container. The server is ready a few seconds later.
+  compose:
+    folder: Run these commands in an empty folder.
+    see: The last line says “Healthy”.
+  helm:
+    needs: You need <code>helm</code> 3.14 or later, <code>git</code>, a default StorageClass and a cluster that gives a LoadBalancer an address. The chart cannot be pulled yet, so the first two commands get it from the source code.
+    see: 'Helm says “STATUS: deployed”. Then point the name at the address that <code>kubectl -n platypus get service platypus</code> shows.'
+admin:
+  h: Create the first admin
+  file: Open the link from the terminal in a browser. The part after <code>#bootstrap=</code> is the secret you need in a moment.
+  open: 'Open <code>https://platypus.example.com:9443</code> in a browser, with your own name or address. This command shows the secret you need in a moment:'
+  form: The browser warns you about the certificate, because the server made it itself. Continue to the page. It asks for the address of the server, which is already filled in, and then for the secret and a username and password of your choice.
+  see: You are logged in and see a project called Default.
+host:
+  h: Add a host
+  enroll: Open the project and go to <strong>Hosts</strong>. Click <strong>Enroll agent</strong>, choose the system of the host and click <strong>Generate</strong>.
+  run: The server shows a command for this host. It works once and only for a few minutes, so there is none to copy here. Run it on the host, which must be able to reach port 9443 of the server.
+  see: The host appears under <strong>Hosts</strong> within about 10 seconds and waits for you. Click <strong>Approve</strong>, and you can open a terminal on it.
+more:
+  h: Details and problems
+  items:
+    - '<a href="/docs/install/">Install</a>: where the data and the key are, and how to upgrade and remove each kind of installation.'
+    - '<a href="/docs/quickstart/">One file</a>: what the server creates when it starts, how to run it as a service, and what to do when the server cannot reach GitHub.'
+    - '<a href="/platforms/">Platforms</a>: what was tested on which system.'
+    - '<a href="/download/">Download</a>: all programs, with sha256 and signature.'
+    - 'If something does not work, look through <a href="{repository}/issues">the issues on GitHub</a> or open a new one.'
