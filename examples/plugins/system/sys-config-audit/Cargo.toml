@@ -1,6 +1,6 @@
 [package]
 name = "sys-config-audit"
-version = "3.1.2"
+version = "3.2.0"
 edition = "2021"
 publish = false
 

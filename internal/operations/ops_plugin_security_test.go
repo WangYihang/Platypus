@@ -259,6 +259,59 @@ func TestSecurityScanPersistsAndAudits(t *testing.T) {
 	}
 }
 
+// A check that could not run is an error, and leaves the last result alone.
+func TestScansThatCouldNotRunAreNotSaved(t *testing.T) {
+	f := newFixture(t)
+	const missing = CodePluginNotInstalled + ": com.platypus.sys-x"
+	f.svc = New(Deps{DB: f.db, Links: fakeAgents(t, func(_ string, req *v2pb.RpcRequest) *v2pb.RpcResponse {
+		switch req.GetPayload().(type) {
+		case *v2pb.RpcRequest_SecurityScan:
+			return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_SecurityScan{SecurityScan: &v2pb.SecurityScanResponse{Error: missing}}}
+		case *v2pb.RpcRequest_ConfigAudit:
+			return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ConfigAudit{ConfigAudit: &v2pb.ConfigAuditResponse{Error: missing}}}
+		case *v2pb.RpcRequest_ListSecurityChecks:
+			return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ListSecurityChecks{ListSecurityChecks: &v2pb.ListSecurityChecksResponse{Error: missing}}}
+		}
+		return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ListConfigAuditors{ListConfigAuditors: &v2pb.ListConfigAuditorsResponse{Error: missing}}}
+	}, f.dbA.AgentID)})
+	for _, op := range []string{"security_scan", "config_audit", "list_security_checks", "list_config_auditors"} {
+		if err := f.callPluginScanOp(op, f.callers["operator"], f.dbA); KindOf(err) != apierror.CodePluginNotInstalled {
+			t.Errorf("%s: %v, want plugin_not_installed", op, err)
+		}
+	}
+	for _, op := range []string{"get_security_scan", "get_config_audit"} {
+		if err := f.callPluginScanOp(op, f.callers["operator"], f.dbA); KindOf(err) != apierror.CodeNotFound {
+			t.Errorf("%s: %v, want not_found: nothing was saved", op, err)
+		}
+	}
+}
+
+// Agents with an earlier plugin send command lines with their secrets.
+func TestConfigAuditMasksWhatItSaves(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	f.svc = New(Deps{DB: f.db, Links: fakeAgents(t, func(string, *v2pb.RpcRequest) *v2pb.RpcResponse {
+		return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ConfigAudit{ConfigAudit: &v2pb.ConfigAuditResponse{
+			Auditors: []*v2pb.AuditorResult{{Id: "shell.history", Status: "ok"}},
+			Leaks:    []*v2pb.ConfigLeak{{Match: "mysql -h db -u shop -phunter2 shop", Location: "/root/.bash_history:3"}},
+		}}}
+	}, f.dbA.AgentID)})
+	host := HostTarget{Project: "A", HostID: f.dbA.ID}
+	res, err := f.svc.ConfigAudit.Do(ctx, f.callers["operator"], &ConfigAuditRequest{HostTarget: host})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := f.svc.GetConfigAudit.Do(ctx, f.callers["viewer"], &GetConfigAuditRequest{HostTarget: host})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []*ConfigAuditResult{res, saved} {
+		if l := r.Leaks[0]; l.MatchRedacted != "mysql -h db -u shop -p[redacted] shop" || l.Location != "/root/.bash_history:3" {
+			t.Errorf("leak: %+v", l)
+		}
+	}
+}
+
 // Without a link service the scan and audit operations answer
 // not_configured once authorized.
 func TestScanOperationsWithoutLinks(t *testing.T) {
@@ -269,6 +322,60 @@ func TestScanOperationsWithoutLinks(t *testing.T) {
 		err := f.callPluginScanOp(op, f.callers["operator"], f.dbA)
 		if KindOf(err) != apierror.CodeNotConfigured || err.Error() != msg {
 			t.Errorf("%s: %v, want not_configured %q", op, err, msg)
+		}
+	}
+}
+
+// What earlier versions stored: only the password goes, and only once.
+func TestMaskStoredConfigAudits(t *testing.T) {
+	f := newJobFixture(t)
+	ctx := context.Background()
+	const clean = `{"leaks":[{"match":"AKIA****WXYZ"}],  "future_field":1}`
+	match := map[string]string{
+		"mysql -h db-1 -u shop -phunter2 shop":     "mysql -h db-1 -u shop -p[redacted] shop",
+		"curl -s -u bob:hunter2 https://shop.test": "curl -s -u [redacted] https://shop.test",
+		"mode=0644": "mode=0644",
+	}
+	var leaks []*storage.ConfigLeak
+	for m := range match {
+		leaks = append(leaks, &storage.ConfigLeak{ID: m, AuditorID: "shell.history", Risk: "high", Location: "/root/.bash_history:3", MatchRedacted: m, ReferencesJSON: "[]"})
+	}
+	if err := f.db.ConfigAudits().Save(ctx, &storage.ConfigAudit{ID: "old", ProjectID: "A", HostID: f.dbA.ID, AuditorsJSON: "[]"}, leaks); err != nil {
+		t.Fatal(err)
+	}
+	for id, result := range map[string]string{
+		"job":   `{"leaks":[{"match":"mysql -phunter2 shop","location":"/root/.bash_history:3"}],"future_field":1}`,
+		"clean": clean, "broken": "hunter2 {",
+	} {
+		if _, err := f.db.ExecContext(ctx, `INSERT INTO resumable_jobs (id, project_id, host_id, agent_id, plugin_id, method, state, result, next_run_at, created_at, updated_at)
+			VALUES (?, 'A', ?, ?, 'com.platypus.sys-config-audit', 'config_audit', 'done', ?, 0, 1, 1)`, id, f.dbA.ID, id, []byte(result)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.db.ExecContext(ctx, `INSERT INTO config_audit_unmasked (source, id)
+		SELECT 'leak', id FROM host_config_leaks UNION ALL SELECT 'job', id FROM resumable_jobs`); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []int{3, 0} {
+		if n, err := MaskStoredConfigAudits(ctx, f.db); err != nil || n != want {
+			t.Fatalf("masked %d, %v; want %d", n, err, want)
+		}
+	}
+	_, got, err := f.db.ConfigAudits().GetAudit(ctx, "old")
+	if err != nil || len(got) != len(leaks) {
+		t.Fatalf("%d leaks, %v", len(got), err)
+	}
+	for _, l := range got {
+		if l.MatchRedacted != match[l.ID] || l.Location != "/root/.bash_history:3" {
+			t.Errorf("%q became %q at %s", l.ID, l.MatchRedacted, l.Location)
+		}
+	}
+	for id, want := range map[string]string{
+		"job":   `{"future_field":1,"leaks":[{"location":"/root/.bash_history:3","match":"mysql -p[redacted] shop"}]}`,
+		"clean": clean, "broken": "hunter2 {",
+	} {
+		if job, err := f.db.ResumableJobs().Get(ctx, id); err != nil || string(job.Result) != want {
+			t.Errorf("job %s: %s, %v", id, job.Result, err)
 		}
 	}
 }

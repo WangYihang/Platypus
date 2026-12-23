@@ -7,6 +7,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (security, server) **Passwords in stored audit results are masked at the
+  upgrade.** When the new server first starts, it masks the passwords in
+  command lines in the stored results of the configuration audit; this cannot
+  be undone. The findings, their places and times stay. Backups made before
+  the upgrade still contain the passwords.
 - (plugins) `platypus-cli plugin sign` and `plugin verify` need `--manifest
   plugin.yaml`, and `--comment` is gone (#568). The server verifies the
   signature of a plugin before it sends it to an agent, and leaves out
@@ -615,6 +620,20 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (security, plugins, server) Passwords in command lines are masked before
+  they leave the host. The server masks them again when it receives a result,
+  for hosts with an earlier version of the plugin, and a `masked` inventory
+  policy masks more of them. Needs `sys-config-audit` 3.2.0.
+- (plugins) The configuration audit finds passwords, keys and tokens in more
+  notations: `"PASSWORD": "..."`, `DB_PASSWORD=...`, names with a prefix and
+  values without quotes. Placeholders, variables and example files are not
+  reported. A long command line with characters of several bytes no longer
+  ends the audit. Needs `sys-config-audit` 3.2.0.
+- (plugins) The security scan reports a file once where `/sbin` or `/bin` is a
+  link. Needs `sys-security` 3.1.1.
+- (api, server) A security scan or configuration audit that could not run is
+  an error (`plugin_not_installed` right after a host came online) and is not
+  stored; it was a result without findings, so that the host looked clean.
 - (agent) The agent compiles for 32-bit systems again: linux and windows on
   386, freebsd/386, linux on arm, mips and mipsle. `task build:targets`, run
   by CI, compiles every program for every platform in `.goreleaser.yaml`;
