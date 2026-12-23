@@ -15,6 +15,7 @@ export type AlertKind =
     | "host_offline"
     | "usage_high"
     | "host_health"
+    | "service_failed"
     | "oom_kill"
     | "item_new"
     | "file_changed";

@@ -15,6 +15,7 @@ interface Texts {
     preferences: typeof import("./locales/en-US/preferences.json");
     problems: typeof import("./locales/en-US/problems.json");
     security: typeof import("./locales/en-US/security.json");
+    services: typeof import("./locales/en-US/services.json");
 }
 
 type Names<T> = keyof T & string;

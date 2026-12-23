@@ -82,6 +82,8 @@ export const qk = {
         ["hostNetworkSecurity", projectId, hostId] as const,
     hostPackageAudit: (projectId: string, hostId: string) =>
         ["hostPackageAudit", projectId, hostId] as const,
+    hostServices: (projectId: string, hostId: string) =>
+        ["hostServices", projectId, hostId] as const,
     hostHardware: (projectId: string, hostId: string) =>
         ["hostHardware", projectId, hostId] as const,
     // Without a mount point: the file systems. With one: its last search.

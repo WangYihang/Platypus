@@ -303,6 +303,10 @@ type Service struct {
 	GetHostNetworkSecurity     *Op[HostAuditRequest, HostAudit]
 	ListHostNetworkSecurity    *Op[AuditItemsRequest, HostNetworkSecurity]
 	RefreshHostNetworkSecurity *Op[RefreshRequest, AuditRefreshed]
+	// Services and timers, and which failed or keep restarting (#583).
+	GetHostServices     *Op[HostAuditRequest, HostAudit]
+	ListHostServices    *Op[AuditItemsRequest, HostServices]
+	RefreshHostServices *Op[RefreshRequest, AuditRefreshed]
 	// Hardware, kernel modules and boot health (#449).
 	GetHostHardware       *Op[HostAuditRequest, HostAudit]
 	ListHostHardwareItems *Op[AuditItemsRequest, HostHardwareItems]

@@ -31,6 +31,7 @@ type auditKind struct {
 	limits       auditLimits
 	rulesVersion int
 	access       bool // KindSpec.Access
+	frequent     bool // KindSpec.Frequent
 	// items reads an item by its "item", for each that the kind has.
 	items    map[string]func(json.RawMessage) (*storage.AuditItem, error)
 	evaluate func([]*storage.AuditItem) []*storage.AuditFinding
@@ -43,6 +44,9 @@ type auditKind struct {
 	// with, such as those that a collection does not collect.
 	carried []string
 	merge   func(old *storage.HostSnapshot, stored, items []*storage.AuditItem) ([]*storage.AuditItem, error)
+	// page, if not nil, looks at each answer of the collector. An error ends the
+	// collection.
+	page func(json.RawMessage) error
 	// fetch, if not nil, asks the agent itself instead of a plugin.
 	fetch func(ctx context.Context, svc *core.AgentLinkService, host *storage.Host, s *auditState) error
 	// also, if not nil, stores what else is made of what was collected.
@@ -74,14 +78,14 @@ var credentialFiles = &auditKind{
 }
 
 // auditKinds has each such kind.
-var auditKinds = map[string]*auditKind{credentialFiles.kind: credentialFiles, networkSecurity.kind: networkSecurity, packageAudit.kind: packageAudit, hardwareAudit.kind: hardwareAudit, developerTools.kind: developerTools, gitRepositories.kind: gitRepositories, hostNeighbours.kind: hostNeighbours}
+var auditKinds = map[string]*auditKind{credentialFiles.kind: credentialFiles, networkSecurity.kind: networkSecurity, packageAudit.kind: packageAudit, hardwareAudit.kind: hardwareAudit, developerTools.kind: developerTools, gitRepositories.kind: gitRepositories, hostNeighbours.kind: hostNeighbours, hostServices.kind: hostServices}
 
 // spec is the kind's entry in the registry.
 func (k *auditKind) spec() KindSpec {
 	return KindSpec{
 		Kind:    k.kind,
 		Plugins: k.plugins,
-		Access:  k.access,
+		Access:  k.access, Frequent: k.frequent,
 		Collect: func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error) {
 			audit, err := k.collect(ctx, svc, db, host, k.limits)
 			return k.statusWarnings(audit), err
@@ -126,6 +130,11 @@ func (s *auditState) fetch(ctx context.Context, svc *core.AgentLinkService, host
 	}
 	s.gathered = gathered{cover: &s.audit.Coverage, limits: s.limits.gatherLimits, what: s.of.what, add: s.addItem}
 	return s.gather(ctx, svc, host.AgentID, pluginForOS(s.of.plugins, host.OS), s.of.method, func(page json.RawMessage) error {
+		if s.of.page != nil {
+			if err := s.of.page(page); err != nil {
+				return err
+			}
+		}
 		return ownerMissing(page, &s.audit.OwnersMissing)
 	})
 }

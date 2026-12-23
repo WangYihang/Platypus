@@ -6433,7 +6433,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, oom_kill, item_new, file_changed",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, oom_kill, item_new, file_changed",
                         "name": "kind",
                         "in": "query"
                     },
@@ -13957,6 +13957,226 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/services": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the last collection of the host's services and timers covers: how many there\nare, and which have failed or keep restarting. These findings are not among the\nsecurity findings. A service that failed and ran again between two collections is\nnot seen. incomplete and incomplete_reasons say what the collection did not cover.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Failed and restarting services of a host",
+                "operationId": "get_host_services",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAudit"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/services/items": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One page of the services and timers by name, as the last collection found them: the\nstate, how and when the last run ended, when it last ended well, and the automatic\nrestarts. Command lines and environments are not collected. Of a host with OpenRC\nonly the state and the number of restarts are known.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Services and timers of a host",
+                "operationId": "list_host_services",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "service | timer; may be repeated",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only those with this flag: service_failed or service_looping",
+                        "name": "flag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only those with any flag",
+                        "name": "flagged",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Substring of the name",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Services per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditItems-hostservices_Service"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid filter, limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/services/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Runs the collector on the host, stores the result and answers with the number of\nservices and timers and the number of findings by severity. Rate limited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Look at the host's services now",
+                "operationId": "refresh_host_services",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:refresh",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "collector missing, or collection disabled by policy",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/sessions": {
             "get": {
                 "security": [
@@ -17850,7 +18070,7 @@ const docTemplate = `{
                             "type": "string"
                         },
                         "collectionFormat": "multi",
-                        "description": "hardware; may be repeated",
+                        "description": "hardware | services; may be repeated",
                         "name": "kind",
                         "in": "query"
                     },
@@ -21404,6 +21624,84 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_hostservices.Restarts": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "seen_at_unix": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hostservices.Service": {
+            "type": "object",
+            "properties": {
+                "active": {
+                    "type": "string"
+                },
+                "changed_at_unix": {
+                    "type": "integer"
+                },
+                "exit_code": {
+                    "description": "How the main process ended the last time, and when.",
+                    "type": "integer"
+                },
+                "exited_at_unix": {
+                    "type": "integer"
+                },
+                "flags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag"
+                    }
+                },
+                "last_good_unix": {
+                    "description": "LastGoodUnix is the last LastGoodRun, also when systemd has forgotten it.",
+                    "type": "integer"
+                },
+                "load": {
+                    "type": "string"
+                },
+                "looping_since_unix": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "recent_restarts": {
+                    "description": "Recent are the automatic restarts within loopWindow.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hostservices.Restarts"
+                    }
+                },
+                "restarts": {
+                    "description": "Restarts counts the automatic ones. A manual start sets it to 0.",
+                    "type": "integer"
+                },
+                "result": {
+                    "type": "string"
+                },
+                "signal": {
+                    "type": "integer"
+                },
+                "sub": {
+                    "type": "string"
+                },
+                "triggered_at_unix": {
+                    "type": "integer"
+                },
+                "triggers": {
+                    "description": "Triggers is what a timer starts: the result of the job is there.",
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_inventory.CompareState": {
             "type": "string",
             "enum": [
@@ -22322,6 +22620,7 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
+                        "service_failed",
                         "oom_kill",
                         "item_new",
                         "file_changed"
@@ -22439,6 +22738,7 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
+                        "service_failed",
                         "oom_kill",
                         "item_new",
                         "file_changed"
@@ -22718,6 +23018,61 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Part"
+                    }
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "description": "As in ValueRedaction, for a kind whose items have private values. An\nembedded one would be required in the schema of the MCP tools.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
+                },
+                "total": {
+                    "description": "Total matches the filter, over all pages.",
+                    "type": "integer"
+                },
+                "values_hidden_by_mcp": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuditItems-hostservices_Service": {
+            "type": "object",
+            "properties": {
+                "collected": {
+                    "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
+                    "type": "boolean"
+                },
+                "collected_at_unix": {
+                    "type": "integer"
+                },
+                "cut": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the collection does not cover everything on the host;\nIncompleteReasons says what is missing.",
+                    "type": "boolean"
+                },
+                "incomplete_reasons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hostservices.Service"
                     }
                 },
                 "masked_values": {
@@ -28477,7 +28832,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "collect": {
-                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\",\n\"credential_files\", \"network_security\", \"package_audit\", \"hardware\", \"developer_tools\",\n\"git_repositories\", \"neighbours\") and of resource usage\n(\"metrics\", #553). An omitted kind is on for the first two (#461)\nand left as it is for the others, which older\nclients do not know.",
+                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\",\n\"credential_files\", \"network_security\", \"package_audit\", \"hardware\", \"developer_tools\",\n\"git_repositories\", \"neighbours\", \"services\") and of resource usage\n(\"metrics\", #553). An omitted kind is on for the first two (#461)\nand left as it is for the others, which older\nclients do not know.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "boolean"
@@ -30980,6 +31335,7 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
+                        "service_failed",
                         "oom_kill",
                         "item_new",
                         "file_changed"
@@ -31025,6 +31381,7 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
+                        "service_failed",
                         "oom_kill",
                         "item_new",
                         "file_changed"

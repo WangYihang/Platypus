@@ -9,6 +9,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/hostservices"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -259,10 +260,10 @@ func TestSysSystemd_CollectServices(t *testing.T) {
 		t.Skip("sys-systemd-linux is linux-only by os_targets")
 	}
 	reg := installSourceInventoryPluginCaps(t, "sys-systemd-linux", inventory.ServicesPluginID, "sys_systemd_linux.wasm", []plugin.CapabilityID{"exec"})
-	var all []inventory.ServiceState
-	var page inventory.ServicePage
+	var all []hostservices.State
+	var page hostservices.Page
 	for cursor := ""; !page.Done; cursor = page.NextCursor {
-		page = inventory.ServicePage{}
+		page = hostservices.Page{}
 		invokePluginJSON(t, reg, inventory.ServicesPluginID, "collect_services", map[string]any{"cursor": cursor, "max_items": 20}, &page)
 		if !page.Done && page.NextCursor <= cursor {
 			t.Fatalf("the cursor did not move from %q to %q", cursor, page.NextCursor)

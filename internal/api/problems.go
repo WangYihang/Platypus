@@ -29,7 +29,7 @@ func registerProblemsRoutes(g *gin.RouterGroup, h *HostsHandler) {
 // @Produce     json
 // @Param       pid      path  string true  "Project ID"
 // @Param       host_id  query string false "Only those of this host"
-// @Param       kind     query []string false "hardware; may be repeated" collectionFormat(multi)
+// @Param       kind     query []string false "hardware | services; may be repeated" collectionFormat(multi)
 // @Param       severity query []string false "critical | high | medium | low | info; may be repeated" collectionFormat(multi)
 // @Param       tag      query string false "Only hosts with this tag: a key, or key=value"
 // @Param       q        query string false "Part of the thing, the title, the detail or the host's name"

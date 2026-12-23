@@ -39,6 +39,8 @@ const (
 	InventoryKindFileIntegrity = "file_integrity"
 	// InventoryKindNeighbours: the machines on the host's networks (#490).
 	InventoryKindNeighbours = "neighbours"
+	// InventoryKindServices: services and timers, and which failed (#583).
+	InventoryKindServices = "services"
 )
 
 // Collection triggers recorded in host_inventory_status.last_trigger.

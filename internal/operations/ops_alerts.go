@@ -29,7 +29,7 @@ type ListAlertsRequest struct {
 	Project  string `json:"project" jsonschema:"Project id."`
 	State    string `json:"state,omitempty" jsonschema:"Only these states, separated by commas: open, acknowledged, resolved. Default: all."`
 	Severity string `json:"severity,omitempty" jsonschema:"Only these severities, separated by commas: critical, high, medium, low, info."`
-	Kind     string `json:"kind,omitempty" jsonschema:"Only alerts of these kinds of rules, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, oom_kill, item_new, file_changed."`
+	Kind     string `json:"kind,omitempty" jsonschema:"Only alerts of these kinds of rules, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, oom_kill, item_new, file_changed."`
 	HostID   string `json:"host_id,omitempty" jsonschema:"Only alerts about this host."`
 	RuleID   string `json:"rule_id,omitempty" jsonschema:"Only alerts of this rule."`
 	// SeenFromMs and SeenBeforeMs bound when an alert was last seen.
@@ -48,7 +48,7 @@ type AlertView struct {
 	RuleID    string `json:"rule_id"`
 	// RuleName and Hostname are the names when the alert opened.
 	RuleName string `json:"rule_name"`
-	Kind     string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,oom_kill,item_new,file_changed"`
+	Kind     string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,service_failed,oom_kill,item_new,file_changed"`
 	HostID   string `json:"host_id"`
 	Hostname string `json:"hostname"`
 	// State is open until someone acknowledges the alert or what it is
@@ -138,7 +138,7 @@ func (r *ListAlertRulesRequest) scope() Scope { return Scope{Project: r.Project}
 type AlertRuleView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,oom_kill,item_new,file_changed"`
+	Kind      string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,service_failed,oom_kill,item_new,file_changed"`
 	// Builtin rules cannot be deleted.
 	Builtin bool   `json:"builtin"`
 	Name    string `json:"name"`

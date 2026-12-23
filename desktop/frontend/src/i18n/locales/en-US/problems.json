@@ -25,7 +25,7 @@
     },
     "empty": {
         "unchecked": "No host was checked yet",
-        "uncheckedWhy": "Problems appear here when the hardware of the hosts was collected.",
+        "uncheckedWhy": "Problems appear here when the hardware and services of the hosts were collected.",
         "none": "No known problem",
         "checked_one": "{{count}} host was checked. Security findings are on the Security page.",
         "checked_other": "{{count}} hosts were checked. Security findings are on the Security page."
@@ -85,7 +85,9 @@
         "disk_cable_errors": "Data was damaged on the way to a disk",
         "disk_hot": "A disk is hotter than its limit",
         "reboot_pending": "The host waits for a reboot",
-        "module_unsigned": "A kernel module without a valid signature is loaded"
+        "module_unsigned": "A kernel module without a valid signature is loaded",
+        "service_failed": "Service failed",
+        "service_looping": "Service keeps restarting"
     },
     "meaning": {
         "memory_uncorrected": "The memory controller counted errors since the start that ECC could not correct. Data may be wrong, and programs or the kernel may crash.",
@@ -107,7 +109,9 @@
         "disk_cable_errors": "In the last days the disk received data with a wrong checksum and it was sent again. That is most often the cable or its plug, not the disk.",
         "disk_hot": "The disk is above the temperature its manufacturer allows. It slows itself down, may switch off, and lasts less long.",
         "reboot_pending": "Updates were installed that only take effect after a reboot, such as a new kernel.",
-        "module_unsigned": "The module was not signed by a key the kernel trusts. Drivers that were built on the host usually are not; it can also be one that hides an intruder."
+        "module_unsigned": "The module was not signed by a key the kernel trusts. Drivers that were built on the host usually are not; it can also be one that hides an intruder.",
+        "service_failed": "The service or timed job ended with an error and does not run. A timed job stays failed until its next good run.",
+        "service_looping": "The service ends again and again and is restarted automatically, 3 or more times within 15 minutes. It never counts as failed, and what it offers comes and goes."
     },
     "remedy": {
         "memory_uncorrected": "Find the memory module in the kernel log or the server's management log and replace it.",
@@ -129,6 +133,8 @@
         "disk_cable_errors": "Plug the cable of the disk in again, or replace it.",
         "disk_hot": "Check the fans, the air flow and the temperature of the room.",
         "reboot_pending": "Plan a reboot.",
-        "module_unsigned": "Check that you know where the module comes from, with `modinfo`."
+        "module_unsigned": "Check that you know where the module comes from, with `modinfo`.",
+        "service_failed": "Read its last log lines with `journalctl -u NAME`, remove the cause and start it again. `systemctl reset-failed NAME` clears the state of one that is no longer needed.",
+        "service_looping": "Read its log with `journalctl -u NAME` to see why it ends, and remove the cause."
     }
 }

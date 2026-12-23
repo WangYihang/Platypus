@@ -10,7 +10,7 @@ import (
 func problemTools(ops *operations.Service) []Tool {
 	return []Tool{
 		toolFor(ops.ListProblems,
-			"List what is broken on the hosts of a project, the worst first: one row for each thing and what is wrong with it, such as a RAID without a disk. Security findings are not here. coverage says how many hosts were never checked or not lately: nothing is known of them, which does not mean that they are well. Problems that somebody marked as expected are left out unless expected is true. Paginated: pass next_cursor back as cursor."+untrusted,
+			"List what is broken on the hosts of a project, the worst first: one row for each thing and what is wrong with it, such as a RAID without a disk or a service that failed. Security findings are not here. coverage says how many hosts were never checked or not lately: nothing is known of them, which does not mean that they are well. Problems that somebody marked as expected are left out unless expected is true. Paginated: pass next_cursor back as cursor."+untrusted,
 			func(_ *operations.ProblemsRequest, r *operations.Problems) string {
 				unknown := 0
 				for _, c := range r.Coverage {

@@ -19,6 +19,7 @@ Every project has ten built-in rules:
 | Host offline (`host_offline`) | an approved host has not been seen for 15 minutes | medium | no |
 | High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | no |
 | Host health (`host_health`) | the collection of [hardware](host-inventory.md#hardware) finds a high [problem](host-inventory.md#problems) that was not there before, such as a failing disk, a RAID without a disk or failing memory | the problem's | yes |
+| Failed service (`service_failed`) | a [service or timed job](host-inventory.md#services) of a Linux host fails, or restarts by itself 3 times or more within 15 minutes | high, or medium for one that keeps restarting | yes |
 | Out of memory (`oom_kill`) | the kernel of a Linux host [ends a process](hosts.md#usage) for lack of memory | medium | yes |
 | New on a host (`item_new`) | a collection finds an [autostart entry, container or port](host-inventory.md#changes) that is new there | medium | no |
 | Watched file changed (`file_changed`) | a [watched file](host-inventory.md#file-integrity) of high severity or worse changes and no package delivers it like that | the file's | yes |
@@ -28,7 +29,7 @@ logins all day, laptops and nightly shutdowns go offline every day, how
 full a disk may be differs between hosts, and every deployment brings
 something new.
 
-`host_health` opens one alert for each thing: two RAIDs without a disk are two
+`host_health` and `service_failed` open one alert for each thing: two RAIDs without a disk are two
 alerts, and more than 10 new problems in one collection are one. An alert ends
 when the thing is well again, or when somebody marks the problem as expected
 under *Inventory → Problems*. What was broken when the rule was turned on, or
@@ -138,7 +139,8 @@ SSH audit, watched files, network security and hardware are collected when an ag
 late, and a few minutes more on a large fleet. Autostart, containers,
 credential files, updates and Git repositories are collected with the environment, once a day
 (`inventory.schedule_interval_hours`), so an alert on them can be a day
-late. A full security scan runs only when someone starts it.
+late. Services are looked at every 5 minutes (`inventory.services_interval_minutes`).
+A full security scan runs only when someone starts it.
 
 After a start, or when another replica takes over, `host_offline` waits 5
 minutes for the agents to reconnect.
@@ -585,7 +587,7 @@ host of the URL, the chat id or the recipients of mails are shown.
 | `alerts:manage` | change rules and channels, send a test, send a failed message again | admin |
 
 Everyone sees only the kinds whose source they may read: `ssh_key_added`,
-`host_health`, `item_new` and `file_changed` need `inventory:read`, and
+`host_health`, `service_failed`, `item_new` and `file_changed` need `inventory:read`, and
 both login rules `inventory:history`. Other
 alerts and rules are left out of lists and counts, and answer 404.
 The count of failing channels and the names of the channels a rule or an

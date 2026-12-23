@@ -13,6 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/gitrepos"
 	"github.com/WangYihang/Platypus/internal/hardware"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/hostservices"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/neighbours"
 	"github.com/WangYihang/Platypus/internal/networksecurity"
@@ -92,13 +93,14 @@ type HostNetworkSecurity = AuditItems[networksecurity.Item]
 // HostPackageAudit is one page of a host's updates, repositories and keys.
 type HostPackageAudit = AuditItems[packageaudit.Item]
 
-// Those of ops_hardware.go, ops_devtools_git.go and ops_network_machines.go. They are here because swag
+// Those of ops_hardware.go, ops_services.go, ops_devtools_git.go and ops_network_machines.go. They are here because swag
 // resolves T by the imports of this file.
 type (
 	HostHardwareItems   = AuditItems[hardware.Part]
 	HostDeveloperTools  = AuditItems[devtools.Tool]
 	HostGitRepositories = AuditItems[gitrepos.Repository]
 	HostNeighbours      = AuditItems[neighbours.Neighbour]
+	HostServices        = AuditItems[hostservices.Service]
 )
 
 // AuditRefreshed sums up a collection.

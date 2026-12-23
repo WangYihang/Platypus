@@ -31,7 +31,6 @@ import { Packages } from "./sys-pkg/Packages";
 import PackageAuditView from "./sys-pkg-audit/PackageAuditView";
 import { Services } from "./sys-services/Services";
 import SSHView from "./sys-ssh-audit/SSHView";
-import { SystemdServices } from "./sys-systemd-linux/Services";
 import { Tasks } from "./sys-tasks-windows/Tasks";
 import { Users } from "./sys-users/Users";
 import { lazyPart } from "@/components/lazyPart";
@@ -41,6 +40,7 @@ import { withTexts } from "@/i18n";
 const UsageTab = lazyPart(() => import("../UsageTab"));
 // A large view that few open: not part of every page of a host.
 const DiskSpaceView = lazyPart(withTexts(() => import("../diskspace/DiskSpaceView"), "diskSpace"));
+const LinuxServices = lazyPart(withTexts(() => import("./sys-systemd-linux/ServicesView"), "problems", "security", "services"));
 const HardwareView = lazyPart(withTexts(() => import("./sys-hardware/HardwareView"), "hardware", "logs", "security"));
 
 // PluginUIProps is what every host view receives. A view that needs the
@@ -65,7 +65,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     reports: ReportsTab,
     files: FilesTab,
     processes: ProcessesTab,
-    services: (p) => (p.hostOS === "darwin" || p.hostOS === "windows" ? <Services {...p} /> : <SystemdServices {...p} />),
+    services: (p) => (p.hostOS === "darwin" || p.hostOS === "windows" ? <Services {...p} /> : <LinuxServices {...p} />),
     packages: Packages,
     tasks: (p) => (p.hostOS === "windows" ? <Tasks {...p} /> : <CronJobs {...p} />),
     users: Users,

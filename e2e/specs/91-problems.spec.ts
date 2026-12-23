@@ -11,7 +11,7 @@ test("the worst comes first, says what to do, and can be marked as expected", as
     await page.goto(PAGE);
     const table = page.getByTestId("problems-table");
     const rows = table.locator("tbody tr");
-    await expect(rows).toHaveCount(4);
+    await expect(rows).toHaveCount(5);
     await expect(rows.first()).toContainText("High");
     await expect(page.getByTestId("problems-coverage")).toContainText("never checked on 3 hosts, so nothing is known there");
 
@@ -40,14 +40,14 @@ test("the overview and the host's page name what is broken, and lead to it", asy
     await loginAsAdmin(page);
     await page.goto("/projects/default/overview");
     const row = page.getByTestId("attention-problems");
-    await expect(row).toContainText("3 problems on the hosts");
+    await expect(row).toContainText("4 problems on the hosts");
     await expect(row).toContainText("A RAID is missing a disk on web-fra-01");
     await row.getByRole("link", { name: "View problems" }).click();
-    await expect(page.getByTestId("problems-table").locator("tbody tr")).toHaveCount(3);
+    await expect(page.getByTestId("problems-table").locator("tbody tr")).toHaveCount(4);
 
     await page.goto("/projects/default/hosts/host-web/info");
     const problems = page.getByTestId("host-problems");
-    await expect(problems.getByRole("listitem")).toHaveCount(1);
+    await expect(problems.getByRole("listitem")).toHaveCount(2);
     await problems.getByRole("link", { name: "A RAID is missing a disk" }).click();
     await expect(page).toHaveURL(/hosts\/host-web\/hardware/);
 });
@@ -56,6 +56,6 @@ test("a viewer reads the list and marks nothing", async ({ page }) => {
     await fakeFleet(page, { role: "viewer" });
     await loginAsMember(page, "viewer");
     await page.goto(PAGE);
-    await expect(page.getByTestId("problems-table").locator("tbody tr")).toHaveCount(4);
+    await expect(page.getByTestId("problems-table").locator("tbody tr")).toHaveCount(5);
     await expect(page.getByRole("button", { name: "Mark as expected" })).toHaveCount(0);
 });

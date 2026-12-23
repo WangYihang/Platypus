@@ -86,7 +86,7 @@ func TestREST_Problems(t *testing.T) {
 	if got := names(all); got != "alpha/md1 beta/md0 alpha/md0 beta/md2" || all.Counts != (storage.SeverityCounts{Critical: 1, High: 2, Low: 1}) || all.Hosts != 2 || all.CanMark {
 		t.Errorf("all = %s, %+v", got, all)
 	}
-	if c := all.Coverage; len(c) != 1 || c[0] != (operations.ProblemCoverage{Kind: "hardware", Checked: 1, Failed: 1, Never: 1}) {
+	if c := all.Coverage; len(c) != 2 || c[1].Never != 3 || c[0] != (operations.ProblemCoverage{Kind: "hardware", Checked: 1, Failed: 1, Never: 1}) {
 		t.Errorf("coverage = %+v", c)
 	}
 	if p := all.Problems[2]; p.FirstSeenUnix != now-7200 || p.CheckedAtUnix != now || !strings.Contains(p.Remediation, "mdadm") {

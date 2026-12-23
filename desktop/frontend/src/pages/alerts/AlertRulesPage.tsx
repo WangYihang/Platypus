@@ -113,7 +113,7 @@ function Freshness({ every }: { every: number }) {
                     {every > 0
                         ? `Logins, the SSH audit, network security and hardware are collected every ${every === 3600 ? "hour" : formatSeconds(every)}, so an alert on them can be that late.`
                         : "Scheduled collection is off: logins, the SSH audit, network security and hardware are only collected when an agent connects or someone asks."}{" "}
-                    Autostart, containers, credential files and Git repositories are collected less often, once a day by default. A full security scan runs only when someone starts it.
+                    Autostart, containers, credential files and Git repositories are collected less often, once a day by default. Services are looked at every 5 minutes by default. A full security scan runs only when someone starts it.
                 </li>
                 <li>
                     A security finding is one per host and problem: a second container that runs privileged opens no further alert.

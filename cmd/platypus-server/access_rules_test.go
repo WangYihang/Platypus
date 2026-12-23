@@ -282,6 +282,8 @@ inventory:read
 	GET /api/v1/projects/:pid/hosts/:hid/neighbours/items
 	GET /api/v1/projects/:pid/hosts/:hid/hardware
 	GET /api/v1/projects/:pid/hosts/:hid/hardware/items
+	GET /api/v1/projects/:pid/hosts/:hid/services
+	GET /api/v1/projects/:pid/hosts/:hid/services/items
 	GET /api/v1/projects/:pid/hosts/:hid/inventory/policy
 	GET /api/v1/projects/:pid/hosts/:hid/inventory/status
 	GET /api/v1/projects/:pid/hosts/:hid/network-security
@@ -312,6 +314,7 @@ inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/file-integrity/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/git-repositories/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/hardware/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/services/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/neighbours/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/network-security/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/package-audit/check-files
@@ -410,6 +413,7 @@ inventory:read
 	get_host_git_repositories
 	get_host_neighbours
 	get_host_hardware
+	get_host_services
 	get_host_network_security
 	get_host_package_audit
 	get_host_ssh_audit
@@ -428,6 +432,7 @@ inventory:read
 	list_problems
 	list_inventory_changes
 	list_host_hardware
+	list_host_services
 	list_host_network_security
 	list_host_package_audit
 	list_host_ssh_keys
@@ -451,6 +456,7 @@ inventory:refresh
 	refresh_host_git_repositories
 	refresh_host_neighbours
 	refresh_host_hardware
+	refresh_host_services
 	refresh_host_network_security
 	refresh_host_package_audit
 	refresh_host_ssh_audit

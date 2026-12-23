@@ -14,6 +14,7 @@ import (
 // kind that finds it.
 var problemRules = map[string]string{
 	storage.InventoryKindHardware: storage.AlertHostHealth,
+	storage.InventoryKindServices: storage.AlertServiceFailed,
 }
 
 // maxTogether is how many alerts of one rule about a host open at once. More

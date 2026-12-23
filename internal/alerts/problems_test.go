@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/hostservices"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -22,10 +23,54 @@ func (w *world) broken(rules int, missing string, problems map[string]string, pe
 			Item: "disk " + item, Name: item, Problem: "raid_degraded", Severity: severity, Title: "Degraded", Detail: "1 missing",
 		})
 	}
-	w.must(w.db.HostAudits(storage.InventoryKindHardware).Rebuild(w.Context(), w.host.ID, nil,
+	w.save(storage.InventoryKindHardware, save)
+}
+
+func (w *world) save(kind string, save *storage.AuditSave) {
+	w.Helper()
+	w.must(w.db.HostAudits(kind).Rebuild(w.Context(), w.host.ID, nil,
 		func(*storage.HostSnapshot, []*storage.AuditItem) (*storage.AuditSave, error) { return save, nil }))
-	w.recorded(storage.InventoryKindHardware)
+	w.recorded(kind)
 	w.poll()
+}
+
+// services stores a collection of services, by name what is wrong with each.
+func (w *world) services(problems map[string]string) {
+	w.Helper()
+	var items []*storage.AuditItem
+	for name, active := range problems {
+		s := &hostservices.Service{State: hostservices.State{Name: name, Active: active}}
+		if active == "looping" {
+			s.LoopingSinceUnix = 1
+		}
+		items = append(items, &storage.AuditItem{Name: name, Item: s})
+	}
+	w.save(storage.InventoryKindServices, &storage.AuditSave{
+		Snapshot: w.snapshot(hostaudit.Audit{RulesVersion: hostservices.RulesVersion}, problems), Problems: hostservices.Problems(items, nil),
+	})
+}
+
+func TestFailedServices(t *testing.T) {
+	w := newWorld(t, 1)
+	// What has failed when the server is upgraded is no news.
+	w.services(map[string]string{"old.service": "failed"})
+	w.want(w.titles())
+	w.services(map[string]string{"old.service": "failed", "db.service": "failed", "web.service": "looping"})
+	w.want(w.titles(storage.AlertOpen), "Service failed: db.service", "Service keeps restarting: web.service")
+	for _, a := range w.alerts() {
+		if a.Kind != storage.AlertServiceFailed {
+			t.Errorf("alert = %+v", a)
+		}
+	}
+	p, err := PreviewRule(w.Context(), w.db, *w.rule(storage.AlertServiceFailed), w.now, 0)
+	if err != nil || p.Found != 3 {
+		t.Errorf("preview = %+v, %v", p, err)
+	}
+	w.services(map[string]string{"old.service": "active", "db.service": "active", "web.service": "looping"})
+	w.want(w.titles(storage.AlertOpen), "Service keeps restarting: web.service")
+	// The same service again is a new alert.
+	w.services(map[string]string{"old.service": "failed"})
+	w.want(w.titles(storage.AlertOpen), "Service failed: old.service")
 }
 
 func (w *world) md(item string) storage.ProblemRef {
