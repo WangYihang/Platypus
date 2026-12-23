@@ -209,7 +209,7 @@ func (l *lab) enrolled(name string) string {
 func (l *lab) startIn(root, name string, port int, direct *atomic.Bool, through string) *host {
 	h := &host{root: root}
 	var err error
-	h.Ways, err = New(Options{Through: through, Root: root, Server: l.addr, TLSCAPEM: l.caPEM, Port: port, OffAfter: time.Second, Log: slog.Default().With("on", name),
+	h.Ways, err = New(Options{Through: through, Root: root, Server: l.addr, TLSCAPEM: l.caPEM, Port: port, OffAfter: time.Second, Rest: 2 * time.Second, Log: slog.Default().With("on", name),
 		Dial: func(ctx context.Context, addr string) (net.Conn, error) {
 			if addr == l.addr && !direct.Load() {
 				return nil, errors.New("not reached")

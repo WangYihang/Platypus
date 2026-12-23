@@ -49,6 +49,8 @@ type Options struct {
 	Dial func(ctx context.Context, addr string) (net.Conn, error)
 	// OffAfter replaces offAfter, in tests.
 	OffAfter time.Duration
+	// Rest replaces the time between questions while it is off, in tests.
+	Rest time.Duration
 }
 
 // Ways is safe for concurrent use. It implements agent.Reach.
@@ -298,7 +300,7 @@ func (w *Ways) Enrolled() {
 
 // offLater is off after a while, unless the server says otherwise until then.
 // One that is here by way of another is cut off then: it goes on looking for a
-// way, or switching it on again would not bring it back. w.mu is held.
+// way, but seldom, or switching it on again would not bring it back. w.mu is held.
 func (w *Ways) offLater() {
 	if w.on == nil {
 		w.off()
@@ -314,7 +316,7 @@ func (w *Ways) offLater() {
 		case behind:
 			w.on.relay.Rest()
 			w.carry(false)
-			w.o.Log.Info("relay: off, but this host has no other way and goes on looking for one")
+			w.o.Log.Info("relay: off, but this host has no other way and looks for one about every minute")
 		default:
 			w.off()
 		}
@@ -375,7 +377,7 @@ func (w *Ways) start() bool {
 	ctx, cancel := context.WithCancel(context.Background())
 	w.on = &running{ctx: ctx, cancel: cancel, relay: relay.New(relay.Config{
 		Name: c.name, Server: w.o.Server, Roots: c.roots, NameOf: nameOf, Certificate: c.get,
-		State: w.state(), Log: w.o.Log, Dial: w.o.Dial,
+		State: w.state(), Log: w.o.Log, Dial: w.o.Dial, Rest: w.o.Rest,
 		Probe: func(ctx context.Context, c net.Conn) (time.Duration, error) {
 			begin := time.Now()
 			err := tls.Client(c, tlsCfg).HandshakeContext(ctx)

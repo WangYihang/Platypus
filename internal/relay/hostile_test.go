@@ -12,8 +12,10 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -536,6 +538,54 @@ func TestKnown_SearchCannotCrowdOut(t *testing.T) {
 			t.Errorf("does not ask %s", a)
 		}
 	}
+}
+
+// A host that was cut off by the switch does not look like a port scan, also
+// after a restart; when it was only an outage it asks all the time.
+func TestRest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var asked atomic.Int64
+		state := filepath.Join(t.TempDir(), "hosts")
+		start := func() *Relay {
+			return New(Config{Name: "a", Server: serverAddr, State: state, Certificate: func() (*tls.Certificate, error) { return nil, ErrNoWay },
+				Dial: func(_ context.Context, addr string) (net.Conn, error) {
+					if addr != serverAddr {
+						asked.Add(1)
+					}
+					return nil, ErrNoWay
+				}})
+		}
+		// As an agent does that has no link.
+		hour := func(r *Relay) int64 {
+			asked.Store(0)
+			for begin := time.Now(); time.Since(begin) < time.Hour; {
+				_, _, _ = r.Dial(t.Context())
+				ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+				r.Wait(ctx)
+				cancel()
+			}
+			return asked.Load()
+		}
+		l := List{}
+		for i := range 200 {
+			l.Hosts = append(l.Hosts, Host{Name: fmt.Sprint("h", i), Addrs: []string{fmt.Sprintf("h%d:7420", i)}})
+		}
+		r := start()
+		r.Learn(l)
+		if n := hour(r); n < 60*60 {
+			t.Errorf("on: %d questions in an hour", n)
+		}
+		r.Rest()
+		for _, r := range []*Relay{r, start()} {
+			if n := hour(r); n < 40*mostAsked || n > 100*mostAsked {
+				t.Errorf("off: %d questions in an hour", n)
+			}
+		}
+		r.Learn(l)
+		if n := hour(r); n < 60*60 {
+			t.Errorf("on again: %d questions in an hour", n)
+		}
+	})
 }
 
 // A host that was moved knows many hosts that it does not reach, and one that

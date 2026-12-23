@@ -33,6 +33,7 @@ const (
 	askTimeout     = 2 * time.Second
 	holdTime       = 20 * time.Second // a question may wait so long for a way
 	pipeTimeout    = 8 * time.Second
+	restTime       = time.Minute
 	silentMost     = 5 * time.Minute // of what is carried; a link asks every 2 s
 )
 
@@ -53,6 +54,8 @@ type Config struct {
 	State string // file for the hosts known; "" keeps none
 	Log   *slog.Logger
 	Dial  func(ctx context.Context, addr string) (net.Conn, error) // nil is TCP
+
+	Rest time.Duration // between questions after Rest; 0 is restTime
 }
 
 // Way is a way to the server.
@@ -98,6 +101,7 @@ type Relay struct {
 	tickets    map[string]time.Time // of new hosts, by hash: good until then
 	carry      bool
 	list       List               // the last one taken
+	askAgain   time.Time          // while resting
 	pipes      map[io.Closer]pipe // carried
 	load       map[string]int     // carried, by neighbour
 	waiting    map[string]int     // questions open, by neighbour
@@ -108,6 +112,9 @@ const Port = searchPort
 
 // New returns a Relay that knows the hosts of its state file.
 func New(cfg Config) *Relay {
+	if cfg.Rest == 0 {
+		cfg.Rest = restTime
+	}
 	r := &Relay{
 		cfg: cfg, log: cfg.Log, dial: cfg.Dial,
 		news: make(chan struct{}), peers: map[string]*peer{}, strikes: map[string]*mark{},

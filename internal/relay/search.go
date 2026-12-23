@@ -58,9 +58,12 @@ func (s *searcher) ask(ctx context.Context) {
 			joined = time.Now()
 			s.each(lost)
 		}
-		if tries++; !lost {
+		switch tries++; {
+		case !lost:
 			wait, tries = time.Second, 0 // how soon it notices that the way is lost
-		} else if tries > searchOften {
+		case s.r.resting():
+			wait = s.r.cfg.Rest
+		case tries > searchOften:
 			wait = min(2*wait, searchMost)
 		}
 		select {

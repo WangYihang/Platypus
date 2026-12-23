@@ -56,6 +56,10 @@ func (r *Relay) Failed(w Way) { r.strike(w.next(), "no link through it") }
 // Wait returns when a neighbour has a way, or the server is there again, or
 // ctx ends. After an outage ways spread at once and not at the next try.
 func (r *Relay) Wait(ctx context.Context) {
+	if r.resting() {
+		<-ctx.Done()
+		return
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	asked := map[string]bool{}
@@ -108,6 +112,9 @@ func (r *Relay) usable(o offer) bool {
 // offers asks all neighbours at once and returns their ways, best first and
 // those with a strike last. It waits until enough have answered.
 func (r *Relay) offers(ctx context.Context) []offer {
+	if !r.mayAsk() {
+		return nil
+	}
 	ctx, cancel := context.WithTimeout(ctx, askTimeout)
 	defer cancel()
 	known := r.known()

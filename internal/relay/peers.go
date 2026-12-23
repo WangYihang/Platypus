@@ -25,6 +25,8 @@ type List struct {
 	Certs []int64 `json:"certs"`
 	// Tickets let new hosts in. They are not kept: the link tells them again.
 	Tickets []Ticket `json:"-"`
+	// Resting is set by Rest, and kept over a restart.
+	Resting bool `json:"resting,omitempty"`
 }
 
 type peer struct {
@@ -63,13 +65,42 @@ func (r *Relay) Learn(l List) {
 	}
 }
 
-// Rest carries nobody any more, but keeps the hosts known for itself.
+// Rest is for a host that has no other way when all is switched off. It carries
+// nobody any more, and keeps the hosts known for itself, but asks them seldom:
+// they are off too. The next list ends it.
 func (r *Relay) Rest() {
 	r.mu.Lock()
 	l := r.list
+	r.askAgain = time.Now().Add(r.rest())
 	r.mu.Unlock()
-	l.Carry, l.Tickets = false, nil
+	l.Carry, l.Tickets, l.Resting = false, nil, true
 	r.Learn(l)
+}
+
+// rest is the time between two rounds of questions while resting. The next
+// attempt to connect after it asks, so it is up to 20 s more.
+func (r *Relay) rest() time.Duration {
+	return r.cfg.Rest/2 + rand.N(r.cfg.Rest/2) //nolint:gosec // G404: spreads load
+}
+
+func (r *Relay) resting() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.list.Resting
+}
+
+// mayAsk tells whether the neighbours may be asked now, and counts it as done.
+func (r *Relay) mayAsk() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.list.Resting {
+		return true
+	}
+	if time.Now().Before(r.askAgain) {
+		return false
+	}
+	r.askAgain = time.Now().Add(r.rest())
+	return true
 }
 
 func (r *Relay) load0() {
