@@ -101,6 +101,7 @@ func TestRenderInstallScriptPS1_ServerCA(t *testing.T) {
 
 	for _, want := range []string{
 		"$env:PLATYPUS_TLS_CA = ",
+		"$ProgressPreference = 'SilentlyContinue'",
 		"X509Certificate2",
 		"ServerCertificateValidationCallback",
 		"SslPolicyErrors.None",

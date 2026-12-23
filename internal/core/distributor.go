@@ -825,6 +825,9 @@ func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins instal
 		"# Platypus agent bootstrap (Windows / PowerShell).",
 		"# One-shot enrollment; the download token is burnt on first hit.",
 		"$ErrorActionPreference = 'Stop'",
+		// Windows PowerShell redraws its progress bar for every chunk,
+		// which makes the download in a console many times slower.
+		"$ProgressPreference = 'SilentlyContinue'",
 		// Force TLS 1.2 on the .NET ServicePointManager — Windows
 		// PowerShell 5.1 defaults to Ssl3|Tls (TLS 1.0), which the
 		// ingress listener (MinVersion=TLS 1.2) rejects with the
