@@ -8,15 +8,21 @@
 #   scripts/release.sh --snapshot [vX.Y.Z]        build and verify everything, publish nothing
 #
 # Publish:
-#   1. checks: clean tree, HEAD tagged VERSION, release key present and
-#      matching the committed scripts/release-signing.pub
-#   2. goreleaser: static binaries, the SBOM, checksums.txt and agent-manifest.json
-#      signed with the release key, GitHub Release (pre-release for -rc.N)
-#   3. verifies the signed assets in dist/
-#   4. multi-arch images ghcr.io/wangyihang/platypus-{server,agent}:VERSION
+#   1. checks: clean tree, HEAD tagged VERSION here and on GitHub, VERSION not
+#      published yet and named where it has to be (scripts/set-release.sh),
+#      release key present and matching the committed scripts/release-signing.pub
+#   2. packages the Helm chart
+#   3. goreleaser: static binaries, the SBOM, checksums.txt and agent-manifest.json
+#      signed with the release key, GitHub Release as a draft that only the
+#      maintainers see (pre-release for -rc.N), with docs/whats-new.md as its text
+#   4. verifies the signed assets in dist/
+#   5. multi-arch images ghcr.io/wangyihang/platypus-{server,agent}:VERSION
 #      (and :latest unless VERSION is a pre-release), docker buildx --push
-#   5. the Helm chart as OCI to oci://ghcr.io/wangyihang/charts, only once
-#      deploy/helm/platypus exists
+#   6. pushes the chart to oci://ghcr.io/wangyihang/charts
+#   7. makes the GitHub Release public
+#
+# When a step fails, run the same command again: until step 7 everything is
+# replaced, after it the script refuses.
 #
 # Snapshot: the same steps with a throwaway signing key under
 # build/release-snapshot/, goreleaser --snapshot, images built for this
@@ -27,7 +33,7 @@
 #   RELEASE_SIGNING_KEY  secret key path (default scripts/.release-signing.secret)
 #   IMAGE_REPO           image registry/owner (default ghcr.io/wangyihang)
 #   CHART_REPO           chart OCI repo (default oci://ghcr.io/wangyihang/charts)
-#   GITHUB_TOKEN         for goreleaser; taken from `gh auth token` when unset
+#   GITHUB_TOKEN         for goreleaser and gh; taken from `gh auth token` when unset
 
 set -euo pipefail
 
@@ -37,6 +43,8 @@ PUB_FILE=scripts/release-signing.pub
 IMAGE_REPO="${IMAGE_REPO:-ghcr.io/wangyihang}"
 CHART_REPO="${CHART_REPO:-oci://ghcr.io/wangyihang/charts}"
 CHART_DIR=deploy/helm/platypus
+REPO=WangYihang/Platypus
+NOTES_SOURCE=docs/whats-new.md
 PLATFORMS=linux/amd64,linux/arm64
 
 die() { printf '\033[31mrelease: %s\033[0m\n' "$*" >&2; exit 1; }
@@ -61,19 +69,29 @@ case "${VERSION%%+*}" in *-*) prerelease=1 ;; esac
 need() { command -v "$1" >/dev/null || die "$1 not found: $2"; }
 need goreleaser 'go install github.com/goreleaser/goreleaser/v2@latest'
 need go 'https://go.dev/dl/'
+need helm 'https://helm.sh/docs/intro/install/'
 
 preflight_publish() {
   [ -z "$(git status --porcelain)" ] || die "the working tree is not clean; commit or stash first"
   [ "$(git describe --tags --exact-match 2>/dev/null || true)" = "$VERSION" ] \
-    || die "HEAD is not tagged $VERSION: git tag -s $VERSION -m $VERSION && git push origin $VERSION"
+    || die "HEAD is not tagged $VERSION: git tag -s $VERSION -m $VERSION"
+  [ "$(git ls-remote origin "refs/tags/$VERSION" | cut -f1)" = "$(git rev-parse "refs/tags/$VERSION")" ] \
+    || die "GitHub does not have this tag $VERSION: git push origin $VERSION"
+  if ! grep -qx "appVersion: $VERSION" "$CHART_DIR/Chart.yaml" || ! grep -qF "$VERSION" "$NOTES_SOURCE"; then
+    die "$CHART_DIR/Chart.yaml or $NOTES_SOURCE does not name $VERSION: scripts/set-release.sh $VERSION, before the tag"
+  fi
   [ -f "$PUB_FILE" ] || die "$PUB_FILE is missing: run \`task release:keygen\` once and commit $PUB_FILE (docs/releasing.md)"
   RELEASE_SIGNING_KEY="${RELEASE_SIGNING_KEY:-scripts/.release-signing.secret}"
   go run ./scripts/release_tool check -secret "$RELEASE_SIGNING_KEY" -pub "$PUB_FILE" \
     || die "release key check failed (restore $RELEASE_SIGNING_KEY from your backup)"
+  need gh 'https://cli.github.com/'
   if [ -z "${GITHUB_TOKEN:-}" ]; then
-    need gh 'https://cli.github.com/ (or set GITHUB_TOKEN)'
     GITHUB_TOKEN="$(gh auth token)" || die "no GITHUB_TOKEN and \`gh auth token\` failed"
     export GITHUB_TOKEN
+  fi
+  # A draft has no address by its tag, so what is found here is public.
+  if gh api "repos/$REPO/releases/tags/$VERSION" >/dev/null 2>&1; then
+    die "$VERSION is published already; what people have downloaded is not replaced"
   fi
   need docker 'https://docs.docker.com/get-docker/'
   docker buildx version >/dev/null 2>&1 || die "docker buildx is required for the multi-arch images"
@@ -123,12 +141,28 @@ GOTOOLCHAIN="$(sed -n 's/^toolchain //p' go.mod)"
 export GOTOOLCHAIN
 export PLATYPUS_VERSION="$VERSION" RELEASE_PUBKEY_B64 RELEASE_SIGNING_KEY
 
+step "helm chart $CHART_DIR"
+# The chart's Grafana copies must match deploy/grafana, and its
+# dependencies (Chart.lock) are packaged into the .tgz.
+deploy/helm/sync-grafana.sh --check || die "run scripts/task gen -- helm and commit the result"
+deploy/helm/deps.sh
+# Chart version = release version without the "v"; appVersion is the
+# chart's default image tag. Image tags cannot hold "+": snapshot versions
+# use "-" there.
+VERSION_TAG="${VERSION//+/-}"
+CHART="build/release/platypus-${VERSION#v}.tgz"
+helm package "$CHART_DIR" --version "${VERSION#v}" --app-version "$VERSION_TAG" -d "$(dirname "$CHART")"
+
+# The text of the GitHub Release: the page without its title, with links
+# that work outside docs/.
+NOTES=build/release/notes.md
+sed -E -e 1d -e "s#\]\(\.\./#](https://github.com/$REPO/blob/$VERSION/#g" \
+  -e "s#\]\(([A-Za-z0-9/_-]+\.md)#](https://github.com/$REPO/blob/$VERSION/docs/\1#g" "$NOTES_SOURCE" >"$NOTES"
+
 step "goreleaser $VERSION"
-if [ "$snapshot" = 1 ]; then
-  goreleaser release --clean --snapshot
-else
-  goreleaser release --clean
-fi
+args=(release --clean --release-notes "$NOTES")
+if [ "$snapshot" = 1 ]; then args+=(--snapshot); fi
+goreleaser "${args[@]}"
 
 step "verify signed assets"
 go run ./scripts/release_tool verify -pub "$PUB_FILE" -dir dist
@@ -167,33 +201,17 @@ if [ "${SKIP_IMAGES:-0}" = 1 ]; then
   step "images skipped (SKIP_IMAGES=1)"
 else
   need docker 'https://docs.docker.com/get-docker/'
-  # Image tags cannot hold "+": snapshot versions use "-" there.
-  VERSION_TAG="${VERSION//+/-}"
   step "images $IMAGE_REPO/platypus-{server,agent}:$VERSION_TAG$([ "$snapshot" = 1 ] && echo ' (local platform, not pushed)')"
   VERSION="$VERSION_TAG" build_images
 fi
 
-if [ -d "$CHART_DIR" ]; then
-  need helm 'https://helm.sh/docs/intro/install/'
-  step "helm chart $CHART_DIR"
-  # The chart's Grafana copies must match deploy/grafana, and its
-  # dependencies (Chart.lock) are packaged into the .tgz.
-  deploy/helm/sync-grafana.sh --check || die "run scripts/task gen -- helm and commit the result"
-  deploy/helm/deps.sh
-  mkdir -p dist/helm
-  # Chart version = release version without the "v"; appVersion is the
-  # chart's default image tag (no "+" in image tags, as above).
-  helm package "$CHART_DIR" --version "${VERSION#v}" --app-version "${VERSION//+/-}" -d dist/helm
-  if [ "$snapshot" = 0 ]; then
-    helm push dist/helm/platypus-"${VERSION#v}".tgz "$CHART_REPO"
-  fi
-else
-  step "no $CHART_DIR yet; chart step skipped"
-fi
-
 if [ "$snapshot" = 1 ]; then
-  step "snapshot $VERSION done: assets in dist/, nothing published"
+  step "snapshot $VERSION done: assets in dist/, chart and release notes in build/release/, nothing published"
 else
+  step "push $CHART"
+  helm push "$CHART" "$CHART_REPO"
+  step "publish the GitHub Release"
+  gh release edit "$VERSION" --repo "$REPO" --draft=false
   step "released $VERSION"
   echo "First release? Make the GHCR packages public once (docs/releasing.md)."
 fi

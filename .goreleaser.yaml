@@ -19,7 +19,7 @@
 #   sbom.cdx.json                       bill of materials (scripts/sbom.sh)
 #   checksums.txt(.sig)                 sha256 of all of the above, signed
 #   agent-manifest.json(.sig)           signed agent manifest the server serves
-#   release-signing.pub, install.sh
+#   release-signing.pub, install.sh, LICENSE, THIRD_PARTY_NOTICES.md
 #
 # See docs/releasing.md. `task release:dev` builds the agents of this file for
 # a local server.
@@ -139,6 +139,10 @@ release:
     name: Platypus
   # v2.0.0-rc.1 and the like are marked pre-release.
   prerelease: auto
+  # Only the maintainers see it until scripts/release.sh has pushed the images
+  # and the chart too. A second attempt starts with a new draft.
+  draft: true
+  replace_existing_draft: true
   name_template: "{{ .Env.PLATYPUS_VERSION }}"
   extra_files:
     - glob: dist/agent-manifest.json
@@ -148,10 +152,5 @@ release:
     - glob: build/release/sbom.cdx.json
     - glob: scripts/release-signing.pub
     - glob: scripts/install.sh
-
-changelog:
-  sort: asc
-  filters:
-    exclude:
-      - "^docs"
-      - "^test"
+    - glob: LICENSE
+    - glob: THIRD_PARTY_NOTICES.md
