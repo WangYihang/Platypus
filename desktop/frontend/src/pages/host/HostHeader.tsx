@@ -51,15 +51,15 @@ interface Props {
     host: Host;
     access: Access;
     live: boolean;
-    /** The name of the view that is open. */
-    view?: string;
+    /** The view that is open. */
+    view?: { title: string };
 }
 
 // HostHeader is the heading of a host's page: what it is, how it is doing,
 // its tags, and what can be done with it.
 export default function HostHeader({ host, access, live, view }: Props) {
     const t = useT();
-    const heading = usePageTitle(view);
+    const heading = usePageTitle(view?.title);
     const state = hostState(host);
     const pending = host.approval_status === "pending";
     const latency = latencyText(host);

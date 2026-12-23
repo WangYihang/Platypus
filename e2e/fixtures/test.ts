@@ -37,7 +37,7 @@ const IGNORE_PATTERNS: RegExp[] = [
     /Loading failed for the module with source|Importing a module script failed|error loading dynamically imported module/,
     /due to access control checks|Load request cancelled|was preloaded using link preload but not used/,
     // Their words for net::ERR_, and advice about sticky headers.
-    /scroll-linked positioning effect|downloadable font: download failed|CORS request did not succeed|Could not connect to |Peer failed to perform TLS handshake|failed: Error receiving data|wss:\S+ was interrupted while|Failed to load resource \(blob:/,
+    /scroll-linked positioning effect|downloadable font: download failed|CORS request did not succeed|Could not connect to |Peer failed to perform TLS handshake|failed: Error receiving data|wss:\S+ was interrupted while|execution of microtasks on this page was reordered/,
 ];
 
 function formatMsg(msg: ConsoleMessage): Capture {
@@ -60,6 +60,11 @@ function isRefusedCredential(m: Capture): boolean {
 // The logins are not a viewer's to read; asking is how the page finds out.
 function isRefusedView(m: Capture): boolean {
     return /status of 403/.test(m.text) && /\/auth-events\/(summary$|search\?)/.test(m.location ?? "");
+}
+
+// WebKit says so where a page finds that a chosen file is gone.
+function isGoneFile(m: Capture): boolean {
+    return m.text === "Failed to load resource" && !!m.location?.startsWith("blob:");
 }
 
 // Adding a member by a name no user has.
@@ -86,7 +91,7 @@ function isUploadWaiting(m: Capture): boolean {
 }
 
 function isIgnored(m: Capture): boolean {
-    return isUploadQuestion(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isUploadQuestion(m) || isGoneFile(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 /** Lets the page read and write the clipboard, as each engine wants it. */

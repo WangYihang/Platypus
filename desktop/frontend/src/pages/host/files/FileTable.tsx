@@ -263,8 +263,8 @@ export default function FileTable({
                     // tightening padding and clamping <th> height. The
                     // 2026-04 density pass tightens further: header h-6,
                     // 11px caps; rows py-0.5 + leading-tight + 12px text
-                    // so a row lands at ~22 px.
-                    "[&_th]:h-6 [&_th]:py-0 [&_th]:text-xs [&_td]:py-0.5 [&_td]:text-xs [&_td]:leading-tight",
+                    // so a row is 24 px, the least for a finger.
+                    "[&_th]:h-6 [&_th]:py-0 [&_th]:text-xs [&_td]:h-6 [&_td]:py-0.5 [&_td]:text-xs [&_td]:leading-tight",
             )}
         >
             <StickyTableHeader>

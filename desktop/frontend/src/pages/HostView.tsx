@@ -122,7 +122,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
                             </Disclosure>
                         </div>
                         <Banner host={host} live={live} canDecide={access.can("hosts:manage")} />
-                        <HostHeader host={host} access={access} live={live} view={shown?.title} />
+                        <HostHeader host={host} access={access} live={live} view={shown} />
                         {!shown ? (
                             <NoSuchView segment={segment} view={view} href={hostHref(project.slug, hostID)} />
                         ) : pending && shown.key !== "info" ? (
