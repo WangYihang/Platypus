@@ -130,12 +130,9 @@ type Runner struct {
 	scheduled ScheduledStart
 }
 
-// ScheduledStart starts one job of a firing schedule. The server routes
-// it through the start operation as the schedule's creator, so a
-// creator who may no longer start jobs there (no longer a member, the
-// role lost the permission, the user is gone) does not keep them
-// firing. It returns an error wrapping ErrFiringDenied when that
-// authorization fails.
+// ScheduledStart starts one job of a schedule, as its creator: one who may no
+// longer start jobs there does not keep them running. The error then wraps
+// ErrFiringDenied.
 type ScheduledStart func(ctx context.Context, sc *storage.ResumableJobSchedule, req StartRequest) (*storage.ResumableJob, error)
 
 // ErrFiringDenied marks a schedule firing its creator is no longer

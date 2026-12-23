@@ -186,12 +186,10 @@ const (
 // API and the plugins use.
 var resultMarshal = protojson.MarshalOptions{UseProtoNames: true}
 
-// ConfigAuditAdapter routes config_audit segments through the typed
-// RpcRequest.config_audit arm. The stored request is the protojson
-// form of ConfigAuditRequest (e.g. {"auditor_ids": ["shell.history"]});
-// the continuation rides in ConfigAuditRequest.continuation and comes
-// back in ConfigAuditResponse.continuation. The agent bridge already
-// round-trips both through protojson, so no agent change is needed.
+// ConfigAuditAdapter runs the segments of a config_audit. The stored request
+// is a ConfigAuditRequest in protojson, such as {"auditor_ids":
+// ["shell.history"]}; the continuation is a field of the request and of the
+// response.
 type ConfigAuditAdapter struct{}
 
 // MaskConfigAudit masks the secrets in what an audit found. The plugin does
