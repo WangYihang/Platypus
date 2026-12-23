@@ -7,13 +7,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Stat is the plugin-backed replacement for agent.HandleStat.
-// Lives in the same com.platypus.sys-files-read bundle as ListDir
-// (and read / scan / archive — every fs.read-class capability shares
-// one .wasm + one operator-grant boundary).
-//
-// Wire shape: StatRequest{path} → StatResponse{entry|error}, same
-// JSON↔proto bridge pattern as ListDir.
+// Stat returns one entry through sys-files-read, as ListDir does.
 func Stat(reg *plugin.Registry) func(ctx context.Context, req *v2pb.StatRequest) *v2pb.StatResponse {
 	return func(ctx context.Context, req *v2pb.StatRequest) *v2pb.StatResponse {
 		var jsonResp statJSONResponse
