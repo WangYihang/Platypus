@@ -647,3 +647,316 @@ Docker 发布的端口不经过入站规则，所以 `default_deny` 不会降低
 **不包括**：其他网络命名空间里的 socket，比如容器没有发布的端口；只由防火墙转发的端口（不使用 `userland-proxy` 的 Docker、
 Kubernetes 的 NodePort）；Unix socket 和原始 socket。
 
+## 硬件
+
+`com.platypus.sys-hardware-linux`（#449）采集主机的硬件组成、内核模块，以及硬件和内核是否正常，类型名是 `hardware`。
+每台 Linux 主机都会安装它。它读取文件，大多在 `/proc` 和 `/sys` 下面；磁盘的状况用一条命令查询，见[磁盘健康](#磁盘健康)。
+
+| 类型 | 内容 |
+|---|---|
+| `boot` | 什么时候启动、使用哪个内核和命令行、已安装的内核、是否等待重启、崩溃转储、内核被什么标记为 tainted、因内存不足而被结束的程序 |
+| `cpu` | 型号、插槽、核心、线程、微码，以及内核对每个已知漏洞的说明 |
+| `memory`、`node`、`dimm` | 内存和 swap、ECC 统计到的错误；每个 NUMA 节点；每个内存插槽的大小、类型、速度和部件号 |
+| `system` | 厂商、型号、主板、固件、序列号、UUID |
+| `pci`、`usb` | 每个设备的 ID 和驱动；主机上有 `pci.ids` 和 `usb.ids` 时还有名称 |
+| `array` | 内核的 RAID（md）、使用多个设备的 Btrfs 和 ZFS 池：状态、缺少的磁盘；md 和 Btrfs 还有每块磁盘；md 还有重建或校验的进度 |
+| `disk` | 块设备的型号、大小、状态、分区、软件 RAID 缺少的磁盘，以及[磁盘自己报告的状况](#磁盘健康) |
+| `module` | 已加载的内核模块的大小、使用者、参数和标记 |
+
+| 检查项（`hardware.…`） | 严重程度 |
+|---|---|
+| `disk_failing`（磁盘报告自己即将损坏，NVMe 磁盘发出警告，或者备用块低于下限） | 严重 |
+| `disk_unreadable_sectors`（有扇区无法读取，或等待重新读取；属性 197 和 198） | 高 |
+| `disk_media_errors`（NVMe 磁盘无法纠正的错误，数量增加时） | 高 |
+| `memory_uncorrected`（ECC 无法纠正的内存错误） | 高 |
+| `raid_degraded`（软件 RAID 缺少磁盘或已损坏） | 高 |
+| `pool_degraded`（Btrfs 文件系统缺少设备，或者 ZFS 池不是 `ONLINE`） | 高 |
+| `disk_offline`（内核让磁盘离线了） | 高 |
+| `machine_check`、`kernel_oops`（启动以来处理器或内核出过错） | 高 |
+| `memory_corrected` | 中 |
+| `crash_dump`（在 `/sys/fs/pstore` 或 `/var/crash` 里） | 中 |
+| `cpu_vulnerable` | 中 |
+| `disk_reallocated_sectors`（已替换的扇区，属性 5，数量增加时） | 中 |
+| `disk_worn`（写入量超过设计寿命的 100 %） | 中 |
+| `oom_kills` | 低 |
+| `raid_rebuilding`（包括进度；正在进行的校验不算） | 低 |
+| `disk_cable_errors`（属性 199，数量增加时） | 低 |
+| `disk_hot`（温度高于磁盘自己给出的上限） | 低 |
+| `reboot_pending` | 低 |
+| `module_unsigned` | 低 |
+
+**这些检查的是健康状况，不是安全。** 它们显示在 *硬件* 视图和项目的[故障](#故障)里，不在 *安全* 里，也不计入安全问题的数量和数字标记。
+[主机健康](alerts.md#规则)规则会为每个出问题的部件产生一条告警。
+
+**谁能看到序列号。** 系统、主板、机箱、内存条、磁盘和 USB 设备的序列号，UUID，内核模块参数的值，以及内核命令行，都需要 `inventory:secrets`，
+并受主机[策略](#策略)的限制；没有这个权限的人只能看到它们存在。不管是谁，筛选和搜索都不会查找这些内容。
+如果参数的名称像是密码，它的值从不离开主机。
+
+**和其他视图的关系。** 这个视图的 *内核* 标签页里还有主机以前的启动记录，来自[登录时间线](#登录时间线)（`inventory:history`）；
+以及内核的警告和错误，在你要求时从 journal 读取（`rpc:invoke`），不保存。如果日志会记录关机，那么之前没有关机记录的启动会标出来：
+可能是崩溃、断电或强制重启。文件系统的空间在 *磁盘* 里。
+
+**运行 agent 的用户能读到什么。** 读取序列号、内存条和崩溃转储需要 root，磁盘健康也需要。虚拟机看到的是虚拟化平台提供给它的内容。
+容器看到的是它所在机器的硬件，视图里会注明。
+
+### 磁盘健康
+
+插件对每块磁盘运行 `smartctl --json=c -H -A -i -n standby DEVICE`，不运行其他命令。请在主机上安装 **smartmontools 7.0 或更新的版本**，
+并以 root 运行 agent；只属于 `disk` 组不够。没有 smartmontools 时，其他内容照常采集，包括 NVMe 的温度。
+
+健康状况未知的磁盘，从不显示为健康。视图里会写明原因：
+
+| 原因 | 怎么办 |
+|---|---|
+| `not_installed`、`too_old` | 安装 smartmontools，比如 `apt install smartmontools`；视图里有适合这台主机发行版的命令 |
+| `needs_root` | 以 root 运行 agent |
+| `old_plugin` | 在主机的 *插件* 页面，把插件更新到 1.1.0 |
+| `virtual` | 到虚拟磁盘所在的机器上检查；不管底层的磁盘怎样，虚拟磁盘都可能报告自己正常 |
+| `raid_controller` | 看不到 RAID 控制器后面的磁盘；请使用控制器厂商的工具 |
+| `standby` | 不用处理：不会唤醒休眠的磁盘 |
+| `disabled`、`unsupported`、`offline`、`no_answer` | 磁盘关闭了 SMART；磁盘或它的转接器不支持 SMART；内核已经放弃了这块磁盘；它在 8 秒内没有响应，或者返回了意外的内容 |
+
+**没有新数据的磁盘保留上次的数据**，并显示这些数据有多旧。根据它们得出的结论仍然有效：即将损坏的磁盘不会因为休眠就变成健康。
+温度不保留。
+
+**数量的增加。** 计数器会和上一次有这个数据的采集对比，按序列号认磁盘。增加过的计数器，从最后一次增加起 7 天内都算问题。
+第一次采集没有可以对比的。这些数值没有历史记录。只判断各厂商含义都相同的计数器，其他的在磁盘的详情里。
+
+**没有在实体磁盘上验证过。** 磁盘阵列和磁盘健康用虚拟机里的模拟磁盘测试过，也用按照 smartctl 的格式手工编写的输出测试过。
+如果在真实磁盘上看到不对的地方，请告诉我们。
+
+**旧版插件**（1.1.0 以前）只认识 md 这一种阵列，也不知道磁盘健康。视图里会说明这一点，而不是显示成没有。
+新版本第一次发现的问题不会产生告警。
+
+**不包括**：风扇；有专用工具的 RAID 控制器；设备的固件；GPU 只有 PCI 信息。
+
+| 路由（`/api/v1/projects/{pid}/…`） | 权限 |
+|---|---|
+| `GET hosts/{hid}/hardware`（问题、数量、警告） | `inventory:read` |
+| `GET hosts/{hid}/hardware/items`（`type`、`flag`、`flagged=true`、`q`、`limit`、`cursor`） | `inventory:read`（序列号等需要 `inventory:secrets`） |
+| `POST hosts/{hid}/hardware/refresh` | `inventory:refresh` |
+
+每页默认 50 行，最多 200 行。
+
+## 服务
+
+`com.platypus.sys-systemd-linux` 1.1.0（#583）采集主机上服务和定时器的状况，类型名是 `services`。它一次向 systemd 查询所有已加载的单元
+（`systemctl show`）；没有运行 systemd 的主机，则查询 OpenRC（`rc-status`）。命令和环境变量不读取，因为里面可能有密码。
+
+| 检查项（`services.…`） | 严重程度 | 什么情况 |
+|---|---|---|
+| `service_failed` | 高 | systemd 的状态是 `failed`：可能是因为退出码、信号、超时、内存不足，或者启动得太频繁。OpenRC 则是 `crashed`。停止的服务不算故障 |
+| `service_looping` | 中 | 15 分钟内自动重启了 3 次或更多；直到 15 分钟没有再重启，或者有人停止它，才算结束 |
+
+这些检查的是健康状况，不是安全：它们显示在[故障](#故障)里，并产生 *服务失败* [告警](alerts.md)。定时任务失败后，要到下次成功运行才算恢复。
+
+**怎样计算重启次数。** 主机上有一个计数器，服务端把它和上一次采集时的数值对比。如果数值变小了，说明有人手动启动了服务，
+或者主机重启了，这时重新开始计数。如果两次采集间隔超过 15 分钟，就按平均值计算，所以经常重启的服务在第二次采集时就能发现。
+
+**会漏掉什么。** 服务失败后，在下一次采集之前又恢复运行，比如有人手动重启了它。如果没有定时器或 target 引用某个任务，
+它一结束 systemd 就不再记得它，所以不知道它的结果。
+
+*服务* 视图最上面是失败和不断重启的服务：从什么时候开始、怎样结束的、应该怎么办，以及上次成功的运行。点开一个，会从主机读取它最近的
+10 行日志，需要的权限和 *日志* 一样；其中的密码会脱敏，内容不保存。agent 必须以 root 运行，或者属于 `systemd-journal` 组，才能读取。
+下面是所有服务，直接从主机读取，可以启动、停止和重启。
+
+**未知不等于正常。** 既没有 systemd 也没有 OpenRC 的主机，比如大多数容器，采集会失败并说明原因；插件太旧时，也会说明插件太旧。
+这不会产生告警，在 *故障* 里这台主机算作没有检查过。
+
+服务的 `last_good_unix` 是上一次以退出码 0 结束的运行的结束时间。主机重启后，只要服务仍然加载着，服务端就保留这个时间。
+
+服务每 5 分钟采集一次（`inventory.services_interval_minutes`）。如果没有新的情况，不管主机有多少服务，一次采集只写入几行。
+服务的变化不在[变化](#变化)里。
+
+| 路由（`/api/v1/projects/{pid}/…`） | 权限 |
+|---|---|
+| `GET hosts/{hid}/services`（故障、数量） | `inventory:read` |
+| `GET hosts/{hid}/services/items`（`type`、`flag`、`flagged=true`、`q`、`limit`、`cursor`） | `inventory:read` |
+| `POST hosts/{hid}/services/refresh` | `inventory:refresh` |
+
+## 备份
+
+Platypus 不做备份。它检查你预期的备份在不在（#585）：有没有新文件，文件是不是空的，是不是比以前小很多。
+**这只说明文件存在，不代表能恢复。** 它不打开文件，不运行备份程序，也不需要备份仓库的密码。
+
+*主机资产 → 备份* 里是项目的检查，最多 50 个，以及每个检查在各台主机上的结果。有 `inventory:policy` 的人可以添加、修改和删除检查。
+主机页面的 *备份* 里是适用于这台主机的检查，以及最新的文件和以前的文件。一个检查包括：
+
+- 名称；
+- 路径，比如 `/backup/db/*.sql.gz`，或者一个 systemd 服务或定时器。`*` 和 `?` 只匹配一级名称里的字符；不支持 `~` 和 `**`。
+  如果路径指向目录，检查的就是目录本身；
+- 适用的主机：全部，或者带有某个标签的主机。保存之前，页面会列出这些主机；
+- 最长间隔，至少一小时；
+- 最小大小，或者只判断时间。
+
+| 备份的方式 | 检查什么 |
+|---|---|
+| 转储和归档 | 文件，比如 `/backup/db/*.sql.gz` |
+| 用 rsync 复制到目录 | 目录，或者任务最后写入的文件。对目录只判断时间，而目录的时间只在直接放在里面的内容变化时才会更新 |
+| restic | 仓库所在主机上的 `…/snapshots/*`，只判断时间：每次备份都会在那里新增一个小文件 |
+| Borg | 被备份主机上的 `/root/.cache/borg/*/files`，只判断时间：这是该用户上次运行 `borg create` 的时间，带警告结束的也算，比如某个目录已经不存在。它不能说明仓库的情况 |
+| 服务或定时器 | 对应的单元：上一次以退出码 0 结束的运行，数据和[服务](#服务)里的一样 |
+
+| 故障（`backups.…`） | 严重程度 | 什么情况 |
+|---|---|---|
+| `backup_missing` | 高 | 目录不存在、没有匹配的文件，或者 systemd 里没有这个单元 |
+| `backup_old` | 高 | 最新的文件或上次成功的运行，超过了最长间隔 |
+| `backup_empty` | 高 | 最新的文件是空的，或者小于最小大小 |
+| `backup_small` | 中 | 不到之前最多 5 个文件大小中位数的一半；从第 4 个文件起才判断 |
+
+一个检查在一台主机上同时只有一个故障，取上表里最先符合的那个。文件 15 分钟没有变化后，大小才算数，因为备份可能还在进行。
+如果新的备份覆盖了旧的，就和以前看到过的大小对比。这些属于[故障](#故障)，会产生 *备份故障* [告警](alerts.md)，
+新的检查第一次运行时就可能产生。
+
+**全部主机还是某个标签。** 适用于全部主机的检查，如果某台主机上从来没有过这个目录或单元，就显示 *不在此主机*，不算故障。
+按标签选择主机时，这就算故障；以前有过、后来没有了，也算故障。
+
+**未知不等于正常。** *未能检查* 既不算正常，也不算故障，并会写明原因：超过 100 个目录，或者一个目录里超过 100,000 个文件；
+agent 没有权限读取某个目录；时间在未来；插件太旧；或者没有采集服务。之前的故障会一直保留，直到看到备份正常为止。
+超过一天的正常结果显示为 *已过时*。
+
+备份每小时检查一次（`inventory.access_interval_hours`），只检查有适用检查的 Linux 主机；修改检查之后，大约一分钟内就会检查。
+这需要 `com.platypus.sys-files-read` 1.2.0。每次出现新的最新文件，都会保存它的时间和大小，永久保留，
+或者按 `inventory.backup_history_retention_days` 保留。删除检查、主机或项目时，它们也会一起删除。
+
+| 路由（`/api/v1/projects/{pid}/…`） | 权限 |
+|---|---|
+| `GET hosts/{hid}/backups`；`GET hosts/{hid}/backups/{check_id}`（以前看到过什么；`limit`、`cursor`） | `inventory:read` |
+| `POST hosts/{hid}/backups/refresh` | `inventory:refresh` |
+| `GET inventory/backup-checks`；`GET inventory/backup-checks/{check_id}/hosts`（`state`、`limit`、`cursor`） | `inventory:read` |
+| `POST inventory/backup-checks`；`PUT`、`DELETE inventory/backup-checks/{check_id}` | `inventory:policy` |
+| `GET inventory/backup-check-preview`（`tag`）：会适用于哪些主机 | `inventory:read` |
+
+## 故障
+
+*主机资产 → 故障* 列出项目的主机上坏了的东西，每个对象一行：一台主机上两个 RAID 各缺一块盘，就是两行。内容来自[硬件](#硬件)、
+[服务](#服务)和[备份](#备份)的采集，最严重的在前，并说明含义、处理方法、从什么时候开始，还有链接指向主机的相应视图。
+可以按严重程度、主机或标签筛选，也可以搜索。安全问题在 *安全* 页面。
+
+**未知不等于正常。** 页面会写明有多少台主机从来没有检查过，多少台上次检查失败；对这些主机，列表里的内容可能已经过时。
+
+**预期内的故障。** 知道某个故障的人可以把它标记为预期内，并写上备注。可以只标记一台主机，也可以标记项目里所有出现这个故障的主机。
+标记后不再产生告警，已有的告警会结束，只有点击 *显示 … 个预期内的* 才会列出来。如果它变得比标记时更严重，标记就不再有效。
+如果它消失后又出现，标记仍然有效。
+
+| 路由（`/api/v1/projects/{pid}/…`） | 权限 |
+|---|---|
+| `GET problems`（`host_id`、`kind`、`severity`、`tag`、`q`、`expected=true`、`sort`、`desc`、`limit`、`cursor`） | `inventory:read` |
+| `PUT problems/expected`（`kind`、`item`、`problem`、`note`；`host_id` 不填表示所有主机） | `inventory:accept` |
+| `DELETE problems/expected`（`kind`、`item`、`problem`、`host_id`） | `inventory:accept` |
+
+升级之后，列表会随着各台主机重新采集逐渐填满。
+
+## 开发工具
+
+`com.platypus.sys-devtools-linux`（#452）列出主机上的语言运行时和开发工具，以及它们的每个版本，类型名是 `developer_tools`。
+每台 Linux 主机都会安装它。
+
+**不会启动任何工具。** 工具可能是用户自己的文件，也可能是会加载项目设置的 shim，而 agent 常常以 root 运行。所以版本来自文件：
+
+| 来源 | 工具 |
+|---|---|
+| 软件包（dpkg、apk、pacman；使用 RPM 时来自 `/usr/bin/rpm`，这是它唯一可以运行的程序） | 所有工具 |
+| Go、Java 和 .NET 的目录，以及 `/usr/local` 里 Node.js 和 Python 的头文件 | 对应的工具 |
+| 主目录、`/opt` 和 `/usr/local` 里的 pyenv、rbenv、goenv、nvm、fnm、Volta、rustup、SDKMAN、asdf、mise 和 uv | 它们各自安装的内容 |
+
+查找的语言有 Python、Node.js、Go、Rust、Java、.NET、Ruby、PHP 和 Perl，工具有 git、docker、podman、kubectl、helm、terraform、gcc、
+clang、make、cmake 和 ninja。如果用上面的来源都解释不了一个程序，比如复制到 `/usr/local/bin` 的 `kubectl`，就只列出它，没有版本。
+
+`default` 说明直接输入名称时运行的是哪一个：对系统来说，是常用目录里最先找到的；对用户来说，是版本管理器设定的。
+shell 仍然可能修改 `PATH`，而且 mise 和 uv 的设置不读取。
+
+这里没有安全问题：不判断某个版本是否还有支持。点击视图里的 *复制列表*，会把所有版本复制成文本。
+
+**不包括**：项目目录里的工具（虚拟环境、`node_modules`）、容器里的，以及其他位置的。
+
+| 路由（`/api/v1/projects/{pid}/…`） | 权限 |
+|---|---|
+| `GET hosts/{hid}/developer-tools`（数量、警告） | `inventory:read` |
+| `GET hosts/{hid}/developer-tools/items`（`type`、`user`、`q`、`limit`、`cursor`） | `inventory:read` |
+| `POST hosts/{hid}/developer-tools/refresh` | `inventory:refresh` |
+
+每页默认 50 行，最多 200 行。每次采集的上限：20 000 个版本，一个主目录里 1 000 个，一个版本管理器 200 个。
+
+## Git 仓库
+
+`com.platypus.sys-git-repos-linux`（#448）查找主机上的 Git 仓库，类型名是 `git_repositories`。采集的内容有：路径、所有者、分支、提交、
+上游分支、远程仓库、`HEAD` 上次移动的时间，以及开始了但没有完成的操作，比如 rebase。每台 Linux 主机都会安装它。
+
+**不运行 Git。** 在别人的仓库里运行 `git status`，可能会启动仓库所有者指定的程序。所以采集程序只读取能说明上面这些内容的少数几个文件，
+有三件事因此不知道：文件有没有改动、分支领先多少、最后一次提交是谁做的。能知道的是，分支和上次 fetch 时的上游分支是否一致。
+提交、提交说明、stash 和文件都不读取。
+
+查找的位置是每个主目录、`/srv`、`/opt` 和 `/var/www`，最深六层；对其中每个直接下级目录，最多查找 3 000 个目录。在哪里停下会写明。
+它不跟踪链接，也不进入网络文件系统、隐藏目录、`node_modules` 之类的目录，以及仓库内部：子模块只作标记。
+
+**凭据不会离开主机。** 远程仓库地址里的用户名、密码、查询参数和 fragment 会去掉；`credential` 说明原来有没有凭据。
+
+| 检查项（`git_repositories.…`） | 严重程度 |
+|---|---|
+| `credential_in_config`（远程仓库的地址或某个请求头里有密码或令牌） | 高 |
+| `writable_by_others`（所有用户都能修改 `.git` 或它的配置，也就能决定 git 运行什么） | 高 |
+| `in_web_root`（在 `/var/www` 里；没有向 Web 服务器确认过） | 中 |
+
+这些安全问题也算在 *安全* 里，规则和 [SSH 审计](#ssh-审计)的一样。`traits` 不是安全问题：`shallow`、`submodules`、`hooks`（启用的）
+和 `runs_programs`（会启动程序的设置）。
+
+| 路由（`/api/v1/projects/{pid}/…`） | 权限 |
+|---|---|
+| `GET hosts/{hid}/git-repositories`（安全问题、数量、警告） | `inventory:read` |
+| `GET hosts/{hid}/git-repositories/items`（`type`、`user`、`flag`、`flagged=true`、`q`、`limit`、`cursor`） | `inventory:read` |
+| `POST hosts/{hid}/git-repositories/refresh` | `inventory:refresh` |
+
+每页默认 50 行，最多 200 行。每次采集的上限：20 000 个仓库，一个主目录里 500 个，一个仓库 20 个远程仓库。
+
+## 文件完整性
+
+*文件完整性*（#466）说明 Linux 主机上哪些重要文件在上次有人确认之后变了、改了什么，以及是不是软件包更新造成的。
+类型名是 `file_integrity`，每小时和 SSH 审计一起采集，需要 `sys-files-read` 1.1.0。有了 `sys-pkg-linux` 1.3.0 才能认出软件包更新，
+没有它时，每次更新都要审核。
+
+**它发现的是变化，不是入侵者。** 主机上的 root 可以停止 agent，也可以让它得到假的结果。两次扫描之间改了又改回去的，看不到；
+变化是谁造成的，也没有办法知道。
+
+**默认监控的内容**：账号、`sudo`、SSH、PAM、动态链接器、定时任务、systemd 单元、shell 启动文件、内核设置，以及软件包管理器的软件源。
+`/etc/ld.so.preload` 的变化是严重；账号、`sudo`、PAM 和 SSH 是高；其他的是中，`/etc/shadow` 也是中，因为每次修改密码它都会变。
+如果文件变化后所有用户都能修改它，至少是高。列表在 *设置 → 数据采集 → 受监控的文件* 里：管理员可以取消默认监控的路径，
+也可以为项目添加最多 50 个路径，并设定严重程度。目录包括它下面的所有内容，`*` 和 `?` 只匹配一级名称里的字符；
+选择 *只看属主和权限* 时不看内容。`/`、`/proc`、`/sys`、`/dev` 和 `/run` 不能监控。
+
+**变化要处理了才算结束。** 第一次扫描是基线。之后新增、删除或改变的文件都是 *待审核*。下面几种情况会结束它：
+
+- 有人接受了变化，可以附上备注：以后的扫描以这个状态为准。如果这期间文件又变了，就不能接受。
+- 文件又变回接受时的样子（*已改回*）。
+- 文件和软件包里的完全一样（*来自软件包*）。所有者和权限也必须正确。软件包数据库的可信程度和主机一样。
+
+软件包的脚本写出的文件不在任何软件包的文件列表里，所以更新之后，它们仍然待审核。在 Debian 上从 12 升级到 13 时，
+是 PAM 的 `common-session` 和 `sshd_config`；在 Rocky 上，某次更新添加了一个组，于是有 `/etc/group`。更新时删除的文件也仍然待审核。
+
+只有修改时间变了，不算变化。*主机资产 → 文件变化* 列出项目里没有处理的变化；很多主机上相同的变化合成一行，可以一次在所有主机上接受。
+严重程度是高或以上时，*受监控的文件有变化* 这条规则会产生[告警](alerts.md#规则)。
+
+**保存什么。** 不超过 256 KB 的文件，服务端保存每个版本，并显示改动了哪些行。更大的文件只保存哈希、时间、所有者和权限。
+
+- **密码文件和私钥的内容从不离开主机**：`/etc/shadow`、`/etc/gshadow` 和它们的备份按路径判断，其他文件只要内容里有私钥也算。
+  这类文件的哈希也不显示。数据库里只有带密钥的哈希，没有服务端的密钥就不能用它来猜密码。
+- 查看内容和哈希需要 `files:read`（Operator 和 Admin）。Viewer 只能看到文件变了。告警、导出、活动日志和 MCP 工具里都没有文件内容，
+  每次查看改动的行都会记入活动日志。
+- **其他文件里也可能有机密信息**，比如配置文件里的密码。它们会保存在数据库和数据库的备份里。添加这样的路径时，请选择 *只看属主和权限*。
+- 相同的内容，不管有多少台主机，每个项目只保存一份，并且会压缩。如果一个文件在 7 天内有超过 20 个版本，每天只保留第一个版本的内容，
+  另外保留已接受的和当前的版本；变化了什么仍会列出来。
+- 版本永久保留，或者按 `inventory.file_versions_retention_days` 保留。已接受的和当前的版本总会保留。
+
+**上限：** 2 000 个文件，最深 8 层目录，一个文件 16 MiB，一次扫描 64 MiB。没有扫描到的内容会列出来，从不算作已删除。
+
+| 路由（`/api/v1/projects/{pid}/…`） | 权限 |
+|---|---|
+| `GET hosts/{hid}/file-integrity`（数量、无法读取的内容） | `inventory:read` |
+| `GET hosts/{hid}/file-integrity/files`（`q`、`limit`、`cursor`） | `inventory:read` |
+| `GET hosts/{hid}/file-integrity/changes`（`path`、`review`、`limit`、`cursor`） | `inventory:read` |
+| `GET hosts/{hid}/file-integrity/changes/{id}/diff`（`against=accepted\|previous`） | `files:read` |
+| `POST hosts/{hid}/file-integrity/refresh` | `inventory:refresh` |
+| `POST hosts/{hid}/file-integrity/accept`、`POST inventory/file-changes/accept` | `inventory:accept` |
+| `GET inventory/file-changes`（`q`） | `inventory:read` |
+| `GET`、`PUT inventory/file-watch` | 读取需要 `inventory:read`，修改需要 `inventory:policy` |
+
