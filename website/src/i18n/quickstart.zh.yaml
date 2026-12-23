@@ -45,6 +45,7 @@ host:
   enroll: 打开项目，进入 <strong>Hosts</strong> 页面，点击 <strong>Enroll agent</strong>，选择主机的系统，再点击 <strong>Generate</strong>。
   run: 页面上会出现一条安装命令，在要添加的主机上运行它。这条命令是临时生成的，几分钟内有效，只能用一次，所以这里没有可以复制的命令。主机要能访问服务端的 9443 端口。
   see: 大约 10 秒后，主机出现在 <strong>Hosts</strong> 里，等待批准。点击 <strong>1 pending</strong>，再点击 <strong>Approve</strong>，就可以打开它的终端了。
+  own: "只添加你自己的或你有权管理的主机，并限制谁能访问服务端：控制了服务端，就能控制所有主机。"
   guest:
     h: 手头没有合适的机器，或者还不放心？
     p: 可以在任何一台装了 Docker 的机器上，用一个容器当作主机。下面的命令会打开容器里的 shell，把服务端给出的安装命令粘贴进去运行即可。输入 <code>exit</code> 退出后，容器会自动删除。

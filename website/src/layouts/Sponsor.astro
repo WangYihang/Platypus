@@ -21,9 +21,16 @@ const named = past.filter((s) => s.name), unnamed = past.length - named.length;
       <p class="use">{t.use}</p>
       <p><a class="btn primary" href="https://opencollective.com/platypus">{t.button}</a></p>
     </div>
+    {now.length > 0 && (
+      <section>
+        <h2>{t.sponsors.h}</h2>
+        <Sponsors sponsors={sponsors} t={t.sponsors} all />
+      </section>
+    )}
     <section>
-      <h2>{t.sponsors.h}</h2>
-      {now.length ? <Sponsors sponsors={sponsors} t={t.sponsors} all /> : <p class="soft">{t.sponsors.none}</p>}
+      <h2>{t.levels.h}</h2>
+      <dl>{t.levels.items.map((x) => <div><dt>{x.h}</dt><dd>{x.p}</dd></div>)}</dl>
+      {t.levels.rules.map((rule) => <p class="soft rule" set:html={rule} />)}
     </section>
     {past.length > 0 && (
       <section>
@@ -32,11 +39,6 @@ const named = past.filter((s) => s.name), unnamed = past.length - named.length;
         {unnamed > 0 && <p class="small soft">{unnamed === 1 ? t.sponsors.one : t.sponsors.more.replace("[n]", unnamed)}</p>}
       </section>
     )}
-    <section>
-      <h2>{t.levels.h}</h2>
-      <dl>{t.levels.items.map((x) => <div><dt>{x.h}</dt><dd>{x.p}</dd></div>)}</dl>
-      {t.levels.rules.map((rule) => <p class="soft rule" set:html={rule} />)}
-    </section>
     <section>
       <h2>{t.other.h}</h2>
       <dl>{t.other.items.map((x) => <div><dt>{x.h}</dt><dd set:html={x.p} /></div>)}</dl>

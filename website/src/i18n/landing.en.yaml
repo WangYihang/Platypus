@@ -1,6 +1,6 @@
 # The words of the first page. landing.zh.yaml has the same keys. After a
 # change here, change the Chinese too, then run "pnpm zh:done".
-# {release}, {next} and the other names in braces are filled in by Landing.astro.
+# {release}, and the other names in braces are filled in by Landing.astro.
 title: "Platypus: open-source host management"
 description: "Platypus is a server and an agent for each host. In the browser you can open terminals, transfer files, look up host information and receive alerts."
 h1: Platypus
@@ -20,58 +20,27 @@ stage:
   places: { web-01: Frankfurt, files-01: Singapore, pi-home: São Paulo }
 screens:
   label: Pictures of the web interface
-  note: The hosts, users and findings in this and the other pictures are examples.
+  all: All features
+  note: The hosts, users and findings in the pictures are examples.
   items:
     - h: Overview
-      p: "What needs attention in a project comes first: findings, offline hosts, updates. Below are the hosts and the recent activity. {next}"
+      p: "What needs attention in a project comes first: findings, offline hosts, updates. Below are the hosts and the recent activity."
       alt: "The overview of a project: security findings, a host waiting for approval and offline hosts first, then the fleet's figures and recent activity"
     - h: Map
-      p: "The hosts on a map, flat or as a globe. The places come from their IP addresses and are approximate. {next}"
+      p: "The hosts on a map, flat or as a globe. The places come from their IP addresses and are approximate."
       alt: "A globe with groups of hosts in Frankfurt, San Jose and São Paulo, and a list of the places beside it"
     - h: Terminal
       p: A terminal opens below the page and stays open when you go to another page.
       alt: A terminal on a host with a few commands, open below the list of ports the host listens on
     - h: SSH audit
-      p: "The settings the SSH server really uses, and the problems found in them. {next}"
+      p: "The settings the SSH server uses, and the problems found in them."
       alt: "The SSH audit of a host: two findings above the effective settings of sshd"
     - h: Resource usage
-      p: "CPU, memory, load, disks and network, for the last hour up to the last 30 days. {next}"
+      p: "CPU, memory, load, disks and network, for the last hour up to the last 30 days."
       alt: "The usage of a host over 24 hours: CPU, memory, load and network traffic"
     - h: Bulk task
-      p: "One command on many hosts, with the output and the exit code of each. {next}"
+      p: "One command on many hosts, with the output and the exit code of each."
       alt: "A bulk task: one command on seven hosts, with the outcome and exit code of each"
-features:
-  - h: Terminal and files
-    p: "Open a terminal on a host, browse its files, and upload and download them. Sessions are recorded and can be replayed. A large upload continues after a lost connection, and <code>sz</code> and <code>rz</code> work in the terminal. The agent connects to the server, so a host behind NAT or a firewall needs no inbound rule."
-    more: '<a href="/docs/agent-link/">How the link works</a>, <a href="/docs/terminal/">the terminal</a> {next}'
-    alt: "Uploads and downloads: two wait to be continued, one failed because the disk is full, two are done"
-  - h: Host information
-    p: "A host's page lists its processes, packages, services, containers, SSH settings and keys, logins, environment, command history, hardware, developer tools and Git repositories, and which process listens on each port. Some of this is checked, and problems are listed as findings. You can compare hosts and export a report about one."
-    more: '<a href="/docs/host-inventory/">Host inventory</a> and <a href="/docs/host-report/">reports</a> {next}'
-    alt: "A host's page: CPU, memory, load, disk and uptime, a note, and facts about the system"
-  - h: Bulk actions
-    p: Tag hosts and filter them by tag. You can run a command, upgrade the agents or install a plugin on all hosts you select. The task continues when you close the tab. Hosts that were offline can be retried.
-    more: '<a href="/docs/hosts/">Tags and bulk actions</a> {next}'
-    alt: The list of hosts, filtered to those that are online and tagged env=prod
-  - h: Resource usage and alerts
-    p: "Each host records its CPU, memory, disk and network usage once a minute. There are alerts for a new SSH key, a suspicious login, a new serious finding and a process that ran out of memory. The alert for a full disk has to be turned on. Alerts can be sent to Slack, Telegram, Discord, Feishu, email, a phone or a webhook."
-    more: '<a href="/docs/hosts/#usage">Usage</a> and <a href="/docs/alerts/">alerts</a> {next}'
-    alt: "The channels alerts are sent to: Slack, a ticket system and Feishu"
-trio:
-  - h: Plugins
-    p: Most of what the agent reads and does comes from signed WebAssembly plugins, which run in a sandbox. Each plugin lists the commands and paths it uses, and has no access to others.
-    more: '<a href="/plugins/">Browse the plugins</a>'
-  - h: AI clients
-    p: Claude Code and other MCP clients can read information about your hosts, with the rights of the user whose token they use. They cannot run commands until you allow it.
-    more: '<a href="/docs/mcp/">Connect an agent</a> {next}'
-  - h: Deployment
-    p: The server is one program with the web interface and a database in it. It can also run with Docker, Docker Compose or Helm.
-    more: '<a href="/docs/install/">Install</a>'
-evidence:
-  h: Test results
-  p: "On {day}, a server was tested with an agent in a container of each of these {distributions} distributions. Of {all} checks, {passed} passed, {failed} failed and {open} were not run."
-  legend: One square is one check. Green passed, amber failed, hollow was not run.
-  more: '<a href="/platforms/">Platforms and features</a>'
 # The names in square brackets are filled in by Figures.astro.
 figures:
   h: The project on GitHub
@@ -81,22 +50,13 @@ figures:
   downloads: downloads since [since]
   note: "As of [day]. Downloads: [downloads1] of version 1, [downloads2] of version 2."
 comments:
-  h: Comments about version 1
-  p: These comments from GitHub are about version 1, which was a reverse shell manager. Version 2 is a new program.
-  about: About version 1
+  h: Comments from GitHub
+  p: They are about version 1, which was a reverse shell manager. Version 2 is a new program.
   contributor: contributor
-  original: Original
+  original: "[name]'s comment on GitHub"
   translation: "Translation: "
 people:
   contributors: Contributors
   sponsors: Sponsors
   more: '<a href="/sponsor/">Sponsor page</a>'
   none: 'Past sponsors, the levels and other ways to help are on the <a href="/sponsor/">sponsor page</a>.'
-limits:
-  h: Before you start
-  items:
-    - '<strong>Only Linux has been tested.</strong> There are agents for {macos} and {windows}, and most features are written for them, but no test has been recorded there. The <a href="/platforms/">platforms page</a> has the details.'
-    - '<strong>Version 2 is a release candidate.</strong> Parts marked {next} are on the main branch and not in {release}. <a href="/docs/whats-new/">What is new</a> has the list.'
-    - '<strong>There is no port forwarding yet.</strong> The plan is in <a href="{repository}/issues/491">issue 491</a>.'
-    - "<strong>Use it only for hosts you own or are allowed to manage.</strong> An agent usually runs as root, so whoever controls the server controls the hosts. Protect the server accordingly."
-next: next release

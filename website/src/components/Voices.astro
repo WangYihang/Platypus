@@ -1,34 +1,65 @@
 ---
-// What users wrote about version 1.
+// What users wrote about version 1. The pictures come with the build
+// (scripts/people.mjs); who is left out there is left out here.
 import { readFileSync } from "node:fs";
 import { load } from "js-yaml";
 import { REPOSITORY } from "../../site.config.mjs";
 const { t, lang } = Astro.props;
-const comments = load(readFileSync("data/comments.yaml", "utf8"));
+const { commenters } = JSON.parse(readFileSync(".people.json", "utf8"));
+const comments = load(readFileSync("data/comments.yaml", "utf8")).flatMap((c) => {
+  const who = commenters.find((p) => p.id === `github-${c.user}`);
+  return who ? [{ ...c, who, date: new Date(c.day).toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: lang === "en" ? "short" : "long", year: "numeric", timeZone: "UTC" }) }] : [];
+});
 ---
 <section class="wrap comments" aria-labelledby="comments">
-  <h2 id="comments">{t.comments.h}</h2>
-  <p class="soft">{t.comments.p}</p>
+  <h2 id="comments">{t.h}</h2>
+  <p class="soft">{t.p}</p>
   <ul>
     {comments.map((c) => (
       <li>
+        <div class="head">
+          {c.who.picture ? <img src={`/people/${c.who.id}.webp`} alt="" width="44" height="44" loading="lazy" decoding="async" /> : <span class="letter" aria-hidden="true">{[...c.who.name][0].toUpperCase()}</span>}
+          <div>
+            <p class="who"><a href={c.who.link}>{c.who.name}</a>{c.who.name !== c.by && <span class="soft"> @{c.by}</span>}</p>
+            <p class="small soft"><time datetime={c.day}>{c.date}</time>{c.contributor && ` · ${t.contributor}`}</p>
+          </div>
+          <a class="github" href={`${REPOSITORY}/${c.in}#issuecomment-${c.id}`} aria-label={t.original.replace("[name]", c.who.name)}>
+            <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" /></svg>
+          </a>
+        </div>
         <blockquote lang={c.lang} cite={`${REPOSITORY}/${c.in}#issuecomment-${c.id}`}>{c.text}</blockquote>
-        {c[lang] && <p class="small soft">{t.comments.translation}{c[lang]}</p>}
-        <p class="small soft"><b>{c.by}</b>, {c.year}{c.contributor && `, ${t.comments.contributor}`}<br />{t.comments.about} · <a href={`${REPOSITORY}/${c.in}#issuecomment-${c.id}`}>{t.comments.original}<span class="vh">: {c.by}, {c.year}</span></a></p>
+        {c[lang] && <p class="small soft">{t.translation}{c[lang]}</p>}
       </li>
     ))}
   </ul>
 </section>
 <style>
-  .comments { display: grid; gap: 14px; margin-top: 96px; }
+  .comments { display: grid; gap: 14px; margin-top: 112px; }
   .comments > p { max-width: 75ch; }
-  ul { list-style: none; padding: 0; margin-top: 14px; display: flex; flex-wrap: wrap; gap: 16px; }
-  li { flex: 1 1 320px; display: flex; flex-direction: column; gap: 12px; padding: 20px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
-  li > :last-child { margin-top: auto; }
-  blockquote { margin: 0; }
-  b { font-weight: 500; color: var(--color-text-primary); }
-  @media (max-width: 900px) {
+  ul { list-style: none; padding: 0; margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  li { display: flex; flex-direction: column; gap: 14px; padding: 20px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; }
+  /* Five cards fill the grid: the first one is two rows high. */
+  li:first-child:nth-last-child(5) { grid-row: span 2; }
+  li:first-child:nth-last-child(5) blockquote { font-size: 28px; line-height: 1.4; }
+  .head { display: flex; align-items: center; gap: 12px; }
+  .head > div { flex: 1; min-width: 0; }
+  img, .letter { flex: none; width: 44px; height: 44px; border-radius: 50%; }
+  .letter { display: grid; place-items: center; font-weight: 500; background: var(--color-surface-hover); }
+  .who { line-height: 1.35; overflow-wrap: anywhere; }
+  .who a { font-weight: 600; text-decoration: none; }
+  .who a:hover { text-decoration: underline; }
+  .github { flex: none; align-self: start; display: grid; place-items: center; width: 36px; height: 36px; margin: -6px -8px 0 0; color: var(--color-text-secondary); border-radius: 50%; }
+  .github:hover { color: var(--color-text-primary); background: var(--color-surface-hover); }
+  blockquote { margin: 0; font-size: 18px; line-height: 1.5; }
+  @media (max-width: 1000px) {
+    ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    li:first-child:nth-last-child(5) { grid-row: auto; grid-column: 1 / -1; }
+    li:first-child:nth-last-child(5) blockquote { font-size: 22px; }
     .comments { margin-top: 64px; }
-    li { flex-basis: 100%; }
+  }
+  @media (max-width: 640px) {
+    ul { grid-template-columns: minmax(0, 1fr); }
+    li { padding: 16px; }
+    li blockquote, li:first-child:nth-last-child(5) blockquote { font-size: 17px; }
   }
 </style>

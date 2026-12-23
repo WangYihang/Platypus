@@ -54,7 +54,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv.includes(
     const wrong = [];
     for (const c of load(readFileSync(path.join(WEB, "data/comments.yaml"), "utf8"))) {
         const o = await github(`/issues/comments/${c.id}`);
-        if (o.user.login !== c.by || !o.created_at.startsWith(c.year) || !o.html_url.includes(`/${c.in}#`) || !quoted(c.text, o.body)) wrong.push(`data/comments.yaml: ${c.id} is not what ${o.html_url} says`);
+        if (o.user.login !== c.by || o.user.id !== c.user || !o.created_at.startsWith(c.day) || !o.html_url.includes(`/${c.in}#`) || !quoted(c.text, o.body)) wrong.push(`data/comments.yaml: ${c.id} is not what ${o.html_url} says`);
     }
     if (wrong.length) { console.error(wrong.join("\n")); process.exit(1); }
     const f = await ask();

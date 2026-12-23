@@ -173,5 +173,62 @@
       ],
       "picture": null
     }
+  ],
+  "commenters": [
+    {
+      "key": "github:l50",
+      "id": "github-4031126",
+      "name": "l50",
+      "link": "https://github.com/l50",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:jreiners",
+      "id": "github-7926652",
+      "name": "jreiners",
+      "link": "https://github.com/jreiners",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:G0ne",
+      "id": "github-87523421",
+      "name": "G0ne",
+      "link": "https://github.com/G0ne",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:yeya24",
+      "id": "github-25150124",
+      "name": "yeya24",
+      "link": "https://github.com/yeya24",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:pinkiecircle",
+      "id": "github-17941982",
+      "name": "pinkiecircle",
+      "link": "https://github.com/pinkiecircle",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    }
   ]
 }

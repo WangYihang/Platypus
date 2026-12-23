@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import sharp from "sharp";
-import { added, cleanLink, cleanName, contributors, corrected, imageFrom, smaller } from "./people.mjs";
+import { added, cleanLink, cleanName, commenters, contributors, corrected, imageFrom, smaller } from "./people.mjs";
 
 const user = (login, id, more) => ({ login, id, type: "User", avatar_url: `https://avatars.githubusercontent.com/u/${id}?v=4`, ...more });
 
@@ -23,6 +23,13 @@ test("pictures come from the two known hosts only", () => {
     // What Open Collective gives for a profile without a picture.
     assert.equal(imageFrom("https://images.opencollective.com/guest-b542e157/avatar/192.png"), null);
     for (const u of ["http://avatars.githubusercontent.com/u/1", "https://avatars.githubusercontent.com.evil.example/u/1", "https://169.254.169.254/", "https://avatars.githubusercontent.com:8443/u/1", "file:///etc/passwd", null]) assert.equal(imageFrom(u), null);
+});
+
+test("the pictures of who wrote a comment come from the number of the account", () => {
+    const [a, b] = commenters([{ by: "a", user: 1 }, { by: "b", user: 2, name: "B\nC" }]);
+    assert.deepEqual([a.name, a.link, imageFrom(a.source)], ["a", "https://github.com/a", "https://avatars.githubusercontent.com/u/1?s=192"]);
+    assert.equal(b.name, "B C");
+    assert.throws(() => commenters([{ by: "a", user: "1/../2" }]), /number/);
 });
 
 test("names are one short line, links are https", () => {

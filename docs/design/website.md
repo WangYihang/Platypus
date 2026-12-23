@@ -2,6 +2,8 @@
 
 The design of the official website ([#493](https://github.com/WangYihang/Platypus/issues/493)), with the platform matrix ([#551](https://github.com/WangYihang/Platypus/issues/551)) and the plugin directory ([#552](https://github.com/WangYihang/Platypus/issues/552)). The site is in `website/`. Cloudflare builds and publishes it from main, at https://platypus.execve.workers.dev.
 
+This is the website of a product. For every element, ask whether a new visitor needs it to decide or to start. What is still being built, what is missing and how the project works inside belong in the docs, the changelog or the issues. A limit that a user has to know stands where the choice is made: the test version beside the commands and on the download page, a system without a recorded test beside that system in the quick start and on the platforms page.
+
 Wording: plain. Headings are names of things ("Terminal and files"), sentences say what it does; no slogans, no promises, no phrases for effect.
 
 ```sh
@@ -17,7 +19,8 @@ The address is in one place, `website/site.config.mjs`. Pages link from the root
 
 | Page | What it is for | Where the content comes from |
 | --- | --- | --- |
-| `/`, `/zh/` | What Platypus is, what it cannot do yet | The words in `src/i18n`; the globe from the web UI; the grid of squares comes from the test results; the pictures from `docs/screenshots` |
+| `/`, `/zh/` | What Platypus is, one look at it, and who is behind it | The words in `src/i18n`; the globe from the web UI; the pictures from `docs/screenshots` |
+| `/features/`, `/zh/features/` | What one can do with it, with links to the docs | The words in `src/i18n`; the pictures from `docs/screenshots`; the number of tested distributions from the results |
 | `/quickstart/`, `/zh/quickstart/` | Start the server, create the first admin, add a host | The words in `src/i18n`; the commands from `docs/install.md` |
 | `/try/`, `/zh/try/` | Look at Platypus in containers, without installing anything | The words in `src/i18n`; the commands from `docs/install.md` |
 | `/platforms/` | What works on which system | Manifests, `platforms.yaml`, `results.json`, `since.json`, `.goreleaser.yaml` |
@@ -31,7 +34,9 @@ The address is in one place, `website/site.config.mjs`. Pages link from the root
 | `/zh/docs/install/`, `/zh/docs/quickstart/` | The same page and the quickstart in Chinese | `docs/zh/` |
 | `/v1/`, 404 | Where people with old links end up | Written by hand |
 
-The navigation is six tabs, Overview, Quick start, Platforms, Plugins, Docs and Download, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. The first page shows further down one square per recorded check, with the failed and the skipped ones visible.
+The navigation is seven tabs, Overview, Features, Quick start, Platforms, Plugins, Docs and Download, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. On a phone the tabs take two rows, and Overview is left out: the name above them leads there.
+
+The first page has, in this order: the first screen with the buttons and the figures, the pictures, the comments, the contributors and sponsors.
 
 ## The first screen
 
@@ -41,7 +46,7 @@ It costs about 20 KB, compressed. The script is loaded when the picture is seen 
 
 ## Pictures
 
-Under the first screen, `Screens.astro` shows six screens of the web interface, one at a time. The titles are links to the pictures, which stand in a row with scroll-snap, so it works without a script. With it, the row moves on every 6 seconds while it is in view, waits for the mouse and the keyboard, and stops for good once a visitor picks a screen. It stands still with reduced motion. Only the first picture is fetched with the page, then always the next one. The sections below show other screens. All of them are from `docs/screenshots`, taken with `task e2e:screenshots` and made-up data.
+Under the first screen, `Screens.astro` shows six screens of the web interface, one at a time. The titles are links to the pictures, which stand in a row with scroll-snap, so it works without a script. With it, the row moves on every 6 seconds while it is in view, waits for the mouse and the keyboard, and stops for good once a visitor picks a screen. It stands still with reduced motion. Only the first picture is fetched with the page, then always the next one. A link leads to the features page, which shows other screens, so that no picture is seen twice. All of them are from `docs/screenshots`, taken with `task e2e:screenshots` and made-up data.
 
 ## The cells of the platform table
 
@@ -49,7 +54,11 @@ A mark opens a box with the version that first had the feature on that system, t
 
 ## Figures and comments
 
-The figures on the first page are in the first screen, below the buttons (`Figures.astro`); the line under them says how many downloads each version has. They come from the GitHub API during the build (`scripts/figures.mjs`), or from `data/figures.json` when GitHub refuses; the page names the day. The comments, further down, are in `data/comments.yaml`, word for word, with a link to the original, and all of them are about version 1. To remove one, delete its entry. `pnpm figures:save` saves the present figures and compares the comments with the originals.
+The figures on the first page are in the first screen, below the buttons (`Figures.astro`); the line under them says how many downloads each version has. They come from the GitHub API during the build (`scripts/figures.mjs`), or from `data/figures.json` when GitHub refuses; the page names the day. The comments, further down, are in `data/comments.yaml`, word for word, with a link to the original. All of them are about version 1, which the section says once. The pictures of who wrote them come with those of the contributors. To remove one, delete its entry. `pnpm figures:save` saves the present figures and compares the comments with the originals.
+
+## Features that are not released
+
+On `/features/`, `new` in `src/i18n/features.*.yaml` is what the release in `missing_in` does not have. It is marked "next release", with a line at the top of the page, while that release is the newest one. The marks go away with the first build after the next release; nobody has to remove them. The first page has no such marks.
 
 ## Contributors and sponsors
 
@@ -100,13 +109,13 @@ The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder o
 
 ## Chinese
 
-The first page, the quick start, the demo, the download page, the sponsor page, the install page, the quickstart and the changelog exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). Everything else is English, and links to it from Chinese pages are marked 英文, by the middleware. Search covers the English pages only.
+The first page, the features, the quick start, the demo, the download page, the sponsor page, the install page, the quickstart and the changelog exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). Everything else is English, and links to it from Chinese pages are marked 英文, by the middleware. Search covers the English pages only.
 
 `pnpm check` fails when an English text changed and its Chinese one did not follow: `src/i18n/zh.json` holds a hash of the English text each translation was made from. Change the Chinese, then run `pnpm zh:done`. The check also compares the commands of the two docs pages. It cannot tell whether the translation is right.
 
 ## At a release
 
-Change `RELEASE` in `site.config.mjs`, and run `pnpm since` with the new tag and `pnpm release:save`, which writes `data/release.json`; `pnpm check` fails when the places that name a release differ. The download page shows a new release with the next build. When rc.2 is out, the Helm way in `docs/install.md` can take the chart from the registry. In `data/changelog.yaml`, give the summary of `Unreleased` the heading and the slug of the release; `pnpm check` fails while a release of version 2 has none. When the new release is fit for the open internet, take the warning away beside the commands: `warning` in both files `src/i18n/landing.*.yaml`, which the quick start and the download page show, the paragraph above the ways in `docs/install.md`, and the one after the command in `docs/quickstart.md`, each also in `docs/zh/`.
+Change `RELEASE` in `site.config.mjs`, set `missing_in` on the features page to it when main goes on with something new, and run `pnpm since` with the new tag and `pnpm release:save`, which writes `data/release.json`; `pnpm check` fails when the places that name a release differ. The download page shows a new release with the next build. When rc.2 is out, the Helm way in `docs/install.md` can take the chart from the registry. In `data/changelog.yaml`, give the summary of `Unreleased` the heading and the slug of the release; `pnpm check` fails while a release of version 2 has none. When the new release is fit for the open internet, take the warning away beside the commands: `warning` in both files `src/i18n/landing.*.yaml`, which the quick start and the download page show, the paragraph above the ways in `docs/install.md`, and the one after the command in `docs/quickstart.md`, each also in `docs/zh/`.
 
 ## Generator: Astro, not Docusaurus
 
@@ -210,6 +219,7 @@ Made by the owner on 2026-12-22.
 | Hosting | GitHub Pages |
 | Domain | One the owner controls, not named yet. No server is told to use the index before that: the address ends up in servers' settings |
 | Languages | English; the first page and the quickstart also in Chinese (2026-12-23) |
+| What the first page says | What a new visitor needs. No test matrix, no list of what is missing (2026-12-23) |
 | Official index on by default | No. The operator sets `--plugin-index`. On by default also means that every server calls the site every 15 minutes, which is the operator's choice |
 | Who may submit plugins | Anyone, by pull request; the owner reviews every version |
 | Light mode | No. The web UI and its pictures are dark only |

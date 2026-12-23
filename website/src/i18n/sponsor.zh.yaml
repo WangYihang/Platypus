@@ -10,7 +10,6 @@ use: 这些钱用于服务器和域名、测试设备（例如测试 macOS 和 W
 # [n] 由页面填入。
 sponsors:
   h: 赞助者
-  none: 目前没有赞助者。
   past: 曾经的赞助者
   also: 还有：
   comma: 、

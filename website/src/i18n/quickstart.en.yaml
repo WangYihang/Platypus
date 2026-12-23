@@ -46,6 +46,7 @@ host:
   enroll: Open the project and go to <strong>Hosts</strong>. Click <strong>Enroll agent</strong>, choose the system of the host and click <strong>Generate</strong>.
   run: The server shows a command for this host. It works once and only for a few minutes, so there is none to copy here. Run it on the host, which must be able to reach port 9443 of the server.
   see: The host appears under <strong>Hosts</strong> within about 10 seconds and waits for you. Click <strong>1 pending</strong> and then <strong>Approve</strong>, and you can open a terminal on it.
+  own: "Add only hosts that you own or are allowed to manage, and restrict who can reach the server: whoever controls it controls all hosts."
   guest:
     h: No machine at hand, or not sure yet?
     p: Take a container as the host, on any machine with Docker. This command opens a shell in it. Paste the command from the server there. When you type <code>exit</code>, the container is gone.
