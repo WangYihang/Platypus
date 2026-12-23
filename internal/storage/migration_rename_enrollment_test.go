@@ -31,13 +31,8 @@ func TestMigration_EnrollmentTokensRenamed(t *testing.T) {
 	}
 }
 
-// TestMigration_EnrollmentTokensFKIntact asserts that the
-// install_download_tokens.consumed_pat_id foreign key (added in
-// migration 4 pointing at pat_tokens.token_id) was rewritten by SQLite's
-// RENAME TO to point at the new enrollment_tokens table — and still
-// enforces referential integrity. We seed an enrollment_tokens row and
-// confirm an install_download_tokens row referencing it survives
-// PRAGMA foreign_key_check.
+// Renaming pat_tokens to enrollment_tokens moved the foreign key
+// install_download_tokens.consumed_pat_id with it.
 func TestMigration_EnrollmentTokensFKIntact(t *testing.T) {
 	db, err := Open(":memory:")
 	if err != nil {

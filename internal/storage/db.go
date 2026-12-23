@@ -1,9 +1,6 @@
-// Package storage wraps the database connection and schema migrations used
-// by the rest of the server. SQLite (the default, single-binary backend) and
-// PostgreSQL are both supported; Open (SQLite path) and OpenURL (either
-// backend, chosen by the URL) are the entry points. Both run every pending
-// migration before returning, so callers never see a partially-migrated
-// database. See docs/database.md and docs/design/postgres.md.
+// Package storage is the database, SQLite or PostgreSQL. Open and OpenURL run
+// all pending migrations before they return. See docs/database.md and
+// docs/design/postgres.md.
 package storage
 
 import (
@@ -42,13 +39,8 @@ var postgresBaselineFS embed.FS
 // stands for.
 const pgBaselineVersion = 44
 
-// DB wraps *sql.DB so we can add lifecycle helpers later without changing
-// call-sites. It exposes the embedded *sql.DB directly via struct promotion.
-//
-// Dialect carries which backend this handle talks to (SQLite by default,
-// PostgreSQL when opened from a postgres:// URL). Repositories use it for the
-// few SQL constructs that differ between the two; see dialect.go and
-// docs/design/postgres.md.
+// DB is a *sql.DB and which backend it is. Repositories use the Dialect where
+// the SQL of the two differs, see dialect.go.
 type DB struct {
 	*sql.DB
 	Dialect Dialect
@@ -276,12 +268,10 @@ func runPostgresMigrations(db *sql.DB, dialect Dialect, files fs.FS) error {
 	return nil
 }
 
-// runSQLiteMigrations runs pending migrations on one pinned connection
-// with foreign_keys temporarily OFF. Table-rebuild migrations (SQLite
-// cannot drop CHECK/NOT NULL constraints in place) need to DROP the old
-// parent table while child tables still reference it; the standard
-// SQLite procedure is to disable foreign_keys outside the transaction
-// and verify integrity with PRAGMA foreign_key_check before re-enabling.
+// runSQLiteMigrations runs the migrations on one connection with foreign_keys
+// OFF: SQLite can change a constraint only by building the table anew, while
+// others refer to it. Before it is on again, PRAGMA foreign_key_check must
+// pass.
 func runSQLiteMigrations(db *sql.DB, dialect Dialect, files fs.FS) error {
 	ctx := context.Background()
 	conn, err := db.Conn(ctx)

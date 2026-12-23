@@ -10,12 +10,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// PAT is the typed view of an auth_tokens row with kind='pat': a
-// long-lived, user-issued personal access token. Scopes are stamped
-// at issue time and capped against the user's live role at verify
-// time (see internal/api token verifier). project_id and role stay
-// NULL on the row — PATs bind to the user, not a project, and inherit
-// the user's current role rather than freezing one.
+// PAT is a personal access token. It belongs to a user and not to a project;
+// its scopes are limited by the user's role at each use.
 type PAT struct {
 	TokenID     string
 	SecretHash  []byte
@@ -245,12 +241,8 @@ func (r *AuthTokenRepo) ListSessionsForUser(ctx context.Context, userID string) 
 	return out, rows.Err()
 }
 
-// RevokeAllSessionsForUser kills every active session for a user.
-// Returns the number of rows touched. Called on password change,
-// account suspension, or admin-initiated forced logout. Other token
-// kinds owned by the same user are deliberately left alone — they
-// have their own rotation lifecycle and the issuer may want them to
-// outlive the session reset.
+// RevokeAllSessionsForUser ends all sessions of a user and returns how many.
+// Other tokens of the user stay valid.
 func (r *AuthTokenRepo) RevokeAllSessionsForUser(ctx context.Context, userID, byUser, reason string, at time.Time) (int, error) {
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE auth_tokens

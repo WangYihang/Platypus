@@ -31,12 +31,8 @@ type EnrollmentToken struct {
 	BindingMachineID string
 	BindingHostAlias string
 	Description      string
-	// AutoApprove pre-authorizes the host that redeems this token —
-	// the resulting hosts row is stamped `approved` instead of the
-	// default `pending`. Mirrors Tailscale's --preauthorized auth-key
-	// flag: the safer "manual review" stays the default and admins
-	// have to opt in explicitly when minting the PAT (e.g. for
-	// automation / CI).
+	// AutoApprove makes the host that uses this token approved at once instead
+	// of pending.
 	AutoApprove   bool
 	Revoked       bool
 	RevokedAt     *time.Time
@@ -44,12 +40,7 @@ type EnrollmentToken struct {
 	RevokedReason string
 }
 
-// EnrollmentTokenOutcome is the typed classification TryConsume
-// returns. Replacing the previous bare-string contract with a
-// defined type catches misspellings ("success " with a trailing
-// space, or "unknown-token" with the wrong dash convention) at
-// compile time, and lets exhaustive linters flag missing cases
-// in callers' switches.
+// EnrollmentTokenOutcome is what became of a token in TryConsume.
 type EnrollmentTokenOutcome string
 
 const (

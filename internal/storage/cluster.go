@@ -8,13 +8,11 @@ import (
 	"time"
 )
 
-// Multi-replica bookkeeping (#425): replica heartbeats, the agent
-// presence table, named leases for leader election, shared WebSocket
-// tickets and bulk upgrade batches. See docs/design/multi-replica.md.
+// What several replicas share: heartbeats, who holds which agent, leases,
+// WebSocket tickets and bulk upgrades. See docs/design/multi-replica.md.
 //
-// Every time is written by the Go side in UTC and compared against
-// another Go time, so both backends order them the same way (SQLite
-// keeps them as text in one format, PostgreSQL as TIMESTAMPTZ).
+// Go writes every time in UTC and compares it with another of Go's, as SQLite
+// keeps them as text.
 
 // Replica is one server_replicas row.
 type Replica struct {

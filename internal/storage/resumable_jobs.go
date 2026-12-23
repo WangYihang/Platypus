@@ -344,12 +344,10 @@ func (r *ResumableJobsRepo) queryJobs(ctx context.Context, q string, args ...any
 	return out, rows.Err()
 }
 
-// UpdateActive writes every mutable field of j, but only while the
-// stored row is still active (running / paused). Returns false when
-// the row was concurrently moved to a terminal state (e.g. the
-// operator cancelled it while a segment was in flight), in which case
-// nothing is written. When withResult is false the stored result is
-// left untouched.
+// UpdateActive writes j only while the stored job is still running or paused.
+// It returns false, and writes nothing, if that ended meanwhile, for example
+// because the operator cancelled it. Without withResult the stored result
+// stays.
 func (r *ResumableJobsRepo) UpdateActive(ctx context.Context, j *ResumableJob, withResult bool) (bool, error) {
 	q := `UPDATE resumable_jobs SET
 		state = ?, token = ?, progress_done = ?, progress_total = ?, progress_note = ?,

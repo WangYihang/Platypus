@@ -19,13 +19,10 @@ type HostSeen struct {
 	HasLatency bool
 }
 
-// HostListRevision returns the project's host-list revision (0 when no
-// host of the project has been written since migration 000044) and the
-// presence of each of its unarchived, approved hosts, the only ones that
-// can be online. Triggers bump the revision on any host change except a
-// heartbeat (last_seen_at, latency_ms), and on any change of a host's
-// latest security scan; callers derive who is online from the returned
-// rows.
+// HostListRevision returns the revision of a project's host list, 0 if none
+// was written, and when each approved host was last seen. Triggers raise the
+// revision with any change of a host but a heartbeat, and with one of its
+// latest security scan.
 func (r *HostRepo) HostListRevision(ctx context.Context, projectID string) (int64, []HostSeen, error) {
 	var rev int64
 	err := r.db.QueryRowContext(ctx,

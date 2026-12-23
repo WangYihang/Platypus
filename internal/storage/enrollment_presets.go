@@ -9,13 +9,8 @@ import (
 	"time"
 )
 
-// EnrollmentPreset mirrors one row in enrollment_presets. It captures
-// the choices an operator makes in the Enroll Agent wizard so the next
-// enrolment for the same shape collapses to "pick preset → Generate".
-//
-// Nothing here is authentication material — every preset use still
-// mints a fresh one-shot install token via the install-artifact flow.
-// This row is purely a saved input template.
+// EnrollmentPreset is a saved set of choices for enrolling an agent. It is no
+// credential: each use creates a new install token.
 type EnrollmentPreset struct {
 	PresetID            string
 	ProjectID           string

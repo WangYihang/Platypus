@@ -49,12 +49,10 @@ func (r *UserRepo) Create(ctx context.Context, u *user.User, memberships ...Memb
 // exists.
 var ErrUsersExist = errors.New("storage: a user already exists")
 
-// CreateFirst creates u only if no human user exists yet, as one
-// atomic step, so two concurrent bootstraps cannot both create a first
-// admin: the insert and its NOT EXISTS check run in one write
-// transaction, which takes the database's write lock on both backends
-// (SQLite BEGIN IMMEDIATE, the PostgreSQL write advisory lock). Returns
-// ErrUsersExist when a user was already there.
+// CreateFirst creates u if no human user exists, else it returns
+// ErrUsersExist. Check and insert are one write transaction, which takes the
+// write lock on both backends, so two at once cannot both create a first
+// admin.
 func (r *UserRepo) CreateFirst(ctx context.Context, u *user.User) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {

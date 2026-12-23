@@ -51,39 +51,26 @@ type Host struct {
 	PrimaryMAC      string
 	BootTimeUnix    int64
 
-	// Egress / public IP (migrations 000024 + 000027). EgressIP is
-	// whatever the server saw as RemoteAddr on the agent-link WS
-	// upgrade — the authoritative "where on the internet did this
-	// connection come from" signal. PublicIPv4 / PublicIPv6 are the
-	// agent's own DNS-TXT probes of o-o.myaddr.l.google.com forced
-	// over each transport family, so a dual-stack host can report both
-	// addresses (with different country / ISP attribution). PublicIP is
-	// the legacy single-family column kept around so older read paths
-	// keep working; the server fills it with whichever family came
-	// back. Any of these may diverge from EgressIP behind a relay.
-	// All optional; populated on the next agent link-up after migration.
+	// EgressIP is the address that the server saw the link come from.
+	// PublicIPv4 and PublicIPv6 are what the agent found out about itself, one
+	// per family; PublicIP is one of the two, for older readers. They can
+	// differ from EgressIP behind a relay. All are optional.
 	EgressIP   string
 	PublicIP   string
 	PublicIPv4 string
 	PublicIPv6 string
 
-	// Build identity (migration 000023). Populated from the agent's
-	// pkg/version at enroll time and refreshed on every SysInfo
-	// reconnect. All advisory; never gates security decisions.
-	// BuildVersion is semver, BuildCommit is short git SHA, BuildDate
-	// is RFC3339. ProtocolVersion is a separate monotonic uint32 used
-	// for capability gating — see internal/link.ProtocolVersion.
+	// The build of the agent, from the enrollment and each SysInfo. It is only
+	// information: nothing about security may depend on it. ProtocolVersion is
+	// a number of its own, see internal/link.ProtocolVersion.
 	BuildVersion    string
 	BuildCommit     string
 	BuildDate       string
 	ProtocolVersion uint32
 
-	// --- Hardware / chassis classification (migration 000012). All
-	// optional; MachineType is the high-level category surfaced in
-	// the hosts list ("container" / "vm" / "bare_metal" / "laptop" /
-	// "desktop" / "unknown"). GPUSummary is a short
-	// "NVIDIA RTX 4090; Intel UHD 770" blurb built server-side from
-	// the first few entries of the live GPU list.
+	// Hardware, all optional. MachineType is "container", "vm", "bare_metal",
+	// "laptop", "desktop" or "unknown"; GPUSummary is such as "NVIDIA RTX
+	// 4090; Intel UHD 770".
 	MachineType   string
 	ChassisType   string
 	ProductVendor string
@@ -92,24 +79,17 @@ type Host struct {
 	BIOSVersion   string
 	GPUSummary    string
 
-	// --- Admin approval gate (migration 000022). Every fresh
-	// enrollment lands as "pending" unless the redeemed PAT had its
-	// auto_approve flag set; admins flip the state via the
-	// /hosts/:hid/approve|reject endpoints. Link handler refuses WS
-	// upgrades for non-approved hosts so a leaked PAT can't reach the
-	// agent runtime even after a successful enroll. ---
+	// A new host is pending unless its token had auto_approve, and an admin
+	// approves or rejects it. The link of one that is not approved is refused,
+	// so a leaked token does not get an agent in.
 	ApprovalStatus    HostApprovalStatus
 	ApprovalDecidedAt *time.Time
 	ApprovalDecidedBy string
 	ApprovalReason    string
 
-	// PluginSpecs is the operator's system-plugin allowlist:
-	// plugin_id + version + granted_capabilities +
-	// config_overrides + schema_version per entry. Persisted as a
-	// JSON array in the plugin_specs column. The agent-link
-	// reconciler reads this on every connect and pushes each
-	// missing plugin to the agent with the operator's full
-	// deployment intent.
+	// PluginSpecs are the plugins that the operator chose for this host, with
+	// version, grants and config. At each connect the agent gets those it
+	// lacks.
 	PluginSpecs []PluginSpec
 
 	// --- Archive (migration 000036). A soft delete: archived hosts
@@ -189,12 +169,8 @@ type HostIdentity struct {
 	// none when the agent does not say (host_addresses).
 	Addresses []string
 
-	// Egress / public IP. Server callers prefer SetEgressIP for the
-	// hot connect path; PublicIPv4 / PublicIPv6 ride through this
-	// struct from the SysInfo refresh, so the regular Upsert merges
-	// them in. PublicIP is the legacy single-family field — Upsert
-	// auto-derives it from the v4/v6 pair when callers don't set it
-	// explicitly.
+	// SetEgressIP writes EgressIP at a connect; the others come with SysInfo
+	// through Upsert, which derives PublicIP from them when it is not set.
 	EgressIP   string
 	PublicIP   string
 	PublicIPv4 string
@@ -743,13 +719,9 @@ func (r *HostRepo) TouchLastSeen(ctx context.Context, agentID string, at time.Ti
 	return nil
 }
 
-// SetEgressIP records the server-derived egress IP (the WS upgrade
-// peer address) on the hosts row identified by id. Empty ip clears
-// the column. Used on the link hot path so we don't run a full Upsert
-// just to stamp a connect IP. Returns ErrNotFound when the host row
-// hasn't been created yet — callers should treat that as transient
-// (the enroll-time Upsert may still be in flight) and let the next
-// reconnect retry.
+// SetEgressIP stores the address that the link came from; an empty one clears
+// it. It spares the connect a full Upsert. ErrNotFound can mean that the row
+// is not there yet: the next connect tries again.
 func (r *HostRepo) SetEgressIP(ctx context.Context, hostID, ip string) error {
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE hosts SET egress_ip = ? WHERE id = ?`,
@@ -964,12 +936,9 @@ func scanHostRow(s rowScanner) (*Host, error) {
 	return &h, nil
 }
 
-// scanHostSingle returns (nil, sql.ErrNoRows) when the row is empty, so
-// Upsert can distinguish "no match" from "scan failure".
-// SetAgentSupport stores the agent's plugin-runtime advertisement on
-// its host row. nil stores NULL: an agent that stops advertising (a
-// downgrade to a pre-#406 build) is legacy again. Returns ErrNotFound
-// when no host has that agent id.
+// SetAgentSupport stores what the agent says its plugin runtime can do. nil is
+// an agent that says nothing, such as after a downgrade. ErrNotFound when no
+// host has that agent id.
 func (r *HostRepo) SetAgentSupport(ctx context.Context, agentID string, adv *plugincompat.Advertisement) error {
 	var v any
 	if adv != nil {
@@ -1021,12 +990,9 @@ func nullIfEmpty(s string) any {
 	return s
 }
 
-// Approve transitions a host from `pending` (or even `rejected`) to
-// `approved` and stamps the decision metadata. Idempotent on rows
-// already approved by the same user — re-approval is a no-op write.
-// A row marked as conflicting with another host is approved as a new
-// host and loses the mark. Returns ErrNotFound when the id doesn't
-// match any row.
+// Approve makes a pending or rejected host approved and records who did it.
+// One that conflicts with another host becomes a host of its own and loses the
+// mark. ErrNotFound for an unknown id.
 func (r *HostRepo) Approve(ctx context.Context, id, byUser, reason string, at time.Time) error {
 	return inTx(ctx, r.db, func(tx *sql.Tx) error {
 		// First, so its row lock has one of two at once tell of it.

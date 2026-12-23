@@ -223,12 +223,8 @@ func TestHostRepo_TouchLastSeen(t *testing.T) {
 	}
 }
 
-// TestHostRepo_PluginSpecs_RoundtripPreservesRichFields: the
-// hosts.plugin_specs column captures the rich PluginSpec shape
-// chosen at enroll time. Pinning the round-trip means the agent-
-// link reconciler (PR 3.4 next) can read full version + caps +
-// config — not just plugin_id — when it diffs the agent's
-// installed catalog against the operator's baseline.
+// hosts.plugin_specs keeps version, grants and config of each plugin, not only
+// its id: the agent gets them at a connect.
 func TestHostRepo_PluginSpecs_RoundtripPreservesRichFields(t *testing.T) {
 	db := newTestDB(t)
 	ctx := context.Background()

@@ -28,12 +28,9 @@ const (
 	InstallOutcomeMalformed InstallTokenOutcome = "malformed"
 )
 
-// InstallDownloadToken backs one row in install_download_tokens. It is
-// minted by an admin and can be consumed up to MaxUses times (default 1)
-// by `curl /api/v1/install/<id>`. Each successful consume atomically
-// mints a fresh PAT and burns one use; the plaintext secret only exists
-// in memory at mint and at consume time; the stored column is
-// SHA-256(secret).
+// InstallDownloadToken is an install link, which works MaxUses times (default
+// 1) at /api/v1/install/<id>. Each use creates a new PAT. Only a hash of the
+// secret is stored.
 type InstallDownloadToken struct {
 	DownloadID          string
 	SecretHash          []byte
@@ -62,13 +59,9 @@ type InstallDownloadToken struct {
 	// the resulting host enrolls straight to `approved` instead of
 	// the default `pending`. See migration 000022.
 	AutoApprove bool
-	// PluginSpecs captures the operator's chosen baseline at mint
-	// time: plugin_id + version + granted_capabilities +
-	// config_overrides + schema_version per entry. Persisted as a
-	// JSON array in the plugin_specs column. ConsumeInstallDownload
-	// hands these to handler_enroll_v2 which stamps them onto the
-	// host record so the agent-link reconciler can install each
-	// plugin with full deployment intent.
+	// PluginSpecs are the plugins that the operator chose for hosts of this
+	// link, with version, grants and config. The host gets them when it
+	// enrolls.
 	PluginSpecs   []PluginSpec
 	Revoked       bool
 	RevokedAt     *time.Time
@@ -185,12 +178,9 @@ func (r *InstallDownloadTokenRepo) GetByConsumedPATID(ctx context.Context, patID
 	return scanInstallDownloadSingle(row)
 }
 
-// ListByProject returns one page of a project's install tokens,
-// newest first (then by id), and the cursor of the next page ("" on
-// the last). `includeInactive=false` hides revoked rows but NOT
-// expired or consumed ones (the distinction between "never used" and
-// "used" matters for admins more than the revoked flag). Expired rows
-// are kept, so the list is paged in SQL (#518).
+// ListByProject returns one page of the install links, newest first, and the
+// cursor of the next, "" on the last. Without includeInactive it hides the
+// revoked ones, but not those that expired or were used.
 func (r *InstallDownloadTokenRepo) ListByProject(ctx context.Context, projectID string, includeInactive bool, page PageOpts) ([]*InstallDownloadToken, string, error) {
 	q := installDownloadColumns + ` WHERE project_id = ?`
 	args := []any{projectID}

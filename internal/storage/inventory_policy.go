@@ -70,13 +70,11 @@ func OptIn(kind string) bool { return kind == InventoryKindNeighbours }
 // inventory kind: agents send it, and only the policy knows it.
 const PolicyKindMetrics = "metrics"
 
-// inventoryPolicyColumns maps each inventory kind to its
-// inventory_policies switch column (1 collects automatically, 0 does
-// not). A new kind adds its column in a migration (INTEGER NOT NULL
-// DEFAULT 1, or 0 for one of OptIn) and an entry here. One column per kind, rather than a
-// list of switched-off kinds in one column, keeps rows written by an
-// older server in a cluster valid: its upsert sets only the columns
-// it knows and leaves a newer kind's switch as it was.
+// inventoryPolicyColumns has the column in inventory_policies that switches
+// each kind on (1) or off. A new kind adds its column in a migration, NOT NULL
+// DEFAULT 1, or 0 for one of OptIn, and an entry here. With one column per
+// kind, an older server in a cluster leaves the switch of a kind it does not
+// know as it is.
 var inventoryPolicyColumns = []struct{ kind, column string }{
 	{InventoryKindEnv, "collect_env"},
 	{InventoryKindHistory, "collect_history"},
