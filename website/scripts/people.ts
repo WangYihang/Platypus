@@ -10,58 +10,77 @@
 // them, and has the sponsors from elsewhere. The levels are in sponsors.ts.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { load } from "js-yaml";
+import { z } from "astro/zod";
 import sharp from "sharp";
-import { github, inTime } from "./github.ts";
-import { LEVELS, backers, ranked } from "./sponsors.ts";
+import { type Comment, Person, type Picture, WEB, checked, readComments, readJson, readYaml } from "../src/lib/data.ts";
+import { reason } from "../src/lib/util.ts";
+import { github, inTime, writeJson } from "./github.ts";
+import { LEVELS, type Payment, Payments, backers, ranked } from "./sponsors.ts";
 
-const WEB = fileURLToPath(new URL("..", import.meta.url));
-const SAVED = path.join(WEB, "data/people.json"), SAVED_PICTURES = path.join(WEB, "data/people");
+const SAVED = "website/data/people.json", SAVED_PICTURES = path.join(WEB, "data/people");
 const LOGOS = path.join(WEB, "data/logos");
 // The only two places a picture comes from.
 const PICTURES = ["avatars.githubusercontent.com", "images.opencollective.com"];
 const LIMIT = 5_000_000;
 
+/** The time a payment stands for, in cents a year. */
+const Period = z.object({ from: z.string(), until: z.string(), yearly: z.number() });
+export type Period = z.infer<typeof Period>;
+/** A level by hand, up to and including a day. */
+const Given = z.object({ level: z.number(), until: z.string() });
+type Given = z.infer<typeof Given>;
+/** Somebody as GitHub, Open Collective, a file of data/ or the saved copy has them. Only the copy knows its pictures. */
+export interface Found { key: string; id: string; name: string; link: string | null; source?: string | null; logo?: string | undefined; picture?: Picture | null; periods?: Period[]; set?: Given | undefined }
+
+const Saved = z.array(Person.extend({ key: z.string(), periods: z.array(Period).optional(), set: Given.optional() }));
+const Copy = z.object({ contributors: Saved, sponsors: Saved, commenters: Saved });
+
+const Level = z.object({ level: z.number().optional(), until: z.union([z.string(), z.date()]).optional() });
+const Change = Level.extend({ leave_out: z.boolean().optional(), name: z.string().optional(), link: z.union([z.string(), z.literal(false)]).optional(), picture: z.literal(false).optional(), logo: z.string().optional() });
+const ByHand = Level.extend({ id: z.string(), name: z.string(), link: z.string().optional(), logo: z.string().optional() });
+/** What data/people.yaml says. */
+const Corrections = z.object({ changes: z.record(z.string(), Change).nullish(), sponsors: z.array(ByHand).nullish() });
+
 /** A name on one line, without characters that are invisible or turn the text around, or "". */
-export const cleanName = (name) => [...String(name ?? "").replace(/[\p{C}\p{Z}\s]+/gu, " ").trim()].slice(0, 60).join("").trim();
+export const cleanName = (name: unknown) => [...String(name ?? "").replace(/[\p{C}\p{Z}\s]+/gu, " ").trim()].slice(0, 60).join("").trim();
 
 /** An https address, or null. */
-export function cleanLink(link) {
+export function cleanLink(link: unknown) {
     const url = typeof link === "string" && link.length <= 300 && URL.canParse(link) ? new URL(link) : null;
     return url?.protocol === "https:" && !url.username && !url.password ? url.href : null;
 }
 
 /** The address of a picture, or null. Open Collective gives one to everybody; only with a hash in it there is a picture. */
-export function imageFrom(link) {
-    const url = cleanLink(link), { host, pathname } = url ? new URL(url) : {};
+export function imageFrom(link: unknown) {
+    const url = cleanLink(link);
+    if (!url) return null;
+    const { host, pathname } = new URL(url);
     return PICTURES.includes(host) && (host !== PICTURES[1] || /^\/[\w-]+\/[0-9a-f]{6,}\//.test(pathname)) ? url : null;
 }
 
+const Contributor = z.object({ type: z.literal("User"), login: z.string().regex(/^[\w-]{1,40}$/), id: z.int(), avatar_url: z.unknown() });
 /** The people in GitHub's answer, without bots, in its order. */
-export function contributors(answer) {
+export function contributors(answer: unknown): Found[] {
+    const list = checked(z.array(z.unknown()), answer, "the list of contributors");
     // A full page may have another one after it, which nobody asked for.
-    if (!Array.isArray(answer)) throw new Error("not a list in the answer");
-    if (answer.length === 100) throw new Error("more than one page in the answer");
-    const people = answer.filter((p) => p.type === "User" && /^[\w-]{1,40}$/.test(p.login) && Number.isSafeInteger(p.id))
+    if (list.length === 100) throw new Error("more than one page in the answer");
+    const people = list.flatMap((p) => Contributor.safeParse(p).data ?? [])
         .map((p) => ({ key: `github:${p.login}`, id: `github-${p.id}`, name: p.login, link: `https://github.com/${p.login}`, source: imageFrom(p.avatar_url) }));
     if (!people.length) throw new Error("nobody in the answer");
     return people;
 }
 
 /** Who wrote the comments on the first page. GitHub serves the picture of an account by its number. */
-export const commenters = (comments) => comments.map(({ by, user, name }) => {
-    if (!/^[\w-]{1,40}$/.test(by) || !Number.isSafeInteger(user)) throw new Error(`data/comments.yaml: ${by} needs a login and the number of the account`);
-    return { key: `github:${by}`, id: `github-${user}`, name: cleanName(name) || by, link: `https://github.com/${by}`, source: `https://avatars.githubusercontent.com/u/${user}?s=192` };
-});
+export const commenters = (comments: Pick<Comment, "by" | "user" | "name">[]): Found[] => comments.map(({ by, user, name }) =>
+    ({ key: `github:${by}`, id: `github-${user}`, name: cleanName(name) || by, link: `https://github.com/${by}`, source: `https://avatars.githubusercontent.com/u/${user}?s=192` }));
 
-const text = (day) => (day instanceof Date ? day.toISOString().slice(0, 10) : String(day));
+const text = (day: string | Date | undefined) => (day instanceof Date ? day.toISOString().slice(0, 10) : String(day));
 
 /** The people as data/people.yaml wants them, with the sponsors it adds. */
-export function corrected(people, changes) {
-    const of = Object.fromEntries(Object.entries(changes ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
+export function corrected(people: Found[], changes: z.infer<typeof Corrections>["changes"]): Found[] {
+    const of = new Map(Object.entries(changes ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
     return people.flatMap((p) => {
-        const c = of[p.key.toLowerCase()] ?? {};
+        const c = of.get(p.key.toLowerCase()) ?? {};
         if (c.leave_out) return [];
         const name = c.name === undefined ? p.name : cleanName(c.name), bare = !name;
         return [{
@@ -73,22 +92,22 @@ export function corrected(people, changes) {
         }];
     });
 }
-function until({ level, until }, who) {
-    if (![...LEVELS, 0].includes(level) || !/^\d{4}-\d\d-\d\d$/.test(text(until))) throw new Error(`data/people.yaml: ${who} needs a level (100, 25, 5 or 0) and a day "until"`);
+function until({ level, until }: z.infer<typeof Level>, who: string): Given {
+    if (level === undefined || ![...LEVELS, 0].includes(level) || !/^\d{4}-\d\d-\d\d$/.test(text(until))) throw new Error(`data/people.yaml: ${who} needs a level (100, 25, 5 or 0) and a day "until"`);
     return { level, until: text(until) };
 }
-export const added = (sponsors) => (sponsors ?? []).map((s) => {
-    if (!/^[\w-]+$/.test(s.id ?? "") || !cleanName(s.name)) throw new Error("data/people.yaml: a sponsor needs an id, of letters, digits and -, and a name");
+export const added = (sponsors: z.infer<typeof Corrections>["sponsors"]): Found[] => (sponsors ?? []).map((s) => {
+    if (!/^[\w-]+$/.test(s.id) || !cleanName(s.name)) throw new Error("data/people.yaml: a sponsor needs an id, of letters, digits and -, and a name");
     return { key: `by-hand:${s.id}`, id: `by-hand-${s.id}`, name: cleanName(s.name), link: cleanLink(s.link), source: null, logo: s.logo, periods: [], set: until(s, s.id) };
 });
 
 // Only these are read. SVG is a program of its own, and the others are rare.
 const FORMATS = ["jpeg", "png", "gif", "webp"];
-const looksRaster = (b) => b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) || b.subarray(0, 8).equals(Buffer.from("\x89PNG\r\n\x1a\n", "latin1"))
+const looksRaster = (b: Buffer) => b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) || b.subarray(0, 8).equals(Buffer.from("\x89PNG\r\n\x1a\n", "latin1"))
     || /^GIF8[79]a/.test(b.toString("latin1", 0, 6)) || /^RIFF.{4}WEBP/s.test(b.toString("latin1", 0, 12));
 
 /** A new, small WebP made from the picture, or an error. Logos keep their shape. */
-export async function smaller(bytes, logo) {
+export async function smaller(bytes: Buffer, logo: boolean): Promise<Picture & { bytes: Buffer }> {
     if (!looksRaster(bytes)) throw new Error("not a JPEG, PNG, GIF or WebP");
     const source = sharp(bytes, { limitInputPixels: 25_000_000 });
     if (!FORMATS.includes((await source.metadata()).format)) throw new Error("not a JPEG, PNG, GIF or WebP");
@@ -97,20 +116,20 @@ export async function smaller(bytes, logo) {
     // A dark logo without a ground of its own would be lost on this dark site.
     let clear = 0, solid = 0, light = 0;
     for (let i = 0; i < data.length; i += 4) {
-        const alpha = data[i + 3] / 255;
+        const [red = 0, green = 0, blue = 0, opaque = 0] = data.subarray(i, i + 4), alpha = opaque / 255;
         if (alpha < 0.5) clear++;
         solid += alpha;
-        light += alpha * (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]);
+        light += alpha * (0.2126 * red + 0.7152 * green + 0.0722 * blue);
     }
-    return { bytes: await sharp(data, { raw: info }).webp({ quality: 85 }).toBuffer(), width: info.width, height: info.height, light: Boolean(logo) && clear > info.width * info.height * 0.05 && light < 110 * solid };
+    return { bytes: await sharp(data, { raw: info }).webp({ quality: 85 }).toBuffer(), width: info.width, height: info.height, light: logo && clear > info.width * info.height * 0.05 && light < 110 * solid };
 }
 
-async function fetched(url) {
+async function fetched(url: string) {
     const answer = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(10_000) });
     if (!answer.ok) throw new Error(`the server answered ${answer.status}`);
-    const parts = [];
+    const parts: Uint8Array[] = [];
     let size = 0;
-    for await (const part of answer.body) {
+    for await (const part of answer.body ?? []) {
         size += part.length;
         if (size > LIMIT) throw new Error(`larger than ${LIMIT} bytes`);
         parts.push(part);
@@ -124,14 +143,12 @@ const QUERY = `query ($offset: Int!) { account(slug: "platypus") { transactions(
 
 /** Every payment to the project that Open Collective shows. */
 async function payments() {
-    const all = [];
+    const all: Payment[] = [];
     for (;;) {
         const { totalCount, nodes } = await inTime("Open Collective", async (signal) => {
             const answer = await fetch("https://api.opencollective.com/graphql/v2", { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ query: QUERY, variables: { offset: all.length } }) });
             if (!answer.ok) throw new Error(`Open Collective answered ${answer.status}`);
-            const { data } = await answer.json();
-            if (!Array.isArray(data?.account?.transactions?.nodes)) throw new Error("Open Collective gave no payments");
-            return data.account.transactions;
+            return checked(Payments, await answer.json(), "the payments from Open Collective").data.account.transactions;
         });
         all.push(...nodes);
         if (all.length >= totalCount || !nodes.length) return all;
@@ -139,16 +156,17 @@ async function payments() {
 }
 
 /** Asks both, writes the pictures into `dir` and gives the lists. */
-async function people(dir, mayUseSaved) {
-    const saved = existsSync(SAVED) ? JSON.parse(readFileSync(SAVED, "utf8")) : { contributors: [], sponsors: [], commenters: [] };
-    const { changes, sponsors } = load(readFileSync(path.join(WEB, "data/people.yaml"), "utf8"));
+async function people(dir: string, mayUseSaved: boolean) {
+    const saved = readJson(Copy, SAVED);
+    const { changes, sponsors } = readYaml(Corrections, "website/data/people.yaml");
     mkdirSync(dir, { recursive: true });
-    const read = async (kind, ask, more, isLogo, from = "the web") => {
-        let all;
+    const read = async (kind: keyof typeof saved, ask: () => Found[] | Promise<Found[]>, more: Found[], isLogo: boolean, from = "the web") => {
+        let all: Found[];
         try { all = await ask(); } catch (e) {
             if (!mayUseSaved) throw e;
             // The saved sponsors by hand are in data/people.yaml as well.
-            [all, from] = [saved[kind].filter((p) => !p.key.startsWith("by-hand:")), `the saved copy (${e.message})`];
+            all = saved[kind].filter((p) => !p.key.startsWith("by-hand:"));
+            from = `the saved copy (${reason(e)})`;
         }
         const result = await Promise.all([...corrected(all, changes), ...more].map(async ({ source, logo, picture: known, ...p }) => {
             const file = `${p.id}.webp`;
@@ -173,7 +191,7 @@ async function people(dir, mayUseSaved) {
                 return { ...p, picture };
             } catch (e) {
                 if (!mayUseSaved) throw e;
-                console.log(`people: ${p.id}: ${e.message}`);
+                console.log(`people: ${p.id}: ${reason(e)}`);
                 return keep();
             }
         }));
@@ -183,13 +201,13 @@ async function people(dir, mayUseSaved) {
     const [c, s, w] = await Promise.all([
         read("contributors", async () => contributors(await github("/contributors?per_page=100")), [], false),
         read("sponsors", async () => backers(await payments()), added(sponsors), true),
-        read("commenters", () => commenters(load(readFileSync(path.join(WEB, "data/comments.yaml"), "utf8"))), [], false, "data/comments.yaml"),
+        read("commenters", () => commenters(readComments()), [], false, "data/comments.yaml"),
     ]);
     return { contributors: c, sponsors: s, commenters: w };
 }
 
 /** One picture with all contributors, for the README, which can only show pictures. */
-async function together(list, dir) {
+async function together(list: Pick<Person, "id" | "picture">[], dir: string) {
     const files = list.filter((p) => p.picture).map((p) => path.join(dir, `${p.id}.webp`));
     const size = 64, step = 74, row = 12;
     const round = Buffer.from(`<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}"/></svg>`);
@@ -207,12 +225,12 @@ export async function preparePeople() {
     rmSync(dir, { recursive: true, force: true });
     const all = await people(dir, true);
     await together(all.contributors, dir);
-    all.sponsors = ranked(all.sponsors, new Date().toISOString().slice(0, 10)).map(({ key, periods, set, ...p }) => p);
-    for (const p of all.sponsors) if (p.level !== null) console.log(`people: sponsor ${p.name || "without a name"}, level ${p.level}, ${p.link ?? "no link"}`);
-    writeFileSync(path.join(WEB, ".people.json"), JSON.stringify(all, null, 2) + "\n");
+    const sponsors = ranked(all.sponsors, new Date().toISOString().slice(0, 10)).map(({ key: _key, periods: _periods, set: _set, ...p }) => p);
+    for (const p of sponsors) if (p.level !== null) console.log(`people: sponsor ${p.name || "without a name"}, level ${p.level}, ${p.link ?? "no link"}`);
+    writeJson("website/.people.json", { ...all, sponsors });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv.includes("--save")) {
+if (process.argv[1] === import.meta.filename && process.argv.includes("--save")) {
     const dir = `${SAVED_PICTURES}.new`;
     rmSync(dir, { recursive: true, force: true });
     const all = await people(dir, false);
@@ -220,6 +238,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv.includes(
     mkdirSync(SAVED_PICTURES);
     for (const p of [...all.contributors, ...all.sponsors, ...all.commenters]) if (p.picture) copyFileSync(path.join(dir, `${p.id}.webp`), path.join(SAVED_PICTURES, `${p.id}.webp`));
     rmSync(dir, { recursive: true });
-    writeFileSync(SAVED, JSON.stringify(all, null, 2) + "\n");
+    writeJson(SAVED, all);
     process.exit(0);
 }

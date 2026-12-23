@@ -9,17 +9,16 @@
 //
 // A package that fails a check stops the build, so nothing unsigned is listed.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { load } from "js-yaml";
-import { EMBEDDED, REPO, readTree, readBundle, systemPlugins, verify } from "./plugins.ts";
+import { REPO, WEB, readDocs } from "../src/lib/data.ts";
+import { EMBEDDED, readTree, readBundle, systemPlugins, verify } from "./plugins.ts";
 import { FETCHED, fetchAll, pubFile, readEntries, safe } from "./registry.ts";
 import { prepareFigures } from "./figures.ts";
 import { preparePeople } from "./people.ts";
 import { prepareRelease } from "./release.ts";
 import { SITE } from "../site.config.ts";
 
-const WEB = path.join(REPO, "website");
 const PACKAGES = path.join(WEB, ".packages");
 const OUT = path.join(WEB, "public/plugins");
 
@@ -34,7 +33,7 @@ const { entries, wrong } = readEntries();
 wrong.push(...(await fetchAll(entries)).wrong);
 if (wrong.length) { console.error(wrong.map((w) => `registry: ${safe(w)}`).join("\n")); process.exit(1); }
 
-const plugins = [];
+const plugins: object[] = [];
 for (const root of [FETCHED, PACKAGES]) for (const latest of readTree(root)) {
     for (const version of latest.versions) {
         const p = readBundle(path.join(root, latest.id, version));
@@ -44,8 +43,8 @@ for (const root of [FETCHED, PACKAGES]) for (const latest of readTree(root)) {
         const m = p.manifest;
         plugins.push({
             // The fields of IndexEntry in internal/core/plugin/catalog.go.
-            plugin_id: p.id, version, name: m.name, author: m.author?.name ?? "", license: m.license ?? "",
-            homepage: m.homepage ?? "", description: (m.description ?? "").trim(), latest_version: latest.version,
+            plugin_id: p.id, version, name: m.name, author: m.author.name, license: m.license,
+            homepage: m.homepage ?? "", description: m.description.trim(), latest_version: latest.version,
             publisher_key_id: v.keyID, publisher_pubkey_b64: v.pubkeyB64,
             wasm_url: `${url}/${v.wasmName}`, signature_url: `${url}/${v.sigName}`, manifest_url: `${url}/plugin.yaml`,
             wasm_sha256_hex: v.wasmSHA256, capabilities: Object.keys(m.capabilities ?? {}),
@@ -61,7 +60,7 @@ await Promise.all([prepareRelease(), prepareFigures(), preparePeople()]);
 
 // ---- the docs of each version ----
 
-const { versions } = load(readFileSync(path.join(WEB, "data/docs.yaml"), "utf8"));
+const { versions } = readDocs();
 for (const v of versions) {
     let docs = path.join(REPO, "docs");
     if (v.tag) {
@@ -69,7 +68,7 @@ for (const v of versions) {
         docs = path.join(dir, "docs");
         if (!existsSync(docs)) {
             mkdirSync(dir, { recursive: true });
-            const git = (...args) => execFileSync("git", ["-C", REPO, ...args], { stdio: ["ignore", "pipe", "pipe"] });
+            const git = (...args: string[]) => execFileSync("git", ["-C", REPO, ...args], { stdio: ["ignore", "pipe", "pipe"] });
             // A shallow clone, as in CI, has no tags.
             try { git("rev-parse", "--verify", `refs/tags/${v.tag}`); } catch { git("fetch", "--depth=1", "origin", "tag", v.tag); }
             const tar = execFileSync("git", ["-C", REPO, "archive", v.tag, "docs"], { maxBuffer: 1 << 30 });

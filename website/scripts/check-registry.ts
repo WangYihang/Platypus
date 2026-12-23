@@ -10,31 +10,41 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { REPO } from "./plugins.ts";
-import { fetchAll, FETCHED, parseEntry, pubFile, readEntries, safe } from "./registry.ts";
-import { everything, permissions } from "../src/lib/permissions.ts";
+import { z } from "astro/zod";
+import { REPO, parseJson } from "../src/lib/data.ts";
+import { type Permission, capabilityMeta, everything, permissions } from "../src/lib/permissions.ts";
+import { must, unique } from "../src/lib/util.ts";
+import { type CheckedBundle, type Entry, FETCHED, FILES, fetchAll, parseEntry, pubFile, readEntries, safe } from "./registry.ts";
+
+const list = z.array(z.string()).optional();
+/** One line of scripts/inspect-plugin. With an error, nothing else in it counts. */
+const Answer = z.union([z.object({ error: z.string() }), z.object({
+    error: z.undefined().optional(), id: z.string(), version: z.string(), name: z.string(), author: z.string(), os: z.array(z.string()).nullable(),
+    capabilities: z.array(z.object({ family: z.string(), paths: list, commands: list, hosts: list })).nullable(),
+})]);
+type Answer = z.infer<typeof Answer>;
 
 // What the agent's own code makes of the packages (scripts/inspect-plugin).
-export function askAgent(pub, dirs) {
+export function askAgent(pub: string, dirs: string[]): Answer[] {
     const out = execFileSync("go", ["run", "./website/scripts/inspect-plugin", pub, ...dirs], { cwd: REPO, encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "inherit"] });
-    return out.trim().split("\n").map((line) => JSON.parse(line));
+    return out.trim().split("\n").map((line) => parseJson(Answer, line, "inspect-plugin"));
 }
 
 // scopes is { family: [what it is limited to] }, without the log every plugin has.
-const scopes = (caps) => Object.fromEntries(caps.filter((c) => c.family !== "log").map((c) => [c.family, c.scope]).sort(([a], [b]) => a.localeCompare(b)));
+const scopes = (caps: Pick<Permission, "family" | "scope">[]): Record<string, string[]> => Object.fromEntries(caps.filter((c) => c.family !== "log").map((c): [string, string[]] => [c.family, c.scope]).sort(([a], [b]) => a.localeCompare(b)));
 
 // disagreement: the pages must show what the agent enforces, so the two ways
 // to read the manifest have to give the same.
-export function disagreement(p, agent) {
-    if (agent.error) return `an agent refuses it: ${agent.error}`;
+export function disagreement(p: CheckedBundle, agent: Answer) {
+    if (agent.error !== undefined) return `an agent refuses it: ${agent.error}`;
     const ours = { id: p.id, version: p.version, name: p.manifest.name, author: p.manifest.author.name, os: p.os, may: scopes(permissions(p.manifest)) };
-    const its = { id: agent.id, version: agent.version, name: agent.name, author: agent.author, os: agent.os, may: scopes(agent.capabilities.map(({ family, paths, commands, hosts }) => ({ family, scope: paths ?? commands ?? hosts ?? [] }))) };
+    const its = { id: agent.id, version: agent.version, name: agent.name, author: agent.author, os: agent.os, may: scopes((agent.capabilities ?? []).map(({ family, paths, commands, hosts }) => ({ family, scope: paths ?? commands ?? hosts ?? [] }))) };
     return isDeepStrictEqual(ours, its) ? undefined : "an agent reads plugin.yaml differently than the website: write it without YAML anchors, tags and unknown fields";
 }
 
 // report describes one version, against the version before it.
-export function report(p, before, notes = []) {
-    const may = permissions(p.manifest), old = before && scopes(permissions(before.manifest));
+export function report(p: CheckedBundle, before?: CheckedBundle, notes: string[] = []) {
+    const may = permissions(p.manifest);
     const lines = [
         `name       ${safe(p.manifest.name)}`,
         `publisher  ${safe(p.manifest.author.name)}, key ${safe(p.manifest.signature.key_id)}`,
@@ -44,9 +54,9 @@ export function report(p, before, notes = []) {
         ...may.flatMap((c) => [`  ${c.riskLabel.toUpperCase()}: ${c.label}. ${c.summary}`, ...c.scope.map((s) => `      - ${safe(s, true)}`)]),
     ];
     if (before) {
-        const now = scopes(may), changes = [];
-        for (const family of new Set([...Object.keys(old), ...Object.keys(now)])) {
-            const label = permissions({ capabilities: { [family]: true } })[0].label;
+        const now = scopes(may), old = scopes(permissions(before.manifest)), changes: string[] = [];
+        for (const family of unique([...Object.keys(old), ...Object.keys(now)])) {
+            const { label } = capabilityMeta(family, "en");
             if (!old[family]) changes.push(`+ NEW PERMISSION: ${label}`);
             if (!now[family]) changes.push(`- no longer: ${label}`);
             for (const s of now[family] ?? []) if (!old[family]?.includes(s)) changes.push(`+ ${label}: ${safe(s, true)}`);
@@ -64,37 +74,36 @@ export function report(p, before, notes = []) {
 // compare returns the versions that are new since `old`, what must not have
 // changed, and what a reviewer should know. `others` are the ids of the plugins
 // that were there and have the same key.
-export function compare(entry, old, others = []) {
+export function compare(entry: Entry, old?: Entry, others: string[] = []): { fresh: string[]; wrong: string[]; notes: string[] } {
     if (!old) return { fresh: entry.versions.map((v) => v.version), wrong: [], notes: [`The first submission of this plugin. ${others.length ? `Its key also signs ${others.join(", ")}.` : "Its key is new here."}`] };
-    const wrong = [], notes = [];
+    const wrong: string[] = [], notes: string[] = [];
     for (const v of old.versions) {
         const now = entry.versions.find((x) => x.version === v.version);
         if (!now) notes.push(`${v.version} is not listed any more.`);
-        else if (["manifest", "wasm", "signature"].some((f) => now[f].sha256 !== v[f].sha256)) wrong.push(`${entry.id} ${v.version}: was reviewed with other files. A change needs a new version`);
+        else if (FILES.some((f) => now[f].sha256 !== v[f].sha256)) wrong.push(`${entry.id} ${v.version}: was reviewed with other files. A change needs a new version`);
     }
     if (entry.public_key !== old.public_key) notes.push("THE PUBLISHER'S KEY HAS CHANGED. Make sure that the publisher did it; hosts that have the plugin must approve the new key.");
     if (entry.repository !== old.repository) notes.push(`The repository was ${safe(old.repository, true)}.`);
     return { fresh: entry.versions.map((v) => v.version).filter((v) => !old.versions.some((x) => x.version === v)), wrong, notes };
 }
 
-const git = (...args) => execFileSync("git", ["-C", REPO, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+const git = (...args: string[]) => execFileSync("git", ["-C", REPO, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 
 async function main() {
     const base = process.argv[2] === "--base" ? git("rev-parse", "--verify", "--end-of-options", `${process.argv[3]}^{commit}`).trim() : undefined;
     const { entries, wrong } = readEntries();
     const got = await fetchAll(entries);
     wrong.push(...got.wrong);
-    const said = [];
-    const listed = new Set(base && git("ls-tree", "--name-only", base, "website/registry/").trim().split("\n").map((f) => path.basename(f, ".yaml")).filter((n) => n && n !== "schema.json"));
+    const said: string[] = [];
+    const listed = new Set(!base ? [] : git("ls-tree", "--name-only", base, "website/registry/").trim().split("\n").map((f) => path.basename(f, ".yaml")).filter((n) => n && n !== "schema.json"));
     for (const entry of entries) {
-        let old;
-        if (listed.has(entry.id)) old = parseEntry(`${entry.id}.yaml`, git("show", `${base}:website/registry/${entry.id}.yaml`));
+        const old = listed.has(entry.id) ? parseEntry(`${entry.id}.yaml`, git("show", `${base}:website/registry/${entry.id}.yaml`)) : undefined;
         const { fresh, wrong: changed, notes } = compare(entry, old, entries.filter((e) => e !== entry && listed.has(e.id) && e.public_key === entry.public_key).map((e) => e.id));
         wrong.push(...changed);
-        const packages = got.packages.get(entry.id);
+        const packages = got.packages.get(entry.id) ?? [];
         const agent = packages.length ? askAgent(pubFile(FETCHED, entry.id), packages.map((p) => p.dir)) : [];
         packages.forEach((p, i) => {
-            const why = disagreement(p, agent[i]);
+            const why = disagreement(p, must(agent[i], `the agent's answer about ${p.id}`));
             if (why) wrong.push(`${p.id} ${p.version}: ${why}`);
             else if (fresh.includes(p.version)) said.push(report(p, packages[i + 1], [...notes, `Repository: ${safe(entry.repository, true)}`]));
         });

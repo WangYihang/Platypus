@@ -4,32 +4,36 @@
 // sites are not requested, so that a build does not depend on them.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { REPO } from "./plugins.ts";
+import { WEB } from "../src/lib/data.ts";
 import { guides, outdatedSince, slugOf } from "../src/lib/guides.ts";
 import { BASE, SITE } from "../site.config.ts";
 
-const DIST = path.join(REPO, "website/dist");
-const files = readdirSync(DIST, { recursive: true });
-const read = (f) => readFileSync(path.join(DIST, f), "utf8");
+const DIST = path.join(WEB, "dist");
+const files = readdirSync(DIST, { recursive: true, encoding: "utf8" });
+const read = (f: string) => readFileSync(path.join(DIST, f), "utf8");
 const pages = files.filter((f) => f.endsWith(".html"));
 if (!pages.length) { console.error("nothing is built yet: run pnpm build first"); process.exit(1); }
-const ids = new Map();
-const idsOf = (f) => ids.get(f) ?? ids.set(f, new Set([...read(f).matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))).get(f);
-const wrong = new Set();
+const ids = new Map<string, Set<string>>();
+const idsOf = (f: string) => {
+    const found = ids.get(f) ?? new Set([...read(f).matchAll(/\sid="([^"]+)"/g)].flatMap((m) => m[1] ?? []));
+    ids.set(f, found);
+    return found;
+};
+const wrong = new Set<string>();
 // Headings move in the English while a translated guide stays behind, so a link
 // to a heading from or to such a guide is no reason to stop.
-const old = new Set(guides.filter(outdatedSince).map((f) => `zh/docs/${slugOf(f)}/index.html`)), notes = new Set();
+const old = new Set(guides.filter(outdatedSince).map((f) => `zh/docs/${slugOf(f)}/index.html`)), notes = new Set<string>();
 let links = 0;
 
 for (const page of pages) {
     const html = read(page);
     const base = new URL(`${BASE}/${page.replace(/index\.html$/, "")}`, SITE);
     // Every tag is read whole, so that one inside of an attribute is no tag.
-    for (const [, tag, attrs] of html.matchAll(/<([a-z][\w-]*)((?:"[^"]*"|[^">])*)>/g)) {
+    for (const [, tag = "", attrs = ""] of html.matchAll(/<([a-z][\w-]*)((?:"[^"]*"|[^">])*)>/g)) {
         if (!["a", "img", "script", "link", "source", "iframe", "video"].includes(tag)) continue;
-        const get = (n) => attrs.match(new RegExp(`\\s${n}="([^"]*)"`))?.[1]?.replaceAll("&amp;", "&");
+        const get = (n: string) => attrs.match(new RegExp(`\\s${n}="([^"]*)"`))?.[1]?.replaceAll("&amp;", "&");
         if (tag === "img" && get("alt") === undefined) wrong.add(`${page}: image without alt: ${get("src")}`);
-        const refs = [get("href"), get("src"), ...(get("srcset") ?? "").split(",").map((s) => s.trim().split(/\s+/)[0])].filter(Boolean);
+        const refs = [get("href"), get("src"), ...(get("srcset") ?? "").split(",").map((s) => s.trim().split(/\s+/)[0])].flatMap((ref) => ref || []);
         for (const ref of refs) {
             if (/^(mailto|data):/.test(ref)) continue;
             const url = new URL(ref, base);
