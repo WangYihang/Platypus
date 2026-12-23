@@ -14,6 +14,7 @@ import { formatBytes } from "@/lib/format";
 import { qk } from "@/lib/queryKeys";
 import { clockTime, formatSeconds } from "@/lib/time";
 
+import ConnectionResult from "./ConnectionResult";
 import { HOST_OUTCOMES, decodeOutput, hostOutcome, hostSentence, outcomeLabel } from "./tasks";
 import { t } from "@/i18n";
 
@@ -60,6 +61,7 @@ export default function HostResultSheet({
                     <>
                         <div className="flex flex-col gap-4 px-4">
                             <DataList items={facts(kind, host)} />
+                            {host.connection && <ConnectionResult check={host.connection} />}
                             {host.result && <Output result={host.result} errorsFirst={host.state === "failed"} />}
                         </div>
                         <SheetFooter>
@@ -85,7 +87,7 @@ function facts(kind: BulkTaskKind, h: BulkTaskHost): DataListItem[] {
     if (took) out.push({ label: t("common:column.took"), value: took });
     // The sentence is for people; the server's own words help to look
     // further.
-    if (h.error && h.exit_code === undefined && !hostSentence(kind, h).includes(h.error)) {
+    if (h.error && h.exit_code === undefined && !h.connection && !hostSentence(kind, h).includes(h.error)) {
         out.push({ label: t("tasks:reported"), value: <span className="font-mono text-xs break-all">{h.error}</span> });
     }
     return out;

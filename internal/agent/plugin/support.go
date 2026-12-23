@@ -79,6 +79,8 @@ func SupportedFeatures() []string {
 		plugincompat.FeatureDiskSpace,
 		// bridge.securityPluginID.
 		plugincompat.FeatureWindowsSecurity,
+		// ConnectCheckRequest (internal/forward).
+		plugincompat.FeatureConnectCheck,
 	}
 	if !noForwarding.Load() {
 		features = append(features, plugincompat.FeatureTCPConnect)

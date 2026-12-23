@@ -112,6 +112,10 @@ func (s *Service) registerAgentRPCs() {
 		Name: "bulk_exec", Action: authz.HostsExec, SideEffect: Destructive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryCommand, Action: "command.exec.bulk", Target: TargetProject},
 	}, s.bulkExec)
+	s.BulkConnect = define(s, Spec{
+		Name: "bulk_connect", Action: authz.HostsExec, SideEffect: Additive, RateLimited: true,
+		Audit: &AuditSpec{Category: storage.CategoryCommand, Action: "connection.check", Target: TargetProject},
+	}, s.bulkConnect)
 	s.BulkSysInfo = define(s, Spec{
 		Name: "bulk_sysinfo", Action: authz.RPCInvoke, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "agent.sysinfo.bulk", Target: TargetProject, Reads: true},

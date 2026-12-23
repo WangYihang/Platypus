@@ -110,6 +110,9 @@ const (
 	// sys-security-windows (#591). Older ones ask sys-security, which is for
 	// Linux only.
 	FeatureWindowsSecurity = "windows_security"
+	// FeatureConnectCheck: the agent answers a ConnectCheckRequest, whether it
+	// reaches an address and port (#606).
+	FeatureConnectCheck = "connect_check"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

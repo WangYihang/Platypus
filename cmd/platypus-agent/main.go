@@ -232,6 +232,7 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 				ConfigAudit:        pluginbridge.ConfigAudit(pluginRegistry),
 				ListConfigAuditors: pluginbridge.ListConfigAuditors(pluginRegistry),
 				Neighbours:         neighbours.Handle,
+				ConnectCheck:       forward.NewConnector().Check,
 				PluginCall:         pluginRegistry.Invoke,
 			},
 			Upgrade:      buildUpgradeHandler(logger, opts, fmt.Sprintf("https://%s", endpoint), tlsCAPEM, installedBin),
