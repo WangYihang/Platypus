@@ -403,6 +403,11 @@ A page leaves out what Windows does not have, such as permissions like
 `rwxr-xr-x`, UID and GID, sudoers, the load average and mounts. *Processes*
 shows the PID, name, command line and working set, and starts with the largest.
 
+*Updates & trust* shows which updates are missing, with their KB numbers, when
+Windows last searched and last installed something, and whether it waits for a
+restart. It shows what Windows found by itself, and never makes it search: see
+[updates of Windows](host-inventory.md#updates-of-windows).
+
 ## Refreshing a page
 
 Pages follow what the server announces, such as a host that goes offline,

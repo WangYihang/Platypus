@@ -60,7 +60,7 @@ const (
 
 // Updates are the numbers of pending updates. One that is not known is absent.
 type Updates struct {
-	Manager string `json:"manager,omitempty" jsonschema:"apt, dnf, yum, zypper, pacman or apk."`
+	Manager string `json:"manager,omitempty" jsonschema:"apt, dnf, yum, zypper, pacman, apk or windows."`
 	Total   *int   `json:"total,omitempty" jsonschema:"Pending updates. Absent when not known, which is not the same as none."`
 	Unknown string `json:"unknown,omitempty" jsonschema:"Why the updates are not known."`
 	// Listed is lower than Total when there are too many.
@@ -72,6 +72,7 @@ type Updates struct {
 	// RefreshedUnix is 0 when not known.
 	RefreshedUnix int64  `json:"refreshed_unix,omitempty" jsonschema:"When the host last refreshed its package lists, the oldest of them. The numbers are as old as that. Absent when not known."`
 	Repository    string `json:"repository,omitempty" jsonschema:"The repository with the oldest list."`
+	InstalledUnix int64  `json:"installed_unix,omitempty" jsonschema:"When Windows Update last installed something other than antivirus definitions. Absent when not known, and on other systems."`
 }
 
 // States of Automatic, besides NotKnown.
@@ -120,7 +121,7 @@ type Update struct {
 	Name       string `json:"name"`
 	Arch       string `json:"arch,omitempty"`
 	Installed  string `json:"installed,omitempty"`
-	Available  string `json:"available"`
+	Available  string `json:"available" jsonschema:"Empty for an update of Windows, whose name says what it is."`
 	Repository string `json:"repository,omitempty"`
 	Security   string `json:"security" enums:"yes,no,not_marked" jsonschema:"yes, no or not_marked: the repository does not say."`
 	Severity   string `json:"severity,omitempty" jsonschema:"As the distribution rates it."`
@@ -158,6 +159,7 @@ const (
 	rawLists     = "lists"
 	rawAutomatic = "automatic"
 	rawRestart   = TypeRestart
+	rawPending   = "pending"
 )
 
 type lists struct {
@@ -167,7 +169,9 @@ type lists struct {
 }
 
 type kernels struct {
-	Required  bool     `json:"required"`
+	Required bool `json:"required"`
+	// Reliable: the system asks whenever a restart is due, as Windows does.
+	Reliable  bool     `json:"reliable"`
 	Running   string   `json:"running"`
 	Installed []string `json:"installed"`
 }
@@ -200,6 +204,7 @@ var Items = map[string]func(json.RawMessage) (*storage.AuditItem, error){
 	rawLists:     read(rawLists, func(l *lists) string { return l.Repository }, raw[lists]),
 	rawAutomatic: read(rawAutomatic, func(s *Setting) string { return s.Name }, raw[Setting]),
 	rawRestart:   read(rawRestart, func(*kernels) string { return "" }, raw[kernels]),
+	rawPending:   read(rawPending, func(*Pending) string { return "" }, raw[Pending]),
 }
 
 func words(s ...string) string { return strings.Join(strings.Fields(strings.Join(s, " ")), " ") }

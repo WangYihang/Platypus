@@ -1,0 +1,6 @@
+# See docs/design/website.md for the format.
+feature: package-audit
+reads: The updates Windows found and did not install, when it last searched, and whether it waits for a restart.
+limits:
+  - on: [windows]
+    text: Updates as of the last search of Windows itself; nothing is searched on the network.

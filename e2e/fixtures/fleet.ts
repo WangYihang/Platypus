@@ -645,6 +645,41 @@ function packageAuditItems(params: URLSearchParams, manager: Packages = "apt", c
     return { items, total: items.length };
 }
 
+// Windows has updates and no package manager.
+function windowsUpdates() {
+    const finding = (flag: string, severity: string, title: string, evidence: string, remediation: string) => ({
+        check_id: `package_audit.${flag}`, severity, confidence: "high", title, evidence, remediation,
+    });
+    return {
+        ...packageAudit(),
+        host_id: "host-ad",
+        items_total: 6,
+        types: { updates: 1, automatic_updates: 1, restart: 1, update: 3 },
+        findings: [
+            finding("security_updates_pending", "medium", "Security updates are not installed", "pending updates that fix a security flaw: 2 of 3\n2026-12 Cumulative Update for Microsoft server operating system version 24H2 for x64-based Systems (KB5072033), Critical, KB5072033", "On Windows under Settings, Windows Update."),
+            finding("restart_needed", "medium", "The host needs a restart to finish an update", "The system asks for it, running Windows 26100.7171", "Restart the host when it suits."),
+        ],
+    };
+}
+
+function windowsUpdateItems(params: URLSearchParams) {
+    const update = (name: string, security: string, severity: string, advisory: string) => ({
+        type: "update", update: { name, available: "", repository: "WSUS wsus.example.com:8531", security, severity, advisory },
+        flags: security === "yes" ? [{ flag: "security_updates_pending", severity: "medium" }] : [],
+    });
+    const all = [
+        { type: "updates", updates: { manager: "windows", total: 3, listed: 3, security: "known", security_total: 2, refreshed_unix: now() - 5 * HOUR, installed_unix: now() - 40 * DAY }, flags: [] },
+        { type: "automatic_updates", automatic_updates: { state: "lists_only", settings: [{ name: "NotificationLevel", value: "3" }, { name: "WUServer", value: "wsus.example.com:8531" }] }, flags: [] },
+        { type: "restart", restart: { state: "needed", reason: "The system asks for it.", running: "Windows 26100.7171" }, flags: [{ flag: "restart_needed", severity: "medium" }] },
+        update("2026-12 Cumulative Update for Microsoft server operating system version 24H2 for x64-based Systems (KB5072033)", "yes", "Critical", "KB5072033"),
+        update("2026-12 Cumulative Update for .NET Framework 3.5 and 4.8.1 (KB5071999)", "yes", "Important", "KB5071999"),
+        update("Windows Malicious Software Removal Tool x64 - v5.138 (KB890830)", "no", "", "KB890830"),
+    ];
+    const [q, types, flag] = [params.get("q") ?? "", params.getAll("type"), params.get("flag")];
+    const items = all.filter((i) => JSON.stringify(i).includes(q) && (!types.length || types.includes(i.type)) && (!flag || i.flags.some((x) => x.flag === flag)));
+    return { items, total: items.length };
+}
+
 function containers() {
     return {
         host_id: "host-web",
@@ -972,8 +1007,10 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             case "/credential-files/refresh":
                 return reply(route, { items: 7, findings: { critical: 0, high: 2, medium: 1, low: 1, info: 0 } });
             case "/package-audit":
+                if (host.os === "windows") return reply(route, windowsUpdates());
                 return reply(route, nothing ? { ...packageAudit(), collected: false, incomplete: false, items_total: 0 } : packageAudit(filesChecked));
             case "/package-audit/items":
+                if (host.os === "windows") return reply(route, windowsUpdateItems(url.searchParams));
                 return reply(route, packageAuditItems(url.searchParams, options.packages, filesChecked));
             case "/package-audit/check-files":
                 filesChecked = true;

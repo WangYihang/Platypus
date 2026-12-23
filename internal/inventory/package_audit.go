@@ -16,17 +16,20 @@ import (
 )
 
 // PackageAuditPluginID collects repositories, keys and what updates by
-// itself (#451), for Linux only.
-const PackageAuditPluginID = "com.platypus.sys-pkg-audit-linux"
+// itself (#451) on Linux, the other one all about updates on Windows (#590).
+const (
+	PackageAuditPluginID        = "com.platypus.sys-pkg-audit-linux"
+	PackageAuditWindowsPluginID = "com.platypus.sys-pkg-audit-windows"
+)
 
 // packagesPluginID asks the package manager. It is also installed on every
 // host; before 1.2.0 it cannot say what is a security update.
 const packagesPluginID = "com.platypus.sys-pkg-linux"
 
 var packageAudit = &auditKind{
-	kind: storage.InventoryKindPackageAudit, plugins: map[string]string{"": PackageAuditPluginID}, method: "collect_package_audit",
+	kind: storage.InventoryKindPackageAudit, plugins: map[string]string{"": PackageAuditPluginID, "windows": PackageAuditWindowsPluginID}, method: "collect_package_audit",
 	what: "items", view: "Updates & trust",
-	limits:       auditLimits{gatherLimits: defaultGatherLimits, items: 5000},
+	limits:       auditLimits{gatherLimits: packageAuditLimits, items: 5000},
 	rulesVersion: packageaudit.RulesVersion,
 	items:        packageaudit.Items,
 	complete:     completePackageAudit,
@@ -35,14 +38,29 @@ var packageAudit = &auditKind{
 	restore:      packageaudit.Restore,
 }
 
+// packageAuditLimits give Windows time to go through what it knows about
+// updates. The manifest of a plugin may allow it less.
+var packageAuditLimits = func() gatherLimits {
+	l := defaultGatherLimits
+	l.call = 90 * time.Second
+	return l
+}()
+
 // completePackageAudit adds what the package manager says and flags the items.
 func completePackageAudit(
 	ctx context.Context, ask askHost, cover *hostaudit.Coverage, items []*storage.AuditItem,
 ) []*storage.AuditItem {
+	if got := packageaudit.Answered(items); got != nil {
+		return completeWith(cover, items, *got)
+	}
 	var got packageaudit.Pending
 	if err := ask(ctx, packagesPluginID, "pending_updates", &got); err != nil {
 		got = packageaudit.Pending{Unknown: "the plugin sys-pkg-linux did not answer: " + hostaudit.OneLine(err.Error())}
 	}
+	return completeWith(cover, items, got)
+}
+
+func completeWith(cover *hostaudit.Coverage, items []*storage.AuditItem, got packageaudit.Pending) []*storage.AuditItem {
 	if got.Unknown != "" {
 		cover.Missing("the pending updates are not known: " + got.Unknown)
 	}

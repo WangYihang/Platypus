@@ -1,0 +1,19 @@
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+# Words of Windows depend on its language, so errors leave as numbers.
+$out = @{ errors = @{} }
+function Try-To($what, [scriptblock]$do) {
+  try { . $do } catch {
+    $x = $_.Exception
+    while ($x.InnerException) { $x = $x.InnerException }
+    $out.errors[$what] = '0x{0:X8}' -f $x.HResult
+  }
+}
+$hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+# Nothing if there is no such key or value; without the right to read it fails.
+function Value($path, $name) {
+  $key = $hklm.OpenSubKey($path)
+  if ($key) { $key.GetValue($name) } else { $null }
+}
+$epoch = [DateTime]'1970-01-01'
+function Unix($utc) { if ($utc) { [int64][Math]::Max([double]0, ([DateTime]$utc - $epoch).TotalSeconds) } }

@@ -338,16 +338,16 @@
         "package_audit.security_updates_pending": {
             "title": "有安全更新没有安装",
             "description": "发行版已经为已安装的软件包发布了安全漏洞的修复。主机上次刷新软件包列表之后，可能还有更多。",
-            "remediation": "安装它们：`apt upgrade`、`dnf upgrade --security` 或 `zypper patch --category security`。"
+            "remediation": "安装它们：`apt upgrade`、`dnf upgrade --security` 或 `zypper patch --category security`；Windows 上在“设置”的“Windows 更新”里安装，没有桌面的服务器用 `sconfig`。Windows 装完通常需要重启。"
         },
         "package_audit.lists_outdated": {
             "title": "主机很久没有检查更新",
-            "description": "待安装更新的数量以主机的软件包列表为准，列表是旧的，更新的修复就不在里面。",
-            "remediation": "用 `apt update`、`dnf makecache`、`zypper refresh` 或 `apk update` 刷新列表；在 Arch 上用 `pacman -Syu`，它会同时安装更新。再查清为什么没有自动刷新。"
+            "description": "待安装更新的数量以主机的软件包列表为准，在 Windows 上以它上次检查更新的结果为准；这些是旧的，之后发布的修复就不在里面。",
+            "remediation": "用 `apt update`、`dnf makecache`、`zypper refresh` 或 `apk update` 刷新列表；在 Arch 上用 `pacman -Syu`，它会同时安装更新。Windows 上在“设置”的“Windows 更新”里检查更新，并确认主机能连上 Microsoft 或它的 WSUS 服务器。再查清为什么没有自动刷新。"
         },
         "package_audit.restart_needed": {
             "title": "主机需要重启才能完成更新",
-            "description": "内核的修复，或系统要求重启的那些修复，重启之前不会生效。",
+            "description": "内核的修复，或系统要求重启的那些修复，重启之前不会生效。Windows 在重启之前也不会再安装别的更新。",
             "remediation": "在合适的时候重启主机。"
         },
         "package_audit.repository_over_http": {

@@ -73,7 +73,7 @@ const TABLE = [
     {
         key: "package-audit",
         group: "system",
-        plugins: { linux: sys("pkg-audit-linux") },
+        plugins: { linux: sys("pkg-audit-linux"), windows: sys("pkg-audit-windows") },
         explainsMissing: true,
     },
     {

@@ -23,6 +23,7 @@ const (
 	SysCredentialFilesPluginID = inventory.CredentialFilesPluginID
 	SysNetSecurityPluginID     = inventory.NetworkSecurityPluginID
 	SysPkgAuditPluginID        = inventory.PackageAuditPluginID
+	SysPkgAuditWindowsPluginID = inventory.PackageAuditWindowsPluginID
 	SysHardwarePluginID        = inventory.HardwarePluginID
 	SysDevtoolsPluginID        = inventory.DeveloperToolsPluginID
 	SysGitReposPluginID        = inventory.GitRepositoriesPluginID

@@ -26,6 +26,41 @@ export type FileRow = Row<"changed_file">;
 const securityLabel = (u: PackageUpdate) => word("system:shared.yesNo", u.security, t("system:shared.notKnown"));
 export const signedLabel = (r: PackageRepository) => word("system:packageAudit.signed", r.signed, t("system:shared.notKnown"));
 
+const sourceColumn = (t: T): ServerColumn<UpdateRow> => ({
+    id: "repository",
+    header: t("system:packageAudit.repository"),
+    className: secondary,
+    cell: ({ update: u }) => <span className="wrap-anywhere">{u.repository || t("system:shared.notKnown")}</span>,
+});
+
+const securityColumn = (t: T): ServerColumn<UpdateRow> => ({
+    id: "security",
+    header: t("system:packageAudit.fixesFlaw"),
+    phone: "right",
+    className: secondary,
+    cell: ({ update: u }) => (
+        <>
+            {securityLabel(u)}
+            {(u.severity || u.advisory) && (
+                <div className={`wrap-anywhere ${muted}`}>{[u.severity, u.advisory].filter(Boolean).join(" · ")}</div>
+            )}
+        </>
+    ),
+});
+
+/** Updates of Windows have a title, and neither a name nor versions. */
+export const windowsUpdateColumns = (t: T): ServerColumn<UpdateRow>[] => [
+    {
+        id: "name",
+        header: t("system:packageAudit.windows.update"),
+        primary: true,
+        cell: ({ update: u }) => <span className="wrap-anywhere">{u.name}</span>,
+    },
+    { ...sourceColumn(t), header: t("system:packageAudit.windows.source") },
+    securityColumn(t),
+    flagsColumn<UpdateRow>(labelled(UPDATE_FLAGS)),
+];
+
 export const updateColumns = (t: T): ServerColumn<UpdateRow>[] => [
     {
         id: "name",
@@ -44,26 +79,8 @@ export const updateColumns = (t: T): ServerColumn<UpdateRow>[] => [
             </span>
         ),
     },
-    {
-        id: "repository",
-        header: t("system:packageAudit.repository"),
-        className: secondary,
-        cell: ({ update: u }) => <span className="wrap-anywhere">{u.repository || t("system:shared.notKnown")}</span>,
-    },
-    {
-        id: "security",
-        header: t("system:packageAudit.fixesFlaw"),
-        phone: "right",
-        className: secondary,
-        cell: ({ update: u }) => (
-            <>
-                {securityLabel(u)}
-                {(u.severity || u.advisory) && (
-                    <div className={`wrap-anywhere ${muted}`}>{[u.severity, u.advisory].filter(Boolean).join(" · ")}</div>
-                )}
-            </>
-        ),
-    },
+    sourceColumn(t),
+    securityColumn(t),
     flagsColumn<UpdateRow>(labelled(UPDATE_FLAGS)),
 ];
 

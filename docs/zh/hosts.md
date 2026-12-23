@@ -296,6 +296,9 @@ MCP 的 `list_hosts` 工具用 `tags` 接受同样的筛选（`["env=prod", "rol
 页面上不显示 Windows 没有的内容，例如 `rwxr-xr-x` 这样的权限、UID 和 GID、sudoers、平均负载和挂载点。
 *Processes* 显示 PID、名称、命令行和工作集，占用内存最多的排在最前面。
 
+*更新和软件源* 显示缺少哪些更新及其 KB 编号、Windows 上次检查和上次安装更新的时间，以及是否在等待重启。
+这些都是 Windows 自己检查到的结果，Platypus 不会让它联网检查，见[Windows 的更新](../host-inventory.md#updates-of-windows)。
+
 ## 刷新页面
 
 页面会跟着服务端的通知更新，例如有主机离线；其他内容大多每隔几秒到一分钟重新读取一次。点击顶栏里你名字缩写左边的刷新按钮，

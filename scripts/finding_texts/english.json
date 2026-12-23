@@ -620,8 +620,8 @@
             "title": "Programs or libraries are not what their package installed"
         },
         "package_audit.lists_outdated": {
-            "description": "The number of pending updates is as old as the package lists of the host, so newer fixes are not in it.",
-            "remediation": "Refresh the lists with `apt update`, `dnf makecache`, `zypper refresh`, `apk update` or, on Arch, `pacman -Syu`, which installs the updates too. Find out why it does not happen by itself.",
+            "description": "The number of pending updates is as old as the package lists of the host, on Windows as its last search, so newer fixes are not in it.",
+            "remediation": "Refresh the lists with `apt update`, `dnf makecache`, `zypper refresh`, `apk update` or, on Arch, `pacman -Syu`, which installs the updates too. On Windows, search under Settings, Windows Update, and check that the host reaches Microsoft or its WSUS server. Find out why it does not happen by itself.",
             "title": "The host has not looked for updates for a long time"
         },
         "package_audit.repository_not_signed": {
@@ -640,13 +640,13 @@
             "title": "Others than root can change where packages come from"
         },
         "package_audit.restart_needed": {
-            "description": "Fixes in the kernel, or in what the system asks a restart for, do not work before that.",
+            "description": "Fixes in the kernel, or in what the system asks a restart for, do not work before that. Windows installs no further updates until then.",
             "remediation": "Restart the host when it suits.",
             "title": "The host needs a restart to finish an update"
         },
         "package_audit.security_updates_pending": {
             "description": "The distribution has published fixes for security flaws in installed packages. There may be more since the host last refreshed its package lists.",
-            "remediation": "Install them: `apt upgrade`, `dnf upgrade --security` or `zypper patch --category security`.",
+            "remediation": "Install them: `apt upgrade`, `dnf upgrade --security` or `zypper patch --category security`; on Windows under Settings, Windows Update, or with `sconfig` on a server without a desktop. Windows usually has to restart after that.",
             "title": "Security updates are not installed"
         },
         "shell.history.behavior.curl-basic-auth": {

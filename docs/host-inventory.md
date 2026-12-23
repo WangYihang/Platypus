@@ -769,7 +769,8 @@ directory, 50 000 open files looked at for the programs, files of 256 KiB,
 `com.platypus.sys-pkg-audit-linux` (#451) collects, as the kind
 `package_audit`, how far behind a host's packages are, how old that answer is,
 and whom its package manager trusts. It is installed on every Linux host and
-knows apt, dnf, yum, zypper, pacman and apk.
+knows apt, dnf, yum, zypper, pacman and apk. Windows hosts have
+[a collector of their own](#updates-of-windows).
 
 **Nothing is refreshed, installed or connected to.** So the numbers are as old
 as the package lists of the host, and the view says how old. The collector
@@ -815,6 +816,30 @@ and the view says *Not known* with the reason:
 No automatic updates and a key for every repository are shown, not judged.
 The findings are part of the *Security* findings by the same rules as those
 of the [SSH audit](#ssh-audit).
+
+### Updates of Windows
+
+`com.platypus.sys-pkg-audit-windows` (#590) is installed on every Windows host
+and fills the same view, findings and API. There are no repositories, keys
+and package files.
+
+**Windows is never told to search.** The collector runs one fixed PowerShell
+script, which asks the Windows Update Agent for what Windows found itself,
+without the network. The registry keys it reads are in its
+[manifest](../examples/plugins/system/sys-pkg-audit-windows/plugin.yaml).
+
+| | From |
+|---|---|
+| missing updates: title, KB number, severity, whether it fixes a security flaw | an offline search. Hidden and optional updates, drivers and the definitions of the antivirus are not counted |
+| last search, last installation | the results and the history of Windows Update; an installation of antivirus definitions does not count |
+| restart | whether the keys exist with which Windows and Windows Update ask for one |
+| updates by itself, WSUS server | the policy, the notification level and the start type of the service |
+
+Titles come in the language of the host; everything else is read as numbers.
+Updates are *not known*, with the reason, if Windows has never searched or no
+longer has what it found, the Windows Update service is turned off, or it
+answers with an error or not within 80 seconds. The rest is shown all the same.
+`lists_outdated` goes by the last search.
 
 ### Changed programs and libraries
 

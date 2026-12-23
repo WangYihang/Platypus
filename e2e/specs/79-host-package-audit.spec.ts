@@ -74,3 +74,25 @@ test("the live list of updates says how old it is", async ({ page }) => {
     await page.getByRole("link", { name: "Updates & trust" }).last().click();
     await expect(page).toHaveURL(VIEW);
 });
+
+test("a Windows host has updates with KB numbers, and no repositories, keys or package files", async ({ page }) => {
+    await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.goto("/projects/default/hosts/host-ad/package-audit");
+    const view = page.getByTestId("host-view-body-package-audit");
+    const summary = view.getByRole("region", { name: "Updates", exact: true });
+    await expect(summary).toContainText("2 pending");
+    await expect(summary).toContainText("Last search5 hours ago");
+    await expect(summary).toContainText("Last installation");
+    await expect(summary).toContainText("Running: Windows 26100.7171.");
+    const updates = view.getByTestId("updates-table").locator("tbody tr");
+    await expect(updates).toHaveCount(3);
+    await expect(updates.first()).toContainText("Critical · KB5072033");
+    await expect(updates.first()).not.toContainText("→");
+    for (const name of ["Repositories", "Trusted keys", "Changed programs and libraries"]) {
+        await expect(view.getByRole("region", { name })).toHaveCount(0);
+    }
+    await expect(view.getByRole("region", { name: "Coverage" })).toContainText("Windows was not told to search");
+    await view.getByPlaceholder("Search title or KB number").fill("KB890830");
+    await expect(updates).toHaveCount(1);
+});

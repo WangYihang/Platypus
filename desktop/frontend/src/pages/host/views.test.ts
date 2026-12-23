@@ -22,6 +22,8 @@ describe("host views", () => {
             expect(titles("darwin")).not.toContain(t);
         }
         expect(titles("windows")).toContain("Scheduled tasks");
+        expect(titles("windows")).toContain("Updates & trust");
+        expect(titles("darwin")).not.toContain("Updates & trust");
         expect(titles("windows")).not.toContain("Mounts");
         expect(titles("darwin")).not.toContain("Scheduled tasks");
         // Nobody knows yet: rather too many than hidden.

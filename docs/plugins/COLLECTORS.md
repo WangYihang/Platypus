@@ -19,6 +19,11 @@ processes that have each socket. `sys-ssh-audit-linux`, `sys-cron-linux`,
 `sys-pkg-audit-linux`, `sys-net-linux`,
 `sys-hardware-linux`, `sys-devtools-linux` and `sys-git-repos-linux` use it.
 
+`examples/plugins/shared/powershell` runs one PowerShell script and decodes
+its answer, for `sys-pkg-audit-windows` and `sys-security-windows`. It is a
+crate of its own because a change of `collector` is a new version of every
+plugin that uses it.
+
 ## The limits a page must fit
 
 | Limit | Value | Where |

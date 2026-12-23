@@ -568,6 +568,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   not its content. Files must be smaller than 4 GiB. It does not work on
   Windows hosts, nor inside `tmux` or `screen`. See
   [sending files with rz and sz](docs/terminal.md#sending-files-with-rz-and-sz).
+- (inventory, ui) **Windows hosts show their missing updates** (#590), under
+  *Updates & trust* as on Linux: title, KB number and severity of each, when
+  Windows last searched and last installed something, automatic updates, the
+  WSUS server, and whether the host waits for a restart, with the same findings
+  and alerts. It shows what Windows found by itself and never makes it search.
+  The new plugin `sys-pkg-audit-windows` is installed on every Windows host. See
+  [updates of Windows](docs/host-inventory.md#updates-of-windows).
 
 ### Changed
 
