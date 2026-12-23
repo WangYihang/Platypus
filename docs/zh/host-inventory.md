@@ -960,3 +960,486 @@ shell 仍然可能修改 `PATH`，而且 mise 和 uv 的设置不读取。
 | `GET inventory/file-changes`（`q`） | `inventory:read` |
 | `GET`、`PUT inventory/file-watch` | 读取需要 `inventory:read`，修改需要 `inventory:policy` |
 
+## 网络中的机器
+
+主机所在的网络里，哪些机器没有 agent（#490）？Linux 主机会记住最近几分钟响应过它的机器的地址和 MAC。agent 读取这张表，
+类型名是 `neighbours`，服务端把所有主机的数据合成一个列表：*主机资产 → 网络中的机器*。单台主机看到的内容在它的 **网络邻居** 视图里。
+**不会向网络发送任何内容**，所以只能发现和主机通信过的机器：多半是网关、数据库和虚拟化平台，而不是所有设备。
+
+**它默认关闭**，关闭时也不能用 *立即采集*。可以在 *设置 → 数据采集* 里打开，或者通过 API 里的[策略](#策略)只为一台主机打开。
+列表里也会有个人的设备：比如办公室网络里的一部手机，以及它出现的时间。在这样的网络里打开之前，请先设置[保留时间](#存储和清理)。
+
+| 保存的内容 | 保存到什么时候 |
+|---|---|
+| 每台主机：MAC、地址、网卡，以及每个地址上次响应的时间 | 这台主机的下一次采集 |
+| 每个项目：MAC、地址、首次和最近出现的时间、最近是哪台主机看到的，以及标记它的人写的备注 | 永久，或者最近一次出现之后 `inventory.neighbours_retention_days` 天；标记过的会保留 |
+| 主机自己网卡的 MAC 和地址 | 发生变化，或者主机被删除 |
+
+关闭这项采集不会删除任何内容。
+
+每台机器占一行，按 MAC 区分，状态取下面最先符合的一个：
+
+| 状态 | 什么情况 |
+|---|---|
+| `agent` | MAC 属于项目里的某台主机；默认不显示，需要时可以显示 |
+| `expected` | 有人标记过它，并写了备注，比如“二楼的打印机”（`hosts:annotate`） |
+| `on_server` | 显示为 *服务端已知*：MAC 属于不在本项目里的一台主机。不会告诉任何人是哪台主机、属于哪个项目 |
+| `router` | 主机通过它向其他网络发送数据 |
+| `host_address` | 项目里有主机使用它的 IP 地址，但报告的 MAC 不同 |
+| `no_agent` | 以上都不符合 |
+
+查看列表时需要知道：
+
+- **主机内部的网络不包括在内**：只有网卡后面的才算，Docker 和其他网桥的不算。容器里的 agent 看不到网卡，会注明这一点。
+- 由软件生成的 MAC，比如虚拟机和手机的，会标为 *随机生成*。它下次可能换一个 MAC 出现，成为新的一行。
+- 一个 MAC 对应很多 IPv4 地址，多半是在替别的机器应答，比如开启了代理 ARP 的路由器。页面会说明这一点。只保留最近的 100 个地址。
+- 如果主机的 agent 比这个版本旧，服务端只知道它的主网卡，它的其他网卡可能显示为 `no_agent`。请升级 agent。
+- 机器上次响应的时间以内核确认的为准；从来没有响应过的地址不会列出来。
+- 一个项目最多保存 10 000 台机器。满了以后，页面会说明，不再加入新的机器。一台主机最多报告 4 096 个地址，并写明省略了多少个。
+
+这里没有安全问题，没有[变化](#变化)，不显示厂商名称，也不查询域名。不支持 macOS 和 Windows。
+
+| 路由（`/api/v1/projects/{pid}/…`） | 权限 |
+|---|---|
+| `GET network-machines`（`state`、`q`、`sort`、`desc`、`limit`、`cursor`） | `inventory:read` |
+| `PUT network-machines/{mac}`（`expected`、`note`） | `hosts:annotate` |
+| `GET hosts/{hid}/neighbours`（数量、没有读到的内容） | `inventory:read` |
+| `GET hosts/{hid}/neighbours/items`（`q`、`limit`、`cursor`） | `inventory:read` |
+| `POST hosts/{hid}/neighbours/refresh` | `inventory:refresh` |
+
+## 变化
+
+主机页面上，[时间线](host-timeline.md)的 *变化* 来源列出两次采集之间出现、消失或改变的内容，最近发现的在前（#453）。它对比的数据有：
+[自启动项](#自启动项)、[容器](#容器)、[环境变量](#采集哪些内容)、[SSH 审计](#ssh-审计)、[凭据文件](#凭据文件)、[网络安全](#网络安全)、
+[硬件](#硬件)、[开发工具](#开发工具)、[Git 仓库](#git-仓库)，以及[软件包管理器的软件源](#更新和软件包信任)。
+待安装的更新不记录；登录和命令历史在时间线里有自己的来源。
+
+| 类别 | 对象 | 哪些改变会记录 |
+|---|---|---|
+| 自启动项 | 条目，按类型、路径、名称和用户区分 | 命令、计划、是否启用、权限、所有者 |
+| 容器 | 容器，按运行时和 pod 或名称区分 | 镜像及其 ID、命令、用户、端口、主机路径的挂载、特权 |
+| 环境变量 | 程序，按可执行文件和用户区分；解释器还按它运行的脚本、模块或类区分 | 工作目录 |
+| 环境变量 | 设置变量的文件，按路径区分 | |
+| 环境变量 | 程序或文件的变量，按名称区分 | 值：只记录值变了**这件事** |
+| 网络安全 | 监听的端口，按协议、地址和端口号区分 | 程序、谁能访问这个地址 |
+| 网络安全 | 防火墙，按地址族区分；DNS 服务器；DNS 解析的文件和设置；证书 | 状态；权限、所有者、值；主体、颁发者、名称、到期时间、密钥 |
+| 硬件 | 处理器、内存、内存插槽、整机、PCI 和 USB 设备、磁盘、内核模块 | 型号、大小、固件、驱动、状态、序列号 |
+| 硬件 | 内核 | 版本、命令行、已安装的内核 |
+| 凭据文件 | 文件，按路径区分 | 权限、所有者 |
+| 开发工具 | 工具，按路径区分 | 版本、是否默认 |
+| 代码仓库 | Git 仓库，按路径区分 | 远程仓库、分支、提交、特征、权限、所有者 |
+| 更新和软件源 | 软件源；软件包管理器信任的密钥 | URL、是否启用、是否有签名、密钥；是否适用于所有软件源 |
+| SSH | 可以登录的密钥，按用户和指纹区分 | 注释、选项 |
+| SSH | `sshd` 设置，按关键字和 `Match` 块区分 | 值 |
+
+- **什么时候发生的**，只知道一个范围：在上一次采集之后，在发现它的那次采集之前。如果对象所在的位置以前读不到，就不知道是什么时候。
+  变化是**谁**造成的，也不知道；*所有者* 只说明这个对象属于谁。
+- 某一类的**第一次采集**是以后对比的依据，所以不会产生变化。列表下面写明从什么时候开始记录变化、哪些类别还没有采集过。
+  采集它的插件换了新版本、服务端的新版本改变了读取方式，或者换了 [KEK](configuration.md)，都会跳过一次对比。
+- **没有读到不等于消失。** 没能读到的内容保留上次的状态：运行时没有响应时，它的容器不会算作移除。
+- **程序、端口和内核模块经常出现又消失。** 连续两次采集都没有，才算 *移除*。30 天内又出现，不算新增；
+  而且要再连续存在 30 天，之后消失才会再次算作移除。程序的变量也这样处理。
+- 新的程序或文件只算一个变化，不管它有多少变量。和它一起显示的命令行，来自它的其中一个进程。
+- 32768 及以上的端口可能是系统分配的，每次启动端口号都不同。这样的端口按程序区分；如果是不知道程序的 UDP 端口，就不记录。
+- 磁盘和 USB 设备按序列号区分，只保存序列号的摘要。所以换了名称的磁盘仍是同一块。内存和磁盘的大小取整到 0.5 GiB。
+- 一个程序的多个进程算作一个对象。如果它们的某个变量或工作目录不一样，就不对比这一项。从终端启动的程序也不对比工作目录。
+- 不对比内核线程、进程 ID，以及每次登录或启动都不同的变量，比如 `PWD`、`TERM`、`SSH_CONNECTION`、`INVOCATION_ID` 和 `HOSTNAME`。
+- 有些程序会把标题写到变量所在的位置，比如 Chromium。这样的进程，变量不对比。
+- agent 不再有权限读取的启动文件，看起来和已删除的一样：采集程序无法区分这两种情况。
+- 环境变量最多对比 50,000 个对象；主机超过这个数量时，列表下面会说明。
+- 两次采集之间出现又消失的内容看不到。不对比的还有：容器的 ID 和状态、时间、大小、行号和卷。
+- 改动一行 cron 只算一个变化。一个文件里同时改动了几行时，会显示为移除和新增。
+- 一次采集中，每种对象最多记录 200 个变化，最严重的在前，其余的用一行写明数量。一段文本最多保留 1 KiB，路径最多 4 KiB。
+  没能再次读到的内容，每个类别最多保留 8 MiB 用来对比；超出的部分如果以后又读到，就算作新增。
+
+命令、密钥选项、序列号，以及会运行命令的设置，脱敏方式和它们自己的视图一样（`inventory:secrets`、[策略](#策略)）；
+搜索只查找标题、路径和用户。除了变化，服务端还保存每个类别上次的状态。较长的文本只保存摘要，计算摘要的密钥由 KEK 派生，不在数据库里。
+变量的值也只保存这样的摘要：不管是谁，在变化里都看不到变量的值。
+
+| 路由 | MCP 工具 | 权限 |
+|---|---|---|
+| `GET hosts/{hid}/changes` | `list_host_changes` | `inventory:read` |
+| `GET inventory/changes` | `list_inventory_changes` | `inventory:read` |
+
+两者都接受 `kind`、`change`（`added`、`removed`、`changed`、`many`）和 `severity`，这三个都可以重复；还有 `user`、`q`、
+`since`、`until`（Unix 秒）、`limit` 和 `cursor`。
+
+## 前提条件
+
+- **Linux。** 默认只安装 Linux 的采集程序。在其他主机上，*立即采集* 返回 `409` 和 `plugin_not_installed`，状态里也会显示这个错误；
+  自动采集会记下它，但不会在日志里记为失败。对于环境变量和命令历史，可以安装 [macOS 和 Windows](#macos-和-windows) 的采集程序。
+- **足够新的 agent**，要有 `host_fs_listdir_page`；没有的话，见[旧版本的 agent](#旧版本的-agent)。
+- **运行 agent 的用户能读到的内容。** 采集程序通过 agent 读取，所以 agent 不是以 root 运行时，只能看到自己用户的进程和文件。
+- **插件的 `fs.read` 范围以内：** 环境变量是 `/proc`、`/etc`、`/home` 和 `/root`；命令历史是 `/etc/passwd`、`/home`、`/root`，
+  以及任何位置的标准历史文件名（`/**/.bash_history`、`/**/.psql_history` 等）。所以主目录在别处时，只读取其中的这些文件，不读取其他内容。
+  环境变量的采集程序只读取 `/home` 和 `/root` 下主目录里的 shell 启动文件；在别处的主目录（比如 `/var/lib/postgresql`）不读取。
+  通过符号链接指向范围以外的路径也不读取。
+
+## 权限
+
+| 权限 | 可以做什么 | 哪些内置角色有 |
+|---|---|---|
+| `inventory:read` | 打开环境变量视图：能看到变量名，值已脱敏；打开 SSH 视图和搜索 SSH 密钥，打开自启动项和容器视图，命令已脱敏；打开凭据文件、网络安全、更新和软件源、开发工具、代码仓库、网络邻居、服务、备份和硬件视图，序列号已脱敏；查看[网络中的机器](#网络中的机器)和[故障](#故障)；查看[变化](#变化)，命令已脱敏 | Viewer、Operator、Admin |
+| `inventory:secrets` | 查看环境变量的值；查看 SSH 审计、自启动项和容器里的命令；查看序列号、内核模块参数和内核命令行；查看登录失败记录中可能是密码的用户名（受下面策略的限制） | Operator、Admin |
+| `inventory:history` | 查看命令历史和登录时间线 | Operator、Admin |
+| `inventory:refresh` | 手动采集环境变量、命令历史、SSH 审计、登录记录、自启动项、容器、凭据文件、网络安全、更新、硬件、开发工具、Git 仓库、受监控的文件、服务、备份和网络邻居 | Operator、Admin |
+| `inventory:accept` | 接受[受监控的文件的变化](#文件完整性)；把[故障](#故障)标记为预期内 | Operator、Admin |
+| `inventory:policy` | 修改项目或主机的主机资产策略、监控哪些文件，以及[备份检查](#备份) | Admin |
+
+它们是普通的 RBAC 权限：管理员可以在 *管理 → 访问控制* 里给任何角色添加或去掉它们（所有权限见[权限和角色](permissions.md)）。
+升级时，已有的角色仍然能做以前能做的事：有 `hosts:read` 的角色得到 `inventory:read`；有 `hosts:exec` 的角色得到 `inventory:secrets`、
+`inventory:history` 和 `inventory:refresh`；有 `projects:settings` 的角色得到 `inventory:policy`。只有一处是有意的改变：
+有 `hosts:read` 但没有 `hosts:exec` 的角色（内置的 Viewer）不再能看到环境变量的值和命令历史。
+
+被拒绝的请求返回 `403 {"error": "...", "permission": "inventory:history"}`，网页界面会写明缺少哪个权限。
+
+## 策略
+
+每个项目有一个主机资产策略，主机可以有自己的策略来代替它（在项目的 *设置 → 数据采集* 里设置，或者使用
+`PUT /api/v1/projects/{pid}/inventory/policy` 和 `PUT /api/v1/projects/{pid}/hosts/{hid}/inventory/policy`）：
+
+- **`full`**（默认）：采集，并向有 `inventory:secrets` 的调用者显示值。
+- **`masked`**：采集，但对所有调用者脱敏。变量名符合策略里的模式时，它的值会脱敏（模式是不区分大小写的通配符；留空则使用内置列表：
+  `*TOKEN*`、`*SECRET*`、`*PASSWORD*`、`*_KEY` 等）。不管变量叫什么名称，只要值看起来像机密信息，也会脱敏
+  （私钥，AWS、GitHub、GitLab、Slack 和 Platypus 的令牌，JWT，URL 里的密码）。命令历史和进程命令行里的 `NAME=value`、
+  `--flag=value` 和 `--flag value` 按同样的规则脱敏，只有一个横线的参数也一样；PowerShell 的 `$env:NAME = value` 和
+  `SetEnvironmentVariable` 也是。
+- **`disabled`**：不采集（agent 连接时和手动都不采集；手动采集返回 `409`），也不记录[用量](hosts.md#用量)。已经保存的数据仍然可以查看。
+
+`{"inherit": true}` 会删除主机自己的策略（用在项目上则恢复默认）。保存时不脱敏，读取时才脱敏，所以修改策略对已经采集的数据也有效。
+
+返回结果会写明怎样脱敏：`redaction` 是 `none`、`policy` 或 `all`（调用者没有 `inventory:secrets`），`masked_values` 是脱敏的值的数量；
+环境变量的返回结果里还有实际生效的 `policy_mode`。
+
+## 数据和隐私
+
+- 采集程序不做任何脱敏，服务端把收到的内容原样保存在数据库里（策略在读取时才脱敏）。所以数据库的备份里有所有采集到的机密信息：
+  请像保护主机自己的凭据一样保护它们。
+- 归档主机会保留它的主机资产，删除主机时才一起删除。命令历史也会过期（[存储和清理](#存储和清理)）；环境变量快照会被下一次采集替换。
+- 模式 `disabled` 只停止采集，已经保存的内容会保留。
+- SSH 审计说明了谁能在哪里登录：账号名、公钥和它们的注释、`from=` 地址，以及用户连接的主机。里面没有私钥，
+  但 `ForceCommand` 和 `command=` 会原样保存，包括其中的机密信息。用户名、密钥注释和路径由主机的用户书写，请当作不可信的文本。
+- 登录时间线记录了人们在什么时候、从哪里工作，默认永久保存。里面可能有误输入到用户名位置的密码（[见上文](#可能是密码的用户名)），
+  sudo 命令里也可能有机密信息，两者都原样保存。能连上 sshd 的人都可以把任意文本作为用户名写进去，本机的任何用户都可以向文本日志写入一行。
+  所以请把名称当作不可信的内容，来自 `auth_log` 的事件也不能当作确证。
+- 自启动项里的命令原样保存，包括其中的机密信息；它还说明谁能用 sudo 做什么。用户自己文件里的名称、路径和命令由那个用户书写，是不可信的文本。
+- [变化](#变化)里的命令保持原来的样子，主机上已经没有的也一样，保存多久见[存储和清理](#存储和清理)。
+- 容器的命令原样保存，包括其中的密码。容器的环境变量不采集。
+- [网络中的机器](#网络中的机器)打开后，也会记录个人的设备，以及它们出现的时间。网络里的任何人都可以伪造 MAC 和地址。
+- 在主机上，其他插件只要对 `/proc` 或主目录有 `fs.read`，就能读到同样的数据。授予这样的权限时要同样谨慎
+  （[插件的权限](plugins/SECURITY.md)）。
+
+## 审计
+
+以下操作都会记入活动日志，包括调用者、主机和结果；被拒绝的调用记为 `denied`：
+
+- 环境变量和命令历史：查看（`inventory.env.view`、`inventory.history.view`）、采集（`inventory.env.refresh`、
+  `inventory.history.refresh`），以及修改策略（`inventory.policy.update`）。
+- SSH 审计：查看（`inventory.ssh.view`、`inventory.ssh.keys`）和采集（`inventory.ssh.refresh`）。
+- 登录记录：`inventory.auth.view`、`inventory.auth.summary`、`inventory.auth.refresh`。
+- 自启动项：`inventory.autostart.view`、`inventory.autostart.list`、`inventory.autostart.refresh`。
+- 容器：`inventory.containers.view`、`inventory.containers.list`、`inventory.containers.images`、`inventory.containers.refresh`。
+- 凭据文件：`inventory.credential_files.view`、`.list`、`.refresh`。
+- 网络安全：`inventory.network_security.view`、`.list`、`.refresh`。
+- 更新：`inventory.package_audit.view`、`.list`、`.refresh`、`.check_files`。
+- 硬件：`inventory.hardware.view`、`.list`、`.refresh`。
+- 服务：`inventory.services.view`、`.list`、`.refresh`。
+- [备份](#备份)和备份检查：`inventory.backups.*`。
+- 开发工具：`inventory.developer_tools.view`、`.list`、`.refresh`。
+- Git 仓库：`inventory.git_repositories.view`、`.list`、`.refresh`。
+- 网络邻居：`inventory.neighbours.view`、`.list`、`.refresh`；项目的机器是 `inventory.machines.list` 和 `inventory.machines.mark`。
+- [受监控的文件](#文件完整性)：`inventory.file_integrity.*`；查看改动的行和接受变化，每次都单独记录。
+- [变化](#变化)：主机的是 `inventory.changes.view`，项目的是 `inventory.changes.list`。
+- 跨主机搜索（`inventory.env.search`、`inventory.ssh.search`、`inventory.history.search`、`inventory.auth.search`）、
+  导出（`inventory.env.export`、`inventory.history.export`、`inventory.auth.export`）和[对比](#对比主机)
+  （`inventory.compare`、`inventory.compare.export`、`inventory.compare.read`）：连同筛选条件一起记录。有两个例外：
+  搜索的环境变量值只记为 `value_query`，登录事件的用户只记为 `user_query`。
+- [主机报告](host-report.md)：`host.report.*`。
+
+五分钟内重复的相同查看合并成一行，并记录次数。AI 客户端通过 [MCP 工具](mcp.md#工具)读取同样的数据，也以同样的方式记录，并带有 `origin: mcp`。
+
+## AI 客户端（MCP）
+
+MCP 服务为主机资产提供有大小限制、分页的工具（`get_host_environment_summary`、`list_host_env_variables`、
+`search_environment`、`list_command_history`、`search_command_history`、
+`get_host_ssh_audit`、`list_host_ssh_keys`、`search_ssh_keys`、
+`list_auth_events`、`get_auth_events_summary`、`search_auth_events`、
+`get_host_autostart`、`list_host_autostart`、
+`get_host_containers`、`list_host_containers`、`list_host_container_images`、
+`get_host_credential_files`、`list_host_credential_files`、
+`get_host_network_security`、`list_host_network_security`、
+`get_host_package_audit`、`list_host_package_audit`、
+`get_host_hardware`、`list_host_hardware`、
+`get_host_services`、`list_host_services`、
+`get_host_backups`、`list_host_backups`、`list_backup_checks`、`list_backup_check_hosts`、
+`get_host_developer_tools`、`list_host_developer_tools`、
+`get_host_git_repositories`、`list_host_git_repositories`、
+`get_host_file_integrity`、`list_file_changes`、
+`get_host_neighbours`、`list_host_neighbours`、`list_network_machines`、
+`list_host_changes`、`list_inventory_changes`、
+`get_inventory_status`、`compare_hosts`），权限和策略与网页界面相同。通过 MCP 时，环境变量的值、序列号，以及可能是密码的登录名对所有调用者都脱敏，
+除非服务端使用 `--mcp-allow-secret-values` 运行；refresh 工具和 `read_host_lists` 只有在使用 `--mcp-allow-actions` 时才有。
+见 [MCP](mcp.md#环境变量的值和密钥)。
+
+## 定时采集
+
+环境变量、命令历史、SSH 审计、登录记录、自启动项、容器、凭据文件、网络安全、更新、硬件、开发工具、Git 仓库、受监控的文件、服务、备份，
+以及打开了的网络邻居，在三种情况下采集：agent 连接时；手动采集时（*立即采集*，`inventory:refresh`）；以及定时采集，
+由 leader 副本重新采集每台已连接的主机：
+
+| 设置（管理 → 设置 → 主机资产） | 默认值 | 采集的内容 |
+|---|---|---|
+| `inventory.schedule_interval_hours` | 24 | 环境变量、命令历史、自启动项、容器、凭据文件、更新、开发工具、Git 仓库和网络邻居；`0` 会关闭**所有**类型的定时采集 |
+| `inventory.access_interval_hours` | 1 | SSH 审计、登录记录、[受监控的文件](#文件完整性)、网络安全（监听端口、防火墙、证书）、[备份](#备份)和[硬件](#硬件)，大多数[告警](alerts.md)以它们为依据；`0` 只关闭这些 |
+| `inventory.services_interval_minutes` | 5 | [服务](#服务)；`0` 只关闭它 |
+
+安全问题里“还有多少台主机使用同一个密钥”这个数字，对 100 台或更多主机上都有的密钥，最多可能是 10 分钟以前的。
+
+服务端每分钟检查一次有没有需要采集的主机。每次采集照常最多两分钟，离线的主机会跳过。每小时采集的类型最多同时采集 16 个，服务最多 40 个，
+其余的最多 4 个。每台主机的每个类型在间隔内有自己固定的时刻，所以不管主机是什么时候连接的，采集都会分散开。因此，
+agent 连接时采集过之后，第一次定时采集可能很快就到；如果离上次成功还不到间隔的十分之一，就跳过这一次。失败后 5 分钟重试，
+每连续失败一次，等待时间加倍，最长等于采集间隔；agent 离线不算失败。
+
+如果出现[多次失败后登录成功](alerts.md#提前采集)，会立刻采集这台主机的自启动项、容器和命令历史，之后每小时一次，
+最多持续到最后一次这样的登录之后一天。这些采集有自己的名额，其他主机不用等它们。
+
+agent 连接时的采集，一个服务端最多同时进行 8 个，其他的排队。很多主机同时重新连接时，比如服务端重启之后，这需要一些时间：
+在我们的[测量](performance.md)中，1,000 台主机需要一到四分钟。没有响应的主机，每次查询最多让其他主机多等 5 秒。
+
+策略可以按类型关闭自动采集（连接时和定时的），用请求体里的 `collect` 表示，键是类型：
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true, "package_audit": true, "hardware": true, "developer_tools": true, "git_repositories": true, "file_integrity": true, "services": true, "backups": true, "neighbours": false}`。
+
+- 不填环境变量或命令历史，就是打开。
+- 不填 `ssh_audit`、`auth_events`、`autostart`、`containers`、`credential_files`、`network_security`、`package_audit`、`hardware`、
+  `developer_tools`、`git_repositories`、`file_integrity`、`services`、`backups` 或 `neighbours`，则保持原来的开关，
+  所以不认识这些类型的客户端不会改变它们。
+- `metrics` 是主机[用量](hosts.md#用量)的开关，用量由 agent 一直发送；不填时也保持原来的开关。
+- 不认识的类型会被拒绝。
+- 较旧的 `"collect_env"` 和 `"collect_history"` 字段仍然有效，在 `collect` 没有填写对应类型时使用。
+
+关闭后 *立即采集* 仍然可用。只有 `neighbours` 例外：它默认关闭，关闭时返回 `409`。模式 `disabled` 仍然会停止所有采集。
+
+`GET /api/v1/projects/{pid}/hosts/{hid}/inventory/status`（`inventory:read`）返回每个类型的情况：上次尝试和上次成功的时间；
+上次的错误和触发方式（`connect`、`manual`、`schedule`、`alert`）；连续失败的次数；下次定时采集的时间；以及 `warnings`，
+也就是上次成功的采集没有读到的内容（环境变量没有这一项，其他类型最多 20 条；尝试失败时，保留上次成功时的内容）。主机页面上每个类型的视图都会显示这些。
+
+## 旧版本的 agent
+
+采集程序（`com.platypus.sys-env-linux`、`com.platypus.sys-command-history-linux`）要调用 `host_fs_listdir_page`，
+在它出现之前构建的 agent 没有这个函数。这时服务端不安装插件，而是先保留它（见 agent 的
+`GET /api/v1/projects/{pid}/agents/{agent_id}/plugin_compat`），每个插件版本只在日志里记录一次。对这样的主机：
+
+- 主机资产状态（类型里的 `held_back`：版本、原因、缺少的主机函数、`needs_agent_upgrade`）和被拒绝的 *立即采集*
+  （`409`，“... is held back from this agent: needs agent upgrade: missing host_fs_listdir_page; upgrade the agent”）会说明原因；
+- 这个类型的视图会显示原因，并有一个 *升级* 按钮（让 agent 从服务端下载新版本，自己升级）；*插件* 视图会写明哪些视图因为插件没有安装而不能用；
+- agent 升级之前，定时采集会跳过这个类型。升级后 agent 重新连接，得到插件，并在连接时采集。
+
+## 故障排查
+
+| 现象 | 原因和处理方法 |
+|---|---|
+| *立即采集* 返回 `409` “... is held back from this agent” | agent 对这个采集程序来说太旧：请升级它（[旧版本的 agent](#旧版本的-agent)）。 |
+| 返回 `409` 和 `plugin_not_installed` 或 `plugin_disabled` | 不是 Linux 主机（环境变量和命令历史：采集程序[还没有安装](#macos-和-windows)），或者采集程序在主机的 *插件* 视图里被停用或删除了。 |
+| 返回 `409` “inventory collection is disabled by policy” | 项目或主机的策略模式是 `disabled`（[策略](#策略)）。 |
+| 只有 *立即采集* 才会采集 | 策略的 `collect` 把这个类型设成了 `false`（[定时采集](#定时采集)）。 |
+| 返回 `404` “agent not connected” | agent 离线；已经保存的数据仍然可以查看。 |
+| 进程或文件很少，或者缺少某个用户的命令历史 | agent 不是以 root 运行，或者文件在采集程序能读取的范围以外（[前提条件](#前提条件)）；对命令历史，状态里的 *未采集到* 会列出无法读取的主目录和文件。 |
+| 快照标为不完整 | 达到了上面的某个上限，或者进程分多页采集时发生了变化，所以不完整（快照的错误里会写明是哪个进程）；后面的进程照常采集。再采集一次就能得到完整的内容。 |
+| 值显示为已脱敏 | 调用者没有 `inventory:secrets`，或者策略是 `masked`；返回结果里的 `redaction` 会说明是哪一种。 |
+
+## 单台主机的 API
+
+都在 `/api/v1/projects/{pid}` 下面，`{hid}` 是主机 ID：
+
+| 路由 | 权限 |
+|---|---|
+| `GET hosts/{hid}/env` | `inventory:read`（值需要 `inventory:secrets`） |
+| `GET hosts/{hid}/env/summary`（`limit`） | `inventory:read`：数量、进程和文件，不包括任何值 |
+| `POST hosts/{hid}/env/refresh` | `inventory:refresh` |
+| `GET hosts/{hid}/command-history`（`q`、`user`、`shell`、`offset`、`limit`） | `inventory:history` |
+| `POST hosts/{hid}/command-history/refresh` | `inventory:refresh` |
+| `GET hosts/{hid}/inventory/status` | `inventory:read` |
+| `GET`、`PUT hosts/{hid}/inventory/policy`；`GET`、`PUT inventory/policy` | 读取需要 `inventory:read`，修改需要 `inventory:policy` |
+
+其他路由在各自的章节里：[SSH 审计](#ssh-审计)、[登录时间线](#登录时间线)、[自启动项](#自启动项)、[容器](#容器)、[凭据文件](#凭据文件)、
+[网络安全](#网络安全)、[更新](#更新和软件包信任)、[硬件](#硬件)、[服务](#服务)、[备份](#备份)、[故障](#故障)、[开发工具](#开发工具)、
+[Git 仓库](#git-仓库)、[文件完整性](#文件完整性)、[网络中的机器](#网络中的机器)、[变化](#变化)和[网络](#网络)。
+所有路由的参数和返回格式都在 OpenAPI 文档（`docs/swagger.yaml`）里。
+
+数据保存在这些表里：`host_env_snapshots`、`host_ssh_audits`、`host_autostart` 和 `host_containers`（每台主机一行）；
+`host_audits`（每台主机的每个类型一行）和 `host_audit_items`；`host_problems`、`expected_problems`、`backup_checks`、`backup_files`；
+`network_machines` 和 `network_machine_addresses`；`host_addresses`；
+`host_command_history`、`host_ssh_keys`、`host_ssh_findings`、`host_autostart_entries`、`host_container_items`、`host_container_images`、
+`host_inventory_findings` 和 `host_auth_events`（每条内容一行）；`host_auth_sources`（每份日志读到了哪里）；
+`inventory_policies`、`host_inventory_status` 和 `host_inventory_changes`。
+
+## 跨主机搜索和导出
+
+项目导航里的 *主机资产* 可以一次搜索项目里所有没有归档的主机：环境变量、命令历史、SSH 密钥（按指纹，或按注释的一部分）和登录记录。
+打开后先显示第一页，有时间的内容最新的在前。从列表里选择条件或主机，会立刻筛选；输入的文本、日期和 *完全匹配* 要点击 **搜索** 才生效。
+每次搜索都会记入活动日志，打开页面时的那次也算。页面不会自己重复搜索；点击顶栏的刷新按钮会再搜索一次，也同样记录。
+输入的内容不保存在 URL 里，因为它可能是机密信息。
+
+| 路由（`/api/v1/projects/{pid}/inventory/…`） | 权限 | 筛选条件 |
+|---|---|---|
+| `env/search`、`env/export` | `inventory:read` | `name`、`value`（包含这段文本，不区分大小写；`exact=true` 表示完全相同）、`source=process\|file`、`host`（可以重复）、`limit`、`cursor` |
+| `command-history/search`、`command-history/export` | `inventory:history` | `q`（命令包含的文本）、`user`、`shell`、`since`、`until`（Unix 秒；以 shell 记录的时间为准，没有时用首次采集的时间）、`host`、`offset`、`limit` |
+
+[SSH 密钥](#ssh-审计)和[登录记录](#登录时间线)的路由在各自的章节里。结果带有 `host_id` 和 `hostname`；网页上每条结果都链接到主机的视图，
+需要时可以加载更多页。导出接受 `format=csv`（默认）或 `json`，返回一个附件。搜索每页默认 200 行；一次搜索或导出最多返回 10 000 行。
+环境变量的搜索按主机名的顺序扫描各台主机最近的快照，达到上限就停下（返回 `truncated: true` 和用来取其余内容的 `next_cursor`，
+导出则带有 `X-Inventory-Truncated`）；命令历史的分页带有 `total`。如果 CSV 单元格的内容会被电子表格当作公式，前面会加上 `'`。
+
+脱敏方式和主机的视图一样，按每台主机的策略进行，并且在匹配之前就脱敏：没有 `inventory:secrets` 的调用者按值搜索时，只能匹配到脱敏后的文本；
+策略是 `masked` 时，按值搜索和搜索命令历史都找不到机密信息。已归档主机的内容不会出现在页面里，只计入 `withheld`。
+
+## 对比主机
+
+*主机资产 → 对比* 把一个项目的 2 到 10 台主机并排显示（#473）：在主机列表里勾选它们，然后点击 **对比**，或者在这个页面里选择。
+主机、章节和筛选条件都在 URL 里，所以可以把对比的链接发给别人。它使用服务端已经保存的数据，所以主机离线也可以对比。
+
+| 章节 | 每一行是什么 | 数据来源 | 除 `inventory:read` 外还需要 |
+|---|---|---|---|
+| `facts` | 主机页面上的一项基本信息，不包括名称、地址和启动时间；内存精确到 0.1 GiB | agent 上次报告的内容 | `hosts:read` |
+| `tags` | 一个标签的键 | 主机的标签 | `hosts:read` |
+| `environment` | 一个变量。进程的变量按进程名对应，文件的变量按路径对应 | 环境变量快照 | |
+| `processes` | 一个进程名，以及运行它的用户和命令行；不包括内核线程 | 环境变量快照 | |
+| `ssh` | 对任意用户和对 root 实际生效的一项 sshd 设置，以及 sshd 的版本 | [SSH 审计](#ssh-审计) | |
+| `packages`、`services`、`listeners` | 一个软件包和它的版本、一个服务和它的状态、一个监听端口 | 上次的 **立即读取** | `rpc:invoke` |
+
+软件包、服务和监听端口不会自动采集。点击 **立即读取**，会通过主机页面各个视图使用的插件，从主机的 agent 读取它们，并保存每台主机最近的列表。
+无法读取的主机保留以前的列表，并说明原因。[策略](#策略)是 `disabled` 时不能读取。一个列表最多 5 000 个软件包，或 20 000 个服务或端口，
+达到上限时会注明不完整。软件包的架构和服务的描述不对比。
+
+每一行有一个状态：
+
+| 状态 | 含义 |
+|---|---|
+| `different` | 能对比的值不一样 |
+| `missing` | 确定至少有一台主机没有这一项 |
+| `hidden`（*未对比*） | 至少有一台主机的值对调用者脱敏。不再说明这一行的其他情况，即使其他主机的值不同或没有这一项：否则调用者可以借此验证自己的猜测 |
+| `unknown` | 有数据的主机不到两台，或者数据可能不完整 |
+| `same` | 有数据的主机上都一样 |
+
+某个章节没有数据的主机不参与对比。快照没有覆盖的内容是 *未知*，从不算作 *缺少*：比如某台主机上没有运行的进程的变量、agent 没有权限读取的文件、
+被截短的列表。页面会写明每台主机的数据是什么时候采集的、有哪些不完整；采集时间相差超过一天时，会给出提醒。
+脱敏方式和主机自己的视图一样，并且在对比、计数和搜索之前就脱敏；`q` 只查找名称，从不查找值。同名的进程是一行，包括它们所有不同的值，
+单元格里会写明代表多少个进程。
+
+| 路由（`/api/v1/projects/{pid}/inventory/…`） | 参数 |
+|---|---|
+| `GET compare` | `host`（可以重复）、`section`、`status`（可以重复）、`q`（名称或分组的一部分）、`row`（被截断的那一行的 `key`：只返回这一行，值是完整的）、`limit`（50，最多 200）、`cursor` |
+| `GET compare/export` | 参数相同，再加上 `format=csv\|json`：最多 10 000 行或约 32 MiB，值是完整的；还有更多时，会带有 `X-Inventory-Truncated` 和 `X-Inventory-Next-Cursor` |
+| `POST compare/read` | `{"section", "host_ids"}`：**立即读取**，需要 `rpc:invoke`，有频率限制；返回每台主机的结果 |
+
+各行按状态排列，顺序和上表一样，所以不同的在最前面；同一状态里按类型、分组和名称排列。每一页都有 `counts`，是符合 `q` 的各种状态的行数。
+页面里的值最多显示 4 KiB，每个单元格最多 20 个值；一页大约 4 MiB 时会提前结束。截断的内容会标出（`value_truncated`、`values_omitted`），
+但对比时用的仍是完整的值；在这一行的详情里点击 **显示完整的值** 就能看到。每一页都要逐个读取各台主机的完整快照来计算，
+所以开销相当于每台主机查看一次环境变量（[测量结果](#上限和扩展)）。一个服务端同时最多进行 2 个对比，导出也算在内。
+后来的最多等待 10 秒，之后返回 `503` 和 *try again*。这些列表保存在 `host_package_lists`、`host_service_lists` 和
+`host_listener_lists` 表里，每台主机一行，随主机一起删除。
+
+## 存储和清理
+
+服务端为每台主机保存一份环境变量快照，也就是最近的一份。512 字节或更大的快照用 gzip 压缩保存（`payload_encoding` 列），
+压缩前的大小在 `raw_bytes` 里；在有这个功能之前写入的行是普通 JSON，仍然可以读取。每份快照还保存内容的哈希，计算时不包括采集时间：
+如果重新连接后采集到的环境变量没有变，就只更新这一行的时间，不重写内容。
+
+命令历史、登录事件和变化，每条一行。leader 副本每小时运行一次后台清理（GC），删除：
+
+| 设置（管理 → 设置 → 主机资产） | 默认值 | 删除什么 |
+|---|---|---|
+| `inventory.history_retention_days` | 180 | 超过这么多天没有在采集中出现的命令 |
+| `inventory.history_max_entries_per_host` | 100000 | 每台主机超过这个数量时，最久没有出现的命令 |
+| `inventory.auth_events_retention_days` | 0（关闭） | 超过这么多天的登录事件 |
+| `inventory.auth_events_max_per_host` | 0（关闭） | 每台主机超过这个数量时，最旧的登录事件 |
+| `inventory.neighbours_retention_days` | 0（关闭） | 超过这么多天没有出现的[网络中的机器](#网络中的机器)和它们的地址，有人标记过的除外；以及主机在那么久以前的采集里看到的内容 |
+| `inventory.changes_retention_days` | 180 | 超过这么多天的[变化](#变化) |
+| `inventory.changes_max_per_host` | 20000 | 每台主机超过这个数量时，最旧的变化 |
+| `inventory.file_versions_retention_days` | 0（关闭） | 超过这么多天的[受监控的文件](#文件完整性)的版本，已接受的和当前的除外 |
+| `inventory.backup_history_retention_days` | 0（关闭） | [备份检查](#备份)在这么多天以前看到的内容，每个检查在每台主机上的最后一次除外 |
+
+`0` 表示不限制。修改后，下一次清理时生效。仍在主机历史文件里的命令，下次采集时会再次采集，所以每台主机的数量上限要大于主机历史文件里的命令数。
+在多个副本上同时运行 GC 也没有问题。
+
+客户端发送 `Accept-Encoding: gzip` 时（浏览器都会这样做），4 KiB 或更大的环境变量和命令历史响应会用 gzip 压缩。
+命令历史分页返回（`limit`，最大 1000；`offset`）。
+
+GC 提供这些指标：`platypus_inventory_stored_rows`、`platypus_inventory_stored_bytes`、`platypus_inventory_gc_duration_seconds` 和
+`platypus_inventory_gc_deleted_total`（见[指标](observability.md)）。
+
+升级时：比这个版本旧的服务端读不了压缩的快照。所以滚动升级期间，新的副本仍然写普通 JSON，直到所有在线的副本都是这个版本或更新的版本，
+然后自动改用压缩的快照（见[升级](upgrading.md#新的存储格式)）。只有一个服务端时，立刻改用。以普通格式写入的行会保持原样，直到内容变化。
+
+## 上限和扩展
+
+每个阶段都有上限，这些上限都有测试（#480）。[SSH 审计](#ssh-审计)、[登录时间线](#登录时间线)、[自启动项](#自启动项)、[容器](#容器)、
+[凭据文件](#凭据文件)、[网络安全](#网络安全)、[更新](#更新和软件包信任)、[硬件](#硬件)、[服务](#服务)、[备份](#备份)、[开发工具](#开发工具)、
+[Git 仓库](#git-仓库)、[文件完整性](#文件完整性)和[网络中的机器](#网络中的机器)的上限在上文；保存的登录事件默认没有上限。其他的是：
+
+| 阶段 | 上限 | 达到上限时 |
+|---|---|---|
+| 采集 | [采集的上限](#采集哪些内容)；每一页都不超过 agent 连接里一次响应的 1 MiB（[采集程序](plugins/COLLECTORS.md)） | 快照标为不完整；命令历史到 50 000 条为止 |
+| 存储 | 每台主机一行快照，压缩保存；命令历史按每台主机清理（[存储和清理](#存储和清理)） | 删除最久没有出现的命令 |
+| REST | 命令历史每页最多 1000 条；跨主机搜索和导出最多 10 000 行 | 过大的 `limit` 会降到上限（命令历史）或被拒绝（搜索） |
+| MCP | [AI 客户端](#ai-客户端mcp)里的每页大小和截断长度 | `next_cursor`、`*_truncated` 或 `truncated` 标记 |
+
+不管保存了什么内容，一整页 MCP 结果都不超过约 270 KB JSON：500 个变量，值截到 256 字节；或者 200 条命令历史，命令截到 1 KiB。
+
+用 `scripts/task bench:inventory` 在 4 核虚拟机上测量（SQLite 文件 / Docker 里的 PostgreSQL 17），没有另外说明时是每次调用的时间：
+
+| 操作 | 数据 | SQLite | PostgreSQL |
+|---|---|---|---|
+| 保存一页命令历史（500 条） | 主机上有 50 000 条 | 16 ms | 20 ms |
+| 一台主机的命令历史，每页 200 条，第一页 / 最后一页 | 50 000 条 | 3.6 / 7.8 ms | 9 / 17 ms |
+| 通过 MCP 把一台主机的命令历史翻到底（250 页） | 50 000 条 | 1.7 s | 3.9 s |
+| 跨主机搜索命令历史，每页 200 条，第一页 / 最后一页 | 1000 台主机，100 000 条 | 8 / 15 ms | 15 / 30 ms |
+| 跨主机搜索命令历史，带搜索词（`needle`） | 同上 | 42 ms | 106 ms |
+| 跨主机导出命令历史（10 000 行） | 同上 | 29 ms | 37 ms |
+| 保存 / 读取一份快照 | 15 MiB | 43 / 16 ms | 37 / 25 ms |
+| 保存没有变化的快照（只更新时间） | 15 MiB | 0.04 ms | 0.3 ms |
+| 环境变量概要，或一页变量（MCP） | 15 MiB 的快照 | 128 / 100 ms | 144 / 110 ms |
+| 搜索环境变量，没有符合的 | 1000 台主机，每份快照 30 KB | 0.36 s | 1.1 s |
+| 对比 10 台主机：一页环境变量 / 一页进程 | 每份快照 15 MiB（131 000 个变量） | 2.5 / 1.1 s | 2.1 / 0.9 s |
+| 采集一份 16 MiB 的快照 / 50 000 条命令历史 | 模拟的 agent，SQLite | 0.6 s / 1.1 s | — |
+| 打开空的数据库（运行所有迁移） | — | 66 ms | 116 ms |
+| 在已有数据上运行主机资产的迁移（从 000053 起）/ 只运行 000065 | 1000 台主机，200 000 条 | 0.65 / 0.34 s | 0.52 / 0.29 s |
+
+在 4 核虚拟机上，用一台主机的 110 000 个登录事件测量，其中 100 000 个是暴力破解产生的登录失败
+（内存里的 SQLite / Docker 里的 PostgreSQL 17，在 autovacuum 运行过 `ANALYZE` 之后）：
+
+| 操作 | SQLite | PostgreSQL |
+|---|---|---|
+| 保存 110 000 个事件，每批 1000 个 | 6.4 s | 6.5 s |
+| 主机的时间线：一页 / 100 页 | 0.3 / 48 ms | 1.2 / 117 ms |
+| 主机的时间线，筛选一个从未出现过的用户，或只看成功的 | 62 / 55 ms | 15 / 15 ms |
+| 在项目里搜索：一页、一个用户、一个地址、一个隐藏的名称 | 0.2 到 0.7 ms | 1.2 到 2.2 ms |
+| 导出 10 000 个事件 | 58 ms | 91 ms |
+| 汇总：每天的数量 + 最多的地址 + 最多的名称 + 最近的登录 | 92 + 92 + 88 + 9 ms | 49 + 36 + 41 + 6 ms |
+
+在一台主机里，用 `user`、`remote`、`result` 和 `source` 筛选时，会一直读取这台主机的事件，直到凑满一页。所以筛选很少出现的值，
+要读完整台主机的事件。在项目里搜索时，用户、地址和密钥都有索引。汇总要读取所选天数里的每个事件。
+刚写入大量数据的表，在 PostgreSQL 分析它之前，搜索一页大约需要 150 毫秒。
+
+随数据增长的开销：
+
+- 计算一页对比结果时，服务端的内存会增加：10 台主机的快照都达到上限时，对比环境变量最多增加 290 MiB，对比进程最多增加 85 MiB。
+  平常的快照小得多。每个服务端同时最多计算 2 个，所以不超过 600 MiB。
+- 每次查看环境变量，都要解码主机的整份快照，占用的内存大约是快照大小的五倍（15 MiB 的快照：每次调用 73 到 86 MB）；
+  `list_host_env_variables` 的每一页都要重新解码。把 4 MiB 的快照以每页 500 个变量翻到底（64 页），大约需要 2 秒。
+- `search_environment` 和 `env/search` 依次读取每台主机的快照，每一页又从第一台主机开始：把 1000 台主机翻到底（50 页），
+  SQLite 需要 9 秒，PostgreSQL 需要 31 秒。可以用 `host_ids`、`name` 或 `source` 缩小范围。
+- 命令历史的每一页都要数出所有符合的行，用于 `total`；从第 N 行开始的一页，要先读取前面的 N 行。所以翻到底的开销随命令数的平方增长；
+  带搜索词（`q`）时，会读取主机或项目的每一行。
+- 在 PostgreSQL 上，刚刚批量写入的表，在 autovacuum 分析之前查询计划很差：主机第一次采集了 50 000 条命令之后，
+  一页命令历史可能需要约 80 毫秒，而不是 9 毫秒。
+
+用 `scripts/task bench:inventory` 运行这些测试（加上 `-- sqlite` 或 `-- postgres` 只测一种数据库；PostgreSQL 使用
+`PLATYPUS_TEST_POSTGRES_URL` 指定的服务器，没有指定时使用临时的 Docker 容器；`BENCH=<regexp>` 只运行一部分，`BENCHTIME=` 延长测试时间）。
+关于上限和截断的测试包括在 `task test` 里。
+
+## 局限
+
+- 策略是 `masked` 时，搜索命令历史会读取所有含有这段文本的命令，以便去掉只在脱敏部分含有它的命令。所以在很多主机上搜索常见的内容，
+  会比策略是 `full` 时慢。
+- 跨主机搜索不能按主机标签筛选，不支持正则表达式，也没有后台导出：一次导出就是一个有大小限制的响应。
