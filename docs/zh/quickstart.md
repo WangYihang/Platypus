@@ -61,8 +61,8 @@ platypus-server
 公钥再验证一遍清单。
 
 安装脚本会识别主机的平台，选择对应的文件。支持的平台与 agent 的发布范围一致：linux（amd64、
-arm64、arm、386、riscv64、ppc64le、s390x、loong64、mips、mipsle、mips64、mips64le），
-darwin（amd64、arm64），windows（amd64、arm64、386），freebsd（amd64、arm64、386），
+arm64、arm、386、riscv64、ppc64le、s390x、loong64），
+darwin（amd64、arm64），windows（amd64、arm64、386），freebsd（amd64、arm64），
 openbsd（amd64、arm64），netbsd（amd64、arm64），以及 android（arm64）。Termux 和原生
 Android 都能识别，直接使用 `android/arm64`，不会退回到 `linux/arm64`；其他 ABI 的 Android
 主机会提示不支持。脚本只接受当前发布渠道的清单里有的平台；清单里没有的平台会明确报错，

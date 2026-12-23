@@ -5947,7 +5947,10 @@ export interface UpgradeResponse {
 }
 
 export interface UpgradeSummary {
-    /** AffectedHosts = hosts listed below: held back or outdated. */
+    /**
+     * AffectedHosts = hosts listed below: held back or outdated, and of
+     * a platform the build exists for.
+     */
     affected_hosts: number;
     held_back_hosts: number;
     /**

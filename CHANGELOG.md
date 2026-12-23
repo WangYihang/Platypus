@@ -7,6 +7,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (agents) **There is no agent for MIPS and for 32-bit FreeBSD any more**
+  (`linux/mips`, `mipsle`, `mips64`, `mips64le` and `freebsd/386`); v2.0.0-rc.1
+  had them. One that is installed keeps running and stays connected, but gets
+  no new version: the server offers no upgrade for it, and the page of its host
+  says "no agent v2.0.0 for linux/mips". The install script says the same and
+  installs nothing.
 - (security, server) **Passwords in stored audit results are masked at the
   upgrade.** When the new server first starts, it masks the passwords in
   command lines in the stored results of the configuration audit; this cannot
@@ -429,6 +435,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (enrollment) The install dialog also offers `fetch` for FreeBSD and `ftp` for
+  OpenBSD and NetBSD, which have none of the other tools at first (#489).
 - (web) The web UI is in Chinese as well as English. It starts in the language
   of the browser, or of the system in the desktop app. It can be changed on the
   login page and under *Preferences*, and the choice is remembered. Security
@@ -649,6 +657,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (web) "1 entries" and other counts of one are singular, and the defaults
   under *Preferences* no longer say "columns: {}".
+- (enrollment) The install commands with `curl` and `wget` work in zsh, the
+  shell of macOS, for a server with a self-signed certificate. zsh stopped with
+  "no matches found" because the address was not quoted. With the command of
+  a server of v2.0.0-rc.1, put the address in single quotes yourself:
+  `curl ... -k 'https://...?download_tls=insecure' | sh`.
+- (agent) The install script refuses ARMv5 and older with a clear message. It
+  installed the agent for ARMv6, which stops there with "Illegal instruction"
+  (#489).
 - (web) In Chinese, the search on the Security page finds the Chinese titles
   too. The API takes `finding_id` with `q` for it.
 - (security) What to do about a finding now says first how not to lock

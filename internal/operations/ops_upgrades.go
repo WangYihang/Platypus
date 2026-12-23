@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -107,7 +108,8 @@ type UpgradeSummary struct {
 	// LatestAgentVersion is the distributor's current agent build; ""
 	// when none is published (then no host counts as outdated).
 	LatestAgentVersion string `json:"latest_agent_version"`
-	// AffectedHosts = hosts listed below: held back or outdated.
+	// AffectedHosts = hosts listed below: held back or outdated, and of
+	// a platform the build exists for.
 	AffectedHosts       int `json:"affected_hosts"`
 	OnlineAffectedHosts int `json:"online_affected_hosts"`
 	HeldBackHosts       int `json:"held_back_hosts"`
@@ -233,7 +235,7 @@ func (s *Service) upgradeAgent(ctx context.Context, c *Call, req *UpgradeAgentRe
 }
 
 func (s *Service) upgradeSummary(ctx context.Context, _ *Call, req *ProjectRequest) (*UpgradeSummary, error) {
-	out, err := s.upg.summary(ctx, req.Project, s.upg.cache.get(ctx, s.upg.LatestVersion))
+	out, err := s.upg.summary(ctx, req.Project, s.upg.cache.get(ctx, s.upg.Latest))
 	if err != nil {
 		log.Warn("agent upgrades: summary for %s: %v", req.Project, err)
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "build upgrade summary", Err: err}
@@ -325,7 +327,7 @@ func (s *Service) upgradeBatchHosts(ctx context.Context, c *Call, req *StartUpgr
 		}
 		return taskHosts(c.Hosts), nil
 	}
-	sum, err := s.upg.summary(ctx, req.Project, s.upg.LatestVersion(ctx))
+	sum, err := s.upg.summary(ctx, req.Project, s.upg.Latest(ctx))
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "build upgrade summary", Err: err}
 	}
@@ -434,6 +436,19 @@ const upgradeSaveInterval = time.Second
 // errUpgradeOffline: the agent has no live link; nothing is audited.
 var errUpgradeOffline = errors.New("agent not connected")
 
+// AgentRelease is the agent build an upgrade installs.
+type AgentRelease struct {
+	Version string
+	// Platforms are the "os/arch" pairs it exists for, nil if unknown.
+	Platforms []string
+}
+
+// runsOn reports whether there is an agent for h's platform. What is not
+// known does not rule it out.
+func (r AgentRelease) runsOn(h *storage.Host) bool {
+	return r.Platforms == nil || h.OS == "" || h.Arch == "" || slices.Contains(r.Platforms, h.OS+"/"+h.Arch)
+}
+
 // AgentUpgrades runs agent upgrades.
 //
 // The exported fields are the knobs tests turn.
@@ -441,9 +456,9 @@ type AgentUpgrades struct {
 	db    *storage.DB
 	links *core.AgentLinkService
 
-	// LatestVersion returns the agent build the distributor currently
-	// serves, "" when none is published or no distributor is set up.
-	LatestVersion func(ctx context.Context) string
+	// Latest returns the agent build the distributor currently serves, the
+	// zero value when none is published or no distributor is set up.
+	Latest func(ctx context.Context) AgentRelease
 	// MaxConcurrency caps how many upgrades of one batch run at once.
 	MaxConcurrency int
 	// Record writes one activity row.
@@ -459,7 +474,7 @@ func NewAgentUpgrades(db *storage.DB, links *core.AgentLinkService) *AgentUpgrad
 	return &AgentUpgrades{
 		db:             db,
 		links:          links,
-		LatestVersion:  distributorAgentVersion,
+		Latest:         distributorAgent,
 		MaxConcurrency: DefaultUpgradeConcurrency,
 		Record:         activity.Record,
 		cache:          newVersionCache(latestVersionTTL),
@@ -471,21 +486,28 @@ func (u *AgentUpgrades) ResetVersionCache() {
 	u.cache = newVersionCache(latestVersionTTL)
 }
 
-// distributorAgentVersion reads the version the active channel's
-// manifest pins. Same source as GET /api/v1/install/platforms, which
+// distributorAgent reads what the active channel's manifest pins. Same
+// source as GET /api/v1/install/platforms, which
 // the host page compares build_version against.
-func distributorAgentVersion(ctx context.Context) string {
+func distributorAgent(ctx context.Context) AgentRelease {
 	if core.Ctx == nil {
-		return ""
+		return AgentRelease{}
 	}
 	d, ok := core.Ctx.Distributor.(*core.Distributor)
 	if !ok || d == nil {
-		return ""
+		return AgentRelease{}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	version := d.LiveVersion(ctx)
-	return version
+	live := d.LivePlatforms(ctx)
+	out := AgentRelease{Version: live.Version}
+	if live.Limited != "" {
+		return out // the other platforms could not be read
+	}
+	for _, a := range live.Artifacts {
+		out.Platforms = append(out.Platforms, a.OS+"/"+a.Arch)
+	}
+	return out
 }
 
 func (u *AgentUpgrades) online(agentID string) bool {
@@ -759,14 +781,14 @@ func upgradeTerminal(p v2pb.UpgradeProgress_Phase) bool {
 
 // ---- version cache --------------------------------------------------------
 
-// versionCache remembers one string for ttl. Concurrent callers on a
+// versionCache remembers one release for ttl. Concurrent callers on a
 // miss wait for a single fetch instead of each reading the manifest.
 type versionCache struct {
 	ttl time.Duration
 	now func() time.Time
 
 	mu      sync.Mutex
-	value   string
+	value   AgentRelease
 	fetched time.Time
 	valid   bool
 }
@@ -777,7 +799,7 @@ func newVersionCache(ttl time.Duration) *versionCache {
 
 // get returns the cached value, calling fetch when it is missing or
 // older than ttl.
-func (c *versionCache) get(ctx context.Context, fetch func(context.Context) string) string {
+func (c *versionCache) get(ctx context.Context, fetch func(context.Context) AgentRelease) AgentRelease {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.valid && c.now().Sub(c.fetched) < c.ttl {
