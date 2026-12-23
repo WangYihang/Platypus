@@ -6,8 +6,7 @@
     },
     "probe": {
         "title": "Your server",
-        "subtitle": "Paste the server URL. We'll probe it and pick the right next step automatically.",
-        "errorPrefix": "Probe failed"
+        "subtitle": "Paste the server URL. We'll probe it and pick the right next step automatically."
     },
     "login": {
         "title": "Log in",

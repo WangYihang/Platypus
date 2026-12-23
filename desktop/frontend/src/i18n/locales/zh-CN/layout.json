@@ -1,7 +1,7 @@
 {
     "addServer": {
-        "title": "添加服务器",
-        "description": "保存一个 Platypus 服务器，方便从侧栏一键切换。",
+        "title": "添加服务端",
+        "description": "保存一个 Platypus 服务端，方便从侧栏一键切换。",
         "submitProbe": "继续",
         "submitLogin": "登录",
         "submitBootstrap": "创建管理员",

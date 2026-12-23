@@ -3,6 +3,7 @@
 
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
+import { locale, t } from "@/i18n";
 import type { Tone } from "@/layout/theme";
 
 dayjs.extend(relativeTime);
@@ -36,12 +37,12 @@ export function fromNowPrecise(
     now: Date = new Date(),
 ): string {
     if (!value) return "—";
-    const t = new Date(value).getTime();
-    if (!Number.isFinite(t)) return "—";
-    const deltaMs = now.getTime() - t;
-    if (Math.abs(deltaMs) < JUST_NOW_MS) return "just now";
-    const magnitude = formatSeconds(Math.floor(Math.abs(deltaMs) / 1000));
-    return deltaMs >= 0 ? `${magnitude} ago` : `in ${magnitude}`;
+    const at = new Date(value).getTime();
+    if (!Number.isFinite(at)) return "—";
+    const deltaMs = now.getTime() - at;
+    if (Math.abs(deltaMs) < JUST_NOW_MS) return t("common:time.justNow");
+    const time = formatSeconds(Math.floor(Math.abs(deltaMs) / 1000));
+    return t(deltaMs >= 0 ? "common:time.ago" : "common:time.in", { time });
 }
 
 // absoluteTimestamp renders the full local and UTC time for a hover
@@ -52,7 +53,7 @@ export function absoluteTimestamp(value: string | Date | null | undefined): stri
     if (!value) return "—";
     const d = new Date(value);
     if (!Number.isFinite(d.getTime())) return "—";
-    return `${d.toLocaleString()} (local) · ${d.toISOString()} (UTC)`;
+    return t("common:time.localAndUtc", { local: d.toLocaleString(locale()), utc: d.toISOString() });
 }
 
 // HostPresence is the slice of a host row presence needs.
@@ -77,10 +78,10 @@ export function hostPending(h: HostPresence): boolean {
 
 // hostState is how a host's presence reads, for StatusDot and Badge.
 export function hostState(h: HostPresence): { tone: Tone; label: string } {
-    if (hostPending(h)) return { tone: "warning", label: "Pending approval" };
+    if (hostPending(h)) return { tone: "warning", label: t("common:host.pending") };
     return hostOnline(h)
-        ? { tone: "success", label: "Online" }
-        : { tone: "neutral", label: "Offline" };
+        ? { tone: "success", label: t("common:host.online") }
+        : { tone: "neutral", label: t("common:host.offline") };
 }
 
 // hostCounts splits a host list by presence; pending hosts are neither
@@ -99,8 +100,13 @@ export function hostCounts(hosts: readonly HostPresence[]) {
 // online (its heartbeat keeps last_seen_at within seconds), else the
 // two-unit time since its last heartbeat ("1d 23h ago").
 export function hostLastSeen(h: HostPresence): string {
-    return hostOnline(h) ? "just now" : fromNowPrecise(h.last_seen_at);
+    return hostOnline(h) ? t("common:time.justNow") : fromNowPrecise(h.last_seen_at);
 }
+
+type DurationUnit = "w" | "d" | "h" | "m" | "s";
+
+// duration is a number of one unit: "5m".
+export const duration = (unit: DurationUnit, n: number) => t(`common:time.units.${unit}`, { n });
 
 // formatSeconds renders a non-negative integer second count as a human
 // duration: "5m", "1h 30m", "2d 3h", "1w 2d", "—" for invalid / blank.
@@ -112,9 +118,9 @@ export function formatSeconds(secs: number | null | undefined): string {
     if (!Number.isFinite(secs)) return "—";
     const n = Math.floor(secs);
     if (n < 0) return "—";
-    if (n === 0) return "0s";
+    if (n === 0) return duration("s", 0);
 
-    const units: Array<[label: string, size: number]> = [
+    const units: Array<[unit: DurationUnit, size: number]> = [
         ["w", 7 * 24 * 60 * 60],
         ["d", 24 * 60 * 60],
         ["h", 60 * 60],
@@ -123,11 +129,11 @@ export function formatSeconds(secs: number | null | undefined): string {
     ];
     const parts: string[] = [];
     let rem = n;
-    for (const [label, size] of units) {
+    for (const [unit, size] of units) {
         if (parts.length >= 2) break;
         const v = Math.floor(rem / size);
         if (v > 0) {
-            parts.push(`${v}${label}`);
+            parts.push(duration(unit, v));
             rem -= v * size;
         } else if (parts.length > 0) {
             // Once we've emitted a larger unit, skip zeros until we
@@ -135,17 +141,17 @@ export function formatSeconds(secs: number | null | undefined): string {
             continue;
         }
     }
-    return parts.join(" ") || "0s";
+    return parts.join(" ") || duration("s", 0);
 }
 
 // clockTime is a moment by the clock: "12:18 today", "9 Dec, 12:18", or
 // with its year once that differs. Undefined for no or a broken time.
 export function clockTime(value: string | number | Date | null | undefined, now: Date = new Date()): string | undefined {
     if (!value) return undefined;
-    const t = dayjs(value);
-    if (!t.isValid()) return undefined;
-    if (t.isSame(now, "day")) return `${t.format("HH:mm")} today`;
-    return t.format(t.isSame(now, "year") ? "D MMM, HH:mm" : "D MMM YYYY, HH:mm");
+    const at = dayjs(value);
+    if (!at.isValid()) return undefined;
+    if (at.isSame(now, "day")) return at.format(t("common:time.formats.today"));
+    return at.format(t(at.isSame(now, "year") ? "common:time.formats.thisYear" : "common:time.formats.anyYear"));
 }
 
 // dayToUnix parses a yyyy-mm-dd date input to unix seconds (start or end of day, UTC).

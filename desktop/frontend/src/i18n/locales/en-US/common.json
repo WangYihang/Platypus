@@ -1,28 +1,43 @@
 {
     "actions": {
         "back": "Back",
-        "cancel": "Cancel",
         "continue": "Continue",
-        "save": "Save",
-        "submit": "Submit",
         "gotIt": "Got it",
-        "logIn": "Log in",
-        "logOut": "Log out",
-        "refresh": "Refresh"
+        "logIn": "Log in"
     },
     "labels": {
         "username": "Username",
         "password": "Password",
         "serverUrl": "Server URL",
-        "displayName": "Display name (optional)",
-        "loading": "Loading…"
+        "displayName": "Display name (optional)"
     },
     "errors": {
-        "required": "Required",
-        "minChars": "Min {{count}} chars",
-        "invalidUrl": "Must be a valid URL",
         "wrongCredentials": "Wrong username or password",
         "wrongCurrentPassword": "Current password is wrong",
         "wrongBootstrapSecret": "Wrong server secret"
+    },
+    "language": "Language",
+    "host": {
+        "pending": "Pending approval",
+        "online": "Online",
+        "offline": "Offline"
+    },
+    "time": {
+        "justNow": "just now",
+        "ago": "{{time}} ago",
+        "in": "in {{time}}",
+        "localAndUtc": "{{local}} (local) · {{utc}} (UTC)",
+        "units": {
+            "w": "{{n}}w",
+            "d": "{{n}}d",
+            "h": "{{n}}h",
+            "m": "{{n}}m",
+            "s": "{{n}}s"
+        },
+        "formats": {
+            "today": "HH:mm [today]",
+            "thisYear": "D MMM, HH:mm",
+            "anyYear": "D MMM YYYY, HH:mm"
+        }
     }
 }

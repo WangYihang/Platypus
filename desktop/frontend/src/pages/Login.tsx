@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { Trans, useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 import { toast } from "sonner";
 import { humanizeError } from "../lib/humanizeError";
 import { useForm } from "react-hook-form";
@@ -10,6 +10,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import Card from "../components/Card";
 import Mono from "../components/Mono";
+import Trans from "@/i18n/Trans";
 import CenteredPage from "../components/CenteredPage";
 import { bootstrap, InvalidCredentialsError, login } from "../lib/auth";
 import { initialBootstrapSecret } from "../lib/bootstrapLink";
@@ -62,8 +63,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
     const [busy, setBusy] = useState(false);
     const navigate = useNavigate();
     const { state } = useLocation();
-    const { t } = useTranslation("login");
-    const { t: tc } = useTranslation("common");
+    const t = useT();
 
     const pinnedProfile = pinnedServerId ? getServer(pinnedServerId) : null;
     // Default to the page's own origin so the embedded server bundle
@@ -93,7 +93,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
             onLoggedIn();
         } catch (err) {
             if (err instanceof InvalidCredentialsError) {
-                loginForm.setError("password", { message: tc("errors.wrongCredentials") });
+                loginForm.setError("password", { message: t("common:errors.wrongCredentials") });
                 return;
             }
             toast.error(`login: ${humanizeError(err)}`);
@@ -110,7 +110,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
             onLoggedIn();
         } catch (err) {
             if (err instanceof InvalidCredentialsError) {
-                bootstrapForm.setError("secret", { message: tc("errors.wrongBootstrapSecret") });
+                bootstrapForm.setError("secret", { message: t("common:errors.wrongBootstrapSecret") });
                 return;
             }
             toast.error(`bootstrap: ${humanizeError(err)}`);
@@ -138,7 +138,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                         }
                     >
                         <ArrowLeft />
-                        {t("backToServers")}
+                        {t("login:backToServers")}
                     </Button>
                 )}
                 <h1
@@ -151,7 +151,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                         letterSpacing: -0.2,
                     }}
                 >
-                    {pinnedProfile ? pinnedProfile.name : t("title")}
+                    {pinnedProfile ? pinnedProfile.name : t("login:title")}
                 </h1>
                 <p
                     style={{
@@ -162,16 +162,16 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                     }}
                 >
                     {pinnedProfile
-                        ? t("subtitlePinned", { url: pinnedProfile.url })
-                        : t("subtitleDefault")}
+                        ? t("login:subtitlePinned", { url: pinnedProfile.url })
+                        : t("login:subtitleDefault")}
                 </p>
             </div>
 
             <Card>
                 <Tabs defaultValue={linkSecret ? "bootstrap" : "login"} className="w-full">
                     <TabsList className="mb-4 grid w-full grid-cols-2">
-                        <TabsTrigger value="login">{t("tabs.login")}</TabsTrigger>
-                        <TabsTrigger value="bootstrap">{t("tabs.bootstrap")}</TabsTrigger>
+                        <TabsTrigger value="login">{t("login:tabs.login")}</TabsTrigger>
+                        <TabsTrigger value="bootstrap">{t("login:tabs.bootstrap")}</TabsTrigger>
                     </TabsList>
 
                     <TabsContent value="login">
@@ -186,7 +186,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                         name="url"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>{tc("labels.serverUrl")}</FormLabel>
+                                                <FormLabel>{t("common:labels.serverUrl")}</FormLabel>
                                                 <FormControl>
                                                     <Input
                                                         placeholder="http://127.0.0.1:7331"
@@ -215,7 +215,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                     name="username"
                                     render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>{tc("labels.username")}</FormLabel>
+                                            <FormLabel>{t("common:labels.username")}</FormLabel>
                                             <FormControl>
                                                 <Input autoFocus placeholder="admin" {...field} />
                                             </FormControl>
@@ -228,7 +228,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                     name="password"
                                     render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>{tc("labels.password")}</FormLabel>
+                                            <FormLabel>{t("common:labels.password")}</FormLabel>
                                             <FormControl>
                                                 <Input type="password" {...field} />
                                             </FormControl>
@@ -237,7 +237,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                     )}
                                 />
                                 <Button type="submit" className="w-full" loading={busy}>
-                                    {tc("actions.logIn")}
+                                    {t("common:actions.logIn")}
                                 </Button>
                             </form>
                         </Form>
@@ -253,9 +253,8 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                             }}
                         >
                             <Trans
-                                ns="login"
-                                i18nKey="bootstrap.intro"
-                                components={{ mono: <Mono /> }}
+                                k="login:bootstrap.intro"
+                                parts={{ mono: <Mono /> }}
                             />
                         </p>
                         <Form {...bootstrapForm}>
@@ -269,7 +268,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                         name="url"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>{tc("labels.serverUrl")}</FormLabel>
+                                                <FormLabel>{t("common:labels.serverUrl")}</FormLabel>
                                                 <FormControl>
                                                     <Input {...field} />
                                                 </FormControl>
@@ -295,7 +294,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                     name="secret"
                                     render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>{t("bootstrap.secretLabel")}</FormLabel>
+                                            <FormLabel>{t("login:bootstrap.secretLabel")}</FormLabel>
                                             <FormControl>
                                                 <Input type="password" {...field} />
                                             </FormControl>
@@ -308,7 +307,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                     name="username"
                                     render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>{t("bootstrap.adminUsername")}</FormLabel>
+                                            <FormLabel>{t("login:bootstrap.adminUsername")}</FormLabel>
                                             <FormControl>
                                                 <Input {...field} />
                                             </FormControl>
@@ -321,7 +320,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                     name="password"
                                     render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>{t("bootstrap.adminPassword")}</FormLabel>
+                                            <FormLabel>{t("login:bootstrap.adminPassword")}</FormLabel>
                                             <FormControl>
                                                 <Input type="password" {...field} />
                                             </FormControl>
@@ -330,7 +329,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                     )}
                                 />
                                 <Button type="submit" className="w-full" loading={busy}>
-                                    {t("bootstrap.submit")}
+                                    {t("login:bootstrap.submit")}
                                 </Button>
                             </form>
                         </Form>

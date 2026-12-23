@@ -51,7 +51,9 @@
             "importNames": ["Loader2", "Loader2Icon", "LoaderCircle", "LoaderCircleIcon"],
             "message": "Use Button's loading, or StateView."
           },
-          { "name": "zod", "message": "Import z from @/lib/zod, which sets it up." }
+          { "name": "zod", "message": "Import z from @/lib/zod, which sets it up." },
+          { "name": "react-i18next", "message": "Take useT from @/i18n, or Trans from @/i18n/Trans." },
+          { "name": "i18next", "message": "Take t from @/i18n." }
         ],
         "patterns": [{ "group": ["**/ui/alert-dialog"], "message": "Use ConfirmDialog." }]
       }
@@ -110,7 +112,10 @@
       "files": [
         "src/components/ConfirmDialog.tsx",
         "src/components/ui/sonner.tsx",
-        "src/components/ui/spinner.tsx"
+        "src/components/ui/spinner.tsx",
+        "src/i18n/index.ts",
+        "src/i18n/Trans.tsx",
+        "src/test/setup.ts"
       ],
       "rules": { "eslint/no-restricted-imports": "off" }
     }

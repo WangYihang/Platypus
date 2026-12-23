@@ -5,13 +5,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 
 import "./style.css";
-import "./i18n";
+import { startLanguage } from "./i18n";
 import { pageCode, router } from "./routes";
 import UploadQuestions from "@/components/UploadQuestions";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { isForbidden } from "./lib/apiError";
 import { loadFonts } from "./lib/fonts";
+import { sayReloaded } from "./lib/staleCode";
 import { openLinksInBrowser } from "./platform/desktop";
 
 openLinksInBrowser();
@@ -40,7 +41,7 @@ void loadFonts(queryClient, pageCode);
 const container = document.getElementById("root");
 const root = createRoot(container!);
 
-root.render(
+const App = () => (
     <React.StrictMode>
         <QueryClientProvider client={queryClient}>
             {/* TooltipProvider is a no-cost wrapper that lets any shadcn
@@ -70,5 +71,12 @@ root.render(
             </TooltipProvider>
             {import.meta.env.DEV && <ReactQueryDevtools buttonPosition="bottom-left" initialIsOpen={false} />}
         </QueryClientProvider>
-    </React.StrictMode>,
+    </React.StrictMode>
 );
+
+// The code of the page is on its way already: routes.tsx asked for it. No
+// top-level await here, which would cut the first load into many files.
+void startLanguage().then(() => {
+    root.render(<App />);
+    sayReloaded();
+});
