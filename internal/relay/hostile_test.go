@@ -300,21 +300,33 @@ func TestRefusals(t *testing.T) {
 	})
 }
 
-// What is carried ends when the host behind it is revoked or this one marked.
+// What is carried ends when the host behind it is revoked, or its certificate:
+// it need not be a link, which the server would end.
 func TestLearnEndsPipes(t *testing.T) {
-	in(t, func(t *testing.T, w *world) {
-		w.add("g1", "0", "a").start()
-		w.settle(time.Minute)
-		w.add("a1", "a").start()
-		w.settle(time.Minute)
-		l := w.list()
-		l.Revoked = []string{"a1"}
-		w.hosts["g1"].relay.Learn(l)
-		time.Sleep(time.Second)
-		if w.online("a1") {
-			t.Error("still carried after it was revoked")
-		}
-	})
+	for what, revoke := range map[string]func(*List, tls.Certificate){
+		"host": func(l *List, _ tls.Certificate) { l.Revoked = []string{"a1"} },
+		"certificate": func(l *List, c tls.Certificate) {
+			leaf, _ := x509.ParseCertificate(c.Certificate[0])
+			l.Certs = []int64{leaf.SerialNumber.Int64()}
+		},
+	} {
+		t.Run(what, func(t *testing.T) {
+			in(t, func(t *testing.T, w *world) {
+				w.add("g1", "0", "a").start()
+				w.settle(time.Minute)
+				cert := w.ca.cert("a1")
+				w.add("a1", "a").startWith(cert, w.list())
+				w.settle(time.Minute)
+				l := w.list()
+				revoke(&l, cert)
+				w.hosts["g1"].relay.Learn(l)
+				time.Sleep(time.Second)
+				if w.online("a1") {
+					t.Error("still carried after it was revoked")
+				}
+			})
+		})
+	}
 }
 
 func TestLimits(t *testing.T) {
@@ -534,7 +546,7 @@ func FuzzRequest(f *testing.F) {
 		defer func() { _ = a.Close() }()
 		req.URL = &url.URL{Path: req.URL.Path} // no waiting in a fuzzer
 		if req.Method == http.MethodConnect {
-			r.carryFor(a, "a1", req.Header.Values("Via"), func() {})
+			r.carryFor(a, pipe{who: "a1", via: req.Header.Values("Via")}, func() {})
 		} else {
 			r.answer(a, "a1", req)
 		}

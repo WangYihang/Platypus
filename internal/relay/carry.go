@@ -93,12 +93,12 @@ func (r *Relay) serve(in *tls.Conn, leave func()) {
 	case connect && who == "":
 		if guest, until, ok := r.guest(req); ok {
 			defer time.AfterFunc(time.Until(until), func() { _ = in.Close() }).Stop()
-			r.carryFor(in, guest, nil, leave)
+			r.carryFor(in, pipe{who: guest}, leave)
 			return
 		}
 		refuse(in, http.StatusForbidden)
 	case connect:
-		r.carryFor(in, who, req.Header.Values("Via"), leave)
+		r.carryFor(in, pipe{who: who, via: req.Header.Values("Via"), cert: state.PeerCertificates[0].SerialNumber}, leave)
 	case req.Method == http.MethodGet && req.URL.Path == "/way" && who != "":
 		r.answer(in, who, req)
 	default:
@@ -159,12 +159,13 @@ func (r *Relay) leave(who string) {
 // carryFor connects in to the server, by the way of this host. The address
 // that was asked for is not looked at: hosts may know the server by other
 // names, and nothing leads anywhere else.
-func (r *Relay) carryFor(in net.Conn, who string, before []string, leave func()) {
+func (r *Relay) carryFor(in net.Conn, p pipe, leave func()) {
+	before := p.via
 	if slices.Contains(before, r.cfg.Name) || len(before) >= mostHops {
 		refuse(in, http.StatusLoopDetected)
 		return
 	}
-	if !isGuest(who) && (len(before) == 0 || before[len(before)-1] != who) {
+	if !isGuest(p.who) && (len(before) == 0 || before[len(before)-1] != p.who) {
 		refuse(in, http.StatusForbidden)
 		return
 	}
@@ -175,7 +176,8 @@ func (r *Relay) carryFor(in net.Conn, who string, before []string, leave func())
 		refuse(in, http.StatusServiceUnavailable)
 		return
 	}
-	if !r.place(in, pipe{who, w.next(), before}) {
+	p.next = w.next()
+	if !r.place(in, p) {
 		refuse(in, http.StatusTooManyRequests)
 		return
 	}

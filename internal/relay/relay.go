@@ -12,6 +12,7 @@ import (
 	"crypto/x509"
 	"io"
 	"log/slog"
+	"math/big"
 	"net"
 	"sync"
 	"time"
@@ -67,6 +68,7 @@ type Way struct {
 type pipe struct {
 	who, next string
 	via       []string // all it passed, the last one is who
+	cert      *big.Int // serial of who's certificate, nil for a guest
 }
 
 // next is the name of the next host, "" is the server itself.

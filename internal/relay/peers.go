@@ -103,7 +103,7 @@ func (r *Relay) take(l List) {
 			r.peers[a] = p
 		}
 	}
-	r.cut(func(p pipe) bool { return !l.Carry || r.revoked[p.who] || r.revoked[p.next] })
+	r.cut(func(p pipe) bool { return !l.Carry || r.barred(p.who, p.cert) || r.revoked[p.next] })
 	if r.carry = l.Carry; r.carry {
 		r.tell()
 	}
@@ -205,5 +205,10 @@ func (r *Relay) held(name string) {
 func (r *Relay) isRevoked(name string, cert *big.Int) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	return r.barred(name, cert)
+}
+
+// barred is isRevoked with r.mu held.
+func (r *Relay) barred(name string, cert *big.Int) bool {
 	return r.revoked[name] || cert != nil && cert.IsInt64() && r.certs[cert.Int64()]
 }

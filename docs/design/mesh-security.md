@@ -126,9 +126,8 @@ behind G makes G's address wait, for sign-ins only. The agent id is proven as be
 ## Revoked and rejected
 
 The list names the hosts that the server refuses (rejected; an archived one may come
-back) and the serials of revoked certificates. Neighbours refuse both, and end what they carry for such a host. For
-a revoked certificate of a host that has a newer one, they end nothing: the server ends
-that link itself. A host hears of it at once if it has a link, and after 13 s at
+back) and the serials of revoked certificates. Neighbours refuse both, and end what
+they carry for either, as it need not be a link, which the server would end itself. A host hears of it at once if it has a link, and after 13 s at
 most if a server missed the word of another.
 
 ## Open before the review
