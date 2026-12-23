@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { load } from "js-yaml";
+import { TRANSLATED, ZH, inLang } from "./i18n.mjs";
 import { REPOSITORY } from "../../site.config.mjs";
 
 const WEB = process.cwd();
@@ -40,31 +41,46 @@ const links = (text, file, v) =>
                 .replace(/^(\[[^\]]+\]:\s+)(\S+)/gm, (_, a, target) => a + rewrite(target, file, v)))
         .join("");
 
+// A line break in Markdown shows as a space, which Chinese does not have
+// between its characters or beside its punctuation.
+const joined = (text) =>
+    text
+        .replace(/(\p{Script=Han})\n *(?=\p{Script=Han})/gu, "$1")
+        .replace(/([\u3000-\u303f\uff00-\uffef])\n *(?![\s#>|-]|```)/g, "$1")
+        .replace(/(\S)\n *(?=[\u3000-\u303f\uff00-\uffef])/g, "$1");
+
 export const docsLoader = {
     name: "platypus-docs",
     async load({ store, renderMarkdown, watcher }) {
-        const add = async (v, file) => {
-            const text = readFileSync(path.join(rootOf(v), "docs", file), "utf8");
+        // A translation is docs/zh/<file>, of the main branch only.
+        const add = async (v, file, lang = "en") => {
+            const source = lang === ZH ? `zh/${file}` : file;
+            const raw = readFileSync(path.join(rootOf(v), "docs", source), "utf8");
+            const text = lang === ZH ? joined(raw) : raw;
             const title = text.match(/^# (.+)$/m)?.[1].replaceAll("`", "") ?? file;
             const intro = text.slice(text.indexOf("\n", text.indexOf("# "))).trim().split("\n\n")[0];
-            const rendered = await renderMarkdown(links(text, file, v));
+            const rendered = await renderMarkdown(links(text, source, v));
             // A box of a task list has no name of its own.
             rendered.html = rendered.html.replace(/<input type="checkbox"( checked)?/g, (box, done) => `${box} aria-label="${done ? "Done" : "Not done"}"`);
             store.set({
-                id: `${v.id}/${file}`,
+                id: `${v.id}/${source}`,
                 data: {
-                    title, file, version: v.id, url: urlOf(v, file),
+                    title, file, lang, source: `docs/${source}`, version: v.id, url: inLang(lang, urlOf(v, file)),
                     description: intro.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*]/g, "").replace(/\s+/g, " ").slice(0, 160),
                 },
                 rendered,
             });
         };
         store.clear();
-        for (const v of versions) for (const file of published) if (has(v, file)) await add(v, file);
+        for (const v of versions) for (const file of published) if (has(v, file)) {
+            await add(v, file);
+            if (!v.tag && TRANSLATED.includes(urlOf(v, file))) await add(v, file, ZH);
+        }
         watcher?.add(path.join(REPO, "docs"));
         watcher?.on("change", (abs) => {
-            const file = path.relative(path.join(REPO, "docs"), abs);
-            if (published.has(file)) add(versions.find((v) => !v.tag), file);
+            const file = path.relative(path.join(REPO, "docs"), abs), main = versions.find((v) => !v.tag);
+            if (published.has(file)) add(main, file);
+            if (file.startsWith("zh/")) add(main, file.slice(3), ZH);
         });
     },
 };

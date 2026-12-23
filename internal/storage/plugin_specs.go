@@ -44,7 +44,7 @@ type PluginSpec struct {
 	// a Go-typed AST: the schema is plugin-author-controlled, so the
 	// server passes the bytes through and validates against the schema
 	// elsewhere.
-	ConfigOverrides json.RawMessage `json:"config_overrides,omitempty"`
+	ConfigOverrides json.RawMessage `json:"config_overrides,omitempty" swaggertype:"object"`
 	// SchemaVersion pins which version of the manifest's config_schema
 	// these overrides were authored against. The agent and the server
 	// validator both refuse to apply a spec whose schema_version

@@ -871,8 +871,8 @@ func TestReconcileSystemPlugins_RecordsScopeWidening(t *testing.T) {
 }
 
 // A system plugin whose files are not what its signature covers is left
-// out of the catalog, and the version before it is used; one signed the
-// old way, over the wasm only, stays for now (#568).
+// out of the catalog, and the version before it is used; so is one signed
+// the old way, over the wasm only (#568).
 func TestSystemCatalogVerifiesPackages(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "system-plugins")
 	stagePublisherKey(t, root)
@@ -909,7 +909,7 @@ func TestSystemCatalogVerifiesPackages(t *testing.T) {
 	for id, p := range cat.latestByID {
 		got[id] = p.Version
 	}
-	if want := map[string]string{"com.example.good": "1.0.0", "com.example.old": "1.0.0"}; !maps.Equal(got, want) {
+	if want := map[string]string{"com.example.good": "1.0.0"}; !maps.Equal(got, want) {
 		t.Errorf("catalog = %v, want %v", got, want)
 	}
 }

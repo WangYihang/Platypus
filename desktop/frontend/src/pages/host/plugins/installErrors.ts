@@ -8,6 +8,8 @@ import { ApiError } from "@/lib/apiError";
 import { humanizeError } from "@/lib/humanizeError";
 import type { BulkInstallRow, InstallResult, ScopeChange } from "@/lib/api/agents/plugins";
 
+const MANIFEST_NOT_SIGNED = "The signature of this plugin does not cover plugin.yaml. The author has to sign it again with platypus-cli plugin sign --manifest.";
+
 const AGENT_HINTS: Record<string, string> = {
     signature_mismatch:
         "The signature does not match the wasm: the file changed after it was signed, or it was signed with a key other than the public key you picked.",
@@ -16,6 +18,7 @@ const AGENT_HINTS: Record<string, string> = {
         "This agent already trusts a different public key under the same key id. Sign with that key, or generate a new key (a new key id) with platypus-cli plugin keygen.",
     publisher_key_invalid: "The public key file is not a minisign public key.",
     manifest_changed: "plugin.yaml changed after the plugin was signed. The author has to sign it again.",
+    manifest_not_signed: MANIFEST_NOT_SIGNED,
     manifest_invalid: "The agent rejected plugin.yaml.",
     manifest_id_mismatch: "plugin.yaml names a different plugin id.",
     manifest_version_mismatch: "plugin.yaml names a different version.",
@@ -44,6 +47,7 @@ export function scopeChangeOf(err: unknown): ScopeChange | null {
 export function explainInstallError(err: unknown): string {
     if (err instanceof ApiError) {
         const { code = "", error, key_id, missing, scope_change } = err.body;
+        if (code === "manifest_not_signed") return MANIFEST_NOT_SIGNED;
         if (code === "scope_change_needs_approval") return explainScopeChange(scope_change);
         const why = explainPublisher(code, key_id) ?? explainIncompatible(code, missing);
         if (why) return why;

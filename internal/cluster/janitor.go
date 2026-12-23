@@ -7,7 +7,8 @@ import (
 
 // Janitor is leader-only cleanup after replicas that died without
 // leaving cleanly: their agent presence rows, open terminal recordings
-// and session audit rows, and finally their heartbeat rows. Register it
+// and session audit rows, and finally their heartbeat rows. It also drops
+// WebSocket tickets and counts of wrong passwords that have expired. Register it
 // with the elector.
 func (n *Node) Janitor(ctx context.Context) {
 	t := time.NewTicker(n.cfg.Liveness)
@@ -47,6 +48,9 @@ func (n *Node) sweep(ctx context.Context) {
 	log("forgot tunnels of dead replicas", k, err)
 	if err := n.db.WSTickets().DeleteExpired(ctx, now); err != nil && ctx.Err() == nil {
 		n.logger.Warn("cluster: janitor ws tickets", "error", err.Error())
+	}
+	if err := n.db.LoginThrottle().DeleteExpired(ctx, now); err != nil && ctx.Err() == nil {
+		n.logger.Warn("cluster: janitor login throttle", "error", err.Error())
 	}
 	ids, err := n.db.Replicas().DeleteDead(ctx, now.Add(-deadRowRetention))
 	log("forgot long-dead replicas", int64(len(ids)), err)

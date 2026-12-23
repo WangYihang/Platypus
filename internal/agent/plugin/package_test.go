@@ -166,6 +166,9 @@ func TestAgentRefusesChangedManifest(t *testing.T) {
 	if err := reg.InstallFromBytes(ctx, packageInstall(pk, "1.1.0", wider, nextSig), nil); err == nil || !strings.HasPrefix(err.Error(), "manifest_changed:") {
 		t.Fatalf("changed upgrade: %v", err)
 	}
+	if err := reg.InstallFromBytes(ctx, packageInstall(pk, "1.1.0", next, oldWay(t, sk, "x")), nil); err == nil || !strings.HasPrefix(err.Error(), "manifest_not_signed:") {
+		t.Fatalf("upgrade signed the old way: %v", err)
+	}
 	if l := reg.List(); len(l) != 1 || l[0].GetVersion() != "1.0.0" {
 		t.Fatalf("installed = %v", l)
 	}

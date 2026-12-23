@@ -48,7 +48,7 @@ func TestProcessOpen_RustPluginNonPty(t *testing.T) {
 		t.Fatal(err)
 	}
 	manifestStr := rewriteManifestKeyID(string(manifestBytes), plugin.HumanKeyID(pk))
-	sig, err := plugin.Sign(sk, wasm, plugin.DefaultTrustedComment("sys_process_open.wasm"))
+	sig, err := plugin.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestProcessOpen_RustPluginNonPty(t *testing.T) {
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
-		Signature:           []byte(plugin.EncodeSignature(sig)),
+		Signature:           sig,
 		Actor:               "test",
 		GrantedCapabilities: []plugin.CapabilityID{"process"},
 	}, nil); err != nil {
@@ -177,7 +177,7 @@ func TestProcessOpen_DeniesUnlistedCommand(t *testing.T) {
 	// command_not_in_allowlist.
 	manifestStr = strings.ReplaceAll(manifestStr, `commands: ["*"]`,
 		`commands: ["/bin/true"]`)
-	sig, err := plugin.Sign(sk, wasm, plugin.DefaultTrustedComment("sys_process_open.wasm"))
+	sig, err := plugin.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestProcessOpen_DeniesUnlistedCommand(t *testing.T) {
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
-		Signature:           []byte(plugin.EncodeSignature(sig)),
+		Signature:           sig,
 		Actor:               "test",
 		GrantedCapabilities: []plugin.CapabilityID{"process"},
 	}, nil); err != nil {

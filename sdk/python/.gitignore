@@ -1,0 +1,5 @@
+/.venv/
+/platypus_client/_generated/
+__pycache__/
+.mypy_cache/
+.pytest_cache/

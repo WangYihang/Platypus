@@ -131,7 +131,7 @@ services:
       timeout: 5s
       retries: 3
       # Time for the database migrations of an upgrade.
-      start_period: 15m
+      start_period: 30m
       start_interval: 2s
     deploy:
       resources:

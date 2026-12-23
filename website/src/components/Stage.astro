@@ -1,0 +1,101 @@
+---
+// The picture of the first screen (src/lib/stage.ts moves it). Without the
+// script and with reduced motion it shows the first host with its terminal.
+const { t } = Astro.props;
+const hosts = [
+  ["web-01", 8.68, 50.11], ["files-01", 103.85, 1.29], ["pi-home", -46.63, -23.55],
+  ["db-01", -77.49, 39.04], ["build-01", 24.94, 60.17], ["edge-03", 139.69, 35.69], ["shop-02", 72.88, 19.08],
+  ["mail-01", -3.7, 40.42], ["backup-01", 151.21, -33.87], ["lab-02", 18.42, -33.92, "off"], ["web-02", -122.33, 47.61], ["log-01", 31.24, 30.04],
+];
+// What a line needs more room for than a phone has is marked "wide".
+const scenes = [
+  { host: "web-01", os: "Debian 12", run: [["uptime -p", "up 5 weeks, 6 days, 7 hours"], ["df -h /", "Filesystem      Size  Used Avail Use% Mounted on\n/dev/vda1        39G   14G   24G  37% /", "wide"], ["systemctl --failed -q | wc -l", "0"]] },
+  { host: "files-01", os: "Ubuntu 24.04", run: [["df -h --output=pcent,target /srv", "Use% Mounted on\n 91% /srv"], ["du -sh /srv/*", "58G     /srv/backup.old\n31G     /srv/media"]] },
+  { host: "pi-home", os: "Raspberry Pi OS", run: [["uname -m", "aarch64"], ["hostname -I", "192.168.1.20"], ["vcgencmd measure_temp", "temp=48.3'C", "wide"]] },
+];
+---
+<figure class="stage" data-pagefind-ignore>
+  <div class="scenery" aria-hidden="true">
+    <div class="globe">
+      <canvas></canvas>
+      {hosts.map(([name, lon, lat, off]) => <div class:list={["host", off, { picked: name === scenes[0].host }]} data-host={name} data-lon={lon} data-lat={lat} hidden><i class="pulse" /><i class="spot" /><span class="name">{name}</span></div>)}
+    </div>
+    <i class="leader"></i>
+    <div class="term">
+      <div class="head">{scenes.map((s, i) => <p class:list={["title", { on: i === 0 }]}><i class="spot" /><b>{s.host}</b><span>{t.places[s.host]}, {s.os}</span></p>)}</div>
+      <div class="screen">
+        {scenes.map((s, i) => (
+          <div class:list={["scene", { on: i === 0 }]} data-host={s.host}>
+            {s.run.map(([command, output, wide]) => <><p class={wide}><span class="prompt">root@{s.host}:~#</span> <span class="typed">{command}</span></p><pre class={wide}>{output}</pre></>)}
+            <p><span class="prompt">root@{s.host}:~#</span> <i class="cursor" /></p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+  <figcaption class="small soft"><span class="vh">{t.alt}</span><span>{t.caption}</span><button class="btn pause" type="button" hidden data-pause={t.pause} data-play={t.play}>{t.pause}</button></figcaption>
+</figure>
+<script>
+  // Only when it is seen and the page has nothing better to do.
+  const stage = document.querySelector<HTMLElement>(".stage")!;
+  const seen = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) return;
+    seen.disconnect();
+    const load = () => import("../lib/stage").then((m) => m.start(stage));
+    if ("requestIdleCallback" in window) requestIdleCallback(load, { timeout: 3000 });
+    else setTimeout(load, 300);
+  });
+  seen.observe(stage);
+</script>
+<style>
+  .stage { margin: 0; min-width: 0; }
+  .globe { position: relative; aspect-ratio: 1; }
+  /* The sphere until the canvas is drawn. */
+  .globe::before { content: ""; position: absolute; inset: 7%; border-radius: 50%; border: 1px solid var(--color-border-strong); background: radial-gradient(circle at 30% 27%, var(--color-surface), var(--color-rail) 75%); }
+  .stage[data-ready] .globe::before { display: none; }
+  canvas { position: absolute; width: 100%; height: 100%; }
+  .host { position: absolute; top: 0; left: 0; }
+  .spot { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-success); }
+  .host .spot, .host .pulse { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; }
+  .off .spot { background: var(--color-text-muted); }
+  .pulse { background: var(--color-success); opacity: 0; }
+  .picked .spot { box-shadow: 0 0 0 3px var(--color-main), 0 0 0 5px var(--color-text-primary); }
+  .name { position: absolute; top: 9px; translate: -50% 0; font-size: 12px; white-space: nowrap; opacity: 0; transition: opacity 0.2s; -webkit-text-stroke: 4px var(--color-rail); paint-order: stroke; }
+  .picked .name { visibility: hidden; }
+  /* The picked host is always in the middle, so the line to its terminal is too. */
+  .scenery { position: relative; }
+  .leader { position: absolute; left: 50%; top: calc(var(--middle) + 11px); height: calc(var(--gap) - 11px); width: 1px; background: var(--color-text-primary); transform-origin: top; transition: scale 0.25s; }
+  .stage { --gap: 64px; container-type: inline-size; }
+  .scenery { --middle: 50cqw; }
+  .term { position: relative; margin: calc(-50% + var(--gap)) 0 0 -3%; background: var(--color-main); border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); box-shadow: 0 24px 60px #000a; transition: opacity 0.25s, translate 0.25s; }
+  .away .term { opacity: 0; translate: 0 10px; }
+  .away .leader { scale: 1 0; }
+  .head, .screen { display: grid; }
+  .head { padding: 10px 16px; border-bottom: 1px solid var(--color-border); font-size: 13px; line-height: 18px; }
+  .title, .scene { grid-area: 1 / 1; visibility: hidden; }
+  .title.on, .scene.on { visibility: visible; }
+  .title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .title b { font-weight: 500; }
+  .title span { color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .screen { padding: 14px 16px 16px; font: 13px/20px var(--font-mono); }
+  .scene pre { font: inherit; color: var(--color-text-secondary); white-space: pre-wrap; margin-bottom: 4px; }
+  .prompt { color: var(--color-success); }
+  .later { visibility: hidden; }
+  .cursor, .typing::after { content: ""; display: inline-block; width: 8px; height: 15px; vertical-align: -3px; background: var(--color-text-primary); }
+  figcaption { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; margin: 12px 0 0 -3%; }
+  @media (prefers-reduced-motion: no-preference) {
+    .host:not(.off) .pulse { animation: pulse 2.6s ease-out infinite; }
+    .stopped .pulse { animation-play-state: paused !important; }
+  }
+  @keyframes pulse { from { opacity: 0.5; scale: 1; } to { opacity: 0; scale: 3.4; } }
+  /* A phone shows the globe above, the terminal below, and less of both. */
+  @media (max-width: 900px) {
+    .stage { --gap: 44px; width: min(100%, 520px); margin-inline: auto; }
+    .term { margin-inline: 0; }
+    figcaption { margin-left: 0; }
+  }
+  @media (max-width: 560px) {
+    .wide, .host:not(.picked) .name { display: none; }
+    .screen { padding: 12px; font-size: 12px; line-height: 19px; }
+  }
+</style>

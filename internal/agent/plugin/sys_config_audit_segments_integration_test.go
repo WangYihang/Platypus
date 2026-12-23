@@ -67,7 +67,8 @@ func sourceSysConfigAuditGrant(t *testing.T, grantPaths []string, configJSON str
 		[]byte(plugin.EncodePublicKey(pk, "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	sig, err := plugin.Sign(sk, wasm, plugin.DefaultTrustedComment("sys_config_audit.wasm"))
+	signed := []byte(rewriteManifestKeyID(string(manifest), plugin.HumanKeyID(pk)))
+	sig, err := plugin.SignPackage(sk, signed, wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,9 +81,9 @@ func sourceSysConfigAuditGrant(t *testing.T, grantPaths []string, configJSON str
 		PluginID:            "com.platypus.sys-config-audit",
 		Version:             version,
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
-		Manifest:            []byte(rewriteManifestKeyID(string(manifest), plugin.HumanKeyID(pk))),
+		Manifest:            signed,
 		Wasm:                wasm,
-		Signature:           []byte(plugin.EncodeSignature(sig)),
+		Signature:           sig,
 		Actor:               "test",
 		GrantedCapabilities: []plugin.CapabilityID{"fs.read", "kv"},
 		ConfigJSON:          []byte(configJSON),

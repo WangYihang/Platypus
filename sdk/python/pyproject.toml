@@ -1,0 +1,63 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "platypus-client"
+description = "Client for the REST API of a Platypus server"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dynamic = ["version"]
+dependencies = [
+  "pydantic>=2.11,<3",
+  "python-dateutil>=2.8.2,<3",
+  "typing-extensions>=4.7.1",
+  "urllib3>=2.7,<3",
+]
+
+[project.urls]
+Documentation = "https://github.com/WangYihang/Platypus/blob/main/sdk/python/README.md"
+Source = "https://github.com/WangYihang/Platypus"
+
+# After a change here:
+#   uv pip compile pyproject.toml --group dev --universal --python-version 3.11 --generate-hashes -o requirements-dev.txt
+#   uv pip compile --group publish --universal --python-version 3.11 --generate-hashes -o requirements-publish.txt
+[dependency-groups]
+dev = [
+  "build==1.6.1",
+  "hatchling==1.33.0",
+  "mypy==2.5.0",
+  "openapi-generator-cli==7.28.0",
+  "packaging==26.4",
+  "pytest==9.2.0",
+]
+publish = ["uv==0.14.0"]
+
+[tool.hatch.version]
+path = "platypus_client/_generated/__init__.py"
+
+# _generated is ignored by git, but belongs in the package.
+[tool.hatch.build]
+artifacts = ["platypus_client/_generated/**"]
+include = ["platypus_client"]
+
+[tool.mypy]
+strict = true
+files = ["platypus_client", "examples", "tests", "generate.py"]
+mypy_path = ["$MYPY_CONFIG_FILE_DIR", "tests"]
+explicit_package_bases = true
+
+# Every field of an answer may be None; the examples do not check for it.
+[[tool.mypy.overrides]]
+module = "examples.*"
+strict_optional = false
+
+[[tool.mypy.overrides]]
+module = "platypus_client._generated.*"
+ignore_errors = true
+
+[tool.pytest.ini_options]
+pythonpath = [".", "tests"]
+testpaths = ["tests"]

@@ -130,6 +130,28 @@ func TestCLI_SignCoversTheManifest(t *testing.T) {
 	} else if err := b.verifyLocally(); !errors.Is(err, plugin.ErrManifestChanged) {
 		t.Fatalf("install of a changed manifest: %v", err)
 	}
+
+	// Signed over the wasm only, as before #568.
+	secret, err := os.ReadFile(skPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sk, err := plugin.DecodeSecretKey(string(secret))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig, err := plugin.Sign(sk, []byte("wasm"), "hello")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wasmPath+".minisig", []byte(plugin.EncodeSignature(sig)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := resolveBundle([]string{manifestPath, wasmPath, wasmPath + ".minisig"}, pkPath); err != nil {
+		t.Fatal(err)
+	} else if err := b.verifyLocally(); !errors.Is(err, plugin.ErrManifestNotSigned) {
+		t.Fatalf("install of an old signature: %v", err)
+	}
 }
 
 func TestCLI_KeygenRefusesOverwriteWithoutForce(t *testing.T) {

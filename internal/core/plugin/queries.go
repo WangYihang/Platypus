@@ -39,8 +39,8 @@ type PluginRow struct {
 	// Schema and Defaults are pass-through json.RawMessage. The
 	// catalog ingester normalises the YAML into JSON; the FE feeds
 	// these into ajv / RJSF directly.
-	ConfigSchema        json.RawMessage `json:"config_schema,omitempty"`
-	ConfigDefaults      json.RawMessage `json:"config_defaults,omitempty"`
+	ConfigSchema        json.RawMessage `json:"config_schema,omitempty" swaggertype:"object"`
+	ConfigDefaults      json.RawMessage `json:"config_defaults,omitempty" swaggertype:"object"`
 	ConfigSecretFields  []string        `json:"config_secret_fields,omitempty"`
 	ConfigSchemaVersion int             `json:"config_schema_version,omitempty"`
 
