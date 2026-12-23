@@ -1,15 +1,10 @@
-// Package metrics holds the platypus-server Prometheus metrics.
+// Package metrics has the server's Prometheus metrics. The vectors are package
+// variables, so that code records without wiring; only a registry of Register
+// exposes them, never the global one.
 //
-// The metric vectors are package-level so hot paths (HTTP middleware,
-// agent RPCs, resumable segments) record without any wiring; they are
-// exposed only through a registry built by Register, never through
-// the client library's global default registry.
-//
-// Label cardinality is bounded by construction: HTTP routes are gin
-// route templates, methods/results/reasons come from fixed sets, and
-// plugin ids / methods pass through a capped labeler. No metric is
-// labelled by host, agent id or request path. docs/observability.md
-// lists every family.
+// Labels are bounded: routes are gin's templates, plugin ids and methods are
+// capped, the rest are fixed sets. None is a host, an agent or a path.
+// docs/observability.md lists them all.
 package metrics
 
 import (
