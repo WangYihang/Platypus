@@ -37,7 +37,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/api"
-	"github.com/WangYihang/Platypus/internal/app"
 	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/core"
@@ -104,8 +103,6 @@ func main() {
 		"external_addr", cfg.ExternalAddr,
 	)
 
-	core.Ctx = app.New(cfg)
-
 	// SIGTERM starts the drain (#438); ctx, the lifetime of the
 	// server's background work (cluster heartbeat and bus, /notify, the
 	// ops listener serving /readyz), ends only once the drain is done.
@@ -142,7 +139,6 @@ func main() {
 		log.Error("%v", err)
 		os.Exit(1)
 	}
-	core.Ctx.Storage = db
 	log.Success("Storage: %s", storageLabel(db, cfg))
 	logStartupDefaults(cfg)
 	startGeo(ctx, cfg)
@@ -222,11 +218,7 @@ func main() {
 	// without a node there is no mesh route and no mDNS. On any wiring
 	// failure it is skipped with an error log; server startup never
 	// aborts over it.
-	var meshNode *mesh.Node
-	if node := startMeshIfEnabled(ctx, db, pkiSvc, cfg, publicAddr, settingsReg); node != nil {
-		core.Ctx.Mesh = node
-		meshNode = node
-	}
+	meshNode := startMeshIfEnabled(ctx, db, pkiSvc, cfg, publicAddr, settingsReg)
 
 	// Public listener: the server's own TLS by default, plain HTTP
 	// behind a TLS-terminating proxy with --listen-plain. Install
@@ -609,16 +601,24 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	logHub := logingest.New(logingest.Options{}, nil)
 	projectsH := api.NewProjectsHandler(db).WithLogForwardNotifier(api.RelayLogLevel(cl.bus, logHub.SetProjectLevel))
 
+	// Distributor (manifest + installer): agent binaries come from
+	// <data_dir>/releases/ when an operator (or `task release:dev`)
+	// populated it, else from the container image, else from the
+	// binaries embedded in a "full" build,
+	// else lazily from the official GitHub Release of this version.
+	// See agent_releases.go.
+	dist := registerDistributor(rest, cfg, settingsReg, objects)
+
 	// Agent link service registers live v2 agents by agent_id; every
 	// downstream handler that needs to reach an agent (sessionsH's
 	// dispatch, terminal, file REST, RPC REST) looks it up here.
 	agentLinkSvc := cl.links
-	hostsH := api.NewHostsHandler(db).WithAgentLinks(agentLinkSvc).WithSettings(settingsReg)
+	hostsH := api.NewHostsHandler(db).WithAgentLinks(agentLinkSvc).WithSettings(settingsReg).WithDistributor(dist)
 	sessionsH := api.NewSessionsV2Handler(agentLinkSvc)
 
 	enrollSvc := enrollment.New(db).WithPKI(pkiSvc).WithSettings(settingsReg)
 	enrollTokensH := api.NewEnrollmentTokensHandler(db, enrollSvc)
-	enrollPresetsH := api.NewEnrollmentPresetsHandler(db)
+	enrollPresetsH := api.NewEnrollmentPresetsHandler(db, dist)
 	projectSecretsH := api.NewProjectSecretsHandler(db)
 	accountPATH := api.NewAccountPATHandler(db, tokenVerifier)
 	adminRolesH := api.NewAdminRolesHandler(db).WithRoleChangeHook(tokenVerifier.InvalidateRole)
@@ -629,7 +629,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// admin-minted install links copy straight into `curl -k ... | sh`.
 	distributorBase := "https://" + api.PublicAddr
 	allowAgentHost := agentHostAllowlist(cfg)
-	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase).WithAllowedHosts(allowAgentHost)
+	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase, dist).WithAllowedHosts(allowAgentHost)
 	enrollV2H := api.NewEnrollV2Handler(enrollSvc, pkiSvc, linkKeys.Resolve).
 		WithAllowedHosts(allowAgentHost).
 		WithDB(db).
@@ -675,14 +675,6 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	activityRec := activity.New(db)
 	activity.SetRecorder(activityRec)
 	core.SetEnrollment(enrollSvc)
-
-	// Distributor (manifest + installer): agent binaries come from
-	// <data_dir>/releases/ when an operator (or `task release:dev`)
-	// populated it, else from the container image, else from the
-	// binaries embedded in a "full" build,
-	// else lazily from the official GitHub Release of this version.
-	// See agent_releases.go.
-	registerDistributor(rest, cfg, settingsReg, objects)
 
 	// /notify: every event is delivered only to connections allowed
 	// to see it, and a socket follows its session (closed on logout
@@ -753,7 +745,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1AgentUpgradeRoutes(rest, api.NewAgentUpgradeHandler(agentLinkSvc), rbac)
 	// Bulk commands, agent upgrades and bulk plugin installs share one
 	// runner (#533).
-	bulkTasks := cl.wireBulkTasks(api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac), notifyHub, objects)
+	bulkTasks := cl.wireBulkTasks(api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac, dist), notifyHub, objects)
 	api.RegisterV1FleetUpgradeRoutes(rest, api.NewFleetUpgradesHandler(db, agentLinkSvc).WithBulkTasks(bulkTasks), rbac)
 
 	// Marketplace catalog: server-side mirror of the platypus-plugins
@@ -965,7 +957,6 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		"public_base", "https://"+api.PublicAddr,
 	)
 
-	core.Ctx.RESTful = rest
 	// recMgr escapes so the shutdown path can drain in-flight
 	// summarisers before the process exits.
 	return rest, agentLinkSvc, recMgr

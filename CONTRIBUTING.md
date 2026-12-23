@@ -149,7 +149,7 @@ In `internal`, besides `agent`:
 - a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
 - who may do what: `authn`, `authz`, `user`, `optoken`, `enrollment`
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
-- connections: `link`, `mesh`, `core`, `session`, `cluster`, `drain`
+- connections: `link`, `mesh`, `core`, `cluster`, `drain`
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
   `gitrepos`, `hardware`, `neighbours`, `networksecurity`, `packageaudit`,
@@ -159,7 +159,7 @@ In `internal`, besides `agent`:
 - plugins and shipped files: `server`, `plugincompat`, `resumable`, `releases`,
   `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
-- the rest: `app`, `settings`, `utils`, `apierror`, `httpgzip`, `llm`,
+- the rest: `settings`, `utils`, `apierror`, `httpgzip`, `llm`,
   `ipinfo`, `geoplace`, `recording`, `zmodem`
 
 `.golangci.yml` says which of these may not import each other.

@@ -21,8 +21,6 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/api"
-	"github.com/WangYihang/Platypus/internal/app"
-	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/mesh"
@@ -79,10 +77,7 @@ func newAccessServer(t *testing.T) *accessServer {
 	cfg := &config.Options{DataDir: dir, MCPEnabled: true, MCPAllowExec: true, MCPAllowActions: true, ObjectsPresignTTL: time.Minute}
 	objects, err := objstore.NewLocal(filepath.Join(dir, "objects"))
 	must(t, err)
-	oldCtx := core.Ctx
-	core.Ctx = app.New(cfg)
-	core.Ctx.Storage = db
-	t.Cleanup(func() { core.Ctx = oldCtx; activity.SetRecorder(nil) })
+	t.Cleanup(func() { activity.SetRecorder(nil) })
 	certs := pki.New(db)
 	engine, links, _ := buildRESTEngine(ctx, cfg, db, certs, settings.New(db, cfg), idleMeshNode(t, db, certs), linkkey.New(db), objects, setupCluster(cfg, db))
 	_, err = setupObservability(ctx, cfg, db, engine, links, objects)

@@ -48,6 +48,10 @@ type Deps struct {
 	// this Service: its tasks run, but nothing resumes them after a
 	// restart.
 	BulkTasks *BulkTasks
+	// Distributor has the current agent build, which list_hosts finds
+	// outdated hosts by. Nil: none is known. Unused with BulkTasks, which
+	// have their own.
+	Distributor *core.Distributor
 	// Marketplace is the plugin index cache. Nil disables the
 	// marketplace operations.
 	Marketplace MarketplaceIndex
@@ -517,7 +521,7 @@ func New(d Deps) *Service {
 		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
 	}
 	if s.bulk == nil {
-		s.bulk = NewBulkTasks(d.DB, d.Links)
+		s.bulk = NewBulkTasks(d.DB, d.Links, d.Distributor)
 	}
 	s.upg = s.bulk.Upgrades
 	s.chain = s.defaultChain()

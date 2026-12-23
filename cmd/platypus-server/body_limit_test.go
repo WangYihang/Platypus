@@ -12,8 +12,6 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/activity"
-	"github.com/WangYihang/Platypus/internal/app"
-	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/pki"
@@ -54,10 +52,7 @@ func routeServer(t *testing.T) (*storage.DB, http.Handler, map[string]bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldCtx := core.Ctx
-	core.Ctx = app.New(cfg)
-	core.Ctx.Storage = db
-	t.Cleanup(func() { core.Ctx = oldCtx; activity.SetRecorder(nil) })
+	t.Cleanup(func() { activity.SetRecorder(nil) })
 	engine, _, _ := buildRESTEngine(ctx, cfg, db, pki.New(db), settings.New(db, cfg), nil,
 		linkkey.New(db), objects, setupCluster(cfg, db))
 	routes := map[string]bool{}

@@ -453,13 +453,15 @@ type AgentUpgrades struct {
 }
 
 // NewAgentUpgrades binds the upgrade manager to the database and the
-// live link registry. The current agent build comes from the
-// distributor's active channel manifest.
-func NewAgentUpgrades(db *storage.DB, links *core.AgentLinkService) *AgentUpgrades {
+// live link registry. The current agent build comes from the active
+// channel manifest of dist, the same source as GET
+// /api/v1/install/platforms, which the host page compares build_version
+// against. dist may be nil: then no build is known.
+func NewAgentUpgrades(db *storage.DB, links *core.AgentLinkService, dist *core.Distributor) *AgentUpgrades {
 	return &AgentUpgrades{
 		db:             db,
 		links:          links,
-		LatestVersion:  distributorAgentVersion,
+		LatestVersion:  dist.LiveVersion,
 		MaxConcurrency: DefaultUpgradeConcurrency,
 		Record:         activity.Record,
 		cache:          newVersionCache(latestVersionTTL),
@@ -469,23 +471,6 @@ func NewAgentUpgrades(db *storage.DB, links *core.AgentLinkService) *AgentUpgrad
 // ResetVersionCache forgets the cached agent version.
 func (u *AgentUpgrades) ResetVersionCache() {
 	u.cache = newVersionCache(latestVersionTTL)
-}
-
-// distributorAgentVersion reads the version the active channel's
-// manifest pins. Same source as GET /api/v1/install/platforms, which
-// the host page compares build_version against.
-func distributorAgentVersion(ctx context.Context) string {
-	if core.Ctx == nil {
-		return ""
-	}
-	d, ok := core.Ctx.Distributor.(*core.Distributor)
-	if !ok || d == nil {
-		return ""
-	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	version := d.LiveVersion(ctx)
-	return version
 }
 
 func (u *AgentUpgrades) online(agentID string) bool {

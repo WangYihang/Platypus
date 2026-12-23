@@ -13,7 +13,6 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/WangYihang/Platypus/internal/app"
 	"github.com/WangYihang/Platypus/internal/core/artifact"
 )
 
@@ -752,9 +751,9 @@ func TestDistributorInstallPlatforms(t *testing.T) {
 		"manifest/stable.json": &fstest.MapFile{Data: manifest},
 	})
 	d := &Distributor{Store: store}
-	got := d.installPlatforms(context.Background())
+	got := d.LivePlatforms(context.Background()).Artifacts
 	if len(got) != 2 {
-		t.Fatalf("installPlatforms len = %d, got %+v", len(got), got)
+		t.Fatalf("platforms len = %d, got %+v", len(got), got)
 	}
 	if formatTargetList(resolveSupportedTargets(got)) != "linux/amd64 android/arm64" {
 		t.Fatalf("resolved pinned targets = %q", formatTargetList(resolveSupportedTargets(got)))
@@ -763,22 +762,14 @@ func TestDistributorInstallPlatforms(t *testing.T) {
 	// Missing manifest / nil distributor-store fall back to nil
 	// (unpinned), so scripts keep the canonical matrix.
 	emptyStore := artifact.NewFSStore(fstest.MapFS{})
-	if got := (&Distributor{Store: emptyStore}).installPlatforms(context.Background()); got != nil {
-		t.Fatalf("missing manifest installPlatforms = %+v, want nil", got)
+	if got := (&Distributor{Store: emptyStore}).LivePlatforms(context.Background()).Artifacts; got != nil {
+		t.Fatalf("missing manifest platforms = %+v, want nil", got)
 	}
 	var nilD *Distributor
-	if got := nilD.installPlatforms(context.Background()); got != nil {
-		t.Fatalf("nil distributor installPlatforms = %+v, want nil", got)
+	if got := nilD.LivePlatforms(context.Background()).Artifacts; got != nil {
+		t.Fatalf("nil distributor platforms = %+v, want nil", got)
 	}
-	if got := (&Distributor{}).installPlatforms(context.Background()); got != nil {
-		t.Fatalf("nil store installPlatforms = %+v, want nil", got)
-	}
-
-	oldCtx := Ctx
-	Ctx = app.New(nil)
-	Ctx.Distributor = d
-	t.Cleanup(func() { Ctx = oldCtx })
-	if gotD := distributorFromContext(); gotD != d {
-		t.Fatalf("distributorFromContext() = %p, want %p", gotD, d)
+	if got := (&Distributor{}).LivePlatforms(context.Background()).Artifacts; got != nil {
+		t.Fatalf("nil store platforms = %+v, want nil", got)
 	}
 }

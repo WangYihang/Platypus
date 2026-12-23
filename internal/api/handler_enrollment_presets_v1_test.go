@@ -25,7 +25,7 @@ func enrollmentPresetsTestSetup(t *testing.T) (*gin.Engine, *storage.DB) {
 	cache := optoken.NewCache(64, 30*time.Second)
 	verifier := NewTokenVerifier(db, cache)
 	rbac := NewRBAC(db, verifier)
-	h := NewEnrollmentPresetsHandler(db)
+	h := NewEnrollmentPresetsHandler(db, nil)
 
 	r := gin.New()
 	RegisterV1EnrollmentPresetRoutes(r, h, rbac)

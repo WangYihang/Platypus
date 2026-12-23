@@ -33,10 +33,10 @@ type FleetUpgradesHandler struct {
 }
 
 // NewFleetUpgradesHandler binds the handler to the database and the
-// live link registry. The current agent build comes from the
-// distributor's active channel manifest.
+// live link registry. WithBulkTasks gives it the server's runner, which
+// knows the current agent build.
 func NewFleetUpgradesHandler(db *storage.DB, svc *core.AgentLinkService) *FleetUpgradesHandler {
-	return (&FleetUpgradesHandler{db: db, svc: svc}).WithBulkTasks(operations.NewBulkTasks(db, svc))
+	return (&FleetUpgradesHandler{db: db, svc: svc}).WithBulkTasks(operations.NewBulkTasks(db, svc, nil))
 }
 
 // WithBulkTasks runs the batches on tasks, the server's shared runner.
