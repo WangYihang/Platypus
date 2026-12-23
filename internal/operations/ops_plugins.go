@@ -57,7 +57,7 @@ type InstalledPlugin struct {
 	PublisherKeyID      string   `json:"publisher_key_id"`
 	// PublisherStatus is system, trusted, marketplace (the index lists
 	// the plugin with this key) or unknown.
-	PublisherStatus string `json:"publisher_status" jsonschema:"system, trusted, marketplace or unknown."`
+	PublisherStatus string `json:"publisher_status" enums:"system,trusted,marketplace,unknown" jsonschema:"system, trusted, marketplace or unknown."`
 	// DeclaredScopes is the installed manifest's requested families
 	// with their declared scope; absent from agents built before #475,
 	// for which an upgrade's scope change is unknown.

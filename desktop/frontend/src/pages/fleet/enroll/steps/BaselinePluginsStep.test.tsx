@@ -31,7 +31,7 @@ vi.mock("../../../../layout/ProjectShell", () => ({
     }),
 }));
 
-import { listSystemPlugins } from "../../../../lib/api/system_plugins";
+import { listSystemPlugins, type SystemPlugin } from "../../../../lib/api/system_plugins";
 import BaselinePluginsStep from "./BaselinePluginsStep";
 
 const mocked = {
@@ -77,7 +77,7 @@ function asIDs(onChange: ReturnType<typeof vi.fn>): string[] {
     return last.map((s) => s.plugin_id);
 }
 
-const fakePlugins = [
+const fakePlugins: SystemPlugin[] = [
     {
         id: "com.platypus.sys-info",
         version: "2.0.0",

@@ -214,15 +214,15 @@ func v2FilePreviewTokenMint(deps FileArchiveDeps) gin.HandlerFunc {
 // format.
 type archiveRequestBody struct {
 	Paths            []string `json:"paths"`
-	Format           string   `json:"format"`
-	FollowSymlinks   bool     `json:"follow_symlinks"`
-	CompressionLevel int32    `json:"compression_level"`
+	Format           string   `json:"format,omitempty"`
+	FollowSymlinks   bool     `json:"follow_symlinks,omitempty"`
+	CompressionLevel int32    `json:"compression_level,omitempty"`
 }
 
 // scanRequestBody is the JSON for /fs/scan: just paths.
 type scanRequestBody struct {
 	Paths          []string `json:"paths"`
-	FollowSymlinks bool     `json:"follow_symlinks"`
+	FollowSymlinks bool     `json:"follow_symlinks,omitempty"`
 }
 
 // RegisterV2FileArchiveRoutes mounts:

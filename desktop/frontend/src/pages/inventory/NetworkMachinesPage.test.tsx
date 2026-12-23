@@ -23,7 +23,7 @@ const MAC = "00:00:5e:00:53:0a";
 
 const machine = (over: Partial<NetworkMachine> = {}): NetworkMachine => ({
     mac: MAC,
-    addresses: [{ address: "192.0.2.10", last_seen_unix: 1_700_000_000 }],
+    addresses: [{ address: "192.0.2.10", first_seen_unix: 1_690_000_000, last_seen_unix: 1_700_000_000 }],
     first_seen_unix: 1_690_000_000,
     last_seen_unix: 1_700_000_000,
     seen_by: [{ id: "h1", name: "web-01" }],
@@ -76,7 +76,7 @@ describe("NetworkMachinesPage", () => {
     });
 
     it("explains one MAC with many addresses", async () => {
-        const addresses = Array.from({ length: 100 }, (_, i) => ({ address: `192.0.2.${i + 1}`, last_seen_unix: 1_700_000_000 }));
+        const addresses = Array.from({ length: 100 }, (_, i) => ({ address: `192.0.2.${i + 1}`, first_seen_unix: 1_690_000_000, last_seen_unix: 1_700_000_000 }));
         renderPage({ items: [machine({ addresses, made_up: true })], counts: { no_agent: 1 }, kept: 1 });
         fireEvent.click(await screen.findByText("192.0.2.1"));
         expect(await screen.findByText(/probably answers for other machines/)).toBeInTheDocument();

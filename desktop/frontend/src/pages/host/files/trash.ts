@@ -1,3 +1,5 @@
+import type { TextKey } from "@/i18n";
+
 import { joinPath } from "./paths";
 
 // Move-to-Trash semantics. The agent does not expose a true Trash
@@ -25,6 +27,11 @@ import { joinPath } from "./paths";
 export function trashRootFor(dir: string): string {
     const drive = /^[A-Za-z]:/.exec(dir)?.[0];
     return drive ? `${drive}\\.platypus-trash` : "/tmp/.platypus-trash";
+}
+
+// trashHintKey is the text that explains a trash: a reboot clears only /tmp.
+export function trashHintKey(trash: string): TextKey {
+    return trash.startsWith("/tmp/") ? "files:view.trashHint" : "files:view.trashHintDrive";
 }
 
 // trashTargetPath builds a destination in the trash for an entry

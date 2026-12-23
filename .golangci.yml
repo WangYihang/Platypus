@@ -36,7 +36,35 @@ linters:
     - errcheck
     - misspell
     - gosec
+    - depguard
   settings:
+    # Who may not import whom; the map is in CONTRIBUTING.md. That a
+    # handler of internal/api goes through an operation is checked by
+    # internal/api/operations_guard_test.go.
+    depguard:
+      rules:
+        agent:
+          list-mode: lax
+          files: ["**/internal/agent/**", "**/cmd/platypus-agent/**", "!$test"]
+          deny:
+            - &storage { pkg: github.com/WangYihang/Platypus/internal/storage }
+            - &operations { pkg: github.com/WangYihang/Platypus/internal/operations }
+            - &api { pkg: github.com/WangYihang/Platypus/internal/api$ } # $: not internal/apierror
+            - &core { pkg: github.com/WangYihang/Platypus/internal/core }
+            - &server { pkg: github.com/WangYihang/Platypus/internal/server }
+        storage:
+          list-mode: lax
+          files: ["**/internal/storage/**", "!$test"]
+          deny:
+            - *operations
+            - *api
+            - &mcpserver { pkg: github.com/WangYihang/Platypus/internal/mcpserver }
+            - *core
+            - *server
+        operations:
+          list-mode: lax
+          files: ["**/internal/operations/**", "!$test"]
+          deny: [*api, *mcpserver, *server]
     gosec:
       excludes:
         # errcheck already covers unhandled errors, and it has the
@@ -78,12 +106,8 @@ linters:
       - path: cmd/
         linters:
           - errcheck
-      # Legacy melody-based WebSocket + notify handlers fire-and-forget by design.
-      - path: internal/api/(websocket|handler_events)\.go
-        linters:
-          - errcheck
-      # Helpers that log-and-continue on transient failures.
-      - path: internal/utils/network/network\.go
+      # Legacy melody-based WebSocket handlers fire-and-forget by design.
+      - path: internal/api/websocket\.go
         linters:
           - errcheck
       - path: pkg/version/version\.go
@@ -91,7 +115,7 @@ linters:
           - errcheck
       # Swag-only request/response mirror types live here; they're referenced
       # by //@Success/@Param doc comments that the `unused` linter can't see.
-      - path: internal/api/(handler_session|handler_tunnel|auth|responses)\.go
+      - path: internal/api/(auth|responses)\.go
         linters:
           - unused
         text: "type .*(Request|Response|Result|Entry) is unused"

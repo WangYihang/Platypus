@@ -85,46 +85,13 @@ func collectHostFacts(ctx context.Context) (*v2pb.SysInfoResponse, *hostinfo.Inf
 	}
 	StampBuild(resp)
 
-	if hn, err := os.Hostname(); err == nil {
-		resp.Hostname = hn
-	}
-	resp.Timezone, _ = time.Now().Zone()
-	if u, err := user.Current(); err == nil {
-		resp.CurrentUser = u.Username
-	}
-
-	var hostStat *hostinfo.InfoStat
-	if info, err := hostinfo.InfoWithContext(ctx); err == nil && info != nil {
-		hostStat = info
-		resp.Hostname = cmp.Or(info.Hostname, resp.Hostname)
-		resp.KernelVersion = info.KernelVersion
-		resp.Platform = info.Platform
-		resp.PlatformFamily = info.PlatformFamily
-		resp.PlatformVersion = info.PlatformVersion
-		resp.Virtualization = info.VirtualizationSystem
-		resp.BootTimeUnix = info.BootTime
-		resp.UptimeSeconds = info.Uptime
-		resp.ProcessCount = uint32(info.Procs)
-		resp.MachineId = info.HostID
-	}
-
-	if cpus, err := cpuinfo.InfoWithContext(ctx); err == nil && len(cpus) > 0 {
-		resp.CpuModel = cpus[0].ModelName
-		resp.CpuMhz = cpus[0].Mhz
-	}
-	if n, err := cpuinfo.CountsWithContext(ctx, false); err == nil {
-		resp.NumCpuPhysical = uint32(n)
-	}
-	// Short sample so we don't block the caller for a full second on
-	// every snapshot; 200ms is enough to get a reasonable %.
-	resp.CpuPercent = sampleCPUPercent(ctx)
-
+	hostStat := collectIdentity(ctx, resp)
+	collectCPU(ctx, resp)
 	fillMemoryUsage(ctx, resp)
 	if sw, err := meminfo.SwapMemoryWithContext(ctx); err == nil && sw != nil {
 		resp.SwapTotal = sw.Total
 		resp.SwapUsed = sw.Used
 	}
-
 	if la, err := loadinfo.AvgWithContext(ctx); err == nil && la != nil {
 		resp.Load1 = la.Load1
 		resp.Load5 = la.Load5
@@ -138,9 +105,64 @@ func collectHostFacts(ctx context.Context) (*v2pb.SysInfoResponse, *hostinfo.Inf
 		// Override gopsutil host.Info Procs when we got a cleaner read.
 		resp.ProcessCount = uint32(len(procs))
 	}
+	collectUsers(ctx, resp)
 
-	// An error leaves none.
-	users, _ := hostinfo.UsersWithContext(ctx)
+	resp.DefaultGateway = detectDefaultGateway()
+	fillPublicIPs(ctx, resp)
+
+	return resp, hostStat
+}
+
+// collectIdentity adds what names the host and its system. It returns the
+// gopsutil host probe, nil when that failed.
+func collectIdentity(ctx context.Context, resp *v2pb.SysInfoResponse) *hostinfo.InfoStat {
+	if hn, err := os.Hostname(); err == nil {
+		resp.Hostname = hn
+	}
+	if tz, _ := time.Now().Zone(); tz != "" {
+		resp.Timezone = tz
+	}
+	if u, err := user.Current(); err == nil {
+		resp.CurrentUser = u.Username
+	}
+
+	info, err := hostinfo.InfoWithContext(ctx)
+	if err != nil || info == nil {
+		return nil
+	}
+	if info.Hostname != "" {
+		resp.Hostname = info.Hostname
+	}
+	resp.KernelVersion = info.KernelVersion
+	resp.Platform = info.Platform
+	resp.PlatformFamily = info.PlatformFamily
+	resp.PlatformVersion = info.PlatformVersion
+	resp.Virtualization = info.VirtualizationSystem
+	resp.BootTimeUnix = info.BootTime
+	resp.UptimeSeconds = info.Uptime
+	resp.ProcessCount = uint32(info.Procs)
+	if info.HostID != "" {
+		resp.MachineId = info.HostID
+	}
+	return info
+}
+
+func collectCPU(ctx context.Context, resp *v2pb.SysInfoResponse) {
+	if cpus, err := cpuinfo.InfoWithContext(ctx); err == nil && len(cpus) > 0 {
+		resp.CpuModel = cpus[0].ModelName
+		resp.CpuMhz = cpus[0].Mhz
+	}
+	if n, err := cpuinfo.CountsWithContext(ctx, false); err == nil {
+		resp.NumCpuPhysical = uint32(n)
+	}
+	resp.CpuPercent = sampleCPUPercent(ctx)
+}
+
+func collectUsers(ctx context.Context, resp *v2pb.SysInfoResponse) {
+	users, err := hostinfo.UsersWithContext(ctx)
+	if err != nil {
+		return
+	}
 	for _, u := range users {
 		resp.Users = append(resp.Users, &v2pb.UserSession{
 			User:      u.User,
@@ -149,15 +171,6 @@ func collectHostFacts(ctx context.Context) (*v2pb.SysInfoResponse, *hostinfo.Inf
 			StartedAt: int64(u.Started),
 		})
 	}
-
-	resp.DefaultGateway = detectDefaultGateway()
-	resp.PublicIpv4, resp.PublicIpv6 = PublicIPs(ctx)
-	// Backfill the legacy single-family field so a server running an
-	// older build still gets something. Prefer v4 (current schema's
-	// previous behaviour); fall through to v6.
-	resp.PublicIp = cmp.Or(resp.PublicIpv4, resp.PublicIpv6)
-
-	return resp, hostStat
 }
 
 // collectDisks fills both the aggregate (disk_total / disk_used) and
@@ -503,15 +516,33 @@ func SysInfoOfHost(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInf
 			facts, _ := collectHostFacts(ctx)
 			resp = fillGaps(resp, facts)
 		}
-		v4, v6 := PublicIPs(ctx)
-		resp.PublicIpv4 = cmp.Or(resp.PublicIpv4, v4)
-		resp.PublicIpv6 = cmp.Or(resp.PublicIpv6, v6)
-		resp.PublicIp = cmp.Or(resp.PublicIp, resp.PublicIpv4, resp.PublicIpv6)
+		fillPublicIPs(ctx, resp)
 		if len(resp.Interfaces) == 0 {
 			resp.Interfaces = networkInterfaces()
 		}
 		fillUsageSnapshot(ctx, resp)
 		return resp
+	}
+}
+
+// fillPublicIPs adds the public addresses that resp does not have yet.
+func fillPublicIPs(ctx context.Context, resp *v2pb.SysInfoResponse) {
+	v4, v6 := PublicIPs(ctx)
+	if resp.PublicIpv4 == "" {
+		resp.PublicIpv4 = v4
+	}
+	if resp.PublicIpv6 == "" {
+		resp.PublicIpv6 = v6
+	}
+	// Backfill the legacy single-family field so a server running an
+	// older build still gets something. Prefer v4 (current schema's
+	// previous behaviour); fall through to v6.
+	if resp.PublicIp == "" {
+		if resp.PublicIpv4 != "" {
+			resp.PublicIp = resp.PublicIpv4
+		} else {
+			resp.PublicIp = resp.PublicIpv6
+		}
 	}
 }
 
@@ -560,6 +591,8 @@ func fillMemoryUsage(ctx context.Context, resp *v2pb.SysInfoResponse) {
 	}
 }
 
+// sampleCPUPercent takes a short sample so we don't block the caller for a
+// full second on every snapshot; 200ms is enough to get a reasonable %.
 func sampleCPUPercent(ctx context.Context) float64 {
 	percents, err := cpuinfo.PercentWithContext(ctx, 200*time.Millisecond, false)
 	if err != nil || len(percents) == 0 {

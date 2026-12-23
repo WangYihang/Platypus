@@ -75,7 +75,7 @@ describe("<InventorySearchPage>", () => {
     });
 
     it("opens on the first page with one request, however often it is looked at", async () => {
-        envSearch.mockResolvedValue({ items: [], hosts_scanned: 0, redaction: "none" });
+        envSearch.mockResolvedValue({ items: [], hosts_scanned: 0, limit: 200, truncated: false, redaction: "none" });
         keySearch.mockResolvedValue({ items: [], redaction: "none" });
         renderAt("/");
         expect(await screen.findByText("No variable collected yet")).toBeInTheDocument();
@@ -114,7 +114,7 @@ describe("<InventorySearchPage>", () => {
             { ...match, host_id: "h1", hostname: "alpha", pid: 7 },
             { ...match, host_id: "h2", hostname: "beta", pid: 9 },
         ];
-        envSearch.mockResolvedValue({ items, next_cursor: "2", hosts_scanned: 2, redaction: "all" });
+        envSearch.mockResolvedValue({ items, next_cursor: "2", hosts_scanned: 2, limit: 200, truncated: false, redaction: "all" });
         renderAt("/");
         await screen.findByText("alpha");
         type("Variable name", "token");
@@ -142,8 +142,8 @@ describe("<InventorySearchPage>", () => {
     it("counts commands of archived hosts over the pages loaded", async () => {
         historySearch.mockImplementation(async (_pid, _opts, cursor) =>
             cursor
-                ? { items: [command(2, "secret b")], total: 3, withheld: 1, redaction: "policy" }
-                : { items: [command(1, "secret a")], next_cursor: "200", total: 2, withheld: 2, redaction: "policy" },
+                ? { items: [command(2, "secret b")], offset: 200, total: 3, withheld: 1, redaction: "policy" }
+                : { items: [command(1, "secret a")], next_cursor: "200", offset: 0, total: 2, withheld: 2, redaction: "policy" },
         );
         renderAt("/?kind=history");
         type("Command contains", "secret");

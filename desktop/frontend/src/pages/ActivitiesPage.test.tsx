@@ -47,9 +47,12 @@ async function advance(ms: number) {
 // Local wall-clock times, so the expected "10:01–10:05" holds in any TZ.
 const FIRST = new Date(2026, 2, 1, 10, 1, 0).toISOString();
 const LAST = new Date(2026, 2, 1, 10, 5, 30).toISOString();
-const ITEM: ActivityItem = {
+const ITEM = {
     id: 1,
     at: FIRST,
+    first_at: FIRST,
+    last_at: FIRST,
+    count: 1,
     project_id: "p1",
     actor_type: "user",
     actor_user: "0b7c2f52-6c1e-4a53-9f0e-2f6f0f1c9a11",
@@ -60,7 +63,7 @@ const ITEM: ActivityItem = {
     target_id: "h1",
     outcome: "success",
     request_id: "req-1",
-};
+} satisfies ActivityItem;
 
 describe("<ActivitiesPage>", () => {
     beforeEach(() => {

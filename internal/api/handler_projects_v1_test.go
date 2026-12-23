@@ -70,6 +70,30 @@ func TestProjects_AdminCreatesAndLists(t *testing.T) {
 
 // A project is created with its CA (#523), or, when the CA cannot be
 // created, not at all.
+// The answer to creating a project is the project as it is stored, also in
+// what the database chose.
+func TestProjects_CreateAnswersTheStoredProject(t *testing.T) {
+	r, db := projectsTestSetup(t)
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
+
+	created := probeReqWithPath(r, "POST", "/api/v1/projects", tok, map[string]string{"name": "Production", "slug": "prod"})
+	var p struct {
+		ID              string `json:"id"`
+		LogForwardLevel string `json:"log_forward_level"`
+	}
+	if err := json.Unmarshal(created.Body.Bytes(), &p); err != nil {
+		t.Fatal(err)
+	}
+	if p.LogForwardLevel != "warn" {
+		t.Errorf("log_forward_level = %q, want warn", p.LogForwardLevel)
+	}
+	stored := probeReqWithPath(r, "GET", "/api/v1/projects/"+p.ID, tok, nil)
+	if stored.Code != http.StatusOK || created.Body.String() != stored.Body.String() {
+		t.Errorf("created %s\nstored  %s", created.Body, stored.Body)
+	}
+}
+
 func TestProjects_CreatedWithCA(t *testing.T) {
 	r, db := projectsTestSetup(t)
 	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)

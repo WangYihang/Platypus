@@ -36,6 +36,7 @@ type BulkPluginCallRequest struct {
 type BulkPluginCallResult struct {
 	AgentID string `json:"agent_id"`
 	Ok      bool   `json:"ok"`
+	// Base64.
 	Payload []byte `json:"payload,omitempty" swaggertype:"string" format:"base64"`
 	Error   string `json:"error,omitempty"`
 }

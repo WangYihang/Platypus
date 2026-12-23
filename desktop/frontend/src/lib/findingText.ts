@@ -1,4 +1,4 @@
-import { findingTexts } from "@/i18n";
+import { allFindingTexts, findingTexts } from "@/i18n";
 
 interface Sent {
     title?: string;
@@ -27,6 +27,16 @@ export function findingText<F extends Sent>(id: string, sent: F): F {
     }
     if (texts.description) out.description = texts.description + noteOf(kind, sent.description);
     return out;
+}
+
+/** The findings with q in the title that the user reads, for the server, which
+ *  searches the English one: ids, or patterns such as "*.jwt". */
+export function findingsTitled(q: string): string[] {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return [];
+    return Object.entries(allFindingTexts()).flatMap(([id, { title }]) =>
+        title?.replace("{{name}}", "").toLowerCase().includes(needle) ? id : [],
+    );
 }
 
 /** A check or auditor. A rule of the server is a check of its own, with the

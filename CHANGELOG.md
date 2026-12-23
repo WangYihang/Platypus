@@ -452,6 +452,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (website) A browser set to Chinese gets the Chinese page of an address that
   exists in both languages. The language button is remembered in the browser
   and decides from then on (#493).
+- (website) The language button opens the other language at the section that
+  was being read, not at the top of the page.
 - (website) The plugin directory and the pages of the plugins in Chinese, and a
   search on Chinese pages that lists Chinese pages first and marks English
   ones (#493).
@@ -636,6 +638,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (web) In Chinese, the search on the Security page finds the Chinese titles
+  too. The API takes `finding_id` with `q` for it.
+- (security) What to do about a finding now says first how not to lock
+  yourself out or lose data: the default of a firewall, logins and keys of
+  sshd, sudo, containers that are created again, a new disk in a RAID. For
+  Arch it names `pacman -Syu`, as `pacman -Sy` alone can break the system.
 - (install, agent, ui) **Windows works again.** The agent was tried on Windows
   Server 2022 for the first time in long, and this was broken there:
   - The install command failed against a server with a certificate of its own,
@@ -664,10 +672,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   processes it started end with it.
 - (api, ui) Folders are no longer offered as a zip archive, which no agent
   could make. `POST …/fs/archive` answers 400 for it instead of 502.
-- (security) What to do about a finding now says first how not to lock
-  yourself out or lose data: the default of a firewall, logins and keys of
-  sshd, sudo, containers that are created again, a new disk in a RAID. For
-  Arch it names `pacman -Syu`, as `pacman -Sy` alone can break the system.
+- (ui) A long-running job of a plugin that waits for its host to come back
+  online is shown as waiting, is followed and can be cancelled; it looked as if
+  it had ended.
+- (ui) The marketplace, and the network security and package audits of a host,
+  no longer break on a plugin without capabilities, a socket without a known
+  program or a repository without addresses or keys.
+- (api) The answer to creating a project has its `log_forward_level`, `warn`; it
+  was empty.
+- (sdk) Ten types of the Python client shared their name with another one,
+  which replaced them. Now a list is called after what it holds:
+  `AlertView` is one alert, `ReportListAlertView` the alerts of a report.
 - (security, plugins, server) Passwords in command lines are masked before
   they leave the host. The server masks them again when it receives a result,
   for hosts with an earlier version of the plugin, and a `masked` inventory

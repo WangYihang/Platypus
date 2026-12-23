@@ -28,17 +28,17 @@ func NewEnrollmentPresetsHandler(db *storage.DB) *EnrollmentPresetsHandler {
 
 type upsertEnrollmentPresetRequest struct {
 	Name                string               `json:"name" binding:"required"`
-	Description         string               `json:"description"`
-	ServerEndpoint      string               `json:"server_endpoint"`
-	TargetOS            string               `json:"target_os"`
-	TargetArch          string               `json:"target_arch"`
-	TTLSeconds          *int                 `json:"ttl_seconds"`
-	MaxUses             *int                 `json:"max_uses"`
-	PATMaxUses          *int                 `json:"pat_max_uses"`
-	AutoApprove         bool                 `json:"auto_approve"`
-	SkipTLSVerification bool                 `json:"skip_tls_verification"`
+	Description         string               `json:"description,omitempty"`
+	ServerEndpoint      string               `json:"server_endpoint,omitempty"`
+	TargetOS            string               `json:"target_os,omitempty"`
+	TargetArch          string               `json:"target_arch,omitempty"`
+	TTLSeconds          *int                 `json:"ttl_seconds,omitempty"`
+	MaxUses             *int                 `json:"max_uses,omitempty"`
+	PATMaxUses          *int                 `json:"pat_max_uses,omitempty"`
+	AutoApprove         bool                 `json:"auto_approve,omitempty"`
+	SkipTLSVerification bool                 `json:"skip_tls_verification,omitempty"`
 	PluginSpecs         []storage.PluginSpec `json:"plugin_specs,omitempty"`
-	PATDescription      string               `json:"pat_description"`
+	PATDescription      string               `json:"pat_description,omitempty"`
 }
 
 type enrollmentPresetItem struct {
@@ -56,10 +56,11 @@ type enrollmentPresetItem struct {
 	SkipTLSVerification bool                 `json:"skip_tls_verification"`
 	PluginSpecs         []storage.PluginSpec `json:"plugin_specs,omitempty"`
 	PATDescription      string               `json:"pat_description,omitempty"`
-	IsSeed              bool                 `json:"is_seed"`
-	CreatedByUser       string               `json:"created_by_user,omitempty"`
-	CreatedAt           time.Time            `json:"created_at"`
-	UpdatedAt           time.Time            `json:"updated_at"`
+	// One of the presets that a new project starts with.
+	IsSeed        bool      `json:"is_seed"`
+	CreatedByUser string    `json:"created_by_user,omitempty"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 func toEnrollmentPresetItem(p *storage.EnrollmentPreset) enrollmentPresetItem {

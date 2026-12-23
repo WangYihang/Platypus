@@ -7,8 +7,9 @@ import (
 
 // Entry is one forwarded line as the REST API serves it.
 type Entry struct {
-	Time    time.Time         `json:"time"`
-	Level   string            `json:"level"`
+	Time  time.Time `json:"time"`
+	Level string    `json:"level"`
+	// "agent" for the agent's own log, "plugin" for a plugin's.
 	Source  string            `json:"source"`
 	Plugin  string            `json:"plugin,omitempty"`
 	Message string            `json:"message"`

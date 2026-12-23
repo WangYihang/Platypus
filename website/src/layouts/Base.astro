@@ -15,6 +15,10 @@ const languages = isTranslated(page) && [["en", "English"], [ZH, "中文"]];
 // the link to it. The language button is remembered and decides from then on, in
 // both directions. A page reached with Back or with the button always stays, the
 // latter by its referrer, so that it also works without storage.
+//
+// The button leads to the section that was being read, as far into it as before.
+// Both languages have the same headings; if not, the page opens at the top. This
+// is inline because the page stays hidden until it is in place.
 const chooseLanguage = `(function (base, lang) {
   var key = "platypus-language", here = location.pathname.slice(base.length), choice, from;
   var there = base + (lang === "en" ? "/zh" + here : here.slice(3));
@@ -29,11 +33,46 @@ const chooseLanguage = `(function (base, lang) {
     setTimeout(function () { document.documentElement.style.visibility = ""; }, 3000);
     location.replace(there + location.search + location.hash);
   }
+
+  var kept = "platypus-place", place;
+  function headings() {
+    var edge = document.querySelector(".site-header").getBoundingClientRect().bottom;
+    return [...document.querySelectorAll("#main :is(h1, h2, h3, h4), .site-footer")].filter((h) => !h.closest("nav"))
+      .map((h) => ({ name: h.tagName, shown: h.getClientRects().length > 0, top: h.getBoundingClientRect().top - edge }));
+  }
+  var names = (all) => all.map((h) => h.name).join();
+  var length = (all, i) => all.slice(i + 1).find((h) => h.shown).top - all[i].top;
+  function reading() {
+    var all = headings(), i = all.findLastIndex((h) => h.shown && h.top <= 0);
+    return i >= 0 && { page: there, names: names(all), i, part: -all[i].top / length(all, i) };
+  }
+  function restore() {
+    var all = headings();
+    if (place && place.names === names(all)) scrollTo({ top: scrollY + all[place.i].top + place.part * length(all, place.i), behavior: "instant" });
+  }
+  try { place = JSON.parse(sessionStorage.getItem(kept)); sessionStorage.removeItem(kept); } catch (e) {}
+  if (place && place.page === location.pathname && back && back.type === "navigate") {
+    var show = () => { document.documentElement.style.visibility = ""; };
+    document.documentElement.style.visibility = "hidden";
+    setTimeout(show, 1000);
+    document.addEventListener("DOMContentLoaded", () => {
+      // Without the hash for a moment, or the browser scrolls there until the pictures are loaded.
+      var url = location.href;
+      history.replaceState(null, "", location.pathname + location.search);
+      setTimeout(() => history.replaceState(null, "", url));
+      restore();
+      show();
+    });
+    addEventListener("load", restore); // The pictures have their height now.
+    ["wheel", "touchstart", "mousedown", "keydown"].forEach((type) => addEventListener(type, () => { place = null; }));
+  }
+
   ["click", "auxclick"].forEach(function (type) {
     document.addEventListener(type, function (e) {
       var a = e.target.closest("a.language");
       if (!a || e.button === 2) return;
       try { localStorage.setItem(key, a.hreflang); } catch (e) {}
+      try { sessionStorage.setItem(kept, JSON.stringify(type === "click" && !e.ctrlKey && !e.metaKey && !e.shiftKey && reading())); } catch (e) {}
       a.pathname = there;
       a.search = location.search;
       a.hash = location.hash;

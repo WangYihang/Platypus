@@ -44,7 +44,7 @@ import QuickPathsMenu from "./QuickPathsMenu";
 import type { Host } from "@/lib/api";
 import { systemOf } from "@/lib/hostSystem";
 import type { FileSortId } from "./sortEntries";
-import { trashRootFor } from "./trash";
+import { trashHintKey, trashRootFor } from "./trash";
 import CheckboxLabel from "@/components/CheckboxLabel";
 import { type TextKey, useT } from "@/i18n";
 
@@ -513,7 +513,7 @@ export default function FilesChrome({
                                                 {t("files:view.trash")}
                                             </span>
                                             <span className="block text-xs text-muted-foreground">
-                                                {t(trash.startsWith("/tmp/") ? "files:view.trashHint" : "files:view.trashHintDrive", { trash })}
+                                                {t(trashHintKey(trash), { trash })}
                                             </span>
                                         </span>
                                     </CheckboxLabel>
