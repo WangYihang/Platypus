@@ -33,6 +33,8 @@ interface Props<Resp extends PluginAnswer, Row extends object> {
     columns: readonly CompleteColumn<Row>[];
     rowsFrom: (resp: Resp) => readonly Row[] | undefined;
     rowID: (row: Row) => string;
+    /** Rows that the plugin does not list, read each time with its own. */
+    more?: () => Promise<readonly Row[]>;
     /** The order without a choice of the user. A constant. */
     defaultSort?: TableSort;
     /** The placeholder of the search box. */
@@ -175,7 +177,10 @@ function usePluginRows<Resp extends PluginAnswer, Row extends object>(
 ) {
     return useQuery({
         queryKey: [...listKey(props), request],
-        queryFn: ({ signal }) => everyRow(props, request, signal),
+        queryFn: async ({ signal }) => {
+            const [own, more] = await Promise.all([everyRow(props, request, signal), props.more?.()]);
+            return more ? { ...own, rows: [...own.rows, ...more] } : own;
+        },
         enabled,
         placeholderData: keepPreviousData,
         refetchInterval: enabled && every > 0 && every,

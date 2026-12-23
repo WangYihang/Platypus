@@ -593,7 +593,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (ui) The pages of a Windows host leave out what Windows does not have:
   permissions such as `rwxr-xr-x`, UID, GID and sudoers, the load, the fstab,
   pseudo file systems, and columns that were always empty. *Mounts* is gone
-  there, as *Disks* lists the same drives.
+  there, as *Disks* lists the same drives, and also the volumes that have a
+  folder instead of a letter.
 - (ui) On a slow line, a first visit shows its page before the fonts are
   there, and the host list is asked for earlier: it is there after 4.7 s in
   place of 5.5 (#562).
