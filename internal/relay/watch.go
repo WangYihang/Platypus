@@ -126,21 +126,13 @@ func (h *watcher) run(ctx context.Context) error {
 				look.Reset(0)
 			}
 		case w := <-h.found:
-			h.proving = false
-			if h.proven = time.Now(); w != nil && h.other == nil {
-				h.enough = h.patienceAfterProof()
-			}
-			h.other = w
+			h.reached(w)
 		case <-timer.C:
-			if h.asked.IsZero() {
-				h.ask(pongs)
-				timer.Reset(h.patience())
-				continue
-			}
-			if h.silent(ctx) {
+			next, silent := h.tick(ctx, pongs)
+			if silent {
 				return ErrSilent
 			}
-			timer.Reset(glance)
+			timer.Reset(next)
 		case <-look.C:
 			look.Reset(lookIn(lookTime))
 			h.look(ctx)
@@ -150,6 +142,16 @@ func (h *watcher) run(ctx context.Context) error {
 			}
 		}
 	}
+}
+
+// tick asks the server, or looks how long it has not answered. It returns when
+// to come back, and whether the link is given up.
+func (h *watcher) tick(ctx context.Context, pongs chan<- time.Duration) (next time.Duration, silent bool) {
+	if h.asked.IsZero() {
+		h.ask(pongs)
+		return h.patience(), false
+	}
+	return glance, h.silent(ctx)
 }
 
 func lookIn(d time.Duration) time.Duration { return d/2 + rand.N(d) } //nolint:gosec // G404: spreads load
@@ -188,6 +190,15 @@ func (h *watcher) patience() time.Duration {
 		p = min(2*p, mostSay)
 	}
 	return p
+}
+
+// reached notes that the server answered by w, or by no other way.
+func (h *watcher) reached(w *Way) {
+	h.proving = false
+	if h.proven = time.Now(); w != nil && h.other == nil {
+		h.enough = h.patienceAfterProof()
+	}
+	h.other = w
 }
 
 // patienceAfterProof is the silence that ends the link once the server answers
@@ -320,25 +331,33 @@ func (r *Relay) look(ctx context.Context, v view, follow *offer) seen {
 		if o.next() == v.way.next() || !r.trusted(o.next()) {
 			continue
 		}
-		faster, shorter := o.cost() < v.rtt*7/10-hopCost, v.shorter(o)
-		if !faster && !shorter && !v.freer(o) {
-			continue
+		if s := r.compare(ctx, v, o); s != (seen{}) {
+			return s
 		}
-		w, err := r.prove(ctx, o.Way, time.Second+4*o.cost())
-		switch {
-		case errors.Is(err, errBusy):
-		case err != nil || w.RTT > late(o.cost()):
-			r.strike(o.next(), "not as good as it said")
-		case shorter && !faster:
-			return seen{twice: &w}
-		case !faster:
-			return seen{now: &w}
-		case w.RTT < v.rtt && v.slow:
-			r.strike(v.way.next(), "it became slow")
-			return seen{now: &w}
-		case w.RTT < v.rtt:
-			return seen{twice: &w}
-		}
+	}
+	return seen{}
+}
+
+// compare proves o if it promises to be better than the present way.
+func (r *Relay) compare(ctx context.Context, v view, o offer) seen {
+	faster, shorter := o.cost() < v.rtt*7/10-hopCost, v.shorter(o)
+	if !faster && !shorter && !v.freer(o) {
+		return seen{}
+	}
+	w, err := r.prove(ctx, o.Way, time.Second+4*o.cost())
+	switch {
+	case errors.Is(err, errBusy):
+	case err != nil || w.RTT > late(o.cost()):
+		r.strike(o.next(), "not as good as it said")
+	case shorter && !faster:
+		return seen{twice: &w}
+	case !faster:
+		return seen{now: &w}
+	case w.RTT < v.rtt && v.slow:
+		r.strike(v.way.next(), "it became slow")
+		return seen{now: &w}
+	case w.RTT < v.rtt:
+		return seen{twice: &w}
 	}
 	return seen{}
 }

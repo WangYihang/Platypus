@@ -149,7 +149,7 @@ In `internal`, besides `agent`:
 - a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
 - who may do what: `authn`, `authz`, `user`, `optoken`, `enrollment`
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
-- connections: `link`, `core`, `session`, `cluster`, `drain`,
+- connections: `link`, `relay` (hosts that carry others), `core`, `session`, `cluster`, `drain`,
   `forward` (port forwarding), `ipranges` (address lists for checks)
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,

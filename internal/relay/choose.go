@@ -203,7 +203,19 @@ func (r *Relay) choose(ctx context.Context, not func(next string) bool) (Way, er
 		direct <- nil
 	case <-head:
 	}
-	spare, rest := Way{}, []offer(nil)
+	w, rest := r.first(ctx, list)
+	if w != nil {
+		return *w, nil
+	}
+	if w := <-direct; w != nil {
+		return *w, nil
+	}
+	return r.race(ctx, rest)
+}
+
+// first returns the first way of list that keeps what it promises, or else the
+// fastest that works; nil if none does, and those that may only need more time.
+func (r *Relay) first(ctx context.Context, list []offer) (spare *Way, rest []offer) {
 	for _, o := range list {
 		w, err := r.prove(ctx, o.Way, time.Second+4*o.cost())
 		switch {
@@ -211,21 +223,15 @@ func (r *Relay) choose(ctx context.Context, not func(next string) bool) (Way, er
 		case err != nil:
 			rest = append(rest, o)
 		case w.RTT <= late(o.cost()):
-			return w, nil
+			return &w, nil
 		default:
 			r.strike(o.next(), "slower than it said")
-			if spare.addr == "" || w.RTT < spare.RTT {
-				spare = w
+			if spare == nil || w.RTT < spare.RTT {
+				spare = &w
 			}
 		}
 	}
-	if spare.addr != "" {
-		return spare, nil
-	}
-	if w := <-direct; w != nil {
-		return *w, nil
-	}
-	return r.race(ctx, rest)
+	return spare, rest
 }
 
 // race gives those that failed in the time they had a last chance, all at once.

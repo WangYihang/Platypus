@@ -148,7 +148,7 @@ jobs:
       - name: Break things and measure
         run: |
           go build -o build/relaylab ./scripts/relaylab
-          sudo unshare --net build/relaylab heal -small -runs 1 -most 15s -dir "$(mktemp -d)"
+          sudo unshare --net build/relaylab heal -small -runs 1 -most 12s -dir "$(mktemp -d)"
 
   # Complexity ratchet over Go, the frontend and the Rust plugins; see
   # scripts/complexity_ratchet. Fails on a new function over the limit,

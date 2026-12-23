@@ -479,11 +479,11 @@ func runHeal(args []string) error {
 	if err != nil {
 		return errors.New("the first start failed")
 	}
+	cases := slices.DeleteFunc(healCases(), func(c healCase) bool {
+		return !strings.Contains(c.name, *only) || c.own && h.other != "" || *small && strings.Contains(c.name, "lies")
+	})
 	for run := range *runs {
-		for _, c := range healCases() {
-			if !strings.Contains(c.name, *only) || c.own && h.other != "" || *small && strings.Contains(c.name, "lies") {
-				continue
-			}
+		for _, c := range cases {
 			h.try(run+1, c)
 		}
 	}
@@ -502,7 +502,11 @@ func (h *heal) try(run int, c healCase) {
 	begin, want := c.do(h)
 	took, err := h.settle(begin, want, 2*time.Minute)
 	report(fmt.Sprintf("run %d: %s", run, c.name), took, err)
-	if err != nil || len(took) > 0 && h.most > 0 && took[len(took)-1] > h.most {
+	most := h.most
+	if strings.HasPrefix(c.name, "server") {
+		most += 20 * time.Second // hosts wait so long at most, by chance, before they try again
+	}
+	if err != nil || len(took) > 0 && h.most > 0 && took[len(took)-1] > most {
 		h.bad++
 	}
 	if c.name[0] != 'a' && c.name[0] != 's' {

@@ -103,20 +103,22 @@ func (s *searcher) answer(ctx context.Context) error {
 		if err != nil || !ok || !near(a.IP) {
 			continue
 		}
-		text := string(b[:n])
-		if port, said := strings.CutPrefix(text, searchSay); said {
-			if _, err := strconv.ParseUint(port, 10, 16); err == nil && s.r.lost() {
-				s.r.Add(net.JoinHostPort(a.IP.String(), port))
-			}
-			continue
-		}
 		if time.Since(second) > time.Second {
 			left, second = answersASec, time.Now()
 		}
-		if text == searchAsk && left > 0 && s.r.carries() {
+		text := string(b[:n])
+		if port, said := strings.CutPrefix(text, searchSay); said {
+			s.found(a.IP, port)
+		} else if text == searchAsk && left > 0 && s.r.carries() {
 			left--
 			_, _ = s.p.WriteTo([]byte(searchSay+strconv.Itoa(s.port)), nil, a)
 		}
+	}
+}
+
+func (s *searcher) found(ip net.IP, port string) {
+	if _, err := strconv.ParseUint(port, 10, 16); err == nil && s.r.lost() {
+		s.r.Add(net.JoinHostPort(ip.String(), port))
 	}
 }
 
