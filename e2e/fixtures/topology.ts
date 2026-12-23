@@ -88,3 +88,9 @@ export const relayedTopology = () =>
         ],
         [["web-fra-01", "db-fra-02", 2]],
     );
+
+/** What goes over the connections of these hosts, in KiB a second. */
+export const trafficOf = (toHost: Record<string, number>) => ({
+    known: true,
+    links: Object.entries(toHost).map(([name, kib]) => ({ node_id: `n-${name}`, to_host: kib * 1024, from_host: 2048 })),
+});

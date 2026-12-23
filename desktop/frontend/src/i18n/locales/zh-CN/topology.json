@@ -69,6 +69,8 @@
         "memory": "内存总量",
         "open": "打开主机",
         "links": "连接",
-        "noLinks": "没有连接。"
+        "noLinks": "没有连接。",
+        "toHost": "发往主机",
+        "fromHost": "来自主机"
     }
 }

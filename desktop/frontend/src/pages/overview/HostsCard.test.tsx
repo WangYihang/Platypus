@@ -8,6 +8,7 @@ vi.mock("@/lib/api", async (original) => ({
     listHostPlaces: vi.fn(),
     listHostPage: vi.fn(),
     fetchTopologySnapshot: vi.fn(),
+    fetchTopologyTraffic: vi.fn().mockResolvedValue({ known: false, links: [] }),
 }));
 // It has a test of its own.
 vi.mock("@/components/topology/HostGraph", () => ({

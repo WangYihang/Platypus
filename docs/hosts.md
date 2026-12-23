@@ -375,16 +375,22 @@ the card.
 
 The topology has the server at the top and a card for each host below it, in
 columns by name, always at the same place. A card has the host's state and
-the round trip to it, or how long it has been offline. The end of the line
-to it is green while it is connected, amber from 200 ms on, and dashed while
-it is offline or waits for approval. A host connected through another one
+the round trip to it, or how long it has been offline. Its line is green
+while it is connected, amber from 200 ms on, and dashed while it is offline or
+waits for approval. A host connected through another one
 is below that one and to its right. Click a card for the details and
-connections of the host, or the end of a line for those of the connection;
+connections of the host, or its line for those of the connection;
 with Ctrl or Cmd a click opens the host itself in a new tab.
 
 The cards stay large enough to read. When not all hosts fit, those that are
-offline or wait for approval come first, and the last card counts the rest
-and leads to the host list. A larger window shows more of them.
+wait for approval come first, then those that went offline last, and the last
+card counts the rest and leads to the host list. A larger window shows more.
+
+The line is thicker while more than 16 KiB a second go over the connection
+of the host with the server, as when data is collected, and thickest above
+128 KiB, as when a file is copied; the card then says how much. A terminal
+leaves it thin. The numbers are of the last seconds. They are missing when
+several server replicas hold the connections: each knows only its own.
 
 The server reports each online host as connected directly, with the mesh on
 or off: it does not know the mesh links between hosts yet.
@@ -397,6 +403,7 @@ The page reads these besides the upgrade summaries, all with `hosts:read`:
 | `GET security-findings/summary` | Critical and high findings, the hosts and categories they are in, and how many hosts have been scanned. |
 | `GET hosts/places` | [The places of the hosts](#the-host-map), while the map is shown. |
 | `GET topology` | The hosts and their connections, while the topology is shown. |
+| `GET topology/traffic` | Every 3 seconds, while the topology is shown: how much goes over them. |
 | `GET sessions/stats` | Sessions of the last 24 hours by hour, the top hosts, the live count and the five most recent openings and closings. |
 
 ## Refreshing a page

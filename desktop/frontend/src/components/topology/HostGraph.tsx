@@ -13,16 +13,18 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import { scaleOf, type Size } from "./arrange";
 import { HostCard, type HostNode, MoreCard, type MoreNode, ServerCard, type ServerNode } from "./HostCard";
 import { type HostTree, SERVER } from "./hostTree";
-import { type OtherEdge, OtherLine, type TreeEdge, TreeLine } from "./lines";
+import { type HostEdge, HostLine, type SharedEdge, SharedLine } from "./lines";
 import { MORE, picture, type Picture } from "./picture";
-import { isSlow, rttText } from "./quality";
+import { busyOf, isSlow, rttText, type Traffic, trafficText } from "./quality";
 import { scrollPast } from "./scrollPast";
 
 type GraphNode = HostNode | ServerNode | MoreNode;
-type GraphEdge = TreeEdge | OtherEdge;
+type GraphEdge = HostEdge | SharedEdge;
 
 const NODES = { host: HostCard, server: ServerCard, more: MoreCard } as NodeTypes;
-const EDGES = { tree: TreeLine, other: OtherLine } as EdgeTypes;
+const EDGES = { host: HostLine, shared: SharedLine } as EdgeTypes;
+/** The library wants two nodes for a line, but ours know their way. */
+const ANY_ENDS = { source: "server", target: "server" };
 
 /** Left free around the picture. The name of the library is below it. */
 const MARGIN = 20;
@@ -33,6 +35,10 @@ interface Props {
     /** What the picture shows, for who cannot see it. */
     label: string;
     tree: HostTree;
+    /** By host, of those whose connection is not quiet. */
+    traffic: Traffics;
+    /** The host whose details are open. */
+    openHost: string | null;
     /** The project's slug. */
     slug: string;
     onOpenHost: (id: string) => void;
@@ -66,7 +72,7 @@ export default function HostGraph(props: Props) {
     );
 }
 
-function Graph({ label, tree, slug, onOpenHost, onOpenLink, pageScrolls, size }: Props & { size: Size }) {
+function Graph({ label, tree, traffic, openHost, slug, onOpenHost, onOpenLink, pageScrolls, size }: Props & { size: Size }) {
     const t = useT();
     const still = useMediaQuery("(prefers-reduced-motion: reduce)");
     const flow = useRef<ReactFlowInstance<GraphNode, GraphEdge>>(null);
@@ -74,8 +80,9 @@ function Graph({ label, tree, slug, onOpenHost, onOpenLink, pageScrolls, size }:
     const moved = useRef(false);
 
     const shown = useMemo(() => picture(tree, roomIn(size)), [tree, size]);
-    const nodes = useMemo(() => nodesOf(shown, tree, slug, onOpenHost), [shown, tree, slug, onOpenHost]);
-    const edges = useMemo(() => edgesOf(t, shown, tree), [t, shown, tree]);
+    const [focused, setFocused] = useState<string | null>(null);
+    const nodes = useMemo(() => nodesOf(shown, tree, traffic, slug, onOpenHost), [shown, tree, traffic, slug, onOpenHost]);
+    const edges = useMemo(() => edgesOf(t, shown, tree, traffic, [openHost, focused]), [t, shown, tree, traffic, openHost, focused]);
     const all = useMemo(() => middle(shown.arranged, size), [shown, size]);
     useEffect(() => {
         if (!moved.current) void flow.current?.setViewport(all);
@@ -85,6 +92,7 @@ function Graph({ label, tree, slug, onOpenHost, onOpenLink, pageScrolls, size }:
     // The keyboard may go to a card that is out of sight.
     const show = ({ target }: FocusEvent) => {
         const card = target.closest<HTMLElement>(".react-flow__node");
+        setFocused(card?.dataset.id ?? null);
         const at = card && shown.arranged.cards.find((c) => c.id === card.dataset.id);
         if (!at || !flow.current) return;
         const { x, y, zoom } = flow.current.getViewport();
@@ -119,6 +127,7 @@ function Graph({ label, tree, slug, onOpenHost, onOpenLink, pageScrolls, size }:
                     if (link) onOpenLink(link);
                 }}
                 onFocus={show}
+                onBlur={() => setFocused(null)}
                 minZoom={0.2}
                 maxZoom={2}
                 nodesDraggable={false}
@@ -154,7 +163,7 @@ function middle(picture: Size, size: Size): Viewport {
     return { zoom, x: (size.width - picture.width * zoom) / 2, y: (size.height - picture.height * zoom) / 2 };
 }
 
-function nodesOf({ arranged, rest }: Picture, { hosts }: HostTree, slug: string, onOpen: (id: string) => void): GraphNode[] {
+function nodesOf({ arranged, rest }: Picture, { hosts }: HostTree, traffic: Traffics, slug: string, onOpen: (id: string) => void): GraphNode[] {
     const byId = new Map(hosts.map((h) => [h.id, h]));
     const count = (of: typeof hosts) => ({ hosts: of.length, online: of.filter((h) => h.state === "online").length });
     return arranged.cards.map(({ id, x, y }): GraphNode => {
@@ -163,33 +172,43 @@ function nodesOf({ arranged, rest }: Picture, { hosts }: HostTree, slug: string,
         if (id === SERVER) return { ...place, type: "server", data: count(hosts) };
         if (id === MORE) return { ...place, type: "more", data: { ...count(rest), slug } };
         const host = byId.get(id)!;
-        return { ...place, type: "host", data: { host, through: byId.get(host.parent)?.name, slug, onOpen } };
+        return { ...place, type: "host", data: { host, through: byId.get(host.parent)?.name, traffic: traffic.get(id), slug, onOpen } };
     });
 }
 
-// Without a label of ours the library reads out the ids of both ends.
-function edgesOf(t: T, { arranged, rest }: Picture, { hosts, others }: HostTree): GraphEdge[] {
+type Traffics = ReadonlyMap<string, Traffic>;
+
+/** The lines to the hosts, over what they share, and the other links of the
+ *  hosts looked at. */
+function edgesOf(t: T, { arranged, rest }: Picture, { hosts, others }: HostTree, traffic: Traffics, lookedAt: (string | null)[]): GraphEdge[] {
     const byId = new Map(hosts.map((h) => [h.id, h]));
     const nameOf = (id: string) => byId.get(id)?.name ?? t("topology:graph.server");
-    const title = (a: string, b: string, state: string, rtt?: number) =>
-        [`${nameOf(a)} – ${nameOf(b)}`, state, rttText(rtt)].filter(Boolean).join(" · ");
-    const more = `${nameOf(SERVER)} – ${t("topology:graph.more", { count: rest.length, n: written(rest.length) })}`;
     const { width, height } = arranged.card;
     const middles = new Map(arranged.cards.map(({ id, x, y }) => [id, { x: x + width / 2, y: y + height / 2 }]));
+    const edge = (id: string, ends: [string, string], data: Omit<HostEdge["data"] & object, "title">, more: (string | undefined)[]): HostEdge => {
+        const title = [`${nameOf(ends[0])} – ${ends[1]}`, ...more].filter(Boolean).join(" · ");
+        // Without a label of ours the library reads out the ids of both ends.
+        return { id, type: "host", ...ANY_ENDS, ariaLabel: title, data: { ...data, title } };
+    };
+    const ways = arranged.lines.map((l) => l.shared).filter((way) => way.length > 0);
     return [
+        ...(ways.length > 0 ? [{ id: "shared", type: "shared" as const, ...ANY_ENDS, ariaLabel: nameOf(SERVER), domAttributes: { "aria-hidden": true }, data: { ways } }] : []),
         ...others.flatMap(({ a, b, link }, i): GraphEdge[] => {
             const [from, to] = [middles.get(a), middles.get(b)];
-            if (!from || !to) return [];
-            const state = link.up ? "online" : "offline";
-            const text = title(a, b, t(link.up ? "topology:link.up" : "topology:link.down"), link.rtt_ns);
-            return [{ id: `other:${i}`, type: "other", source: a || "server", target: b || "server", ariaLabel: text, data: { from, to, state, slow: isSlow(link.rtt_ns), title: text } }];
+            if (!from || !to || !(lookedAt.includes(a) || lookedAt.includes(b))) return [];
+            const look = { way: [from, to], state: link.up ? ("online" as const) : ("offline" as const), slow: isSlow(link.rtt_ns), busy: "quiet" as const };
+            return [edge(`other:${i}`, [a, nameOf(b)], look, [t(link.up ? "topology:link.up" : "topology:link.down"), rttText(link.rtt_ns)])];
         }),
-        ...arranged.lines.map((line): GraphEdge => {
-            const host = byId.get(line.to);
-            const state = host?.state ?? "online";
-            const parent = host?.parent ?? SERVER;
-            const text = host ? title(parent, line.to, t(`common:host.${state}`), host.link?.rtt_ns) : more;
-            return { id: `to:${line.to}`, type: "tree", source: parent || "server", target: line.to, ariaLabel: text, data: { line, state, slow: isSlow(host?.link?.rtt_ns), title: text } };
+        ...arranged.lines.map(({ to, own: way }): GraphEdge => {
+            const host = byId.get(to);
+            if (!host) {
+                const more = t("topology:graph.more", { count: rest.length, n: written(rest.length) });
+                return edge(`to:${to}`, [SERVER, more], { way, state: "online", slow: false, busy: "quiet" }, []);
+            }
+            const { state, link, parent } = host;
+            const moved = traffic.get(to);
+            const look = { way, state, slow: isSlow(link?.rtt_ns), busy: busyOf(moved) };
+            return edge(`to:${to}`, [parent, host.name], look, [t(`common:host.${state}`), rttText(link?.rtt_ns), trafficText(moved)]);
         }),
     ];
 }

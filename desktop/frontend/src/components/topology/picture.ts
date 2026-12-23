@@ -18,15 +18,18 @@ export interface Picture {
 
 /**
  * picture gives every host a card if all of them can be read in the room
- * there is. If not, those that are offline or wait for approval come first,
- * each with what it is connected through, and one card counts the rest.
+ * there is. If not, those that wait for approval come first, then those that
+ * are offline, the last to go first, each with what it is connected through,
+ * and one card counts the rest.
  */
 export function picture({ hosts }: Pick<HostTree, "hosts">, room: Size): Picture {
     if (hosts.length <= MOST) {
         const all = arrange(hosts, room);
         if (scaleOf(all, room) >= SMALLEST || hosts.length <= 2) return { arranged: all, rest: [] };
     }
-    const inOrder = [...hosts.filter((h) => h.state !== "online"), ...hosts.filter((h) => h.state === "online")];
+    const of = (state: TreeHost["state"]) => hosts.filter((h) => h.state === state);
+    const seen = (h: TreeHost) => Date.parse(h.machine.last_seen_at) || 0;
+    const inOrder = [...of("pending"), ...of("offline").sort((a, b) => seen(b) - seen(a)), ...of("online")];
     const first = withParents(inOrder);
     const cut = (n: number) => {
         const some = new Set(first.slice(0, n));

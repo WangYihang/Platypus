@@ -6,10 +6,11 @@ import HostGraph from "@/components/topology/HostGraph";
 import { endsOf, hostTree } from "@/components/topology/hostTree";
 import LinkDetailPanel from "@/components/topology/LinkDetailPanel";
 import MachineDetailPanel from "@/components/topology/MachineDetailPanel";
+import type { Traffic } from "@/components/topology/quality";
 import { useT } from "@/i18n";
-import type { Project, TopologyLink, TopologySnapshot } from "@/lib/api";
+import type { Project, TopologyLink, TopologySnapshot, TopologyTraffic } from "@/lib/api";
 import { counted } from "@/lib/nouns";
-import { useTopology } from "@/pages/hooks/useTopology";
+import { useTopology, useTopologyTraffic } from "@/pages/hooks/useTopology";
 
 interface Props {
     project: Pick<Project, "id" | "slug">;
@@ -34,11 +35,18 @@ export default function HostTopology({ project, pageScrolls = false }: Props) {
 
 const keyOf = (l: TopologyLink) => `${l.a}|${l.b}`;
 
+function trafficByHost({ mesh_nodes }: TopologySnapshot, traffic: TopologyTraffic | undefined): Map<string, Traffic> {
+    const hosts = new Map(mesh_nodes.map((n) => [n.node_id, n.host_id]));
+    return new Map((traffic?.links ?? []).map((l) => [hosts.get(l.node_id) ?? "", l]));
+}
+
 function Graph({ project, pageScrolls, snapshot }: Required<Props> & { snapshot: TopologySnapshot }) {
     const t = useT();
     const [openHost, setOpenHost] = useState<string | null>(null);
     const [openLink, setOpenLink] = useState<string | null>(null);
     const tree = useMemo(() => hostTree(snapshot), [snapshot]);
+    const { data: links } = useTopologyTraffic(project.id);
+    const traffic = useMemo(() => trafficByHost(snapshot, links), [snapshot, links]);
     const showLink = useCallback((link: TopologyLink) => {
         setOpenHost(null);
         setOpenLink(keyOf(link));
@@ -59,6 +67,8 @@ function Graph({ project, pageScrolls, snapshot }: Required<Props> & { snapshot:
                         links: t("topology:graph.links", { count: snapshot.links.length }),
                     })}
                     tree={tree}
+                    traffic={traffic}
+                    openHost={openHost}
                     slug={project.slug}
                     pageScrolls={pageScrolls}
                     onOpenHost={setOpenHost}
@@ -69,6 +79,7 @@ function Graph({ project, pageScrolls, snapshot }: Required<Props> & { snapshot:
                 slug={project.slug}
                 tree={tree}
                 host={tree.hosts.find((h) => h.id === openHost) ?? null}
+                traffic={traffic.get(openHost ?? "")}
                 onOpenLink={showLink}
                 onClose={() => setOpenHost(null)}
             />

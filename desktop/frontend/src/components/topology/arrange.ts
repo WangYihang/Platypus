@@ -17,7 +17,8 @@ interface Item {
 /** A line from a card to the one behind it. */
 export interface Line {
     to: string;
-    /** From the card in front to where the line of this one alone begins. */
+    /** From the card in front to where the line of this one alone begins;
+     *  empty if it is the only one. */
     shared: Point[];
     own: Point[];
 }
@@ -36,18 +37,15 @@ const NARROW = 480;
 
 /** Between two cards above each other, and between two columns. */
 const ROW_GAP = 14;
-const COLUMN_GAP = 24;
+const COLUMN_GAP = 20;
 /** Between a line down a column and its cards, and how far the cards behind
  *  a host are to its right. */
-const STUB = 20;
-const INDENT = 32;
+const STUB = 28;
+const INDENT = 40;
 /** Below the server; more on a small picture, whose first row is beside the
  *  zoom buttons. */
 const SERVER_GAP = 52;
 const SMALL_GAP = 66;
-/** So far around its last corner a line belongs to those it is shared with:
- *  they cover each other there. */
-export const CORNER = 8;
 
 /**
  * arrange puts the server at the top and the hosts below it in columns from
@@ -94,6 +92,7 @@ function withRows(behind: ReadonlyMap<string, string[]>, rows: number, card: Siz
     const starts: ((from: number) => void)[] = [];
     let x = 0;
     let height = card.height;
+    const alone = columns.flat().length === 1;
     for (const column of columns) {
         const left = x + (single ? 0 : STUB);
         const spine = x;
@@ -106,7 +105,7 @@ function withRows(behind: ReadonlyMap<string, string[]>, rows: number, card: Siz
                 const middle = at.x + card.width / 2;
                 const corner = single ? { x: middle, y: bus } : { x: spine, y: at.y + card.height / 2 };
                 const way = [{ x: from, y: card.height }, { x: from, y: bus }, ...(single ? [] : [{ x: spine, y: bus }]), corner];
-                lines.push(lineTo(to, way, single ? { x: middle, y: at.y } : { x: at.x, y: corner.y }));
+                lines.push(lineTo(to, way, single ? { x: middle, y: at.y } : { x: at.x, y: corner.y }, alone));
             });
             y += block.height + ROW_GAP;
         }
@@ -127,7 +126,9 @@ function blockOf(behind: ReadonlyMap<string, string[]>, id: string, rows: number
     const spine = INDENT - STUB;
     const below = card.height + ROW_GAP;
     let x = INDENT;
-    for (const column of inColumns(blocksOf(behind, id, rows - 1, card), rows - 1, card)) {
+    const columns = inColumns(blocksOf(behind, id, rows - 1, card), rows - 1, card);
+    const alone = columns.flat().length === 1;
+    for (const column of columns) {
         let y = below;
         for (const inner of column) {
             put(inner, { x, y }, block.cards, block.lines);
@@ -139,7 +140,7 @@ function blockOf(behind: ReadonlyMap<string, string[]>, id: string, rows: number
                 ...(down === spine ? [] : [{ x: spine, y: bus }, { x: down, y: bus }]),
                 { x: down, y: middle },
             ];
-            block.lines.push(lineTo(inner.cards[0].id, way, { x, y: middle }));
+            block.lines.push(lineTo(inner.cards[0].id, way, { x, y: middle }, alone));
             y += inner.height + ROW_GAP;
         }
         block.height = Math.max(block.height, y - ROW_GAP);
@@ -150,11 +151,10 @@ function blockOf(behind: ReadonlyMap<string, string[]>, id: string, rows: number
     return block;
 }
 
-/** The line along way, whose last point is its last corner, to a card. */
-function lineTo(to: string, way: Point[], end: Point): Line {
-    const corner = way.at(-1)!;
-    const split = { x: corner.x + Math.sign(end.x - corner.x) * CORNER, y: corner.y + Math.sign(end.y - corner.y) * CORNER };
-    return { to, shared: [...way, split], own: [split, end] };
+/** The line along way, whose last point is where it turns to the card. From
+ *  there it is its own, or all of it if it is alone. */
+function lineTo(to: string, way: Point[], end: Point, alone: boolean): Line {
+    return alone ? { to, shared: [], own: [...way, end] } : { to, shared: way, own: [way.at(-1)!, end] };
 }
 
 /** Fills one column after the other, each to the height of rows cards. */

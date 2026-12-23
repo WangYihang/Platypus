@@ -21,18 +21,20 @@ import type { TopologyLink } from "@/lib/api";
 import { fromNowPrecise, hostState } from "@/lib/time";
 
 import { type HostTree, linksOf, type TreeHost } from "./hostTree";
-import { rttText } from "./quality";
+import { rateText, rttText, type Traffic } from "./quality";
 
 interface Props {
     /** The project's slug. */
     slug: string;
     tree: HostTree;
     host: TreeHost | null;
+    /** Unless its connection is quiet. */
+    traffic?: Traffic;
     onOpenLink: (link: TopologyLink) => void;
     onClose: () => void;
 }
 
-export default function MachineDetailPanel({ slug, tree, host, onOpenLink, onClose }: Props) {
+export default function MachineDetailPanel({ slug, tree, host, traffic, onOpenLink, onClose }: Props) {
     const t = useT();
     const machine = host?.machine;
     const sys = machine?.sys_info;
@@ -74,6 +76,14 @@ export default function MachineDetailPanel({ slug, tree, host, onOpenLink, onClo
                                     ))}
                                 </ul>
                                 {links.length === 0 && <p className="text-text-secondary">{t("topology:machine.noLinks")}</p>}
+                                {traffic && (
+                                    <DataList
+                                        items={[
+                                            { label: t("topology:machine.toHost"), value: rateText(traffic.to_host) },
+                                            { label: t("topology:machine.fromHost"), value: rateText(traffic.from_host) },
+                                        ]}
+                                    />
+                                )}
                             </section>
 
                             <section>

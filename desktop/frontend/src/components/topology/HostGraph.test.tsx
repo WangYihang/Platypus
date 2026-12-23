@@ -6,9 +6,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("@/lib/api", async (original) => ({
     ...(await original<typeof import("@/lib/api")>()),
     fetchTopologySnapshot: vi.fn(),
+    fetchTopologyTraffic: vi.fn(),
 }));
 
-import { fetchTopologySnapshot, type TopologyLink, type TopologyMachine, type TopologySnapshot } from "@/lib/api";
+import { fetchTopologySnapshot, fetchTopologyTraffic, type TopologyLink, type TopologyMachine, type TopologySnapshot } from "@/lib/api";
 import HostTopology from "@/pages/fleet/HostTopology";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
@@ -43,6 +44,7 @@ function show(machines: TopologyMachine[], links: TopologyLink[] = []) {
 const card = (name: string | RegExp) => screen.findByRole("link", { name, hidden: true });
 
 beforeEach(() => {
+    vi.mocked(fetchTopologyTraffic).mockResolvedValue({ known: false, links: [] });
     vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(1000);
     vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(360);
 });
@@ -71,6 +73,23 @@ it("opens the details of a host, and from there those of its links", async () =>
     await user.click(within(host).getByRole("button", { name: /^db/ }));
     expect(screen.getByRole("dialog", { name: "gw ↔ db" })).toHaveTextContent("connected · 2 ms round trip");
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
+});
+
+it("says how much goes over a connection, unless it is quiet", async () => {
+    vi.mocked(fetchTopologyTraffic).mockResolvedValue({
+        known: true,
+        links: [
+            { node_id: "gw", to_host: 12 * 1024 ** 2, from_host: 1024 },
+            { node_id: "db", to_host: 2048, from_host: 2048 },
+        ],
+    });
+    const user = show([machine("gw"), machine("db")], [link("s", "gw", 6), link("s", "db", 2)]);
+    (await card("gw, Linux, Online, 6 ms, 12 MiB/s")).focus();
+    await user.keyboard("{Enter}");
+    await card("db, Linux, Online, 2 ms");
+    const host = screen.getByRole("dialog", { name: "gw" });
+    expect(host).toHaveTextContent("To the host12 MiB/s");
+    expect(host).toHaveTextContent("From the host1 KiB/s");
 });
 
 it("counts the hosts that do not fit, with the way to the list", async () => {

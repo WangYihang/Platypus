@@ -79,6 +79,25 @@ export async function fetchTopologySnapshot(pid: string): Promise<TopologySnapsh
     return authJSON<TopologySnapshot>(`/api/v1/projects/${pid}/topology`);
 }
 
+export interface TopologyLinkTraffic {
+    node_id: string;
+    /** Bytes per second. */
+    to_host: number;
+    from_host: number;
+}
+
+/** Mirrors topologyTraffic of internal/api. */
+export interface TopologyTraffic {
+    /** False while the server cannot tell, as at the first question. */
+    known: boolean;
+    /** Those that are not quiet. */
+    links: TopologyLinkTraffic[];
+}
+
+export async function fetchTopologyTraffic(pid: string): Promise<TopologyTraffic> {
+    return authJSON<TopologyTraffic>(`/api/v1/projects/${pid}/topology/traffic`);
+}
+
 export interface LinkHistoryPoint {
     at: string;
     bytes_in: number;

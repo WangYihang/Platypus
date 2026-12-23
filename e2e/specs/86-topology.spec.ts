@@ -1,10 +1,16 @@
-import { fillLogin, loginAsAdmin } from "../fixtures/auth";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+
+import { fillLogin, loginAsAdmin, openBaselineHost } from "../fixtures/auth";
 import { BASELINE_HOST_ID, backendURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
 import { relayedTopology, topology } from "../fixtures/topology";
 
 const URL = "/projects/default/hosts/topology";
 const answer = /\/api\/v1\/projects\/[^/]+\/topology$/;
+const traffic = /\/api\/v1\/projects\/[^/]+\/topology\/traffic$/;
 
 test("this run's own agent is connected to the server, with the mesh off", async ({ page }) => {
     await loginAsAdmin(page);
@@ -36,7 +42,13 @@ test("a host, its links and the keyboard", async ({ page }) => {
     await expect(host("laptop-anna")).toHaveAccessibleName(/Pending approval$/);
     // The library would name the lines by the ids of both ends.
     await expect(graph.getByRole("img", { name: /^Server – gw-fra-01 · Online · \d+ ms$/ })).toBeAttached();
-    await expect(graph.getByRole("img", { name: /^web-fra-01 – db-fra-02 · / })).toBeAttached();
+    // A second way is in the picture only while one of its hosts is looked at.
+    const second = graph.getByRole("img", { name: /^web-fra-01 – db-fra-02 · / });
+    await expect(second).toHaveCount(0);
+    await host("db-fra-02").focus();
+    await expect(second).toBeAttached();
+    await host("gw-fra-01").focus();
+    await expect(second).toHaveCount(0);
     await expect(graph.locator("[aria-label*='host-'], [aria-label^='Edge']")).toHaveCount(0);
 
     // Behind means below and to the right.
@@ -66,6 +78,36 @@ test("a host, its links and the keyboard", async ({ page }) => {
     await expect.poll(inside).toBe(true);
     await page.getByRole("button", { name: "Show all" }).click();
     await expect.poll(async () => (await host("gw-fra-01").boundingBox())!).toEqual(gw);
+});
+
+test("a file on its way to a host shows on its card and line", async ({ page, context }) => {
+    await loginAsAdmin(page);
+    await page.goto(URL);
+    const graph = page.getByRole("group", { name: /^Topology of/ });
+    const host = graph.locator(`a[href$="/hosts/${BASELINE_HOST_ID}/info"]`);
+    await expect(host).toHaveAccessibleName(/ ms$/);
+    // The rates begin with the second answer.
+    await page.waitForResponse(async (r) => traffic.test(r.url()) && (await r.json()).known);
+
+    const dir = mkdtempSync(path.join(os.tmpdir(), "platypus-e2e-traffic-"));
+    try {
+        const files = await context.newPage();
+        await openBaselineHost(files);
+        await files.getByRole("button", { name: "Edit path" }).click();
+        await files.getByLabel("Go to path").fill(dir);
+        await files.getByLabel("Go to path").press("Enter");
+        await expect(files.getByTestId("files-breadcrumb-row")).toContainText(path.basename(dir));
+        const chooser = files.waitForEvent("filechooser");
+        await files.getByRole("button", { name: "Upload", exact: true }).click();
+        await (await chooser).setFiles({ name: "traffic.bin", mimeType: "application/octet-stream", buffer: randomBytes(40 * 1024 ** 2) });
+        await expect(host).toHaveAccessibleName(/ ms, [\d.]+ MiB\/s$/, { timeout: 20_000 });
+        await expect(graph.getByRole("img", { name: / MiB\/s$/ })).toBeAttached();
+        await expect(files.getByText("Uploaded traffic.bin")).toBeVisible({ timeout: 30_000 });
+        // And it is quiet again.
+        await expect(host).toHaveAccessibleName(/ ms$/, { timeout: 15_000 });
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });
 
 test.describe("as the server serves it", () => {

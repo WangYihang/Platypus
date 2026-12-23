@@ -13,9 +13,9 @@ import { osName } from "@/lib/os";
 import { fromNowPrecise, hostState } from "@/lib/time";
 
 import type { TreeHost } from "./hostTree";
-import { isSlow, rttText } from "./quality";
+import { isSlow, rttText, type Traffic, trafficText } from "./quality";
 
-export type HostNode = Node<{ host: TreeHost; through?: string; slug: string; onOpen: (id: string) => void }, "host">;
+export type HostNode = Node<{ host: TreeHost; through?: string; traffic?: Traffic; slug: string; onOpen: (id: string) => void }, "host">;
 export type ServerNode = Node<{ hosts: number; online: number }, "server">;
 export type MoreNode = Node<{ hosts: number; online: number; slug: string }, "more">;
 
@@ -43,14 +43,15 @@ function Name({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 
 /** A host. It is a link to it; a plain click shows its details beside the
  *  graph instead. */
-export const HostCard = memo(function HostCard({ data: { host, through, slug, onOpen } }: NodeProps<HostNode>) {
+export const HostCard = memo(function HostCard({ data: { host, through, traffic, slug, onOpen } }: NodeProps<HostNode>) {
     const t = useT();
     const { id, name, state, machine, link } = host;
     const os = { ...machine.sys_info, os: machine.os };
     const { tone, label } = hostState(machine);
     const rtt = state === "online" ? link?.rtt_ns : undefined;
     const more = state === "offline" ? fromNowPrecise(machine.last_seen_at) : rttText(rtt);
-    const spoken = [name, osName(os), label, more, through && t("topology:graph.through", { host: through })];
+    const rate = trafficText(traffic);
+    const spoken = [name, osName(os), label, more, rate, through && t("topology:graph.through", { host: through })];
     return (
         <>
             {ENDS}
@@ -74,8 +75,10 @@ export const HostCard = memo(function HostCard({ data: { host, through, slug, on
                     <span className="flex size-3.5 shrink-0 items-center justify-center">
                         <StatusDot tone={tone} />
                     </span>
-                    <span className={more && "shrink-0"}>{label}</span>
-                    <span className={cn("ml-auto truncate tabular-nums", isSlow(rtt) && "text-warning")}>{more}</span>
+                    {/* What has a latency is online: there is no room for all three. */}
+                    {!(rate && more) && <span className={more && "shrink-0"}>{label}</span>}
+                    <span className={cn("truncate tabular-nums", !rate && "ml-auto", isSlow(rtt) && "text-warning")}>{more}</span>
+                    {rate && <span className="ml-auto shrink-0 text-text-primary tabular-nums">{rate}</span>}
                 </span>
             </Link>
         </>

@@ -75,6 +75,8 @@
         "memory": "Total RAM",
         "open": "Open host",
         "links": "Connections",
-        "noLinks": "Not connected."
+        "noLinks": "Not connected.",
+        "toHost": "To the host",
+        "fromHost": "From the host"
     }
 }

@@ -8,7 +8,8 @@ const FULL = { width: 1260, height: 560 };
 const CARD = { width: 880, height: 320 };
 const PHONE = { width: 318, height: 430 };
 
-const host = (id: string, parent = SERVER, state: TreeHost["state"] = "online") => ({ id, name: id, parent, state }) as TreeHost;
+const host = (id: string, parent = SERVER, state: TreeHost["state"] = "online", last_seen_at = "2026-01-01T00:00:00Z") =>
+    ({ id, name: id, parent, state, machine: { last_seen_at } }) as TreeHost;
 const many = (n: number) => Array.from({ length: n }, (_, i) => host(`h${String(i).padStart(4, "0")}`));
 const ids = (a: Arranged) => a.cards.map((c) => c.id);
 const at = (a: Arranged, id: string) => a.cards.find((c) => c.id === id)!;
@@ -29,9 +30,9 @@ function expectTidy(a: Arranged) {
         const card = at(a, to);
         const end = own.at(-1)!;
         expect([{ x: card.x, y: card.y + height / 2 }, { x: card.x + width / 2, y: card.y }]).toContainEqual(end);
-        expect(own[0]).toEqual(shared.at(-1));
+        if (shared.length > 0) expect(own[0]).toEqual(shared.at(-1));
         // Only across and down.
-        const way = [...shared, ...own.slice(1)];
+        const way = [...shared, ...own.slice(shared.length > 0 ? 1 : 0)];
         way.slice(1).forEach((p, i) => expect(p.x === way[i].x || p.y === way[i].y).toBe(true));
     }
 }
@@ -82,12 +83,27 @@ describe("picture", () => {
         expect(new Set(arranged.cards.map((c) => c.x)).size).toBeGreaterThan(3);
     });
 
-    it("shows those that are not online first when not all fit, each with its way", () => {
-        const hosts = [...many(300), host("x", "h0200", "offline"), host("y", SERVER, "pending")];
+    it("gives a host all of its line that no other shares", () => {
+        const own = (a: Arranged, id: string) => a.lines.find((l) => l.to === id)!;
+        const one = picture({ hosts: many(1) }, CARD).arranged;
+        expect(one.lines[0].shared).toEqual([]);
+        expect(one.lines[0].own[0].y).toBe(one.card.height);
+        // From the branch to the card, also below another host.
+        const { arranged } = picture({ hosts: [...many(12), host("x", "h0003"), host("y", "h0003")] }, FULL);
+        for (const id of ["h0000", "h0001", "x", "y"]) {
+            const line = own(arranged, id);
+            expect(at(arranged, id).x - line.own[0].x).toBe(28);
+            expect(line.shared.length).toBeGreaterThan(1);
+        }
+    });
+
+    it("shows who waits, then who went offline last, when not all fit, each with its way", () => {
+        const gone = (id: string, day: string, parent = SERVER) => host(id, parent, "offline", `2026-01-${day}T00:00:00Z`);
+        const hosts = [gone("a", "03"), gone("b", "09"), ...many(300), gone("x", "05", "h0200"), host("y", SERVER, "pending")];
         const { arranged, rest } = picture({ hosts }, CARD);
         const order = ids(arranged);
-        expect(order).toEqual(expect.arrayContaining(["x", "y", "h0200"]));
-        expect(order[1]).toBe("y");
+        expect(order.slice(1, 4)).toEqual(["y", "b", "a"]);
+        expect(order).toEqual(expect.arrayContaining(["x", "h0200"]));
         expect(order.at(-1)).toBe(MORE);
         expect(rest.every((h) => h.state === "online")).toBe(true);
         expectTidy(arranged);
