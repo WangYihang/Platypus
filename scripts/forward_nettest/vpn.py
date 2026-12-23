@@ -314,10 +314,12 @@ def loses_access(p, token, token_id, session):
     p.call("DELETE", f"/account/pat/{token_id}", None, session)
     out = flow.communicate(timeout=20)[0].strip()
     check("the token revoked", out == "reset" and c.ended() == 1 and left() == 0, c.text().splitlines()[-1])
-    rows = p.call("GET", f"/projects/{p.project}/activities?category=tunnel&limit=100")["items"]
-    check("and the network of --vpn", "vpn 10.0.5.0/24" in json.dumps(rows))
-    seen = {(a["action"], a["outcome"]) for a in rows}
-    check("the activity log has targets, refusals and ends", {("tunnel.target", "success"), ("tunnel.target", "denied"), ("tunnel.close", "success")} <= seen, sorted(seen))
+    # Asked for one by one: each try while the agent was away has a row too.
+    def rows(action, outcome):
+        return p.call("GET", f"/projects/{p.project}/activities?action={action}&outcome={outcome}")["items"]
+    check("the activity log has the network of --vpn", "vpn 10.0.5.0/24" in json.dumps(rows("tunnel.connect", "success")))
+    check("and targets, refusals and ends", rows("tunnel.target", "success") and rows("tunnel.close", "success")
+          and [a["target_label"] for a in rows("tunnel.target", "denied")] == [f"{INNER}:22"])
 
 
 if __name__ == "__main__":
