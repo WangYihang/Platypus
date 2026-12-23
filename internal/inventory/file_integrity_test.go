@@ -21,9 +21,11 @@ import (
 
 // fileHost answers as the plugins do for a few files.
 type fileHost struct {
-	t        *testing.T
-	files    map[string]string
-	mode     map[string]uint32
+	t     *testing.T
+	files map[string]string
+	mode  map[string]uint32
+	// noOwner is how the agent of v2.0.0-rc.1 answers.
+	noOwner  bool
 	unread   []string
 	stopped  string
 	packages []item
@@ -42,6 +44,10 @@ func (h *fileHost) seen(path string, content bool) item {
 	it := item{"path": path, "type": "file", "sha256": hex.EncodeToString(sum[:]), "size": len(text), "mode": 0o644, "uid": 0, "gid": 0, "mtime_unix": 7}
 	if m := h.mode[path]; m != 0 {
 		it["mode"] = m
+	}
+	if h.noOwner {
+		delete(it, "uid")
+		delete(it, "gid")
 	}
 	if strings.HasPrefix(path, "/etc/shadow") {
 		it["private"] = "password file"
@@ -320,6 +326,18 @@ func TestFileIntegrity_AnotherServerKeyIsNoChange(t *testing.T) {
 	w.scan()
 	w.want()
 	w.files["/etc/hosts"] = "b\n"
+	w.scan()
+	w.want("/etc/hosts changed open")
+}
+
+// The first agent that says who owns a file does not make all of them changed.
+func TestFileIntegrity_AnOwnerThatIsNowKnownIsNoChange(t *testing.T) {
+	w := newFileWorld(t, map[string]string{"/etc/hosts": "a\n", "/etc/passwd": "x\n", "/etc/shadow": "x\n"})
+	w.noOwner = true
+	w.scan()
+	w.noOwner = false
+	w.files["/etc/hosts"] = "b\n"
+	w.scan()
 	w.scan()
 	w.want("/etc/hosts changed open")
 }

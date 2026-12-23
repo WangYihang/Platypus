@@ -270,11 +270,16 @@ func (c *comparison) file(f *Seen, e *storage.FileWatchEntry, was *storage.Watch
 }
 
 // describedAnew: the hash is another one because the server has a new key, or
-// looks at more or less than before, and nothing else differs.
+// looks at more or less than before, or the agent now says who owns the file,
+// which that of v2.0.0-rc.1 does not, and nothing else differs.
 func (c *comparison) describedAnew(was *storage.WatchedFile, now *storage.FileState) bool {
 	a, b := was.State, *now
-	if a.OwnerOnly == b.OwnerOnly && c.old != nil && c.old.KeyID == c.head.KeyID {
+	ownerKnown := a.UID == nil && a.GID == nil && b.UID != nil
+	if !ownerKnown && a.OwnerOnly == b.OwnerOnly && c.old != nil && c.old.KeyID == c.head.KeyID {
 		return false
+	}
+	if ownerKnown {
+		a.UID, a.GID = b.UID, b.GID
 	}
 	if a.OwnerOnly != b.OwnerOnly {
 		a.OwnerOnly, a.SHA256, a.Size = b.OwnerOnly, b.SHA256, b.Size
