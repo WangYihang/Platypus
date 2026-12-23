@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { authFetch } from "../../lib/auth";
 import { loadAsciinemaPlayer } from "./asciinemaLoader";
 import StateView from "@/components/StateView";
+import { useT } from "@/i18n";
 
 interface Props {
     projectId: string;
@@ -30,6 +31,7 @@ interface Props {
 //     page becomes unresponsive once playback starts. The parent
 //     opens us inside a plain fixed-position overlay instead.
 export default function RecordingPlayer({ projectId, recordingId, autoPlay = false }: Props) {
+    const t = useT();
     const containerRef = useRef<HTMLDivElement | null>(null);
     const playerRef = useRef<{ dispose?: () => void } | null>(null);
     const [error, setError] = useState<unknown>(null);
@@ -112,10 +114,10 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
         <div style={{ position: "relative", width: "100%" }}>
             {loading && (
                 <div className="absolute inset-0 grid place-items-center">
-                    <StateView state="loading" what="the recording" />
+                    <StateView state="loading" what={t("recordings:recording")} />
                 </div>
             )}
-            {!!error && <StateView state="error" what="the recording" error={error} />}
+            {!!error && <StateView state="error" what={t("recordings:recording")} error={error} />}
             <div
                 ref={containerRef}
                 style={{

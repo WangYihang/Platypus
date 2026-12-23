@@ -18,6 +18,7 @@ import {
     upgradePlugin,
 } from "@/lib/api/agents/plugins";
 import { pluginVersions } from "@/lib/api/marketplace";
+import { nameOf } from "@/lib/nouns";
 import { useResetOnOpen } from "@/lib/useOnValueChange";
 
 import ApproveScopeChange from "./ApproveScopeChange";
@@ -28,6 +29,7 @@ import StateView from "@/components/StateView";
 import OptionSelect from "@/components/OptionSelect";
 import Field from "@/components/Field";
 import { Alert } from "@/components/ui/alert";
+import { type T, useT } from "@/i18n";
 
 /**
  * usePluginLatest reads the project's available plugin updates (#475)
@@ -52,11 +54,6 @@ export function usePluginLatest(projectID: string, enabled: boolean) {
     };
 }
 
-const DIRECTION: Record<PluginUpgradePreview["direction"], string> = {
-    upgrade: "Upgrade",
-    downgrade: "Roll back",
-    reinstall: "Reinstall",
-};
 
 // UpgradePluginDialog moves one host's plugin to another marketplace
 // version (#475): newer is an upgrade, older a rollback. It previews
@@ -82,6 +79,7 @@ export default function UpgradePluginDialog({
     onClose: () => void;
     onUpgraded: () => void;
 }) {
+    const t = useT();
     const [picked, setPicked] = useState<string | null>(null);
     useResetOnOpen(open, () => setPicked(null));
     const pluginID = plugin?.id ?? "";
@@ -120,7 +118,7 @@ export default function UpgradePluginDialog({
         onError: (err) => {
             if (scopeChangeOf(err)) {
                 // The host changed since the preview: show the new change.
-                toast.warning("The change differs from the preview; review it again.");
+                toast.warning(t("plugins:upgrade.changed"));
                 void preview.refetch();
                 return;
             }
@@ -132,10 +130,9 @@ export default function UpgradePluginDialog({
         <Dialog open={open} onOpenChange={(o) => !o && !upgrade.isPending && onClose()}>
             <DialogContent className="sm:max-w-2xl" data-testid="upgrade-plugin-dialog">
                 <DialogHeader>
-                    <DialogTitle>Change version of {plugin?.name}</DialogTitle>
+                    <DialogTitle>{t("plugins:upgrade.title", { plugin: plugin?.name ?? "" })}</DialogTitle>
                     <DialogDescription>
-                        Installed: {plugin?.version}. Pick a marketplace version: a newer one upgrades, an older one rolls
-                        back. The host keeps the capabilities it granted that the version still requests.
+                        {t("plugins:upgrade.description", { version: plugin?.version ?? "" })}
                     </DialogDescription>
                 </DialogHeader>
                 <VersionPicker
@@ -166,10 +163,11 @@ function PreviewSection({
     busy: boolean;
     onGo: (approve?: ScopeApproval) => void;
 }) {
+    const t = useT();
     if (preview.isPending && preview.fetchStatus === "idle") return null;
     if (!preview.data) {
         return (
-            <StateView state="loading" what="the preview" error={preview.error} onRetry={preview.refetch} />
+            <StateView state="loading" what={t("plugins:upgrade.preview")} error={preview.error} onRetry={preview.refetch} />
         );
     }
     return (
@@ -194,30 +192,31 @@ function VersionPicker({
     onRetry: () => unknown;
     onChange: (v: string) => void;
 }) {
+    const t = useT();
     if (loading || error) {
-        return <StateView state="loading" what="versions" error={error} onRetry={onRetry} />;
+        return <StateView state="loading" what={nameOf(t, "version")} error={error} onRetry={onRetry} />;
     }
     if (choices.length === 0) {
-        return <StateView state="empty" title="No marketplace versions" description="The marketplace lists no version of this plugin." />;
+        return <StateView state="empty" title={t("plugins:upgrade.none")} description={t("plugins:upgrade.noneWhy")} />;
     }
     return (
-        <Field label="Version">
+        <Field label={t("plugins:version")}>
             <OptionSelect
                 data-testid="upgrade-version"
                 value={value ?? ""}
                 onChange={onChange}
-                options={choices.map((v) => ({ value: v, label: v === installed ? `${v} (installed)` : v }))}
+                options={choices.map((v) => ({ value: v, label: v === installed ? t("plugins:upgrade.installed", { version: v }) : v }))}
             />
         </Field>
     );
 }
 
 /** Why the preview says the upgrade cannot go ahead, if it cannot. */
-function blocker(p: PluginUpgradePreview): string | null {
+function blocker(t: T, p: PluginUpgradePreview): string | null {
     if (!p.publisher.allowed) {
-        return explainPublisher(p.publisher.code ?? "", p.publisher.key_id) ?? p.publisher.reason ?? "The publisher key is refused.";
+        return explainPublisher(p.publisher.code ?? "", p.publisher.key_id) ?? p.publisher.reason ?? t("plugins:upgrade.refused");
     }
-    if (!p.compatible) return p.incompatible?.reason ?? "This agent cannot run that version.";
+    if (!p.compatible) return p.incompatible?.reason ?? t("plugins:upgrade.incompatible");
     return null;
 }
 
@@ -230,15 +229,15 @@ function PreviewBody({
     busy: boolean;
     onGo: (approve?: ScopeApproval) => void;
 }) {
-    const why = blocker(preview);
-    const verb = DIRECTION[preview.direction];
+    const t = useT();
+    const why = blocker(t, preview);
     return (
         <div className="flex flex-col gap-3" data-testid="upgrade-preview" data-direction={preview.direction}>
             <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-medium">
-                    {verb} {preview.from_version} → {preview.to_version}
+                    {t(`plugins:upgrade.versions.${preview.direction}`, { from: preview.from_version, to: preview.to_version })}
                 </span>
-                <span className="text-text-secondary">signed by</span>
+                <span className="text-text-secondary">{t("plugins:upgrade.signedBy")}</span>
                 <span className="font-mono text-xs">{preview.publisher.key_id}</span>
                 <PublisherBadge status={preview.publisher.status} keyID={preview.publisher.key_id} />
             </div>
@@ -246,7 +245,7 @@ function PreviewBody({
             <ApproveScopeChange
                 change={preview.scope_change}
                 needsApproval={preview.needs_approval}
-                action={`${verb} to ${preview.to_version}`}
+                action={t(`plugins:upgrade.go.${preview.direction}`, { version: preview.to_version })}
                 busy={busy}
                 disabled={!!why}
                 onGo={onGo}

@@ -10,6 +10,7 @@
 // component.
 
 import type { Host } from "../../../lib/api";
+import { t } from "@/i18n";
 
 export interface QuickPath {
     // Display label rendered in the chip ("/", "~", "/etc", "C:\\").
@@ -39,19 +40,19 @@ function isWindows(host: Host): boolean {
 }
 
 function unixPaths(host: Host): QuickPath[] {
-    const out: QuickPath[] = [{ label: "/", path: "/", title: "Filesystem root" }];
+    const out: QuickPath[] = [{ label: "/", path: "/", title: t("files:quick.root") }];
     const home = unixHome(host.current_user);
     if (home) {
         out.push({
             label: "~",
             path: home,
-            title: `Home directory (${home})`,
+            title: t("files:quick.home", { home }),
         });
     }
     out.push(
-        { label: "/etc", path: "/etc", title: "System configuration" },
-        { label: "/var", path: "/var", title: "Variable state (logs, caches)" },
-        { label: "/tmp", path: "/tmp", title: "Temporary files" },
+        { label: "/etc", path: "/etc", title: t("files:quick.etc") },
+        { label: "/var", path: "/var", title: t("files:quick.var") },
+        { label: "/tmp", path: "/tmp", title: t("files:quick.tmp") },
     );
     return out;
 }
@@ -64,25 +65,27 @@ function unixHome(user: string | undefined): string | null {
 
 function windowsPaths(host: Host): QuickPath[] {
     const out: QuickPath[] = [
-        { label: "C:\\", path: "C:\\", title: "System drive root" },
+        { label: "C:\\", path: "C:\\", title: t("files:quick.drive") },
     ];
     // The agent reports DOMAIN\user, and as SYSTEM the machine's account,
     // DOMAIN\HOST$, which has no folder there.
     const user = host.current_user?.split("\\").pop();
     if (user && !user.endsWith("$")) {
         const home = `C:\\Users\\${user}`;
-        out.push({ label: "~", path: home, title: `Home directory (${home})` });
+        out.push({ label: "~", path: home, title: t("files:quick.home", { home }) });
     }
     out.push(
         {
             label: "C:\\Windows",
             path: "C:\\Windows",
-            title: "Windows installation",
+            title: t("files:quick.windows"),
         },
         {
+            // i18n-ignore: a path
             label: "C:\\ProgramData",
+            // i18n-ignore: a path
             path: "C:\\ProgramData",
-            title: "Application data shared across users",
+            title: t("files:quick.programData"),
         },
     );
     return out;

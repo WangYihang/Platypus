@@ -12,6 +12,7 @@ import { MapEngine } from "./engine";
 import PlaceMarker from "./PlaceMarker";
 import { fit, focus, zoom } from "./projection";
 import { useGestures } from "./useGestures";
+import { useT } from "@/i18n";
 
 /**
  * HostMap shows places on a flat map or a globe. selected are the ids of
@@ -31,6 +32,7 @@ export default function HostMap({
     onOpen: (places: PlacedHosts[]) => void;
     pageScrolls?: boolean;
 }) {
+    const t = useT();
     const [kind, setKind] = usePreference("ui.hosts.map");
     const globe = kind === "globe";
     const still = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -87,7 +89,7 @@ export default function HostMap({
                 ref={frame}
                 role="group"
                 tabIndex={0}
-                aria-label="Map of the hosts. Arrow keys move it, plus and minus zoom, 0 shows all hosts."
+                aria-label={t("topology:map.label")}
                 className={cn(
                     "absolute inset-0 cursor-grab select-none focus-visible:-outline-offset-2 active:cursor-grabbing",
                     pageScrolls ? "touch-pan-y" : "touch-none",
@@ -119,22 +121,22 @@ export default function HostMap({
                 type="single"
                 variant="outline"
                 size="sm"
-                aria-label="Map projection"
+                aria-label={t("topology:map.projection")}
                 className="absolute top-3 left-3 bg-main"
                 value={kind}
                 onValueChange={(v) => v && setKind(v as typeof kind)}
             >
                 <ToggleGroupItem value="flat">
                     <MapIcon />
-                    Flat
+                    {t("topology:map.flat")}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="globe">
                     <Globe />
-                    Globe
+                    {t("topology:map.globe")}
                 </ToggleGroupItem>
             </ToggleGroup>
             <ZoomButtons
-                all="Show all hosts"
+                all={t("topology:map.showAll")}
                 onZoom={zoomBy}
                 onAll={() => engine?.flyTo(fit(weighted(places), engine.size, globe))}
             />

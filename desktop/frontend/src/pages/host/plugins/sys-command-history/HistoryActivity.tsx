@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ScrollText } from "lucide-react";
 
@@ -19,6 +20,7 @@ import type { PluginUIProps } from "../registry";
 import CollectNow from "../shared/CollectNow";
 import CollectionStatus from "../shared/CollectionStatus";
 import { RedactionNotice } from "../shared/InventoryNotice";
+import { locale, type T, useT } from "@/i18n";
 
 const MAX_DISPLAYED_COMMAND = 4000;
 
@@ -29,25 +31,25 @@ function displayCommand(command: string): string {
 
 const secondary = "text-text-secondary";
 
-const COLUMNS: ServerColumn<HostCommandHistoryEntry>[] = [
+const historyColumns = (t: T): ServerColumn<HostCommandHistoryEntry>[] => [
     {
         id: "command",
-        header: "Command",
+        header: t("collected:history.command"),
         primary: true,
         className: "min-w-80 whitespace-pre-wrap wrap-anywhere",
         cell: (e) => <Mono>{displayCommand(e.command)}</Mono>,
     },
     {
         id: "user",
-        header: "User",
+        header: t("collected:facts.user"),
         phone: "right",
         className: secondary,
         cell: (e) => <Mono>{e.username || "—"}</Mono>,
-        filter: { single: true, mono: true, text: "User name" },
+        filter: { single: true, mono: true, text: t("collected:facts.userName") },
     },
     {
         id: "shell",
-        header: "Shell",
+        header: t("collected:history.shell"),
         phone: "beside",
         className: secondary,
         cell: (e) => e.shell || "—",
@@ -55,20 +57,20 @@ const COLUMNS: ServerColumn<HostCommandHistoryEntry>[] = [
     },
     {
         id: "time",
-        header: "Time",
+        header: t("collected:history.time"),
         phone: "left",
         className: secondary,
         cell: (e) => {
-            const at = new Date((e.occurred_at_unix || e.first_seen_at_unix) * 1000).toLocaleString();
-            return e.occurred_at_unix ? at : <span title="The file has no time for it">{`Seen ${at}`}</span>;
+            const at = new Date((e.occurred_at_unix || e.first_seen_at_unix) * 1000).toLocaleString(locale());
+            return e.occurred_at_unix ? at : <span title={t("collected:history.noTime")}>{t("collected:history.seen", { time: at })}</span>;
         },
     },
     {
         id: "source",
-        header: "Source",
+        header: t("collected:history.source"),
         className: secondary,
         cell: (e) => (
-            <span title={`Entry ${e.entry_index}${e.line_no ? `, line ${e.line_no}` : ""}`}>
+            <span title={t(e.line_no ? "collected:history.entryAtLine" : "collected:history.entry", { n: e.entry_index, line: e.line_no ?? "" })}>
                 <Mono>{e.source_path}</Mono>
             </span>
         ),
@@ -81,6 +83,8 @@ const FILTERS = ["user", "shell"] as const;
 // keeps what it saw at every collection, so entries that left the files
 // since are still here.
 export default function HistoryActivity({ projectID, hostID, active }: PluginUIProps) {
+    const t = useT();
+    const columns = useMemo(() => historyColumns(t), [t]);
     const queryClient = useQueryClient();
     const state = useTableState(FILTERS);
     const query = { q: state.q.trim(), user: state.filters.user[0], shell: state.filters.shell[0] };
@@ -99,10 +103,8 @@ export default function HistoryActivity({ projectID, hostID, active }: PluginUIP
                         collect={() => refreshHostCommandHistory(projectID, hostID)}
                         done={(res) => {
                             void queryClient.invalidateQueries({ queryKey: qk.hostCommandHistory(projectID, hostID) });
-                            const skipped = res.warnings?.length
-                                ? `; ${res.warnings.length} not collected, see the status`
-                                : "";
-                            return `Recorded ${res.recorded} history entries${skipped}`;
+                            const skipped = res.warnings?.length ?? 0;
+                            return t(skipped ? "collected:history.recordedSome" : "collected:history.recorded", { n: res.recorded, skipped });
                         }}
                     />
                 }
@@ -115,17 +117,17 @@ export default function HistoryActivity({ projectID, hostID, active }: PluginUIP
                 id="history"
                 noun="command"
                 state={state}
-                columns={COLUMNS}
+                columns={columns}
                 page={page}
                 total={page.first?.total}
                 rowID={(e) => e.id}
-                search="Search commands, paths or users"
+                search={t("collected:history.search")}
                 empty={
                     <StateView
                         state="empty"
                         icon={<ScrollText />}
-                        title="No command history recorded yet"
-                        description="History files are scanned automatically when the agent connects. You can also trigger a collection now."
+                        title={t("collected:history.none")}
+                        description={t("collected:history.noneWhy")}
                     />
                 }
             />

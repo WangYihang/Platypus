@@ -22,34 +22,38 @@ import {
     exportInspectionResults,
     listInspectionResults,
 } from "@/lib/api";
+import { findingText } from "@/lib/findingText";
 import { humanizeError } from "@/lib/humanizeError";
+import { counted } from "@/lib/nouns";
 import { RUN_POLL_MS, useInspectionRun } from "@/lib/queries/inspections";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { saveBlob } from "@/lib/saveBlob";
-import { severityTone } from "@/lib/severity";
+import { severityLabel, severityTone } from "@/lib/severity";
 import { FIXED_TABLE, useTableState } from "@/lib/useTableState";
-import { plural } from "@/pages/fleet/agentUpgrades";
 
 import RunSummary from "./RunSummary";
-import { CHANGES, RESULTS, checkLabel, checkView, startedBy } from "./inspections";
+import { CHANGES, RESULTS, changeOptions, checkLabel, checkView, resultOptions, startedBy } from "./inspections";
+import { locale, type T, t, useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 // InspectionRunPage is one run: how many hosts passed each check, what is
 // different from the run before, and every result.
 export default function InspectionRunPage() {
+    const t = useT();
     const project = useCurrentProject();
     const { runId = "" } = useParams();
     const { data: run, error, refetch } = useInspectionRun(project.id, runId);
     if (!run) {
         return (
-            <PageShell back={{ to: inspectionHref(project.slug), label: "Inspections" }} title="Run">
-                <StateView state="loading" what="the run" error={error} onRetry={refetch} />
+            <PageShell back={{ to: inspectionHref(project.slug), label: t("layout:nav.inspections") }} title={t("inspections:run.title")}>
+                <StateView state="loading" what={t("inspections:theRun")} error={error} onRetry={refetch} />
             </PageShell>
         );
     }
     return (
         <PageShell
-            back={{ to: inspectionHref(project.slug, run.inspection_id), label: "All runs" }}
+            back={{ to: inspectionHref(project.slug, run.inspection_id), label: t("inspections:allRuns") }}
             title={run.name}
             status={<RunSummary run={run} />}
             subtitle={<About run={run} />}
@@ -62,47 +66,61 @@ export default function InspectionRunPage() {
 }
 
 function About({ run }: { run: InspectionRunDetail }) {
+    const t = useT();
     return (
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>
-                {new Date(run.started_at_ms).toLocaleString()}, started by {startedBy(run)}
+                {t("inspections:run.startedBy", { time: new Date(run.started_at_ms).toLocaleString(locale()), who: startedBy(run) })}
             </span>
             <span>
                 <ScopeText {...run.scope} />
             </span>
-            {run.state !== "running" && <span>{plural(run.hosts, "host")}</span>}
+            {run.state !== "running" && <span>{counted(t, "host", run.hosts, run.hosts)}</span>}
         </span>
     );
 }
 
 function Notices({ run, slug }: { run: InspectionRunDetail; slug: string }) {
+    const t = useT();
     const { gone_checks = [], gone_hosts = [], gone_hosts_total = 0 } = run;
     const more = gone_hosts_total - gone_hosts.length;
     return (
         <>
             {run.state === "failed" && (
-                <Alert tone="warning" title="This run was given up">
-                    Only the hosts below have results. {run.error}
+                <Alert tone="warning" title={t("inspections:run.isGivenUp")}>
+                    {t("inspections:run.onlyBelow")} {run.error}
                 </Alert>
             )}
             {run.hidden_checks > 0 && (
                 <Alert>
-                    {plural(run.hidden_checks, "check is", "checks are")} not shown, because your role does not give access to the data behind{" "}
-                    {run.hidden_checks === 1 ? "it" : "them"}.
+                    {t("inspections:run.hidden", { count: run.hidden_checks })}
                 </Alert>
             )}
             {run.previous_run_id && run.previous_started_at_ms ? (
                 <p className="text-sm text-text-secondary">
-                    Compared with the{" "}
-                    <Link to={inspectionRunHref(slug, run.previous_run_id)} className="underline underline-offset-2 hover:text-text-primary">
-                        run of {new Date(run.previous_started_at_ms).toLocaleString()}
-                    </Link>
-                    .
-                    {gone_checks.length > 0 && ` Checks that only that run had: ${gone_checks.map(checkLabel).join(", ")}.`}
-                    {gone_hosts_total > 0 && ` Hosts that only that run had: ${gone_hosts.join(", ")}${more > 0 ? ` and ${more} more` : ""}.`}
+                    <Trans
+                        k="inspections:compared.with"
+                        values={{ time: new Date(run.previous_started_at_ms).toLocaleString(locale()) }}
+                        parts={{
+                            run: (
+                                <Link
+                                    to={inspectionRunHref(slug, run.previous_run_id)}
+                                    className="underline underline-offset-2 hover:text-text-primary"
+                                />
+                            ),
+                        }}
+                    />
+                    {gone_checks.length > 0 &&
+                        t("common:space") + t("inspections:compared.goneChecks", { checks: gone_checks.map(checkLabel).join(t("common:listComma")) })}
+                    {gone_hosts_total > 0 &&
+                        t("common:space") +
+                            t(more > 0 ? "inspections:compared.goneHostsMore" : "inspections:compared.goneHosts", {
+                                hosts: gone_hosts.join(t("common:listComma")),
+                                n: more,
+                            })}
                 </p>
             ) : (
-                run.state !== "running" && <p className="text-sm text-text-secondary">There is no earlier run to compare with.</p>
+                run.state !== "running" && <p className="text-sm text-text-secondary">{t("inspections:compared.none")}</p>
             )}
         </>
     );
@@ -111,7 +129,8 @@ function Notices({ run, slug }: { run: InspectionRunDetail; slug: string }) {
 type RunCheck = InspectionRunDetail["checks"][number];
 
 function Checks({ run, slug }: { run: InspectionRunDetail; slug: string }) {
-    const columns = useMemo(() => checkColumns(run.id, slug), [run.id, slug]);
+    const t = useT();
+    const columns = useMemo(() => checkColumns(t, run.id, slug), [t, run.id, slug]);
     return (
         <DataTable<RunCheck>
             mode="complete"
@@ -121,32 +140,32 @@ function Checks({ run, slug }: { run: InspectionRunDetail; slug: string }) {
             columns={columns}
             rows={run.checks}
             rowID={(c) => c.check}
-            empty={<StateView state="empty" title="No checks you may see" />}
+            empty={<StateView state="empty" title={t("inspections:run.noChecks")} />}
         />
     );
 }
 
 // The numbers lead to their hosts in the table below.
-function checkColumns(runID: string, slug: string): CompleteColumn<RunCheck>[] {
+function checkColumns(t: T, runID: string, slug: string): CompleteColumn<RunCheck>[] {
     const filtered = (check: string, name: "result" | "change", value: string) =>
         inspectionRunHref(slug, runID, [["check", check], [name, value]]);
     return [
         {
             id: "check",
-            header: "Check",
+            header: t("inspections:column.check"),
             primary: true,
             cell: (c) => <span className="font-medium">{checkLabel(c.check)}</span>,
         },
         {
             id: "limit",
-            header: "Fails on",
+            header: t("inspections:column.failsOn"),
             phone: "left",
             className: "text-text-secondary",
             cell: limitText,
         },
         {
             id: "counts",
-            header: "Hosts",
+            header: t("inspections:column.hosts"),
             phone: "below",
             className: "whitespace-normal",
             cell: ({ check, counts }) => (
@@ -155,8 +174,8 @@ function checkColumns(runID: string, slug: string): CompleteColumn<RunCheck>[] {
                         (r) =>
                             !!counts?.[r] && (
                                 <Link key={r} to={filtered(check, "result", r)} className="hover:underline">
-                                    <Badge tone={RESULTS[r].tone} dot className="tabular-nums">
-                                        {counts[r]} {RESULTS[r].label.toLowerCase()}
+                                    <Badge tone={RESULTS[r]} dot className="tabular-nums">
+                                        {t("inspections:hostsWith", { n: counts[r], what: t(`inspections:result.${r}`).toLowerCase() })}
                                     </Badge>
                                 </Link>
                             ),
@@ -166,7 +185,7 @@ function checkColumns(runID: string, slug: string): CompleteColumn<RunCheck>[] {
         },
         {
             id: "changes",
-            header: "Since the run before",
+            header: t("inspections:column.since"),
             phone: "below",
             className: "text-text-secondary tabular-nums",
             cell: ({ check, counts }) => (
@@ -175,7 +194,7 @@ function checkColumns(runID: string, slug: string): CompleteColumn<RunCheck>[] {
                         (c) =>
                             !!counts?.[c] && (
                                 <Link key={c} to={filtered(check, "change", c)} className="hover:underline">
-                                    {counts[c]} {CHANGES[c].label.toLowerCase()}
+                                    {t("inspections:hostsWith", { n: counts[c], what: t(`inspections:change.${c}`).toLowerCase() })}
                                 </Link>
                             ),
                     )}
@@ -186,18 +205,21 @@ function checkColumns(runID: string, slug: string): CompleteColumn<RunCheck>[] {
 }
 
 function limitText({ severity, ports, percent }: RunCheck): string {
-    if (severity) return `${severity} severity${severity === "critical" ? "" : " or worse"}`;
-    if (percent) return `${percent}% full`;
-    return `ports other than ${ports?.join(", ") || "none"}`;
+    if (severity) {
+        return t(severity === "critical" ? "inspections:limit.severity" : "inspections:limit.orWorse", { severity: severityLabel(severity) });
+    }
+    if (percent) return t("inspections:limit.full", { percent });
+    return ports?.length ? t("inspections:limit.otherPorts", { ports: ports.join(", ") }) : t("inspections:limit.anyPort");
 }
 
 const FILTERS = ["result", "check", "change"] as const;
 
 function Results({ run }: { run: InspectionRunDetail }) {
+    const t = useT();
     const project = useCurrentProject();
     const state = useTableState(FILTERS);
     const { q, filters } = state;
-    const columns = useMemo(() => resultColumns(project.slug, run), [project.slug, run]);
+    const columns = useMemo(() => resultColumns(t, project.slug, run), [t, project.slug, run]);
     const query = { q: q.trim(), result: filters.result, check: filters.check, change: filters.change };
     const page = usePagedList<InspectionResult>(
         // The state: when the run ends the results are read once more.
@@ -208,7 +230,7 @@ function Results({ run }: { run: InspectionRunDetail }) {
     const save = useMutation({
         mutationFn: () => exportInspectionResults(project.id, run.id, query),
         onSuccess: (blob) => saveBlob(blob, `inspection-${project.slug}-${new Date(run.started_at_ms).toISOString().slice(0, 10)}.csv`),
-        onError: (e) => toast.error(`Could not export: ${humanizeError(e)}`),
+        onError: (e) => toast.error(t("inspections:exportFailed", { error: humanizeError(e) })),
     });
     return (
         <DataTable<InspectionResult>
@@ -220,20 +242,20 @@ function Results({ run }: { run: InspectionRunDetail }) {
             page={page}
             rowID={(r) => `${r.host_id} ${r.check}`}
             detail={(r) => <ResultDetail result={r} slug={project.slug} />}
-            search="Host name"
+            search={t("inspections:results.search")}
             toolbar={
                 run.state !== "running" && (
                     <Button size="sm" variant="outline" loading={save.isPending} onClick={() => save.mutate()}>
                         <Download />
-                        Export CSV
+                        {t("inspections:export")}
                     </Button>
                 )
             }
             empty={
                 <StateView
                     state="empty"
-                    title={run.state === "running" ? "No results yet" : "No results"}
-                    description={run.state === "running" ? "They appear while it looks at the hosts." : "The run found no host in its scope."}
+                    title={t(run.state === "running" ? "inspections:results.noneYet" : "inspections:results.none")}
+                    description={t(run.state === "running" ? "inspections:results.noneYetWhy" : "inspections:results.noneWhy")}
                 />
             }
             noMatch={
@@ -243,11 +265,11 @@ function Results({ run }: { run: InspectionRunDetail }) {
                     <StateView
                         state="empty"
                         icon={<CircleCheck />}
-                        title="Nothing failed"
-                        description="Every check shown here passed on every host it applies to."
+                        title={t("inspections:results.nothingFailed")}
+                        description={t("inspections:results.nothingFailedWhy")}
                         action={
                             <Button size="sm" variant="outline" onClick={state.clear}>
-                                Show all results
+                                {t("inspections:results.showAll")}
                             </Button>
                         }
                     />
@@ -261,52 +283,51 @@ function Results({ run }: { run: InspectionRunDetail }) {
 const onlyNotPassed = (q: string, f: Record<(typeof FILTERS)[number], readonly string[]>) =>
     !q.trim() && f.check.length === 0 && f.change.length === 0 && [...f.result].sort().join() === "failed,unknown,warning";
 
-const options = (all: Record<string, { label: string }>) => Object.entries(all).map(([value, { label }]) => ({ value, label }));
 
-function resultColumns(slug: string, run: InspectionRunDetail): ServerColumn<InspectionResult>[] {
+function resultColumns(t: T, slug: string, run: InspectionRunDetail): ServerColumn<InspectionResult>[] {
     return [
         {
             id: "host",
-            header: "Host",
+            header: t("inspections:column.host"),
             primary: true,
             cell: (r) => <HostLink project={slug} id={r.host_id} name={r.hostname} view={checkView(r.check)} />,
         },
         {
             id: "check",
-            header: "Check",
+            header: t("inspections:column.check"),
             phone: "left",
             cell: (r) => checkLabel(r.check),
             filter: { options: run.checks.map(({ check }) => ({ value: check, label: checkLabel(check) })) },
         },
         {
             id: "result",
-            header: "Result",
+            header: t("inspections:column.result"),
             phone: "beside",
-            cell: (r) => <Badge tone={RESULTS[r.result].tone}>{RESULTS[r.result].label}</Badge>,
-            filter: { options: options(RESULTS) },
+            cell: (r) => <Badge tone={RESULTS[r.result]}>{t(`inspections:result.${r.result}`)}</Badge>,
+            filter: { options: resultOptions() },
         },
         {
             id: "found",
-            header: "Found",
+            header: t("inspections:column.found"),
             phone: "below",
             className: "w-full whitespace-normal wrap-anywhere text-text-secondary",
             cell: found,
         },
         {
             id: "change",
-            header: "Change",
+            header: t("inspections:column.change"),
             phone: "right",
             cell: (r) =>
                 r.change && (
-                    <Badge tone={CHANGES[r.change].tone} dot>
-                        {CHANGES[r.change].label}
+                    <Badge tone={CHANGES[r.change]} dot>
+                        {t(`inspections:change.${r.change}`)}
                     </Badge>
                 ),
-            filter: { options: options(CHANGES) },
+            filter: { options: changeOptions() },
         },
         {
             id: "collected",
-            header: "Data from",
+            header: t("inspections:column.dataFrom"),
             hidden: true,
             className: "text-text-secondary",
             cell: (r) => <RelativeTime value={r.collected_at_ms ? new Date(r.collected_at_ms) : null} />,
@@ -318,10 +339,12 @@ function resultColumns(slug: string, run: InspectionRunDetail): ServerColumn<Ins
 // known.
 function found({ findings, findings_total, reason }: InspectionResult) {
     if (findings.length === 0) return reason;
-    return `${findings[0].title}${findings_total > 1 ? ` and ${findings_total - 1} more` : ""}`;
+    const { title } = findingText(findings[0].id, findings[0]);
+    return findings_total > 1 ? t("inspections:foundMore", { title, n: findings_total - 1 }) : title;
 }
 
 function ResultDetail({ result: r, slug }: { result: InspectionResult; slug: string }) {
+    const t = useT();
     const more = r.findings_total - r.findings.length;
     return (
         <div className="grid max-w-prose gap-2 text-sm">
@@ -330,18 +353,18 @@ function ResultDetail({ result: r, slug }: { result: InspectionResult; slug: str
                 <ul className="grid gap-1.5">
                     {r.findings.map((f, i) => (
                         <li key={`${f.id} ${i}`} className="flex items-start gap-2">
-                            {f.severity && <Badge tone={severityTone(f.severity)}>{f.severity}</Badge>}
-                            <span className="min-w-0 break-words">{f.title}</span>
+                            {f.severity && <Badge tone={severityTone(f.severity)}>{severityLabel(f.severity)}</Badge>}
+                            <span className="min-w-0 break-words">{findingText(f.id, f).title}</span>
                         </li>
                     ))}
                 </ul>
             )}
-            {more > 0 && <p className="text-text-secondary">And {more} more, which this run did not keep.</p>}
+            {more > 0 && <p className="text-text-secondary">{t("inspections:detail.notKept", { n: more })}</p>}
             <p className="flex flex-wrap gap-x-4 text-xs text-text-muted">
-                <span>{r.collected_at_ms ? `Data from ${new Date(r.collected_at_ms).toLocaleString()}` : "Never collected"}</span>
-                {r.previous && <span>Before: {RESULTS[r.previous].label.toLowerCase()}</span>}
+                <span>{r.collected_at_ms ? t("inspections:detail.dataFrom", { time: new Date(r.collected_at_ms).toLocaleString(locale()) }) : t("inspections:detail.neverCollected")}</span>
+                {r.previous && <span>{t("inspections:detail.before", { result: t(`inspections:result.${r.previous}`).toLowerCase() })}</span>}
                 <Link to={hostHref(slug, r.host_id, checkView(r.check))} className="underline underline-offset-2 hover:text-text-primary">
-                    See the host as it is now
+                    {t("inspections:detail.seeHost")}
                 </Link>
             </p>
         </div>

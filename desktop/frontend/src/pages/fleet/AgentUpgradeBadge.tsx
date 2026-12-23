@@ -1,6 +1,7 @@
 import type { AgentUpgradeHost } from "../../lib/api";
 
-import { upgradeReasons } from "./agentUpgrades";
+import { upgradeReasons } from "./upgradeTexts";
+import { useT } from "@/i18n";
 
 // AgentUpgradeBadge marks a host whose agent needs an upgrade (#408): its
 // build trails the current one, or plugin versions are held back from it.
@@ -12,14 +13,15 @@ export default function AgentUpgradeBadge({
     row: AgentUpgradeHost | undefined;
     latest: string | undefined;
 }) {
+    const t = useT();
     if (!row) return null;
     return (
         <span
             data-testid={`agent-upgrade-badge-${row.host_id}`}
-            title={upgradeReasons(row, latest).join("\n")}
+            title={upgradeReasons(t, row, latest).join("\n")}
             className="text-xs text-info"
         >
-            Update available
+            {t("hosts:upgrades.available")}
         </span>
     );
 }

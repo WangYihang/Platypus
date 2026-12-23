@@ -50,6 +50,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import InlineError from "@/components/InlineError";
 import CheckboxLabel from "@/components/CheckboxLabel";
 import PluginItem from "./PluginItem";
+import { t, useT } from "@/i18n";
 
 interface Props {
     projectID: string;
@@ -89,6 +90,7 @@ export default function PluginsTab({
     hostOS,
     active,
 }: Props) {
+    const t = useT();
     const queryClient = useQueryClient();
 
     // The key of useInstalledPluginIDs: an install or removal here also
@@ -149,7 +151,7 @@ export default function PluginsTab({
     async function uninstall() {
         if (!confirming) return;
         await uninstallPlugin(projectID, agentID, confirming.id, { purgeState });
-        toast.success("Plugin uninstalled");
+        toast.success(t("host:plugins.uninstalled"));
         void queryClient.invalidateQueries({ queryKey });
     }
 
@@ -176,7 +178,7 @@ export default function PluginsTab({
                 grantedCapabilities: vars.p.capabilities ?? [],
             }),
         onSuccess: (_res, vars) => {
-            toast.success(`Installed ${vars.p.name}`);
+            toast.success(t("host:plugins.installed", { plugin: vars.p.name }));
             void queryClient.invalidateQueries({ queryKey });
             void queryClient.invalidateQueries({ queryKey: compatKey });
         },
@@ -240,14 +242,14 @@ export default function PluginsTab({
     if (agentID === "") {
         return (
             <StateView state="empty"
-                title="Agent not enrolled"
-                description="This host record exists but no agent has connected yet. Plugins can be managed once the agent has connected."
+                title={t("host:plugins.notEnrolled")}
+                description={t("host:plugins.notEnrolledWhy")}
             />
         );
     }
 
     if (!plugins.data) {
-        return <StateView state="loading" what="plugins" error={plugins.error} onRetry={plugins.refetch} />;
+        return <StateView state="loading" what={t("host:plugins.these")} error={plugins.error} onRetry={plugins.refetch} />;
     }
 
     return (
@@ -255,23 +257,23 @@ export default function PluginsTab({
             <div style={{ display: "flex", justifyContent: "flex-end", gap: space[2] }}>
                 <Button size="sm" variant="outline" onClick={() => setFilesInstallerOpen(true)}>
                     <Upload className="size-3.5" />
-                    Install from files
+                    {t("host:plugins.fromFiles")}
                 </Button>
                 <Button size="sm" onClick={() => setInstallerOpen(true)}>
                     <Plus className="size-3.5" />
-                    Install from Marketplace
+                    {t("host:plugins.fromMarketplace")}
                 </Button>
             </div>
             <InlineError error={plugins.error} onRetry={plugins.refetch} />
             {list.length === 0 ? (
                 <StateView state="empty"
-                    title="No plugins installed"
-                    description="Install plugins from the marketplace, or from files you built and signed, to give this agent capabilities."
+                    title={t("host:plugins.none")}
+                    description={t("host:plugins.noneHint")}
                 />
             ) : (
                 <section>
                     <SectionHeading>
-                        Installed ({list.length})
+                        {t("host:plugins.groups.installed", { n: list.length })}
                     </SectionHeading>
                     <ul className="grid gap-2">
                         {list.map((p) => (
@@ -295,7 +297,7 @@ export default function PluginsTab({
             {heldBackOnly.length > 0 && (
                 <section>
                     <SectionHeading>
-                        Held back ({heldBackOnly.length})
+                        {t("host:plugins.groups.heldBack", { n: heldBackOnly.length })}
                     </SectionHeading>
                     <ul className="grid gap-2">
                         {heldBackOnly.map((b) => (
@@ -310,7 +312,7 @@ export default function PluginsTab({
             {available.length > 0 && (
                 <section>
                     <SectionHeading>
-                        Available ({available.length})
+                        {t("host:plugins.groups.available", { n: available.length })}
                     </SectionHeading>
                     <ul className="grid gap-2">
                         {available.map((p) => (
@@ -336,14 +338,14 @@ export default function PluginsTab({
                         setPurgeState(false);
                     }
                 }}
-                title={`Uninstall ${confirming?.name}?`}
-                description="The plugin will be removed from this agent. Any RPC or stream that depends on it will fail until it's reinstalled."
-                confirmLabel="Uninstall"
+                title={t("host:plugins.uninstall.title", { plugin: confirming?.name ?? "" })}
+                description={t("host:plugins.uninstall.what")}
+                confirmLabel={t("host:plugins.uninstall.do")}
                 destructive
                 onConfirm={uninstall}
             >
                 <CheckboxLabel checked={purgeState} onChange={setPurgeState}>
-                    Also purge plugin state (host_kv data)
+                    {t("host:plugins.uninstall.purge")}
                 </CheckboxLabel>
             </ConfirmDialog>
 
@@ -395,14 +397,16 @@ export default function PluginsTab({
  * version on this agent, e.g. "v2.0.3 held back: needs agent upgrade:
  * missing host_fs_listdir_page".
  */
-/** What a held-back plugin breaks and how to fix it (#463). */
-function heldBackHint(block: PluginInstallBlock): string {
+/** Why a plugin is held back, what that breaks and how to fix it (#463). */
+function heldBack(block: PluginInstallBlock): string {
     const views = viewsNeedingPlugin(block.plugin_id);
-    const affects = views.length > 0 ? ` Affects: ${views.join(", ")}.` : "";
-    const fix = block.reason.startsWith("needs agent upgrade")
-        ? " Upgrade the agent (Info tab, build version) to install it."
-        : "";
-    return `.${affects}${fix}`;
+    return [
+        t("host:plugins.heldBack.why", { version: block.version, reason: block.reason }),
+        views.length > 0 && t("host:plugins.heldBack.affects", { views: views.join(t("common:comma")) }),
+        block.reason.startsWith("needs agent upgrade") && t("host:plugins.heldBack.fix"),
+    ]
+        .filter(Boolean)
+        .join(t("common:space"));
 }
 
 function HeldBackNotice({ block }: { block: PluginInstallBlock }) {
@@ -413,10 +417,7 @@ function HeldBackNotice({ block }: { block: PluginInstallBlock }) {
             className="flex gap-1.5 text-xs text-warning"
         >
             <AlertTriangle className="mt-px size-3.5 shrink-0" />
-            <span>
-                v{block.version} held back: {block.reason}
-                {heldBackHint(block)}
-            </span>
+            <span>{heldBack(block)}</span>
         </p>
     );
 }
@@ -440,6 +441,7 @@ function PluginRow({
     onViewLogs: () => void;
     onUpgrade: () => void;
 }) {
+    const t = useT();
     return (
         <PluginItem
             id={plugin.id}
@@ -458,7 +460,7 @@ function PluginRow({
                             onClick={onUpgrade}
                         >
                             <ArrowUpCircle className="size-3.5" />
-                            Update to v{latest}
+                            {t("host:plugins.update", { version: latest })}
                         </Button>
                     )}
                 </>
@@ -469,11 +471,11 @@ function PluginRow({
                         htmlFor={`enable-${plugin.id}`}
                         className="text-xs text-muted-foreground"
                     >
-                        Enabled
+                        {t("host:plugins.enabled")}
                     </Label>
                     <Switch
                         id={`enable-${plugin.id}`}
-                        aria-label="Enabled"
+                        aria-label={t("host:plugins.enabled")}
                         checked={plugin.enabled}
                         onCheckedChange={(next) => onToggle(next)}
                     />
@@ -482,7 +484,7 @@ function PluginRow({
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                aria-label="More actions"
+                                aria-label={t("common:actions.more")}
                             >
                                 <MoreHorizontal className="size-4" />
                             </Button>
@@ -490,18 +492,18 @@ function PluginRow({
                         <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={onViewLogs}>
                                 <ScrollText className="size-4" />
-                                View logs
+                                {t("host:plugins.logs")}
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={onUpgrade}>
                                 <History className="size-4" />
-                                Change version…
+                                {t("host:plugins.changeVersion")}
                             </DropdownMenuItem>
                             <DropdownMenuItem
                                 onClick={onUninstall}
                                 variant="destructive"
                             >
                                 <Trash2 className="size-4" />
-                                Uninstall
+                                {t("host:plugins.uninstall.do")}
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -530,6 +532,7 @@ function AvailablePluginRow({
     installing: boolean;
     onInstall: () => void;
 }) {
+    const t = useT();
     return (
         <PluginItem
             id={plugin.id}
@@ -540,7 +543,7 @@ function AvailablePluginRow({
             actions={
                 <Button size="sm" variant="outline" onClick={onInstall} loading={installing}>
                     <Download />
-                    Install
+                    {t("common:actions.install")}
                 </Button>
             }
         />

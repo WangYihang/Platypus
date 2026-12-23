@@ -1,4 +1,7 @@
+import { duration } from "@/lib/time";
+
 import { ActivityItem, ActivityOutcome } from "../../lib/api";
+import { t } from "@/i18n";
 
 // Curated superset of categories the backend writes. Static so the filter
 // dropdown renders before the first fetch; the underlying `q` text search
@@ -34,11 +37,11 @@ export function withinToFrom(within?: string): Date | undefined {
 
 // <1s → ms; 1–60s → seconds (one decimal); >60s → "Nm Ns".
 export function formatDuration(ms: number): string {
-    if (ms < 1000) return `${ms} ms`;
-    if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`;
+    if (ms < 1000) return t("activities:duration.ms", { n: ms });
+    if (ms < 60_000) return t("activities:duration.s", { n: (ms / 1000).toFixed(1) });
     const mins = Math.floor(ms / 60_000);
     const secs = Math.floor((ms % 60_000) / 1000);
-    return `${mins}m ${secs}s`;
+    return `${duration("m", mins)} ${duration("s", secs)}`;
 }
 
 // Coalesced rows stand for several identical reads. Returns null for an

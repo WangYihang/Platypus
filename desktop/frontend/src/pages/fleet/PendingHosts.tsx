@@ -13,6 +13,8 @@ import { useAccess } from "@/lib/useAccess";
 
 import { ApproveButton, PendingConflict, RejectButton } from "./HostConflict";
 import { useApprovalMutations } from "./useApprovalMutations";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 // More than these are decided on the approvals page.
 const SHOWN = 3;
@@ -20,6 +22,7 @@ const SHOWN = 3;
 // PendingHosts are the hosts waiting for approval, above the host list
 // whatever it is filtered by.
 export default function PendingHosts({ hosts }: { hosts: readonly Host[] }) {
+    const t = useT();
     const project = useCurrentProject();
     const canDecide = useAccess(project.id).can("hosts:manage");
     const { approveMu, rejectMu } = useApprovalMutations(project.id);
@@ -34,7 +37,7 @@ export default function PendingHosts({ hosts }: { hosts: readonly Host[] }) {
                 >
                     <span className="flex items-center gap-2 text-warning">
                         <StatusDot tone="warning" />
-                        Pending approval
+                        {t("common:host.pending")}
                     </span>
                     <Link to={hostHref(project.slug, h.id)} className="font-medium text-text-primary hover:underline">
                         {hostName(h)}
@@ -42,7 +45,7 @@ export default function PendingHosts({ hosts }: { hosts: readonly Host[] }) {
                     <OsName host={h} />
                     {h.primary_ip && <Mono>{h.primary_ip}</Mono>}
                     <span>
-                        Enrolled <RelativeTime value={h.first_seen_at} />
+                        <Trans k="hosts:pending.enrolled" parts={{ time: <RelativeTime value={h.first_seen_at} /> }} />
                     </span>
                     <PendingConflict host={h} />
                     {canDecide && (
@@ -68,9 +71,9 @@ export default function PendingHosts({ hosts }: { hosts: readonly Host[] }) {
             ))}
             {more > 0 && (
                 <div className="flex items-center gap-2 border-b border-border bg-muted/50 px-4 py-2 text-sm text-text-secondary">
-                    {more} more waiting for approval
+                    {t("hosts:pending.more", { n: more })}
                     <Button asChild size="xs" variant="link">
-                        <Link to={projectHref(project.slug, "hosts/enrollment/approvals")}>Review all</Link>
+                        <Link to={projectHref(project.slug, "hosts/enrollment/approvals")}>{t("hosts:pending.reviewAll")}</Link>
                     </Button>
                 </div>
             )}

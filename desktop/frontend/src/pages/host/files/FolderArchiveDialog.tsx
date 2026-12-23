@@ -12,6 +12,8 @@ import {
 } from "./archive";
 import FormDialog from "@/components/FormDialog";
 import { Badge } from "@/components/ui/badge";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 interface Props {
     open: boolean;
@@ -41,6 +43,7 @@ export default function FolderArchiveDialog({
     names,
     onConfirm,
 }: Props) {
+    const t = useT();
     const [format, setFormat] = useState<ArchiveFormat>("tar.gz");
     // Reset to tar.gz every time the dialog re-opens so the choice
     // doesn't sticky-leak across unrelated downloads.
@@ -54,13 +57,13 @@ export default function FolderArchiveDialog({
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title="Download as archive"
-            description="Folders can't be saved through the OS file picker directly — pick how to package the selection."
-            submitLabel="Download"
+            title={t("files:archive.title")}
+            description={t("files:archive.text")}
+            submitLabel={t("common:actions.download")}
             onSubmit={() => onConfirm(format)}
         >
             <div className="grid gap-1 text-xs text-text-secondary">
-                Packaging:
+                {t("files:archive.packaging")}
                 <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto rounded-md border border-border p-2">
                     {names.map((n) => (
                         <Badge key={n} className="font-mono">
@@ -70,7 +73,7 @@ export default function FolderArchiveDialog({
                 </div>
             </div>
             <fieldset className="grid gap-2">
-                <legend className="mb-1 text-xs text-text-secondary">Archive format</legend>
+                <legend className="mb-1 text-xs text-text-secondary">{t("files:archive.format")}</legend>
                 {ARCHIVE_FORMATS.map((f) => (
                     <label
                         key={f}
@@ -90,7 +93,7 @@ export default function FolderArchiveDialog({
                 ))}
             </fieldset>
             <p className="text-xs text-text-secondary">
-                Saved as <Mono>{filename}</Mono>
+                <Trans k="files:archive.savedAs" parts={{ name: <Mono>{filename}</Mono> }} />
             </p>
         </FormDialog>
     );

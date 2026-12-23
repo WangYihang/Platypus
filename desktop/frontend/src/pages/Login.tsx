@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { useT } from "@/i18n";
+import { t, useT } from "@/i18n";
 import { toast } from "sonner";
 import { humanizeError } from "../lib/humanizeError";
 import { useForm } from "react-hook-form";
@@ -31,17 +31,17 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const loginSchema = z.object({
-    url: z.string().url("Must be a valid URL"),
-    username: z.string().min(1, "Required"),
-    password: z.string().min(1, "Required"),
+    url: z.string().url({ error: () => t("login:url") }),
+    username: z.string().min(1, { error: () => t("login:required") }),
+    password: z.string().min(1, { error: () => t("login:required") }),
 });
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 const bootstrapSchema = z.object({
-    url: z.string().url("Must be a valid URL"),
-    secret: z.string().min(1, "Required"),
-    username: z.string().min(1, "Required"),
-    password: z.string().min(8, "Min 8 chars"),
+    url: z.string().url({ error: () => t("login:url") }),
+    secret: z.string().min(1, { error: () => t("login:required") }),
+    username: z.string().min(1, { error: () => t("login:required") }),
+    password: z.string().min(8, { error: () => t("login:min8") }),
 });
 type BootstrapFormValues = z.infer<typeof bootstrapSchema>;
 
@@ -96,7 +96,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                 loginForm.setError("password", { message: t("common:errors.wrongCredentials") });
                 return;
             }
-            toast.error(`login: ${humanizeError(err)}`);
+            toast.error(t("onboarding:login.failed", { error: humanizeError(err) }));
         } finally {
             setBusy(false);
         }
@@ -113,7 +113,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                 bootstrapForm.setError("secret", { message: t("common:errors.wrongBootstrapSecret") });
                 return;
             }
-            toast.error(`bootstrap: ${humanizeError(err)}`);
+            toast.error(t("onboarding:bootstrap.failed", { error: humanizeError(err) }));
         } finally {
             setBusy(false);
         }

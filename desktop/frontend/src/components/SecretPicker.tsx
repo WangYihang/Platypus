@@ -17,6 +17,7 @@ import {
     ProjectSecretRedacted,
 } from "../lib/api";
 import InlineError from "@/components/InlineError";
+import { useT } from "@/i18n";
 
 interface Props {
     projectID: string;
@@ -49,11 +50,12 @@ export default function SecretPicker({
     onSelect,
     onCreate,
 }: Props) {
+    const t = useT();
     const [createOpen, setCreateOpen] = useState(false);
 
     const active = secrets.filter((s) => !s.revoked);
     const selected = active.find((s) => s.secret_id === value);
-    const triggerLabel = selected ? selected.name : "Select a secret";
+    const triggerLabel = selected ? selected.name : t("plugins:secret.select");
 
     return (
         <div
@@ -102,7 +104,7 @@ export default function SecretPicker({
                                 color: palette.textMuted,
                             }}
                         >
-                            No saved secrets in this project yet.
+                            {t("plugins:secret.none")}
                         </div>
                     ) : (
                         active.map((s) => (
@@ -141,7 +143,7 @@ export default function SecretPicker({
                         data-testid="secret-picker-create"
                     >
                         <Plus className="size-3.5" />
-                        Create new secret…
+                        {t("plugins:secret.create")}
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
@@ -150,7 +152,7 @@ export default function SecretPicker({
                     variant="ghost"
                     size="sm"
                     onClick={() => onSelect("")}
-                    title="Clear selection"
+                    title={t("plugins:secret.clear")}
                     data-testid="secret-picker-clear"
                 >
                     <X className="size-3.5" />
@@ -185,6 +187,7 @@ function InlineCreate({
     onCreated: (secretID: string) => void;
     onCancel: () => void;
 }) {
+    const t = useT();
     const [name, setName] = useState("");
     const [value, setValue] = useState("");
     const [busy, setBusy] = useState(false);
@@ -199,7 +202,7 @@ function InlineCreate({
             }}
         >
             <Input
-                placeholder="name"
+                placeholder={t("plugins:secret.name")}
                 size={12}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -209,7 +212,7 @@ function InlineCreate({
             />
             <Input
                 type="password"
-                placeholder="value"
+                placeholder={t("plugins:secret.value")}
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
                 disabled={busy}
@@ -234,14 +237,14 @@ function InlineCreate({
                         setValue("");
                         onCreated(r.secret_id);
                     } catch (e) {
-                        setError((e as Error).message ?? "create failed");
+                        setError((e as Error).message ?? t("plugins:secret.failed"));
                     } finally {
                         setBusy(false);
                     }
                 }}
                 data-testid="secret-picker-new-confirm"
             >
-                Save
+                {t("common:actions.save")}
             </Button>
             <Button
                 variant="ghost"
@@ -249,7 +252,7 @@ function InlineCreate({
                 onClick={onCancel}
                 disabled={busy}
             >
-                Cancel
+                {t("common:actions.cancel")}
             </Button>
             <InlineError error={error} className="basis-full" />
         </div>

@@ -22,6 +22,7 @@ import {
 } from "@/lib/terminalShells";
 import FormDialog from "@/components/FormDialog";
 import Field from "@/components/Field";
+import { useT } from "@/i18n";
 
 // The shell picker (#500): "Default (bash → sh)", the usual shells for
 // the host's OS, the host's remembered custom shell, and "Custom…".
@@ -36,6 +37,7 @@ interface ShellMenuItemsProps {
 }
 
 export function ShellMenuItems({ os, current, onPick, onCustom }: ShellMenuItemsProps) {
+    const t = useT();
     const choices = shellChoices(os);
     const shells = current && !choices.includes(current) ? [...choices, current] : choices;
     return (
@@ -56,7 +58,7 @@ export function ShellMenuItems({ os, current, onPick, onCustom }: ShellMenuItems
                 ))}
             </DropdownMenuRadioGroup>
             <DropdownMenuItem onSelect={onCustom} className="pl-8">
-                Custom shell…
+                {t("terminal:shell.custom")}
             </DropdownMenuItem>
         </>
     );
@@ -72,22 +74,23 @@ interface CustomShellDialogProps {
 // malformed values; the agent decides whether the path exists and is
 // allowed, and a shell it cannot start closes the terminal with why.
 export function CustomShellDialog({ open, onOpenChange, onSubmit }: CustomShellDialogProps) {
+    const t = useT();
     const [draft, setDraft] = useState("");
     const error = draft ? shellError(draft) : null;
     return (
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title="Open a custom shell"
-            description="The command the terminal runs, e.g. /usr/bin/fish. There is no fallback: if the host lacks it, the terminal closes and says why."
-            submitLabel="Open"
+            title={t("terminal:shell.title")}
+            description={t("terminal:shell.description")}
+            submitLabel={t("terminal:shell.open")}
             submitDisabled={shellError(draft) !== null}
             onSubmit={() => {
                 onSubmit(draft);
                 onOpenChange(false);
             }}
         >
-            <Field label="Shell path" error={error}>
+            <Field label={t("terminal:shell.path")} error={error}>
                 <Input
                     placeholder="/usr/bin/fish"
                     value={draft}
@@ -111,6 +114,7 @@ interface ShellPickerButtonProps {
 // terminal" button: a menu of shells, each opening a new terminal
 // with it.
 export function ShellPickerButton({ os, hostId, disabled, onOpen }: ShellPickerButtonProps) {
+    const t = useT();
     const [customOpen, setCustomOpen] = useState(false);
     return (
         <>
@@ -119,15 +123,15 @@ export function ShellPickerButton({ os, hostId, disabled, onOpen }: ShellPickerB
                     <Button
                         size="icon-sm"
                         disabled={disabled}
-                        aria-label="Open terminal with a shell"
-                        title="Choose the shell to open"
+                        aria-label={t("terminal:shell.openWithOne")}
+                        title={t("terminal:shell.choose")}
                         className="ml-px rounded-l-none"
                     >
                         <ChevronDown className="size-3.5" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-[220px]">
-                    <DropdownMenuLabel>Open terminal with</DropdownMenuLabel>
+                    <DropdownMenuLabel>{t("terminal:shell.openWith")}</DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     <ShellMenuItems
                         os={os}

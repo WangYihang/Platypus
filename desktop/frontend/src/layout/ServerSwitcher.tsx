@@ -24,6 +24,7 @@ import {
     useServerList,
 } from "./server-switcher/hooks";
 import { lazyPart } from "@/components/lazyPart";
+import { useT } from "@/i18n";
 
 // The rows bring the library that drags them.
 const ServerRows = lazyPart(() => import("./server-switcher/ServerRows"));
@@ -37,6 +38,7 @@ interface Props {
 // ServerSwitcher is the server step of the location: its menu lists the
 // saved servers (drag to reorder), and adds or manages them.
 export default function ServerSwitcher({ onAddServer, onManageServers }: Props) {
+    const t = useT();
     const profiles = useServerList();
     const activeId = useActiveServerId();
     const active = useActiveServer();
@@ -65,7 +67,7 @@ export default function ServerSwitcher({ onAddServer, onManageServers }: Props) 
             <DropdownMenuTrigger asChild>
                 <CrumbButton
                     data-testid="server-switcher-trigger"
-                    aria-label={active ? `Switch server, current ${active.name}` : "Select a server"}
+                    aria-label={active ? t("layout:servers.current", { name: active.name }) : t("layout:servers.select")}
                 >
                     <span
                         aria-hidden
@@ -73,7 +75,7 @@ export default function ServerSwitcher({ onAddServer, onManageServers }: Props) 
                     >
                         {active && avatarFor(active).letter}
                     </span>
-                    <span className="max-w-40 truncate">{active?.name ?? "No server"}</span>
+                    <span className="max-w-40 truncate">{active?.name ?? t("layout:servers.none")}</span>
                 </CrumbButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -83,7 +85,7 @@ export default function ServerSwitcher({ onAddServer, onManageServers }: Props) 
                 data-testid="server-switcher-menu"
             >
                 <DropdownMenuLabel className="px-2 py-1 text-xs text-text-muted">
-                    Servers
+                    {t("layout:nav.servers")}
                 </DropdownMenuLabel>
                 {/* As high as the rows that come. */}
                 <Suspense fallback={<div style={{ height: profiles.length * ROW_HEIGHT }} aria-busy />}>
@@ -104,7 +106,7 @@ export default function ServerSwitcher({ onAddServer, onManageServers }: Props) 
                     className="gap-2"
                 >
                     <Plus className="size-3.5" />
-                    Add server…
+                    {t("layout:servers.add")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                     onSelect={() => {
@@ -115,7 +117,7 @@ export default function ServerSwitcher({ onAddServer, onManageServers }: Props) 
                     className="gap-2"
                 >
                     <Settings className="size-3.5" />
-                    Manage all…
+                    {t("layout:servers.manageAll")}
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>

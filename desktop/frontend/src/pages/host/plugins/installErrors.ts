@@ -7,31 +7,17 @@
 import { ApiError } from "@/lib/apiError";
 import { humanizeError } from "@/lib/humanizeError";
 import type { BulkInstallRow, InstallResult, ScopeChange } from "@/lib/api/agents/plugins";
+import { t, word } from "@/i18n";
 
-const MANIFEST_NOT_SIGNED = "The signature of this plugin does not cover plugin.yaml. The author has to sign it again with platypus-cli plugin sign --manifest.";
-
-const AGENT_HINTS: Record<string, string> = {
-    signature_mismatch:
-        "The signature does not match the wasm: the file changed after it was signed, or it was signed with a key other than the public key you picked.",
-    signature_decode_failed: "The signature file is not a minisign signature.",
-    publisher_key_conflict:
-        "This agent already trusts a different public key under the same key id. Sign with that key, or generate a new key (a new key id) with platypus-cli plugin keygen.",
-    publisher_key_invalid: "The public key file is not a minisign public key.",
-    manifest_changed: "plugin.yaml changed after the plugin was signed. The author has to sign it again.",
-    manifest_not_signed: MANIFEST_NOT_SIGNED,
-    manifest_invalid: "The agent rejected plugin.yaml.",
-    manifest_id_mismatch: "plugin.yaml names a different plugin id.",
-    manifest_version_mismatch: "plugin.yaml names a different version.",
-    capability_overgrant: "A granted capability is not requested by the manifest.",
-    needs_agent_upgrade: "The agent is too old for this plugin. Upgrade the agent, then install again.",
-};
+/** The explanation of an agent error code, or null when there is none. */
+const agentHint = (code: string) => word("plugins:agentError", code, "") || null;
 
 /** The explanation for the agent error that ended a failed install,
  *  or null when there is none. */
 export function installFailureHint(result: InstallResult): string | null {
     const failed = [...result.progress].reverse().find((p) => p.error_code);
     if (!failed?.error_code) return null;
-    return AGENT_HINTS[failed.error_code] ?? null;
+    return agentHint(failed.error_code);
 }
 
 /** The scope change an install or upgrade was refused for (409
@@ -47,11 +33,11 @@ export function scopeChangeOf(err: unknown): ScopeChange | null {
 export function explainInstallError(err: unknown): string {
     if (err instanceof ApiError) {
         const { code = "", error, key_id, missing, scope_change } = err.body;
-        if (code === "manifest_not_signed") return MANIFEST_NOT_SIGNED;
+        if (code === "manifest_not_signed") return t("plugins:agentError.manifest_not_signed");
         if (code === "scope_change_needs_approval") return explainScopeChange(scope_change);
         const why = explainPublisher(code, key_id) ?? explainIncompatible(code, missing);
         if (why) return why;
-        if (err.status === 400 && error) return `The server rejected the files: ${error}`;
+        if (err.status === 400 && error) return t("plugins:refused.files", { error });
     }
     return humanizeError(err);
 }
@@ -59,10 +45,10 @@ export function explainInstallError(err: unknown): string {
 /** Why the server refused the key that signed the build (#475). */
 export function explainPublisher(code: string, keyID = ""): string | null {
     if (code === "publisher_not_trusted") {
-        return `The server does not trust the publisher key ${keyID} that signed this plugin. Ask a server admin to trust key ${keyID} under Plugin publishers, then install again.`;
+        return t("plugins:refused.notTrusted", { key: keyID });
     }
     if (code === "publisher_key_conflict") {
-        return `The server already knows key id ${keyID} with a different public key. Sign with that key, or generate a new key (a new key id) with platypus-cli plugin keygen.`;
+        return t("plugins:refused.keyConflict", { key: keyID });
     }
     return null;
 }
@@ -70,28 +56,28 @@ export function explainPublisher(code: string, keyID = ""): string | null {
 /** Why an install over an installed plugin needs approval (#475):
  *  what it would add to what the plugin may do. */
 export function explainScopeChange(ch?: ScopeChange): string {
-    const head = ch?.from_version
-        ? `The agent runs ${ch.plugin_id} ${ch.from_version}; installing ${ch.to_version} over it`
-        : "This plugin is already installed; installing over it";
-    if (!ch) return `${head} changes what it may do and needs approval. Use Change version on the host's Plugins tab to review it.`;
-    const what: string[] = [];
-    if (!ch.known) what.push("an unknown change (the agent does not report the installed scope)");
-    if (ch.publisher_changed) what.push(`a different publisher key (${ch.from_key_id} to ${ch.to_key_id})`);
-    if (ch.added_families?.length) what.push(`new capabilities: ${ch.added_families.join(", ")}`);
+    if (!ch) return t("plugins:over.noChange");
+    const parts: string[] = [];
+    if (!ch.known) parts.push(t("plugins:over.unknown"));
+    if (ch.publisher_changed) parts.push(t("plugins:over.publisher", { from: ch.from_key_id ?? "", to: ch.to_key_id }));
+    if (ch.added_families?.length) parts.push(t("plugins:over.added", { families: ch.added_families.join(", ") }));
     for (const [family, entries] of Object.entries(ch.widened ?? {})) {
-        what.push(`wider ${family}: ${entries.join(", ")}`);
+        parts.push(t("plugins:over.wider", { family, entries: entries.join(", ") }));
     }
-    return `${head} brings ${what.join("; ") || "a wider scope"}. Review the change and approve it to go ahead.`;
+    const what = parts.join(t("plugins:over.separator")) || t("plugins:over.widerScope");
+    return ch.from_version
+        ? t("plugins:over.brings", { plugin: ch.plugin_id, from: ch.from_version, to: ch.to_version, what })
+        : t("plugins:over.installedBrings", { what });
 }
 
 /** Why an agent cannot run a build, by the server's reason code. */
 function explainIncompatible(code: string, missing: string[] = []): string | null {
     const what = missing.join(", ");
     if (code === "needs_agent_upgrade") {
-        return `This agent is too old for the plugin (missing ${what}). Upgrade the agent, then install again.`;
+        return t("plugins:refused.agentTooOld", { missing: what });
     }
     if (code === "unsupported_plugin") {
-        return `No agent can run this plugin: it imports ${what}, which Platypus does not provide.`;
+        return t("plugins:refused.unsupported", { imports: what });
     }
     return null;
 }
@@ -103,16 +89,16 @@ export function explainBulkInstallRow(row: BulkInstallRow): string {
         case "installed":
             return "";
         case "offline":
-            return "The agent is not connected. Install again once it is back.";
+            return t("plugins:bulk.offline");
         case "in_progress":
-            return "The agent stopped reporting before the install finished. Check the host's plugin list.";
+            return t("plugins:bulk.lost");
         case "incompatible":
-            return explainIncompatible(row.code ?? "", row.missing) ?? row.error ?? "The agent cannot run this plugin.";
+            return explainIncompatible(row.code ?? "", row.missing) ?? row.error ?? t("plugins:bulk.incompatible");
         case "needs_approval":
             return explainScopeChange(row.scope_change);
         case "up_to_date":
-            return "The agent already runs this version.";
+            return t("plugins:bulk.upToDate");
     }
-    const hint = row.code ? AGENT_HINTS[row.code] : undefined;
-    return hint ?? (row.error ? `Install failed: ${row.error}` : "Install failed.");
+    const hint = row.code ? agentHint(row.code) : null;
+    return hint ?? (row.error ? t("plugins:bulk.failedWhy", { error: row.error }) : t("plugins:bulk.failed"));
 }

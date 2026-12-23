@@ -45,6 +45,7 @@ import { quickPathsForHost } from "./quickPaths";
 import type { FileSortId } from "./sortEntries";
 import { trashRootFor } from "./trash";
 import CheckboxLabel from "@/components/CheckboxLabel";
+import { type TextKey, useT } from "@/i18n";
 
 interface Props {
     crumbs: Array<{ path: string; label: string }>;
@@ -79,16 +80,16 @@ interface Props {
 
 interface SortOption {
     id: FileSortId;
-    label: string;
-    ascLabel: string;
-    descLabel: string;
+    label: TextKey;
+    ascLabel: TextKey;
+    descLabel: TextKey;
 }
 
 const SORT_OPTIONS: SortOption[] = [
-    { id: "name", label: "Name", ascLabel: "A → Z", descLabel: "Z → A" },
-    { id: "size", label: "Size", ascLabel: "Smallest first", descLabel: "Largest first" },
-    { id: "modTimeUnix", label: "Modified", ascLabel: "Oldest first", descLabel: "Newest first" },
-    { id: "type", label: "Type", ascLabel: "Folders first", descLabel: "Files first" },
+    { id: "name", label: "files:column.name", ascLabel: "files:sort.nameAsc", descLabel: "files:sort.nameDesc" },
+    { id: "size", label: "files:column.size", ascLabel: "files:sort.sizeAsc", descLabel: "files:sort.sizeDesc" },
+    { id: "modTimeUnix", label: "files:column.modified", ascLabel: "files:sort.timeAsc", descLabel: "files:sort.timeDesc" },
+    { id: "type", label: "files:column.type", ascLabel: "files:sort.foldersFirst", descLabel: "files:sort.filesFirst" },
 ];
 
 /**
@@ -134,6 +135,7 @@ export default function FilesChrome({
     setFilter,
     handleRef,
 }: Props) {
+    const t = useT();
     const head = sorting[0];
     const activeSortId = (head?.id as FileSortId | undefined) ?? "name";
     const activeDesc = !!head?.desc;
@@ -213,8 +215,8 @@ export default function FilesChrome({
                     size="icon-sm"
                     onClick={onBack}
                     disabled={!canBack}
-                    aria-label="Back"
-                    title="Back (Alt+←)"
+                    aria-label={t("common:actions.back")}
+                    title={t("files:nav.back")}
                     data-testid="files-back"
                 >
                     <ArrowLeft className="size-3.5" />
@@ -225,8 +227,8 @@ export default function FilesChrome({
                     size="icon-sm"
                     onClick={onForward}
                     disabled={!canForward}
-                    aria-label="Forward"
-                    title="Forward (Alt+→)"
+                    aria-label={t("files:nav.forward")}
+                    title={t("files:nav.forwardHint")}
                     data-testid="files-forward"
                 >
                     <ArrowRight className="size-3.5" />
@@ -237,7 +239,7 @@ export default function FilesChrome({
                     size="icon-sm"
                     onClick={onGoUp}
                     disabled={!canGoUp}
-                    title="Up (Backspace)"
+                    title={t("files:nav.up")}
                 >
                     <ChevronUp className="size-3.5" />
                 </Button>
@@ -262,7 +264,7 @@ export default function FilesChrome({
                                 }
                             }}
                             placeholder="/path/to/dir"
-                            aria-label="Go to path"
+                            aria-label={t("files:nav.goToPath")}
                             className="h-7 min-w-0 flex-1 font-mono text-xs"
                             data-testid="files-path-input"
                         />
@@ -291,8 +293,8 @@ export default function FilesChrome({
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            aria-label="Edit path"
-                            title="Edit path (Ctrl/Cmd+L)"
+                            aria-label={t("files:nav.editPath")}
+                            title={t("files:nav.editPathHint")}
                             onClick={() => {
                                 setPathInputValue(currentPath);
                                 setPathInputOpen(true);
@@ -321,8 +323,8 @@ export default function FilesChrome({
                     onKeyDown={(e) => {
                         if (e.key === "Escape") setFilter("");
                     }}
-                    placeholder="Filter…"
-                    aria-label="Filter files"
+                    placeholder={t("files:filter.placeholder")}
+                    aria-label={t("files:filter.label")}
                     className="h-7 w-40 pl-7 pr-6 text-xs"
                     data-testid="files-filter"
                 />
@@ -332,7 +334,7 @@ export default function FilesChrome({
                         size="icon-xs"
                         variant="ghost"
                         onClick={() => setFilter("")}
-                        aria-label="Clear filter"
+                        aria-label={t("files:actions.clearFilter")}
                         className="absolute top-1/2 right-0.5 -translate-y-1/2"
                     >
                         <X className="size-3" />
@@ -354,15 +356,15 @@ export default function FilesChrome({
                             type="button"
                             size="icon-sm"
                             variant="ghost"
-                            aria-label="Go to common path"
-                            title="Go to common path"
+                            aria-label={t("files:nav.common")}
+                            title={t("files:nav.common")}
                             data-testid="files-goto"
                         >
                             <MapIcon className="size-3.5" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-[180px]">
-                        <DropdownMenuLabel>Go to</DropdownMenuLabel>
+                        <DropdownMenuLabel>{t("files:nav.goTo")}</DropdownMenuLabel>
                         <DropdownMenuSeparator />
                         {quickPaths.map((p) => (
                             <DropdownMenuItem
@@ -387,10 +389,11 @@ export default function FilesChrome({
                         type="button"
                         size="icon-sm"
                         variant="ghost"
-                        aria-label={`Sort by ${activeOption.label}`}
-                        title={`Sort: ${activeOption.label} (${
-                            activeDesc ? activeOption.descLabel : activeOption.ascLabel
-                        })`}
+                        aria-label={t("files:sort.by", { by: t(activeOption.label) })}
+                        title={t("files:sort.hint", {
+                            by: t(activeOption.label),
+                            order: t(activeDesc ? activeOption.descLabel : activeOption.ascLabel),
+                        })}
                         data-testid="files-sort"
                     >
                         {activeDesc ? (
@@ -403,7 +406,7 @@ export default function FilesChrome({
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-[200px]">
-                    <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+                    <DropdownMenuLabel>{t("common:table.sortBy")}</DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     {SORT_OPTIONS.map((opt) => {
                         const active = activeSortId === opt.id;
@@ -414,11 +417,11 @@ export default function FilesChrome({
                                 className="text-xs"
                             >
                                 <span className={active ? "font-medium" : undefined}>
-                                    {opt.label}
+                                    {t(opt.label)}
                                 </span>
                                 {active && (
                                     <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground">
-                                        {activeDesc ? opt.descLabel : opt.ascLabel}
+                                        {t(activeDesc ? opt.descLabel : opt.ascLabel)}
                                         {activeDesc ? (
                                             <ArrowDown className="size-3" />
                                         ) : (
@@ -437,14 +440,14 @@ export default function FilesChrome({
                         }
                         className="text-xs"
                     >
-                        Reverse order
+                        {t("files:sort.reverse")}
                     </DropdownMenuCheckboxItem>
                     <DropdownMenuCheckboxItem
                         checked={foldersFirst}
                         onCheckedChange={(checked) => setFoldersFirst(!!checked)}
                         className="text-xs"
                     >
-                        Folders first
+                        {t("files:sort.foldersFirst")}
                     </DropdownMenuCheckboxItem>
                 </DropdownMenuContent>
             </DropdownMenu>
@@ -453,9 +456,9 @@ export default function FilesChrome({
                 type="button"
                 size="icon-sm"
                 variant={showHidden ? "secondary" : "ghost"}
-                aria-label={showHidden ? "Hide hidden files" : "Show hidden files"}
+                aria-label={t(showHidden ? "files:view.hideHidden" : "files:view.showHidden")}
                 aria-pressed={showHidden}
-                title={showHidden ? "Hide hidden files" : "Show hidden files"}
+                title={t(showHidden ? "files:view.hideHidden" : "files:view.showHidden")}
                 onClick={() => setShowHidden(!showHidden)}
                 data-testid="files-toggle-hidden"
             >
@@ -474,9 +477,9 @@ export default function FilesChrome({
                     type="button"
                     size="icon-sm"
                     variant={viewMode === "list" ? "secondary" : "ghost"}
-                    aria-label="List view"
+                    aria-label={t("files:view.list")}
                     aria-pressed={viewMode === "list"}
-                    title="List view"
+                    title={t("files:view.list")}
                     onClick={() => setViewMode("list")}
                 >
                     <LayoutList className="size-3.5" />
@@ -485,9 +488,9 @@ export default function FilesChrome({
                     type="button"
                     size="icon-sm"
                     variant={viewMode === "grid" ? "secondary" : "ghost"}
-                    aria-label="Grid view"
+                    aria-label={t("files:view.grid")}
                     aria-pressed={viewMode === "grid"}
-                    title="Grid view"
+                    title={t("files:view.grid")}
                     onClick={() => setViewMode("grid")}
                 >
                     <LayoutGrid className="size-3.5" />
@@ -500,8 +503,8 @@ export default function FilesChrome({
                         type="button"
                         size="icon-sm"
                         variant="ghost"
-                        aria-label="View options"
-                        title="View options"
+                        aria-label={t("files:view.options")}
+                        title={t("files:view.options")}
                         data-testid="files-view"
                     >
                         <SlidersHorizontal className="size-3.5" />
@@ -514,17 +517,17 @@ export default function FilesChrome({
                     <div className="flex flex-col gap-3 text-xs">
                         <div className="flex flex-col gap-1.5">
                             <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                                Density
+                                {t("files:view.density")}
                             </span>
                             <div className="flex items-center rounded-md border">
                                 <Button
                                     type="button"
                                     size="icon-sm"
                                     variant={density === "compact" ? "secondary" : "ghost"}
-                                    aria-label="Compact density"
+                                    aria-label={t("files:view.compact")}
                                     aria-pressed={density === "compact"}
                                     onClick={() => setDensity("compact")}
-                                    title="Compact rows"
+                                    title={t("files:view.compactRows")}
                                 >
                                     <Rows3 className="size-3.5" />
                                 </Button>
@@ -532,10 +535,10 @@ export default function FilesChrome({
                                     type="button"
                                     size="icon-sm"
                                     variant={density === "comfortable" ? "secondary" : "ghost"}
-                                    aria-label="Comfortable density"
+                                    aria-label={t("files:view.comfortable")}
                                     aria-pressed={density === "comfortable"}
                                     onClick={() => setDensity("comfortable")}
-                                    title="Comfortable rows"
+                                    title={t("files:view.comfortableRows")}
                                 >
                                     <Rows2 className="size-3.5" />
                                 </Button>
@@ -544,17 +547,16 @@ export default function FilesChrome({
 
                         <div className="flex flex-col gap-1.5">
                             <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                                Behaviour
+                                {t("files:view.behaviour")}
                             </span>
                             <CheckboxLabel checked={useTrash} onChange={setUseTrash}>
                                 <span className="flex-1">
                                     <span className="inline-flex items-center gap-1 font-medium">
                                         <Trash2 className="size-3" />
-                                        Move to Trash on delete
+                                        {t("files:view.trash")}
                                     </span>
                                     <span className="block text-xs text-muted-foreground">
-                                        Renames into {trash} instead of unlinking.
-                                        {trash.startsWith("/tmp/") && " Cleared on host reboot."}
+                                        {t(trash.startsWith("/tmp/") ? "files:view.trashHint" : "files:view.trashHintDrive", { trash })}
                                     </span>
                                 </span>
                             </CheckboxLabel>

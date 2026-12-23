@@ -24,8 +24,9 @@ import {
     sortCapabilities,
 } from "@/lib/capabilities";
 import { severityTone } from "@/lib/severity";
-import { RISK_LABELS } from "@/lib/capabilities";
 import ChoiceCard from "@/components/ChoiceCard";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 // Declared capability shape — what the plugin's manifest asks for.
 // The `family` is the agent-side capability id ("fs.read", "exec",
@@ -79,6 +80,7 @@ export default function CapabilityConfirmDialog({
     declared,
     onApprove,
 }: CapabilityConfirmDialogProps) {
+    const t = useT();
     // Ticked families. A Set for O(1) toggle, reset whenever the
     // dialog's subject changes — re-using state across opens would
     // surprise an operator who expected each install confirmation to
@@ -156,17 +158,20 @@ export default function CapabilityConfirmDialog({
             <DialogContent className="max-w-xl">
                 <DialogHeader>
                     <DialogTitle>
-                        Install {pluginName}{" "}
-                        <span className="font-mono text-xs text-muted-foreground">
-                            v{pluginVersion}
-                        </span>
+                        <Trans
+                            k="plugins:grant.title"
+                            parts={{
+                                name: <>{pluginName}</>,
+                                version: (
+                                    <span className="font-mono text-xs text-muted-foreground">
+                                        v{pluginVersion}
+                                    </span>
+                                ),
+                            }}
+                        />
                     </DialogTitle>
                     <DialogDescription>
-                        Pick the smallest collection that lets the plugin do
-                        its job. You can mix and match individual capabilities
-                        under "Advanced". Anything you leave off is denied at
-                        runtime — the plugin fails the first time it tries to
-                        use the missing capability.
+                        {t("plugins:grant.description")}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -176,9 +181,7 @@ export default function CapabilityConfirmDialog({
 
                 {sorted.length === 0 ? (
                     <p className="text-sm text-muted-foreground italic px-2 py-3">
-                        This plugin declares no capabilities. It will still be
-                        sandboxed but won't be able to read files, execute
-                        commands, or talk to the network.
+                        {t("plugins:grant.noneDeclared")}
                     </p>
                 ) : (
                     <ScrollArea className="max-h-[55vh] pr-2">
@@ -198,12 +201,12 @@ export default function CapabilityConfirmDialog({
                                 aria-expanded={advancedOpen}
                                 onClick={() => setAdvancedOpen((o) => !o)}
                             >
-                                {advancedOpen ? "Hide" : "Show"} advanced (per-capability)
+                                {advancedOpen ? t("plugins:grant.hideAdvanced") : t("plugins:grant.showAdvanced")}
                             </Button>
 
                             {advancedOpen && (
                                 <ul
-                                    aria-label="advanced capabilities"
+                                    aria-label={t("plugins:grant.advanced")}
                                     className="flex flex-col gap-2"
                                 >
                                     {sorted.map((cap) => (
@@ -222,9 +225,9 @@ export default function CapabilityConfirmDialog({
 
                 <Separator />
                 <div className="text-xs text-muted-foreground px-1">
-                    {granted.size} of {sorted.length} capabilities granted
+                    {t("plugins:grant.granted", { n: granted.size, of: sorted.length })}
                     {activeCollection && (
-                        <span> · matches "{activeCollection.label}"</span>
+                        <span>{t("plugins:grant.matches", { collection: activeCollection.label })}</span>
                     )}
                 </div>
 
@@ -234,14 +237,14 @@ export default function CapabilityConfirmDialog({
                         type="button"
                         onClick={() => onOpenChange(false)}
                     >
-                        Cancel
+                        {t("common:actions.cancel")}
                     </Button>
                     <Button
                         type="button"
                         onClick={handleSubmit}
                         loading={submitting}
                     >
-                        Install
+                        {t("common:actions.install")}
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -265,10 +268,11 @@ function CollectionsGrid({
     onPick: (c: CapabilityCollection) => void;
     onClear: () => void;
 }) {
+    const t = useT();
     return (
         <div
             role="group"
-            aria-label="capability collections"
+            aria-label={t("plugins:grant.collections")}
             className="grid grid-cols-1 sm:grid-cols-2 gap-2"
         >
             {CAPABILITY_COLLECTIONS.map((c) => {
@@ -278,20 +282,20 @@ function CollectionsGrid({
                     <ChoiceCard
                         key={c.id}
                         title={c.label}
-                        badge={<Badge tone={severityTone(c.risk)}>{RISK_LABELS[c.risk]}</Badge>}
+                        badge={<Badge tone={severityTone(c.risk)}>{t(`plugins:risk.${c.risk}`)}</Badge>}
                         selected={activeID === c.id}
                         disabled={declaredCount === 0}
                         onClick={() => onPick(c)}
                     >
                         <span>{c.summary}</span>
                         <span className="text-text-muted">
-                            Grants {declaredCount} of {totalCount} families this plugin declares
+                            {t("plugins:grant.grants", { n: declaredCount, of: totalCount })}
                         </span>
                     </ChoiceCard>
                 );
             })}
-            <ChoiceCard title="Custom / clear" onClick={onClear}>
-                Reset every grant. Use the advanced panel below to tick capabilities one by one.
+            <ChoiceCard title={t("plugins:grant.custom")} onClick={onClear}>
+                {t("plugins:grant.customNote")}
             </ChoiceCard>
         </div>
     );
@@ -306,6 +310,7 @@ function CapabilityRow({
     checked: boolean;
     onToggle: () => void;
 }) {
+    const t = useT();
     const meta = capabilityMeta(cap.family);
     const scopeLines = scopeFor(cap);
 
@@ -320,7 +325,7 @@ function CapabilityRow({
             <div className="flex flex-col gap-1 flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                     <span className="text-sm font-medium">{meta.label}</span>
-                    <Badge tone={severityTone(meta.risk)}>{RISK_LABELS[meta.risk]}</Badge>
+                    <Badge tone={severityTone(meta.risk)}>{t(`plugins:risk.${meta.risk}`)}</Badge>
                     <span className="text-xs font-mono text-muted-foreground">
                         {cap.family}
                     </span>

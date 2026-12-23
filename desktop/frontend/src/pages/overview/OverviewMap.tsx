@@ -5,8 +5,9 @@ import { placed } from "@/components/hostmap/cluster";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
 import type { HostPlaces, Project } from "@/lib/api";
-import { plural } from "@/pages/fleet/agentUpgrades";
+
 import { PlacesList, PlacesLoaded, PlacesMap, type Shown } from "@/pages/fleet/HostPlaces";
+import { t, useT } from "@/i18n";
 
 interface Props {
     project: Project;
@@ -17,6 +18,7 @@ interface Props {
 // OverviewMap is the map of the hosts in the Overview's card. The list of
 // places is closed until a marker, or the count below the map, opens it.
 export default function OverviewMap({ project, instead }: Props) {
+    const t = useT();
     return (
         <PlacesLoaded projectID={project.id} action={instead}>
             {(data, pollMs) =>
@@ -24,7 +26,7 @@ export default function OverviewMap({ project, instead }: Props) {
                     <StateView
                         state="empty"
                         icon={<MapPinOff />}
-                        title="No host has a known place"
+                        title={t("overview:map.none")}
                         description={whyNowhere(data)}
                         action={instead}
                     />
@@ -38,13 +40,14 @@ export default function OverviewMap({ project, instead }: Props) {
 
 function whyNowhere({ no_address, unknown }: HostPlaces): string {
     const why = [
-        no_address.hosts > 0 && `The server sees no public address of ${plural(no_address.hosts, "host")}.`,
-        unknown.hosts > 0 && `The location database does not know the address of ${plural(unknown.hosts, "host")}.`,
+        no_address.hosts > 0 && t("overview:map.noAddress", { count: no_address.hosts }),
+        unknown.hosts > 0 && t("overview:map.unknown", { count: unknown.hosts }),
     ];
-    return why.filter(Boolean).join(" ");
+    return why.filter(Boolean).join(t("common:space"));
 }
 
 function MapWithList({ project, data, pollMs }: { project: Project; data: HostPlaces; pollMs: number }) {
+    const t = useT();
     const places = useMemo(() => placed(data.places), [data.places]);
     const [shown, setShown] = useState<Shown | null>(null);
     const map = useRef<HTMLDivElement>(null);
@@ -60,10 +63,10 @@ function MapWithList({ project, data, pollMs }: { project: Project; data: HostPl
                     <PlacesMap places={places} shown={shown ?? "all"} onShow={setShown} pageScrolls />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-1.5 text-xs text-text-muted">
-                    <span>Approximate, by IP address. Data: GeoNames, Natural Earth.</span>
+                    <span>{t("overview:map.source")}</span>
                     <Button variant="link" size="xs" className="px-0" onClick={() => setShown("all")}>
-                        {plural(places.length, "place")}
-                        {nowhere > 0 && `, ${plural(nowhere, "host")} not on the map`}
+                        {t("overview:map.places", { count: places.length })}
+                        {nowhere > 0 && t("overview:map.nowhere", { count: nowhere })}
                     </Button>
                 </div>
             </div>

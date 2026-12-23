@@ -21,8 +21,8 @@ import {
     serverAnswers,
 } from "@/lib/staleCode";
 import { useTerminals } from "@/terminal/terminals";
+import { useT } from "@/i18n";
 
-const TITLE = "Part of the page could not be loaded";
 
 // lazyPart is React's lazy for a part whose code may be missing: the rest
 // of the page, and with it the open terminals, then stays. The message is
@@ -92,6 +92,7 @@ class CodeBoundary extends Component<
 // MissingPart loads the page again where that costs the user nothing, and
 // else says what it would cost.
 function MissingPart({ onRetry, dialog }: { onRetry?: () => void; dialog?: DialogState }) {
+    const t = useT();
     const terminals = useTerminals((s) => s.shells.length);
     const [waiting, setWaiting] = useState(() => dialog?.open !== false && canReload() && !reloadWould(terminals));
     useEffect(() => {
@@ -109,7 +110,8 @@ function MissingPart({ onRetry, dialog }: { onRetry?: () => void; dialog?: Dialo
     }, [waiting]);
     if (waiting) return dialog ? null : <StateView state="loading" />;
     const cost = reloadWould(terminals);
-    const why = `The server cannot be reached, or it was updated a moment ago.${cost ? ` Reloading the page ${cost}.` : ""}`;
+    const title = t("common:missingPart.title");
+    const why = cost ? t("common:missingPart.whyAndCost", { cost }) : t("common:missingPart.why");
     if (dialog) {
         return (
             <ConfirmDialog
@@ -119,9 +121,9 @@ function MissingPart({ onRetry, dialog }: { onRetry?: () => void; dialog?: Dialo
                     // For the next time it is opened.
                     if (!open) onRetry?.();
                 }}
-                title={TITLE}
+                title={title}
                 description={why}
-                confirmLabel="Reload page"
+                confirmLabel={t("common:missingPart.reload")}
                 onConfirm={() => window.location.reload()}
             />
         );
@@ -130,17 +132,17 @@ function MissingPart({ onRetry, dialog }: { onRetry?: () => void; dialog?: Dialo
         <div role="alert">
             <StateView
                 state="empty"
-                title={TITLE}
+                title={title}
                 description={why}
                 action={
                     <div className="flex gap-2">
                         {onRetry && (
                             <Button size="sm" variant="outline" onClick={onRetry}>
-                                Try again
+                                {t("common:missingPart.again")}
                             </Button>
                         )}
                         <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
-                            Reload page
+                            {t("common:missingPart.reload")}
                         </Button>
                     </div>
                 }

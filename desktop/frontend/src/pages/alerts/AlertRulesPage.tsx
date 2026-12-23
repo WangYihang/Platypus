@@ -19,13 +19,14 @@ import { alertsHref } from "@/layout/nav";
 import { type AlertRule, deleteAlertRule, listAlertRules, updateAlertRule } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
-import { severityTone } from "@/lib/severity";
+import { severityLabel, severityTone } from "@/lib/severity";
 import { formatSeconds } from "@/lib/time";
 import { useAccess } from "@/lib/useAccess";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
 import AlertRuleDialog from "./AlertRuleDialog";
 import { kindOf, severityOfFinding } from "./kinds";
+import { type T, useT } from "@/i18n";
 
 // What is open over the page; a rule of null is a new one.
 type Dialog = { do: "edit"; rule: AlertRule | null } | { do: "turn off" | "delete"; rule: AlertRule };
@@ -33,6 +34,7 @@ type Dialog = { do: "edit"; rule: AlertRule | null } | { do: "turn off" | "delet
 // AlertRulesPage is what opens alerts and how fresh the data behind it
 // is. Admins add, change and delete rules, and turn them on and off.
 export default function AlertRulesPage() {
+    const t = useT();
     const project = useCurrentProject();
     const access = useAccess(project.id);
     const mayChange = access.can("alerts:manage");
@@ -43,10 +45,11 @@ export default function AlertRulesPage() {
     const [dialog, setDialog] = useState<Dialog | null>(null);
     const { reload, turn, remove } = useRuleActions(project.id);
     const turnOn = turn.mutate;
+    const name = dialog?.rule?.name ?? "";
     const columns = useMemo(
         () =>
-            ruleColumns(project.slug, mayChange, (rule, on) => (on ? turnOn({ rule, on }) : setDialog({ do: "turn off", rule })), setDialog),
-        [project.slug, mayChange, turnOn],
+            ruleColumns(t, project.slug, mayChange, (rule, on) => (on ? turnOn({ rule, on }) : setDialog({ do: "turn off", rule })), setDialog),
+        [t, project.slug, mayChange, turnOn],
     );
     return (
         <PageBody>
@@ -65,7 +68,7 @@ export default function AlertRulesPage() {
                     mayChange && (
                         <Button size="sm" onClick={() => setDialog({ do: "edit", rule: null })}>
                             <Plus />
-                            Add rule
+                            {t("alerts:rule.add")}
                         </Button>
                     )
                 }
@@ -73,8 +76,8 @@ export default function AlertRulesPage() {
                     <StateView
                         state="empty"
                         icon={<BellRing />}
-                        title="No rules you may see"
-                        description="Your role does not give access to the data these rules watch."
+                        title={t("alerts:rules.none")}
+                        description={t("alerts:rules.noneWhy")}
                     />
                 }
             />
@@ -85,18 +88,18 @@ export default function AlertRulesPage() {
             <ConfirmDialog
                 open={dialog?.do === "turn off"}
                 onOpenChange={(open) => !open && setDialog(null)}
-                title={`Turn off “${dialog?.rule?.name}”?`}
-                description="Its open alerts are resolved. What happens while it is off opens no alert later, even if you turn it on again."
-                confirmLabel="Turn off"
+                title={t("alerts:turnOff.title", { name })}
+                description={t("alerts:turnOff.rule")}
+                confirmLabel={t("alerts:turnOff.do")}
                 destructive
                 onConfirm={() => dialog?.rule && turn.mutateAsync({ rule: dialog.rule, on: false })}
             />
             <ConfirmDialog
                 open={dialog?.do === "delete"}
                 onOpenChange={(open) => !open && setDialog(null)}
-                title={`Delete “${dialog?.rule?.name}”?`}
-                description="Its open alerts are resolved. The alerts it has opened stay in the list."
-                confirmLabel="Delete rule"
+                title={t("alerts:delete.title", { name })}
+                description={t("alerts:delete.rule")}
+                confirmLabel={t("alerts:delete.doRule")}
                 destructive
                 onConfirm={() => dialog?.rule && remove.mutateAsync(dialog.rule)}
             />
@@ -106,22 +109,25 @@ export default function AlertRulesPage() {
 
 // Freshness says how late an alert may be, and what never opens one.
 function Freshness({ every }: { every: number }) {
+    const t = useT();
     return (
-        <Alert title="What to expect">
+        <Alert title={t("alerts:freshness.title")}>
             <ul className="list-disc pl-4">
                 <li>
-                    {every > 0
-                        ? `Logins, the SSH audit and network security are collected every ${every === 3600 ? "hour" : formatSeconds(every)}, so an alert on them can be that late.`
-                        : "Scheduled collection is off: logins, the SSH audit and network security are only collected when an agent connects or someone asks."}{" "}
-                    Autostart, containers, credential files and Git repositories are collected less often, once a day by default. A full security scan runs only when someone starts it.
+                    {every === 3600
+                        ? t("alerts:freshness.hourly")
+                        : every > 0
+                          ? t("alerts:freshness.every", { time: formatSeconds(every) })
+                          : t("alerts:freshness.off")}
+                    {t("common:space")}
+                    {t("alerts:freshness.rest")}
                 </li>
                 <li>
-                    A security finding is one per host and problem: a second container that runs privileged opens no further alert.
+                    {t("alerts:freshness.once")}
                 </li>
-                <li>The first result of a host is only a baseline: the keys and findings it came with open no alerts.</li>
+                <li>{t("alerts:freshness.baseline")}</li>
                 <li>
-                    Checks that are new after an upgrade join the baseline too. What they find the first time is under Security but
-                    opens no alert.
+                    {t("alerts:freshness.newChecks")}
                 </li>
             </ul>
         </Alert>
@@ -129,19 +135,20 @@ function Freshness({ every }: { every: number }) {
 }
 
 function useRuleActions(projectID: string) {
+    const t = useT();
     const client = useQueryClient();
     const reload = () => client.invalidateQueries({ queryKey: qk.alerts(projectID) });
     const turn = useMutation({
         mutationFn: ({ rule, on }: { rule: AlertRule; on: boolean }) => updateAlertRule(projectID, rule.id, { enabled: on }),
         onSuccess: (_, { rule, on }) =>
-            toast.success(on ? `“${rule.name}” is on, for what happens from now on` : `“${rule.name}” is off`),
+            toast.success(t(on ? "alerts:rules.isOn" : "alerts:isOff", { name: rule.name })),
         // The dialog shows its own error.
-        onError: (e, { on }) => on && toast.error(`Could not turn it on: ${humanizeError(e)}`),
+        onError: (e, { on }) => on && toast.error(t("alerts:turnOnFailed", { error: humanizeError(e) })),
         onSettled: reload,
     });
     const remove = useMutation({
         mutationFn: (rule: AlertRule) => deleteAlertRule(projectID, rule.id),
-        onSuccess: (_, rule) => toast.success(`“${rule.name}” is deleted`),
+        onSuccess: (_, rule) => toast.success(t("alerts:delete.done", { name: rule.name })),
         onSettled: reload,
     });
     return { reload, turn, remove };
@@ -150,6 +157,7 @@ function useRuleActions(projectID: string) {
 const secondary = "text-text-secondary";
 
 function ruleColumns(
+    t: T,
     slug: string,
     mayChange: boolean,
     onChange: (rule: AlertRule, on: boolean) => void,
@@ -158,7 +166,7 @@ function ruleColumns(
     return [
         {
             id: "name",
-            header: "Rule",
+            header: t("alerts:column.rule"),
             primary: true,
             className: "whitespace-normal",
             cell: (r) => (
@@ -168,27 +176,27 @@ function ruleColumns(
                 </span>
             ),
         },
-        { id: "scope", header: "Hosts", phone: "left", className: secondary, cell: (r) => <ScopeText {...r.scope} /> },
+        { id: "scope", header: t("alerts:column.hosts"), phone: "left", className: secondary, cell: (r) => <ScopeText {...r.scope} /> },
         {
             id: "severity",
-            header: "Severity",
+            header: t("alerts:column.severity"),
             cell: (r) =>
                 severityOfFinding(r.kind) ? (
-                    <span className={secondary}>The finding’s</span>
+                    <span className={secondary}>{t("alerts:rules.severityOfFinding")}</span>
                 ) : (
-                    <Badge tone={severityTone(r.severity)}>{r.severity}</Badge>
+                    <Badge tone={severityTone(r.severity)}>{severityLabel(r.severity!)}</Badge>
                 ),
         },
         {
             id: "channels",
-            header: "Sent to",
+            header: t("alerts:column.sentTo"),
             phone: "below",
             className: `${secondary} whitespace-normal`,
-            cell: (r) => r.channels.map((w) => w.name).join(", ") || "Not sent",
+            cell: (r) => r.channels.map((w) => w.name).join(t("common:listComma")) || t("alerts:rules.notSent"),
         },
         {
             id: "last_alert",
-            header: "Last alert",
+            header: t("alerts:column.lastAlert"),
             phone: "right",
             className: secondary,
             cell: (r) =>
@@ -197,12 +205,12 @@ function ruleColumns(
                         <RelativeTime value={new Date(r.last_alert_at_ms)} />
                     </Link>
                 ) : (
-                    "Never"
+                    t("alerts:rules.never")
                 ),
         },
         {
             id: "enabled",
-            header: "On",
+            header: t("alerts:column.on"),
             phone: "beside",
             cell: (r) => (
                 <Switch
@@ -217,16 +225,16 @@ function ruleColumns(
             ? [
                   {
                       id: "actions",
-                      header: "Actions",
+                      header: t("alerts:column.actions"),
                       actions: true,
                       phone: "below" as const,
                       cell: (r: AlertRule) => (
                           <span className="flex justify-end gap-1">
-                              <Button size="sm" variant="ghost" aria-label={`Edit ${r.name}`} onClick={() => open({ do: "edit", rule: r })}>
+                              <Button size="sm" variant="ghost" aria-label={t("alerts:editNamed", { name: r.name })} onClick={() => open({ do: "edit", rule: r })}>
                                   <Pencil />
                               </Button>
                               {!r.builtin && (
-                                  <Button size="sm" variant="ghost" aria-label={`Delete ${r.name}`} onClick={() => open({ do: "delete", rule: r })}>
+                                  <Button size="sm" variant="ghost" aria-label={t("alerts:delete.named", { name: r.name })} onClick={() => open({ do: "delete", rule: r })}>
                                       <Trash2 />
                                   </Button>
                               )}

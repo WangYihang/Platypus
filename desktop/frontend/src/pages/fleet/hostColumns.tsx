@@ -18,6 +18,7 @@ import AgentUpgradeBadge from "./AgentUpgradeBadge";
 import { upgradeRowsByHostID } from "./agentUpgrades";
 import SecurityBadge from "./SecurityBadge";
 import HostTagChips from "./tags/HostTagChips";
+import { type T, useT } from "@/i18n";
 
 const secondary = "text-text-secondary";
 
@@ -42,19 +43,20 @@ const osOption = (value: string) => osName({ os: value });
 
 // Hosts waiting for approval are not in the list but above it, and
 // rejected ones are rare.
-const statusOptions = (facets: HostFacet[] = []): FilterOption[] =>
-    ["online", "offline", "rejected"].flatMap((value) => {
+const statusOptions = (t: T, facets: HostFacet[] = []): FilterOption[] =>
+    (["online", "offline", "rejected"] as const).flatMap((value) => {
         const count = facets.find((f) => f.value === value)?.count ?? 0;
-        return value === "rejected" && count === 0 ? [] : { value, label: STATUS[value], count };
+        return value === "rejected" && count === 0 ? [] : { value, label: t(STATUS[value]), count };
     });
 
-const STATUS: Record<string, string> = { online: "Online", offline: "Offline", rejected: "Rejected" };
+const STATUS = { online: "common:host.online", offline: "common:host.offline", rejected: "hosts:rejected" } as const;
 
 function HostStatus({ host }: { host: Host }) {
+    const t = useT();
     const { tone, label } = hostState(host);
     return (
         <Badge tone={tone} dot className="text-sm font-normal">
-            {host.approval_status === "rejected" ? STATUS.rejected : label}
+            {host.approval_status === "rejected" ? t(STATUS.rejected) : label}
         </Badge>
     );
 }
@@ -87,11 +89,13 @@ function usageColumn(
 // hostColumns are the columns of the host table. Those the server can
 // order by have sort; values fills the filters.
 export function hostColumns({
+    t,
     values,
     upgrades,
     tags,
     onToggleTag,
 }: {
+    t: T;
     values?: HostFilterValues;
     upgrades?: AgentUpgradeSummary;
     /** The tags the list is filtered by. */
@@ -100,17 +104,17 @@ export function hostColumns({
 }): ServerColumn<Host>[] {
     const upgradeByHost = upgradeRowsByHostID(upgrades);
     const columns: ServerColumn<Host>[] = [
-        { id: "hostname", header: "Host", primary: true, cell: hostName },
+        { id: "hostname", header: t("hosts:columns.host"), primary: true, cell: hostName },
         {
             id: "status",
-            header: "Status",
+            header: t("common:status.label"),
             phone: "beside",
             cell: (h) => <HostStatus host={h} />,
-            filter: { options: statusOptions(values?.status) },
+            filter: { options: statusOptions(t, values?.status) },
         },
         {
             id: "latency",
-            header: "Latency",
+            header: t("hosts:columns.latency"),
             phone: "right",
             className: secondary,
             cell: (h) => {
@@ -120,29 +124,29 @@ export function hostColumns({
         },
         {
             id: "tag",
-            header: "Tags",
+            header: t("hosts:columns.tags"),
             phone: "below",
             cell: (h) => <HostTagChips tags={h.tags} active={tags} onToggle={onToggleTag} />,
-            filter: { chip: "Tag", mono: true, options: options(values?.tag) },
+            filter: { chip: t("hosts:columns.tag"), mono: true, options: options(values?.tag) },
         },
         {
             id: "os",
-            header: "OS",
+            header: t("hosts:columns.os"),
             phone: "left",
             cell: (h) => <OsName host={h} more={h.arch} className="md:inline-block md:max-w-56 md:truncate md:align-bottom" />,
             filter: { options: options(values?.os, osOption) },
         },
         {
             id: "public_ip",
-            header: "Public IP",
+            header: t("hosts:columns.publicIp"),
             phone: "below",
             className: secondary,
             cell: (h) => <PublicIP host={h} />,
         },
-        { id: "primary_ip", header: "Primary IP", hidden: true, className: secondary, cell: (h) => mono(h.primary_ip) },
+        { id: "primary_ip", header: t("hosts:columns.primaryIp"), hidden: true, className: secondary, cell: (h) => mono(h.primary_ip) },
         {
             id: "agent",
-            header: "Agent version",
+            header: t("hosts:columns.agent"),
             className: secondary,
             cell: (h) => (
                 <span className="flex items-center gap-2">
@@ -150,11 +154,11 @@ export function hostColumns({
                     <AgentUpgradeBadge row={upgradeByHost.get(h.id)} latest={upgrades?.latest_agent_version} />
                 </span>
             ),
-            filter: { more: true, chip: "Agent", options: [{ value: "outdated", label: "Update available" }] },
+            filter: { more: true, chip: t("hosts:columns.agentShort"), options: [{ value: "outdated", label: t("hosts:upgrades.available") }] },
         },
         {
             id: "last_seen",
-            header: "Last seen",
+            header: t("hosts:columns.lastSeen"),
             phone: "right",
             className: secondary,
             cell: (h) => <RelativeTime value={h.last_seen_at} online={hostOnline(h)} className={secondary} />,
@@ -164,23 +168,23 @@ export function hostColumns({
             header: "CPU",
             hidden: true,
             className: secondary,
-            cell: (h) => (h.num_cpu ? `${h.num_cpu} core${h.num_cpu === 1 ? "" : "s"}` : "—"),
+            cell: (h) => (h.num_cpu ? t("hosts:cores", { count: h.num_cpu }) : "—"),
         },
         {
             id: "memory",
-            header: "Memory",
+            header: t("hosts:columns.memory"),
             hidden: true,
             className: secondary,
             cell: (h) => formatBytes(h.mem_total_bytes),
         },
-        usageColumn("cpu_used", "CPU used", (u) => u.cpu),
-        usageColumn("memory_used", "Memory used", (u) => u.memory),
-        usageColumn("disk_used", "Fullest disk", (u) => u.disk, (u) => u.disk_mount),
-        { id: "egress_ip", header: "Egress IP", hidden: true, className: secondary, cell: (h) => mono(h.egress_ip) },
-        { id: "machine_id", header: "Machine ID", hidden: true, className: secondary, cell: (h) => mono(h.machine_id) },
+        usageColumn("cpu_used", t("hosts:columns.cpuUsed"), (u) => u.cpu),
+        usageColumn("memory_used", t("hosts:columns.memoryUsed"), (u) => u.memory),
+        usageColumn("disk_used", t("hosts:columns.diskUsed"), (u) => u.disk, (u) => u.disk_mount),
+        { id: "egress_ip", header: t("hosts:columns.egressIp"), hidden: true, className: secondary, cell: (h) => mono(h.egress_ip) },
+        { id: "machine_id", header: t("hosts:columns.machineId"), hidden: true, className: secondary, cell: (h) => mono(h.machine_id) },
         {
             id: "machine_type",
-            header: "Machine type",
+            header: t("hosts:columns.machineType"),
             hidden: true,
             className: secondary,
             cell: (h) => machineType(h.machine_type),
@@ -188,14 +192,14 @@ export function hostColumns({
         },
         {
             id: "security",
-            header: "Security",
+            header: t("hosts:columns.security"),
             hidden: true,
             className: secondary,
             cell: (h) =>
                 h.security_severity_counts ? (
                     <SecurityBadge counts={h.security_severity_counts} scannedAtUnix={h.security_scanned_at_unix} />
                 ) : (
-                    "Not scanned"
+                    t("hosts:notScanned")
                 ),
         },
     ];

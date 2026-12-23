@@ -1,4 +1,5 @@
 import type { Host } from "./api";
+import { t } from "@/i18n";
 
 /** What an agent reports about its operating system. */
 export type HostOs = Pick<Host, "os" | "platform" | "platform_version">;
@@ -9,7 +10,7 @@ const OS_NAMES: Record<string, string> = { linux: "Linux", darwin: "macOS", wind
 // calls its platform "darwin" too, with the version of macOS, not that of
 // the Darwin kernel, which is kernel_version.
 export function osName(host: HostOs): string {
-    const reported = host.platform || host.os || "Unknown OS";
+    const reported = host.platform || host.os || t("common:unknownOs");
     const name = OS_NAMES[reported] ?? reported[0].toUpperCase() + reported.slice(1);
     return [name, host.platform_version].filter(Boolean).join(" ");
 }

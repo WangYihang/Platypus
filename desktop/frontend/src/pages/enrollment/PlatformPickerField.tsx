@@ -17,6 +17,7 @@ import {
     preferredOrder,
 } from "./platforms";
 import { InstallFormValues } from "./schemas";
+import { type T, useT } from "@/i18n";
 
 interface Props {
     form: UseFormReturn<InstallFormValues>;
@@ -38,6 +39,7 @@ interface Props {
 // `PlatformsState` enum and the `OS_ORDER` / `ARCH_ORDER` priority
 // tables instead.
 export default function PlatformPickerField({ form, platforms }: Props) {
+    const t = useT();
     const targetOS = form.watch("target_os") ?? "";
     const targetArch = form.watch("target_arch") ?? "";
 
@@ -72,11 +74,11 @@ export default function PlatformPickerField({ form, platforms }: Props) {
         form.setValue("target_arch", next);
     }
 
-    const description = describePlatformsState(platforms, targetOS, targetArch);
+    const description = describePlatformsState(t, platforms, targetOS, targetArch);
 
     return (
         <FormItem>
-            <FormLabel>Target platform</FormLabel>
+            <FormLabel>{t("enrollment:platform.label")}</FormLabel>
             <div className="space-y-3">
                 <ToggleGroup
                     type="single"
@@ -117,20 +119,21 @@ export default function PlatformPickerField({ form, platforms }: Props) {
 }
 
 function describePlatformsState(
+    t: T,
     platforms: PlatformsState,
     targetOS: string,
     targetArch: string,
 ): string {
-    if (platforms.status === "loading") return "Loading platforms…";
+    if (platforms.status === "loading") return t("enrollment:platform.loading");
     if (platforms.status === "empty") {
-        return `No agent binaries on channel "${platforms.channel}" yet — run the agent-publisher sidecar (or seed MinIO) to populate this picker. The install command still works (auto-detect at runtime).`;
+        return t("enrollment:platform.emptyHowTo", { channel: platforms.channel });
     }
     if (platforms.status === "error") {
-        return `Couldn't load platforms: ${platforms.message}. The install command still works (auto-detect at runtime).`;
+        return t("enrollment:platform.failed", { error: platforms.message });
     }
-    if (targetOS && targetArch) return `Pinned to ${targetOS}/${targetArch}.`;
+    if (targetOS && targetArch) return t("enrollment:platform.pinned", { platform: `${targetOS}/${targetArch}` });
     if (targetOS) {
-        return "Pick an architecture, or leave the OS unselected to auto-detect at runtime.";
+        return t("enrollment:platform.pickArch");
     }
-    return "Leave both unselected for the install one-liner to auto-detect, or pick an OS to start narrowing.";
+    return t("enrollment:platform.pickBoth");
 }

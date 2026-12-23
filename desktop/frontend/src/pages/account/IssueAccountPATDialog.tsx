@@ -14,6 +14,7 @@ import FormDialog from "@/components/FormDialog";
 import Field from "@/components/Field";
 import StateView from "@/components/StateView";
 import PermissionMatrix from "@/pages/admin/access-control/PermissionMatrix";
+import { useT } from "@/i18n";
 
 interface Props {
     open: boolean;
@@ -22,6 +23,7 @@ interface Props {
 }
 
 export default function IssueAccountPATDialog({ open, onOpenChange, onIssued }: Props) {
+    const t = useT();
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
     // available is the caller's effective permission set, fetched on open.
@@ -71,44 +73,43 @@ export default function IssueAccountPATDialog({ open, onOpenChange, onIssued }: 
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title="Issue personal access token"
-            description="The plaintext appears once after creation — copy it before closing the next dialog."
-            submitLabel="Issue token"
+            title={t("account:tokens.new.title")}
+            description={t("account:tokens.new.description")}
+            submitLabel={t("account:tokens.issue")}
             submitDisabled={!name.trim() || selected.size === 0}
             onSubmit={submit}
         >
-            <Field label="Name">
+            <Field label={t("common:labels.name")}>
                 <Input
-                    placeholder="e.g. ci-runner"
+                    placeholder={t("account:tokens.new.example")}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     autoFocus
                 />
             </Field>
-            <Field label="Description (optional)">
+            <Field label={t("common:labels.descriptionOptional")}>
                 <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
             </Field>
             {available === null ? (
                 <StateView
                     state="loading"
-                    what="your permissions"
+                    what={t("account:tokens.new.permissions")}
                     error={permsQuery.error}
                     onRetry={permsQuery.refetch}
                 />
             ) : available.length === 0 ? (
                 <p className="text-xs text-text-muted">
-                    Your role doesn't grant any permissions — there's nothing to scope a token to. Ask an admin
-                    to update your role.
+                    {t("account:tokens.new.noPermissions")}
                 </p>
             ) : (
                 <PermissionMatrix
-                    label="Scopes"
+                    label={t("account:tokens.scopes")}
                     permissions={available.map((slug) => ({ slug, resource: slug.split(":")[0] }))}
                     selected={selected}
                     onChange={setSelected}
                 />
             )}
-            <Field label="Expires in (days)">
+            <Field label={t("account:tokens.new.days")}>
                 <Input
                     type="number"
                     min={1}

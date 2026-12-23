@@ -6,6 +6,7 @@ import { hostOnline } from "@/lib/time";
 
 import { formatTag } from "../tags/hostTags";
 import { hostName } from "@/lib/hostName";
+import { useT } from "@/i18n";
 
 // BulkTargetList previews the hosts a bulk action will go to: the
 // filtered host list as it was when the dialog opened, one tickbox per
@@ -21,6 +22,7 @@ export default function BulkTargetList({
     selected: ReadonlySet<string>;
     onChange: (next: Set<string>) => void;
 }) {
+    const t = useT();
     const selectable = hosts.filter((h) => h.agent_id);
     const offline = hosts.filter((h) => h.agent_id && !hostOnline(h)).length;
     const noAgent = hosts.length - selectable.length;
@@ -40,12 +42,12 @@ export default function BulkTargetList({
                     checked={allTicked}
                     disabled={selectable.length === 0}
                     onCheckedChange={() => onChange(new Set(allTicked ? [] : selectable.map((h) => h.id)))}
-                    aria-label={allTicked ? "Untick all hosts" : "Tick all hosts"}
+                    aria-label={allTicked ? t("hosts:bulk.targets.untickAll") : t("hosts:bulk.targets.tickAll")}
                 />
                 <span>
-                    {selected.size} of {hosts.length} host{hosts.length === 1 ? "" : "s"} selected
-                    {offline > 0 && ` · ${offline} offline`}
-                    {noAgent > 0 && ` · ${noAgent} without an agent`}
+                    {t("hosts:bulk.targets.selected", { n: selected.size, count: hosts.length })}
+                    {offline > 0 && ` · ${t("hosts:offline", { n: offline })}`}
+                    {noAgent > 0 && ` · ${t("hosts:bulk.targets.noAgents", { n: noAgent })}`}
                 </span>
             </div>
             <ul className="max-h-64 overflow-auto rounded-md border border-border">
@@ -62,20 +64,20 @@ export default function BulkTargetList({
                                 checked={pickable && selected.has(h.id)}
                                 disabled={!pickable}
                                 onCheckedChange={() => toggle(h.id)}
-                                aria-label={`Include ${hostName(h)}`}
+                                aria-label={t("hosts:bulk.targets.include", { host: hostName(h) })}
                             />
-                            <StatusDot tone={online ? "success" : "neutral"} title={online ? "Online" : "Offline"} />
+                            <StatusDot tone={online ? "success" : "neutral"} title={online ? t("common:host.online") : t("common:host.offline")} />
                             <span className="font-medium text-text-primary">{hostName(h)}</span>
-                            <span className="text-xs text-text-muted">{h.build_version || "unknown build"}</span>
+                            <span className="text-xs text-text-muted">{h.build_version || t("hosts:unknownBuild")}</span>
                             {!pickable ? (
-                                <span className="text-xs text-text-muted">no agent: cannot be targeted</span>
+                                <span className="text-xs text-text-muted">{t("hosts:bulk.targets.noAgent")}</span>
                             ) : (
-                                !online && <span className="text-xs text-text-muted">offline: will be reported, not retried</span>
+                                !online && <span className="text-xs text-text-muted">{t("hosts:bulk.targets.offline")}</span>
                             )}
                             <span className="ml-auto flex flex-wrap justify-end gap-1">
-                                {(h.tags ?? []).map((t) => (
-                                    <Badge key={t.key} className="font-mono">
-                                        {formatTag(t)}
+                                {(h.tags ?? []).map((tag) => (
+                                    <Badge key={tag.key} className="font-mono">
+                                        {formatTag(tag)}
                                     </Badge>
                                 ))}
                             </span>

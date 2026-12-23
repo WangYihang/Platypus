@@ -36,11 +36,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
+import { type Noun, counted, nameOf, spaced, written } from "@/lib/nouns";
 import { usePreference } from "@/lib/preferences";
 import type { CompleteRows, PagedList } from "@/lib/queries/paged";
 import { useShowMore } from "@/lib/queries/showMore";
 import { useIsPhone } from "@/lib/useMediaQuery";
 import { FIXED_TABLE, type TableState, toggled } from "@/lib/useTableState";
+import { type T, useT } from "@/i18n";
 
 interface BaseColumn<T> {
     /** Also the column's name in the URL (?sort=, and its filter). */
@@ -121,7 +123,7 @@ interface CommonProps<T> {
     /** Names the table in the preferences and in test ids. */
     id: string;
     /** One row, in lower case: "host". */
-    noun: string;
+    noun: Noun;
     /** From useTableState, or FIXED_TABLE. */
     state: TableState;
     rowID: (row: T) => string;
@@ -204,6 +206,7 @@ const STACK = "grid grid-cols-[minmax(0,1fr)] gap-3";
  * that follows it by itself, as RelativeTime follows the clock.
  */
 export default function DataTable<T extends object>(props: DataTableProps<T>) {
+    const t = useT();
     const { id, noun, state, rowID, selection } = props;
     const phone = useIsPhone();
     const data = useRows(props);
@@ -239,7 +242,7 @@ export default function DataTable<T extends object>(props: DataTableProps<T>) {
                     columns={props.columns}
                     visibility={data.visibility}
                     filters={data.filters}
-                    count={countLabel(noun, data, state.active)}
+                    count={countLabel(t, noun, data, state.active)}
                 >
                     {props.toolbar}
                 </DataTableToolbar>
@@ -269,7 +272,7 @@ export default function DataTable<T extends object>(props: DataTableProps<T>) {
 }
 
 interface RowsProps<T> extends ListProps<T> {
-    noun: string;
+    noun: Noun;
     phone: boolean;
     loaded: boolean;
     error: unknown;
@@ -281,14 +284,15 @@ interface RowsProps<T> extends ListProps<T> {
 
 // Rows are the rows, or what stands in for them.
 function Rows<T>({ noun, phone, loaded, error, refetch, of, noMatch, ...list }: RowsProps<T>) {
-    if (!loaded && error) return <StateView state="error" what={plural(noun)} error={error} onRetry={refetch} />;
+    const t = useT();
+    if (!loaded && error) return <StateView state="error" what={nameOf(t, noun)} error={error} onRetry={refetch} />;
     if (loaded && list.rows.length === 0) {
         if (noMatch) return noMatch;
         return (
             <StateView
                 state="no-match"
-                what={plural(noun)}
-                description={of ? `None of the ${many(of, noun)} fits all of the search and filters.` : undefined}
+                what={nameOf(t, noun)}
+                description={of ? t("common:table.noneFits", { all: counted(t, noun, of) }) : undefined}
                 onClear={list.state.clear}
             />
         );
@@ -297,8 +301,6 @@ function Rows<T>({ noun, phone, loaded, error, refetch, of, noMatch, ...list }: 
     return loaded ? <StackedRows {...list} /> : <StackedSkeleton id={list.id} />;
 }
 
-const plural = (noun: string) => (noun.endsWith("s") ? `${noun}es` : `${noun.replace(/([^aeiou])y$/, "$1ie")}s`);
-const many = (n: number, noun: string) => `${n.toLocaleString("en-US")} ${n === 1 ? noun : plural(noun)}`;
 
 interface Counted {
     all: readonly unknown[] | null;
@@ -312,19 +314,24 @@ interface Counted {
 }
 
 function countLabel(
-    noun: string,
+    t: T,
+    noun: Noun,
     { all, total, of, error, more, capped }: Counted,
     active: boolean,
 ) {
-    if (!all) return error ? null : `Loading ${plural(noun)}…`;
-    if (total === undefined) return more ? `${all.length.toLocaleString("en-US")}+ ${plural(noun)}` : many(all.length, noun);
-    if (capped) return `${total.toLocaleString("en-US")}+ ${plural(noun)}`;
-    return active && of !== undefined ? `${total.toLocaleString("en-US")} of ${many(of, noun)}` : many(total, noun);
+    if (!all) return error ? null : t("common:state.loading", { what: spaced(nameOf(t, noun)) });
+    const orMore = (n: number) => counted(t, noun, 2, `${written(n)}+`);
+    if (total === undefined) return more ? orMore(all.length) : counted(t, noun, all.length);
+    if (capped) return orMore(total);
+    return active && of !== undefined
+        ? t("common:table.someOf", { some: written(total), all: counted(t, noun, of) })
+        : counted(t, noun, total);
 }
 
 // useRows is what the two modes differ in: where the rows come from and
 // who sorts and filters them.
 function useRows<T extends object>(props: DataTableProps<T>) {
+    const t = useT();
     const { id, state, rowID } = props;
     const columns: readonly Column<T>[] = props.columns;
     const complete = props.mode === "complete";
@@ -396,7 +403,7 @@ function useRows<T extends object>(props: DataTableProps<T>) {
             more: shown.remaining > 0 && {
                 loading: false,
                 load: shown.more,
-                label: `Show more (${shown.remaining} more)`,
+                label: t("common:table.showMore", { n: shown.remaining }),
             },
         };
     }
@@ -495,13 +502,14 @@ function SelectionBar<T>({
     total,
     loadAll,
 }: {
-    noun: string;
+    noun: Noun;
     selection: TableSelection<T>;
     selected: Selected<T>;
     rows: readonly T[];
     total?: number;
     loadAll?: () => Promise<T[]>;
 }) {
+    const t = useT();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<unknown>(null);
     const n = selected.rows.length;
@@ -521,24 +529,24 @@ function SelectionBar<T>({
         <div className="grid gap-2">
             <div
                 role="group"
-                aria-label={`Selected ${plural(noun)}`}
+                aria-label={t("common:table.selection", { what: nameOf(t, noun) })}
                 data-testid="selection-bar"
                 className="flex min-h-8 flex-wrap items-center gap-2"
             >
                 <span aria-live="polite" className="mr-2 text-sm font-semibold tabular-nums">
-                    {n.toLocaleString("en-US")} selected
+                    {t("common:table.selected", { n: written(n) })}
                 </span>
                 {offerAll && (
                     <Button size="sm" variant="ghost" loading={loading} onClick={() => void selectAll()}>
-                        Select all {many(total, noun)}
+                        {t("common:table.selectAll", { all: counted(t, noun, total) })}
                     </Button>
                 )}
                 {selection.actions(selected.rows)}
                 <Button size="sm" variant="ghost" className="text-text-secondary" onClick={() => selected.set([])}>
-                    Clear
+                    {t("common:table.clearSelection")}
                 </Button>
             </div>
-            <InlineError error={error} what={`Could not load every matching ${noun}`} />
+            <InlineError error={error} what={t("common:table.notAllLoaded", { what: spaced(nameOf(t, noun, 1)) })} />
         </div>
     );
 }
@@ -574,6 +582,7 @@ interface ListProps<T> {
 }
 
 function WideTable<T>(props: ListProps<T>) {
+    const t = useT();
     const { id, state, columns, rows, detail, selection, selected, dense } = props;
     const of = useRowProps(props);
     const lines = linesOf(props, of.opened);
@@ -606,7 +615,7 @@ function WideTable<T>(props: ListProps<T>) {
                         )}
                         {detail && (
                             <TableHead className={cn("h-9 w-8", pad)}>
-                                <span className="sr-only">Details</span>
+                                <span className="sr-only">{t("common:table.details")}</span>
                             </TableHead>
                         )}
                         {columns.map((c) => (
@@ -832,8 +841,9 @@ function useOpenRow<T>({ rowID, rowHref, detail }: Pick<ListProps<T>, "rowID" | 
 }
 
 function DetailButton({ open, onClick }: { open: boolean; onClick: () => void }) {
+    const t = useT();
     return (
-        <Button size="icon-xs" variant="ghost" aria-label="Details" aria-expanded={open} onClick={onClick}>
+        <Button size="icon-xs" variant="ghost" aria-label={t("common:table.details")} aria-expanded={open} onClick={onClick}>
             <ChevronRight className={cn("transition-transform", open && "rotate-90")} />
         </Button>
     );
@@ -880,10 +890,11 @@ function Cell<T>({ column, row, href }: { column: Column<T>; row: T; href?: stri
 // SelectLoaded selects the rows loaded so far; the bar then counts them
 // and offers the rest.
 function SelectLoaded<T>({ rows, selected }: { rows: readonly T[]; selected: Selected<T> }) {
+    const t = useT();
     const all = rows.length > 0 && rows.every(selected.has);
     return (
         <Checkbox
-            aria-label="Select all loaded rows"
+            aria-label={t("common:table.selectLoaded")}
             disabled={rows.length === 0}
             checked={all || (selected.rows.length > 0 && "indeterminate")}
             onCheckedChange={() => selected.set(all ? [] : rows)}
@@ -892,7 +903,8 @@ function SelectLoaded<T>({ rows, selected }: { rows: readonly T[]; selected: Sel
 }
 
 function SelectRow({ label, selected, onToggle }: { label: string; selected: boolean; onToggle: () => void }) {
-    return <Checkbox aria-label={`Select ${label}`} checked={selected} onCheckedChange={onToggle} />;
+    const t = useT();
+    return <Checkbox aria-label={t("common:table.selectRow", { row: spaced(label) })} checked={selected} onCheckedChange={onToggle} />;
 }
 
 // SkeletonRows stand under the real header, so loaded rows only replace

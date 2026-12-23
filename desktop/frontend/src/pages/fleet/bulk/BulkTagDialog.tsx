@@ -8,9 +8,9 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { bulkTagHosts, type Host, MAX_BULK_TAG_HOSTS } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 
-import { plural } from "../agentUpgrades";
 import { formatTag } from "../tags/hostTags";
 import TagFields from "../tags/TagFields";
+import { useT } from "@/i18n";
 
 // BulkTagDialog adds one tag to the chosen hosts, or removes one. The
 // server changes all of them or, if one is gone, none.
@@ -25,6 +25,7 @@ export default function BulkTagDialog({
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }) {
+    const t = useT();
     const queryClient = useQueryClient();
     const [remove, setRemove] = useState(false);
     const [tag, setTag] = useState({ key: "", value: "" });
@@ -39,7 +40,7 @@ export default function BulkTagDialog({
             ...(remove ? { key, remove } : { key, value: tag.value }),
         });
         const name = remove ? key : formatTag({ key, value: tag.value });
-        toast.success(`Tag ${name} ${remove ? "removed from" : "added to"} ${plural(changed, "host")}`);
+        toast.success(t(remove ? "hosts:bulk.tag.removed" : "hosts:bulk.tag.added", { tag: name, count: changed }));
         void queryClient.invalidateQueries({ queryKey: qk.hosts(projectID) });
         void queryClient.invalidateQueries({ queryKey: ["hostAnnotations", projectID] });
         onOpenChange(false);
@@ -49,13 +50,13 @@ export default function BulkTagDialog({
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title={`Tag ${plural(hosts.length, "host")}`}
+            title={t("hosts:bulk.tag.title", { count: hosts.length })}
             description={
                 tooMany
-                    ? `At most ${MAX_BULK_TAG_HOSTS} hosts can be tagged at once. Select fewer.`
-                    : "Either all of these hosts change or none does. Adding a key a host already has replaces its value."
+                    ? t("hosts:bulk.tag.tooMany", { max: MAX_BULK_TAG_HOSTS })
+                    : t("hosts:bulk.tag.hint")
             }
-            submitLabel={remove ? "Remove tag" : "Add tag"}
+            submitLabel={remove ? t("hosts:bulk.tag.remove") : t("hosts:bulk.tag.add")}
             submitDisabled={!key || tooMany}
             onSubmit={save}
         >
@@ -63,21 +64,21 @@ export default function BulkTagDialog({
                 type="single"
                 variant="outline"
                 size="sm"
-                aria-label="What to do"
+                aria-label={t("hosts:bulk.tag.what")}
                 value={remove ? "remove" : "add"}
                 onValueChange={(v) => v && setRemove(v === "remove")}
             >
-                <ToggleGroupItem value="add">Add</ToggleGroupItem>
-                <ToggleGroupItem value="remove">Remove</ToggleGroupItem>
+                <ToggleGroupItem value="add">{t("common:actions.add")}</ToggleGroupItem>
+                <ToggleGroupItem value="remove">{t("common:actions.remove")}</ToggleGroupItem>
             </ToggleGroup>
             {remove ? (
                 <OptionSelect
-                    aria-label="Tag to remove"
+                    aria-label={t("hosts:bulk.tag.which")}
                     className="w-full"
-                    placeholder="Choose a key"
+                    placeholder={t("hosts:bulk.tag.choose")}
                     value={oldKey}
                     onChange={setOldKey}
-                    options={keys.map(([k, n]) => ({ value: k, label: `${k} (${plural(n, "host")})` }))}
+                    options={keys.map(([k, n]) => ({ value: k, label: t("hosts:bulk.tag.option", { key: k, count: n }) }))}
                 />
             ) : (
                 <TagFields tag={tag} onChange={setTag} />
@@ -89,6 +90,6 @@ export default function BulkTagDialog({
 // tagKeys lists the keys on the hosts, and on how many of them each is.
 function tagKeys(hosts: readonly Host[]): [string, number][] {
     const n = new Map<string, number>();
-    for (const h of hosts) for (const t of h.tags ?? []) n.set(t.key, (n.get(t.key) ?? 0) + 1);
+    for (const h of hosts) for (const { key } of h.tags ?? []) n.set(key, (n.get(key) ?? 0) + 1);
     return [...n].sort(([a], [b]) => a.localeCompare(b));
 }

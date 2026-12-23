@@ -3,7 +3,7 @@
 // from the server (built in), from the registry (reviewed, by other people) and
 // from .packages (examples, only where somebody built them). The permissions
 // shown come from the manifest inside each package, in the words and with the
-// risk of the web UI (desktop/frontend/src/lib/capabilities.ts). The Chinese of
+// risk of the web UI (desktop/frontend/src/lib/capabilityData.ts). The Chinese of
 // all of this is in src/i18n/directory.zh.yaml.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -12,8 +12,8 @@ import { readTree } from "../../scripts/plugins.mjs";
 import { FETCHED, readEntries } from "../../scripts/registry.mjs";
 import { OS, STATUS, plugins as builtin, rows, short, targets } from "./matrix.mjs";
 import { ZH } from "./i18n.mjs";
-import { permissions } from "./permissions.mjs";
-import { CAPABILITY_COLLECTIONS, RISK_LABELS, capabilityMeta, sortCapabilities } from "../../../desktop/frontend/src/lib/capabilities.ts";
+import { RISK_LABELS, capabilityMeta, permissions } from "./permissions.mjs";
+import { COLLECTIONS, sortCapabilities } from "../../../desktop/frontend/src/lib/capabilityData.ts";
 
 const CATEGORY = { Core: "Core", "Look at a host": "Look", "Manage a host": "Manage", "Audit a host": "Audit" };
 
@@ -33,7 +33,7 @@ function risk(permissions, risks) {
 }
 
 // The English of everything that directory.zh.yaml has in Chinese.
-const every = CAPABILITY_COLLECTIONS.find((c) => c.id === "full").families.map(capabilityMeta);
+const every = COLLECTIONS.find((c) => c.id === "full").families.map(capabilityMeta);
 const some = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v));
 export const english = {
     risks: RISK_LABELS, status: STATUS,

@@ -24,6 +24,7 @@ import { useDragSensors } from "../lib/dnd";
 import { Button } from "@/components/ui/button";
 import StateView from "@/components/StateView";
 import Card from "@/components/Card";
+import { useT } from "@/i18n";
 
 // Servers is the global "/servers" page — promoted from the legacy
 // ManageServersDialog so the same surface bookmarks, deep-links, and
@@ -37,6 +38,7 @@ import Card from "@/components/Card";
 // connection state. If the user isn't logged in on the target server
 // we redirect to /login like the dropdown does.
 export default function Servers() {
+    const t = useT();
     const profiles = useServerList();
     const activeId = useActiveServerId();
     const sensors = useDragSensors();
@@ -61,19 +63,19 @@ export default function Servers() {
 
     return (
         <PageShell
-            title="Servers"
-            subtitle="Manage the Platypus servers saved in this client"
+            title={t("layout:nav.servers")}
+            subtitle={t("layout:servers.subtitle")}
             actions={
                 <Button size="sm" onClick={() => setAddOpen(true)}>
                     <Plus className="size-3.5" />
-                    Add server
+                    {t("layout:servers.addShort")}
                 </Button>
             }
         >
             {profiles.length === 0 ? (
                 <StateView state="empty"
-                    title="No servers saved"
-                    description="Add the URL of a Platypus server to get started. Saved profiles persist locally and let you flip between servers from the top-bar switcher."
+                    title={t("layout:servers.empty")}
+                    description={t("layout:servers.emptyHint")}
                 />
             ) : (
                 <Card flush>

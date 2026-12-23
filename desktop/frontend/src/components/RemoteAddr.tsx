@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { font } from "@/layout/theme";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
+import { useT } from "@/i18n";
 
 // IpInfo mirrors the Go-side ipinfo.Info struct serialised by the
 // API. All geo fields are optional — they only get populated for
@@ -94,6 +95,7 @@ function Attribution({ info, className }: { info?: RemoteIpInfo; className?: str
 // instead of the browser's native single-line title attribute. The
 // global TooltipProvider in main.tsx sets the open delay (200ms).
 export default function RemoteAddr({ addr, info, fetchInfo, stacked }: Props) {
+    const t = useT();
     // Hooks must run unconditionally — gate on `enabled` instead of
     // an early return so the rules-of-hooks linter is happy when the
     // empty-addr branch below short-circuits.
@@ -111,8 +113,8 @@ export default function RemoteAddr({ addr, info, fetchInfo, stacked }: Props) {
     const flag = resolved?.country ? FLAG_BY_COUNTRY[resolved.country] : undefined;
 
     let badge: string | null = null;
-    if (resolved?.is_loopback) badge = "loopback";
-    else if (resolved?.is_private) badge = "private";
+    if (resolved?.is_loopback) badge = t("common:address.loopback");
+    else if (resolved?.is_private) badge = t("common:address.private");
 
     const trigger = (
         <span
@@ -164,11 +166,12 @@ function RemoteAddrTooltipBody({
     info?: IpInfo;
     flag?: string;
 }) {
+    const t = useT();
     const { place, isp } = ipAttribution(info);
     const classLabel = info?.is_loopback
-        ? "Loopback (本机)"
+        ? t("common:address.loopbackLong")
         : info?.is_private
-          ? "Private / reserved (内网)"
+          ? t("common:address.privateLong")
           : "";
     return (
         <div className="flex flex-col gap-1.5 text-xs">
@@ -178,6 +181,7 @@ function RemoteAddrTooltipBody({
             </div>
             {(info?.version || classLabel) && (
                 <div className="flex flex-wrap items-center gap-1.5">
+                    {/* i18n-ignore: IPv4 */}
                     {info?.version && <Badge>IPv{info.version}</Badge>}
                     {classLabel && <Badge>{classLabel}</Badge>}
                 </div>
@@ -194,7 +198,7 @@ function RemoteAddrTooltipBody({
                 </div>
             )}
             {!info && (
-                <div className="text-text-muted">No enrichment data available</div>
+                <div className="text-text-muted">{t("common:address.unknown")}</div>
             )}
         </div>
     );

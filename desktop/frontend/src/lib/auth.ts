@@ -21,6 +21,7 @@ import {
     removeServer,
     setActiveServerId,
 } from "./servers";
+import { t } from "@/i18n";
 
 export interface SessionUser {
     id: string;
@@ -293,7 +294,7 @@ export async function login(
     const resp = await postJSON<LoginResponse>(
         profile.url + "/api/v1/auth/login",
         { username, password },
-    ).catch(refusedCredential(401, "Wrong username or password"));
+    ).catch(refusedCredential(401, t("common:errors.wrongCredentials")));
     storeSession(profile, resp);
     setActiveServerId(profile.id);
     return profile;
@@ -312,6 +313,7 @@ export async function bootstrap(
     const resp = await postJSON<LoginResponse>(
         profile.url + "/api/v1/auth/bootstrap",
         { secret, username, password },
+        // i18n-ignore: the forms go by the class of the error
     ).catch(refusedCredential(401, "Wrong bootstrap secret"));
     storeSession(profile, resp);
     setActiveServerId(profile.id);
@@ -369,7 +371,7 @@ export async function changePassword(
             revoke_tokens: revokeTokens,
         }),
         // 403, not 401: the session is fine, only the typed password is not.
-    }).catch(refusedCredential(403, "Current password is wrong"));
+    }).catch(refusedCredential(403, t("common:errors.wrongCurrentPassword")));
     // No local rotation needed — the caller's pst_ token is still
     // valid (the cascade kills only "other" sessions). Re-emit so
     // any UI subscribed to session changes refreshes.
@@ -400,12 +402,14 @@ export async function logout(): Promise<void> {
 
 export class StaleServerResponseError extends Error {
     constructor(public serverIdAtCall: string, public activeServerIdNow: string | null) {
+        // i18n-ignore: humanizeError goes by the name
         super(`response for server ${serverIdAtCall} arrived after switch to ${activeServerIdNow ?? "none"}`);
     }
 }
 
 export class SessionExpiredError extends Error {
     constructor(public serverId: string) {
+        // i18n-ignore: humanizeError goes by the name
         super(`session expired for server ${serverId}`);
         this.name = "SessionExpiredError";
     }
@@ -413,7 +417,7 @@ export class SessionExpiredError extends Error {
 
 export async function authFetch(path: string, init: RequestInit = {}): Promise<Response> {
     const id = getActiveServerId();
-    if (!id) throw new Error("not logged in");
+    if (!id) throw new Error(t("common:error.notLoggedIn"));
     const r = await send(id, path, init);
 
     // Cross-server race guard: if the user switched while the fetch
@@ -447,9 +451,9 @@ async function send(id: string, path: string, init: RequestInit): Promise<Respon
         // Cold path: try the persisted token before failing.
         const profile = getServer(id);
         const persisted = readPersisted()[id];
-        if (!profile || !persisted) throw new Error("not logged in");
+        if (!profile || !persisted) throw new Error(t("common:error.notLoggedIn"));
         const hydrated = hydrateFromPersisted(profile, persisted);
-        if (!hydrated) throw new Error("not logged in");
+        if (!hydrated) throw new Error(t("common:error.notLoggedIn"));
         session = hydrated;
     }
 
@@ -516,7 +520,7 @@ export class ProbeError extends Error {
 function friendlyFetchError(err: unknown): string {
     const raw = err instanceof Error ? err.message : String(err);
     if (/Failed to fetch|NetworkError|ECONNREFUSED|ENOTFOUND/i.test(raw)) {
-        return "Couldn't reach this server. Check the URL and that the server is running.";
+        return t("common:probe.unreachable");
     }
     return raw;
 }
@@ -531,26 +535,26 @@ export async function probeServer(url: string): Promise<PublicServerInfo> {
     }
     if (r.status === 404) {
         throw new ProbeError(
-            "This URL responded but doesn't look like a Platypus server. Double-check the address.",
+            t("common:probe.notPlatypus"),
         );
     }
     if (!r.ok) {
         throw new ProbeError(
-            `Server responded with ${r.status}. Check the URL or try again in a moment.`,
+            t("common:probe.status", { status: r.status }),
         );
     }
     try {
         const body = (await r.json()) as PublicServerInfo;
         if (body.product !== "platypus") {
             throw new ProbeError(
-                "This URL responded but doesn't look like a Platypus server. Double-check the address.",
+                t("common:probe.notPlatypus"),
             );
         }
         return body;
     } catch (err) {
         if (err instanceof ProbeError) throw err;
         throw new ProbeError(
-            "The server returned an unexpected response. It may not be a Platypus server.",
+            t("common:probe.unexpected"),
             err,
         );
     }

@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import PermissionMatrix from "./PermissionMatrix";
 import FormDialog from "@/components/FormDialog";
 import Field from "@/components/Field";
+import { translated, useT } from "@/i18n";
 
 interface Props {
     role: RBACRole | null;
@@ -22,6 +23,7 @@ interface Props {
 }
 
 export default function EditRoleDialog({ role, onOpenChange, permissions }: Props) {
+    const t = useT();
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
     const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -45,7 +47,7 @@ export default function EditRoleDialog({ role, onOpenChange, permissions }: Prop
             description,
             permissions: Array.from(selected),
         });
-        toast.success("Role updated");
+        toast.success(t("admin:access.role.updated"));
         onOpenChange(false);
     }
 
@@ -53,18 +55,18 @@ export default function EditRoleDialog({ role, onOpenChange, permissions }: Prop
         <FormDialog
             open
             onOpenChange={onOpenChange}
-            title={`${role.is_builtin ? "Edit builtin role" : "Edit role"}: ${role.name}`}
+            title={t(role.is_builtin ? "admin:access.role.editBuiltin" : "admin:access.role.edit", { role: translated("common:roles", role.slug, role.name) })}
             description={
                 role.is_builtin
-                    ? "Builtin role names and slot affinity are locked. The permission set can still be tuned."
-                    : "Name and permission set are editable."
+                    ? t("admin:access.role.editBuiltinNote")
+                    : t("admin:access.role.editNote")
             }
             onSubmit={submit}
         >
-            <Field label="Name">
+            <Field label={t("common:labels.name")}>
                 <Input value={name} onChange={(e) => setName(e.target.value)} disabled={role.is_builtin} />
             </Field>
-            <Field label="Description">
+            <Field label={t("common:labels.description")}>
                 <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
             </Field>
             <PermissionMatrix permissions={permissions} selected={selected} onChange={setSelected} />
