@@ -774,6 +774,12 @@ What to do before you upgrade, and what is new, in short:
   running a command or listing a folder, and up to 15 terminals can be open on
   a host at a time (it was 4). When the connection to the server is lost, the
   agent ends what still ran for it. Upgrade the agents for this.
+- (server) **A terminal in which nothing happens stays open behind a proxy.**
+  Many proxies close a connection that is quiet for a minute, and the shell
+  ended with it. The server now sends something every 30 seconds. When your
+  computer sleeps or is offline for more than a minute, the terminal ends as
+  if you had closed its tab; that could take longer before. For what must go on
+  meanwhile, use `tmux` on the host.
 - (web) *Clear filters* clears all of them. While the page was busy, a filter
   could come back, or one set right after typing in the search could be lost.
 - (web) *Load more* in a list always loads the next page. A live update at the

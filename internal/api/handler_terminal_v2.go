@@ -329,6 +329,7 @@ func runV2Terminal(ctx, shellCtx context.Context, ws *websocket.Conn, term *oper
 		defer func() { _ = stream.Close() }()
 		pumpTerminalInput(ctx, ws, bridge, recSess)
 	}()
+	go keepSocketAlive(ctx, ws, socketPing, &bridge.reading)
 
 	return bridge.run(stream)
 }
@@ -358,7 +359,9 @@ func beginTerminalRecording(recMgr *recording.Manager, recMeta recording.BeginIn
 // read or a stdin write fails.
 func pumpTerminalInput(ctx context.Context, ws *websocket.Conn, bridge *terminalBridge, recSess *recording.Session) {
 	for {
+		bridge.reading.Store(true)
 		typ, data, err := ws.Read(ctx)
+		bridge.reading.Store(false)
 		if err != nil {
 			bridge.stop(nil)
 			return

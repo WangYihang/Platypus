@@ -193,8 +193,8 @@ ingress:
 ```
 
 ingress-nginx 会关闭空闲 60 秒的代理连接。chart 默认的 `ingress.annotations` 把 `proxy-read-timeout` 和
-`proxy-send-timeout` 设为一小时，供终端和文件传输使用，还把请求体的上限设为 256 MiB。agent 连接每 30 秒发送一次保活消息。
-WebSocket 升级不需要其他设置。
+`proxy-send-timeout` 设为一小时，供需要等待主机的文件传输使用，还把请求体的上限设为 256 MiB。
+agent 连接、终端、端口转发和实时更新每分钟至少发送一次数据，所以 WebSocket 不需要更长的超时，也不需要其他设置。
 
 ### Traefik
 
