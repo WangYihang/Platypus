@@ -17,6 +17,7 @@ import (
 // TestSysPkgLinux_Pending runs the plugin built from the source against the
 // package manager of this machine.
 func TestSysPkgLinux_Pending(t *testing.T) {
+	t.Parallel()
 	const id = "com.platypus.sys-pkg-linux"
 	reg, paths := newInventoryRegistry(t)
 	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-linux", id, "sys_pkg_linux.wasm", []plugin.CapabilityID{"exec"})
@@ -92,6 +93,7 @@ func TestSysPkgLinux_Pending(t *testing.T) {
 // TestSysPkgLinux_ChangedFiles asks the package manager of this machine. With
 // PLATYPUS_CHANGED_FILE it must name that program, which something changed.
 func TestSysPkgLinux_ChangedFiles(t *testing.T) {
+	t.Parallel()
 	const id = "com.platypus.sys-pkg-linux"
 	reg, paths := newInventoryRegistry(t)
 	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-linux", id, "sys_pkg_linux.wasm", []plugin.CapabilityID{"exec"})

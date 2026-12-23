@@ -104,6 +104,7 @@ func writeFile(t *testing.T, reg *plugin.Registry, req *v2pb.FileWriteRequest, b
 }
 
 func TestFilesWrite_LargerThanPluginMemory(t *testing.T) {
+	t.Parallel()
 	reg := installSysFilesWrite(t)
 	for _, tc := range []struct {
 		name  string
@@ -149,6 +150,7 @@ func TestFilesWrite_AppendAddsToTheEnd(t *testing.T) {
 }
 
 func TestFilesRead_LargerThanPluginMemory(t *testing.T) {
+	t.Parallel()
 	// 16 MiB instead of the shipped 128 keeps the file small.
 	const id, shipped = "com.platypus.sys-files-read", "max_memory_mb: 128"
 	version := stagedVersion(t, id)
