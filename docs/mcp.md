@@ -198,6 +198,7 @@ From the [inventory](host-inventory.md):
 | [Hardware](inventory/health.md#hardware) and the health of disks | `get_host_hardware`, `list_host_hardware` | `inventory:read` |
 | [Services and timed jobs](inventory/health.md#services) | `get_host_services`, `list_host_services` | `inventory:read` |
 | [Backups](inventory/health.md#backups) | `get_host_backups`, `list_host_backups`, `list_backup_checks`, `list_backup_check_hosts` | `inventory:read` |
+| [Known vulnerabilities](inventory/software.md#known-vulnerabilities) of the packages, and their hosts | `list_vulnerabilities`, `list_vulnerability_hosts` | `inventory:read` |
 | [What is broken](inventory/health.md#problems) on the hosts | `list_problems` | `inventory:read` |
 | [What changed](inventory/changes.md#changes) on a host or in a project | `list_host_changes`, `list_inventory_changes` | `inventory:read` |
 | [Watched files](inventory/changes.md#file-integrity) and their changes; hashes also need `files:read` | `get_host_file_integrity`, `list_file_changes` | `inventory:read` |
@@ -208,7 +209,7 @@ Only when the server allows it:
 | What the client can do | Tools | Needs |
 |---|---|---|
 | Run a command, for 30 seconds or up to 5 minutes, without a shell. Up to 64 KiB of output | `exec` | `--mcp-allow-exec`, `hosts:exec` |
-| Collect inventory now, from one host | `refresh_host_environment`, `refresh_command_history`, `refresh_host_ssh_audit`, `refresh_auth_events`, `refresh_host_autostart`, `refresh_host_containers`, `refresh_host_credential_files`, `refresh_host_network_security`, `refresh_host_package_audit`, `refresh_host_hardware`, `refresh_host_services`, `refresh_host_backups`, `refresh_host_file_integrity`, `refresh_host_developer_tools`, `refresh_host_git_repositories`, `refresh_host_neighbours` | `--mcp-allow-actions`, `inventory:refresh` |
+| Collect inventory now, from one host | `refresh_host_environment`, `refresh_command_history`, `refresh_host_ssh_audit`, `refresh_auth_events`, `refresh_host_autostart`, `refresh_host_containers`, `refresh_host_credential_files`, `refresh_host_network_security`, `refresh_host_package_audit`, `refresh_host_hardware`, `refresh_host_services`, `refresh_host_backups`, `refresh_host_vulnerabilities`, `refresh_host_file_integrity`, `refresh_host_developer_tools`, `refresh_host_git_repositories`, `refresh_host_neighbours` | `--mcp-allow-actions`, `inventory:refresh` |
 | See which ports a host [listens on](inventory/network.md#network) now | `list_host_listeners` | `--mcp-allow-actions`, `rpc:invoke`; for names of containers also `inventory:read` |
 | Read packages, services or ports of up to 10 hosts, to compare them | `read_host_lists` | `--mcp-allow-actions`, `rpc:invoke` |
 

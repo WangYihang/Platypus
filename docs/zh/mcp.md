@@ -181,6 +181,7 @@ AI 客户端默认可以连接，你可以关闭。它们还能做什么，由�
 | [硬件](inventory/health.md#硬件)和磁盘的健康状态 | `get_host_hardware`、`list_host_hardware` | `inventory:read` |
 | [服务和定时任务](inventory/health.md#服务) | `get_host_services`、`list_host_services` | `inventory:read` |
 | [备份](inventory/health.md#备份) | `get_host_backups`、`list_host_backups`、`list_backup_checks`、`list_backup_check_hosts` | `inventory:read` |
+| 软件包的[已知漏洞](inventory/software.md#已知漏洞)，以及有这些漏洞的主机 | `list_vulnerabilities`、`list_vulnerability_hosts` | `inventory:read` |
 | 主机上[出了什么故障](inventory/health.md#故障) | `list_problems` | `inventory:read` |
 | 一台主机或整个项目里[有什么变化](inventory/changes.md#变化) | `list_host_changes`、`list_inventory_changes` | `inventory:read` |
 | [受监控的文件](inventory/changes.md#文件完整性)和它们的变化；文件的哈希值还需要 `files:read` | `get_host_file_integrity`、`list_file_changes` | `inventory:read` |
@@ -191,7 +192,7 @@ AI 客户端默认可以连接，你可以关闭。它们还能做什么，由�
 | 客户端可以做什么 | 工具 | 需要什么 |
 |---|---|---|
 | 运行一条命令，默认 30 秒，最长 5 分钟，不经过 shell。输出最多 64 KiB | `exec` | `--mcp-allow-exec`、`hosts:exec` |
-| 马上采集一台主机的资产 | `refresh_host_environment`、`refresh_command_history`、`refresh_host_ssh_audit`、`refresh_auth_events`、`refresh_host_autostart`、`refresh_host_containers`、`refresh_host_credential_files`、`refresh_host_network_security`、`refresh_host_package_audit`、`refresh_host_hardware`、`refresh_host_services`、`refresh_host_backups`、`refresh_host_file_integrity`、`refresh_host_developer_tools`、`refresh_host_git_repositories`、`refresh_host_neighbours` | `--mcp-allow-actions`、`inventory:refresh` |
+| 马上采集一台主机的资产 | `refresh_host_environment`、`refresh_command_history`、`refresh_host_ssh_audit`、`refresh_auth_events`、`refresh_host_autostart`、`refresh_host_containers`、`refresh_host_credential_files`、`refresh_host_network_security`、`refresh_host_package_audit`、`refresh_host_hardware`、`refresh_host_services`、`refresh_host_backups`、`refresh_host_vulnerabilities`、`refresh_host_file_integrity`、`refresh_host_developer_tools`、`refresh_host_git_repositories`、`refresh_host_neighbours` | `--mcp-allow-actions`、`inventory:refresh` |
 | 查看主机现在[监听哪些端口](inventory/network.md#网络) | `list_host_listeners` | `--mcp-allow-actions`、`rpc:invoke`；容器名还需要 `inventory:read` |
 | 读取最多 10 台主机的软件包、服务或端口，用来对比 | `read_host_lists` | `--mcp-allow-actions`、`rpc:invoke` |
 

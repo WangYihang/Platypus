@@ -167,6 +167,56 @@ Ubuntu; Grype rates those of Red Hat's family per CVE, we per advisory.
 For Fedora, Arch and openSUSE the two find next to nothing either (0 to 8 on
 images that are years old).
 
+## How it is built
+
+- **One job on one server** (`internal/vulnerabilities`), every minute: it reads
+  files that changed, asks for new ones once a day, and compares the hosts whose
+  packages, system or data changed. With nothing to do it takes some 20 ms.
+- **The files** are in `<data-dir>/vulnerabilities`. A copied one is read in the
+  same way as a downloaded one.
+- **Downloads** go through the server's HTTP client for the outside, so its proxy
+  and address rules hold. There are two hosts, `osv-vulnerabilities.storage.googleapis.com`
+  and `security-metadata.canonical.com`, and only the distributions of
+  existing hosts are asked for.
+- **Tables** (migration 000113): the data by release and package, compressed; the
+  results once for each version of a package, not once for each host, as
+  hosts share most of them; and the state of each host. 1,000 hosts have 242,000 links to
+  4,500 vulnerable versions with 699,000 rows.
+- **State of a host:** compared, plugin too old, no data for its system, data not
+  there yet, turned off by its policy, or no package list yet. Only the first can
+  say "none". The page shows the others.
+- **"Expected"** uses the marks of the problems, with the same dialog.
+- **Off** deletes the data and the results from the database and ends the alerts.
+  The files and the marks stay. Turning it on again downloads again.
+
+### Alerts
+
+`vulnerability_new`: on in every project, but silent while the feature is off. It
+opens for "high" or worse **with a repair**, one for each package of a host, so
+that an OpenSSL with six flaws is one message. The first comparison of a host is the
+start and opens none; a vulnerable package that is installed later does. More than
+ten at once are one alert. It ends with the update, or with the mark.
+
+### Load
+
+1,000 hosts with 2,000 packages each, eight releases of all six
+distributions, a tenth of the packages behind, on four cores. The data was made
+from the versions in the real files.
+
+| | SQLite | PostgreSQL |
+|---|---|---|
+| Read all files, Ubuntu's among them | 69 s | 72 s |
+| First comparison of all hosts | 42 s | 62 s |
+| Again, after new data | 37 s | 36 s |
+| Nothing to do | 21 ms | 16 ms |
+| List and count, serious with a repair, no kernel | 1.2 s, 0.6 s | 0.5 s, 0.3 s |
+| List and count, everything | 2.7 s, 2.2 s | 2.1 s, 1.8 s |
+| One host | 1.0 s, 0.5 s | 0.08 s, 0.07 s |
+| The hosts of one vulnerability | 6 to 180 ms | 17 to 200 ms |
+
+The server's memory was 217 to 225 MB afterwards and 553 to 567 MB at the peak, while it
+read Ubuntu's file. Without Ubuntu the peak was 273 MB.
+
 ## Decisions, and their price
 
 | Decision | Price |
@@ -177,3 +227,26 @@ images that are years old).
 | Red Hat without extended support (EUS) | a host that is held at 9.4 with EUS repairs may show some that are repaired |
 | Ubuntu's file is unpacked in full to find a few releases | 49 s of one core a day |
 | Module streams by the start of the version | misses repairs of modules that jump, such as `container-tools` |
+| Files are copied into a directory, no upload in the page | needs access to the server; each of several servers needs them |
+| What was downloaded stays when the feature is turned off | up to 230 MB of disk until somebody deletes it |
+| *Collect now* reads the packages, the comparison follows | up to a minute later; the view looks again by itself |
+| The list starts without the kernel and without what has no repair | two boxes to tick for the full picture; they are always in sight |
+| No filter by severity from the start, the worst are first | |
+| The mark in the list is for all hosts, that for one host is in the opened row | one click more |
+| The preview of the alert rule ignores marks for single hosts | it can name one that would not alert |
+| Page and view stay in the navigation while off, and say how to turn it on | one entry more for those who do not want it |
+| Links to osv.dev | on a click, that site learns the number of the vulnerability |
+
+## For the changelog
+
+Added after v2.0.0, so not in `CHANGELOG.md` yet:
+
+> - (inventory) **Known vulnerabilities of installed packages** (#603):
+>   *Inventory → Vulnerabilities* and *Vulnerabilities* on a host's page show which
+>   packages have one according to the distribution, how serious it is and which
+>   version repairs it, for Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux and Red
+>   Hat. The server compares; the lists of packages never leave it. Off by default:
+>   *Admin → Settings → Known vulnerabilities*. It downloads up to 230 MB from
+>   osv.dev and Canonical, or takes copied files. New alert rule `vulnerability_new`,
+>   MCP tools `list_vulnerabilities`, `list_vulnerability_hosts` and
+>   `refresh_host_vulnerabilities`. Migration 000113.
