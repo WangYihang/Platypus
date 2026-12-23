@@ -297,12 +297,8 @@ func TestFilesRead_Scan_CountsTreeRoots(t *testing.T) {
 	}
 }
 
-// TestFilesRead_Archive_TarRoundTrip writes a small directory, asks
-// the plugin to archive it as TAR, reassembles the FileChunk frames
-// into a buffer, and re-parses with archive/tar. The test verifies
-// every original file is present in the archive with byte-identical
-// content. Catches the kind of memory-bound corruption that bit
-// downloads on the 32 MB cap (see fix(plugins): bump max_memory_mb).
+// An archive has every file with the same bytes. A plugin with too little
+// memory once damaged them.
 func TestFilesRead_Archive_TarRoundTrip(t *testing.T) {
 	reg := installSysFilesRead(t)
 

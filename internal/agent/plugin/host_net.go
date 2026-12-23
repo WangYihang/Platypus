@@ -162,12 +162,9 @@ func (pctx *pluginCtx) hostNetRelay(ctx context.Context, p *extism.CurrentPlugin
 	defer s.clock.resume(&moved)
 	defer context.AfterFunc(ctx, func() { _ = h.conn.Close() })()
 
-	// Bidirectional splice. Two goroutines, whichever side finishes
-	// first triggers the other to unwind. Wire side closes via
-	// h.conn.Close() (closing the dialed conn unblocks the
-	// wire→conn copy on its next read). The wire itself has no
-	// Close method available here (it's the bridge wire), so the
-	// dispatcher's deferred stream.Close handles its teardown.
+	// Copy both ways; the side that ends first ends the other. Closing the
+	// dialed connection unblocks its reader; the wire is closed by the
+	// dispatcher.
 	done := make(chan struct{}, 2)
 	go func() {
 		_, _ = io.Copy(h.conn, wire)

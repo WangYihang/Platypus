@@ -111,12 +111,8 @@ func globRec(pattern, value string, pathSep byte) bool {
 	return len(value) == 0
 }
 
-// matchAny reports whether any pattern in `patterns` matches value.
-// "*" alone is the legacy "unrestricted" marker — preserved as a
-// fast path so existing manifests with `commands: ["*"]` keep their
-// semantics under matchGlob (a `*` literal in matchGlob with
-// pathSep=0 already matches everything, but tests assert this
-// explicitly and the fast path is cheaper than walking the matcher).
+// matchAny reports whether one of patterns matches value. "*" alone matches
+// everything.
 func matchAny(patterns []string, value string, pathSep byte) bool {
 	for _, p := range patterns {
 		if p == "*" {

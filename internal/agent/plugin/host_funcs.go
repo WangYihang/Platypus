@@ -20,12 +20,10 @@ import (
 // our names by binding into the default namespace.
 const hostNamespace = "platypus"
 
-// pluginCtx carries the state every host function needs to enforce
-// its capability. One plugin-wide pluginCtx is built at load time and
-// the host functions are bound to it when the plugin is compiled;
-// every pooled instance then gets its own copy (forInstance) holding
-// the per-call state, and route sends each host call to the copy of
-// the instance making it (see pool.go).
+// pluginCtx is what the host functions need to enforce a plugin's
+// capabilities. It is built at load, and every pooled instance has a copy with
+// its own state (forInstance); route finds the copy of the instance that
+// calls. See pool.go.
 type pluginCtx struct {
 	id              string
 	manifest        *pluginbundle.Manifest
@@ -44,13 +42,9 @@ type pluginCtx struct {
 	// One is enough: an instance runs one call at a time.
 	activeStreamPtr atomic.Pointer[streamCtx]
 
-	// processHandles is the per-instance spawn table for the
-	// host_process_* family. Cleared on plugin teardown via
-	// reapProcessHandles so a crashed plugin doesn't leak a
-	// background child. processHandleCounter is the monotonically-
-	// increasing handle id; uint32 is plenty (the table is short-
-	// lived per plugin instance and a busy plugin spawning thousands
-	// of long-lived processes is out of scope).
+	// processHandles are the processes that this instance started with
+	// host_process_*. reapProcessHandles ends them, so that a crashed plugin
+	// leaves none.
 	processMu            sync.Mutex
 	processHandles       map[uint32]*processHandle
 	processHandleCounter uint32
@@ -179,13 +173,12 @@ func (pctx *pluginCtx) newHostFunc(name string, params, returns []api.ValueType,
 	return hf
 }
 
-// route binds m to the pluginCtx of the instance making the call: the
-// compiled module's host functions are shared by all its instances, so
-// the instance is found through the call's context (instance.call puts
-// it there). A call without one (tests, the support probe) uses pctx.
+// route calls m with the pluginCtx of the calling instance, which
+// instance.call puts into the context: all instances share the module's host
+// functions. A call without one, as in tests, uses pctx.
 //
 // In a typed stream it also frees each result once the next call comes
-// (see streamCtx.freeLastResult).
+// (streamCtx.freeLastResult).
 func (pctx *pluginCtx) route(m hostMethod, params, returns []api.ValueType) func(context.Context, *extism.CurrentPlugin, []uint64) {
 	returnsBlock := len(returns) == 1 && returns[0] == api.ValueTypeI64
 	return func(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {

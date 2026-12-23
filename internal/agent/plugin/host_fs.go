@@ -23,13 +23,9 @@ import (
 // are followed before the check, so one that leads out of an allowed directory
 // is refused. host_fs_readlink reads the link itself, see checkFSReadlinkPath.
 
-// posixMode converts an os.FileMode into the POSIX mode bits the
-// kernel exposes via stat(2): the low 9 bits are rwx perms, plus
-// SUID (0o4000), SGID (0o2000), and sticky (0o1000). Go encodes
-// those three bits in non-POSIX positions (ModeSetuid<<23, etc.),
-// so we have to translate. Used by listdir + stat so plugins that
-// inspect special bits — sys-security's fs.suid_outliers — get the
-// shape they expect.
+// posixMode returns the mode as stat(2) has it: rwx, SUID, SGID and sticky. Go
+// keeps the last three in other places, and plugins such as sys-security look
+// at them.
 func posixMode(m os.FileMode) uint32 {
 	out := uint32(m.Perm())
 	if m&os.ModeSetuid != 0 {
@@ -165,13 +161,9 @@ type fsReadRangeResponse struct {
 // downstream legacy bridge path.
 const maxFileReadRangeBytes = 256 * 1024
 
-// hostFSReadRange reads a specific byte slice of a regular file.
-// Stateless on the host side: opens, seeks, reads, closes per call.
-// Per-chunk overhead is a few syscalls — fine for the sequential
-// streaming pattern this fn is intended for, where each chunk is
-// 64-256 KiB. A handle-based API would amortise the syscalls but
-// requires per-plugin state lifecycle that's not worth the
-// complexity for the (rare-in-practice) high-throughput case.
+// hostFSReadRange reads a part of a regular file. It opens the file at each
+// call: with chunks of 64 to 256 KiB that costs little, and there is no handle
+// to keep for a plugin.
 func (pctx *pluginCtx) hostFSReadRange(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[pluginbundle.CapFSRead] {
 		returnEnvelope(p, stack, denied("fs.read"))

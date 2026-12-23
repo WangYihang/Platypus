@@ -50,12 +50,7 @@ signature:
   sig_file: noop.wasm.minisig
 `
 
-// TestEndToEnd_InstallAndInvoke exercises the runtime's full happy path
-// without any wire transport: produce a fresh keypair + signed wasm,
-// run handleInstall through an in-memory pipe, then call Invoke and
-// assert success. Smoke test that proves manifest parsing, signature
-// verification, atomic extract, hot-load, and dispatch all fit
-// together end-to-end.
+// Install a signed plugin over a pipe, then call it.
 func TestEndToEnd_InstallAndInvoke(t *testing.T) {
 	root := t.TempDir()
 	paths := NewPaths(root)
@@ -203,12 +198,8 @@ func TestEndToEnd_BadSignatureRejected(t *testing.T) {
 
 // ---- in-memory stream + frame helpers ---------------------------------
 
-// pipeStream is a bidirectional in-memory stream pair built on
-// net.Pipe. The agent reads chunks + writes progress frames on
-// `server`; the test writes chunks + reads progress frames on
-// `client`. Both ends are synchronous, so all writes need a concurrent
-// reader to avoid deadlock — the helpers below run their reads/writes
-// in goroutines.
+// pipeStream is a net.Pipe: the agent has `server`, the test `client`. A write
+// blocks until the other side reads, so the helpers use goroutines.
 type pipeStream struct {
 	server net.Conn
 	client net.Conn

@@ -278,13 +278,10 @@ func (pctx *pluginCtx) fsWriteAllowed(resolved string) bool {
 	return false
 }
 
-// fsWriteAllowedEntry matches one allowlist entry. A leading "~" is
-// expanded against the resolved agent home. Only the home prefix is
-// resolved through symlinks; the tail below home is re-attached
-// un-followed so a symlink at ~/.platypus pointing outside home
-// cannot turn the allowlist into its target. Literal entries resolve
-// every existing ancestor (including a not-yet-created allowed dir
-// below a symlinked home or /var) with resolveForCreate.
+// fsWriteAllowedEntry matches one entry of the allowlist. Of "~/…" only the
+// home is resolved through symlinks, not what follows, so that a link at
+// ~/.platypus cannot make its target writable. Other entries resolve every
+// folder that exists (resolveForCreate).
 func (pctx *pluginCtx) fsWriteAllowedEntry(resolved, allowed string) bool {
 	if pluginbundle.IsHomeRelativePath(allowed) || allowed == "~" {
 		home, err := pluginHomeDir()

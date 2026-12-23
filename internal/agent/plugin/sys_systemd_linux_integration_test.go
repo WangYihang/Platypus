@@ -95,12 +95,8 @@ func TestSysSystemd_Manifest_OSTargetsLinux(t *testing.T) {
 	}
 }
 
-// TestSysSystemd_ListUnits_RoundTrip exercises the full plugin path:
-// install → invoke list_units → the response decodes to the expected
-// shape. We don't assert specific units exist (containers may not
-// have a working systemd daemon — `systemctl list-units` returns a
-// connection error in that case). The test verifies the JSON
-// envelope, not the systemd state.
+// ListUnits goes through the staged plugin. In a container without systemd the
+// answer has an error, so no unit is expected.
 func TestSysSystemd_ListUnits_RoundTrip(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("sys-systemd-linux is linux-only by os_targets")

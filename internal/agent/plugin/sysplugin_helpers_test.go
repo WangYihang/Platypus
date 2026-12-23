@@ -7,13 +7,9 @@ import (
 	"testing"
 )
 
-// stagedSystemRoot is the in-repo path to the system-plugin tree the
-// server binary embeds at compile time. Integration tests read .wasm
-// + plugin.yaml directly out of it; a missing artefact here is now a
-// CI failure (was a silent t.Skipf before D-tests).
-//
-// Refresh via `go run ./scripts/stage_system_plugins` from the repo root
-// after editing rust source under examples/plugins/system/.
+// stagedSystemRoot has the system plugins that the server embeds. Stage them
+// again with `go run ./scripts/stage_system_plugins` after a change of the
+// Rust source.
 const stagedSystemRoot = "../../../internal/server/sysplugins/embedded/system-plugins"
 
 // stagedVersion returns the one version staged for pluginID, so tests

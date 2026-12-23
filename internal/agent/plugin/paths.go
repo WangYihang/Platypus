@@ -19,12 +19,8 @@ import (
 	"path/filepath"
 )
 
-// Paths centralises the per-runtime directory layout. Construct with
-// NewPaths(identityRoot) — identityRoot is the same value
-// agent.ResolveIdentityDir returns, NOT the per-CA subdirectory.
-// Plugins live above the per-CA layer because a single host may serve
-// multiple projects but operators expect plugins to be a property of
-// the host, not of the enrollment.
+// Paths has the directories of the plugins, under the identity root and not
+// under that of a CA: plugins belong to the host, not to an enrollment.
 type Paths struct {
 	root string // <identityRoot>/plugins
 }

@@ -136,12 +136,8 @@ func TestCatalog_ConfigJSON_Roundtrip(t *testing.T) {
 	}
 }
 
-// TestCatalog_ConfigJSON_AbsentRoundTripsAsNil: a plugin without
-// config (the legacy path) must NOT gain a synthetic empty config
-// blob. Pinning the absence is what lets the loader distinguish
-// "no config block declared" from "operator authored an empty
-// override map" — the two behave differently in the manifest
-// validator.
+// A plugin without config keeps none: an empty one would mean that the
+// operator set an empty override.
 func TestCatalog_ConfigJSON_AbsentRoundTripsAsNil(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "catalog.json")

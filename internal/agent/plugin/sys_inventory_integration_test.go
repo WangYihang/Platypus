@@ -34,11 +34,9 @@ func installStagedInventoryPlugin(
 }
 
 // installSourceInventoryPlugin installs the collector built from
-// examples/plugins/system/<crate> (wasm32 release build, honouring
-// CARGO_TARGET_DIR) with its source manifest, so a change is tested
-// before it is staged. Skipped when that build is absent, like
-// sourceSysFilesRead; `task test -- go` builds it first. It grants
-// fs.read only; see installSourceInventoryPluginCaps.
+// examples/plugins/system/<crate>, so that a change is tested before it is
+// staged. It skips when there is no build; `task test -- go` makes it. It
+// grants fs.read only, see installSourceInventoryPluginCaps.
 func installSourceInventoryPlugin(t *testing.T, crate, pluginID, entry string) *plugin.Registry {
 	t.Helper()
 	return installSourceInventoryPluginCaps(t, crate, pluginID, entry, []pluginbundle.CapabilityID{"fs.read"})

@@ -34,13 +34,8 @@ func installSysInfo(t *testing.T) *plugin.Registry {
 		[]byte(pluginbundle.EncodePublicKey(pk, "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// The staged manifest's key_id field is a hex literal that
-	// rotates with every `go run ./scripts/stage_system_plugins` run.
-	// For tests we don't care about its value — the agent verifies
-	// signatures against the supplied PublisherPubkey (manifest
-	// key_id is purely informational, see manifest_validate.go) —
-	// so swap whatever's there for this test's freshly-minted key
-	// to keep the manifest internally consistent.
+	// Signing puts another key id into the staged manifest each time; put in
+	// that of this test's key.
 	manifestStr := rewriteManifestKeyID(string(manifestBytes), pluginbundle.HumanKeyID(pk))
 	sig, err := pluginbundle.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {

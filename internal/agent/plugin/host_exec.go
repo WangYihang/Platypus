@@ -13,12 +13,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// DefaultMaxOutputBytes bounds a captured stream when a host_exec
-// request omits max_output_bytes (0). Generous so plugins built before
-// the cap existed keep working — their output is almost always far
-// smaller — while still removing the unbounded buffer: a command that
-// floods (package lists, journalctl, `log show`, Windows event logs)
-// can no longer grow the agent's memory without limit.
+// DefaultMaxOutputBytes limits a stream of host_exec when the request has no
+// max_output_bytes, so that a command that floods cannot fill the agent's
+// memory. It is large because plugins built before the limit do not ask for
+// more.
 const DefaultMaxOutputBytes = 16 << 20 // 16 MiB
 
 // hardMaxOutputBytes caps whatever a request asks for, so a plugin
@@ -30,13 +28,9 @@ const hardMaxOutputBytes = 64 << 20 // 64 MiB
 // its output open.
 const execWaitDelay = 5 * time.Second
 
-// host_exec lets a plugin spawn one of an explicit command allowlist
-// (manifest.capabilities.exec.commands) and capture its stdout +
-// stderr. Capability gate: CapExec.
-//
-// Two enforcement layers: the operator-confirmed CapExec grant
-// (catalog) and the manifest's per-command allowlist. Both must be
-// present for the call to proceed.
+// host_exec runs a command and returns its output. It takes both: the
+// operator's grant of CapExec, and the command in the manifest's
+// capabilities.exec.commands.
 
 type execRequest struct {
 	Command   string            `json:"command"`

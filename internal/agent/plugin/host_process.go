@@ -277,12 +277,10 @@ func relayProcess(ctx context.Context, wire io.ReadWriter, h *processHandle) pro
 // terminal after the child exits before it closes the terminal.
 const ptyDrainGrace = 300 * time.Millisecond
 
-// closePTYAfterDrain closes s once the child has exited, after giving
-// its reader (which closes readerDone when Read fails) a moment to
-// drain what the child wrote: on Unix, closing the master discards
-// unread output. On Windows the console's output stays open after the
-// child exits, so the reader only finishes after Close and this waits
-// out the grace.
+// closePTYAfterDrain closes s once the child has exited, and first gives its
+// reader a moment: on Unix, closing the master discards unread output. On
+// Windows the reader ends only after Close, so this waits for the whole
+// moment.
 func closePTYAfterDrain(s ptySession, readerDone <-chan struct{}) error {
 	select {
 	case <-readerDone:
@@ -491,12 +489,10 @@ func (pctx *pluginCtx) reapProcessHandles() {
 	pctx.processMu.Unlock()
 	for _, h := range handles {
 		h.kill()
-		// A relay owns Wait and Close of its child. For a child that was
-		// never relayed, claim it so a late relay is refused, then reap
-		// it: Kill alone leaves a zombie and its pipes or the pty master
-		// fd (Unix), or the pseudo console, its conhost, pipes and job
-		// (Windows). Wait comes before Close because Close releases the
-		// process handle Wait uses on Windows.
+		// A relay waits for its child and closes it. Claim a child that was
+		// never relayed, so that a late relay is refused, and do the same
+		// here: Kill alone leaves a zombie and its pipes. Wait comes before
+		// Close, which on Windows releases the handle that Wait uses.
 		if h.relayed.CompareAndSwap(false, true) {
 			go func() {
 				if h.pty == nil {
