@@ -437,6 +437,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (server) Exports of logins, shell history and environment variables need much
+  less memory on the server, above all when several people export at once
+  (#561).
 - (ui) The web UI loads two to three times faster on a slow line: the terminal,
   forms and charts load when they are needed (#562).
 - (ui) Large host lists react faster, and need much less work while many hosts
