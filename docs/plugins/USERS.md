@@ -77,7 +77,13 @@ index entry like it is ignored (the server's log names it).
 ## Installing on one agent
 
 Plugins from the marketplace are installed from the host's **Plugins**
-tab (**Install from Marketplace**). A plugin you or a colleague built
+tab (**Install from Marketplace**). Before anything is installed, on one host or
+many, a dialog shows what the version asks for: every command, path and address
+of its signed manifest. The server installs only the files that were shown; if
+the marketplace gives others by then, it refuses (`build_changed`) and you look
+again.
+
+A plugin you or a colleague built
 and signed (see [AUTHORS.md](AUTHORS.md)) is four files:
 
 - `plugin.yaml`, the manifest

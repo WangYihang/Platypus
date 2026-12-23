@@ -23,7 +23,7 @@ import { useResetOnOpen } from "@/lib/useOnValueChange";
 
 import ApproveScopeChange from "./ApproveScopeChange";
 import PublisherBadge from "./PublisherBadge";
-import { explainInstallError, explainPublisher, installFailureHint, scopeChangeOf } from "./installErrors";
+import { explainInstallError, explainPublisher, installFailureHint, isBuildChanged, scopeChangeOf } from "./installErrors";
 import { compareVersions, updateKey } from "./pluginVersions";
 import StateView from "@/components/StateView";
 import OptionSelect from "@/components/OptionSelect";
@@ -105,7 +105,8 @@ export default function UpgradePluginDialog({
     });
 
     const upgrade = useMutation({
-        mutationFn: (approve?: ScopeApproval) => upgradePlugin(projectID, agentID, pluginID, target ?? "", approve),
+        mutationFn: ({ shown, approve }: { shown: PluginUpgradePreview; approve?: ScopeApproval }) =>
+            upgradePlugin(projectID, agentID, pluginID, shown.to_version, shown.build_sha256, approve),
         onSuccess: (res) => {
             if (res.status !== "installed") {
                 toast.error(installFailureHint(res) ?? `${res.plugin_id} ${res.version}: ${res.status}`);
@@ -116,9 +117,10 @@ export default function UpgradePluginDialog({
             onClose();
         },
         onError: (err) => {
-            if (scopeChangeOf(err)) {
-                // The host changed since the preview: show the new change.
-                toast.warning(t("plugins:upgrade.changed"));
+            const otherFiles = isBuildChanged(err);
+            if (otherFiles || scopeChangeOf(err)) {
+                // The host or the files changed since the preview: show the new change.
+                toast.warning(otherFiles ? explainInstallError(err) : t("plugins:upgrade.changed"));
                 void preview.refetch();
                 return;
             }
@@ -147,7 +149,7 @@ export default function UpgradePluginDialog({
                 <PreviewSection
                     preview={preview}
                     busy={upgrade.isPending}
-                    onGo={(approve) => upgrade.mutate(approve)}
+                    onGo={(shown, approve) => upgrade.mutate({ shown, approve })}
                 />
             </DialogContent>
         </Dialog>
@@ -161,7 +163,7 @@ function PreviewSection({
 }: {
     preview: UseQueryResult<PluginUpgradePreview>;
     busy: boolean;
-    onGo: (approve?: ScopeApproval) => void;
+    onGo: (shown: PluginUpgradePreview, approve?: ScopeApproval) => void;
 }) {
     const t = useT();
     if (preview.isPending && preview.fetchStatus === "idle") return null;
@@ -170,8 +172,14 @@ function PreviewSection({
             <StateView state="loading" what={t("plugins:upgrade.preview")} error={preview.error} onRetry={preview.refetch} />
         );
     }
+    const shown = preview.data;
     return (
-        <PreviewBody key={preview.data.scope_change.digest} preview={preview.data} busy={busy} onGo={onGo} />
+        <PreviewBody
+            key={`${shown.scope_change.digest}:${shown.build_sha256}`}
+            preview={shown}
+            busy={busy}
+            onGo={(approve) => onGo(shown, approve)}
+        />
     );
 }
 

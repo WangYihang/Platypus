@@ -54,7 +54,7 @@ func routeOrder(rules map[string]string) []string {
 // "ghost" does not exist.
 var others = map[string]string{
 	"users/:id": "ghost", "roles/:slug": "ghost", "settings/:key": "ghost", "publishers/:key_id": "ghost", "pat/:tid": "ghost",
-	"sessions/:sid": "ghost", "plugins/:id": "ghost", "install/:token": "ghost", "artifacts/:os": "linux", ":os/:arch": "amd64",
+	"sessions/:sid": "ghost", "plugins/:id": "ghost", "versions/:version": "1.0.0", "install/:token": "ghost", "artifacts/:os": "linux", ":os/:arch": "amd64",
 	":arch/*ref": "v1.0.0", "manifest/:channel": "stable", "swagger/*any": "ghost", "assets/*filepath": "ghost",
 }
 

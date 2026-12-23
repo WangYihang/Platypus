@@ -57,6 +57,24 @@ type PluginBuild struct {
 	verified bool
 }
 
+// SHA256 names the manifest and wasm of b. A client that showed them sends
+// it back, so that what was approved is what is installed.
+func (b *PluginBuild) SHA256() string {
+	return sha256Hex([]byte(sha256Hex(b.Manifest) + sha256Hex(b.Wasm)))
+}
+
+// InspectBuild says what b asks for, once its signature is checked.
+func InspectBuild(b *PluginBuild) (*pluginbundle.BundleInfo, error) {
+	pk, _, err := parsePublisherKey(b.PublisherPubkey)
+	if err != nil {
+		return nil, Errorf(apierror.CodeInvalidArgument, "publisher_pubkey: %v", err)
+	}
+	if err := verifyBuild(b, pk); err != nil {
+		return nil, err
+	}
+	return pluginbundle.InspectBundle(b.Manifest, b.PublisherPubkey)
+}
+
 // PluginInstallOutcome is an install's progression; the last entry is
 // the terminal phase when the agent reached one.
 type PluginInstallOutcome struct {

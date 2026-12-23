@@ -72,17 +72,18 @@
     "none": "none",
     "grant": {
         "title": "Install <name/> <version/>",
-        "description": "Pick the smallest collection that lets the plugin do its job. You can mix and match individual capabilities under \"Advanced\". Anything you leave off is denied at runtime — the plugin fails the first time it tries to use the missing capability.",
+        "description": "This is everything the plugin asks for: every command, path and address. Tick the least that lets it do its job. What you leave off is denied at runtime, and the plugin fails when it tries to use it.",
         "noneDeclared": "This plugin declares no capabilities. It will still be sandboxed but won't be able to read files, execute commands, or talk to the network.",
-        "hideAdvanced": "Hide advanced (per-capability)",
-        "showAdvanced": "Show advanced (per-capability)",
-        "advanced": "advanced capabilities",
         "granted": "{{n}} of {{of}} capabilities granted",
         "matches": " · matches \"{{collection}}\"",
         "collections": "capability collections",
         "grants": "Grants {{n}} of {{of}} families this plugin declares",
         "custom": "Custom / clear",
-        "customNote": "Reset every grant. Use the advanced panel below to tick capabilities one by one."
+        "customNote": "Untick everything, then tick capabilities one by one above.",
+        "what": "what the plugin asks for",
+        "asksFor": "what the plugin asks for",
+        "orCollection": "Or tick a collection",
+        "anything": "* (anything, without limit)"
     },
     "spec": {
         "configuration": "Configuration",
@@ -299,7 +300,8 @@
         "notTrusted": "The server does not trust the publisher key {{key}} that signed this plugin. Ask a server admin to trust key {{key}} under Plugin publishers, then install again.",
         "keyConflict": "The server already knows key id {{key}} with a different public key. Sign with that key, or generate a new key (a new key id) with platypus-cli plugin keygen.",
         "agentTooOld": "This agent is too old for the plugin (missing {{missing}}). Upgrade the agent, then install again.",
-        "unsupported": "No agent can run this plugin: it imports {{imports}}, which Platypus does not provide."
+        "unsupported": "No agent can run this plugin: it imports {{imports}}, which Platypus does not provide.",
+        "buildChanged": "The plugin in the marketplace changed after you reviewed it. Nothing was installed. Look at what it asks for now, then approve it again."
     },
     "over": {
         "noChange": "This plugin is already installed; installing over it changes what it may do and needs approval. Use Change version on the host's Plugins tab to review it.",

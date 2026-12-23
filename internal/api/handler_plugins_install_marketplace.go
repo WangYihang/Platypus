@@ -28,6 +28,14 @@ type installMarketplaceRequest struct {
 	Version             string                      `json:"version" binding:"required"`
 	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty"`
 	scopeApprovalJSON
+	reviewedBuildJSON
+}
+
+// reviewedBuildJSON binds a request to the files that were reviewed.
+type reviewedBuildJSON struct {
+	// BuildSHA256 is the build_sha256 of the version as it was shown. If the
+	// marketplace now gives other files, the answer is 409 build_changed.
+	BuildSHA256 string `json:"build_sha256,omitempty"`
 }
 
 // InstallFromMarketplace handles
@@ -92,13 +100,58 @@ func (h *AgentPluginsHandler) marketplaceBuildFrom(ctx context.Context, body *in
 			body.PluginID, body.Version)
 	}
 	req, reqErr := pluginRequirements.ForBytes(body.PluginID, body.Version, wasmBytes, manifestBytes)
-	return &operations.PluginBuild{
+	b := &operations.PluginBuild{
 		PluginID: body.PluginID, Version: body.Version, PublisherPubkey: row.PublisherPubkey,
 		Manifest: manifestBytes, Wasm: wasmBytes, Signature: sigBytes,
 		GrantedCapabilities: pluginbundle.CapabilityIDsToStrings(body.GrantedCapabilities),
 		ListedPubkey:        row.PublisherPubkey,
 		Requirements:        req, RequirementsErr: reqErr,
-	}, nil
+	}
+	if body.BuildSHA256 != "" && body.BuildSHA256 != b.SHA256() {
+		return nil, operations.Errorf(apierror.CodeBuildChanged,
+			"%s@%s changed in the marketplace since it was reviewed; review it again", body.PluginID, body.Version)
+	}
+	return b, nil
+}
+
+// marketplaceBuildInfo is what a marketplace version asks for.
+type marketplaceBuildInfo struct {
+	*pluginbundle.BundleInfo
+	// BuildSHA256 names the files read; an install that sends it back
+	// installs no others.
+	BuildSHA256 string `json:"build_sha256"`
+}
+
+// InspectMarketplace handles GET /api/v1/marketplace/plugins/:id/versions/:version.
+//
+// @Summary     Read what a marketplace version asks for
+// @Description Fetches the version, checks its signature and returns its manifest: the
+// @Description capabilities with every command, path and host. Send build_sha256 back with
+// @Description the install, so that only the files read here are installed.
+// @ID          inspect_marketplace_plugin
+// @Tags        plugins
+// @Produce     json
+// @Param       id      path string true "Plugin ID"
+// @Param       version path string true "Version"
+// @Success     200 {object} marketplaceBuildInfo
+// @Failure     400 {object} errorJSON "the signature or the manifest is not valid"
+// @Failure     404 {object} errorJSON "no such version"
+// @Failure     502 {object} errorJSON
+// @Failure     503 {object} errorJSON "no marketplace"
+// @Security    BearerAuth
+// @Router      /api/v1/marketplace/plugins/{id}/versions/{version} [get]
+func (h *AgentPluginsHandler) InspectMarketplace(c *gin.Context) {
+	b, err := h.marketplaceResolver(c.Param("id"), c.Param("version"), "")(c.Request.Context())
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	info, err := operations.InspectBuild(b)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, marketplaceBuildInfo{BundleInfo: info, BuildSHA256: b.SHA256()})
 }
 
 // catalogRow looks one version up in the catalog with a tight timeout:
