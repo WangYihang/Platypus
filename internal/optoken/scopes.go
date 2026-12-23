@@ -18,16 +18,10 @@ const (
 	KindInstall         Kind = "install"
 )
 
-// Wire-format prefixes. Visible in logs / git / Slack so secret
-// scanners can match each kind the way they do GitHub's `ghp_`. The
-// trailing underscore is part of the prefix — included so a substring
-// like "pst_" never appears mid-id.
-//
-// EnrollmentTokenPrefix keeps the historical literal "plt_" so that
-// already-deployed agents and operator scripts (which pasted the prefix
-// into config files) continue to work unchanged. PATPrefix follows the
-// GitHub `ghp_` convention so leak scanners (TruffleHog, gitleaks,
-// GitHub's own secret scanning) can match it without a custom rule.
+// The prefixes make a leaked token visible to people and to secret scanners,
+// as GitHub's `ghp_` does. The underscore is part of the prefix, so that it
+// cannot occur inside an id. EnrollmentTokenPrefix keeps its old "plt_", which
+// is in deployed configuration files.
 const (
 	UserSessionPrefix     = "pst_"
 	PATPrefix             = "pat_"
