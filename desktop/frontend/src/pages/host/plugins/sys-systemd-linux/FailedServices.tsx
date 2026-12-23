@@ -8,7 +8,7 @@ import InlineError from "@/components/InlineError";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
-import { type T, useT, word } from "@/i18n";
+import { type T, locale, useT, word } from "@/i18n";
 import { type HostAudit, type HostService, hostServices } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 import { severityTone } from "@/lib/severity";
@@ -151,7 +151,7 @@ function LogLines({ service: s, projectID, agentID }: PluginUIProps & { service:
             <ul className="grid gap-0.5 rounded-md border p-2 font-mono text-xs wrap-anywhere">
                 {lines.map((e, i) => (
                     <li key={e.cursor ?? i}>
-                        <span className="text-text-secondary">{e.timestampUs ? new Date(e.timestampUs / 1000).toLocaleString() : ""}</span>{" "}
+                        <span className="text-text-secondary">{e.timestampUs ? new Date(e.timestampUs / 1000).toLocaleString(locale()) : ""}</span>{" "}
                         {e.message}
                     </li>
                 ))}

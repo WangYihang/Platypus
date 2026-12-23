@@ -259,7 +259,8 @@ function MarkButton({ problem, mark }: { problem: Problem; mark: (p: Problem) =>
 function Details({ problem: p, mark }: { problem: Problem; mark?: (p: Problem) => void }) {
     const t = useT();
     const meaning = word("problems:meaning", p.problem, p.explanation ?? "");
-    const remedy = word("problems:remedy", p.problem, p.remediation ?? "");
+    // The commands for a service have NAME in them.
+    const remedy = word("problems:remedy", p.problem, p.remediation ?? "").replaceAll("NAME", p.name ?? "NAME");
     const who = p.expected?.marked_by || t("problems:detail.someone");
     return (
         <div className="grid justify-items-start gap-3">
