@@ -172,6 +172,7 @@ export const HOST_VIEWS = [
         plugins: { linux: sys("net-security-linux") },
         explainsMissing: true,
     },
+    { key: "neighbours", title: "Neighbours", group: "Security & network", plugins: { linux: [] } },
     { key: "network", title: "Network", group: "Security & network", plugins: onEachOS("net"), live: true },
     { key: "firewall", title: "Firewall", group: "Security & network", plugins: onEachOS("firewall"), live: true },
     {

@@ -32,6 +32,7 @@ var inventoryOps = []string{
 	"get_host_hardware", "list_host_hardware", "refresh_host_hardware",
 	"get_host_developer_tools", "list_host_developer_tools", "refresh_host_developer_tools",
 	"get_host_git_repositories", "list_host_git_repositories", "refresh_host_git_repositories",
+	"get_host_neighbours", "list_host_neighbours", "refresh_host_neighbours", "list_network_machines", "mark_network_machine",
 	"list_host_changes", "list_inventory_changes",
 	"compare_hosts", "export_host_comparison", "read_host_lists",
 }
@@ -124,6 +125,19 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.ListHostGitRepositories.Do(ctx, c, &AuditItemsRequest{HostTarget: target})
 	case "refresh_host_git_repositories":
 		_, err = f.svc.RefreshHostGitRepositories.Do(ctx, c, &RefreshRequest{HostTarget: target})
+	case "get_host_neighbours":
+		_, err = f.svc.GetHostNeighbours.Do(ctx, c, &HostAuditRequest{HostTarget: target})
+	case "list_host_neighbours":
+		_, err = f.svc.ListHostNeighbours.Do(ctx, c, &AuditItemsRequest{HostTarget: target})
+	case "refresh_host_neighbours":
+		_, err = f.svc.RefreshHostNeighbours.Do(ctx, c, &RefreshRequest{HostTarget: target})
+	case "list_network_machines":
+		_, err = f.svc.ListNetworkMachines.Do(ctx, c, &NetworkMachinesRequest{Project: h.ProjectID})
+	case "mark_network_machine":
+		if _, err := f.db.NetworkMachines().Record(ctx, h.ProjectID, h.ID, []storage.SeenMachine{{MAC: "52:54:00:00:00:01", SeenUnix: 1}}); err != nil {
+			return err
+		}
+		_, err = f.svc.MarkNetworkMachine.Do(ctx, c, &MarkNetworkMachineRequest{Project: h.ProjectID, MAC: "52:54:00:00:00:01"})
 	case "refresh_host_credential_files":
 		_, err = f.svc.RefreshHostCredentialFiles.Do(ctx, c, &RefreshRequest{HostTarget: target})
 	case "get_host_network_security":
@@ -168,6 +182,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_hardware", "list_host_hardware",
 			"get_host_developer_tools", "list_host_developer_tools",
 			"get_host_git_repositories", "list_host_git_repositories",
+			"get_host_neighbours", "list_host_neighbours", "list_network_machines",
 			"list_host_changes", "list_inventory_changes",
 			"compare_hosts", "export_host_comparison",
 		},
@@ -185,6 +200,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_hardware", "list_host_hardware", "refresh_host_hardware",
 			"get_host_developer_tools", "list_host_developer_tools", "refresh_host_developer_tools",
 			"get_host_git_repositories", "list_host_git_repositories", "refresh_host_git_repositories",
+			"get_host_neighbours", "list_host_neighbours", "refresh_host_neighbours", "list_network_machines",
 			"list_host_changes", "list_inventory_changes",
 			"compare_hosts", "export_host_comparison", "read_host_lists",
 		},
@@ -418,7 +434,7 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 		t.Fatalf("status = %+v", res)
 	}
 	for _, k := range res.Kinds {
-		if !k.AutoCollect || k.LastAttemptUnix != 0 || k.NextRunUnix == 0 {
+		if on := !storage.OptIn(k.Kind); k.AutoCollect != on || k.LastAttemptUnix != 0 || (k.NextRunUnix != 0) != on {
 			t.Fatalf("fresh kind = %+v", k)
 		}
 	}

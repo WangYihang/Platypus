@@ -320,6 +320,13 @@ type Service struct {
 	ListHostGitRepositories    *Op[AuditItemsRequest, HostGitRepositories]
 	RefreshHostGitRepositories *Op[RefreshRequest, AuditRefreshed]
 
+	// Machines on the networks of the hosts (#490).
+	GetHostNeighbours     *Op[HostAuditRequest, HostAudit]
+	ListHostNeighbours    *Op[AuditItemsRequest, HostNeighbours]
+	RefreshHostNeighbours *Op[RefreshRequest, AuditRefreshed]
+	ListNetworkMachines   *Op[NetworkMachinesRequest, NetworkMachines]
+	MarkNetworkMachine    *Op[MarkNetworkMachineRequest, Done]
+
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
 	PluginCompat    *Op[PluginsRequest, PluginCompat]

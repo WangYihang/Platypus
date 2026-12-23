@@ -39,7 +39,7 @@ role lost [reading files](#reading-files).
 | `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
-| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools and Git repositories; hardware, serial numbers masked; SSH key search; [compare hosts](host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
+| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools and Git repositories; [machines on the networks](host-inventory.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
 | `hosts:exec` | Open terminals, run commands, start and stop services, renew the control proof token of a host, **bulk run a command**; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
@@ -51,7 +51,7 @@ role lost [reading files](#reading-files).
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
-| `hosts:annotate` | **Edit host notes and tags** | | | ✓ |
+| `hosts:annotate` | **Edit host notes and tags**; mark machines on the networks as expected | | | ✓ |
 | `hosts:manage` | Approve, reject, archive, restore and replace hosts | | | ✓ |
 | `hosts:upgrade` | **Upgrade agents**, one or in a batch; read every upgrade batch of the project, whoever started it, cancel and retry it | | | ✓ |
 | `hosts:enroll` | Issue and revoke enrollment tokens and install links; enrollment presets | | | ✓ |

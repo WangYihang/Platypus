@@ -38,6 +38,14 @@ func fakePluginAgent(
 	t *testing.T, agentID string, handle func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse,
 ) *core.AgentLinkService {
 	t.Helper()
+	return fakeRPCAgent(t, agentID, func(req *v2pb.RpcRequest) *v2pb.RpcResponse {
+		return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_PluginCall{PluginCall: handle(req.GetPluginCall())}}
+	})
+}
+
+// fakeRPCAgent is an agent that answers each call with handle.
+func fakeRPCAgent(t *testing.T, agentID string, handle func(*v2pb.RpcRequest) *v2pb.RpcResponse) *core.AgentLinkService {
+	t.Helper()
 	clientConn, serverConn := net.Pipe()
 	serverCh := make(chan *link.Session, 1)
 	go func() {
@@ -73,10 +81,7 @@ func fakePluginAgent(
 				if err := link.ReadFrame(stream, &req); err != nil {
 					return
 				}
-				pcResp := handle(req.GetPluginCall())
-				_ = link.WriteFrame(stream, &v2pb.RpcResponse{
-					Payload: &v2pb.RpcResponse_PluginCall{PluginCall: pcResp},
-				})
+				_ = link.WriteFrame(stream, handle(&req))
 			}(stream)
 		}
 	}()

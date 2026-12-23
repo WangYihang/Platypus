@@ -36,6 +36,10 @@ type auditKind struct {
 	// over from what is stored, which restore reads.
 	carried []string
 	restore func([]*storage.AuditItem) error
+	// fetch, if not nil, asks the agent itself instead of a plugin.
+	fetch func(ctx context.Context, svc *core.AgentLinkService, host *storage.Host, s *auditState) error
+	// also, if not nil, stores what else is made of what was collected.
+	also func(ctx context.Context, db *storage.DB, host *storage.Host, s *auditState) error
 }
 
 // askHost calls a method of another plugin on the host.
@@ -63,7 +67,7 @@ var credentialFiles = &auditKind{
 }
 
 // auditKinds has each such kind.
-var auditKinds = map[string]*auditKind{credentialFiles.kind: credentialFiles, networkSecurity.kind: networkSecurity, packageAudit.kind: packageAudit, hardwareAudit.kind: hardwareAudit, developerTools.kind: developerTools, gitRepositories.kind: gitRepositories}
+var auditKinds = map[string]*auditKind{credentialFiles.kind: credentialFiles, networkSecurity.kind: networkSecurity, packageAudit.kind: packageAudit, hardwareAudit.kind: hardwareAudit, developerTools.kind: developerTools, gitRepositories.kind: gitRepositories, hostNeighbours.kind: hostNeighbours}
 
 // spec is the kind's entry in the registry.
 func (k *auditKind) spec() KindSpec {
@@ -107,6 +111,16 @@ type auditState struct {
 	list    []*storage.AuditItem
 	limits  auditLimits
 	perUser map[string]int
+}
+
+func (s *auditState) fetch(ctx context.Context, svc *core.AgentLinkService, host *storage.Host) error {
+	if s.of.fetch != nil {
+		return s.of.fetch(ctx, svc, host, s)
+	}
+	s.gathered = gathered{cover: &s.audit.Coverage, limits: s.limits.gatherLimits, what: s.of.what, add: s.addItem}
+	return s.gather(ctx, svc, host.AgentID, pluginForOS(s.of.plugins, host.OS), s.of.method, func(page json.RawMessage) error {
+		return ownerMissing(page, &s.audit.OwnersMissing)
+	})
 }
 
 func (s *auditState) addItem(item string, raw json.RawMessage) error {
@@ -191,11 +205,7 @@ func (k *auditKind) collect(
 			RulesVersion: k.rulesVersion, Types: map[string]int{}, Counts: map[string]int64{},
 		},
 	}
-	s.gathered = gathered{cover: &s.audit.Coverage, limits: limits.gatherLimits, what: k.what, add: s.addItem}
-	err := s.gather(ctx, svc, host.AgentID, pluginForOS(k.plugins, host.OS), k.method, func(page json.RawMessage) error {
-		return ownerMissing(page, &s.audit.OwnersMissing)
-	})
-	if err != nil {
+	if err := s.fetch(ctx, svc, host); err != nil {
 		return nil, err
 	}
 	if k.complete != nil {
@@ -204,6 +214,11 @@ func (k *auditKind) collect(
 			defer cancel()
 			return callPluginJSON(ctx, svc, host.AgentID, plugin, method, timeout, struct{}{}, out)
 		}, &s.audit.Coverage, s.list)
+	}
+	if k.also != nil {
+		if err := k.also(ctx, db, host, s); err != nil {
+			return nil, err
+		}
 	}
 	s.audit.Users = firstNames(s.perUser, auditMaxUsers)
 	return s.audit, db.HostAudits(k.kind).Rebuild(ctx, host.ID, k.carried,

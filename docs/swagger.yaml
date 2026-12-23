@@ -874,6 +874,58 @@ definitions:
       time:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_neighbours.Address:
+    properties:
+      address:
+        type: string
+      last_seen_unix:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_neighbours.Neighbour:
+    properties:
+      addresses:
+        description: Addresses, the last answered first.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_neighbours.Address'
+        type: array
+      host_id:
+        description: |-
+          HostID and HostName are the host with its MAC or, for host_address, with
+          its address.
+        type: string
+      host_name:
+        type: string
+      interface:
+        type: string
+      last_seen_unix:
+        type: integer
+      mac:
+        type: string
+      made_up:
+        description: |-
+          MadeUp: software chose the MAC, not the maker of a card, as virtual
+          machines, containers and phones do. It may have another one tomorrow.
+        type: boolean
+      note:
+        type: string
+      router:
+        description: |-
+          Router: a route of the host goes through it, or it says that it passes
+          packets on.
+        type: boolean
+      state:
+        description: |-
+          State is one of storage.MachineStates, or empty for a machine that the
+          project no longer keeps.
+        enum:
+        - agent
+        - expected
+        - on_server
+        - router
+        - host_address
+        - no_agent
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_networksecurity.Certificate:
     properties:
       ca:
@@ -1662,6 +1714,48 @@ definitions:
       items:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Part'
+        type: array
+      masked_values:
+        type: integer
+      next_cursor:
+        type: string
+      redaction:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+        description: |-
+          As in ValueRedaction, for a kind whose items have private values. An
+          embedded one would be required in the schema of the MCP tools.
+      total:
+        description: Total matches the filter, over all pages.
+        type: integer
+      values_hidden_by_mcp:
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AuditItems-neighbours_Neighbour:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_neighbours.Neighbour'
         type: array
       masked_values:
         type: integer
@@ -3261,6 +3355,13 @@ definitions:
       unknown:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount'
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostRef:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostReport:
     properties:
       alerts:
@@ -4165,12 +4266,110 @@ definitions:
       ttl_seconds:
         type: integer
     type: object
+  github_com_WangYihang_Platypus_internal_operations.MarkNetworkMachineRequest:
+    properties:
+      expected:
+        description: 'Expected: it is known what the machine is, and it needs no agent.'
+        type: boolean
+      note:
+        description: |-
+          Note says what it is, at most 500 bytes. One that is not expected has
+          none.
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.MetricsValue:
     properties:
       avg:
         type: number
       max:
         type: number
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.NetworkMachine:
+    properties:
+      addresses:
+        description: Addresses, the last seen first, at most 100 are kept.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.MachineAddress'
+        type: array
+      first_seen_unix:
+        type: integer
+      host_id:
+        description: |-
+          HostID and HostName are the host with its MAC or, for host_address, with
+          its address.
+        type: string
+      host_name:
+        type: string
+      last_seen_unix:
+        type: integer
+      mac:
+        type: string
+      made_up:
+        description: |-
+          MadeUp: software chose the MAC, not the maker of a card, as virtual
+          machines, containers and phones do. It may have another one tomorrow.
+        type: boolean
+      marked_at_unix:
+        type: integer
+      marked_by:
+        type: string
+      note:
+        type: string
+      router:
+        type: boolean
+      seen_by:
+        description: |-
+          SeenBy are the hosts that saw it at their last collection, first the one
+          that saw it last of all, which may have forgotten it since. At most 20 of
+          SeenByTotal.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostRef'
+        type: array
+      seen_by_total:
+        type: integer
+      state:
+        description: |-
+          State is one of storage.MachineStates, or empty for a machine that the
+          project no longer keeps.
+        enum:
+        - agent
+        - expected
+        - on_server
+        - router
+        - host_address
+        - no_agent
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.NetworkMachines:
+    properties:
+      can_mark:
+        type: boolean
+      collecting:
+        description: |-
+          Collecting: the policy of the project or of one of its hosts switches
+          the collection on.
+        type: boolean
+      counts:
+        additionalProperties:
+          type: integer
+        description: Counts are by state and match the query, whatever states are
+          asked for.
+        type: object
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      kept:
+        description: |-
+          Kept is how many the project has, Limit how many it can have: no new
+          ones are added when it is reached.
+        type: integer
+      limit:
+        type: integer
+      machines:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.NetworkMachine'
+        type: array
+      next_cursor:
+        type: string
     type: object
   github_com_WangYihang_Platypus_internal_operations.OomKill:
     properties:
@@ -5203,7 +5402,7 @@ definitions:
           collection per inventory kind ("environment", "command_history",
           "ssh_audit", "auth_events", "autostart", "containers",
           "credential_files", "network_security", "package_audit", "hardware", "developer_tools",
-          "git_repositories") and of resource usage
+          "git_repositories", "neighbours") and of resource usage
           ("metrics", #553). An omitted kind is on for the first two (#461)
           and left as it is for the others, which older
           clients do not know.
@@ -6424,6 +6623,15 @@ definitions:
         - sunday
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_storage.MachineAddress:
+    properties:
+      address:
+        type: string
+      first_seen_unix:
+        type: integer
+      last_seen_unix:
+        type: integer
+    type: object
   github_com_WangYihang_Platypus_internal_storage.PluginSpec:
     properties:
       config_overrides:
@@ -6616,6 +6824,12 @@ definitions:
         type: integer
       name:
         type: string
+      outside:
+        description: |-
+          Others on the network can see it: a card, something on top of one (a
+          bridge, bond or VLAN), or what the default route goes through. Not the
+          bridges and pairs that only connect containers inside the host.
+        type: boolean
     type: object
   github_com_WangYihang_Platypus_pkg_proto_v2.ProcessInfo:
     properties:
@@ -17427,6 +17641,146 @@ paths:
       summary: Get what a host used over time
       tags:
       - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/neighbours:
+    get:
+      description: |-
+        What the last collection of the machines on the host's networks covers: their
+        number and what is missing. They come from the kernel's own table of who it spoke
+        to lately; nothing was sent into the network. Collected only where the inventory
+        policy switches it on. There are no findings. Needs inventory:read.
+      operationId: get_host_neighbours
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAudit'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Neighbours of a host
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/neighbours/items:
+    get:
+      description: |-
+        One page of the machines the host spoke to on its networks, by MAC, who answered
+        last first: addresses, the host's interface, whether it is a router, and what the
+        project knows of it, such as the host that has this MAC. Needs inventory:read.
+      operationId: list_host_neighbours
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Part of the MAC or of an address
+        in: query
+        name: q
+        type: string
+      - description: Machines per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditItems-neighbours_Neighbour'
+        "400":
+          description: invalid limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Machines on the networks of a host
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/neighbours/refresh:
+    post:
+      description: |-
+        Reads the host's table of neighbours, stores it, adds the machines to the project's
+        list and answers with their number. Nothing is sent into the network. Refused
+        unless the inventory policy of the host switches the collection on. Rate limited.
+        Needs inventory:refresh.
+      operationId: refresh_host_neighbours
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: not switched on by the policy, or the agent is too old
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Ask a host for its neighbours now
+      tags:
+      - inventory
   /api/v1/projects/{pid}/hosts/{hid}/network-security:
     get:
       description: |-
@@ -20976,6 +21330,119 @@ paths:
       summary: Remove a member
       tags:
       - projects
+  /api/v1/projects/{pid}/network-machines:
+    get:
+      description: |-
+        One page of the machines that hosts of the project spoke to on their networks, by
+        MAC: addresses, when and by which host it was seen, and its state, the first that
+        applies of agent (a host of the project has the MAC), expected (someone marked it),
+        on_server (the server knows it as a host, but not in this project), router, host_address (a host has
+        its address but another MAC) and no_agent. Machines that did not speak to a host
+        lately are not in it. Needs inventory:read.
+      operationId: list_network_machines
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: agent | expected | on_server | router | host_address | no_agent;
+          may be repeated
+        in: query
+        items:
+          type: string
+        name: state
+        type: array
+      - description: Part of the MAC, of an address or of the note
+        in: query
+        name: q
+        type: string
+      - description: last_seen (default) | first_seen
+        in: query
+        name: sort
+        type: string
+      - description: Largest first, with sort
+        in: query
+        name: desc
+        type: boolean
+      - description: Machines per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.NetworkMachines'
+        "400":
+          description: invalid state, sort, limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Machines on the networks of a project's hosts
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/network-machines/{mac}:
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Marks a machine as expected, with a note of what it is, or takes the mark away. A
+        marked machine is not deleted by the retention. Needs hosts:annotate.
+      operationId: mark_network_machine
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: MAC address
+        in: path
+        name: mac
+        required: true
+        type: string
+      - description: Mark
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MarkNetworkMachineRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:annotate
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: the project knows no such machine
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Say that a machine is expected
+      tags:
+      - inventory
   /api/v1/projects/{pid}/pat-tokens:
     get:
       description: Newest first, without the tokens themselves. Needs hosts:enroll.

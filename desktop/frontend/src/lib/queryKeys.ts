@@ -88,6 +88,10 @@ export const qk = {
         ["hostDeveloperTools", projectId, hostId] as const,
     hostTimeline: (projectId: string, hostId: string) =>
         ["hostTimeline", projectId, hostId] as const,
+    hostNeighbours: (projectId: string, hostId: string) =>
+        ["hostNeighbours", projectId, hostId] as const,
+    networkMachines: (projectId: string, query?: object) =>
+        query ? (["networkMachines", projectId, query] as const) : (["networkMachines", projectId] as const),
     hostGitRepositories: (projectId: string, hostId: string) =>
         ["hostGitRepositories", projectId, hostId] as const,
     hostSecurityScan: (projectId: string, hostId: string, scanId?: string) =>

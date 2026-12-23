@@ -42,22 +42,29 @@ type InventoryPolicy struct {
 	UpdatedBy      string
 	// Skip holds the kinds whose automatic (connect-time and
 	// scheduled) collection is off (#461). A kind not in it collects;
-	// a manual refresh ignores it. Only kinds in InventoryPolicyKinds
+	// a manual refresh ignores it, but for OptIn. Only kinds in InventoryPolicyKinds
 	// are stored.
 	Skip map[string]bool
 }
 
 // AutoCollects reports whether automatic collection of kind is allowed
-// by p; a nil policy is the default and allows it.
+// by p; a nil policy is the default.
 func (p *InventoryPolicy) AutoCollects(kind string) bool {
+	return p.On(kind) && (p == nil || p.Mode != InventoryModeDisabled)
+}
+
+// On is the switch of kind, whatever the mode is. The default, a nil policy,
+// has all on but those of OptIn.
+func (p *InventoryPolicy) On(kind string) bool {
 	if p == nil {
-		return true
-	}
-	if p.Mode == InventoryModeDisabled {
-		return false
+		return !OptIn(kind)
 	}
 	return !p.Skip[kind]
 }
+
+// OptIn says whether kind is collected only where someone switched it on, also
+// when someone asks for it: it is about others than the host (#490).
+func OptIn(kind string) bool { return kind == InventoryKindNeighbours }
 
 // PolicyKindMetrics is the usage of a host over time (#553). It is no
 // inventory kind: agents send it, and only the policy knows it.
@@ -66,7 +73,7 @@ const PolicyKindMetrics = "metrics"
 // inventoryPolicyColumns maps each inventory kind to its
 // inventory_policies switch column (1 collects automatically, 0 does
 // not). A new kind adds its column in a migration (INTEGER NOT NULL
-// DEFAULT 1) and an entry here. One column per kind, rather than a
+// DEFAULT 1, or 0 for one of OptIn) and an entry here. One column per kind, rather than a
 // list of switched-off kinds in one column, keeps rows written by an
 // older server in a cluster valid: its upsert sets only the columns
 // it knows and leaves a newer kind's switch as it was.
@@ -84,6 +91,7 @@ var inventoryPolicyColumns = []struct{ kind, column string }{
 	{InventoryKindHardware, "collect_hardware"},
 	{InventoryKindDeveloperTools, "collect_developer_tools"},
 	{InventoryKindGitRepositories, "collect_git_repositories"},
+	{InventoryKindNeighbours, "collect_neighbours"},
 }
 
 // InventoryPolicyKinds lists the kinds the policy has a switch for.
@@ -217,6 +225,20 @@ func (p InventoryPolicies) Hosts() []string {
 		}
 	}
 	return out
+}
+
+// AnyCollects says whether kind is collected on any host of a project, by its
+// policy or that of a host.
+func (r *InventoryPolicyRepo) AnyCollects(ctx context.Context, projectID, kind string) (bool, error) {
+	all, err := r.All(ctx)
+	if err != nil {
+		return false, err
+	}
+	on := all[[2]string{projectID, ""}].AutoCollects(kind)
+	for key, p := range all {
+		on = on || key[0] == projectID && p.AutoCollects(kind)
+	}
+	return on, nil
 }
 
 // Effective returns the policy that applies to a host: its own row,

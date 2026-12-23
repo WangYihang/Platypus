@@ -20,6 +20,7 @@ import (
 	meminfo "github.com/shirou/gopsutil/v4/mem"
 	procinfo "github.com/shirou/gopsutil/v4/process"
 
+	"github.com/WangYihang/Platypus/internal/agent/neighbours"
 	"github.com/WangYihang/Platypus/internal/link"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 	"github.com/WangYihang/Platypus/pkg/version"
@@ -257,40 +258,46 @@ func skipFsType(fs string) bool {
 	return false
 }
 
-// collectInterfaces enumerates NICs via the stdlib (always available;
-// no CGO). The legacy `NetworkInterfaces` map stays populated for
-// older server / UI builds that don't yet read the `interfaces`
-// repeated field.
+// collectInterfaces adds the NICs and the address the host goes out by.
+// The legacy `NetworkInterfaces` map stays populated for older server /
+// UI builds that don't yet read the `interfaces` repeated field.
 func collectInterfaces(resp *v2pb.SysInfoResponse) {
-	ifs, err := net.Interfaces()
-	if err != nil {
-		return
-	}
-	for _, ifi := range ifs {
-		addrs, _ := ifi.Addrs()
-		cidrs := make([]string, 0, len(addrs))
-		for _, a := range addrs {
-			cidrs = append(cidrs, a.String())
-		}
-		isUp := ifi.Flags&net.FlagUp != 0
-		isLoop := ifi.Flags&net.FlagLoopback != 0
-		resp.Interfaces = append(resp.Interfaces, &v2pb.NetworkInterface{
-			Name:       ifi.Name,
-			Mac:        ifi.HardwareAddr.String(),
-			Addrs:      cidrs,
-			Flags:      ifi.Flags.String(),
-			Mtu:        uint64(ifi.MTU),
-			IsUp:       isUp,
-			IsLoopback: isLoop,
-		})
-		if len(cidrs) > 0 {
-			resp.NetworkInterfaces[ifi.Name] = strings.Join(cidrs, ",") //nolint:staticcheck // SA1019: wire compat, see CollectSysInfo
+	resp.Interfaces = networkInterfaces()
+	for _, i := range resp.Interfaces {
+		if len(i.Addrs) > 0 {
+			resp.NetworkInterfaces[i.Name] = strings.Join(i.Addrs, ",") //nolint:staticcheck // SA1019: wire compat, see CollectSysInfo
 		}
 	}
 	if ip, mac := detectPrimary(); ip != "" {
 		resp.PrimaryIp = ip
 		resp.PrimaryMac = mac
 	}
+}
+
+// networkInterfaces enumerates NICs via the stdlib (always available;
+// no CGO).
+func networkInterfaces() []*v2pb.NetworkInterface {
+	ifs, _ := net.Interfaces()
+	out := make([]*v2pb.NetworkInterface, len(ifs))
+	for i, ifi := range ifs {
+		addrs, _ := ifi.Addrs()
+		cidrs := make([]string, 0, len(addrs))
+		for _, a := range addrs {
+			cidrs = append(cidrs, a.String())
+		}
+		isLoop := ifi.Flags&net.FlagLoopback != 0
+		out[i] = &v2pb.NetworkInterface{
+			Name:       ifi.Name,
+			Mac:        ifi.HardwareAddr.String(),
+			Addrs:      cidrs,
+			Flags:      ifi.Flags.String(),
+			Mtu:        uint64(ifi.MTU),
+			IsUp:       ifi.Flags&net.FlagUp != 0,
+			IsLoopback: isLoop,
+			Outside:    !isLoop && neighbours.Outside(ifi.Name),
+		}
+	}
+	return out
 }
 
 // detectPrimary picks the interface the kernel would use for an
@@ -482,12 +489,13 @@ var publicIPCache struct {
 	ttl       time.Duration
 }
 
-// SysInfoWithPublicIPs decorates a SysInfo RPC handler with the
-// agent's cached public egress addresses. The wasm sys-info plugin
-// runs sandboxed and has no network capability, so the Go agent fills
-// these fields after the plugin responds. The server persists them on
-// the host row and uses them for geo attribution.
-func SysInfoWithPublicIPs(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse) func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
+// SysInfoOfHost decorates a SysInfo RPC handler with what the wasm
+// sys-info plugin cannot tell: it runs sandboxed and has no network
+// capability. These are the agent's cached public egress addresses, which
+// the server persists on the host row and uses for geo attribution, and
+// the network interfaces, by which it knows the host among the neighbours
+// of others (#490).
+func SysInfoOfHost(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse) func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
 	return func(ctx context.Context, req *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
 		resp := next(ctx, req)
 		if resp == nil {
@@ -506,6 +514,9 @@ func SysInfoWithPublicIPs(next func(context.Context, *v2pb.SysInfoRequest) *v2pb
 			} else {
 				resp.PublicIp = resp.PublicIpv6
 			}
+		}
+		if len(resp.Interfaces) == 0 {
+			resp.Interfaces = networkInterfaces()
 		}
 		fillUsageSnapshot(ctx, resp)
 		return resp

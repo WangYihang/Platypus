@@ -32,7 +32,7 @@ func CollectOnConnect(db *storage.DB, svc *core.AgentLinkService, agentID, proje
 // the cached OS column is stale or distro-flavoured.
 func collectOnConnect(db *storage.DB, svc *core.AgentLinkService, agentID, projectID, kind string) {
 	host, pol := connectTarget(db, agentID, projectID)
-	if host == nil || !pol.AutoCollects(kind) {
+	if host == nil || !pol.AutoCollects(kind) || !canAsk(kind, host.OS) {
 		return
 	}
 	ctx, stop := context.WithTimeout(context.Background(), Timeout)
