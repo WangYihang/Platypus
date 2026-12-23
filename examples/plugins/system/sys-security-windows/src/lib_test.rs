@@ -145,6 +145,12 @@ fn firewall() {
     assert!(
         after(f, |v| v["firewall"]["profiles"][1] = serde_json::json!({})).starts_with("error")
     );
+    // One that is not known does not hide one that is off.
+    assert!(after(f, |v| {
+        v["firewall"]["profiles"][0] = serde_json::json!({});
+        v["firewall"]["profiles"][2] = profile(0, None);
+    })
+    .starts_with(".off medium: public"));
 }
 
 #[test]
@@ -186,6 +192,7 @@ fn accounts() {
         ".everybody high: Authenticated Users (S-1-5-11)\nDomain Users (S-1-5-21-9-9-9-513)"
     );
     assert!(after(a, |v| v["administrators"] = ().into()).starts_with("error"));
+    assert!(after(a, |v| v["administrators"] = serde_json::json!([])).starts_with("error"));
     assert!(after("windows.guest", |v| v["guest_on"] = true.into()).starts_with(".enabled medium"));
     assert!(after("windows.guest", |v| v["guest_on"] = ().into()).starts_with("error"));
     assert_eq!(

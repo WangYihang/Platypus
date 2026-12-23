@@ -172,14 +172,14 @@ fn firewall(p: &Probe) -> Judged {
     };
     let profiles = || ["domain", "private", "public"].iter().zip(&f.profiles);
     let says = |name: &str, setting: &Setting, key: &str| format!("{name}: {}", setting.say(key));
-    let (mut off, mut open) = (vec![], vec![]);
+    let (mut off, mut open, mut unknown) = (vec![], vec![], None);
     if !f.running {
         off.push("the service mpssvc is not running".to_string());
     }
     for (name, profile) in profiles() {
         match profile.enable_firewall.get() {
             Some(0) => off.push(says(name, &profile.enable_firewall, "EnableFirewall")),
-            None => return NotKnown(format!("the state of the profile {name} is not known")),
+            None => unknown = Some(name),
             // Without a value it blocks.
             _ if profile.default_inbound_action.get() == Some(0) => {
                 open.push(says(
@@ -212,7 +212,12 @@ fn firewall(p: &Probe) -> Judged {
             evidence: open.join("\n"),
         });
     }
-    Found(found)
+    match unknown {
+        Some(name) if found.is_empty() => {
+            NotKnown(format!("the state of the profile {name} is not known"))
+        }
+        _ => Found(found),
+    }
 }
 
 fn rdp(p: &Probe) -> Judged {
@@ -255,6 +260,7 @@ fn everybody(sid: &str) -> Option<&'static str> {
     let of_a_domain = |rid: &str| sid.starts_with("S-1-5-21-") && sid.ends_with(rid);
     Some(match sid {
         "S-1-1-0" => "Everyone",
+        "S-1-5-2" => "Network",
         "S-1-5-4" => "Interactive",
         "S-1-5-7" => "Anonymous Logon",
         "S-1-5-11" => "Authenticated Users",
@@ -270,7 +276,8 @@ fn administrators(p: &Probe) -> Judged {
     if p.domain_controller() {
         return NotApplicable;
     }
-    let Some(members) = &p.administrators else {
+    // The built-in administrator cannot be removed, so nobody means not read.
+    let Some(members) = p.administrators.as_ref().filter(|m| !m.is_empty()) else {
         return not_read();
     };
     let broad: Vec<String> = members
