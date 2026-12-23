@@ -893,6 +893,73 @@ definitions:
       path:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_hostbackups.Backup:
+    properties:
+      detail:
+        type: string
+      files:
+        description: Files are the newest ones, the newest first.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostbackups.NewestFile'
+        type: array
+      found:
+        description: 'Found: the directory or unit was here once.'
+        type: boolean
+      is_dir:
+        type: boolean
+      links:
+        type: integer
+      matched:
+        type: integer
+      message:
+        type: string
+      newest_unix:
+        description: NewestUnix is the time of the newest file or of the last good
+          run.
+        type: integer
+      problem:
+        enum:
+        - backup_missing
+        - backup_old
+        - backup_empty
+        - backup_small
+        type: string
+      since_unix:
+        type: integer
+      state:
+        enum:
+        - good
+        - problem
+        - unchecked
+        - absent
+        type: string
+      target:
+        description: Target is the path or unit that was looked at.
+        type: string
+      usual_size:
+        description: UsualSize is the median of the files before.
+        type: integer
+      why:
+        enum:
+        - over_limit
+        - unreadable
+        - invalid
+        - future
+        - plugin
+        - no_services
+        - no_results
+        - no_run
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_hostbackups.NewestFile:
+    properties:
+      mtime_unix:
+        type: integer
+      path:
+        type: string
+      size:
+        type: integer
+    type: object
   github_com_WangYihang_Platypus_internal_hostservices.Restarts:
     properties:
       count:
@@ -1625,6 +1692,7 @@ definitions:
         - usage_high
         - host_health
         - service_failed
+        - backup_problem
         - oom_kill
         - item_new
         - file_changed
@@ -1718,6 +1786,7 @@ definitions:
         - usage_high
         - host_health
         - service_failed
+        - backup_problem
         - oom_kill
         - item_new
         - file_changed
@@ -2461,6 +2530,106 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.BackupCheckHost:
+    properties:
+      checked_at_unix:
+        description: CheckedAtUnix is when the host was last looked at.
+        type: integer
+      host_id:
+        type: string
+      hostname:
+        type: string
+      result:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostbackups.Backup'
+      state:
+        enum:
+        - good
+        - problem
+        - unchecked
+        - absent
+        - stale
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.BackupCheckHosts:
+    properties:
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      hosts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BackupCheckHost'
+        type: array
+      next_cursor:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.BackupCheckPreview:
+    properties:
+      hosts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BackupCheckHost'
+        type: array
+      hosts_total:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.BackupCheckView:
+    properties:
+      age_only:
+        description: 'AgeOnly: the size says nothing, as with a file that only marks
+          a run.'
+        type: boolean
+      hosts:
+        type: integer
+      id:
+        type: string
+      max_age_sec:
+        type: integer
+      min_size:
+        type: integer
+      name:
+        type: string
+      path:
+        description: Path or Unit is set, the other is empty.
+        type: string
+      states:
+        additionalProperties:
+          type: integer
+        description: States counts them.
+        type: object
+      tag:
+        description: 'Tag has the hosts it applies to: a key, or key=value. Empty:
+          all hosts.'
+        type: string
+      unit:
+        type: string
+      updated_at_unix:
+        type: integer
+      updated_by:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.BackupChecks:
+    properties:
+      can_edit:
+        description: CanEdit says whether the caller may change them.
+        type: boolean
+      checks:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BackupCheckView'
+        type: array
+      max_checks:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.BackupFiles:
+    properties:
+      check:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.BackupCheck'
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      files:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.BackupFile'
+        type: array
+      next_cursor:
+        type: string
     type: object
   github_com_WangYihang_Platypus_internal_operations.BulkInstallReply:
     properties:
@@ -3582,6 +3751,53 @@ definitions:
         type: integer
       values_hidden_by_mcp:
         type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostBackup:
+    properties:
+      check:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.BackupCheck'
+      result:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostbackups.Backup'
+        description: Result is missing before the first look.
+      state:
+        description: State is that of Result, stale, or empty before the first look.
+        enum:
+        - good
+        - problem
+        - unchecked
+        - absent
+        - stale
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostBackups:
+    properties:
+      backups:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostBackup'
+        type: array
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      policy_mode:
+        type: string
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostContainerImages:
     properties:
@@ -4876,7 +5092,7 @@ definitions:
         description: |-
           NextRunUnix is when the scheduler next collects this kind while
           the host stays online; 0 when it is not scheduled (scheduling
-          off, kind off by policy, collector held back).
+          off, kind off by policy, collector held back, no backup check applies).
         type: integer
       plugin_id:
         description: PluginID is the system plugin that collects this kind.
@@ -6039,6 +6255,24 @@ definitions:
       user:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_operations.SaveBackupCheckRequest:
+    properties:
+      age_only:
+        type: boolean
+      max_age_sec:
+        type: integer
+      min_size:
+        type: integer
+      name:
+        type: string
+      path:
+        description: Path or Unit is set, not both.
+        type: string
+      tag:
+        type: string
+      unit:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.ScopeChange:
     properties:
       added_families:
@@ -6203,7 +6437,7 @@ definitions:
           collection per inventory kind ("environment", "command_history",
           "ssh_audit", "auth_events", "autostart", "containers",
           "credential_files", "network_security", "package_audit", "hardware", "developer_tools",
-          "git_repositories", "neighbours", "services") and of resource usage
+          "git_repositories", "neighbours", "services", "backups") and of resource usage
           ("metrics", #553). An omitted kind is on for the first two (#461)
           and left as it is for the others, which older
           clients do not know.
@@ -7142,6 +7376,43 @@ definitions:
       severity:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_storage.BackupCheck:
+    properties:
+      age_only:
+        description: 'AgeOnly: the size says nothing, as with a file that only marks
+          a run.'
+        type: boolean
+      id:
+        type: string
+      max_age_sec:
+        type: integer
+      min_size:
+        type: integer
+      name:
+        type: string
+      path:
+        description: Path or Unit is set, the other is empty.
+        type: string
+      tag:
+        description: 'Tag has the hosts it applies to: a key, or key=value. Empty:
+          all hosts.'
+        type: string
+      unit:
+        type: string
+      updated_at_unix:
+        type: integer
+      updated_by:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.BackupFile:
+    properties:
+      made_at_unix:
+        type: integer
+      path:
+        type: string
+      size:
+        type: integer
+    type: object
   github_com_WangYihang_Platypus_internal_storage.ChangeDetail:
     properties:
       after:
@@ -8011,6 +8282,7 @@ definitions:
         - usage_high
         - host_health
         - service_failed
+        - backup_problem
         - oom_kill
         - item_new
         - file_changed
@@ -8047,6 +8319,7 @@ definitions:
         - usage_high
         - host_health
         - service_failed
+        - backup_problem
         - oom_kill
         - item_new
         - file_changed
@@ -15228,7 +15501,7 @@ paths:
         type: string
       - description: 'only these kinds, separated by commas: ssh_key_added, login_after_failures,
           finding_new, login_failures, host_offline, usage_high, host_health, service_failed,
-          oom_kill, item_new, file_changed'
+          backup_problem, oom_kill, item_new, file_changed'
         in: query
         name: kind
         type: string
@@ -16816,6 +17089,143 @@ paths:
       security:
       - BearerAuth: []
       summary: Collect the host autostart inventory now
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/backups:
+    get:
+      description: |-
+        How the project's checks that apply to the host went, as of the last look: the newest
+        files with size and time, or the last good run of a systemd unit. This says that a file is
+        there, not that it can be restored. The state unchecked is neither good nor bad.
+      operationId: get_host_backups
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostBackups'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Backups of a host
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/backups/{cid}:
+    get:
+      description: |-
+        One page of the newest files, the last first: path, size and time of each new one, or of
+        each good run of a unit. Files that were deleted since are in it too.
+      operationId: list_host_backups
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Check ID
+        in: path
+        name: cid
+        required: true
+        type: string
+      - description: Per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BackupFiles'
+        "400":
+          description: invalid limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: What a backup check found over time
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/backups/refresh:
+    post:
+      description: |-
+        Lists the directories of the checks on the host, stores the result and answers with it. No
+        file is opened. Rate limited.
+      operationId: refresh_host_backups
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostBackups'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: collection disabled by policy
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Look for the host's backups now
       tags:
       - inventory
   /api/v1/projects/{pid}/hosts/{hid}/changes:
@@ -21945,6 +22355,259 @@ paths:
       summary: Search login events across a project
       tags:
       - inventory
+  /api/v1/projects/{pid}/inventory/backup-check-preview:
+    get:
+      description: The number of hosts with a tag, or of all hosts, and the names
+        of the first 20.
+      operationId: preview_backup_check
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: A key, or key=value
+        in: query
+        name: tag
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BackupCheckPreview'
+        "400":
+          description: invalid tag
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Hosts that a backup check would apply to
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/inventory/backup-checks:
+    get:
+      description: |-
+        What backups the project expects, on which hosts, and on how many of them each check is good,
+        has a problem or could not be checked.
+      operationId: list_backup_checks
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BackupChecks'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Backup checks of a project
+      tags:
+      - inventory
+    post:
+      consumes:
+      - application/json
+      description: |-
+        A path, which may have * and ?, or a systemd unit, with the hosts by tag and the limits. A
+        project has at most 50. Connected hosts are looked at within a minute. Needs
+        inventory:policy.
+      operationId: create_backup_check
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: The check
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SaveBackupCheckRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.BackupCheck'
+        "400":
+          description: a path, unit, tag or limit that is not possible, or too many
+            checks
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:policy
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Add a backup check
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/inventory/backup-checks/{cid}:
+    delete:
+      description: |-
+        Deletes the check, its problems and its history on all hosts. No backup is touched. Needs
+        inventory:policy.
+      operationId: delete_backup_check
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Check ID
+        in: path
+        name: cid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: deleted
+        "403":
+          description: missing inventory:policy
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Delete a backup check
+      tags:
+      - inventory
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Replaces the check. Its history stays. With another path or unit, what was known on the
+        hosts is forgotten. Needs inventory:policy.
+      operationId: update_backup_check
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Check ID
+        in: path
+        name: cid
+        required: true
+        type: string
+      - description: The check
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SaveBackupCheckRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.BackupCheck'
+        "400":
+          description: a path, unit, tag or limit that is not possible, or too many
+            checks
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:policy
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Change a backup check
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/inventory/backup-checks/{cid}/hosts:
+    get:
+      description: |-
+        One page of the hosts that the check applies to and how it went there, those with a problem
+        first.
+      operationId: list_backup_check_hosts
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Check ID
+        in: path
+        name: cid
+        required: true
+        type: string
+      - description: good | problem | unchecked | absent | stale | none
+        in: query
+        name: state
+        type: string
+      - description: Per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BackupCheckHosts'
+        "400":
+          description: invalid state, limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Hosts of a backup check
+      tags:
+      - inventory
   /api/v1/projects/{pid}/inventory/changes:
     get:
       description: |-
@@ -23310,7 +23973,7 @@ paths:
         name: host_id
         type: string
       - collectionFormat: multi
-        description: hardware | services; may be repeated
+        description: hardware | services | backups; may be repeated
         in: query
         items:
           type: string

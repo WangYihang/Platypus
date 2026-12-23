@@ -24,6 +24,7 @@ function summary(kind: AlertKind, p: Preview): { title: string; note?: string } 
             };
         case "host_health":
         case "service_failed":
+        case "backup_problem":
             return {
                 title: `${plural(p.found, "problem")} of that severity now${on}`,
                 note: "These open no alerts, only later ones do. More than 10 in one collection open one alert.",

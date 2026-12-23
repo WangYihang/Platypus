@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/hostbackups"
 	"github.com/WangYihang/Platypus/internal/hostservices"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -169,4 +170,39 @@ func TestProblemsAfterUpgrade(t *testing.T) {
 	w.want(w.titles(storage.AlertOpen))
 	w.broken(2, "", disks{"md0": "high", "md1": "high"}, degraded)
 	w.want(w.titles(storage.AlertOpen), "Degraded: md1")
+}
+
+func TestBackupProblems(t *testing.T) {
+	w := newWorld(t, 1)
+	repo := w.db.Backups()
+	check := &storage.BackupCheck{ProjectID: w.host.ProjectID, Name: "Database dump", Path: "/backup/*", MaxAgeSec: 3600, MinSize: 10}
+	w.must(repo.Save(w.Context(), check))
+	at := w.now.Unix()
+	found := func(files ...hostbackups.NewestFile) {
+		t.Helper()
+		b := hostbackups.New(check, at).OfFiles(&hostbackups.NewestFiles{Status: hostbackups.NewestOK, Files: files}, nil)
+		b.Judge(nil)
+		items := []*storage.AuditItem{b.Item()}
+		w.save(storage.InventoryKindBackups, &storage.AuditSave{
+			Snapshot: w.snapshot(hostaudit.Audit{RulesVersion: hostbackups.RulesVersion}, b), Items: items, Problems: hostbackups.Problems(items, nil),
+		})
+	}
+	// Somebody just asked for the check, so its first result counts.
+	found()
+	w.want(w.titles(storage.AlertOpen), "Backup missing: Database dump")
+	if a := w.alerts()[0]; a.Kind != storage.AlertBackupProblem || a.Severity != storage.SeverityHigh {
+		t.Errorf("alert = %+v", a)
+	}
+	found(hostbackups.NewestFile{Path: "/backup/a", Size: 99, MtimeUnix: at - 60})
+	w.want(w.titles(storage.AlertOpen))
+	found(hostbackups.NewestFile{Path: "/backup/a", Size: 1, MtimeUnix: at - 1800})
+	w.want(w.titles(storage.AlertOpen), "Backup empty or too small: Database dump")
+	p, err := PreviewRule(w.Context(), w.db, *w.rule(storage.AlertBackupProblem), w.now, 0)
+	if err != nil || p.Found != 1 {
+		t.Errorf("preview = %+v, %v", p, err)
+	}
+	// Its alert ends with the check, without a collection.
+	w.must(repo.Delete(w.Context(), check.ProjectID, check.ID))
+	w.poll()
+	w.want(w.titles(storage.AlertOpen))
 }

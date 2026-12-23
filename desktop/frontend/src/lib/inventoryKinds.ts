@@ -18,6 +18,7 @@ export const INVENTORY_KINDS = [
     { kind: "file_integrity", label: "File integrity" },
     { kind: "neighbours", label: "Neighbours" },
     { kind: "services", label: "Services" },
+    { kind: "backups", label: "Backups" },
 ] as const;
 
 // POLICY_KINDS are what the inventory policy has a switch for: the kinds,

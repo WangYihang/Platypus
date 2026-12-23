@@ -468,6 +468,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `/hosts/{hid}/services`, MCP `get_host_services`, `list_host_services` and
   `refresh_host_services`. Needs `sys-systemd-linux` 1.1.0. See
   [services](docs/host-inventory.md#services).
+- (inventory, alerts) **Backup checks** (#585): say where the backups of your
+  hosts are, and Platypus looks every hour whether the newest is there, how old it
+  is and how large. *Inventory → Backups* has the checks of a project and how
+  they went on all hosts, *Backups* of a host its own. Paths with `*`,
+  directories, restic, Borg and systemd units can be checked; no file is opened and no
+  password is asked for. It says that a file is there, not that it can be
+  restored. The new alert rule *Backup problem* is on, and also alerts
+  at the first look of a new check. The setting
+  `inventory.backup_history_retention_days` limits how long sizes and times
+  are kept (default: for ever). The API has `/hosts/{hid}/backups` and
+  `/inventory/backup-checks`, MCP five tools such as `get_host_backups` and `list_backup_checks`.
+  Needs `sys-files-read` 1.2.0. See [backups](docs/host-inventory.md#backups).
 - (plugins) `sys-systemd-linux` 1.1.0 reports the state of every service and
   timer: failed and why, how often it was restarted, and how and when its last
   run ended (#583). Commands and environments of services are not read, as they
@@ -476,7 +488,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (plugins) `sys-files-read` 1.2.0 finds the newest files that match a path
   like `/backup/db/*.sql.gz`, with size and time, for checks of backups (#585).
   It opens none of them and needs no new permission. A directory with more than
-  100,000 entries is reported as not checked. No page uses this yet.
+  100,000 entries is reported as not checked.
 - (web) The web UI starts in the language of the browser, or of the system in
   the desktop app, English or Chinese. It can be changed on the login page and
   under *Preferences*, and the choice is remembered. Most pages are still in

@@ -154,6 +154,7 @@ describe("<AlertRulePreview>", () => {
         ["usage_high", {}, "1 alert now on 1 host"],
         ["finding_new", { found: 4, hosts: 2 }, "4 findings of that severity now on 2 hosts"],
         ["host_health", {}, "1 problem of that severity now on 1 host"],
+        ["backup_problem", { found: 1 }, "1 problem of that severity now on 1 host"],
         ["service_failed", { found: 2 }, "2 problems of that severity now on 1 host"],
         ["file_changed", { found: 3 }, "3 open changes of that severity now on 1 host"],
         ["ssh_key_added", { found: 0, hosts: 0 }, "0 SSH keys known now"],

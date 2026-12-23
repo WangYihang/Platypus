@@ -21,7 +21,7 @@ AI agent 使用一个令牌，以令牌所有者的身份操作。它能做的�
 | `fs_read` | 文件的一部分：每次从指定位置读取最多 64 KiB。文本在 `content` 里，二进制数据用 base64 放在 `content_base64` 里；`truncated` 和 `next_offset` 表示后面是否还有。 | `files:read` |
 | `exec` | 运行一条命令（不经过 shell），返回退出码和输出，stdout 和 stderr 各最多 64 KiB。超时默认 30 秒，最长 5 分钟。**只有设置了 `--mcp-allow-exec` 才有。** | `hosts:exec` |
 | `get_host_annotations` | 主机的备注和标签。备注是用户写的文字，不可信。 | `hosts:read` |
-| `get_inventory_status` | 主机的环境、命令历史、SSH 审计、登录事件、自启动项、容器、凭据文件、网络安全、更新、硬件、开发工具、Git 仓库、受监控的文件和邻居设备有没有采集：每一类的自动采集设置，最近一次尝试、成功和出错，下次运行时间，以及哪些采集器没有装到主机上。 | `inventory:read` |
+| `get_inventory_status` | 主机的环境、命令历史、SSH 审计、登录事件、自启动项、容器、凭据文件、网络安全、更新、硬件、开发工具、Git 仓库、受监控的文件、服务、备份和邻居设备有没有采集：每一类的自动采集设置，最近一次尝试、成功和出错，下次运行时间，以及哪些采集器没有装到主机上。 | `inventory:read` |
 | `get_host_environment_summary` | 主机环境快照的概要，不含任何值：采集时间、数量、采集器的错误，以及最多 `limit` 个进程（pid、用户、名称、可执行文件、最多 256 字节的命令行、变量数）和文件（路径、变量数）。列表默认 100 行，最多 200 行。 | `inventory:read` |
 | `list_host_env_variables` | 一台主机的环境变量（先是进程的，然后是文件里的），按 `name` 和 `source` 筛选；分页，每页 100 个，最多 500 个。值会脱敏（见下文），最多 256 字节（`value_truncated`）。 | `inventory:read`（值：`inventory:secrets` 和 `--mcp-allow-secret-values`） |
 | `search_environment` | 在一个项目的所有主机里按 `name` 和 `value` 搜索变量；分页，每页 100 个，最多 200 个。值的处理同上。 | `inventory:read` |
@@ -48,6 +48,10 @@ AI agent 使用一个令牌，以令牌所有者的身份操作。它能做的�
 | `list_host_hardware` | 主机的各个部件：启动信息、处理器、内存、系统、PCI 和 USB 设备、磁盘和内核模块，按 `types`、`flag`、`flagged` 和 `query` 筛选；分页，每页 50 个，最多 200 个。序列号、UUID、模块参数和内核命令行会脱敏。 | `inventory:read`（脱敏的内容：`inventory:secrets` 和 `--mcp-allow-secret-values`） |
 | `get_host_services` | 主机上哪些[服务和定时任务](../host-inventory.md#services)失败或反复重启，以及总共有多少个。 | `inventory:read` |
 | `list_host_services` | 主机的服务和定时器：状态、上次运行如何结束以及何时结束、上次成功运行的时间、自动重启次数，按 `types`、`flag`、`flagged` 和 `query` 筛选；分页，每页 50 个，最多 200 个。 | `inventory:read` |
+| `get_host_backups` | 项目的[备份检查](../host-inventory.md#backups)在这台主机上的结果：正常、有故障，或者没能检查及其原因，以及最新的文件。文件存在不代表能恢复。 | `inventory:read` |
+| `list_host_backups` | 一项检查在主机上历次看到的最新文件：路径、大小和时间；分页。 | `inventory:read` |
+| `list_backup_checks` | 项目的备份检查，以及处于各种状态的主机数。 | `inventory:read` |
+| `list_backup_check_hosts` | 一项检查在各台主机上的结果，有故障的在前，按 `state` 筛选；分页。 | `inventory:read` |
 | `get_host_developer_tools` | 主机[开发工具](../host-inventory.md#developer-tools)的概要，不含各个版本：每种工具有多少个、属于谁、哪些没能读取。 | `inventory:read` |
 | `list_host_developer_tools` | 语言运行时和工具的每个版本：路径、来源、属于谁、直接输入命令名时用的是不是它，按 `types`、`user` 和 `query` 筛选；分页，每页 50 个，最多 200 个。 | `inventory:read` |
 | `get_host_git_repositories` | 主机 [Git 仓库](../host-inventory.md#git-repositories)的概要，不含各个仓库：安全问题、每一类有多少个、哪些没能查看。 | `inventory:read` |
@@ -81,6 +85,7 @@ AI agent 使用一个令牌，以令牌所有者的身份操作。它能做的�
 | `list_host_listeners` | 主机现在[监听的端口](../host-inventory.md#network)，TCP 和 UDP，包括每个端口的进程、用户、systemd 服务和容器，按 `port` 和 `exposure` 筛选；最多 200 个。命令按主机的策略脱敏，最多 256 字节。有频率限制。主机必须在线。**只有设置了 `--mcp-allow-actions` 才有。** | `rpc:invoke`（容器名：还需要 `inventory:read`） |
 | `refresh_host_hardware` | 马上采集硬件、内核模块和启动状况，返回部件数、各严重程度的问题数和 `warnings`。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
 | `refresh_host_services` | 马上检查服务和定时器，返回数量和各严重程度的问题数。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
+| `refresh_host_backups` | 马上检查主机的备份，返回与 `get_host_backups` 相同的内容。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
 | `refresh_host_file_integrity` | 马上检查[受监控的文件](../host-inventory.md#file-integrity)，返回文件数和各严重程度的未处理变化数。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
 | `refresh_host_developer_tools` | 马上查找开发工具，返回版本数和 `warnings`。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
 | `refresh_host_git_repositories` | 马上查找 Git 仓库，返回数量、各严重程度的安全问题数和 `warnings`。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
@@ -135,7 +140,7 @@ SSH 审计里的命令也按这个规则处理：authorized key 前面每个选�
 |---------|---------|---|
 | `--mcp-enabled` / `PLATYPUS_MCP_ENABLED` | `true` | `--mcp-enabled=false` 会关闭 `/api/v1/mcp`。 |
 | `--mcp-allow-exec` / `PLATYPUS_MCP_ALLOW_EXEC` | `false` | 提供 `exec` 工具。 |
-| `--mcp-allow-actions` / `PLATYPUS_MCP_ALLOW_ACTIONS` | `false` | 提供 `refresh_host_environment`、`refresh_command_history`、`refresh_host_ssh_audit`、`refresh_auth_events`、`refresh_host_autostart`、`refresh_host_containers`、`refresh_host_credential_files`、`refresh_host_network_security`、`refresh_host_package_audit`、`refresh_host_hardware`、`refresh_host_developer_tools`、`refresh_host_git_repositories`、`refresh_host_file_integrity`、`refresh_host_neighbours`、`list_host_listeners` 和 `read_host_lists`。 |
+| `--mcp-allow-actions` / `PLATYPUS_MCP_ALLOW_ACTIONS` | `false` | 提供 `refresh_host_environment`、`refresh_command_history`、`refresh_host_ssh_audit`、`refresh_auth_events`、`refresh_host_autostart`、`refresh_host_containers`、`refresh_host_credential_files`、`refresh_host_network_security`、`refresh_host_package_audit`、`refresh_host_hardware`、`refresh_host_services`、`refresh_host_backups`、`refresh_host_developer_tools`、`refresh_host_git_repositories`、`refresh_host_file_integrity`、`refresh_host_neighbours`、`list_host_listeners` 和 `read_host_lists`。 |
 | `--mcp-allow-secret-values` / `PLATYPUS_MCP_ALLOW_SECRET_VALUES` | `false` | 让有 `inventory:secrets` 的令牌看到环境变量的值，SSH 审计、自启动项和容器里的命令，序列号和内核参数，以及可能是密码的登录用户名（见[上文](#环境变量的值和密钥)）。 |
 
 没有设置 `--mcp-allow-exec` 时，服务端上就没有 `exec` 工具，不管令牌有什么权限。设置以后，

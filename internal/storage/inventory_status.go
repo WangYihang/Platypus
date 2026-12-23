@@ -41,6 +41,8 @@ const (
 	InventoryKindNeighbours = "neighbours"
 	// InventoryKindServices: services and timers, and which failed (#583).
 	InventoryKindServices = "services"
+	// InventoryKindBackups: how the project's backup checks went (#585).
+	InventoryKindBackups = "backups"
 )
 
 // Collection triggers recorded in host_inventory_status.last_trigger.

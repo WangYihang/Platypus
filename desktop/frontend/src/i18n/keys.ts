@@ -3,6 +3,7 @@
 
 interface Texts {
     activities: typeof import("./locales/en-US/activities.json");
+    backups: typeof import("./locales/en-US/backups.json");
     common: typeof import("./locales/en-US/common.json");
     diskSpace: typeof import("./locales/en-US/diskSpace.json");
     files: typeof import("./locales/en-US/files.json");

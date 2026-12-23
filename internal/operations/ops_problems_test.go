@@ -7,6 +7,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/hardware"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/hostbackups"
 	"github.com/WangYihang/Platypus/internal/hostservices"
 )
 
@@ -31,6 +32,9 @@ func TestProblemTextsOfTheUI(t *testing.T) {
 	}
 	for _, id := range hostservices.Flags() {
 		rules[id] = hostservices.Rule(id)
+	}
+	for _, id := range []string{"backup_missing", "backup_old", "backup_empty", "backup_small"} {
+		rules[id] = hostbackups.Rule(id)
 	}
 	for id, r := range rules {
 		if en.Title[id] != r.Title || en.Meaning[id] != r.Description || en.Remedy[id] != r.Remediation {

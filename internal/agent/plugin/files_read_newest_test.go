@@ -9,19 +9,20 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/hostbackups"
 	"github.com/WangYihang/Platypus/internal/inventory"
 )
 
-func newestFiles(t *testing.T, reg *plugin.Registry, paths ...string) []inventory.NewestFiles {
+func newestFiles(t *testing.T, reg *plugin.Registry, paths ...string) []hostbackups.NewestFiles {
 	t.Helper()
 	checks := make([]map[string]string, len(paths))
 	for i, p := range paths {
 		checks[i] = map[string]string{"path": p}
 	}
-	var all []inventory.NewestFiles
-	var page inventory.NewestFilesPage
+	var all []hostbackups.NewestFiles
+	var page hostbackups.NewestFilesPage
 	for cursor := ""; !page.Done; cursor = page.NextCursor {
-		page = inventory.NewestFilesPage{}
+		page = hostbackups.NewestFilesPage{}
 		invokePluginJSON(t, reg, inventory.FilesPluginID, "newest_files", map[string]any{"checks": checks, "cursor": cursor}, &page)
 		if !page.Done && page.NextCursor == cursor {
 			t.Fatalf("the cursor stays at %q", cursor)
@@ -116,13 +117,13 @@ func TestNewestFiles_LargeDirectory(t *testing.T) {
 		paths[i] = dir + "/*.gz"
 	}
 	for _, c := range newestFiles(t, reg, paths...) {
-		if c.Status != inventory.NewestOK || c.Matched != 100_000 || c.Files[0].Path != newest {
+		if c.Status != hostbackups.NewestOK || c.Matched != 100_000 || c.Files[0].Path != newest {
 			t.Fatalf("got %s %s, %d files, newest %+v", c.Status, c.Message, c.Matched, c.Files)
 		}
 	}
 	t.Logf("%d directories in %s", len(paths), time.Since(start))
 	mustWrite(t, filepath.Join(dir, "one-more"), nil)
-	if c := newestFiles(t, reg, dir+"/*.gz")[0]; c.Status != inventory.NewestTooMany || c.Matched != 0 || len(c.Files) != 0 {
+	if c := newestFiles(t, reg, dir+"/*.gz")[0]; c.Status != hostbackups.NewestTooMany || c.Matched != 0 || len(c.Files) != 0 {
 		t.Errorf("over the limit: %+v", c)
 	}
 }

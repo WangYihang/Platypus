@@ -31,7 +31,7 @@ type HostAuditsRepo struct {
 }
 
 // AuditItemKinds are the kinds HostAudits is for.
-var AuditItemKinds = []string{InventoryKindCredentialFiles, InventoryKindNetworkSecurity, InventoryKindPackageAudit, InventoryKindHardware, InventoryKindDeveloperTools, InventoryKindGitRepositories, InventoryKindNeighbours, InventoryKindServices}
+var AuditItemKinds = []string{InventoryKindCredentialFiles, InventoryKindNetworkSecurity, InventoryKindPackageAudit, InventoryKindHardware, InventoryKindDeveloperTools, InventoryKindGitRepositories, InventoryKindNeighbours, InventoryKindServices, InventoryKindBackups}
 
 func (db *DB) HostAudits(kind string) *HostAuditsRepo { return &HostAuditsRepo{db: db.DB, kind: kind} }
 
@@ -213,6 +213,19 @@ func (r *HostAuditsRepo) List(ctx context.Context, f AuditItemFilter, page PageO
 	}.page(ctx, r.db, f.HostID, where, args, page)
 }
 
+// Named returns the host's item with this name, or ErrNotFound.
+func (r *HostAuditsRepo) Named(ctx context.Context, hostID, name string) (*AuditItem, error) {
+	it, err := scanAuditItem(r.db.QueryRowContext(ctx, `SELECT seq, type, username, name, details FROM host_audit_items
+		WHERE host_id = ? AND kind = ? AND name = ? ORDER BY seq LIMIT 1`, hostID, r.kind, name))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("host_audit_items: %w", err)
+	}
+	return it, nil
+}
+
 func scanAuditItem(row rowScanner, extra ...any) (*AuditItem, error) {
 	var it AuditItem
 	var details string
@@ -238,6 +251,7 @@ func (db *DB) auditUsage(ctx context.Context) (map[string]StoredRows, error) {
 	for name, q := range map[string]string{
 		"file_version": `SELECT COUNT(*), COALESCE(SUM(LENGTH(path) + LENGTH(state)), 0) FROM host_file_versions`,
 		"file_content": `SELECT COUNT(*), COALESCE(SUM(LENGTH(body)), 0) FROM file_contents`,
+		"backup_file":  `SELECT COUNT(*), COALESCE(SUM(LENGTH(path)), 0) FROM backup_files`,
 	} {
 		var n StoredRows
 		if err := db.QueryRowContext(ctx, q).Scan(&n.Rows, &n.Bytes); err != nil {

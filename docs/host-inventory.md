@@ -38,7 +38,8 @@ are; a tenth, [hardware](#hardware), the hardware, kernel modules and boot healt
 eleventh, [developer tools](#developer-tools), its language runtimes and tools;
 a twelfth, [Git repositories](#git-repositories); a thirteenth, [file
 integrity](#file-integrity), which important files changed; a fourteenth, its
-[services](#services), which failed or keep restarting; a fifteenth, switched
+[services](#services), which failed or keep restarting; a fifteenth, whether its
+[backups](#backups) are there; a sixteenth, switched
 off until you want it, the [machines on its networks](#machines-on-the-networks).
 **Containers**, **Updates & trust**, **Hardware**, **Developer tools** and **Repositories** are
 under *System*, the others are under
@@ -1059,11 +1060,76 @@ the host has. Changes of services are not in the [history](#changes).
 | `GET hosts/{hid}/services/items` (`type`, `flag`, `flagged=true`, `q`, `limit`, `cursor`) | `inventory:read` |
 | `POST hosts/{hid}/services/refresh` | `inventory:refresh` |
 
+## Backups
+
+Platypus makes no backups. It looks whether those that you expect are there (#585):
+is there a new file, is it empty, is it much smaller than before.
+**This says that a file is there, not that it can be restored.** No file is
+opened, no backup program is run, and no password of a repository is asked for.
+
+*Inventory → Backups* has the checks of the project, at most 50, and how each did on
+its hosts. Who has `inventory:policy` adds, changes and deletes them. *Backups*
+of a host has the checks that apply to it, with the newest files and
+those before. A check has
+
+- a name,
+- a path, such as `/backup/db/*.sql.gz`, or a systemd service or timer. `*` and
+  `?` stay within a name; `~` and `**` are not known. A path that ends in a directory
+  looks at the directory itself,
+- the hosts: all, or those with a tag. The page names them before it is saved,
+- the maximum age, from one hour,
+- a minimum size, or that only the age counts.
+
+| What makes the backup | What to check |
+|---|---|
+| Dumps and archives | the files, such as `/backup/db/*.sql.gz` |
+| rsync to a directory | the directory, or a file that the job writes last. Of a directory only the age is judged, and that changes only when something directly in it does |
+| restic | `…/snapshots/*` on the host with the repository, only the age: each backup adds a small file there |
+| Borg | `/root/.cache/borg/*/files` on the host that is backed up, only the age: the last run of `borg create` as that user. It says nothing about the repository |
+| A service or timer | its unit: the last run that ended with exit code 0, as [services](#services) knows it |
+
+| Problem (`backups.…`) | Severity | When |
+|---|---|---|
+| `backup_missing` | high | the directory is missing, no file matches, or systemd does not know the unit |
+| `backup_old` | high | the newest file, or the last good run, is older than the maximum age |
+| `backup_empty` | high | the newest file is empty or below the minimum size |
+| `backup_small` | medium | it has less than half of the median size of up to 5 files before it; from the 4th file on |
+
+A check has one problem on a host at a time, the first of these. A size counts only once the
+file has not changed for 15 minutes, as a backup may be running. A backup that is
+written over the one before is compared with the sizes seen earlier. They are
+[problems](#problems) and open the [alert](alerts.md) *Backup problem*, also at the first
+look of a new check.
+
+**All hosts or a tag.** A check for all hosts whose directory or unit was never on a
+host is *Not here*, which is no problem. With a tag it is one, and so is one that
+was there before.
+
+**Unknown is not good.** *Not checked* is neither good nor bad, and says why: more than 100
+directories or 100,000 files in one, a directory that the agent may not read,
+a time in the future, an old plugin, or services that are not
+collected. A problem from before stays open until the backup is seen to be good.
+A good result that is older than a day is shown as *Out of date*.
+
+Backups are looked at every hour (`inventory.access_interval_hours`), only on Linux hosts
+with a check, and within about a minute after a check was changed. That needs
+`com.platypus.sys-files-read` 1.2.0. The time and size of each new newest file are kept
+for ever, or as long as `inventory.backup_history_retention_days` says. They are deleted with
+the check, the host or the project.
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/backups`; `GET hosts/{hid}/backups/{check_id}` (what was seen before; `limit`, `cursor`) | `inventory:read` |
+| `POST hosts/{hid}/backups/refresh` | `inventory:refresh` |
+| `GET inventory/backup-checks`; `GET inventory/backup-checks/{check_id}/hosts` (`state`, `limit`, `cursor`) | `inventory:read` |
+| `POST inventory/backup-checks`; `PUT`, `DELETE inventory/backup-checks/{check_id}` | `inventory:policy` |
+| `GET inventory/backup-check-preview` (`tag`): the hosts it would apply to | `inventory:read` |
+
 ## Problems
 
 *Inventory → Problems* lists what is broken on the hosts of a project, one row
 for each thing: two RAIDs without a disk on a host are two rows. It has what the
-[hardware](#hardware) and [services](#services) collections find, the worst first, with what it means,
+[hardware](#hardware), [services](#services) and [backups](#backups) collections find, the worst first, with what it means,
 what to do, since when, and a link to the view of the host. Filter by severity,
 host or tag, or search. Security findings are on the *Security* page.
 
@@ -1421,12 +1487,12 @@ Both take `kind`, `change` (`added`, `removed`, `changed`, `many`) and
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security, Updates & trust, Developer tools, Repositories, Neighbours, Services and Hardware views, serial numbers masked; the [machines on the networks](#machines-on-the-networks) and the [problems](#problems); open the [changes](#changes), commands masked | viewer, operator, admin |
+| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security, Updates & trust, Developer tools, Repositories, Neighbours, Services, Backups and Hardware views, serial numbers masked; the [machines on the networks](#machines-on-the-networks) and the [problems](#problems); open the [changes](#changes), commands masked | viewer, operator, admin |
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, serial numbers, module parameters and the kernel command line, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
-| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools, Git repositories, watched files, services and neighbours on demand | operator, admin |
+| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools, Git repositories, watched files, services, backups and neighbours on demand | operator, admin |
 | `inventory:accept` | Accept [changes of watched files](#file-integrity); mark [problems](#problems) as expected | operator, admin |
-| `inventory:policy` | Change the inventory policy of the project or a host | admin |
+| `inventory:policy` | Change the inventory policy of the project or a host, which files are watched and the [backup checks](#backups) | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
 any role under *Admin → Access control* (all permissions:
@@ -1525,7 +1591,8 @@ credential files (`inventory.credential_files.view`, `.list`, `.refresh`), of
 network security (`inventory.network_security.view`, `.list`, `.refresh`), of
 updates (`inventory.package_audit.view`, `.list`, `.refresh`, `.check_files`), of hardware
 (`inventory.hardware.view`, `.list`, `.refresh`), of services
-(`inventory.services.view`, `.list`, `.refresh`), of developer tools
+(`inventory.services.view`, `.list`, `.refresh`), of [backups](#backups) and their
+checks (`inventory.backups.*`), of developer tools
 (`inventory.developer_tools.view`, `.list`, `.refresh`), of Git repositories
 (`inventory.git_repositories.view`, `.list`, `.refresh`) and of neighbours
 (`inventory.neighbours.view`, `.list`, `.refresh`). The machines of a project
@@ -1561,6 +1628,7 @@ The MCP server offers the inventory as bounded, paginated tools
 `get_host_package_audit`, `list_host_package_audit`,
 `get_host_hardware`, `list_host_hardware`,
 `get_host_services`, `list_host_services`,
+`get_host_backups`, `list_host_backups`, `list_backup_checks`, `list_backup_check_hosts`,
 `get_host_developer_tools`, `list_host_developer_tools`,
 `get_host_git_repositories`, `list_host_git_repositories`,
 `get_host_file_integrity`, `list_file_changes`,
@@ -1573,14 +1641,14 @@ with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` ex
 
 ## Scheduled collection
 
-The environment, command history, SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools, Git repositories, watched files, services and, where switched on, neighbours are
+The environment, command history, SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools, Git repositories, watched files, services, backups and, where switched on, neighbours are
 collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
 schedule, on which the leader replica re-collects every connected host:
 
 | Setting (Admin → Settings → inventory) | Default | Collects |
 |---|---|---|
 | `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, updates, developer tools, Git repositories and neighbours; `0` turns the schedule off for **every** kind |
-| `inventory.access_interval_hours` | 1 | SSH audit, login events, [watched files](#file-integrity) network security (listening ports, firewall, certificates) and [hardware](#hardware), which most [alerts](alerts.md) are based on; `0` turns only these off |
+| `inventory.access_interval_hours` | 1 | SSH audit, login events, [watched files](#file-integrity) network security (listening ports, firewall, certificates), [backups](#backups) and [hardware](#hardware), which most [alerts](alerts.md) are based on; `0` turns only these off |
 | `inventory.services_interval_minutes` | 5 | [services](#services); `0` turns only these off |
 
 The number of other hosts that have a key, in the findings, can be up to
@@ -1609,9 +1677,9 @@ others for 5 seconds at most each time it is asked.
 
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
-`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true, "package_audit": true, "hardware": true, "developer_tools": true, "git_repositories": true, "file_integrity": true, "services": true, "neighbours": false}`.
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true, "package_audit": true, "hardware": true, "developer_tools": true, "git_repositories": true, "file_integrity": true, "services": true, "backups": true, "neighbours": false}`.
 Environment or command history left out is on; `ssh_audit`,
-`auth_events`, `autostart`, `containers`, `credential_files`, `network_security`, `package_audit`, `hardware`, `developer_tools`, `git_repositories`, `file_integrity`, `services` or `neighbours` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
+`auth_events`, `autostart`, `containers`, `credential_files`, `network_security`, `package_audit`, `hardware`, `developer_tools`, `git_repositories`, `file_integrity`, `services`, `backups` or `neighbours` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
 all the time, and works like the latter. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works, except for `neighbours`, which is off by
@@ -1676,11 +1744,11 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 
 Those of the [SSH audit](#ssh-audit), the
 [login timeline](#login-timeline), [autostart](#autostart),
-[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [services](#services), [problems](#problems), [developer tools](#developer-tools), [Git repositories](#git-repositories), [file integrity](#file-integrity), [machines on the networks](#machines-on-the-networks), [changes](#changes) and the [network](#network) are in their sections. All
+[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [services](#services), [backups](#backups), [problems](#problems), [developer tools](#developer-tools), [Git repositories](#git-repositories), [file integrity](#file-integrity), [machines on the networks](#machines-on-the-networks), [changes](#changes) and the [network](#network) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host), `host_audits`
-(one row per host and kind) with `host_audit_items`, `host_problems`, `expected_problems`, `network_machines` with
+(one row per host and kind) with `host_audit_items`, `host_problems`, `expected_problems`, `backup_checks`, `backup_files`, `network_machines` with
 `network_machine_addresses`, `host_addresses`,
 `host_command_history`, `host_ssh_keys`, `host_ssh_findings`,
 `host_autostart_entries`, `host_container_items`, `host_container_images`, `host_inventory_findings` and
@@ -1808,6 +1876,7 @@ run hourly on the leader replica, deletes:
 | `inventory.changes_retention_days` | 180 | [changes](#changes) older than this many days |
 | `inventory.changes_max_per_host` | 20000 | the oldest changes of a host over this count |
 | `inventory.file_versions_retention_days` | 0 (off) | versions of [watched files](#file-integrity) older than this many days, except the accepted and the current one |
+| `inventory.backup_history_retention_days` | 0 (off) | what [backup checks](#backups) saw more than this many days ago, except the last of each check on a host |
 
 `0` turns a limit off. Edits apply on the next sweep. An entry still in
 a host's history file is collected again on the next refresh, so keep
@@ -1837,7 +1906,7 @@ changes.
 
 Every stage is bounded, and the bounds are tested (#480). Those of the
 [SSH audit](#ssh-audit), the [login timeline](#login-timeline),
-[autostart](#autostart), [containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [services](#services), [developer tools](#developer-tools), [Git repositories](#git-repositories), [file integrity](#file-integrity) and [machines on the networks](#machines-on-the-networks) are above, and stored login events have none by default:
+[autostart](#autostart), [containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [services](#services), [backups](#backups), [developer tools](#developer-tools), [Git repositories](#git-repositories), [file integrity](#file-integrity) and [machines on the networks](#machines-on-the-networks) are above, and stored login events have none by default:
 
 | Stage | Bound | When reached |
 |---|---|---|

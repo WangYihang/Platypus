@@ -39,7 +39,7 @@ role lost [reading files](#reading-files).
 | `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
-| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories and services; [machines on the networks](host-inventory.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
+| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services and backups; [machines on the networks](host-inventory.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
 | `hosts:exec` | Open terminals, run commands, start and stop services, renew the control proof token of a host, **bulk run a command**; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
@@ -59,7 +59,7 @@ role lost [reading files](#reading-files).
 | `hosts:logs` | Read the agent and plugin logs a host forwards | | | ✓ |
 | `plugins:read` | List a host's plugins, their logs, its plugin compatibility | | | ✓ |
 | `plugins:manage` | **Install** (one host, from files, or in bulk), upgrade, remove, enable and disable plugins; read every bulk install and upgrade of the project, whoever started it, cancel and retry it; refresh the marketplace index | | | ✓ |
-| `inventory:policy` | Change the inventory policy and [which files are watched](host-inventory.md#file-integrity) | | | ✓ |
+| `inventory:policy` | Change the inventory policy and [which files are watched](host-inventory.md#file-integrity), and the [backup checks](host-inventory.md#backups) | | | ✓ |
 | `projects:settings` | Change the project's settings and members (every member may see them) | | | ✓ |
 | `projects:secrets` | The project's secrets | | | ✓ |
 | `projects:pki` | The project CA, issued certificates (revoke), the CRL | | | ✓ |

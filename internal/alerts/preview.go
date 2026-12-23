@@ -78,7 +78,7 @@ func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, 
 		out.Found, out.Hosts, err = db.Alerts().CountScopeKeys(ctx, r.ProjectID, r.Scope)
 	case storage.AlertFindingNew:
 		err = previewFindings(ctx, db, r, out)
-	case storage.AlertHostHealth, storage.AlertServiceFailed:
+	case storage.AlertHostHealth, storage.AlertServiceFailed, storage.AlertBackupProblem:
 		err = previewProblems(ctx, db, r, out)
 	case storage.AlertHostOffline:
 		err = previewOffline(ctx, db, r, now, out)

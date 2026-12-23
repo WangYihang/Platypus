@@ -46,7 +46,7 @@
 | `hosts:logs` | 查看主机转发来的 agent 和插件日志 | | | ✓ |
 | `plugins:read` | 列出主机上的插件，查看插件的日志和兼容情况 | | | ✓ |
 | `plugins:manage` | **安装**（单台主机、从文件或批量）、升级、删除、启用和停用插件；查看项目里所有的批量安装和升级（不管是谁启动的），并取消和重试；刷新插件市场的索引 | | | ✓ |
-| `inventory:policy` | 修改主机资产的策略，以及[监视哪些文件](../host-inventory.md#file-integrity) | | | ✓ |
+| `inventory:policy` | 修改主机资产的策略，以及[监视哪些文件](../host-inventory.md#file-integrity)和[备份检查](../host-inventory.md#backups) | | | ✓ |
 | `projects:settings` | 修改项目的设置和成员（所有成员都能查看） | | | ✓ |
 | `projects:secrets` | 项目的密钥 | | | ✓ |
 | `projects:pki` | 项目 CA、已签发的证书（可吊销）、CRL | | | ✓ |

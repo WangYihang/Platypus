@@ -1,6 +1,6 @@
-package inventory
+package hostbackups
 
-// Backups (#585): what sys-files-read 1.2.0 answers to newest_files. The
+// What sys-files-read 1.2.0 answers to newest_files. The
 // request is {"checks": [{"path": "/backup/db/*.sql.gz"}], "cursor": "",
 // "max_bytes": 0}.
 

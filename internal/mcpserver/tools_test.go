@@ -63,6 +63,7 @@ func TestToolTable(t *testing.T) {
 		"get_host_package_audit", "list_host_package_audit", "refresh_host_package_audit",
 		"get_host_hardware", "list_host_hardware", "refresh_host_hardware",
 		"get_host_services", "list_host_services", "refresh_host_services",
+		"get_host_backups", "list_host_backups", "refresh_host_backups", "list_backup_checks", "list_backup_check_hosts",
 		"get_host_developer_tools", "list_host_developer_tools", "refresh_host_developer_tools",
 		"get_host_git_repositories", "list_host_git_repositories", "refresh_host_git_repositories",
 		"get_host_file_integrity", "list_file_changes", "refresh_host_file_integrity",

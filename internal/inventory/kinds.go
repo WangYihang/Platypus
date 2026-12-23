@@ -100,6 +100,7 @@ var registry = []KindSpec{
 	fileIntegritySpec(),
 	hostNeighbours.spec(),
 	hostServices.spec(),
+	hostBackups.spec(),
 }
 
 // Kinds lists the inventory kinds in collection order.
@@ -128,6 +129,17 @@ func kindSpec(kind string) *KindSpec {
 func Collects(kind, os string) bool {
 	k := kindSpec(kind)
 	return k != nil && (os == "" || os == "linux" || k.Plugins[os] != "")
+}
+
+// Wanted says whether a host has something to collect of kind: backups are looked
+// at only where a check of the project applies.
+func Wanted(ctx context.Context, db *storage.DB, hostID, kind string) bool {
+	if kind != storage.InventoryKindBackups {
+		return true
+	}
+	hosts, err := db.Backups().Hosts(ctx, hostID)
+	_, ok := hosts[hostID]
+	return ok && err == nil
 }
 
 // canAsk is false for a host whose agent never collects kind itself. A missing

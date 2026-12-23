@@ -16,6 +16,7 @@ export type AlertKind =
     | "usage_high"
     | "host_health"
     | "service_failed"
+    | "backup_problem"
     | "oom_kill"
     | "item_new"
     | "file_changed";
