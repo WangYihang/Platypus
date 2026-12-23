@@ -57,6 +57,13 @@
         "windows": "Windows 安装目录",
         "programData": "所有用户共用的应用数据"
     },
+    "drives": {
+        "title": "磁盘",
+        "these": "磁盘",
+        "used": "已用 {{used}}，共 {{total}}",
+        "none": "没有磁盘",
+        "noneHint": "agent 没有报告任何磁盘。仍可在上方输入路径。"
+    },
     "failed": {
         "uploadOne": "上传 {{name}} 失败：{{error}}",
         "upload": "上传失败：{{error}}",
@@ -109,11 +116,11 @@
         "newFolder": "在 {{parent}} 中创建目录。",
         "fileName": "文件名",
         "folderName": "文件夹名",
-        "rename": "重命名 {{name}}（跨文件系统移动可能会失败，报 EXDEV）。",
+        "rename": "重命名 {{name}}（移动到另一个文件系统可能会失败）。",
         "newName": "新名称",
         "chmod": {
             "title": "修改权限",
-            "text": "用八进制设置 {{name}} 的权限（例如 644 表示 rw-r--r--）。在 Windows 上只有所有者的写权限起作用。",
+            "text": "用八进制设置 {{name}} 的权限（例如 644 表示 rw-r--r--）。",
             "mode": "八进制权限",
             "invalid": "权限必须是 3 或 4 位八进制数字（例如 644 或 0755）",
             "removesSpecial": "这里不能设置 setuid、setgid 和 sticky，保存后会去掉它们（现在是 {{mode}}）。",

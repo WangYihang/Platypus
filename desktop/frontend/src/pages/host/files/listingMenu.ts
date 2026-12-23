@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 import type { FileEntryDTO } from "../../../platform/App.web";
 import type FileContextMenu from "./FileContextMenu";
 import type { FileRights } from "./keymap";
+import { DRIVES, hasModes } from "./paths";
 
 type MenuProps = Omit<ComponentProps<typeof FileContextMenu>, "children">;
 
@@ -34,9 +35,21 @@ interface FileChanges {
     remove: () => void;
 }
 
-// allowedChanges are those the caller may make; the others are missing.
-export function allowedChanges({ canWrite, canDelete }: FileRights, { remove, ...write }: FileChanges): Partial<FileChanges> {
-    return { ...(canWrite && write), ...(canDelete && { remove }) };
+// rightsAt are those the caller has in the directory: there is nothing to
+// change in the list of drives.
+export function rightsAt(dir: string, { canWrite, canDelete }: FileRights): FileRights {
+    const files = dir !== DRIVES;
+    return { canWrite: canWrite && files, canDelete: canDelete && files };
+}
+
+// allowedChanges are those the caller may make in the directory; the others
+// are missing.
+export function allowedChanges(
+    dir: string,
+    { canWrite, canDelete }: FileRights,
+    { remove, chmod, ...write }: FileChanges,
+): Partial<FileChanges> {
+    return { ...(canWrite && write), ...(canWrite && hasModes(dir) && { chmod }), ...(canDelete && { remove }) };
 }
 
 // menuTargetsOf is what a row menu acts on: the whole selection when

@@ -5,7 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { FileEntryDTO } from "../../../platform/App.web";
 import { humanize } from "../../../lib/format";
 import { fromNow } from "../../../lib/time";
-import { formatModeDetail } from "./paths";
+import { formatModeDetail, hasModes } from "./paths";
 import { entryKind } from "./entryTitle";
 import { useT } from "@/i18n";
 
@@ -50,10 +50,12 @@ export default function EntryTooltip({ entry, fullPath, children, side = "right"
                         {humanize(entry.size)}
                     </div>
                 )}
-                <div>
-                    <span className="opacity-60">{t("files:entry.mode")}</span>{t("common:space")}
-                    <span className="font-mono">{formatModeDetail(entry)}</span>
-                </div>
+                {hasModes(fullPath) && (
+                    <div>
+                        <span className="opacity-60">{t("files:entry.mode")}</span>{t("common:space")}
+                        <span className="font-mono">{formatModeDetail(entry)}</span>
+                    </div>
+                )}
                 {mtime && (
                     <div>
                         <span className="opacity-60">{t("files:entry.modified")}</span>{t("common:space")}
