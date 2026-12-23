@@ -1,0 +1,70 @@
+api_version: 1
+id: com.platypus.sys-firewall-linux
+name: Firewall rules (linux)
+version: 1.0.3
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Linux firewall-rule inventory. Reads the rules of both kernel
+  interfaces, so that neither hides the other:
+
+    nft list ruleset       (nftables)
+    iptables-save          (iptables-legacy; the rules of iptables
+                            on top of nftables come from nft)
+
+  A host without iptables-save and without nftables rules is asked
+  through its front end:
+
+    ufw status numbered    (Debian/Ubuntu)
+    firewall-cmd --list-all (RHEL/Fedora/SUSE)
+
+  Returns each rule as a unified FirewallRule row with chain +
+  direction + action + protocol + src/dst + ports + the raw source
+  line for full fidelity, and the backend: nftables, iptables,
+  nftables+iptables, ufw or firewalld.
+
+  firewall_state sums the kernel's rules up for the network security
+  audit: per address family, whether what no rule allows is dropped on
+  its way in.
+
+  All backends require either CAP_NET_ADMIN or root to read the
+  kernel-side rules. The plugin runs whatever it can; missing
+  backends produce backend="" + a contextual error rather than
+  a crash.
+
+runtime:
+  type: wasm
+  entry: sys_firewall_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: list_firewall_rules
+    request:  { proto: FirewallListRequest }
+    response: { proto: FirewallListResponse }
+  - name: firewall_state
+
+capabilities:
+  exec:
+    commands:
+      - "/bin/sh"
+      - "/sbin/iptables-save"
+      - "/usr/sbin/iptables-save"
+      - "/sbin/ip6tables-save"
+      - "/usr/sbin/ip6tables-save"
+      - "/usr/sbin/nft"
+      - "/sbin/nft"
+      - "/usr/sbin/ufw"
+      - "/usr/bin/firewall-cmd"
+
+resources:
+  max_memory_mb: 32
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_firewall_linux.wasm.minisig
