@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -26,6 +27,10 @@ type Options struct {
 	RemoteHost string
 	RemotePort int
 	DataDir    string
+
+	// WithoutEffect are the options given that do nothing any more, as
+	// "--peers", for the log.
+	WithoutEffect []string
 
 	// ServerKey is the server's Noise static public key the install
 	// command pins (base64url). Empty on restarts.
@@ -154,6 +159,20 @@ func cleanArgv(args []string) []string {
 	return argv
 }
 
+// withoutEffect returns the options of the old mesh that were given.
+func withoutEffect(given *kong.Context) []string {
+	var names []string
+	for _, p := range given.Path {
+		if p.Flag == nil || p.Flag.Name != "peers" && !strings.HasPrefix(p.Flag.Name, "mesh-") {
+			continue
+		}
+		if name := "--" + p.Flag.Name; !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 func parseArgs(argv []string) (*Options, error) {
 	var c cli
 	parser, err := kong.New(&c,
@@ -165,7 +184,8 @@ func parseArgs(argv []string) (*Options, error) {
 	if err != nil {
 		return nil, fmt.Errorf("agent options: kong.New: %w", err)
 	}
-	if _, err := parser.Parse(argv); err != nil {
+	given, err := parser.Parse(argv)
+	if err != nil {
 		return nil, err
 	}
 
@@ -190,6 +210,7 @@ func parseArgs(argv []string) (*Options, error) {
 
 	opts := &Options{
 		Token:         token,
+		WithoutEffect: withoutEffect(given),
 		ServerKey:     strings.TrimSpace(c.ServerKey),
 		TLSCAPEM:      tlsCA,
 		DataDir:       c.DataDir,
