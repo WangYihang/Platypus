@@ -93,7 +93,7 @@ A message says why:
   server cannot read its database, both keep going for up to 5 minutes.
 
 A terminal in which nothing happens stays open. But when your computer sleeps
-or is offline for more than a minute, the server ends its terminals, as if you
+or is offline for more than five minutes, the server ends its terminals, as if you
 had closed their tabs. Run what must go on without you in `tmux` or `screen`.
 
 If terminals close again and again, a few seconds to a minute after they

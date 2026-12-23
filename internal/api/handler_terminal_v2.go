@@ -329,7 +329,7 @@ func runV2Terminal(ctx, shellCtx context.Context, ws *websocket.Conn, term *oper
 		defer func() { _ = stream.Close() }()
 		pumpTerminalInput(ctx, ws, bridge, recSess)
 	}()
-	go keepSocketAlive(ctx, ws, socketPing, &bridge.reading)
+	go keepSocketAlive(ctx, ws, socketPing, socketGone, &bridge.reading)
 
 	return bridge.run(stream)
 }

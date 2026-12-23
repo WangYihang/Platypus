@@ -12,10 +12,10 @@ import (
 )
 
 // A peer that answers stays, however quiet it is. One that does not, as its
-// computer sleeps, is dropped after two intervals, unless the server itself
+// computer sleeps, is dropped after a time, unless the server itself
 // was too busy to listen.
 func TestKeepSocketAlive(t *testing.T) {
-	const every = 100 * time.Millisecond
+	const every, gone = 50 * time.Millisecond, 250 * time.Millisecond
 	for name, tc := range map[string]struct{ answers, busy, dropped bool }{
 		"answers":          {answers: true},
 		"silent":           {dropped: true},
@@ -33,7 +33,7 @@ func TestKeepSocketAlive(t *testing.T) {
 				var reading atomic.Bool
 				reading.Store(!tc.busy)
 				start := time.Now()
-				go keepSocketAlive(t.Context(), ws, every, &reading)
+				go keepSocketAlive(t.Context(), ws, every, gone, &reading)
 				_, _, _ = ws.Read(context.Background())
 				ended <- time.Since(start)
 			}))
@@ -47,15 +47,15 @@ func TestKeepSocketAlive(t *testing.T) {
 				c.CloseRead(t.Context())
 			}
 			if tc.dropped {
-				if after := <-ended; after < 2*every {
-					t.Errorf("dropped after %s, want at least two intervals", after)
+				if after := <-ended; after < gone {
+					t.Errorf("dropped after %s, want at least %s", after, gone)
 				}
 				return
 			}
 			select {
 			case after := <-ended:
 				t.Errorf("dropped after %s", after)
-			case <-time.After(8 * every):
+			case <-time.After(3 * gone):
 			}
 		})
 	}
