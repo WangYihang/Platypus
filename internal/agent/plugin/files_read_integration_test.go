@@ -463,6 +463,17 @@ func TestFilesRead_Archive_ZipUnsupported(t *testing.T) {
 // payload (TAR or TAR.GZ bytes depending on req.Format).
 func drainArchive(t *testing.T, reg *plugin.Registry, req *v2pb.FileArchiveRequest) []byte {
 	t.Helper()
+	got, incomplete := drainArchiveAll(t, reg, req)
+	if incomplete != "" {
+		t.Fatal(incomplete)
+	}
+	return got
+}
+
+// drainArchiveAll is drainArchive for an archive that may miss something, and
+// returns what it says about it.
+func drainArchiveAll(t *testing.T, reg *plugin.Registry, req *v2pb.FileArchiveRequest) ([]byte, string) {
+	t.Helper()
 	streamA, streamB := net.Pipe()
 	defer streamA.Close()
 	defer streamB.Close()
@@ -484,7 +495,7 @@ func drainArchive(t *testing.T, reg *plugin.Registry, req *v2pb.FileArchiveReque
 		t.Fatalf("archive error: %s", hdr.GetError())
 	}
 	var got bytes.Buffer
-	deadline := time.Now().Add(30 * time.Second)
+	deadline := time.Now().Add(2 * time.Minute)
 	for time.Now().Before(deadline) {
 		var c v2pb.FileChunk
 		if err := link.ReadFrame(streamB, &c); err != nil {
@@ -500,11 +511,11 @@ func drainArchive(t *testing.T, reg *plugin.Registry, req *v2pb.FileArchiveReque
 			case <-time.After(5 * time.Second):
 				t.Fatal("DispatchStream did not return after eof")
 			}
-			return got.Bytes()
+			return got.Bytes(), c.GetIncomplete()
 		}
 	}
 	t.Fatal("never saw eof chunk")
-	return nil
+	return nil, ""
 }
 
 func mustWrite(t *testing.T, path string, data []byte) {

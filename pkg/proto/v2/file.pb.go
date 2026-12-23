@@ -234,8 +234,11 @@ type FileChunk struct {
 	Eof              bool                   `protobuf:"varint,2,opt,name=eof,proto3" json:"eof,omitempty"`
 	Error            string                 `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
 	SourceBytesSoFar int64                  `protobuf:"varint,4,opt,name=source_bytes_so_far,json=sourceBytesSoFar,proto3" json:"source_bytes_so_far,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// On the last chunk of an archive: what could not be read, in one
+	// line. The archive has the full list.
+	Incomplete    string `protobuf:"bytes,5,opt,name=incomplete,proto3" json:"incomplete,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FileChunk) Reset() {
@@ -294,6 +297,13 @@ func (x *FileChunk) GetSourceBytesSoFar() int64 {
 		return x.SourceBytesSoFar
 	}
 	return 0
+}
+
+func (x *FileChunk) GetIncomplete() string {
+	if x != nil {
+		return x.Incomplete
+	}
+	return ""
 }
 
 // FileWriteRequest opens a STREAM_TYPE_FILE_WRITE stream. The
@@ -548,9 +558,8 @@ type FileScanResponse struct {
 	// Sum of regular file sizes in bytes.
 	TotalBytes int64 `protobuf:"varint,3,opt,name=total_bytes,json=totalBytes,proto3" json:"total_bytes,omitempty"`
 	// Populated when the walker could not even open one of the
-	// root paths (missing, permission denied). Mid-walk errors are
-	// silently skipped to keep the count useful even with a few
-	// unreadable subtrees.
+	// root paths (missing, permission denied), or, with the counts of
+	// the rest, when it could not read all below them.
 	Error         string `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -756,12 +765,15 @@ const file_file_proto_rawDesc = "" +
 	"\x10FileReadResponse\x12\x12\n" +
 	"\x04size\x18\x01 \x01(\x03R\x04size\x12\x12\n" +
 	"\x04mode\x18\x02 \x01(\rR\x04mode\x12\x14\n" +
-	"\x05error\x18\x03 \x01(\tR\x05error\"v\n" +
+	"\x05error\x18\x03 \x01(\tR\x05error\"\x96\x01\n" +
 	"\tFileChunk\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x10\n" +
 	"\x03eof\x18\x02 \x01(\bR\x03eof\x12\x14\n" +
 	"\x05error\x18\x03 \x01(\tR\x05error\x12-\n" +
-	"\x13source_bytes_so_far\x18\x04 \x01(\x03R\x10sourceBytesSoFar\"j\n" +
+	"\x13source_bytes_so_far\x18\x04 \x01(\x03R\x10sourceBytesSoFar\x12\x1e\n" +
+	"\n" +
+	"incomplete\x18\x05 \x01(\tR\n" +
+	"incomplete\"j\n" +
 	"\x10FileWriteRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
 	"\x06append\x18\x02 \x01(\bR\x06append\x12\x12\n" +
