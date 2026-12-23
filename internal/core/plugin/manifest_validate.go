@@ -83,12 +83,9 @@ func yamlNodeToJSON(n *yaml.Node) ([]byte, error) {
 	return json.Marshal(v)
 }
 
-// normaliseYAMLValue rewrites map[interface{}]interface{} (which
-// gopkg.in/yaml.v3 emits for nested maps) into
-// map[string]interface{} so encoding/json can serialise it. JSON
-// keys must be strings; YAML keys can be anything, so we coerce
-// non-string keys via fmt.Sprintf — schemas with non-string keys
-// are pathological and very rare, but we don't want to panic.
+// normaliseYAMLValue turns map[interface{}]interface{}, as YAML can give, into
+// map[string]interface{} for encoding/json. Keys that are no strings are
+// formatted.
 func normaliseYAMLValue(v interface{}) interface{} {
 	switch t := v.(type) {
 	case map[string]interface{}:
