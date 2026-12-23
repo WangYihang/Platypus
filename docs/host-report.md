@@ -30,7 +30,7 @@ The host itself with its tags and note, a list of the sections, and then:
 | Environment variables | names, and how many processes and files have each; with values if included | `inventory:read` |
 | Command history | how many commands each user ran; the last 100 if commands are included | `inventory:history` |
 | Processes | names, users and how many run | `inventory:read` |
-| Listening ports, services, packages | the lists last read with *Collect … now* here or *Read now* in [Compare](host-inventory.md#comparing-hosts) | `rpc:invoke` |
+| Listening ports, services, packages | the lists last read with *Collect … now* here or *Read now* in [Compare](inventory/changes.md#comparing-hosts) | `rpc:invoke` |
 
 Making a report needs `hosts:read`. A section the author may not see is named
 in the report, with the permission. So is one that was left out, has no data
@@ -125,7 +125,7 @@ All under `/api/v1/projects/{pid}/hosts/{hid}`:
 |---|---|
 | `GET report/contents` | what a report made now would have: the sections with their state, age and what is missing |
 | `POST reports` | makes a report: `{"sections": [...], "commands": true, "values": true}`, all optional. Answers `201` with its entry in the list |
-| `GET reports` | the list, the newest first, [paged](hosts.md#paging-the-host-list) |
+| `GET reports` | the list, the newest first, [paged](api.md#lists-and-paging) |
 | `GET reports/{rid}` | the report; `format` is `html` (the default) or `json`. `download=true` records it as a download |
 | `DELETE reports/{rid}` | deletes it |
 

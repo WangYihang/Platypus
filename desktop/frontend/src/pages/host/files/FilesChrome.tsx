@@ -471,6 +471,7 @@ export default function FilesChrome({
                         </PopoverTrigger>
                         <PopoverContent
                             align="end"
+                            aria-label={t("files:view.options")}
                             className="w-auto min-w-[220px] p-3"
                         >
                             <div className="flex flex-col gap-3 text-xs">

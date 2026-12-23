@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import { usePageTitle } from "@/lib/pageTitle";
 import { t, useT } from "@/i18n";
 import { toast } from "sonner";
 import { humanizeError } from "../lib/humanizeError";
@@ -64,6 +65,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
     const navigate = useNavigate();
     const { state } = useLocation();
     const t = useT();
+    const heading = usePageTitle();
 
     const pinnedProfile = pinnedServerId ? getServer(pinnedServerId) : null;
     // Default to the page's own origin so the embedded server bundle
@@ -142,6 +144,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                     </Button>
                 )}
                 <h1
+                    ref={heading}
                     style={{
                         margin: 0,
                         color: palette.textPrimary,

@@ -9,16 +9,17 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { dump } from "js-yaml";
+import { SITE } from "../site.config.ts";
 import { must } from "../src/lib/util.ts";
-import { askAgent, compare, disagreement, report } from "./check-registry.ts";
+import { alike, askAgent, compare, disagreement, keyInRepository, report } from "./check-registry.ts";
 import { type Options, download, isPublic } from "./download.ts";
 import { EMBEDDED, verify } from "./plugins.ts";
-import { type Entry, FILES, fetchAll, parseEntry, pubFile, readEntries, safe } from "./registry.ts";
+import { type Entry, FILES, fetchAll, indexed, parseEntry, pubFile, readEntries, safe } from "./registry.ts";
 
 const tmp = mkdtempSync(path.join(tmpdir(), "platypus-registry-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 const sha256 = (b: Buffer) => createHash("sha256").update(b).digest("hex");
-const ID = "com.example.disk";
+const ID = "io.github.anna.disk";
 const WASM = Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]); // an empty module
 
 function publisher() {
@@ -53,7 +54,7 @@ function submission({ change = {}, version = "1.0.0", wasm = WASM, by = key, mor
     const file = (name: keyof typeof files) => ({ url: at(name), sha256: sha256(files[name]) });
     const v = { version, manifest: file("manifest"), wasm: file("wasm"), signature: file("signature") };
     return {
-        entry: { id: ID, category: "look", repository: "https://example.com/disk", public_key: by.line, versions: [v, ...more.flatMap((s) => s.entry.versions)] },
+        entry: { id: ID, category: "look", repository: "https://github.com/anna/disk", public_key: by.line, versions: [v, ...more.flatMap((s) => s.entry.versions)] },
         web: new Map([...FILES.map((name): [string, Buffer] => [at(name), files[name]]), ...more.flatMap((s) => [...s.web])]),
     };
 }
@@ -82,7 +83,7 @@ test("a signed package is fetched, checked and kept", async () => {
 
 test("the website's own copy comes first, the author's is the fallback", async () => {
     const { asked } = await fetched(submission());
-    assert.match(asked[0] ?? "", /\/plugins\/com\.example\.disk\/1\.0\.0\/plugin\.yaml$/);
+    assert.match(asked[0] ?? "", /\/plugins\/io\.github\.anna\.disk\/1\.0\.0\/plugin\.yaml$/);
     assert.equal(asked[1], "https://example.com/1.0.0/manifest");
 });
 
@@ -99,7 +100,7 @@ test("a file with another sha256 is refused", async () => {
         s.web.set(`https://example.com/1.0.0/${what}`, Buffer.from("something else"));
         const { packages, wrong } = await fetched(s);
         assert.equal(packages.length, 0);
-        assert.match(wrong.join(), new RegExp(`${what}: .*the registry says`));
+        assert.match(wrong.join(), new RegExp(`${what}: .*it must be`));
     }
 });
 
@@ -112,7 +113,7 @@ test("a signature by another key, or over another wasm, is refused", async () =>
 });
 
 test("a signature that does not cover plugin.yaml is refused", async () => {
-    await refuses({ comment: () => "com.example.disk@1.0.0" }, /does not cover plugin.yaml/);
+    await refuses({ comment: () => `${ID}@1.0.0` }, /does not cover plugin.yaml/);
     await refuses({ comment: (m, v) => covers(m, v).replace(":1 ", ":2 ") }, /for another plugin.yaml/);
     await refuses({ comment: (m) => covers(m, "0.9.0") }, /for another plugin.yaml/);
     await refuses({ comment: (m, v) => covers(Buffer.concat([m, Buffer.from("\n")]), v) }, /for another plugin.yaml/);
@@ -124,7 +125,7 @@ test("names from the manifest cannot leave the folder", async () => {
 });
 
 test("the manifest must be the one of the entry, and readable", async () => {
-    await refuses({ change: { id: "com.example.other" } }, /another id/);
+    await refuses({ change: { id: "io.github.anna.other" } }, /another id/);
     await refuses({ change: { version: "9.9.9" } }, /another id or version/);
     await refuses({ change: { name: "Disk\u202egnp" } }, /invisible/);
     await refuses({ change: { name: "x".repeat(61) } }, /1 to 60/);
@@ -138,12 +139,22 @@ test("entries follow the schema and the rules", () => {
     assert.equal(parse({})().id, ID);
     const file = (url: string) => ({ versions: [{ ...first, wasm: { ...first.wasm, url } }] });
     for (const url of ["http://example.com/a", "file:///etc/passwd", "https://user:pw@example.com/a", "https://[::1]/a", "https://example.com/a b"]) assert.throws(parse(file(url)), /url/);
-    assert.throws(parse({}, "com.example.other.yaml"), /must be named/);
+    assert.throws(parse({}, "io.github.anna.other.yaml"), /must be named/);
     assert.throws(parse({ id: "../x" }, "../x.yaml"), /id/);
-    assert.throws(parse({ id: "com.platypus.sys-info" }, "com.platypus.sys-info.yaml"), /plugins of this repository/);
+    assert.throws(parse({ id: "com.platypus.sys-info" }, "com.platypus.sys-info.yaml"), /id/);
     assert.throws(parse({ description: "trust me" }), /additional properties/);
     assert.throws(parse({ repository: "javascript:alert(1)" }), /repository/);
     assert.throws(parse({ versions: [first, first] }), /listed twice/);
+    assert.throws(parse({ id: "com.example.disk" }, "com.example.disk.yaml"), /id/);
+    assert.throws(parse({ repository: "https://github.com/bob/disk" }), /GitHub account anna/);
+    assert.throws(parse({ repository: "https://github.com/anna" }), /repository/);
+    assert.equal(parse({ repository: "https://github.com/Anna/disk" })().id, ID);
+    const bad = [{ version: "1.0.0", reason: "sends data away" }];
+    assert.equal(parse({ versions: [], withdrawn: bad })().withdrawn?.length, 1);
+    assert.throws(parse({ withdrawn: bad }), /listed twice/);
+    assert.throws(parse({ versions: [] }), /no version/);
+    assert.throws(parse({ versions: [], withdrawn: [{ version: "1.0.0" }] }), /reason/);
+    assert.throws(parse({ versions: [], withdrawn: [{ version: "1.0.0", reason: "a\u202eb" }] }), /invisible/);
 });
 
 test("nobody takes a key id that is in use, and no file is a link", () => {
@@ -151,14 +162,14 @@ test("nobody takes a key id that is in use, and no file is a link", () => {
     const write = (id: string, public_key: string) => writeFileSync(path.join(dir, `${id}.yaml`), dump({ ...submission().entry, id, public_key }));
     const raw = Buffer.from(key.line, "base64");
     const other = Buffer.from(publisher().line, "base64");
-    write("com.example.a", key.line);
-    write("com.example.b", key.line);
-    write("com.example.c", Buffer.concat([raw.subarray(0, 10), other.subarray(10)]).toString("base64"));
-    write("com.example.d", readFileSync(path.join(EMBEDDED, "publisher.pub"), "utf8").split("\n")[1] ?? "");
-    symlinkSync("/etc/passwd", path.join(dir, "com.example.e.yaml"));
+    write("io.github.anna.a", key.line);
+    write("io.github.anna.b", key.line);
+    write("io.github.anna.c", Buffer.concat([raw.subarray(0, 10), other.subarray(10)]).toString("base64"));
+    write("io.github.anna.d", readFileSync(path.join(EMBEDDED, "publisher.pub"), "utf8").split("\n")[1] ?? "");
+    symlinkSync("/etc/passwd", path.join(dir, "io.github.anna.e.yaml"));
     const { entries, wrong } = readEntries(dir);
-    assert.deepEqual(entries.map((e) => e.id), ["com.example.a", "com.example.b"]);
-    assert.match(wrong[0] ?? "", /c\.yaml: the key id .* belongs to com\.example\.a/);
+    assert.deepEqual(entries.map((e) => e.id), ["io.github.anna.a", "io.github.anna.b"]);
+    assert.match(wrong[0] ?? "", /c\.yaml: the key id .* belongs to io\.github\.anna\.a/);
     assert.match(wrong[1] ?? "", /d\.yaml: .* belongs to Platypus itself/);
     assert.match(wrong[2] ?? "", /e\.yaml: not a file/);
 });
@@ -178,6 +189,40 @@ test("a reviewed version does not change", () => {
     assert.match(compare(submission({ change: { name: "Other" } }).entry, old).wrong.join(), /needs a new version/);
     assert.match(compare(submission({ by: publisher() }).entry, old).notes.join(), /KEY HAS CHANGED/);
     assert.match(compare(submission({ version: "1.1.0" }).entry, old).notes.join(), /1\.0\.0 is not listed/);
+    const gone = { ...next, versions: next.versions.slice(0, 1), withdrawn: [{ version: "1.0.0", reason: "sends data away" }] };
+    assert.deepEqual(compare(gone, next), { fresh: [], wrong: [], notes: ["WITHDRAWN: 1.0.0: sends data away"] });
+    assert.match(compare(next, gone).wrong.join(), /has to stay in/);
+});
+
+test("the key must be in the repository of the account", async () => {
+    const { entry } = submission(), asked: string[] = [];
+    const answer = (text: string) => (url: string) => { asked.push(url); return Promise.resolve(Buffer.from(text)); };
+    assert.equal(await keyInRepository(entry, answer(`untrusted comment: x\r\n${key.line}\r\n`)), undefined);
+    assert.equal(asked[0], "https://raw.githubusercontent.com/anna/disk/HEAD/platypus-plugin.pub");
+    assert.match(await keyInRepository(entry, answer(publisher().line)) ?? "", /another key/);
+    assert.match(await keyInRepository(entry, () => Promise.reject(new Error("the server answered 404"))) ?? "", /must have the key.*404/);
+});
+
+test("a name that looks like another plugin's is reported", () => {
+    const p = (id: string, name: string) => ({ id, manifest: { name } }), mine = p(ID, "Disk usage");
+    const all = [mine, p("com.platypus.sys-disk-linux", "Disk Usage (linux)"), p("io.github.bob.disk", "Disk-usage"), p("io.github.bob.net", "Network")];
+    assert.deepEqual(alike(mine, all), ["com.platypus.sys-disk-linux", "io.github.bob.disk"]);
+});
+
+test("the build takes the packages of the signed index", async () => {
+    const both = submission({ version: "1.1.0", more: [submission()] }), old = must(both.entry.versions[1], "version 1.0.0");
+    const index = { plugins: [{
+        plugin_id: ID, version: "1.0.0", tags: ["look"], repository: both.entry.repository, publisher_pubkey_b64: Buffer.from(`untrusted comment: x\n${key.line}\n`).toString("base64"),
+        manifest_sha256_hex: old.manifest.sha256, wasm_sha256_hex: old.wasm.sha256, signature_sha256_hex: old.signature.sha256,
+    }] };
+    const listed = (entries: Entry[]) => must(indexed(index, entries)[0], "the plugin of the index");
+    // Merged, but not signed yet: 1.1.0 waits.
+    const { packages, wrong } = await fetched({ entry: listed([both.entry]), web: both.web });
+    assert.deepEqual([wrong, packages.map((p) => p.version)], [[], ["1.0.0"]]);
+    // Withdrawn, but not signed yet: the site still has its own copy.
+    const names = { manifest: "plugin.yaml", wasm: "disk.wasm", signature: "disk.wasm.minisig" };
+    const own = new Map(FILES.map((what) => [`${SITE}/plugins/${ID}/1.0.0/${names[what]}`, must(both.web.get(`https://example.com/1.0.0/${what}`), what)]));
+    assert.deepEqual((await fetched({ entry: listed([]), web: own })).wrong, []);
 });
 
 test("text of a submission is no command of the log", () => {

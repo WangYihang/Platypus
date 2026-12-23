@@ -2,6 +2,19 @@ import { defineConfig, devices } from "@playwright/test";
 
 import { DEV_PORT, FRONTEND_DIR, FRONTEND_HOST, FRONTEND_PORT, UI_BUNDLE, baseURL, devURL } from "./fixtures/env";
 
+// Every run is in Chromium. E2E_BROWSER=firefox or webkit runs the suite in
+// that engine instead, after `pnpm exec playwright install --with-deps <name>`.
+const ENGINES = {
+    chromium: devices["Desktop Chrome"],
+    firefox: {
+        ...devices["Desktop Firefox"],
+        // It has no permission to grant for the clipboard.
+        launchOptions: { firefoxUserPrefs: { "dom.events.testing.asyncClipboard": true } },
+    },
+    webkit: devices["Desktop Safari"],
+};
+const engine = (process.env.E2E_BROWSER || "chromium") as keyof typeof ENGINES;
+
 const vite = (args: string) => `pnpm exec vite ${args} --mode web`;
 const listen = (port: number) => `--host ${FRONTEND_HOST} --port ${port} --strictPort`;
 
@@ -13,6 +26,20 @@ const webServer = {
     stdout: "ignore",
     stderr: "pipe",
 } as const;
+
+export const devServer = (url: string, port: number) => ({
+    ...webServer,
+    command: `${vite("dev")} ${listen(port)}`,
+    url,
+    // Without this, Playwright SIGKILLs the dev server's process
+    // group and returns at once. Vite holds a per-project lock
+    // (node_modules/.vite/lock) keyed on its PID, so a run started
+    // straight after saw the dying process still alive and failed
+    // with "Found another Vite dev process" (#510). SIGTERM lets
+    // Vite shut down and drop its lock, and Playwright waits for
+    // the process to close; it falls back to SIGKILL after 10s.
+    gracefulShutdown: { signal: "SIGTERM" as const, timeout: 10_000 },
+});
 
 // E2E config. globalSetup spawns a backend and an agent for each worker
 // (see fixtures/env.ts) and seeds their DBs. The files are shared out among
@@ -41,10 +68,10 @@ export default defineConfig({
     },
     projects: [
         {
-            name: "chromium",
+            name: engine,
             // The narrated videos: playwright.demos.config.ts.
             testIgnore: ["**/_demo/**"],
-            use: { ...devices["Desktop Chrome"] },
+            use: ENGINES[engine],
         },
     ],
     globalSetup: "./global-setup.ts",
@@ -57,18 +84,6 @@ export default defineConfig({
             url: baseURL,
             env: { NODE_ENV: "development" },
         },
-        {
-            ...webServer,
-            command: `${vite("dev")} ${listen(DEV_PORT)}`,
-            url: devURL,
-            // Without this, Playwright SIGKILLs the dev server's process
-            // group and returns at once. Vite holds a per-project lock
-            // (node_modules/.vite/lock) keyed on its PID, so a run started
-            // straight after saw the dying process still alive and failed
-            // with "Found another Vite dev process" (#510). SIGTERM lets
-            // Vite shut down and drop its lock, and Playwright waits for
-            // the process to close; it falls back to SIGKILL after 10s.
-            gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
-        },
+        devServer(devURL, DEV_PORT),
     ],
 });

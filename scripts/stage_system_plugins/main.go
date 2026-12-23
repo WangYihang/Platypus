@@ -42,12 +42,12 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
+	"github.com/WangYihang/Platypus/scripts/systemkey"
 )
 
 const (
 	pluginsRoot   = "examples/plugins/system"
 	stagedRoot    = "internal/server/sysplugins/embedded/system-plugins"
-	secretPath    = "scripts/.system-signing.secret"
 	publisherName = "untrusted comment: Platypus system publisher"
 )
 
@@ -69,7 +69,7 @@ func main() {
 }
 
 func run(newKey bool) error {
-	sk, err := loadKey(newKey)
+	sk, err := systemkey.Load(newKey)
 	if err != nil {
 		return err
 	}
@@ -212,46 +212,4 @@ func pruneOtherVersions(pluginDir, keep string) error {
 		fmt.Printf("  pruned %s\n", filepath.Join(pluginDir, e.Name()))
 	}
 	return nil
-}
-
-// loadKey reads the system key. A key that is missing, unreadable or not
-// the one compiled into server and agents stops the run, so a batch is
-// never signed with a wrong key by accident; newKey allows a missing or
-// other key, and never replaces one that is there.
-func loadKey(newKey bool) (pluginbundle.SecretKey, error) {
-	where, err := filepath.Abs(secretPath)
-	if err != nil {
-		where = secretPath
-	}
-	data, err := os.ReadFile(secretPath)
-	switch {
-	case errors.Is(err, os.ErrNotExist) && newKey:
-		return makeKey()
-	case errors.Is(err, os.ErrNotExist):
-		return pluginbundle.SecretKey{}, fmt.Errorf("no signing key: looked for the system key %s in %s; "+
-			"copy it there, or pass --new-key to make a new one (then every server and agent has to be rebuilt)",
-			pluginbundle.SystemPublisherKeyID(), where)
-	case err != nil:
-		return pluginbundle.SecretKey{}, fmt.Errorf("read the signing key: %w", err)
-	}
-	sk, err := pluginbundle.DecodeSecretKey(string(data))
-	if err != nil {
-		return pluginbundle.SecretKey{}, fmt.Errorf("the signing key in %s is unreadable: %w", where, err)
-	}
-	if pk := sk.PublicKey(); !newKey && !pluginbundle.IsSystemPublisherKey(pk) {
-		return pluginbundle.SecretKey{}, fmt.Errorf("%s holds the key %s, but servers and agents have %s compiled in; pass --new-key if this is a rotation",
-			where, pluginbundle.HumanKeyID(pk), pluginbundle.SystemPublisherKeyID())
-	}
-	return sk, nil
-}
-
-func makeKey() (pluginbundle.SecretKey, error) {
-	sk, _, err := pluginbundle.GenerateKeyPair()
-	if err != nil {
-		return pluginbundle.SecretKey{}, err
-	}
-	if err := os.MkdirAll(filepath.Dir(secretPath), 0o755); err != nil {
-		return pluginbundle.SecretKey{}, err
-	}
-	return sk, os.WriteFile(secretPath, []byte(pluginbundle.EncodeSecretKey(sk)), 0o600)
 }

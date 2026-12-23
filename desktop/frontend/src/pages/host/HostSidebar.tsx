@@ -108,7 +108,7 @@ function Entry({
                 to={href("timeline?source=connections")}
                 aria-label={label}
                 title={label}
-                className="rounded-md px-2 py-1 text-xs text-text-muted tabular-nums hover:bg-surface hover:text-text-primary"
+                className="min-w-6 rounded-md px-2 py-1 text-center text-xs text-text-muted tabular-nums hover:bg-surface hover:text-text-primary"
             >
                 {liveSessions}
             </Link>

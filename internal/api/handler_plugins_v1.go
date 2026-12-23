@@ -56,6 +56,9 @@ type MarketplaceRow struct {
 	SignatureURL    string
 	ManifestURL     string
 	WasmSHA256Hex   string
+	// ManifestSHA256Hex is empty when the index does not give it; the
+	// signature of the plugin covers the manifest too.
+	ManifestSHA256Hex string
 }
 
 // ArtefactFetcher is the seam install_marketplace uses to fetch the

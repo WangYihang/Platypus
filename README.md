@@ -15,7 +15,7 @@ through one central control plane.
 
 A project opens on what needs attention, next to the state of its fleet:
 
-![Project overview: security findings, a host awaiting approval, offline hosts and pending updates, with the fleet's figures, sessions by hour and recent activity](docs/screenshots/project-overview.png)
+![Project overview: security findings, a host awaiting approval, offline hosts and pending updates, with the fleet's figures, sessions by hour and recent activity](docs/screenshots/project-overview.webp)
 
 More pictures are where the feature is described: the
 [host list, host page and bulk tasks](docs/hosts.md) and the
@@ -205,8 +205,8 @@ main listener. Prometheus metrics are on a separate ops listener,
 disables it), next to Go pprof profiles under `/debug/pprof/`.
 OpenTelemetry tracing (standard `OTEL_*` variables) and a Pyroscope
 profile push (`--pyroscope-url`) are off by default. See
-[`docs/observability.md`](./docs/observability.md) for the probe
-contract, every metric, span and setting.
+[`docs/observability.md`](./docs/observability.md) for the health
+checks, every metric and the settings.
 
 ### Production caveats
 

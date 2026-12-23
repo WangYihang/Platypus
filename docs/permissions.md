@@ -39,17 +39,17 @@ role lost [reading files](#reading-files).
 | `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
-| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services and backups; [machines on the networks](host-inventory.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
+| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services and backups; [machines on the networks](inventory/network.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](inventory/changes.md#comparing-hosts) | ✓ | ✓ | ✓ |
 | `hosts:exec` | Open terminals, run commands, start and stop services, renew the control proof token of a host, **bulk run a command**; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
 | `rpc:invoke` | Bulk sysinfo and [calling a plugin by id and method](#calling-a-plugin-by-id-and-method); cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison; see what a host listens on | | ✓ | ✓ |
 | `hosts:scan` | Run security scans and config audits; start [inspections](inspections.md) | | ✓ | ✓ |
 | `recordings:manage` | Rename and delete recordings | | ✓ | ✓ |
-| `inventory:secrets` | See environment values; commands in the SSH audit, in autostart entries and of containers, and the values of SSH key options; serial numbers and UUIDs, kernel module parameters and the kernel command line in the hardware inventory; commands, key options, serial numbers and the kernel command line in the [changes](host-inventory.md#changes) of a host; names in failed logins that may be passwords | | ✓ | ✓ |
+| `inventory:secrets` | See environment values; commands in the SSH audit, in autostart entries and of containers, and the values of SSH key options; serial numbers and UUIDs, kernel module parameters and the kernel command line in the hardware inventory; commands, key options, serial numbers and the kernel command line in the [changes](inventory/changes.md#changes) of a host; names in failed logins that may be passwords | | ✓ | ✓ |
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
-| `inventory:accept` | Accept changes of [watched files](host-inventory.md#file-integrity), so that later scans compare with them; mark [problems](host-inventory.md#problems) as expected | | ✓ | ✓ |
+| `inventory:accept` | Accept changes of [watched files](inventory/changes.md#file-integrity), so that later scans compare with them; mark [problems](inventory/health.md#problems) as expected | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
 | `tunnels:open` | [Forward ports](port-forwarding.md) through any host of the project to the targets it allows; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it | | ✓ | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
@@ -60,7 +60,7 @@ role lost [reading files](#reading-files).
 | `hosts:logs` | Read the agent and plugin logs a host forwards | | | ✓ |
 | `plugins:read` | List a host's plugins, their logs, its plugin compatibility | | | ✓ |
 | `plugins:manage` | **Install** (one host, from files, or in bulk), upgrade, remove, enable and disable plugins; read every bulk install and upgrade of the project, whoever started it, cancel and retry it; refresh the marketplace index | | | ✓ |
-| `inventory:policy` | Change the inventory policy and [which files are watched](host-inventory.md#file-integrity), and the [backup checks](host-inventory.md#backups) | | | ✓ |
+| `inventory:policy` | Change the inventory policy and [which files are watched](inventory/changes.md#file-integrity), and the [backup checks](inventory/health.md#backups) | | | ✓ |
 | `projects:settings` | Change the project's settings and members, also the switch and the targets of port forwarding (every member may see them); see and end the tunnels of others | | | ✓ |
 | `projects:secrets` | The project's secrets | | | ✓ |
 | `projects:pki` | The project CA, issued certificates (revoke), the CRL | | | ✓ |
@@ -75,7 +75,7 @@ and `crictl` on the host, with fixed arguments that only read. It does not start
 stopped Docker. The caller
 cannot choose any of them. What that plugin's capability is worth when the
 agent runs as root or is in the `docker` group is in
-[Host inventory](host-inventory.md#what-the-collector-may-run).
+[Host inventory](inventory/software.md#what-the-collector-may-run).
 
 `enrollment:issue` and `enrollment:revoke` are still seeded (operator
 and admin hold them) but no operation checks them; enrollment needs
@@ -113,7 +113,7 @@ needs the permission of the matching operation:
 | `sys-files-read`: `list_dir`, `stat` | `files:read` |
 | `sys-files-write`: `mkdir`, `chmod`, `rename` | `files:write` |
 | `sys-files-write`: `delete` | `files:delete` |
-| `sys-security`: `security_scan`; `sys-config-audit`: `config_audit` | `hosts:scan` |
+| `sys-security`, `sys-security-windows`: `security_scan`; `sys-config-audit`: `config_audit` | `hosts:scan` |
 | `sys-pkg-linux`: `pending_updates` | `inventory:read` |
 | `sys-info`, `sys-procs-*`; `list_security_checks`, `list_config_auditors` | `hosts:read` |
 | The lists of services, packages, listening ports, connections, disks, mounts, firewall rules, file capabilities and users, cron jobs, scheduled tasks, the system log | nothing more |
@@ -122,7 +122,7 @@ needs the permission of the matching operation:
 | Any method this server does not know | refused |
 
 In the answers, the commands of cron jobs, scheduled tasks and sudo rules are
-masked as in [autostart](host-inventory.md#autostart): in full without
+masked as in [autostart](inventory/software.md#autostart): in full without
 `inventory:secrets`, and by a `masked` policy for everyone. A `masked`
 policy also masks secrets in system log messages and in the arguments of the
 processes behind listening ports. None of these can run as a job, which would

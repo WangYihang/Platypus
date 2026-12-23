@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -110,8 +111,20 @@ func (s *Service) liveAgent(c *Call, notConfigured string) (string, error) {
 	return needAgent(c)
 }
 
-func (s *Service) securityScan(ctx context.Context, c *Call, req *SecurityScanRequest) (*SecurityScanResult, error) {
+// securityAgent is the host's agent, if it is new enough for the checks.
+func (s *Service) securityAgent(c *Call) (string, error) {
 	agentID, err := s.liveAgent(c, "live security scan not configured")
+	if err != nil {
+		return "", err
+	}
+	if c.Host.OS == "windows" && !plugincompat.Resolve(c.Host.AgentSupport).HasFeature(plugincompat.FeatureWindowsSecurity) {
+		return "", Errorf(apierror.CodeNeedsAgentUpgrade, "the agent on this host is too old for the security checks of Windows: upgrade the agent")
+	}
+	return agentID, nil
+}
+
+func (s *Service) securityScan(ctx context.Context, c *Call, req *SecurityScanRequest) (*SecurityScanResult, error) {
+	agentID, err := s.securityAgent(c)
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +253,7 @@ func (s *Service) listSecurityScans(ctx context.Context, c *Call, req *HostHisto
 }
 
 func (s *Service) listSecurityChecks(ctx context.Context, c *Call, _ *GetHostRequest) (*SecurityChecks, error) {
-	agentID, err := s.liveAgent(c, "live security scan not configured")
+	agentID, err := s.securityAgent(c)
 	if err != nil {
 		return nil, err
 	}

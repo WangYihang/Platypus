@@ -1,11 +1,12 @@
 ---
 import "../styles/site.css";
 import { tokens } from "../lib/tokens.ts";
+import { shownPosts } from "../lib/blog.ts";
 import { type Lang, ZH, inLang, isTranslated, langOf, ui } from "../lib/i18n.ts";
 import { BASE, REPOSITORY, SITE } from "../../site.config.ts";
 
-interface Props { title: string; description: string; crumb?: string; index?: boolean }
-const { title, description, crumb, index = true } = Astro.props;
+interface Props { title: string; description: string; crumb?: string; index?: boolean; feed?: string }
+const { title, description, crumb, index = true, feed } = Astro.props;
 const path = Astro.url.pathname.slice(BASE.length);
 const lang = langOf(path);
 const t = ui(lang);
@@ -97,6 +98,7 @@ const current = (href: string) => (href === "/" ? page === "/" : page.startsWith
     {index ? <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} /> : <meta name="robots" content="noindex" />}
     {index && languages && languages.map(([l]) => <link rel="alternate" hreflang={l} href={SITE + inLang(l, page)} />)}
     {index && languages && <link rel="alternate" hreflang="x-default" href={SITE + page} />}
+    {feed && <link rel="alternate" type="application/atom+xml" href={feed} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style is:inline set:html={tokens} />
   </head>
@@ -127,6 +129,7 @@ const current = (href: string) => (href === "/" ? page === "/" : page.startsWith
         <span>{t.foot[0]}</span>
         <a href={REPOSITORY}>{t.foot[1]}</a>
         <a href={inLang(lang, "/changelog/")}>{t.foot[2]}</a>
+        {shownPosts().length > 0 && <a href={inLang(lang, "/blog/")}>{t.blog}</a>}
         <a href={inLang(lang, "/sponsor/")}>{t.foot[3]}</a>
         <a href={`${REPOSITORY}/blob/main/SECURITY.md`}>{t.foot[4]}</a>
         <a href="/v1/">{t.foot[5]}</a>

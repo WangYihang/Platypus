@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -40,6 +41,7 @@ import (
 type terminalTestEnv struct {
 	srv     *httptest.Server
 	fixture *agentRouteFixture
+	pings   atomic.Int32 // that the browser of dialTerminalV2 got
 }
 
 // setupTerminalV2Test stands up an httptest.Server running the v2
@@ -400,7 +402,8 @@ func dialTerminalV2(t *testing.T, ctx context.Context, env *terminalTestEnv, que
 	t.Helper()
 	wsURL := strings.Replace(env.srv.URL, "http://", "ws://", 1) + env.fixture.URL("/terminal/ws") + query
 	c, _, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
-		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + env.fixture.Token}},
+		HTTPHeader:     http.Header{"Authorization": []string{"Bearer " + env.fixture.Token}},
+		OnPingReceived: func(context.Context, []byte) bool { env.pings.Add(1); return true },
 	})
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
@@ -468,6 +471,7 @@ type terminalOnLink struct {
 	dr   *drain.State
 	ws   *websocket.Conn
 	ctx  context.Context
+	env  *terminalTestEnv
 }
 
 func newTerminalOnLink(t *testing.T, agentID string) *terminalOnLink {
@@ -512,11 +516,12 @@ func newTerminalOnLink(t *testing.T, agentID string) *terminalOnLink {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
-	c := dialTerminalV2(t, ctx, &terminalTestEnv{srv: srv, fixture: fixture}, "")
+	env := &terminalTestEnv{srv: srv, fixture: fixture}
+	c := dialTerminalV2(t, ctx, env, "")
 	if _, _, err := c.Read(ctx); err != nil { // the shell started
 		t.Fatal(err)
 	}
-	return &terminalOnLink{svc: svc, sess: agentSess, fix: fixture, cut: cut, dr: dr, ws: c, ctx: ctx}
+	return &terminalOnLink{svc: svc, sess: agentSess, fix: fixture, cut: cut, dr: dr, ws: c, ctx: ctx, env: env}
 }
 
 func (l *terminalOnLink) wantClose(t *testing.T, code websocket.StatusCode, reason string) {

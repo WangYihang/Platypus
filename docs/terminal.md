@@ -92,6 +92,10 @@ A message says why:
   gone; the terminal stays open. While the
   server cannot read its database, both keep going for up to 5 minutes.
 
+A terminal in which nothing happens stays open. But when your computer sleeps
+or is offline for more than five minutes, the server ends its terminals, as if you
+had closed their tabs. Run what must go on without you in `tmux` or `screen`.
+
 If terminals close again and again, a few seconds to a minute after they
 open, two agents with the same identity are running and keep cutting each
 other's connection. The host's page then shows a warning. To find them:

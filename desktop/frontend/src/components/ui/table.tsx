@@ -4,6 +4,19 @@ import * as React from "react"
 
 import { cn } from "@/lib/cn"
 
+// Safari gives the keyboard only to a box that asks for it. One with links or
+// buttons scrolls with these.
+function scrollByKeyboard(box: HTMLDivElement | null) {
+  if (!box) return
+  const watch = new ResizeObserver(() => {
+    const needed = box.scrollWidth > box.clientWidth && !box.querySelector("a, button, input")
+    if (needed) box.tabIndex = 0
+    else box.removeAttribute("tabindex")
+  })
+  watch.observe(box)
+  return () => watch.disconnect()
+}
+
 function Table({
   className,
   containerClassName,
@@ -11,6 +24,7 @@ function Table({
 }: React.ComponentProps<"table"> & { containerClassName?: string }) {
   return (
     <div
+      ref={scrollByKeyboard}
       data-slot="table-container"
       className={cn("relative w-full overflow-x-auto", containerClassName)}
     >

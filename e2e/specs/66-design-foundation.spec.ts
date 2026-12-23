@@ -99,7 +99,7 @@ test("text is Geist Sans, machine values are Geist Mono, both bundled", async ({
     await expect(version).toBeVisible();
     expect(await family("Public IP")).toBe("Geist");
     expect(await family("Last seen")).toBe("Geist");
-    expect(await version.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"Geist Mono"/);
+    expect(await version.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Geist Mono/);
 
     // The faces loaded, from this app and not from the network.
     const loaded = () =>

@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import Redirect, { Goto } from "@/layout/Redirect";
 import { useCurrentProject } from "@/layout/ProjectShell";
+import { hostName } from "@/lib/hostName";
 import { hostHref } from "@/layout/nav";
 import { type Host, getHost, getHostSysInfo, listHostSessions } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -121,7 +122,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
                             </Disclosure>
                         </div>
                         <Banner host={host} live={live} canDecide={access.can("hosts:manage")} />
-                        <HostHeader host={host} access={access} live={live} />
+                        <HostHeader host={host} access={access} live={live} view={shown} />
                         {!shown ? (
                             <NoSuchView segment={segment} view={view} href={hostHref(project.slug, hostID)} />
                         ) : pending && shown.key !== "info" ? (
@@ -269,6 +270,7 @@ function NoSuchView({ segment, view, href }: { segment: string; view?: View; hre
 // Views renders the open view. The ones opened before stay mounted, so a
 // directory or a search is still there on the way back.
 function Views({ active, host, projectID }: { active: View; host: Host; projectID: string }) {
+    const t = useT();
     const [opened, setOpened] = useState<readonly View[]>([active]);
     if (!opened.includes(active)) setOpened([...opened, active]);
     const agentID = host.agent_id ?? "";
@@ -293,7 +295,7 @@ function Views({ active, host, projectID }: { active: View; host: Host; projectI
     return opened.map((view) => (
         <section
             key={view.key}
-            aria-label={view.title}
+            aria-label={t("host:page.viewOf", { view: view.title, host: hostName(host) })}
             data-testid={`host-view-body-${view.key}`}
             hidden={view !== active}
             className={cn(

@@ -268,11 +268,18 @@ export default function FileBrowser({
     // menu. Right-clicking an unselected row first selects it;
     // right-clicking within a multi-selection keeps the set.
     const [menuEntry, setMenuEntry] = useState<FileEntryDTO | null>(null);
+    const entryAt = (target: EventTarget) => {
+        const name = entryNameAt(target);
+        return visibleEntries.find((e) => e.name === name) ?? null;
+    };
     function onListingContextMenu(ev: React.MouseEvent) {
-        const name = entryNameAt(ev.target);
-        const entry = visibleEntries.find((e) => e.name === name) ?? null;
+        const entry = entryAt(ev.target);
         setMenuEntry(entry);
         if (entry && !selected.has(entry.name)) setSelected(new Set([entry.name]));
+    }
+    // A long press opens the menu too, in Safari without a contextmenu event.
+    function onListingTouch(ev: React.PointerEvent) {
+        if (ev.pointerType === "touch") setMenuEntry(entryAt(ev.target));
     }
     const menuTargets = menuTargetsOf(menuEntry, selected, selectedEntries);
 
@@ -630,6 +637,7 @@ export default function FileBrowser({
                     dragOver && "bg-accent/40 outline outline-2 outline-primary",
                 )}
                 onContextMenu={onListingContextMenu}
+                onPointerDown={onListingTouch}
                 {...dropHandlers}
             >
                 {dir.error ? (

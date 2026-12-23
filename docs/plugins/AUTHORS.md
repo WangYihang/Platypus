@@ -4,10 +4,9 @@ This guide is for **plugin authors** — anyone building a new
 extension that will be installed onto a Platypus agent. Operator-side
 documentation (browse the marketplace, install on a fleet, audit
 capability grants) lives in [USERS.md](USERS.md). The trust model
-+ sandbox guarantees live in [SECURITY.md](SECURITY.md). Plugins
-that take install-time configuration (endpoints, credentials,
-allowlists) declare it via the `config:` block — see
-[CONFIG_AUTHORING.md](CONFIG_AUTHORING.md).
++ sandbox guarantees live in [SECURITY.md](SECURITY.md). A plugin can
+declare settings in a `config:` block, but so far only system plugins
+get any — see [CONFIG_AUTHORING.md](CONFIG_AUTHORING.md).
 
 ## Quick start
 
@@ -109,14 +108,30 @@ manifest (and operator confirmation at install time):
 | `host_log`                      | `log`       | Structured log line (always granted)              |
 | `host_kv_get` / `host_kv_put`   | `kv`        | Per-plugin namespaced scratch on disk: 256 KiB a value, 1024 keys, 64 MiB in all |
 | `host_fs_read`                  | `fs.read`   | Read a file under a manifest-allowlisted path     |
+| `host_fs_read_range`            | `fs.read`   | Read up to 256 KiB of a file from an offset        |
 | `host_fs_listdir_page`          | `fs.read`   | One page of a directory listing (see below)        |
 | `host_fs_listdir`               | `fs.read`   | Legacy: first page only, as a bare array           |
 | `host_fs_stat`                  | `fs.read`   | Stat a path under the same allowlist (owner `uid`/`gid` on unix, see [COLLECTORS.md](COLLECTORS.md#file-owners)) |
 | `host_fs_readlink`              | `fs.read`   | Read a symlink's target without following it (see below) |
+| `host_fs_write`                 | `fs.write`  | Create or replace a file under an allowlisted path (text only; `host_fs_write_range` takes any bytes) |
+| `host_fs_write_range`           | `fs.write`  | Write base64-encoded bytes at an offset            |
+| `host_fs_mkdir`                 | `fs.write`  | Create a directory, with `mkdirs` also its parents |
+| `host_fs_chmod`                 | `fs.write`  | Change the mode of a file or directory             |
+| `host_fs_delete`                | `fs.write`  | Delete a file, with `recursive` a directory and all in it |
+| `host_fs_rename`                | `fs.write`  | Rename or move; both paths must be allowlisted     |
 | `host_exec`                     | `exec`      | Run a command from the manifest's exact-path list  |
-| `host_sysinfo`                  | `sysinfo`   | Read-only host snapshot                            |
+| `host_uname`                    | `sysinfo`   | Operating system and architecture; returns `{"os": "...", "arch": "...", "go_version": "..."}` |
 | `host_home_dir`                 | `sysinfo`   | Home directory of the agent process user; returns `{"home": "..."}` |
-| `host_http`                     | `net.http`  | HTTP request to a manifest-allowlisted host        |
+| `host_http`                     | `net.http`  | Not available yet: always returns `capability_denied` |
+| `host_process_spawn`            | `process`   | Start an allowlisted command, with or without a terminal; returns a handle |
+| `host_process_relay`            | `process`   | Connect the process to the current stream until it ends |
+| `host_process_kill`             | `process`   | End the process                                    |
+| `host_net_dial`                 | `net.dial`  | Open a TCP connection to an allowlisted `host:port`; returns a handle |
+| `host_net_relay`                | `net.dial`  | Connect a connection to the current stream until one side closes |
+| `host_net_close`                | `net.dial` or `net.listen` | Close a connection or a listener    |
+| `host_net_listen`               | `net.listen` | Listen on an allowlisted TCP address; returns a handle |
+| `host_net_accept`               | `net.listen` | Wait for the next connection to a listener        |
+| `host_stream_read` / `host_stream_write` / `host_stream_close` | none | Read, write and end the stream the method was called for (see [streams](../design/streaming-abi.md), a draft) |
 
 Bind them from Rust with `extism_pdk::host_fn!`. If you make hundreds of
 calls in one invocation, import them as plain functions instead and free each
@@ -331,8 +346,9 @@ WebAssembly's linear memory means anything not exposed via a host
 function is impossible to do. Out of the box:
 
 - **No filesystem syscalls** beyond `host_fs_*`.
-- **No network** beyond `host_http`.
-- **No `exec`** beyond the manifest allowlist.
+- **No network** beyond `host_net_*`, and only to and from the
+  addresses in the manifest. `host_http` does not work yet.
+- **No commands** beyond the manifest's lists for `exec` and `process`.
 - **No threads** (pure single-threaded execution).
 - **No clocks beyond what extism's runtime provides.**
 
@@ -372,12 +388,12 @@ rpc:
 capabilities:
   fs.read:
     paths: [/proc/mounts, /sys/block]       # exact paths or directory roots
-  net.http:
-    hosts: [stats.acme.example]             # bare hostnames; no scheme/port
+  exec:
+    commands: [/usr/bin/df]                 # exact paths, no wildcards
 
 resources:
   max_memory_mb: 32                         # wazero memory cap, per instance
-  max_invocation_ms: 5000                   # per-call ceiling
+  max_invocation_ms: 5000                   # ceiling of a call; for a stream see below
   # max_instances: 1                        # optional, see below
 
 signature:
@@ -386,9 +402,18 @@ signature:
   sig_file: disk_monitor.wasm.minisig
 ```
 
+**A stream may last longer than `max_invocation_ms`.** It lives as long as
+its peer, its process or its file, for days if need be. The limit counts only
+while your method does something other than wait to read or write the stream
+(or relay a process or connection), and starts anew each time data moved. So a
+stream method that computes for `max_invocation_ms` without reading or writing
+is ended. Agents up to v2.0.0-rc.1 ended every stream at `max_invocation_ms`.
+
 **Several instances serve your plugin at once.** The agent compiles
 each plugin once and runs calls and streams on a small pool of wasm
-instances (default 4), so a long stream does not hold up short calls.
+instances (default 4, or 16 for a plugin with `streams`), so a long stream
+does not hold up short calls. All streams together leave one instance free
+for calls, if there are two or more; further streams wait for their turn.
 Each instance has its own linear memory: a `static`, `thread_local!`
 or other global in your wasm is per instance, not per plugin, and a
 call may land on a different instance than the previous one. Caches
@@ -411,7 +436,7 @@ at a time, and gets `too_many_open_handles` for more.
 
 **Capability declarations are an upper bound.** The operator
 installing your plugin ticks each capability separately; if they
-deny `net.http`, host_http calls return `capability_denied` even
+deny `exec`, `host_exec` calls return `capability_denied` even
 though your manifest requests it. Make every capability worth its
 cost.
 
@@ -514,9 +539,10 @@ Distribution paths:
 
 - **System plugin** (you're a Platypus maintainer): drop the three
   files under
-  `internal/agent/plugin/system/embedded/<plugin_id>/<version>/`
-  in the platypus-agent source tree. Every agent built from that
-  source auto-installs the plugin on boot.
+  `internal/server/sysplugins/embedded/system-plugins/<plugin_id>/<version>/`.
+  They are built into the server, which installs those meant
+  for a host when its agent connects. [SIGNING.md](SIGNING.md) has the
+  steps.
 
 A build may have a wasm of up to 64 MiB, a manifest of up to 1 MiB and a
 signature of up to 8 KiB; the server refuses a larger one before it

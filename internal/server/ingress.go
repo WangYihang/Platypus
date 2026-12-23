@@ -57,19 +57,29 @@ func openIngress(ctx context.Context, cfg *config.Options, pkiSvc *pki.Service, 
 		}
 	}
 	go keepCert(ctx, "ingress", cert.check)
-	tlsCfg := cert.tlsConfig()
-	// Mesh peers + the /api/v1/mesh/link handler re-verify the chain
-	// against a live project-CA pool, so we accept client certs when
-	// presented but don't force them on every connection. The agent
-	// link no longer uses client certificates: agents authenticate
-	// inside the link (Noise), so it works through TLS-terminating
-	// proxies.
-	tlsCfg.ClientAuth = tls.RequestClientCert
 	return ingressListener{
-		Listener:     tls.NewListener(raw, tlsCfg),
+		Listener:     tls.NewListener(raw, askMeshPeers(cert.tlsConfig())),
 		installTLSCA: anchor,
 		customCert:   !autoIssued(served.Leaf),
 	}
+}
+
+// askMeshPeers asks mesh peers for their certificate, which the
+// /api/v1/mesh/link handler checks against the live project CA, and nobody
+// else: Safari then asks its user to pick a certificate, and WebKit on
+// Linux waits forever. A peer dials a WebSocket with net/http, which names
+// no protocol (ALPN) for that; a browser always does. The agent link needs
+// no client certificate: agents authenticate inside it (Noise).
+func askMeshPeers(cfg *tls.Config) *tls.Config {
+	peers := cfg.Clone()
+	peers.ClientAuth = tls.RequestClientCert
+	cfg.GetConfigForClient = func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+		if len(hello.SupportedProtos) == 0 {
+			return peers, nil
+		}
+		return nil, nil
+	}
+	return cfg
 }
 
 // installTLSAnchor decides which trust anchor install commands hand

@@ -111,7 +111,7 @@ function HostsTable() {
                             Renders nothing when no host is affected. */}
                         <AgentUpgradeBanner projectID={project.id} />
                         {/* Plugins with a newer marketplace version (#475). */}
-                        {can("plugins:read") && can("plugins:manage") && <PluginUpdatesPanel projectID={project.id} />}
+                        {can("plugins:read") && can("plugins:manage") && <PluginUpdatesPanel projectID={project.id} slug={project.slug} />}
                     </>
                 }
                 banner={pending.length > 0 && <PendingHosts hosts={pending} />}

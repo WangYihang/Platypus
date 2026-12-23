@@ -308,6 +308,9 @@ definitions:
         type: string
       license:
         type: string
+      manifest_sha256_hex:
+        description: ManifestSHA256Hex is empty when the index does not give it.
+        type: string
       manifest_url:
         type: string
       name:
@@ -6084,6 +6087,9 @@ definitions:
         type: string
       version:
         type: string
+      withdrawn_reason:
+        description: WithdrawnReason is set if the plugin index withdrew the version.
+        type: string
     required:
     - author
     - enabled
@@ -6633,6 +6639,9 @@ definitions:
         type: integer
       version:
         type: string
+      withdrawn_reason:
+        description: WithdrawnReason is set if the plugin index withdrew the version.
+        type: string
     required:
     - hosts
     - version
@@ -6718,6 +6727,12 @@ definitions:
         - marketplace
         - unknown
         type: string
+      withdrawn_hosts:
+        description: WithdrawnHosts are the first maxSeenBy hosts with a withdrawn
+          version.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostRef'
+        type: array
     required:
     - hosts_behind
     - installed
@@ -8681,6 +8696,8 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_packageaudit.Updates:
     properties:
+      installed_unix:
+        type: integer
       listed:
         description: Listed is lower than Total when there are too many.
         type: integer
@@ -12102,6 +12119,9 @@ definitions:
         type: string
       version:
         type: string
+      withdrawn_reason:
+        description: WithdrawnReason is set if the plugin index withdrew the version.
+        type: string
     required:
     - author
     - capabilities
@@ -15192,7 +15212,8 @@ paths:
     get:
       description: |-
         status is the text never_synced before the first time. configured is false
-        on a server without a marketplace address.
+        on a server without a marketplace address. official says that it is the official
+        directory, official_available that the setting plugins.official_index can turn it on.
       operationId: marketplace_status
       produces:
       - application/json
@@ -15202,6 +15223,10 @@ paths:
           schema:
             properties:
               configured:
+                type: boolean
+              official:
+                type: boolean
+              official_available:
                 type: boolean
               status: {}
             type: object
@@ -15224,7 +15249,8 @@ paths:
         them before an install from files. With publisher_pubkey, also checks
         that the manifest's signature.key_id names that key (key_id_error when
         not) and returns publisher_status, how an install would classify the key
-        (system, trusted, marketplace or unknown). Touches no agent and stores
+        (system, trusted, marketplace or unknown). withdrawn_reason says why the
+        plugin index withdrew this version, if it did. Touches no agent and stores
         nothing; the agent verifies the signature at install time.
       operationId: inspect_plugin
       parameters:
@@ -23439,6 +23465,10 @@ paths:
           description: no such host in the project, or its agent is offline
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a Windows host whose agent is too old for the checks (needs_agent_upgrade)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
         "502":
           description: the agent failed or lacks the plugin
           schema:
@@ -23528,6 +23558,10 @@ paths:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
           description: no such host in the project, or its agent is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a Windows host whose agent is too old for the checks (needs_agent_upgrade)
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "502":

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -27,6 +28,7 @@ import {
     listAvailableChecks,
     rescanHost,
 } from "../../lib/api";
+import { ApiError } from "../../lib/apiError";
 import { qk } from "../../lib/queryKeys";
 import { fromNow } from "../../lib/time";
 
@@ -45,7 +47,9 @@ import { Alert } from "@/components/ui/alert";
 import Disclosure from "@/components/Disclosure";
 
 import FindingText, { DetailBlock, linkifyReference } from "./FindingText";
-import { HostActionButton } from "./HostContext";
+import { HostActionButton, useHostContext } from "./HostContext";
+import AgentUpgradeNotice from "./plugins/shared/AgentUpgradeNotice";
+import { agentPlatform } from "./useLatestAgent";
 
 interface Props {
     projectID: string;
@@ -112,6 +116,7 @@ export default function SecurityTab({
 }: Props) {
     const t = useT();
     const queryClient = useQueryClient();
+    const { host } = useHostContext();
 
     const { effectiveMs, chooseInterval } = useRefreshInterval(
         SECURITY_REFRESH_KEY,
@@ -180,7 +185,8 @@ export default function SecurityTab({
     // a single "Run scan" button — the agent doesn't have to be
     // online to display this; the click path will surface its own
     // error if the agent isn't reachable when triggered.
-    const noChecklist = (rows.length === 0) && !checksQuery.isFetching && !scanQuery.isFetching;
+    const tooOld = checksQuery.error instanceof ApiError && checksQuery.error.code === "needs_agent_upgrade";
+    const noChecklist = !tooOld && (rows.length === 0) && !checksQuery.isFetching && !scanQuery.isFetching;
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
@@ -199,6 +205,18 @@ export default function SecurityTab({
 
             <InlineError error={scanQuery.error} onRetry={() => void scanQuery.refetch()} />
             <InlineError error={rescan.error} what={t("security:errors.scanFailed")} />
+
+            {tooOld && (
+                <AgentUpgradeNotice
+                    feature={t("layout:views.security")}
+                    pluginID="com.platypus.sys-security-windows"
+                    projectID={projectID}
+                    hostID={hostID}
+                    agentID={agentID}
+                    agentVersion={host?.build_version}
+                    platform={agentPlatform(host)}
+                />
+            )}
 
             {noChecklist && (
                 <StateView state="empty"
@@ -478,9 +496,15 @@ function ChecklistRow({
                     cursor: expandable ? "pointer" : "default",
                     opacity: row.applicable ? 1 : 0.55,
                 }}
-                aria-expanded={expandable ? open : undefined}
             >
-                <span style={{ display: "inline-flex", alignItems: "center", width: 18 }}>
+                {/* The click does what one anywhere on the row does. */}
+                <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-expanded={open}
+                    aria-label={t("common:table.details")}
+                    className={expandable ? undefined : "invisible"}
+                >
                     {expandable ? (
                         open ? (
                             <ChevronDown className="size-3.5" />
@@ -488,7 +512,7 @@ function ChecklistRow({
                             <ChevronRight className="size-3.5" />
                         )
                     ) : null}
-                </span>
+                </Button>
                 <StatusIcon status={row.status} />
                 <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                     <span style={{ display: "inline-flex", gap: space[2], alignItems: "center" }}>

@@ -19,7 +19,7 @@ import (
 //
 // or, for one engine, go test ./internal/storage -run '^$' -bench Inventory
 // -benchmem (PLATYPUS_SKIP_POSTGRES=1 for SQLite alone; PLATYPUS_TEST_DB=postgres
-// for PostgreSQL alone). docs/host-inventory.md records the numbers.
+// for PostgreSQL alone). docs/design/performance.md records the numbers.
 
 // Sizes of the benchmark datasets.
 const (

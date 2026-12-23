@@ -175,13 +175,12 @@ function SearchButton({ onClick }: { onClick: () => void }) {
             size="sm"
             onClick={onClick}
             data-testid="top-bar-search"
-            aria-label={t("layout:search")}
             aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
             className="font-normal text-text-secondary max-md:size-9 max-md:p-0! md:pr-2"
         >
             <Search className="size-3.5!" />
-            <span className="w-44 text-left max-md:hidden">{t("layout:searchPrompt")}</span>
-            <kbd className="rounded-sm border border-border px-1.5 font-sans text-xs max-md:hidden">
+            <span className="w-44 text-left max-md:sr-only">{t("layout:searchPrompt")}</span>
+            <kbd aria-hidden className="rounded-sm border border-border px-1.5 font-sans text-xs max-md:hidden">
                 {/* i18n-ignore: keys */}
                 {isMac ? "⌘ K" : "Ctrl K"}
             </kbd>

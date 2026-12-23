@@ -6,14 +6,16 @@ people can [install your plugin from its files](USERS.md#web-ui).
 
 You keep your source, your releases and your key. This repository gets one
 small file that names them, by pull request. A check looks at the package, a
-person reviews every version, and the website then serves its own copy of the
-files that were reviewed.
+person reviews every version, and the maintainer signs the list of what was
+accepted. The website then serves that list, with its own copy of the files
+that were reviewed. So a merged pull request shows up with the next signed list,
+not at once.
 
 ## Before you submit
 
-1. Write, build and sign the plugin: [AUTHORS.md](AUTHORS.md). Use an id under
-   a name that is yours, such as `com.example.disk` or `io.github.you.disk`.
-   `com.platypus.*` is taken.
+1. Write, build and sign the plugin: [AUTHORS.md](AUTHORS.md). The id is
+   `io.github.<account>.<plugin>`, with your GitHub account in lower case, such
+   as `io.github.anna.disk`.
 2. In `plugin.yaml`, fill in `name`, `author.name` and `license` (60 characters
    each at most) and `description`, say what it is for with
    `runtime.os_targets`, and ask only for what you need. A reviewer will ask
@@ -22,7 +24,10 @@ files that were reviewed.
    Platypus does not know.
 4. Put `plugin.yaml`, the `.wasm` and its `.minisig` where they can be
    downloaded over https without a login, for example in a GitHub release.
-   Limits: 1 MiB, 64 MiB and 8 KiB.
+   Limits: 1 MiB, 20 MiB and 8 KiB.
+5. Put your public key as `platypus-plugin.pub` at the top of the plugin's
+   repository, which belongs to the same GitHub account. This shows that the
+   key is yours.
 
 ## The file
 
@@ -30,20 +35,20 @@ files that were reviewed.
 
 ```yaml
 # yaml-language-server: $schema=schema.json
-id: com.example.disk
+id: io.github.anna.disk
 category: look            # look, manage, audit or other
-repository: https://github.com/example/disk
+repository: https://github.com/anna/disk
 public_key: RW...         # the second line of your .pub file
 versions:
   - version: 1.0.0
     manifest:
-      url: https://github.com/example/disk/releases/download/v1.0.0/plugin.yaml
+      url: https://github.com/anna/disk/releases/download/v1.0.0/plugin.yaml
       sha256: ...         # sha256sum plugin.yaml
     wasm:
-      url: https://github.com/example/disk/releases/download/v1.0.0/disk.wasm
+      url: https://github.com/anna/disk/releases/download/v1.0.0/disk.wasm
       sha256: ...
     signature:
-      url: https://github.com/example/disk/releases/download/v1.0.0/disk.wasm.minisig
+      url: https://github.com/anna/disk/releases/download/v1.0.0/disk.wasm.minisig
       sha256: ...
 ```
 
@@ -65,8 +70,20 @@ write it, to get the list of what to say.
 **A new version** is a new item in `versions`. Leave the old ones as they are:
 a version that was reviewed cannot change.
 
+**A version that must not be used any more**, because of a security hole for
+example, moves from `versions` to `withdrawn`, with a reason that people see:
+
+```yaml
+withdrawn:
+  - version: 1.0.0
+    reason: Shows files of other users. Use 1.0.1.
+```
+
+It stays there for good.
+
 **A new key** has to replace the old one for the whole file, so versions signed
-by the old key have to go. Say in the pull request why it changed.
+by the old key have to go. Make it a pull request of its own and say why the key
+changed. It waits 14 days, and the reviewer asks you by another way than GitHub.
 
 ## What the check does
 
@@ -75,7 +92,10 @@ true:
 
 - the entry follows [the schema](https://github.com/WangYihang/Platypus/blob/main/website/registry/schema.json),
   and nobody else uses the key id;
+- the repository belongs to the account in the id and has the key in
+  `platypus-plugin.pub`;
 - each file has its sha256, and none of an earlier version has changed;
+- what was withdrawn is still withdrawn;
 - the signature is over this wasm and this `plugin.yaml`, by this key, and
   `plugin.yaml` names the key;
 - `plugin.yaml` has the id and version of the entry, and an agent accepts it;
@@ -83,7 +103,8 @@ true:
 - the current agent has every host function and feature the wasm needs.
 
 It then prints what each new version may do, with every path, command and
-address, and what changed since the version before.
+address, what changed since the version before, and which other plugins have
+the same name.
 
 It never runs the plugin. It downloads over https only, from public addresses
 only, with a limit for size and time.
@@ -104,5 +125,9 @@ only, with a limit for size and time.
 5. The check cannot tell whether the wasm was built from that source, and it
    does not look for harmful code. The review is of what a plugin may do.
 
-To take a plugin or a version off the website, remove it from the file. Servers
-stop offering it when they next read the index; hosts that have it keep it.
+Merging publishes nothing. The maintainer does that with
+[a new signed index](SIGNING.md#the-index-of-the-plugin-directory).
+
+To take a version back, move it to `withdrawn` with a reason and have the index
+signed. Removing it from the file only ends the offer: hosts that have it are
+not marked.

@@ -21,9 +21,14 @@ export function useSelectionCallbacks(
     });
 
     // A plain click selects just this entry; with shift / cmd / ctrl
-    // it toggles the entry in the selection.
+    // it toggles the entry in the selection. A finger has no double click,
+    // so a tap opens; the checkbox selects.
     const onRowClick = useCallback(
         (entry: FileEntryDTO, ev: React.MouseEvent) => {
+            if ((ev.nativeEvent as PointerEvent).pointerType === "touch") {
+                onOpenRef.current(entry);
+                return;
+            }
             const additive = ev.shiftKey || ev.metaKey || ev.ctrlKey;
             const next = additive ? new Set(selectedRef.current) : new Set<string>();
             if (additive && next.has(entry.name)) next.delete(entry.name);
@@ -43,7 +48,18 @@ export function useSelectionCallbacks(
         [setSelectedNames],
     );
 
+    // On a row that has the keyboard: Enter opens it, Space selects it.
+    const onRowKey = useCallback(
+        (entry: FileEntryDTO, ev: React.KeyboardEvent) => {
+            if (ev.target !== ev.currentTarget || (ev.key !== "Enter" && ev.key !== " ")) return;
+            ev.preventDefault();
+            if (ev.key === "Enter") onOpenRef.current(entry);
+            else onToggle(entry);
+        },
+        [onToggle],
+    );
+
     const onOpenEntry = useCallback((entry: FileEntryDTO) => onOpenRef.current(entry), []);
 
-    return { onRowClick, onToggle, onOpenEntry };
+    return { onRowClick, onRowKey, onToggle, onOpenEntry };
 }

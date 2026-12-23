@@ -19,7 +19,7 @@ import {
     ServerProfile,
     reorderServers,
 } from "../lib/servers";
-import { useDragSensors } from "../lib/dnd";
+import { useSortSensors } from "../lib/dnd";
 
 import { Button } from "@/components/ui/button";
 import StateView from "@/components/StateView";
@@ -41,7 +41,7 @@ export default function Servers() {
     const t = useT();
     const profiles = useServerList();
     const activeId = useActiveServerId();
-    const sensors = useDragSensors();
+    const sensors = useSortSensors();
     const [addOpen, setAddOpen] = useState(false);
 
     const handleDragEnd = (e: DragEndEvent) => {

@@ -21,6 +21,7 @@ import StateView from "@/components/StateView";
 import { FIXED_TABLE } from "@/lib/useTableState";
 import { severityTone } from "@/lib/severity";
 import { PageBody } from "@/components/PageShell";
+import { usePageTitle } from "@/lib/pageTitle";
 import { locale, type T, useT } from "@/i18n";
 
 // PluginDetailPage is the destination at /marketplace/plugins/:id —
@@ -132,10 +133,12 @@ function BackLink() {
 
 function Header({ plugin }: { plugin: MarketplacePlugin }) {
     const t = useT();
+    const heading = usePageTitle();
     return (
         <header style={{ display: "flex", flexDirection: "column", gap: space[1] }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: space[2] }}>
                 <h1
+                    ref={heading}
                     style={{
                         margin: 0,
                         fontSize: font.size.lg,

@@ -70,7 +70,8 @@ img { display: block; max-width: 100%; height: auto; }
 .mark.none { color: var(--color-text-muted); }
 
 .site-footer { border-top: 1px solid var(--color-border); padding-block: 40px 56px; font-size: 14px; color: var(--color-text-secondary); }
-.site-footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+.site-footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 24px; }
+.site-footer a { padding-block: 1px; }
 .site-footer .wrap > :first-child { margin-right: auto; }
 
 dialog.search { width: min(640px, 100% - 32px); margin-top: 12vh; padding: 0; color: inherit; background: var(--color-main); border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); }

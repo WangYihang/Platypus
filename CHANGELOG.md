@@ -10,6 +10,9 @@ What to do before you upgrade, and what is new, in short:
 
 ### Breaking changes
 
+- (plugins) A version in your own plugin index needs `wasm_sha256_hex`. The
+  documentation always asked for it, but the server installed versions without
+  it. If the index has `manifest_sha256_hex`, `plugin.yaml` has to match.
 - (agents) **There is no agent for MIPS and for 32-bit FreeBSD any more**
   (`linux/mips`, `mipsle`, `mips64`, `mips64le` and `freebsd/386`); v2.0.0-rc.1
   had them. One that is installed keeps running and stays connected, but gets
@@ -450,6 +453,14 @@ What to do before you upgrade, and what is new, in short:
 
 ### Added
 
+- (plugins) The server can use the official plugin directory (#552), a signed
+  list of reviewed plugins by other people. The directory is not open yet, so
+  nothing is offered in this version. Your own plugin index may be signed as
+  well, and the Marketplace page says whether it is. The addresses in it may
+  be relative.
+- (plugins) An index can withdraw a version of a plugin (#552). The overview,
+  the list of hosts and the host's Plugins tab show who runs it and why it was
+  withdrawn, with a button to remove it. Nothing is removed by itself.
 - (cli, server, agent, ui) **Port forwarding** (#491): reach a service in a
   host's network from your own computer, for example a database, with
   `platypus-cli forward`: `-L` for one target, `-D` for a SOCKS proxy. You sign
@@ -673,6 +684,21 @@ What to do before you upgrade, and what is new, in short:
   not its content. Files must be smaller than 4 GiB. It does not work on
   Windows hosts, nor inside `tmux` or `screen`. See
   [sending files with rz and sz](docs/terminal.md#sending-files-with-rz-and-sz).
+- (inventory, ui) **Windows hosts show their missing updates** (#590), under
+  *Updates & trust* as on Linux: title, KB number and severity of each, when
+  Windows last searched and last installed something, automatic updates, the
+  WSUS server, and whether the host waits for a restart, with the same findings
+  and alerts. It shows what Windows found by itself and never makes it search.
+  The new plugin `sys-pkg-audit-windows` is installed on every Windows host. See
+  [updates of Windows](docs/inventory/software.md#updates-of-windows).
+- (security, agent, ui) **Security checks for Windows hosts** (#591), under
+  *Findings*: Defender, the firewall, remote desktop, SMBv1, the members of
+  Administrators, the guest account, automatic logon, User Account Control, and
+  BitLocker on portable devices, each finding with what it means and what to do.
+  They only read. The new plugin `sys-security-windows` is installed on every
+  Windows host. An older agent there cannot run the checks, and the page says
+  so. See
+  [security checks on Windows](docs/hosts.md#security-checks-on-windows).
 
 ### Changed
 
@@ -767,6 +793,29 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (web, server) The web UI works in Safari's engine: the server asked every
+  browser for a certificate that only mesh peers have, and the page could not
+  reach it. In Firefox, a file that changed while it was uploaded arrived as a
+  mix of the old and the new one, and was said to be done; the upload now stops
+  and says so.
+- (web) More works with the keyboard and by touch. Closing a dialog goes back
+  to what opened it, and acknowledging an alert to the next one; the files of a
+  host and the list of servers can be used without a mouse; a finger scrolls the
+  terminal and opens a file, and a long press shows the file's menu. Every page
+  has its own title.
+- (agent) **A terminal no longer ends after one hour**, also while you type in
+  it, and a folder download, or an upload that adds to a file, no longer after
+  ten minutes. They last as long as you use them. Many open terminals or
+  downloads no longer keep other work on the same host waiting, such as
+  running a command or listing a folder, and up to 15 terminals can be open on
+  a host at a time (it was 4). When the connection to the server is lost, the
+  agent ends what still ran for it. Upgrade the agents for this.
+- (server) **A terminal in which nothing happens stays open behind a proxy.**
+  Many proxies close a connection that is quiet for a minute, and the shell
+  ended with it. The server now sends something every 30 seconds. When your
+  computer sleeps or is offline for more than five minutes, the terminal ends
+  as if you had closed its tab. For what must go on meanwhile, use `tmux` on the
+  host.
 - (web) *Clear filters* clears all of them. While the page was busy, a filter
   could come back, or one set right after typing in the search could be lost.
 - (web) *Load more* in a list always loads the next page. A live update at the

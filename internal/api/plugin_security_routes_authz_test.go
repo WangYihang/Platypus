@@ -134,7 +134,7 @@ func TestPluginSecurityRoutes_DenialsMatchMiddleware(t *testing.T) {
 	cases = append(cases,
 		// No index is configured here, which is not a failed sync.
 		routeCase{role: "viewer", method: "GET", path: "/api/v1/marketplace/status", status: 200,
-			want: `{"configured":false,"status":"never_synced"}`},
+			want: `{"configured":false,"official":false,"official_available":false,"status":"never_synced"}`},
 		routeCase{role: "admin", method: "POST", path: "/api/v1/marketplace/refresh", status: 403, want: `{"error":"insufficient role"}`},
 		routeCase{role: "global-admin", method: "POST", path: "/api/v1/marketplace/refresh", status: 200},
 		routeCase{role: "", method: "POST", path: "/api/v1/marketplace/refresh", status: 401},

@@ -156,11 +156,9 @@ type Manifest struct {
 	RequiresFeatures []string `yaml:"requires_features,omitempty"`
 	// Config declares the deployment-time configuration shape for
 	// this plugin. Optional — plugins that take all their parameters
-	// at RPC-call time can leave it empty and the install path
-	// behaves as it always has. When present, the operator-facing UI
-	// renders a form against the schema, the server validates
-	// supplied configs against it, and the agent SDK delivers a
-	// validated config blob to the plugin's OnInstall hook.
+	// at RPC-call time can leave it empty. Nothing checks a config
+	// against it yet: the plugin reads what the server sent as
+	// platypus_config (docs/plugins/CONFIG_AUTHORING.md).
 	Config ManifestConfig `yaml:"config,omitempty"`
 }
 
@@ -189,19 +187,9 @@ type ManifestConfig struct {
 	SchemaVersion int       `yaml:"schema_version,omitempty"`
 }
 
-// ManifestStream declares ownership of one wire stream type. The
-// agent's stream dispatcher consults the per-Registry claim registry
-// before falling into its legacy hardcoded switch — a plugin that
-// claims STREAM_TYPE_PROCESS_OPEN gets that stream's bytes routed to
-// it (via the host_stream_handler named in HostHandler) instead of
-// the legacy agent.HandleProcessStream.
-//
-// Stream IO does NOT flow through wasm in MVP. The plugin is a
-// claim-only entity for streams: the wasm runtime executes once at
-// install time to validate the manifest and never again for stream
-// dispatch. Real wasm-mediated stream IO (interleaved read/write
-// inside the plugin's wasm) is the bigger-design Phase 2 work
-// described in docs/plugins/STREAMING_ABI.md.
+// ManifestStream declares a stream the plugin's wasm handles, see
+// docs/design/streaming-abi.md. The agent's stream dispatcher asks the
+// registry who claims a stream type and hands the stream to that plugin.
 type ManifestStream struct {
 	// Name is the plugin-author-facing label for the stream — useful
 	// in audit logs ("plugin X handled stream foo"). Free-form;
@@ -214,12 +202,8 @@ type ManifestStream struct {
 	// ManifestStream entries.
 	StreamType string `yaml:"stream_type"`
 
-	// HostHandler is the registered host stream provider name to
-	// delegate to. The agent's main wires the legacy handlers as
-	// named providers; system plugins reference the names here. User
-	// plugins (Phase 2, when wasm stream IO lands) will use a
-	// reserved value like "wasm:<method_name>" to flag in-wasm
-	// dispatch.
+	// HostHandler is "wasm:<method_name>", the export that handles the
+	// stream.
 	HostHandler string `yaml:"host_handler"`
 }
 
@@ -340,11 +324,12 @@ type CapNetListenSpec struct {
 
 type ManifestResources struct {
 	MaxMemoryMB     uint32 `yaml:"max_memory_mb"`     // mapped to wazero MemoryLimitPages
-	MaxInvocationMS uint64 `yaml:"max_invocation_ms"` // per-call deadline ceiling
+	MaxInvocationMS uint64 `yaml:"max_invocation_ms"` // of a call; a stream: plugin/stream_clock.go
 	MaxFuel         uint64 `yaml:"max_fuel"`          // accepted, as signed manifests may have it, but not applied
 
 	// MaxInstances caps how many wasm instances of this plugin the
-	// agent keeps in its pool (internal/agent/plugin/pool.go). 0 = the default (4); 1
+	// agent keeps in its pool (internal/agent/plugin/pool.go). 0 = the
+	// default (4, or 16 with streams); 1
 	// serialises every call and stream, as before pooling, for a
 	// plugin whose wasm keeps global state between calls. The agent
 	// lowers it further so instances × max_memory_mb stays within the

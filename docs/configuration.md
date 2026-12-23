@@ -5,7 +5,8 @@
 ## How settings are resolved
 
 Every platypus-server setting can be given in three places. When the
-same setting appears in more than one, the first match wins:
+same setting appears in more than one, the first match in this order
+wins; when it appears in none, the default applies:
 
 1. a command-line flag (`--external-addr host:9443`)
 2. an environment variable (`PLATYPUS_EXTERNAL_ADDR=host:9443`)
@@ -50,14 +51,17 @@ the server, and exits non-zero after printing if validation fails.
 ### The CA key-encryption-key
 
 The server seals every project CA private key, and the stored commands
-of [bulk tasks](hosts.md#bulk-tasks), with a 32-byte key (the KEK). It
-refuses to start without one unless `--dev` is set. Pick one:
+of [bulk tasks](hosts.md#bulk-tasks), with a 32-byte key (the KEK). There
+are three ways to give it one:
 
 - `PLATYPUS_CA_KEK`: 64 hex characters (`openssl rand -hex 32`).
 - `PLATYPUS_CA_KEK_FILE`: a file holding that value (Docker or Kubernetes secret).
 - `PLATYPUS_CA_KEK_FILE` plus `PLATYPUS_CA_KEK_GENERATE=1`: the
   server creates the file on first start. Convenient for containers; keep
   the file on a different volume from the data directory in production.
+
+With none of them, the server creates `<data-dir>/ca.kek` on first start
+and warns, because the key then lies beside the data it protects.
 
 `--dev` only adds conveniences for local development (cross-origin
 WebSocket upgrades for the Vite dev server, an automatic
@@ -107,7 +111,7 @@ need it.
 | `--mesh-project` | `PLATYPUS_MESH_PROJECT` | `default` | ID of the project whose CA signs the certificates that the server issues to itself: the one of its own TLS listener and the one of its mesh node. The mesh runs only when it is on in Admin, Settings, Mesh. Most deployments leave this at default. |
 | `--mcp-enabled` | `PLATYPUS_MCP_ENABLED` | `true` | Serve the Model Context Protocol endpoint /api/v1/mcp, through which AI agents (Claude Code, Cursor, any MCP client) list projects and hosts, list processes and read files with a personal access token, under its owner's roles. --mcp-enabled=false (or --no-mcp-enabled) turns it off. See docs/mcp.md. |
 | `--mcp-allow-exec` | `PLATYPUS_MCP_ALLOW_EXEC` |  | Also offer the exec tool on /api/v1/mcp: an AI agent may then run commands on hosts where the token's owner holds hosts:exec. Off by default. See docs/mcp.md. |
-| `--mcp-allow-actions` | `PLATYPUS_MCP_ALLOW_ACTIONS` |  | Also offer the refresh_host_environment, refresh_command_history, refresh_host_ssh_audit, refresh_auth_events, refresh_host_autostart, refresh_host_containers, refresh_host_credential_files, refresh_host_network_security, refresh_host_package_audit, refresh_host_hardware, refresh_host_services, refresh_host_backups, refresh_host_developer_tools, refresh_host_git_repositories, refresh_host_file_integrity, refresh_host_neighbours, list_host_listeners and read_host_lists tools on /api/v1/mcp: an AI agent may then collect a host's environment, command history, SSH audit, login events, autostart entries, containers, credential files, network security, updates or hardware now, where the token's owner holds inventory:refresh, or read listening ports, services and packages, where the owner holds rpc:invoke. Off by default. See docs/mcp.md. |
+| `--mcp-allow-actions` | `PLATYPUS_MCP_ALLOW_ACTIONS` |  | Also offer the tools on /api/v1/mcp that make a host answer now: an AI agent may then start a collection of the host inventory, where the token's owner holds inventory:refresh, and read listening ports, services and packages, where the owner holds rpc:invoke. Off by default. The tools are listed in docs/mcp.md. |
 | `--mcp-allow-secret-values` | `PLATYPUS_MCP_ALLOW_SECRET_VALUES` |  | Let environment variable values, the commands in sshd settings and SSH key options, and names tried in failed logins that may be passwords, through the MCP inventory tools to tokens whose owner holds inventory:secrets. Off by default: over MCP every value is masked, so values never reach the AI model's provider. See docs/mcp.md. |
 | `--resumable-pause` | `PLATYPUS_RESUMABLE_PAUSE` | `5s` | Default pause between two segments of a resumable plugin job (jobs and schedules may override it per request). |
 | `--log-level` | `PLATYPUS_LOG_LEVEL` | `info` | Minimum log level: debug, info, warn or error (case-insensitive). Lines forwarded by agents follow each project's forwarding level instead. |

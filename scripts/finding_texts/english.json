@@ -59,6 +59,42 @@
         "webapp.config": {
             "description": "Looks for framework config files (.env, wp-config.php, settings.py, application.yml, appsettings.json, database.yml, secrets.yml, ...). App directories derived from nginx root/alias, apache DocumentRoot, systemd WorkingDirectory/ExecStart, running processes, docker bind mounts, compose files and cron are walked first, then configured roots, /var/www, /srv, /opt, and home directories last. Excluded dirs (node_modules, vendor, caches, logs, data dirs) are skipped and developer checkouts (.git) are not descended. Runs in budgeted segments as a resumable job; reports coverage.",
             "title": "Web application configuration files"
+        },
+        "windows.administrators": {
+            "description": "Looks for groups that hold nearly everybody, such as Everyone, Authenticated Users or Domain Users, in the local group Administrators. Members of other groups of the domain are not looked up. Skipped on domain controllers, which have no local groups.",
+            "title": "Administrators are named one by one"
+        },
+        "windows.autologon": {
+            "description": "Looks at whether Windows logs an account on when it starts, and whether the registry has a password for that. The password itself is not collected.",
+            "title": "Nobody is logged on automatically"
+        },
+        "windows.bitlocker": {
+            "description": "Looks at the BitLocker protection of the system drive. A drive that is not encrypted is only reported on laptops and tablets; protection that is suspended is reported everywhere. Other drives are not looked at.",
+            "title": "The system drive of a portable device is encrypted"
+        },
+        "windows.defender": {
+            "description": "Looks at real-time protection and at the age of the definitions. Not judged where another antivirus has registered. Where Defender is passive, stopped or not installed, Windows Server does not say whether another one runs, so the result is not known.",
+            "title": "Microsoft Defender protects the host"
+        },
+        "windows.firewall": {
+            "description": "Looks at the profiles for domain, private and public networks: whether each is on, and whether it blocks what no rule allows. What a policy sets counts before what the host sets.",
+            "title": "The Windows firewall is on"
+        },
+        "windows.guest": {
+            "description": "Looks at the built-in guest account, by its number and not its name. Skipped on domain controllers.",
+            "title": "The guest account is off"
+        },
+        "windows.rdp": {
+            "description": "If remote desktop is on, it should ask for the login before it opens a session (network level authentication). That remote desktop is on is not a finding.",
+            "title": "Remote desktop asks who it is first"
+        },
+        "windows.smb1": {
+            "description": "Looks at whether the host still offers its shares over the first version of the protocol.",
+            "title": "File sharing refuses SMBv1"
+        },
+        "windows.uac": {
+            "description": "Looks at whether User Account Control is on, and whether it asks administrators.",
+            "title": "Programs ask before they become administrator"
         }
     },
     "finding": {
@@ -685,8 +721,8 @@
             "title": "Programs or libraries are not what their package installed"
         },
         "package_audit.lists_outdated": {
-            "description": "The number of pending updates is as old as the package lists of the host, so newer fixes are not in it.",
-            "remediation": "Refresh the lists with `apt update`, `dnf makecache`, `zypper refresh`, `apk update` or, on Arch, `pacman -Syu`, which installs the updates too. Find out why it does not happen by itself.",
+            "description": "The number of pending updates is as old as the package lists of the host, on Windows as its last search, so newer fixes are not in it.",
+            "remediation": "Refresh the lists with `apt update`, `dnf makecache`, `zypper refresh`, `apk update` or, on Arch, `pacman -Syu`, which installs the updates too. On Windows, search under Settings, Windows Update, and check that the host reaches Microsoft or its WSUS server. Find out why it does not happen by itself.",
             "title": "The host has not looked for updates for a long time"
         },
         "package_audit.repository_not_signed": {
@@ -705,13 +741,13 @@
             "title": "Others than root can change where packages come from"
         },
         "package_audit.restart_needed": {
-            "description": "Fixes in the kernel, or in what the system asks a restart for, do not work before that.",
+            "description": "Fixes in the kernel, or in what the system asks a restart for, do not work before that. Windows installs no further updates until then.",
             "remediation": "Restart the host when it suits.",
             "title": "The host needs a restart to finish an update"
         },
         "package_audit.security_updates_pending": {
             "description": "The distribution has published fixes for security flaws in installed packages. There may be more since the host last refreshed its package lists.",
-            "remediation": "Install them: `apt upgrade`, `dnf upgrade --security` or `zypper patch --category security`.",
+            "remediation": "Install them: `apt upgrade`, `dnf upgrade --security` or `zypper patch --category security`; on Windows under Settings, Windows Update, or with `sconfig` on a server without a desktop. Windows usually has to restart after that.",
             "title": "Security updates are not installed"
         },
         "services.service_failed": {
@@ -1031,6 +1067,76 @@
             "description": "This config file's permission mode allows any local user to read it. If it contains secrets the blast radius is the entire host, not just the web-app's own UID.",
             "remediation": "Tighten with `chmod 640 {path}` (or 600) and ensure it's owned by the web-app user.",
             "title": "Web app config file is world-readable"
+        },
+        "windows.administrators.everybody": {
+            "description": "A group that holds nearly all accounts is a member of Administrators. Whoever has any account, or takes one over, controls the host.",
+            "remediation": "Add the accounts or the group that really administer the host, and test a login with one of them. Then remove the group from Administrators: `Remove-LocalGroupMember -SID S-1-5-32-544 -Member <SID from the evidence>`. If it comes back, a policy of the domain adds it.",
+            "title": "Nearly everybody is an administrator"
+        },
+        "windows.autologon.on": {
+            "description": "Whoever gets to the screen, or restarts the host, has the session of that account without a password.",
+            "remediation": "If nothing needs it, set `AutoAdminLogon` below `HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon` to 0, and run programs that must always run as a service. For a kiosk, use an account with few rights.",
+            "title": "Windows logs an account on by itself"
+        },
+        "windows.autologon.password": {
+            "description": "It is there to log an account on automatically. Every user of the host can read it, and so can whoever gets a backup or the disk.",
+            "remediation": "Remove the value `DefaultPassword` below `HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon` and change the password of the account, as it may be known. If the host has to log on by itself, set that up with Autologon of Sysinternals, which stores the password encrypted, and use an account with few rights.",
+            "title": "The registry has a password in clear text"
+        },
+        "windows.bitlocker.off": {
+            "description": "Whoever finds or steals the device can read everything on it, including stored logins.",
+            "remediation": "Turn BitLocker on, and store the recovery key outside the device first (in the domain, in Entra ID or in a password store): without it the data is lost when the hardware changes.",
+            "title": "The system drive of a portable device is not encrypted"
+        },
+        "windows.bitlocker.suspended": {
+            "description": "The drive is encrypted, but its key lies on it in clear text, so whoever has the drive can read it. Firmware updates suspend the protection, usually until the next restart.",
+            "remediation": "If no update is under way, turn it on again: `Resume-BitLocker -MountPoint C:`. See first that the recovery key is stored outside the host.",
+            "title": "BitLocker protection is suspended"
+        },
+        "windows.defender.realtime_off": {
+            "description": "Defender is the antivirus of this host, but does not look at files and programs when they are opened. Malware that gets onto the host can run.",
+            "remediation": "Turn it on: `Set-MpPreference -DisableRealtimeMonitoring $false`. If the evidence names a policy, change it there, as a change on the host does not last. If another antivirus protects the host, set Defender to passive mode or uninstall it, so that it is clear which one is in charge.",
+            "title": "Real-time protection of Microsoft Defender is off"
+        },
+        "windows.defender.signatures_old": {
+            "description": "Defender gets new definitions several times a day. With old ones it does not recognise recent malware.",
+            "remediation": "Run `Update-MpSignature` and look at its error if it fails. Check that the host reaches Microsoft or the server its updates come from.",
+            "title": "The definitions of Microsoft Defender are old"
+        },
+        "windows.firewall.inbound_allowed": {
+            "description": "The firewall is on, but on networks of that profile it allows incoming connections that no rule is about. It then protects no more than one that is off.",
+            "remediation": "Do not lock yourself out: first see that rules allow remote desktop or whatever you manage the host with, from your network, and have a console at hand. Then set `Set-NetFirewallProfile -Profile Domain,Private,Public -DefaultInboundAction Block`. If the evidence names a policy, change it there, as a change on the host does not last.",
+            "title": "The Windows firewall lets everything in"
+        },
+        "windows.firewall.off": {
+            "description": "On networks of that profile, every port a program opens can be reached, unless something in front of the host blocks it.",
+            "remediation": "Do not lock yourself out: first see that rules allow remote desktop or whatever you manage the host with, from your network (`Get-NetFirewallRule -Enabled True -Direction Inbound`), and have a console at hand. Then turn it on: `Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True`. If the evidence names a policy, change it there, as a change on the host does not last.",
+            "title": "The Windows firewall is off"
+        },
+        "windows.guest.enabled": {
+            "description": "It has no password by default, so people without an account may get to shares or a session, and nobody can tell who they were.",
+            "remediation": "Give those who need access an account of their own. Then turn it off: `Get-LocalUser | Where-Object SID -like '*-501' | Disable-LocalUser`.",
+            "title": "The guest account is on"
+        },
+        "windows.rdp.no_nla": {
+            "description": "Without network level authentication, whoever reaches the port gets a login screen and the code behind it. Flaws such as BlueKeep could be used there without a password.",
+            "remediation": "Keep your session open, set \"Allow connections only from computers running Remote Desktop with Network Level Authentication\" (`UserAuthentication` = 1), and test a second login before you close it. Accounts whose password has expired cannot log in this way: have a console at hand. If the evidence names a policy, change it there.",
+            "title": "Remote desktop opens a session before the login"
+        },
+        "windows.smb1.server_on": {
+            "description": "The first version of the protocol has no protection against someone in between, and worms such as WannaCry spread through it. Microsoft has not installed it by default since 2017.",
+            "remediation": "Find out whether an old device still needs it: turn on `Set-SmbServerConfiguration -AuditSmb1Access $true` and look at the log Microsoft-Windows-SMBServer/Audit for some days. Then turn it off with `Set-SmbServerConfiguration -EnableSMB1Protocol $false`, which needs no restart.",
+            "title": "The host shares files over SMBv1"
+        },
+        "windows.uac.no_prompt": {
+            "description": "User Account Control is on, but programs of an administrator get all rights without anybody seeing it.",
+            "remediation": "Set the policy \"Behavior of the elevation prompt for administrators\" to ask for consent (`ConsentPromptBehaviorAdmin` = 5, the default).",
+            "title": "Programs become administrator without a question"
+        },
+        "windows.uac.off": {
+            "description": "Every program that an administrator starts, also a browser or an attachment, has all rights at once.",
+            "remediation": "Set `EnableLUA` below `HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System` to 1, or the policy \"Run all administrators in Admin Approval Mode\", and restart. Try it on one host first: old programs may count on it being off.",
+            "title": "User Account Control is off"
         }
     },
     "note": {

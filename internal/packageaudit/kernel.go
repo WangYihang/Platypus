@@ -19,6 +19,8 @@ func (k *kernels) restart() *Restart {
 	switch {
 	case k.Required:
 		r.State, r.Reason = Needed, "The system asks for it."
+	case k.Reliable:
+		r.State, r.Reason = NotNeeded, "The system does not ask for it."
 	case k.Running == "":
 		r.State, r.Reason = NotKnown, "The running kernel could not be read."
 	case r.Newest != "" && compareVersions(r.Newest, k.Running) > 0:

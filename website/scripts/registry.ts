@@ -1,6 +1,6 @@
-// Reads the registry, website/registry/<id>.yaml, and gets the packages it
-// lists into .registry/<id>/<version>/, checked. The build and the check of a
-// submission both come through here.
+// Gets the packages of the registry or of the signed index into .registry/,
+// checked. The site takes the index, so what is merged appears once the owner
+// has signed it (docs/design/plugin-directory.md).
 //
 // Everything in an entry and in a package was written by a stranger: it is
 // data. Nothing of it is executed, and no name of theirs becomes a path before
@@ -12,7 +12,7 @@ import { Ajv } from "ajv";
 import { load } from "js-yaml";
 import { SITE } from "../site.config.ts";
 import schema from "../registry/schema.json" with { type: "json" };
-import { REPO } from "../src/lib/data.ts";
+import { type PluginIndex, REPO } from "../src/lib/data.ts";
 import { inside, must, reason } from "../src/lib/util.ts";
 import { download } from "./download.ts";
 import { type Bundle, EMBEDDED, byVersion, keyIDs, readBundle, verify } from "./plugins.ts";
@@ -20,13 +20,13 @@ import { type Bundle, EMBEDDED, byVersion, keyIDs, readBundle, verify } from "./
 /** A file of a version, by the name of its part. */
 export const FILES = ["manifest", "wasm", "signature"] as const;
 type File = (typeof FILES)[number];
-interface EntryVersion extends Record<File, { url: string; sha256: string }> { version: string }
+interface EntryVersion extends Record<File, { url: string | undefined; sha256: string }> { version: string }
 /** What schema.json describes. */
-export interface Entry { id: string; category: string; repository: string; public_key: string; versions: EntryVersion[] }
+export interface Entry { id: string; category: string; repository: string; public_key: string; versions: EntryVersion[]; withdrawn?: { version: string; reason: string }[] }
 /** A package that was compared with its entry, and what verify found. */
 export interface CheckedBundle extends Bundle { checked: ReturnType<typeof verify> }
 /** Gets a file; the tests have their own. */
-type Get = (url: string, options: { limit: number }) => Promise<Buffer>;
+export type Get = (url: string, options: { limit: number }) => Promise<Buffer>;
 
 export const ENTRIES = path.join(REPO, "website/registry");
 export const FETCHED = path.join(REPO, "website/.registry");
@@ -39,8 +39,9 @@ export const safe = (text: unknown, ascii = false) => String(text)
     .replace(ascii ? /[^ -~]/gu : /[\p{C}\p{Zl}\p{Zp}]/gu, (c) => `\\u{${c.codePointAt(0)?.toString(16)}}`)
     .replaceAll("##[", "## [");
 
-// What an agent takes, internal/pluginbundle/package.go.
-const LIMITS: Record<File, number> = { manifest: 1 << 20, wasm: 64 << 20, signature: 8 << 10 };
+// What an agent takes, internal/pluginbundle/package.go. It takes a wasm
+// of 64 MiB, but Cloudflare serves no file above 25.
+const LIMITS: Record<File, number> = { manifest: 1 << 20, wasm: 20 << 20, signature: 8 << 10 };
 
 const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 const validate = new Ajv({ allErrors: true }).compile<Entry>(schema);
@@ -50,9 +51,12 @@ export function parseEntry(name: string, text: string): Entry {
     const entry = load(text);
     if (!validate(entry)) throw new Error((validate.errors ?? []).map((e) => `${e.instancePath || "the file"} ${e.message}`).join("; "));
     if (name !== `${entry.id}.yaml`) throw new Error(`the file must be named ${entry.id}.yaml`);
-    if (entry.id.startsWith("com.platypus.")) throw new Error("ids under com.platypus are for the plugins of this repository");
-    const versions = entry.versions.map((v) => v.version);
+    const account = entry.id.split(".")[2];
+    if (entry.repository.split("/")[3]?.toLowerCase() !== account) throw new Error(`the repository must be one of the GitHub account ${account}, which is in the id`);
+    const versions = [...entry.versions, ...(entry.withdrawn ?? [])].map((v) => v.version);
+    if (!versions.length) throw new Error("it has no version");
     if (new Set(versions).size !== versions.length) throw new Error("a version is listed twice");
+    for (const w of entry.withdrawn ?? []) checkText(w.reason, "reason");
     return entry;
 }
 
@@ -75,6 +79,23 @@ export function readEntries(dir = ENTRIES) {
         } catch (e) { wrong.push(`${name}: ${reason(e)}`); }
     }
     return { entries, wrong };
+}
+
+// indexed returns what the index lists in the form of registry entries. The
+// address at the author is known while the registry has the version.
+export function indexed(index: PluginIndex, entries: Entry[]): Entry[] {
+    return [...Map.groupBy(index.plugins, (p) => p.plugin_id)].map(([id, plugins]) => {
+        const one = must(plugins[0], `a version of ${id}`);
+        return {
+            id, category: must(one.tags[0], `the category of ${id}`), repository: one.repository,
+            public_key: must(Buffer.from(one.publisher_pubkey_b64, "base64").toString("utf8").split("\n")[1], `the key of ${id}`),
+            versions: plugins.map((p) => {
+                const known = entries.find((e) => e.id === id)?.versions.find((v) => v.version === p.version);
+                const file = (what: File) => ({ sha256: p[`${what}_sha256_hex`], url: known?.[what].url });
+                return { version: p.version, manifest: file("manifest"), wasm: file("wasm"), signature: file("signature") };
+            }),
+        };
+    });
 }
 
 // Text that shows as something else than it is: control characters and the
@@ -124,12 +145,12 @@ async function fetchPackage(entry: Entry, v: EntryVersion, { root, get }: { root
         const file = path.join(dir, name);
         if (existsSync(file) && sha256(readFileSync(file)) === want) return readFileSync(file);
         const failed: string[] = [];
-        for (const from of [`${SITE}/plugins/${entry.id}/${v.version}/${name}`, url]) {
+        for (const from of [`${SITE}/plugins/${entry.id}/${v.version}/${name}`, url].filter((u) => u !== undefined)) {
             try {
                 const bytes = await get(from, { limit: LIMITS[what] });
                 const is = sha256(bytes);
                 if (is === want) return bytes;
-                failed.push(`${from} has the sha256 ${is}, the registry says ${want}`);
+                failed.push(`${from} has the sha256 ${is}, it must be ${want}`);
             } catch (e) { failed.push(`${from}: ${reason(e)}`); }
         }
         throw new Error(`${what}: ${failed.at(-1)}`);

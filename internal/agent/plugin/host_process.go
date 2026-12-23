@@ -212,9 +212,11 @@ func (pctx *pluginCtx) hostProcessRelay(ctx context.Context, p *extism.CurrentPl
 		returnEnvelope(p, stack, failed("already_relayed"))
 		return
 	}
-	wire := s.wire
+	moved := true
+	s.clock.pause()
+	defer s.clock.resume(&moved)
 
-	resp := relayProcess(ctx, wire, h)
+	resp := relayProcess(ctx, s.wire, h)
 
 	// Cleanup the handle entry — it's exhausted now (the child has
 	// exited and the relay drained both directions). Leaving the
@@ -278,8 +280,11 @@ func (h *processHandle) kill() {
 // infrastructure while the wasm plugin owns spawn policy. Blocks
 // until the child exits.
 func relayProcess(ctx context.Context, wire io.ReadWriter, h *processHandle) processHandleRelayResponse {
+	// Without it a child that outlives ctx would hold the relay.
+	exited := context.AfterFunc(ctx, h.kill)
+	defer exited()
 	if h.pty != nil {
-		return relayPTY(ctx, wire, h)
+		return relayPTY(ctx, wire, h, exited)
 	}
 	return relayPipes(ctx, wire, h)
 }
@@ -302,7 +307,7 @@ func closePTYAfterDrain(s ptySession, readerDone <-chan struct{}) error {
 	return s.Close()
 }
 
-func relayPTY(ctx context.Context, wire io.ReadWriter, h *processHandle) processHandleRelayResponse {
+func relayPTY(ctx context.Context, wire io.ReadWriter, h *processHandle, exited func() bool) processHandleRelayResponse {
 	var writeMu sync.Mutex
 	write := func(f *v2pb.ProcessFrame) error {
 		writeMu.Lock()
@@ -352,19 +357,8 @@ func relayPTY(ctx context.Context, wire io.ReadWriter, h *processHandle) process
 		}
 	}()
 
-	// Kill the child if ctx ends before it exits; Wait below would
-	// otherwise block until the child exits on its own.
-	exited := make(chan struct{})
-	go func() {
-		select {
-		case <-ctx.Done():
-			h.kill()
-		case <-exited:
-		}
-	}()
-
 	code, _ := h.pty.Wait()
-	close(exited)
+	exited()
 
 	_ = closePTYAfterDrain(h.pty, ptyDone)
 	select {
@@ -414,6 +408,7 @@ func relayPipes(ctx context.Context, wire io.ReadWriter, h *processHandle) proce
 				if wErr := write(&v2pb.ProcessFrame{
 					Payload: &v2pb.ProcessFrame_Stdout{Stdout: append([]byte(nil), buf[:n]...)},
 				}); wErr != nil {
+					h.kill() // the peer is gone, and nobody drains the pipe
 					return
 				}
 			}
@@ -433,6 +428,7 @@ func relayPipes(ctx context.Context, wire io.ReadWriter, h *processHandle) proce
 				if wErr := write(&v2pb.ProcessFrame{
 					Payload: &v2pb.ProcessFrame_Stderr{Stderr: append([]byte(nil), buf[:n]...)},
 				}); wErr != nil {
+					h.kill() // the peer is gone, and nobody drains the pipe
 					return
 				}
 			}
@@ -526,17 +522,21 @@ func (pctx *pluginCtx) reapProcessHandles() {
 	pctx.processMu.Unlock()
 	for _, h := range handles {
 		h.kill()
-		// A relay owns Wait and Close of its terminal. For a terminal
-		// that was never relayed, claim it so a late relay is refused,
-		// then reap the child and Close: Kill alone leaves a zombie and
-		// the pty master fd (Unix), or the pseudo console, its conhost,
-		// pipes and job (Windows). Wait comes first because Close
-		// releases the process handle Wait uses on Windows.
-		if h.pty != nil && h.relayed.CompareAndSwap(false, true) {
-			go func(s ptySession) {
-				_, _ = s.Wait()
-				_ = s.Close()
-			}(h.pty)
+		// A relay owns Wait and Close of its child. For a child that was
+		// never relayed, claim it so a late relay is refused, then reap
+		// it: Kill alone leaves a zombie and its pipes or the pty master
+		// fd (Unix), or the pseudo console, its conhost, pipes and job
+		// (Windows). Wait comes before Close because Close releases the
+		// process handle Wait uses on Windows.
+		if h.relayed.CompareAndSwap(false, true) {
+			go func() {
+				if h.pty == nil {
+					_ = h.cmd.Wait()
+					return
+				}
+				_, _ = h.pty.Wait()
+				_ = h.pty.Close()
+			}()
 		}
 	}
 }

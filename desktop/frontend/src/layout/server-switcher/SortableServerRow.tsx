@@ -93,7 +93,7 @@ export default function SortableServerRow({
                     aria-label={t("layout:servers.drag")}
                     {...attributes}
                     {...listeners}
-                    className="flex size-6 cursor-grab items-center justify-center text-text-muted opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                    className="flex size-6 cursor-grab touch-none items-center justify-center text-text-muted opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100 focus-visible:opacity-100"
                     onClick={(e) => e.stopPropagation()}
                 >
                     <GripVertical className="size-3.5" />
@@ -160,7 +160,7 @@ export default function SortableServerRow({
                         </span>
                     </span>
                 </button>
-                <span className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                <span className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100 focus-within:opacity-100">
                     <Button
                         type="button"
                         size="icon-sm"

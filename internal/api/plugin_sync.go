@@ -61,6 +61,7 @@ var mandatorySystemPlugins = []string{
 	SysCredentialFilesPluginID,
 	SysNetSecurityPluginID,
 	SysPkgAuditPluginID,
+	SysPkgAuditWindowsPluginID,
 	SysHardwarePluginID,
 	SysDevtoolsPluginID,
 	SysGitReposPluginID,
@@ -108,6 +109,7 @@ var mandatorySystemPlugins = []string{
 
 	// Security scan and configuration audit.
 	"com.platypus.sys-security",
+	"com.platypus.sys-security-windows",
 	"com.platypus.sys-config-audit",
 }
 

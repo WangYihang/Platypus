@@ -1,12 +1,12 @@
-import { expect, test } from "../fixtures/test";
+import { allowClipboard, expect, test } from "../fixtures/test";
 import { loginAsAdmin, loginAsMember } from "../fixtures/auth";
 import { fakeFleet } from "../fixtures/fleet";
 
 // The Developer tools (#452) and Repositories (#448) views.
 const H = "/projects/default/hosts/host-web";
 
-test("Developer tools lists every version and copies them", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+test("Developer tools lists every version and copies them", async ({ page, context, browserName }) => {
+    await allowClipboard(context, browserName);
     const fleet = await fakeFleet(page);
     await loginAsAdmin(page);
     await page.goto(`${H}/developer-tools`);
