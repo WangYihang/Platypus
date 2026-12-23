@@ -2,30 +2,26 @@
 // them are older than the English. The install page and the quickstart belong to
 // the pages of the site: they must follow the English, a guide may stay behind.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { load } from "js-yaml";
+import { REPO, read, readDocs, readRecord } from "./data.ts";
+import { must } from "./util.ts";
 
-const REPO = path.resolve(process.cwd(), "..");
-const ZH_DOCS = path.join(REPO, "docs/zh");
-/** Remembers the English text each translation was made from (scripts/zh.ts). */
-export const RECORD = path.join(REPO, "website/src/i18n/zh.json");
-export const readRecord = () => JSON.parse(readFileSync(RECORD, "utf8"));
-
-export const { versions, sidebar } = load(readFileSync(path.join(REPO, "website/data/docs.yaml"), "utf8"));
+export const { versions, sidebar } = readDocs();
+/** The version of the docs that follows the main branch, which has no tag. */
+export const main = must(versions.find((v) => !v.tag), "data/docs.yaml: a version without a tag");
 export const published = new Set(sidebar.flatMap((s) => s.pages));
-export const slugOf = (file) => file.replace(/\.md$/, "").toLowerCase().replaceAll("_", "-");
+export const slugOf = (file: string) => file.replace(/\.md$/, "").toLowerCase().replaceAll("_", "-");
 
 // Lines that only break elsewhere are no change.
-export const hash = (text) => createHash("sha256").update(text.replace(/\s+/g, " ").trim()).digest("hex").slice(0, 16);
-const english = (file) => path.join(REPO, "docs", file);
+export const hash = (text: string) => createHash("sha256").update(text.replace(/\s+/g, " ").trim()).digest("hex").slice(0, 16);
 
 /** The files in docs/zh, by their path below it. */
-export const translated = readdirSync(ZH_DOCS, { recursive: true }).map((f) => f.split(path.sep).join("/")).filter((f) => f.endsWith(".md")).sort();
+export const translated = readdirSync(path.join(REPO, "docs/zh"), { recursive: true, encoding: "utf8" }).map((f) => f.split(path.sep).join("/")).filter((f) => f.endsWith(".md")).sort();
 export const guides = translated.filter((f) => !["install.md", "quickstart.md"].includes(f));
 
 /** The day of the English version a guide was translated from, if there is a newer one. */
-export function outdatedSince(file) {
-    const made = readRecord()[`docs/zh/${file}`];
-    return made?.date && existsSync(english(file)) && made.hash !== hash(readFileSync(english(file), "utf8")) ? made.date : undefined;
+export function outdatedSince(file: string): string | undefined {
+    const made = readRecord()[`docs/zh/${file}`], english = `docs/${file}`;
+    return typeof made === "object" && existsSync(path.join(REPO, english)) && made.hash !== hash(read(english)) ? made.date : undefined;
 }

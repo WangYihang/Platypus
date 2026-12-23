@@ -8,16 +8,14 @@
 //   none      not supported
 //
 // Only results.json makes a cell "tested".
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { load } from "js-yaml";
-import { sourcePlugins, systemPlugins } from "../../scripts/plugins.ts";
+import { type SystemPlugin, short, sourcePlugins, systemPlugins } from "../../scripts/plugins.ts";
+import { type Feature, type Limit, type Os, type Result, type Run, type Target, readFeatures, readPlatforms, readResults } from "./data.ts";
+import { listOf, must, unique } from "./util.ts";
 
-const data = (f) => path.join(process.cwd(), "data", f);
-export const { targets } = load(readFileSync(data("platforms.yaml"), "utf8"));
-const { groups: GROUPS } = load(readFileSync(data("features.yaml"), "utf8"));
-export const recorded = existsSync(data("results.json")) ? JSON.parse(readFileSync(data("results.json"), "utf8")) : {};
-export const runs = recorded.runs ?? {};
+export const { targets } = readPlatforms();
+const GROUPS = readFeatures();
+export const recorded = readResults();
+export const { runs } = recorded;
 
 export const STATUS = {
     tested: "Tested",
@@ -25,31 +23,38 @@ export const STATUS = {
     expected: "Expected, not tested",
     none: "Not supported",
 };
-export const OS = { linux: "Linux", darwin: "macOS", windows: "Windows" };
-export const short = (id) => id.replace("com.platypus.", "");
+export type Status = keyof typeof STATUS;
+export const STATUSES = ["tested", "limited", "expected", "none"] as const satisfies Status[];
+export const OS: Record<Os, string> = { linux: "Linux", darwin: "macOS", windows: "Windows" };
 
-const applies = (rule, t) => rule.on.includes(t.id) || rule.on.includes(t.os);
+export const applies = (rule: Pick<Limit, "on">, t: Target) => rule.on.includes(t.id) || rule.on.includes(t.os);
 
 // cell answers for one thing (a plugin or a core feature) on one target. A note
 // has no text here, since the page is in two languages: { limit: [id, n] } is
 // the nth limit of a plugin or feature, { say } a sentence under `cells:` in
-// src/i18n/compatibility.*.yaml, with its values. noteIn in cells.ts reads them.
-function cell(t, { os, needs = [], limits = [], keys, plugin }) {
+// src/i18n/compatibility.*.yaml, with its values. texts in cells.ts reads them.
+export type Note = { limit: [id: string, n: number] } | { say: "needs"; needs: string[]; name: string } | { say: "skipped"; why: string | undefined } | { say: "failed"; date: string; why: string | undefined } | { say: "optional" | "unsigned" };
+type Noted = Pick<Limit, "on" | "status"> & { note: Note };
+/** A test that passed, and what it saw. */
+export type Test = Pick<Run, "release" | "date" | "environment" | "arch" | "commit"> & { saw: string | undefined };
+export interface Cell { status: Status; notes: Note[]; test?: Test | undefined; plugin?: SystemPlugin | undefined }
+
+function cell(t: Target, { os, needs = [], limits = [], keys, plugin }: { os: Os[]; needs?: string[] | undefined; limits?: Noted[]; keys: string[]; plugin?: SystemPlugin }): Cell {
     const notes = limits.filter((l) => applies(l, t));
     const missing = needs.filter((n) => t.lacks?.includes(n));
-    const lines = notes.map((l) => l.note);
+    const lines = notes.map((l): Note => l.note);
     if (os.length && !os.includes(t.os)) return { status: "none", notes: [] };
     if (missing.length) return { status: "none", notes: [{ say: "needs", needs: missing, name: t.name }] };
     if (notes.some((l) => l.status === "unsupported")) return { status: "none", notes: lines };
 
     const run = runs[t.id];
-    const results = keys.map((k) => run?.results[k]).filter(Boolean);
+    const results = keys.map((k) => run?.results[k]).filter((r) => r !== undefined);
     const passed = results.length === keys.length && keys.length > 0 && results.every((r) => r.result === "pass");
     const failed = results.find((r) => r.result === "fail");
     const skipped = results.find((r) => r.result === "skip");
-    const test = passed ? { release: run.release, date: run.date, environment: run.environment, arch: run.arch, commit: run.commit, saw: results[0].detail } : null;
+    const test = run && passed ? { release: run.release, date: run.date, environment: run.environment, arch: run.arch, commit: run.commit, saw: results[0]?.detail } : undefined;
     if (skipped) lines.push({ say: "skipped", why: skipped.detail });
-    if (failed) lines.push({ say: "failed", date: run.date, why: failed.detail });
+    if (run && failed) lines.push({ say: "failed", date: run.date, why: failed.detail });
     if (notes.length || failed) return { status: "limited", notes: lines, test, plugin };
     return { status: passed ? "tested" : "expected", notes: lines, test, plugin };
 }
@@ -60,24 +65,30 @@ const unsigned = sourcePlugins().filter((p) => !embedded.has(p.name));
 // The texts describe the source; a server may still ship an older version.
 const newer = new Map(sourcePlugins().filter((p) => embedded.has(p.name) && p.version !== embedded.get(p.name)).map((p) => [p.name, p.version]));
 
-const noted = (id, limits = []) => limits.map((l, i) => ({ ...l, note: { limit: [id, i] } }));
+const noted = (id: string, limits: Limit[] = []) => limits.map((l, i): Noted => ({ ...l, note: { limit: [id, i] } }));
 // A server puts every plugin on the hosts it is meant for, but the optional ones.
-const limitsOf = ({ id, os, platforms }) => [...noted(short(id), platforms.limits), ...(platforms.optional ? [{ on: os, note: { say: "optional" } }] : [])];
+const limitsOf = ({ id, os, platforms }: SystemPlugin): Noted[] => [...noted(short(id), platforms.limits), ...(platforms.optional ? [{ on: os, note: { say: "optional" as const } }] : [])];
 // What stands in the way of a feature, by the names that notes use.
-const limitsIn = (f) => (f.impossible ? [f.impossible] : f.limits);
+const limitsIn = (f: Feature) => (f.impossible ? [f.impossible] : f.limits);
 
-const RANK = ["tested", "limited", "expected", "none"];
+/** A row of the matrix. */
+export interface Row extends Feature {
+    group: string; cells: Record<string, Cell>; plugins: SystemPlugin[]; unsigned: string[];
+    sources: { os?: Os[]; reads: string | undefined; needs: string[] | undefined }[];
+}
+export const cellOf = (row: Row, t: Target): Cell => must(row.cells[t.id], `${row.id} on ${t.id}`);
 
 function build() {
     const plugins = systemPlugins();
-    const rowOf = (f, group) => {
-        const mine = plugins.filter((p) => [p.platforms.feature].flat().includes(f.id));
-        const waiting = unsigned.some((p) => p.feature === f.id) && { say: "unsigned" };
-        const cells = Object.fromEntries(targets.map((t) => {
+    const rowOf = (f: Feature, group: string): Row => {
+        const mine = plugins.filter((p) => listOf(p.platforms.feature).includes(f.id));
+        const waiting = unsigned.some((p) => listOf(p.feature).includes(f.id));
+        const cells = Object.fromEntries(targets.map((t): [string, Cell] => {
             // A core row speaks for itself; another row is as good as its best plugin.
-            if (f.os) return [t.id, cell(t, { ...f, limits: noted(f.id, f.limits), keys: f.check ? [f.check] : [] })];
+            if (f.os) return [t.id, cell(t, { os: f.os, needs: f.needs, limits: noted(f.id, f.limits), keys: f.check ? [f.check] : [] })];
             const each = mine.map((p) => cell(t, { os: p.os, needs: p.platforms.needs, limits: limitsOf(p), keys: [p.id], plugin: p }));
-            return [t.id, each.filter((c) => c.status !== "none" || c.notes.length).sort((a, b) => RANK.indexOf(a.status) - RANK.indexOf(b.status))[0] ?? { status: "none", notes: waiting && !mine.length ? [waiting] : f.impossible && applies(f.impossible, t) ? [{ limit: [f.id, 0] }] : [] }];
+            const [best] = each.filter((c) => c.status !== "none" || c.notes.length).sort((a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status));
+            return [t.id, best ?? { status: "none", notes: waiting && !mine.length ? [{ say: "unsigned" }] : f.impossible && applies(f.impossible, t) ? [{ limit: [f.id, 0] }] : [] }];
         }));
         return {
             ...f, group, cells, plugins: mine,
@@ -87,7 +98,7 @@ function build() {
     };
     const groups = GROUPS.map((g) => ({ title: g.title, rows: g.features.map((f) => rowOf(f, g.title)) }));
     const known = new Set(GROUPS.flatMap((g) => g.features.map((f) => f.id)));
-    const others = plugins.filter((p) => ![p.platforms.feature].flat().some((f) => known.has(f)));
+    const others = plugins.filter((p) => !listOf(p.platforms.feature).some((f) => known.has(f)));
     if (others.length) {
         groups.push({ title: "Other plugins", rows: others.map((p) => {
             p.platforms = { ...p.platforms, feature: p.id };
@@ -100,14 +111,14 @@ function build() {
 export const { plugins, groups } = build();
 export const rows = groups.flatMap((g) => g.rows);
 
-const texts = (all) => Object.fromEntries(all.filter(([, limits]) => limits?.length).map(([id, limits]) => [id, limits.map((l) => l.text)]));
-const same = (all) => Object.fromEntries([...new Set(all)].sort().map((x) => [x, x]));
+const texts = (all: [id: string, limits: Limit[] | undefined][]) => Object.fromEntries(all.flatMap(([id, limits]) => (limits?.length ? [[id, limits.map((l) => l.text)] as const] : [])));
+const same = (all: string[]) => Object.fromEntries(unique(all).sort().map((x) => [x, x]));
 /** The English of the limits, by plugin or feature. */
-export const limits = texts([...plugins.map((p) => [short(p.id), p.platforms.limits]), ...rows.map((r) => [r.id, limitsIn(r)])]);
+export const limits = texts([...plugins.map((p): [string, Limit[] | undefined] => [short(p.id), p.platforms.limits]), ...rows.map((r): [string, Limit[] | undefined] => [r.id, limitsIn(r)])]);
 /** What plugins and features need, in English. */
 export const needs = same([...plugins.map((p) => p.platforms), ...rows].flatMap((x) => x.needs ?? []));
 /** What a test recorded without its numbers and paths, "# packages", and these. */
-export const pattern = (detail) => detail.replace(/\d+|\/\S+/g, "#");
-export const valuesOf = (detail) => detail.match(/\d+|\/\S+/g) ?? [];
-export const records = same(Object.values(runs).flatMap((run) => Object.values(run.results)).filter((r) => r.detail && r.result !== "fail").map((r) => pattern(r.detail)));
-export const count = (status, ids = targets.map((t) => t.id)) => rows.reduce((n, r) => n + ids.filter((id) => r.cells[id].status === status).length, 0);
+export const pattern = (detail: string) => detail.replace(/\d+|\/\S+/g, "#");
+export const valuesOf = (detail: string): string[] => detail.match(/\d+|\/\S+/g) ?? [];
+export const records = same(Object.values(runs).flatMap((run) => Object.values(run.results)).flatMap((r: Result) => (r.detail && r.result !== "fail" ? [pattern(r.detail)] : [])));
+export const count = (status: Status) => rows.reduce((n, r) => n + targets.filter((t) => cellOf(r, t).status === status).length, 0);
