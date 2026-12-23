@@ -2,7 +2,7 @@
 # plugin joins a row with `feature: <id>` in its platforms.yaml; one that names
 # none is still listed, under its own name, in the group "Other plugins".
 # A row with `check` is a core feature: the test of that name in
-# scripts/test-platforms.mjs speaks for it, not a test of its plugins.
+# scripts/test-platforms.ts speaks for it, not a test of its plugins.
 # `impossible` says why a feature cannot exist on a system. Without it the
 # platform page says that it is not written for that system.
 groups:

@@ -13,7 +13,16 @@ sh scripts/example-packages.sh   # optional: two example plugins, signed with a 
 pnpm build && pnpm check && pnpm preview   # http://localhost:4321/
 ```
 
-The address is in one place, `website/site.config.mjs`. Pages link from the root (`/docs/…`); `src/middleware.mjs` puts the path in front.
+The address is in one place, `website/site.config.ts`. Pages link from the root (`/docs/…`); `src/middleware.ts` puts the path in front.
+
+## TypeScript
+
+The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `tsc -b`, with `strict` and `noUncheckedIndexedAccess`.
+
+- Node runs the scripts as they are, by removing the types, so there is no build step. That needs Node 22.18 or newer, and only syntax that can be removed: no `enum`, no parameter properties.
+- `src/lib/data.ts` reads the files the site is made from. Each is compared with a schema once, there; everything else uses the types. A new file or field goes there first.
+- The words of a page are YAML. `scripts/texts.ts` writes them all to `.texts.json` whenever Astro starts, and TypeScript reads the keys from it: a key that is misspelt, or missing in one of the languages, does not compile. What is left over in the Chinese is found by `scripts/zh.ts`, also part of `pnpm check`.
+- What comes from the web UI is imported from `desktop/frontend/src` and checked by the web UI's own rules, in `tsconfig.webui.json`. Another file from there has to be added to its list.
 
 ## Pages
 
@@ -50,11 +59,11 @@ Under the first screen, `Screens.astro` shows six screens of the web interface, 
 
 ## The cells of the platform table
 
-A mark opens a box with the version that first had the feature on that system, the last test and what it saw, or the reason why there is none. There is one box for all marks; `src/lib/cells.mjs` writes its sentences, each of them once in the page. `pnpm since` works the versions out from the git tags and writes `data/since.json`, so a build needs no tags. A feature is in a release when that release has its plugin, for that system, with the methods it uses. The core features, and the two that did not work on one system, have their own rules in `scripts/since.mjs`. The page does not say that something was tested in that version.
+A mark opens a box with the version that first had the feature on that system, the last test and what it saw, or the reason why there is none. There is one box for all marks; `src/lib/cells.ts` writes its sentences, each of them once in the page. `pnpm since` works the versions out from the git tags and writes `data/since.json`, so a build needs no tags. A feature is in a release when that release has its plugin, for that system, with the methods it uses. The core features, and the two that did not work on one system, have their own rules in `scripts/since.ts`. The page does not say that something was tested in that version.
 
 ## Figures and comments
 
-The figures on the first page are in the first screen, below the buttons (`Figures.astro`); the line under them says how many downloads each version has. They come from the GitHub API during the build (`scripts/figures.mjs`), or from `data/figures.json` when GitHub refuses; the page names the day. The comments, further down, are in `data/comments.yaml`, word for word, with a link to the original. All of them are about version 1, which the section says once. The pictures of who wrote them come with those of the contributors. To remove one, delete its entry. `pnpm figures:save` saves the present figures and compares the comments with the originals.
+The figures on the first page are in the first screen, below the buttons (`Figures.astro`); the line under them says how many downloads each version has. They come from the GitHub API during the build (`scripts/figures.ts`), or from `data/figures.json` when GitHub refuses; the page names the day. The comments, further down, are in `data/comments.yaml`, word for word, with a link to the original. All of them are about version 1, which the section says once. The pictures of who wrote them come with those of the contributors. To remove one, delete its entry. `pnpm figures:save` saves the present figures and compares the comments with the originals.
 
 ## Features that are not released
 
@@ -62,11 +71,11 @@ On `/features/`, `new` in `src/i18n/features.*.yaml` is what the release in `mis
 
 ## Contributors and sponsors
 
-`scripts/people.mjs` asks GitHub and Open Collective during the build and writes `.people.json` and the pictures in `public/people/`, so that a visitor's browser asks nobody else. When one of them does not answer, or a picture is missing, the copy in `data/people.json` and `data/people/` is used; `pnpm people:save` writes it. The number of contributors among the figures is the length of this list. The README shows `/people/contributors.png`, all contributors in one picture, made by the same script.
+`scripts/people.ts` asks GitHub and Open Collective during the build and writes `.people.json` and the pictures in `public/people/`, so that a visitor's browser asks nobody else. When one of them does not answer, or a picture is missing, the copy in `data/people.json` and `data/people/` is used; `pnpm people:save` writes it. The number of contributors among the figures is the length of this list. The README shows `/people/contributors.png`, all contributors in one picture, made by the same script.
 
 Contributors are in GitHub's order, without bots. Who gave money without a name, as "Guest" or "Incognito", is only counted.
 
-**Levels.** `scripts/sponsors.mjs` works them out from the payments in the public GraphQL API of Open Collective, in US dollars: 5, 25 and 100 a month.
+**Levels.** `scripts/sponsors.ts` works them out from the payments in the public GraphQL API of Open Collective, in US dollars: 5, 25 and 100 a month.
 
 - A monthly payment counts for one month, a yearly one and a one-off one for 12 months at a twelfth. What runs at the same time is added up.
 - Of a payment that repeats, only the last one counts. While it goes on, it lasts 7 days longer, for cards that are charged late. A cancelled or paused one ends with the time that was paid.
@@ -91,7 +100,7 @@ Under step 3 a container can take the place of the host. Its command, too, is in
 
 The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder of its own because Docker Compose would take it instead of `docker-compose.yml` beside it.
 
-`scripts/check-install.mjs`, part of `pnpm check`, fails when the versions on the page, in both Compose files, in the chart and in `RELEASE` differ, when the quick file is less strict than the full one, when the page names a file or a setting that does not exist, and when the built quick start shows other commands than the page. It runs none of the commands: at a release, run them once from an empty folder.
+`scripts/check-install.ts`, part of `pnpm check`, fails when the versions on the page, in both Compose files, in the chart and in `RELEASE` differ, when the quick file is less strict than the full one, when the page names a file or a setting that does not exist, and when the built quick start shows other commands than the page. It runs none of the commands: at a release, run them once from an empty folder.
 
 ## The demo in containers
 
@@ -107,11 +116,11 @@ The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder o
 - Some mistakes are there for the release after 2.0.0-rc.1, which finds more by itself: the sudo rule, the cron line that downloads a script, and the certificate about to expire. The page lists only what the pinned release shows. That release has no setting that starts a scan, so the page names the buttons.
 - LAN discovery of the mesh is off in the agents. In the server it is a setting of the web UI, and its multicasts stay on the two networks.
 
-`check-install.mjs` compares the protections with this list, and `deploy/compose/demo/smoke-test.sh` starts the demo twice, looks for the expected findings on each host and removes it. Run it at a release: it fails when a rule or a title changed, and then the list on the page needs a look too.
+`check-install.ts` compares the protections with this list, and `deploy/compose/demo/smoke-test.sh` starts the demo twice, looks for the expected findings on each host and removes it. Run it at a release: it fails when a rule or a title changed, and then the list on the page needs a look too.
 
 ## Chinese
 
-The pages of the site exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). So do the docs that have a file in `docs/zh/`: the install page, the quickstart and 12 guides, on Docker Compose, Kubernetes, upgrading, hardening, permissions, hosts, alerts, notifications, MCP, the terminal, file transfers and the host report. The others follow after v2.0.0. The rest is English. On a Chinese page the middleware leads every link to the Chinese version of its page, or marks it 英文 when there is none.
+The pages of the site exist in Chinese (`TRANSLATED` in `src/lib/i18n.ts`). So do the docs that have a file in `docs/zh/`: the install page, the quickstart and 12 guides, on Docker Compose, Kubernetes, upgrading, hardening, permissions, hosts, alerts, notifications, MCP, the terminal, file transfers and the host report. The others follow after v2.0.0. The rest is English. On a Chinese page the middleware leads every link to the Chinese version of its page, or marks it 英文 when there is none.
 
 What is said about one plugin has its Chinese in `src/i18n/directory.zh.yaml`: the functions, what each plugin reads and needs, its limits, what the tests recorded, the permissions and their risk. It cannot be in `plugin.yaml`, which is signed. The text of the author stays English, and so does a plugin by somebody else.
 
@@ -135,7 +144,7 @@ When the English changes later, `pnpm check` passes and lists the guide as older
 
 ## At a release
 
-Change `RELEASE` in `site.config.mjs`, set `missing_in` on the features page to it when main goes on with something new, and run `pnpm since` with the new tag and `pnpm release:save`, which writes `data/release.json`; `pnpm check` fails when the places that name a release differ. The download page shows a new release with the next build. When rc.2 is out, the Helm way in `docs/install.md` can take the chart from the registry. In `data/changelog.yaml`, give the summary of `Unreleased` the heading and the slug of the release; `pnpm check` fails while a release of version 2 has none. When the new release is fit for the open internet, take the warning away beside the commands: `warning` in both files `src/i18n/landing.*.yaml`, which the quick start and the download page show, the paragraph above the ways in `docs/install.md`, and the one after the command in `docs/quickstart.md`, each also in `docs/zh/`.
+Change `RELEASE` in `site.config.ts`, set `missing_in` on the features page to it when main goes on with something new, and run `pnpm since` with the new tag and `pnpm release:save`, which writes `data/release.json`; `pnpm check` fails when the places that name a release differ. The download page shows a new release with the next build. When rc.2 is out, the Helm way in `docs/install.md` can take the chart from the registry. In `data/changelog.yaml`, give the summary of `Unreleased` the heading and the slug of the release; `pnpm check` fails while a release of version 2 has none. When the new release is fit for the open internet, take the warning away beside the commands: `warning` in both files `src/i18n/landing.*.yaml`, which the quick start and the download page show, the paragraph above the ways in `docs/install.md`, and the one after the command in `docs/quickstart.md`, each also in `docs/zh/`.
 
 ## Generator: Astro, not Docusaurus
 
@@ -187,7 +196,7 @@ Rows are in `website/data/features.yaml`, columns in `website/data/platforms.yam
 
 **Tests.** `pnpm test:platforms [target …]` starts a real server and a real agent in one container per distribution and calls every plugin that has a probe. The last run (2026-12-23, amd64, seven distributions) recorded 216 passed checks, 0 failed and 15 skipped. The skipped ones are systemd and the journal, which a container does not run, and containers on Arch, whose Podman does not start on the test machine. The tests on real machines ([#489](https://github.com/WangYihang/Platypus/issues/489)) can write the same file with `"environment": "vm"`; they are what can fill macOS, Windows, services, reboots and upgrades.
 
-**Systems, processors and versions.** The first tables of the page are written by `src/lib/compatibility.mjs`. What there is a program for comes from `.goreleaser.yaml` and the matrix of `desktop.yaml`, the rest from `results.json`: `agents` (by `os/arch`), `programs` (by `server/os/arch` or `cli/os/arch`) and `versions` (agent and server). A cell is "In emulator" when the run says `"emulated": true`, "Does not work" when the link or its plugins failed, "With limits" when another check failed. A sentence about a system or a pair of versions stands under `limits` in `compatibility.*.yaml`. Each has its own run:
+**Systems, processors and versions.** The first tables of the page are written by `src/lib/compatibility.ts`. What there is a program for comes from `.goreleaser.yaml` and the matrix of `desktop.yaml`, the rest from `results.json`: `agents` (by `os/arch`), `programs` (by `server/os/arch` or `cli/os/arch`) and `versions` (agent and server). A cell is "In emulator" when the run says `"emulated": true`, "Does not work" when the link or its plugins failed, "With limits" when another check failed. A sentence about a system or a pair of versions stands under `limits` in `compatibility.*.yaml`. Each has its own run:
 
 - `pnpm test:platforms --arch [processor …]` runs the Linux agent for each of the `architectures` in `platforms.yaml`, one after another: the checks above, a transfer with a checksum, an upgrade, the stop, and what one round of all plugins costs in time and memory. A foreign processor needs QEMU: `apt-get install qemu-user-static` and a mounted `binfmt_misc`. Where QEMU cannot do what a plugin asks, such as netlink for the firewall, the seed says `skip`.
 - `pnpm test:platforms --versions <tag> <folder>` runs the agent of a release with the server of main and the other way round. The folder has `platypus-server` and `platypus-agent` of the release. Run it after each release, so that the table gets its row.
@@ -217,11 +226,11 @@ A real server was pointed at the draft's index and installed the Echo example th
 | --- | --- |
 | `registry/<id>.yaml`, `registry/schema.json` | The addresses and sha256 of the three files of each version, the publisher's key, the category, withdrawn versions |
 | `scripts/plugin_index` (at the top of the repository) | `task plugins:index`: checks every package again with the agent's code, shows what is new, signs the index |
-| `scripts/registry.mjs` | Reads the entries and the index, downloads, compares and verifies; the build takes the index, the check the entries |
-| `scripts/download.mjs` | https only, public addresses only, also after a redirect; limits for size and time |
-| `scripts/check-registry.mjs` | The report for the reviewer, with the difference to the version before; refuses a changed old version |
+| `scripts/registry.ts` | Reads the entries and the index, downloads, compares and verifies; the build takes the index, the check the entries |
+| `scripts/download.ts` | https only, public addresses only, also after a redirect; limits for size and time |
+| `scripts/check-registry.ts` | The report for the reviewer, with the difference to the version before; refuses a changed old version |
 | `scripts/inspect-plugin` | A small Go program: the agent's own code reads the manifest, verifies the signature and looks at the imports of the wasm |
-| `scripts/registry.test.mjs` | Tests with packages signed by keys made for the test, `pnpm test` |
+| `scripts/registry.test.ts` | Tests with packages signed by keys made for the test, `pnpm test` |
 
 The reviewed copies are not in git. The sha256 of all three files is, so it does not matter who serves them: the build takes the copy of the published website first and the author's file only when that is missing. A plugin whose author has gone stays installable. A copy exists from the first publishing on; before that, only the author has the files.
 

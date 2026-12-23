@@ -148,11 +148,11 @@ func TestResolve(t *testing.T) {
 // Servers ask where the website is: its address is in one more place, and
 // both have to be the same once the directory is open.
 func TestAddressIsTheWebsite(t *testing.T) {
-	raw, err := os.ReadFile("../../website/site.config.mjs")
+	raw, err := os.ReadFile("../../website/site.config.ts")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if site, ok := strings.CutSuffix(Address, "/plugins/index.json"); Address != "" && (!ok || !strings.HasPrefix(site, "https://") || !strings.Contains(string(raw), `"`+site+`"`)) {
-		t.Errorf("Address is %q, which is not the SITE of website/site.config.mjs", Address)
+		t.Errorf("Address is %q, which is not the SITE of website/site.config.ts", Address)
 	}
 }

@@ -378,7 +378,7 @@ tasks:
       publishes them. The step that reads the key runs no npm package.
       `-- -check` only verifies the index that is there, without the key.
     cmds:
-      - '{{if not (contains "-check" .CLI_ARGS)}}cd website && node scripts/check-registry.mjs{{end}}'
+      - '{{if not (contains "-check" .CLI_ARGS)}}cd website && node scripts/check-registry.ts{{end}}'
       - '{{.GO}} run ./scripts/plugin_index {{.CLI_ARGS}}'
 
   image:

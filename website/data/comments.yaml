@@ -3,7 +3,7 @@
 # and "pnpm figures:save" compares each one with the original. The first is
 # the tall card, so the longest one fits there.
 # `id` is the comment, `in` the issue or pull request it stands in, `user` the
-# number of the account, for its picture (scripts/people.mjs). `name` is
+# number of the account, for its picture (scripts/people.ts). `name` is
 # optional: the name in the profile, shown before the login.
 - { by: l50, user: 4031126, day: "2020-10-06", in: issues/23, id: 704596411, lang: en, text: "… I ended up using your tool in a demo for a DEF CON talk I gave last year: … Great work, keep it up!", zh: ……我去年在 DEF CON 的一次演讲里，用你的工具做了演示：……做得很好，继续加油！ }
 - { by: jreiners, user: 7926652, day: "2019-06-07", in: issues/16, id: 499757712, lang: en, text: "This is by far the nicest and cleanest reverse shell server I've ever seen, thanks for the tip.", zh: 这是我见过最好、最干净的反弹 shell 服务端，谢谢你的提示。 }

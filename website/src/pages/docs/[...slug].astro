@@ -1,6 +1,8 @@
 ---
+import type { InferGetStaticPropsType } from "astro";
 import Doc from "../../layouts/Doc.astro";
 import { docPaths } from "../../lib/paths";
 export const getStaticPaths = () => docPaths("en");
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 ---
 <Doc {...Astro.props} />
