@@ -421,6 +421,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (website) A changelog page in English and Chinese: a summary of each
+  version, what to do when upgrading, the full list and an Atom feed (#493).
+- (website) Each mark of the platform table says since which version the
+  feature is there, what the last test saw, or why there is none (#551).
 - (sdk) A Python client for the REST API, in [`sdk/python`](sdk/python/README.md):
   every operation, paging, errors by code, retries that respect
   `Retry-After`, and waiting for bulk tasks. It is under the Apache License

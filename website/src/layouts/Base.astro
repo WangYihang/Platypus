@@ -55,7 +55,7 @@ const current = (href) => (href === "/" ? page === "/" : page.startsWith(`/${hre
         <span>{t.foot[0]}</span>
         <a href={REPOSITORY}>{t.foot[1]}</a>
         <a href={`${REPOSITORY}/releases`}>{t.foot[2]}</a>
-        <a href={`${REPOSITORY}/blob/main/CHANGELOG.md`}>{t.foot[3]}</a>
+        <a href={inLang(lang, "/changelog/")}>{t.foot[3]}</a>
         <a href={`${REPOSITORY}/blob/main/SECURITY.md`}>{t.foot[4]}</a>
         <a href="/v1/">{t.foot[5]}</a>
       </div>
