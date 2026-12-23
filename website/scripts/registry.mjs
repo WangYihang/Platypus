@@ -1,6 +1,8 @@
-// Reads the registry, website/registry/<id>.yaml, and gets the packages it
-// lists into .registry/<id>/<version>/, checked. The build and the check of a
-// submission both come through here.
+// Reads the registry, website/registry/<id>.yaml, and the signed index made
+// from it, data/plugin-index.json, and gets the packages that one of them lists
+// into .registry/<id>/<version>/, checked. The check of a submission takes the
+// registry; the build takes the index, so what is merged appears once the owner
+// has signed it (docs/design/plugin-directory.md).
 //
 // Everything in an entry and in a package was written by a stranger: it is
 // data. Nothing of it is executed, and no name of theirs becomes a path before
@@ -16,6 +18,7 @@ import { EMBEDDED, REPO, byVersion, keyIDs, readBundle, verify } from "./plugins
 
 export const ENTRIES = path.join(REPO, "website/registry");
 export const FETCHED = path.join(REPO, "website/.registry");
+export const INDEX = path.join(REPO, "website/data/plugin-index.json");
 
 // safe makes a stranger's text harmless in a log and a terminal: one line, no
 // control or invisible characters, no command of the CI (those that start a
@@ -25,8 +28,9 @@ export const safe = (text, ascii) => String(text)
     .replace(ascii ? /[^ -~]/gu : /[\p{C}\p{Zl}\p{Zp}]/gu, (c) => `\\u{${c.codePointAt(0).toString(16)}}`)
     .replaceAll("##[", "## [");
 
-// What an agent takes, internal/agent/plugin/install_receive.go.
-const LIMITS = { manifest: 1 << 20, wasm: 64 << 20, signature: 8 << 10 };
+// What an agent takes, internal/agent/plugin/install_receive.go. It takes a wasm
+// of 64 MiB, but Cloudflare serves no file above 25.
+const LIMITS = { manifest: 1 << 20, wasm: 20 << 20, signature: 8 << 10 };
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const validate = new Ajv({ allErrors: true }).compile(JSON.parse(readFileSync(path.join(ENTRIES, "schema.json"), "utf8")));
@@ -36,9 +40,12 @@ export function parseEntry(name, text) {
     const entry = load(text);
     if (!validate(entry)) throw new Error(validate.errors.map((e) => `${e.instancePath || "the file"} ${e.message}`).join("; "));
     if (name !== `${entry.id}.yaml`) throw new Error(`the file must be named ${entry.id}.yaml`);
-    if (entry.id.startsWith("com.platypus.")) throw new Error("ids under com.platypus are for the plugins of this repository");
-    const versions = entry.versions.map((v) => v.version);
+    const account = entry.id.split(".")[2];
+    if (entry.repository.split("/")[3].toLowerCase() !== account) throw new Error(`the repository must be one of the GitHub account ${account}, which is in the id`);
+    const versions = [...entry.versions, ...(entry.withdrawn ?? [])].map((v) => v.version);
+    if (!versions.length) throw new Error("it has no version");
     if (new Set(versions).size !== versions.length) throw new Error("a version is listed twice");
+    for (const w of entry.withdrawn ?? []) checkText(w.reason, "reason");
     return entry;
 }
 
@@ -61,6 +68,23 @@ export function readEntries(dir = ENTRIES) {
         } catch (e) { wrong.push(`${name}: ${e.message}`); }
     }
     return { entries, wrong };
+}
+
+export const readIndex = (file = INDEX) => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { plugins: [] });
+
+// indexed returns what the index lists in the form of registry entries. The
+// address at the author is known while the registry has the version.
+export function indexed(index, entries) {
+    const by = Map.groupBy(index.plugins, (p) => p.plugin_id);
+    return [...by].map(([id, plugins]) => ({
+        id, category: plugins[0].tags[0], repository: plugins[0].repository,
+        public_key: Buffer.from(plugins[0].publisher_pubkey_b64, "base64").toString("utf8").split("\n")[1],
+        versions: plugins.map((p) => {
+            const known = entries.find((e) => e.id === id)?.versions.find((v) => v.version === p.version);
+            const file = (what) => ({ sha256: p[`${what}_sha256_hex`], url: known?.[what].url });
+            return { version: p.version, manifest: file("manifest"), wasm: file("wasm"), signature: file("signature") };
+        }),
+    }));
 }
 
 // Text that shows as something else than it is: control characters and the
@@ -102,12 +126,12 @@ async function fetchPackage(entry, v, { root, get }) {
         const file = path.join(dir, name);
         if (existsSync(file) && sha256(readFileSync(file)) === want) return readFileSync(file);
         const failed = [];
-        for (const from of [`${SITE}/plugins/${entry.id}/${v.version}/${name}`, url]) {
+        for (const from of [`${SITE}/plugins/${entry.id}/${v.version}/${name}`, url].filter(Boolean)) {
             try {
                 const bytes = await get(from, { limit: LIMITS[what] });
                 const is = sha256(bytes);
                 if (is === want) return bytes;
-                failed.push(`${from} has the sha256 ${is}, the registry says ${want}`);
+                failed.push(`${from} has the sha256 ${is}, it must be ${want}`);
             } catch (e) { failed.push(`${from}: ${e.message}`); }
         }
         throw new Error(`${what}: ${failed.at(-1)}`);

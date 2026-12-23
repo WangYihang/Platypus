@@ -10,7 +10,8 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { REPO } from "./plugins.mjs";
+import { download } from "./download.mjs";
+import { REPO, systemPlugins } from "./plugins.mjs";
 import { fetchAll, FETCHED, parseEntry, pubFile, readEntries, safe } from "./registry.mjs";
 import { everything, permissions } from "../src/lib/permissions.mjs";
 
@@ -66,15 +67,34 @@ export function report(p, before, notes = []) {
 // that were there and have the same key.
 export function compare(entry, old, others = []) {
     if (!old) return { fresh: entry.versions.map((v) => v.version), wrong: [], notes: [`The first submission of this plugin. ${others.length ? `Its key also signs ${others.join(", ")}.` : "Its key is new here."}`] };
-    const wrong = [], notes = [];
+    const wrong = [], notes = [], withdrawn = entry.withdrawn ?? [];
+    for (const w of old.withdrawn ?? []) if (!withdrawn.some((x) => x.version === w.version)) wrong.push(`${entry.id} ${w.version}: was withdrawn, and has to stay in \`withdrawn\``);
+    for (const w of withdrawn) if (!old.withdrawn?.some((x) => x.version === w.version)) notes.push(`WITHDRAWN: ${w.version}: ${safe(w.reason)}`);
     for (const v of old.versions) {
         const now = entry.versions.find((x) => x.version === v.version);
-        if (!now) notes.push(`${v.version} is not listed any more.`);
+        if (!now && withdrawn.some((x) => x.version === v.version)) continue;
+        if (!now) notes.push(`${v.version} is not listed any more, and not withdrawn: hosts that have it will not say so.`);
         else if (["manifest", "wasm", "signature"].some((f) => now[f].sha256 !== v[f].sha256)) wrong.push(`${entry.id} ${v.version}: was reviewed with other files. A change needs a new version`);
     }
-    if (entry.public_key !== old.public_key) notes.push("THE PUBLISHER'S KEY HAS CHANGED. Make sure that the publisher did it; hosts that have the plugin must approve the new key.");
+    if (entry.public_key !== old.public_key) notes.push("THE PUBLISHER'S KEY HAS CHANGED. Wait 14 days, and ask the publisher by another way than GitHub; hosts that have the plugin must approve the new key.");
     if (entry.repository !== old.repository) notes.push(`The repository was ${safe(old.repository, true)}.`);
     return { fresh: entry.versions.map((v) => v.version).filter((v) => !old.versions.some((x) => x.version === v)), wrong, notes };
+}
+
+// keyInRepository says what is wrong when the repository of an entry does not
+// have its key. Only the account that is in the id can put it there.
+export async function keyInRepository(entry, get = download) {
+    const from = `${entry.repository.replace("https://github.com/", "https://raw.githubusercontent.com/")}/HEAD/platypus-plugin.pub`;
+    try {
+        const lines = (await get(from, { limit: 1024 })).toString("utf8").split("\n").map((l) => l.trim());
+        return lines.includes(entry.public_key) ? undefined : `${entry.id}: ${from} has another key`;
+    } catch (e) { return `${entry.id}: the repository must have the key in platypus-plugin.pub: ${e.message}`; }
+}
+
+// alike returns the plugins whose name a reader may take for that of p.
+export function alike(p, all) {
+    const plain = (name) => name.normalize("NFKD").toLowerCase().replace(/\((system|linux|darwin|windows)\)$/, "").replace(/[^\p{L}\p{N}]/gu, "");
+    return all.filter((q) => q.id !== p.id && plain(q.manifest.name) === plain(p.manifest.name)).map((q) => q.id);
 }
 
 const git = (...args) => execFileSync("git", ["-C", REPO, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
@@ -85,18 +105,20 @@ async function main() {
     const got = await fetchAll(entries);
     wrong.push(...got.wrong);
     const said = [];
+    const all = [...[...got.packages.values()].flat(), ...systemPlugins()];
     const listed = new Set(base && git("ls-tree", "--name-only", base, "website/registry/").trim().split("\n").map((f) => path.basename(f, ".yaml")).filter((n) => n && n !== "schema.json"));
     for (const entry of entries) {
         let old;
         if (listed.has(entry.id)) old = parseEntry(`${entry.id}.yaml`, git("show", `${base}:website/registry/${entry.id}.yaml`));
         const { fresh, wrong: changed, notes } = compare(entry, old, entries.filter((e) => e !== entry && listed.has(e.id) && e.public_key === entry.public_key).map((e) => e.id));
         wrong.push(...changed);
+        if (fresh.length || entry.public_key !== old?.public_key) wrong.push(...[await keyInRepository(entry)].filter(Boolean));
         const packages = got.packages.get(entry.id);
         const agent = packages.length ? askAgent(pubFile(FETCHED, entry.id), packages.map((p) => p.dir)) : [];
         packages.forEach((p, i) => {
             const why = disagreement(p, agent[i]);
             if (why) wrong.push(`${p.id} ${p.version}: ${why}`);
-            else if (fresh.includes(p.version)) said.push(report(p, packages[i + 1], [...notes, `Repository: ${safe(entry.repository, true)}`]));
+            else if (fresh.includes(p.version)) said.push(report(p, packages[i + 1], [...notes, ...alike(p, all).map((id) => `${id} has the same name.`), `Repository: ${safe(entry.repository, true)}`]));
         });
         if (!fresh.length && notes.length) said.push([`${entry.id}, no new version`, ...notes.map((n) => `  ! ${n}`)].join("\n"));
     }

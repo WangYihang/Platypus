@@ -1,6 +1,6 @@
 // The plugin directory: one entry for each function, such as "See disk usage",
 // with the packages that do it, one or more per operating system. Packages come
-// from the server (built in), from the registry (reviewed, by other people) and
+// from the server (built in), from the signed index (reviewed, by other people) and
 // from .packages (examples, only where somebody built them). The permissions
 // shown come from the manifest inside each package, in the words and with the
 // risk of the web UI (desktop/frontend/src/lib/capabilityData.ts). The Chinese of
@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { load } from "js-yaml";
 import { readTree } from "../../scripts/plugins.mjs";
-import { FETCHED, readEntries } from "../../scripts/registry.mjs";
+import { FETCHED, indexed, readIndex } from "../../scripts/registry.mjs";
 import { OS, STATUS, plugins as builtin, rows, short, targets } from "./matrix.mjs";
 import { ZH } from "./i18n.mjs";
 import { capabilityMeta, permissions, risksIn } from "./permissions.mjs";
@@ -91,7 +91,7 @@ function entry(packages, lang) {
 const ORDER = Object.values(OS);
 
 // Packages that do the same thing are one entry.
-const entries = new Map(readEntries().entries.map((e) => [e.id, e]));
+const entries = new Map(indexed(readIndex(), []).map((e) => [e.id, e]));
 const reviewed = readTree(FETCHED).map((p) => ({ ...p, entry: entries.get(p.id) }));
 const all = [...builtin, ...reviewed, ...readTree(path.join(process.cwd(), ".packages"))];
 const build = (lang) => [...Map.groupBy(all.map((p) => pack(p, lang)), (p) => p.rows.map((r) => r.id).join() || p.id).values()].map((ps) => entry(ps, lang));
