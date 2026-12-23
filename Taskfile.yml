@@ -368,6 +368,19 @@ tasks:
     cmds:
       - '{{.GO}} run ./scripts/plugin_changes {{.CLI_ARGS}}'
 
+  plugins:index:
+    desc: 'Make and sign the index of the plugin directory  [-- -check]'
+    summary: |
+      Checks the registry (website/registry) and downloads the packages it
+      names, shows what is new since the last index, asks, and signs with the
+      system key at scripts/.system-signing.secret. Commit the two files it
+      writes, website/data/plugin-index.json and its .minisig; the website
+      publishes them. The step that reads the key runs no npm package.
+      `-- -check` only verifies the index that is there, without the key.
+    cmds:
+      - '{{if not (contains "-check" .CLI_ARGS)}}cd website && node scripts/check-registry.mjs{{end}}'
+      - '{{.GO}} run ./scripts/plugin_index {{.CLI_ARGS}}'
+
   image:
     desc: 'Docker images; IMAGE_TAG=…, IMAGE_PUSH=1  [-- server agent publisher]'
     vars:

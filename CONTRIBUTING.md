@@ -156,8 +156,8 @@ In `internal`, besides `agent`:
   `sshaudit` hold one kind each
 - watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
-- plugins and shipped files: `server`, `plugincompat`, `resumable`, `releases`,
-  `bundled`
+- plugins and shipped files: `server`, `plugincompat`, `pluginindex`,
+  `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
 - the rest: `app`, `settings`, `utils`, `apierror`, `httpgzip`, `llm`,
   `ipinfo`, `geoplace`, `recording`, `zmodem`
