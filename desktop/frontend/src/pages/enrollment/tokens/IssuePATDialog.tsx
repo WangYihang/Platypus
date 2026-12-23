@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { PATFormValues, patSchema } from "../schemas";
 import FormDialog from "@/components/FormDialog";
 import NumberInput from "@/components/NumberInput";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 interface Props {
     open: boolean;
@@ -30,6 +32,7 @@ export default function IssuePATDialog({
     onIssued,
     projectID,
 }: Props) {
+    const t = useT();
     const form = useForm<PATFormValues>({
         resolver: zodResolver(patSchema),
         // Same rationale as IssueInstallDialog — flag bad numeric
@@ -50,49 +53,44 @@ export default function IssuePATDialog({
             <FormDialog
                 open={open}
                 onOpenChange={onOpenChange}
-                title="Issue an enrollment token"
-                description="Raw token an agent can submit at /enroll. Use this when you need the bare credential for a CI / scripted flow that can't run the install command shape."
-                submitLabel="Issue"
+                title={t("enrollment:form.tokenTitle")}
+                description={t("enrollment:form.tokenHint")}
+                submitLabel={t("enrollment:form.issue")}
                 onSubmit={form.handleSubmit(submit)}
             >
                 <FormRow
                     control={form.control}
                     name="description"
-                    label="Description"
-                    description="Free-form note shown in the list."
+                    label={t("enrollment:form.note")}
+                    description={t("enrollment:form.noteHint")}
                 >
-                    {(field) => <Input autoFocus placeholder="Deploy for web-01" {...field} />}
+                    {(field) => <Input autoFocus placeholder={t("enrollment:form.noteExample")} {...field} />}
                 </FormRow>
                 <FormRow
                     control={form.control}
                     name="ttl_seconds"
-                    label="Expires in (seconds)"
-                    description={`How long the enrollment token stays valid. ${ttl ? `= ${formatSeconds(ttl)}` : "Default 3600 (= 1h)."}`}
+                    label={t("enrollment:form.ttl")}
+                    description={ttl ? t("enrollment:form.tokenTtlIs", { time: formatSeconds(ttl) }) : t("enrollment:form.tokenTtl")}
                 >
-                    {(field) => <NumberInput placeholder="3600 (= 1h)" {...field} />}
+                    {(field) => <NumberInput placeholder={t("enrollment:form.tokenTtlExample")} {...field} />}
                 </FormRow>
                 <FormRow
                     control={form.control}
                     name="max_uses"
-                    label="Max uses"
-                    description="Default 1 (single-use)."
+                    label={t("enrollment:form.maxUses")}
+                    description={t("enrollment:form.tokenUses")}
                 >
                     {(field) => <NumberInput placeholder="1" {...field} />}
                 </FormRow>
                 <FormRow
                     control={form.control}
                     name="binding_machine_id"
-                    label="Restrict to machine"
+                    label={t("enrollment:form.machine")}
                     description={
-                        <>
-                            Optional. Paste the host's <code>/etc/machine-id</code> contents to lock this
-                            enrollment token to that one host — useful for long-lived tokens, since a stolen
-                            token cannot be replayed elsewhere. Leave empty for short-lived tokens you don't
-                            plan to reuse.
-                        </>
+                        <Trans k="enrollment:form.machineHint" parts={{ code: <code /> }} />
                     }
                 >
-                    {(field) => <Input placeholder="machine-id (optional)" {...field} />}
+                    {(field) => <Input placeholder={t("enrollment:form.machineExample")} {...field} />}
                 </FormRow>
             </FormDialog>
         </Form>

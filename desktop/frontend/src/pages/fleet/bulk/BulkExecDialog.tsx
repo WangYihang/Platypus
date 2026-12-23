@@ -7,9 +7,12 @@ import { BULK_EXEC_DEFAULT_TIMEOUT_S, BULK_EXEC_MAX_TIMEOUT_S, startBulkExec } f
 
 import BulkStartDialog, { type BulkDialogProps } from "./BulkStartDialog";
 import { commandFromLine } from "./bulkTargets";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 // BulkExecDialog runs one command on many hosts (#502).
 export default function BulkExecDialog(props: BulkDialogProps) {
+    const t = useT();
     const [line, setLine] = useState("");
     const [shell, setShell] = useState(true);
     const [timeoutS, setTimeoutS] = useState(String(BULK_EXEC_DEFAULT_TIMEOUT_S));
@@ -18,8 +21,9 @@ export default function BulkExecDialog(props: BulkDialogProps) {
     return (
         <BulkStartDialog
             {...props}
-            verb="Run command"
-            description={props.selector && "The command goes to the hosts ticked below, not to whatever the tags match later."}
+            title={(count) => t("hosts:bulk.exec.title", { count })}
+            submit={(count) => t("hosts:bulk.exec.submit", { count })}
+            description={props.selector && t("hosts:bulk.exec.which")}
             disabled={!line.trim() || !timeoutOK}
             confirm="count"
             start={(agentIDs) =>
@@ -33,10 +37,11 @@ export default function BulkExecDialog(props: BulkDialogProps) {
             data-testid="bulk-exec-dialog"
         >
             <div className="flex flex-col gap-1.5">
-                <Label htmlFor="bulk-exec-command">Command</Label>
+                <Label htmlFor="bulk-exec-command">{t("hosts:bulk.exec.command")}</Label>
                 <Input
                     id="bulk-exec-command"
                     className="font-mono"
+                    // i18n-ignore: shell commands
                     placeholder={shell ? "uptime && df -h /" : "uptime"}
                     value={line}
                     onChange={(e) => setLine(e.target.value)}
@@ -44,13 +49,12 @@ export default function BulkExecDialog(props: BulkDialogProps) {
                 />
                 <CheckboxLabel checked={shell} onChange={setShell}>
                     <span>
-                        Run through <span className="font-mono">sh -c</span> (Unix hosts). Untick to run the program
-                        directly, arguments split on spaces.
+                        <Trans k="hosts:bulk.exec.shell" parts={{ code: <span className="font-mono" /> }} />
                     </span>
                 </CheckboxLabel>
             </div>
             <div className="flex items-center gap-2">
-                <Label htmlFor="bulk-exec-timeout">Timeout</Label>
+                <Label htmlFor="bulk-exec-timeout">{t("hosts:bulk.exec.timeout")}</Label>
                 <Input
                     id="bulk-exec-timeout"
                     type="number"
@@ -62,7 +66,7 @@ export default function BulkExecDialog(props: BulkDialogProps) {
                     aria-invalid={!timeoutOK}
                 />
                 <span className="text-sm text-text-secondary">
-                    seconds per host (1 to {BULK_EXEC_MAX_TIMEOUT_S}). Output is kept up to 16 KiB per stream.
+                    {t("hosts:bulk.exec.timeoutHint", { max: BULK_EXEC_MAX_TIMEOUT_S })}
                 </span>
             </div>
         </BulkStartDialog>

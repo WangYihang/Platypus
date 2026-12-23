@@ -4,6 +4,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { osLabel } from "../../../enrollment/platforms";
 import { PlatformsState } from "../steps";
+import { useT } from "@/i18n";
 
 interface Props {
     platforms: PlatformsState;
@@ -28,11 +29,11 @@ export default function OSStep({
     value,
     onChange,
 }: Props) {
+    const t = useT();
     return (
         <div className="space-y-3">
             <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
-                Pick the target operating system, or skip to let the install
-                script auto-detect at runtime.
+                {t("enrollment:platform.chooseOs")}
             </div>
             <ToggleGroup
                 type="single"
@@ -59,18 +60,18 @@ export default function OSStep({
 // states the manifest fetch can land in. Lives next to OSStep
 // because that's the only step that reads platform state directly.
 function PlatformsHint({ platforms }: { platforms: PlatformsState }) {
+    const t = useT();
     let body: string;
     if (platforms.status === "loading") {
-        body = "Loading platforms…";
+        body = t("enrollment:platform.loading");
     } else if (platforms.status === "empty") {
-        body = `No agent binaries on channel "${platforms.channel}" yet — the install command still works (auto-detect at runtime).`;
+        body = t("enrollment:platform.empty", { channel: platforms.channel });
     } else if (platforms.status === "error") {
-        body = `Couldn't load platforms: ${platforms.message}. The install command still works (auto-detect at runtime).`;
+        body = t("enrollment:platform.failed", { error: platforms.message });
     } else {
-        body =
-            "Leave unselected for the install one-liner to auto-detect the target's OS, or pick one to start narrowing.";
+        body = t("enrollment:platform.pickOs");
         if (platforms.limited) {
-            body += ` Only the agents in the server's image are offered: ${platforms.limited}.`;
+            body += t("common:space") + t("enrollment:platform.limited", { why: platforms.limited });
         }
     }
     return <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>{body}</div>;

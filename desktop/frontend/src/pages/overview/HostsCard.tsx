@@ -15,8 +15,8 @@ import { lazyPart } from "@/components/lazyPart";
 import { useT, withTexts } from "@/i18n";
 
 // Each brings its library and its data, and only when it is shown.
-const OverviewMap = lazyPart(withTexts(() => import("./OverviewMap"), "overview"));
-const HostTopology = lazyPart(() => import("@/pages/fleet/HostTopology"));
+const OverviewMap = lazyPart(withTexts(() => import("./OverviewMap"), "overview", "topology"));
+const HostTopology = lazyPart(withTexts(() => import("@/pages/fleet/HostTopology"), "topology"));
 
 const VIEWS = [
     { value: "map", label: "layout:nav.map" },

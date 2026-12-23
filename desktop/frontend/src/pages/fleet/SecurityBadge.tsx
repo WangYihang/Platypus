@@ -79,20 +79,15 @@ export default function SecurityBadge({ counts, scannedAtUnix, compact = false }
     return (
         <Badge tone={severityTone(worst.severity)} title={tip} aria-label={tip}>
             <ShieldAlert />
-            {compact ? worst.count : `${worst.label} ${worst.count}`}
+            {compact ? worst.count : t(`hosts:worst.${worst.severity}`, { n: worst.count })}
         </Badge>
     );
 }
 
 // Info findings are not worth a badge on the host.
-const WORST_FIRST = [
-    { severity: "critical", label: "Crit" },
-    { severity: "high", label: "High" },
-    { severity: "medium", label: "Med" },
-    { severity: "low", label: "Low" },
-] as const;
+const WORST_FIRST = ["critical", "high", "medium", "low"] as const;
 
 function pickWorst(counts: SeverityCounts) {
-    const worst = WORST_FIRST.find(({ severity }) => counts[severity] > 0);
-    return worst && { ...worst, count: counts[worst.severity] };
+    const severity = WORST_FIRST.find((s) => counts[s] > 0);
+    return severity && { severity, count: counts[severity] };
 }

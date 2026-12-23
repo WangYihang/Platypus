@@ -29,6 +29,8 @@ import { loadFont } from "@/lib/fonts";
 import ZoomButtons from "@/components/ZoomButtons";
 import { palette } from "@/layout/theme";
 import { cssValue } from "@/lib/cssValue";
+import { written } from "@/lib/nouns";
+import { type T, useT } from "@/i18n";
 
 const FIT_PADDING = 30;
 
@@ -69,7 +71,12 @@ function elementsFor({
     meshNodes,
     links,
     simple,
-}: Pick<MeshGraphProps, "machines" | "meshNodes" | "links"> & { simple: boolean }): ElementDefinition[] {
+    server,
+}: Pick<MeshGraphProps, "machines" | "meshNodes" | "links"> & {
+    simple: boolean;
+    /** The name of the server's own node. */
+    server: string;
+}): ElementDefinition[] {
     const out: ElementDefinition[] = [];
 
     const meshNodesByHost = new Map<string, TopologyMeshNodeRef>();
@@ -132,7 +139,7 @@ function elementsFor({
             data: {
                 id: `mesh:${r.node_id}`,
                 type: "mesh",
-                label: r.kind === "self" ? "server" : r.node_id.slice(0, 8),
+                label: r.kind === "self" ? server : r.node_id.slice(0, 8),
                 nodeId: r.node_id,
             },
         });
@@ -183,15 +190,17 @@ export default function MeshGraph(props: MeshGraphProps) {
 }
 
 function Graph({ simple, ...props }: MeshGraphProps & { simple: boolean }) {
+    const t = useT();
     const containerRef = useRef<HTMLDivElement | null>(null);
     const cyRef = useRef<Core | null>(null);
     const lastIdHashRef = useRef<string>("");
     const placedRef = useRef<ReadonlySet<string>>(new Set());
 
     const { machines, meshNodes, links } = props;
+    const server = t("topology:graph.server");
     const elements = useMemo(
-        () => elementsFor({ machines, meshNodes, links, simple }),
-        [machines, meshNodes, links, simple],
+        () => elementsFor({ machines, meshNodes, links, simple, server }),
+        [machines, meshNodes, links, simple, server],
     );
     const currentHash = useMemo(() => idHash(elements), [elements]);
 
@@ -301,26 +310,25 @@ function Graph({ simple, ...props }: MeshGraphProps & { simple: boolean }) {
             <div ref={containerRef} role="img" aria-label={props.label} className="size-full" />
             {simple && (
                 <p role="status" className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] bg-main text-xs text-text-muted">
-                    {note(machines.length, arranges ? arranging : undefined)}
+                    {note(t, machines.length, arranges ? arranging : undefined)}
                 </p>
             )}
-            <ZoomButtons all="Show all" onZoom={zoomBy} onAll={() => cyRef.current && showAll(cyRef.current)} />
+            <ZoomButtons all={t("topology:graph.showAll")} onZoom={zoomBy} onAll={() => cyRef.current && showAll(cyRef.current)} />
         </>
     );
 }
 
 // note says how the picture of a large fleet differs from that of a small one.
-function note(hosts: number, arranging: Arranging | undefined): string {
-    const rings = "rings around the server, those with the fewest links to it innermost";
+function note(t: T, hosts: number, arranging: Arranging | undefined): string {
     switch (arranging) {
         case "running":
-            return `Arranging ${hosts} hosts…`;
+            return t("topology:graph.arranging", { n: hosts });
         case "done":
-            return `One dot for each host, as there are more than ${FULL_UP_TO}.`;
+            return t("topology:graph.dots", { n: FULL_UP_TO });
         case "failed":
-            return `The hosts could not be arranged by their links. They are in ${rings}.`;
+            return t("topology:graph.failed");
         default:
-            return `More than ${ARRANGE_UP_TO.toLocaleString("en-US")} hosts are not arranged by their links. They are in ${rings}.`;
+            return t("topology:graph.tooMany", { n: written(ARRANGE_UP_TO) });
     }
 }
 

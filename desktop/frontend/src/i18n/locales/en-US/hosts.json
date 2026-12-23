@@ -1,1 +1,249 @@
-{}
+{
+    "online": "{{n}} online",
+    "offline": "{{n}} offline",
+    "list": "List",
+    "worst": {
+        "critical": "Crit {{n}}",
+        "high": "High {{n}}",
+        "medium": "Med {{n}}",
+        "low": "Low {{n}}"
+    },
+    "columns": {
+        "host": "Host",
+        "os": "OS",
+        "latency": "Latency",
+        "tags": "Tags",
+        "tag": "Tag",
+        "publicIp": "Public IP",
+        "primaryIp": "Primary IP",
+        "agent": "Agent version",
+        "agentShort": "Agent",
+        "lastSeen": "Last seen",
+        "memory": "Memory",
+        "cpuUsed": "CPU used",
+        "memoryUsed": "Memory used",
+        "diskUsed": "Fullest disk",
+        "egressIp": "Egress IP",
+        "machineId": "Machine ID",
+        "machineType": "Machine type",
+        "security": "Security"
+    },
+    "archived": {
+        "when": "Archived",
+        "reason": "Reason",
+        "none": "Nothing archived",
+        "noneHint": "Archived hosts drop out of the fleet list but keep their recordings, scans and audit history. Archive one from its host page and it will show up here.",
+        "restored": "Host restored",
+        "restore": "Restore {{host}}"
+    },
+    "rejected": "Rejected",
+    "cores_one": "{{count}} core",
+    "cores_other": "{{count}} cores",
+    "notScanned": "Not scanned",
+    "upgrades": {
+        "available": "Update available",
+        "hide": "Hide hosts",
+        "show": "Show hosts",
+        "noneOnline": "No affected host is online",
+        "all": "Upgrade all affected",
+        "confirmAll_one": "Upgrade {{count}} agent?",
+        "confirmAll_other": "Upgrade {{count}} agents?",
+        "confirmAllTo_one": "Upgrade {{count}} agent to {{version}}?",
+        "confirmAllTo_other": "Upgrade {{count}} agents to {{version}}?",
+        "confirmSelected_one": "Upgrade {{count}} selected agent?",
+        "confirmSelected_other": "Upgrade {{count}} selected agents?",
+        "confirmSelectedTo_one": "Upgrade {{count}} selected agent to {{version}}?",
+        "confirmSelectedTo_other": "Upgrade {{count}} selected agents to {{version}}?",
+        "steps": "Each agent fetches the signed manifest, verifies it, replaces its binary and restarts under the new build; a few run at a time. Offline hosts are not upgraded.",
+        "then": "Once an agent is back, the server installs the plugin versions held back from it.",
+        "do": "Upgrade",
+        "pluginUpdates_one": "{{count}} plugin update",
+        "pluginUpdates_other": "{{count}} plugin updates",
+        "heldBackHosts_one": "{{count}} host needs an agent upgrade to receive {{updates}}",
+        "heldBackHosts_other": "{{count}} hosts need an agent upgrade to receive {{updates}}",
+        "outdatedHosts_one": "{{count}} host runs an agent older than {{version}}",
+        "outdatedHosts_other": "{{count}} hosts run an agent older than {{version}}",
+        "older_one": "{{count}} host older than {{version}}",
+        "older_other": "{{count}} hosts older than {{version}}",
+        "offline": "{{n}} offline (skipped by an upgrade)",
+        "select": "Select {{host}}",
+        "selected": "Upgrade selected ({{n}})",
+        "reason": {
+            "outdated": "agent {{version}} is older than {{latest}}",
+            "unknown": "unknown",
+            "current": "the current build",
+            "heldBack": "{{plugin}} held back: {{reason}}"
+        }
+    },
+    "sessions": {
+        "search": "Search session, host, user",
+        "none": "No sessions yet",
+        "noneHint": "Sessions appear here when an enrolled agent opens a connection.",
+        "closedAt": "closed <time/>",
+        "live": "live",
+        "liveOption": "Live",
+        "closedOption": "Closed",
+        "user": "User",
+        "userName": "User name",
+        "connected": "Connected",
+        "ingress": "Ingress",
+        "remote": "Remote address",
+        "id": "Session ID"
+    },
+    "plugins": {
+        "title": "Plugin updates",
+        "versionOn": "{{version}} on {{n}}",
+        "behind_one": "{{version}} available · {{count}} host behind · runs {{runs}}",
+        "behind_other": "{{version}} available · {{count}} hosts behind · runs {{runs}}",
+        "upgradeAll": "Upgrade all"
+    },
+    "search": "Search name, OS or IP",
+    "compare": {
+        "hint": "Select {{min}} to {{max}} hosts to compare them",
+        "do": "Compare"
+    },
+    "none": {
+        "approved": "No approved hosts yet",
+        "approvedHint": "A host is listed here, and its agent may connect, once an admin approves it.",
+        "title": "No hosts yet",
+        "hint": "A host appears here once its agent enrolls into this project. Generate an install command or an enrollment token, then run the agent on the target machine."
+    },
+    "rc1": {
+        "note": "An agent of v2.0.0-rc.1 that the install command started cannot upgrade itself. Run this on its Linux or macOS host instead:",
+        "docs": "Agents of v2.0.0-rc.1"
+    },
+    "approve": {
+        "done": "Host approved",
+        "conflictHint": "Approve as a new host, or let it replace the host it conflicts with",
+        "hint": "Allow this host to open a link and run RPCs",
+        "choose": "Approve…",
+        "do": "Approve"
+    },
+    "reject": {
+        "done": "Host rejected",
+        "hint": "Refuse this enrollment; the host must re-enroll with a fresh install token to try again",
+        "do": "Reject",
+        "title": "Reject {{host}}?",
+        "titleUnnamed": "Reject this host?",
+        "why": "The agent's cert chain stays valid, but the link gate will refuse the next reconnect. To retry, the operator of <name>{{host}}</name> must re-enroll with a fresh install token.",
+        "confirm": "Reject host",
+        "reason": "Recorded reason: <em>{{reason}}</em>"
+    },
+    "conflict": {
+        "field": {
+            "machine_id": "machine id",
+            "fingerprint": "fingerprint"
+        },
+        "identity": "identity",
+        "badgeWhy": "This agent reported the {{field}} of host {{host}}, which belongs to another agent. Approve it as a new host, or let it replace {{host}} if that machine reinstalled its agent.",
+        "badge": "{{field}} matches host <name>{{host}}</name>",
+        "replaced": "Host {{host}} now runs the new agent",
+        "title": "{{host}} reports the {{field}} of {{other}}",
+        "titleUnnamed": "This host reports the {{field}} of {{other}}",
+        "why": "Host <name>{{host}}</name> belongs to another agent. If this is a different machine, approve it as a new host. If it is <name>{{host}}</name> with a reinstalled agent, replace <name>{{host}}</name>: the new agent takes over its history, the old agent's certificate is revoked and its link closed. Anyone holding an enrollment token can claim any {{field}}, so replace only a machine you know was reinstalled.",
+        "approveNew": "Approve as a new host",
+        "replace": "Replace {{host}}"
+    },
+    "pending": {
+        "enrolled": "Enrolled <time/>",
+        "more": "{{n}} more waiting for approval",
+        "reviewAll": "Review all"
+    },
+    "tags": {
+        "unfilter": "Stop filtering by {{tag}}",
+        "filter": "Show only hosts tagged {{tag}}",
+        "key": "Tag key",
+        "keyExample": "key",
+        "keyHint": "Letters, digits and - _ . : /",
+        "value": "Tag value",
+        "valueExample": "value, if any"
+    },
+    "unknownBuild": "unknown build",
+    "offlineBadge": "offline",
+    "bulk": {
+        "exec": {
+            "menu": "Run command…",
+            "title_one": "Run command on {{count}} host",
+            "title_other": "Run command on {{count}} hosts",
+            "submit_one": "Run on {{count}} host",
+            "submit_other": "Run on {{count}} hosts",
+            "which": "The command goes to the hosts ticked below, not to whatever the tags match later.",
+            "command": "Command",
+            "shell": "Run through <code>sh -c</code> (Unix hosts). Untick to run the program directly, arguments split on spaces.",
+            "timeout": "Timeout",
+            "timeoutHint": "seconds per host (1 to {{max}}). Output is kept up to 16 KiB per stream."
+        },
+        "tag": {
+            "menu": "Tag…",
+            "removed_one": "Tag {{tag}} removed from {{count}} host",
+            "removed_other": "Tag {{tag}} removed from {{count}} hosts",
+            "added_one": "Tag {{tag}} added to {{count}} host",
+            "added_other": "Tag {{tag}} added to {{count}} hosts",
+            "title_one": "Tag {{count}} host",
+            "title_other": "Tag {{count}} hosts",
+            "tooMany": "At most {{max}} hosts can be tagged at once. Select fewer.",
+            "hint": "Either all of these hosts change or none does. Adding a key a host already has replaces its value.",
+            "remove": "Remove tag",
+            "add": "Add tag",
+            "what": "What to do",
+            "which": "Tag to remove",
+            "choose": "Choose a key",
+            "option_one": "{{key}} ({{count}} host)",
+            "option_other": "{{key}} ({{count}} hosts)"
+        },
+        "upgrade": {
+            "menu": "Upgrade…",
+            "title_one": "Upgrade agents on {{count}} host",
+            "title_other": "Upgrade agents on {{count}} hosts",
+            "question_one": "Upgrade agents on {{count}} host?",
+            "question_other": "Upgrade agents on {{count}} hosts?",
+            "submit_one": "Upgrade on {{count}} host…",
+            "submit_other": "Upgrade on {{count}} hosts…",
+            "target": "Target version: <version>{{version}}</version>.",
+            "targetLatest": "Target version: the latest published build."
+        },
+        "install": {
+            "menu": "Install plugin…",
+            "title_one": "Install {{plugin}} on {{count}} host",
+            "title_other": "Install {{plugin}} on {{count}} hosts",
+            "question_one": "Install {{plugin}} on {{count}} host?",
+            "question_other": "Install {{plugin}} on {{count}} hosts?",
+            "submit_one": "Install on {{count}} host…",
+            "submit_other": "Install on {{count}} hosts…",
+            "hint": "Each agent checks the plugin's signature before it installs it.",
+            "grants": "Granting {{capabilities}} on every host. Offline hosts are reported, not installed later.",
+            "grantsNone": "Granting no capabilities on every host. Offline hosts are reported, not installed later.",
+            "pick": "Install a plugin",
+            "pickHint": "Choose the plugin first, then the hosts.",
+            "files": "From files",
+            "review": "Review capabilities"
+        },
+        "loadFailed": "Could not load the matching hosts: {{error}}",
+        "menu": "Bulk actions ({{n}})",
+        "matching_one": "{{count}} host matching {{tags}}",
+        "matching_other": "{{count}} hosts matching {{tags}}",
+        "matched": "Hosts matching <tags>{{selector}}</tags>, as listed when this opened.",
+        "tooMany": "At most {{max}} hosts at once; untick {{n}}.",
+        "typeCount": "Type <code>{{n}}</code> to confirm running this on {{n}} hosts",
+        "plugin": {
+            "title_one": "Upgrade {{plugin}} to {{version}} on {{count}} host",
+            "title_other": "Upgrade {{plugin}} to {{version}} on {{count}} hosts",
+            "question_one": "Upgrade {{plugin}} to {{version}} on {{count}} host?",
+            "question_other": "Upgrade {{plugin}} to {{version}} on {{count}} hosts?",
+            "signedBy": "Signed by <code>{{key}}</code>",
+            "why": "Each host keeps the capabilities it granted. A host whose change widens what the plugin may do is not touched and waits for your approval.",
+            "more_one": "{{count}} more host runs an older version; upgrade them in a second task.",
+            "more_other": "{{count}} more hosts run an older version; upgrade them in a second task."
+        },
+        "targets": {
+            "untickAll": "Untick all hosts",
+            "tickAll": "Tick all hosts",
+            "selected_one": "{{n}} of {{count}} host selected",
+            "selected_other": "{{n}} of {{count}} hosts selected",
+            "noAgents": "{{n}} without an agent",
+            "include": "Include {{host}}",
+            "noAgent": "no agent: cannot be targeted",
+            "offline": "offline: will be reported, not retried"
+        }
+    }
+}

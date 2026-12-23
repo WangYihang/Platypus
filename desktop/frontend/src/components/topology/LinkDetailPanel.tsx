@@ -20,6 +20,7 @@ import { TopologyLink, LinkHistoryPoint, fetchLinkHistory } from "../../lib/api"
 import DataList from "@/components/DataList";
 import InlineError from "@/components/InlineError";
 import { lazyPart } from "@/components/lazyPart";
+import { locale, useT } from "@/i18n";
 
 // Fetched when the history is, not with the graph.
 const LinkRateChart = lazyPart(() => import("./LinkRateChart"));
@@ -42,6 +43,7 @@ export default function LinkDetailPanel({
     link,
     onClose,
 }: LinkDetailPanelProps) {
+    const t = useT();
     const [history, setHistory] = useState<LinkHistoryPoint[] | null>(null);
     const [historyError, setHistoryError] = useState<unknown>(null);
     const [historyLoading, setHistoryLoading] = useState(false);
@@ -76,18 +78,18 @@ export default function LinkDetailPanel({
                                 {link.a.slice(0, 8)} ↔ {link.b.slice(0, 8)}
                             </SheetTitle>
                             <SheetDescription>
-                                {link.up ? "connected" : "disconnected"}
-                                {link.rtt_ns ? ` · ${(link.rtt_ns / 1e6).toFixed(1)} ms RTT` : ""}
+                                {link.up ? t("topology:link.up") : t("topology:link.down")}
+                                {link.rtt_ns ? ` · ${t("topology:link.rtt", { n: (link.rtt_ns / 1e6).toFixed(1) })}` : ""}
                             </SheetDescription>
                         </SheetHeader>
 
                         <div className="px-4 pb-4 space-y-4 text-sm" style={{ color: palette.textPrimary }}>
                             <DataList
                                 items={[
-                                    { label: "Total in", value: formatBytes(link.bytes_in) },
-                                    { label: "Total out", value: formatBytes(link.bytes_out) },
-                                    { label: "Msgs in", value: link.msgs_in.toLocaleString() },
-                                    { label: "Msgs out", value: link.msgs_out.toLocaleString() },
+                                    { label: t("topology:link.bytesIn"), value: formatBytes(link.bytes_in) },
+                                    { label: t("topology:link.bytesOut"), value: formatBytes(link.bytes_out) },
+                                    { label: t("topology:link.messagesIn"), value: link.msgs_in.toLocaleString(locale()) },
+                                    { label: t("topology:link.messagesOut"), value: link.msgs_out.toLocaleString(locale()) },
                                 ]}
                             />
 
@@ -95,9 +97,9 @@ export default function LinkDetailPanel({
 
                             <section>
                                 <div className="flex items-center justify-between mb-2">
-                                    <span className="text-xs" style={{ color: palette.textMuted }}>Last hour</span>
+                                    <span className="text-xs" style={{ color: palette.textMuted }}>{t("topology:link.lastHour")}</span>
                                     <Button size="sm" variant="outline" onClick={loadHistory} loading={historyLoading}>
-                                        {history ? "Reload" : "Load"}
+                                        {history ? t("topology:link.reload") : t("topology:link.load")}
                                     </Button>
                                 </div>
                                 <InlineError error={historyError} />
@@ -111,7 +113,7 @@ export default function LinkDetailPanel({
                                 )}
                                 {history && history.length === 0 && (
                                     <p className="text-xs" style={{ color: palette.textMuted }}>
-                                        No samples in the window.
+                                        {t("topology:link.noSamples")}
                                     </p>
                                 )}
                             </section>

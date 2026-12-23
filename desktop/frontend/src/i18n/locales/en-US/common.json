@@ -12,7 +12,13 @@
         "rename": "Rename",
         "remove": "Remove",
         "delete": "Delete",
-        "download": "Download"
+        "download": "Download",
+        "restore": "Restore",
+        "revoke": "Revoke",
+        "dismiss": "Dismiss",
+        "install": "Install",
+        "edit": "Edit",
+        "add": "Add"
     },
     "labels": {
         "username": "Username",

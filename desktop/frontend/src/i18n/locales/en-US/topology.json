@@ -1,1 +1,83 @@
-{}
+{
+    "map": {
+        "source": "Places come from IP addresses and are approximate; behind a proxy or VPN, a host is at its exit. Data: GeoNames, Natural Earth.",
+        "what": "the map",
+        "noDatabase": "The location database is not installed",
+        "noDatabaseWhy": "The map finds hosts by their IP addresses, with the ip2region database. The server downloads it at its first start; without internet access, put ip2region_v4.xdb and ip2region_v6.xdb into the geo folder of its data directory and restart it.",
+        "label": "Map of the hosts. Arrow keys move it, plus and minus zoom, 0 shows all hosts.",
+        "projection": "Map projection",
+        "flat": "Flat",
+        "globe": "Globe",
+        "showAll": "Show all hosts"
+    },
+    "elsewhere": {
+        "noAddress": "No public address",
+        "noAddressWhy": "The server sees no public address of these hosts.",
+        "unknown": "Unknown place",
+        "unknownWhy": "The location database does not know where their addresses are.",
+        "title": "Not on the map"
+    },
+    "places": {
+        "title": "Places",
+        "close_one": "{{count}} place close together",
+        "close_other": "{{count}} places close together",
+        "count_one": "{{count}} place",
+        "count_other": "{{count}} places",
+        "none": "No host has an address with a known place.",
+        "more": "Show more",
+        "all": "All places",
+        "dismiss": "Close places",
+        "online": "{{online}} of {{all}} online",
+        "this": "This place",
+        "hostsWhat": "the hosts",
+        "gone": "No hosts here any more",
+        "hostsIn": "Hosts in {{place}}",
+        "countryOnly": "only the country is known",
+        "cityUnknown": "city not known",
+        "hosts_one": "{{count}} host, {{online}} online",
+        "hosts_other": "{{count}} hosts, {{online}} online",
+        "andMore_one": "{{place}} and {{count}} more place",
+        "andMore_other": "{{place}} and {{count}} more places"
+    },
+    "graph": {
+        "server": "server",
+        "showAll": "Show all",
+        "arranging": "Arranging {{n}} hosts…",
+        "dots": "One dot for each host, as there are more than {{n}}.",
+        "failed": "The hosts could not be arranged by their links. They are in rings around the server, those with the fewest links to it innermost.",
+        "tooMany": "More than {{n}} hosts are not arranged by their links. They are in rings around the server, those with the fewest links to it innermost.",
+        "what": "the topology",
+        "none": "No hosts in the topology yet",
+        "noneHint": "Hosts appear here once they are enrolled.",
+        "label": "Topology of {{hosts}} with {{links}}",
+        "links_one": "{{count}} mesh link",
+        "links_other": "{{count}} mesh links",
+        "openHost": "Open a host"
+    },
+    "link": {
+        "up": "connected",
+        "down": "disconnected",
+        "rtt": "{{n}} ms RTT",
+        "bytesIn": "Total in",
+        "bytesOut": "Total out",
+        "messagesIn": "Msgs in",
+        "messagesOut": "Msgs out",
+        "lastHour": "Last hour",
+        "reload": "Reload",
+        "load": "Load",
+        "noSamples": "No samples in the window."
+    },
+    "machine": {
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "sessions": "{{n}} active sessions",
+        "info": "Host Information",
+        "os": "OS",
+        "kernel": "Kernel",
+        "lastSeen": "Last Seen",
+        "memory": "Total RAM",
+        "uptime": "Uptime",
+        "hours": "{{n}} hours",
+        "hardware": "Hardware"
+    }
+}
