@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 
 import { space } from "../../layout/theme";
 import { hostnameFromURL } from "../../lib/servers";
@@ -35,12 +35,11 @@ export default function ProbeStep({
     onBack,
     onNext,
 }: Props) {
-    const { t } = useTranslation("onboarding");
-    const { t: tc } = useTranslation("common");
+    const t = useT();
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[4] }}>
-            <StepHeading title={t("probe.title")} subtitle={t("probe.subtitle")} />
-            <Field label={tc("labels.serverUrl")}>
+            <StepHeading title={t("onboarding:probe.title")} subtitle={t("onboarding:probe.subtitle")} />
+            <Field label={t("common:labels.serverUrl")}>
                 <Input
                     value={url}
                     onChange={(e) => onURL(e.target.value)}
@@ -49,7 +48,7 @@ export default function ProbeStep({
                     data-testid="onboarding-url"
                 />
             </Field>
-            <Field label={tc("labels.displayName")}>
+            <Field label={t("common:labels.displayName")}>
                 <Input
                     value={name}
                     onChange={(e) => onName(e.target.value)}
@@ -64,7 +63,7 @@ export default function ProbeStep({
             )}
             <div style={{ display: "flex", gap: space[2] }}>
                 <Button variant="outline" onClick={onBack}>
-                    {tc("actions.back")}
+                    {t("common:actions.back")}
                 </Button>
                 <Button
                     onClick={onNext}
@@ -72,7 +71,7 @@ export default function ProbeStep({
                     style={{ marginLeft: "auto" }}
                     data-testid="onboarding-probe"
                 >
-                    {tc("actions.continue")}
+                    {t("common:actions.continue")}
                 </Button>
             </div>
         </div>

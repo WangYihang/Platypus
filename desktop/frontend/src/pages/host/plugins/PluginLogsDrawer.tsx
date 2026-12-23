@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 
 import {
     Sheet,
@@ -27,7 +27,7 @@ interface Props {
 // this plugin) instead of asking the agent for its in-memory ring, so
 // what it shows follows the project's log forwarding level.
 export default function PluginLogsDrawer({ projectID, hostID, plugin, onClose }: Props) {
-    const { t } = useTranslation("logs");
+    const t = useT();
     const open = plugin !== null;
     return (
         <Sheet
@@ -38,9 +38,9 @@ export default function PluginLogsDrawer({ projectID, hostID, plugin, onClose }:
         >
             <SheetContent side="right" className="w-[640px] sm:max-w-none">
                 <SheetHeader>
-                    <SheetTitle>{plugin?.name ?? t("view.title")}</SheetTitle>
+                    <SheetTitle>{plugin?.name ?? t("logs:view.title")}</SheetTitle>
                     <SheetDescription>
-                        {t("view.pluginDescription", {
+                        {t("logs:view.pluginDescription", {
                             seconds: HOST_LOGS_REFRESH_MS / 1000,
                         })}
                     </SheetDescription>

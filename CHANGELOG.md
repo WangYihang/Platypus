@@ -426,6 +426,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (web) The web UI starts in the language of the browser, or of the system in
+  the desktop app, English or Chinese. It can be changed on the login page and
+  under *Preferences*, and the choice is remembered. Most pages are still in
+  English only; they follow.
 - (inventory) Machines on the networks of your hosts, and which of them have
   no agent (#490). Linux hosts report whom their kernel knows on their own
   networks; nothing is sent into the network. Off by default, because the list

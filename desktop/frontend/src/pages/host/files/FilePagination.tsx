@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 import dayjs from "dayjs";
 import {
     AlertTriangle,
@@ -26,12 +26,12 @@ interface Props {
 // agent without snapshots, page forward and back only; the first says
 // so here, the second through IncompleteListingNotice.
 export default function FilePagination({ paging }: Props) {
-    const { t } = useTranslation("files");
+    const t = useT();
     const snapshot = paging.mode === "snapshot";
     const page = paging.pageIndex + 1;
     return (
         <nav
-            aria-label={t("pagination.label")}
+            aria-label={t("files:pagination.label")}
             data-testid="files-pagination"
             className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
         >
@@ -42,29 +42,29 @@ export default function FilePagination({ paging }: Props) {
                     className="flex items-center gap-1.5 text-warning"
                 >
                     <AlertTriangle className="size-3.5 shrink-0" />
-                    {t("pagination.tooLarge")}
+                    {t("files:pagination.tooLarge")}
                 </span>
             )}
             <div className="flex items-center gap-0.5">
-                <PageButton label={t("pagination.first")} disabled={!paging.canPrev} onClick={paging.first} testId="files-page-first">
+                <PageButton label={t("files:pagination.first")} disabled={!paging.canPrev} onClick={paging.first} testId="files-page-first">
                     <ChevronFirst className="size-3.5" />
                 </PageButton>
-                <PageButton label={t("pagination.prev")} disabled={!paging.canPrev} onClick={paging.prev} testId="files-page-prev">
+                <PageButton label={t("files:pagination.prev")} disabled={!paging.canPrev} onClick={paging.prev} testId="files-page-prev">
                     <ChevronLeft className="size-3.5" />
                 </PageButton>
                 {snapshot && paging.pageCount !== null ? (
                     <PageJump page={page} pageCount={paging.pageCount} onJump={paging.goTo} />
                 ) : (
                     <span className="px-1 tabular-nums" data-testid="files-page-label">
-                        {t("pagination.page", { page })}
+                        {t("files:pagination.page", { page })}
                     </span>
                 )}
-                <PageButton label={t("pagination.next")} disabled={!paging.canNext} onClick={paging.next} testId="files-page-next">
+                <PageButton label={t("files:pagination.next")} disabled={!paging.canNext} onClick={paging.next} testId="files-page-next">
                     <ChevronRight className="size-3.5" />
                 </PageButton>
                 {snapshot && (
                     <PageButton
-                        label={t("pagination.last")}
+                        label={t("files:pagination.last")}
                         disabled={!paging.canNext}
                         onClick={paging.last}
                         testId="files-page-last"
@@ -75,12 +75,12 @@ export default function FilePagination({ paging }: Props) {
             </div>
             {snapshot && paging.total !== null && (
                 <span className="tabular-nums text-muted-foreground" data-testid="files-page-summary">
-                    {t("pagination.pageOf", { page: fmt(page), pages: fmt(paging.pageCount ?? 1) })} (
-                    {t("pagination.items", { count: paging.total, formatted: fmt(paging.total) })})
+                    {t("files:pagination.pageOf", { page: fmt(page), pages: fmt(paging.pageCount ?? 1) })} (
+                    {t("files:pagination.items", { count: paging.total, formatted: fmt(paging.total) })})
                 </span>
             )}
             <label className="flex items-center gap-1 text-muted-foreground">
-                {t("pagination.pageSize")}
+                {t("files:pagination.pageSize")}
                 <select
                     data-testid="files-page-size"
                     className="h-6 rounded border bg-background px-1 text-xs text-foreground"
@@ -96,8 +96,8 @@ export default function FilePagination({ paging }: Props) {
             </label>
             {snapshot && paging.takenAt !== null && (
                 <span className="ml-auto flex items-center gap-1 text-muted-foreground">
-                    <span data-testid="files-taken-at" title={t("pagination.asOfHint")}>
-                        {t("pagination.asOf", { time: dayjs(paging.takenAt).format("HH:mm:ss") })}
+                    <span data-testid="files-taken-at" title={t("files:pagination.asOfHint")}>
+                        {t("files:pagination.asOf", { time: dayjs(paging.takenAt).format("HH:mm:ss") })}
                     </span>
                 </span>
             )}
@@ -150,7 +150,7 @@ function PageJump({
     pageCount: number;
     onJump: (pageIndex: number) => void;
 }) {
-    const { t } = useTranslation("files");
+    const t = useT();
     const [draft, setDraft] = useState(String(page));
     useOnValueChange(page, (next) => setDraft(String(next)));
     const commit = () => {
@@ -165,7 +165,7 @@ function PageJump({
     };
     return (
         <input
-            aria-label={t("pagination.jump")}
+            aria-label={t("files:pagination.jump")}
             data-testid="files-page-input"
             inputMode="numeric"
             className="h-6 w-12 rounded border bg-background px-1 text-center text-xs tabular-nums"

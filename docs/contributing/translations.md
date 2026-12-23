@@ -1,0 +1,141 @@
+# Texts of the web UI
+
+The web UI is in English and Chinese. No text for the user is written in the
+code: it is in `desktop/frontend/src/i18n/locales`, one JSON file per area
+and language, and the code names its key.
+
+```tsx
+import { useT } from "@/i18n";
+
+const t = useT();
+<Button>{t("hosts:tags.add")}</Button>
+<p>{t("hosts:selected", { count })}</p>
+```
+
+`useT` is for components, which then follow a change of the language.
+Functions outside of components import `t` from `@/i18n`. Never call `t`
+where a module is loaded, such as in a constant table: the texts are not
+there yet, and the language may change. Keep the key in the table, with the
+type `TextKey`, or make the table in a function.
+
+## Keys
+
+- A namespace, which is a file, is an area of the UI: `hosts`, `alerts`,
+  `settings`. `common` has what every page uses: *Save*, *Cancel*, the states
+  of a host, the times, the shared components. Look there first.
+- A key says where a text is and what it is for, not what it says:
+  `alerts:rule.delete.title`. Two or three levels are enough.
+- Always write the whole key, with its namespace. If its end is a value,
+  the value is the last part: `` t(`alerts:state.${state}`) ``.
+- A new namespace gets both files and a line in `src/i18n/keys.ts`.
+- A page gets its texts with its code. In `routes.tsx` the namespaces are
+  beside the import, `page(() => import("./pages/X"), "hosts")`; elsewhere it
+  is `withTexts(() => import("./X"), "hosts")`. A test says which ones.
+
+## Sentences
+
+- One sentence is one text. Never put it together from pieces, and never add
+  "s", "ed" or "the" in the code: the order of the words differs. Values go
+  in as `{{name}}`; for two cases that differ in more than a value, write two
+  texts.
+- Elements inside of a sentence are tags in the text, filled in by
+  `<Trans k="hosts:none" parts={{ link: <Link to="…" /> }} />` from
+  `@/i18n/Trans`: `Nothing here. <link>Enroll a host</link>.`
+- What depends on a number has `count` and two forms in English,
+  `hosts_one` and `hosts_other`. Chinese has only `hosts_other`. The code
+  names `hosts`. For large numbers pass the written number as well:
+  `t("hosts:found", { count, n: count.toLocaleString(locale("en-US")) })`.
+- A component that is given a noun and builds sentences around it does not
+  work in both languages. Give it the sentences.
+
+## Numbers, dates and lists
+
+- `lib/time` has relative times, durations and times by the clock, `lib/format`
+  sizes, `lib/listWords` "a, b and c". They follow the language.
+- Anything else goes through `Intl` or `toLocaleString` with `locale()`, or
+  `locale("en-GB")` if the English text has a fixed form.
+
+## What the server and plugins send
+
+The server, the agent and plugins answer in English, and the UI has words for
+the values it knows: `word("security:severity", finding.severity)` looks up a
+code, state, category or id, and shows the value itself, or the text of the
+server given as the third argument, if there are none. Never compare or
+translate by the English text.
+
+## What stays as it is
+
+Names of products and programs, commands and their output, code, paths,
+settings keys, permissions (`hosts:exec`), identifiers, and what users wrote.
+Names of products that are found as text are in `src/i18n/names.json`. For the
+few other cases a comment on the line or above it says why:
+`// i18n-ignore: a shell command`.
+
+## Checks
+
+- `tsc` fails on a key that does not exist.
+- `src/i18n/texts.test.ts`: both languages have the same keys, values, tags and
+  plural forms, every key is used, and every page loads its namespaces.
+- `src/i18n/visibleText.test.ts` finds text written in the code.
+  `src/i18n/untranslated.json` lists the files that still have some. It may
+  only get shorter: take a file out when it is done.
+- All other tests run in English and fail on a key or value that is missing.
+
+## Chinese
+
+Write as an administrator would say it to a colleague: short and plain. Read
+the English for what it means and write that; do not follow its sentences.
+
+- 你, never 您. No slogans, and no 请 before every sentence.
+- Buttons are verbs: 保存, 删除, 批准. A title of a dialog names the action:
+  删除主机.
+- A space between Chinese and Latin letters or numbers, none next to
+  punctuation: `在 3 台主机上执行`. Punctuation in sentences is Chinese（，。：？）;
+  "…" stays one character. No full stop after labels, buttons and titles.
+- Counters: 台主机, 个插件, 条告警, 次登录, 个文件, 项.
+
+| English | Chinese | Note |
+|---|---|---|
+| host | 主机 | |
+| server | 服务端 | Platypus itself; 服务器 for any other machine |
+| agent | agent | in lower case; AI agent: AI 客户端 |
+| plugin | 插件 | |
+| project | 项目 | |
+| enroll, enrollment | 注册 | *Enroll agent*: 添加主机 where it is about the host |
+| approve, reject, pending | 批准, 拒绝, 待批准 | |
+| token | 令牌 | |
+| user, member, role, permission | 用户, 成员, 角色, 权限 | |
+| Admin, Operator, Viewer | Admin, Operator, Viewer | with 管理员, 操作员, 只读 as a gloss where it helps |
+| session | 会话 | of a user's login: 登录 |
+| terminal, recording | 终端, 录像 | |
+| file transfer, upload, download | 文件传输, 上传, 下载 | |
+| alert, rule, channel | 告警, 规则, 渠道 | |
+| acknowledge, resolved, open | 确认, 已恢复, 未处理 | of an alert |
+| inventory | 主机资产 | |
+| bulk task | 批量任务 | |
+| tag, note | 标签, 备注 | |
+| finding | 安全问题 | |
+| scan, check | 扫描, 检查项 | |
+| severity: critical, high, medium, low, info | 严重, 高, 中, 低, 提示 | |
+| evidence, remediation | 依据, 处理方法 | |
+| inspection, run | 巡检, 运行 | |
+| collect, collection | 采集 | |
+| redacted | 脱敏 | |
+| retention | 保留时间 | |
+| overview, activity, event | 概览, 活动, 事件 | |
+| topology, map | 拓扑, 地图 | |
+| service, process, container | 服务, 进程, 容器 | |
+| package | 软件包 | |
+| port, listening | 端口, 监听 | |
+| login (record) | 登录记录 | |
+| command history | 命令历史 | |
+| online, offline, last seen | 在线, 离线, 最近在线 | |
+| upgrade | 升级 | |
+| archive (a host) | 归档 | |
+| settings, preferences | 设置, 偏好设置 | |
+| marketplace, publisher | 插件市场, 发布者 | |
+| expires, revoke | 过期时间, 吊销 | |
+| mesh | mesh 网络 | |
+| report | 报告 | |
+| enable, disable | 启用, 停用 | |
+| retry, refresh, cancel, close | 重试, 刷新, 取消, 关闭 | |

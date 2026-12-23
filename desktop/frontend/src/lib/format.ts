@@ -1,3 +1,5 @@
+import { duration } from "./time";
+
 // humanize renders a byte count as "123 KiB" with binary units. Used by
 // the Files panel's size readout; extracted so later pages (host details,
 // downloads) can share it without copy-paste.
@@ -39,20 +41,15 @@ export function formatUptimeSeconds(secs: number | null | undefined): string {
     if (secs === null || secs === undefined || !Number.isFinite(secs)) return "—";
     if (secs < 0) return "—";
     const n = Math.floor(secs);
-    if (n < 60) return `${n}s`;
-    if (n < 3600) {
-        const m = Math.floor(n / 60);
-        const s = n % 60;
-        return s === 0 ? `${m}m` : `${m}m ${s}s`;
-    }
-    if (n < 86400) {
-        const h = Math.floor(n / 3600);
-        const m = Math.floor((n % 3600) / 60);
-        return m === 0 ? `${h}h` : `${h}h ${m}m`;
-    }
-    const d = Math.floor(n / 86400);
-    const h = Math.floor((n % 86400) / 3600);
-    return h === 0 ? `${d}d` : `${d}d ${h}h`;
+    const two = (unit: "m" | "h" | "d", size: number, below: "s" | "m" | "h", belowSize: number) => {
+        const rest = Math.floor((n % size) / belowSize);
+        const main = duration(unit, Math.floor(n / size));
+        return rest === 0 ? main : `${main} ${duration(below, rest)}`;
+    };
+    if (n < 60) return duration("s", n);
+    if (n < 3600) return two("m", 60, "s", 1);
+    if (n < 86400) return two("h", 3600, "m", 60);
+    return two("d", 86400, "h", 3600);
 }
 
 // basename returns the final segment of a POSIX-style path. Used by the

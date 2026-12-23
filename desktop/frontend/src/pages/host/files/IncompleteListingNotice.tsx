@@ -1,5 +1,5 @@
 import { AlertTriangle } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 
 interface Props {
     // loaded is how many entries are on the current page.
@@ -18,7 +18,7 @@ interface Props {
 // than letting "No matches" or a sorted view read as the whole
 // directory.
 export default function IncompleteListingNotice({ loaded, hasMore }: Props) {
-    const { t } = useTranslation("files");
+    const t = useT();
     return (
         <div
             role="status"
@@ -29,10 +29,10 @@ export default function IncompleteListingNotice({ loaded, hasMore }: Props) {
             <div className="min-w-0 flex-1">
                 <span className="font-medium">
                     {hasMore
-                        ? t("incomplete.cursorOnly")
-                        : t("incomplete.cut", { count: loaded, formatted: loaded.toLocaleString("en-US") })}
+                        ? t("files:incomplete.cursorOnly")
+                        : t("files:incomplete.cut", { count: loaded, formatted: loaded.toLocaleString("en-US") })}
                 </span>{" "}
-                <span className="text-muted-foreground">{t("incomplete.scope")}</span>
+                <span className="text-muted-foreground">{t("files:incomplete.scope")}</span>
             </div>
         </div>
     );
