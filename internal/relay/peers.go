@@ -28,8 +28,9 @@ type List struct {
 }
 
 type peer struct {
-	name string // "" until it is known
-	seen time.Time
+	name   string // "" until it is known
+	seen   time.Time
+	listed bool // by the server or the install command, not found by a search
 }
 
 // A mark is what a neighbour has against it.
@@ -95,7 +96,7 @@ func (r *Relay) take(l List) {
 			continue
 		}
 		for _, a := range h.Addrs {
-			p := &peer{name: h.Name}
+			p := &peer{name: h.Name, listed: true}
 			if o := old[a]; o != nil {
 				p.seen = o.seen
 			}
@@ -120,8 +121,9 @@ func (r *Relay) Add(addr string) {
 	}
 }
 
-// known returns whom to ask, those that answered last first; one address in
-// four is another by chance, as those may all be gone.
+// known returns whom to ask, those that answered last first, and then those
+// that are listed: anybody in the network can answer a search. One
+// address in four is another by chance, as those may all be gone.
 func (r *Relay) known() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -132,7 +134,16 @@ func (r *Relay) known() []string {
 	if len(all) <= mostAsked {
 		return all
 	}
-	slices.SortStableFunc(all, func(a, b string) int { return r.peers[b].seen.Compare(r.peers[a].seen) })
+	slices.SortStableFunc(all, func(a, b string) int {
+		p, q := r.peers[a], r.peers[b]
+		if c := q.seen.Compare(p.seen); c != 0 || p.listed == q.listed {
+			return c
+		}
+		if p.listed {
+			return -1
+		}
+		return 1
+	})
 	const best = mostAsked * 3 / 4
 	rest := all[best:]
 	rand.Shuffle(len(rest), func(i, j int) { rest[i], rest[j] = rest[j], rest[i] })

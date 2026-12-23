@@ -481,6 +481,28 @@ func TestAnswersOfLiars(t *testing.T) {
 	}
 }
 
+// Whoever answers a search, without a certificate, does not keep a host from
+// asking those that are listed, also not the nameless one it enrolled through.
+func TestKnown_SearchCannotCrowdOut(t *testing.T) {
+	r := New(Config{Name: "a"})
+	want := []string{"through:7420"}
+	l := List{Hosts: []Host{{Addrs: want}}}
+	for i := range mostAsked / 2 {
+		want = append(want, fmt.Sprintf("g%d:7420", i))
+		l.Hosts = append(l.Hosts, Host{Name: fmt.Sprint("g", i), Addrs: want[i+1:]})
+	}
+	r.Learn(l)
+	for i := range 5000 {
+		r.Add(fmt.Sprintf("bad:%d", i))
+	}
+	got := r.known()
+	for _, a := range want {
+		if !slices.Contains(got, a) {
+			t.Errorf("does not ask %s", a)
+		}
+	}
+}
+
 func FuzzRequest(f *testing.F) {
 	f.Add("CONNECT server:9443 HTTP/1.1\r\nHost: server:9443\r\nVia: a1\r\n\r\n")
 	f.Add("GET /way?wait=20s HTTP/1.1\r\nHost: x\r\n\r\n")
