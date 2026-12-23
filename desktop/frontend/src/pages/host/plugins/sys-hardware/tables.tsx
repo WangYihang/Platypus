@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 
 import DataList from "@/components/DataList";
 import DataTable, { type ServerColumn } from "@/components/DataTable";
@@ -17,6 +17,8 @@ import {
     type KernelModule,
     type MemoryModule,
 } from "@/lib/api";
+import { type T, t, useT, word } from "@/i18n";
+import Trans from "@/i18n/Trans";
 import { palette } from "@/layout/theme";
 import { formatBytes } from "@/lib/format";
 import { usePagedList } from "@/lib/queries/paged";
@@ -27,7 +29,7 @@ import type { PluginUIProps } from "../registry";
 import { list, text } from "../shared/details";
 import { flagQuery, flagsColumn } from "../shared/flags";
 import HiddenValue from "../shared/HiddenValue";
-import { ARRAY_FLAGS, arrayKind, degrees, type Device, DISK_FLAGS, MODULE_FLAGS, toDevice, words } from "./parts";
+import { arrayFlags, arrayKind, degrees, type Device, diskFlags, MODULE_FLAGS, toDevice, words } from "./parts";
 import { HealthCell, healthItems, wear } from "./Smart";
 
 type TableProps = Pick<PluginUIProps, "projectID" | "hostID" | "active"> & Pick<HostAudit, "types">;
@@ -128,55 +130,73 @@ export const MemoryModules = (props: TableProps) => (
 
 // ---------- arrays ----------
 
-const ARRAY_COLUMNS: ServerColumn<Flagged<DiskArray>>[] = [
-    { id: "name", header: "Array", primary: true, cell: (a) => mono(a.name) },
-    { id: "kind", header: "Kind", phone: "left", className: secondary, cell: arrayKind },
-    { id: "state", header: "State", phone: "beside", className: secondary, cell: (a) => a.state },
+const arrayColumns = (t: T): ServerColumn<Flagged<DiskArray>>[] => [
+    { id: "name", header: t("hardware:array.name"), primary: true, cell: (a) => mono(a.name) },
+    { id: "kind", header: t("hardware:array.kind"), phone: "left", className: secondary, cell: arrayKind },
+    { id: "state", header: t("hardware:array.state"), phone: "beside", className: secondary, cell: (a) => a.state },
     {
         id: "devices",
-        header: "Disks",
+        header: t("hardware:array.disks"),
         phone: "right",
         className: secondary,
-        cell: (a) => (a.missing ? <Badge tone="danger">{`${a.missing} of ${a.devices ?? "?"} missing`}</Badge> : a.devices),
-    },
-    {
-        id: "action",
-        header: "Now",
-        className: secondary,
-        cell: (a) =>
-            a.action && (
-                <span className="flex flex-wrap items-center gap-2">
-                    {a.action}
-                    {a.progress_percent !== undefined && <UsageBar value={a.progress_percent} color={palette.info} label={`${a.action} of ${a.name}`} />}
-                </span>
+        cell: ({ missing, devices }) =>
+            missing ? (
+                <Badge tone="danger">
+                    {devices ? t("hardware:array.missing", { missing, devices }) : t("hardware:array.missingUnknown", { missing })}
+                </Badge>
+            ) : (
+                devices
             ),
     },
-    { ...flagsColumn<Flagged<DiskArray>>(ARRAY_FLAGS), filter: undefined },
+    { id: "action", header: t("hardware:array.now"), className: secondary, cell: (a) => a.action && <Progress array={a} action={a.action} /> },
+    { ...flagsColumn<Flagged<DiskArray>>(arrayFlags()), filter: undefined },
 ];
 
-export const ArrayTable = (props: TableProps) => (
-    <PartTable<Flagged<DiskArray>>
-        {...props}
-        id="hardware-arrays"
-        title="Arrays"
-        aside="Several disks as one: RAID, Btrfs, ZFS"
-        noun="array"
-        of={["array"]}
-        row={(p) => ({ ...p.array!, flags: p.flags })}
-        rowID={(a) => `${a.kind} ${a.uuid ?? a.name}`}
-        columns={ARRAY_COLUMNS}
-        detail={(a) => (
-            <DataList
-                items={[
-                    ...list("Disks", a.members?.map((m) => words(m.name, m.state, m.errors && `${m.errors} errors`)) ?? null),
-                    ...text("Sectors that differed at the last check", a.mismatches),
-                    ...text("UUID", a.uuid && mono(a.uuid)),
-                    ...text("Disks", a.kind === "zfs" && <>Only the state of the pool is read. {mono("zpool status")} on the host shows its disks.</>),
-                ]}
-            />
-        )}
-    />
-);
+function Progress({ array: a, action: code }: { array: DiskArray; action: string }) {
+    const action = word("hardware:array.action", code);
+    return (
+        <span className="flex flex-wrap items-center gap-2">
+            {action}
+            {a.progress_percent !== undefined && (
+                <UsageBar value={a.progress_percent} color={palette.info} label={t("hardware:array.progress", { action, name: a.name })} />
+            )}
+        </span>
+    );
+}
+
+const member = (m: NonNullable<DiskArray["members"]>[number]) =>
+    words(m.name, m.state && word("hardware:array.member", m.state), m.errors && t("hardware:array.errors", { count: m.errors }));
+
+export function ArrayTable(props: TableProps) {
+    const t = useT();
+    const columns = useMemo(() => arrayColumns(t), [t]);
+    return (
+        <PartTable<Flagged<DiskArray>>
+            {...props}
+            id="hardware-arrays"
+            title={t("hardware:arrays.title")}
+            aside={t("hardware:arrays.about")}
+            noun="array"
+            of={["array"]}
+            row={(p) => ({ ...p.array!, flags: p.flags })}
+            rowID={(a) => `${a.kind} ${a.uuid ?? a.name}`}
+            columns={columns}
+            detail={(a) => (
+                <DataList
+                    items={[
+                        ...list(t("hardware:array.disks"), a.members?.map(member) ?? null),
+                        ...text(t("hardware:array.mismatches"), a.mismatches),
+                        ...text("UUID", a.uuid && mono(a.uuid)),
+                        ...text(
+                            t("hardware:array.disks"),
+                            a.kind === "zfs" && <Trans k="hardware:array.onlyState" parts={{ command: <span className="font-mono" /> }} />,
+                        ),
+                    ]}
+                />
+            )}
+        />
+    );
+}
 
 // ---------- disks ----------
 
@@ -190,49 +210,53 @@ const DISK_KIND: Record<string, string> = {
 
 const diskKind = (d: BlockDevice) => words(DISK_KIND[d.kind] ?? d.kind, d.raid_level && `(${d.raid_level})`);
 
-const DISK_COLUMNS: ServerColumn<Flagged<BlockDevice>>[] = [
+const diskColumns = (t: T): ServerColumn<Flagged<BlockDevice>>[] => [
     { id: "name", header: "Device", primary: true, cell: (d) => mono(d.name) },
     { id: "model", header: "Model", phone: "left", className: secondary, cell: (d) => words(d.vendor, d.model) ?? d.mapped_name },
     { id: "kind", header: "Kind", className: secondary, cell: diskKind },
     { id: "size", header: "Size", phone: "right", className: secondary, cell: (d) => formatBytes(d.size_bytes) },
-    { id: "health", header: "Health", phone: "beside", cell: (d) => <HealthCell health={d.health} /> },
-    { id: "temperature", header: "Temperature", className: secondary, cell: (d) => degrees(d.health) },
-    { id: "wear", header: "Wear", className: secondary, cell: (d) => wear(d.health) },
-    { ...flagsColumn<Flagged<BlockDevice>>(DISK_FLAGS), filter: undefined },
+    { id: "health", header: t("hardware:disk.health"), phone: "beside", cell: (d) => <HealthCell health={d.health} /> },
+    { id: "temperature", header: t("hardware:disk.temperature"), className: secondary, cell: (d) => degrees(d.health) },
+    { id: "wear", header: t("hardware:disk.wear"), className: secondary, cell: (d) => wear(d.health) },
+    { ...flagsColumn<Flagged<BlockDevice>>(diskFlags()), filter: undefined },
 ];
 
-export const DiskTable = (props: TableProps) => (
-    <PartTable<Flagged<BlockDevice>>
-        {...props}
-        id="hardware-disks"
-        title="Block devices"
-        aside="Space is under Disks"
-        noun="device"
-        of={["disk"]}
-        row={(p) => ({ ...p.disk!, flags: p.flags })}
-        rowID={(d) => d.name}
-        columns={DISK_COLUMNS}
-        detail={(d) => (
-            <DataList
-                items={[
-                    { label: "Kind", value: diskKind(d) },
-                    ...text("Mapped as", d.mapped_name && mono(d.mapped_name)),
-                    ...text("State", d.state),
-                    ...text("Missing disks", d.raid_missing),
-                    ...healthItems(d.health),
-                    ...text(
-                        "Properties",
-                        [d.removable && "removable", d.read_only && "read-only", d.rotational && "rotates, as far as the kernel knows"]
-                            .filter(Boolean)
-                            .join(", "),
-                    ),
-                    ...hidden("Serial number", d.serial),
-                    ...list("Partitions", d.partitions?.map((p) => `${p.name}  ${formatBytes(p.size_bytes)}`) ?? null),
-                ]}
-            />
-        )}
-    />
-);
+export function DiskTable(props: TableProps) {
+    const t = useT();
+    const columns = useMemo(() => diskColumns(t), [t]);
+    return (
+        <PartTable<Flagged<BlockDevice>>
+            {...props}
+            id="hardware-disks"
+            title="Block devices"
+            aside="Space is under Disks"
+            noun="device"
+            of={["disk"]}
+            row={(p) => ({ ...p.disk!, flags: p.flags })}
+            rowID={(d) => d.name}
+            columns={columns}
+            detail={(d) => (
+                <DataList
+                    items={[
+                        { label: "Kind", value: diskKind(d) },
+                        ...text("Mapped as", d.mapped_name && mono(d.mapped_name)),
+                        ...text("State", d.state),
+                        ...text("Missing disks", d.raid_missing),
+                        ...healthItems(d.health),
+                        ...text(
+                            "Properties",
+                            [d.removable && "removable", d.read_only && "read-only", d.rotational && "rotates, as far as the kernel knows"]
+                                .filter(Boolean)
+                                .join(", "),
+                        ),
+                        ...hidden("Serial number", d.serial),
+                        ...list("Partitions", d.partitions?.map((p) => `${p.name}  ${formatBytes(p.size_bytes)}`) ?? null),
+                    ]}
+                />
+            )}
+        />
+    );
+}
 
 // ---------- devices ----------
 

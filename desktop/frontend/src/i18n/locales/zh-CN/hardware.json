@@ -1,0 +1,113 @@
+{
+    "arrays": {
+        "title": "磁盘阵列",
+        "about": "多块磁盘组成一个：RAID、Btrfs、ZFS"
+    },
+    "array": {
+        "name": "阵列",
+        "kind": "类型",
+        "state": "状态",
+        "disks": "磁盘",
+        "now": "正在进行",
+        "missing": "共 {{devices}} 块，缺少 {{missing}} 块",
+        "missingUnknown": "缺少 {{missing}} 块",
+        "progress": "{{name}} 的{{action}}进度",
+        "errors_other": "{{count}} 个错误",
+        "mismatches": "上次检查时不一致的扇区",
+        "onlyState": "这里只读取存储池的状态。要查看其中的磁盘，在主机上运行 <command>zpool status</command>。",
+        "action": {
+            "resync": "同步",
+            "recover": "重建",
+            "reshape": "调整结构",
+            "check": "检查",
+            "repair": "修复"
+        },
+        "member": {
+            "present": "正常连接",
+            "missing": "缺失"
+        },
+        "flag": {
+            "raid_degraded": "已损坏",
+            "pool_degraded": "已降级",
+            "raid_rebuilding": "正在重建"
+        }
+    },
+    "disk": {
+        "health": "健康状态",
+        "temperature": "温度",
+        "wear": "磨损",
+        "flag": {
+            "disk_hot": "温度过高",
+            "disk_failing": "即将故障",
+            "disk_unreadable_sectors": "有扇区无法读取",
+            "disk_media_errors": "新增错误",
+            "disk_reallocated_sectors": "新增坏扇区",
+            "disk_worn": "超出设计寿命",
+            "disk_cable_errors": "线缆错误"
+        }
+    },
+    "health": {
+        "passed": "自检通过",
+        "failing": "即将故障",
+        "expectsToFail": "磁盘预计自己会故障",
+        "notKnown": "未知",
+        "why": "{{why}}：{{detail}}",
+        "readAt": "数据读取于",
+        "ownTest": "磁盘自检",
+        "degrees": "{{n}} °C",
+        "degreesOf": "{{n}} °C，上限 {{limit}} °C",
+        "wornBy": "已用掉设计写入量的 {{percent}}%",
+        "spare": "备用块",
+        "spareLeft": "剩余 {{percent}}%，下限 {{limit}}%",
+        "poweredOn": "通电时间",
+        "hours_other": "{{count}} 小时",
+        "allValues": "全部数值",
+        "attribute": "{{name}}：{{value}}",
+        "grew": "{{n}}（之前 {{from}}）",
+        "counter": {
+            "pending_sectors": "等待重新读取的扇区",
+            "uncorrectable_sectors": "无法读取的扇区",
+            "reallocated_sectors": "已替换的扇区",
+            "media_errors": "未能纠正的错误",
+            "cable_errors": "线缆传输错误"
+        }
+    },
+    "missing": {
+        "other": "SMART 不可用（{{reason}}）",
+        "short": {
+            "not_installed": "未安装 smartctl",
+            "needs_root": "需要 root",
+            "too_old": "smartctl 版本过低",
+            "old_plugin": "插件版本过低",
+            "virtual": "虚拟磁盘",
+            "raid_controller": "RAID 控制器",
+            "standby": "休眠中",
+            "disabled": "SMART 已关闭",
+            "unsupported": "不支持 SMART",
+            "offline": "离线",
+            "no_answer": "无响应"
+        },
+        "why": {
+            "not_installed": "SMART 不可用：未安装 smartctl",
+            "needs_root": "SMART 不可用：需要 root 权限，而 agent 以其他用户运行",
+            "too_old": "SMART 不可用：smartctl 版本过低，需要 7.0 或更高版本",
+            "old_plugin": "未采集 SMART：这台主机上的插件版本过低",
+            "virtual": "SMART 不可用：这是虚拟磁盘，要在它所在的物理机上查看",
+            "raid_controller": "SMART 不可用：磁盘在 RAID 控制器后面，要用控制器厂商的工具查看",
+            "standby": "磁盘在休眠，没有唤醒它",
+            "disabled": "磁盘的 SMART 功能已关闭",
+            "unsupported": "磁盘不支持 SMART，或者转接器不传递 SMART 数据",
+            "offline": "内核已停用这块磁盘",
+            "no_answer": "磁盘没有给出健康状态"
+        }
+    },
+    "gaps": {
+        "title": "部分磁盘的健康状态未知",
+        "reason_other": "{{why}}（{{count}} 块磁盘）。",
+        "install": "在主机上安装软件包 smartmontools。"
+    },
+    "coverage": {
+        "smart": "磁盘自己报告的健康状态（SMART）需要主机上有 smartctl 和 root 权限。",
+        "unverified": "阵列和磁盘健康状态只用模拟磁盘测试过，没有在物理磁盘上验证。"
+    }
+}
