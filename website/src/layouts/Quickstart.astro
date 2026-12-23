@@ -16,7 +16,7 @@ const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const exe = (cpu) => `platypus-server_windows_${cpu}.exe`;
 const link = (name) => `<a class="mono" href="${REPOSITORY}/releases/download/${release.tag}/${name}">${name}</a>`;
 const t = words("quickstart", lang, { repository: REPOSITORY, amd64: link(exe("amd64")), arm64: link(exe("arm64")) });
-// The same warning as beside the command on the first page.
+// The same warning as on the download page.
 const warning = release.prerelease && words("landing", lang, { release: release.tag.slice(1) }).warning;
 
 const { ways } = (await getEntry("docs", `main/${lang === ZH ? "zh/" : ""}install.md`)).data;

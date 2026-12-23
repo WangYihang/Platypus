@@ -52,7 +52,7 @@ const joined = (text) =>
 
 /** The ways of install.md: every section that starts the server, with its
  *  first commands, and the one that shows the secret for the first admin, if
- *  it takes one. The first page and the quick start show them too. */
+ *  it takes one. The quick start shows them too. */
 export const INSTALL = "install.md";
 const waysOf = (text, headings) =>
     text.split(/^## /m).slice(1).flatMap((section) => {

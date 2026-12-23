@@ -18,7 +18,7 @@ const at = (name) => `${REPOSITORY}/releases/download/${release.tag}/${name}`;
 const link = (name) => `<a href="${at(name)}">${name}</a>`;
 const t = words("download", lang, { tag: release.tag, day, repository: REPOSITORY, sums: link("checksums.txt"), sig: link("checksums.txt.sig") });
 const copy = ui(lang);
-// The same warning as beside the command on the first page.
+// The same warning as in the quick start.
 const warning = release.prerelease && words("landing", lang, { release: release.tag.slice(1) }).warning;
 
 const SYSTEMS = { linux: "Linux", darwin: "macOS", windows: "Windows", freebsd: "FreeBSD", openbsd: "OpenBSD", netbsd: "NetBSD", android: "Android" };
