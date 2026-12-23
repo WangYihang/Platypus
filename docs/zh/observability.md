@@ -540,7 +540,7 @@ goroutine、互斥锁（`mutex_count`、`mutex_duration`）和阻塞（`block_co
 |---|---|---|
 | `--pyroscope-url URL` | `PLATYPUS_PYROSCOPE_URL` | Pyroscope 的地址，例如 `http://pyroscope:4040`、Grafana Cloud Profiles（`https://profiles-prod-001.grafana.net`），或 Alloy 的 `pyroscope.receive_http`。留空表示关闭。必须是 `http`/`https`，URL 里不能带凭据。 |
 | `--pyroscope-user USER` | `PLATYPUS_PYROSCOPE_USER` | basic auth 的用户名（Grafana Cloud：stack 的 Profiles user id）。 |
-| `--pyroscope-password PASSWORD` | `PLATYPUS_PYROSCOPE_PASSWORD` | basic auth 的密码或令牌。属于机密设置，`config print` 不会显示它的值。必须和用户名一起设置。 |
+| `--pyroscope-password PASSWORD` | `PLATYPUS_PYROSCOPE_PASSWORD` | basic auth 的密码或令牌。属于机密信息，`config print` 不会显示它的值。必须和用户名一起设置。 |
 | `--pyroscope-password-file PATH` | `PLATYPUS_PYROSCOPE_PASSWORD_FILE` | 从文件读取密码（Docker / Kubernetes 的 secret）。不能和上一项同时设置。 |
 | `--pyroscope-tenant ID` | `PLATYPUS_PYROSCOPE_TENANT` | 多租户 Pyroscope 使用的 `X-Scope-OrgID`。 |
 

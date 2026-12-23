@@ -36,7 +36,7 @@
 ### Compose
 
 在 `.env` 里设置 `PLATYPUS_OBJECTS_*`（参考 `.env.example`）。secret key 最好用 Compose secret 加上
-`PLATYPUS_OBJECTS_S3_SECRET_ACCESS_KEY_FILE`，做法和[其他密钥](deploy-compose.md#配置)一样。
+`PLATYPUS_OBJECTS_S3_SECRET_ACCESS_KEY_FILE`，做法和[其他机密信息](deploy-compose.md#配置)一样。
 
 ### Helm
 
@@ -144,7 +144,7 @@ platypus-server objects migrate --to s3 \
 | `--data-dir` 下的路径 | 为什么不放在对象存储里 |
 |---|---|
 | `platypus.db`（以及 WAL） | 数据库。多副本由数据库自己解决，不靠对象存储（[#423]）。 |
-| `cert.pem`、`key.pem`、`ca.kek`、`bootstrap.secret` | 密钥和配置，文件很小，启动时读取。所有副本要使用相同的文件。 |
+| `cert.pem`、`key.pem`、`ca.kek`、`bootstrap.secret` | 机密信息和配置，文件很小，启动时读取。所有副本要使用相同的文件。 |
 | `spool/recordings/` | 正在录制的录像，见[录像](#录像)。 |
 | `geo/` | ip2region 数据库要从本地文件做内存映射。每个副本从 `--release-url` 下载并缓存自己的一份。 |
 | `system-plugins/`、`plugin-marketplace/` | 可选，开发时用来替换程序内置的系统插件和插件市场的索引。 |
