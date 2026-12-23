@@ -50,6 +50,7 @@ role lost [reading files](#reading-files).
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
+| `tunnels:open` | Forward ports through a host to the targets the project allows; a token needs this scope written in it | | ✓ | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
 | `hosts:annotate` | **Edit host notes and tags** | | | ✓ |
 | `hosts:manage` | Approve, reject, archive, restore and replace hosts | | | ✓ |
@@ -59,7 +60,7 @@ role lost [reading files](#reading-files).
 | `plugins:read` | List a host's plugins, their logs, its plugin compatibility | | | ✓ |
 | `plugins:manage` | **Install** (one host, from files, or in bulk), upgrade, remove, enable and disable plugins; read every bulk install and upgrade of the project, whoever started it, cancel and retry it; refresh the marketplace index | | | ✓ |
 | `inventory:policy` | Change the inventory policy | | | ✓ |
-| `projects:settings` | Change the project's settings and members (every member may see them) | | | ✓ |
+| `projects:settings` | Change the project's settings and members, also the switch and the targets of port forwarding (every member may see them); see and end the tunnels of others | | | ✓ |
 | `projects:secrets` | The project's secrets | | | ✓ |
 | `projects:pki` | The project CA, issued certificates (revoke), the CRL | | | ✓ |
 | `projects:create` | Create projects (server permission) | | | ✓ |

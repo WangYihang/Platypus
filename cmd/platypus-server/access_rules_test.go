@@ -29,6 +29,7 @@ nothing
 	POST /api/v1/auth/refresh
 	POST /api/v1/auth/token
 	GET /api/v1/install/:token
+	GET /api/v1/tunnels/:id/ws
 	GET /api/v1/version
 	GET /assets/*filepath
 	HEAD /assets/*filepath
@@ -325,6 +326,10 @@ projects:read
 	GET /api/v1/projects/:pid
 	GET /api/v1/projects/:pid/members
 	GET /api/v1/projects/:pid/roles
+	GET /api/v1/projects/:pid/tunnel_policy
+	GET /api/v1/projects/:pid/tunnels
+projects:read projects:settings
+	DELETE /api/v1/projects/:pid/tunnels/:id
 projects:secrets
 	GET /api/v1/projects/:pid/secrets
 	POST /api/v1/projects/:pid/secrets
@@ -333,6 +338,7 @@ projects:settings
 	PATCH /api/v1/projects/:pid
 	POST /api/v1/projects/:pid/members
 	DELETE /api/v1/projects/:pid/members/:uid
+	PUT /api/v1/projects/:pid/tunnel_policy
 recordings:manage
 	DELETE /api/v1/projects/:pid/recordings/:id
 	PATCH /api/v1/projects/:pid/recordings/:id
@@ -350,6 +356,8 @@ rpc:invoke
 	DELETE /api/v1/projects/:pid/resumable-job-schedules/:sid
 	POST /api/v1/projects/:pid/resumable-jobs
 	POST /api/v1/projects/:pid/resumable-jobs/:jid/cancel
+tunnels:open
+	POST /api/v1/projects/:pid/tunnels
 `
 
 // toolRules is routeRules for the MCP tools.
@@ -456,4 +464,5 @@ var routeBodies = map[string]string{
 	"POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade_preview": `{"version":"1.0.0"}`,
 	"POST /api/v1/projects/:pid/agents/bulk/install_plugin":                          `{"source":"marketplace","plugin_id":"p","version":"1.0.0","agent_ids":["agent-here"]}`,
 	"POST /api/v1/projects/:pid/agents/bulk/upgrade_plugin":                          `{"plugin_id":"p","version":"1.0.0","agent_ids":["agent-here"]}`,
+	"POST /api/v1/projects/:pid/tunnels":                                             `{"host":"host-here","mode":"ports"}`,
 }

@@ -71,6 +71,14 @@ const (
 	KeyMetricsIntervalMinutes      = "metrics.interval_minutes"
 	KeyMetricsMinutesRetentionDays = "metrics.minutes_retention_days"
 	KeyMetricsHoursRetentionDays   = "metrics.hours_retention_days"
+	// Port forwarding (#491).
+	KeyTunnelsEnabled               = "tunnels.enabled"
+	KeyTunnelsMaxPerUser            = "tunnels.max_per_user"
+	KeyTunnelsMaxPerHost            = "tunnels.max_per_host"
+	KeyTunnelsMaxPerServer          = "tunnels.max_per_server"
+	KeyTunnelsConnectionIdleMinutes = "tunnels.connection_idle_minutes"
+	KeyTunnelsIdleMinutes           = "tunnels.idle_minutes"
+	KeyTunnelsMaxHours              = "tunnels.max_hours"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -122,6 +130,15 @@ const (
 	DefaultMetricsIntervalMinutes      = 1
 	DefaultMetricsMinutesRetentionDays = 7
 	DefaultMetricsHoursRetentionDays   = 0
+	// Port forwarding is off until an admin turns it on. A tunnel in use
+	// has no longest life; 0 = no limit in each of the numbers.
+	DefaultTunnelsEnabled               = false
+	DefaultTunnelsMaxPerUser            = 5
+	DefaultTunnelsMaxPerHost            = 10
+	DefaultTunnelsMaxPerServer          = 100
+	DefaultTunnelsConnectionIdleMinutes = 30
+	DefaultTunnelsIdleMinutes           = 30
+	DefaultTunnelsMaxHours              = 0
 	// Command history entries not seen on their host for this many
 	// days are pruned by the inventory GC (#465). 0 = keep forever.
 	DefaultInventoryHistoryRetentionDays = 180

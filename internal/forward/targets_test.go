@@ -1,6 +1,7 @@
 package forward
 
 import (
+	"net/netip"
 	"strings"
 	"testing"
 )
@@ -109,6 +110,33 @@ func TestNormalHost(t *testing.T) {
 		got, err := NormalHost(in)
 		if got != want || (err != nil) != (want == "") {
 			t.Errorf("%q: %q, %v", in, got, err)
+		}
+	}
+}
+
+// What becomes of an open connection when the targets change.
+func TestGrant_Keeps(t *testing.T) {
+	for _, c := range []struct {
+		host, to, old, now string
+		want               bool
+	}{
+		{"10.0.0.1", "10.0.0.1", "10.0.0.0/8:80", "10.0.0.0/8:80", true},
+		{"10.0.0.1", "10.0.0.1", "10.0.0.0/8:80", "10.0.0.0/24:80", true},
+		{"10.0.0.1", "10.0.0.1", "10.0.0.0/8:80", "10.1.0.0/16:80", false},
+		{"db", "192.0.2.1", "db:80", "db:80 10.0.0.0/8:80", true},
+		{"db", "192.0.2.1", "db:80 10.0.0.0/8:80", "10.0.0.0/8:80", false},
+		{"db", "10.0.0.1", "db:80 10.0.0.0/8:80", "10.0.0.0/8:80", true},
+		{"db", "169.254.169.254", "db:80 0.0.0.0/0:80", "db:80", false},
+		{"10.0.0.5", "10.0.0.5", "host:80", "host:80", true}, // an address of the host
+		{"10.0.0.5", "10.0.0.5", "host:80 10.0.0.0/8:80", "10.0.0.0/8:80", false},
+		{"localhost", "127.0.0.1", "host:80", "host:80 10.0.0.0/8:80", true},
+	} {
+		grant := func(entries string) Grant {
+			g, _ := GrantFor(parseAll(t, strings.Fields(entries)...), c.host, 80)
+			return g
+		}
+		if got := grant(c.now).Keeps(grant(c.old), netip.MustParseAddr(c.to)); got != c.want {
+			t.Errorf("%s at %s, %q to %q: %v", c.host, c.to, c.old, c.now, got)
 		}
 	}
 }

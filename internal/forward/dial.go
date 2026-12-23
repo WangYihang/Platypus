@@ -11,11 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"google.golang.org/protobuf/proto"
-
 	"github.com/WangYihang/Platypus/internal/ipranges"
-	"github.com/WangYihang/Platypus/internal/link"
-	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // Codes of a refusal (TcpConnectResponse.reject_code).
@@ -62,17 +58,14 @@ func (c *Connector) Serve(ctx context.Context, stream io.ReadWriteCloser, metada
 	conn, err := c.connect(ctx, metadata)
 	defer c.open.Add(-1)
 	if err != nil {
-		var r *Refusal
-		if !errors.As(err, &r) {
-			r = &Refusal{CodeUnreachable, err.Error()}
-		}
-		return link.WriteFrame(stream, &v2pb.TcpConnectResponse{RejectCode: r.Code, RejectMessage: r.Message})
+		return Reject(stream, err)
 	}
-	if err := link.WriteFrame(stream, &v2pb.TcpConnectResponse{Address: conn.RemoteAddr().String()}); err != nil {
+	out, err := Accept(stream, conn.RemoteAddr().String())
+	if err != nil {
 		tcpEnd{conn}.Abort()
 		return err
 	}
-	_, _, err = Relay(ctx, tcpEnd{conn}, newConn(stream))
+	_, _, err = Relay(ctx, tcpEnd{conn}, out)
 	return err
 }
 
@@ -81,13 +74,9 @@ func (c *Connector) connect(ctx context.Context, metadata []byte) (*net.TCPConn,
 	if c.open.Add(1) > maxOpen {
 		return nil, &Refusal{CodeBusy, "the agent has too many forwarded connections"}
 	}
-	var req v2pb.TcpConnectRequest
-	if err := proto.Unmarshal(metadata, &req); err != nil {
-		return nil, &Refusal{CodeMalformed, "the request cannot be read"}
-	}
-	host, err := NormalHost(req.Host)
-	if err != nil || req.Port == 0 || req.Port > 65535 {
-		return nil, &Refusal{CodeMalformed, "the target is not a host and a port"}
+	req, host, port, err := readRequest(metadata)
+	if err != nil {
+		return nil, err
 	}
 	g := Grant{Named: req.Named, ThisHost: req.ThisHost}
 	for _, s := range req.Networks {
@@ -103,7 +92,7 @@ func (c *Connector) connect(ctx context.Context, metadata []byte) (*net.TCPConn,
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	return c.dial(ctx, host, uint16(req.Port), g)
+	return c.dial(ctx, host, port, g)
 }
 
 // dial connects to the first address of host that g allows and that

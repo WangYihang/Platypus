@@ -35,6 +35,7 @@ const SECTION_TITLES: Record<string, string> = {
     audit: "Audit log",
     plugins: "Plugins",
     recordings: "Terminal recordings",
+    tunnels: "Port forwarding",
 };
 
 const SOURCE_TONE: Record<SettingDescriptor["source"], "danger" | "info" | "neutral"> = {

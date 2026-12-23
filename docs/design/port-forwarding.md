@@ -1,8 +1,9 @@
 # Port forwarding and a SOCKS proxy through an agent (#491)
 
 **Status: accepted**, for a release after v2.0.0. The owner's decisions are
-at the end. Only step 1 is built, the agent's side (`internal/forward`);
-nothing in the server uses it yet. An operator reaches a service in a host's
+at the end. Steps 1 and 2 are built, the agent's side (`internal/forward`) and
+the server's (`internal/operations/tunnels.go`); there is no CLI yet and
+nothing in the web UI. An operator reaches a service in a host's
 network from their own machine:
 
 ```
@@ -55,7 +56,8 @@ a list of client addresses.
    `open_tunnel`. It checks permission, switches, agent version and limits,
    stores a row and returns an id and a code: single use, valid for 60 s,
    stored as a hash.
-2. The CLI opens `/tunnels/:id/ws` with the code. This one WebSocket is the
+2. The CLI opens `/tunnels/:id/ws` with the code as bearer token. The server
+   asks everything of point 1 again, for whoever opened the tunnel. This one WebSocket is the
    tunnel: yamux runs in it, one stream for each TCP connection. If it
    ends, everything in it ends.
 3. Each stream starts with the target. The server checks it, opens
@@ -79,14 +81,15 @@ not offer the feature.
 
 ## Who may
 
-- New permission `tunnels:open`: open tunnels, end one's own, see targets.
-  It is seeded to the project roles `operator` and `admin`. Roles that an
+- New permission `tunnels:open`: open tunnels. It is seeded to the project roles `operator` and `admin`. Roles that an
   administrator made do not get it by themselves. It is not part of
   `hosts:exec`, so a role can have one without the other.
 - Two switches, both **off**: `tunnels.enabled` of the server
   (`admin:settings`) and one per project (`projects:settings`).
+- Every member sees the project's switch and targets, as they see its other
+  settings, and may see and end their own tunnels.
 - `projects:settings`, which operators do not have, also edits the project's
-  targets and ends any tunnel. So the project's admins decide where its
+  targets and sees and ends any tunnel. So the project's admins decide where its
   operators can forward to. That is no limit on `hosts:exec`: who has a
   shell on the host reaches from there whatever the host reaches.
 - A token needs `tunnels:open` written in its scopes. Older tokens whose
@@ -233,21 +236,29 @@ Again: `go test -run '^$' -bench 'BesideForward|BenchmarkLine' -benchtime 100x
 
 ## Ending at once
 
-Each replica keeps its open tunnels in memory and ends one when:
+A tunnel may live while its row in `tunnels` is there; who ends one deletes
+the row. Each replica keeps its open tunnels in memory and checks them when:
 
-| Cause | How the replica learns of it |
-|---|---|
-| Ended in the UI or API | `tunnel.end` on the bus |
-| Sign-out, revoked token, changed password, deleted user | the existing `token.invalidate` and `user.invalidate` |
-| Role changed | the existing `role.invalidate`, then check again |
-| Removed from the project, or another role there | new `member.invalidate`, then check again |
-| A switch turned off, targets changed | new `tunnel.policy`, then check again; connections whose target is no longer allowed end, the tunnel stays |
-| Host archived, rejected, its certificate revoked | its link closes |
+| Cause | What happens | Close code, reason |
+|---|---|---|
+| Ended in the UI or API; project or user deleted | the row is gone | 4004 `ended` |
+| Sign-out, revoked or expired token, changed password, role changed, removed from the project | the user may no longer | 4004 `access_ended` |
+| A switch turned off | | 4004 `turned_off` |
+| Fewer tunnels allowed than are open | the latest end | 4004 `too_many_tunnels` |
+| The times under "Limits" | only the periodic check finds them | 4004 `idle`, `time_limit` |
+| Targets changed | the tunnel stays; connections end that the new list does not allow **where they lead**, whatever name was asked for | |
+| Host archived, rejected, its certificate revoked | its link closes, and with it every connection | 4003 `link_lost` |
+| Agent connected again | the same | 4002 `agent_reconnected` |
+| The server stops | | 1012 `connection_moved` |
 
-"Check again" asks everything that was asked at the start, from the database
-and not from a cache: the token or session and its user
-(`TokenVerifier.Refresh`), the permission in the project, both switches, the
-targets, the host and the project it is in, and the times under "Limits".
+One event, `tunnel.recheck`, has every replica check all its tunnels at once.
+It has no content: what is true is in the database. The mechanism is that of
+terminals and file transfers (`WatchAccess`), with shorter times.
+
+A check asks everything that was asked at the start, from the database and
+not from a cache: the row, the token or session and its user
+(`TokenVerifier.Recheck`), the permission in the project, both switches, the
+targets, the host and the project it is in, and the limits.
 
 **The periodic check.** The events only make it quick. With no longest life,
 this check is the only sure end of a busy tunnel whose user has lost access,
@@ -259,8 +270,8 @@ so it may not stop working on the tenth day either:
   if the checking hangs, crashes or is late, not only if it says no.
 - Each check has 5 s. One that is slow does not hold up those of the others.
 - No access and no answer are different: the first ends the tunnel at once,
-  the second leaves it to the timer. `Refresh` says the same for both today
-  and has to tell them apart, or one failed query would end every tunnel.
+  the second leaves it to the timer. Otherwise one failed query would end
+  every tunnel.
 - The timer runs on the monotonic clock, so setting the clock of the server
   does not stretch it.
 
@@ -270,13 +281,18 @@ does not answer within 30 s.
 Ending closes the WebSocket and every agent stream first, then waits for the
 copying to stop; the agent resets its connection to the target. The CLI closes
 its listeners and prints the reason. It opens a new tunnel by itself only
-after a broken connection, never after an end with a reason. Goal: within 1 s
-on one server, 2 s across replicas.
+after a broken connection, never after an end with a reason. In the tests this
+takes less than 50 ms on one server and across three replicas. When the link of
+the agent is gone, its connections break at once and the tunnel follows after
+1 s, or 3 s if another replica had the link.
 
 ## Audit
 
-- `tunnel.open`: user, token, host, mode, and the bind address the CLI
-  claims. A refused opening is `denied`.
+- `tunnel.open`: user, token, host, mode. A refused opening is `denied`.
+- `tunnel.connect`: the CLI connected it, from which address, and where it
+  says that it listens. A wrong code leaves no row, as nobody knows whose it is.
+- `tunnel.end` and `tunnel.policy.set`: who ended a tunnel or changed the
+  switch or the targets, and to what.
 - `tunnel.target`: one row per tunnel and target, written **before** the
   first connection, completed at the end with connections and bytes each
   way. If it cannot be written, the connection is refused. A tunnel has at
@@ -300,7 +316,8 @@ the targets are not.
 ## Several replicas, older agents, restarts
 
 - The row in `tunnels` names the replica that holds the WebSocket. Any
-  replica lists and ends it. The janitor closes rows of dead replicas.
+  replica lists and ends it. The janitor deletes the rows of dead replicas, a
+  server at its start those it left itself.
 - Agent streams go through the replica channel, which passes any type.
 - Agents announce `tcp_connect`. An older agent, or one with
   `--no-forwarding`, is refused at `open_tunnel` with `unsupported`; the UI

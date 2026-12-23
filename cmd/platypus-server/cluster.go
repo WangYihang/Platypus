@@ -107,6 +107,20 @@ func (cl *clusterRuntime) closeAuditTails(ctx context.Context, db *storage.DB) (
 	return db.Sessions().StampReclaimableAuditRowsClosed(ctx, cl.node.ReplicaID(), cl.node.LiveSince())
 }
 
+// forgetTunnels deletes the rows of the tunnels a previous run held, as
+// closeAuditTails chooses them.
+func (cl *clusterRuntime) forgetTunnels(ctx context.Context, db *storage.DB) {
+	var err error
+	if cl.node == nil {
+		_, err = db.Tunnels().DeleteHeld(ctx)
+	} else {
+		_, err = db.Tunnels().DeleteReclaimable(ctx, cl.node.LiveSince())
+	}
+	if err != nil {
+		log.L.Warn("historical_tunnels_not_deleted", "error", err.Error())
+	}
+}
+
 // abandonRecordings marks recordings a previous run left "recording"
 // as failed: all of them on a single server, only this replica's and
 // dead replicas' with --cluster, so restarting one replica does not

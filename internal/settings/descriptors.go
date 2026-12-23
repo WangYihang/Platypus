@@ -269,6 +269,55 @@ var allDescriptors = []descriptorMeta{
 		Label:       "Hourly usage retention (days)",
 		Description: "Delete hourly usage older than this many days. 0 = keep forever.",
 	},
+	{
+		Key:         KeyTunnelsEnabled,
+		Type:        typeBool,
+		Section:     "tunnels",
+		Label:       "Port forwarding",
+		Description: "Lets projects that turn it on forward ports through their hosts, to the targets each project allows. Turning it off ends every open tunnel.",
+	},
+	{
+		Key:         KeyTunnelsMaxPerUser,
+		Type:        typeInt,
+		Section:     "tunnels",
+		Label:       "Tunnels per user",
+		Description: "How many tunnels a user may have open. 0 = no limit.",
+	},
+	{
+		Key:         KeyTunnelsMaxPerHost,
+		Type:        typeInt,
+		Section:     "tunnels",
+		Label:       "Tunnels per host",
+		Description: "How many tunnels may be open through one host. 0 = no limit.",
+	},
+	{
+		Key:         KeyTunnelsMaxPerServer,
+		Type:        typeInt,
+		Section:     "tunnels",
+		Label:       "Tunnels in all",
+		Description: "How many tunnels may be open on the server. 0 = no limit.",
+	},
+	{
+		Key:         KeyTunnelsConnectionIdleMinutes,
+		Type:        typeInt,
+		Section:     "tunnels",
+		Label:       "Idle connection ends after (minutes)",
+		Description: "A forwarded connection without a byte in either direction for this long ends. 0 = never.",
+	},
+	{
+		Key:         KeyTunnelsIdleMinutes,
+		Type:        typeInt,
+		Section:     "tunnels",
+		Label:       "Unused tunnel ends after (minutes)",
+		Description: "A tunnel without a connection for this long ends. 0 = never.",
+	},
+	{
+		Key:         KeyTunnelsMaxHours,
+		Type:        typeInt,
+		Section:     "tunnels",
+		Label:       "Longest life of a tunnel (hours)",
+		Description: "A tunnel ends after this time, also in use. 0 = no limit.",
+	},
 }
 
 func descriptor(key string) (descriptorMeta, bool) {
@@ -337,6 +386,12 @@ var intDefaults = map[string]int{
 	KeyMetricsIntervalMinutes:            DefaultMetricsIntervalMinutes,
 	KeyMetricsMinutesRetentionDays:       DefaultMetricsMinutesRetentionDays,
 	KeyMetricsHoursRetentionDays:         DefaultMetricsHoursRetentionDays,
+	KeyTunnelsMaxPerUser:                 DefaultTunnelsMaxPerUser,
+	KeyTunnelsMaxPerHost:                 DefaultTunnelsMaxPerHost,
+	KeyTunnelsMaxPerServer:               DefaultTunnelsMaxPerServer,
+	KeyTunnelsConnectionIdleMinutes:      DefaultTunnelsConnectionIdleMinutes,
+	KeyTunnelsIdleMinutes:                DefaultTunnelsIdleMinutes,
+	KeyTunnelsMaxHours:                   DefaultTunnelsMaxHours,
 }
 
 // boolDefaults are the hardcoded defaults of the plain boolean
@@ -347,6 +402,7 @@ var boolDefaults = map[string]bool{
 	KeyEnrollmentRequireApproval:     DefaultEnrollmentRequireApproval,
 	KeyPluginsAllowUnknownPublishers: DefaultPluginsAllowUnknownPublishers,
 	KeyRecordingsEnabled:             DefaultRecordingsEnabled,
+	KeyTunnelsEnabled:                DefaultTunnelsEnabled,
 }
 
 // intSetting resolves a plain-integer setting with its registered

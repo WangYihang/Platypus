@@ -233,6 +233,17 @@ func insertActivity(ctx context.Context, x queryRower, e *Activity, coalesceKey 
 	return nil
 }
 
+// Complete writes the meta and the duration of a row whose event went on
+// after it was recorded.
+func (r *ActivityRepo) Complete(ctx context.Context, id int64, meta string, duration time.Duration) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE activities SET meta = ?, duration_ms = ? WHERE id = ?`,
+		meta, duration.Milliseconds(), id)
+	if err != nil {
+		return err
+	}
+	return expectOneRow(res)
+}
+
 // ActivityFilter bounds a List query. Zero values mean "no filter on
 // that dimension". ProjectID has three states: nil (no project filter),
 // pointer to "" (only global events, project_id IS NULL), pointer to a

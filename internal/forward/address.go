@@ -5,6 +5,7 @@ package forward
 
 import (
 	"net/netip"
+	"slices"
 
 	"github.com/WangYihang/Platypus/internal/ipranges"
 )
@@ -68,6 +69,16 @@ type Grant struct {
 	Named bool
 	// ThisHost: the host itself is allowed.
 	ThisHost bool
+}
+
+// Keeps reports whether g still allows a connection that old allowed and
+// that leads to ip. Which addresses are the host's own only the agent knows,
+// so without the entry for the host none that had it stays.
+func (g Grant) Keeps(old Grant, ip netip.Addr) bool {
+	if g.Named == old.Named && g.ThisHost == old.ThisHost && slices.Equal(g.Networks, old.Networks) {
+		return true
+	}
+	return (g.ThisHost || !old.ThisHost) && g.allows(ip, nil)
 }
 
 // allows judges an address that is about to be dialed. Spellings of an

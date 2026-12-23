@@ -65,7 +65,11 @@ func newAccessServer(t *testing.T) *accessServer {
 	oldKEK := cryptobox.FilePath
 	cryptobox.FilePath = filepath.Join(dir, "ca.kek")
 	t.Cleanup(func() { cryptobox.FilePath = oldKEK })
-	db := storagetest.OpenDB(t)
+	return newAccessServerOn(t, storagetest.OpenDB(t), dir, &config.Options{})
+}
+
+func newAccessServerOn(t *testing.T, db *storage.DB, dir string, cfg *config.Options) *accessServer {
+	t.Helper()
 	ctx := t.Context()
 	system, err := storage.EnsureSystemUser(ctx, db)
 	must(t, err)
@@ -76,7 +80,18 @@ func newAccessServer(t *testing.T) *accessServer {
 	must(t, db.Users().Create(ctx, s.root))
 	s.here, s.there = s.newProject(t, "here"), s.newProject(t, "there")
 
-	cfg := &config.Options{DataDir: dir, MCPEnabled: true, MCPAllowExec: true, MCPAllowActions: true, ObjectsPresignTTL: time.Minute}
+	s.run(t, dir, cfg)
+	certs := pki.New(db)
+	s.addObjects(t, certs, s.here)
+	s.addObjects(t, certs, s.there)
+	return s
+}
+
+// run builds the engine over s.db with cfg, which may make it a replica.
+func (s *accessServer) run(t *testing.T, dir string, cfg *config.Options) {
+	t.Helper()
+	ctx, db := t.Context(), s.db
+	cfg.DataDir, cfg.MCPEnabled, cfg.MCPAllowExec, cfg.MCPAllowActions, cfg.ObjectsPresignTTL = dir, true, true, true, time.Minute
 	objects, err := objstore.NewLocal(filepath.Join(dir, "objects"))
 	must(t, err)
 	oldCtx := core.Ctx
@@ -84,13 +99,16 @@ func newAccessServer(t *testing.T) *accessServer {
 	core.Ctx.Storage = db
 	t.Cleanup(func() { core.Ctx = oldCtx; activity.SetRecorder(nil) })
 	certs := pki.New(db)
-	engine, links, _ := buildRESTEngine(ctx, cfg, db, certs, settings.New(db, cfg), idleMeshNode(t, db, certs), linkkey.New(db), objects, setupCluster(cfg, db))
+	cl := setupCluster(cfg, db)
+	cl.startBus(ctx)
+	engine, links, _ := buildRESTEngine(ctx, cfg, db, certs, settings.New(db, cfg), idleMeshNode(t, db, certs), linkkey.New(db), objects, cl)
 	_, err = setupObservability(ctx, cfg, db, engine, links, objects)
 	must(t, err)
 	s.engine = engine
-	s.addObjects(t, certs, s.here)
-	s.addObjects(t, certs, s.there)
-	return s
+	if cfg.Cluster {
+		cl.start(ctx, engine)
+		t.Cleanup(func() { cl.close(context.Background()) })
+	}
 }
 
 // idleMeshNode is a mesh node that was not started: it is there so that
@@ -197,6 +215,10 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	raised, _, err := s.db.Alerts().List(ctx, storage.AlertFilter{ProjectID: p.id, Kinds: []string{rule.Kind}})
 	must(t, err)
 	o["alerts/:id"] = raised[0].ID
+	tunnel := &storage.Tunnel{ID: id("tunnels/:id"), ProjectID: p.id, HostID: p.host.ID, UserID: member.ID, Mode: "ports", CodeHash: "x", CodeExpiresAtMs: future.UnixMilli(), CreatedAtMs: ms}
+	must(t, s.db.Tunnels().Create(ctx, tunnel))
+	_, err = s.db.Tunnels().Connect(ctx, tunnel.ID, "x", now)
+	must(t, err)
 	inspection := &storage.Inspection{ProjectID: p.id, Name: "own inspection", Checks: []storage.InspectionCheck{{Check: "sudo", MaxAgeHours: 48, Severity: "medium"}}}
 	must(t, s.db.Inspections().Create(ctx, inspection, 20, s.root.ID, now))
 	o["inspections/:id"] = inspection.ID

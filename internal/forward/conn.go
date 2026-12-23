@@ -314,7 +314,7 @@ func Relay(ctx context.Context, a, b End) (fromA, fromB int64, err error) {
 	// A peer may give up after its end, while the other direction runs and
 	// nothing reads from it.
 	for _, e := range []End{a, b} {
-		if c, ok := e.(*Conn); ok {
+		if c, ok := e.(interface{ broken(context.Context) error }); ok {
 			go func() {
 				if err := c.broken(ctx); err != nil {
 					cancel(err)
