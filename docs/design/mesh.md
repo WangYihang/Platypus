@@ -64,16 +64,16 @@ Yggdrasil's library had the same machines, and only had to answer packets, not t
 links (its first start took 62 s, and it could not be tried as a program, as the
 machine has no IPv6):
 
-| What happened | internal/relay, 3 runs | Prototype, 5 runs | Yggdrasil, 3 runs |
+| What happened | internal/relay, 6 runs | Prototype, 5 runs | Yggdrasil, 3 runs |
 |---|---|---|---|
-| All restarted at once; the same without any address | 1.3–1.5 s; 2.5–2.8 s | 1.2–1.4 s; 0.9–1.8 s | 6.4–8.3 s |
+| All restarted at once; the same without any address | 1.1–1.5 s; 2.5–2.8 s | 1.2–1.4 s; 0.9–1.8 s | 6.4–8.3 s |
 | A gateway killed; 8 hosts killed | up to 1.3 s; 1.4 s | up to 1.2 s | up to 1.7 s; 3.5–4.0 s |
-| A gateway without power | 3.7–4.4 s | 10.5–11.8 s | 2.9–3.0 s |
+| A gateway without power | 3.7–5.0 s | 10.5–11.8 s | 2.9–3.0 s |
 | A gateway loses only its cable to the server | 4.6–6.0 s | 9.4–12.4 s | 7.0–9.9 s |
-| Network cut in two for 60 s, after the join | 0.8–1.0 s | 0.7–1.4 s | 2.8–6.6 s |
-| Server away for 60 s, after its return | 4.3–13.4 s | 2.1–6.6 s | 2.3–3.0 s, once 62 s |
-| A host offers the best way and drops all; sends hosts astray | none noticed | up to 1.0 s; none noticed | |
-| … goes silent after 5 s; delays all by 2 s | up to 8.4 s; 1.3 s | up to 14.8 s; 26.6 s | |
+| Network cut in two for 60 s, after the join | 0.6–1.0 s | 0.7–1.4 s | 2.8–6.6 s |
+| Server away for 60 s, after its return | 1.5–13.4 s | 2.1–6.6 s | 2.3–3.0 s, once 62 s |
+| A host offers the best way and drops all; sends hosts astray | up to 0.7 s; none noticed | up to 1.0 s; none noticed | |
+| … goes silent after 5 s; delays all by 2 s | up to 8.5 s; 1.3 s | up to 14.8 s; 26.6 s | |
 
 A host with a certificate of another project got no way. Experiments 1 and 2, with one
 relay, still hold: today's agent and server work through such a pipe unchanged, and it
