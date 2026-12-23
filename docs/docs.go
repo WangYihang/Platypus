@@ -29461,7 +29461,7 @@ const docTemplate = `{
             ],
             "properties": {
                 "affected_hosts": {
-                    "description": "AffectedHosts = hosts listed below: held back or outdated.",
+                    "description": "AffectedHosts = hosts listed below: held back or outdated, and of\na platform the build exists for.",
                     "type": "integer"
                 },
                 "held_back_hosts": {
