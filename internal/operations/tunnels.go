@@ -47,7 +47,6 @@ const (
 	// twice that: 96 MiB for all 192. The accepted ones are the connections and some that are refused or
 	// end; if the CLI leaves those open, it gets no others.
 	maxTunnelStreams = maxTunnelUserConns + 32
-	maxTunnelWaiting = 32 // not accepted yet
 	// tunnelCloseWait is how long the CLI may take to close a stream that
 	// the server has closed. Longer than any queue: yamux gives up a write
 	// after 10 s.
@@ -409,7 +408,7 @@ func (t *Tunnel) Serve(ctx context.Context, conn net.Conn, onEnd func(reason str
 // tunnel, and closing before it closes conn, which then waits for the
 // streams.
 func (t *Tunnel) accept(ctx context.Context, conn net.Conn, fail context.CancelCauseFunc, closing func()) {
-	sess, err := link.NewLimitedServerSession(conn, maxTunnelWaiting, tunnelCloseWait)
+	sess, err := link.NewLimitedServerSession(conn, forward.MaxWaiting, tunnelCloseWait)
 	if err != nil {
 		_ = conn.Close()
 		return
