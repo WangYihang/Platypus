@@ -101,10 +101,10 @@ Helm chart `deploy/helm/platypus` 以 StatefulSet 运行 `platypus-server`，数
 | `image.repository`、`image.tag`、`image.digest` | `ghcr.io/wangyihang/platypus-server`，标签取 chart 的 `appVersion` | |
 | `server.listenPlain` | `auto` | 前面有 Ingress 或 HTTPRoute 时用明文 HTTP，否则用服务端自己的 TLS。见 [TLS 终止](#tls-终止)。 |
 | `server.trustedProxies` | `auto` | 信任哪些代理用 `X-Forwarded-For` 给出的客户端地址（`--trusted-proxy`）。见[客户端地址](#客户端地址)。 |
-| `config` | `{log-level: info}` | 服务端的[配置文件](../configuration.md)，例如 `plugin-index`、`release-url`、`llm-base-url`。 |
+| `config` | `{log-level: info}` | 服务端的[配置文件](configuration.md)，例如 `plugin-index`、`release-url`、`llm-base-url`。 |
 | `kek.existingSecret`、`kek.secretKey` | `""`、`ca.kek` | 存放 KEK 的 Secret。 |
 | `secrets.existingSecret`、`secrets.llmApiKey`、`secrets.pyroscopePassword` | | 其他密钥。 |
-| `objectStorage.backend`、`objectStorage.s3.*`、`objectStorage.presignTTL` | `local` | 把录像、agent 程序和插件文件存到兼容 S3 的存储桶；凭据来自 `objectStorage.s3.existingSecret` 或 pod 的 AWS 角色。见[对象存储](../object-storage.md)。 |
+| `objectStorage.backend`、`objectStorage.s3.*`、`objectStorage.presignTTL` | `local` | 把录像、agent 程序和插件文件存到兼容 S3 的存储桶；凭据来自 `objectStorage.s3.existingSecret` 或 pod 的 AWS 角色。见[对象存储](object-storage.md)。 |
 | `persistence.size`、`.storageClass`、`.existingClaim` | `10Gi` | 数据卷。删除 StatefulSet 时，它的 claim 会保留（`persistence.retentionPolicy`）。 |
 | `service.type` | `ClusterIP` | `LoadBalancer` 会直接对外开放服务端。 |
 | `ingress.*`、`httpRoute.*` | 关闭 | 见[对外开放服务端](#对外开放服务端)。 |
@@ -126,7 +126,7 @@ pod 以 uid/gid 65532 运行，根文件系统只读，只有 `/app/data` 和 64
 * `startupProbe` 访问 `/livez`，给迁移留 30 分钟；
 * `livenessProbe` 访问 `/livez`；
 * `readinessProbe` 访问 `/readyz`，检查数据库、迁移和数据目录，使用 S3 时还检查存储桶
-  （见[可观测性](../observability.md#probe-contract)）。
+  （见[可观测性](observability.md)）。
 
 有些设置由 chart 通过环境变量给出：`PLATYPUS_LISTEN`、`PLATYPUS_LISTEN_PLAIN`、`PLATYPUS_METRICS_LISTEN`、
 `PLATYPUS_DATA_DIR`、`PLATYPUS_EXTERNAL_ADDR`、`PLATYPUS_AGENT_HOSTNAMES`、`PLATYPUS_CA_KEK_FILE`，
@@ -136,7 +136,7 @@ pod 以 uid/gid 65532 运行，根文件系统只读，只有 `/app/data` 和 64
 
 agent 和浏览器使用同一个 HTTPS 域名。agent 连接是 `/api/v1/agent/link` 上的 WebSocket（子协议
 `ptps-link-v3`），里面运行一个 Noise 会话，用服务端密钥验证身份；agent 在安装时就记住了这个密钥
-（见 [agent 连接](../agent-link.md)）。任何终止 TLS 的 Ingress、Gateway 或负载均衡器都可以放在前面，
+（见 [agent 连接](agent-link.md)）。任何终止 TLS 的 Ingress、Gateway 或负载均衡器都可以放在前面，
 因为它只能看到 Noise 密文。一个域名、一个普通的 Ingress 和一张证书就够了，不需要 TLS 透传，也不需要第二个端口。
 
 agent 连接的是 `externalAddr`，默认是 `<hostname>:443`。用其他名称建立连接或使用安装令牌，服务端都会拒绝；
@@ -148,7 +148,7 @@ agent 连接的是 `externalAddr`，默认是 `<hostname>:443`。用其他名称
 Ingress 终止 TLS，再用明文 HTTP 访问 pod。这种方式最简单，对任何控制器都适用。
 
 * agent 连接和注册过程仍然是端到端加密的。
-* 明文模式下，服务端没有自己的 TLS 监听端口。只有 [mesh](../agent-link.md#the-mesh)（默认关闭）需要它。
+* 明文模式下，服务端没有自己的 TLS 监听端口。只有 [mesh](agent-link.md#mesh-网络)（默认关闭）需要它。
 * 要限制集群内谁能访问这个明文端口，把 `networkPolicy.ingressFrom` 设为你的控制器所在的命名空间。
 
 如果想让 Ingress 后面这一段仍然用服务端自己的 TLS（重新加密），设置 `server.listenPlain: false`，
@@ -468,7 +468,7 @@ grafanaDashboards: {namespace: monitoring}    # where your Grafana's sidecar loo
 grafanaDatasources: {enabled: true, namespace: monitoring}
 ```
 
-URL 留空时，不发送对应的数据。请求头、采样等其他 `OTEL_*` 设置，请用 `server.env`，见[可观测性](../observability.md)。
+URL 留空时，不发送对应的数据。请求头、采样等其他 `OTEL_*` 设置，请用 `server.env`，见[可观测性](observability.md)。
 
 使用 kube-prometheus-stack 时：
 
