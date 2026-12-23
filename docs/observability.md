@@ -196,8 +196,7 @@ the container runtime or the service manager to collect. Every line
 has `time`, `level`, `msg`, `service` (`platypus-server`), `version`
 and `hostname`, plus `trace_id`/`span_id` while a span is active
 ([log correlation](#log-correlation)). Lines from libraries that log
-through Go's `log` or `log/slog` defaults (mesh discovery, for
-example) are written the same way; nothing goes to stderr.
+through Go's `log` or `log/slog` defaults are written the same way; nothing goes to stderr.
 
 | Flag | Env | Default | Meaning |
 |---|---|---|---|

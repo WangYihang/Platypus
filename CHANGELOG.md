@@ -43,13 +43,18 @@ What to do before you upgrade, and what is new, in short:
   only as far as its owner's role allows. To undo it, give `files:read`
   back to viewer under *Admin → Access control*. See
   [reading files](docs/permissions.md#reading-files).
-- (server) **The mesh is off in new deployments** (#569). A deployment that
-  exists already keeps it on. The new setting is *Admin → Settings → Mesh
-  overlay → Run the mesh*; it takes effect when the server restarts, agents
-  need no restart. No host needs the mesh: agents have their own links to
-  the server and do not join it yet. While it is off, the server has no
-  `/api/v1/mesh/link` and does not announce itself in the local network.
-  See [the mesh](docs/agent-link.md#the-mesh).
+- (server, agents) **The mesh is gone** (#595), with its settings, its port
+  option and its search of the local network. No host used it: every agent has
+  its own link to the server. For one more release the agent takes `--peers`
+  and the `--mesh-*` options and ignores them.
+- (server) `--mesh-project` (`PLATYPUS_MESH_PROJECT`) is now called
+  `--server-cert-project` (`PLATYPUS_SERVER_CERT_PROJECT`): it chooses the
+  project whose CA signs the server's own certificate. The old name works for
+  one more release (#595).
+- (api) `GET /projects/{pid}/topology/links/{a}/{b}/stats` is gone, and
+  `GET /projects/{pid}/topology` has no `mesh_enabled` and no counters of its
+  links any more; they were always empty. `topology/traffic` has the traffic
+  (#595).
 - (plugins) **A plugin index whose builds are on another internal host needs
   that address in `--allow-internal-address`.** Builds on the index's own host
   and at public addresses need nothing. An index that is a file may list

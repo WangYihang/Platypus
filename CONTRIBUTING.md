@@ -128,7 +128,7 @@ To change
 - **what happens on a host**: `internal/agent`, or a plugin in
   `examples/plugins/system`. The product ships those plugins, they are not
   examples; they move to `plugins/` later.
-- **what both ends share**: `internal/link`, `internal/mesh`, `proto`.
+- **what both ends share**: `internal/link`, `proto`.
 
 At the top:
 
@@ -149,7 +149,7 @@ In `internal`, besides `agent`:
 - a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
 - who may do what: `authn`, `authz`, `user`, `optoken`, `enrollment`
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
-- connections: `link`, `mesh`, `core`, `session`, `cluster`, `drain`,
+- connections: `link`, `core`, `session`, `cluster`, `drain`,
   `forward` (port forwarding), `ipranges` (address lists for checks)
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,

@@ -185,10 +185,8 @@ measured yet, has none.
 
 It is the time on the agent's own link, all the way to the agent and
 back: a reverse proxy, CDN, VPN or other relay in between is part of it
-(and never answers in the agent's place), while the
-[mesh](agent-link.md#the-mesh) is not, as every agent has a link of its
-own to the server. With several server replicas it is measured from the
-one the agent is linked to.
+(and never answers in the agent's place). With several server replicas it
+is measured from the one the agent is linked to.
 
 The host page is at most about 35 seconds behind. The host list answers
 polls with 304 while nothing but latencies changed, and in full every 2
@@ -438,8 +436,7 @@ of the host with the server, as when data is collected, and thickest above
 leaves it thin. The numbers are of the last seconds. They are missing when
 several server replicas hold the connections: each knows only its own.
 
-The server reports each online host as connected directly, with the mesh on
-or off: it does not know the mesh links between hosts yet.
+The server reports each online host as connected directly.
 
 The page reads these besides the upgrade summaries, all with `hosts:read`:
 
