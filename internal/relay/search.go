@@ -20,6 +20,7 @@ const (
 	searchPort   = 7420
 	searchAsk    = "platypus?"
 	searchSay    = "platypus!" // and the port of the relay
+	searchOften  = 10          // times every second, as neighbours may just be starting, and then less
 	searchMost   = 20 * time.Second
 	answersASec  = 20
 	interfacesIn = time.Minute // how often new networks are looked for
@@ -49,7 +50,7 @@ type searcher struct {
 }
 
 func (s *searcher) ask(ctx context.Context) {
-	wait := time.Second / 2
+	wait, tries := time.Second, 0
 	var joined time.Time
 	for {
 		lost := s.r.lost()
@@ -57,8 +58,10 @@ func (s *searcher) ask(ctx context.Context) {
 			joined = time.Now()
 			s.each(lost)
 		}
-		if wait = min(2*wait, searchMost); !lost {
-			wait = time.Second // how soon it notices that the way is lost
+		if tries++; !lost {
+			wait, tries = time.Second, 0 // how soon it notices that the way is lost
+		} else if tries > searchOften {
+			wait = min(2*wait, searchMost)
 		}
 		select {
 		case <-ctx.Done():
