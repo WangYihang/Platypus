@@ -10,6 +10,7 @@
     "zh:done": "node scripts/zh.mjs --done",
     "since": "node scripts/since.mjs",
     "figures:save": "node scripts/figures.mjs --save",
+    "usage:save": "node scripts/usage.mjs --save",
     "people:save": "node scripts/people.mjs --save",
     "release:save": "node scripts/release.mjs --save",
     "test:language": "node scripts/test-language.mjs",

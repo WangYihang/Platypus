@@ -5,10 +5,11 @@
   "website/src/i18n/quickstart.zh.yaml": "37c783affddd1a52",
   "website/src/i18n/try.zh.yaml": "a276ce0108e0f142",
   "website/src/i18n/sponsor.zh.yaml": "17e24b75d34c173d",
+  "website/src/i18n/usage.zh.yaml": "8f48dbfe50b4a24a",
   "website/src/i18n/plugins.zh.yaml": "e9a21ef643efc473",
   "website/src/i18n/pages.zh.yaml": "86801716bd0faa54",
   "website/src/i18n/compatibility.zh.yaml": "133408501af341d8",
-  "docs/zh/install.md": "1d2d6e1894db5fe5",
+  "docs/zh/install.md": "286b65f353572ec1",
   "docs/zh/quickstart.md": "47a4f4e41587b62b",
   "website/data/changelog.yaml#zh": "dbb57423b59e012c",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
@@ -113,7 +114,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/hardening.md": {
-    "hash": "04a7e3a834505051",
+    "hash": "5c5dab9b84d9c9b2",
     "date": "2026-12-23"
   },
   "docs/zh/host-report.md": {

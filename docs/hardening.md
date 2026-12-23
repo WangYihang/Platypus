@@ -32,6 +32,7 @@ commands on every host, so treat it like a jump host.
 | [Mesh](agent-link.md#the-mesh) and its LAN discovery (mDNS) | off; on in a deployment made before the setting existed | keep *Admin → Settings → Mesh overlay → Run the mesh* off: hosts do not need it. A change takes effect when the server restarts |
 | Grafana of the Compose profile | `127.0.0.1:3000`, `admin` / `admin` | set `GRAFANA_ADMIN_PASSWORD` in `.env` before the first start |
 | Outgoing | agent binaries, geo data from github.com, checked against the release key | `PLATYPUS_RELEASE_URL=off`, or a mirror |
+| [Usage statistics](https://platypus.execve.workers.dev/usage-statistics/) | nothing is sent unless an administrator agrees | `PLATYPUS_USAGE_STATISTICS=false` or `DO_NOT_TRACK=1`, so that nobody is asked |
 
 ## TLS
 

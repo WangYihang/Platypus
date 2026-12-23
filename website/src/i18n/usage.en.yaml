@@ -1,0 +1,52 @@
+# The words of /usage-statistics/. usage.zh.yaml has the same keys. After a
+# change here, change the Chinese too, then run "pnpm zh:done". The fields and
+# what they are for come from internal/usage/fields.json. The words in brackets
+# are filled in by the page.
+title: Usage statistics, Platypus
+description: What a Platypus server sends if its administrator agrees, what the numbers show, and how to switch it off and delete what was sent.
+crumb: Usage statistics
+h1: Usage statistics
+lead: A Platypus server can send a few facts about itself once a week, if its administrator agrees. The project uses them to decide which systems to build for, which old versions to support and what to improve.
+use: Without a yes nothing is sent. The question comes once, when the first host is connected, and the answer can be changed in the settings.
+unused: "Not in use yet: there is no receiver so far, so no server asks and none sends anything. This page describes how it will work."
+numbers:
+  h: What the numbers show
+  none: There are no totals yet. They appear here once at least 20 servers share in a week.
+  note: "Week of [week], [servers] servers. These are only the servers whose administrators agreed, not all there are. The receiver cannot tell whether a document is true, so somebody could send invented ones."
+  servers: Servers that shared, by week
+  bar: "Week of [week]: [servers]"
+  stayed: "Of [of] servers in the week of [week], [still] ([share]) still shared [after] weeks later."
+  value: Value
+  share: Share of servers
+  before: 12 weeks before
+  new: no totals
+  small: Values that fewer than 5 servers have are counted as "other". For the systems of the hosts and the features, where a server can have several, they are left out.
+sent:
+  h: What is sent
+  p: One document a week, with these nine fields. Every value but the random number is from a fixed list or a release number. The server shows the document before you agree, and later the last one it sent.
+  why: What it is for
+  not: "Not sent: names, addresses, users, commands, paths, projects, plugins, country, language, error messages or exact numbers of hosts."
+number:
+  h: The random number
+  p:
+    - "It is made when sharing is switched on, from nothing but chance, and used nowhere else. With it a server counts once, we see how many servers stay, and what a server sent can be found and deleted."
+    - "It names nobody, but it links the weeks of one server. So we do not call the documents anonymous, and treat them with the care that personal data needs."
+kept:
+  h: Who receives it, and for how long
+  p:
+    - 'The receiver belongs to the Platypus project and is run by its maintainer, <a href="{owner}">{ownerName}</a>. Its <a href="{repository}/tree/main/website/receiver">source code</a> is public. The numbers are used only for Platypus and are not sold or passed on, but the totals on this page are public.'
+    - "It runs at Cloudflare, which carries the connection and holds the database. As with every connection, Cloudflare sees the IP address it comes from. Our receiver neither reads nor stores it, and its logs are switched off."
+    - "A single document is deleted after {days} days at the latest. Then only totals remain: how many servers had a value in a week, without any number of a server."
+off:
+  h: How to switch it off and delete what was sent
+  items:
+    - h: Switch it off
+      p: "In the web interface, under Admin → Settings → Usage statistics. From then on nothing is sent."
+    - h: Delete what was sent
+      p: "Switching off offers it, and the same place has a button for it later. The server asks the receiver to delete everything with its number, and says so if that failed. The totals of past weeks stay. Cloudflare can restore the database for 7 more days."
+    - h: Get a new number
+      p: "The same place has a button. First, what was sent with the old number is deleted. Do this on a copy of a server, which otherwise has the number of the original."
+    - h: Never be asked
+      p: "Start the server with <code>PLATYPUS_USAGE_STATISTICS=false</code> or <code>DO_NOT_TRACK=1</code>. Then nobody is asked and nothing is sent."
+    - h: Ask us
+      p: '<a href="{repository}/issues/new/choose">Open an issue on GitHub</a>. Issues are public, so do not write the number of your server there.'

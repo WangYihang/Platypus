@@ -234,6 +234,10 @@ or Helm, the server fetches them from GitHub when they are first needed. The hos
 then waits under *Hosts* until you
 **Approve** it.
 
+Platypus sends usage statistics only if an administrator agrees. [What they
+are](https://platypus.execve.workers.dev/usage-statistics/) is on a page of its
+own.
+
 With no machine at hand, a container can be the host, on any machine with
 Docker. This opens a shell in one; paste the command from the server there:
 

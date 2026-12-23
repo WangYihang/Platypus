@@ -34,7 +34,7 @@ const parts = Object.entries(directory).flatMap(([kind, texts]) =>
         ? [pair(`${DIRECTORY}#${kind}`, `the English of "${kind}"`, chinese[kind] ?? {}, texts)]
         : [...new Set([...Object.keys(texts), ...Object.keys(chinese[kind] ?? {})])].map((id) => pair(`${DIRECTORY}#${kind}/${id}`, `the English of ${kind}/${id}`, chinese[kind]?.[id] ?? {}, texts[id] ?? {})));
 
-const site = [...["landing", "features", "download", "quickstart", "try", "sponsor", "plugins", "pages", "compatibility"].map(i18n), doc("install.md"), doc("quickstart.md"), pair(`${LOG}#zh`, `${LOG}#en`, log("zh"), log("en")), ...parts];
+const site = [...["landing", "features", "download", "quickstart", "try", "sponsor", "usage", "plugins", "pages", "compatibility"].map(i18n), doc("install.md"), doc("quickstart.md"), pair(`${LOG}#zh`, `${LOG}#en`, log("zh"), log("en")), ...parts];
 const hashOf = ({ enText }) => hash(typeof enText === "string" ? enText : JSON.stringify(enText));
 const differ = ({ zh, en, zhText, enText }) =>
     typeof enText === "string" ? commands(zhText) !== commands(enText) && `${zh}: not the same commands as ${en}`

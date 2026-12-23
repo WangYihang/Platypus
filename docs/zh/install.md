@@ -210,6 +210,8 @@ docker compose down --volumes --rmi all
 agent 已经包含在 Docker 镜像里；使用单个文件或 Helm 时，服务端会在第一次需要时从 GitHub 下载。执行后，主机会出现在
 *Hosts* 里，等你点击 **Approve** 批准。
 
+只有管理员同意后，Platypus 才会发送使用统计，内容见[单独的说明](https://platypus.execve.workers.dev/zh/usage-statistics/)。
+
 如果手头没有合适的机器，可以在任何一台装了 Docker 的机器上用容器代替。下面的命令会打开容器里的 shell，
 把服务端给出的命令粘贴进去运行即可：
 

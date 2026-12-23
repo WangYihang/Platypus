@@ -1,0 +1,115 @@
+---
+// The page of the usage statistics in both languages: the totals, and what a
+// server sends. Its words are in src/i18n/, those of the fields where the
+// server has them too.
+import { readFileSync } from "node:fs";
+import Base from "./Base.astro";
+import { langOf } from "../lib/i18n.mjs";
+import { latest } from "../lib/usage.mjs";
+import { words } from "../lib/words.mjs";
+import { BASE, REPOSITORY } from "../../site.config.mjs";
+
+const lang = langOf(Astro.url.pathname.slice(BASE.length)), short = lang === "en" ? "en" : "zh";
+const { fields, keep_days: days } = JSON.parse(readFileSync("../internal/usage/fields.json", "utf8"));
+const owner = REPOSITORY.replace(/\/[^/]+$/, "");
+const t = words("usage", lang, { repository: REPOSITORY, owner, ownerName: owner.split("/").pop(), days });
+// Without an address in the server there is nobody to send to.
+const inUse = /Address = "[^"]/.test(readFileSync("../internal/website/address.go", "utf8"));
+const { weeks } = JSON.parse(readFileSync(".usage.json", "utf8"));
+const now = latest(weeks);
+
+const fill = (s, values) => s.replace(/\[(\w+)\]/g, (all, k) => values[k] ?? all);
+const date = (week) => new Date(week).toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const n = (x) => x.toLocaleString("en-US");
+const percent = (x) => `${Math.round(x * 100)}%`;
+const most = Math.max(...weeks.map((w) => w.servers));
+// In the order of the list, and only what is on it.
+const shares = fields.flatMap((f) => (now?.fields[f.name] ? [{ ...f, rows: now.fields[f.name] }] : []));
+---
+<Base title={t.title} description={t.description} crumb={t.crumb}>
+  <div class="wrap page">
+    <div class="page-head">
+      <h1>{t.h1}</h1>
+      <p class="lead">{t.lead}</p>
+      <p>{t.use}</p>
+      {!inUse && <p class="note">{t.unused}</p>}
+    </div>
+    <section>
+      <h2>{t.numbers.h}</h2>
+      {!now ? <p class="note">{t.numbers.none}</p> : <>
+        <p class="soft">{fill(t.numbers.note, { week: date(now.week), servers: n(now.servers) })}</p>
+        <figure style={`max-width:max(340px, ${weeks.length * 26}px)`}>
+          <figcaption>{t.numbers.servers}</figcaption>
+          <ol class="weeks">
+            {weeks.map((w) => { const label = fill(t.numbers.bar, { week: date(w.week), servers: n(w.servers) }); return <li title={label}><span style={`height:${(w.servers / most) * 100}%`} /><span class="vh">{label}</span></li>; })}
+          </ol>
+          <p class="ends small soft" aria-hidden="true"><span>{date(weeks[0].week)}: {n(weeks[0].servers)}</span>{weeks.length > 1 && <span>{date(now.week)}: {n(now.servers)}</span>}</p>
+        </figure>
+        {now.stayed.map((s) => <p>{fill(t.numbers.stayed, { of: n(s.of), week: date(s.week), still: n(s.still), share: percent(s.still / s.of), after: s.after })}</p>)}
+        <div class="shares">
+          {shares.map((f) => (
+            <table>
+              <caption><code>{f.name}</code> {f.what[short]}</caption>
+              <thead><tr><th scope="col">{t.numbers.value}</th><th scope="col">{t.numbers.share}</th><th scope="col">{t.numbers.before}</th></tr></thead>
+              <tbody>
+                {f.rows.map((r) => (
+                  <tr>
+                    <th scope="row">{r.value}</th>
+                    <td><span class="share"><span class="track"><span style={`width:${r.share * 100}%`} /></span>{percent(r.share)}</span></td>
+                    <td class="soft">{r.before === undefined ? t.numbers.new : percent(r.before)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ))}
+        </div>
+        <p class="small soft">{t.numbers.small}</p>
+      </>}
+    </section>
+    <section>
+      <h2>{t.sent.h}</h2>
+      <p>{t.sent.p}</p>
+      <dl>{fields.map((f) => <div><dt><code>{f.name}</code></dt><dd>{f.what[short]}<br /><span class="soft">{t.sent.why}{lang === "en" ? ": " : "："}{f.why[short]}</span></dd></div>)}</dl>
+      <p>{t.sent.not}</p>
+    </section>
+    <section>
+      <h2>{t.number.h}</h2>
+      {t.number.p.map((p) => <p>{p}</p>)}
+    </section>
+    <section>
+      <h2>{t.kept.h}</h2>
+      {t.kept.p.map((p) => <p set:html={p} />)}
+    </section>
+    <section>
+      <h2 id="off">{t.off.h}</h2>
+      <dl>{t.off.items.map((x) => <div><dt>{x.h}</dt><dd set:html={x.p} /></div>)}</dl>
+    </section>
+  </div>
+</Base>
+<style>
+  section { margin-top: 64px; display: grid; gap: 16px; }
+  p { max-width: 75ch; }
+  dl { border-top: 1px solid var(--color-border); }
+  dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 4px 48px; padding-block: 14px; border-bottom: 1px solid var(--color-border); }
+  dt { font-weight: 500; }
+  dd { max-width: 75ch; }
+  figure { margin: 0; display: grid; gap: 8px; }
+  figcaption { font-weight: 500; }
+  .weeks { list-style: none; margin: 0; padding: 0; display: flex; gap: 2px; height: 120px; border-bottom: 1px solid var(--color-border-strong); }
+  .weeks li { flex: 1; max-width: 24px; display: flex; align-items: flex-end; }
+  .weeks li > :first-child { width: 100%; min-height: 2px; background: var(--color-info-solid); border-radius: 4px 4px 0 0; }
+  .weeks li:hover > :first-child { background: var(--color-info); }
+  .ends { display: flex; justify-content: space-between; gap: 16px; }
+  .shares { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 40px 48px; margin-top: 24px; align-items: start; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  caption { text-align: left; color: var(--color-text-secondary); padding-bottom: 8px; }
+  caption code { color: var(--color-text-primary); margin-right: 6px; }
+  :is(th, td) { text-align: left; font-weight: 400; padding: 6px 12px 6px 0; border-top: 1px solid var(--color-border); overflow-wrap: anywhere; }
+  thead th { color: var(--color-text-secondary); font-size: 13px; }
+  :is(th, td):last-child { width: 100px; padding-right: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  :is(th, td):nth-child(2) { width: 45%; }
+  .share { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+  .track { flex: 1; height: 8px; }
+  .track > span { display: block; height: 100%; min-width: 2px; background: var(--color-info-solid); border-radius: 0 4px 4px 0; }
+  @media (max-width: 800px) { dl > div { grid-template-columns: minmax(0, 1fr); } }
+</style>

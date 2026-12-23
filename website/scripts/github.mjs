@@ -21,8 +21,8 @@ export const github = (what) => inTime("GitHub", async (signal) => {
 });
 
 /** Writes what `ask` gives to `out`, or else the copy that was saved. */
-export async function orSaved(name, ask, saved, out) {
-    let answer, from = "GitHub";
+export async function orSaved(name, ask, saved, out, who = "GitHub") {
+    let answer, from = who;
     try { answer = await ask(); } catch (e) { answer = JSON.parse(readFileSync(saved, "utf8")); from = `the saved copy (${e.message})`; }
     writeFileSync(out, JSON.stringify(answer, null, 2) + "\n");
     console.log(`${name}: ${answer.tag ?? answer.day} from ${from}`);

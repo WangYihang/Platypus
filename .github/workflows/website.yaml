@@ -14,6 +14,8 @@ on:
       - "examples/plugins/system/*/platforms.yaml"
       - "internal/server/sysplugins/embedded/**"
       - "internal/api/plugin_sync.go"
+      - "internal/usage/fields.json"
+      - "internal/website/address.go"
       - "desktop/frontend/src/components/hostmap/**"
       - "desktop/frontend/src/lib/capabilityData.ts"
       - "desktop/frontend/src/i18n/locales/en-US/plugins.json"

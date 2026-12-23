@@ -5,6 +5,7 @@
 //   public/docs-images/<version>/                       (from docs/screenshots)
 //   .versions/<tag>/docs                                (from the git tags)
 //   .release.json, .figures.json                        (from GitHub, or the copies in data/)
+//   .usage.json                                          (from the receiver of the usage statistics, or the copy in data/)
 //   .people.json, public/people/                         (from GitHub and Open Collective, or the copies in data/)
 //
 // A package that fails a check stops the build, so nothing unsigned is listed.
@@ -17,6 +18,7 @@ import { FETCHED, fetchAll, pubFile, readEntries, safe } from "./registry.mjs";
 import { prepareFigures } from "./figures.mjs";
 import { preparePeople } from "./people.mjs";
 import { prepareRelease } from "./release.mjs";
+import { prepareUsage } from "./usage.mjs";
 import { SITE } from "../site.config.mjs";
 
 const WEB = path.join(REPO, "website");
@@ -57,7 +59,7 @@ for (const root of [FETCHED, PACKAGES]) for (const latest of readTree(root)) {
 // No package, no index: a server must not be pointed at an empty one.
 if (plugins.length) writeFileSync(path.join(OUT, "index.json"), JSON.stringify({ generated_at_unix: Math.floor(Date.now() / 1000), plugins }, null, 2) + "\n");
 
-await Promise.all([prepareRelease(), prepareFigures(), preparePeople()]);
+await Promise.all([prepareRelease(), prepareFigures(), preparePeople(), prepareUsage()]);
 
 // ---- the docs of each version ----
 
