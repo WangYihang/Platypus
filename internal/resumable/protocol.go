@@ -1,51 +1,30 @@
-// Package resumable runs plugin work that cannot finish inside one
-// invocation as a server-driven, segmented background job (#404).
+// Package resumable runs plugin work that does not fit into one invocation, in
+// segments that the server drives. docs/plugins/RESUMABLE_JOBS.md is the guide
+// for authors.
 //
-// # Protocol
+// A plugin takes part by returning a continuation next to its result. In a
+// generic plugin call it is a key of the JSON object, in a typed RPC an
+// optional field (v2pb.PluginContinuation, see TypedAdapter):
 //
-// A plugin opts in by returning a continuation marker next to its
-// normal payload. For a generic plugin call (RpcRequest.plugin_call)
-// the payload is a JSON object and the marker is its top-level
-// "continuation" key:
-//
-//	request  (segment 1):  {...operator request..., "continuation": {"token": ""}}
-//	request  (segment n):  {...operator request..., "continuation": {"token": "t-41"}}
+//	request  (segment 1):  {..., "continuation": {"token": ""}}
+//	request  (segment n):  {..., "continuation": {"token": "t-41"}}
 //	response (more work):  {...cumulative result..., "continuation":
-//	                          {"token": "t-42", "progress": {"done": 120, "total": 900, "note": "/srv"}}}
-//	response (complete):   {...final result...}            // no continuation, or token ""
+//	                       {"token": "t-42", "progress": {"done": 120, "total": 900, "note": "/srv"}}}
+//	response (complete):   {...final result...}   // no continuation, or token ""
 //
-// Typed RPCs carry the same marker as an optional proto field
-// (v2pb.PluginContinuation): ConfigAuditRequest.continuation (field 6)
-// and ConfigAuditResponse.continuation (field 8). See TypedAdapter.
-//
-// The runner always sends a continuation object, so its presence tells
-// the plugin "the caller drives continuation, you may stop early".
-// A request WITHOUT one comes from a one-shot caller (the plain
-// plugin_call / config-audit endpoints) that will never send a next
-// segment: the plugin must then do all the work in one call (or report
-// truncation in its own result).
-//
-// Rules a plugin author must follow:
+// A request without a continuation comes from a caller that sends no next
+// segment: the plugin must do all the work, or say that its result is cut.
 //
 //   - The token is small and opaque to the server. The plugin keeps its
-//     real resume state (queues, cursors) in host_kv keyed by the token.
-//   - Every segment returns the CUMULATIVE result of the whole job so
-//     far. The server stores only the latest result; it never merges.
-//   - An empty token starts a new round. The plugin must not resume
-//     stale state in that case.
-//   - A plugin that does not understand the protocol simply never
-//     returns a continuation, so its job completes after one segment.
+//     state in host_kv under it.
+//   - Every segment returns the result of the whole job so far: the server
+//     stores only the latest and never merges.
+//   - An empty token starts a new round, without old state.
 //
-// # Runner
-//
-// The Runner persists jobs in storage.ResumableJobsRepo and drives them
-// from a single ticker loop: after each segment it waits the job's
-// pause (default 5 s) before invoking the next one. A job whose agent
-// is offline is "paused" and resumes from its last token when the agent
-// reconnects. At most one active job exists per (agent, plugin,
-// method). Schedules (once / hourly / daily / weekly) start a fresh job
-// (a new round, no token) for one agent or every eligible agent of a
-// project when due. See docs/plugins/RESUMABLE_JOBS.md.
+// The Runner keeps jobs in the database and drives them from one loop, with a
+// pause after each segment. A job whose agent is offline goes on from its last
+// token when the agent is back. There is at most one active job for an agent,
+// plugin and method. A schedule starts a new round when it is due.
 package resumable
 
 import (
