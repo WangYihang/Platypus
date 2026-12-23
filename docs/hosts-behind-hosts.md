@@ -44,6 +44,10 @@ project. Choose one that the new host reaches.
 - The host between passes on encrypted data. It cannot read or change it, but it sees
   when and how much is sent, and it can cut the connection. The
   [notes for the security review](design/mesh-security.md) say more.
+- It is a way to the server's port out of networks that had none. Who controls a host
+  there, or has an install command that is still good, also reaches the sign-in page.
+- Turn it off **before** you go back to a release without it. An older server cannot
+  turn it off, nor tell the hosts whom it has rejected since.
 - For the server, a host behind another has the address of the last host before it.
 - If a host is the only way for others, they go offline with it. The topology
   (*Hosts → Topology*) shows who is behind whom, and two
