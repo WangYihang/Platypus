@@ -4,13 +4,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { font, palette, space } from "../layout/theme";
 
-import {
-    CreateProjectSecretRequest,
-    MarketplacePlugin,
-    ProjectSecretRedacted,
-} from "../lib/api";
-import SchemaForm, { JSONSchema, SchemaValue, SecretWidgetProps } from "./SchemaForm";
-import SecretPicker from "./SecretPicker";
+import { MarketplacePlugin } from "../lib/api";
+import SchemaForm, { JSONSchema, SchemaValue } from "./SchemaForm";
 import { useT } from "@/i18n";
 
 /**
@@ -27,41 +22,17 @@ export interface PluginSpecDraft {
 }
 
 interface Props {
-    projectID: string;
     plugin: MarketplacePlugin;
-    secrets: ProjectSecretRedacted[];
     value: PluginSpecDraft;
     onChange: (next: PluginSpecDraft) => void;
-    onCreateSecret: (
-        req: CreateProjectSecretRequest,
-    ) => Promise<ProjectSecretRedacted>;
 }
 
-// PluginSpecEditor is the central form for one plugin deployment.
-// Three concerns rendered together:
-//   1. Capability grants — the operator-authoritative subset of the
-//      manifest's declared families. Defaults to none (the
-//      "operator-authority-wins" rule from chooseCaps in the
-//      reconciler).
-//   2. Config form — schema-driven fields drawn from the manifest's
-//      config.schema. Plugins that don't declare a schema show
-//      only the capability section.
-//   3. Secret-marked fields — fields whose path is in
-//      config.secret_fields render the SecretPicker instead of a
-//      plaintext input. The picker writes a {"$secret":"sec_..."}
-//      reference into config_overrides; the server resolves it at
-//      install time.
-//
-// The whole editor is controlled (value + onChange) so the parent
-// (BaselinePluginsStep, the future per-host install dialog) stays
-// the single source of truth for the spec it's about to save.
+// PluginSpecEditor edits one plugin deployment: the capabilities granted, none
+// at first, and the configuration, if the manifest has a schema for it.
 export default function PluginSpecEditor({
-    projectID,
     plugin,
-    secrets,
     value,
     onChange,
-    onCreateSecret,
 }: Props) {
     const schema = plugin.config_schema as JSONSchema | undefined;
     const secretFields = plugin.config_secret_fields ?? [];
@@ -71,36 +42,6 @@ export default function PluginSpecEditor({
         () => value.config_overrides ?? {},
         [value.config_overrides],
     );
-
-    const renderSecretWidget = (props: SecretWidgetProps) => {
-        // The SecretRef is `{$secret: "sec_..."}`. Plaintext typed
-        // in the picker's inline-create flow round-trips through
-        // onCreateSecret → onSelect(id) → SecretRef.
-        const current =
-            typeof props.value === "object" &&
-            props.value !== null &&
-            "$secret" in (props.value as Record<string, unknown>)
-                ? String((props.value as { $secret: string }).$secret)
-                : "";
-        return (
-            <SecretPicker
-                projectID={projectID}
-                secrets={secrets}
-                value={current || undefined}
-                onSelect={(id) => {
-                    if (!id) {
-                        // Clearing yields an undefined override at
-                        // this path — matches "operator removed
-                        // the value, agent gets schema default".
-                        props.onChange(undefined);
-                        return;
-                    }
-                    props.onChange({ $secret: id });
-                }}
-                onCreate={onCreateSecret}
-            />
-        );
-    };
 
     return (
         <div className="space-y-4">
@@ -121,16 +62,10 @@ export default function PluginSpecEditor({
                         onChange({
                             ...value,
                             config_overrides: next,
-                            // Pin the schema version every time the
-                            // operator edits the config so the
-                            // saved spec carries the same version
-                            // the schema-form rendered against.
-                            // The server-side validator refuses
-                            // stale-version specs.
+                            // The version that the form was made from.
                             schema_version: plugin.config_schema_version,
                         })
                     }
-                    renderSecretWidget={renderSecretWidget}
                 />
             )}
         </div>
@@ -210,14 +145,12 @@ function ConfigSection({
     secretFields,
     value,
     onChange,
-    renderSecretWidget,
 }: {
     schema: JSONSchema;
     schemaVersion: number | undefined;
     secretFields: string[];
     value: Record<string, SchemaValue>;
     onChange: (next: Record<string, SchemaValue>) => void;
-    renderSecretWidget: (p: SecretWidgetProps) => React.ReactNode;
 }) {
     const t = useT();
     return (
@@ -228,7 +161,6 @@ function ConfigSection({
                 value={value}
                 onChange={onChange}
                 secretFields={secretFields}
-                renderSecretWidget={renderSecretWidget}
             />
             {schemaVersion !== undefined && (
                 <div

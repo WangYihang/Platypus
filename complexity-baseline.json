@@ -320,13 +320,6 @@
     {
       "lang": "ts",
       "metric": "cyclomatic",
-      "file": "desktop/frontend/src/components/SchemaForm.tsx",
-      "func": "LeafField",
-      "score": 16
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
       "file": "desktop/frontend/src/lib/api/activities.ts",
       "func": "buildActivityParams",
       "score": 16

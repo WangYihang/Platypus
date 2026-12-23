@@ -9,15 +9,10 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 
 import { font, palette, radius, space } from "../../../../layout/theme";
 import { capabilityMeta, sortCapabilities } from "../../../../lib/capabilities";
-import { useCurrentProject } from "../../../../layout/ProjectShell";
 import {
     SystemPlugin,
     listSystemPlugins,
 } from "../../../../lib/api/system_plugins";
-import {
-    createProjectSecret,
-    listProjectSecrets,
-} from "../../../../lib/api/project_secrets";
 import {
     BASELINE_PRESETS,
     BaselinePreset,
@@ -59,19 +54,9 @@ interface Props {
 //     at first boot.
 export default function BaselinePluginsStep({ value, onChange }: Props) {
     const t = useT();
-    const project = useCurrentProject();
     const plugins = useQuery({
         queryKey: ["enroll", "system-plugins-pool"],
         queryFn: () => listSystemPlugins(),
-        refetchOnWindowFocus: false,
-    });
-    // Project-scoped secrets feed the inline PluginSpecEditor's
-    // SecretPicker. Fetched lazily — most plugins won't reach for
-    // it, but having the list ready means there's no UI churn the
-    // moment an operator opens a Configure panel.
-    const secrets = useQuery({
-        queryKey: ["enroll", "project-secrets", project.id],
-        queryFn: () => listProjectSecrets(project.id),
         refetchOnWindowFocus: false,
     });
     // Inline editor expansion state — keyed by plugin_id. Stored
@@ -178,8 +163,6 @@ export default function BaselinePluginsStep({ value, onChange }: Props) {
                                 spec={spec}
                                 selected={isSel}
                                 expanded={isExpanded}
-                                projectID={project.id}
-                                secrets={secrets.data ?? []}
                                 onToggleSelected={() => toggle(p.id)}
                                 onToggleExpanded={() =>
                                     setExpanded((prev) => {
@@ -194,14 +177,6 @@ export default function BaselinePluginsStep({ value, onChange }: Props) {
                                         s.plugin_id === p.id ? updated : s,
                                     );
                                     onChange(next);
-                                }}
-                                onCreateSecret={async (req) => {
-                                    const r = await createProjectSecret(
-                                        project.id,
-                                        req,
-                                    );
-                                    await secrets.refetch();
-                                    return r;
                                 }}
                             />
                         );
@@ -287,27 +262,17 @@ function PluginRow({
     spec,
     selected,
     expanded,
-    projectID,
-    secrets,
     onToggleSelected,
     onToggleExpanded,
     onSpecChange,
-    onCreateSecret,
 }: {
     plugin: SystemPlugin;
     spec: PluginSpecDraft | undefined;
     selected: boolean;
     expanded: boolean;
-    projectID: string;
-    secrets: import("../../../../lib/api/project_secrets").ProjectSecretRedacted[];
     onToggleSelected: () => void;
     onToggleExpanded: () => void;
     onSpecChange: (next: PluginSpecDraft) => void;
-    onCreateSecret: (
-        req: import("../../../../lib/api/project_secrets").CreateProjectSecretRequest,
-    ) => Promise<
-        import("../../../../lib/api/project_secrets").ProjectSecretRedacted
-    >;
 }) {
     const t = useT();
     const caps = sortCapabilities(
@@ -466,12 +431,9 @@ function PluginRow({
                     }}
                 >
                     <PluginSpecEditor
-                        projectID={projectID}
                         plugin={editorPlugin}
-                        secrets={secrets}
                         value={spec}
                         onChange={onSpecChange}
-                        onCreateSecret={onCreateSecret}
                     />
                 </div>
             )}
