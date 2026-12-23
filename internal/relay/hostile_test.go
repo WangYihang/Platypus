@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -439,6 +440,10 @@ func TestFairShares(t *testing.T) {
 
 // offersOf returns what a host takes when its only neighbour answers so.
 func (w *world) offersOf(answer string) []offer {
+	return w.offersOfRaw(fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s", len(answer), answer))
+}
+
+func (w *world) offersOfRaw(response string) []offer {
 	a, bad := w.add("a1", "a"), w.add("bad", "a")
 	cert, own := w.ca.cert("bad"), w.ca.cert("a1")
 	a.relay = New(Config{Name: "a1", Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
@@ -455,7 +460,7 @@ func (w *world) offersOf(answer string) []offer {
 		in := tls.Server(c, bad.relay.server())
 		defer func() { _ = in.Close() }()
 		_, _ = http.ReadRequest(bufio.NewReader(in))
-		_, _ = fmt.Fprintf(in, "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s", len(answer), answer)
+		_, _ = io.WriteString(in, response)
 	}()
 	defer func() { _ = bad.listen.Close() }()
 	return a.relay.offers(context.Background())
@@ -527,6 +532,26 @@ func TestNear_AsksNoKernel(t *testing.T) {
 	if n := testing.AllocsPerRun(10, func() { near(own, other) }); n != 0 {
 		t.Errorf("%v allocations for a packet", n)
 	}
+}
+
+// FuzzAnswer goes with what a neighbour answers through all that is reckoned
+// with it.
+func FuzzAnswer(f *testing.F) {
+	f.Add("HTTP/1.1 200 OK\r\nContent-Length: 38\r\n\r\n" + `{"path":["bad","g"],"rtt":9,"load":12}`)
+	f.Add("HTTP/1.1 200 OK\r\nContent-Length: 45\r\n\r\n" + `{"path":["bad"],"rtt":9223372036854775807}   `)
+	f.Add("HTTP/1.1 503 Service Unavailable\r\nPath: bad\r\n\r\n")
+	f.Fuzz(func(t *testing.T, response string) {
+		synctest.Test(t, func(t *testing.T) {
+			for _, o := range newWorld(t).offersOfRaw(response) {
+				v := view{way: o.Way, rtt: time.Second}
+				v.freer(offer{Way: Way{Path: []string{"g"}}})
+				v.shorter(o)
+				if o.cost() < 0 || late(o.cost()) < 0 || o.next() != "bad" {
+					t.Errorf("took %+v", o)
+				}
+			}
+		})
+	})
 }
 
 func FuzzRequest(f *testing.F) {
