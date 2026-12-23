@@ -76,6 +76,7 @@ export default function ServerSwitcher({ onAddServer, onManageServers }: Props) 
             <PopoverContent
                 align="start"
                 sideOffset={4}
+                aria-label={t("layout:nav.servers")}
                 className="w-[280px] p-1"
                 data-testid="server-switcher-menu"
             >
