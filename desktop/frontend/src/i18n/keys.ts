@@ -38,8 +38,9 @@ type Singular<K extends string> = K extends `${infer Key}_${"one" | "other"}` ? 
 type Keys<T> = { [K in Names<T>]: T[K] extends string ? Singular<K> : `${K}.${Keys<T[K]>}` }[Names<T>];
 type Groups<T> = { [K in Names<T>]: T[K] extends string ? never : K | `${K}.${Groups<T[K]>}` }[Names<T>];
 
-export type Namespace = keyof Texts;
+/** English has no findings: it shows what the server and plugins sent. */
+export type Namespace = keyof Texts | "findings";
 /** "hosts:list.title" */
-export type TextKey = { [N in Namespace]: `${N}:${Keys<Texts[N]>}` }[Namespace];
+export type TextKey = { [N in keyof Texts]: `${N}:${Keys<Texts[N]>}` }[keyof Texts];
 /** The part of a key before its last dot: "security:severity". */
-export type TextGroup = { [N in Namespace]: `${N}:${Groups<Texts[N]>}` }[Namespace];
+export type TextGroup = { [N in keyof Texts]: `${N}:${Groups<Texts[N]>}` }[keyof Texts];

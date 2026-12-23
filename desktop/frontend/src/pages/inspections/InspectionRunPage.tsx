@@ -22,6 +22,7 @@ import {
     exportInspectionResults,
     listInspectionResults,
 } from "@/lib/api";
+import { findingText } from "@/lib/findingText";
 import { humanizeError } from "@/lib/humanizeError";
 import { counted } from "@/lib/nouns";
 import { RUN_POLL_MS, useInspectionRun } from "@/lib/queries/inspections";
@@ -338,7 +339,8 @@ function resultColumns(t: T, slug: string, run: InspectionRunDetail): ServerColu
 // known.
 function found({ findings, findings_total, reason }: InspectionResult) {
     if (findings.length === 0) return reason;
-    return findings_total > 1 ? t("inspections:foundMore", { title: findings[0].title, n: findings_total - 1 }) : findings[0].title;
+    const { title } = findingText(findings[0].id, findings[0]);
+    return findings_total > 1 ? t("inspections:foundMore", { title, n: findings_total - 1 }) : title;
 }
 
 function ResultDetail({ result: r, slug }: { result: InspectionResult; slug: string }) {
@@ -352,7 +354,7 @@ function ResultDetail({ result: r, slug }: { result: InspectionResult; slug: str
                     {r.findings.map((f, i) => (
                         <li key={`${f.id} ${i}`} className="flex items-start gap-2">
                             {f.severity && <Badge tone={severityTone(f.severity)}>{severityLabel(f.severity)}</Badge>}
-                            <span className="min-w-0 break-words">{f.title}</span>
+                            <span className="min-w-0 break-words">{findingText(f.id, f).title}</span>
                         </li>
                     ))}
                 </ul>

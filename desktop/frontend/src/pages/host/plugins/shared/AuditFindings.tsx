@@ -5,6 +5,7 @@ import Section from "@/components/Section";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import type { InventoryFinding, InventoryWarning } from "@/lib/api";
+import { findingText } from "@/lib/findingText";
 import { severityTone } from "@/lib/severity";
 import { fromNow } from "@/lib/time";
 
@@ -37,7 +38,7 @@ export default function AuditFindings({
                             summary={
                                 <>
                                     <Badge tone={severityTone(f.severity)}>{word("system:shared.severity", f.severity)}</Badge>
-                                    <span className="min-w-0 flex-1 basis-60 font-medium">{f.title}</span>
+                                    <span className="min-w-0 flex-1 basis-60 font-medium">{findingText(f.check_id, f).title}</span>
                                     {f.confidence !== "high" && (
                                         <span className="text-xs text-text-muted" title={t(`system:shared.confidenceWhy.${f.confidence}`)}>
                                             {t(`system:shared.confidence.${f.confidence}`)}

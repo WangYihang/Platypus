@@ -1,9 +1,13 @@
 import { useT } from "@/i18n";
 
 import Mono from "@/components/Mono";
+import { findingText } from "@/lib/findingText";
 import { font, palette } from "@/layout/theme";
 
 interface Finding {
+    title: string;
+    finding_id?: string;
+    check_id: string;
     description: string;
     evidence: string;
     remediation: string;
@@ -12,8 +16,9 @@ interface Finding {
 
 // FindingText is what a security finding says: what is wrong, where, and
 // what to do.
-export default function FindingText({ finding: f }: { finding: Finding }) {
+export default function FindingText({ finding }: { finding: Finding }) {
     const t = useT();
+    const f = findingText(finding.finding_id ?? finding.check_id, finding);
     return (
         <>
             <DetailBlock label={t("security:details.description")} body={f.description} />

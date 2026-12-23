@@ -13,6 +13,7 @@ import { Goto } from "@/layout/Redirect";
 import { type T, useT, word } from "@/i18n";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { type ProjectFindingsPage, type SecurityFinding, type Severity, listProjectFindings } from "@/lib/api";
+import { findingText } from "@/lib/findingText";
 import { useHostFilter } from "@/lib/queries/hosts";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
@@ -127,7 +128,7 @@ const findingColumns = (
             header: t("security:table.title"),
             primary: true,
             className: "whitespace-normal",
-            cell: (f) => <span className="font-medium">{f.title}</span>,
+            cell: (f) => <span className="font-medium">{findingText(f.finding_id, f).title}</span>,
         },
         {
             id: "host_id",
