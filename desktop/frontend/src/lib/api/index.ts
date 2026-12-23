@@ -10,6 +10,7 @@ export * from "./config_audit";
 export * from "./resumable_jobs";
 export * from "./users";
 export * from "./settings";
+export * from "./usage_statistics";
 export * from "./server";
 export * from "./enrollment";
 export * from "./enrollment_presets";

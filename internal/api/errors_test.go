@@ -30,6 +30,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/settings"
+	"github.com/WangYihang/Platypus/internal/usage"
 )
 
 // isAnswer reports whether body answers status as want says. want is the
@@ -119,6 +120,7 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1TopologyRoutes(r, NewTopologyHandler(db), rbac)
 	RegisterV1IPInfoRoutes(r, NewIPInfoHandler(), rbac)
 	RegisterV1AdminSettingsRoutes(r, NewAdminSettingsHandler(reg), rbac)
+	RegisterV1UsageStatisticsRoutes(r, usage.New(usage.Options{DB: db, Address: "https://example.org", Mesh: reg.MeshEnabled}), rbac)
 	RegisterMCPInfoRoute(r, rbac, MCPOffer{})
 	return r, f
 }

@@ -64,7 +64,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/server/sysplugins"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/usage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
+	"github.com/WangYihang/Platypus/internal/website"
 	"github.com/WangYihang/Platypus/internal/webui"
 	"github.com/WangYihang/Platypus/pkg/version"
 
@@ -908,6 +910,9 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1TopologyRoutes(rest, topologyH, rbac)
 	api.RegisterV1IPInfoRoutes(rest, api.NewIPInfoHandler(), rbac)
 	api.RegisterV1AdminSettingsRoutes(rest, api.NewAdminSettingsHandler(settingsReg), rbac)
+	api.RegisterV1UsageStatisticsRoutes(rest, usage.New(usage.Options{
+		DB: db, Address: website.Address, Mesh: settingsReg.MeshEnabled,
+	}), rbac)
 	api.RegisterSwaggerRoutes(rest)
 
 	// Frontend bundle. Must be the last registration so explicit API

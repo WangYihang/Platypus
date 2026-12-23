@@ -115,7 +115,7 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 		fmt.Fprintf(&traced, "%s %v %v %v\n", sp.Name, sp.Attributes, sp.Events, sp.Status)
 	}
 	places["traces"] = traced.String()
-	for _, path := range []string{"/api/v1/activities?limit=200", "/api/v1/users", "/api/v1/account/pat", "/api/v1/auth/sessions", "/api/v1/admin/settings", project + "/secrets", project + "/alert_channels", project + "/pat-tokens", project + "/install-artifacts"} {
+	for _, path := range []string{"/api/v1/activities?limit=200", "/api/v1/users", "/api/v1/account/pat", "/api/v1/auth/sessions", "/api/v1/admin/settings", "/api/v1/admin/usage-statistics", project + "/secrets", project + "/alert_channels", project + "/pat-tokens", project + "/install-artifacts"} {
 		w := s.do(http.MethodGet, path, root, "")
 		if w.Code != http.StatusOK {
 			t.Errorf("%s: %d", path, w.Code)

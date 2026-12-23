@@ -10,6 +10,7 @@ import AdminSettings from "./AdminSettings";
 vi.mock("@/lib/api", async (real) => ({
     ...(await real<typeof import("@/lib/api")>()),
     listSettings: vi.fn(),
+    getUsageStatistics: () => Promise.resolve({ available: false, keep_days: 90 }),
 }));
 
 const setting = (key: string, value: number) =>

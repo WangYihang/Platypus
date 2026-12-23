@@ -163,12 +163,15 @@ func TestEnrollmentPKISettingsMatrix(t *testing.T) {
 		"list_settings": func(c *Caller) error {
 			return f.svc.ListSettings.Check(ctx, c, &SettingsRequest{})
 		},
+		"get_usage_statistics": func(c *Caller) error {
+			return f.svc.GetUsageStatistics.Check(ctx, c, &SettingsRequest{})
+		},
 	}
 	want := map[string][]string{
 		"viewer":       nil,
 		"operator":     nil,
 		"admin":        {"list_enrollment_tokens", "get_project_ca"},
-		"global-admin": {"list_enrollment_tokens", "get_project_ca", "list_settings"},
+		"global-admin": {"list_enrollment_tokens", "get_project_ca", "list_settings", "get_usage_statistics"},
 		"non-member":   nil,
 	}
 	f.callers["agent"] = agentCaller("ag-web-a", "A")

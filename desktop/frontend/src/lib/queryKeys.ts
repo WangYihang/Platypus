@@ -209,6 +209,7 @@ export const qk = {
     adminRoles: () => ["adminRoles"] as const,
     adminPermissions: () => ["adminPermissions"] as const,
     adminSettings: () => ["adminSettings"] as const,
+    usageStatistics: () => ["usageStatistics"] as const,
     topology: (projectId: string) => ["topology", projectId] as const,
 
     // --- Account (current user) ----------------------------------

@@ -19,6 +19,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/usage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -98,6 +99,9 @@ type Deps struct {
 	// Settings is the admin settings registry. Nil makes the settings
 	// operations unavailable.
 	Settings *settings.Registry
+	// Usage are the usage statistics. Nil makes their operations
+	// unavailable.
+	Usage *usage.Service
 	// AgentLinks configures serving agent links.
 	AgentLinks AgentLinkDeps
 }
@@ -169,6 +173,7 @@ type Service struct {
 	pki              *pki.Service
 	agentHostAllowed func(string) bool
 	settings         *settings.Registry
+	usage            *usage.Service
 	agentLinks       AgentLinkDeps
 	chain            []Interceptor
 	specs            []Spec
@@ -497,6 +502,8 @@ type Service struct {
 	SetSetting   *Op[SetSettingRequest, Done]
 	ResetSetting *Op[SetSettingRequest, Done]
 
+	GetUsageStatistics *Op[SettingsRequest, usage.Statistics]
+
 	EnrollAgent     *Op[EnrollAgentRequest, Enrolled]
 	AcceptAgentLink *Op[AcceptAgentLinkRequest, AgentLink]
 	RenewAgentCert  *Op[RenewAgentCertRequest, RenewedCert]
@@ -512,7 +519,7 @@ func New(d Deps) *Service {
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle,
 		refresh: d.Refresh, accessRecheck: d.AccessRecheck,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
-		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
+		settings: d.Settings, usage: d.Usage, agentLinks: d.AgentLinks, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
 		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
 	}
@@ -570,6 +577,7 @@ func New(d Deps) *Service {
 	s.registerEnrollment()
 	s.registerPKI()
 	s.registerSettings()
+	s.registerUsageStatistics()
 	s.registerAgents()
 	s.registerCertRenew()
 	return s

@@ -9,6 +9,7 @@ import { qk } from "@/lib/queryKeys";
 
 import Card from "../../components/Card";
 import PageShell from "../../components/PageShell";
+import UsageStatisticsCard from "./UsageStatisticsCard";
 import {
     SettingDescriptor,
     listSettings,
@@ -240,6 +241,7 @@ export default function AdminSettings() {
                     ))}
                 </Card>
             ))}
+            {descs && <UsageStatisticsCard />}
         </PageShell>
     );
 }

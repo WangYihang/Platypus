@@ -994,6 +994,11 @@ export interface AvailableCheckResponse {
     title?: string;
 }
 
+export interface Bilingual {
+    en: string;
+    zh: string;
+}
+
 export interface Boot {
     boot_id?: string;
     booted_at_unix?: number;
@@ -1840,6 +1845,12 @@ export interface DispatchV2Request {
     command: string;
     /** seconds; defaults to 3 */
     timeout?: number;
+}
+
+export interface DocumentField {
+    name: string;
+    what: Bilingual;
+    why: Bilingual;
 }
 
 export interface Effective {
@@ -5429,6 +5440,17 @@ export interface StartUpgradeBatchRequest {
     target_version?: string;
 }
 
+export interface Statistics {
+    /** Available: this build knows where to send to. If not, the rest is empty. */
+    available: boolean;
+    /** WeeklyDocument is what would be sent now. */
+    document?: WeeklyDocument;
+    /** Fields explain it. */
+    fields?: DocumentField[];
+    /** KeepDays is how long the receiver keeps a document. */
+    keep_days: number;
+}
+
 export interface StorageHostRef {
     alias: string;
     hostname: string;
@@ -6119,6 +6141,18 @@ export interface Vulnerability {
 export interface WatchedFiles {
     files: FileVersionView[];
     next_cursor?: string;
+}
+
+export interface WeeklyDocument {
+    agent_systems: string[];
+    database: "sqlite" | "postgres";
+    features: string[];
+    format: number;
+    hosts: string;
+    id: string;
+    oldest_agent: string;
+    system: string;
+    version: string;
 }
 
 export interface WsTicketResponse {

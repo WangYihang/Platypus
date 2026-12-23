@@ -65,7 +65,7 @@ const ConnectAgentPage = page(() => import("./pages/account/agents/ConnectAgentP
 const AdminUsers = page(() => import("./pages/admin/AdminUsers"), "admin");
 const MarketplacePage = page(() => import("./pages/MarketplacePage"), "plugins");
 const PluginDetailPage = page(() => import("./pages/marketplace/PluginDetailPage"), "plugins");
-const AdminSettings = page(() => import("./pages/admin/AdminSettings"), "admin");
+const AdminSettings = page(() => import("./pages/admin/AdminSettings"), "admin", "statistics");
 const AdminPluginPublishers = page(() => import("./pages/admin/AdminPluginPublishers"), "admin", "plugins");
 const AdminAccessControl = page(() => import("./pages/admin/AdminAccessControl"), "admin");
 const AdminServer = page(() => import("./pages/admin/AdminServer"), "admin");

@@ -9067,6 +9067,89 @@ definitions:
     - low
     - medium
     type: object
+  github_com_WangYihang_Platypus_internal_usage.Bilingual:
+    properties:
+      en:
+        type: string
+      zh:
+        type: string
+    required:
+    - en
+    - zh
+    type: object
+  github_com_WangYihang_Platypus_internal_usage.DocumentField:
+    properties:
+      name:
+        type: string
+      what:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_usage.Bilingual'
+      why:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_usage.Bilingual'
+    required:
+    - name
+    - what
+    - why
+    type: object
+  github_com_WangYihang_Platypus_internal_usage.Statistics:
+    properties:
+      available:
+        description: 'Available: this build knows where to send to. If not, the rest
+          is empty.'
+        type: boolean
+      document:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_usage.WeeklyDocument'
+        description: WeeklyDocument is what would be sent now.
+      fields:
+        description: Fields explain it.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_usage.DocumentField'
+        type: array
+      keep_days:
+        description: KeepDays is how long the receiver keeps a document.
+        type: integer
+    required:
+    - available
+    - keep_days
+    type: object
+  github_com_WangYihang_Platypus_internal_usage.WeeklyDocument:
+    properties:
+      agent_systems:
+        items:
+          type: string
+        type: array
+      database:
+        enum:
+        - sqlite
+        - postgres
+        type: string
+      features:
+        items:
+          type: string
+        type: array
+      format:
+        type: integer
+      hosts:
+        type: string
+      id:
+        type: string
+      oldest_agent:
+        type: string
+      system:
+        type: string
+      version:
+        type: string
+    required:
+    - agent_systems
+    - database
+    - features
+    - format
+    - hosts
+    - id
+    - oldest_agent
+    - system
+    - version
+    type: object
   github_com_WangYihang_Platypus_pkg_proto_v2.AgentSupport:
     properties:
       features:
@@ -13611,6 +13694,33 @@ paths:
       security:
       - BearerAuth: []
       summary: Change a server setting
+      tags:
+      - settings
+  /api/v1/admin/usage-statistics:
+    get:
+      description: |-
+        The document as it would be sent now, and what each of its fields is
+        for. If available is false, this build has no address to send to, and
+        nothing is offered or sent. Needs admin:settings.
+      operationId: get_usage_statistics
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_usage.Statistics'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "503":
+          description: not configured
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Show the usage statistics
       tags:
       - settings
   /api/v1/auth/bootstrap:

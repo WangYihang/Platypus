@@ -25,6 +25,7 @@ interface Texts {
     recordings: typeof import("./locales/en-US/recordings.json");
     security: typeof import("./locales/en-US/security.json");
     settings: typeof import("./locales/en-US/settings.json");
+    statistics: typeof import("./locales/en-US/statistics.json");
     system: typeof import("./locales/en-US/system.json");
     tasks: typeof import("./locales/en-US/tasks.json");
     terminal: typeof import("./locales/en-US/terminal.json");
