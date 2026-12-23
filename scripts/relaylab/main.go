@@ -1,4 +1,4 @@
-// relaylab holds the two experiments behind docs/design/mesh.md: a host
+// relaylab holds the experiments behind docs/design/mesh.md: a host
 // without a way to the server is managed through a relay. No release builds
 // it, and nothing in it is meant to go into the agent as it is.
 //
@@ -7,8 +7,10 @@
 //	                  "fleets" is experiment 2
 //	relaylab fleet    100 links through one relay over a slow and lossy line,
 //	                  as two kinds of relay
+//	relaylab heal     30 hosts that find their own way over three hops, while
+//	                  hosts, cables and the server fail (experiment 3)
 //
-// The other commands are what these two are made of.
+// The other commands are what these are made of.
 package main
 
 import (
@@ -31,7 +33,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("relaylab relay | terminal | wire | hosts | fleet")
+		return errors.New("relaylab relay | terminal | wire | hosts | fleet | node | watch | heal")
 	}
 	switch args[0] {
 	case "relay":
@@ -44,6 +46,12 @@ func run(args []string) error {
 		return runHosts(args[1:])
 	case "fleet":
 		return runFleet(args[1:])
+	case "node":
+		return runNode(args[1:])
+	case "watch":
+		return runWatch(args[1:])
+	case "heal":
+		return runHeal(args[1:])
 	default:
 		return fmt.Errorf("no command %q", args[0])
 	}

@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -120,9 +121,11 @@ func answer(sess *link.Session) error {
 // --- server --------------------------------------------------------------
 
 type labServer struct {
-	mu    sync.Mutex
-	links map[string]*link.Session
-	came  map[string]time.Time
+	mu     sync.Mutex
+	links  map[string]*link.Session
+	came   map[string]time.Time
+	at     map[string]string   // host → its addresses
+	pulses map[string]*pulseOf // not nil: ask hosts for signs of life
 }
 
 // streams is a listener for connections that arrive as streams of a relay.
@@ -147,7 +150,7 @@ func (p patient) Read(b []byte) (int, error) {
 }
 
 func newLabServer(addr string) (*labServer, error) {
-	s := &labServer{links: map[string]*link.Session{}, came: map[string]time.Time{}}
+	s := &labServer{links: map[string]*link.Session{}, came: map[string]time.Time{}, at: map[string]string{}}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, err
@@ -191,6 +194,12 @@ func newLabServer(addr string) (*labServer, error) {
 		who := strings.TrimPrefix(r.URL.Path, linkPath)
 		s.mu.Lock()
 		s.links[who], s.came[who] = sess, time.Now()
+		if at := r.URL.Query().Get("at"); at != "" {
+			s.at[who] = at
+		}
+		if s.pulses != nil {
+			go s.feel(who, sess)
+		}
 		s.mu.Unlock()
 		_, _, _ = sess.Accept() // hosts open none but the link's own
 		s.mu.Lock()
@@ -198,6 +207,15 @@ func newLabServer(addr string) (*labServer, error) {
 			delete(s.links, who)
 		}
 		s.mu.Unlock()
+	})
+	mux.HandleFunc("/peers", func(w http.ResponseWriter, _ *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		all := []string{}
+		for _, at := range s.at {
+			all = append(all, strings.Split(at, ",")...)
+		}
+		_ = json.NewEncoder(w).Encode(all)
 	})
 	mux.HandleFunc(relayPath, func(w http.ResponseWriter, r *http.Request) {
 		sess := accept(w, r)
