@@ -14,12 +14,9 @@ import (
 // session — final commands + final outputs.
 const MaxExtractBytes = 50 * 1024
 
-// tailKeep is the size of the bounded tail buffer ExtractFromCast
-// maintains while streaming: about 2× the output cap. Keeping 2× the
-// final cap means the last MaxExtractBytes bytes are always identical
-// to stripping the whole recording and taking its tail, while memory
-// stays O(MaxExtractBytes) instead of O(recording size). See
-// ExtractFromCast.
+// tailKeep is how much ExtractFromCast keeps while it reads. Twice the cap
+// makes the last MaxExtractBytes those of the whole recording, without holding
+// it in memory.
 const tailKeep = 2 * MaxExtractBytes
 
 // tailTrimAt is the high-water mark at which the tail buffer is shifted
@@ -81,12 +78,8 @@ func ExtractFromCast(r io.Reader) (string, error) {
 	return string(data), nil
 }
 
-// tailBuf keeps only the most recent bytes written to it. It never
-// grows past trimAt: once it does, the oldest bytes are dropped in
-// place so that the last keep bytes remain. Because the buffer always
-// holds a suffix of the full cleaned stream (and keep >= MaxExtractBytes
-// once the stream is large enough), taking its last MaxExtractBytes
-// yields the same bytes as trimming the full stream.
+// tailBuf keeps the last bytes written to it: above trimAt it drops the oldest
+// down to keep. So its last MaxExtractBytes are those of the full stream.
 type tailBuf struct {
 	data   []byte
 	keep   int
