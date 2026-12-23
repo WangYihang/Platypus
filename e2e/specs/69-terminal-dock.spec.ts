@@ -120,7 +120,7 @@ test("tabs, height and maximize", async ({ page }) => {
     await page.reload();
     await expect(openButton(page)).toBeEnabled({ timeout: 15_000 });
     await expect(dock(page)).toHaveAttribute("data-open", "false");
-    await page.waitForTimeout(1_000);
+    await page.waitForTimeout(1_000); // time for a shell to open, which must not happen
     await expect(page.locator(".xterm")).toHaveCount(0);
     expect(await shellsStarted()).toBe(started);
     await page.keyboard.press("Control+Backquote");

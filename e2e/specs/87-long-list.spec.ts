@@ -196,7 +196,8 @@ test("day headings and opened details, in a table that scrolls by itself", async
     const days = new Set<string>();
     for (let y = 0; y < 20_000; y += 500) {
         await scrollTo(y);
-        await page.waitForTimeout(30);
+        // The rows for the new place are drawn by the second frame.
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         for (const d of await list.locator("th[scope=rowgroup]").allInnerTexts()) days.add(d);
     }
     expect(days.size).toBeGreaterThanOrEqual(10);
