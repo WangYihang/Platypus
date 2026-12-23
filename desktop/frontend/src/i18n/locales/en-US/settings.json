@@ -93,7 +93,7 @@
         "serverOff": "This is off on this server. A server admin can turn it on.",
         "serverSettings": "Server settings",
         "turnOff": "Stop connecting hosts through other hosts?",
-        "turnOffText": "Hosts that do not reach the server themselves go offline now, and you cannot manage them from here until this is on again. Port 7420 is closed.",
+        "turnOffText": "Hosts that do not reach the server themselves go offline now, and you cannot manage them from here until this is on again. Then they come back within about a minute, and a minute more for each further host in between. Port 7420 is closed.",
         "turnOffButton": "Turn off",
         "never": "Hosts that connect no others",
         "allow": "Allow",

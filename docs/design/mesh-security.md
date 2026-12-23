@@ -83,8 +83,8 @@ Four things that this does not say:
   that answered before. With thousands of hosts cut off at the same time that is thousands
   of connections a second for a machine that has nothing to do with this. A project's
   hosts seen in the last 7 days are named, so it ends with the host's rejection, or 7 days
-  after it is gone; but a host that is cut off, also by the switch, keeps the list it has
-  until it is there again.
+  after it is gone; but a host that is cut off keeps the list it has until it is there
+  again. If that was by the switch, it asks 16 addresses about once a minute.
 - **B itself, taken over, reaches what its network lets it reach**, with or without
   this. New is that the relay ports of other hosts must be open for it.
 
@@ -145,6 +145,10 @@ most if a server missed the word of another.
   of its project, more if it reports other addresses of its own.
 - **Hosts of a deleted project keep their port open** until the agent is stopped: their
   links end before they are told. They have no way then, so they carry nobody.
+- **"Off" ends carrying on honest hosts at once** (10 s, so that those behind hear it). A
+  host that was taken over can go on, for hosts that still ask it, about once a minute, or
+  that were taken over too. It reads nothing, as before, and the server does not refuse
+  such a link.
 - **Not decided:**
   1. Whether the server's port should have a way to accept only the agent's requests from
      gateways. It would need a port or a name of its own.

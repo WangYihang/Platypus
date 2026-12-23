@@ -38,7 +38,9 @@ connect through them.
 
 Turning it off closes the ports. Hosts that do not reach the server themselves
 **go offline and cannot be managed** until it is on again.
-They look for a way all the time and then come back by themselves.
+Meanwhile they ask the hosts they know about once a minute. So once it is on again they
+come back by themselves within about a minute, and a minute more for each further host in
+between.
 
 ## Add a new host
 

@@ -278,7 +278,7 @@ def newcomer(p, releases):
     wait("ports", lambda: carries("g2"))
     begin = time.time()
     for h in "abc":
-        wait(h, lambda h=h: p.works(h))
+        wait(h, lambda h=h: p.works(h), 300)
     print(f"  switched on again, a, b and c are back: {time.time() - begin:.1f} s", flush=True)
     docker("run", "-d", "--name", "prelay-n", "--hostname", "n", "--network", INNER, "--user", "root", "--entrypoint", "sleep", CURL_IMAGE, "infinity")
     link = p.call("POST", f"{p.project}/install-artifacts", {"server_endpoint": "server:9443"})
@@ -379,7 +379,7 @@ def rare(p):
     stays(p, 15, ["g1", "g2", "b", "c"], ["a"])
     p.replace_server(f"{ROOT}/build")
     p.switch(True)
-    print(f"  switched off, old server, new one, switched on, a is back: {wait('a', lambda: p.works('a')):.1f} s", flush=True)
+    print(f"  switched off, old server, new one, switched on, a is back: {wait('a', lambda: p.works('a'), 300):.1f} s", flush=True)
 
     # And while it is on: the hosts go on with the list they have.
     docker("stop", "prelay-server")

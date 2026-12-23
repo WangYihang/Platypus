@@ -173,7 +173,11 @@ tried.
 **Switched off.** The list from the server says so. A host goes on for 10 s, as those
 behind it hear it by way of it, then closes its port and forgets all hosts. One that got
 there through another is cut off now. It closes its port too, but keeps the hosts it knows
-and searches on until it has a link again: so it is back when this is switched on again.
+so that it is back when this is switched on again. It asks 16 of them about once a
+minute, also after a restart, and searches as seldom: it must not look like a port scan by
+something that is off. The server itself it tries as often as any agent. So it is back a
+minute after the switch, and a host behind it another minute later. A failure while this is
+on is repaired as fast as before.
 
 **Behind a proxy.** A host with a proxy in its environment has a way, and takes no part.
 
