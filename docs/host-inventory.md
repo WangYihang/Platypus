@@ -41,8 +41,8 @@ integrity](#file-integrity), which important files changed; a fourteenth, its
 [services](#services), which failed or keep restarting; a fifteenth, whether its
 [backups](#backups) are there; a sixteenth, switched
 off until you want it, the [machines on its networks](#machines-on-the-networks).
-**Containers**, **Updates & trust**, **Hardware**, **Developer tools** and **Repositories** are
-under *System*, the others are under
+**Services**, **Backups**, **Containers**, **Updates & trust**, **Hardware**,
+**Developer tools** and **Repositories** are under *System*, the others under
 *Security & network*. **SSH** shows the findings, the settings sshd
 runs with, the host keys, and who can log in with which key, each with its
 last login. **Logins** shows a summary, what the timeline does not cover,
@@ -1648,7 +1648,7 @@ schedule, on which the leader replica re-collects every connected host:
 | Setting (Admin → Settings → inventory) | Default | Collects |
 |---|---|---|
 | `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, updates, developer tools, Git repositories and neighbours; `0` turns the schedule off for **every** kind |
-| `inventory.access_interval_hours` | 1 | SSH audit, login events, [watched files](#file-integrity) network security (listening ports, firewall, certificates), [backups](#backups) and [hardware](#hardware), which most [alerts](alerts.md) are based on; `0` turns only these off |
+| `inventory.access_interval_hours` | 1 | SSH audit, login events, [watched files](#file-integrity), network security (listening ports, firewall, certificates), [backups](#backups) and [hardware](#hardware), which most [alerts](alerts.md) are based on; `0` turns only these off |
 | `inventory.services_interval_minutes` | 5 | [services](#services); `0` turns only these off |
 
 The number of other hosts that have a key, in the findings, can be up to
@@ -1656,7 +1656,7 @@ The number of other hosts that have a key, in the findings, can be up to
 
 The scheduler checks every minute, gives each collection the usual two-minute
 timeout, and skips offline hosts. At most 16 collections of the hourly kinds
-run at once, and at most 4 of the others. Each
+run at once, at most 40 of services and at most 4 of the others. Each
 host and kind has its turn at a time of its own within the interval, so
 the hosts are spread over it however they connected. The first turn can
 therefore come soon after a collection on connect; one that comes within
