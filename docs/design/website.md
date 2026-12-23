@@ -34,6 +34,10 @@ A globe with example hosts turns until one of them is in the middle, and the ter
 
 It costs about 20 KB, compressed. The script is loaded when the picture is seen and the page is idle, so the headline and the install command never wait for it; without it the first terminal is there as plain text. It stops when it is out of view, in a hidden tab and with the button, and stands still when the reader prefers reduced motion. A text for screen readers says what it shows. A phone gets the globe above the text of the terminal, no names of hosts but the picked one, and fewer commands.
 
+## Pictures
+
+Under the first screen, `Screens.astro` shows six screens of the web interface, one at a time. The titles are links to the pictures, which stand in a row with scroll-snap, so it works without a script. With it, the row moves on every 6 seconds while it is in view, waits for the mouse and the keyboard, and stops for good once a visitor picks a screen. It stands still with reduced motion. Only the first picture is fetched with the page, then always the next one. The sections below show other screens. All of them are from `docs/screenshots`, taken with `task e2e:screenshots` and made-up data.
+
 ## Install
 
 `docs/install.md` is an ordinary page. Each section with commands is one way to run the server; `Doc.astro` shows them as tabs and follows the `#` of the address, and without a script they stand one below the other. `Ways.astro` puts the first commands of each way on the first page, as tabs made of radio buttons.

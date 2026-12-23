@@ -1,0 +1,111 @@
+---
+// Pictures of the web interface, one at a time. The titles are links to the
+// pictures, so it also works without the script: the pictures are in a row to
+// scroll. The script moves on by itself until the visitor picks one.
+import { Image } from "astro:assets";
+const { t, pictures, pause, play } = Astro.props;
+---
+<section class="wrap screens" aria-label={t.label}>
+  <div class="names">
+    <ul>{t.items.map((x, i) => <li><a href={`#screen-${i + 1}`} aria-current={i === 0 ? "true" : undefined}>{x.h}</a></li>)}</ul>
+    <button class="btn" type="button" hidden data-pause={pause} data-play={play}>{pause}</button>
+  </div>
+  <div class="track" tabindex="0" role="group" aria-label={t.label}>
+    {t.items.map((x, i) => (
+      <figure id={`screen-${i + 1}`}>
+        <Image src={pictures[i]} alt={x.alt} widths={[700, 1200, 2400]} sizes="(max-width: 1240px) 100vw, 1200px" />
+        <figcaption><strong>{x.h}.</strong> <Fragment set:html={x.p} /></figcaption>
+      </figure>
+    ))}
+  </div>
+  <p class="small soft">{t.note}</p>
+</section>
+<script>
+  const root = document.querySelector<HTMLElement>(".screens")!;
+  const track = root.querySelector<HTMLElement>(".track")!, button = root.querySelector("button")!;
+  const links = [...root.querySelectorAll<HTMLAnchorElement>(".names a")], figures = [...track.children] as HTMLElement[];
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let at = 0, timer = 0, paused = still.matches, seen = false, hover = false, focus = false;
+
+  const fetchPicture = (i: number) => {
+    const figure = figures[(i + figures.length) % figures.length];
+    figure.dataset.near = "";
+    figure.querySelector("img")!.loading = "eager";
+  };
+  const mark = (i: number) => {
+    at = i;
+    links.forEach((a, k) => (k === i ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+    if (!seen) return;
+    // The next picture is fetched while this one is looked at, and the one
+    // before it too when the visitor goes by hand.
+    for (const k of paused ? [i, i + 1, i - 1] : [i, i + 1]) fetchPicture(k);
+  };
+  const plan = () => {
+    clearTimeout(timer);
+    if (!paused && seen && !hover && !focus && !document.hidden) timer = window.setTimeout(() => go(at + 1), 6000);
+  };
+  const go = (to: number) => {
+    const i = (to + figures.length) % figures.length;
+    // A long way is a jump, so that the pictures between are not fetched.
+    track.scrollTo({ left: figures[i].offsetLeft - track.offsetLeft, behavior: still.matches || Math.abs(i - at) > 1 ? "instant" : "smooth" });
+    mark(i);
+    plan();
+  };
+  const pause = (on: boolean) => {
+    paused = on;
+    button.textContent = on ? button.dataset.play! : button.dataset.pause!;
+    plan();
+  };
+  const pick = (i: number) => { pause(true); go(i); };
+
+  links.forEach((a, i) => a.addEventListener("click", (e) => { e.preventDefault(); pick(i); }));
+  button.addEventListener("click", () => pause(!paused));
+  root.addEventListener("keydown", (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    pick(at + step);
+    if (links.includes(document.activeElement as HTMLAnchorElement)) links[at].focus();
+  });
+  // A swipe or the wheel: the visitor moves the row.
+  let own = false;
+  for (const kind of ["touchmove", "wheel"] as const) track.addEventListener(kind, () => { own = true; }, { passive: true });
+  track.addEventListener("scroll", () => {
+    if (!own) return;
+    const i = Math.round(track.scrollLeft / track.clientWidth);
+    if (i !== at) { pause(true); mark(i); }
+  }, { passive: true });
+  track.addEventListener("scrollend", () => { own = false; });
+  addEventListener("resize", () => track.scrollTo({ left: at * track.clientWidth, behavior: "instant" }));
+
+  root.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { hover = true; plan(); } });
+  root.addEventListener("pointerleave", () => { hover = false; plan(); });
+  root.addEventListener("focusin", (e) => { focus = (e.target as HTMLElement).matches(":focus-visible"); plan(); });
+  root.addEventListener("focusout", () => { focus = false; plan(); });
+  document.addEventListener("visibilitychange", plan);
+  still.addEventListener("change", () => { button.hidden = still.matches; pause(still.matches); });
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; mark(at); plan(); }, { threshold: 0.4 }).observe(track);
+  button.hidden = still.matches;
+</script>
+<style>
+  .screens { display: grid; gap: 16px; }
+  .names { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; }
+  ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+  li a { display: block; padding: 8px 14px; font-size: 15px; line-height: 22px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
+  li a:hover { color: var(--color-text-primary); }
+  li a[aria-current] { color: var(--color-text-primary); background: var(--color-surface-hover); }
+  @media (scripting: none) { li a[aria-current] { color: inherit; background: none; } }
+  .track { display: flex; min-width: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; border-radius: var(--radius-lg); }
+  .track:focus-visible { outline: 2px solid var(--color-info); outline-offset: 4px; }
+  figure { flex: 0 0 100%; min-width: 0; margin: 0; scroll-snap-align: start; scroll-snap-stop: always; scroll-margin-top: 200px; }
+  img { display: block; width: 100%; height: auto; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  figcaption { margin-top: 14px; color: var(--color-text-secondary); }
+  /* Lazy pictures beside the first one would be fetched with it. */
+  @media (scripting: enabled) { figure:not(:first-child, [data-near]) img { display: none; } }
+  strong { font-weight: 500; color: var(--color-text-primary); }
+  @media (max-width: 900px) {
+    .names { align-items: start; }
+    li a { padding: 7px 10px; font-size: 14px; }
+  }
+</style>
+<noscript><style is:inline>.screens .track { scrollbar-width: auto; }</style></noscript>
