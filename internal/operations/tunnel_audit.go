@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/netip"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/forward"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -21,6 +24,7 @@ const (
 	// maxTunnelDenied is how many refused targets get a row of their own
 	// in one period. The others share one.
 	maxTunnelDenied  = 20
+	maxTunnelAddrs   = 5 // that a row names for the name it is about
 	tunnelLogTimeout = 5 * time.Second
 )
 
@@ -44,11 +48,18 @@ type tunnelLog struct {
 // loggedTarget is one tunnel.target row, written before the first
 // connection and completed with what it counts.
 type loggedTarget struct {
-	id          int64
-	at          time.Time
-	metadata    bool
-	using       map[*tunnelConn]struct{}
+	id       int64
+	at       time.Time
+	metadata bool
+	// using are its connections now, with the address that was dialed; not
+	// valid until there is one.
+	using       map[*tunnelConn]netip.Addr
 	connections int64
+	addresses   []netip.Addr // of a name, the first few
+	failures    int64
+	lastFailure string // a code of package forward
+
+	stored string // the outcome that its row has
 
 	sent, received atomic.Int64
 }
@@ -58,7 +69,30 @@ func (r *loggedTarget) meta() map[string]any {
 	if r.metadata {
 		m["metadata"] = true
 	}
+	if len(r.addresses) > 0 {
+		m["addresses"] = r.addresses
+	}
+	if r.failures > 0 {
+		m["failures"], m["last_failure"] = r.failures, r.lastFailure
+	}
 	return m
+}
+
+// outcome is an error if nothing but failures came of it.
+func (r *loggedTarget) outcome() string {
+	if r.connections == 0 && r.failures > 0 {
+		return storage.OutcomeError
+	}
+	return storage.OutcomeSuccess
+}
+
+// arrived counts a connection of c that leads to ip.
+func (r *loggedTarget) arrived(c *tunnelConn, ip netip.Addr) {
+	r.connections++
+	r.using[c] = ip
+	if !c.literal.IsValid() && len(r.addresses) < maxTunnelAddrs && !slices.Contains(r.addresses, ip) {
+		r.addresses = append(r.addresses, ip)
+	}
 }
 
 func newTunnelLog(db *storage.DB, row func() activity.Input) *tunnelLog {
@@ -84,25 +118,34 @@ func (l *tunnelLog) write(ctx context.Context, label, refused string, meta map[s
 	return activity.Write(ctx, l.db, in)
 }
 
-func (l *tunnelLog) complete(ctx context.Context, id int64, at time.Time, meta map[string]any) error {
+func (l *tunnelLog) complete(ctx context.Context, id int64, at time.Time, outcome string, meta map[string]any) error {
 	ctx, cancel := context.WithTimeout(ctx, tunnelLogTimeout)
 	defer cancel()
 	raw, err := json.Marshal(meta)
 	if err != nil {
 		return err
 	}
-	return l.db.Activities().Complete(ctx, id, string(raw), time.Since(at))
+	return l.db.Activities().Complete(ctx, id, outcome, string(raw), time.Since(at))
+}
+
+// completeTarget stores r as it is now.
+func (l *tunnelLog) completeTarget(ctx context.Context, r *loggedTarget) error {
+	err := l.complete(ctx, r.id, r.at, r.outcome(), r.meta())
+	if err == nil {
+		r.stored = r.outcome()
+	}
+	return err
 }
 
 func (l *tunnelLog) newTarget(ctx context.Context, name string, metadata bool) (*loggedTarget, error) {
-	r := &loggedTarget{at: time.Now(), metadata: metadata, using: map[*tunnelConn]struct{}{}}
+	r := &loggedTarget{at: time.Now(), metadata: metadata, using: map[*tunnelConn]netip.Addr{}, stored: storage.OutcomeSuccess}
 	var err error
 	r.id, err = l.write(ctx, name, "", r.meta())
 	return r, err
 }
 
-// use counts one more connection of c's target, whose row is stored when it
-// returns.
+// use says that c is about to connect. The row of its target is stored when
+// it returns.
 func (l *tunnelLog) use(ctx context.Context, c *tunnelConn) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -113,47 +156,63 @@ func (l *tunnelLog) use(ctx context.Context, c *tunnelConn) error {
 			return errTunnelTargets
 		}
 		var err error
-		if r, err = l.newTarget(ctx, name, c.metadata); err != nil {
+		if r, err = l.newTarget(ctx, name, forward.IsMetadata(c.literal)); err != nil {
 			return err
 		}
 		l.targets[name] = r
 	}
-	r.connections++
-	r.using[c] = struct{}{}
+	r.using[c] = netip.Addr{}
 	c.row.Store(r)
 	return nil
 }
 
-// unuse takes back use for a connection that ended or never was.
-func (l *tunnelLog) unuse(c *tunnelConn, connected bool) {
+// unuse says that c ended.
+func (l *tunnelLog) unuse(c *tunnelConn) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if r := c.row.Load(); r != nil {
+		delete(r.using, c)
+	}
+}
+
+// connected notes that c leads to ip. The row says so before a byte is
+// passed on if it leads to a cloud metadata service, or only told of failures.
+func (l *tunnelLog) connected(ctx context.Context, c *tunnelConn, ip netip.Addr) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	r := c.row.Load()
+	connections, metadata, addresses := r.connections, r.metadata, r.addresses
+	r.arrived(c, ip)
+	r.metadata = r.metadata || forward.IsMetadata(ip)
+	if r.metadata == metadata && r.outcome() == r.stored {
+		return nil
+	}
+	err := l.completeTarget(ctx, r)
+	if err != nil {
+		r.connections, r.metadata, r.addresses = connections, metadata, addresses
+	}
+	return err
+}
+
+// failed notes that c got no connection. The first failure of a target that
+// never answered is stored at once: until then its row looks like success.
+func (l *tunnelLog) failed(ctx context.Context, c *tunnelConn, why error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	r := c.row.Load()
 	if r == nil {
+		return // refused before
+	}
+	refusal := &forward.Refusal{Code: forward.CodeUnreachable}
+	errors.As(why, &refusal)
+	r.failures++
+	r.lastFailure = refusal.Code
+	if r.outcome() == r.stored {
 		return
 	}
-	delete(r.using, c)
-	if !connected {
-		r.connections--
+	if err := l.completeTarget(context.WithoutCancel(ctx), r); err != nil {
+		log.L.WarnContext(ctx, "tunnel.target_not_completed", "error", err.Error())
 	}
-}
-
-// markMetadata notes that c's target led to a cloud metadata service.
-func (l *tunnelLog) markMetadata(ctx context.Context, c *tunnelConn) error {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	c.metadata = true
-	r := c.row.Load()
-	if r.metadata {
-		return nil
-	}
-	m := r.meta()
-	m["metadata"] = true
-	if err := l.complete(ctx, r.id, r.at, m); err != nil {
-		return err
-	}
-	r.metadata = true
-	return nil
 }
 
 // refused records a refused target, once in a period.
@@ -184,7 +243,7 @@ func (l *tunnelLog) completeOthers(ctx context.Context) error {
 	if l.others == nil {
 		return nil
 	}
-	return l.complete(ctx, l.others.id, l.others.at, map[string]any{"refused": l.others.connections})
+	return l.complete(ctx, l.others.id, l.others.at, storage.OutcomeDenied, map[string]any{"refused": l.others.connections})
 }
 
 // renew starts afresh once the period is over: a target in use gets a new
@@ -221,13 +280,15 @@ func (l *tunnelLog) renewTarget(ctx context.Context, name string, old *loggedTar
 		if err != nil {
 			return err
 		}
-		r.using, r.connections = old.using, int64(len(old.using))
-		for c := range r.using {
+		for c, ip := range old.using {
+			if r.using[c] = ip; ip.IsValid() {
+				r.arrived(c, ip)
+			}
 			c.row.Store(r)
 		}
 		l.targets[name] = r
 	}
-	if err := l.complete(ctx, old.id, old.at, old.meta()); err != nil {
+	if err := l.completeTarget(ctx, old); err != nil {
 		log.L.WarnContext(ctx, "tunnel.target_not_completed", "error", err.Error())
 	}
 	return nil
@@ -239,7 +300,7 @@ func (l *tunnelLog) close(ctx context.Context, connected time.Time, reason strin
 	defer l.mu.Unlock()
 	err := l.completeOthers(ctx)
 	for _, r := range l.targets {
-		err = errors.Join(err, l.complete(ctx, r.id, r.at, r.meta()))
+		err = errors.Join(err, l.completeTarget(ctx, r))
 	}
 	in := l.row()
 	ms := time.Since(connected).Milliseconds()

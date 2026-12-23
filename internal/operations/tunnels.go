@@ -36,8 +36,10 @@ const (
 	tunnelCheckTimeout  = 5 * time.Second
 	tunnelUnknownFor    = 30 * time.Second
 
-	maxTunnelConns     = 128 // in one tunnel
-	maxTunnelHostConns = 256 // through one host, on this replica
+	// Both on this replica. A user's tunnels to one host share the first.
+	maxTunnelUserConns = 128 // of one user through one host
+	maxTunnelHostConns = 256 // through one host
+	maxTunnelHeader    = 4 << 10
 	tunnelConnsPerSec  = 50
 	// tunnelConnectWait is longer than an agent takes to give up, so that
 	// its answer arrives.
@@ -75,12 +77,16 @@ type Tunnels struct {
 
 	mu    sync.Mutex
 	open  map[*Tunnel]struct{}
-	conns map[string]int // by host id
+	conns map[connsOf]int
 }
+
+// connsOf names what connections are counted for: a host, or one user of
+// it.
+type connsOf struct{ host, user string }
 
 // NewTunnels returns the tunnels of a server.
 func NewTunnels(db *storage.DB, links *core.AgentLinkService, reg *settings.Registry) *Tunnels {
-	return &Tunnels{db: db, links: links, settings: reg, open: map[*Tunnel]struct{}{}, conns: map[string]int{}}
+	return &Tunnels{db: db, links: links, settings: reg, open: map[*Tunnel]struct{}{}, conns: map[connsOf]int{}}
 }
 
 // OnRecheck has fn tell the other replicas of a Recheck. Call at startup.
@@ -120,23 +126,30 @@ func (ts *Tunnels) remove(t *Tunnel) {
 	delete(ts.open, t)
 }
 
-// connect counts one more connection through a host, unless there are too
-// many; release takes it back.
-func (ts *Tunnels) connect(hostID string) bool {
+// connect counts one more connection of a user through a host, unless there
+// are too many; release takes it back.
+func (ts *Tunnels) connect(hostID, userID string) error {
 	ts.mu.Lock()
 	defer ts.mu.Unlock()
-	if ts.conns[hostID] >= maxTunnelHostConns {
-		return false
+	all, user := connsOf{host: hostID}, connsOf{hostID, userID}
+	switch {
+	case ts.conns[user] >= maxTunnelUserConns:
+		return &forward.Refusal{Code: forward.CodeBusy, Message: "you have 128 connections through this host, as many as a user may have"}
+	case ts.conns[all] >= maxTunnelHostConns:
+		return &forward.Refusal{Code: forward.CodeBusy, Message: "256 connections are forwarded through this host, as many as there may be"}
 	}
-	ts.conns[hostID]++
-	return true
+	ts.conns[all]++
+	ts.conns[user]++
+	return nil
 }
 
-func (ts *Tunnels) release(hostID string) {
+func (ts *Tunnels) release(hostID, userID string) {
 	ts.mu.Lock()
 	defer ts.mu.Unlock()
-	if ts.conns[hostID]--; ts.conns[hostID] <= 0 {
-		delete(ts.conns, hostID)
+	for _, k := range []connsOf{{host: hostID}, {hostID, userID}} {
+		if ts.conns[k]--; ts.conns[k] <= 0 {
+			delete(ts.conns, k)
+		}
 	}
 }
 
@@ -437,15 +450,15 @@ func tunnelReason(ctx context.Context) string {
 
 // tunnelConn is one connection in a tunnel.
 type tunnelConn struct {
-	host     string
-	port     uint16
-	metadata bool // the target is a cloud metadata service
-	grant    forward.Grant
-	to       netip.Addr // what the agent dialed; not valid while it does
-	cancel   context.CancelCauseFunc
-	row      atomic.Pointer[loggedTarget]
-	started  time.Time
-	last     atomic.Int64 // the last byte, as time since started
+	host    string
+	port    uint16     // 0 until the client has named the target
+	literal netip.Addr // host, if it is an address and no name
+	grant   forward.Grant
+	to      netip.Addr // what the agent dialed; not valid while it does
+	cancel  context.CancelCauseFunc
+	row     atomic.Pointer[loggedTarget]
+	started time.Time
+	last    atomic.Int64 // the last byte, as time since started
 }
 
 func (c *tunnelConn) target() string { return net.JoinHostPort(c.host, strconv.Itoa(int(c.port))) }
@@ -453,6 +466,9 @@ func (c *tunnelConn) target() string { return net.JoinHostPort(c.host, strconv.I
 // allowedBy reports whether targets allow the connection where it leads. Until
 // that is known, the target counts.
 func (c *tunnelConn) allowedBy(targets []forward.Target) bool {
+	if c.port == 0 {
+		return true
+	}
 	g, ok := forward.GrantFor(targets, c.host, c.port)
 	return ok && (!c.to.IsValid() || g.Keeps(c.grant, c.to))
 }
@@ -464,8 +480,16 @@ func (c *tunnelConn) idle() time.Duration {
 // serveStream carries one connection.
 func (t *Tunnel) serveStream(ctx context.Context, sess *link.Session, raw net.Conn) {
 	defer func() { _ = raw.Close() }()
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	c := &tunnelConn{cancel: cancel, started: time.Now()}
+	if err := t.add(c); err != nil {
+		_ = forward.Reject(raw, err)
+		return
+	}
+	defer t.remove(c)
 	_ = raw.SetReadDeadline(time.Now().Add(tunnelHeaderWait))
-	hdr, stream, err := sess.Begin(raw)
+	hdr, stream, err := sess.BeginMax(raw, maxTunnelHeader)
 	if err != nil {
 		return
 	}
@@ -479,12 +503,10 @@ func (t *Tunnel) serveStream(ctx context.Context, sess *link.Session, raw net.Co
 		_ = forward.Reject(stream, err)
 		return
 	}
-	ctx, cancel := context.WithCancelCause(ctx)
-	defer cancel(nil)
-	c := &tunnelConn{host: host, port: port, cancel: cancel, started: time.Now()}
-	if ip, err := netip.ParseAddr(host); err == nil {
-		c.metadata = forward.IsMetadata(ip)
-	}
+	t.mu.Lock()
+	c.host, c.port = host, port
+	c.literal, _ = netip.ParseAddr(host)
+	t.mu.Unlock()
 	if err := t.carry(ctx, c, stream); err != nil {
 		_ = forward.Reject(stream, err)
 	}
@@ -493,16 +515,12 @@ func (t *Tunnel) serveStream(ctx context.Context, sess *link.Session, raw net.Co
 // carry connects c and copies until one side ends. An error means that
 // there was no connection.
 func (t *Tunnel) carry(ctx context.Context, c *tunnelConn, stream io.ReadWriteCloser) error {
-	if err := t.add(c); err != nil {
-		return err
-	}
-	defer t.remove(c)
+	defer t.log.unuse(c)
 	agent, address, err := t.connect(ctx, c)
 	if err != nil {
-		t.log.unuse(c, false)
+		t.log.failed(ctx, c, err)
 		return err
 	}
-	defer t.log.unuse(c, true)
 	client, err := forward.Accept(stream, address)
 	if err != nil {
 		agent.Abort()
@@ -525,20 +543,17 @@ func (t *Tunnel) carry(ctx context.Context, c *tunnelConn, stream io.ReadWriteCl
 }
 
 func (t *Tunnel) add(c *tunnelConn) error {
+	if err := t.ts.connect(t.host.ID, t.row.UserID); err != nil {
+		return err
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if len(t.conns) >= maxTunnelConns {
-		return &forward.Refusal{Code: forward.CodeBusy, Message: "this tunnel has 128 connections, as many as it may have"}
-	}
-	if !t.ts.connect(t.host.ID) {
-		return &forward.Refusal{Code: forward.CodeBusy, Message: "256 connections are forwarded through this host, as many as there may be"}
-	}
 	t.conns[c] = struct{}{}
 	return nil
 }
 
 func (t *Tunnel) remove(c *tunnelConn) {
-	t.ts.release(t.host.ID)
+	t.ts.release(t.host.ID, t.row.UserID)
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	delete(t.conns, c)
@@ -570,15 +585,19 @@ func (t *Tunnel) connect(ctx context.Context, c *tunnelConn) (*forward.Conn, str
 			t.log.refused(ctx, c.target(), refusal.Message)
 		}
 		return nil, "", err
+	case errors.Is(context.Cause(ctx), context.DeadlineExceeded):
+		t.recheckSoon()
+		return nil, "", &forward.Refusal{Code: forward.CodeTimeout, Message: "the host did not answer in time"}
 	case err != nil:
 		t.recheckSoon()
 		return nil, "", &forward.Refusal{Code: forward.CodeUnreachable, Message: "the host does not answer"}
 	}
-	if err := t.arrived(ctx, c, address); err != nil {
+	to, err := t.arrived(ctx, c, address)
+	if err != nil {
 		conn.Abort()
 		return nil, "", err
 	}
-	return conn, address, nil
+	return conn, to.String(), nil
 }
 
 // grant is what the project allows for c now.
@@ -590,20 +609,20 @@ func (t *Tunnel) grant(c *tunnelConn) (g forward.Grant, ok bool) {
 }
 
 // arrived notes where c leads. An error is a *forward.Refusal.
-func (t *Tunnel) arrived(ctx context.Context, c *tunnelConn, address string) error {
-	to, err := netip.ParseAddrPort(address)
-	if err != nil {
-		return &forward.Refusal{Code: forward.CodeUnreachable, Message: "the agent does not say where it connected to"}
+func (t *Tunnel) arrived(ctx context.Context, c *tunnelConn, address string) (to netip.AddrPort, err error) {
+	if to, err = netip.ParseAddrPort(address); err != nil {
+		return to, &forward.Refusal{Code: forward.CodeUnreachable, Message: "the agent does not say where it connected to"}
 	}
+	to = netip.AddrPortFrom(to.Addr().WithZone(""), to.Port())
 	t.mu.Lock()
 	c.to = to.Addr()
 	ok := c.allowedBy(*t.targets.Load()) // they may have changed meanwhile
 	t.mu.Unlock()
 	if !ok {
-		return &forward.Refusal{Code: forward.CodeNotAllowed, Message: "the project does not allow " + c.target() + " any more"}
+		return to, &forward.Refusal{Code: forward.CodeNotAllowed, Message: "the project does not allow " + c.target() + " any more"}
 	}
-	if forward.IsMetadata(c.to) && t.log.markMetadata(ctx, c) != nil {
-		return &forward.Refusal{Code: forward.CodeBusy, Message: "the connection cannot be recorded, so it is refused"}
+	if t.log.connected(ctx, c, to.Addr()) != nil {
+		return to, &forward.Refusal{Code: forward.CodeBusy, Message: "the connection cannot be recorded, so it is refused"}
 	}
-	return nil
+	return to, nil
 }

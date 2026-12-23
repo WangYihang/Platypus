@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
+	"strings"
+	"unicode"
 
 	"google.golang.org/protobuf/proto"
 
@@ -15,6 +18,27 @@ import (
 // Opener opens a stream to an agent; *link.Session implements it.
 type Opener interface {
 	OpenContext(ctx context.Context, t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error)
+}
+
+// maxMessage bounds what the other end says about a refusal, in bytes.
+const maxMessage = 256
+
+// refusalFrom reads a refusal of the other end, which may say anything:
+// the result has a known code and one short line.
+func refusalFrom(resp *v2pb.TcpConnectResponse) *Refusal {
+	r := &Refusal{Code: CodeUnreachable, Message: strings.Map(func(c rune) rune {
+		if unicode.IsPrint(c) {
+			return c
+		}
+		return '?'
+	}, resp.RejectMessage)}
+	if slices.Contains(codes, resp.RejectCode) {
+		r.Code = resp.RejectCode
+	}
+	if len(r.Message) > maxMessage {
+		r.Message = strings.ToValidUTF8(r.Message[:maxMessage], "") + "…"
+	}
+	return r
 }
 
 // Open has the agent at the other end of agent connect to host and port under
@@ -41,7 +65,7 @@ func Open(ctx context.Context, agent Opener, host string, port uint16, g Grant, 
 	case err != nil:
 		err = errors.Join(ctx.Err(), fmt.Errorf("the agent did not answer: %w", err))
 	case resp.RejectCode != "":
-		err = &Refusal{resp.RejectCode, resp.RejectMessage}
+		err = refusalFrom(&resp)
 	}
 	if err != nil {
 		release()

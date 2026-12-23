@@ -26,6 +26,11 @@ const (
 	CodeTimeout           = "timeout"
 )
 
+var codes = []string{
+	CodeUnsupported, CodeMalformed, CodeBusy, CodeNotAllowed,
+	CodeUnresolved, CodeConnectionRefused, CodeUnreachable, CodeTimeout,
+}
+
 // Refusal is why there is no connection to a target.
 type Refusal struct{ Code, Message string }
 

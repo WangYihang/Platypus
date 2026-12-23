@@ -108,8 +108,8 @@ func (s *Service) registerTunnels() {
 	s.ConnectTunnel = define(s, Spec{
 		Name: "connect_tunnel", Action: authz.Public, SideEffect: Destructive, Audit: tunnelAudit("tunnel.connect", TargetAgent),
 	}, s.connectTunnel)
-	// Whoever is in the project sees and ends their own tunnels; those of
-	// others take projects:settings.
+	// Whoever is in the project sees and ends their own tunnels, with a token
+	// that has tunnels:open; those of others take projects:settings.
 	s.ListTunnels = define(s, Spec{Name: "list_tunnels", Action: authz.ProjectsRead}, s.listTunnels)
 	s.EndTunnel = define(s, Spec{
 		Name: "end_tunnel", Action: authz.ProjectsRead, SideEffect: Destructive, Audit: tunnelAudit("tunnel.end", TargetProject),
@@ -281,8 +281,14 @@ func (s *Service) listTunnels(ctx context.Context, c *Call, _ *ProjectRequest) (
 func (s *Service) endTunnel(ctx context.Context, c *Call, _ *TunnelRequest) (*Done, error) {
 	row := c.Object.(*storage.Tunnel)
 	c.setTarget("tunnel", row.ID, row.ID)
-	if row.UserID != c.Caller.UserID {
-		if err := s.mayInProject(ctx, c.Caller, authz.ProjectsSettings, c.Resource.ProjectID); err != nil {
+	// In a browser everyone ends their own; a token needs a permission for it.
+	own := row.UserID == c.Caller.UserID
+	if !own || c.Caller.Token {
+		err := s.mayInProject(ctx, c.Caller, authz.ProjectsSettings, c.Resource.ProjectID)
+		if err != nil && own {
+			err = s.mayInProject(ctx, c.Caller, authz.TunnelsOpen, c.Resource.ProjectID)
+		}
+		if err != nil {
 			return nil, fromAuthz(err)
 		}
 	}

@@ -233,11 +233,11 @@ func insertActivity(ctx context.Context, x queryRower, e *Activity, coalesceKey 
 	return nil
 }
 
-// Complete writes the meta and the duration of a row whose event went on
+// Complete writes the outcome, the meta and the duration of a row whose event went on
 // after it was recorded.
-func (r *ActivityRepo) Complete(ctx context.Context, id int64, meta string, duration time.Duration) error {
-	res, err := r.db.ExecContext(ctx, `UPDATE activities SET meta = ?, duration_ms = ? WHERE id = ?`,
-		meta, duration.Milliseconds(), id)
+func (r *ActivityRepo) Complete(ctx context.Context, id int64, outcome, meta string, duration time.Duration) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE activities SET outcome = ?, meta = ?, duration_ms = ? WHERE id = ?`,
+		outcome, meta, duration.Milliseconds(), id)
 	if err != nil {
 		return err
 	}

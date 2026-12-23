@@ -381,8 +381,13 @@ func (s *Session) AcceptRaw() (net.Conn, error) {
 // Begin reads the StreamHeader of a stream from AcceptRaw, and returns the
 // stream to go on with.
 func (s *Session) Begin(stream net.Conn) (*v2pb.StreamHeader, net.Conn, error) {
+	return s.BeginMax(stream, FrameMaxBytes)
+}
+
+// BeginMax is Begin for a header of at most limit bytes.
+func (s *Session) BeginMax(stream net.Conn, limit uint32) (*v2pb.StreamHeader, net.Conn, error) {
 	var hdr v2pb.StreamHeader
-	if err := ReadFrame(stream, &hdr); err != nil {
+	if err := readFrameMax(stream, &hdr, limit); err != nil {
 		return nil, nil, fmt.Errorf("link: read header: %w", err)
 	}
 	// Mirror the link-session id back onto the Session the first time

@@ -87,7 +87,10 @@ func writeFramePayload(w io.Writer, payload []byte) error {
 // the payload is short, and ErrFrameTooLarge when the header
 // advertises more bytes than FrameMaxBytes. Callers must treat any
 // non-EOF error as fatal for the stream.
-func ReadFrame(r io.Reader, m proto.Message) error {
+func ReadFrame(r io.Reader, m proto.Message) error { return readFrameMax(r, m, FrameMaxBytes) }
+
+// readFrameMax is ReadFrame for a frame of at most limit bytes.
+func readFrameMax(r io.Reader, m proto.Message, limit uint32) error {
 	header := make([]byte, frameHeaderSize)
 	if _, err := io.ReadFull(r, header); err != nil {
 		// io.ReadFull turns EOF-after-zero-bytes into io.EOF and
@@ -97,8 +100,8 @@ func ReadFrame(r io.Reader, m proto.Message) error {
 		return err
 	}
 	length := binary.BigEndian.Uint32(header)
-	if length > FrameMaxBytes {
-		return fmt.Errorf("%w: %d > %d", ErrFrameTooLarge, length, FrameMaxBytes)
+	if length > limit {
+		return fmt.Errorf("%w: %d > %d", ErrFrameTooLarge, length, limit)
 	}
 	payload, err := readPayload(r, int(length))
 	if err != nil {

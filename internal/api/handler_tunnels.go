@@ -11,6 +11,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -53,7 +54,11 @@ type tunnelPolicyResponse struct {
 	Targets       []operations.TunnelTarget `json:"targets"`
 }
 
-type tunnelsHandler struct{ ops *operations.Service }
+type tunnelsHandler struct {
+	ops *operations.Service
+	// connects limits connect, which asks for no sign-in, by address.
+	connects *rpcThrottle
+}
 
 // open handles POST /projects/:pid/tunnels.
 //
@@ -127,12 +132,14 @@ func toTunnelResponse(t *storage.Tunnel) tunnelResponse {
 // end handles DELETE /projects/:pid/tunnels/:id.
 //
 // @Summary     End a tunnel
-// @Description Cuts it and every connection in it. Somebody else's needs projects:settings.
+// @Description Cuts it and every connection in it. Somebody else's needs projects:settings; a
+// @Description token needs tunnels:open or projects:settings.
 // @ID          end_tunnel
 // @Tags        tunnels
 // @Param       pid path string true "Project id"
 // @Param       id  path string true "Tunnel id"
 // @Success     204
+// @Failure     403 {object} deniedJSON "somebody else's, or a token without tunnels:open"
 // @Failure     404 {object} errorJSON "no such tunnel, or it ended before"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/tunnels/{id} [delete]
@@ -217,8 +224,15 @@ func (h *tunnelsHandler) setPolicy(c *gin.Context) {
 // @Failure     403 {object} deniedJSON "whoever opened it may no longer"
 // @Failure     404 {object} errorJSON "the host is offline"
 // @Failure     409 {object} errorJSON "port forwarding was turned off meanwhile"
+// @Failure     429 {object} errorJSON "too many connected from this address, after Retry-After"
 // @Router      /api/v1/tunnels/{id}/ws [get]
 func (h *tunnelsHandler) connect(c *gin.Context) {
+	if from := addressBlock(c.ClientIP()); !h.connects.Allow(from) {
+		err := operations.Errorf(apierror.CodeRateLimited, "too many tunnels were connected from this address: try again in a moment")
+		err.RetryAfter = h.connects.RetryAfter(from)
+		writeError(c, err)
+		return
+	}
 	code, _ := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
 	t, err := h.ops.ConnectTunnel.Do(c.Request.Context(), publicCaller(c), &operations.ConnectTunnelRequest{
 		ID: c.Param("id"), Code: code, Bind: c.Query("bind"),
@@ -276,7 +290,7 @@ func tunnelCloseCode(reason string) websocket.StatusCode {
 // RegisterV1TunnelRoutes mounts port forwarding. Every open tunnel of this
 // server is in ts.
 func RegisterV1TunnelRoutes(engine *gin.Engine, rbac *RBAC, ts *operations.Tunnels) {
-	h := &tunnelsHandler{ops: operations.New(operations.Deps{
+	h := &tunnelsHandler{connects: newThrottle(tunnelConnectRateConfig), ops: operations.New(operations.Deps{
 		DB: rbac.storage, Limiter: rbac.RPCThrottle(), Tunnels: ts,
 		Refresh: refreshPrincipal(rbac.verifier), AccessRecheck: rbac.accessRecheck,
 	})}

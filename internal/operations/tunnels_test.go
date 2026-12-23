@@ -66,6 +66,11 @@ func (f *tunnelFixture) agent(hdr *v2pb.StreamHeader, stream io.ReadWriteCloser)
 	if err != nil {
 		return
 	}
+	if code, ok := strings.CutPrefix(host, "says-"); ok {
+		code, _, _ = strings.Cut(code, ".")
+		_ = forward.Reject(stream, &forward.Refusal{Code: code, Message: strings.Repeat("long\n", 1000)})
+		return
+	}
 	if strings.HasPrefix(host, "refused") {
 		_ = forward.Reject(stream, &forward.Refusal{Code: forward.CodeNotAllowed, Message: "the list does not allow it"})
 		return
@@ -232,6 +237,9 @@ func TestTunnel_CarriesAndRecords(t *testing.T) {
 		t.Errorf("ended because of %q", why)
 	}
 	first := tunnelMeta(t, f.rows(t, "tunnel.target", storage.OutcomeSuccess)[0])
+	if first["addresses"] != nil {
+		t.Errorf("the row of an address repeats it: %v", first)
+	}
 	if first["connections"] != 2.0 || first["bytes_sent"] != 8.0 || first["bytes_received"] != 8.0 {
 		t.Errorf("completed row: %v", first)
 	}
@@ -391,6 +399,20 @@ func TestTunnels_ListAndEnd(t *testing.T) {
 	}
 	if err := end("operator", "A", of["admin"]); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("an operator ends the tunnel of an admin: %v", err)
+	}
+	// A token of the same user ends it only with a permission for it.
+	for scope, ok := range map[string]bool{"projects:read": false, "projects:read,projects:settings": true, "projects:read,tunnels:open": true} {
+		id, token := f.open(t, "admin").row.ID, *f.callers["admin"]
+		token.Origin, token.Token, token.TokenID, token.Scopes, token.ScopeMode = OriginREST, true, "tok", strings.Split(scope, ","), authz.ScopesEverywhere
+		f.callers["token"] = &token
+		if err := end("token", "A", id); (err == nil) != ok || !ok && KindOf(err) != apierror.CodeForbidden {
+			t.Errorf("a token with %s: %v", scope, err)
+		}
+		if !ok {
+			if err := end("admin", "A", id); err != nil {
+				t.Error(err)
+			}
+		}
 	}
 	wantKind(t, "through another project", end("global-admin", "B", of["operator"]), apierror.CodeNotFound, "not found")
 	if err := end("admin", "A", of["operator"]); err != nil {
@@ -588,26 +610,136 @@ func TestTunnel_FollowsChanges(t *testing.T) {
 
 func TestTunnel_ConnectionLimits(t *testing.T) {
 	f := newTunnelFixture(t, storagetest.OpenDB(t))
-	tn := f.open(t, "operator")
+	tn, second := f.open(t, "operator"), f.open(t, "operator")
 	var r *forward.Refusal
 	f.ts.mu.Lock()
-	f.ts.conns[f.hostA.ID] = maxTunnelHostConns
+	f.ts.conns[connsOf{host: f.hostA.ID}] = maxTunnelHostConns
 	f.ts.mu.Unlock()
 	if _, err := tn.dial("10.0.0.1"); !errors.As(err, &r) || r.Code != forward.CodeBusy || !strings.Contains(r.Message, "256") {
 		t.Errorf("a full host: %v", err)
 	}
 	f.ts.mu.Lock()
-	f.ts.conns[f.hostA.ID] = 0
+	f.ts.conns[connsOf{host: f.hostA.ID}] = 0
 	f.ts.mu.Unlock()
 	start := time.Now()
-	for range maxTunnelConns {
+	for range maxTunnelUserConns {
 		_ = tn.mustDial(t, "10.0.0.1")
 	}
-	if _, err := tn.dial("10.0.0.1"); !errors.As(err, &r) || r.Code != forward.CodeBusy || !strings.Contains(r.Message, "128") {
-		t.Errorf("one too many: %v", err)
+	for name, tn := range map[string]*openTunnel{"the same tunnel": tn, "another of the user": second} {
+		if _, err := tn.dial("10.0.0.1"); !errors.As(err, &r) || r.Code != forward.CodeBusy || !strings.Contains(r.Message, "128") {
+			t.Errorf("one too many, %s: %v", name, err)
+		}
 	}
+	_ = f.open(t, "admin").mustDial(t, "10.0.0.1") // the others still can
 	if d := time.Since(start); d < time.Second {
-		t.Errorf("%d connections in %s, want at most 50 a second after the first 50", maxTunnelConns, d)
+		t.Errorf("%d connections in %s, want at most 50 a second after the first 50", maxTunnelUserConns, d)
+	}
+}
+
+// A stream counts before it has named its target, and that is short.
+func TestTunnel_StreamHeader(t *testing.T) {
+	f := newTunnelFixture(t, storagetest.OpenDB(t))
+	tn := f.open(t, "operator")
+	user := connsOf{f.hostA.ID, "u-a-operator"}
+	count := func(want int) {
+		t.Helper()
+		for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+			f.ts.mu.Lock()
+			n := f.ts.conns[user]
+			f.ts.mu.Unlock()
+			if n == want {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("%d connections are counted, want %d", n, want)
+			}
+		}
+	}
+	silent, err := tn.sess.OpenRaw()
+	if err != nil {
+		t.Fatal(err)
+	}
+	count(1)
+	f.ts.Recheck()
+	_ = tn.mustDial(t, "10.0.0.1") // the check does not mind one without a target
+	count(2)
+	_ = silent.Close()
+	count(1)
+	long, err := tn.sess.Open(v2pb.StreamType_STREAM_TYPE_TCP_CONNECT, make([]byte, maxTunnelHeader), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := long.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
+		t.Errorf("a header that is too long: %v, want the stream closed", err)
+	}
+	count(1)
+}
+
+// A row tells where a name led, and that a target never answered.
+func TestTunnel_RecordsWhereAndFailures(t *testing.T) {
+	f := newTunnelFixture(t, storagetest.OpenDB(t))
+	led, fails := 0, ""
+	f.address = func(string) string { led++; return fmt.Sprintf("192.0.2.%d:80", led) }
+	tn := f.open(t, "operator")
+	for range maxTunnelAddrs + 2 {
+		_ = tn.mustDial(t, "db.internal")
+	}
+	for _, code := range []string{forward.CodeConnectionRefused, forward.CodeTimeout, forward.CodeUnresolved, "made_up"} {
+		host := "says-" + code + ".internal"
+		for range 2 {
+			var r *forward.Refusal
+			if _, err := tn.dial(host); !errors.As(err, &r) || len(r.Message) > 300 || strings.Contains(r.Message, "\n") {
+				t.Fatalf("%s: %v", host, err)
+			}
+			fails = r.Code
+		}
+		if code == "made_up" {
+			code = forward.CodeUnreachable
+		}
+		if fails != code {
+			t.Errorf("%s: the client is told %s", host, fails)
+		}
+		rows := f.rows(t, "tunnel.target", storage.OutcomeError) // while the tunnel is open
+		if last := rows[len(rows)-1]; last.TargetLabel != host+":80" || tunnelMeta(t, last)["last_failure"] != code {
+			t.Errorf("%s: %+v", host, last)
+		}
+	}
+	if _, err := f.svc.EndTunnel.Do(t.Context(), f.callers["operator"], &TunnelRequest{Project: "A", ID: tn.row.ID}); err != nil {
+		t.Fatal(err)
+	}
+	<-tn.ended
+	for _, r := range f.rows(t, "tunnel.target", storage.OutcomeError) {
+		if m := tunnelMeta(t, r); m["failures"] != 2.0 || m["connections"] != 0.0 {
+			t.Errorf("%s: %v", r.TargetLabel, m)
+		}
+	}
+	ok := f.rows(t, "tunnel.target", storage.OutcomeSuccess)
+	if len(ok) != 1 {
+		t.Fatalf("%d rows look like success, want the one of db.internal", len(ok))
+	}
+	want := []any{"192.0.2.1", "192.0.2.2", "192.0.2.3", "192.0.2.4", "192.0.2.5"}
+	if got, _ := tunnelMeta(t, ok[0])["addresses"].([]any); !slices.Equal(got, want) {
+		t.Errorf("addresses %v, want %v", got, want)
+	}
+}
+
+// A target that answers after a failure is a success that had one.
+func TestTunnel_AnswersLater(t *testing.T) {
+	f := newTunnelFixture(t, storagetest.OpenDB(t))
+	address := "nonsense"
+	f.address = func(string) string { return address }
+	tn := f.open(t, "operator")
+	if _, err := tn.dial("db.internal"); err == nil {
+		t.Fatal("connected to nowhere")
+	}
+	address = "192.0.2.1:80"
+	_ = tn.mustDial(t, "db.internal")
+	rows := f.rows(t, "tunnel.target", storage.OutcomeSuccess)
+	if len(rows) != 1 {
+		t.Fatalf("%d rows of success", len(rows))
+	}
+	if m := tunnelMeta(t, rows[0]); m["failures"] != 1.0 || m["connections"] != 1.0 {
+		t.Errorf("%v", m)
 	}
 }
 

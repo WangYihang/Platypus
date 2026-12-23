@@ -19551,7 +19551,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Cuts it and every connection in it. Somebody else's needs projects:settings.",
+                "description": "Cuts it and every connection in it. Somebody else's needs projects:settings; a\ntoken needs tunnels:open or projects:settings.",
                 "tags": [
                     "tunnels"
                 ],
@@ -19576,6 +19576,12 @@ const docTemplate = `{
                 "responses": {
                     "204": {
                         "description": "No Content"
+                    },
+                    "403": {
+                        "description": "somebody else's, or a token without tunnels:open",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
                     },
                     "404": {
                         "description": "no such tunnel, or it ended before",
@@ -19744,6 +19750,12 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "port forwarding was turned off meanwhile",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many connected from this address, after Retry-After",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }

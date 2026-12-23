@@ -84,6 +84,12 @@ func (r *TunnelsRepo) Create(ctx context.Context, t *Tunnel) error {
 // ErrNotFound: there is no such tunnel, or the code is another one, used or
 // too old.
 func (r *TunnelsRepo) Connect(ctx context.Context, id, codeHash string, now time.Time) (*Tunnel, error) {
+	// A wrong code only reads: a write would hold up those of others.
+	if t, err := r.Get(ctx, id); err != nil {
+		return nil, err
+	} else if t.CodeHash != codeHash {
+		return nil, ErrNotFound
+	}
 	return scanTunnel(r.db.QueryRowContext(ctx, `
 		UPDATE tunnels AS t SET code_hash = '', connected_at = ?, replica_id = ?
 		 WHERE id = ? AND code_hash = ? AND code_hash <> '' AND code_expires_at > ?
