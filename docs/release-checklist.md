@@ -62,7 +62,10 @@ gh auth status                              # "Logged in to github.com", scope r
 
 ## The release
 
-8. **Publish.** This takes half an hour or more:
+8. **Publish.** First look that release immutability is off (**Settings →
+   General → Releases**): the desktop packages are added after the release is
+   public, and GitHub refuses that when it is on. This takes half an hour or
+   more:
 
    ```bash
    scripts/task release VERSION=$VERSION
