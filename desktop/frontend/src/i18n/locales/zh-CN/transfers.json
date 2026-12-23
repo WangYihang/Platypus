@@ -42,8 +42,8 @@
     "replace": {
         "titleChanged": "{{name}} 在上传期间有改动，要替换吗？",
         "title": "替换 {{name}}？",
-        "link": "<path>{{path}}</path> 是一个链接：将替换 <path>{{link}}</path>（{{size}}，修改于 <time/>）。",
-        "existsWith": "主机上已有 <path>{{path}}</path>（{{size}}，修改于 <time/>）。",
+        "link": "<path>{{path}}</path> 是一个链接：将替换 <path>{{link}}</path>（{{size}}，修改时间：<time/>）。",
+        "existsWith": "主机上已有 <path>{{path}}</path>（{{size}}，修改时间：<time/>）。",
         "exists": "主机上已有 <path>{{path}}</path>。"
     },
     "error": {

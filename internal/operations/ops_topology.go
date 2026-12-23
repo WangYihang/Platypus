@@ -2,10 +2,12 @@ package operations
 
 import (
 	"context"
+	"maps"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -19,6 +21,8 @@ type TopologyResult struct {
 	LiveSessions map[string][]*storage.Session
 	// Linked holds the agent ids of the hosts that are online.
 	Linked map[string]bool
+	// Usage is what those hosts use now, by host id: see currentUsage.
+	Usage map[string]*HostUsageNow
 }
 
 // LinkHistoryRequest names a link between two mesh nodes of a project.
@@ -35,7 +39,20 @@ type LinkHistoryResult struct {
 	Points []storage.MeshLinkStat
 }
 
+// busyBytesPerSecond is from where a link is worth telling about: the
+// heartbeats and samples of a quiet one are below it.
+const busyBytesPerSecond = 1024
+
+// LinkTrafficResult is the traffic of a project's links just now.
+type LinkTrafficResult struct {
+	// Known is false while it cannot be told: see AgentLinkService.Rates.
+	Known bool
+	// Busy holds the links that are not quiet, by agent id.
+	Busy map[string]core.LinkRate
+}
+
 func (s *Service) registerTopology() {
+	s.LinkTraffic = define(s, Spec{Name: "link_traffic", Action: authz.HostsRead}, s.linkTraffic)
 	s.Topology = define(s, Spec{Name: "topology", Action: authz.HostsRead}, s.topology)
 	s.LinkHistory = define(s, Spec{Name: "link_history", Action: authz.HostsRead}, s.linkHistory)
 }
@@ -52,13 +69,27 @@ func (s *Service) topology(ctx context.Context, _ *Call, req *ProjectRequest) (*
 	for _, sess := range live {
 		out.LiveSessions[sess.HostID] = append(out.LiveSessions[sess.HostID], sess)
 	}
-	now := time.Now()
+	now := s.now()
+	var online []string
 	for _, h := range hosts {
 		if h.AgentID != "" && HostOnline(h, now) {
 			out.Linked[h.AgentID] = true
+			online = append(online, h.ID)
 		}
 	}
+	if out.Usage, err = s.currentUsage(ctx, online, now); err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+func (s *Service) linkTraffic(_ context.Context, _ *Call, req *ProjectRequest) (*LinkTrafficResult, error) {
+	if s.links == nil {
+		return &LinkTrafficResult{}, nil
+	}
+	rates, known := s.links.Rates(req.Project, time.Now())
+	maps.DeleteFunc(rates, func(_ string, r core.LinkRate) bool { return r.ToAgent+r.FromAgent < busyBytesPerSecond })
+	return &LinkTrafficResult{Known: known, Busy: rates}, nil
 }
 
 // historyPoints bounds a link's history, for every caller:

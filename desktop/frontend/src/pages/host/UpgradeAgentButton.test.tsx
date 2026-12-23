@@ -67,6 +67,12 @@ describe("<BuildVersionValue>", () => {
         expect(pill.textContent).toMatch(/1\.6\.0/);
     });
 
+    it("says that there is no newer agent for the platform", () => {
+        renderInClient(<BuildVersionValue version="1.5.0" latest="1.6.0" missingFor="linux/mips" />);
+        expect(screen.getByText("no agent 1.6.0 for linux/mips")).toBeInTheDocument();
+        expect(screen.queryByText(/outdated/i)).toBeNull();
+    });
+
     it("omits the pill entirely when there's nothing to compare against", () => {
         renderInClient(<BuildVersionValue version="1.5.0" latest={undefined} />);
         expect(screen.queryByText(/outdated/i)).toBeNull();

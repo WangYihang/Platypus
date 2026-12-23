@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import Card from "@/components/Card";
@@ -19,9 +18,8 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
-import { type Host, type HostSysInfo, type RemoteIpInfo, listInstallPlatforms } from "@/lib/api";
+import { type Host, type HostSysInfo, type RemoteIpInfo } from "@/lib/api";
 import { systemOf } from "@/lib/hostSystem";
-import { qk } from "@/lib/queryKeys";
 import { clockTime, fromNow, fromNowPrecise, hostPending } from "@/lib/time";
 
 import ControlProof from "./ControlProof";
@@ -32,6 +30,7 @@ import InfoMetrics from "./InfoMetrics";
 import { UpgradeAgentButton } from "./UpgradeAgentButton";
 import { formatBytes } from "./format";
 import { BuildVersionValue, MACHINE_TYPES } from "./pills";
+import { agentPlatform, useLatestAgent } from "./useLatestAgent";
 import { t, useT, word } from "@/i18n";
 
 const mono = (v: ReactNode) => (v ? <Mono size="sm">{v}</Mono> : undefined);
@@ -119,18 +118,13 @@ function systemFacts(host: Host, info: HostSysInfo | null): DataListItem[] {
 function AgentVersion({ host, info }: { host: Host; info: HostSysInfo | null }) {
     // The newest release of the channel, to say whether this one is old.
     // Without a release server there is nothing to compare with.
-    const { data } = useQuery({
-        queryKey: qk.installPlatforms(),
-        queryFn: () => listInstallPlatforms(),
-        staleTime: 5 * 60 * 1000,
-        retry: false,
-    });
+    const platform = agentPlatform(host);
+    const { latest, missing } = useLatestAgent(platform);
     const version = info?.build_version || host.build_version;
-    const latest = data?.version || undefined;
     return (
         <span className="flex flex-wrap items-center gap-3">
-            <BuildVersionValue version={version} latest={latest} />
-            {!hostPending(host) && (
+            <BuildVersionValue version={version} latest={latest} missingFor={missing ? platform : undefined} />
+            {!hostPending(host) && !missing && (
                 <UpgradeAgentButton
                     projectID={host.project_id}
                     hostID={host.id}

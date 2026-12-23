@@ -5,6 +5,9 @@ import path from "node:path";
 import { load } from "js-yaml";
 import { ZH } from "./i18n.mjs";
 
+/** Fills in names in braces, with a space between a Latin and a Chinese word. */
+export const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k]).replace(/(\w)(?=[\u4e00-\u9fff])|([\u4e00-\u9fff])(?=\w)/g, "$& ");
+
 export function words(page, lang, values = {}) {
     const fill = (v) =>
         typeof v === "string" ? v.replace(/\{(\w+)\}/g, (all, k) => values[k] ?? all)

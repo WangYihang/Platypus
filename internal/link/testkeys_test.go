@@ -15,7 +15,7 @@ type testLink struct {
 	edPub  ed25519.PublicKey
 }
 
-func newTestLink(t *testing.T) *testLink {
+func newTestLink(t testing.TB) *testLink {
 	t.Helper()
 	srv, err := GenerateStaticKey()
 	if err != nil {

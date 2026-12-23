@@ -37,7 +37,9 @@ Distribute the **public** key to every agent that should accept your
 plugins by dropping it under
 `~/.platypus/agent/plugins/publishers/<keyid>.pub` on each one.
 
-Then sign the build:
+Ids under `com.platypus.` are reserved for the plugins that come with
+Platypus: to install the build with your own key, first give it an id of
+your own in `plugin.yaml`. Then sign it:
 
 ```
 platypus-cli plugin sign \

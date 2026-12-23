@@ -38,21 +38,20 @@
     "graph": {
         "server": "服务端",
         "showAll": "显示全部",
-        "arranging": "正在排列 {{n}} 台主机…",
-        "dots": "主机超过 {{n}} 台，每台显示为一个点。",
-        "failed": "无法按连接关系排列主机，改为围着服务端排成圆环：到服务端经过的连接越少，越靠里。",
-        "tooMany": "主机超过 {{n}} 台时不按连接关系排列，而是围着服务端排成圆环：到服务端经过的连接越少，越靠里。",
         "what": "拓扑",
         "none": "拓扑里还没有主机",
         "noneHint": "主机注册后就会出现在这里。",
         "label": "拓扑图：{{hosts}}，{{links}}",
-        "links_other": "{{count}} 条 mesh 连接",
-        "openHost": "打开主机"
+        "links_other": "{{count}} 条连接",
+        "through": "经由 {{host}} 连接",
+        "allOnline": "全部在线",
+        "more_other": "另外 {{n}} 台主机",
+        "high_other": "{{n}} 台用量高"
     },
     "link": {
         "up": "已连接",
         "down": "已断开",
-        "rtt": "往返 {{n}} 毫秒",
+        "rtt": "往返 {{time}}",
         "bytesIn": "接收总量",
         "bytesOut": "发送总量",
         "messagesIn": "接收消息数",
@@ -63,16 +62,23 @@
         "noSamples": "这段时间没有记录。"
     },
     "machine": {
-        "connected": "已连接",
-        "notConnected": "未连接",
-        "sessions_other": "{{count}} 个进行中的会话",
+        "sessions": "会话",
         "info": "主机信息",
         "os": "操作系统",
         "kernel": "内核",
         "lastSeen": "最近在线",
         "memory": "内存总量",
-        "uptime": "运行时间",
-        "hours": "{{n}} 小时",
-        "hardware": "硬件"
+        "open": "打开主机",
+        "links": "连接",
+        "noLinks": "没有连接。",
+        "toHost": "发往主机",
+        "fromHost": "来自主机",
+        "memoryUsed": "内存使用率",
+        "disk": "最满的磁盘"
+    },
+    "usage": {
+        "cpu": "CPU",
+        "memory": "内存",
+        "disk": "磁盘"
     }
 }
