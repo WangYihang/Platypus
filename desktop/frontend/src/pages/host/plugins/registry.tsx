@@ -44,6 +44,7 @@ const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));
 const DiskSpaceView = lazyPart(withTexts(() => import("../diskspace/DiskSpaceView"), "diskSpace", "system"));
 const LinuxServices = lazyPart(withTexts(() => import("./sys-systemd-linux/ServicesView"), "findings", "host", "hosts", "inventory", "problems", "security", "services", "system"));
 const BackupsView = lazyPart(withTexts(() => import("./sys-files-read/BackupsView"), "backups", "findings", "host", "hosts", "inventory", "problems", "system"));
+const VulnerabilitiesView = lazyPart(withTexts(() => import("./sys-pkg/VulnerabilitiesView"), "host", "hosts", "inventory", "problems", "security", "system", "vulnerabilities"));
 const HardwareView = lazyPart(withTexts(() => import("./sys-hardware/HardwareView"), "findings", "hardware", "host", "hosts", "inventory", "logs", "plugins", "security", "system"));
 
 // PluginUIProps is what every host view receives. A view that needs the
@@ -86,6 +87,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     "developer-tools": DeveloperToolsView,
     repositories: RepositoriesView,
     backups: BackupsView,
+    vulnerabilities: VulnerabilitiesView,
     "file-integrity": FileIntegrityView,
     "credential-files": CredentialFilesView,
     "network-security": NetworkSecurityView,

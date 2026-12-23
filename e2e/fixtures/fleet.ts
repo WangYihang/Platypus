@@ -9,6 +9,7 @@ import { hostListeners } from "./listeners";
 import { fakeDiskSpace } from "./disk_space";
 import { fakeBackups } from "./backups";
 import { fakeProblems } from "./problems";
+import { fakeVulnerabilities } from "./vulnerabilities";
 import { failedServices, hostServices, serviceLog } from "./services";
 import { fakeMachines } from "./neighbours";
 
@@ -914,17 +915,20 @@ export interface FleetOptions {
     more?: number;
     // The project has no hosts.
     noHosts?: boolean;
+    // Nobody turned the comparison with known vulnerabilities on.
+    vulnerabilitiesOff?: boolean;
 }
 
 // fakeFleet answers the host routes of every project on this page.
 export async function fakeFleet(page: Page, options: FleetOptions = {}) {
-    const { role = "admin", noCollectors = false, empty = false, more = 0, noHosts = false, neighbours = true } = options;
+    const { role = "admin", noCollectors = false, empty = false, more = 0, noHosts = false, neighbours = true, vulnerabilitiesOff = false } = options;
     const fleet = noHosts ? [] : [...hosts(), ...moreHosts(more)];
     const calls: string[] = [];
     let filesChecked = false;
     const diskSpace = fakeDiskSpace();
     const problems = fakeProblems({ role, empty });
     const backups = fakeBackups({ role, empty });
+    const vulnerabilities = fakeVulnerabilities({ role, empty, off: vulnerabilitiesOff });
     const machines = fakeMachines({ collecting: neighbours, role, empty: empty || !neighbours });
     const hidden = role === "viewer";
     const reply = (route: Route, body: unknown, status = 200) =>
@@ -967,6 +971,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 { ...kind("neighbours", "", false), auto_collect: neighbours },
                 kind("services", sys("systemd-linux")[0], noCollectors),
                 kind("backups", sys("files-read")[0], noCollectors),
+                kind("vulnerabilities", sys("pkg-linux")[0], false),
             ],
         };
     };
@@ -1104,6 +1109,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, failedServices());
             case "/services/refresh":
                 return reply(route, { items: 87, findings: { critical: 0, high: 1, medium: 1, low: 0, info: 0 } });
+            case "/vulnerabilities/refresh":
+                return reply(route, vulnerabilities.list(new URLSearchParams({ host_id: host.id })).host);
             case "/backups":
             case "/backups/refresh":
                 return reply(route, backups.ofHost(host.id));
@@ -1226,9 +1233,15 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         const method = route.request().method();
         if (method === "GET") return reply(route, problems.list(params));
         calls.push(`${method} /problems/expected`);
-        if (method === "PUT") problems.expect(route.request().postDataJSON() as Parameters<typeof problems.expect>[0]);
-        else problems.unexpect(params);
+        const mark = method === "PUT" ? (route.request().postDataJSON() as Parameters<typeof problems.expect>[0] & { kind: string }) : null;
+        const of = (mark?.kind ?? params.get("kind")) === "vulnerabilities" ? vulnerabilities : problems;
+        if (mark) of.expect(mark);
+        else of.unexpect(params);
         return route.fulfill({ status: 204 });
+    });
+    await page.route(/\/api\/v1\/projects\/[^/]+\/vulnerabilities(\/|\?|$)/, (route) => {
+        const { pathname, searchParams } = new URL(route.request().url());
+        return reply(route, pathname.endsWith("/hosts") ? vulnerabilities.hosts(searchParams) : vulnerabilities.list(searchParams));
     });
     const compare = fakeCompare();
     await page.route(/\/api\/v1\/projects\/[^/]+\/inventory\/compare(\/|\?|$)/, (route) => {

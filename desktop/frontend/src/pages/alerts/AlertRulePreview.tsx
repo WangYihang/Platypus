@@ -11,6 +11,7 @@ const COUNTS = {
     host_health: "problems",
     service_failed: "problems",
     backup_problem: "problems",
+    vulnerability_new: "vulnerabilities",
     item_new: "items",
     file_changed: "files",
     ssh_key_added: "keys",

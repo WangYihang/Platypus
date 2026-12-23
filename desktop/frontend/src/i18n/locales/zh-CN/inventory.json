@@ -18,6 +18,7 @@
         "neighbours": "网络邻居",
         "services": "服务",
         "backups": "备份",
+        "vulnerabilities": "已知漏洞",
         "metrics": "用量（CPU、内存、磁盘、网络）"
     },
     "compare": {

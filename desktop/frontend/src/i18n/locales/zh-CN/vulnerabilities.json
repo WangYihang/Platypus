@@ -1,0 +1,85 @@
+{
+    "search": "搜索 CVE 或软件包",
+    "column": {
+        "severity": "严重程度",
+        "vulnerability": "漏洞",
+        "package": "软件包",
+        "hosts": "主机",
+        "installed": "已安装版本",
+        "fixed": "修复版本",
+        "since": "得知时间",
+        "actions": "操作"
+    },
+    "unrated": "未评级",
+    "unfixed": "尚无修复",
+    "pro": "{{version}}（仅限 Ubuntu Pro）",
+    "more": "{{version}}，另有 {{others}} 个版本",
+    "before": "第一次比对之前",
+    "show": {
+        "unrepaired": "包括尚无修复的",
+        "kernel": "包括 Linux 内核",
+        "all": "同时显示尚无修复的和内核的漏洞"
+    },
+    "expectedOn_other": "在 {{count}} 台主机上为预期内",
+    "detail": {
+        "unfixedHosts": "尚无修复的主机",
+        "unfixedPro": "{{n}} 台，其中 {{pro}} 台可通过 Ubuntu Pro 修复",
+        "about": "详细信息",
+        "open": "在 osv.dev 上打开 {{id}}",
+        "remedy": "处理方法",
+        "update": "用主机的软件包管理器更新这个软件包，然后重启使用它的服务。",
+        "wait": "发行版还没有提供修复。其他办法请看发行版的说明页面。",
+        "hosts": "主机",
+        "loadMore": "显示更多主机"
+    },
+    "example": "该服务无法从外部访问",
+    "coverage": {
+        "old_plugin_other": "有 {{count}} 台主机的软件包插件太旧，不能提供源码包信息，只比对了一部分。请更新插件。",
+        "no_data_other": "有 {{count}} 台主机的系统没有可用的漏洞数据，情况未知。",
+        "not_loaded_other": "有 {{count}} 台主机所需的数据还没有准备好。",
+        "never_other": "有 {{count}} 台主机从未读取过软件包列表，情况未知。",
+        "off_other": "采集策略排除了 {{count}} 台主机。",
+        "unknown_other": "{{all}} 个软件包中有 {{count}} 个不是发行版提供的，或者不知道来自哪个源码包，没有比对。"
+    },
+    "source": {
+        "all": "数据：{{sources}}",
+        "read": "{{name}}（{{when}}读取）",
+        "never": "{{name}}（还没有）",
+        "failed": "{{name}} 的数据更新失败，列表可能已过时。",
+        "none": "没有主机的系统有可用的漏洞数据。"
+    },
+    "off": {
+        "title": "“已知漏洞”没有开启",
+        "why": "服务端可以把已安装的软件包和发行版公布的漏洞信息比对。软件包列表不会离开服务端。",
+        "ask": "服务端管理员可以在服务端设置中开启。",
+        "open": "打开服务端设置"
+    },
+    "empty": {
+        "none": "没有已知漏洞",
+        "compared_other": "已比对 {{count}} 台主机。只比对发行版提供的软件包。",
+        "hidden": "尚无修复的漏洞和 Linux 内核的漏洞没有显示。",
+        "unchecked": "还没有比对过主机"
+    },
+    "host": {
+        "state": {
+            "compared": "已比对",
+            "old_plugin": "只比对了一部分",
+            "no_data": "这个系统没有可用的漏洞数据",
+            "not_loaded": "这个系统的数据还没有准备好",
+            "off": "采集策略已关闭",
+            "never": "还没有比对"
+        },
+        "why": {
+            "compared": "这台主机的软件包已比对。",
+            "old_plugin": "这台主机的软件包插件太旧，不能提供源码包信息。更新插件后才能比对所有软件包。",
+            "no_data": "这台主机的系统或版本没有公开的漏洞数据，所以软件包的情况未知。",
+            "not_loaded": "服务端得到数据文件后就会比对。",
+            "off": "不比对这台主机的软件包。",
+            "never": "读取软件包列表后，服务端会在一分钟内比对。"
+        },
+        "read": "立即读取软件包",
+        "done": "已读取软件包，服务端会在一分钟内比对。",
+        "compared": "{{when}}比对，软件包列表读取于{{list}}",
+        "all": "所有主机"
+    }
+}

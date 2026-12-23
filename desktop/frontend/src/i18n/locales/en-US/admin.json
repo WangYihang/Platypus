@@ -196,7 +196,8 @@
             "inspections": "inspections",
             "uploads": "uploads",
             "metrics": "metrics",
-            "tunnels": "Port forwarding"
+            "tunnels": "Port forwarding",
+            "vulnerabilities": "Known vulnerabilities"
         },
         "what": "settings",
         "label": {
@@ -244,7 +245,9 @@
             "tunnels.max_per_server": "Tunnels in all",
             "tunnels.connection_idle_minutes": "Idle connection ends after (minutes)",
             "tunnels.idle_minutes": "Unused tunnel ends after (minutes)",
-            "tunnels.max_hours": "Longest life of a tunnel (hours)"
+            "tunnels.max_hours": "Longest life of a tunnel (hours)",
+            "vulnerabilities.enabled": "Known vulnerabilities",
+            "vulnerabilities.download": "Download the data"
         },
         "description": {
             "auth.access_token_ttl": "Lifetime of an issued access JWT, in seconds.",
@@ -291,7 +294,9 @@
             "tunnels.max_per_server": "How many tunnels may be open on the server. 0 = no limit.",
             "tunnels.connection_idle_minutes": "A forwarded connection without a byte in either direction for this long ends. 0 = never.",
             "tunnels.idle_minutes": "A tunnel without a connection for this long ends. 0 = never.",
-            "tunnels.max_hours": "A tunnel ends after this time, also in use. 0 = no limit."
+            "tunnels.max_hours": "A tunnel ends after this time, also in use. 0 = no limit.",
+            "vulnerabilities.enabled": "Compare the installed packages of the hosts with what their distributions publish about vulnerabilities. The comparison is done on this server: the lists of packages do not leave it. Turning it off deletes the results, but not what was marked as expected.",
+            "vulnerabilities.download": "While known vulnerabilities are on: get the files once a day from osv-vulnerabilities.storage.googleapis.com and security-metadata.canonical.com, for the distributions that the hosts have. They then see the address of this server. When off, only files that somebody copied into the directory vulnerabilities of the data directory are read."
         }
     }
 }
