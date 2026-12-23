@@ -53,6 +53,10 @@ message FileChunk {
   bool eof = 2;
   string error = 3;
   int64 source_bytes_so_far = 4;
+
+  // On the last chunk of an archive: what could not be read, in one
+  // line. The archive has the full list.
+  string incomplete = 5;
 }
 
 // FileWriteRequest opens a STREAM_TYPE_FILE_WRITE stream. The
@@ -118,9 +122,8 @@ message FileScanResponse {
   int64 total_bytes = 3;
 
   // Populated when the walker could not even open one of the
-  // root paths (missing, permission denied). Mid-walk errors are
-  // silently skipped to keep the count useful even with a few
-  // unreadable subtrees.
+  // root paths (missing, permission denied), or, with the counts of
+  // the rest, when it could not read all below them.
   string error = 4;
 }
 
