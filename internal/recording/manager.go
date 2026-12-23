@@ -209,12 +209,8 @@ func (m *Manager) Begin(ctx context.Context, in BeginInput) (*Session, error) {
 	}, nil
 }
 
-// Session is the per-shell handle the terminal handler interacts
-// with. Methods are safe to call from the WS goroutine and the
-// stream-pump goroutine — internal locking lives in Writer.
-//
-// A Session is single-use: once Finish has been called, further
-// writes and a second Finish are no-ops.
+// Session is the recording of one shell. Its methods may be called from
+// several goroutines, and do nothing after Finish.
 type Session struct {
 	manager *Manager
 	writer  *Writer

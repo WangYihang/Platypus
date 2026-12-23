@@ -29,12 +29,8 @@ type Header struct {
 	Env       map[string]string `json:"env,omitempty"`
 }
 
-// Writer streams events into a .cast file. New starts the header line;
-// every subsequent WriteOutput / WriteResize call appends an event
-// with a delta computed from the writer's birth time.
-//
-// The writer owns its file handle. Close finalises the file (flush +
-// close) and is safe to call multiple times.
+// Writer writes events to a .cast file, with their time since the start. It
+// owns the file; Close may be called more than once.
 type Writer struct {
 	path  string
 	start time.Time
