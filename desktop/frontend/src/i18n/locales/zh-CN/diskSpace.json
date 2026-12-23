@@ -1,0 +1,89 @@
+{
+    "what": {
+        "fileSystems": "文件系统",
+        "result": "上次的结果"
+    },
+    "blocked": "现在无法搜索此主机",
+    "none": {
+        "title": "没有文件系统",
+        "why": "只搜索主机磁盘上的文件系统。"
+    },
+    "fileSystem": "文件系统",
+    "usageOf": "{{mount}} 的用量",
+    "used": "<mono>{{device}}</mono>（{{type}}）已用 {{used}}，共 {{total}}",
+    "search": {
+        "known": "以最低优先级读取 <mono>{{mount}}</mono> 上所有文件的名称和大小，不会打开任何文件。上次搜索于 {{time}}，用时 {{took}}。你可以随时取消。",
+        "never": "以最低优先级读取 <mono>{{mount}}</mono> 上所有文件的名称和大小，不会打开任何文件。还没有搜索过：一百万个文件在 SSD 上需要几秒，在机械硬盘上需要几分钟。最多 10 分钟后结束。你可以随时取消。",
+        "instant": "不到 1 秒",
+        "cancel": "取消",
+        "first": "搜索占用空间的文件",
+        "again": "重新搜索",
+        "failed": "搜索没有完成",
+        "progress_other": "正在搜索：{{n}} 个文件，{{size}}，{{time}}",
+        "brokenOff": "搜索完成前连接中断"
+    },
+    "tree": {
+        "others_other": "另外 {{n}} 个较小的条目",
+        "entriesOf": "{{name}} 中的条目",
+        "cut": "未保留内容",
+        "smaller": "较小的条目",
+        "share": "{{name}}：占已用空间的比例"
+    },
+    "stopped": {
+        "title": "搜索了{{limit}}后停止",
+        "why": "实际大小不低于显示的数值。",
+        "after": {
+            "time": " 10 分钟",
+            "directories": " 500 万个目录",
+            "hard_links": " 500 万个有多个名称的文件"
+        }
+    },
+    "notes": {
+        "notRoot": "agent 没有以 root 运行：能读取的目录较少，也只能看到它自己打开的已删除文件。",
+        "unreadable_other": "有 {{n}} 个目录无法读取，没有计入大小。",
+        "shared": "Btrfs 的快照共用数据块，所以各项大小之和可能超过已用空间。"
+    },
+    "largest": {
+        "title": "从大到小",
+        "counts": "{{directories}} 个目录中的 {{files}} 个文件",
+        "sums": "已找到：{{found}}。已删除但仍打开：{{deleted}}。无法解释：{{unexplained}}，例如被挂载点遮住的文件、快照，以及文件系统自身占用的空间。"
+    },
+    "deleted": {
+        "title": "已删除但仍打开",
+        "someOf": "{{all}} 个中最大的 {{shown}} 个，共 {{size}}",
+        "all": "共 {{size}}",
+        "why": "重启程序后，空间才会释放。",
+        "file": "已删除的文件",
+        "openIn": "打开它的程序",
+        "holder": "<mono>{{process}}</mono>（PID {{pid}}）",
+        "service": "服务 <mono>{{service}}</mono> 中的 <mono>{{process}}</mono>（PID {{pid}}）",
+        "container": "容器 <mono>{{service}}</mono> 中的 <mono>{{process}}</mono>（PID {{pid}}）",
+        "more": "以及另外 {{n}} 个进程"
+    },
+    "known": {
+        "title": "容易增长的位置",
+        "aside": "其中一个可能包含另一个",
+        "what": "内容",
+        "kind": {
+            "journal": "systemd 日志",
+            "logs": "日志",
+            "package_cache": "软件包管理器的缓存",
+            "containers": "容器，包括镜像和卷",
+            "container_images": "容器镜像",
+            "container_volumes": "容器卷",
+            "core_dumps": "程序崩溃时的转储",
+            "kernels": "内核及其模块"
+        }
+    },
+    "files": {
+        "title": "最大的文件",
+        "file": "文件",
+        "size": "大小"
+    },
+    "crowded": {
+        "title": "文件最多的目录",
+        "inodes": "已用 {{used}} 个 inode，共 {{all}} 个",
+        "directory": "目录",
+        "entries": "条目数"
+    }
+}

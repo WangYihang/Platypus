@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures/test";
 import { fillLogin, loginAsAdmin, loginAsMember } from "../fixtures/auth";
-import { ADMIN_PASSWORD, ADMIN_USERNAME, backendURL, baseURL } from "../fixtures/env";
+import { ADMIN_PASSWORD, ADMIN_USERNAME, BACKEND_PORT, backendURL, baseURL } from "../fixtures/env";
 import { fakeAlerts } from "../fixtures/alerts";
 import { fakeInspections } from "../fixtures/inspections";
 import { fakeFleet } from "../fixtures/fleet";
@@ -44,7 +44,7 @@ for (const width of [1440, 390]) {
         await fakeFleet(page, { more: 20 });
         await loginAsAdmin(page);
         const graph: string[] = [];
-        page.on("request", (r) => /cytoscape|\/projects\/[^/]+\/topology/.test(r.url()) && graph.push(r.url()));
+        page.on("request", (r) => /xyflow|HostTopology|\/projects\/[^/]+\/topology/.test(r.url()) && graph.push(r.url()));
         const list = `${P}/hosts?sort=-last_seen&status=online`;
         await page.goto(list);
         const view = page.getByTestId("hosts-view-switch");
@@ -59,7 +59,7 @@ for (const width of [1440, 390]) {
 
         await view.getByRole("tab", { name: "Topology" }).click();
         await expect(page).toHaveURL(`${P}/hosts/topology?sort=-last_seen&status=online`);
-        await expect(page.locator("canvas").first()).toBeVisible();
+        await expect(page.getByRole("group", { name: /^Topology of/ })).toBeVisible();
         expect(graph.length).toBeGreaterThan(0);
         await expect(sub.locator("[aria-current=page]")).toHaveText("Hosts");
         await expect(view.getByRole("tab", { name: "Topology" })).toHaveAttribute("aria-selected", "true");
@@ -73,14 +73,14 @@ for (const width of [1440, 390]) {
         await page.goBack();
         await expect(page).toHaveURL(list);
         await page.goForward();
-        await expect(page.locator("canvas").first()).toBeVisible();
+        await expect(page.getByRole("group", { name: /^Topology of/ })).toBeVisible();
         await view.getByRole("tab", { name: "List" }).click();
         await expect(page).toHaveURL(list);
         await expect(page.getByTestId("hosts-table").getByText("web-fra-01").first()).toBeVisible();
 
         // A bookmark and the command palette open it too.
         await page.goto(`${P}/hosts/topology`);
-        await expect(page.locator("canvas").first()).toBeVisible();
+        await expect(page.getByRole("group", { name: /^Topology of/ })).toBeVisible();
         await page.goto(`${P}/hosts`);
         // The page listens for the key once it is there.
         await expect(page.getByTestId("hosts-table")).toBeVisible();
@@ -153,10 +153,15 @@ for (const role of ["viewer", "operator"] as const) {
         await page.goto(`${P}/overview`);
         await expect(main(page).getByRole("link")).toHaveText(["Overview", "Hosts", "Alerts", "Activity", "Security", "Inventory", "Settings"]);
         await main(page).getByRole("link", { name: "Settings" }).click();
-        await expect(page.getByRole("navigation", { name: "Settings pages" }).getByRole("link")).toHaveText(["General", "Members"]);
+        await expect(page.getByRole("navigation", { name: "Settings pages" }).getByRole("link")).toHaveText(["General", "Members", "Port forwarding"]);
         await page.getByRole("link", { name: "Members" }).click();
         await expect(page.getByRole("cell", { name: new RegExp(`^${role}-`) }).first()).toBeVisible();
         await expect(page.getByRole("button", { name: /Add member|Remove/ })).toHaveCount(0);
+
+        // Everyone may read what tunnels reach; only an admin changes it.
+        await page.getByRole("link", { name: "Port forwarding" }).click();
+        await expect(page.getByRole("switch")).toBeDisabled();
+        await expect(page.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);
 
         // By address, the page says what it needs.
         await page.goto(`${P}/settings/collection`);
@@ -178,10 +183,10 @@ test("the server's figures are on the Admin page, and the status bar is quiet", 
     expect(await version.textContent()).not.toMatch(/^vv/);
 
     const bar = page.getByTestId("status-bar");
-    await expect(bar).toHaveText(/^Connected to 127\.0\.0\.1:7332\d+ msTransfers$/);
+    await expect(bar).toHaveText(new RegExp(`^Connected to 127\\.0\\.0\\.1:${BACKEND_PORT}\\d+ msTransfers$`));
     // The server goes away.
     await page.route(/\/api\/v1\/info$/, (route) => route.abort());
-    await expect(bar.getByRole("status")).toHaveText("Cannot reach 127.0.0.1:7332", { timeout: 10_000 });
+    await expect(bar.getByRole("status")).toHaveText(`Cannot reach 127.0.0.1:${BACKEND_PORT}`, { timeout: 10_000 });
 });
 
 test("the keyboard can skip the header, and headings and landmarks are in order", async ({ page }) => {

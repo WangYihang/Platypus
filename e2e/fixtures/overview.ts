@@ -1,5 +1,8 @@
 import type { Page, Route } from "@playwright/test";
 
+import { fakeProblems } from "./problems";
+import { topologyOf } from "./topology";
+
 // A made-up Overview, answered in the browser: the state of a project is
 // whatever the test needs. `state` may be changed during the test.
 
@@ -187,6 +190,8 @@ export async function fakeOverview(page: Page, state: OverviewState, options: { 
         if (slow.has(part)) await released;
         return reply(route, part === "plugins" ? { plugins: state.plugins } : state[part]);
     });
+    // The computer that runs the tests may have problems of its own.
+    await page.route(/\/api\/v1\/projects\/[^/]+\/problems(\?|$)/, (route) => reply(route, fakeProblems({ empty: true }).list(new URLSearchParams())));
     // Alerts have a fixture and specs of their own.
     await page.route(/\/api\/v1\/projects\/[^/]+\/alerts\/summary$/, (route) => reply(route, { open: 0, by_severity: {}, failing_channels: 0 }));
     await page.route(/\/api\/v1\/info$/, async (route) => {
@@ -196,43 +201,15 @@ export async function fakeOverview(page: Page, state: OverviewState, options: { 
     return { asked, broken, release };
 }
 
-// fakeTopology answers with eight hosts in a mesh, and adds to asked.
+// fakeTopology answers with eight hosts, two of them behind another one, and
+// adds to asked.
 export async function fakeTopology(page: Page, asked: string[] = []) {
-    const names = ["web-fra-01", "web-fra-02", "api-fra-01", "db-fra-01", "files-ams-01", "ci-ams-03", "edge-sin-01", "web-sjc-01"];
-    const link = (a: string, b: string, ms: number) => ({
-        a,
-        b,
-        up: true,
-        rtt_ns: ms * 1e6,
-        bytes_in: 0,
-        bytes_out: 0,
-        msgs_in: 0,
-        msgs_out: 0,
-    });
-    const json = {
-        generated_at: ago(0),
-        project_id: "p",
-        mesh_enabled: true,
-        machines: names.map((hostname) => ({
-            host_id: `host-${hostname}`,
-            project_id: "p",
-            hostname,
-            os: "linux",
-            fingerprint: hostname,
-            first_seen_at: ago(DAY),
-            last_seen_at: ago(0),
-            sessions: [{ id: `s-${hostname}`, user: "root", connected_at: ago(HOUR), active: true }],
-        })),
-        mesh_nodes: [
-            { node_id: "server", kind: "self" },
-            ...names.map((n) => ({ node_id: `n-${n}`, kind: "agent", host_id: `host-${n}` })),
-        ],
-        links: [
-            ...names.slice(0, 6).map((n, i) => link("server", `n-${n}`, 5 + 20 * i)),
-            link("n-web-fra-01", "n-edge-sin-01", 160),
-            link("n-web-fra-01", "n-web-sjc-01", 140),
-        ],
-    };
+    const direct = ["web-fra-01", "web-fra-02", "api-fra-01", "db-fra-01", "files-ams-01", "ci-ams-03"];
+    const json = topologyOf([
+        ...direct.map((name, i) => ({ name, ms: 5 + 20 * i })),
+        { name: "edge-sin-01", through: "web-fra-01", ms: 160 },
+        { name: "web-sjc-01", through: "web-fra-01", ms: 140 },
+    ]);
     await page.route(/\/api\/v1\/projects\/[^/]+\/topology$/, (route) => {
         asked.push("topology");
         return route.fulfill({ json });

@@ -22,9 +22,9 @@ import (
 // minisign key; the agent checks the signature against the key the
 // server sends with it, so the server decides which keys may sign
 // what it installs. A key is trusted when it is the system publisher
-// key compiled into the server, when the marketplace index lists it
-// for the version being installed, or when an admin trusted it
-// (plugin_publishers). Installs signed by any other key are refused
+// key compiled into the server, when an admin trusted it
+// (plugin_publishers), or when the marketplace index lists it for the
+// version being installed and no admin decided against it. Installs signed by any other key are refused
 // unless plugins.allow_unknown_publishers is on.
 
 // Publisher statuses, strongest first.
@@ -124,6 +124,11 @@ func (s *Service) classifyPublisher(ctx context.Context, c *Call, b *PluginBuild
 		return "", "", Errorf(apierror.CodeInvalidArgument, "manifest signature.key_id %q does not name the publisher key %s", m.Signature.KeyID, keyID)
 	}
 	c.setMeta("publisher_key_id", keyID)
+	if !pluginbundle.MaySignID(b.PluginID, pk, s.bulk.SystemKey) {
+		return "", "", Errorf(apierror.CodeInvalidArgument,
+			"%s@%s: ids under %s are reserved for the plugins that come with Platypus, and key %s is not theirs; the plugin needs an id of its own",
+			b.PluginID, b.Version, pluginbundle.ReservedIDPrefix, keyID)
+	}
 	status, err = s.publisherStatus(ctx, c, b, pk, keyID)
 	if err != nil {
 		return "", "", err
@@ -183,13 +188,20 @@ func (s *Service) publisherStatus(ctx context.Context, c *Call, b *PluginBuild, 
 			return "", &Error{Kind: apierror.CodeInternal, Msg: "record publisher key", Err: err}
 		}
 	}
+	return keyStatus(row, listedKey(b.ListedPubkey, line)), nil
+}
+
+// keyStatus is the status of the key of row, the zero row for one that is
+// not stored; listed says the marketplace index lists it for the plugin.
+// An admin's decision, either way, goes before the listing.
+func keyStatus(row storage.PluginPublisher, listed bool) string {
 	switch {
 	case row.Trusted:
-		return PublisherTrusted, nil
-	case listedKey(b.ListedPubkey, line):
-		return PublisherMarketplace, nil
+		return PublisherTrusted
+	case listed && row.DecidedAt == 0:
+		return PublisherMarketplace
 	}
-	return PublisherUnknown, nil
+	return PublisherUnknown
 }
 
 // PublisherKeyStatus classifies the publisher key pubkey as an install
@@ -211,15 +223,11 @@ func (s *Service) PublisherKeyStatus(ctx context.Context, pubkey []byte, pluginI
 	switch {
 	case err == nil && row.Pubkey != "" && row.Pubkey != pluginbundle.PublicKeyLine(pk):
 		return PublisherUnknown
-	case err == nil && row.Trusted:
-		return PublisherTrusted
 	case err != nil && !errors.Is(err, storage.ErrNotFound):
 		log.Warn("plugin publishers: load key %s: %v", keyID, err)
+		return PublisherUnknown
 	}
-	if len(s.listedVersions(ctx, pluginID, keyID)) > 0 {
-		return PublisherMarketplace
-	}
-	return PublisherUnknown
+	return keyStatus(row, len(s.listedVersions(ctx, pluginID, keyID)) > 0)
 }
 
 // listedKey reports whether the marketplace key file listed is line.
@@ -342,11 +350,8 @@ func (s *Service) listPluginPublishers(ctx context.Context, _ *Call, req *Plugin
 	for _, r := range rows {
 		byID[r.KeyID] = len(out)
 		v := PluginPublisherView{
-			KeyID: r.KeyID, Name: r.Name, Pubkey: r.Pubkey, Status: PublisherUnknown,
+			KeyID: r.KeyID, Name: r.Name, Pubkey: r.Pubkey, Status: keyStatus(r, false),
 			FirstSeenAt: r.FirstSeenAt, FirstSeenBy: r.FirstSeenBy, DecidedAt: r.DecidedAt, DecidedBy: r.DecidedBy,
-		}
-		if r.Trusted {
-			v.Status = PublisherTrusted
 		}
 		out = append(out, v)
 	}
@@ -391,7 +396,7 @@ func pagePublishers(keys []PluginPublisherView, opts storage.PageOpts) ([]Plugin
 
 // mergeMarketplaceKeys adds the keys the marketplace index lists to
 // out (byID indexes it): a key already there gains the plugins listed
-// with it and, when unknown, the marketplace status.
+// with it and, when no admin decided on it, the marketplace status.
 func mergeMarketplaceKeys(out []PluginPublisherView, byID map[string]int, listings []storage.MarketplaceListing, sysID string) []PluginPublisherView {
 	for _, l := range listings {
 		pk, keyID, err := parsePublisherKey(l.PubkeyFile)
@@ -405,7 +410,7 @@ func mergeMarketplaceKeys(out []PluginPublisherView, byID map[string]int, listin
 			out = append(out, PluginPublisherView{KeyID: keyID, Pubkey: pluginbundle.PublicKeyLine(pk), Status: PublisherMarketplace})
 		}
 		v := &out[i]
-		if v.Status == PublisherUnknown {
+		if v.Status == PublisherUnknown && v.DecidedAt == 0 {
 			v.Status = PublisherMarketplace
 		}
 		if !slices.Contains(v.MarketplacePlugins, l.PluginID) {

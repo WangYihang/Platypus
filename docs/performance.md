@@ -294,12 +294,18 @@ the last four rows, which are one:
 | Tick a host, all 1,000 shown | 0.2 s | 1.9 s | 0.09 to 0.17 s |
 | A key in the search box, all 1,000 shown | 0.2 s | 2.5 s | 0.17 to 0.26 s, over |
 | Longest pause while the search result replaces them | 1 s | 1.4 to 1.9 s | 0.2 s |
-| Topology of 1,000 hosts, until it shows | | froze for minutes | 1.4 to 2.2 s |
-| Its longest pause | 1 s | | 0.8 to 1.6 s, over |
+| Topology of 1,000 hosts, until it shows | | froze for minutes | 0.7 s |
+| Its longest pause | 1 s | | 0.2 s |
 | 1,000 hosts back within a minute: work of the host list | | 10 s | 4.8 s |
 | The same with all 1,000 shown | | 51 s | 7 s |
 | Its longest pause | 1 s | 2.9 s | 0.1 s |
 | Memory an hour of events adds | 10 MB | 4.3 MB | 2.3 MB |
+
+The topology draws only the cards that can be read and counts the rest, so 50
+hosts take 0.6 s and 5,000 take 1.3 to 1.4 s, with a pause of 0.7 to 0.8 s. It
+was measured later than the rest, on another machine: there the version
+before, one dot for each host, took 1.2 s for 1,000, a pause of 0.7 s, and
+3 s until the dots were arranged.
 
 A table draws only the rows in view, so its length costs little. What is
 left of a first visit is the line: the code, and the requests that wait for

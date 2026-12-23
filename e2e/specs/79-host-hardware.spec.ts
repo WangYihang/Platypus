@@ -20,6 +20,21 @@ test("Hardware says what the host is made of and how its kernel does", async ({ 
     await expect(view.getByTestId("hardware-dimms-table").locator("tbody tr")).toHaveCount(3);
     await expect(view.getByTestId("hardware-disks-table").locator("tbody tr").first()).toContainText("Disk missing");
 
+    const array = view.getByTestId("hardware-arrays-table").locator("tbody tr");
+    await expect(array).toContainText("1 of 2 missing");
+    await expect(array.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
+    const disks = view.getByTestId("hardware-disks-table").locator("tbody tr");
+    await expect(disks.filter({ hasText: "nvme0n1" })).toContainText("Passed41 °C12 %");
+    await expect(disks.filter({ hasText: "sdb" })).toContainText("smartctl missing");
+    await expect(view).toContainText("SMART: not available, smartctl is not installed (1 disk)");
+    const asleep = disks.filter({ hasText: "Samsung 870" });
+    await expect(asleep).toContainText("9 hours ago");
+    await expect(asleep).toContainText("Unreadable sectors");
+    await asleep.click();
+    await expect(view).toContainText("The disk sleeps and was not woken");
+    await expect(view).toContainText("24 (0 before)");
+    await expect(view).toContainText("not verified on a physical disk");
+
     const devices = view.getByTestId("hardware-devices-table").locator("tbody tr");
     await expect(devices).toHaveCount(3);
     await view.getByRole("button", { name: "Bus", exact: true }).click();
@@ -44,7 +59,7 @@ test("Hardware says what the host is made of and how its kernel does", async ({ 
     await expect(log.first()).toContainText("Disk failure on nvme1n1p2");
 
     await view.getByRole("button", { name: "Collect now" }).click();
-    await expect(page.getByText(/Collected 16 parts, 4 findings/)).toBeVisible();
+    await expect(page.getByText(/Collected 19 parts, 5 findings/)).toBeVisible();
     expect(fleet.calls).toContain("POST /hosts/host-web/hardware/refresh");
 });
 

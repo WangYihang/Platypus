@@ -1,7 +1,7 @@
 import { ApiError } from "@/lib/apiError";
 import { describe, expect, it } from "vitest";
 
-import type { AgentUpgradeHost, HostRef } from "@/lib/api";
+import type { AgentUpgradeHost, HostRef, Problem, ProblemsPage } from "@/lib/api";
 import type { PluginUpdate } from "@/lib/api/agents/plugins";
 import { toAccess } from "@/lib/permissions";
 import { accessAs } from "@/testing/access";
@@ -66,10 +66,20 @@ const HOSTS = {
     pending_hosts: [],
 };
 const FINDINGS = { critical: 0, high: 0, hosts: 0, categories: [], scanned_hosts: 18 };
+const NO_COUNTS = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
+const PROBLEMS: ProblemsPage = {
+    items: [], counts: NO_COUNTS, kinds: {}, hosts: 0, expected: 0, can_mark: true, all_kinds: ["hardware"],
+    coverage: [{ kind: "hardware", checked: 18, failed: 0, never: 0 }],
+};
+const worst = {
+    host_id: "h1", hostname: "db-01", kind: "hardware", item: "name:md0", problem: "raid_degraded", severity: "high", title: "A RAID is missing a disk",
+    first_seen_unix: 1, checked_at_unix: 2,
+} as Problem;
 const quiet: Sources = {
     access: accessAs("admin"),
     hosts: ok(HOSTS),
     findings: ok(FINDINGS),
+    problems: ok(PROBLEMS),
     alerts: ok({ open: 0, by_severity: {}, failing_channels: 0 }),
     agents: agents(),
     plugins: ok([]),
@@ -85,6 +95,7 @@ const busy: Sources = {
         recently_offline_hosts: [ref("files-ams-01", 26), ref("cache-fra-01", 3), ref("ci-ams-03", 1)],
         pending_hosts: [ref("edge-sin-03")],
     }),
+    problems: ok(PROBLEMS),
     findings: ok({
         critical: 2,
         high: 5,
@@ -104,6 +115,25 @@ const only = (s: Partial<Sources>) => {
 };
 
 describe("attention", () => {
+    it("names the worst problem of the hosts and leads to those that count", () => {
+        const problems = ok({ ...PROBLEMS, items: [worst], counts: { ...NO_COUNTS, high: 1, medium: 2, low: 5 } });
+        expect(attention("prod", { ...quiet, problems }).rows).toEqual([
+            {
+                key: "problems",
+                tone: "danger",
+                title: "3 problems on the hosts",
+                detail: "The worst: A RAID is missing a disk on db-01.",
+                action: { label: "View problems", to: "/projects/prod/inventory/problems?severity=critical&severity=high&severity=medium" },
+            },
+        ]);
+    });
+
+    it("does not say that nothing is broken where nothing was checked", () => {
+        const none = "No problem is known on the hosts that were checked.";
+        expect(allClear(accessAs("admin"), HOSTS, FINDINGS, PROBLEMS)).toContain(none);
+        expect(allClear(accessAs("admin"), HOSTS, FINDINGS, { ...PROBLEMS, coverage: [] })).not.toContain(none);
+    });
+
     it("has a row with a count, a sentence and an action per problem", () => {
         const a = attention("shop", busy);
         expect(a).toMatchObject({ checking: false, failed: [] });

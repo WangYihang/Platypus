@@ -1,6 +1,7 @@
 package alerts
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -20,7 +21,11 @@ type severities map[string]string
 
 // currentFinding is a finding the source has now.
 type currentFinding struct {
-	severity, title string
+	severity string
+	title    sentence.Text
+	// name is the thing in a list, detail what is wrong with it, for a problem.
+	name   string
+	detail sentence.Text
 	// known: it joins the baseline without an alert.
 	known bool
 	// unsure: the last result was incomplete and may have left it out.
@@ -35,17 +40,8 @@ func (in *input) diffFindings(kind string, old severities, now map[string]curren
 		return
 	}
 	for _, r := range in.of(kind) {
-		for id, f := range now {
-			if f.known || !r.wants(f.severity) || storage.CompareSeverity(f.severity, old[id]) <= 0 {
-				continue
-			}
-			detail := from
-			if old[id] != "" {
-				detail = detail.And(sentence.Of("was_severity", "It was %s before.", "severity", old[id]))
-			} else if f.unsure {
-				detail = detail.And(sentence.Of("finding_maybe_older", "The last result was incomplete, so the finding may be older."))
-			}
-			out.Raise = append(out.Raise, in.raise(r, id, f.severity, sentence.Finding(id, f.title), detail))
+		for _, n := range in.newFindings(r, old, now, from) {
+			out.Raise = append(out.Raise, n.alert)
 		}
 	}
 	// A rule that no longer covers the host still ends its alerts.
@@ -54,6 +50,28 @@ func (in *input) diffFindings(kind string, old severities, now map[string]curren
 			out.Resolve = append(out.Resolve, in.endedFindings(r, old, now)...)
 		}
 	}
+}
+
+// newFindings are the alerts of r about what is new or got worse, the worst
+// first.
+func (in *input) newFindings(r rule, old severities, now map[string]currentFinding, from sentence.Text) []newAlert {
+	var out []newAlert
+	for id, f := range now {
+		if f.known || !r.wants(f.severity) || storage.CompareSeverity(f.severity, old[id]) <= 0 {
+			continue
+		}
+		detail := f.detail.And(from)
+		if old[id] != "" {
+			detail = detail.And(sentence.Of("was_severity", "It was %s before.", "severity", old[id]))
+		} else if f.unsure {
+			detail = detail.And(sentence.Of("finding_maybe_older", "The last result was incomplete, so the finding may be older."))
+		}
+		out = append(out, newAlert{id, f.name, in.raise(r, id, f.severity, f.title, detail)})
+	}
+	slices.SortFunc(out, func(a, b newAlert) int {
+		return cmp.Or(storage.CompareSeverity(b.alert.Severity, a.alert.Severity), strings.Compare(a.key, b.key))
+	})
+	return out
 }
 
 // wants reports whether a rule on findings is about this severity.
@@ -148,7 +166,7 @@ func (base *scanBaseline) next(ran map[string]severities, failed map[string]bool
 		if ran[f.CheckID] == nil || storage.CompareSeverity(f.Severity, now[f.FindingID].severity) <= 0 {
 			continue
 		}
-		now[f.FindingID] = currentFinding{severity: f.Severity, title: f.Title, known: base.Checks[f.CheckID] == nil}
+		now[f.FindingID] = currentFinding{severity: f.Severity, title: sentence.Finding(f.FindingID, f.Title), known: base.Checks[f.CheckID] == nil}
 		ran[f.CheckID][f.FindingID] = f.Severity
 	}
 	base.Checks = ran
@@ -248,7 +266,7 @@ func (in *input) auditFindings(old severities, findings []*storage.AuditFinding,
 	now := map[string]currentFinding{}
 	for _, f := range findings {
 		// With other rules a finding may be new only because of them.
-		now[f.CheckID] = currentFinding{severity: f.Severity, title: f.Title, known: d.otherRules, unsure: d.unsure}
+		now[f.CheckID] = currentFinding{severity: f.Severity, title: sentence.Finding(f.CheckID, f.Title), known: d.otherRules, unsure: d.unsure}
 	}
 	for id, was := range old {
 		// What was not read may still be there.
@@ -306,12 +324,8 @@ func lacks(all, names []string) bool {
 	return slices.ContainsFunc(names, func(n string) bool { return !slices.Contains(all, n) })
 }
 
-// kindRule is the kind of the rules on the findings of an inventory kind.
-func kindRule(kind string) string {
-	if storage.IsHealthKind(kind) {
-		return storage.AlertHostHealth
-	}
-	return storage.AlertFindingNew
+func foundByCollection(kind string) sentence.Text {
+	return sentence.Of("found_by_collection", "Found by the collection of %s.", "kind", sentence.Word{ID: kind, English: strings.ReplaceAll(kind, "_", " ")})
 }
 
 // kindFindings evaluates the findings of an inventory kind.
@@ -333,8 +347,8 @@ func (e *Engine) kindFindings(kind string) func(context.Context, *input, *kindBa
 		was, wasOther := base.silent()
 		silent, other := head.silent()
 		next := in.auditFindings(base.Findings, findings, auditDiff{
-			rule:       kindRule(kind),
-			from:       sentence.Of("found_by_collection", "Found by the collection of %s.", "kind", sentence.Word{ID: kind, English: strings.ReplaceAll(kind, "_", " ")}),
+			rule:       storage.AlertFindingNew,
+			from:       foundByCollection(kind),
 			otherRules: head.RulesVersion != base.RulesVersion || base.OwnersMissing && !head.OwnersMissing,
 			unsure:     wasOther || lacks(silent, was),
 			hidden:     func(id string) bool { return other || lacks(base.Silent[id], silent) },

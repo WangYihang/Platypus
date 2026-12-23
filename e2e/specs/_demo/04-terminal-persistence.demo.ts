@@ -1,6 +1,7 @@
 import { test } from "@playwright/test";
 
 import { loginAsAdmin } from "../../fixtures/auth";
+import { BASELINE_HOST_ID } from "../../fixtures/env";
 import { caption, clearOverlays, highlight, pause } from "../../fixtures/demo";
 
 // 04-terminal-persistence — the terminal dock keeps shells
@@ -16,8 +17,8 @@ test("walk: terminal survives route changes", async ({ page }) => {
     await pause(page, 500);
     await page
         .getByTestId("hosts-table")
-        .locator("table tbody tr")
-        .first()
+        // Not the first row: other specs leave hosts that are offline.
+        .locator("table tbody tr", { has: page.locator(`a[href*="${BASELINE_HOST_ID}"]`) })
         .click();
     await pause(page, 800);
 

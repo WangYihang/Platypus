@@ -1,0 +1,17 @@
+{"manager":"systemd","done":true,"items":[
+{"name": "backup-db.service", "load": "loaded", "active": "failed", "sub": "failed", "result": "exit-code", "restarts": 0, "exit_code": 1, "exited_at_unix": 1798008617, "changed_at_unix": 1798008617},
+{"name": "backup-db.timer", "load": "loaded", "active": "active", "sub": "elapsed", "result": "success", "changed_at_unix": 1798008617, "triggers": "backup-db.service", "triggered_at_unix": 1798008615},
+{"name": "backup-ok.service", "load": "loaded", "active": "inactive", "sub": "dead", "result": "success", "restarts": 0, "exit_code": 0, "exited_at_unix": 1798008617, "changed_at_unix": 1798008617},
+{"name": "backup-ok.timer", "load": "loaded", "active": "active", "sub": "elapsed", "result": "success", "changed_at_unix": 1798008617, "triggers": "backup-ok.service", "triggered_at_unix": 1798008615},
+{"name": "busy.service", "load": "loaded", "active": "activating", "sub": "start", "result": "success", "restarts": 0, "changed_at_unix": 1798008619},
+{"name": "dbus.service", "load": "loaded", "active": "active", "sub": "running", "result": "success", "restarts": 0, "changed_at_unix": 1798008597},
+{"name": "fast-loop.service", "load": "loaded", "active": "failed", "sub": "failed", "result": "exit-code", "restarts": 5, "exit_code": 3, "exited_at_unix": 1798008621, "changed_at_unix": 1798008621},
+{"name": "never.timer", "load": "loaded", "active": "active", "sub": "waiting", "result": "success", "changed_at_unix": 1798008617, "triggers": "backup-ok.service"},
+{"name": "oom.service", "load": "loaded", "active": "failed", "sub": "failed", "result": "oom-kill", "restarts": 0, "signal": 9, "exited_at_unix": 1798008617, "changed_at_unix": 1798008617},
+{"name": "pre.service", "load": "loaded", "active": "failed", "sub": "failed", "result": "exit-code", "restarts": 0, "changed_at_unix": 1798008619},
+{"name": "runs.service", "load": "loaded", "active": "active", "sub": "running", "result": "success", "restarts": 0, "changed_at_unix": 1798008618},
+{"name": "signal.service", "load": "loaded", "active": "failed", "sub": "failed", "result": "signal", "restarts": 0, "signal": 11, "exited_at_unix": 1798008615, "changed_at_unix": 1798008615},
+{"name": "slow-loop.service", "load": "loaded", "active": "activating", "sub": "auto-restart", "result": "exit-code", "restarts": 6, "exit_code": 4, "exited_at_unix": 1798008651, "changed_at_unix": 1798008651},
+{"name": "systemd-logind.service", "load": "loaded", "active": "active", "sub": "running", "result": "success", "restarts": 0, "changed_at_unix": 1798008600},
+{"name": "timeout.service", "load": "loaded", "active": "failed", "sub": "failed", "result": "timeout", "restarts": 0, "signal": 15, "exited_at_unix": 1798008616, "changed_at_unix": 1798008616}
+]}

@@ -61,7 +61,10 @@ config print` shows every effective setting.
 
 In the web UI, **Enroll agent** gives a one-line `curl … | sh` command.
 The host then waits under *Hosts* until you **Approve** it, unless you
-allowed it to skip that.
+allowed it to skip that. For Windows, choose it as the target platform and run
+the command in a PowerShell started with *Run as administrator*: the agent
+becomes [a service](agent-link.md#as-a-windows-service) and starts with
+Windows.
 Install links are single-use by default; raise **Max URL uses** and
 **Expires in** when generating the command to get a long-lived,
 reusable `curl … | sh` link for fleet bootstrap (each fetch still mints
@@ -77,9 +80,8 @@ with the same key before every self-upgrade.
 The generated bootstrap script detects the host platform and selects
 the matching release artifact. Supported targets mirror the agent
 release matrix: linux (amd64, arm64, arm, 386, riscv64, ppc64le, s390x,
-loong64, mips, mipsle, mips64, mips64le), darwin (amd64, arm64),
-windows (amd64, arm64, 386), freebsd (amd64, arm64, 386), openbsd
-(amd64, arm64), netbsd (amd64, arm64), and android (arm64). Android is
+loong64), darwin (amd64, arm64), windows (amd64, arm64, 386), freebsd
+(amd64, arm64), openbsd (amd64, arm64), netbsd (amd64, arm64), and android (arm64). Android is
 detected in Termux or stock Android and selects `android/arm64`
 directly (it does not fall back to `linux/arm64`; an Android host with
 a different ABI is reported as unsupported). The script also pins its
@@ -136,9 +138,7 @@ The whole list, with TLS and network access, is in [hardening](hardening.md).
 
 - **Container images**: `ghcr.io/wangyihang/platypus-server` and
   `ghcr.io/wangyihang/platypus-agent` (linux/amd64, linux/arm64), tagged
-  with the release version; `latest` follows final releases only. The agent
-  image and the Helm chart can be pulled from v2.0.0-rc.2 on, which is not
-  released yet.
+  with the release version; `latest` follows final releases only.
   [Docker Compose](deploy-compose.md) runs the server image with an
   optional observability stack and reverse proxy.
 - **Kubernetes**: the Helm chart `oci://ghcr.io/wangyihang/charts/platypus`

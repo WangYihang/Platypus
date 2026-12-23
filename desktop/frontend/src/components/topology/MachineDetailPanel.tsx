@@ -1,8 +1,14 @@
-// MachineDetailPanel — right-side Sheet that shows full host info
-// when a compound machine node is selected on the graph.
+// MachineDetailPanel is what the topology says about a host, beside the
+// graph: its state, how it is connected, and its system.
 
-import { useMemo } from "react";
-import { Badge } from "@/components/ui/badge";
+import { ChevronRight } from "lucide-react";
+import { Link } from "react-router-dom";
+
+import DataList from "@/components/DataList";
+import OsName from "@/components/OsName";
+import StatusDot from "@/components/StatusDot";
+import UsageBar from "@/components/UsageBar";
+import { Button } from "@/components/ui/button";
 import {
     Sheet,
     SheetContent,
@@ -10,81 +16,105 @@ import {
     SheetHeader,
     SheetTitle,
 } from "@/components/ui/sheet";
-import { Separator } from "@/components/ui/separator";
-import { TopologyMachine, TopologySession } from "@/lib/api";
-import { fromNowPrecise } from "@/lib/time";
-import DataList from "@/components/DataList";
-import OsName from "@/components/OsName";
-import StatusDot from "@/components/StatusDot";
 import { useT } from "@/i18n";
+import { hostHref } from "@/layout/nav";
+import type { TopologyLink } from "@/lib/api";
+import { fromNowPrecise, hostState } from "@/lib/time";
+
+import { type HostTree, linksOf, type TreeHost } from "./hostTree";
+import { rateText, rttText, type Traffic } from "./quality";
 
 interface Props {
-    machine: TopologyMachine | null;
-    liveSessions: TopologySession[];
+    /** The project's slug. */
+    slug: string;
+    tree: HostTree;
+    host: TreeHost | null;
+    /** Unless its connection is quiet. */
+    traffic?: Traffic;
+    onOpenLink: (link: TopologyLink) => void;
     onClose: () => void;
 }
 
-export default function MachineDetailPanel({
-    machine,
-    liveSessions,
-    onClose,
-}: Props) {
+export default function MachineDetailPanel({ slug, tree, host, traffic, onOpenLink, onClose }: Props) {
     const t = useT();
+    const machine = host?.machine;
     const sys = machine?.sys_info;
-    const isUp = useMemo(() => liveSessions.length > 0, [liveSessions]);
-
+    const links = host ? linksOf(tree, host) : [];
+    const live = machine?.sessions.length ?? 0;
+    const { cpu, memory, disk, disk_mount } = machine?.usage ?? {};
+    const bar = (label: string, percent: number | undefined, of?: string) => ({
+        label,
+        value: percent === undefined ? undefined : (
+            <span className="flex items-center gap-2">
+                <UsageBar value={percent} label={label} />
+                <span className="truncate font-mono text-text-secondary">{of}</span>
+            </span>
+        ),
+    });
     return (
-        <Sheet open={!!machine} onOpenChange={(open) => !open && onClose()}>
+        <Sheet open={!!host} onOpenChange={(open) => !open && onClose()}>
             <SheetContent className="w-[420px] sm:max-w-[420px] overflow-y-auto">
-                {machine && (
+                {host && machine && (
                     <>
-                        <SheetHeader className="mb-6">
-                            <div className="flex items-center gap-2 mb-1">
-                                <StatusDot
-                                    tone={isUp ? "success" : "neutral"}
-                                    title={isUp ? t("topology:machine.connected") : t("topology:machine.notConnected")}
-                                />
-                                <SheetTitle className="text-lg">
-                                    {machine.hostname || machine.host_id.slice(0, 12)}
-                                </SheetTitle>
-                            </div>
+                        <SheetHeader>
+                            <SheetTitle className="wrap-anywhere">{host.name}</SheetTitle>
                             <SheetDescription className="flex items-center gap-2">
-                                <Badge className="font-mono">
-                                    {machine.host_id.slice(0, 8)}
-                                </Badge>
-                                <span>•</span>
-                                <span>{t("topology:machine.sessions", { count: liveSessions.length })}</span>
+                                <StatusDot tone={hostState(machine).tone} />
+                                {hostState(machine).label}
                             </SheetDescription>
                         </SheetHeader>
 
-                        <div className="space-y-8">
+                        <div className="space-y-6 px-4 pb-4 text-sm">
+                            <Button size="sm" variant="outline" asChild>
+                                <Link to={hostHref(slug, host.id)}>{t("topology:machine.open")}</Link>
+                            </Button>
+
                             <section>
-                                <h3 className="text-sm font-medium mb-4">{t("topology:machine.info")}</h3>
+                                <h3 className="mb-2 font-medium">{t("topology:machine.links")}</h3>
+                                <ul>
+                                    {links.map(({ to, link }) => (
+                                        <li key={`${link.a}|${link.b}`}>
+                                            <Button variant="ghost" className="w-full justify-between px-2" onClick={() => onOpenLink(link)}>
+                                                <span className="truncate">{to ?? t("topology:graph.server")}</span>
+                                                <span className="flex shrink-0 items-center gap-2 text-text-secondary">
+                                                    {[link.up ? t("topology:link.up") : t("topology:link.down"), rttText(link.rtt_ns)]
+                                                        .filter(Boolean)
+                                                        .join(" · ")}
+                                                    <ChevronRight />
+                                                </span>
+                                            </Button>
+                                        </li>
+                                    ))}
+                                </ul>
+                                {links.length === 0 && <p className="text-text-secondary">{t("topology:machine.noLinks")}</p>}
+                                {traffic && (
+                                    <DataList
+                                        items={[
+                                            { label: t("topology:machine.toHost"), value: rateText(traffic.to_host) },
+                                            { label: t("topology:machine.fromHost"), value: rateText(traffic.from_host) },
+                                        ]}
+                                    />
+                                )}
+                            </section>
+
+                            <section>
+                                <h3 className="mb-2 font-medium">{t("topology:machine.info")}</h3>
                                 <DataList
                                     items={[
-                                    { label: t("topology:machine.os"), value: <OsName host={{ ...sys, os: machine.os }} /> },
-                                    { label: t("topology:machine.kernel"), value: sys?.kernel_version },
-                                    { label: t("topology:machine.lastSeen"), value: fromNowPrecise(machine.last_seen_at) },
+                                        { label: t("topology:machine.os"), value: <OsName host={{ ...sys, os: machine.os }} /> },
+                                        { label: t("topology:machine.kernel"), value: sys?.kernel_version },
+                                        {
+                                            label: t("topology:machine.memory"),
+                                            value: sys?.mem_total_bytes ? `${(sys.mem_total_bytes / 1024 ** 3).toFixed(1)} GiB` : undefined,
+                                        },
+                                        bar(t("topology:usage.cpu"), cpu),
+                                        bar(t("topology:machine.memoryUsed"), memory),
+                                        bar(t("topology:machine.disk"), disk, disk_mount),
+                                        { label: t("topology:machine.sessions"), value: live },
+                                        { label: t("topology:machine.lastSeen"), value: fromNowPrecise(machine.last_seen_at) },
                                     ]}
                                 />
                             </section>
-
-                            {(sys?.mem_total_bytes ?? 0) > 0 && (
-                                <>
-                                    <Separator />
-                                    <section>
-                                        <h3 className="text-sm font-medium mb-3">
-                                            {t("topology:machine.hardware")}
-                                        </h3>
-                                        <DataList
-                                            items={[
-                                                    { label: t("topology:machine.memory"), value: `${((sys?.mem_total_bytes ?? 0) / 1024 / 1024 / 1024).toFixed(1)} GiB` },
-                                                    { label: t("topology:machine.uptime"), value: t("topology:machine.hours", { n: ((sys?.uptime_seconds ?? 0) / 3600).toFixed(1) }) },
-                                            ]}
-                                        />
-                                    </section>
-                                </>
-                            )}
                         </div>
                     </>
                 )}

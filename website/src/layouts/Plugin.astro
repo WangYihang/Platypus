@@ -4,27 +4,31 @@
 import Base from "./Base.astro";
 import Mark from "../components/Mark.astro";
 import Risk from "../components/Risk.astro";
-import { short, statusIn } from "../lib/directory.mjs";
-import { langOf } from "../lib/i18n.mjs";
-import { targets } from "../lib/matrix.mjs";
-import { everything } from "../lib/permissions.mjs";
-import { words } from "../lib/words.mjs";
-import { BASE, REPOSITORY } from "../../site.config.mjs";
+import { short } from "../../scripts/plugins.ts";
+import { type DirectoryEntry, textsIn } from "../lib/directory.ts";
+import { langOf } from "../lib/i18n.ts";
+import { cellOf, targets } from "../lib/matrix.ts";
+import { everything } from "../lib/permissions.ts";
+import { must } from "../lib/util.ts";
+import { words } from "../lib/words.ts";
+import { BASE, REPOSITORY } from "../../site.config.ts";
 
+interface Props { p: DirectoryEntry }
 const { p } = Astro.props;
+const first = must(p.packages[0], "a package"), about = must(p.sources[0], "a text");
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const some = p.packages.filter((q) => q.optional).flatMap((q) => q.systems);
-const w = words("plugins", lang, { title: p.title, author: p.packages[0].author, version: p.packages[0].version }), t = w.page;
-const on = (text, systems) => text.replace("{systems}", systems.join(w.and));
-const status = statusIn(lang);
+const w = words("plugins", lang, { title: p.title, author: first.author, version: first.version }), t = w.page;
+const on = (text: string, systems: string[]) => text.replace("{systems}", systems.join(w.and));
+const { status } = textsIn(lang);
 ---
-<Base title={t.title} description={p.sources[0].text} crumb={w.crumb}>
+<Base title={t.title} description={about.text} crumb={w.crumb}>
   <div class="wrap page">
     <div class="page-head">
       <p class="small"><a href="/plugins/">{t.all}</a></p>
       <h1>{p.title}</h1>
       <p class="ids"><span class={`badge ${p.kind === "builtin" ? "" : "info"}`}>{w.kinds[p.kind]}</span> <span class="soft">{p.systems.join(w.comma)}</span></p>
-      {p.kind !== "builtin" && <p class="lead" lang={p.sources[0].lang}>{p.sources[0].text}</p>}
+      {p.kind !== "builtin" && <p class="lead" lang={about.lang}>{about.text}</p>}
     </div>
     <div class="cols">
       <div class="body">
@@ -74,7 +78,7 @@ const status = statusIn(lang);
         {p.rows.map((r) => (
           <section>
             <h2 class="side">{r.title}</h2>
-            <ul class="where">{targets.map((x) => <li><Mark status={r.cells[x.id].status} />{x.name}<span class="soft">{status[r.cells[x.id].status]}</span></li>)}</ul>
+            <ul class="where">{targets.map((x) => <li><Mark status={cellOf(r, x).status} />{x.name}<span class="soft">{status[cellOf(r, x).status]}</span></li>)}</ul>
           </section>
         ))}
         {p.rows.length > 0 && <p class="small"><a href="/platforms/">{t.limits}</a></p>}

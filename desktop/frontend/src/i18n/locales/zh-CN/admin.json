@@ -138,7 +138,7 @@
         "none": "还没有出现过发布者密钥",
         "untrust": {
             "title": "不再信任 {{publisher}}？",
-            "description": "已安装的插件继续运行。之后用密钥 <mono>{{id}}</mono> 签名的安装和升级会被拒绝，除非允许未知发布者，或者插件市场为该插件列出了这个密钥。",
+            "description": "已安装的插件继续运行。之后用密钥 <mono>{{id}}</mono> 签名的安装和升级会被拒绝，插件市场里列出的插件也一样，除非允许未知发布者。",
             "do": "不再信任",
             "done": "已不再信任 {{id}}"
         },
@@ -195,7 +195,8 @@
             "reports": "主机报告",
             "inspections": "巡检",
             "uploads": "上传",
-            "metrics": "用量"
+            "metrics": "用量",
+            "tunnels": "端口转发"
         },
         "what": "设置",
         "label": {
@@ -219,10 +220,12 @@
             "inventory.auth_events_max_per_host": "每台主机的登录记录上限",
             "inventory.changes_retention_days": "变化保留时间（天）",
             "inventory.neighbours_retention_days": "网络中的机器保留时间（天）",
+            "inventory.backup_history_retention_days": "备份历史保留时间（天）",
             "inventory.changes_max_per_host": "每台主机的变化上限",
             "inventory.file_versions_retention_days": "受监控文件的版本保留时间（天）",
             "inventory.schedule_interval_hours": "定时采集间隔（小时）",
-            "inventory.access_interval_hours": "SSH 审计、登录和网络采集间隔（小时）",
+            "inventory.access_interval_hours": "SSH 审计、登录、网络和硬件采集间隔（小时）",
+            "inventory.services_interval_minutes": "服务采集间隔（分钟）",
             "enrollment.require_approval": "需要管理员批准",
             "plugins.allow_unknown_publishers": "允许未知的插件发布者",
             "recordings.enabled": "录制终端会话",
@@ -233,7 +236,14 @@
             "uploads.max_size_mb": "最大上传大小（MB）",
             "metrics.interval_minutes": "间隔（分钟）",
             "metrics.minutes_retention_days": "详细用量保留时间（天）",
-            "metrics.hours_retention_days": "每小时用量保留时间（天）"
+            "metrics.hours_retention_days": "每小时用量保留时间（天）",
+            "tunnels.enabled": "端口转发",
+            "tunnels.max_per_user": "每个用户的隧道数",
+            "tunnels.max_per_host": "每台主机的隧道数",
+            "tunnels.max_per_server": "隧道总数",
+            "tunnels.connection_idle_minutes": "空闲连接的断开时间（分钟）",
+            "tunnels.idle_minutes": "空闲隧道的结束时间（分钟）",
+            "tunnels.max_hours": "隧道的最长时间（小时）"
         },
         "description": {
             "auth.access_token_ttl": "签发的访问 JWT 的有效期，单位是秒。",
@@ -256,10 +266,12 @@
             "inventory.auth_events_max_per_host": "每台主机最多保留这么多条登录记录，超出时先删除最早的。0 = 不限。",
             "inventory.changes_retention_days": "两次采集之间的变化，保留这么多天后删除。0 = 永久保留。",
             "inventory.neighbours_retention_days": "主机所在网络里的机器和它们的地址，如果这么多天没有主机再看到，就删除。标记为预期的机器除外。0 = 永久保留。",
+            "inventory.backup_history_retention_days": "备份检查的结果（路径、大小、时间）保留这么多天后删除，但每个检查在每台主机上最新的一条始终保留。不会动任何备份。0 = 永久保留。",
             "inventory.changes_max_per_host": "每台主机最多保留这么多条变化，超出时先删除最早的。0 = 不限。",
             "inventory.file_versions_retention_days": "受监控文件的旧版本和内容，保留这么多天后删除。当前版本和已接受的版本始终保留。0 = 永久保留。",
-            "inventory.schedule_interval_hours": "每隔多久重新采集一次在线主机的环境变量和命令历史。0 = 完全不定时采集，只在主机连接时和手动触发时采集，SSH 审计、登录记录和网络安全也一样。",
-            "inventory.access_interval_hours": "每隔多久重新采集一次在线主机的 SSH 审计、登录记录和网络安全（监听端口、防火墙、证书）。相关的告警最多会晚这么久。0 = 只在主机连接时和手动触发时采集。",
+            "inventory.schedule_interval_hours": "每隔多久重新采集一次在线主机的环境变量和命令历史。0 = 完全不定时采集，只在主机连接时和手动触发时采集，SSH 审计、登录记录、网络安全和硬件也一样。",
+            "inventory.access_interval_hours": "每隔多久重新采集一次在线主机的 SSH 审计、登录记录、网络安全（监听端口、防火墙、证书）和硬件。相关的告警最多会晚这么久。0 = 只在主机连接时和手动触发时采集。",
+            "inventory.services_interval_minutes": "每隔多久检查一次在线 Linux 主机上失败和反复重启的服务。相关的告警最多会晚这么久。0 = 只在主机连接时和手动触发时检查。",
             "enrollment.require_approval": "开启后，新注册的 agent 先处于待批准（`pending`）状态，管理员批准后才能连接。用 auto_approve=true 创建的注册令牌不受此限制。",
             "plugins.allow_unknown_publishers": "关闭时，签名密钥不受信任的插件会被拒绝安装。受信任的密钥在“插件发布者”里管理；系统密钥和插件市场列出的密钥默认受信任。新部署的服务端默认关闭；从没有这项设置的旧版本升级来的，默认开启。",
             "recordings.enabled": "关闭后，新的终端会话不再录制，也不会出现在“录像”里。正在录制的会话会录完，已有的录像仍可以查看。",
@@ -270,7 +282,14 @@
             "uploads.max_size_mb": "拒绝上传更大的文件到主机。0（默认）= 只受主机剩余空间的限制。",
             "metrics.interval_minutes": "每隔多久记录一次每台主机的 CPU、内存、磁盘和网络用量，最长 60 分钟。0 = 不记录。",
             "metrics.minutes_retention_days": "过了这么多天，每小时只保留一个平均值和一个最大值。0 = 全部永久保留。",
-            "metrics.hours_retention_days": "删除早于这么多天的每小时用量。0 = 永久保留。"
+            "metrics.hours_retention_days": "删除早于这么多天的每小时用量。0 = 永久保留。",
+            "tunnels.enabled": "开启了端口转发的项目，可以通过自己的主机转发到项目允许的目标。关闭后，所有打开的隧道都会结束。",
+            "tunnels.max_per_user": "每个用户最多能同时打开多少条隧道。0 = 不限。",
+            "tunnels.max_per_host": "通过一台主机最多能同时打开多少条隧道。0 = 不限。",
+            "tunnels.max_per_server": "整个服务端最多能同时打开多少条隧道。0 = 不限。",
+            "tunnels.connection_idle_minutes": "转发的连接在两个方向上这么久都没有数据，就断开。0 = 从不。",
+            "tunnels.idle_minutes": "隧道这么久没有连接，就结束。0 = 从不。",
+            "tunnels.max_hours": "隧道到了这个时间就结束，正在使用也一样。0 = 不限。"
         }
     }
 }

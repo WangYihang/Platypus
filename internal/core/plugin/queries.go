@@ -4,7 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"slices"
 	"strings"
+
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 // PluginRow is the SELECT-friendly shape returned by Search / Get.
@@ -91,8 +94,7 @@ func (c *Catalog) Search(ctx context.Context, q string) ([]PluginRow, error) {
 }
 
 // Versions returns every cached version of one plugin id, sorted
-// newest-first (lexical-DESC on the version string — fine for
-// strict semver MAJOR.MINOR.PATCH).
+// newest first by semantic versioning.
 func (c *Catalog) Versions(ctx context.Context, pluginID string) ([]PluginRow, error) {
 	rows, err := c.db.QueryContext(ctx, `
 		SELECT plugin_id, version, name, author, license, homepage,
@@ -101,13 +103,14 @@ func (c *Catalog) Versions(ctx context.Context, pluginID string) ([]PluginRow, e
 		       capabilities_json, tags_json, fetched_at_unix,
 		       publisher_pubkey
 		  FROM marketplace_plugin_versions
-		 WHERE plugin_id = ?
-		 ORDER BY version DESC`, pluginID)
+		 WHERE plugin_id = ?`, pluginID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	return collectRows(rows)
+	out, err := collectRows(rows)
+	slices.SortFunc(out, func(a, b PluginRow) int { return version.Compare(b.Version, a.Version) })
+	return out, err
 }
 
 // Get returns one specific (plugin_id, version). The (false, nil)

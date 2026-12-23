@@ -3,6 +3,7 @@
 // `task build:targets`.
 //
 //	go run ./scripts/build_targets [os/arch ...]    default: all of them
+//	go run ./scripts/build_targets -list            only prints them
 package main
 
 import (
@@ -24,35 +25,13 @@ type config struct {
 }
 
 type build struct {
-	Main   string     `yaml:"main"`
-	Goos   []string   `yaml:"goos"`
-	Goarch []string   `yaml:"goarch"`
-	Gomips []string   `yaml:"gomips"`
-	Ignore []platform `yaml:"ignore"`
-}
-
-type platform struct {
-	Goos   string `yaml:"goos"`
-	Goarch string `yaml:"goarch"`
-}
-
-func (p platform) String() string { return p.Goos + "/" + p.Goarch }
-
-func (b build) platforms() []platform {
-	var list []platform
-	for _, goos := range b.Goos {
-		for _, goarch := range b.Goarch {
-			if p := (platform{goos, goarch}); !slices.Contains(b.Ignore, p) {
-				list = append(list, p)
-			}
-		}
-	}
-	return list
+	Main    string   `yaml:"main"`
+	Targets []string `yaml:"targets"` // "linux_amd64"
 }
 
 // target is one `go build`: the programs a release has for a platform.
 type target struct {
-	platform platform
+	platform string // "linux/amd64"
 	env      []string
 	mains    []string
 }
@@ -66,16 +45,18 @@ func targets(raw []byte) ([]*target, error) {
 	}
 	var list []*target
 	for _, b := range cfg.Builds {
-		for _, p := range b.platforms() {
+		for _, name := range b.Targets {
+			goos, goarch, ok := strings.Cut(name, "_")
+			if !ok {
+				return nil, fmt.Errorf("%q is no os_arch", name)
+			}
+			p := goos + "/" + goarch
 			n := slices.IndexFunc(list, func(t *target) bool { return t.platform == p })
 			if n < 0 {
 				n = len(list)
-				list = append(list, &target{platform: p, env: append(slices.Clone(cfg.Env), "GOOS="+p.Goos, "GOARCH="+p.Goarch)})
+				list = append(list, &target{platform: p, env: append(slices.Clone(cfg.Env), "GOOS="+goos, "GOARCH="+goarch, "GOARM=6")})
 			}
 			list[n].mains = append(list[n].mains, b.Main)
-			if len(b.Gomips) > 0 {
-				list[n].env = append(list[n].env, "GOMIPS="+b.Gomips[0], "GOMIPS64="+b.Gomips[0])
-			}
 		}
 	}
 	return list, nil
@@ -88,7 +69,7 @@ func pick(list []*target, names []string) ([]*target, error) {
 	}
 	var out []*target
 	for _, name := range names {
-		n := slices.IndexFunc(list, func(t *target) bool { return t.platform.String() == name })
+		n := slices.IndexFunc(list, func(t *target) bool { return t.platform == name })
 		if n < 0 {
 			return nil, fmt.Errorf("%s is not in .goreleaser.yaml", name)
 		}
@@ -120,6 +101,12 @@ func run(only []string) error {
 	if err != nil {
 		return err
 	}
+	if slices.Equal(only, []string{"-list"}) {
+		for _, t := range list {
+			fmt.Println(t.platform)
+		}
+		return nil
+	}
 	if list, err = pick(list, only); err != nil {
 		return err
 	}
@@ -141,7 +128,7 @@ func run(only []string) error {
 			defer mu.Unlock()
 			word := "ok  "
 			if err != nil {
-				word, failed = "FAIL", append(failed, t.platform.String())
+				word, failed = "FAIL", append(failed, t.platform)
 			}
 			fmt.Printf("%s %-16s %d programs, %.0f s\n%s", word, t.platform, len(t.mains), time.Since(start).Seconds(), out)
 		})

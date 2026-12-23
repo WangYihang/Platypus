@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -16,132 +17,35 @@ import (
 	"github.com/WangYihang/Platypus/internal/core/artifact"
 )
 
-// TestCanonicalAgentTargetsMatchGoreleaser keeps the Go matrix that
-// drives bootstrap script detection in lockstep with the actual
-// platypus-agent build matrices in both goreleaser configs.
+// TestCanonicalAgentTargetsMatchGoreleaser: the bootstrap script picks from
+// what a release has.
 func TestCanonicalAgentTargetsMatchGoreleaser(t *testing.T) {
-	for _, path := range []string{"../../.goreleaser.yaml", "../../.goreleaser.dev.yaml"} {
-		t.Run(filepath.Base(path), func(t *testing.T) {
-			checkCanonicalTargetsMatchGoreleaser(t, path)
-		})
-	}
-}
-
-type goreleaserAgentConfig struct {
-	Builds []struct {
-		ID     string   `yaml:"id"`
-		GOOS   []string `yaml:"goos"`
-		GOARCH []string `yaml:"goarch"`
-		Ignore []struct {
-			GOOS   string `yaml:"goos"`
-			GOARCH string `yaml:"goarch"`
-		} `yaml:"ignore"`
-	} `yaml:"builds"`
-}
-
-func checkCanonicalTargetsMatchGoreleaser(t *testing.T, path string) {
-	t.Helper()
-	data, err := os.ReadFile(path)
+	raw, err := os.ReadFile("../../.goreleaser.yaml")
 	if err != nil {
-		t.Fatalf("read %s: %v", path, err)
+		t.Fatal(err)
 	}
-	var cfg goreleaserAgentConfig
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
-		t.Fatalf("parse %s: %v", path, err)
+	var cfg struct {
+		Builds []struct {
+			ID      string   `yaml:"id"`
+			Targets []string `yaml:"targets"`
+		} `yaml:"builds"`
 	}
-	var build *struct {
-		ID     string   `yaml:"id"`
-		GOOS   []string `yaml:"goos"`
-		GOARCH []string `yaml:"goarch"`
-		Ignore []struct {
-			GOOS   string `yaml:"goos"`
-			GOARCH string `yaml:"goarch"`
-		} `yaml:"ignore"`
+	if err := yaml.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal(err)
 	}
-	for i := range cfg.Builds {
-		if cfg.Builds[i].ID == "platypus-agent" {
-			build = &cfg.Builds[i]
-			break
+	var want, got []string
+	for _, b := range cfg.Builds {
+		if b.ID == "platypus-agent" {
+			want = b.Targets
 		}
 	}
-	if build == nil {
-		t.Fatalf("%s has no platypus-agent build", path)
-	}
-	ignored := make(map[agentTarget]bool)
-	for _, ig := range build.Ignore {
-		ignored[agentTarget{OS: ig.GOOS, Arch: ig.GOARCH}] = true
-	}
-	want := make(map[agentTarget]bool)
-	for _, goos := range build.GOOS {
-		for _, arch := range build.GOARCH {
-			tgt := agentTarget{OS: goos, Arch: arch}
-			if !ignored[tgt] {
-				want[tgt] = true
-			}
-		}
-	}
-	got := make(map[agentTarget]bool, len(canonicalAgentTargets))
 	for _, tgt := range canonicalAgentTargets {
-		if got[tgt] {
-			t.Errorf("duplicate canonical target %s/%s", tgt.OS, tgt.Arch)
-		}
-		got[tgt] = true
+		got = append(got, tgt.OS+"_"+tgt.Arch)
 	}
-	for tgt := range want {
-		if !got[tgt] {
-			t.Errorf("canonicalAgentTargets is missing %s/%s from %s", tgt.OS, tgt.Arch, path)
-		}
-	}
-	for tgt := range got {
-		if !want[tgt] {
-			t.Errorf("canonicalAgentTargets has extra %s/%s not in %s", tgt.OS, tgt.Arch, path)
-		}
-	}
-}
-
-// TestReleasePublishPlatformsMatchCanonicalTargets keeps the shell
-// publisher's default matrix in sync with the bootstrap allowlist, so
-// every platform an install script can pick is actually published.
-func TestReleasePublishPlatformsMatchCanonicalTargets(t *testing.T) {
-	raw, err := os.ReadFile("../../scripts/release-publish.sh")
-	if err != nil {
-		t.Fatalf("read scripts/release-publish.sh: %v", err)
-	}
-	script := string(raw)
-	const marker = `PLATFORMS="${PLATFORMS:-`
-	start := strings.Index(script, marker)
-	if start < 0 {
-		t.Fatal("scripts/release-publish.sh has no default PLATFORMS assignment")
-	}
-	rest := script[start+len(marker):]
-	end := strings.Index(rest, `}"`)
-	if end < 0 {
-		t.Fatal("scripts/release-publish.sh default PLATFORMS assignment is unterminated")
-	}
-	block := strings.ReplaceAll(rest[:end], "\\\n", " ")
-	got := make(map[agentTarget]bool)
-	for _, pair := range strings.Fields(block) {
-		osName, arch, ok := strings.Cut(pair, "/")
-		if !ok || osName == "" || arch == "" {
-			t.Fatalf("invalid PLATFORMS entry %q", pair)
-		}
-		tgt := agentTarget{OS: osName, Arch: arch}
-		if got[tgt] {
-			t.Errorf("duplicate PLATFORMS entry %s", pair)
-		}
-		got[tgt] = true
-	}
-	want := make(map[agentTarget]bool, len(canonicalAgentTargets))
-	for _, tgt := range canonicalAgentTargets {
-		want[tgt] = true
-		if !got[tgt] {
-			t.Errorf("scripts/release-publish.sh default PLATFORMS is missing %s/%s", tgt.OS, tgt.Arch)
-		}
-	}
-	for tgt := range got {
-		if !want[tgt] {
-			t.Errorf("scripts/release-publish.sh default PLATFORMS has extra %s/%s", tgt.OS, tgt.Arch)
-		}
+	slices.Sort(want)
+	slices.Sort(got)
+	if len(want) == 0 || !slices.Equal(got, want) {
+		t.Errorf("canonicalAgentTargets has %v, .goreleaser.yaml %v", got, want)
 	}
 }
 
@@ -347,18 +251,14 @@ func TestRenderInstallScript_PlatformMatrix(t *testing.T) {
 		"netbsd":  "NetBSD",
 	}
 	archUname := map[string]string{
-		"amd64":    "x86_64",
-		"arm64":    "aarch64",
-		"arm":      "armv7l",
-		"386":      "i686",
-		"riscv64":  "riscv64",
-		"ppc64le":  "ppc64le",
-		"s390x":    "s390x",
-		"loong64":  "loongarch64",
-		"mips":     "mips",
-		"mipsle":   "mipsel",
-		"mips64":   "mips64",
-		"mips64le": "mips64el",
+		"amd64":   "x86_64",
+		"arm64":   "aarch64",
+		"arm":     "armv7l",
+		"386":     "i686",
+		"riscv64": "riscv64",
+		"ppc64le": "ppc64le",
+		"s390x":   "s390x",
+		"loong64": "loongarch64",
 	}
 	for _, tgt := range canonicalAgentTargets {
 		target := tgt
@@ -592,7 +492,7 @@ func TestRenderInstallScript_AndroidDoesNotFallBackToLinux(t *testing.T) {
 		t.Fatalf("script fell back to a download on Android:\n%s", out)
 	}
 	for _, want := range []string{
-		"unsupported platform: android/arm64",
+		"no agent for android/arm64",
 		"supported targets: linux/arm64",
 	} {
 		if !strings.Contains(out, want) {
@@ -608,7 +508,7 @@ func TestRenderInstallScript_AndroidDoesNotFallBackToLinux(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected android/amd64 to be rejected; output:\n%s", out)
 	}
-	if !strings.Contains(out, "unsupported platform: android/amd64") {
+	if !strings.Contains(out, "no agent for android/amd64") {
 		t.Errorf("output missing unsupported android/amd64:\n%s", out)
 	}
 }
@@ -624,17 +524,27 @@ func TestRenderInstallScript_UnsupportedPlatformError(t *testing.T) {
 		{
 			name: "unknown os",
 			env:  map[string]string{"FAKE_UNAME_S": "SunOS", "FAKE_UNAME_M": "x86_64"},
-			want: "unsupported platform: sunos/x86_64",
+			want: "no agent for sunos/x86_64",
 		},
 		{
 			name: "unknown arch",
 			env:  map[string]string{"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": "sparc64"},
-			want: "unsupported platform: linux/sparc64",
+			want: "no agent for linux/sparc64",
+		},
+		{
+			name: "rc.1 had one",
+			env:  map[string]string{"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": "mipsel"},
+			want: "no agent for linux/mipsel",
+		},
+		{
+			name: "rc.1 had one of this too",
+			env:  map[string]string{"FAKE_UNAME_S": "FreeBSD", "FAKE_UNAME_M": "i386"},
+			want: "no agent for freebsd/386",
 		},
 		{
 			name: "unpublished combination",
 			env:  map[string]string{"FAKE_UNAME_S": "Darwin", "FAKE_UNAME_M": "i686"},
-			want: "unsupported platform: darwin/386",
+			want: "no agent for darwin/386",
 		},
 	}
 	for _, tc := range cases {
@@ -651,7 +561,7 @@ func TestRenderInstallScript_UnsupportedPlatformError(t *testing.T) {
 				tc.want,
 				"supported targets:",
 				"linux/amd64",
-				"linux/mipsle",
+				"linux/s390x",
 				"darwin/arm64",
 				"android/arm64",
 			} {
@@ -694,7 +604,7 @@ func TestRenderInstallScript_ManifestPinsTargets(t *testing.T) {
 		t.Fatalf("expected darwin/arm64 to fail against linux-only manifest; output:\n%s", out)
 	}
 	for _, want := range []string{
-		"unsupported platform: darwin/arm64",
+		"no agent for darwin/arm64",
 		"supported targets: linux/amd64 linux/arm64",
 	} {
 		if !strings.Contains(out, want) {
@@ -718,7 +628,7 @@ func TestRenderInstallScriptPS1_PlatformDetection(t *testing.T) {
 	for _, want := range []string{
 		"$ProcArch = $env:PROCESSOR_ARCHITECTURE",
 		"$env:PROCESSOR_ARCHITEW6432",
-		"unsupported platform: windows/$ProcArch; supported targets: $SupportedTargets",
+		"no agent for windows/$ProcArch; supported targets: $SupportedTargets",
 		"($SupportedTargets -split ' ') -notcontains \"windows/$Arch\"",
 	} {
 		if !strings.Contains(script, want) {
@@ -771,5 +681,21 @@ func TestDistributorInstallPlatforms(t *testing.T) {
 	}
 	if got := (&Distributor{}).LivePlatforms(context.Background()).Artifacts; got != nil {
 		t.Fatalf("nil store platforms = %+v, want nil", got)
+	}
+}
+
+// The arm build is for ARMv6. An older processor is told so before anything is
+// downloaded.
+func TestRenderInstallScript_RefusesOldARM(t *testing.T) {
+	binDir := prepareFakeScriptEnv(t)
+	script := renderInstallScript(testConsume(), installPins{ServerKey: testServerKey}, "distributor.example.com", false)
+	for _, machine := range []string{"armv5tel", "armv5tejl", "armv4l"} {
+		out, err := runGeneratedScript(t, script, binDir, map[string]string{"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": machine})
+		if err == nil || strings.Contains(out, "DOWNLOAD_URL=") {
+			t.Errorf("%s is not refused:\n%s", machine, out)
+		}
+		if want := "no agent for linux/" + machine + " (the arm agent needs ARMv6 or newer)"; !strings.Contains(out, want) {
+			t.Errorf("%s: output missing %q:\n%s", machine, want, out)
+		}
 	}
 }

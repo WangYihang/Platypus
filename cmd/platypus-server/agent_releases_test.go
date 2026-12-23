@@ -83,7 +83,7 @@ func TestAgentReleaseStoreAfterAnUpgrade(t *testing.T) {
 				t.Fatalf("source = %s; want %s", source, want)
 			}
 			if !tc.dataDir {
-				if got := (&core.Distributor{Store: store}).LiveVersion(context.Background()); got != server {
+				if got := (&core.Distributor{Store: store}).LivePlatforms(context.Background()).Version; got != server {
 					t.Errorf("agents offered: %q; want %s", got, server)
 				}
 			}

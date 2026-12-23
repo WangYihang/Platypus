@@ -16,7 +16,7 @@ the crontab line format, and the socket tables of `/proc/net` with the
 processes that have each socket. `sys-ssh-audit-linux`, `sys-cron-linux`,
 `sys-autostart-linux`, `sys-containers-linux`,
 `sys-credential-files-linux`, `sys-net-security-linux`,
-`sys-pkg-audit-linux`, `sys-net-linux`,
+`sys-pkg-audit-linux`, `sys-net-linux`, `sys-systemd-linux`,
 `sys-hardware-linux`, `sys-devtools-linux` and `sys-git-repos-linux` use it.
 
 ## The limits a page must fit
@@ -326,6 +326,16 @@ unknown.
   allow a directory's own mode and names but not its contents, the
   manifest uses globs that match one path component: `/home/*` for each
   home, `/roo?` for `/root`.
+
+## Example: a command per item
+
+`sys-hardware-linux` asks each disk with `smartctl`, which can hang on a
+broken one. `src/smart.rs` gives a call 8 seconds and charges it to the page's
+work (`page.charge`), so a page asks at most three disks and ends within
+`max_invocation_ms`; the caller asks for the next page. What a command could
+not say is a value of the item with a reason (`"missing": "standby"`), not a
+warning: the server then keeps what it knew. `testdata/README.md` says which of
+the recorded outputs are recordings.
 
 ## Example: logs read backwards
 

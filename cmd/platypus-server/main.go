@@ -22,6 +22,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -190,6 +191,7 @@ func main() {
 		log.L.Info("historical_session_audit_close", "rows", n,
 			"hint", "previous instance exited without graceful shutdown — audit-tail disconnected_at stamps are best-effort approximations of crash time")
 	}
+	cl.forgetTunnels(ctx, db)
 
 	// The server's agent-link static key: generated on first start,
 	// sealed at rest with the KEK, pinned by agents at install.
@@ -599,7 +601,8 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// the server's own log stream and a per-host recent window; a
 	// project's forwarding level is pushed to its agents on change.
 	logHub := logingest.New(logingest.Options{}, nil)
-	projectsH := api.NewProjectsHandler(db).WithLogForwardNotifier(api.RelayLogLevel(cl.bus, logHub.SetProjectLevel))
+	tunnels := operations.NewTunnels(db, cl.links, settingsReg)
+	projectsH := api.NewProjectsHandler(db).WithLogForwardNotifier(api.RelayLogLevel(cl.bus, logHub.SetProjectLevel)).WithTunnels(tunnels)
 
 	// Distributor (manifest + installer): agent binaries come from
 	// <data_dir>/releases/ when an operator (or `task release:dev`)
@@ -669,7 +672,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		WithPKI(pkiSvc)
 	activitiesH := api.NewActivitiesHandler(db)
 	caH := api.NewCAHandler(db, pkiSvc).WithAgentLinks(agentLinkSvc)
-	topologyH := api.NewTopologyHandler(db)
+	topologyH := api.NewTopologyHandler(db).WithAgentLinks(agentLinkSvc, settingsReg)
 	rbac := api.NewRBAC(db, tokenVerifier)
 
 	activityRec := activity.New(db)
@@ -682,6 +685,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	notifyHub := api.NewNotifyHub(api.NotifyVisibility(db), tokenVerifier.Refresh)
 	tokenVerifier.OnInvalidate(notifyHub.ForgetToken)
 	tokenVerifier.OnInvalidateUser(notifyHub.ForgetUser)
+	api.RecheckTunnels(tunnels, tokenVerifier, settingsReg)
 	go notifyHub.Run(ctx)
 	go func() { // a draining server closes /notify once its grace ends (#438)
 		<-cl.dr.Expired()
@@ -758,19 +762,24 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	pluginIndexURL := resolvePluginIndex(cfg)
 	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress) // checked by config.Options.Check
 	pluginHTTP := notify.NewFetchClient(pluginIndexURL, allowed, 90*time.Second)
-	pluginCatalog := corepluginpkg.New(db.DB, pluginIndexURL).WithHTTPClient(pluginHTTP)
+	systemKey, _ := fs.ReadFile(systemBundle, "publisher.pub") // reported where it is used
+	pluginCatalog := corepluginpkg.New(db.DB, pluginIndexURL).WithHTTPClient(pluginHTTP).WithSystemKey(systemKey)
+	// Before the first request: keys that a previous index listed are not
+	// trusted any more.
+	if err := pluginCatalog.DropOthers(ctx); err != nil {
+		log.Error("%v", err)
+		os.Exit(1)
+	}
 	metrics.SetPluginCatalogue(pluginCatalogue(systemBundle, pluginCatalog))
 
 	// Periodic refresh worker. Pulls indexURL on a tick so the
 	// operator UI's Marketplace tab doesn't sit on stale rows
 	// indefinitely between manual Refresh clicks. 0 or negative
-	// --plugin-index-refresh-interval disables the loop entirely;
-	// manual REST refresh keeps working.
-	if cfg.PluginIndexRefreshInterval > 0 && pluginIndexURL != "" {
-		cl.elector.Add("plugin-index-refresh", func(ctx context.Context) {
-			pluginCatalog.RefreshLoop(ctx, cfg.PluginIndexRefreshInterval)
-		})
-	}
+	// --plugin-index-refresh-interval turns the refresh off; manual
+	// REST refresh keeps working.
+	cl.elector.Add("plugin-index-refresh", func(ctx context.Context) {
+		pluginCatalog.RefreshLoop(ctx, cfg.PluginIndexRefreshInterval)
+	})
 
 	// install_marketplace endpoint needs the catalog to look up
 	// per-version artefact URLs + the publisher pubkey, plus an HTTP
@@ -880,6 +889,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	}, activityRec)
 	api.RegisterV2FileArchiveRoutes(rest, fileTransfers)
 	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr, api.WithTerminalTransfers(fileTransfers))
+	api.RegisterV1TunnelRoutes(rest, rbac, tunnels)
 	api.RegisterV1TransferRoutes(rest, api.TransferRoutesDeps{
 		DB:      db,
 		RBAC:    rbac,
@@ -889,7 +899,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	cl.wire(clusterHooks{
 		relay: api.ClusterRelay{
 			Verifier: tokenVerifier, Notify: notifyHub, Settings: settingsReg,
-			Transfers: transferCancels, Runner: resumableRunner, LogLevel: logHub.SetProjectLevel,
+			Transfers: transferCancels, Runner: resumableRunner, LogLevel: logHub.SetProjectLevel, Tunnels: tunnels,
 		},
 		hostLogs: hostLogsH, agentLink: agentLinkH,
 	})

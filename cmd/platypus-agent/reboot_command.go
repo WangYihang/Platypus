@@ -118,6 +118,9 @@ func rebootCommand(bin string, opts *options.Options) (string, error) {
 		b.WriteString(" --data-dir ")
 		b.WriteString(shellQuoteArg(opts.DataDir))
 	}
+	if opts.NoForwarding {
+		b.WriteString(" " + noForwardingFlag)
+	}
 	cmd := b.String()
 	// cron treats % specially and a line break would end the job.
 	if strings.ContainsAny(cmd, "\r\n\x00%") {
@@ -143,26 +146,31 @@ func installAgentBinary(identityDir, exe string) (string, error) {
 	if !isBootstrapTempPath(exe) {
 		return exe, nil
 	}
-	src, err := openRunningBinary(exe)
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = src.Close() }()
 	dir := filepath.Join(identityDir, installedBinDir)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
 	dst := filepath.Join(dir, agentBinaryName())
+	return dst, copyRunningBinary(exe, dst)
+}
+
+// copyRunningBinary puts a copy of the running executable exe at dst.
+func copyRunningBinary(exe, dst string) error {
+	src, err := openRunningBinary(exe)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = src.Close() }()
 	tmp := dst + ".tmp"
 	if err := copyExecutable(src, tmp); err != nil {
 		_ = os.Remove(tmp)
-		return "", err
+		return err
 	}
 	if err := os.Rename(tmp, dst); err != nil {
 		_ = os.Remove(tmp)
-		return "", err
+		return err
 	}
-	return dst, nil
+	return nil
 }
 
 // openRunningBinary opens the running executable, through

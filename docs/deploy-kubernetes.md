@@ -74,10 +74,7 @@ You need:
      existingSecret: platypus-kek
    ```
 
-3. Install and wait until it is ready. The chart can be pulled from
-   2.0.0-rc.2 on, which is not released yet; until then run
-   `deploy/helm/deps.sh` in a checkout and give `deploy/helm/platypus` in
-   place of the `oci://` address and `--version`:
+3. Install and wait until it is ready:
 
    ```bash
    helm install platypus oci://ghcr.io/wangyihang/charts/platypus \

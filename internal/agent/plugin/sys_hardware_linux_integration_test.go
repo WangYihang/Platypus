@@ -74,11 +74,22 @@ func serverKnows(t *testing.T, kind string, it map[string]any) {
 	parts := map[string]any{}
 	raw, _ = json.Marshal(read.Item)
 	_ = json.Unmarshal(raw, &parts)
-	kept, _ := parts[kind].(map[string]any)
-	for field := range it {
-		if _, ok := kept[field]; !ok && field != "item" {
-			t.Errorf("the server drops %s of %s", field, kind)
+	delete(it, "item")
+	keeps(t, kind, it, parts[kind])
+}
+
+func keeps(t *testing.T, name string, sent, kept any) {
+	t.Helper()
+	fields, ok := sent.(map[string]any)
+	if !ok {
+		return
+	}
+	known, _ := kept.(map[string]any)
+	for field, v := range fields {
+		if _, ok := known[field]; !ok {
+			t.Errorf("the server drops %s of %s", field, name)
 		}
+		keeps(t, name+"."+field, v, known[field])
 	}
 }
 
@@ -103,7 +114,7 @@ func values(items []map[string]any, key string) []string {
 
 // TestSysHardwareLinux_Collects compares with what this machine has.
 func TestSysHardwareLinux_Collects(t *testing.T) {
-	reg := installSourceInventoryPlugin(t, "sys-hardware-linux", hardwareID, "sys_hardware_linux.wasm")
+	reg := installSourceInventoryPluginCaps(t, "sys-hardware-linux", hardwareID, "sys_hardware_linux.wasm", []pluginbundle.CapabilityID{"exec", "fs.read"})
 	start := time.Now()
 	got := hardwareItems(t, reg, 500)
 	t.Logf("in %s", time.Since(start).Round(time.Millisecond))
@@ -138,6 +149,12 @@ func TestSysHardwareLinux_Collects(t *testing.T) {
 	if pci := values(got["pci"], "address"); !slices.Equal(pci, entries("/sys/bus/pci/devices")) {
 		t.Errorf("PCI devices = %q", pci)
 	}
+	for _, d := range got["disk"] {
+		health, _ := d["health"].(map[string]any)
+		if d["kind"] == "disk" && health["passed"] == nil && health["missing"] == nil {
+			t.Errorf("%v: neither healthy, nor why that is not known", d)
+		}
+	}
 	for _, d := range got["pci"] {
 		if d["vendor_id"] == nil || d["class"] == nil {
 			t.Errorf("%v has no vendor or class", d)
@@ -157,8 +174,11 @@ func TestSysHardwareLinux_Scope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := m.DeclaredCapabilities(); !slices.Equal(got, []pluginbundle.CapabilityID{"log", "fs.read"}) {
-		t.Errorf("capabilities = %v; want fs.read, and log, which all have", got)
+	if got := m.DeclaredCapabilities(); !slices.Equal(got, []pluginbundle.CapabilityID{"log", "exec", "fs.read"}) {
+		t.Errorf("capabilities = %v; want exec and fs.read, and log, which all have", got)
+	}
+	if got := m.Capabilities.Exec.Commands; !slices.Equal(got, []string{"/usr/sbin/smartctl", "/usr/bin/smartctl"}) {
+		t.Errorf("commands = %q; want smartctl only", got)
 	}
 	for _, p := range m.Capabilities.FSRead.Paths {
 		if strings.HasPrefix(p, "/etc") || strings.HasPrefix(p, "/home") || strings.HasPrefix(p, "/proc/*") || strings.HasSuffix(p, "**") {

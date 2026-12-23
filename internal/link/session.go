@@ -52,6 +52,9 @@ type Session struct {
 	// arrivals, unless nil, keeps the budget of what the streams may send at
 	// once. Both sides have one or neither: see Hello.Budget.
 	arrivals *arrivals
+
+	// counted counts the bytes of a local session, see Traffic.
+	counted *countedConn
 }
 
 // ErrLinkMoving is returned when opening a stream on a link the server
@@ -164,15 +167,26 @@ func NewServerSession(conn net.Conn) (*Session, error) {
 	return newSession(conn, yamux.Server)
 }
 
+// NewLimitedServerSession is NewServerSession for a peer that is not
+// trusted with memory: at most waiting of its streams wait to be accepted,
+// and one that this side has closed is dropped after closing if the peer
+// does not close it too.
+func NewLimitedServerSession(conn net.Conn, waiting int, closing time.Duration) (*Session, error) {
+	return newSession(conn, func(conn io.ReadWriteCloser, cfg *yamux.Config) (*yamux.Session, error) {
+		cfg.AcceptBacklog, cfg.StreamCloseTimeout = waiting, closing
+		return yamux.Server(conn, cfg)
+	})
+}
+
 func newSession(conn net.Conn, mux func(io.ReadWriteCloser, *yamux.Config) (*yamux.Session, error)) (*Session, error) {
 	cfg := yamux.DefaultConfig()
 	cfg.LogOutput = io.Discard // silence yamux's periodic info logs
-	s := &Session{}
+	s := &Session{counted: &countedConn{Conn: conn}}
 	if c, ok := conn.(*secureConn); ok && c.budget {
 		cfg.MaxStreamWindowSize = sharedWindow
 		s.arrivals = &arrivals{budget: newBudget(), open: s.openArrivals}
 	}
-	sess, err := mux(conn, cfg)
+	sess, err := mux(s.counted, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("link: yamux: %w", err)
 	}
@@ -381,8 +395,13 @@ func (s *Session) AcceptRaw() (net.Conn, error) {
 // Begin reads the StreamHeader of a stream from AcceptRaw, and returns the
 // stream to go on with.
 func (s *Session) Begin(stream net.Conn) (*v2pb.StreamHeader, net.Conn, error) {
+	return s.BeginMax(stream, FrameMaxBytes)
+}
+
+// BeginMax is Begin for a header of at most limit bytes.
+func (s *Session) BeginMax(stream net.Conn, limit uint32) (*v2pb.StreamHeader, net.Conn, error) {
 	var hdr v2pb.StreamHeader
-	if err := ReadFrame(stream, &hdr); err != nil {
+	if err := readFrameMax(stream, &hdr, limit); err != nil {
 		return nil, nil, fmt.Errorf("link: read header: %w", err)
 	}
 	// Mirror the link-session id back onto the Session the first time

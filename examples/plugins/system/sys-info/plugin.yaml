@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-info
 name: SysInfo (system)
-version: 2.0.4
+version: 2.0.5
 author:
   name: Platypus
   email: dev@example.com
@@ -33,7 +33,8 @@ rpc:
 capabilities:
   sysinfo: true
   fs.read:
-    paths: ["/proc", "/etc", "/sys"]
+    # /etc/os-release is a link to the last one on most distributions.
+    paths: ["/proc", "/etc", "/sys", "/usr/lib/os-release"]
 
 resources:
   max_memory_mb: 16

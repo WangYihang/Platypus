@@ -1,10 +1,12 @@
 ---
 // The changelog in one language. The full lists are English in both.
-import { getCollection } from "astro:content";
+import { type CollectionEntry, getCollection } from "astro:content";
 import Base from "./Base.astro";
-import { langOf } from "../lib/i18n.mjs";
-import { readLog } from "../lib/changelog.mjs";
-import { BASE, REPOSITORY } from "../../site.config.mjs";
+import { langOf } from "../lib/i18n.ts";
+import { readLog } from "../lib/changelog.ts";
+import { PARTS } from "../lib/data.ts";
+import { must } from "../lib/util.ts";
+import { BASE, REPOSITORY } from "../../site.config.ts";
 
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const en = lang === "en";
@@ -21,12 +23,11 @@ const t = en ? {
   new: "新增内容", upgrade: "升级时要做的事", breaking: "不兼容的改动", full: "完整列表", fullNote: "完整列表只有英文版。",
   guide: "升级指南", one: "第 1 版", oneText: "1.0.0 到 1.5.1 是另一个程序，不在这份日志里。", oneMore: "第 1 版的说明", releases: "GitHub 上的所有版本",
 };
-const entries = Object.fromEntries((await getCollection("changelog")).map((e) => [e.id, e.data]));
-const versions = readLog().map((v) => entries[v.heading]);
-const name = (v) => (v.date ? v.heading : t.next);
-const PARTS = ["new", "upgrade", "breaking"];
+const entries = new Map((await getCollection("changelog")).map((e) => [e.id, e.data]));
+const versions = readLog().map((v) => must(entries.get(v.heading), v.heading));
+const name = (v: CollectionEntry<"changelog">["data"]) => (v.date ? v.heading : t.next);
 // Links inside English text need no mark that they are English.
-const english = (html) => (en ? html : html.replaceAll('<a href="/', '<a hreflang="en" href="/'));
+const english = (html: string) => (en ? html : html.replaceAll('<a href="/', '<a hreflang="en" href="/'));
 ---
 <Base title={en ? "Platypus changelog" : t.title} description={t.description} crumb={t.h1}>
   <div class="wrap page changelog">
@@ -48,7 +49,7 @@ const english = (html) => (en ? html : html.replaceAll('<a href="/', '<a hreflan
           <h2 id={v.slug}><a href={`#${v.slug}`}>{name(v)}</a>{v.date && <time datetime={v.date}>{v.date}</time>}</h2>
           {PARTS.filter((p) => s[p]).map((p) => <><h3>{t[p]}</h3><div class="text" set:html={s[p]} />{p === "upgrade" && !v.date && <p><a href="/docs/upgrading/">{t.guide}</a></p>}</>)}
           <h3>{t.full}</h3>
-          {!en && <p class="soft">{t.fullNote}</p>}
+          {t.fullNote && <p class="soft">{t.fullNote}</p>}
           <div class="full" data-pagefind-ignore lang={en ? undefined : "en"}>
             {v.groups.map((g) => <details><summary>{g.title} <span class="soft">{g.count}</span></summary><div class="text" set:html={english(g.html)} /></details>)}
           </div>

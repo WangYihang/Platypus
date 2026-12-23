@@ -4,6 +4,7 @@ import UsageBar from "@/components/UsageBar";
 import type { Host, HostSysInfo } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { systemOf } from "@/lib/hostSystem";
+import { isHighUsage } from "@/lib/usage";
 
 import { formatBytes, renderUptime } from "./format";
 import { reported } from "./reported";
@@ -19,15 +20,12 @@ interface Metric {
     high?: boolean;
 }
 
-// From here a gauge reads as something to look at.
-const HIGH_PERCENT = 80;
-
 const gauge = (label: string, percent: number, hint?: ReactNode): Metric => ({
     label,
     value: `${Math.round(percent)}%`,
     hint,
     percent,
-    high: percent >= HIGH_PERCENT,
+    high: isHighUsage(percent),
 });
 
 // InfoMetrics is how the host is doing at a glance. What the agent has not

@@ -72,11 +72,20 @@ network you trust.
 
 ## People
 
+- An operator can run commands on a host as the user of its agent: usually
+  root on Linux, and SYSTEM where the agent is a
+  [Windows service](agent-link.md#as-a-windows-service).
 - Few global admins; everyone else gets a role in the projects they need.
   An operator can read and change files and run commands on the hosts of a
   project; a viewer cannot ([roles](permissions.md#built-in-roles)).
 - Give scripts and MCP clients a personal access token of their own, with
   few scopes and an end date.
+- [Port forwarding](port-forwarding.md) is off. Once it is on for the server
+  and a project, operators can open tunnels to every target in the project's
+  list. A wide address range can include the
+  [cloud's metadata address](port-forwarding.md#what-to-know-before), and with
+  it the credentials of cloud machines: list only what is needed. An agent
+  started with `--no-forwarding` never forwards.
 - *Admin → Settings → Terminal recordings* sets which terminals are
   recorded. Changes are in the activity log; it can be downloaded.
 

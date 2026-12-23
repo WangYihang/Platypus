@@ -6,6 +6,10 @@ import { fileIntegrity } from "./file_integrity";
 import { developerTools, gitRepositories, repositoryList, toolList } from "./devtools_git";
 import { hardware, hardwareItems, kernelLog, type JournalQuery } from "./hardware";
 import { hostListeners } from "./listeners";
+import { fakeDiskSpace } from "./disk_space";
+import { fakeBackups } from "./backups";
+import { fakeProblems } from "./problems";
+import { failedServices, hostServices, serviceLog } from "./services";
 import { fakeMachines } from "./neighbours";
 
 // A made-up fleet, answered in the browser: hosts in every state (online,
@@ -58,6 +62,7 @@ function hosts(): FakeHost[] {
         first_seen_at: iso(120 * DAY),
         approval_status: "approved",
         online: true,
+        forwards_ports: true,
         last_seen_at: iso(2),
     };
     return [
@@ -833,6 +838,9 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
     const fleet = noHosts ? [] : [...hosts(), ...moreHosts(more)];
     const calls: string[] = [];
     let filesChecked = false;
+    const diskSpace = fakeDiskSpace();
+    const problems = fakeProblems({ role, empty });
+    const backups = fakeBackups({ role, empty });
     const machines = fakeMachines({ collecting: neighbours, role, empty: empty || !neighbours });
     const hidden = role === "viewer";
     const reply = (route: Route, body: unknown, status = 200) =>
@@ -873,6 +881,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 kind("git_repositories", sys("git-repos-linux")[0], noCollectors),
                 kind("file_integrity", sys("files-read")[0], noCollectors),
                 { ...kind("neighbours", "", false), auto_collect: neighbours },
+                kind("services", sys("systemd-linux")[0], noCollectors),
+                kind("backups", sys("files-read")[0], noCollectors),
             ],
         };
     };
@@ -986,12 +996,28 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, networkSecurityItems(url.searchParams));
             case "/network-security/refresh":
                 return reply(route, { items: 18, findings: { critical: 0, high: 1, medium: 2, low: 2, info: 0 } });
+            case "/disk-space":
+                return reply(route, diskSpace.get(url.searchParams));
+            case "/disk-space/search":
+                return route.fulfill({ contentType: "application/x-ndjson", body: diskSpace.search() });
             case "/hardware":
                 return reply(route, nothing ? { ...hardware(), collected: false, incomplete: false, items_total: 0 } : hardware());
             case "/hardware/items":
                 return reply(route, hardwareItems(url.searchParams, hidden));
             case "/hardware/refresh":
-                return reply(route, { items: hardware().items_total, findings: { critical: 0, high: 1, medium: 1, low: 2, info: 0 } });
+                return reply(route, { items: hardware().items_total, findings: { critical: 0, high: 2, medium: 1, low: 2, info: 0 } });
+            case "/services":
+                return reply(route, hostServices(!nothing));
+            case "/services/items":
+                return reply(route, failedServices());
+            case "/services/refresh":
+                return reply(route, { items: 87, findings: { critical: 0, high: 1, medium: 1, low: 0, info: 0 } });
+            case "/backups":
+            case "/backups/refresh":
+                return reply(route, backups.ofHost(host.id));
+            case "/backups/dump":
+            case "/backups/config":
+                return reply(route, backups.files(url.pathname.split("/").pop()!));
             case "/timeline":
                 return reply(route, hostTimeline(url.searchParams, role, nothing));
             case "/developer-tools":
@@ -1027,7 +1053,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         if (url.pathname.endsWith("/agents/bulk/plugin_call")) {
             const call = route.request().postDataJSON() as { plugin_id: string; payload: string };
             if (!call.plugin_id.endsWith("sys-journald-linux")) return reply(route, { results: [{ ok: true }] });
-            const answer = kernelLog(JSON.parse(Buffer.from(call.payload, "base64").toString()) as JournalQuery);
+            const asked = JSON.parse(Buffer.from(call.payload, "base64").toString()) as JournalQuery;
+            const answer = asked.unit ? serviceLog(asked.unit) : kernelLog(asked);
             return reply(route, { results: [{ ok: true, payload: Buffer.from(JSON.stringify(answer)).toString("base64") }] });
         }
         const [, scope, id, rest = ""] = url.pathname.match(/\/(hosts|agents)(?:\/([^/]+)(\/.*)?)?$/) ?? [];
@@ -1093,6 +1120,22 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         const mac = decodeURIComponent(url.pathname.split("/").pop()!);
         calls.push(`PUT /network-machines/${mac}`);
         machines.mark(mac, route.request().postDataJSON() as { expected: boolean; note: string });
+        return route.fulfill({ status: 204 });
+    });
+    await page.route(/\/api\/v1\/projects\/[^/]+\/inventory\/backup-check/, (route) => {
+        const [method, url] = [route.request().method(), new URL(route.request().url())];
+        const path = url.pathname.split("/inventory/")[1];
+        if (method !== "GET") calls.push(`${method} /inventory/${path}`);
+        const answer = backups.project(method, path, url.searchParams, method === "GET" || method === "DELETE" ? undefined : route.request().postDataJSON());
+        return method === "DELETE" ? route.fulfill({ status: 204 }) : reply(route, answer);
+    });
+    await page.route(/\/api\/v1\/projects\/[^/]+\/problems(\/|\?|$)/, (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        const method = route.request().method();
+        if (method === "GET") return reply(route, problems.list(params));
+        calls.push(`${method} /problems/expected`);
+        if (method === "PUT") problems.expect(route.request().postDataJSON() as Parameters<typeof problems.expect>[0]);
+        else problems.unexpect(params);
         return route.fulfill({ status: 204 });
     });
     const compare = fakeCompare();

@@ -1,5 +1,5 @@
 # Corrections to the contributors and sponsors on the website. Everybody comes
-# from GitHub and Open Collective by itself, see scripts/people.mjs; here is
+# from GitHub and Open Collective by itself, see scripts/people.ts; here is
 # who is left out or shown differently, for example because they asked for it,
 # and who sponsors in another way. Run "pnpm people:save" after a change.
 

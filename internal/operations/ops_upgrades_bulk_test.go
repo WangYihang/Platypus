@@ -246,7 +246,7 @@ func TestUpgradeBatchBusy(t *testing.T) {
 // all_affected with no host to upgrade is an empty, finished batch.
 func TestUpgradeBatchNothingAffected(t *testing.T) {
 	f := newFixtureOn(t, storagetest.OpenDB(t))
-	f.svc.upg.LatestVersion = func(context.Context) string { return "" }
+	f.svc.upg.Latest = func(context.Context) AgentRelease { return AgentRelease{} }
 	b, err := f.svc.StartUpgradeBatch.Do(context.Background(), f.callers["admin"], &StartUpgradeBatchRequest{Project: "A", AllAffected: true})
 	if err != nil || !b.Done || b.Items == nil || len(b.Items) != 0 {
 		t.Fatalf("batch = %+v, %v", b, err)

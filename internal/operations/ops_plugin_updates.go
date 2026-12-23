@@ -79,7 +79,7 @@ func (s *Service) pluginUpdates(ctx context.Context, _ *Call, req *PluginUpdates
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count installed plugins", Err: err}
 	}
 	out := &PluginUpdates{Plugins: []PluginUpdate{}, NextCursor: next}
-	keys := publisherStatuses{svc: s, ctx: ctx, known: map[string]string{}}
+	keys := publisherStatuses{svc: s, ctx: ctx, known: map[string]storage.PluginPublisher{}}
 	for _, group := range groupByPluginKey(counts) {
 		u := PluginUpdate{PluginID: group[0].PluginID, PublisherKeyID: group[0].PublisherKeyID}
 		for _, v := range group {
@@ -169,11 +169,11 @@ func catalogKeyID(r corepkg.PluginRow) string {
 	return id
 }
 
-// publisherStatuses memoises the status of key ids by id alone.
+// publisherStatuses memoises the stored rows of key ids.
 type publisherStatuses struct {
 	svc   *Service
 	ctx   context.Context
-	known map[string]string
+	known map[string]storage.PluginPublisher
 }
 
 // status is keyID's status; listed says the marketplace index lists
@@ -185,20 +185,14 @@ func (p publisherStatuses) status(keyID string, listed bool) string {
 	case keyID == "":
 		return PublisherUnknown
 	}
-	st, ok := p.known[keyID]
+	row, ok := p.known[keyID]
 	if !ok {
-		st = PublisherUnknown
-		row, err := p.svc.db.PluginPublishers().Get(p.ctx, keyID)
-		switch {
-		case err == nil && row.Trusted:
-			st = PublisherTrusted
-		case err != nil && !errors.Is(err, storage.ErrNotFound):
+		var err error
+		if row, err = p.svc.db.PluginPublishers().Get(p.ctx, keyID); err != nil && !errors.Is(err, storage.ErrNotFound) {
 			log.Warn("plugin updates: load publisher key %s: %v", keyID, err)
+			return PublisherUnknown
 		}
-		p.known[keyID] = st
+		p.known[keyID] = row
 	}
-	if st == PublisherUnknown && listed {
-		return PublisherMarketplace
-	}
-	return st
+	return keyStatus(row, listed)
 }

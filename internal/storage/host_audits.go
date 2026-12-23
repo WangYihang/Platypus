@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // AuditItem is an item of a kind that has its items in host_audit_items.
@@ -30,7 +31,7 @@ type HostAuditsRepo struct {
 }
 
 // AuditItemKinds are the kinds HostAudits is for.
-var AuditItemKinds = []string{InventoryKindCredentialFiles, InventoryKindNetworkSecurity, InventoryKindPackageAudit, InventoryKindHardware, InventoryKindDeveloperTools, InventoryKindGitRepositories, InventoryKindNeighbours}
+var AuditItemKinds = []string{InventoryKindCredentialFiles, InventoryKindNetworkSecurity, InventoryKindPackageAudit, InventoryKindHardware, InventoryKindDeveloperTools, InventoryKindGitRepositories, InventoryKindNeighbours, InventoryKindServices, InventoryKindBackups}
 
 func (db *DB) HostAudits(kind string) *HostAuditsRepo { return &HostAuditsRepo{db: db.DB, kind: kind} }
 
@@ -62,6 +63,8 @@ type AuditSave struct {
 	Snapshot *HostSnapshot
 	Items    []*AuditItem
 	Findings []*AuditFinding
+	// Problems are for a kind that IsHealthKind.
+	Problems []*Problem
 }
 
 // Rebuild saves what build makes of what is stored: the host's snapshot, nil
@@ -73,9 +76,10 @@ func (r *HostAuditsRepo) Rebuild(
 	return inTx(ctx, r.db, func(tx *sql.Tx) error {
 		var old *HostSnapshot
 		var kept []*AuditItem
+		var rows storedRows
 		if len(types) > 0 {
 			var err error
-			if old, kept, err = r.stored(ctx, tx, hostID, types); err != nil {
+			if old, kept, rows, err = r.stored(ctx, tx, hostID, types); err != nil {
 				return err
 			}
 		}
@@ -83,52 +87,61 @@ func (r *HostAuditsRepo) Rebuild(
 		if err != nil {
 			return err
 		}
-		return r.save(ctx, tx, save)
+		return r.save(ctx, tx, save, rows)
 	})
 }
 
-func (r *HostAuditsRepo) stored(ctx context.Context, tx *sql.Tx, hostID string, types []string) (*HostSnapshot, []*AuditItem, error) {
+func (r *HostAuditsRepo) stored(ctx context.Context, tx *sql.Tx, hostID string, types []string) (*HostSnapshot, []*AuditItem, storedRows, error) {
 	store := r.store()
 	store.db = tx
 	snap, err := store.get(ctx, hostID)
 	if errors.Is(err, ErrNotFound) {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	in, args := inList(types)
-	query := "SELECT seq, type, username, name, details FROM host_audit_items" + //nolint:gosec // G202: placeholders, values bound
+	query := "SELECT seq, type, username, name, details, flags FROM host_audit_items" + //nolint:gosec // G202: placeholders, values bound
 		" WHERE host_id = ? AND kind = ? AND type IN (" + in + ") ORDER BY seq"
 	rows, err := tx.QueryContext(ctx, query, append([]any{hostID, r.kind}, args...)...)
 	if err != nil {
-		return nil, nil, fmt.Errorf("host_audit_items: stored: %w", err)
+		return nil, nil, nil, fmt.Errorf("host_audit_items: stored: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var items []*AuditItem
+	was := storedRows{}
 	for rows.Next() {
-		it, err := scanAuditItem(rows)
+		var flags string
+		it, err := scanAuditItem(rows, &flags)
 		if err != nil {
-			return nil, nil, fmt.Errorf("host_audit_items: stored: %w", err)
+			return nil, nil, nil, fmt.Errorf("host_audit_items: stored: %w", err)
 		}
+		was[it.Seq] = itemColumns(it, flags, string(it.Item.(json.RawMessage)))
 		items = append(items, it)
 	}
-	return snap, items, rows.Err()
+	return snap, items, was, rows.Err()
 }
 
-func (r *HostAuditsRepo) save(ctx context.Context, tx *sql.Tx, save *AuditSave) error {
+// save writes the items that differ from what is known to be stored.
+func (r *HostAuditsRepo) save(ctx context.Context, tx *sql.Tx, save *AuditSave, was storedRows) error {
 	snap, items := save.Snapshot, save.Items
-	return saveAuditTx(ctx, tx, r.store(), r.kind, snap, save.Findings, func(tx *sql.Tx) error {
+	if err := saveAuditTx(ctx, tx, r.store(), r.kind, snap, save.Findings, func(tx *sql.Tx) error {
 		rows, err := r.rows(snap.HostID, items)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM host_audit_items WHERE host_id = ? AND kind = ?`, snap.HostID, r.kind); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM host_audit_items WHERE host_id = ? AND kind = ? AND seq >= ?`, snap.HostID, r.kind, len(rows)); err != nil {
 			return fmt.Errorf("host_audit_items: delete: %w", err)
 		}
-		_, err = insertRows(ctx, tx, "host_audit_items", "host_id, kind, seq, type, username, name, flags, details", "", rows)
+		_, err = insertRows(ctx, tx, "host_audit_items", "host_id, kind, seq, type, username, name, flags, details",
+			`ON CONFLICT (host_id, kind, seq) DO UPDATE SET type = excluded.type, username = excluded.username,
+				name = excluded.name, flags = excluded.flags, details = excluded.details`, was.others(rows))
 		return err
-	})
+	}); err != nil || !IsHealthKind(r.kind) {
+		return err
+	}
+	return replaceProblems(ctx, tx, r.kind, snap, save.Problems)
 }
 
 func (r *HostAuditsRepo) rows(hostID string, items []*AuditItem) ([][]any, error) {
@@ -142,9 +155,27 @@ func (r *HostAuditsRepo) rows(hostID string, items []*AuditItem) ([][]any, error
 		for j, f := range it.Flags {
 			flags[j] = f.Flag
 		}
-		rows[i] = []any{hostID, r.kind, i, it.Type, it.User, it.Name, flagColumn(flags), string(details)}
+		rows[i] = append([]any{hostID, r.kind, i}, itemColumns(it, flagColumn(flags), string(details))...)
 	}
 	return rows, nil
+}
+
+// storedRows are the columns of itemColumns by seq.
+type storedRows map[int64][]any
+
+func itemColumns(it *AuditItem, flags, details string) []any {
+	return []any{it.Type, it.User, it.Name, flags, details}
+}
+
+// others are the rows that are not stored as they are.
+func (s storedRows) others(rows [][]any) [][]any {
+	out := make([][]any, 0, len(rows))
+	for seq, row := range rows {
+		if was, ok := s[int64(seq)]; !ok || !slices.Equal(was, row[3:]) {
+			out = append(out, row)
+		}
+	}
+	return out
 }
 
 // Findings returns the host's findings, most severe first.
@@ -178,14 +209,27 @@ func (r *HostAuditsRepo) List(ctx context.Context, f AuditItemFilter, page PageO
 	where, args = anyLike(where, args, f.Query, []string{"name", "username"})
 	return hostRows[AuditItem]{
 		table: "host_audit_items", cols: "seq, type, username, name, details",
-		scan: scanAuditItem, seq: func(it *AuditItem) int64 { return it.Seq },
+		scan: func(row rowScanner) (*AuditItem, error) { return scanAuditItem(row) }, seq: func(it *AuditItem) int64 { return it.Seq },
 	}.page(ctx, r.db, f.HostID, where, args, page)
 }
 
-func scanAuditItem(row rowScanner) (*AuditItem, error) {
+// Named returns the host's item with this name, or ErrNotFound.
+func (r *HostAuditsRepo) Named(ctx context.Context, hostID, name string) (*AuditItem, error) {
+	it, err := scanAuditItem(r.db.QueryRowContext(ctx, `SELECT seq, type, username, name, details FROM host_audit_items
+		WHERE host_id = ? AND kind = ? AND name = ? ORDER BY seq LIMIT 1`, hostID, r.kind, name))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("host_audit_items: %w", err)
+	}
+	return it, nil
+}
+
+func scanAuditItem(row rowScanner, extra ...any) (*AuditItem, error) {
 	var it AuditItem
 	var details string
-	if err := row.Scan(&it.Seq, &it.Type, &it.User, &it.Name, &details); err != nil {
+	if err := row.Scan(append([]any{&it.Seq, &it.Type, &it.User, &it.Name, &details}, extra...)...); err != nil {
 		return nil, err
 	}
 	it.Item = json.RawMessage(details)
@@ -207,6 +251,7 @@ func (db *DB) auditUsage(ctx context.Context) (map[string]StoredRows, error) {
 	for name, q := range map[string]string{
 		"file_version": `SELECT COUNT(*), COALESCE(SUM(LENGTH(path) + LENGTH(state)), 0) FROM host_file_versions`,
 		"file_content": `SELECT COUNT(*), COALESCE(SUM(LENGTH(body)), 0) FROM file_contents`,
+		"backup_file":  `SELECT COUNT(*), COALESCE(SUM(LENGTH(path)), 0) FROM backup_files`,
 	} {
 		var n StoredRows
 		if err := db.QueryRowContext(ctx, q).Scan(&n.Rows, &n.Bytes); err != nil {

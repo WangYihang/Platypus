@@ -13,6 +13,7 @@ import (
 func TestSchedulerLeavesOutHostsCollectedOnConnect(t *testing.T) {
 	db, host := newInventoryTestDB(t)
 	setAgent(t, db, host, "agent-a")
+	addBackupCheck(t, db, &storage.BackupCheck{Path: "/backup/*"})
 	s := &Scheduler{
 		db: db, settings: fixedInterval(24 * time.Hour), logger: discardLogger(), lanes: lanes(), now: time.Now,
 		connected: func() []string { return []string{"agent-a"} },

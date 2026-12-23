@@ -1,6 +1,7 @@
 package pluginbundle
 
 import (
+	"strings"
 	"sync"
 
 	"github.com/jedisct1/go-minisign"
@@ -37,4 +38,20 @@ func SystemPublisherKeyID() string {
 func IsSystemPublisherKey(pk minisign.PublicKey) bool {
 	sys, _ := SystemPublisher()
 	return PublicKeyLine(sys) == PublicKeyLine(pk)
+}
+
+// ReservedIDPrefix starts the ids of the plugins that come with Platypus.
+const ReservedIDPrefix = "com.platypus."
+
+// MaySignID reports whether a plugin with this id may be signed with pk.
+// Ids under ReservedIDPrefix are for the system publisher key and for own,
+// the key file of the server's system bundle: another key when the operator
+// runs plugins of their own build (--system-plugins-custom-key). own may
+// be empty.
+func MaySignID(id string, pk minisign.PublicKey, own []byte) bool {
+	if !strings.HasPrefix(id, ReservedIDPrefix) || IsSystemPublisherKey(pk) {
+		return true
+	}
+	ownPK, _, err := LoadPublicKeyFromBytes(own)
+	return err == nil && PublicKeyLine(ownPK) == PublicKeyLine(pk)
 }

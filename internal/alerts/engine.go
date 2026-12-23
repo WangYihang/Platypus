@@ -292,6 +292,8 @@ func (e *Engine) compare(ctx context.Context, source string, in *input, old stri
 		updated, err = evaluateWith(ctx, e, in, old, out, e.oomKills)
 	case source == storage.AlertSourceFiles:
 		updated, err = evaluateWith(ctx, e, in, old, out, e.changedFiles)
+	case storage.IsHealthKind(source):
+		updated, err = evaluateWith(ctx, e, in, old, out, e.problems(source))
 	case storage.HasFindings(source):
 		updated, err = evaluateWith(ctx, e, in, old, out, e.kindFindings(source))
 	default:

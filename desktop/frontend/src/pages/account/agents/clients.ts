@@ -1,3 +1,5 @@
+import { CA_FILE } from "@/lib/clientSetup";
+
 // The AI clients the connect page writes a configuration for. Formats are
 // from each client's documentation (docs), read on FORMATS_READ.
 import { t, type TextKey } from "@/i18n";
@@ -6,8 +8,6 @@ export const FORMATS_READ = "2026-12-22";
 
 // The shell the commands are for. zsh and bash share theirs.
 export type Shell = "posix" | "fish" | "powershell";
-
-export const CA_FILE = "platypus-ca.pem";
 
 export interface Connection {
     url: string;

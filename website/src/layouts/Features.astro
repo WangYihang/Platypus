@@ -1,22 +1,24 @@
 ---
 // /features/ in both languages; the words are in src/i18n/features.*.yaml.
 import { Image } from "astro:assets";
-import { readFileSync } from "node:fs";
 import Base from "./Base.astro";
-import { langOf } from "../lib/i18n.mjs";
-import { runs, targets } from "../lib/matrix.mjs";
-import { words } from "../lib/words.mjs";
-import { BASE } from "../../site.config.mjs";
+import { readRelease } from "../lib/data.ts";
+import { langOf } from "../lib/i18n.ts";
+import { runs, targets } from "../lib/matrix.ts";
+import { at, must } from "../lib/util.ts";
+import { words } from "../lib/words.ts";
+import { BASE } from "../../site.config.ts";
 // The first page shows the other screens.
 import terminal from "../../../docs/screenshots/transfers.png";
 import information from "../../../docs/screenshots/host-info.png";
 import security from "../../../docs/screenshots/host-logins.png";
+import forwarding from "../../../docs/screenshots/port-forwarding-host.png";
 import bulk from "../../../docs/screenshots/hosts-list.png";
 import alerts from "../../../docs/screenshots/alert-channels.png";
 
-const pictures = { terminal, information, security, bulk, alerts };
+const pictures = { terminal, information, security, forwarding, bulk, alerts };
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
-const { tag } = JSON.parse(readFileSync(".release.json", "utf8"));
+const { tag } = readRelease();
 const { next, missing_in } = words("features", lang);
 const mark = `<span class="badge info">${next}</span>`;
 const t = words("features", lang, { next: mark, version: tag.slice(1), distributions: targets.filter((x) => x.os === "linux" && runs[x.id]).length });
@@ -37,11 +39,11 @@ let n = 0;
           <div class:list={["split", { flip: n++ % 2 }]} id={f.id}>
             <div class="words">
               <h3>{f.h}</h3>
-              {f.p && <p set:html={f.p} />}
+              {"p" in f && <p set:html={f.p} />}
               <p set:html={waiting ? `${mark} ${f.new}` : f.new} />
               <p class="more" set:html={f.more} />
             </div>
-            <div class="crop"><Image src={pictures[f.id]} alt={f.alt} widths={[700, 1200, 2200]} sizes="(max-width: 900px) 200vw, 1080px" /></div>
+            <div class="crop"><Image src={must(at(pictures, f.id), `the picture of ${f.id}`)} alt={f.alt} widths={[700, 1200, 2200]} sizes="(max-width: 900px) 200vw, 1080px" /></div>
           </div>
         ))}
         {g.small && <div class="small-ones">{g.small.map((x) => <div class="words"><h3>{x.h}</h3><p>{x.p}</p><p class="more" set:html={x.more} /></div>)}</div>}

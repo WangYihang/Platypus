@@ -496,7 +496,7 @@ func drainArchiveAll(t *testing.T, reg *plugin.Registry, req *v2pb.FileArchiveRe
 		t.Fatalf("archive error: %s", hdr.GetError())
 	}
 	var got bytes.Buffer
-	deadline := time.Now().Add(2 * time.Minute)
+	deadline := time.Now().Add(10 * time.Minute) // 100 000 files take over two with -race
 	for time.Now().Before(deadline) {
 		var c v2pb.FileChunk
 		if err := link.ReadFrame(streamB, &c); err != nil {

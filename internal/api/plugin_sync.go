@@ -347,7 +347,7 @@ func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginI
 		return false
 	}
 	have := r.haveInfo[id]
-	if have != nil && have.GetVersion() == info.Version {
+	if have != nil && have.GetVersion() == info.Version && r.builtIn(have) {
 		// Already there: whatever was refused before is moot.
 		gate.clear(ctx, agentID, id)
 		return false
@@ -365,7 +365,11 @@ func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginI
 		return false
 	}
 	action := "installed"
-	if have != nil {
+	switch {
+	case have == nil:
+	case have.GetVersion() == info.Version:
+		action = "installed, over a build signed with key " + have.GetPublisherKeyId() + ","
+	default:
 		action = "upgraded from " + have.GetVersion() + " to"
 	}
 	// specByID may not have an entry for mandatory-core plugins
@@ -386,6 +390,18 @@ func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginI
 	gate.clear(ctx, agentID, id)
 	log.Info("plugin sync: %s %s@%s on %s", action, id, info.Version, agentID)
 	return true
+}
+
+// builtIn reports whether the installed plugin p, under a built-in id, is
+// signed by the system key or the key of the bundle. An agent that names
+// no key is believed.
+func (r *systemReconcile) builtIn(p *v2pb.PluginInfo) bool {
+	keyID := p.GetPublisherKeyId()
+	if keyID == "" || keyID == pluginbundle.SystemPublisherKeyID() {
+		return true
+	}
+	_, own, err := pluginbundle.LoadPublicKeyFromBytes(r.pubkey)
+	return err == nil && keyID == own
 }
 
 // systemScopeWidening is the scope change of upgrading installed to

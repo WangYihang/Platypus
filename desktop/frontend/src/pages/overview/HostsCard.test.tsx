@@ -8,10 +8,11 @@ vi.mock("@/lib/api", async (original) => ({
     listHostPlaces: vi.fn(),
     listHostPage: vi.fn(),
     fetchTopologySnapshot: vi.fn(),
+    fetchTopologyTraffic: vi.fn().mockResolvedValue({ known: false, links: [] }),
 }));
-// It draws on a canvas, which jsdom does not have.
-vi.mock("@/components/topology/MeshGraph", () => ({
-    default: ({ label }: { label: string }) => <div role="img" aria-label={label} />,
+// It has a test of its own.
+vi.mock("@/components/topology/HostGraph", () => ({
+    default: ({ label }: { label: string }) => <div role="group" aria-label={label} />,
 }));
 
 import {
@@ -58,7 +59,7 @@ function show(hosts = approved(5)) {
 }
 const tab = (name: string) => screen.getByRole("tab", { name });
 const map = () => screen.findByRole("group", { name: /^Map of the hosts/ }, { timeout: 5000 });
-const graph = () => screen.findByRole("img", { name: "Topology of 1 host with 0 mesh links" }, { timeout: 5000 });
+const graph = () => screen.findByRole("group", { name: "Topology of 1 host with 0 connections" }, { timeout: 5000 });
 const fullView = () => screen.getByRole("link", { name: "Open full view" });
 
 beforeEach(() => {

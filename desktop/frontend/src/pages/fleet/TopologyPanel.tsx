@@ -15,7 +15,7 @@ export default function TopologyPanel() {
             <Toolbar leading={<HostsViewSwitch value="hosts/topology" />} />
             <Card flush className="relative min-h-100 grow basis-0">
                 <div className="absolute inset-0">
-                    <HostTopology projectID={project.id} />
+                    <HostTopology project={project} />
                 </div>
             </Card>
         </div>

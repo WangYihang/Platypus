@@ -66,6 +66,10 @@ func (l *loaded) initRuntime(granted map[pluginbundle.CapabilityID]bool, opts Lo
 	}
 }
 
+// compilerConfig is a variable for the tests, which load the same modules
+// again and again and share the machine code (main_test.go).
+var compilerConfig = wazero.NewRuntimeConfig
+
 // compiledPlugin returns the plugin's compiled module, compiling it on
 // first use. A failed compile is not cached, so the next call retries.
 func (l *loaded) compiledPlugin(ctx context.Context) (*extism.CompiledPlugin, error) {
@@ -74,7 +78,7 @@ func (l *loaded) compiledPlugin(ctx context.Context) (*extism.CompiledPlugin, er
 	if l.compiled != nil {
 		return l.compiled, nil
 	}
-	compiled, err := l.compile(ctx, wazero.NewRuntimeConfig())
+	compiled, err := l.compile(ctx, compilerConfig())
 	if err != nil {
 		return nil, err
 	}

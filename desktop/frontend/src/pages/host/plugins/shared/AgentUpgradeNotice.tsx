@@ -2,12 +2,10 @@
 // this agent because the agent is too old to run it, and offers the
 // agent upgrade (#463).
 
-import { useQuery } from "@tanstack/react-query";
-
 import Mono from "../../../../components/Mono";
-import { listInstallPlatforms, type PluginHold } from "../../../../lib/api";
-import { qk } from "../../../../lib/queryKeys";
+import type { PluginHold } from "../../../../lib/api";
 import { UpgradeAgentButton } from "../../UpgradeAgentButton";
+import { useLatestAgent } from "../../useLatestAgent";
 import { Alert } from "@/components/ui/alert";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
@@ -20,6 +18,7 @@ export default function AgentUpgradeNotice({
     hostID,
     agentID,
     agentVersion,
+    platform,
 }: {
     /** The view that does not work, e.g. "Environment". */
     feature: string;
@@ -29,16 +28,11 @@ export default function AgentUpgradeNotice({
     hostID: string;
     agentID?: string;
     agentVersion?: string;
+    /** The host's "os/arch". */
+    platform?: string;
 }) {
     const t = useT();
-    const platforms = useQuery({
-        queryKey: qk.installPlatforms(),
-        queryFn: () => listInstallPlatforms(),
-        staleTime: 5 * 60 * 1000,
-        retry: false,
-        enabled: hold.needs_agent_upgrade,
-    });
-    const latest = platforms.data?.version || undefined;
+    const { latest, missing } = useLatestAgent(platform, hold.needs_agent_upgrade);
     return (
         <Alert
             tone="warning"
@@ -47,7 +41,8 @@ export default function AgentUpgradeNotice({
                 t(hold.needs_agent_upgrade ? "system:shared.heldBack.needsNewer" : "system:shared.heldBack.cannotRun", { feature })
             }
             action={
-                hold.needs_agent_upgrade && (
+                hold.needs_agent_upgrade &&
+                !missing && (
                     <UpgradeAgentButton
                         projectID={projectID}
                         hostID={hostID}
@@ -65,7 +60,9 @@ export default function AgentUpgradeNotice({
             />
             {t("common:space")}
             {hold.needs_agent_upgrade &&
-                (latest ? t("system:shared.heldBack.upgradeTo", { version: latest }) : t("system:shared.heldBack.upgrade"))}
+                (missing
+                    ? t("system:shared.heldBack.noAgent", { version: latest!, platform: platform! })
+                    : latest ? t("system:shared.heldBack.upgradeTo", { version: latest }) : t("system:shared.heldBack.upgrade"))}
         </Alert>
     );
 }
