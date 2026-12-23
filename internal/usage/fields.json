@@ -1,0 +1,69 @@
+{
+  "keep_days": 90,
+  "systems": [
+    "linux/amd64", "linux/arm64", "linux/arm", "linux/386", "linux/riscv64", "linux/ppc64le", "linux/s390x", "linux/loong64", "linux/mips", "linux/mipsle", "linux/mips64", "linux/mips64le",
+    "darwin/amd64", "darwin/arm64",
+    "windows/amd64", "windows/arm64", "windows/386",
+    "freebsd/amd64", "freebsd/arm64", "freebsd/386",
+    "openbsd/amd64", "openbsd/arm64",
+    "netbsd/amd64", "netbsd/arm64",
+    "android/arm64", "android/amd64", "android/arm", "android/386",
+    "other"
+  ],
+  "fields": [
+    {
+      "name": "format",
+      "value": 1,
+      "what": { "en": "The version of this document.", "zh": "这份文档的格式版本。" },
+      "why": { "en": "Read documents of older servers correctly.", "zh": "正确读取旧版本服务端发来的文档。" }
+    },
+    {
+      "name": "id",
+      "pattern": "^[0-9a-f]{32}$",
+      "what": { "en": "A random number, made when sharing is switched on. It is derived from nothing on the server and used nowhere else.", "zh": "一个随机编号，在开启共享时生成。它与服务端上的任何信息无关，也不用于别处。" },
+      "why": { "en": "Count a server once, see how many servers stay, and delete what a server sent when it asks.", "zh": "让每个服务端只计一次，了解有多少服务端一直在用，并在它要求时删除它发送过的内容。" }
+    },
+    {
+      "name": "version",
+      "pattern": "^([0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}(-rc\\.[0-9]{1,3})?|other)$",
+      "what": { "en": "The version of the server. \"other\" if it is not a release.", "zh": "服务端版本。不是正式发布的版本时为 \"other\"。" },
+      "why": { "en": "Know how long an old version needs fixes.", "zh": "了解旧版本还需要维护多久。" }
+    },
+    {
+      "name": "system",
+      "one": "systems",
+      "what": { "en": "The operating system and processor of the server.", "zh": "服务端所在的操作系统和处理器架构。" },
+      "why": { "en": "Know which systems to build for and test.", "zh": "了解需要为哪些系统构建和测试。" }
+    },
+    {
+      "name": "database",
+      "one": ["sqlite", "postgres"],
+      "what": { "en": "SQLite or PostgreSQL.", "zh": "SQLite 还是 PostgreSQL。" },
+      "why": { "en": "Know which database needs the work.", "zh": "了解该把精力放在哪种数据库上。" }
+    },
+    {
+      "name": "hosts",
+      "one": ["0", "1-10", "11-50", "51-200", "201-1000", "more"],
+      "what": { "en": "The number of hosts seen in the last 30 days, as a range.", "zh": "最近 30 天内在线过的主机数量，只给出范围。" },
+      "why": { "en": "Know how many hosts the pages must handle.", "zh": "了解各页面需要应对多少台主机。" }
+    },
+    {
+      "name": "agent_systems",
+      "some": "systems",
+      "what": { "en": "The operating systems and processors of these hosts, without numbers.", "zh": "这些主机的操作系统和处理器架构，不含数量。" },
+      "why": { "en": "Know which systems to build the agent for and test.", "zh": "了解 agent 需要为哪些系统构建和测试。" }
+    },
+    {
+      "name": "oldest_agent",
+      "pattern": "^([0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}(-rc\\.[0-9]{1,3})?|other|none)$",
+      "what": { "en": "The oldest version of an agent on these hosts. \"other\" if none is a release, \"none\" without hosts.", "zh": "这些主机上最旧的 agent 版本。都不是正式发布的版本时为 \"other\"，没有主机时为 \"none\"。" },
+      "why": { "en": "Know how long the server must understand old agents.", "zh": "了解服务端还需要兼容旧 agent 多久。" }
+    },
+    {
+      "name": "features",
+      "some": ["alerts", "inspections", "recordings", "mcp", "mesh", "replicas"],
+      "what": { "en": "Which of six features are set up or were used in the last 30 days: alert channels, inspections, terminal recordings, AI agents over MCP, the mesh, several replicas.", "zh": "以下六项功能中，哪些已设置或在最近 30 天内用过：告警渠道、巡检、终端录像、通过 MCP 连接的 AI 客户端、mesh 网络、多副本。" },
+      "why": { "en": "Know what to improve.", "zh": "了解该改进哪些功能。" }
+    }
+  ]
+}
