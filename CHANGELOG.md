@@ -602,6 +602,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (agent) The agent compiles for 32-bit systems again: linux and windows on
+  386, freebsd/386, linux on arm, mips and mipsle. `task build:targets`, part
+  of `task check` and of CI, compiles every program for every platform in
+  `.goreleaser.yaml` (#489).
 - (api) The API description shows the output of bulk commands and the payload
   of bulk plugin calls as base64 text, and some stored JSON as JSON, not as
   lists of numbers. The answers are the same as before (#548).
