@@ -39,6 +39,7 @@ the gate to run before pushing. Or, for whichever part you touched:
 | --- | --- |
 | Go (server / agent / CLI) | `task test -- go` — race detector on |
 | Go lint | `task lint -- go` |
+| Go for one system or processor, a dependency, `.goreleaser.yaml` | `task build:targets` — compiles for every platform of a release |
 | Function complexity (Go, TS, Rust) | `task complexity:check` |
 | Desktop Go | `task test -- desktop` |
 | Frontend | `task test -- ts` and `task lint -- ts` |
