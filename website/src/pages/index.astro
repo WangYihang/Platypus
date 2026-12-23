@@ -25,7 +25,7 @@ const size = "(max-width: 700px) 100vw, 1200px";
       <p class="lead">Platypus is a server you run yourself. A small agent on each host connects to it over an encrypted link, and you work with the whole fleet in the browser: shells, files, inventory, security findings.</p>
       <div class="go">
         <Command text={INSTALL} />
-        <p class="small soft">Installs the server on Linux or macOS. Then follow the <a href="/docs/quickstart/">quickstart</a>, or use <a href="/docs/deploy-compose/">Docker Compose</a> or <a href="/docs/deploy-kubernetes/">Kubernetes</a>. The newest release is {RELEASE.slice(1)}, a release candidate.</p>
+        <p class="small soft">Installs the server on Linux or macOS. Then follow the <a href="/docs/quickstart/">quickstart</a>, or use <a href="/docs/deploy-compose/">Docker Compose</a> or <a href="/docs/deploy-kubernetes/">Kubernetes</a>. The newest release, {RELEASE.slice(1)}, is a test version: try it on a private network and keep it off the open internet. The next one brings security improvements.</p>
       </div>
     </div>
     <a class="proof" href="/platforms/" aria-label={`${total} checks passed on ${linux.length} Linux distributions on ${day}. Open the platform matrix.`}>
