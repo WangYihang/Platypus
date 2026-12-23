@@ -222,7 +222,6 @@
     "archive": {
         "tar": "tar (uncompressed)",
         "targz": "tar.gz (gzip-compressed tarball)",
-        "zip": "zip (cross-platform)",
         "title": "Download as archive",
         "text": "Folders can't be saved through the OS file picker directly — pick how to package the selection.",
         "packaging": "Packaging:",

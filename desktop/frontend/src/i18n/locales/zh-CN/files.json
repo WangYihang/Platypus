@@ -217,7 +217,6 @@
     "archive": {
         "tar": "tar（不压缩）",
         "targz": "tar.gz（gzip 压缩）",
-        "zip": "zip（各平台通用）",
         "title": "打包下载",
         "text": "文件夹不能直接保存，请选择打包格式。",
         "packaging": "要打包的内容：",
