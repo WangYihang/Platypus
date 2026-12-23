@@ -46,17 +46,8 @@ interface Props {
     onInstalled: (pluginID: string) => void;
 }
 
-// InstallFromMarketplaceDialog drives the three phases of an
-// install-from-catalog click:
-//
-//   1. PICK     — search/browse the marketplace catalog, click a row
-//   2. CONFIRM  — CapabilityConfirmDialog shows the plugin's declared
-//                 caps; operator ticks the ones to grant
-//   3. PROGRESS — install fires; phases stream back; we render
-//                 verify_sig → extract → load → installed/failed
-//
-// The dialog is the user's only point of contact for the whole flow,
-// even though phase 2 is a separate Radix Dialog stacked on top.
+// Installs a plugin from the marketplace: pick it, confirm its capabilities in a dialog of
+// its own, watch the progress.
 export default function InstallFromMarketplaceDialog({
     open,
     projectID,

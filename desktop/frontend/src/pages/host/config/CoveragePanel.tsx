@@ -24,14 +24,8 @@ interface Props {
     onRerun: (auditorID: string) => void;
 }
 
-// CoveragePanel mirrors the security tab's "What do we check?" panel.
-// It enumerates every registered Auditor so the operator sees the
-// scanner's capability boundary up-front (rather than inferring it
-// from whatever leaks happen to surface today). Collapsed by default
-// to keep the tab tight; the per-row "Run" button triggers a partial
-// audit so an operator who just rotated their AWS keys can verify the
-// dotfiles auditor in isolation without re-running the slow webapp
-// directory walk.
+// Lists every auditor, so that one sees what is looked at, and runs a single one. Collapsed
+// at first.
 export function CoveragePanel({
     auditors,
     lastResults,

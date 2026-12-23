@@ -3,18 +3,8 @@ import { describe, expect, it } from "vitest";
 import { DRIVES } from "./paths";
 import { quickPathsForHost, QuickPath, rootOf } from "./quickPaths";
 
-// quickPathsForHost is the brain behind the FileBrowser chip row —
-// pure data, derived from the agent-reported Host so we can render
-// platform-appropriate shortcuts. Tested in isolation so future
-// "Windows hosts get C:\ instead of /" lands as a contained patch.
-//
-// Contract pinned here:
-//   1. Linux / macOS hosts get the canonical Unix shortcuts.
-//   2. The home (~) chip resolves from `current_user`; when there's
-//      no user the chip is omitted (we don't guess /home/unknown).
-//   3. root → /root.
-//   4. Windows hosts (platform = "windows") get the Windows-shaped
-//      set; no Unix paths leak in.
+// The shortcuts of a host: Unix paths, the home of its user if known, /root for root, and
+// Windows paths only on Windows.
 
 function host(overrides: Partial<{ os: string; platform: string; current_user: string }>) {
     return {

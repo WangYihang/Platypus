@@ -3,22 +3,9 @@ import { INVENTORY_MASK } from "../../../lib/inventoryKinds";
 import { font, palette, radius } from "../../../layout/theme";
 import { useT } from "@/i18n";
 
-// MatchCell is the **last line of defence** against accidentally
-// rendering a plaintext credential. The plugin masks a secret on the
-// host ("****") and the server masks what it still finds
-// (INVENTORY_MASK), so by the time we get here the value should
-// already contain one of the two. If it does not, we
-// suspect a server-side bug or a future code path that forgot to
-// redact, and we render "<redacted>" rather than passing through
-// what could be a real secret.
-//
-// The check is intentionally conservative — anything containing at
-// least one "*" or the server's mask passes; behavioural rules use literal markers like
-// "AKIA****WXYZ", or strings such as "mode=0644" that are not
-// secrets but contain no asterisk at all. We allow the latter
-// through by trusting the marker prefix `mode=` and a few other
-// known shapes; everything else without a `*` is treated as
-// suspect.
+// The last guard against showing a secret in clear. The plugin and the server mask what
+// they find, so a value has a "*" or INVENTORY_MASK, or begins as one of the harmless ones
+// below. Anything else is shown as "<redacted>".
 const SAFE_PREFIXES = [
     "mode=",
     // i18n-ignore: Redis settings

@@ -90,15 +90,8 @@ export function InstallGuide({
 
     const installOne = useMutation({
         mutationFn: async (entry: SystemPlugin) => {
-            // System plugins live on the server's local disk under
-            // <data-dir>/system-plugins/. The dedicated install_system
-            // endpoint reads them from there + streams to the agent
-            // via the same install pipeline the marketplace path uses.
-            // The capability set we pass in is what the manifest
-            // declares — system plugins are signed by the trusted
-            // publisher key, so granting their declared caps wholesale
-            // matches the trust the operator already gave at enroll
-            // time when they accepted the system bundle.
+            // A system plugin gets all that its manifest declares: it is signed by the
+            // system publisher, whom the operator trusts already.
             return installFromSystem(projectID, agentID, {
                 pluginID: entry.id,
                 version: entry.version,
