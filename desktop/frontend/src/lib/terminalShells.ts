@@ -12,6 +12,7 @@
 // offers the usual ones for the host's OS plus a custom path.
 
 import { getActiveServerId } from "./servers";
+import { t } from "@/i18n";
 
 // DEFAULT_SHELL ("") means "let the server choose": no ?shell= sent.
 export const DEFAULT_SHELL = "";
@@ -53,16 +54,16 @@ export function shellName(shell: string): string {
 
 // defaultShellLabel reads "Default (bash → sh)".
 export function defaultShellLabel(os?: string): string {
-    return `Default (${defaultShellChain(os).map(shellName).join(" → ")})`;
+    return t("common:shell.default", { shells: defaultShellChain(os).map(shellName).join(" → ") });
 }
 
 // shellError mirrors the server's validateShell: it returns why a
 // custom shell would be refused, or null when it is acceptable.
 export function shellError(shell: string): string | null {
-    if (shell === "") return "Enter a shell path";
-    if (shell.length > MAX_SHELL_LEN) return `At most ${MAX_SHELL_LEN} characters`;
-    if (shell !== shell.trim()) return "No leading or trailing spaces";
-    if (hasControlChar(shell)) return "No control characters";
+    if (shell === "") return t("common:shell.empty");
+    if (shell.length > MAX_SHELL_LEN) return t("common:shell.tooLong", { n: MAX_SHELL_LEN });
+    if (shell !== shell.trim()) return t("common:shell.spaces");
+    if (hasControlChar(shell)) return t("common:shell.control");
     return null;
 }
 

@@ -12,12 +12,14 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 
 import RC1AgentNote from "./RC1AgentNote";
-import { UPGRADE_STEPS, plural, upgradeReasons, useAgentUpgradeSummary } from "./agentUpgrades";
+import { useAgentUpgradeSummary } from "./agentUpgrades";
+import { upgradeReasons } from "./upgradeTexts";
 import { Badge } from "@/components/ui/badge";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useAccess } from "@/lib/useAccess";
 import { useOpenTask } from "@/pages/tasks/useOpenTask";
 import { Alert } from "@/components/ui/alert";
+import { type T, useT } from "@/i18n";
 
 // AgentUpgradeBanner is the fleet-level answer to "which agents are
 // too old for the current plugins?" (#408). It sits above the host
@@ -31,6 +33,7 @@ import { Alert } from "@/components/ui/alert";
 // held-back plugins by itself, so the banner empties on its own as the
 // summary refetches.
 export default function AgentUpgradeBanner({ projectID }: { projectID: string }) {
+    const t = useT();
     const mayUpgrade = useAccess(projectID).can("hosts:upgrade");
     const openTask = useOpenTask();
     const { data: summary } = useAgentUpgradeSummary(projectID);
@@ -50,7 +53,7 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
             <Alert
                 tone="warning"
                 icon={<ArrowUpCircle className="text-warning" />}
-                title={<span data-testid="agent-upgrade-headline">{headline(summary)}</span>}
+                title={<span data-testid="agent-upgrade-headline">{headline(t, summary)}</span>}
                 action={
                     <div className="flex gap-2">
                         <Button
@@ -61,23 +64,23 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
                             data-testid="agent-upgrade-toggle"
                         >
                             {expanded ? <ChevronDown /> : <ChevronRight />}
-                            {expanded ? "Hide hosts" : "Show hosts"}
+                            {expanded ? t("hosts:upgrades.hide") : t("hosts:upgrades.show")}
                         </Button>
                         {mayUpgrade && (
                             <Button
                                 size="sm"
                                 onClick={() => setConfirm("all")}
                                 disabled={summary.online_affected_hosts === 0}
-                                title={summary.online_affected_hosts === 0 ? "No affected host is online" : undefined}
+                                title={summary.online_affected_hosts === 0 ? t("hosts:upgrades.noneOnline") : undefined}
                                 data-testid="agent-upgrade-all"
                             >
-                                Upgrade all affected
+                                {t("hosts:upgrades.all")}
                             </Button>
                         )}
                     </div>
                 }
             >
-                {detailLine(summary)}
+                {detailLine(t, summary)}
             </Alert>
 
             {expanded && (
@@ -100,18 +103,20 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
             <ConfirmDialog
                 open={confirm !== null}
                 onOpenChange={(o) => !o && setConfirm(null)}
-                title={`Upgrade ${
+                title={
                     confirm === "all"
-                        ? plural(summary.online_affected_hosts, "agent")
-                        : plural(selected.size, "selected agent")
-                }${latest ? ` to ${latest}` : ""}?`}
+                        ? upgradeAll(t, summary.online_affected_hosts, latest)
+                        : upgradeSelected(t, selected.size, latest)
+                }
                 description={
                     <>
-                        {UPGRADE_STEPS} Once an agent is back, the server installs the plugin versions held back from it.
+                        {t("hosts:upgrades.steps")}
+                        {t("common:space")}
+                        {t("hosts:upgrades.then")}
                         <RC1AgentNote builds={summary.hosts.map((h) => h.build_version)} />
                     </>
                 }
-                confirmLabel="Upgrade"
+                confirmLabel={t("hosts:upgrades.do")}
                 onConfirm={() =>
                     start(confirm === "all" ? { all_affected: true } : { agent_ids: [...selected] })
                 }
@@ -120,21 +125,28 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
     );
 }
 
-function headline(s: AgentUpgradeSummary): string {
+// The version is not always known.
+const upgradeAll = (t: T, count: number, version?: string) =>
+    version ? t("hosts:upgrades.confirmAllTo", { count, version }) : t("hosts:upgrades.confirmAll", { count });
+const upgradeSelected = (t: T, count: number, version?: string) =>
+    version ? t("hosts:upgrades.confirmSelectedTo", { count, version }) : t("hosts:upgrades.confirmSelected", { count });
+
+function headline(t: T, s: AgentUpgradeSummary): string {
     if (s.held_back_hosts > 0) {
-        return `${plural(s.held_back_hosts, "host")} need${s.held_back_hosts === 1 ? "s" : ""} an agent upgrade to receive ${plural(s.held_back_plugin_count, "plugin update")}`;
+        const updates = t("hosts:upgrades.pluginUpdates", { count: s.held_back_plugin_count });
+        return t("hosts:upgrades.heldBackHosts", { count: s.held_back_hosts, updates });
     }
-    return `${plural(s.outdated_hosts, "host")} run${s.outdated_hosts === 1 ? "s" : ""} an agent older than ${s.latest_agent_version}`;
+    return t("hosts:upgrades.outdatedHosts", { count: s.outdated_hosts ?? 0, version: String(s.latest_agent_version) });
 }
 
-function detailLine(s: AgentUpgradeSummary): string {
+function detailLine(t: T, s: AgentUpgradeSummary): string {
     const parts: string[] = [];
     if (s.held_back_hosts > 0 && s.outdated_hosts > 0) {
-        parts.push(`${plural(s.outdated_hosts, "host")} older than ${s.latest_agent_version}`);
+        parts.push(t("hosts:upgrades.older", { count: s.outdated_hosts, version: String(s.latest_agent_version) }));
     }
     const offline = s.affected_hosts - s.online_affected_hosts;
-    parts.push(`${s.online_affected_hosts} online`);
-    if (offline > 0) parts.push(`${offline} offline (skipped by an upgrade)`);
+    parts.push(t("hosts:online", { n: s.online_affected_hosts ?? 0 }));
+    if (offline > 0) parts.push(t("hosts:upgrades.offline", { n: offline }));
     return parts.join(" · ");
 }
 
@@ -152,6 +164,7 @@ function HostList({
     /** Whether the caller may upgrade them. */
     mayUpgrade: boolean;
 }) {
+    const t = useT();
     const latest = summary.latest_agent_version || undefined;
     return (
         <div data-testid="agent-upgrade-hosts" style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
@@ -173,7 +186,7 @@ function HostList({
                             checked={selected.has(h.agent_id)}
                             disabled={!h.online}
                             onCheckedChange={() => onToggle(h.agent_id)}
-                            aria-label={`Select ${h.hostname || h.agent_id}`}
+                            aria-label={t("hosts:upgrades.select", { host: h.hostname || h.agent_id })}
                         />
                     )}
                     <StatusDot tone={h.online ? "success" : "neutral"} />
@@ -181,12 +194,12 @@ function HostList({
                         <div style={{ display: "flex", gap: space[2], alignItems: "center" }}>
                             <span style={{ fontWeight: 500 }}>{h.hostname || h.agent_id}</span>
                             <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>
-                                {h.build_version || "unknown build"}
+                                {h.build_version || t("hosts:unknownBuild")}
                             </span>
-                            {!h.online && <Badge tone="neutral">offline</Badge>}
+                            {!h.online && <Badge tone="neutral">{t("hosts:offlineBadge")}</Badge>}
                         </div>
                         <ul style={{ margin: "2px 0 0", paddingLeft: 16, color: palette.textSecondary, fontSize: font.size.xs }}>
-                            {upgradeReasons(h, latest).map((r) => (
+                            {upgradeReasons(t, h, latest).map((r) => (
                                 <li key={r}>{r}</li>
                             ))}
                         </ul>
@@ -202,7 +215,7 @@ function HostList({
                     onClick={onUpgradeSelected}
                     data-testid="agent-upgrade-selected"
                 >
-                    Upgrade selected ({selected.size})
+                    {t("hosts:upgrades.selected", { n: selected.size })}
                 </Button>
             )}
         </div>

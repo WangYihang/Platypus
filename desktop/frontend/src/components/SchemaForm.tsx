@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { space } from "../layout/theme";
 import OptionSelect from "@/components/OptionSelect";
+import { useT } from "@/i18n";
 
 // JSON-Schema-driven form for plugin config. The renderer is small
 // on purpose: we cover the schema features the canonical
@@ -77,6 +78,7 @@ export default function SchemaForm({
     secretFields,
     renderSecretWidget,
 }: Props) {
+    const t = useT();
     const isComplex = useMemo(() => isSchemaComplex(schema), [schema]);
     if (isComplex) {
         return <RawJSONFallback value={value} onChange={onChange} />;
@@ -93,7 +95,7 @@ export default function SchemaForm({
                         <Label htmlFor={`schema-form-input-${key}`}>
                             {prop.description ?? key}
                             {isRequired && (
-                                <span className="text-danger" aria-label="required">
+                                <span className="text-danger" aria-label={t("plugins:form.required")}>
                                     *
                                 </span>
                             )}
@@ -223,6 +225,7 @@ function ArrayField({
     onChange: (v: SchemaValue[]) => void;
     fieldKey: string;
 }) {
+    const t = useT();
     const itemSchema = schema.items ?? { type: "string" };
     return (
         <div className="space-y-1">
@@ -251,7 +254,7 @@ function ArrayField({
                             const next = value.filter((_, j) => j !== i);
                             onChange(next);
                         }}
-                        aria-label={`Remove item ${i + 1}`}
+                        aria-label={t("plugins:form.removeItem", { n: i + 1 })}
                     >
                         <Trash2 className="size-3.5" />
                     </Button>
@@ -264,7 +267,7 @@ function ArrayField({
                 data-testid={`schema-form-add-${fieldKey}`}
             >
                 <Plus className="size-3.5" />
-                Add
+                {t("common:actions.add")}
             </Button>
         </div>
     );

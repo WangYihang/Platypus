@@ -3,6 +3,8 @@ import { font, palette, space } from "../../../../layout/theme";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { archLabel, osLabel } from "../../../enrollment/platforms";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 interface Props {
     os: string;
@@ -17,6 +19,7 @@ interface Props {
 // as "broken UI". The operator can either go back and pick an OS or
 // move on (both fields stay empty, install script auto-detects).
 export default function ArchStep({ os, archList, value, onChange }: Props) {
+    const t = useT();
     if (!os) {
         return (
             <div
@@ -26,17 +29,14 @@ export default function ArchStep({ os, archList, value, onChange }: Props) {
                     padding: `${space[3]} 0`,
                 }}
             >
-                No OS selected — the install script will auto-detect both OS and
-                architecture at runtime. You can move on, or go back to pick an OS
-                first.
+                {t("enrollment:platform.noOs")}
             </div>
         );
     }
     return (
         <div className="space-y-3">
             <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
-                Pick an architecture for <Mono>{osLabel(os)}</Mono>. Skipping
-                leaves the arch unbound; the install script auto-detects.
+                <Trans k="enrollment:platform.chooseArch" values={{ os: osLabel(os) }} parts={{ os: <Mono /> }} />
             </div>
             <ToggleGroup
                 type="single"

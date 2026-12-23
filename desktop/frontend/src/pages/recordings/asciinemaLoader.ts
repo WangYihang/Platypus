@@ -42,6 +42,7 @@ let loadPromise: Promise<AsciinemaPlayerAPI> | null = null;
 // resolve immediately.
 export function loadAsciinemaPlayer(): Promise<AsciinemaPlayerAPI> {
     if (typeof window === "undefined") {
+        // i18n-ignore: only without a browser
         return Promise.reject(new Error("asciinema-player requires a browser"));
     }
     if (loadPromise) return loadPromise;

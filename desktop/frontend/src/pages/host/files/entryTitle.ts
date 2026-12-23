@@ -5,6 +5,14 @@ import { humanize } from "../../../lib/format";
 import { fromNow } from "../../../lib/time";
 import { extKeyOf } from "./fileIcons";
 import { formatModeDetail } from "./paths";
+import { t } from "@/i18n";
+
+export function entryKind(entry: FileEntryDTO): string {
+    if (entry.isDir) return t("files:entry.folder");
+    if (entry.isSymlink) return t("files:entry.link");
+    const ext = extKeyOf(entry.name);
+    return ext ? t("files:entry.fileOf", { type: ext.toUpperCase() }) : t("files:entry.file");
+}
 
 // entryTitleText renders the same metadata bundle as <EntryTooltip>
 // into a multi-line plain-text string suitable for an HTMLElement's
@@ -19,25 +27,18 @@ import { formatModeDetail } from "./paths";
 // re-architecting the per-row context menu which would touch a lot
 // of unrelated code.
 export function entryTitleText(entry: FileEntryDTO, fullPath: string): string {
+    const space = t("common:space");
     const lines: string[] = [];
     lines.push(fullPath);
-    const ext = extKeyOf(entry.name);
-    const kind = entry.isDir
-        ? "Folder"
-        : entry.isSymlink
-            ? "Symbolic link"
-            : ext
-                ? `${ext.toUpperCase()} file`
-                : "File";
-    lines.push(kind);
+    lines.push(entryKind(entry));
     if (!entry.isDir) {
-        lines.push(`Size: ${humanize(entry.size)}`);
+        lines.push(t("files:entry.size") + space + humanize(entry.size));
     }
-    lines.push(`Mode: ${formatModeDetail(entry)}`);
+    lines.push(t("files:entry.mode") + space + formatModeDetail(entry));
     if (entry.modTimeUnix) {
         const m = dayjs(entry.modTimeUnix / 1_000_000);
         lines.push(
-            `Modified: ${m.format("YYYY-MM-DD HH:mm:ss")} (${fromNow(m.toDate())})`,
+            `${t("files:entry.modified")}${space}${m.format("YYYY-MM-DD HH:mm:ss")} (${fromNow(m.toDate())})`,
         );
     }
     if (entry.isSymlink && entry.symlinkTarget) {

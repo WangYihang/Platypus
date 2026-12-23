@@ -55,6 +55,6 @@ more:
   items:
     - '<a href="/zh/docs/install/">安装</a>：每种安装方式的数据和密钥放在哪里，怎样升级和卸载。'
     - '<a href="/zh/docs/quickstart/">单个文件的详细说明</a>：服务端启动时会创建什么，怎样作为系统服务运行，服务端访问不了 GitHub 时怎么办。'
-    - '<a href="/platforms/">平台支持表</a>：在哪些系统上测试过哪些功能。'
+    - '<a href="/platforms/">兼容性</a>：支持哪些系统、处理器和版本，以及测试过哪些。'
     - '<a href="/zh/download/">下载</a>：全部程序，附 sha256 和签名。'
     - '遇到问题时，可以先在 <a href="{repository}/issues">GitHub 的 issue</a> 里搜索，没有找到再新建一个。'

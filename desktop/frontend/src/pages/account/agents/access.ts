@@ -1,24 +1,11 @@
 import type { AccountPAT, MCPInfo, MCPPresetID } from "@/lib/api";
+import { t } from "@/i18n";
 
 // What an AI agent may do, in words. Which permissions there are, and
 // which preset has which, comes from the server's table of tools.
 
 export const AGENTS_PATH = "/account/ai-agents";
 
-export const PRESET_TEXT: Record<MCPPresetID, { title: string; description: string }> = {
-    look: {
-        title: "Look at hosts",
-        description: "Projects, hosts, running processes and alerts. No files, no commands, no changes. Process command lines can hold secrets.",
-    },
-    read: {
-        title: "Read everything",
-        description: "Also files, command history, logins and the inventory. These can hold passwords and keys. No changes.",
-    },
-    run: {
-        title: "Read everything and run commands",
-        description: "The agent can change or delete anything its commands reach on your hosts.",
-    },
-};
 
 export interface PresetChoice {
     id: MCPPresetID;
@@ -45,10 +32,10 @@ export function presetChoices(info: MCPInfo): PresetChoice[] {
             scopes: held,
             missing: scopes.filter((s) => !known.get(s)?.held),
             blocked: off
-                ? `Off on this server. Whoever runs it can allow it with ${off.setting}.`
+                ? t("account:agents.blocked.off", { setting: off.setting ?? "" })
                 : adds
                   ? undefined
-                  : "Your role does not include this.",
+                  : t("account:agents.blocked.role"),
         };
     });
 }
@@ -58,5 +45,5 @@ export function presetChoices(info: MCPInfo): PresetChoice[] {
 export function accessOf(token: AccountPAT, info: MCPInfo | undefined): string {
     const scopes = new Set(token.scopes);
     const same = info && presetChoices(info).find((p) => p.scopes.length === scopes.size && p.scopes.every((s) => scopes.has(s)));
-    return same ? PRESET_TEXT[same.id].title : "Custom";
+    return t(`account:agents.preset.${same?.id ?? "custom"}`);
 }

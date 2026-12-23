@@ -2,7 +2,7 @@
 # an `id` or an `os` from here. `image` is what scripts/test-platforms.mjs runs,
 # after `setup` has added what a real host has and an image leaves out.
 targets:
-  - { id: debian, os: linux, name: Debian, image: "debian:13", setup: "apt-get update -qq && apt-get install -y -qq --no-install-recommends nftables libcap2-bin openssh-server podman" }
+  - { id: debian, os: linux, name: Debian, image: "debian:13", setup: &debian "apt-get update -qq && apt-get install -y -qq --no-install-recommends nftables libcap2-bin openssh-server podman" }
   - { id: ubuntu, os: linux, name: Ubuntu, image: "ubuntu:24.04", setup: "apt-get update -qq && apt-get install -y -qq --no-install-recommends nftables libcap2-bin openssh-server podman" }
   - { id: rhel, os: linux, name: RHEL family, image: "rockylinux:9", setup: "dnf install -y -q --setopt=install_weak_deps=False nftables libcap openssh-server podman" }
   - { id: fedora, os: linux, name: Fedora, image: "fedora:43", setup: "dnf install -y -q --setopt=install_weak_deps=False nftables libcap openssh-server podman" }
@@ -11,3 +11,21 @@ targets:
   - { id: alpine, os: linux, name: Alpine, image: "alpine:3.22", setup: "apk add -q nftables libcap openssh podman", lacks: [systemd] }
   - { id: darwin, os: darwin, name: macOS }
   - { id: windows, os: windows, name: Windows }
+
+# The processors that `test-platforms.mjs --arch` runs the Linux agent on, by
+# the name Go has for them. `platform` is that of the image, where it is not
+# linux/<id>: there is no Debian 13 for MIPS, so that agent runs among the
+# programs of an amd64 system.
+architectures:
+  - { id: amd64, image: "debian:13", setup: *debian }
+  - { id: "386", image: "debian:13", setup: *debian }
+  - { id: arm64, image: "debian:13", setup: *debian }
+  - { id: arm, platform: linux/arm/v7, image: "debian:13", setup: *debian }
+  - { id: riscv64, image: "debian:13", setup: *debian }
+  - { id: ppc64le, image: "debian:13", setup: *debian }
+  - { id: s390x, image: "debian:13", setup: *debian }
+  - { id: loong64, image: "ghcr.io/loong64/debian:trixie", setup: *debian }
+  - { id: mips, platform: linux/amd64, image: "debian:13", setup: *debian }
+  - { id: mipsle, platform: linux/amd64, image: "debian:13", setup: *debian }
+  - { id: mips64, platform: linux/amd64, image: "debian:13", setup: *debian }
+  - { id: mips64le, platform: linux/amd64, image: "debian:13", setup: *debian }

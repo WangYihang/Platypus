@@ -25,8 +25,11 @@ import { Badge } from "@/components/ui/badge";
 import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { FIXED_TABLE } from "@/lib/useTableState";
+import { type T, translated, useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 export default function RolesTab() {
+    const t = useT();
     const queryClient = useQueryClient();
     const [createOpen, setCreateOpen] = useState(false);
     const [editing, setEditing] = useState<RBACRole | null>(null);
@@ -53,15 +56,15 @@ export default function RolesTab() {
             const r = await getRBACRole(slug);
             setEditing(r);
         } catch (e) {
-            toast.error(`Couldn't open role: ${humanizeError(e)}`);
+            toast.error(t("admin:access.role.openFailed", { error: humanizeError(e) }));
         }
-    }, []);
-    const columns = useMemo(() => roleColumns(openEdit, setPendingDelete), [openEdit]);
+    }, [t]);
+    const columns = useMemo(() => roleColumns(t, openEdit, setPendingDelete), [t, openEdit]);
 
     async function confirmDelete() {
         if (!pendingDelete) return;
         await deleteRBACRole(pendingDelete.slug);
-        toast.success("Role deleted");
+        toast.success(t("admin:access.role.deleted"));
         refresh();
     }
 
@@ -71,7 +74,7 @@ export default function RolesTab() {
                 actions={
                     <Button size="sm" onClick={() => setCreateOpen(true)}>
                         <Plus className="size-3.5" />
-                        New role
+                        {t("admin:access.role.new")}
                     </Button>
                 }
             />
@@ -89,8 +92,8 @@ export default function RolesTab() {
                     <StateView
                         state="empty"
                         icon={<ShieldCheck />}
-                        title="No roles defined"
-                        description="Builtin roles (viewer / operator / admin) ship with the server. Create custom roles to fit your team."
+                        title={t("admin:access.role.none")}
+                        description={t("admin:access.role.noneHint")}
                     />
                 }
             />
@@ -117,14 +120,15 @@ export default function RolesTab() {
             <ConfirmDialog
                 open={pendingDelete !== null}
                 onOpenChange={(o) => !o && setPendingDelete(null)}
-                title="Delete role?"
+                title={t("admin:access.role.delete")}
                 description={
-                    <>
-                        <Mono>{pendingDelete?.slug}</Mono> will be removed. This fails while any user or
-                        project member still has the role.
-                    </>
+                    <Trans
+                        k="admin:access.role.deleteNote"
+                        values={{ role: pendingDelete?.slug ?? "" }}
+                        parts={{ mono: <Mono /> }}
+                    />
                 }
-                confirmLabel="Delete"
+                confirmLabel={t("common:actions.delete")}
                 destructive
                 onConfirm={confirmDelete}
             />
@@ -133,45 +137,48 @@ export default function RolesTab() {
 }
 
 const roleColumns = (
+    t: T,
     edit: (slug: string) => void,
     remove: (role: RBACRoleSummary) => void,
 ): CompleteColumn<RBACRoleSummary>[] => [
     {
         id: "name",
-        header: "Name",
+        header: t("common:labels.name"),
         primary: true,
         cell: (r) => (
             <Button variant="link" className="h-auto p-0 text-text-primary" onClick={() => edit(r.slug)}>
-                {r.name}
+                {translated("common:roles", r.slug, r.name)}
             </Button>
         ),
     },
     {
         id: "description",
-        header: "Description",
+        header: t("common:labels.description"),
         phone: "below",
         className: "whitespace-normal text-text-secondary",
         cell: (r) => r.description || "—",
     },
-    { id: "slug", header: "Slug", phone: "left", cell: (r) => <Mono>{r.slug}</Mono> },
+    { id: "slug", header: t("common:labels.slug"), phone: "left", cell: (r) => <Mono>{r.slug}</Mono> },
     {
         id: "slots",
-        header: "Slots",
+        header: t("admin:access.role.slots"),
         phone: "right",
         className: "text-text-secondary",
-        cell: (r) => [r.is_global && "global", r.is_project && "project"].filter(Boolean).join(" · "),
+        cell: (r) => [r.is_global && t("admin:access.role.slot.global"), r.is_project && t("admin:access.role.slot.project")].filter(Boolean).join(" · "),
     },
     {
         id: "type",
-        header: "Type",
+        header: t("admin:access.role.type"),
         phone: "beside",
         cell: (r) => (
-            <Badge tone={r.is_builtin ? "info" : "neutral"}>{r.is_builtin ? "builtin" : "custom"}</Badge>
+            <Badge tone={r.is_builtin ? "info" : "neutral"}>
+                {r.is_builtin ? t("admin:access.role.builtin") : t("admin:access.role.custom")}
+            </Badge>
         ),
     },
     {
         id: "actions",
-        header: "Actions",
+        header: t("common:column.actions"),
         actions: true,
         phone: "beside",
         cell: (r) =>
@@ -180,7 +187,7 @@ const roleColumns = (
                     variant="ghost"
                     size="icon-sm"
                     className="text-danger hover:text-danger"
-                    aria-label={`Delete ${r.slug}`}
+                    aria-label={t("admin:access.role.deleteOne", { role: r.slug })}
                     onClick={() => remove(r)}
                 >
                     <Trash2 />

@@ -15,24 +15,26 @@ import { linkClass } from "../shared/FileLink";
 import HiddenValue from "../shared/HiddenValue";
 import { pastBoots } from "./pastBoots";
 import { taints } from "./parts";
+import { locale, t, useT } from "@/i18n";
 
-const local = (ms: number) => new Date(ms).toLocaleString();
-const when = (unix?: number) => unix && `${local(unix * 1000)}, ${fromNow(new Date(unix * 1000))}`;
+const local = (ms: number) => new Date(ms).toLocaleString(locale());
+const when = (unix?: number) => unix && t("system:hardware.kernel.when", { at: local(unix * 1000), ago: fromNow(new Date(unix * 1000)) });
 
 export function RunningKernel({ boot: b = {} }: { boot?: HostBoot }) {
+    const t = useT();
     return (
-        <Section title="Running kernel">
+        <Section title={t("system:hardware.kernel.running")}>
             <DataList
                 items={[
-                    { label: "Kernel", value: <span className="font-mono">{b.kernel ?? "Not known"}</span> },
-                    ...text("Started", when(b.booted_at_unix)),
-                    ...text("Boot ID", b.boot_id && <span className="font-mono wrap-anywhere">{b.boot_id}</span>),
-                    ...text("Command line", b.command_line && <HiddenValue value={b.command_line} />),
-                    ...list("Installed", b.installed_kernels ?? null),
-                    ...text("Waits for a reboot", when(b.reboot_required_unix)),
-                    ...text("Tainted because", taints(b.taint).join("; ")),
-                    ...text("Killed for memory", b.oom_kills && `${b.oom_kills} ${b.oom_kills === 1 ? "program" : "programs"}`),
-                    ...list("Crash dumps", b.crash_dumps?.map((d) => `${d.path}  ${when(d.mtime_unix) ?? ""}`) ?? null),
+                    { label: t("system:hardware.kernel.title"), value: <span className="font-mono">{b.kernel ?? t("system:shared.notKnown")}</span> },
+                    ...text(t("system:hardware.kernel.started"), when(b.booted_at_unix)),
+                    ...text(t("system:hardware.kernel.bootID"), b.boot_id && <span className="font-mono wrap-anywhere">{b.boot_id}</span>),
+                    ...text(t("system:hardware.kernel.commandLine"), b.command_line && <HiddenValue value={b.command_line} />),
+                    ...list(t("system:hardware.kernel.installed"), b.installed_kernels ?? null),
+                    ...text(t("system:hardware.kernel.waits"), when(b.reboot_required_unix)),
+                    ...text(t("system:hardware.kernel.tainted"), taints(b.taint).join(t("system:shared.semicolon"))),
+                    ...text(t("system:hardware.kernel.oom"), b.oom_kills && t("system:hardware.kernel.oomKills", { count: b.oom_kills })),
+                    ...list(t("system:hardware.kernel.crashDumps"), b.crash_dumps?.map((d) => `${d.path}  ${when(d.mtime_unix) ?? ""}`) ?? null),
                 ]}
             />
         </Section>
@@ -44,6 +46,7 @@ const SHOWN = 10;
 // BootHistory is when the host started, from the logins that the server
 // stores (#445).
 export function BootHistory({ projectID, hostID, active }: Pick<PluginUIProps, "projectID" | "hostID" | "active">) {
+    const t = useT();
     const query = useQuery({
         queryKey: [...qk.hostAuthEvents(projectID, hostID), "boots"],
         queryFn: async () =>
@@ -58,17 +61,17 @@ export function BootHistory({ projectID, hostID, active }: Pick<PluginUIProps, "
     const boots = query.data;
     return (
         <Section
-            title="Starts"
+            title={t("system:hardware.starts.title")}
             aside={
                 <Link to="../logins?kind=boot" relative="path" className={linkClass}>
-                    All in Logins
+                    {t("system:hardware.starts.all")}
                 </Link>
             }
         >
             {!boots ? (
-                <StateView state="loading" what="the starts" error={query.error} onRetry={query.refetch} />
+                <StateView state="loading" what={t("system:hardware.starts.these")} error={query.error} onRetry={query.refetch} />
             ) : boots.length === 0 ? (
-                <p className="text-text-secondary">The logs that were read have no start of this host.</p>
+                <p className="text-text-secondary">{t("system:hardware.starts.none")}</p>
             ) : (
                 <DataList
                     items={boots.slice(0, SHOWN).map((b) => ({
@@ -77,11 +80,11 @@ export function BootHistory({ projectID, hostID, active }: Pick<PluginUIProps, "
                             <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                                 {local(b.ts_us / 1000)}
                                 {b.shutdown_us && (
-                                    <span className="text-xs text-text-secondary">after a shutdown at {local(b.shutdown_us / 1000)}</span>
+                                    <span className="text-xs text-text-secondary">{t("system:hardware.starts.afterShutdown", { at: local(b.shutdown_us / 1000) })}</span>
                                 )}
                                 {b.unexpected && (
-                                    <Badge title="No shutdown is in the logs before this start: a crash, a power cut or a hard reset">
-                                        No shutdown before
+                                    <Badge title={t("system:hardware.starts.unexpectedWhy")}>
+                                        {t("system:hardware.starts.unexpected")}
                                     </Badge>
                                 )}
                             </span>

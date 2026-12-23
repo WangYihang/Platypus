@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { Host } from "@/lib/api";
-import { hostOnline } from "@/lib/time";
+import { duration, hostOnline } from "@/lib/time";
 
 // Shared formatters for the Host detail surface (Info tab + cards).
 // Local to pages/host/* because the table view (Fleet) renders the
@@ -39,8 +39,8 @@ export function renderUptime(secs?: number, bootUnix?: number): ReactNode {
     const h = Math.floor((s % 86400) / 3600);
     const m = Math.floor((s % 3600) / 60);
     const parts: string[] = [];
-    if (d) parts.push(`${d}d`);
-    if (h || d) parts.push(`${h}h`);
-    if (!d) parts.push(`${m}m`);
+    if (d) parts.push(duration("d", d));
+    if (h || d) parts.push(duration("h", h));
+    if (!d) parts.push(duration("m", m));
     return parts.join(" ");
 }

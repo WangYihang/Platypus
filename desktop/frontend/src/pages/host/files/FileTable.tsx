@@ -38,6 +38,7 @@ import type { FileEntryDTO } from "../../../platform/App.web";
 import type { Density } from "./useDensity";
 import { formatMode } from "./paths";
 import { humanize } from "../../../lib/format";
+import { useT } from "@/i18n";
 
 // v9 tree-shakes features: register only what this table uses.
 // Sorting is manual (the server sorts), but rowSortingFeature still
@@ -172,6 +173,7 @@ export default function FileTable({
     onInternalMove,
     density = "comfortable",
 }: Props) {
+    const t = useT();
     const dropTarget = useRowDropTarget(onInternalMove);
     const { onRowClick, onToggle, onOpenEntry } = useSelectionCallbacks(
         selectedNames,
@@ -185,16 +187,16 @@ export default function FileTable({
         () => [
             {
                 id: "select",
-                header: () => <span className="sr-only">Select</span>,
+                header: () => <span className="sr-only">{t("files:column.select")}</span>,
                 enableSorting: false,
                 size: 36,
             },
-            { accessorKey: "name", header: "Name" },
-            { accessorKey: "size", header: "Size" },
-            { accessorKey: "mode", header: "Mode" },
-            { accessorKey: "modTimeUnix", header: "Modified" },
+            { accessorKey: "name", header: t("files:column.name") },
+            { accessorKey: "size", header: t("files:column.size") },
+            { accessorKey: "mode", header: t("files:column.mode") },
+            { accessorKey: "modTimeUnix", header: t("files:column.modified") },
         ],
-        [],
+        [t],
     );
 
     // Sorting is applied by the agent (or, without browse snapshots,
@@ -310,7 +312,7 @@ export default function FileTable({
                                             onClick={(e) => e.stopPropagation()}
                                             role="separator"
                                             aria-orientation="vertical"
-                                            aria-label="Resize column"
+                                            aria-label={t("files:column.resize")}
                                             className={cn(
                                                 "absolute right-0 top-0 h-full w-1 cursor-col-resize select-none touch-none",
                                                 "opacity-0 hover:opacity-100",

@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 
 import RecordingPlayer from "./RecordingPlayer";
 import { formatDuration } from "./format";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 interface Props {
     rec: TerminalRecording;
@@ -21,6 +23,7 @@ interface Props {
 // badly with the asciinema player's keyboard handler and freezes the
 // page. We manage just Escape-to-close + body scroll lock.
 export default function PreviewOverlay({ rec, projectId, onClose, onDownload }: Props) {
+    const t = useT();
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key === "Escape") onClose();
@@ -101,15 +104,22 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload }: 
                             {rec.title || <Mono>{rec.id.slice(0, 12)}</Mono>}
                         </div>
                         <div style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
-                            {rec.username ? `${rec.username} on ` : ""}
-                            <Mono>{hostLabel}</Mono>
+                            {rec.username ? (
+                                <Trans
+                                    k="recordings:userOnHost"
+                                    values={{ user: rec.username, host: hostLabel }}
+                                    parts={{ host: <Mono /> }}
+                                />
+                            ) : (
+                                <Mono>{hostLabel}</Mono>
+                            )}
                             {` · ${formatDuration(rec.duration_ms)} · ${formatBytes(rec.size_bytes)}`}
                         </div>
                     </div>
                     <Button
                         type="button"
                         onClick={onClose}
-                        aria-label="Close"
+                        aria-label={t("common:actions.close")}
                         size="icon-sm"
                         variant="ghost"
                     >
@@ -133,9 +143,9 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload }: 
                     }}
                 >
                     <Button variant="outline" onClick={onDownload}>
-                        <Download className="size-3.5" /> Download .cast
+                        <Download className="size-3.5" /> {t("recordings:downloadCast")}
                     </Button>
-                    <Button onClick={onClose}>Close</Button>
+                    <Button onClick={onClose}>{t("common:actions.close")}</Button>
                 </div>
             </div>
         </div>

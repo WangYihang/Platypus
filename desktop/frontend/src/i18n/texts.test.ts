@@ -8,6 +8,10 @@ const FILES: Record<string, object> = import.meta.glob("./locales/*/*.json", { i
 
 type Texts = Map<string, string>;
 
+// Only in Chinese: English shows what the server and plugins sent. A test in
+// scripts/finding_texts compares the two.
+const FINDINGS = "findings";
+
 function flat(value: object, prefix: string, into: Texts): Texts {
     for (const [key, v] of Object.entries(value)) {
         if (typeof v === "string") into.set(prefix + key, v);
@@ -21,7 +25,7 @@ const texts = (lang: string): Texts => {
     const all: Texts = new Map();
     for (const [path, content] of Object.entries(FILES)) {
         const [, l, ns] = /locales\/([^/]+)\/(\w+)\.json$/.exec(path)!;
-        if (l === lang) flat(content, `${ns}:`, all);
+        if (l === lang && ns !== FINDINGS) flat(content, `${ns}:`, all);
     }
     return all;
 };
@@ -31,12 +35,17 @@ const zh = texts("zh-CN");
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 const singular = (key: string) => key.replace(PLURAL, "");
 const keys = new Set([...en.keys()].map(singular));
-const namespaces = new Set([...keys].map((k) => k.split(":")[0]));
+const namespaces = new Set([...[...keys].map((k) => k.split(":")[0]), FINDINGS]);
 
 /** What of a text a program fills in: {{values}} and <tags>. */
 const parts = (text: string) => [...new Set(text.match(/\{\{\s*[\w.]+|<\/?\w+/g) ?? [])].sort().join(" ");
 
 describe("the texts in both languages", () => {
+    it("have the same files, but for the findings", () => {
+        const of = (lang: string) => Object.keys(FILES).flatMap((p) => (p.includes(lang) ? [p.slice(p.lastIndexOf("/") + 1, -5)] : []));
+        expect(of("zh-CN").sort()).toEqual([...of("en-US"), FINDINGS].sort());
+    });
+
     it("have the same keys", () => {
         expect([...new Set([...zh.keys()].map(singular))].sort()).toEqual([...keys].sort());
     });
@@ -79,7 +88,7 @@ function named(program: Node): { keys: Set<string>; groups: Set<string> } {
 
 const isWordGroup = (node: Node, parents: readonly Node[]) => {
     const call = parents.at(-1);
-    return call?.type === "CallExpression" && (call.callee as Node).name === "word" && (call.arguments as Node[])[0] === node;
+    return call?.type === "CallExpression" && ["word", "translated", "findingTexts"].includes(String((call.callee as Node).name)) && (call.arguments as Node[])[0] === node;
 };
 
 const NAMED = new Map([...SOURCES].map(([file, s]) => [file, named(s.program)]));

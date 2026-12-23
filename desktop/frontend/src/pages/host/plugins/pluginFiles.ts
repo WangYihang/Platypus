@@ -2,16 +2,44 @@
 // or dropped in the "Install from files" dialog. Recognised by
 // extension, so one multi-file pick or one drop can carry all of them.
 
+import { t } from "@/i18n";
+
 export type PluginFileSlot = "manifest" | "wasm" | "signature" | "pubkey";
 
 export type PluginFiles = Partial<Record<PluginFileSlot, File>>;
 
 /** Display order and labels of the slots. */
 export const PLUGIN_FILE_SLOTS: { slot: PluginFileSlot; label: string; hint: string }[] = [
-    { slot: "manifest", label: "Manifest", hint: "plugin.yaml" },
-    { slot: "wasm", label: "Plugin", hint: "<name>.wasm" },
-    { slot: "signature", label: "Signature", hint: "<name>.wasm.minisig" },
-    { slot: "pubkey", label: "Publisher public key", hint: ".pub from plugin keygen" },
+    {
+        slot: "manifest",
+        get label() {
+            return t("plugins:files.manifest");
+        },
+        hint: "plugin.yaml",
+    },
+    {
+        slot: "wasm",
+        get label() {
+            return t("plugins:files.plugin");
+        },
+        hint: "<name>.wasm", // i18n-ignore: a file name
+    },
+    {
+        slot: "signature",
+        get label() {
+            return t("plugins:files.signature");
+        },
+        hint: "<name>.wasm.minisig", // i18n-ignore: a file name
+    },
+    {
+        slot: "pubkey",
+        get label() {
+            return t("plugins:files.publisherKey");
+        },
+        get hint() {
+            return t("plugins:files.keyFrom");
+        },
+    },
 ];
 
 /** Extensions the file picker offers. */

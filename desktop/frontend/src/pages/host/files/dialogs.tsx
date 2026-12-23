@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { formatModeOctal } from "./paths";
 import type { FileEntryDTO } from "../../../platform/App.web";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { type T, useT } from "@/i18n";
 
 interface BaseProps {
     open: boolean;
@@ -26,6 +27,7 @@ interface NewFileProps extends BaseProps {
 }
 
 export function NewFileDialog({ open, onOpenChange, parentPath, onConfirm }: NewFileProps) {
+    const t = useT();
     const [name, setName] = useState("");
 
     useResetOnOpen(open, () => setName(""));
@@ -34,16 +36,16 @@ export function NewFileDialog({ open, onOpenChange, parentPath, onConfirm }: New
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title="New file"
-            description={`Create an empty file inside ${parentPath}. You can edit it after it's created.`}
-            submitLabel="Create"
+            title={t("files:actions.newFile")}
+            description={t("files:dialog.newFile", { parent: parentPath })}
+            submitLabel={t("common:actions.create")}
             submitDisabled={!name.trim()}
             onSubmit={async () => {
                 await onConfirm(name.trim());
                 onOpenChange(false);
             }}
         >
-            <Label htmlFor="new-file-name">File name</Label>
+            <Label htmlFor="new-file-name">{t("files:dialog.fileName")}</Label>
             <Input
                 id="new-file-name"
                 autoFocus
@@ -56,6 +58,7 @@ export function NewFileDialog({ open, onOpenChange, parentPath, onConfirm }: New
 }
 
 export function NewFolderDialog({ open, onOpenChange, parentPath, onConfirm }: NewFolderProps) {
+    const t = useT();
     const [name, setName] = useState("");
 
     useResetOnOpen(open, () => setName(""));
@@ -64,21 +67,22 @@ export function NewFolderDialog({ open, onOpenChange, parentPath, onConfirm }: N
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title="New folder"
-            description={`Create a directory inside ${parentPath}.`}
-            submitLabel="Create"
+            title={t("files:actions.newFolder")}
+            description={t("files:dialog.newFolder", { parent: parentPath })}
+            submitLabel={t("common:actions.create")}
             submitDisabled={!name.trim()}
             onSubmit={async () => {
                 await onConfirm(name.trim());
                 onOpenChange(false);
             }}
         >
-            <Label htmlFor="new-folder-name">Folder name</Label>
+            <Label htmlFor="new-folder-name">{t("files:dialog.folderName")}</Label>
             <Input
                 id="new-folder-name"
                 autoFocus
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                // i18n-ignore: a file name
                 placeholder="scripts"
             />
         </FormDialog>
@@ -91,6 +95,7 @@ interface RenameProps extends BaseProps {
 }
 
 export function RenameDialog({ open, onOpenChange, entry, onConfirm }: RenameProps) {
+    const t = useT();
     const [name, setName] = useState("");
 
     useResetOnOpen(open, () => setName(entry?.name ?? ""));
@@ -99,16 +104,16 @@ export function RenameDialog({ open, onOpenChange, entry, onConfirm }: RenamePro
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title="Rename"
-            description={`Rename ${entry?.name ?? "—"} (cross-filesystem moves may fail with EXDEV).`}
-            submitLabel="Rename"
+            title={t("common:actions.rename")}
+            description={t("files:dialog.rename", { name: entry?.name ?? "—" })}
+            submitLabel={t("common:actions.rename")}
             submitDisabled={!name.trim() || name === entry?.name}
             onSubmit={async () => {
                 await onConfirm(name.trim());
                 onOpenChange(false);
             }}
         >
-            <Label htmlFor="rename-input">New name</Label>
+            <Label htmlFor="rename-input">{t("files:dialog.newName")}</Label>
             <Input
                 id="rename-input"
                 autoFocus
@@ -126,21 +131,22 @@ interface ChmodProps extends BaseProps {
 
 // chmodNotes is what the dialog has to say about the permissions now
 // (null: not known) and the value entered.
-function chmodNotes(current: number | null, isLink: boolean, asksSpecial: boolean): string[] {
+function chmodNotes(t: T, current: number | null, isLink: boolean, asksSpecial: boolean): string[] {
     const notes: string[] = [];
     if (current !== null && current > 0o777) {
         notes.push(
-            `Setuid, setgid and sticky cannot be set here. Saving removes them (now ${formatModeOctal(current)}).`,
+            t("files:dialog.chmod.removesSpecial", { mode: formatModeOctal(current) }),
         );
     } else if (asksSpecial) {
-        notes.push("Setuid, setgid and sticky cannot be set here.");
+        notes.push(t("files:dialog.chmod.noSpecial"));
     }
-    if (isLink) notes.push("This changes the file the link points to. Its current permissions are not known.");
-    else if (current === null) notes.push("The current permissions are not known.");
+    if (isLink) notes.push(t("files:dialog.chmod.link"));
+    else if (current === null) notes.push(t("files:dialog.chmod.unknown"));
     return notes;
 }
 
 export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps) {
+    const t = useT();
     const [mode, setMode] = useState("");
     const [error, setError] = useState<string | null>(null);
     // chmod follows a link, and the link's own mode is not its target's.
@@ -159,16 +165,14 @@ export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title="Change mode"
-            description={`Set octal permissions for ${
-                entry?.name ?? "—"
-            } (e.g. 644 for rw-r--r--). On Windows only the owner-write bit is meaningful.`}
-            submitLabel="Apply"
+            title={t("files:dialog.chmod.title")}
+            description={t("files:dialog.chmod.text", { name: entry?.name ?? "—" })}
+            submitLabel={t("files:actions.apply")}
             submitDisabled={!mode || asksSpecial || unchanged}
             onSubmit={async () => {
                 const parsed = parseInt(mode, 8);
                 if (!/^[0-7]{3,4}$/.test(mode) || Number.isNaN(parsed)) {
-                    setError("Mode must be 3 or 4 octal digits (e.g. 644 or 0755)");
+                    setError(t("files:dialog.chmod.invalid"));
                     // Throw so FormDialog's `submitting` flag clears via the
                     // try/finally without proceeding past onConfirm.
                     throw new Error("invalid mode");
@@ -178,7 +182,7 @@ export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps
                 onOpenChange(false);
             }}
         >
-            <Label htmlFor="chmod-input">Octal mode</Label>
+            <Label htmlFor="chmod-input">{t("files:dialog.chmod.mode")}</Label>
             <Input
                 id="chmod-input"
                 autoFocus
@@ -186,7 +190,7 @@ export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps
                 onChange={(e) => setMode(e.target.value)}
                 placeholder="644"
             />
-            {chmodNotes(current, isLink, asksSpecial).map((note) => (
+            {chmodNotes(t, current, isLink, asksSpecial).map((note) => (
                 <p key={note} className="text-sm text-muted-foreground">
                     {note}
                 </p>
@@ -202,21 +206,24 @@ interface DeleteConfirmProps extends BaseProps {
 }
 
 export function DeleteConfirmDialog({ open, onOpenChange, entries, onConfirm }: DeleteConfirmProps) {
+    const t = useT();
     const hasDir = entries.some((e) => e.isDir);
 
     return (
         <ConfirmDialog
             open={open}
             onOpenChange={onOpenChange}
-            title={`Delete ${
-                entries.length === 1 ? entries[0].name : `${entries.length} items`
-            }?`}
+            title={
+                entries.length === 1
+                    ? t("files:dialog.delete.one", { name: entries[0].name })
+                    : t("files:dialog.delete.many", { count: entries.length })
+            }
             description={
                 hasDir
-                    ? "Directories will be removed recursively. This cannot be undone."
-                    : "This cannot be undone."
+                    ? t("files:dialog.delete.recursive")
+                    : t("files:dialog.delete.final")
             }
-            confirmLabel="Delete"
+            confirmLabel={t("common:actions.delete")}
             destructive
             onConfirm={onConfirm}
         />

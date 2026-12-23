@@ -25,11 +25,13 @@ import CollectNow from "../shared/CollectNow";
 import CollectionStatus from "../shared/CollectionStatus";
 import HiddenValue from "../shared/HiddenValue";
 import { RedactionNotice } from "../shared/InventoryNotice";
-import { SSH_KEY_COLUMNS, keyType, sshKeyID } from "./sshKeyColumns";
+import { keyType, sshKeyColumns, sshKeyID } from "./sshKeyColumns";
+import { type T, useT, word } from "@/i18n";
 
 // SSHView is the stored SSH audit of the host (#444): what is wrong with the
 // sshd setup, what is in effect, and which keys identify the host and log in.
 export default function SSHView({ projectID, hostID, active }: PluginUIProps) {
+    const t = useT();
     const queryClient = useQueryClient();
     const auditKey = qk.hostSSHAudit(projectID, hostID);
     const query = useQuery({
@@ -39,7 +41,7 @@ export default function SSHView({ projectID, hostID, active }: PluginUIProps) {
     });
     const audit = query.data;
     if (!audit) {
-        return <StateView state="loading" what="the SSH audit" error={query.error} onRetry={query.refetch} />;
+        return <StateView state="loading" what={t("collected:ssh.what")} error={query.error} onRetry={query.refetch} />;
     }
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
@@ -53,7 +55,7 @@ export default function SSHView({ projectID, hostID, active }: PluginUIProps) {
                             done={(res) => {
                                 void queryClient.invalidateQueries({ queryKey: auditKey });
                                 const found = Object.values(res.findings).reduce((a, b) => a + b, 0);
-                                return `SSH audit done: ${found} findings, ${res.authorized_keys} authorized keys`;
+                                return t("collected:ssh.done", { findings: found, keys: res.authorized_keys });
                             }}
                         />
                     }
@@ -65,9 +67,9 @@ export default function SSHView({ projectID, hostID, active }: PluginUIProps) {
                     redaction={audit.redaction}
                     policyMode={audit.policy_mode}
                     masked={audit.masked_values}
-                    hidden="Commands and key options are hidden"
+                    hidden={t("collected:ssh.hidden")}
                 />
-                <NotCovered notes={notCovered(audit)} />
+                <NotCovered notes={notCovered(audit, t)} />
             </div>
             {audit.collected ? (
                 <Audit audit={audit} projectID={projectID} hostID={hostID} active={active} />
@@ -75,8 +77,8 @@ export default function SSHView({ projectID, hostID, active }: PluginUIProps) {
                 <StateView
                     state="empty"
                     icon={<KeyRound />}
-                    title="The SSH setup was not collected yet"
-                    description="It is read when the agent connects, on a schedule, and with “Collect now”. Private keys are never read."
+                    title={t("collected:ssh.notYet")}
+                    description={t("collected:ssh.notYetWhy")}
                 />
             )}
         </div>
@@ -84,14 +86,15 @@ export default function SSHView({ projectID, hostID, active }: PluginUIProps) {
 }
 
 function Audit({ audit, ...at }: { audit: HostSSHAudit; projectID: string; hostID: string; active: boolean }) {
+    const t = useT();
     const config = audit.config;
     if (config?.sshd.installed === false && !config.sshd.config_present) {
         return (
             <>
                 <StateView
                     state="empty"
-                    title="No SSH server on this host"
-                    description="Neither sshd nor its configuration was found. Keys in home directories are listed below."
+                    title={t("collected:ssh.noServer")}
+                    description={t("collected:ssh.noServerWhy")}
                 />
                 <AuthorizedKeys {...at} />
             </>
@@ -107,40 +110,35 @@ function Audit({ audit, ...at }: { audit: HostSSHAudit; projectID: string; hostI
     );
 }
 
-function notCovered(audit: HostSSHAudit): string[] {
+function notCovered(audit: HostSSHAudit, t: T): string[] {
     const notes = [...(audit.incomplete_reasons ?? []), ...(audit.errors ?? [])];
     const missing = audit.missing_users ?? [];
     if (missing.length > 0) {
         const more = (audit.missing_users_total ?? 0) - missing.length;
-        notes.push(`Accounts not covered in full: ${missing.join(", ")}${more > 0 ? ` and ${more} more` : ""}`);
+        notes.push(t(more > 0 ? "collected:ssh.missingUsersMore" : "collected:ssh.missingUsers", { users: missing.join(t("collected:separator")), n: more }));
     }
     return notes;
 }
 
-const EFFECTIVE_SOURCE: Record<SSHEffective["source"], string> = {
-    sshd: "As sshd reports it",
-    derived: "Worked out from the files, without the algorithm lists",
-    none: "Not known",
-};
 
 type Setting = NonNullable<SSHEffective["settings"]>[number] & {
     /** The value for root, where it is another. */
     root?: string;
 };
 
-const ORIGIN: Record<Setting["origin"], string> = { sshd: "sshd", config: "Configuration", default: "Default" };
+const originOf = (s: Setting) => word("collected:ssh.origins", s.origin);
 
-const SETTINGS: readonly CompleteColumn<Setting>[] = [
+const settingColumns = (t: T): CompleteColumn<Setting>[] => [
     {
         id: "setting",
-        header: "Setting",
+        header: t("collected:ssh.setting"),
         primary: true,
         search: (s) => s.keyword,
         cell: (s) => <span className="font-mono">{s.keyword}</span>,
     },
     {
         id: "value",
-        header: "Value",
+        header: t("collected:ssh.value"),
         phone: "below",
         className: "whitespace-normal text-text-secondary",
         search: (s) => s.value,
@@ -148,29 +146,26 @@ const SETTINGS: readonly CompleteColumn<Setting>[] = [
     },
     {
         id: "origin",
-        header: "Set by",
+        header: t("collected:ssh.setBy"),
         phone: "beside",
         className: "text-text-secondary",
-        search: (s) => ORIGIN[s.origin],
-        cell: (s) => ORIGIN[s.origin],
+        search: originOf,
+        cell: originOf,
     },
 ];
 
-const WITH_ROOT: readonly CompleteColumn<Setting>[] = [
-    ...SETTINGS.slice(0, 2),
-    {
-        id: "root",
-        header: "For root",
-        className: "whitespace-normal text-text-secondary",
-        search: (s) => s.root,
-        cell: (s) => (s.root === undefined ? "Same" : <HiddenValue value={s.root} />),
-    },
-    SETTINGS[2],
-];
+const rootColumn = (t: T): CompleteColumn<Setting> => ({
+    id: "root",
+    header: t("collected:ssh.forRoot"),
+    className: "whitespace-normal text-text-secondary",
+    search: (s) => s.root,
+    cell: (s) => (s.root === undefined ? t("collected:ssh.same") : <HiddenValue value={s.root} />),
+});
 
 const NO_FILTERS = [] as const;
 
 function Settings({ config }: { config: SSHConfig }) {
+    const t = useT();
     const state = useTableState(NO_FILTERS);
     const rows = useMemo((): Setting[] => {
         const root = new Map((config.effective_root.settings ?? []).map((s) => [s.keyword, s.value]));
@@ -179,21 +174,23 @@ function Settings({ config }: { config: SSHConfig }) {
             return { ...s, root: other === s.value ? undefined : other };
         });
     }, [config]);
+    const withRoot = rows.some((s) => s.root !== undefined);
+    const columns = useMemo(() => settingColumns(t).toSpliced(2, 0, ...(withRoot ? [rootColumn(t)] : [])), [t, withRoot]);
     return (
         <Section
-            title="Effective settings"
-            aside={[config.sshd.version, EFFECTIVE_SOURCE[config.effective.source]].filter(Boolean).join(" · ")}
+            title={t("collected:ssh.settings")}
+            aside={[config.sshd.version, word("collected:ssh.effective", config.effective.source)].filter(Boolean).join(" · ")}
         >
             <DataTable<Setting>
                 mode="complete"
                 id="ssh-settings"
                 noun="setting"
                 state={state}
-                columns={rows.some((s) => s.root !== undefined) ? WITH_ROOT : SETTINGS}
+                columns={columns}
                 rows={rows}
                 rowID={(s) => `${s.keyword} ${s.value}`}
-                search="Search settings"
-                empty={<StateView state="empty" title="The settings in effect could not be told" />}
+                search={t("collected:ssh.search")}
+                empty={<StateView state="empty" title={t("collected:ssh.noSettings")} />}
             />
         </Section>
     );
@@ -201,36 +198,40 @@ function Settings({ config }: { config: SSHConfig }) {
 
 type HostKey = NonNullable<SSHConfig["host_keys"]>[number];
 
-const HOST_KEYS: readonly CompleteColumn<HostKey>[] = [
-    { id: "type", header: "Type", primary: true, cell: (k) => keyType(k.type, k.bits) },
+const hostKeyColumns = (t: T): readonly CompleteColumn<HostKey>[] => [
+    { id: "type", header: t("collected:facts.type"), primary: true, cell: (k) => keyType(k.type, k.bits) },
     {
         id: "fingerprint",
-        header: "Fingerprint",
+        header: t("collected:ssh.fingerprint"),
         phone: "below",
         className: "font-mono wrap-anywhere text-text-secondary",
         cell: (k) => k.fingerprint,
     },
-    { id: "file", header: "File", className: "font-mono text-text-secondary", cell: (k) => k.path },
+    { id: "file", header: t("collected:facts.file"), className: "font-mono text-text-secondary", cell: (k) => k.path },
 ];
 
 function HostKeys({ config }: { config: SSHConfig }) {
+    const t = useT();
+    const columns = useMemo(() => hostKeyColumns(t), [t]);
     return (
-        <Section title="Host keys">
+        <Section title={t("collected:ssh.hostKeys")}>
             <DataTable<HostKey>
                 mode="complete"
                 id="ssh-host-keys"
                 noun="key"
                 state={FIXED_TABLE}
-                columns={HOST_KEYS}
+                columns={columns}
                 rows={config.host_keys ?? []}
                 rowID={(k) => k.path}
-                empty={<StateView state="empty" title="No public host key was found" />}
+                empty={<StateView state="empty" title={t("collected:ssh.noHostKeys")} />}
             />
         </Section>
     );
 }
 
 function AuthorizedKeys({ projectID, hostID, active }: { projectID: string; hostID: string; active: boolean }) {
+    const t = useT();
+    const columns = useMemo(() => sshKeyColumns(t), [t]);
     const keys = usePagedList(
         // Below the audit's key, so collecting reloads both.
         [...qk.hostSSHAudit(projectID, hostID), "authorized"],
@@ -238,16 +239,16 @@ function AuthorizedKeys({ projectID, hostID, active }: { projectID: string; host
         { enabled: active },
     );
     return (
-        <Section title="Authorized keys">
+        <Section title={t("collected:ssh.authorizedKeys")}>
             <DataTable
                 mode="server"
                 id="ssh-authorized-keys"
                 noun="authorized key"
                 state={FIXED_TABLE}
-                columns={SSH_KEY_COLUMNS}
+                columns={columns}
                 page={keys}
                 rowID={sshKeyID}
-                empty={<StateView state="empty" title="No account has an authorized key" />}
+                empty={<StateView state="empty" title={t("collected:ssh.noAuthorizedKeys")} />}
             />
         </Section>
     );

@@ -8,6 +8,7 @@ import { uploadFile } from "./file-upload";
 import { type SenderState, senderOf, wasSentHere, whileUploading } from "./upload-senders";
 import { askReplace } from "./uploadQuestions";
 import { getActiveServerId } from "./servers";
+import { t } from "@/i18n";
 
 /**
  * Where an upload is. From "left" on nobody sends it: it waits for its
@@ -45,9 +46,9 @@ export const canStartAgain = (it: TransferItem, userId: string | undefined) =>
 
 async function contextOf(it: TransferItem) {
     const serverId = getActiveServerId();
-    if (!serverId) throw new Error("not logged in");
+    if (!serverId) throw new Error(t("common:error.notLoggedIn"));
     const { agent_id } = await getHost(it.project_id, it.host_id);
-    if (!agent_id) throw new Error("The host has no agent.");
+    if (!agent_id) throw new Error(t("transfers:error.noAgent"));
     return { serverId, projectId: it.project_id, agentId: agent_id, path: it.paths[0], confirmReplace: askReplace };
 }
 

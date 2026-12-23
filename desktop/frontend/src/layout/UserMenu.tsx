@@ -6,6 +6,7 @@ import { SessionUser, logout } from "../lib/auth";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useT, word } from "@/i18n";
 
 const ITEM = "w-full justify-start px-2 font-normal";
 
@@ -24,6 +25,7 @@ interface Props {
 //     terminal font, default Fleet view). Lives in localStorage and
 //     doesn't sync across devices.
 export default function UserMenu({ user, serverURL }: Props) {
+    const t = useT();
     const initials = (user.username || "?").slice(0, 2).toUpperCase();
     const [menuOpen, setMenuOpen] = useState(false);
     const navigate = useNavigate();
@@ -41,30 +43,30 @@ export default function UserMenu({ user, serverURL }: Props) {
                     {user.username}
                 </div>
                 <div className="text-xs text-text-muted">
-                    {roleLabel(user.role)} · {hostOf(serverURL)}
+                    {word("common:roles", user.role)} · {hostOf(serverURL)}
                 </div>
             </div>
             <Button asChild variant="ghost" size="sm" className={ITEM}>
                 <Link to="/account" onClick={() => setMenuOpen(false)}>
                     <User />
-                    Account
+                    {t("layout:user.account")}
                 </Link>
             </Button>
             <Button asChild variant="ghost" size="sm" className={ITEM}>
                 <Link to="/preferences" onClick={() => setMenuOpen(false)}>
                     <SlidersHorizontal />
-                    Preferences
+                    {t("layout:user.preferences")}
                 </Link>
             </Button>
             <Button asChild variant="ghost" size="sm" className={ITEM}>
                 <Link to="/account/ai-agents" onClick={() => setMenuOpen(false)}>
                     <Bot />
-                    AI agents
+                    {t("layout:user.agents")}
                 </Link>
             </Button>
             <Button variant="ghost" size="sm" className={ITEM} onClick={() => void handleLogout()}>
                 <LogOut />
-                Log out
+                {t("layout:user.logOut")}
             </Button>
         </PopoverContent>
     );
@@ -75,7 +77,7 @@ export default function UserMenu({ user, serverURL }: Props) {
                 <Button
                     variant="outline"
                     size="icon-sm"
-                    aria-label={`User menu, signed in as ${user.username}`}
+                    aria-label={t("layout:user.menu", { user: user.username })}
                     data-testid="user-menu-trigger"
                     className="rounded-full text-xs font-semibold max-md:size-9"
                 >
@@ -87,18 +89,6 @@ export default function UserMenu({ user, serverURL }: Props) {
     );
 }
 
-function roleLabel(role: SessionUser["role"]): string {
-    switch (role) {
-        case "admin":
-            return "Admin";
-        case "operator":
-            return "Operator";
-        case "viewer":
-            return "Viewer";
-        default:
-            return role;
-    }
-}
 
 function hostOf(url: string): string {
     try {

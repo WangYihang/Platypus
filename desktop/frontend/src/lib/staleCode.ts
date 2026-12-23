@@ -5,8 +5,10 @@
 
 import { toast } from "sonner";
 
+import { listWords } from "./listWords";
 import { wait } from "./retryWait";
 import { isUploading } from "./upload-senders";
+import { t } from "@/i18n";
 
 const KEY = "platypus.reloaded_for_code";
 // A second failure this soon means that loading again does not help.
@@ -55,14 +57,14 @@ export async function whileDownloading<T>(work: () => Promise<T>): Promise<T> {
  *  "Reloading …"; nothing if it is safe. */
 export function reloadWould(terminals: number): string | undefined {
     const what = [
-        terminals > 0 && (terminals === 1 ? "closes the open terminal" : `closes the ${terminals} open terminals`),
-        (isUploading() || downloads > 0) && "stops the transfers of this page",
+        terminals > 0 && t("common:reload.closesTerminals", { count: terminals }),
+        (isUploading() || downloads > 0) && t("common:reload.stopsTransfers"),
         // Whoever has unsaved changes asks before the page is left.
         !isUploading() &&
             !window.dispatchEvent(new Event("beforeunload", { cancelable: true })) &&
-            "loses what is not saved",
+            t("common:reload.losesChanges"),
     ].filter((w) => w !== false);
-    return what.length > 0 ? what.join(" and ") : undefined;
+    return what.length > 0 ? listWords(what) : undefined;
 }
 
 /** Whether the server answers at all. Without it a reload would only
@@ -94,5 +96,5 @@ export function sayReloaded() {
     if (!r.at || r.told) return;
     remember({ ...r, told: true });
     // After the first render: the toaster has to be there.
-    setTimeout(() => toast.info("The page was loaded again: part of it was missing, most likely after a server update."));
+    setTimeout(() => toast.info(t("common:reload.done")));
 }

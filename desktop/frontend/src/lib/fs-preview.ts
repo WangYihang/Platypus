@@ -8,6 +8,7 @@
 // interaction; cached URLs go stale fast and that's by design.
 
 import { authJSON, getSession } from "./auth";
+import { t } from "@/i18n";
 
 interface MintResponse {
     token: string;
@@ -34,6 +35,6 @@ export async function fsReadPreviewURL(
         body: JSON.stringify({ path }),
     });
     const session = getSession();
-    if (!session) throw new Error("not connected — log in first");
+    if (!session) throw new Error(t("common:error.notConnected"));
     return session.serverURL + minted.url;
 }

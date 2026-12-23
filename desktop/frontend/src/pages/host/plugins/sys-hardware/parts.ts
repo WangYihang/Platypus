@@ -1,19 +1,25 @@
 import type { HardwarePart, HostCPU, PCIDevice, USBDevice } from "@/lib/api";
+import { t, type TextKey } from "@/i18n";
 
 // The rules about kernel modules and disks in internal/hardware/rules.go: the
 // rows of their tables have these flags.
-export const MODULE_FLAGS: Record<string, string> = { module_unsigned: "No valid signature" };
-export const DISK_FLAGS: Record<string, string> = { raid_degraded: "Disk missing", disk_offline: "Offline" };
+export const MODULE_FLAGS: Record<string, TextKey> = { module_unsigned: "system:hardware.flags.unsigned" };
+export const DISK_FLAGS: Record<string, TextKey> = {
+    raid_degraded: "system:hardware.flags.diskMissing",
+    disk_offline: "system:hardware.flags.offline",
+};
 
 /** Joins what is known. */
 export const words = (...parts: (string | number | undefined)[]) => parts.filter(Boolean).join(" ") || undefined;
 
-const count = (n: number | undefined, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : undefined);
-
 export const processors = (c: HostCPU) =>
-    [count(c.sockets, "socket", "sockets"), count(c.cores, "core", "cores"), count(c.threads, "thread", "threads")]
+    [
+        c.sockets && t("system:hardware.cpu.sockets", { count: c.sockets }),
+        c.cores && t("system:hardware.cpu.cores", { count: c.cores }),
+        c.threads && t("system:hardware.cpu.threads", { count: c.threads }),
+    ]
         .filter(Boolean)
-        .join(", ") || undefined;
+        .join(t("system:shared.listComma")) || undefined;
 
 /** The weaknesses that this processor has, those that are open first. */
 export function weaknesses(c: HostCPU) {
@@ -25,22 +31,21 @@ export function weaknesses(c: HostCPU) {
 }
 
 /** The forms of a case in the SMBIOS specification that say something. */
-const CHASSIS: Record<number, string> = {
-    3: "Desktop", 4: "Desktop", 6: "Tower", 7: "Tower", 8: "Portable", 9: "Laptop", 10: "Notebook", 13: "All in one",
-    17: "Server chassis", 23: "Rack server", 28: "Blade", 29: "Blade enclosure", 30: "Tablet", 31: "Convertible", 35: "Mini PC",
-};
-export const chassis = (type?: number) => (type ? CHASSIS[type] : undefined);
+const CHASSIS = {
+    3: "desktop", 4: "desktop", 6: "tower", 7: "tower", 8: "portable", 9: "laptop", 10: "notebook", 13: "allInOne",
+    17: "server", 23: "rack", 28: "blade", 29: "bladeEnclosure", 30: "tablet", 31: "convertible", 35: "mini",
+} as const;
+export const chassis = (type?: number) =>
+    type && type in CHASSIS ? t(`system:hardware.chassis.${CHASSIS[type as keyof typeof CHASSIS]}`) : undefined;
 
 /** What the bits of /proc/sys/kernel/tainted mean. */
 const TAINTS = [
-    "a proprietary module is loaded", "a module was loaded by force", "the kernel runs on hardware it was not made for",
-    "a module was unloaded by force", "the processor reported a hardware error", "memory was found in a bad state",
-    "a program marked it", "the kernel had an internal error (oops)", "an ACPI table was replaced", "the kernel warned of a problem",
-    "a driver in staging is loaded", "it works around a bug in the firmware", "a module from outside the kernel is loaded",
-    "a module without a valid signature is loaded", "a task hung", "it was patched while running", "the distribution marked it",
-];
+    "proprietary", "forced", "wrongHardware", "unloadedByForce", "machineCheck", "badMemory", "byProgram", "oops", "acpiTable",
+    "warning", "staging", "firmware", "outOfTree", "unsigned", "hung", "livePatch", "distribution",
+] as const;
 // Shifting would lose the bits above 31.
-export const taints = (bits = 0) => TAINTS.filter((_, i) => Math.floor(bits / 2 ** i) % 2 === 1);
+export const taints = (bits = 0) =>
+    TAINTS.filter((_, i) => Math.floor(bits / 2 ** i) % 2 === 1).map((why) => t(`system:hardware.taints.${why}`));
 
 /** A device on a bus, whichever it is. */
 export interface Device {

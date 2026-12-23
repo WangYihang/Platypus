@@ -11,6 +11,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/cn";
+import { useT } from "@/i18n";
 
 interface Props {
     open: boolean;
@@ -42,8 +43,8 @@ export default function FormDialog({
     onOpenChange,
     title,
     description,
-    submitLabel = "Save",
-    cancelLabel = "Cancel",
+    submitLabel,
+    cancelLabel,
     submitDisabled = false,
     destructive = false,
     wide = false,
@@ -52,6 +53,7 @@ export default function FormDialog({
     children,
     "data-testid": testID,
 }: Props) {
+    const t = useT();
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<unknown>(null);
 
@@ -93,11 +95,11 @@ export default function FormDialog({
                     <InlineError error={error} />
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => change(false)}>
-                            {cancelLabel}
+                            {cancelLabel ?? t("common:actions.cancel")}
                         </Button>
                         {extraActions}
                         <Button type="submit" variant={destructive ? "destructive" : "default"} loading={submitting} disabled={submitDisabled}>
-                            {submitLabel}
+                            {submitLabel ?? t("common:actions.save")}
                         </Button>
                     </DialogFooter>
                 </form>

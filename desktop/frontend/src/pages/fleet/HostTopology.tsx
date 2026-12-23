@@ -17,7 +17,8 @@ import {
 import type { TopologyMachine, TopologySnapshot } from "@/lib/api";
 import { useTopology } from "@/pages/hooks/useTopology";
 
-import { plural } from "./agentUpgrades";
+import { counted } from "@/lib/nouns";
+import { useT } from "@/i18n";
 
 const NO_MACHINES: TopologyMachine[] = [];
 const nameOf = (m: TopologyMachine) => m.hostname || m.host_id.slice(0, 12);
@@ -32,14 +33,15 @@ interface Props {
 // HostTopology is the hosts as a graph, with the mesh links between them, as
 // large as what it is in. A host or a link opens its details.
 export default function HostTopology({ projectID, pageScrolls = false }: Props) {
+    const t = useT();
     const { data: snapshot, error, refetch } = useTopology(projectID);
-    if (!snapshot) return <StateView state="loading" what="the topology" error={error} onRetry={refetch} />;
+    if (!snapshot) return <StateView state="loading" what={t("topology:graph.what")} error={error} onRetry={refetch} />;
     if (!snapshot.machines?.length && !snapshot.mesh_nodes?.length) {
         return (
             <StateView
                 state="empty"
-                title="No hosts in the topology yet"
-                description="Hosts appear here once they are enrolled."
+                title={t("topology:graph.none")}
+                description={t("topology:graph.noneHint")}
             />
         );
     }
@@ -56,6 +58,7 @@ function Graph({
     pageScrolls,
     snapshot,
 }: Required<Props> & { snapshot: TopologySnapshot }) {
+    const t = useT();
     const [selectedMachine, setSelectedMachine] = useState<string | null>(null);
     const [selectedLink, setSelectedLink] = useState<string | null>(null);
     const scrollPast = useScrollPast();
@@ -67,7 +70,10 @@ function Graph({
         <>
             <div className="relative min-h-0 flex-1" {...(pageScrolls && scrollPast)}>
                 <MeshGraph
-                    label={`Topology of ${plural(machines.length, "host")} with ${plural(links.length, "mesh link")}`}
+                    label={t("topology:graph.label", {
+                        hosts: counted(t, "host", machines.length, machines.length),
+                        links: t("topology:graph.links", { count: links.length }),
+                    })}
                     machines={machines}
                     meshNodes={snapshot.mesh_nodes ?? []}
                     links={links}
@@ -93,6 +99,7 @@ function Graph({
 // OpenHost lists the hosts of the graph, which is a picture: this is the way
 // to one of them without a mouse, or without searching for it.
 function OpenHost({ machines, onOpen }: { machines: TopologyMachine[]; onOpen: (hostID: string) => void }) {
+    const t = useT();
     const sorted = useMemo(
         () => machines.toSorted((a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true })),
         [machines],
@@ -102,7 +109,7 @@ function OpenHost({ machines, onOpen }: { machines: TopologyMachine[]; onOpen: (
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button size="sm" variant="outline">
-                        Open a host
+                        {t("topology:graph.openHost")}
                         <ChevronDown />
                     </Button>
                 </DropdownMenuTrigger>

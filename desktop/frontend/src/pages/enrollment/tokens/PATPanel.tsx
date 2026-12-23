@@ -25,12 +25,14 @@ import IssuedPATDialog from "./IssuedPATDialog";
 import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { isForbidden } from "@/lib/apiError";
+import { type T, useT } from "@/i18n";
 
 // PATPanel is the management view for raw enrollment tokens —
 // long-lived credentials a CI / scripted flow can submit at /enroll
 // without going through the install-command shape. The panel mirrors
 // InstallPanel structurally so the two tabs feel like siblings.
 export default function PATPanel() {
+    const t = useT();
     const { id: projectID } = useCurrentProject();
     const queryClient = useQueryClient();
     const [filter, setFilter] = useState<"active" | "all">("active");
@@ -43,12 +45,12 @@ export default function PATPanel() {
     const queryKey = ["enrollmentTokens", projectID, filter] as const;
     const page = usePagedList(queryKey, (cursor) => listEnrollmentTokens(projectID, filter === "all", cursor));
     const refresh = () => void queryClient.invalidateQueries({ queryKey });
-    const columns = useMemo(() => enrollmentColumns(setPendingRevoke), []);
+    const columns = useMemo(() => enrollmentColumns(t, setPendingRevoke), [t]);
 
     async function confirmRevoke() {
         if (!pendingRevoke) return;
         await revokeEnrollmentToken(projectID, pendingRevoke.token_id);
-        toast.success("Enrollment token revoked");
+        toast.success(t("enrollment:token.revoked"));
         refresh();
     }
 
@@ -59,7 +61,7 @@ export default function PATPanel() {
                     !isForbidden(page.error) && (
                         <Button size="sm" onClick={() => setIssueOpen(true)}>
                             <Plus className="size-3.5" />
-                            Issue enrollment token
+                            {t("enrollment:token.issue")}
                         </Button>
                     )
                 }
@@ -73,8 +75,8 @@ export default function PATPanel() {
                         if (v) setFilter(v as "active" | "all");
                     }}
                 >
-                    <ToggleGroupItem value="active">Active</ToggleGroupItem>
-                    <ToggleGroupItem value="all">All</ToggleGroupItem>
+                    <ToggleGroupItem value="active">{t("enrollment:list.active")}</ToggleGroupItem>
+                    <ToggleGroupItem value="all">{t("enrollment:list.all")}</ToggleGroupItem>
                 </ToggleGroup>
             </Toolbar>
             <DataTable<EnrollmentTokenListItem>
@@ -88,8 +90,8 @@ export default function PATPanel() {
                 empty={
                     <StateView
                         state="empty"
-                        title={filter === "all" ? "No enrollment tokens issued yet" : "No active enrollment tokens"}
-                        description="Prefer the install command tab unless you need raw enrollment tokens for a CI pipeline."
+                        title={filter === "all" ? t("enrollment:token.none") : t("enrollment:token.noneActive")}
+                        description={t("enrollment:token.noneHint")}
                     />
                 }
             />
@@ -112,9 +114,9 @@ export default function PATPanel() {
             <ConfirmDialog
                 open={pendingRevoke !== null}
                 onOpenChange={(o) => !o && setPendingRevoke(null)}
-                title="Revoke enrollment token?"
-                description="The token will be rejected on any subsequent enrollment attempt."
-                confirmLabel="Revoke"
+                title={t("enrollment:token.revokeTitle")}
+                description={t("enrollment:token.revokeWhy")}
+                confirmLabel={t("common:actions.revoke")}
                 destructive
                 onConfirm={confirmRevoke}
             />
@@ -125,34 +127,35 @@ export default function PATPanel() {
 const secondary = "text-text-secondary";
 
 const enrollmentColumns = (
+    t: T,
     revoke: (r: EnrollmentTokenListItem) => void,
 ): ServerColumn<EnrollmentTokenListItem>[] => [
-    { id: "id", header: "Token ID", primary: true, cell: (r) => <Mono>{r.token_id}</Mono> },
+    { id: "id", header: t("enrollment:token.id"), primary: true, cell: (r) => <Mono>{r.token_id}</Mono> },
     {
         id: "description",
-        header: "Description",
+        header: t("enrollment:form.note"),
         phone: "below",
         className: `whitespace-normal ${secondary}`,
         cell: (r) => r.description || "—",
     },
-    { id: "status", header: "Status", phone: "beside", cell: (r) => <StatusBadge status={r.status} /> },
+    { id: "status", header: t("common:status.label"), phone: "beside", cell: (r) => <StatusBadge status={r.status} /> },
     {
         id: "uses",
-        header: "Uses",
+        header: t("enrollment:list.uses"),
         phone: "left",
         className: secondary,
-        cell: (r) => `${r.uses}/${r.max_uses ?? "Unlimited"}`,
+        cell: (r) => `${r.uses}/${r.max_uses ?? t("enrollment:token.unlimited")}`,
     },
     {
         id: "expires",
-        header: "Expires",
+        header: t("enrollment:list.expires"),
         phone: "right",
         className: secondary,
-        cell: (r) => (r.expires_at ? <RelativeTime value={r.expires_at} /> : "Never"),
+        cell: (r) => (r.expires_at ? <RelativeTime value={r.expires_at} /> : t("enrollment:token.never")),
     },
     {
         id: "actions",
-        header: "Actions",
+        header: t("enrollment:list.actions"),
         actions: true,
         phone: "beside",
         cell: (r) =>
@@ -161,7 +164,7 @@ const enrollmentColumns = (
                     variant="ghost"
                     size="icon-sm"
                     className="text-danger hover:text-danger"
-                    aria-label={`Revoke ${r.token_id}`}
+                    aria-label={t("enrollment:list.revoke", { id: r.token_id })}
                     onClick={() => revoke(r)}
                 >
                     <Trash2 />

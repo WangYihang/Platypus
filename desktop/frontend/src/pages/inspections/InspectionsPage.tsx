@@ -17,21 +17,23 @@ import { FIXED_TABLE } from "@/lib/useTableState";
 import RunSummary from "./RunSummary";
 import { NOT_PASSED, scheduleText } from "./inspections";
 import { useInspectionActions } from "./useInspectionActions";
+import { type T, useT } from "@/i18n";
 
 // InspectionsPage is the inspections of the project with how the last run
 // of each ended.
 export default function InspectionsPage() {
+    const t = useT();
     const project = useCurrentProject();
     const { data, error, refetch } = useInspections(project.id);
     const { access, mayRun, mayChange, run, starting, open, dialogs } = useInspectionActions(project);
     const columns = useMemo(
-        () => inspectionColumns(project.slug, { run: mayRun ? run : undefined, starting, open: mayChange ? open : undefined }),
-        [project.slug, mayRun, mayChange, run, starting, open],
+        () => inspectionColumns(t, project.slug, { run: mayRun ? run : undefined, starting, open: mayChange ? open : undefined }),
+        [t, project.slug, mayRun, mayChange, run, starting, open],
     );
     const add = mayChange && (
         <Button size="sm" onClick={() => open({ do: "edit", inspection: null })}>
             <Plus />
-            Add inspection
+            {t("inspections:add")}
         </Button>
     );
     return (
@@ -52,8 +54,8 @@ export default function InspectionsPage() {
                     <StateView
                         state="empty"
                         icon={<ClipboardCheck />}
-                        title="No inspections yet"
-                        description="An inspection checks many hosts at once, by hand or on a schedule, and keeps the result of every run. It judges data the server has already, so no host is asked for anything."
+                        title={t("inspections:none")}
+                        description={t("inspections:noneWhy")}
                         action={add || (access.known && <p className="text-xs text-text-muted">{access.need("alerts:manage")}.</p>)}
                     />
                 }
@@ -71,27 +73,27 @@ interface Actions {
     open?: ReturnType<typeof useInspectionActions>["open"];
 }
 
-function inspectionColumns(slug: string, { run, starting, open }: Actions): CompleteColumn<Inspection>[] {
+function inspectionColumns(t: T, slug: string, { run, starting, open }: Actions): CompleteColumn<Inspection>[] {
     const columns: CompleteColumn<Inspection>[] = [
         {
             id: "name",
-            header: "Inspection",
+            header: t("inspections:column.inspection"),
             primary: true,
             className: "whitespace-normal",
             cell: (i) => <span className="font-medium">{i.name}</span>,
         },
-        { id: "scope", header: "Hosts", phone: "left", className: secondary, cell: (i) => <ScopeText {...i.scope} /> },
-        { id: "checks", header: "Checks", className: `${secondary} tabular-nums`, cell: (i) => i.checks.length },
+        { id: "scope", header: t("inspections:column.hosts"), phone: "left", className: secondary, cell: (i) => <ScopeText {...i.scope} /> },
+        { id: "checks", header: t("inspections:column.checks"), className: `${secondary} tabular-nums`, cell: (i) => i.checks.length },
         {
             id: "schedule",
-            header: "Runs",
+            header: t("inspections:column.runs"),
             phone: "below",
             className: secondary,
             cell: (i) => scheduleText(i.schedule),
         },
         {
             id: "last_run",
-            header: "Last run",
+            header: t("inspections:column.lastRun"),
             phone: "right",
             className: secondary,
             cell: (i) =>
@@ -100,12 +102,12 @@ function inspectionColumns(slug: string, { run, starting, open }: Actions): Comp
                         <RelativeTime value={new Date(i.last_run.started_at_ms)} />
                     </Link>
                 ) : (
-                    "Never"
+                    t("inspections:never")
                 ),
         },
         {
             id: "result",
-            header: "Result",
+            header: t("inspections:column.result"),
             phone: "below",
             className: "whitespace-normal",
             cell: (i) => i.last_run && <RunSummary run={i.last_run} />,
@@ -116,7 +118,7 @@ function inspectionColumns(slug: string, { run, starting, open }: Actions): Comp
         ...columns,
         {
             id: "actions",
-            header: "Actions",
+            header: t("inspections:column.actions"),
             actions: true,
             phone: "below",
             cell: (i) => (
@@ -125,21 +127,21 @@ function inspectionColumns(slug: string, { run, starting, open }: Actions): Comp
                         <Button
                             size="sm"
                             variant="outline"
-                            aria-label={`Run ${i.name} now`}
+                            aria-label={t("inspections:runNamed", { name: i.name })}
                             disabled={i.last_run?.state === "running"}
                             loading={starting === i.id}
                             onClick={() => run(i.id)}
                         >
                             <Play />
-                            Run now
+                            {t("inspections:runNow")}
                         </Button>
                     )}
                     {open && (
                         <>
-                            <Button size="sm" variant="ghost" aria-label={`Edit ${i.name}`} onClick={() => open({ do: "edit", inspection: i })}>
+                            <Button size="sm" variant="ghost" aria-label={t("inspections:editNamed", { name: i.name })} onClick={() => open({ do: "edit", inspection: i })}>
                                 <Pencil />
                             </Button>
-                            <Button size="sm" variant="ghost" aria-label={`Delete ${i.name}`} onClick={() => open({ do: "delete", inspection: i })}>
+                            <Button size="sm" variant="ghost" aria-label={t("inspections:delete.named", { name: i.name })} onClick={() => open({ do: "delete", inspection: i })}>
                                 <Trash2 />
                             </Button>
                         </>

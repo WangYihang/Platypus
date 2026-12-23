@@ -2,7 +2,7 @@
 
 The design of the official website ([#493](https://github.com/WangYihang/Platypus/issues/493)), with the platform matrix ([#551](https://github.com/WangYihang/Platypus/issues/551)) and the plugin directory ([#552](https://github.com/WangYihang/Platypus/issues/552)). The site is in `website/`. Cloudflare builds and publishes it from main, at https://platypus.execve.workers.dev.
 
-This is the website of a product. For every element, ask whether a new visitor needs it to decide or to start. What is still being built, what is missing and how the project works inside belong in the docs, the changelog or the issues. A limit that a user has to know stands where the choice is made: the test version beside the commands and on the download page, a system without a recorded test beside that system in the quick start and on the platforms page.
+This is the website of a product. For every element, ask whether a new visitor needs it to decide or to start. What is still being built, what is missing and how the project works inside belong in the docs, the changelog or the issues. A limit that a user has to know stands where the choice is made: the test version beside the commands and on the download page, a system without a recorded test beside that system in the quick start and on the Compatibility page.
 
 Wording: plain. Headings are names of things ("Terminal and files"), sentences say what it does; no slogans, no promises, no phrases for effect.
 
@@ -23,7 +23,7 @@ The address is in one place, `website/site.config.mjs`. Pages link from the root
 | `/features/`, `/zh/features/` | What one can do with it, with links to the docs | The words in `src/i18n`; the pictures from `docs/screenshots`; the number of tested distributions from the results |
 | `/quickstart/`, `/zh/quickstart/` | Start the server, create the first admin, add a host | The words in `src/i18n`; the commands from `docs/install.md` |
 | `/try/`, `/zh/try/` | Look at Platypus in containers, without installing anything | The words in `src/i18n`; the commands from `docs/install.md` |
-| `/platforms/` | What works on which system | Manifests, `platforms.yaml`, `results.json`, `since.json`, `.goreleaser.yaml` |
+| `/platforms/`, `/zh/platforms/` (Compatibility) | Does it run on my system, which versions work together, what does each feature do there | `.goreleaser.yaml`, `desktop.yaml`, `.release.json`, manifests, `platforms.yaml`, `results.json`, `since.json`; the words in `src/i18n` |
 | `/changelog/`, `/zh/changelog/` | What changed in each version, and what to do when upgrading. Each has an Atom feed of the releases, `atom.xml` | `CHANGELOG.md`, and the summaries in `data/changelog.yaml` |
 | `/plugins/`, `/plugins/<function>/`, and both below `/zh/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the registry; the words in `src/i18n` |
 | `/plugins/index.json` | The marketplace index a server reads. Written only when there are packages, so not published yet | The same packages |
@@ -111,7 +111,7 @@ The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder o
 
 ## Chinese
 
-The pages of the site exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`), except `/platforms/`. So do the docs that have a file in `docs/zh/`: the install page, the quickstart and 12 guides, on Docker Compose, Kubernetes, upgrading, hardening, permissions, hosts, alerts, notifications, MCP, the terminal, file transfers and the host report. The others follow after v2.0.0. The rest is English. On a Chinese page the middleware leads every link to the Chinese version of its page, or marks it 英文 when there is none.
+The pages of the site exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). On `/zh/platforms/` the limits of the features and the boxes of their marks are English. So do the docs that have a file in `docs/zh/`: the install page, the quickstart and 12 guides, on Docker Compose, Kubernetes, upgrading, hardening, permissions, hosts, alerts, notifications, MCP, the terminal, file transfers and the host report. The others follow after v2.0.0. The rest is English. On a Chinese page the middleware leads every link to the Chinese version of its page, or marks it 英文 when there is none.
 
 What is said about one plugin has its Chinese in `src/i18n/directory.zh.yaml`: the functions, what each plugin reads, the permissions and their risk. It cannot be in `plugin.yaml`, which is signed. The text of the author stays English, and so does a plugin by somebody else.
 
@@ -173,21 +173,31 @@ limits:
   - { on: [suse], text: The list stays empty. }   # `on` is a target or an os
 probe:                       # how to test it; may be a list
   seed: echo something >> /etc/known   # run on the host first
-  method: list_installed
+  method: list_installed     # the call; or `refresh` and `read`, see below
   request: { max_results: 5 }
   expect: packages           # must not be empty in the answer
   contains: something        # must be in the answer
 ```
 
+For data that the server collects and keeps, such as SSH keys, the server refuses the plain call. There `refresh` is the path under `/hosts/{id}/` that collects, `read` the one that lists, and `expect` and `contains` look at that answer. `method` stays, since `since.json` needs it. A seed that prints `skip: why` marks the test as skipped.
+
 Rows are in `website/data/features.yaml`, columns in `website/data/platforms.yaml`. A plugin whose feature is not a row still appears, under "Other plugins". The table in [CROSS_PLATFORM.md](../plugins/CROSS_PLATFORM.md) is written from the same files by `pnpm docs:matrix`. `pnpm check` fails when that table is out of date, a plugin has no `platforms.yaml`, a limit names an unknown platform, a result is older than the plugin's version, the plugins marked `optional: true` are not those the server leaves out by default, or a failed test has no written reason.
 
-**Tests.** `pnpm test:platforms [target …]` starts a real server and a real agent in one container per distribution and calls every plugin that has a probe. The last run (2026-12-22, amd64, seven distributions) recorded 153 passed checks, 7 failed and 15 skipped. The skipped ones are systemd and the journal, which a container does not run, and containers on Arch, whose Podman does not start on the test machine. The failed ones are the packages of openSUSE and Alpine, and the firewall on hosts that have iptables as well. openSUSE and the firewall are fixed in the source of the plugins; the tests pass only once the new versions are signed and staged. The tests on real machines ([#489](https://github.com/WangYihang/Platypus/issues/489)) can write the same file with `"environment": "vm"`; they are what can fill macOS, Windows, services, reboots and upgrades.
+**Tests.** `pnpm test:platforms [target …]` starts a real server and a real agent in one container per distribution and calls every plugin that has a probe. The last run (2026-12-23, amd64, seven distributions) recorded 216 passed checks, 0 failed and 15 skipped. The skipped ones are systemd and the journal, which a container does not run, and containers on Arch, whose Podman does not start on the test machine. The tests on real machines ([#489](https://github.com/WangYihang/Platypus/issues/489)) can write the same file with `"environment": "vm"`; they are what can fill macOS, Windows, services, reboots and upgrades.
+
+**Systems, processors and versions.** The first tables of the page are written by `src/lib/compatibility.mjs`. What there is a program for comes from `.goreleaser.yaml` and the matrix of `desktop.yaml`, the rest from `results.json`: `agents` (by `os/arch`), `programs` (by `server/os/arch` or `cli/os/arch`) and `versions` (agent and server). A cell is "In emulator" when the run says `"emulated": true`, "Does not work" when the link or its plugins failed, "With limits" when another check failed. A sentence about a system or a pair of versions stands under `limits` in `compatibility.*.yaml`. Each has its own run:
+
+- `pnpm test:platforms --arch [processor …]` runs the Linux agent for each of the `architectures` in `platforms.yaml`, one after another: the checks above, a transfer with a checksum, an upgrade, the stop, and what one round of all plugins costs in time and memory. A foreign processor needs QEMU: `apt-get install qemu-user-static` and a mounted `binfmt_misc`. Where QEMU cannot do what a plugin asks, such as netlink for the firewall, the seed says `skip`.
+- `pnpm test:platforms --versions <tag> <folder>` runs the agent of a release with the server of main and the other way round. The folder has `platypus-server` and `platypus-agent` of the release. Run it after each release, so that the table gets its row.
+- `pnpm test:platforms --programs` runs the Linux server and platypus-cli of each processor.
+
+The entries of the BSDs were written by hand after a test in `qemu-system-x86_64`, with `"environment": "vm"`; `by` says so. A result on another system, such as Windows, can be added the same way.
 
 ## The plugin directory
 
 One entry is one function, such as "See disk usage", with its packages for each system: plugins with the same `feature` are one entry. Its page shows each package with its own permissions.
 
-The risk badge is the web UI's own (`desktop/frontend/src/lib/capabilities.ts`): the highest risk among the permissions, with the names of the permissions that cause it beside it. The list explains the scale above the entries, folded; the link on a plugin's page opens it.
+The risk badge is the web UI's own (`desktop/frontend/src/lib/capabilityData.ts`): the highest risk among the permissions, with the names of the permissions that cause it beside it. The list explains the scale above the entries, folded; the link on a plugin's page opens it.
 
 The index keeps the server's format (`internal/core/plugin/catalog.go`) with two more fields, `manifest_sha256_hex` and `os_targets`, which today's servers ignore. Built-in plugins are shown on the site but are **not in the index**: a server would offer to install what it already has. Permissions come from each manifest, in the words of the web UI, whose `capabilities.ts` is imported.
 

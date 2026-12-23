@@ -88,6 +88,7 @@ groups:
       - id: file-integrity
         title: Notice changes of important files
         os: [linux]
+        check: core.file-integrity
         reads: sys-files-read reads accounts, sudo, SSH, PAM, jobs, services and the paths an admin adds. The content of password files and private keys stays on the host.
       - { id: git-repos, title: See Git repositories and their remotes }
   - title: Housekeeping

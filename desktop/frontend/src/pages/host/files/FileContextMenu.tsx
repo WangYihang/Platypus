@@ -9,6 +9,7 @@ import {
     ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import type { FileEntryDTO } from "@/platform/App.web";
+import { type T, useT } from "@/i18n";
 
 // FileContextMenu is the right-click overlay for the file pane. Two
 // variants share the primitive:
@@ -81,12 +82,13 @@ export default function FileContextMenu({
     onNewFolder,
     onUploadHere,
 }: Props) {
+    const t = useT();
     return (
         <ContextMenu onOpenChange={onOpenChange}>
             <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
             <ContextMenuContent>
                 {variant.kind === "row"
-                    ? renderRowItems(variant.entries, {
+                    ? renderRowItems(t, variant.entries, {
                           onOpen,
                           onEdit,
                           onDownload,
@@ -97,7 +99,7 @@ export default function FileContextMenu({
                           onOpenInTerminal,
                           onDelete,
                       })
-                    : renderEmptyItems({
+                    : renderEmptyItems(t, {
                           onNewFile,
                           onNewFolder,
                           onUploadHere,
@@ -109,6 +111,7 @@ export default function FileContextMenu({
 }
 
 function renderRowItems(
+    t: T,
     entries: FileEntryDTO[],
     cbs: Pick<
         Props,
@@ -129,45 +132,47 @@ function renderRowItems(
         <>
             {cbs.onOpen && (
                 <ContextMenuItem onSelect={cbs.onOpen}>
-                    Open
+                    {t("files:menu.open")}
+                    {/* i18n-ignore: keys */}
                     <ContextMenuShortcut>Enter</ContextMenuShortcut>
                 </ContextMenuItem>
             )}
             {cbs.onEdit && (
                 <ContextMenuItem onSelect={cbs.onEdit}>
-                    Edit
+                    {t("common:actions.edit")}
                 </ContextMenuItem>
             )}
             {cbs.onDownload && (
-                <ContextMenuItem onSelect={cbs.onDownload}>Download</ContextMenuItem>
+                <ContextMenuItem onSelect={cbs.onDownload}>{t("common:actions.download")}</ContextMenuItem>
             )}
             {single && cbs.onOpenInTerminal && (
                 <ContextMenuItem onSelect={cbs.onOpenInTerminal}>
-                    Open in terminal here
+                    {t("files:menu.terminal")}
                 </ContextMenuItem>
             )}
             {/* Rename + Chmod only meaningful for a single entry. */}
             {single && cbs.onRename && (
                 <ContextMenuItem onSelect={cbs.onRename}>
-                    Rename
+                    {t("common:actions.rename")}
                     <ContextMenuShortcut>F2</ContextMenuShortcut>
                 </ContextMenuItem>
             )}
             {single && cbs.onChmod && (
-                <ContextMenuItem onSelect={cbs.onChmod}>Chmod</ContextMenuItem>
+                <ContextMenuItem onSelect={cbs.onChmod}>{t("files:menu.chmod")}</ContextMenuItem>
             )}
             {(cbs.onCopyPath || cbs.onCopyName) && <ContextMenuSeparator />}
             {cbs.onCopyPath && (
-                <ContextMenuItem onSelect={cbs.onCopyPath}>Copy path</ContextMenuItem>
+                <ContextMenuItem onSelect={cbs.onCopyPath}>{t("files:menu.copyPath")}</ContextMenuItem>
             )}
             {cbs.onCopyName && (
-                <ContextMenuItem onSelect={cbs.onCopyName}>Copy name</ContextMenuItem>
+                <ContextMenuItem onSelect={cbs.onCopyName}>{t("files:menu.copyName")}</ContextMenuItem>
             )}
             {cbs.onDelete && (
                 <>
                     <ContextMenuSeparator />
                     <ContextMenuItem variant="destructive" onSelect={cbs.onDelete}>
-                        Delete
+                        {t("common:actions.delete")}
+                        {/* i18n-ignore: keys */}
                         <ContextMenuShortcut>Del</ContextMenuShortcut>
                     </ContextMenuItem>
                 </>
@@ -177,6 +182,7 @@ function renderRowItems(
 }
 
 function renderEmptyItems(
+    t: T,
     cbs: Pick<
         Props,
         "onNewFile" | "onNewFolder" | "onUploadHere" | "onOpenInTerminal"
@@ -186,29 +192,31 @@ function renderEmptyItems(
         <>
             {cbs.onNewFile && (
                 <ContextMenuItem onSelect={cbs.onNewFile}>
-                    New file
+                    {t("files:actions.newFile")}
+                    {/* i18n-ignore: keys */}
                     <ContextMenuShortcut>Ctrl+N</ContextMenuShortcut>
                 </ContextMenuItem>
             )}
             {cbs.onNewFolder && (
                 <ContextMenuItem onSelect={cbs.onNewFolder}>
-                    New folder
+                    {t("files:actions.newFolder")}
+                    {/* i18n-ignore: keys */}
                     <ContextMenuShortcut>Ctrl+Shift+N</ContextMenuShortcut>
                 </ContextMenuItem>
             )}
             {cbs.onUploadHere && (
-                <ContextMenuItem onSelect={cbs.onUploadHere}>Upload here</ContextMenuItem>
+                <ContextMenuItem onSelect={cbs.onUploadHere}>{t("files:menu.upload")}</ContextMenuItem>
             )}
             {cbs.onOpenInTerminal && (
                 <ContextMenuItem onSelect={cbs.onOpenInTerminal}>
-                    Open in terminal here
+                    {t("files:menu.terminal")}
                 </ContextMenuItem>
             )}
             <ContextMenuSeparator />
             {/* Paste is wired-but-disabled until clipboard work lands;
                 seeing it greyed-out is better UX than the menu being
                 missing the OS-conventional item. */}
-            <ContextMenuItem disabled>Paste</ContextMenuItem>
+            <ContextMenuItem disabled>{t("files:menu.paste")}</ContextMenuItem>
         </>
     );
 }

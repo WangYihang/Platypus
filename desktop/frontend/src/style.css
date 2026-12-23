@@ -172,6 +172,14 @@
     :root {
         color-scheme: dark;
     }
+    /* A gap between Chinese and Latin letters or digits, also where a name
+       or number was put into a text. */
+    :lang(zh) {
+        text-autospace: normal;
+    }
+    :lang(zh) :is(code, pre, kbd, samp, input, textarea, .font-mono, .xterm) {
+        text-autospace: no-autospace;
+    }
     /* Tailwind v4 borders default to currentColor, i.e. near-white. */
     *,
     ::before,

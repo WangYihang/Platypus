@@ -1,0 +1,315 @@
+{
+    "capability": {
+        "label": {
+            "log": "Logging",
+            "kv": "Key/value storage",
+            "sysinfo": "System info",
+            "fs.read": "Filesystem read",
+            "fs.write": "Filesystem write",
+            "exec": "Execute commands",
+            "net.http": "HTTP requests",
+            "process": "Spawn processes (streaming)",
+            "net.dial": "Outbound TCP dial",
+            "net.listen": "Inbound TCP listen"
+        },
+        "summary": {
+            "log": "Write audit lines to the agent's plugin log buffer.",
+            "kv": "Persist small values in a per-plugin namespace on disk.",
+            "sysinfo": "Read host kernel / hostname / boot time. No file access.",
+            "fs.read": "Read files within the paths declared in the manifest.",
+            "fs.write": "Create / modify / delete files within the declared paths.",
+            "exec": "Spawn the commands listed in the manifest.",
+            "net.http": "Make outbound HTTP requests to the declared hosts.",
+            "process": "Spawn an interactive child process (PTY-backed shells, long-lived daemons). Higher blast radius than `exec` because the operator's stdin reaches the child over the network.",
+            "net.dial": "Open a raw TCP connection to the declared targets and splice bytes bidirectionally. Effectively SSRF authority if granted to a wildcard target — review the targets list carefully before approving.",
+            "net.listen": "Listen for TCP connections on the declared addresses. Opens a port on the host — review the addresses before approving."
+        },
+        "unknown": "Capability family not known to this client. Treat as untrusted."
+    },
+    "collection": {
+        "label": {
+            "read-only": "Read-only inspection",
+            "file-management": "File management",
+            "process": "Process control",
+            "network": "Network access",
+            "full": "Full access"
+        },
+        "summary": {
+            "read-only": "Read files and report system metadata. Safe for monitoring / audit-style plugins. No mutations, no command execution, no network.",
+            "file-management": "Read AND write files within the declared paths. Use for sync / backup / config-deploy plugins.",
+            "process": "Read files + spawn declared commands + open interactive processes. Use for shell / orchestration plugins.",
+            "network": "Read files + reach declared HTTP hosts + open and accept raw TCP. Use for plugins that integrate with remote services.",
+            "full": "Every capability the plugin's manifest declares. Equivalent to ticking every box. Only grant when the plugin's docs require it."
+        }
+    },
+    "preset": {
+        "label": {
+            "minimal": "Minimal",
+            "read-only": "Read-only inspection",
+            "file-management": "File management",
+            "operator": "Operator (file + shell)",
+            "security-audit": "Security audit",
+            "full": "Full"
+        },
+        "summary": {
+            "minimal": "Host appears in the fleet but exposes no capabilities. Add plugins later from the host's Plugins tab.",
+            "read-only": "Browse files, see processes, read system info. No mutations, no shell, no network.",
+            "file-management": "Everything in Read-only plus create / rename / delete files and tar+gz archives. No shell, no network.",
+            "operator": "File management + interactive shell sessions. Use for hosts you actively administer.",
+            "security-audit": "Read-only host inspection + the security scan + config audit plugins. Use for compliance / forensics roles.",
+            "full": "Every system plugin the catalog ships. Equivalent to every checkbox below ticked. Higher trust surface — pick a tighter preset when the role allows it."
+        }
+    },
+    "risk": {
+        "low": "Low risk",
+        "medium": "Medium risk",
+        "high": "High risk"
+    },
+    "plugins": "plugins",
+    "capabilities": "Capabilities",
+    "version": "Version",
+    "search": "Search by plugin name, id or description…",
+    "none": "none",
+    "grant": {
+        "title": "Install <name/> <version/>",
+        "description": "Pick the smallest collection that lets the plugin do its job. You can mix and match individual capabilities under \"Advanced\". Anything you leave off is denied at runtime — the plugin fails the first time it tries to use the missing capability.",
+        "noneDeclared": "This plugin declares no capabilities. It will still be sandboxed but won't be able to read files, execute commands, or talk to the network.",
+        "hideAdvanced": "Hide advanced (per-capability)",
+        "showAdvanced": "Show advanced (per-capability)",
+        "advanced": "advanced capabilities",
+        "granted": "{{n}} of {{of}} capabilities granted",
+        "matches": " · matches \"{{collection}}\"",
+        "collections": "capability collections",
+        "grants": "Grants {{n}} of {{of}} families this plugin declares",
+        "custom": "Custom / clear",
+        "customNote": "Reset every grant. Use the advanced panel below to tick capabilities one by one."
+    },
+    "spec": {
+        "configuration": "Configuration",
+        "capabilitiesNote": "Operator-authoritative subset of the manifest's declared families. The agent enforces this set on every host-function call.",
+        "pinned": "Pinned to schema version {{version}}. A plugin update that bumps schema_version will refuse this saved config until you re-author it."
+    },
+    "jobs": {
+        "title": "Background jobs",
+        "alreadyRunning": "A job is already running for this agent",
+        "run": "Run in background",
+        "cadence": "Schedule cadence",
+        "every": {
+            "once": "once",
+            "hourly": "hourly",
+            "daily": "daily",
+            "weekly": "weekly"
+        },
+        "schedule": "Schedule",
+        "runs": "Runs {{every}} · next {{time}}",
+        "runsEverywhere": "Runs {{every}} on every host · next {{time}}",
+        "stopped": "{{every}} schedule stopped: {{why}}",
+        "deleteSchedule": "Delete {{every}} schedule",
+        "none": "No background jobs yet.",
+        "hideResult": "Hide result",
+        "showResult": "Show result",
+        "state": {
+            "running": "running",
+            "paused": "paused",
+            "done": "done",
+            "failed": "failed",
+            "cancelled": "cancelled"
+        },
+        "done": "{{n}} done",
+        "started_one": "{{count}} segment · started {{time}}",
+        "started_other": "{{count}} segments · started {{time}}",
+        "result": "the result",
+        "noResult": "No result yet.",
+        "latest": "Latest result"
+    },
+    "form": {
+        "required": "required",
+        "removeItem": "Remove item {{n}}"
+    },
+    "secret": {
+        "select": "Select a secret",
+        "none": "No saved secrets in this project yet.",
+        "create": "Create new secret…",
+        "clear": "Clear selection",
+        "name": "name",
+        "value": "value",
+        "failed": "create failed"
+    },
+    "market": {
+        "synced": "Marketplace synced: {{n}} plugin versions",
+        "subtitle": "Community plugins from the plugin index. Install them from a host's Plugins view.",
+        "sync": "Sync index",
+        "what": "the marketplace",
+        "off": {
+            "title": "No plugin marketplace is set up",
+            "notNeeded": "You do not need one for the built-in plugins: they are installed on hosts automatically. Find them under Plugins on a host’s page. A plugin you built is installed there too, with Install from files.",
+            "how": "To list plugins here, a server admin sets the address of a plugin index with PLATYPUS_PLUGIN_INDEX.",
+            "docs": "How to set one up"
+        },
+        "never": {
+            "title": "Not synced yet",
+            "hint": "The server has not fetched the plugin index yet. Press Sync index to fetch it now."
+        },
+        "failed": "Could not fetch the plugin index",
+        "empty": {
+            "title": "No plugins yet",
+            "hint": "The plugin index lists none. Last synced {{time}}."
+        },
+        "lastSync": "Last sync: {{time}}",
+        "versions": "{{n}} plugin versions",
+        "error": "error: {{error}}",
+        "noAuthor": "unknown"
+    },
+    "detail": {
+        "what": "this plugin",
+        "notFound": "Plugin not found",
+        "notFoundWhy": "No marketplace entry for {{id}}. The catalog may be stale — try Sync index on /marketplace.",
+        "versions": "Versions",
+        "noVersions": "No versions cached",
+        "back": "Back to Marketplace",
+        "by": "by {{author}}",
+        "homepage": "Homepage",
+        "noCapabilities": "Declares no host capabilities. Sandboxed but can't read files, execute commands, or talk to the network.",
+        "latest": "latest",
+        "cached": "Cached"
+    },
+    "scope": {
+        "approve": "I reviewed this change and approve that {{plugin}} {{version}} may do more than the version installed now.",
+        "unknown": "Unknown previous scope: the agent does not report what the installed version may do, so the whole new scope needs approval.",
+        "publisher": "Publisher key changes: {{from}} → {{to}}",
+        "added": "Newly granted: {{family}}",
+        "widened": "{{family}} reaches more: {{entries}}",
+        "narrowed": "{{family}} reaches less: {{entries}}",
+        "revoked": "No longer granted (the new version does not request it): {{family}}",
+        "ungranted": "Requested but left ungranted: {{families}}",
+        "after": "granted after the change: <list/>",
+        "same": "What the plugin may do does not change."
+    },
+    "install": {
+        "done": "Installed {{plugin}}",
+        "files": {
+            "title": "Install from files",
+            "description": "Install a plugin you built and signed. The agent checks the signature and trusts your public key for its key id."
+        },
+        "running": "Installing — verifying signature, extracting, loading…",
+        "approve": "Approve and install",
+        "review": "Review capabilities",
+        "market": {
+            "title": "Install from Marketplace",
+            "description": "Pick a plugin to install on this agent. The next step asks you to authorise its capabilities."
+        },
+        "installed": "Installed",
+        "failed": "Install failed",
+        "another": "Try another",
+        "phase": {
+            "RECEIVE": "RECEIVE",
+            "VERIFY_SHA": "VERIFY_SHA",
+            "VERIFY_SIG": "VERIFY_SIG",
+            "EXTRACT": "EXTRACT",
+            "LOAD": "LOAD",
+            "INSTALLED": "INSTALLED",
+            "FAILED": "FAILED"
+        },
+        "bytes": "{{phase}} — {{done}} / {{total}} bytes"
+    },
+    "pick": {
+        "none": "No plugins",
+        "noMatch": "No plugin matches \"{{query}}\".",
+        "empty": "The marketplace lists none. Its page says why."
+    },
+    "files": {
+        "ignored": "Not a plugin file, ignored: {{files}}",
+        "reading": "Reading the manifest…",
+        "drop": "Drop plugin.yaml, the .wasm, its .minisig and your .pub here, or choose them (all at once or one by one).",
+        "choose": "Choose files",
+        "label": "Plugin files",
+        "missing": "missing ({{hint}})",
+        "manifest": "Manifest",
+        "plugin": "Plugin",
+        "author": "Author",
+        "keyID": "Publisher key id",
+        "key": "Public key",
+        "publisher": "Publisher",
+        "requests": "Requests",
+        "wrongKey": "{{error}}. Pick the .pub that matches the key the plugin was signed with.",
+        "signature": "Signature",
+        "publisherKey": "Publisher public key",
+        "keyFrom": ".pub from plugin keygen"
+    },
+    "publisher": {
+        "label": {
+            "system": "system",
+            "trusted": "trusted publisher",
+            "marketplace": "marketplace",
+            "unknown": "unknown publisher"
+        },
+        "meaning": {
+            "system": "Signed by the Platypus system key built into the server.",
+            "trusted": "Signed by a key a server admin trusts.",
+            "marketplace": "Signed by the key the configured marketplace lists for this plugin.",
+            "unknown": "Signed by a key the server does not trust. New installs from it are refused unless a server admin trusts it or allows unknown publishers."
+        },
+        "meaningAndKey": "{{meaning}} Key {{id}}."
+    },
+    "upgrade": {
+        "changed": "The change differs from the preview; review it again.",
+        "title": "Change version of {{plugin}}",
+        "description": "Installed: {{version}}. Pick a marketplace version: a newer one upgrades, an older one rolls back. The host keeps the capabilities it granted that the version still requests.",
+        "preview": "the preview",
+        "none": "No marketplace versions",
+        "noneWhy": "The marketplace lists no version of this plugin.",
+        "installed": "{{version}} (installed)",
+        "refused": "The publisher key is refused.",
+        "incompatible": "This agent cannot run that version.",
+        "versions": {
+            "upgrade": "Upgrade {{from}} → {{to}}",
+            "downgrade": "Roll back {{from}} → {{to}}",
+            "reinstall": "Reinstall {{from}} → {{to}}"
+        },
+        "signedBy": "signed by",
+        "go": {
+            "upgrade": "Upgrade to {{version}}",
+            "downgrade": "Roll back to {{version}}",
+            "reinstall": "Reinstall to {{version}}"
+        }
+    },
+    "agentError": {
+        "signature_mismatch": "The signature does not match the wasm: the file changed after it was signed, or it was signed with a key other than the public key you picked.",
+        "signature_decode_failed": "The signature file is not a minisign signature.",
+        "publisher_key_conflict": "This agent already trusts a different public key under the same key id. Sign with that key, or generate a new key (a new key id) with platypus-cli plugin keygen.",
+        "publisher_key_invalid": "The public key file is not a minisign public key.",
+        "manifest_changed": "plugin.yaml changed after the plugin was signed. The author has to sign it again.",
+        "manifest_not_signed": "The signature of this plugin does not cover plugin.yaml. The author has to sign it again with platypus-cli plugin sign --manifest.",
+        "manifest_invalid": "The agent rejected plugin.yaml.",
+        "manifest_id_mismatch": "plugin.yaml names a different plugin id.",
+        "manifest_version_mismatch": "plugin.yaml names a different version.",
+        "capability_overgrant": "A granted capability is not requested by the manifest.",
+        "needs_agent_upgrade": "The agent is too old for this plugin. Upgrade the agent, then install again."
+    },
+    "refused": {
+        "files": "The server rejected the files: {{error}}",
+        "notTrusted": "The server does not trust the publisher key {{key}} that signed this plugin. Ask a server admin to trust key {{key}} under Plugin publishers, then install again.",
+        "keyConflict": "The server already knows key id {{key}} with a different public key. Sign with that key, or generate a new key (a new key id) with platypus-cli plugin keygen.",
+        "agentTooOld": "This agent is too old for the plugin (missing {{missing}}). Upgrade the agent, then install again.",
+        "unsupported": "No agent can run this plugin: it imports {{imports}}, which Platypus does not provide."
+    },
+    "over": {
+        "noChange": "This plugin is already installed; installing over it changes what it may do and needs approval. Use Change version on the host's Plugins tab to review it.",
+        "unknown": "an unknown change (the agent does not report the installed scope)",
+        "publisher": "a different publisher key ({{from}} to {{to}})",
+        "added": "new capabilities: {{families}}",
+        "wider": "wider {{family}}: {{entries}}",
+        "separator": "; ",
+        "widerScope": "a wider scope",
+        "brings": "The agent runs {{plugin}} {{from}}; installing {{to}} over it brings {{what}}. Review the change and approve it to go ahead.",
+        "installedBrings": "This plugin is already installed; installing over it brings {{what}}. Review the change and approve it to go ahead."
+    },
+    "bulk": {
+        "offline": "The agent is not connected. Install again once it is back.",
+        "lost": "The agent stopped reporting before the install finished. Check the host's plugin list.",
+        "incompatible": "The agent cannot run this plugin.",
+        "upToDate": "The agent already runs this version.",
+        "failedWhy": "Install failed: {{error}}",
+        "failed": "Install failed."
+    }
+}

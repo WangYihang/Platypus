@@ -12,6 +12,8 @@ import DownloaderPicker, {
 import SecretDialog from "@/components/SecretDialog";
 import CopyBlock from "@/components/CopyBlock";
 import { projectHref } from "@/layout/nav";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 interface Props {
     result: IssueInstallResponse | null;
@@ -38,6 +40,7 @@ export default function IssuedInstallDialog({
     projectSlug,
     onClose,
 }: Props) {
+    const t = useT();
     const navigate = useNavigate();
     const [tab, setTab] = useState<"script" | "bundle">("script");
     const [downloader, setDownloader] = useState<string>(
@@ -51,9 +54,9 @@ export default function IssuedInstallDialog({
 
     function done() {
         onClose();
-        toast("New agents appear under Hosts a few seconds after the command runs.", {
+        toast(t("enrollment:issued.next"), {
             action: {
-                label: "Open Hosts",
+                label: t("enrollment:issued.openHosts"),
                 onClick: () => void navigate(`${projectHref(projectSlug, "hosts")}?await=enroll`),
             },
         });
@@ -91,32 +94,30 @@ export default function IssuedInstallDialog({
     return (
         <SecretDialog
             open={result !== null}
-            title="Install command generated"
+            title={t("enrollment:issued.title")}
             description={
                 (result?.max_uses ?? 1) > 1
-                    ? `This link can be fetched up to ${result?.max_uses} times.`
-                    : "This link can be fetched once."
+                    ? t("enrollment:issued.times", { n: result?.max_uses ?? 1 })
+                    : t("enrollment:issued.once")
             }
             onSaved={done}
         >
             <Tabs value={tab} onValueChange={(v) => setTab(v as "script" | "bundle")}>
                 <TabsList>
+                    {/* i18n-ignore: a shell command */}
                     <TabsTrigger value="script">script | sh</TabsTrigger>
-                    <TabsTrigger value="bundle">offline bundle</TabsTrigger>
+                    <TabsTrigger value="bundle">{t("enrollment:issued.bundle")}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="script" className="mt-3 text-xs text-text-muted">
-                    Run on the target machine. Downloads the agent binary, then enrols using the freshly-minted
-                    PAT.
+                    {t("enrollment:issued.scriptHint")}
                 </TabsContent>
                 <TabsContent value="bundle" className="mt-3 text-xs text-text-muted">
-                    For offline or scripted hosts where <Mono>| sh</Mono> isn't appropriate. The downloader
-                    returns a self-contained <Mono>pinst_</Mono> token; pipe it straight to{" "}
-                    <Mono>platypus-agent</Mono> (binary must already be on the host).
+                    <Trans k="enrollment:issued.bundleHint" parts={{ code: <Mono /> }} />
                 </TabsContent>
             </Tabs>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-muted">
                 <div className="flex items-center gap-2">
-                    Downloader
+                    {t("enrollment:issued.downloader")}
                     <DownloaderPicker
                         value={downloader}
                         onChange={setDownloader}
@@ -126,10 +127,10 @@ export default function IssuedInstallDialog({
                 </div>
                 <label
                     className="flex cursor-pointer items-center gap-2"
-                    title="Skip TLS verification on the install endpoint. Default ON because most Platypus servers first-boot with a self-signed cert. Turn off when the server has a real, system-trusted cert."
+                    title={t("enrollment:issued.skipTlsWhy")}
                 >
                     <Switch checked={skipTLS} onCheckedChange={setSkipTLS} data-testid="skip-tls-toggle" />
-                    Skip TLS verification
+                    {t("enrollment:issued.skipTls")}
                 </label>
             </div>
             <CopyBlock text={tab === "script" ? scriptOneLiner : bundleOneLiner} />

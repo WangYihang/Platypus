@@ -7,14 +7,15 @@ import { load } from "js-yaml";
 import { docsMatrix } from "./docs-matrix.mjs";
 import { FILE, localTags, since } from "./since.mjs";
 import { RELEASE } from "../site.config.mjs";
+import { built } from "../src/lib/compatibility.mjs";
 import { EMBEDDED, REPO, systemPlugins, verify } from "./plugins.mjs";
 
 const read = (f) => readFileSync(path.join(REPO, "website/data", f), "utf8");
 const { targets } = load(read("platforms.yaml"));
 const features = load(read("features.yaml")).groups.flatMap((g) => g.features);
-const runs = existsSync(path.join(REPO, "website/data/results.json")) ? JSON.parse(read("results.json")).runs : {};
+const { runs = {}, agents = {}, programs = {}, versions = [] } = existsSync(path.join(REPO, "website/data/results.json")) ? JSON.parse(read("results.json")) : {};
 const plugins = systemPlugins();
-const wrong = [];
+const wrong = [], stale = new Set();
 const places = new Set(targets.flatMap((t) => [t.id, t.os]));
 const checkLimits = (who, limits = []) => {
     for (const l of limits) {
@@ -43,6 +44,20 @@ for (const [id, run] of Object.entries(runs)) {
         if (r.result === "fail" && !limits.some((l) => l.on.includes(id) || l.on.includes(target.os))) wrong.push(`${key}: the test on ${id} failed, say why in its limits`);
     }
 }
+// The tables of processors and versions show what these runs recorded.
+const shown = Object.entries({ agent: agents, "": programs }).flatMap(([what, all]) => Object.entries(all).map(([id, run]) => [what ? `${what}/${id}` : id, run]));
+for (const [id, run] of shown) {
+    const [what, ...target] = id.split("/");
+    if (!built[what]?.includes(target.join("/"))) wrong.push(`results.json: "${id}" is nothing a release builds`);
+    if (!run.date || !run.environment || typeof run.emulated !== "boolean") wrong.push(`results.json: ${id} does not say when, where, or whether it was emulated`);
+    for (const [key, r] of Object.entries(run.results)) {
+        const p = plugins.find((x) => x.id === key);
+        if (key.startsWith("com.platypus.") && !p) wrong.push(`results.json: ${id} tested "${key}", which does not exist`);
+        if (p && r.version !== p.version) stale.add(id);
+    }
+}
+if (stale.size) console.log(`note: plugins have a newer version than the one tested on ${[...stale].join(", ")}: run "pnpm test:platforms --arch"`);
+if (!versions.some((v) => v.agent === RELEASE)) wrong.push(`results.json: no test of ${RELEASE} with the next version: run "pnpm test:platforms --versions ${RELEASE} <folder>"`);
 // The list of the server is the truth about what it installs by itself. An
 // entry is an ID or a constant for one.
 const go = (dir) => readdirSync(path.join(REPO, dir)).filter((f) => f.endsWith(".go") && !f.endsWith("_test.go")).map((f) => readFileSync(path.join(REPO, dir, f), "utf8")).join("\n");
@@ -78,4 +93,4 @@ if (!docsMatrix()) wrong.push('docs/plugins/CROSS_PLATFORM.md is out of date: ru
 if (wrong.length) { console.error(wrong.join("\n")); process.exit(1); }
 // No error, since the page says "not tested" there, but worth knowing.
 for (const p of plugins.filter((x) => x.platforms.probe && !Object.values(runs).some((r) => r.results[x.id]))) console.log(`${p.id} has a probe and no recorded test: run "pnpm test:platforms"`);
-console.log(`data: ${plugins.length} signed plugins, ${features.length} features, ${Object.keys(runs).length} test runs, all consistent`);
+console.log(`data: ${plugins.length} signed plugins, ${features.length} features, ${Object.keys(runs).length + shown.length + versions.length} test runs, all consistent`);

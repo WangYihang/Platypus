@@ -10,7 +10,8 @@
     },
     "login": {
         "title": "Log in",
-        "subtitle": "Sign in with your existing admin credentials."
+        "subtitle": "Sign in with your existing admin credentials.",
+        "failed": "login: {{error}}"
     },
     "bootstrap": {
         "title": "Create the first admin",
@@ -19,12 +20,14 @@
         "secretHint": "Look for <code>bootstrap.secret</code> in the server's data directory (mode 0600, written on first boot). On Docker compose, the command below copies it out of the container; the button on the right copies the command. The server deletes the file once the first admin is created.",
         "adminUsername": "Admin username",
         "adminPassword": "Admin password",
-        "submit": "Create admin"
+        "submit": "Create admin",
+        "failed": "bootstrap: {{error}}"
     },
     "classicLogin": "Use the classic login form",
     "welcomeToast": "Welcome to {{name}}",
     "adminCreated": {
         "title": "Admin created — welcome to Platypus",
         "description": "The server has deleted <mono>&lt;data-dir&gt;/bootstrap.secret</mono>: the secret no longer opens anything. If you copied it elsewhere, delete that copy too."
-    }
+    },
+    "step": "Step {{step}} / {{total}}"
 }

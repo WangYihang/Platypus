@@ -1,5 +1,6 @@
 import type { Tone } from "@/layout/theme";
-import type { SeverityCounts } from "@/lib/api";
+import type { Severity, SeverityCounts } from "@/lib/api";
+import { word } from "@/i18n";
 
 const TONES: Record<string, Tone> = {
     critical: "critical",
@@ -14,6 +15,13 @@ const TONES: Record<string, Tone> = {
 export function severityTone(level: string): Tone {
     return TONES[level.toLowerCase()] ?? "neutral";
 }
+
+/** A severity in the words of the user: "high". */
+export const severityLabel = (level: string) => word("common:severity", level);
+
+/** The severities to choose from, the worst first. */
+export const severityOptions = () =>
+    (["critical", "high", "medium", "low", "info"] satisfies Severity[]).map((value) => ({ value, label: severityLabel(value) }));
 
 const WORST_FIRST = ["critical", "high", "medium", "low"] as const;
 

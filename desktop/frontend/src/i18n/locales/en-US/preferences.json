@@ -30,5 +30,58 @@
             "description": "Send a sample notification to verify that your browser shows it.",
             "button": "Send test"
         }
+    },
+    "density": {
+        "label": "UI density",
+        "description": "Comfortable spacing reads better; compact fits more rows on a small screen.",
+        "comfortable": "Comfortable",
+        "compact": "Compact"
+    },
+    "range": {
+        "label": "Activities default range",
+        "description": "Time window applied when first opening Activities.",
+        "24h": "Last 24 hours",
+        "7d": "Last 7 days",
+        "30d": "Last 30 days",
+        "all": "All time"
+    },
+    "fontSize": {
+        "label": "Font size",
+        "description": "Pixel size of the xterm cell. Defaults to 13."
+    },
+    "cursor": {
+        "label": "Blinking cursor",
+        "description": "Animate the cursor block. Disable on low-end remote displays to save GPU."
+    },
+    "scrollback": {
+        "label": "Scrollback lines",
+        "description": "How many lines xterm keeps in its scrollback buffer per shell."
+    },
+    "confirmDelete": {
+        "label": "Confirm before deleting",
+        "description": "Show a confirmation dialog before destructive actions. Off skips the prompt — use only if you trust your muscle memory."
+    },
+    "defaults": {
+        "done_one": "Reset {{count}} setting to default",
+        "done_other": "Reset {{count}} settings to default",
+        "item": "{{name}}: {{value}}",
+        "all": "Defaults: {{values}}",
+        "reset": "Reset to default",
+        "name": {
+            "density": "density",
+            "columns": "columns",
+            "defaultRange": "defaultRange",
+            "fontSize": "fontSize",
+            "cursorBlink": "cursorBlink",
+            "scrollback": "scrollback",
+            "confirmDelete": "confirmDelete",
+            "hostOnline": "hostOnline"
+        },
+        "value": {
+            "on": "on",
+            "off": "off",
+            "compact": "compact",
+            "7d": "7d"
+        }
     }
 }

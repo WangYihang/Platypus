@@ -3,14 +3,15 @@ import { Badge } from "@/components/ui/badge";
 import type { PackageAuditItem, PackageRepository, PackageUpdate } from "@/lib/api";
 
 import FileLink from "../shared/FileLink";
-import { flagsColumn } from "../shared/flags";
+import { flagsColumn, labelled } from "../shared/flags";
+import { type T, t, type TextKey, word } from "@/i18n";
 
 // The flags of internal/packageaudit/rules.go, by the table their items are
 // in. Those of old lists, a restart and files are not in a table.
-export const UPDATE_FLAGS: Record<string, string> = { security_updates_pending: "Security update" };
-export const REPOSITORY_FLAGS: Record<string, string> = {
-    repository_not_signed: "Not signed",
-    repository_over_http: "Plain HTTP",
+export const UPDATE_FLAGS: Record<string, TextKey> = { security_updates_pending: "system:packageAudit.flags.security" };
+export const REPOSITORY_FLAGS: Record<string, TextKey> = {
+    repository_not_signed: "system:packageAudit.flags.notSigned",
+    repository_over_http: "system:packageAudit.flags.http",
 };
 
 const secondary = "text-text-secondary";
@@ -22,26 +23,19 @@ export type RepositoryRow = Row<"repository">;
 export type KeyRow = Row<"key">;
 export type FileRow = Row<"changed_file">;
 
-const SECURITY: Record<PackageUpdate["security"], string> = { yes: "Yes", no: "No", not_marked: "Not known" };
-export const securityLabel = (u: PackageUpdate) => SECURITY[u.security] ?? "Not known";
+const securityLabel = (u: PackageUpdate) => word("system:shared.yesNo", u.security, t("system:shared.notKnown"));
+export const signedLabel = (r: PackageRepository) => word("system:packageAudit.signed", r.signed, t("system:shared.notKnown"));
 
-const SIGNED: Record<PackageRepository["signed"], string> = {
-    yes: "Must be signed",
-    no: "Not checked",
-    not_known: "Not known",
-};
-export const signedLabel = (r: PackageRepository) => SIGNED[r.signed] ?? "Not known";
-
-export const UPDATE_COLUMNS: ServerColumn<UpdateRow>[] = [
+export const updateColumns = (t: T): ServerColumn<UpdateRow>[] => [
     {
         id: "name",
-        header: "Package",
+        header: t("system:columns.package"),
         primary: true,
         cell: ({ update: u }) => <span className="font-mono wrap-anywhere">{u.name}</span>,
     },
     {
         id: "versions",
-        header: "Installed and available",
+        header: t("system:packageAudit.versions"),
         phone: "left",
         className: secondary,
         cell: ({ update: u }) => (
@@ -52,13 +46,13 @@ export const UPDATE_COLUMNS: ServerColumn<UpdateRow>[] = [
     },
     {
         id: "repository",
-        header: "Repository",
+        header: t("system:packageAudit.repository"),
         className: secondary,
-        cell: ({ update: u }) => <span className="wrap-anywhere">{u.repository || "Not known"}</span>,
+        cell: ({ update: u }) => <span className="wrap-anywhere">{u.repository || t("system:shared.notKnown")}</span>,
     },
     {
         id: "security",
-        header: "Fixes a security flaw",
+        header: t("system:packageAudit.fixesFlaw"),
         phone: "right",
         className: secondary,
         cell: ({ update: u }) => (
@@ -70,67 +64,67 @@ export const UPDATE_COLUMNS: ServerColumn<UpdateRow>[] = [
             </>
         ),
     },
-    flagsColumn<UpdateRow>(UPDATE_FLAGS),
+    flagsColumn<UpdateRow>(labelled(UPDATE_FLAGS)),
 ];
 
-export const REPOSITORY_COLUMNS: ServerColumn<RepositoryRow>[] = [
+export const repositoryColumns = (t: T): ServerColumn<RepositoryRow>[] => [
     {
         id: "name",
-        header: "Repository",
+        header: t("system:packageAudit.repository"),
         primary: true,
         cell: ({ repository: r }) => (
             <div className="wrap-anywhere">
                 {r.name}
-                <div className={`font-mono ${muted}`}>{r.urls?.[0] ?? "No address"}</div>
+                <div className={`font-mono ${muted}`}>{r.urls?.[0] ?? t("system:packageAudit.noAddress")}</div>
             </div>
         ),
     },
     {
         id: "enabled",
-        header: "In use",
+        header: t("system:packageAudit.inUse"),
         phone: "left",
         className: secondary,
-        cell: ({ repository: r }) => (r.enabled ? "In use" : "Turned off"),
+        cell: ({ repository: r }) => t(r.enabled ? "system:packageAudit.inUse" : "system:packageAudit.turnedOff"),
     },
-    { id: "signed", header: "Signature", phone: "right", className: secondary, cell: ({ repository: r }) => signedLabel(r) },
+    { id: "signed", header: t("system:columns.signature"), phone: "right", className: secondary, cell: ({ repository: r }) => signedLabel(r) },
     // A filter of its own: ?flags= is the updates'.
-    { ...flagsColumn<RepositoryRow>(REPOSITORY_FLAGS), id: "repo_flags" },
+    { ...flagsColumn<RepositoryRow>(labelled(REPOSITORY_FLAGS)), id: "repo_flags" },
 ];
 
-export const FILE_COLUMNS: ServerColumn<FileRow>[] = [
-    { id: "name", header: "File", primary: true, cell: ({ changed_file: f }) => <FileLink path={f.path} /> },
+export const fileColumns = (t: T): ServerColumn<FileRow>[] => [
+    { id: "name", header: t("system:columns.file"), primary: true, cell: ({ changed_file: f }) => <FileLink path={f.path} /> },
 ];
 
-export const KEY_COLUMNS: ServerColumn<KeyRow>[] = [
+export const keyColumns = (t: T): ServerColumn<KeyRow>[] => [
     {
         id: "name",
-        header: "Key",
+        header: t("system:columns.key"),
         primary: true,
         cell: ({ key: k }) => (
             <div className="wrap-anywhere">
-                {k.name || "No name"}
-                <div className={`font-mono ${muted}`}>{k.path ?? "RPM database"}</div>
+                {k.name || t("system:shared.noName")}
+                <div className={`font-mono ${muted}`}>{k.path ?? t("system:packageAudit.rpmDatabase")}</div>
             </div>
         ),
     },
     {
         id: "fingerprint",
-        header: "Fingerprint",
+        header: t("system:packageAudit.fingerprint"),
         phone: "below",
         className: `${secondary} whitespace-normal`,
         cell: ({ key: k }) =>
             k.fingerprint ? (
                 <span className="font-mono text-xs break-all">{k.fingerprint}</span>
             ) : (
-                `Could not be read: ${k.error ?? "not known"}`
+                t("system:packageAudit.keyUnreadable", { error: k.error ?? t("system:packageAudit.errorNotKnown") })
             ),
     },
     {
         id: "scope",
-        header: "Trusted for",
+        header: t("system:packageAudit.trustedFor"),
         phone: "left",
         className: secondary,
         cell: ({ key: k }) =>
-            k.all_repositories ? <Badge>Every repository</Badge> : "Repositories that name it",
+            k.all_repositories ? <Badge>{t("system:packageAudit.everyRepository")}</Badge> : t("system:packageAudit.namingRepositories"),
     },
 ];

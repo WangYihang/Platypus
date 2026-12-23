@@ -3,10 +3,11 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import InlineError from "@/components/InlineError";
 import { type BulkTask, listAllBulkTaskHosts, retryBulkTask } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
-import { plural } from "@/pages/fleet/agentUpgrades";
+
 import ApproveScopeChange from "@/pages/host/plugins/ApproveScopeChange";
 
 import { approvalGroups, outcomeStates } from "./tasks";
+import { useT } from "@/i18n";
 
 const WAITING = outcomeStates(["needs_approval"]);
 
@@ -23,6 +24,7 @@ export default function ScopeApprovalGroups({
     task: BulkTask;
     onRetried: (next: BulkTask) => void;
 }) {
+    const t = useT();
     const waiting = useQuery({
         queryKey: qk.bulkTaskHosts(projectID, task.id, WAITING),
         queryFn: () => listAllBulkTaskHosts(projectID, task.id, WAITING),
@@ -34,14 +36,14 @@ export default function ScopeApprovalGroups({
     });
     const groups = approvalGroups(waiting.data ?? []);
     if (waiting.error) {
-        return <InlineError error={waiting.error} what="Could not load the changes to approve" onRetry={waiting.refetch} />;
+        return <InlineError error={waiting.error} what={t("tasks:approval.notLoaded")} onRetry={waiting.refetch} />;
     }
     if (groups.length === 0) return null;
-    const verb = task.kind === "plugin_install" ? "install on" : "upgrade";
+    const action = task.kind === "plugin_install" ? "tasks:approval.install" : "tasks:approval.upgrade";
     return (
         <section data-testid="scope-approval-groups" className="flex flex-col gap-3">
             <h2 className="text-base font-semibold">
-                {groups.length === 1 ? "One change needs" : `${groups.length} different changes need`} your approval
+                {t("tasks:approval.title", { count: groups.length })}
             </h2>
             {groups.map((g) => (
                 <div
@@ -50,14 +52,14 @@ export default function ScopeApprovalGroups({
                     className="flex flex-col gap-2 rounded-lg border border-border p-4"
                 >
                     <div className="text-sm text-text-secondary">
-                        {plural(g.hosts.length, "host")}: {g.hosts.map((h) => h.hostname).join(", ")}
+                        {t("tasks:approval.hosts", { count: g.hosts.length, names: g.hosts.map((h) => h.hostname).join(", ") })}
                     </div>
                     <ApproveScopeChange
                         change={g.change}
                         needsApproval
                         busy={approve.isPending && approve.variables === g.change.digest}
                         disabled={approve.isPending}
-                        action={`Approve and ${verb} ${plural(g.hosts.length, "host")}`}
+                        action={t(action, { count: g.hosts.length })}
                         onGo={(a) => a && approve.mutate(a.digest)}
                     />
                 </div>

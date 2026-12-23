@@ -18,7 +18,7 @@ programs:
     p: The server contains the web interface and a database. It is installed once, and the agents connect to it.
   agent:
     h: Agent
-    p: 'The agent runs on every host you want to manage. The server gives you an install command under <strong>Enroll agent</strong>, and that command downloads the right file. The <a href="/platforms/">platforms page</a> says on which systems the agent was tested.'
+    p: 'The agent runs on every host you want to manage. The server gives you an install command under <strong>Enroll agent</strong>, and that command downloads the right file. <a href="/platforms/">Compatibility</a> says on which systems and processors the agent was tested.'
   cli:
     h: Command line tool
     p: 'platypus-cli is for people who write plugins. It creates, signs, checks and installs them. See the <a href="/docs/plugins/authors/">guide for plugin authors</a>.'

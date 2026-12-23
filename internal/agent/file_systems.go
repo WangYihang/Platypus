@@ -29,8 +29,10 @@ func FileSystemUsage() func(ctx context.Context) []*v2pb.FileSystemUsage {
 		}
 		done := make(chan []*v2pb.FileSystemUsage, 1)
 		go func() {
-			defer reading.Store(false)
-			done <- fileSystemUsage(ctx)
+			out := fileSystemUsage(ctx)
+			// Before the answer, so that the next reading is let in.
+			reading.Store(false)
+			done <- out
 		}()
 		select {
 		case out := <-done:

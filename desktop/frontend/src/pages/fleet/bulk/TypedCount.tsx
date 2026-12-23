@@ -2,6 +2,7 @@ import { useId } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import Trans from "@/i18n/Trans";
 
 /** Whether a command may go to n hosts: more than one takes the number. */
 export const countTyped = (n: number, typed: string) => n <= 1 || typed.trim() === String(n);
@@ -15,7 +16,7 @@ export default function TypedCount({ n, typed, onChange }: { n: number; typed: s
         <div className="flex flex-col gap-1.5">
             <Label htmlFor={id}>
                 <span>
-                    Type <span className="font-mono">{n}</span> to confirm running this on {n} hosts
+                    <Trans k="hosts:bulk.typeCount" values={{ n }} parts={{ code: <span className="font-mono" /> }} />
                 </span>
             </Label>
             <Input

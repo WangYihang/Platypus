@@ -11,9 +11,11 @@ import {
 } from "../../../../lib/api";
 import { archLabel, osLabel } from "../../../enrollment/platforms";
 import { humanizeError } from "../../../../lib/humanizeError";
+import { duration } from "../../../../lib/time";
 import StateView from "@/components/StateView";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { useT } from "@/i18n";
 
 export type PresetsState =
     | { status: "loading" }
@@ -48,10 +50,11 @@ export default function PickPresetStep({
     onEdit,
     onDeleted,
 }: Props) {
+    const t = useT();
     if (state.status === "loading") {
         return (
             <div data-testid="enroll-wizard-pick-preset">
-                <StateView state="loading" what="presets" />
+                <StateView state="loading" what={t("enrollment:preset.what")} />
             </div>
         );
     }
@@ -62,7 +65,7 @@ export default function PickPresetStep({
                 className="space-y-3"
             >
                 <Alert tone="danger">
-                    Couldn't load presets: {state.message}
+                    {t("enrollment:preset.loadFailed", { error: state.message })}
                 </Alert>
                 <Button
                     variant="outline"
@@ -70,7 +73,7 @@ export default function PickPresetStep({
                     onClick={onStartBlank}
                     data-testid="enroll-wizard-start-blank"
                 >
-                    Start blank instead
+                    {t("enrollment:preset.blankInstead")}
                 </Button>
             </div>
         );
@@ -81,8 +84,7 @@ export default function PickPresetStep({
             className="space-y-3"
         >
             <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
-                Pick a saved preset to skip ahead to Review, or start blank to
-                walk through every option.
+                {t("enrollment:preset.hint")}
             </div>
             {state.presets.length === 0 ? (
                 <div
@@ -94,9 +96,7 @@ export default function PickPresetStep({
                         padding: space[3],
                     }}
                 >
-                    No saved presets in this project yet. Walk through the
-                    wizard once and use "Save as preset" on the Review step to
-                    capture your defaults.
+                    {t("enrollment:preset.none")}
                 </div>
             ) : (
                 <div
@@ -124,7 +124,7 @@ export default function PickPresetStep({
                     onClick={onStartBlank}
                     data-testid="enroll-wizard-start-blank"
                 >
-                    <Plus className="size-3.5" /> Start blank
+                    <Plus className="size-3.5" /> {t("enrollment:preset.blank")}
                 </Button>
             </div>
         </div>
@@ -146,6 +146,7 @@ function PresetCard({
     onEdit: () => void;
     onDeleted: () => void;
 }) {
+    const t = useT();
     const [deleting, setDeleting] = useState(false);
     const stale =
         !!preset.server_endpoint &&
@@ -153,14 +154,14 @@ function PresetCard({
         preset.server_endpoint !== liveServerEndpoint;
     const platformLabel = preset.target_os
         ? `${osLabel(preset.target_os)}${preset.target_arch ? ` · ${archLabel(preset.target_arch)}` : ""}`
-        : "Auto-detect";
+        : t("enrollment:review.auto");
     const policyBits: string[] = [];
-    if (preset.ttl_seconds) policyBits.push(`${preset.ttl_seconds}s TTL`);
-    if (preset.max_uses) policyBits.push(`${preset.max_uses}× link use`);
-    if (preset.pat_max_uses) policyBits.push(`${preset.pat_max_uses}× PAT use`);
-    policyBits.push(preset.auto_approve ? "auto-approve" : "manual approval");
+    if (preset.ttl_seconds) policyBits.push(t("enrollment:preset.ttl", { time: duration("s", preset.ttl_seconds) }));
+    if (preset.max_uses) policyBits.push(t("enrollment:preset.uses", { n: preset.max_uses }));
+    if (preset.pat_max_uses) policyBits.push(t("enrollment:preset.tokenUses", { n: preset.pat_max_uses }));
+    policyBits.push(preset.auto_approve ? t("enrollment:preset.autoApprove") : t("enrollment:preset.manual"));
     if (preset.plugin_specs && preset.plugin_specs.length > 0) {
-        policyBits.push(`${preset.plugin_specs.length} plugin(s)`);
+        policyBits.push(t("enrollment:preset.plugins", { n: preset.plugin_specs.length }));
     }
     return (
         <div
@@ -189,7 +190,7 @@ function PresetCard({
                         }}
                     >
                         <span>{preset.name}</span>
-                        {preset.is_seed && <Badge>system</Badge>}
+                        {preset.is_seed && <Badge>{t("enrollment:preset.system")}</Badge>}
                     </div>
                     <div
                         style={{
@@ -223,9 +224,7 @@ function PresetCard({
                             }}
                         >
                             <AlertTriangle className="size-3" />
-                            Saved server endpoint differs from current
-                            ({preset.server_endpoint} → {liveServerEndpoint}).
-                            Picking will use the live one.
+                            {t("enrollment:preset.stale", { saved: preset.server_endpoint ?? "", current: liveServerEndpoint })}
                         </div>
                     )}
                 </div>
@@ -235,14 +234,14 @@ function PresetCard({
                         onClick={onPick}
                         data-testid={`enroll-wizard-preset-pick-${preset.preset_id}`}
                     >
-                        Use
+                        {t("enrollment:preset.use")}
                     </Button>
                     <Button
                         variant="ghost"
                         size="sm"
                         onClick={onEdit}
-                        title="Edit in wizard"
-                        aria-label={`Edit preset ${preset.name}`}
+                        title={t("enrollment:preset.edit")}
+                        aria-label={t("enrollment:preset.editNamed", { name: preset.name })}
                         data-testid={`enroll-wizard-preset-edit-${preset.preset_id}`}
                     >
                         <Pencil className="size-3.5" />
@@ -261,14 +260,14 @@ function PresetCard({
                                 onDeleted();
                             } catch (e) {
                                 toast.error(
-                                    `Couldn't delete preset: ${humanizeError(e)}`,
+                                    t("enrollment:preset.deleteFailed", { error: humanizeError(e) }),
                                 );
                             } finally {
                                 setDeleting(false);
                             }
                         }}
-                        title="Delete preset"
-                        aria-label={`Delete preset ${preset.name}`}
+                        title={t("enrollment:preset.delete")}
+                        aria-label={t("enrollment:preset.deleteNamed", { name: preset.name })}
                         data-testid={`enroll-wizard-preset-delete-${preset.preset_id}`}
                     >
                         <Trash2 className="size-3.5" />

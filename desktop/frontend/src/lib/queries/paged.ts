@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import type { Page } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
+import { t } from "@/i18n";
 
 declare const partial: unique symbol;
 
@@ -64,7 +65,7 @@ export function usePagedList<T, P extends Page<T> = Page<T>>(
     const { hasNextPage, fetchNextPage } = query;
     const loadMore = useCallback(() => {
         if (!hasNextPage) return;
-        fetchNextPage().catch((e) => toast.error(`load more: ${humanizeError(e)}`));
+        fetchNextPage().catch((e) => toast.error(t("common:loadMoreFailed", { error: humanizeError(e) })));
     }, [hasNextPage, fetchNextPage]);
     return {
         ...query,

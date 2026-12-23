@@ -14,20 +14,22 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { Label } from "@/components/ui/label";
 import OptionSelect from "@/components/OptionSelect";
+import { duration } from "@/lib/time";
+import { t, useT } from "@/i18n";
 
 // 15s is included so Network (refreshMs=15000) lands on a fixed
 // option rather than rendering as a blank <select>; 30s/60s cover
 // Services and Filesystems respectively. If a caller's default
 // drifts outside this set, MetaStrip falls back to appending the
 // orphan value as a synthetic option.
-export const INTERVAL_OPTIONS: ReadonlyArray<{ ms: number; label: string }> = [
-    { ms: 0, label: "Off" },
-    { ms: 5000, label: "5s" },
-    { ms: 10000, label: "10s" },
-    { ms: 15000, label: "15s" },
-    { ms: 30000, label: "30s" },
-    { ms: 60000, label: "1m" },
-    { ms: 300000, label: "5m" },
+export const INTERVAL_OPTIONS: ReadonlyArray<{ ms: number; label: () => string }> = [
+    { ms: 0, label: () => t("system:shared.refresh.off") },
+    { ms: 5000, label: () => duration("s", 5) },
+    { ms: 10000, label: () => duration("s", 10) },
+    { ms: 15000, label: () => duration("s", 15) },
+    { ms: 30000, label: () => duration("s", 30) },
+    { ms: 60000, label: () => duration("m", 1) },
+    { ms: 300000, label: () => duration("m", 5) },
 ];
 
 const REFRESH_STORAGE_PREFIX = "rpc-refresh:";
@@ -73,10 +75,11 @@ function writePersistedInterval(
 }
 
 export function formatRelativeAge(ageMs: number): string {
-    if (ageMs < 5_000) return "just now";
-    if (ageMs < 60_000) return `${Math.round(ageMs / 1000)}s ago`;
-    if (ageMs < 3_600_000) return `${Math.round(ageMs / 60_000)}m ago`;
-    return `${Math.round(ageMs / 3_600_000)}h ago`;
+    if (ageMs < 5_000) return t("common:time.justNow");
+    const ago = (unit: "s" | "m" | "h", ms: number) => t("common:time.ago", { time: duration(unit, Math.round(ageMs / ms)) });
+    if (ageMs < 60_000) return ago("s", 1000);
+    if (ageMs < 3_600_000) return ago("m", 60_000);
+    return ago("h", 3_600_000);
 }
 
 // useRefreshInterval — co-located so callers that need polling
@@ -130,6 +133,7 @@ export function MetaStrip({
     onIntervalChange,
     children,
 }: MetaStripProps) {
+    const t = useT();
     // Tick every 5s so the relative time string ("12s ago", "3m
     // ago", …) doesn't go stale between refetches.
     const [now, setNow] = useState(() => Date.now());
@@ -140,7 +144,7 @@ export function MetaStrip({
 
     const updatedLabel =
         dataUpdatedAt > 0
-            ? `Updated ${formatRelativeAge(now - dataUpdatedAt)}`
+            ? t("system:shared.refresh.updated", { when: formatRelativeAge(now - dataUpdatedAt) })
             : "";
 
     return (
@@ -152,11 +156,11 @@ export function MetaStrip({
             <div className="flex items-center gap-2">
                 <span aria-live="polite">{updatedLabel}</span>
                 <Label htmlFor="rpc-refresh-interval" className="text-xs text-text-muted">
-                    Auto refresh
+                    {t("system:shared.refresh.auto")}
                 </Label>
                 <OptionSelect
                     id="rpc-refresh-interval"
-                    aria-label="Auto refresh interval"
+                    aria-label={t("system:shared.refresh.interval")}
                     size="sm"
                     value={String(intervalMs)}
                     onChange={(v) => onIntervalChange(Number(v))}
@@ -173,6 +177,6 @@ function intervalOptions(current: number) {
     const known = INTERVAL_OPTIONS.some((o) => o.ms === current);
     const all = known
         ? INTERVAL_OPTIONS
-        : [...INTERVAL_OPTIONS, { ms: current, label: `${Math.round(current / 1000)}s` }];
-    return all.map((o) => ({ value: String(o.ms), label: o.label }));
+        : [...INTERVAL_OPTIONS, { ms: current, label: () => duration("s", Math.round(current / 1000)) }];
+    return all.map((o) => ({ value: String(o.ms), label: o.label() }));
 }

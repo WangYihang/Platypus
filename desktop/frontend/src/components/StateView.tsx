@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { isForbidden } from "@/lib/apiError";
 import { humanizeError } from "@/lib/humanizeError";
+import { spaced } from "@/lib/nouns";
+import { useT } from "@/i18n";
 
 interface Message {
     icon?: ReactNode;
@@ -17,7 +19,7 @@ interface Message {
 
 type Props =
     // No answer yet. Pass the query's error as well and the spinner gives
-    // way to it. `what` completes "Loading …" and "Could not load …".
+    // way to it. `what` completes "Loading …" and "Could not load …" in both languages.
     | { state: "loading"; what?: string; error?: unknown; onRetry?: () => unknown }
     // There is nothing yet.
     | ({ state: "empty" } & Message)
@@ -36,10 +38,11 @@ type Props =
 // show, and says why. Offline is the exception: the old data stays, and
 // this is a row above it.
 export default function StateView(props: Props) {
+    const t = useT();
     switch (props.state) {
         case "loading":
             if (props.error) {
-                return <Failed what={props.what ?? "this"} error={props.error} onRetry={props.onRetry} />;
+                return <Failed what={props.what ?? t("common:state.this")} error={props.error} onRetry={props.onRetry} />;
             }
             return (
                 <div
@@ -47,7 +50,7 @@ export default function StateView(props: Props) {
                     className="flex items-center justify-center gap-2 p-8 text-sm text-text-muted"
                 >
                     <Spinner />
-                    {props.what ? `Loading ${props.what}…` : "Loading…"}
+                    {props.what ? t("common:state.loading", { what: spaced(props.what) }) : t("common:state.loadingSomething")}
                 </div>
             );
         case "empty":
@@ -55,9 +58,9 @@ export default function StateView(props: Props) {
         case "no-match":
             return (
                 <Centered
-                    title={`No ${props.what} match`}
-                    description={props.description ?? "Nothing fits the current search and filters."}
-                    action={props.onClear && <Action label="Clear filters" onClick={props.onClear} />}
+                    title={t("common:state.noMatch", { what: spaced(props.what) })}
+                    description={props.description ?? t("common:state.nothingFits")}
+                    action={props.onClear && <Action label={t("common:state.clearFilters")} onClick={props.onClear} />}
                 />
             );
         case "error":
@@ -75,35 +78,37 @@ export default function StateView(props: Props) {
                     }
                 >
                     <strong className="font-medium text-text-primary">
-                        Offline{props.lastSeen ? `, last seen ${props.lastSeen}` : ""}.
+                        {props.lastSeen ? t("common:state.offlineSince", { time: props.lastSeen }) : t("common:state.offline")}
                     </strong>{" "}
-                    {props.dataFrom ? `Showing data from ${props.dataFrom}.` : "Showing what the host last reported."}
+                    {props.dataFrom ? t("common:state.dataFrom", { time: props.dataFrom }) : t("common:state.lastReported")}
                 </Alert>
             );
     }
 }
 
 function Failed({ what, error, onRetry }: { what: string; error: unknown; onRetry?: () => unknown }) {
+    const t = useT();
     if (isForbidden(error)) return <Denied what={what} description={humanizeError(error)} />;
     return (
         <div role="alert">
             <Centered
                 icon={<CircleAlert className="text-danger" />}
-                title={`Could not load ${what}`}
+                title={t("common:state.failed", { what: spaced(what) })}
                 description={humanizeError(error)}
-                action={onRetry && <Action label="Retry" onClick={onRetry} />}
+                action={onRetry && <Action label={t("common:actions.retry")} onClick={onRetry} />}
             />
         </div>
     );
 }
 
 function Denied({ what, need, description }: { what: string; need?: string; description?: ReactNode }) {
+    const t = useT();
     return (
         <Centered
             icon={<Lock />}
-            title={need ?? `You cannot see ${what}`}
+            title={need ?? t("common:state.denied", { what: spaced(what) })}
             description={
-                description ?? `Your role does not give access to ${what}. An admin can change it.`
+                description ?? t("common:state.deniedWhy", { what: spaced(what) })
             }
         />
     );

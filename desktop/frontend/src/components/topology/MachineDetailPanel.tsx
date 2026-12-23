@@ -16,6 +16,7 @@ import { fromNowPrecise } from "@/lib/time";
 import DataList from "@/components/DataList";
 import OsName from "@/components/OsName";
 import StatusDot from "@/components/StatusDot";
+import { useT } from "@/i18n";
 
 interface Props {
     machine: TopologyMachine | null;
@@ -23,14 +24,12 @@ interface Props {
     onClose: () => void;
 }
 
-const UP = { tone: "success", title: "Connected" } as const;
-const DOWN = { tone: "neutral", title: "Not connected" } as const;
-
 export default function MachineDetailPanel({
     machine,
     liveSessions,
     onClose,
 }: Props) {
+    const t = useT();
     const sys = machine?.sys_info;
     const isUp = useMemo(() => liveSessions.length > 0, [liveSessions]);
 
@@ -41,7 +40,10 @@ export default function MachineDetailPanel({
                     <>
                         <SheetHeader className="mb-6">
                             <div className="flex items-center gap-2 mb-1">
-                                <StatusDot {...(isUp ? UP : DOWN)} />
+                                <StatusDot
+                                    tone={isUp ? "success" : "neutral"}
+                                    title={isUp ? t("topology:machine.connected") : t("topology:machine.notConnected")}
+                                />
                                 <SheetTitle className="text-lg">
                                     {machine.hostname || machine.host_id.slice(0, 12)}
                                 </SheetTitle>
@@ -51,18 +53,18 @@ export default function MachineDetailPanel({
                                     {machine.host_id.slice(0, 8)}
                                 </Badge>
                                 <span>•</span>
-                                <span>{liveSessions.length} active sessions</span>
+                                <span>{t("topology:machine.sessions", { n: liveSessions.length })}</span>
                             </SheetDescription>
                         </SheetHeader>
 
                         <div className="space-y-8">
                             <section>
-                                <h3 className="text-sm font-medium mb-4">Host Information</h3>
+                                <h3 className="text-sm font-medium mb-4">{t("topology:machine.info")}</h3>
                                 <DataList
                                     items={[
-                                    { label: "OS", value: <OsName host={{ ...sys, os: machine.os }} /> },
-                                    { label: "Kernel", value: sys?.kernel_version },
-                                    { label: "Last Seen", value: fromNowPrecise(machine.last_seen_at) },
+                                    { label: t("topology:machine.os"), value: <OsName host={{ ...sys, os: machine.os }} /> },
+                                    { label: t("topology:machine.kernel"), value: sys?.kernel_version },
+                                    { label: t("topology:machine.lastSeen"), value: fromNowPrecise(machine.last_seen_at) },
                                     ]}
                                 />
                             </section>
@@ -72,12 +74,12 @@ export default function MachineDetailPanel({
                                     <Separator />
                                     <section>
                                         <h3 className="text-sm font-medium mb-3">
-                                            Hardware
+                                            {t("topology:machine.hardware")}
                                         </h3>
                                         <DataList
                                             items={[
-                                                    { label: "Total RAM", value: `${((sys?.mem_total_bytes ?? 0) / 1024 / 1024 / 1024).toFixed(1)} GiB` },
-                                                    { label: "Uptime", value: `${((sys?.uptime_seconds ?? 0) / 3600).toFixed(1)} hours` },
+                                                    { label: t("topology:machine.memory"), value: `${((sys?.mem_total_bytes ?? 0) / 1024 / 1024 / 1024).toFixed(1)} GiB` },
+                                                    { label: t("topology:machine.uptime"), value: t("topology:machine.hours", { n: ((sys?.uptime_seconds ?? 0) / 3600).toFixed(1) }) },
                                             ]}
                                         />
                                     </section>

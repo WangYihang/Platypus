@@ -7,6 +7,8 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import DownloaderPicker, { defaultDownloader } from "../DownloaderPicker";
 import CopyBlock from "@/components/CopyBlock";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 interface Props {
     result: IssueInstallResponse;
@@ -29,6 +31,7 @@ interface Props {
 // EnrollmentWaitBanner via `?await=enroll`; the poll loop there
 // picks up whichever shape was actually run.
 export default function RunStep({ result, initialSkipTLS = true }: Props) {
+    const t = useT();
     const [tab, setTab] = useState<"script" | "bundle">("script");
     const [downloader, setDownloader] = useState<string>(
         defaultDownloader(result.target_os),
@@ -39,6 +42,7 @@ export default function RunStep({ result, initialSkipTLS = true }: Props) {
     // it off to copy a stricter, MITM-resistant one-liner.
     const [skipTLS, setSkipTLS] = useState<boolean>(initialSkipTLS);
     const isWindows = (result.target_os ?? "").toLowerCase() === "windows";
+    // i18n-ignore: shell commands
     const scriptTabLabel = isWindows ? "iwr | iex" : "curl | sh";
 
     // Pick the per-flavour map for both the script and bundle tabs.
@@ -74,36 +78,24 @@ export default function RunStep({ result, initialSkipTLS = true }: Props) {
     const scriptOneLiner = scriptCommands[downloader] ?? result.install_command;
     const bundleOneLiner = bundleCommands[downloader] ?? "";
 
-    const bundleHint = isWindows ? (
-        <>
-            For air-gapped or scripted bootstraps where{" "}
-            <Mono>iwr | iex</Mono> isn't appropriate.{" "}
-            <Mono>Invoke-RestMethod</Mono> returns a self-contained{" "}
-            <Mono>pinst_</Mono> token; pass it straight to{" "}
-            <Mono>platypus-agent.exe</Mono>.
-        </>
-    ) : (
-        <>
-            For air-gapped or scripted bootstraps where <Mono>| sh</Mono>{" "}
-            isn't appropriate. The downloader returns a self-contained{" "}
-            <Mono>pinst_</Mono> token; pipe it straight to{" "}
-            <Mono>platypus-agent</Mono>.
-        </>
+    const bundleHint = (
+        <Trans
+            k={isWindows ? "enrollment:run.bundleHintWindows" : "enrollment:run.bundleHint"}
+            parts={{ code: <Mono /> }}
+        />
     );
 
     return (
         <div className="space-y-3" data-testid="enroll-wizard-run">
             <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
-                Run this on the target machine. The agent appears in Fleet
-                automatically once it dials back — usually within 10 seconds.
-                {(result.max_uses ?? 1) > 1
-                    ? ` This link can be fetched up to ${result.max_uses} times.`
-                    : ""}
+                {t("enrollment:run.hint")}
+                {(result.max_uses ?? 1) > 1 &&
+                    t("common:space") + t("enrollment:issued.times", { n: result.max_uses ?? 1 })}
             </div>
             <Tabs value={tab} onValueChange={(v) => setTab(v as "script" | "bundle")}>
                 <TabsList>
                     <TabsTrigger value="script">{scriptTabLabel}</TabsTrigger>
-                    <TabsTrigger value="bundle">offline bundle</TabsTrigger>
+                    <TabsTrigger value="bundle">{t("enrollment:issued.bundle")}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="script" className="mt-3 space-y-2">
                     <OptionsRow
@@ -150,11 +142,12 @@ function OptionsRow({
     skipTLS: boolean;
     onSkipTLSChange: (next: boolean) => void;
 }) {
+    const t = useT();
     return (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex items-center gap-2">
                 <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                    Downloader
+                    {t("enrollment:issued.downloader")}
                 </span>
                 <DownloaderPicker
                     value={downloader}
@@ -166,14 +159,14 @@ function OptionsRow({
             <label
                 className="flex items-center gap-2"
                 style={{ fontSize: font.size.xs, color: palette.textMuted, cursor: "pointer" }}
-                title="Skip TLS verification on the install endpoint. Default ON because most Platypus servers first-boot with a self-signed cert. Turn off when the server has a real, system-trusted cert."
+                title={t("enrollment:issued.skipTlsWhy")}
             >
                 <Switch
                     checked={skipTLS}
                     onCheckedChange={onSkipTLSChange}
                     data-testid="skip-tls-toggle"
                 />
-                Skip TLS verification
+                {t("enrollment:issued.skipTls")}
             </label>
         </div>
     );

@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import CheckboxLabel from "@/components/CheckboxLabel";
 import Mono from "@/components/Mono";
 import type { RBACPermission } from "@/lib/api";
+import { translated, useT } from "@/i18n";
 
 type Permission = Pick<RBACPermission, "slug" | "resource"> & Partial<RBACPermission> & {
     // Why it cannot be chosen.
@@ -18,7 +19,8 @@ interface Props {
 
 // PermissionMatrix picks permissions, grouped by the resource they are on:
 // what a role holds, and the scopes of an access token.
-export default function PermissionMatrix({ label = "Permissions", permissions, selected, onChange }: Props) {
+export default function PermissionMatrix({ label, permissions, selected, onChange }: Props) {
+    const t = useT();
     const grouped = useMemo(() => {
         const m = new Map<string, Permission[]>();
         for (const p of permissions) m.set(p.resource, [...(m.get(p.resource) ?? []), p]);
@@ -34,7 +36,7 @@ export default function PermissionMatrix({ label = "Permissions", permissions, s
 
     return (
         <fieldset className="grid gap-3">
-            <legend className="mb-2 text-sm font-medium">{label}</legend>
+            <legend className="mb-2 text-sm font-medium">{label ?? t("common:labels.permissions")}</legend>
             {grouped.map(([resource, perms]) => (
                 <div key={resource}>
                     <div className="mb-1 font-mono text-xs text-text-muted">{resource}</div>
@@ -49,7 +51,9 @@ export default function PermissionMatrix({ label = "Permissions", permissions, s
                                 <span className="py-1">
                                     <Mono>{p.slug}</Mono>
                                     {p.description && (
-                                        <span className="block text-xs text-text-muted">{p.description}</span>
+                                        <span className="block text-xs text-text-muted">
+                                            {translated("common:permissions", p.slug, p.description)}
+                                        </span>
                                     )}
                                     {p.blocked && <span className="block text-xs text-text-secondary">{p.blocked}</span>}
                                 </span>

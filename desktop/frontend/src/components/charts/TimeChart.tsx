@@ -6,6 +6,7 @@ import { font, palette } from "@/layout/theme";
 
 import ChartContainer from "./ChartContainer";
 import { FORMAT, type Row, type Series, type Unit, chartRows, timeLabel, timeTicks, valueTicks } from "./timeSeries";
+import { locale, useT } from "@/i18n";
 
 interface Props<P> {
     title: string;
@@ -30,6 +31,7 @@ const DAY = 86_400;
 // TimeChart draws values over time as lines, broken where nothing was
 // recorded, with their maximum as a shade.
 export default function TimeChart<P extends { at: number }>({ title, unit, series, points, since, until, step, mono, marks, detail }: Props<P>) {
+    const t = useT();
     const format = FORMAT[unit];
     const rows = chartRows(points, series, step);
     const highest = Math.max(0, ...points.flatMap((p) => series.map((s) => s.max?.(p) ?? s.value(p) ?? 0)));
@@ -37,9 +39,9 @@ export default function TimeChart<P extends { at: number }>({ title, unit, serie
     const long = until - since > 2 * DAY;
     const last = series.map((s) => points.findLast((p) => s.value(p) !== undefined)).map((p, i) => p && series[i].value(p));
     const Name = mono ? Mono : "span";
-    const summary = series.map((s, i) => `${s.name} last ${last[i] === undefined ? "unknown" : format(last[i])}`);
+    const summary = series.map((s, i) => t("common:chart.last", { name: s.name, value: last[i] === undefined ? t("common:chart.unknown") : format(last[i]) }));
     return (
-        <figure aria-label={`${title}: ${summary.join(", ")}, highest ${format(highest)}`} className="m-0 min-w-0">
+        <figure aria-label={t("common:chart.summary", { title, last: summary.join(t("common:comma")), highest: format(highest) })} className="m-0 min-w-0">
             <figcaption className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-secondary">
                 {series.map((s, i) => (
                     <span key={s.name} className="flex min-w-0 items-center gap-1.5">
@@ -141,6 +143,7 @@ interface ReadingsProps<P> {
 }
 
 function Readings<P>({ row, series, format, children }: ReadingsProps<P>) {
+    const t = useT();
     if (!row) return null;
     const shown = series.flatMap((s, i) => {
         const value = row[`v${i}`];
@@ -150,16 +153,16 @@ function Readings<P>({ row, series, format, children }: ReadingsProps<P>) {
     return (
         <div className="grid gap-1 rounded-md border border-border-strong bg-surface px-3 py-2 text-xs">
             <span className="text-text-secondary">
-                {new Date(row.t * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                {new Date(row.t * 1000).toLocaleString(locale("en-GB"), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
             </span>
-            {shown.length === 0 && <span>Nothing recorded</span>}
+            {shown.length === 0 && <span>{t("common:chart.nothing")}</span>}
             {shown.map((s) => (
                 <span key={s.name} className="flex items-center gap-1.5 text-text-primary tabular-nums">
                     <Swatch index={s.index} />
                     {format(s.value)}
                     <span className="text-text-secondary">
                         {s.name}
-                        {s.max !== undefined && `, at most ${format(s.max)}`}
+                        {s.max !== undefined && t("common:chart.atMost", { value: format(s.max) })}
                     </span>
                 </span>
             ))}

@@ -88,7 +88,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
     async function finish(profile: ServerProfile) {
         onAdded?.(profile);
         await switchServer(profile.id);
-        toast.success(`Connected to ${profile.name}`);
+        toast.success(t("layout:addServer.connected", { name: profile.name }));
         onOpenChange(false);
     }
 

@@ -426,10 +426,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
-- (web) The web UI starts in the language of the browser, or of the system in
-  the desktop app, English or Chinese. It can be changed on the login page and
-  under *Preferences*, and the choice is remembered. Most pages are still in
-  English only; they follow.
+- (web) The web UI is in Chinese as well as English. It starts in the language
+  of the browser, or of the system in the desktop app. It can be changed on the
+  login page and under *Preferences*, and the choice is remembered. Security
+  findings are explained in Chinese as well, with what to do about them; other
+  sentences of the server and plugins, such as errors, stay in English.
+- (website) The Platforms page is now called Compatibility, at the same
+  address, and also exists in Chinese. New tables say which systems and
+  processors there are programs for and how far they were tested, and which
+  versions of the agent and the server work together (#489).
 - (inventory) Machines on the networks of your hosts, and which of them have
   no agent (#490). Linux hosts report whom their kernel knows on their own
   networks; nothing is sent into the network. Off by default, because the list
@@ -663,6 +668,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   386, freebsd/386, linux on arm, mips and mipsle. `task build:targets`, run
   by CI, compiles every program for every platform in `.goreleaser.yaml`;
   `task check` does it for four of them (#489).
+- (agent) Agents built by `scripts/release-publish.sh` run on ARMv6 machines
+  too, such as the first Raspberry Pi; they ended there with "illegal
+  instruction". They also report their version instead of `v0.0.0-dev` (#489).
+- (agent) The install script works on a new OpenBSD or NetBSD, which have only
+  `ftp` to download with, and OpenBSD no `base64`. On NetBSD the certificate of
+  a server with an IP address instead of a name is not accepted;
+  give the server a name, or install curl first (#489).
+- (server) When the server has no agents to offer, the error says that it has to
+  be restarted after agents were put into `<data-dir>/releases` (#489).
+- (agent) `/dev/pts` on NetBSD, and other file systems of the BSDs that take no
+  space, are no longer shown as full disks (#489).
 - (api) The API description shows the output of bulk commands and the payload
   of bulk plugin calls as base64 text, and some stored JSON as JSON, not as
   lists of numbers. The answers are the same as before (#548).

@@ -82,10 +82,16 @@ describe("texts", () => {
         await setLanguage("zh-CN");
         expect(clockTime(before, now)).toBe("12月9日 08:05");
         expect(clockTime(now, now)).toBe("今天 12:00");
-        expect(fromNowPrecise(new Date(+now - 3_780_000), now)).toBe("1 小时 3 分前");
+        expect(fromNowPrecise(new Date(+now - 3_780_000), now)).toBe("1 小时 3 分钟前");
         expect(fromNow(new Date(Date.now() - 3 * 3_600_000))).toBe("3 小时前");
         expect(listWords(["a", "b", "c"])).toBe("a、b和c");
         expect(locale("en-GB")).toBe("zh-CN");
+    });
+
+    it("may be empty in one language only", async () => {
+        expect(t("common:space")).toBe(" ");
+        await setLanguage("zh-CN");
+        expect(t("common:space")).toBe("");
     });
 
     it("fail in a test when a value is missing", () => {

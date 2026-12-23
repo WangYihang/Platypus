@@ -7,6 +7,7 @@ import type { HostPlaces, Project } from "@/lib/api";
 
 import { PlacesList, PlacesLoaded, PlacesMap, type Shown } from "./HostPlaces";
 import HostsViewSwitch from "./HostsViewSwitch";
+import { useT } from "@/i18n";
 
 // MapPanel is where the project's hosts are: the map, and a list of the
 // same places beside it. It is loaded, with its data, when it is opened.
@@ -25,6 +26,7 @@ export default function MapPanel() {
 }
 
 function MapAndList({ project, data, pollMs }: { project: Project; data: HostPlaces; pollMs: number }) {
+    const t = useT();
     const places = useMemo(() => placed(data.places), [data.places]);
     const [shown, setShown] = useState<Shown>("all");
     return (
@@ -34,8 +36,7 @@ function MapAndList({ project, data, pollMs }: { project: Project; data: HostPla
                     <PlacesMap places={places} shown={shown} onShow={setShown} />
                 </div>
                 <p className="px-3 py-2 text-xs text-text-muted">
-                    Places come from IP addresses and are approximate; behind a proxy or VPN, a host is at its exit.
-                    Data: GeoNames, Natural Earth.
+                    {t("topology:map.source")}
                 </p>
             </div>
             <PlacesList
