@@ -96,6 +96,10 @@ function entry(group: string, id: string): unknown {
 export const findingTexts = (group: `findings:${"finding" | "check" | "note"}`, id: string) =>
     entry(group, id) as Record<string, string> | undefined;
 
+/** The texts of all findings by their ids; none in English. */
+export const allFindingTexts = () =>
+    (i18n.getResource(language(), "findings", "finding") ?? {}) as Record<string, { title?: string }>;
+
 /** A text the server or a plugin sent, in the user's language by its id. In
  *  English it is always the one that was sent. */
 export const translated = (group: TextGroup, id: string, sent: string) =>

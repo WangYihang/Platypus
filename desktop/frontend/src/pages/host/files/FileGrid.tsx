@@ -8,6 +8,7 @@ import { humanize } from "../../../lib/format";
 import Thumbnail from "./Thumbnail";
 import { isHiddenEntry, pickFileIcon } from "./fileIcons";
 import { entryTitleText } from "./entryTitle";
+import { joinPath } from "./paths";
 import { useSelectionCallbacks } from "./useSelectionCallbacks";
 import { ENTRY_DIR_ATTR, ENTRY_NAME_ATTR, useRowDropTarget } from "./useRowDropTarget";
 
@@ -68,7 +69,7 @@ const Tile = memo(function Tile({
         id: `grid-row:${entry.name}`,
         data: { entry },
     });
-    const fullPath = `${currentPath.replace(/\/$/, "")}/${entry.name}`;
+    const fullPath = joinPath(currentPath, entry.name);
     const showThumb =
         isImageEntry(entry) &&
         entry.size > 0 &&

@@ -112,7 +112,8 @@ type hostResponse struct {
 	// not started with --no-forwarding.
 	ForwardsPorts bool `json:"forwards_ports"`
 
-	ApprovalStatus    string     `json:"approval_status"`
+	// A new host is pending unless its enrollment token approves by itself.
+	ApprovalStatus    string     `json:"approval_status" enums:"pending,approved,rejected"`
 	ApprovalDecidedAt *time.Time `json:"approval_decided_at,omitempty"`
 	ApprovalDecidedBy string     `json:"approval_decided_by,omitempty"`
 
@@ -129,7 +130,7 @@ type hostResponse struct {
 	// (conflict_host_id) bound to a different agent. Approve makes it a
 	// new host; POST .../replace lets it take that host over.
 	ConflictHostID string `json:"conflict_host_id,omitempty"`
-	ConflictField  string `json:"conflict_field,omitempty"`
+	ConflictField  string `json:"conflict_field,omitempty" enums:"machine_id,fingerprint"`
 
 	AgentID         string       `json:"agent_id,omitempty"`
 	Arch            string       `json:"arch,omitempty"`
@@ -147,6 +148,8 @@ type hostResponse struct {
 	PrimaryMAC      string       `json:"primary_mac,omitempty"`
 	BootTimeUnix    int64        `json:"boot_time_unix,omitempty"`
 
+	// What the server saw as the peer of the agent's connection. public_ipv4
+	// and public_ipv6 are what the agent found out by itself.
 	EgressIP       string       `json:"egress_ip,omitempty"`
 	EgressIPInfo   *ipinfo.Info `json:"egress_ip_info,omitempty"`
 	PublicIP       string       `json:"public_ip,omitempty"` // legacy single-family field
@@ -594,7 +597,7 @@ func (h *HostsHandler) GetProcesses(c *gin.Context) {
 // reason field is free-form and lands in the activity meta + the
 // hosts.approval_reason column for audit. Empty is fine.
 type approvalDecisionRequest struct {
-	Reason string `json:"reason"`
+	Reason string `json:"reason,omitempty"`
 }
 
 // restHostTarget names the host of a /projects/:pid/hosts/:hid route.
@@ -764,7 +767,7 @@ func (h *HostsHandler) Approve(c *gin.Context) {
 // host the admin did not see, and an optional reason.
 type replaceHostRequest struct {
 	ReplaceHostID string `json:"replace_host_id"`
-	Reason        string `json:"reason"`
+	Reason        string `json:"reason,omitempty"`
 }
 
 // Replace handles POST /projects/:pid/hosts/:hid/replace. :hid is a

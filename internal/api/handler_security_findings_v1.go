@@ -3,6 +3,8 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -44,6 +46,7 @@ type findingsPageResponse struct {
 //	category=ssh,kernel      CSV — restrict to one or more categories
 //	host_id=<uuid>           single — restrict to one host
 //	q=<substring>            case-insensitive match on title + evidence
+//	finding_id=a.b,c.*       CSV — ids that q matches as well as its text
 //	cursor=<opaque>          next_cursor of the previous page
 //	limit=<n>                page size; default 50, capped at 200
 //
@@ -61,17 +64,26 @@ type findingsPageResponse struct {
 // @Param       category query string false "Only these categories, separated by commas"
 // @Param       host_id query string false "Only this host"
 // @Param       q query string false "Text in the title or evidence"
+// @Param       finding_id query string false "Only with q: finding IDs that match as well as the text, separated by commas, at most 100. A part of an ID may be *"
 // @Param       limit query int false "Page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} findingsPageResponse
-// @Failure     400 {object} errorJSON "invalid cursor"
+// @Failure     400 {object} errorJSON "invalid cursor or finding_id"
 // @Failure     403 {object} deniedJSON "missing hosts:read"
 // @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/security-findings [get]
 func (h *SecurityFindingsHandler) List(c *gin.Context) {
+	filter := findingsFilterFromQuery(c)
+	if ids := filter.OrFindingIDs; len(ids) > 0 {
+		wrong := func(id string) bool { return !findingIDPattern.MatchString(id) }
+		if strings.TrimSpace(filter.Q) == "" || len(ids) > maxFindingIDs || slices.ContainsFunc(ids, wrong) {
+			badRequest(c, "finding_id needs q and takes at most %d finding IDs", maxFindingIDs)
+			return
+		}
+	}
 	page, err := h.ops.ListFindings.Do(c.Request.Context(), restCaller(c), &operations.ListFindingsRequest{
-		Project: c.Param("pid"), Filter: findingsFilterFromQuery(c),
+		Project: c.Param("pid"), Filter: filter,
 	})
 	if err != nil {
 		writeError(c, err)
@@ -119,6 +131,12 @@ func (h *SecurityFindingsHandler) Summary(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+const maxFindingIDs = 100
+
+// findingIDPattern is an ID such as ssh.x11_forwarding, or one with "*" for
+// a whole part, such as *.jwt.
+var findingIDPattern = regexp.MustCompile(`^(\*|[\w-]+)(\.(\*|[\w-]+))+$`)
+
 func findingsFilterFromQuery(c *gin.Context) storage.ListFindingsFilter {
 	filter := storage.ListFindingsFilter{
 		HostID:   c.Query("host_id"),
@@ -126,6 +144,8 @@ func findingsFilterFromQuery(c *gin.Context) storage.ListFindingsFilter {
 		Cursor:   c.Query("cursor"),
 		Severity: splitCSV(c.Query("severity")),
 		Category: splitCSV(c.Query("category")),
+
+		OrFindingIDs: splitCSV(c.Query("finding_id")),
 	}
 	if n, err := strconv.Atoi(c.Query("limit")); err == nil {
 		filter.Limit = n
@@ -190,19 +210,20 @@ type scanSummaryResponse struct {
 }
 
 type findingResponse struct {
-	ID            string   `json:"id"`         // storage row id
-	FindingID     string   `json:"finding_id"` // stable id like "ssh.permitrootlogin"
-	CheckID       string   `json:"check_id"`
-	Category      string   `json:"category"`
-	Severity      string   `json:"severity"`
-	Title         string   `json:"title"`
-	Description   string   `json:"description"`
-	Evidence      string   `json:"evidence"`
-	Remediation   string   `json:"remediation"`
-	References    []string `json:"references,omitempty"`
-	HostID        string   `json:"host_id,omitempty"`
-	HostName      string   `json:"host_name,omitempty"`
-	ScannedAtUnix int64    `json:"scanned_at_unix,omitempty"`
+	ID          string   `json:"id"`         // storage row id
+	FindingID   string   `json:"finding_id"` // stable id like "ssh.permitrootlogin"
+	CheckID     string   `json:"check_id"`
+	Category    string   `json:"category"`
+	Severity    string   `json:"severity" enums:"critical,high,medium,low,info"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	Evidence    string   `json:"evidence"`
+	Remediation string   `json:"remediation"`
+	References  []string `json:"references,omitempty"`
+	// Only in lists across hosts.
+	HostID        string `json:"host_id,omitempty"`
+	HostName      string `json:"host_name,omitempty"`
+	ScannedAtUnix int64  `json:"scanned_at_unix,omitempty"`
 }
 
 func toFindingResponse(f *storage.SecurityFinding, includeContext bool) findingResponse {

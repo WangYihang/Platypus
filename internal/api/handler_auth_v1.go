@@ -78,13 +78,13 @@ type changePasswordRequest struct {
 	OldPassword string `json:"old_password" binding:"required"`
 	NewPassword string `json:"new_password" binding:"required"`
 	// RevokeTokens also revokes the caller's personal access tokens.
-	RevokeTokens bool `json:"revoke_tokens"`
+	RevokeTokens bool `json:"revoke_tokens,omitempty"`
 }
 
 type userBody struct {
 	ID       string    `json:"id"`
 	Username string    `json:"username"`
-	Role     user.Role `json:"role"`
+	Role     user.Role `json:"role" swaggertype:"string"`
 }
 
 // loginResponse is what Login / Bootstrap return. The plaintext token

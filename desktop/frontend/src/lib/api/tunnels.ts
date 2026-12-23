@@ -1,40 +1,18 @@
 import { authFetch, authJSON } from "../auth";
+import type * as api from "./schema.gen";
 
 // Port forwarding (#491): tunnels through a host, and what a project
 // allows them.
 
 /** Fixed targets, or a SOCKS proxy whose client names them. */
-export type TunnelMode = "ports" | "socks";
+export type TunnelMode = api.TunnelResponse["mode"];
 
-export interface Tunnel {
-    id: string;
-    host_id: string;
-    hostname: string;
-    user_id: string;
-    username: string;
-    mode: TunnelMode;
-    started_at: string;
-}
+export type Tunnel = api.TunnelResponse;
 
 /** A tunnel that waits for the CLI, which connects it with the code. */
-export interface NewTunnel {
-    id: string;
-    code: string;
-    expires_at: string;
-}
+export type NewTunnel = api.OpenTunnelResponse;
 
-export interface TunnelTarget {
-    target: string;
-    /** It includes a cloud metadata service. */
-    metadata: boolean;
-}
-
-export interface TunnelPolicy {
-    /** The server's own switch; both must be on. */
-    server_enabled: boolean;
-    enabled: boolean;
-    targets: TunnelTarget[];
-}
+export type TunnelPolicy = api.TunnelPolicyResponse;
 
 const base = (projectID: string) => `/api/v1/projects/${encodeURIComponent(projectID)}`;
 

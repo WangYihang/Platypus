@@ -1,4 +1,5 @@
-package main_test
+// Package repo_checks tests the repository itself rather than a program.
+package repo_checks
 
 import (
 	"os"

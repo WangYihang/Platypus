@@ -17,18 +17,19 @@ import (
 // and signed (#509), and optionally its publisher's public key.
 type inspectRequest struct {
 	ManifestB64     string `json:"manifest_b64" binding:"required"`
-	PublisherPubkey string `json:"publisher_pubkey"` // raw minisign .pub file contents
+	PublisherPubkey string `json:"publisher_pubkey,omitempty"` // raw minisign .pub file contents
 }
 
 // inspectResponse is the parsed manifest. KeyIDError is set when the
 // manifest's signature.key_id does not name the supplied public key.
 type inspectResponse struct {
 	*agentplugin.BundleInfo
+	// Set when the manifest's key id does not name the public key.
 	KeyIDError string `json:"key_id_error,omitempty"`
 	// PublisherStatus is how the server would classify the public key
 	// in an install of this plugin (#475): system, trusted,
 	// marketplace or unknown. Absent without a usable key.
-	PublisherStatus string `json:"publisher_status,omitempty"`
+	PublisherStatus string `json:"publisher_status,omitempty" enums:"system,trusted,marketplace,unknown"`
 }
 
 // InspectPluginManifest handles POST /api/v1/plugins/inspect.

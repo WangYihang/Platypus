@@ -273,7 +273,7 @@ type PluginPublisherView struct {
 	// known only by id (an agent reported it).
 	Pubkey string `json:"pubkey"`
 	// Status is one of the Publisher* statuses.
-	Status      string `json:"status"`
+	Status      string `json:"status" enums:"system,trusted,marketplace,unknown"`
 	FirstSeenAt int64  `json:"first_seen_at_unix,omitempty"`
 	FirstSeenBy string `json:"first_seen_by,omitempty"`
 	DecidedAt   int64  `json:"decided_at_unix,omitempty"`

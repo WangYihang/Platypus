@@ -1,100 +1,29 @@
 import { authJSON } from "../auth";
-import type { InventoryPolicyMode, Severity, SeverityCounts } from "./hosts";
-import type { InventoryHead, InventoryWarning } from "./inventory_views";
 import { type Page, pagePath } from "./paging";
+import type * as api from "./schema.gen";
 
 // The watched files of a host and what changed on them (#466).
 
 /** A file as a scan found it. Untrusted: read from the host. */
-export interface FileState {
-    type: string;
-    target?: string;
-    // Only for who may read files, and never of a private file.
-    sha256?: string;
-    size?: number;
-    mode?: number;
-    uid?: number;
-    gid?: number;
-    // What the host says. It can be set to anything.
-    mtime_unix?: number;
-    // Why the content stays on the host.
-    private?: string;
-    owner_only?: boolean;
-}
+export type FileState = api.FileState;
 
-export type FileReview = "open" | "accepted" | "package" | "undone" | "superseded" | "unwatched" | "baseline";
+export type FileReview = api.FileVersionView["review"];
 
 /** A state of a file, with the change that led to it. */
-export interface FileVersion {
-    id: string;
-    host_id: string;
-    path: string;
-    severity: Severity;
-    // Empty for the state that the first scan found.
-    change: "added" | "removed" | "changed" | "";
-    seen_at_unix: number;
-    after_at_unix?: number;
-    state: FileState;
-    // The state accepted before the change; absent when there was no file.
-    accepted?: FileState;
-    review: FileReview;
-    reviewed_at_unix?: number;
-    reviewed_by?: string;
-    note?: string;
-    package?: string;
-}
+export type FileVersion = api.FileVersionView;
 
-export interface HostFileIntegrity extends InventoryHead {
-    files: number;
-    open: SeverityCounts;
-    not_reviewed: number;
-    baseline_at_unix?: number;
-    unread: { path: string; reason: string }[];
-    warnings: InventoryWarning[];
-    policy_mode: InventoryPolicyMode;
-}
+export type HostFileIntegrity = api.HostFileIntegrity;
 
-export interface FileDiffLine {
-    op: "+" | "-" | " " | "@";
-    old?: number;
-    new?: number;
-    text: string;
-}
+export type FileDiffLine = api.Line;
 
-export interface FileDiff {
-    reason?: string;
-    lines: FileDiffLine[];
-    cut?: boolean;
-}
+export type FileDiff = api.FileDiff;
 
 /** The same change on one or more hosts. */
-export interface FileGroup {
-    path: string;
-    state_hash: string;
-    severity: Severity;
-    state: FileState;
-    hosts_total: number;
-    // The first few.
-    hosts: { host_id: string; hostname: string }[];
-    first_seen_unix: number;
-    last_seen_unix: number;
-}
+export type FileGroup = api.FileGroup;
 
-export interface FileWatchEntry {
-    path: string;
-    severity: Severity;
-    exclude?: string[];
-    owner_only?: boolean;
-}
+export type FileWatchEntry = api.FileWatchEntry;
 
-export interface FileWatch {
-    entries: FileWatchEntry[];
-    // The paths of the defaults that are not watched.
-    disabled: string[];
-    defaults: FileWatchEntry[];
-    max_entries: number;
-    updated_at_unix?: number;
-}
+export type FileWatch = api.FileWatchView;
 
 const ofHost = (pid: string, hid: string) => `/api/v1/projects/${pid}/hosts/${hid}/file-integrity`;
 const ofProject = (pid: string) => `/api/v1/projects/${pid}/inventory`;

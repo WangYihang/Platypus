@@ -4,4 +4,4 @@ optional: true
 reads: The environment of the machine and of users who are logged in, and PowerShell profiles.
 limits:
   - on: [windows]
-    text: Of the running processes, only the agent itself. Not tried on a real Windows host yet.
+    text: Of the running processes, only the agent itself.

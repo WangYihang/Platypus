@@ -24,10 +24,12 @@ function host(extra: Partial<Host> = {}): Host {
         project_id: "p1",
         fingerprint: "fp-conflict-1",
         fingerprint_fallback: true,
+        forwards_ports: false,
         hostname: "newcomer",
         first_seen_at: new Date().toISOString(),
         last_seen_at: new Date().toISOString(),
         approval_status: "pending",
+        online: false,
         ...extra,
     };
 }
@@ -38,10 +40,12 @@ const victim: Host = {
     machine_id: "m-victim",
     fingerprint: "m-victim",
     fingerprint_fallback: false,
+    forwards_ports: false,
     hostname: "db-01",
     first_seen_at: new Date().toISOString(),
     last_seen_at: new Date().toISOString(),
     approval_status: "approved",
+    online: true,
 };
 
 function renderPending(h: Host, onApprove = vi.fn()) {

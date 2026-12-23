@@ -68,12 +68,16 @@ const sudoerColumns = (t: T): readonly CompleteColumn<SudoEntry>[] => [
     field("source", t("system:columns.source"), { mono: true, cut: true }),
 ];
 
+// Windows has neither numbers for its accounts nor sudo.
+const notOfWindows = (c: { id?: string }) => c.id !== "uid" && c.id !== "gid";
+
 type View = "users" | "groups" | "sudoers";
 
 export function Users(plugin: PluginUIProps) {
     const t = useT();
     const columns = useMemo(() => ({ users: userColumns(t), groups: groupColumns(t), sudoers: sudoerColumns(t) }), [t]);
     const [view, setView] = useState<View>("users");
+    const windows = plugin.hostOS === "windows";
     const list = {
         plugin,
         method: "list_users",
@@ -88,7 +92,7 @@ export function Users(plugin: PluginUIProps) {
                 options={[
                     { value: "users", label: t("system:users.users") },
                     { value: "groups", label: t("system:users.groups") },
-                    { value: "sudoers", label: t("system:users.sudoers") },
+                    ...(windows ? [] : [{ value: "sudoers" as const, label: t("system:users.sudoers") }]),
                 ]}
             />
             {view === "users" && (
@@ -98,7 +102,7 @@ export function Users(plugin: PluginUIProps) {
                     noun="user"
                     rowsFrom={(r) => r.users}
                     rowID={(u) => `${u.uid} ${u.username}`}
-                    columns={columns.users}
+                    columns={windows ? columns.users.filter(notOfWindows) : columns.users}
                     search={t("system:users.searchUsers")}
                     empty={t("system:users.none")}
                 />
@@ -110,7 +114,7 @@ export function Users(plugin: PluginUIProps) {
                     noun="group"
                     rowsFrom={(r) => r.groups}
                     rowID={(g) => `${g.gid} ${g.name}`}
-                    columns={columns.groups}
+                    columns={windows ? columns.groups.filter(notOfWindows) : columns.groups}
                     search={t("system:users.searchGroups")}
                     empty={t("system:users.noGroups")}
                 />

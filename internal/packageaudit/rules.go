@@ -60,7 +60,7 @@ var rules = hostaudit.NewFlagRules(Category+".", Category,
 		ID:          listsOutdated,
 		Title:       "The host has not looked for updates for a long time",
 		Description: "The number of pending updates is as old as the package lists of the host, so newer fixes are not in it.",
-		Remediation: "Refresh the lists with `apt update`, `dnf makecache`, `zypper refresh`, `pacman -Sy` or `apk update`, and find out why it does not happen by itself.",
+		Remediation: "Refresh the lists with `apt update`, `dnf makecache`, `zypper refresh`, `apk update` or, on Arch, `pacman -Syu`, which installs the updates too. Find out why it does not happen by itself.",
 	}, Severity: medium, Confidence: sure},
 	hostaudit.FlagRule{Rule: hostaudit.Rule{
 		ID:          restartNeeded,

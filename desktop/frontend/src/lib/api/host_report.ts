@@ -1,51 +1,18 @@
 import { authFetch, authJSON } from "../auth";
 
-import { type Page, pagePath } from "./paging";
+import { type PageOf, pagePath } from "./paging";
+import type * as api from "./schema.gen";
 
 // Reports on one host (#471). The server makes and keeps them.
 
-export interface ReportSection {
-    section: string;
-    title: string;
-    // What became of it; a section with data the caller may see is
-    // "included".
-    state: "included" | "not_collected" | "not_permitted" | "left_out" | "failed";
-    // The permission the caller lacks.
-    needs?: string;
-    collected_at_unix?: number;
-    // Collected more than 48 hours ago.
-    old?: boolean;
-    incomplete?: boolean;
-    // What is missing and why.
-    notes?: string[];
-}
+export type ReportSection = api.ReportSection;
 
-export interface ReportContents {
-    sections: ReportSection[];
-    // The caller may put values of environment variables in.
-    can_see_values: boolean;
-}
+export type ReportContents = api.HostReportContents;
 
 /** A stored report, without its data. */
-export interface HostReport {
-    id: string;
-    host_id: string;
-    created_at_ms: number;
-    created_by: string;
-    created_by_name: string;
-    commands: boolean;
-    values: boolean;
-    // The titles of the sections with data.
-    sections: string[];
-    size_bytes: number;
-    can_delete: boolean;
-}
+export type HostReport = api.HostReportRow;
 
-export interface HostReportsPage extends Page<HostReport> {
-    total: number;
-    // Days reports are kept; 0 is forever.
-    retention_days: number;
-}
+export type HostReportsPage = PageOf<api.HostReportsPage, "reports">;
 
 export type ReportFormat = "html" | "json";
 
@@ -68,7 +35,7 @@ export function createHostReport(
 }
 
 export async function listHostReports(pid: string, hid: string, cursor?: string): Promise<HostReportsPage> {
-    const { reports, ...page } = await authJSON<Omit<HostReportsPage, "items"> & { reports: HostReport[] }>(
+    const { reports, ...page } = await authJSON<api.HostReportsPage>(
         pagePath(`${base(pid, hid)}/reports`, { cursor }),
     );
     return { ...page, items: reports };

@@ -14,31 +14,9 @@
 // in that case.
 
 import { authJSON } from "../auth";
+import type * as api from "./schema.gen";
 
-export interface SystemPlugin {
-    id: string;
-    name: string;
-    version: string;
-    description?: string;
-    author?: string;
-    license?: string;
-    capabilities: string[];
-    /** v2pb.StreamType strings claimed by this plugin (e.g. STREAM_TYPE_FILE_READ). */
-    streams?: string[];
-    /**
-     * Allowed agent OS list (Go's runtime.GOOS strings: "linux",
-     * "darwin", "windows"). Empty / undefined ≡ "applies everywhere".
-     * Surfaced by GET /api/v1/system-plugins so the per-host
-     * PluginsTab can hide plugins that don't apply to the agent's OS.
-     */
-    os_targets?: string[];
-    /** Same shape as os_targets, but for runtime.GOARCH. */
-    arch_targets?: string[];
-}
-
-interface ListResponse {
-    plugins: SystemPlugin[];
-}
+export type SystemPlugin = api.SystemPluginInfo;
 
 /**
  * listSystemPlugins fetches the server's system-plugin catalog.
@@ -46,6 +24,6 @@ interface ListResponse {
  * caller should render an empty-state hint in that case.
  */
 export async function listSystemPlugins(): Promise<SystemPlugin[]> {
-    const r = await authJSON<ListResponse>("/api/v1/system-plugins");
+    const r = await authJSON<api.SystemPluginsResponse>("/api/v1/system-plugins");
     return r.plugins ?? [];
 }

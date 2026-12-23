@@ -5,56 +5,14 @@
 // the index directly.
 
 import { authJSON } from "../auth";
+import type * as api from "./schema.gen";
 
 /**
  * One plugin version cached from the index. Capabilities are the
  * declared (request) set — what the plugin asks for. The
  * operator-confirmed (granted) set is decided at install time.
  */
-export interface MarketplacePlugin {
-    plugin_id: string;
-    version: string;
-    name: string;
-    author: string;
-    license: string;
-    homepage: string;
-    description: string;
-    latest_version: string;
-    publisher_key_id: string;
-    wasm_url: string;
-    signature_url: string;
-    manifest_url?: string;
-    wasm_sha256_hex: string;
-    capabilities: string[];
-    tags?: string[];
-    fetched_at_unix: number;
-
-    /**
-     * Optional plugin-config block surfaced from the manifest. When a
-     * plugin declares a config schema, the install / preset editor
-     * renders a schema-driven form (RJSF or equivalent) instead of
-     * the legacy "no per-plugin parameters" path. All four fields are
-     * absent for plugins that don't declare config; consumers should
-     * treat that as "this plugin has no deployment-time configuration".
-     *
-     * - config_schema: JSON Schema (draft 2020-12 by convention).
-     *   Pass directly to ajv / RJSF — the server emits it as JSON.
-     * - config_defaults: optional initial values, merged with the
-     *   schema's `default:` keywords on the server side at resolve
-     *   time. The UI typically pre-fills these in the form.
-     * - config_secret_fields: JSON Pointer paths into the schema
-     *   marking sensitive fields. The editor swaps in a "saved
-     *   secret" picker for these so the operator never types
-     *   credentials in the clear.
-     * - config_schema_version: pinned by the PluginSpec the operator
-     *   authors against. The server refuses to deploy a spec whose
-     *   version doesn't match the manifest currently published.
-     */
-    config_schema?: object;
-    config_defaults?: object;
-    config_secret_fields?: string[];
-    config_schema_version?: number;
-}
+export type MarketplacePlugin = api.PluginRow;
 
 export interface MarketplaceRefreshStatus {
     index_url: string;
@@ -64,22 +22,10 @@ export interface MarketplaceRefreshStatus {
     plugin_count: number;
 }
 
-interface PluginsResponse {
-    plugins: MarketplacePlugin[];
-}
-
-interface VersionsResponse {
-    versions: MarketplacePlugin[];
-}
-
 export interface MarketplaceStatus {
     /** False: the server has no index to sync from. */
     configured: boolean;
     status: MarketplaceRefreshStatus | "never_synced";
-}
-
-interface RefreshResponse {
-    plugin_count: number;
 }
 
 /**
@@ -88,7 +34,7 @@ interface RefreshResponse {
  */
 export async function searchPlugins(q?: string): Promise<MarketplacePlugin[]> {
     const url = "/api/v1/marketplace/plugins" + (q ? `?q=${encodeURIComponent(q)}` : "");
-    const r = await authJSON<PluginsResponse>(url);
+    const r = await authJSON<{ plugins: MarketplacePlugin[] }>(url);
     return r.plugins ?? [];
 }
 
@@ -96,7 +42,7 @@ export async function searchPlugins(q?: string): Promise<MarketplacePlugin[]> {
  * Full version history for one plugin id, newest-first.
  */
 export async function pluginVersions(pluginID: string): Promise<MarketplacePlugin[]> {
-    const r = await authJSON<VersionsResponse>(
+    const r = await authJSON<{ versions: MarketplacePlugin[] }>(
         `/api/v1/marketplace/plugins/${encodeURIComponent(pluginID)}/versions`,
     );
     return r.versions ?? [];
@@ -115,7 +61,7 @@ export function marketplaceStatus(): Promise<MarketplaceStatus> {
  * server. Returns the number of plugin-version rows landed.
  */
 export async function refreshCatalog(): Promise<number> {
-    const r = await authJSON<RefreshResponse>("/api/v1/marketplace/refresh", {
+    const r = await authJSON<{ plugin_count: number }>("/api/v1/marketplace/refresh", {
         method: "POST",
     });
     return r.plugin_count;

@@ -50,20 +50,21 @@ type auditSummaryResponse struct {
 }
 
 type leakResponse struct {
-	ID            string   `json:"id"`
-	LeakID        string   `json:"leak_id"`
-	AuditorID     string   `json:"auditor_id"`
-	Category      string   `json:"category"`
-	Risk          string   `json:"risk"`
-	Title         string   `json:"title"`
-	Location      string   `json:"location"`
-	Match         string   `json:"match"` // already redacted on the agent
-	Pattern       string   `json:"pattern"`
-	Description   string   `json:"description"`
-	Remediation   string   `json:"remediation"`
-	References    []string `json:"references,omitempty"`
-	HostID        string   `json:"host_id,omitempty"`
-	ScannedAtUnix int64    `json:"scanned_at_unix,omitempty"`
+	ID          string   `json:"id"`
+	LeakID      string   `json:"leak_id"`
+	AuditorID   string   `json:"auditor_id"`
+	Category    string   `json:"category"`
+	Risk        string   `json:"risk" enums:"high,medium,low,info"`
+	Title       string   `json:"title"`
+	Location    string   `json:"location"`
+	Match       string   `json:"match"` // already redacted on the agent
+	Pattern     string   `json:"pattern"`
+	Description string   `json:"description"`
+	Remediation string   `json:"remediation"`
+	References  []string `json:"references,omitempty"`
+	// Only in lists across hosts.
+	HostID        string `json:"host_id,omitempty"`
+	ScannedAtUnix int64  `json:"scanned_at_unix,omitempty"`
 }
 
 type availableAuditorResponse struct {

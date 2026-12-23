@@ -1,66 +1,19 @@
 import { authJSON } from "../auth";
 import type { ActivityItem } from "./activities";
-import type { Alert } from "./alerts";
-import type { AuthEvent } from "./auth_events";
-import type { HostCommandHistoryEntry, SessionRow } from "./hosts";
-import type { ChangeKind, InventoryChange } from "./inventory_changes";
-import type { ValueRedaction } from "./inventory_views";
-import { type Page, pagePath } from "./paging";
+import { type PageOf, pagePath } from "./paging";
+import type { Refine } from "./refine";
+import type * as api from "./schema.gen";
 
 // What happened on a host and to it, by time, from several sources (#468).
 
-export type TimelineSourceName =
-    | "changes"
-    | "logins"
-    | "failed_logins"
-    | "commands"
-    | "connections"
-    | "alerts"
-    | "platypus";
+export type TimelineSourceName = api.TimelineSource["source"];
 
 /** One event. Of change to activity it has the one of its source. */
-export interface TimelineEvent {
-    at_us: number;
-    source: TimelineSourceName;
-    // seen: a collection first saw it then. It happened before that, and
-    // after after_us if that is known.
-    time: "occurred" | "seen";
-    after_us?: number;
-    // Whose time it is. That of a host can be wrong.
-    clock: "host" | "server";
-    change?: InventoryChange;
-    login?: AuthEvent;
-    command?: HostCommandHistoryEntry;
-    connection?: { online: boolean; session: SessionRow };
-    alert?: Alert;
-    activity?: ActivityItem;
-}
+export type TimelineEvent = Refine<api.TimelineRow, { activity?: ActivityItem }>;
 
-export interface TimelineSource {
-    source: TimelineSourceName;
-    // The caller may read it; and it was asked for, too.
-    allowed: boolean;
-    shown: boolean;
-    needs: string;
-    // Permissions for alerts the caller does not see.
-    also_needs?: string[];
-    // How far back it goes; absent when it has nothing.
-    since_us?: number;
-    // Of changes: the inventory kinds nothing was collected of.
-    not_collected?: ChangeKind[];
-    // Those of which the host has more than is compared.
-    limited?: ChangeKind[];
-}
+export type TimelineSource = api.TimelineSource;
 
-export interface TimelinePage extends Page<TimelineEvent>, ValueRedaction {
-    sources: TimelineSource[];
-    since_unix?: number;
-    // Events a host dates more than 5 minutes into the future; not listed.
-    ahead?: number;
-    // Commands without a time first seen until then are not listed.
-    undated_until_unix?: number;
-    names_hidden?: boolean;
-}
+export type TimelinePage = Refine<PageOf<api.HostTimeline, "events">, { items: TimelineEvent[] }>;
 
 export interface TimelineFilter {
     source?: readonly string[];

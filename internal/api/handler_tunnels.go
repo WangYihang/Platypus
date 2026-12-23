@@ -38,7 +38,7 @@ type tunnelResponse struct {
 	Hostname  string    `json:"hostname"`
 	UserID    string    `json:"user_id"`
 	Username  string    `json:"username"`
-	Mode      string    `json:"mode"`
+	Mode      string    `json:"mode" enums:"ports,socks"`
 	StartedAt time.Time `json:"started_at"`
 }
 

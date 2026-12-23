@@ -40,11 +40,11 @@ const (
 
 type issueAccountPATRequest struct {
 	Name        string   `json:"name"`
-	Description string   `json:"description"`
-	Scopes      []string `json:"scopes"`
-	TTLSeconds  int      `json:"ttl_seconds"`
+	Description string   `json:"description,omitempty"`
+	Scopes      []string `json:"scopes,omitempty"`
+	TTLSeconds  int      `json:"ttl_seconds,omitempty"`
 	// MCP marks a token made for an AI agent.
-	MCP bool `json:"mcp"`
+	MCP bool `json:"mcp,omitempty"`
 }
 
 // issueAccountPATResponse is the only place the PAT plaintext leaves

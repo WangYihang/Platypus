@@ -38,7 +38,10 @@ type PluginSpec struct {
 	// same `["fs.read", ...]` array — encoding/json marshals
 	// string-derived types as plain strings, so existing
 	// consumers see no diff.
-	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities,omitempty"`
+	//
+	// Described as strings: callers pass on what a manifest declares,
+	// which may be a family this server does not know.
+	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities,omitempty" swaggertype:"array,string"`
 	// ConfigOverrides holds the operator's deltas over the manifest's
 	// schema defaults. json.RawMessage so we never round-trip through
 	// a Go-typed AST: the schema is plugin-author-controlled, so the

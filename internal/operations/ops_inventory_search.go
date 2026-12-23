@@ -54,7 +54,7 @@ func (r *EnvSearchRequest) scope() Scope { return Scope{Project: r.Project} }
 type EnvMatch struct {
 	HostID   string `json:"host_id"`
 	Hostname string `json:"hostname"`
-	Source   string `json:"source"`
+	Source   string `json:"source" enums:"process,file"`
 	PID      int    `json:"pid,omitempty"`
 	Process  string `json:"process,omitempty"`
 	Path     string `json:"path,omitempty"`
@@ -113,10 +113,12 @@ type HistoryMatch struct {
 // archived. Total excludes them, and what the query matched only inside a
 // part that the host's policy masks.
 type HistorySearchResult struct {
-	Entries    []HistoryMatch      `json:"entries"`
-	Total      int                 `json:"total"`
-	Offset     int                 `json:"offset"`
-	Limit      int                 `json:"limit"`
+	Entries []HistoryMatch `json:"entries"`
+	// Every match, but for those of this page that were withheld.
+	Total  int `json:"total"`
+	Offset int `json:"offset"`
+	Limit  int `json:"limit"`
+	// Matches of this page on hosts that are archived.
 	Withheld   int                 `json:"withheld,omitempty"`
 	NextCursor string              `json:"next_cursor,omitempty" jsonschema:"Pass as cursor for the next page; absent on the last page."`
 	Redaction  inventory.Redaction `json:"redaction"`

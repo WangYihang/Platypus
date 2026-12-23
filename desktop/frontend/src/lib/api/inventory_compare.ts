@@ -1,60 +1,25 @@
 // Hosts side by side, from what the server has stored about them (#473).
 import { authJSON } from "../auth";
 
-import type { InventoryRedaction } from "./hosts";
-import type { Page } from "./paging";
+import type { PageOf } from "./paging";
+import type * as api from "./schema.gen";
+import type { Refine } from "./refine";
 
 export const MIN_COMPARE_HOSTS = 2;
 export const MAX_COMPARE_HOSTS = 10;
 
 // different; missing: a host is known not to have it; hidden: a value is
 // masked, so it was not compared; unknown: the data does not say.
-export type CompareStatus = "different" | "missing" | "hidden" | "unknown" | "same";
+export type CompareStatus = api.CompareStatus;
 
-export interface ComparedHost {
-    host_id: string;
-    hostname: string;
-    os?: string;
-    /** False: nothing is stored, and the host does not count in the rows. */
-    collected: boolean;
-    collected_at_unix?: number;
-    /** Such as the package manager. */
-    source?: string;
-    incomplete: boolean;
-    notes?: string[];
-}
+export type ComparedHost = api.ComparedHost;
 
-export interface ComparedCell {
-    state: "present" | "absent" | "unknown";
-    values?: string[];
-    /** How many more values there are; they were compared too. */
-    values_omitted?: number;
-    value_truncated?: boolean;
-    /** The processes of one name that the values are from, if several. */
-    count?: number;
-    masked?: boolean;
-    incomplete?: boolean;
-}
+export type ComparedCell = api.ComparedCell;
 
-export interface ComparedRow {
-    kind?: string;
-    group?: string;
-    name: string;
-    status: CompareStatus;
-    /** Where values are cut: what to ask for the whole row with. */
-    key?: string;
-    /** In the order of the hosts. */
-    cells: ComparedCell[];
-}
+export type ComparedRow = api.ComparedRow;
 
 /** Rows come by status, in the order above, so differences are first. */
-export interface Comparison extends Page<ComparedRow> {
-    section: string;
-    hosts: ComparedHost[];
-    /** Rows that match the search, on every page and of every status. */
-    counts: Record<CompareStatus, number>;
-    redaction: InventoryRedaction;
-}
+export type Comparison = Refine<PageOf<api.Comparison, "rows">, { counts: Record<CompareStatus, number> }>;
 
 export interface CompareOpts {
     hosts: readonly string[];

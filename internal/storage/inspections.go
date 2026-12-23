@@ -49,7 +49,7 @@ var (
 // InspectionCheck is a check of an inspection with its parameters. Which
 // ones a check has is for internal/inspections to say.
 type InspectionCheck struct {
-	Check string `json:"check"`
+	Check string `json:"check" enums:"ssh_logins,ssh_keys,ssh_server,sudo,persistence,containers,credential_files,exposed_services,certificates,allowed_ports,disk,hardware,updates,package_sources,changed_files"`
 	// MaxAgeHours: older data says nothing.
 	MaxAgeHours int `json:"max_age_hours,omitempty"`
 	// Severity from which on a finding fails; those below are a warning.
@@ -134,7 +134,7 @@ type InspectionRun struct {
 // InspectionFinding is what a check found.
 type InspectionFinding struct {
 	ID       string `json:"id"`
-	Severity string `json:"severity,omitempty"`
+	Severity string `json:"severity,omitempty" enums:"critical,high,medium,low,info"`
 	Title    string `json:"title"`
 }
 

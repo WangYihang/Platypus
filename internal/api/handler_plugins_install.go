@@ -27,7 +27,7 @@ type installRequest struct {
 	ManifestB64         string                     `json:"manifest_b64" binding:"required"`
 	WasmB64             string                     `json:"wasm_b64" binding:"required"`
 	SignatureB64        string                     `json:"signature_b64" binding:"required"`
-	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities"`
+	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities,omitempty"`
 	scopeApprovalJSON
 }
 
@@ -57,7 +57,7 @@ type installProgressJSON = operations.InstallProgress
 
 // installResponse is what the operator's UI sees.
 type installResponse struct {
-	Status   string                `json:"status"` // "installed" | "failed" | "in_progress"
+	Status   string                `json:"status" enums:"installed,failed,in_progress"` // "installed" | "failed" | "in_progress"
 	PluginID string                `json:"plugin_id"`
 	Version  string                `json:"version"`
 	Progress []installProgressJSON `json:"progress"`

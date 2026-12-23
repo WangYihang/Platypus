@@ -34,18 +34,19 @@ var OnDemand = []string{TypeFileCheck, TypeChanged}
 
 // Item is one thing about a host's packages. The field its type names is set.
 type Item struct {
-	Type       string              `json:"type" jsonschema:"updates, automatic_updates, restart, patch, update, repository, key, file, file_check or changed_file; the field of that name is set."`
-	Updates    *Updates            `json:"updates,omitempty" jsonschema:"The numbers; each host has one."`
-	Automatic  *Automatic          `json:"automatic_updates,omitempty"`
-	Restart    *Restart            `json:"restart,omitempty"`
-	Patch      *Patch              `json:"patch,omitempty"`
-	Update     *Update             `json:"update,omitempty"`
-	Repository *Repository         `json:"repository,omitempty"`
-	Key        *Key                `json:"key,omitempty"`
-	File       *File               `json:"file,omitempty"`
-	FileCheck  *FileCheck          `json:"file_check,omitempty" jsonschema:"The last check of installed files; absent if nobody asked for one."`
-	Changed    *ChangedFile        `json:"changed_file,omitempty"`
-	Flags      []storage.AuditFlag `json:"flags" jsonschema:"Rules that apply, with their severity: a check_id of the findings without package_audit."`
+	Type       string      `json:"type" enums:"updates,automatic_updates,restart,patch,update,repository,key,file,file_check,changed_file" jsonschema:"updates, automatic_updates, restart, patch, update, repository, key, file, file_check or changed_file; the field of that name is set."`
+	Updates    *Updates    `json:"updates,omitempty" jsonschema:"The numbers; each host has one."`
+	Automatic  *Automatic  `json:"automatic_updates,omitempty"`
+	Restart    *Restart    `json:"restart,omitempty"`
+	Patch      *Patch      `json:"patch,omitempty"`
+	Update     *Update     `json:"update,omitempty"`
+	Repository *Repository `json:"repository,omitempty"`
+	Key        *Key        `json:"key,omitempty"`
+	// One that others than root can change.
+	File      *File               `json:"file,omitempty"`
+	FileCheck *FileCheck          `json:"file_check,omitempty" jsonschema:"The last check of installed files; absent if nobody asked for one."`
+	Changed   *ChangedFile        `json:"changed_file,omitempty"`
+	Flags     []storage.AuditFlag `json:"flags" jsonschema:"Rules that apply, with their severity: a check_id of the findings without package_audit."`
 }
 
 // NotKnown is a state: not the same as none.
@@ -64,7 +65,7 @@ type Updates struct {
 	Unknown string `json:"unknown,omitempty" jsonschema:"Why the updates are not known."`
 	// Listed is lower than Total when there are too many.
 	Listed         int    `json:"listed"`
-	Security       string `json:"security" jsonschema:"known, partly_known (some updates are not marked) or not_known: whether the number of security updates can be relied on."`
+	Security       string `json:"security" enums:"known,partly_known,not_known" jsonschema:"known, partly_known (some updates are not marked) or not_known: whether the number of security updates can be relied on."`
 	SecurityTotal  *int   `json:"security_total,omitempty" jsonschema:"Pending security updates; patches for zypper. Absent when not known, which is not the same as none."`
 	SecurityReason string `json:"security_reason,omitempty" jsonschema:"Why the security updates are not known."`
 	NotMarked      int    `json:"not_marked,omitempty" jsonschema:"Updates of repositories that do not say whether they fix a security flaw."`
@@ -82,7 +83,7 @@ const (
 
 // Automatic says whether the host updates by itself.
 type Automatic struct {
-	State    string    `json:"state" jsonschema:"on, lists_only (nothing is installed), off (none of the usual ways is set up) or not_known."`
+	State    string    `json:"state" enums:"on,lists_only,off,not_known" jsonschema:"on, lists_only (nothing is installed), off (none of the usual ways is set up) or not_known."`
 	Settings []Setting `json:"settings" jsonschema:"What says so."`
 }
 
@@ -100,7 +101,7 @@ const (
 )
 
 type Restart struct {
-	State   string `json:"state" jsonschema:"needed, not_needed or not_known."`
+	State   string `json:"state" enums:"needed,not_needed,not_known" jsonschema:"needed, not_needed or not_known."`
 	Reason  string `json:"reason"`
 	Running string `json:"running,omitempty" jsonschema:"The kernel that runs."`
 	Newest  string `json:"newest,omitempty" jsonschema:"The newest installed kernel of its kind."`
@@ -121,7 +122,7 @@ type Update struct {
 	Installed  string `json:"installed,omitempty"`
 	Available  string `json:"available"`
 	Repository string `json:"repository,omitempty"`
-	Security   string `json:"security" jsonschema:"yes, no or not_marked: the repository does not say."`
+	Security   string `json:"security" enums:"yes,no,not_marked" jsonschema:"yes, no or not_marked: the repository does not say."`
 	Severity   string `json:"severity,omitempty" jsonschema:"As the distribution rates it."`
 	Advisory   string `json:"advisory,omitempty"`
 }
@@ -131,13 +132,13 @@ type Update struct {
 type Repository struct {
 	Manager   string   `json:"manager"`
 	Name      string   `json:"name"`
-	URLs      []string `json:"urls" jsonschema:"The first ones, without logins."`
+	URLs      []string `json:"urls" jsonschema:"The first ones, without logins." extensions:"x-nullable"`
 	URLsTotal int      `json:"urls_total"`
 	PlainHTTP bool     `json:"plain_http"`
 	Enabled   bool     `json:"enabled"`
-	Signed    string   `json:"signed" jsonschema:"yes, no or not_known: whether what comes from it must be signed."`
+	Signed    string   `json:"signed" enums:"yes,no,not_known" jsonschema:"yes, no or not_known: whether what comes from it must be signed."`
 	Setting   string   `json:"setting,omitempty" jsonschema:"What turns the check off."`
-	Keys      []string `json:"keys" jsonschema:"Key files or fingerprints it is limited to."`
+	Keys      []string `json:"keys" jsonschema:"Key files or fingerprints it is limited to." extensions:"x-nullable"`
 	Login     bool     `json:"login" jsonschema:"It needs a login, which is not collected."`
 	Path      string   `json:"path"`
 	Line      int64    `json:"line"`
