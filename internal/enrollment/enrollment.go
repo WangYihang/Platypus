@@ -1,13 +1,5 @@
-// Package enrollment handles the PAT credential lifecycle: minting new
-// PATs and redeeming them. Post-enrollment identity is carried by a
-// project-CA-signed client certificate (see internal/pki and
-// handler_enroll_v2.go), not by rotating session tokens — the
-// server-side session-token store has been removed.
-//
-// The package deliberately sits above internal/storage but below
-// internal/api and internal/core so it can be called from either the
-// admin REST layer (minting) or the v2 enrollment handler (redeeming)
-// without creating a cycle.
+// Package enrollment mints and redeems the tokens an agent enrolls with.
+// Afterwards its identity is a certificate of the project CA (internal/pki).
 package enrollment
 
 import (
@@ -442,14 +434,9 @@ func (s *Service) RedeemEnrollmentToken(ctx context.Context, raw string, rctx Re
 	}, nil
 }
 
-// maybeIssueCert delegates to the attached PKI issuer when both PKI
-// is configured AND the caller supplied a pubkey. It's the legacy
-// "issue cert from raw pubkey" code path; the v2 enrollment handler
-// doesn't use it — it calls IssueAgentLeafFromCSR directly so the
-// cert binds to a key the server has actually verified against a
-// CSR. Kept here because MintEnrollmentToken callers that predate the CSR path
-// still rely on it returning empty-string on the common "no PKI /
-// no pubkey" combination.
+// maybeIssueCert issues a certificate when there is a PKI and the caller gave
+// a public key, and returns "" otherwise. The enrollment handler calls
+// IssueAgentLeafFromCSR instead, where the agent proves that it holds the key.
 func (s *Service) maybeIssueCert(ctx context.Context, projectID, agentID string, pubkey []byte, reason string) (string, string) {
 	if s.pki == nil || len(pubkey) == 0 {
 		return "", ""
@@ -464,14 +451,9 @@ func (s *Service) maybeIssueCert(ctx context.Context, projectID, agentID string,
 	return certPEM, caPEM
 }
 
-// logRedemption writes a PAT / session redemption attempt into the
-// unified activities log. Every attempt — success or otherwise — lands
-// here so scanning against bogus token_ids stays visible.
-//
-// Outcomes map onto the audit outcome tri-state: "success" stays as-is,
-// "error" is a server fault, and everything else (invalid_secret,
-// expired, revoked, max_uses_reached, …) is classified as "denied"
-// because it's a rejected attempt.
+// logRedemption writes every attempt to redeem a token to the activity log, so
+// that guessing token ids shows. "success" stays, "error" is a fault of the
+// server, any other outcome is "denied".
 func (s *Service) logRedemption(ctx context.Context, tokenID string, rctx RedeemContext, agentID, outcome, errDetail string) {
 	action := "pat.redeem"
 	auditOutcome := storage.OutcomeDenied

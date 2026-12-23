@@ -24,15 +24,10 @@ const (
 	DefaultInstallTTL = 5 * time.Minute
 )
 
-// InstallArtifact is what MintInstallArtifact returns to the admin
-// handler. The caller must surface PlaintextDownloadToken (i.e. the
-// complete `dl_<id>.<secret>` string) to the user in the HTTP response
-// and then drop the reference — the plaintext never appears again.
-//
-// The PAT itself is NOT materialised here: it only springs into
-// existence when the download URL is actually curled. That way an
-// unused install link carries no embedded credential at all, so a
-// leaked URL that's never consumed has zero blast radius.
+// InstallArtifact is the answer of MintInstallArtifact. PlaintextDownloadToken
+// is shown to the user once and never again. The enrollment token does not
+// exist until the URL is fetched, so an unused link holds no credential of an
+// agent.
 type InstallArtifact struct {
 	DownloadID             string
 	PlaintextDownloadToken string
@@ -173,25 +168,11 @@ type ConsumeContext struct {
 	ClientUA string
 }
 
-// ConsumeInstallDownload validates a `dl_<id>.<secret>` credential,
-// mints a fresh PAT, and atomically marks the install token consumed.
-// The order-of-operations matters:
-//
-//  1. Validate the install token in a read (fast reject on unknown /
-//     invalid-secret / expired / revoked / already-consumed).
-//  2. Mint the PAT (this is the only side-effect we commit
-//     unconditionally on reach).
-//  3. Call TryConsume which atomically records the PAT linkage. If
-//     another curl beats us here the second caller sees
-//     "already_consumed" — the extra PAT we minted stays revokable
-//     from the admin UI (it's an orphan, but append-only storage
-//     policy forbids deleting it).
-//
-// An alternative would be to bring PAT minting inside the same
-// transaction, but storage.PATTokens.Create runs its own writes and
-// the resulting nested-tx logic would be much harder to reason about.
-// The orphan-PAT risk is bounded (only occurs on true race) and
-// observable (idx_pat_unrevoked shows it).
+// ConsumeInstallDownload checks a `dl_<id>.<secret>` credential, mints an
+// enrollment token and marks the install token as used, in this order. When
+// two fetches race, the second gets "already_consumed" and its token stays
+// unused, to be revoked in the web UI. One transaction would avoid that rare
+// orphan, but Create has its own.
 func (s *Service) ConsumeInstallDownload(ctx context.Context, raw string, cctx ConsumeContext) (*ConsumeResult, error) {
 	id, secret, err := parseInstallToken(raw)
 	if err != nil {
