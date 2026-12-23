@@ -21,6 +21,7 @@ import {
     removeProjectMember,
 } from "@/lib/api";
 import { useCurrentProject } from "@/layout/ProjectShell";
+import { cn } from "@/lib/cn";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 import { useAccess } from "@/lib/useAccess";
@@ -32,6 +33,8 @@ import { memberRemovalWarning } from "./memberWarnings";
 import { type T, translated, useT } from "@/i18n";
 
 const FILTERS = ["role"] as const;
+// Custom roles may have long names, wider than a phone.
+const WRAP = "whitespace-normal wrap-anywhere";
 const BY_NAME = { id: "username", desc: false };
 
 // ProjectMembers is who may use the project, and with which role. Whoever
@@ -117,7 +120,7 @@ export default function ProjectMembers() {
 
 const nameColumn = (t: T): CompleteColumn<ProjectMember> => field("username", t("common:labels.user"), { primary: true });
 const roleColumn = (t: T, roles: readonly RoleChoice[] | undefined): CompleteColumn<ProjectMember> => ({
-    ...field("role", t("common:labels.role"), { phone: "beside", cell: (m) => <Badge>{roleName(roles, m.role)}</Badge> }),
+    ...field("role", t("common:labels.role"), { phone: "beside", cell: (m) => <Badge className={cn(WRAP, "max-md:max-w-52")}>{roleName(roles, m.role)}</Badge> }),
     filter: { values: (m) => [m.role], label: (role) => translated("common:roles", role, role) },
 });
 
@@ -174,7 +177,7 @@ function MemberRole({
         <RoleSelect
             held
             size="sm"
-            className="min-w-32"
+            className="min-w-32 max-md:max-w-52 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
             aria-label={t("settings:members.roleOf", { user: member.username })}
             value={member.role}
             roles={roles}
@@ -222,7 +225,7 @@ function RoleCounts({ members, roles = [] }: { members: readonly ProjectMember[]
     if (members.length === 0 || roles.length === 0) return null;
     const counts = roles.map((r) => [members.filter((m) => m.role === r.slug).length, roleName(roles, r.slug)] as const);
     return (
-        <Badge>
+        <Badge className={WRAP}>
             {counts
                 .filter(([n]) => n > 0)
                 .map(([n, role]) => t("settings:members.inRole", { n, role }))

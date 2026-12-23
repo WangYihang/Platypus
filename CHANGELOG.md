@@ -817,6 +817,7 @@ What to do before you upgrade, and what is new, in short:
   host and the list of servers can be used without a mouse; a finger scrolls the
   terminal and opens a file, and a long press shows the file's menu. Every page
   has its own title.
+- (web) Long names of roles no longer make the members page wider than a phone.
 - (web) A terminal opened from a menu, such as *Open in terminal here* on a
   folder, has the keyboard at once.
 - (agent) **A terminal no longer ends after one hour**, also while you type in

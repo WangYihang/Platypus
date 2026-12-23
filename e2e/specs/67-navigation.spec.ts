@@ -204,6 +204,15 @@ test("the keyboard can skip the header, and headings and landmarks are in order"
     await expect(page.getByRole("main")).toBeFocused();
 });
 
+/** Members with custom roles whose names are long: words, and one word. */
+async function fakeLongRoles(page: Page) {
+    const names = ["Operator", "Shell on the database hosts, nothing else", "read_only_access_to_the_production_database_hosts"];
+    const roles = names.map((name, i) => ({ slug: `role-${i}`, name, description: "", assignable: true }));
+    const members = roles.map((r, i) => ({ user_id: `u${i}`, username: `user-${i}`, role: r.slug }));
+    await page.route(/\/api\/v1\/projects\/[^/]+\/roles$/, (route) => route.fulfill({ json: { roles } }));
+    await page.route(/\/api\/v1\/projects\/[^/]+\/members$/, (route) => route.fulfill({ json: { members } }));
+}
+
 test.describe("on a phone", () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
@@ -212,6 +221,7 @@ test.describe("on a phone", () => {
         await fakeFleet(page);
         await fakeAlerts(page);
         await fakeInspections(page);
+        await fakeLongRoles(page);
         await loginAsAdmin(page);
         for (const path of [
             "/overview",
@@ -256,6 +266,10 @@ test.describe("on a phone", () => {
                 );
             });
             expect(wide, `${path} is wider than the phone`).toBeLessThanOrEqual(1);
+            if (path !== "/settings/members") continue;
+            // A table cuts off what is too wide, so it does not count above.
+            await expect(page.getByText("user-2", { exact: true })).toBeInViewport({ ratio: 1 });
+            await expect(page.getByRole("combobox", { name: "Role of user-2" })).toBeInViewport({ ratio: 1 });
         }
         const settings = main(page).getByRole("link", { name: "Settings" });
         await settings.scrollIntoViewIfNeeded();
