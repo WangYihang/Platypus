@@ -60,7 +60,10 @@ type Ways struct {
 	link *linked      // nil without a link
 	way  relay.Way
 	soon bool // the link ended for a better way
-	end  *time.Timer
+	// reached: the way was there, but there is no link since. hurried: the last
+	// wait was cut short, and there is no link since.
+	reached, hurried bool
+	end              *time.Timer
 }
 
 type running struct {
@@ -123,7 +126,7 @@ func (w *Ways) Transport(cfg *tls.Config) *http.Transport {
 		join = nil
 	}
 	w.mu.Unlock()
-	t := w.transport(cfg, func(relay.Way) {})
+	t := w.transport(cfg, func(relay.Way, bool) {})
 	if join != nil {
 		t.Proxy = nil // who is told of a host means that one
 		t.DialContext = func(ctx context.Context, _, addr string) (net.Conn, error) { return join.Dial(ctx, addr, w.o.Dial) }
@@ -133,14 +136,14 @@ func (w *Ways) Transport(cfg *tls.Config) *http.Transport {
 
 // LinkTransport implements agent.Reach.
 func (w *Ways) LinkTransport(cfg *tls.Config) *http.Transport {
-	return w.transport(cfg, func(way relay.Way) {
+	return w.transport(cfg, func(way relay.Way, reached bool) {
 		w.mu.Lock()
 		defer w.mu.Unlock()
-		w.way = way
+		w.way, w.reached = way, reached
 	})
 }
 
-func (w *Ways) transport(cfg *tls.Config, by func(relay.Way)) *http.Transport {
+func (w *Ways) transport(cfg *tls.Config, by func(way relay.Way, reached bool)) *http.Transport {
 	return &http.Transport{
 		Proxy:           http.ProxyFromEnvironment,
 		TLSClientConfig: cfg,
@@ -149,11 +152,12 @@ func (w *Ways) transport(cfg *tls.Config, by func(relay.Way)) *http.Transport {
 			on := w.on
 			w.mu.Unlock()
 			if on == nil || addr != w.o.Server {
-				by(relay.Way{})
-				return w.o.Dial(ctx, addr)
+				c, err := w.o.Dial(ctx, addr)
+				by(relay.Way{}, err == nil)
+				return c, err
 			}
 			c, way, err := on.relay.Dial(ctx)
-			by(way)
+			by(way, err == nil)
 			return c, err
 		},
 	}
@@ -180,7 +184,7 @@ func (w *Ways) Linked(ctx context.Context, sess *link.Session, open *atomic.Int6
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	l := &linked{ctx, sess, open}
-	w.link, w.soon = l, false
+	w.link, w.soon, w.reached, w.hurried = l, false, false, false
 	w.watch()
 	return func() {
 		cancel()
@@ -218,22 +222,30 @@ func (l watched) Received() int64              { in, _ := l.sess.Traffic(); retu
 func (l watched) Idle() bool                   { return l.open.Load() == 0 }
 func (l watched) Done() <-chan struct{}        { return l.ctx.Done() }
 
-// Wait waits for d before the next attempt, or until there is a way.
+// Wait waits for d before the next attempt, or until there is a way. If there
+// was one and still no link, it waits for all of d: the server may have said
+// no, or the host between lies, and either would be asked again without end.
 func (w *Ways) Wait(ctx context.Context, d time.Duration) {
 	w.mu.Lock()
-	on, soon := w.on, w.soon
-	w.soon = false
+	on, way, soon, reached, all := w.on, w.way, w.soon, w.reached, w.reached || w.hurried
+	w.soon, w.reached, w.hurried = false, false, false
 	w.mu.Unlock()
 	if soon {
 		return
 	}
+	if on != nil && reached {
+		on.relay.Failed(way)
+	}
 	ctx, cancel := context.WithTimeout(ctx, d)
 	defer cancel()
-	if on != nil {
-		on.relay.Wait(ctx)
+	if on == nil || all {
+		<-ctx.Done()
 		return
 	}
-	<-ctx.Done()
+	on.relay.Wait(ctx)
+	w.mu.Lock()
+	w.hurried = ctx.Err() == nil
+	w.mu.Unlock()
 }
 
 // Take does what the server says.

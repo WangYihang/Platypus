@@ -50,6 +50,9 @@ func (r *Relay) open(ctx context.Context, w Way) (net.Conn, Way, error) {
 	return c, w, err
 }
 
+// Failed says that no link came of w, although Dial had proven it.
+func (r *Relay) Failed(w Way) { r.strike(w.next(), "no link through it") }
+
 // Wait returns when a neighbour has a way, or the server is there again, or
 // ctx ends. After an outage ways spread at once and not at the next try.
 func (r *Relay) Wait(ctx context.Context) {

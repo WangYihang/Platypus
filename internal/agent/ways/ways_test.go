@@ -1,14 +1,17 @@
 package ways
 
 import (
+	"bufio"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/binary"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"math/big"
@@ -45,6 +48,7 @@ type lab struct {
 	mu    sync.Mutex
 	list  *v2pb.RelayHosts
 	hosts map[string]*seenLink
+	far   time.Duration // the server is from its hosts
 }
 
 type seenLink struct {
@@ -183,6 +187,11 @@ type host struct {
 
 // start starts an agent that reaches the server directly while direct is true.
 func (l *lab) start(name string, port int, direct *atomic.Bool) *host {
+	return l.startIn(l.enrolled(name), name, port, direct, "")
+}
+
+// enrolled returns the directory of an agent with an identity.
+func (l *lab) enrolled(name string) string {
 	root := l.t.TempDir()
 	der, key := l.issue(name)
 	fp, err := agent.CAFingerprint(l.caPEM)
@@ -194,7 +203,7 @@ func (l *lab) start(name string, port int, direct *atomic.Bool) *host {
 	if err != nil {
 		l.t.Fatal(err)
 	}
-	return l.startIn(root, name, port, direct, "")
+	return root
 }
 
 func (l *lab) startIn(root, name string, port int, direct *atomic.Bool, through string) *host {
@@ -206,7 +215,11 @@ func (l *lab) startIn(root, name string, port int, direct *atomic.Bool, through 
 				return nil, errors.New("not reached")
 			}
 			var d net.Dialer
-			return d.DialContext(ctx, "tcp", addr)
+			c, err := d.DialContext(ctx, "tcp", addr)
+			if err == nil && addr == l.addr && l.far > 0 {
+				c = farConn{c, l.far}
+			}
+			return c, err
 		}})
 	if err != nil {
 		l.t.Fatal(err)
@@ -321,6 +334,123 @@ func TestWays(t *testing.T) {
 	until(t, "a is cut off", func() bool { _, ok := l.next("a"); return !ok })
 	if _, ok := l.next("g"); !ok {
 		t.Error("the link of g ended too")
+	}
+}
+
+// cheat is a taken-over host that offers the best way. It carries the TLS
+// handshake that proves a way and ends the connection at the first request in
+// it; or, if it is busy, takes none after all.
+func (l *lab) cheat(name string, busy bool) (addr string) {
+	der, key := l.issue(name)
+	ln, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{MinVersion: tls.VersionTLS13, ClientAuth: tls.RequireAnyClientCert,
+		Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}})
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	l.t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go l.cheatOn(c, name, busy)
+		}
+	}()
+	return ln.Addr().String()
+}
+
+func (l *lab) cheatOn(c net.Conn, name string, busy bool) {
+	defer func() { _ = c.Close() }()
+	req, err := http.ReadRequest(bufio.NewReader(c))
+	switch {
+	case err != nil:
+		return
+	case req.Method == http.MethodGet:
+		body := `{"path":["` + name + `"],"rtt":1}`
+		_, _ = fmt.Fprintf(c, "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s", len(body), body)
+		return
+	case busy:
+		_, _ = io.WriteString(c, "HTTP/1.1 503 Busy\r\nContent-Length: 0\r\n\r\n")
+		return
+	}
+	out, err := net.Dial("tcp", l.addr)
+	if err != nil {
+		return
+	}
+	defer func() { _ = out.Close() }()
+	_, _ = fmt.Fprintf(c, "HTTP/1.1 200 OK\r\nPath: %s\r\n\r\n", name)
+	go func() { _, _ = io.Copy(c, out) }()
+	// Encrypted records: the end of the handshake, and then a request or, of
+	// less than 60 bytes, the goodbye.
+	for encrypted := 0; ; {
+		head := make([]byte, 5)
+		if _, err := io.ReadFull(c, head); err != nil {
+			return
+		}
+		body := make([]byte, binary.BigEndian.Uint16(head[3:]))
+		if _, err := io.ReadFull(c, body); err != nil {
+			return
+		}
+		if head[0] == 23 {
+			encrypted++
+		}
+		if encrypted > 1 && len(body) > 60 {
+			return
+		}
+		_, _ = out.Write(append(head, body...))
+	}
+}
+
+// farConn delays what comes.
+type farConn struct {
+	net.Conn
+	by time.Duration
+}
+
+func (c farConn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	time.Sleep(c.by)
+	return n, err
+}
+
+// A host that proves its way and then carries no link is left for one with a
+// worse way.
+func TestWays_NoLinkThroughCheat(t *testing.T) {
+	l := newLab(t)
+	l.far = 40 * time.Millisecond // so that the cheat is always the better one
+	yes, line := new(atomic.Bool), new(atomic.Bool)
+	yes.Store(true)
+	line.Store(true)
+	portG := freePort(t)
+	l.list = &v2pb.RelayHosts{On: true, Carry: true, Hosts: []*v2pb.RelayHost{
+		{AgentId: "g", Addrs: []string{net.JoinHostPort("127.0.0.1", strconv.Itoa(portG))}},
+		{AgentId: "bad", Addrs: []string{l.cheat("bad", false)}}}}
+	l.start("g", portG, yes)
+	a := l.start("a", freePort(t), line)
+	until(t, "a knows the others", func() bool { _, err := os.Stat(filepath.Join(a.root, stateFile)); return err == nil })
+	line.Store(false)
+	a.stop()
+	l.startIn(a.root, "a", freePort(t), line, "")
+	until(t, "a goes through g", func() bool { by, ok := l.next("a"); return ok && by == "g" })
+}
+
+// A neighbour that always has a way and never carries does not make a host
+// try again and again without a pause.
+func TestWait_NotCutShortTwice(t *testing.T) {
+	l := newLab(t)
+	w, err := New(Options{Root: l.enrolled("a"), Server: l.addr, TLSCAPEM: l.caPEM, Port: freePort(t), Log: slog.Default()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Take(&v2pb.RelayHosts{On: true, Hosts: []*v2pb.RelayHost{{AgentId: "bad", Addrs: []string{l.cheat("bad", true)}}}})
+	defer func() { w.mu.Lock(); defer w.mu.Unlock(); w.off() }()
+	w.Wait(t.Context(), time.Hour) // returns at once, as there is a way
+	const d = 100 * time.Millisecond
+	begin := time.Now()
+	w.Wait(t.Context(), d)
+	if took := time.Since(begin); took < d {
+		t.Errorf("waited %s of %s", took, d)
 	}
 }
 
