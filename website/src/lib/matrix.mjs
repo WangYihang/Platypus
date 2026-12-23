@@ -14,11 +14,10 @@ import { load } from "js-yaml";
 import { sourcePlugins, systemPlugins } from "../../scripts/plugins.mjs";
 
 const data = (f) => path.join(process.cwd(), "data", f);
-export const { targets, architectures: processors } = load(readFileSync(data("platforms.yaml"), "utf8"));
+export const { targets } = load(readFileSync(data("platforms.yaml"), "utf8"));
 const { groups: GROUPS } = load(readFileSync(data("features.yaml"), "utf8"));
-const recorded = existsSync(data("results.json")) ? JSON.parse(readFileSync(data("results.json"), "utf8")) : {};
+export const recorded = existsSync(data("results.json")) ? JSON.parse(readFileSync(data("results.json"), "utf8")) : {};
 export const runs = recorded.runs ?? {};
-for (const p of processors) p.run = recorded.architectures?.[p.id];
 
 export const STATUS = {
     tested: "Tested",
@@ -95,14 +94,3 @@ function build() {
 export const { plugins, groups } = build();
 export const rows = groups.flatMap((g) => g.rows);
 export const count = (status, ids = targets.map((t) => t.id)) => rows.reduce((n, r) => n + ids.filter((id) => r.cells[id].status === status).length, 0);
-
-// architectures reads what the release builds from .goreleaser.yaml.
-export function architectures() {
-    const cfg = load(readFileSync(path.resolve(process.cwd(), "../.goreleaser.yaml"), "utf8"));
-    const agent = cfg.builds.find((b) => b.id === "platypus-agent");
-    const out = (goos, arch) => agent.ignore.some((i) => i.goos === goos && i.goarch === String(arch));
-    return {
-        arch: agent.goarch.map(String),
-        os: agent.goos.map((goos) => ({ goos, built: agent.goarch.map(String).filter((a) => !out(goos, a)) })),
-    };
-}

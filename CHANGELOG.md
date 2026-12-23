@@ -421,6 +421,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (website) The Platforms page is now called Compatibility, at the same
+  address, and also exists in Chinese. New tables say which systems and
+  processors there are programs for and how far they were tested, and which
+  versions of the agent and the server work together (#489).
 - (inventory) Machines on the networks of your hosts, and which of them have
   no agent (#490). Linux hosts report whom their kernel knows on their own
   networks; nothing is sent into the network. Off by default, because the list

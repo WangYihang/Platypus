@@ -4,6 +4,8 @@
 //
 //   node scripts/test-platforms.mjs [name ...]     default: every target
 //   node scripts/test-platforms.mjs --arch [name ...]     the processors
+//   node scripts/test-platforms.mjs --versions <tag> <folder>
+//   node scripts/test-platforms.mjs --programs     the Linux server and platypus-cli
 //
 // Build first: scripts/task build -- go
 //
@@ -13,6 +15,15 @@
 //   docker run --privileged --rm tonistiigi/binfmt --install all
 // or the packages qemu-user-static and binfmt-support. These runs also move a
 // larger file, upgrade the agent and stop it.
+//
+// --versions runs each of two agents, that of a release and the one just built,
+// against each of the two servers. The folder has platypus-server and
+// platypus-agent of the release. An administrator approves the host; nothing is
+// upgraded.
+//
+// --programs builds the server and platypus-cli for each processor that has a
+// Linux release of them, connects an agent on this machine to each server, and
+// lets each platypus-cli verify a signed plugin.
 //
 // Nothing is simulated: a real server (build/platypus-server) installs the
 // signed plugins it embeds on a real agent in a container, and every check is
@@ -31,19 +42,22 @@
 //
 // Behind a proxy, MATRIX_DOCKER_ARGS (JSON array) is added to the `docker run`
 // that installs a target's packages, and MATRIX_PRE is run in it first.
+// MATRIX_PORT and MATRIX_OUT are for a second run beside the first.
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
+import { once } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { load } from "js-yaml";
-import { REPO, systemPlugins } from "./plugins.mjs";
+import { EMBEDDED, REPO, systemPlugins } from "./plugins.mjs";
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"; // the server's own certificate, on this machine
 
-const OUT = path.join(REPO, "website/data/results.json");
-const PORT = 17443;
+const OUT = process.env.MATRIX_OUT ?? path.join(REPO, "website/data/results.json");
+const BUILD = path.join(REPO, "build");
+const PORT = process.env.MATRIX_PORT ?? 17443;
 const run = promisify(execFile);
 const docker = async (...args) => (await run("docker", args, { maxBuffer: 1 << 26 })).stdout.trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -71,16 +85,16 @@ graphroot = "/var/lib/containers/storage"
 END`;
 
 class Server {
-    async start() {
+    async start(folder = BUILD) {
         this.dir = mkdtempSync(path.join(tmpdir(), "platypus-matrix-"));
         this.host = await docker("network", "inspect", "bridge", "-f", "{{(index .IPAM.Config 0).Gateway}}");
         this.url = `https://${this.host}:${PORT}`;
         await this.publish(); // the server looks for releases when it starts
-        this.proc = spawn(path.join(REPO, "build/platypus-server"), [], {
+        this.proc = spawn(path.join(folder, "platypus-server"), [], {
             cwd: this.dir,
             stdio: "ignore",
             env: {
-                PATH: process.env.PATH, HOME: this.dir, PLATYPUS_DEV: "1", PLATYPUS_DATA_DIR: this.dir,
+                PATH: process.env.PATH, HOME: this.dir, PLATYPUS_DEV: "1", PLATYPUS_DATA_DIR: this.dir, PLATYPUS_METRICS_LISTEN: "off",
                 PLATYPUS_EXTERNAL_ADDR: `${this.host}:${PORT}`, PLATYPUS_LISTEN: `${this.host}:${PORT}`,
             },
         });
@@ -90,7 +104,7 @@ class Server {
             secret: readFileSync(secretFile, "utf8").trim(), username: "matrix", password: crypto.randomUUID(),
         });
         this.token = auth.session_token;
-        await this.call("PUT", "/admin/settings/enrollment.require_approval", { value: false });
+        await this.call("PUT", "/admin/settings/enrollment.require_approval", { value: pairs });
         const { projects } = await this.call("GET", "/projects");
         this.project = `/projects/${projects[0].id}`;
     }
@@ -112,7 +126,7 @@ class Server {
     }
 
     agentFor(target) {
-        return archs ? path.join(this.dir, `installed/artifacts/${INSTALLED}/linux/${target.id}/platypus-agent`) : path.join(REPO, "build/platypus-agent");
+        return archs ? path.join(this.dir, `installed/artifacts/${INSTALLED}/linux/${target.id}/platypus-agent`) : path.join(BUILD, "platypus-agent");
     }
 
     async raw(method, route, body) {
@@ -165,20 +179,20 @@ const core = {
                 setTimeout(() => reject(new Error(`no answer from the shell: ${out.slice(0, 200)}`)), 15000).unref();
                 ws.onopen = () => ws.send(new TextEncoder().encode(`1${JSON.stringify({ columns: 100, rows: 30 })}`));
                 ws.onclose = (e) => reject(new Error(`closed: ${e.code} ${e.reason}`));
+                // The echo of the input holds the sum, the answer its result.
+                ws.addEventListener("message", () => ws.send(new TextEncoder().encode("0echo tty-$((40+2)); test -t 0 && echo is-a-$((1))-tty\n")), { once: true });
                 ws.onmessage = ({ data }) => {
                     const text = new TextDecoder().decode(data);
-                    if (text[0] === "4") {
-                        shell = text.slice(1);
-                        // The echo of the input holds the sum, the answer its result.
-                        ws.send(new TextEncoder().encode("0echo tty-$((40+2)); test -t 0 && echo is-a-$((1))-tty\n"));
-                    } else out += text.slice(1);
+                    // Servers before v2.0.0 do not name the shell.
+                    if (text[0] === "4") shell = text.slice(1);
+                    else out += text.slice(1);
                     if (out.includes("tty-42") && out.includes("is-a-1-tty")) resolve();
                 };
             });
         } finally {
             ws.close();
         }
-        return `started ${shell}`;
+        return shell && `started ${shell}`;
     },
 };
 
@@ -264,33 +278,44 @@ async function prepare(target) {
     }
 }
 
+// start runs an agent in a container of a prepared target.
+async function start(s, target, name, binary) {
+    const { token } = await s.call("POST", `${s.project}/pat-tokens`, { description: name, ttl_seconds: 3600, max_uses: 1 });
+    const trust = await s.call("GET", "/install/trust");
+    const env = { PLATYPUS_INSTALL_TOKEN: token, PLATYPUS_SERVER_KEY: trust.server_key, PLATYPUS_TLS_CA: btoa(trust.tls_ca_pem ?? "") };
+    await docker("create", "--name", name, ...platformOf(target), "--hostname", name, "--cap-add", "NET_ADMIN", "--cap-add", "SYS_ADMIN", ...Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]),
+        `${nameOf(target)}:prepared`, "/usr/local/bin/platypus-agent", "--server", `${s.host}:${PORT}`, "--data-dir", "/var/lib/platypus");
+    await docker("cp", binary, `${name}:/usr/local/bin/platypus-agent`);
+    await docker("start", name);
+}
+
+// hostOf waits until the agent of a container is known, by its host name.
+const hostOf = (s, name, seconds, is = (h) => h.agent_id) => until("the host", seconds, async () =>
+    (await s.call("GET", `${s.project}/hosts?q=${name}`)).hosts?.find((h) => h.hostname === name && is(h)));
+
+// checker records what a check returns or throws.
+const checker = (who, results) => async (key, fn) => {
+    try {
+        const detail = await fn();
+        results[key] = { result: "pass", ...(detail && { detail }) };
+    } catch (e) {
+        results[key] = { result: e instanceof Skip ? "skip" : "fail", detail: (e.stderr?.trim().split("\n").at(-1) || e.message.split("\n")[0]).slice(0, 240) };
+    }
+    console.log(`${who.padEnd(7)} ${results[key].result}  ${key}  ${results[key].detail ?? ""}`);
+};
+
 async function testTarget(s, target) {
     const name = nameOf(target);
     const sh = (script) => docker("exec", name, "sh", "-ec", script);
-    const { token } = await s.call("POST", `${s.project}/pat-tokens`, { description: name, ttl_seconds: 3600, max_uses: 1 });
-    const trust = await s.call("GET", "/install/trust");
     const results = {}, patience = target.emulated ? 4 : 1;
-    const check = async (key, fn) => {
-        try {
-            const detail = await fn();
-            results[key] = { result: "pass", ...(detail && { detail }) };
-        } catch (e) {
-            results[key] = { result: e instanceof Skip ? "skip" : "fail", detail: (e.stderr?.trim().split("\n").at(-1) || e.message.split("\n")[0]).slice(0, 240) };
-        }
-        console.log(`${target.id.padEnd(7)} ${results[key].result}  ${key}  ${results[key].detail ?? ""}`);
-    };
-    const env = { PLATYPUS_INSTALL_TOKEN: token, PLATYPUS_SERVER_KEY: trust.server_key, PLATYPUS_TLS_CA: btoa(trust.tls_ca_pem ?? "") };
+    const check = checker(target.id, results);
     try {
-        await docker("create", "--name", name, ...platformOf(target), "--hostname", name, "--cap-add", "NET_ADMIN", "--cap-add", "SYS_ADMIN", ...Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]),
-            `${name}:prepared`, "/usr/local/bin/platypus-agent", "--server", `${s.host}:${PORT}`, "--data-dir", "/var/lib/platypus");
-        await docker("cp", s.agentFor(target), `${name}:/usr/local/bin/platypus-agent`);
-        await docker("start", name);
+        await start(s, target, name, s.agentFor(target));
         const release = await sh('. /etc/os-release; echo "$PRETTY_NAME"');
         const digest = await docker("image", "inspect", target.image, "-f", "{{index .RepoDigests 0}}");
 
         const plugins = systemPlugins().filter((p) => p.platforms.probe && (!p.os.length || p.os.includes("linux")));
-        const host = await until("the host", 60 * patience, async () =>
-            (await s.call("GET", `${s.project}/hosts?q=${name}`)).hosts?.find((h) => h.hostname === name && h.agent_id));
+        const host = await hostOf(s, name, 60 * patience);
         const agent = `${s.project}/agents/${host.agent_id}`;
         const all = systemPlugins().filter((p) => !p.os.length || p.os.includes("linux"));
         const want = all.filter((p) => !p.platforms.optional).map((p) => p.id);
@@ -330,17 +355,59 @@ async function testTarget(s, target) {
     }
 }
 
+// testVersions is one agent with one server, of which one may be older.
+async function testVersions(s, target, name, binary) {
+    const results = {}, check = checker(name, results);
+    let release;
+    try {
+        await start(s, target, name, binary);
+        release = (await docker("exec", name, "cat", "/etc/os-release")).match(/^PRETTY_NAME="?([^"\n]*)/m)[1];
+        await check("approve", async () => {
+            const { id } = await hostOf(s, name, 60, (h) => h.approval_status === "pending");
+            await s.call("POST", `${s.project}/hosts/${id}/approve`, {});
+        });
+        const host = await hostOf(s, name, 90, (h) => h.agent_id && h.online);
+        const agent = `${s.project}/agents/${host.agent_id}`;
+        let have = [];
+        await check("link", () => until("the plugins to be installed", 120, async () => {
+            const { plugins = [] } = await s.call("GET", `${agent}/plugins`), before = have.length;
+            have = plugins.map((p) => p.plugin_id ?? p.id);
+            await sleep(3000);
+            return have.length > 0 && have.length === before && `linked, ${have.length} plugins installed`;
+        }));
+        for (const [key, fn] of Object.entries(core)) await check(key, () => fn(s, agent));
+        // The probes are for the newest routes, so only the call itself counts.
+        const answers = {};
+        for (const p of systemPlugins()) for (const probe of have.includes(p.id) && !p.platforms.needs?.includes("systemd") ? [p.platforms.probe ?? []].flat() : []) {
+            if (probe.refresh) await s.call("POST", `${s.project}/hosts/${host.id}/${probe.refresh}`, {}).then(() => { answers[p.id] = "yes"; }, () => {});
+            answers[p.id] ??= await callPlugin(s, host, p.id, probe).then(() => "yes", (e) => e.message);
+        }
+        await check("plugins", async () => {
+            const wrong = Object.entries(answers).filter(([, a]) => a !== "yes").map(([id, a]) => `${id.replace("com.platypus.", "")}: ${a}`);
+            const all = Object.keys(answers).length;
+            if (wrong.length || !all) throw new Error(`${all - wrong.length} of ${all} answered; ${wrong.join("; ")}`);
+            return `${all} plugins answered`;
+        });
+    } finally {
+        if (process.env.KEEP) console.log(`  kept container ${name}`);
+        else await docker("rm", "-f", name).catch(() => {});
+    }
+    return { release, results };
+}
+
 const { targets, architectures } = load(readFileSync(path.join(REPO, "website/data/platforms.yaml"), "utf8"));
 const archs = process.argv[2] === "--arch";
-const only = process.argv.slice(archs ? 3 : 2);
+const versions = process.argv[2] === "--versions";
+const programs = process.argv[2] === "--programs", pairs = versions || programs;
+const only = pairs ? ["debian"] : process.argv.slice(archs ? 3 : 2);
 const [INSTALLED, OFFERED] = ["0.0.1", "0.0.2"];
 const host = await docker("version", "-f", "{{.Server.Arch}}");
 const emulated = (arch) => arch !== host && !(arch === "386" && host === "amd64");
 const chosen = (archs ? architectures.map((a) => ({ ...a, emulated: emulated(a.id) })) : targets).filter((t) => t.image && (!only.length || only.includes(t.id)));
-const all = { runs: {}, architectures: {}, ...(existsSync(OUT) && JSON.parse(readFileSync(OUT, "utf8"))) };
-const server = new Server();
+const all = { runs: {}, agents: {}, programs: {}, versions: [], ...(existsSync(OUT) && JSON.parse(readFileSync(OUT, "utf8"))) };
+const save = () => writeFileSync(OUT, JSON.stringify(all, null, 2) + "\n");
+let server = new Server();
 process.on("exit", () => server.stop());
-await server.start();
 const about = {
     environment: "container",
     arch: host,
@@ -348,14 +415,57 @@ const about = {
     commit: execFileSync("git", ["-C", REPO, "rev-parse", "--short=12", "HEAD"], { encoding: "utf8" }).trim(),
     by: "website/scripts/test-platforms.mjs",
 };
+// withServer runs one server and stops it, so that the next one gets the port.
+async function withServer(folder, fn) {
+    await server.start(folder);
+    await fn();
+    const gone = once(server.proc, "exit");
+    server.stop();
+    await gone;
+    server = new Server();
+}
+if (versions) {
+    const [tag, folder] = process.argv.slice(3), folders = { [tag]: path.resolve(folder), main: BUILD };
+    const [target] = chosen;
+    await prepare(target);
+    for (const to of [tag, "main"]) await withServer(folders[to], async () => {
+        for (const from of [tag, "main"]) {
+            const tested = await testVersions(server, target, `matrix-${from}-${to}`.replaceAll(".", "-"), path.join(folders[from], "platypus-agent"));
+            all.versions = [...all.versions.filter((v) => v.agent !== from || v.server !== to), { agent: from, server: to, ...about, ...tested }];
+            save();
+        }
+    });
+    await docker("rmi", `${nameOf(target)}:prepared`);
+    process.exit(0);
+}
+if (programs) {
+    const [target] = chosen, [{ dir, manifest }] = systemPlugins();
+    const { builds } = load(readFileSync(path.join(REPO, ".goreleaser.yaml"), "utf8"));
+    const release = readFileSync("/etc/os-release", "utf8").match(/^PRETTY_NAME="?([^"\n]*)/m)[1];
+    await prepare(target);
+    for (const arch of builds.find((b) => b.id === "platypus-server").goarch) {
+        const folder = mkdtempSync(path.join(tmpdir(), "platypus-programs-"));
+        for (const what of ["server", "cli"]) await run("go", ["build", "-trimpath", "-o", path.join(folder, `platypus-${what}`), `./cmd/platypus-${what}`], { cwd: REPO, env: { ...process.env, CGO_ENABLED: "0", GOOS: "linux", GOARCH: arch } });
+        const its = { release, emulated: emulated(arch), ...about, environment: "host", arch };
+        await withServer(folder, async () => { all.programs[`server/linux/${arch}`] = { ...its, results: (await testVersions(server, target, `matrix-server-${arch}`, path.join(BUILD, "platypus-agent"))).results }; });
+        const results = {};
+        await checker(`cli-${arch}`, results)("verify", async () => { await run(path.join(folder, "platypus-cli"), ["plugin", "verify", "--pub", path.join(EMBEDDED, "publisher.pub"), "--manifest", path.join(dir, "plugin.yaml"), "--wasm", path.join(dir, manifest.runtime.entry)]); });
+        all.programs[`cli/linux/${arch}`] = { ...its, results };
+        save();
+        rmSync(folder, { recursive: true });
+    }
+    await docker("rmi", `${nameOf(target)}:prepared`);
+    process.exit(0);
+}
+await server.start();
 let broken = 0;
 const prepared = chosen.map((t) => prepare(t).then(() => null, (e) => e));
 const test = async (t) => {
     try {
         const failed = await prepared[chosen.indexOf(t)];
         if (failed) throw failed;
-        all[archs ? "architectures" : "runs"][t.id] = { ...(await testTarget(server, t)), ...about, ...(archs && { arch: t.id }) };
-        writeFileSync(OUT, JSON.stringify(all, null, 2) + "\n");
+        all[archs ? "agents" : "runs"][archs ? `linux/${t.id}` : t.id] = { ...(await testTarget(server, t)), ...about, ...(archs && { arch: t.id }) };
+        save();
     } catch (e) {
         broken++;
         console.error(`${t.id}: not tested, the earlier result stays: ${e.message}`);
