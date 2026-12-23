@@ -466,6 +466,8 @@ A page leaves out what Windows does not have, such as permissions like
 `rwxr-xr-x`, UID and GID, sudoers, the load average and mounts. *Processes*
 shows the PID, name, command line and working set, and starts with the largest.
 
+### The Windows service
+
 The agent runs [as a Windows service](agent-link.md#as-a-windows-service) when
 an administrator installs it.
 
