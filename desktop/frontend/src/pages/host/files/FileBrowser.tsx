@@ -96,6 +96,8 @@ async function missingIn(projectID: string, transferID: string): Promise<string 
     return transfer && (transfer.error_message ?? "");
 }
 
+const previewed = (open: boolean, entry: FileEntryDTO | undefined) => (open && entry && !entry.isDir ? entry : null);
+
 // DirectoryError offers the ways out of a directory that does not open.
 function DirectoryError({ dir, root }: { dir: ReturnType<typeof useDirectory>; root: QuickPath }) {
     const t = useT();
@@ -212,7 +214,7 @@ export default function FileBrowser({
 
     const onlySelected = only(selectedEntries);
     // Reading a link reads the file it points to.
-    const previewEntry = preview.open && onlySelected && !onlySelected.isDir ? onlySelected : null;
+    const previewEntry = previewed(preview.open, onlySelected);
 
     // Reset editMode whenever the previewed entry changes.
     useOnValueChange(previewEntry?.name, () => setEditMode(false));
