@@ -28,6 +28,25 @@ const (
 // permission it was opened with.
 var ErrAccessEnded = errors.New("access ended: signed out, or the permission was withdrawn")
 
+// accessEnd ends a stream for a reason (Tunnel…) that a check found.
+type accessEnd struct{ reason string }
+
+func (e *accessEnd) Error() string { return "access ended: " + e.reason }
+func (e *accessEnd) Unwrap() error { return ErrAccessEnded }
+
+// endReason is why err, the answer of a check, ends the access, or "".
+func endReason(err error) string {
+	var end *accessEnd
+	var no *authz.Denied
+	switch {
+	case errors.As(err, &end):
+		return end.reason
+	case errors.As(err, &no), errors.Is(err, ErrAccessEnded):
+		return TunnelAccessEnded
+	}
+	return ""
+}
+
 // hostAccess is one caller's access to one host, for as long as a handle
 // uses it.
 type hostAccess struct {
@@ -55,7 +74,7 @@ func (s *Service) newHostAccess(c *Call) *hostAccess {
 }
 
 // mayStillUse is nil while caller, as they are now, may do action on
-// host, as it is now. Only an *authz.Denied is a no.
+// host, as it is now. Only an *authz.Denied or an *accessEnd is a no.
 func (s *Service) mayStillUse(ctx context.Context, caller *Caller, action authz.Action, host *storage.Host) error {
 	p := caller.Principal
 	if p.Grant != nil {
@@ -71,7 +90,7 @@ func (s *Service) mayStillUse(ctx context.Context, caller *Caller, action authz.
 	p.BindScopes(caller.Origin == OriginREST)
 	now, err := s.db.Hosts().GetByID(ctx, host.ID)
 	if errors.Is(err, storage.ErrNotFound) {
-		return &authz.Denied{Kind: authz.ErrNotFound, Msg: "the host is gone"}
+		return &accessEnd{TunnelEndedByUser} // deleted with its project
 	}
 	if err != nil {
 		return fmt.Errorf("host lookup: %w", err)
@@ -128,6 +147,12 @@ func (a *hostAccess) WatchAccess(parent context.Context) (ctx context.Context, s
 func AccessEnded(ctx context.Context) bool {
 	return errors.Is(context.Cause(ctx), ErrAccessEnded)
 }
+
+// AccessEndReason is why the access of such a context was over, or "".
+func AccessEndReason(ctx context.Context) string { return endReason(context.Cause(ctx)) }
+
+// EndReason checks now, and is why the access is over, or "".
+func (a *hostAccess) EndReason(ctx context.Context) string { return endReason(a.checkOnce(ctx)) }
 
 func (a *hostAccess) checkOnce(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, cmp.Or(a.timeout, accessRecheckTimeout))

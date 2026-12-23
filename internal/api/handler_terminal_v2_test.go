@@ -19,6 +19,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/operations"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -457,10 +458,10 @@ type terminalOnLink struct {
 	env  *terminalTestEnv
 }
 
-func newTerminalOnLink(t *testing.T, agentID string) *terminalOnLink {
+func newTerminalOnLink(t *testing.T, agentID string, recheck time.Duration) *terminalOnLink {
 	t.Helper()
 	fixture := newAgentRouteFixture(t, agentID)
-	fixture.RBAC.accessRecheck = 10 * time.Millisecond
+	fixture.RBAC.accessRecheck = recheck
 	cut := make(chan struct{})
 	svc := core.NewAgentLinkService()
 	clientConn, serverConn := net.Pipe()
@@ -520,7 +521,7 @@ func (l *terminalOnLink) wantClose(t *testing.T, code websocket.StatusCode, reas
 // seen to end: the browser still gets connection_moved, not a dropped
 // connection.
 func TestTerminalV2_LinkCutByDrainSaysMoved(t *testing.T) {
-	l := newTerminalOnLink(t, "agent-term-moved")
+	l := newTerminalOnLink(t, "agent-term-moved", 10*time.Millisecond)
 	l.dr.Begin()
 	l.sess.BeginMove()
 	_ = l.sess.Close()
@@ -529,7 +530,7 @@ func TestTerminalV2_LinkCutByDrainSaysMoved(t *testing.T) {
 
 // Another agent with the same identity connects: the terminal says so.
 func TestTerminalV2_DisplacedLinkSaysReconnected(t *testing.T) {
-	l := newTerminalOnLink(t, "agent-term-twice")
+	l := newTerminalOnLink(t, "agent-term-twice", 10*time.Millisecond)
 	_, prev := l.svc.Register("agent-term-twice", &link.Session{})
 	_ = prev.Close()
 	l.wantClose(t, agentReconnectedCloseCode, agentReconnectedReason)
@@ -537,7 +538,24 @@ func TestTerminalV2_DisplacedLinkSaysReconnected(t *testing.T) {
 
 // The link just ends: the terminal does not vanish without a word.
 func TestTerminalV2_DeadLinkSaysLost(t *testing.T) {
-	l := newTerminalOnLink(t, "agent-term-lost")
+	l := newTerminalOnLink(t, "agent-term-lost", 10*time.Millisecond)
 	_ = l.sess.Close()
 	l.wantClose(t, linkLostCloseCode, linkLostReason)
+}
+
+// A project is deleted with its hosts, and then their links are cut: whether
+// the terminal finds the one or the other, it says that the host is gone.
+func TestTerminalV2_DeletedProjectSaysEnded(t *testing.T) {
+	for name, recheck := range map[string]time.Duration{"link cut": time.Hour, "checked before": 10 * time.Millisecond} {
+		t.Run(name, func(t *testing.T) {
+			l := newTerminalOnLink(t, "agent-term-deleted", recheck)
+			if _, err := l.fix.DB.Projects().Delete(l.ctx, l.fix.ProjectID); err != nil {
+				t.Fatal(err)
+			}
+			if recheck == time.Hour {
+				_ = l.sess.Close()
+			}
+			l.wantClose(t, accessEndedCloseCode, operations.TunnelEndedByUser)
+		})
+	}
 }

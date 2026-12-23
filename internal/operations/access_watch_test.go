@@ -98,13 +98,13 @@ func TestHostAccess_EndsWithoutAnswer(t *testing.T) {
 func TestHostAccess_ChecksWhenAsked(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		now := make(chan struct{}, 1)
-		a := &hostAccess{every: time.Hour, now: now, check: func(context.Context) error { return &tunnelEnd{TunnelTurnedOff} }}
+		a := &hostAccess{every: time.Hour, now: now, check: func(context.Context) error { return &accessEnd{TunnelTurnedOff} }}
 		ctx, stop := a.WatchAccess(t.Context())
 		defer stop()
 		start := time.Now()
 		now <- struct{}{}
 		<-ctx.Done()
-		if time.Since(start) != 0 || !AccessEnded(ctx) || tunnelReason(ctx) != TunnelTurnedOff {
+		if time.Since(start) != 0 || !AccessEnded(ctx) || AccessEndReason(ctx) != TunnelTurnedOff {
 			t.Errorf("ended after %s because %v", time.Since(start), context.Cause(ctx))
 		}
 	})

@@ -45,14 +45,14 @@ var accessLosses = map[string]func(t *testing.T, f *agentRouteFixture){
 func TestTerminalV2_ClosesWhenAccessEnds(t *testing.T) {
 	for name, lose := range accessLosses {
 		t.Run(name, func(t *testing.T) {
-			l := newTerminalOnLink(t, "agent-term-access")
+			l := newTerminalOnLink(t, "agent-term-access", 10*time.Millisecond)
 			select {
 			case <-l.cut:
 				t.Fatal("closed while the user has access")
 			case <-time.After(100 * time.Millisecond): // several checks
 			}
 			lose(t, l.fix)
-			l.wantClose(t, accessEndedCloseCode, accessEndedReason)
+			l.wantClose(t, accessEndedCloseCode, operations.TunnelAccessEnded)
 			select {
 			case <-l.cut:
 			case <-l.ctx.Done():

@@ -63,6 +63,15 @@ describe("a terminal that lost its link", () => {
         );
     });
 
+    it("says that the project was deleted, and does not ask to wait for it", () => {
+        reportTerminalEnd("ended", entry);
+        expect(toastError).toHaveBeenCalledWith("Terminal closed: the project of web-1 was deleted", {
+            id: "terminal-link:h1",
+            duration: 20_000,
+            description: "The host is no longer in Platypus, and its agent is disconnected.",
+        });
+    });
+
     it("says that the user's access ended", () => {
         reportTerminalEnd("access_ended", entry);
         expect(toastError).toHaveBeenCalledWith(

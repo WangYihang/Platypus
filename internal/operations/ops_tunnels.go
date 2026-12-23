@@ -248,12 +248,13 @@ func (s *Service) startTunnel(ctx context.Context, c *Call, ts *Tunnels, row *st
 		return nil, Errorf(apierror.CodeOffline, "agent %s not connected", host.AgentID)
 	}
 	t := s.newTunnel(row, host, c.Caller, sess)
-	var end *tunnelEnd
+	var end *accessEnd
 	var denied *authz.Denied
 	switch err := t.checkOnce(ctx); {
 	case errors.As(err, &end):
-		c.setOutcome(storage.OutcomeDenied, end.Error())
-		return nil, Errorf(apierror.CodeConflict, "%s", end.Error())
+		why := "the tunnel ended: " + end.reason
+		c.setOutcome(storage.OutcomeDenied, why)
+		return nil, Errorf(apierror.CodeConflict, "%s", why)
 	case errors.As(err, &denied):
 		return nil, fromAuthz(err)
 	case err != nil:

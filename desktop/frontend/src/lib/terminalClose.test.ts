@@ -22,6 +22,12 @@ describe("terminalClosedMessage", () => {
         expect(terminalClosedMessage("access_ended")).toContain("access to this host's terminal ended");
     });
 
+    it("says that the project was deleted, also from the desktop app's error text", () => {
+        for (const reason of ["ended", 'received close frame: status = StatusCode(4004) and reason = "ended"']) {
+            expect(terminalClosedMessage(reason)).toContain("the project was deleted, and this host with it");
+        }
+    });
+
     it("keeps the plain message for any other close", () => {
         expect(terminalClosedMessage("")).toBe("\r\n[connection closed]\r\n");
         expect(terminalClosedMessage(undefined)).toBe("\r\n[connection closed]\r\n");

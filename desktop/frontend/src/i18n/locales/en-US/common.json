@@ -544,6 +544,7 @@
         "shellFailed": "the shell could not start: {{error}}",
         "reconnected": "the host's agent connected again, which ended this terminal",
         "linkLost": "the connection to the host was lost",
+        "projectDeleted": "the project was deleted, and this host with it",
         "accessEnded": "your access to this host's terminal ended",
         "closed": "connection closed"
     },

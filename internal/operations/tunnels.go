@@ -64,7 +64,8 @@ const (
 	tunnelHeaderWait = 10 * time.Second
 )
 
-// Reasons why a tunnel ended, for its user and the activity log.
+// Reasons why a tunnel ended, for its user and the activity log. A terminal
+// ends with TunnelAccessEnded or, once its host was deleted, TunnelEndedByUser.
 const (
 	TunnelClosed           = "closed" // by the CLI, or its connection broke
 	TunnelAccessEnded      = "access_ended"
@@ -77,12 +78,6 @@ const (
 	TunnelLinkLost         = "link_lost"
 	TunnelAgentReconnected = "agent_reconnected"
 )
-
-// tunnelEnd ends a tunnel for a reason that a check found.
-type tunnelEnd struct{ reason string }
-
-func (e *tunnelEnd) Error() string { return "the tunnel ended: " + e.reason }
-func (e *tunnelEnd) Unwrap() error { return ErrAccessEnded }
 
 // Tunnels are the open tunnels of this replica. Every Service of a server
 // shares one.
@@ -279,7 +274,7 @@ func (t *Tunnel) recheckSoon() {
 func (t *Tunnel) check(ctx context.Context) error {
 	_, err := t.ts.db.Tunnels().Get(ctx, t.row.ID)
 	if errors.Is(err, storage.ErrNotFound) {
-		return &tunnelEnd{TunnelEndedByUser}
+		return &accessEnd{TunnelEndedByUser}
 	}
 	if err != nil {
 		return err
@@ -296,10 +291,10 @@ func (t *Tunnel) check(ctx context.Context) error {
 		return err
 	}
 	if reason := t.over(rules, before); reason != "" {
-		return &tunnelEnd{reason}
+		return &accessEnd{reason}
 	}
 	if reason := t.linkEnd(); reason != "" {
-		return &tunnelEnd{reason}
+		return &accessEnd{reason}
 	}
 	t.apply(rules)
 	return t.log.renew(ctx)
@@ -376,13 +371,13 @@ func (t *Tunnel) Serve(ctx context.Context, conn net.Conn, onEnd func(reason str
 	go func(ctx context.Context) {
 		select {
 		case <-drain.FromContext(ctx).Expired():
-			moved(&tunnelEnd{drain.CloseReason})
+			moved(&accessEnd{drain.CloseReason})
 		case <-ctx.Done():
 		}
 	}(ctx)
 	ctx, stop := t.WatchAccess(ctx)
 	defer stop()
-	end := sync.OnceFunc(func() { onEnd(tunnelReason(ctx)) })
+	end := sync.OnceFunc(func() { onEnd(AccessEndReason(ctx)) })
 	defer context.AfterFunc(ctx, func() {
 		if AccessEnded(ctx) {
 			end()
@@ -399,7 +394,7 @@ func (t *Tunnel) Serve(ctx context.Context, conn net.Conn, onEnd func(reason str
 	})
 	reason := TunnelClosed
 	if AccessEnded(ctx) {
-		reason = tunnelReason(ctx)
+		reason = AccessEndReason(ctx)
 	}
 	t.finish(ctx, reason)
 	return reason
@@ -441,7 +436,7 @@ func (t *Tunnel) accept(ctx context.Context, conn net.Conn, fail context.CancelC
 				t.serveStream(ctx, sess, raw)
 			}
 			if !closeTunnelStream(raw) && !leftOpen.Allow() {
-				fail(&tunnelEnd{TunnelLeftOpen})
+				fail(&accessEnd{TunnelLeftOpen})
 			}
 		})
 	}
@@ -477,15 +472,6 @@ func (t *Tunnel) forget(ctx context.Context) {
 	if err := t.ts.db.Tunnels().Delete(ctx, t.row.ID); err != nil && !errors.Is(err, storage.ErrNotFound) {
 		log.L.WarnContext(ctx, "tunnel.not_deleted", "error", err.Error())
 	}
-}
-
-// tunnelReason is why the context of WatchAccess ended.
-func tunnelReason(ctx context.Context) string {
-	var end *tunnelEnd
-	if errors.As(context.Cause(ctx), &end) {
-		return end.reason
-	}
-	return TunnelAccessEnded
 }
 
 // tunnelConn is one connection in a tunnel.

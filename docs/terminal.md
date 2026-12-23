@@ -84,6 +84,7 @@ A message says why:
 - **The agent connected again**: a newer connection of the same agent
   replaced the one the terminal ran on. Once in a while that is a network
   that dropped and came back.
+- **The project was deleted**, and the host with it (close code 4004, `ended`).
 - **Your access ended** (close code 4004, `access_ended`): you signed out,
   your session or token was revoked or expired, or your role no longer has
   `hosts:exec` in the project. An open terminal is checked every 15 seconds.

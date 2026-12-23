@@ -70,6 +70,8 @@
         "reconnectedWhy": "Its new connection replaced the one this terminal used. If this repeats, two agents with the same identity are running: stop one of them, or enroll a copied machine again.",
         "lost": "Terminal closed: the connection to {{host}} was lost",
         "lostWhy": "Open a new terminal once the host is online again.",
+        "deleted": "Terminal closed: the project of {{host}} was deleted",
+        "deletedWhy": "The host is no longer in Platypus, and its agent is disconnected.",
         "access": "Terminal closed: your access to {{host}} ended",
         "accessWhy": "You were signed out, or may no longer open a terminal there. Sign in again, or ask an admin of the project.",
         "defaultShell": "The default shell",

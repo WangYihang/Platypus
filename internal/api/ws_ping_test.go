@@ -63,7 +63,7 @@ func TestKeepSocketAlive(t *testing.T) {
 
 // The first ping comes at once, the browser answers it, and the shell stays.
 func TestTerminalV2_Pings(t *testing.T) {
-	l := newTerminalOnLink(t, "agent-term-ping")
+	l := newTerminalOnLink(t, "agent-term-ping", 10*time.Millisecond)
 	l.ws.CloseRead(l.ctx)
 	for l.env.pings.Load() == 0 {
 		select {

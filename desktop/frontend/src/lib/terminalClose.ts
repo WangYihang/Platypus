@@ -20,6 +20,10 @@ export const LINK_LOST = "link_lost";
 // The user signed out, or may no longer open a shell on the host.
 export const ACCESS_ENDED = "access_ended";
 
+// The project was deleted, and the host with it. The desktop app quotes the
+// reason; ACCESS_ENDED has this word in it as well.
+export const projectDeleted = (reason?: string) => /^ended$|"ended"/.test(reason ?? "");
+
 // shellFailure returns the agent's error when the terminal closed
 // because its shell could not start, else null.
 export function shellFailure(reason?: string): string | null {
@@ -45,6 +49,9 @@ export function terminalClosedMessage(reason?: string): string {
     }
     if (reason?.includes(LINK_LOST)) {
         return line(t("common:terminalClosed.linkLost"));
+    }
+    if (projectDeleted(reason)) {
+        return line(t("common:terminalClosed.projectDeleted"));
     }
     if (reason?.includes(ACCESS_ENDED)) {
         return line(t("common:terminalClosed.accessEnded"));

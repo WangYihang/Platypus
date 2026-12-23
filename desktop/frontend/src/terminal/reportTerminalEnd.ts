@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 
 import { hostName } from "@/lib/hostName";
-import { ACCESS_ENDED, AGENT_RECONNECTED, LINK_LOST, shellFailure } from "@/lib/terminalClose";
+import { ACCESS_ENDED, AGENT_RECONNECTED, LINK_LOST, projectDeleted, shellFailure } from "@/lib/terminalClose";
 import { DEFAULT_SHELL, rememberShell, rememberedShell, shellName } from "@/lib/terminalShells";
 import { t } from "@/i18n";
 
@@ -27,6 +27,11 @@ export function reportTerminalEnd(reason: string | undefined, entry: Ended): voi
         toast.error(t("terminal:ended.lost", { host }), {
             ...options,
             description: t("terminal:ended.lostWhy"),
+        });
+    } else if (projectDeleted(reason)) {
+        toast.error(t("terminal:ended.deleted", { host }), {
+            ...options,
+            description: t("terminal:ended.deletedWhy"),
         });
     } else if (reason?.includes(ACCESS_ENDED)) {
         toast.error(t("terminal:ended.access", { host }), {

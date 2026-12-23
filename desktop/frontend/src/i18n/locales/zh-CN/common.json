@@ -413,6 +413,7 @@
         "shellFailed": "shell 无法启动：{{error}}",
         "reconnected": "主机的 agent 重新连接了，这个终端随之结束",
         "linkLost": "与主机的连接已断开",
+        "projectDeleted": "项目已被删除，这台主机也随之删除",
         "accessEnded": "你不再有权使用这台主机的终端",
         "closed": "连接已关闭"
     },

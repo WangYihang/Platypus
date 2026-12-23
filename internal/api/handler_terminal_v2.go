@@ -49,9 +49,9 @@ const (
 	agentReconnectedReason    = "agent_reconnected"
 	linkLostCloseCode         = 4003
 	linkLostReason            = "link_lost"
-	// The user signed out or may not use a shell on this host any more.
+	// The terminal may not go on, for a reason of operations.Tunnel…: the user
+	// signed out or may use no shell here any more, or the project was deleted.
 	accessEndedCloseCode = 4004
-	accessEndedReason    = "access_ended"
 	// maxCloseReason is the WebSocket limit on a close reason (125
 	// bytes of control-frame payload less the 2-byte code).
 	maxCloseReason = 123
@@ -121,7 +121,7 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 		defer stopWatch()
 		defer context.AfterFunc(shellCtx, func() {
 			if operations.AccessEnded(shellCtx) {
-				closeAccessEnded(ws)
+				closeAccessEnded(ws, operations.AccessEndReason(shellCtx))
 			}
 		})()
 
@@ -142,11 +142,11 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 		}
 		if operations.AccessEnded(shellCtx) {
 			runErr = operations.ErrAccessEnded
-			closeAccessEnded(ws)
+			closeAccessEnded(ws, operations.AccessEndReason(shellCtx))
 		}
 		closeIfMoved(ws, dr, term)
 		closeIfShellFailed(ws, runErr)
-		closeIfLinkLost(ws, term, runErr)
+		closeIfLinkLost(ctx, ws, term, runErr)
 		term.Closed(runErr)
 	}
 }
@@ -171,8 +171,8 @@ func openShellWithFallback(chain []string, open func(shell string) (io.ReadWrite
 	return nil, "", &shellOpenError{msg: lastAgentErr}
 }
 
-func closeAccessEnded(ws *websocket.Conn) {
-	_ = ws.Close(websocket.StatusCode(accessEndedCloseCode), accessEndedReason)
+func closeAccessEnded(ws *websocket.Conn, reason string) {
+	_ = ws.Close(websocket.StatusCode(accessEndedCloseCode), reason)
 }
 
 // closeIfShellFailed closes a terminal whose shell did not start with
@@ -184,12 +184,17 @@ func closeIfShellFailed(ws *websocket.Conn, runErr error) {
 	}
 }
 
-// closeIfLinkLost closes a terminal whose agent link ended with the
-// reason, unless closeIfMoved knew a better one.
-func closeIfLinkLost(ws *websocket.Conn, term *operations.Terminal, runErr error) {
+// closeIfLinkLost closes a terminal whose agent link ended with the reason,
+// unless closeIfMoved knew a better one. Deleting a project cuts the links too.
+func closeIfLinkLost(ctx context.Context, ws *websocket.Conn, term *operations.Terminal, runErr error) {
 	var le *linkLostError
+	if !errors.As(runErr, &le) {
+		return
+	}
+	reason := term.EndReason(ctx)
 	switch {
-	case !errors.As(runErr, &le):
+	case reason != "":
+		closeAccessEnded(ws, reason)
 	case term.Displaced():
 		_ = ws.Close(websocket.StatusCode(agentReconnectedCloseCode), agentReconnectedReason)
 	default:
