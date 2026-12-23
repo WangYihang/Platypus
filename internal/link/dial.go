@@ -64,20 +64,11 @@ var ErrPendingApproval = errors.New("link: agent awaiting admin approval")
 // agent should exit rather than retry forever.
 var ErrApprovalRejected = errors.New("link: agent enrollment rejected by administrator")
 
-// Dial performs the agent-side link bring-up: WebSocket Upgrade to
-// opts.URL (with the link subprotocol), the Noise XK handshake against
-// the pinned server key, then a yamux client Session over the
-// encrypted channel. On any step's failure the connection is closed
-// before returning.
-//
-// The server's verdict arrives inside the encrypted channel:
-// ErrPendingApproval, ErrApprovalRejected and ErrLinkDenied classify
-// the refusals so the agent retry loop can decide between "wait
-// quietly" and "exit loudly".
-//
-// Each Dial reports its result and the resulting link state to the
-// observer installed with SetClientObserver; closing the returned
-// Session reports StateDisconnected.
+// Dial connects the agent to the server: WebSocket, the Noise XK handshake
+// against the pinned server key, then a yamux session over it.
+// ErrPendingApproval, ErrApprovalRejected and ErrLinkDenied tell a caller
+// whether to wait or to give up. The observer of SetClientObserver hears of
+// the result and of the end of the session.
 func Dial(ctx context.Context, opts DialOptions) (*Session, error) {
 	notifyState(StateConnecting)
 	sess, err := dial(ctx, opts)

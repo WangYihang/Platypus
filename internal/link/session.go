@@ -16,18 +16,10 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Session is the v2 link session: a hashicorp/yamux multiplexer
-// plus helpers that pair every new stream with a StreamHeader
-// handshake. Both sides of the connection wrap the same underlying
-// net.Conn in a Session; the yamux protocol is symmetric aside
-// from the initial role negotiation.
+// Session is a yamux session in which every stream begins with a StreamHeader.
 //
-// linkSessionID is a logging-only identifier. The server stamps it
-// after Register so every StreamHeader emitted on this session can
-// carry the same id without callers threading it through. Empty on
-// the agent side until / unless we wire a Hello frame to push it
-// down — empty stays a valid value (just renders as an empty field
-// in the agent log line).
+// linkSessionID is only for logs: the server sets it after Register and every
+// StreamHeader carries it. It stays empty on the agent.
 type Session struct {
 	sess *yamux.Session
 	// client marks a Session made by Dial: closing it reports
@@ -245,18 +237,8 @@ func (s *Session) Close() error {
 	return s.sess.Close()
 }
 
-// Open initiates a new yamux stream and writes a StreamHeader
-// carrying the supplied type, correlation id, and pre-marshalled
-// service-specific metadata (often a ProcessOpenRequest, RpcRequest,
-// etc. — the caller marshals with marshalMeta).
-// The per-link logging id is taken off the Session itself so every
-// stream over the same session inherits the same value without the
-// caller threading it through.
-//
-// The returned ReadWriteCloser is the live stream; the caller is
-// responsible for reading the peer's accept/reject reply (one
-// WriteFrame of StreamResponse, not yet wired) and then issuing
-// service-specific I/O.
+// Open starts a stream and writes its StreamHeader. metadata is the marshalled
+// request of the type of stream, see marshalMeta.
 func (s *Session) Open(t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error) {
 	return s.OpenContext(context.Background(), t, metadata, correlationID)
 }
@@ -358,14 +340,9 @@ func EndStream(stream io.Closer) {
 	_ = stream.Close()
 }
 
-// Accept blocks for the next incoming stream, reads and parses its
-// StreamHeader, and returns both to the caller. Caller decides
-// whether to handle or reject based on StreamHeader.Type and then
-// continues reading per-stream-type frames. An accepted stream is
-// just a raw io.ReadWriteCloser; any further framing is the
-// handler's responsibility.
-//
-// Returns io.EOF when the peer has closed the session cleanly.
+// Accept waits for the next stream and reads its StreamHeader. The caller
+// handles or rejects it. It returns io.EOF when the peer has closed the
+// session.
 func (s *Session) Accept() (*v2pb.StreamHeader, io.ReadWriteCloser, error) {
 	for {
 		raw, err := s.AcceptRaw()
