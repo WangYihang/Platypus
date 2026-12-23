@@ -8,6 +8,7 @@
     "preview": "astro preview",
     "check": "node scripts/check-data.mjs && node scripts/zh.mjs && node scripts/check-links.mjs",
     "zh:done": "node scripts/zh.mjs --done",
+    "since": "node scripts/since.mjs",
     "test:platforms": "node scripts/test-platforms.mjs",
     "check:registry": "node scripts/check-registry.mjs",
     "test": "node --test scripts/*.test.mjs",
