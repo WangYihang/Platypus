@@ -174,13 +174,13 @@ pub const RULES: &[Rule] = &[
         id: "github-server",
         pattern: r"\bghs_[0-9A-Za-z]{36,}\b",
         risk: "high",
-        title: "GitHub user-to-server token",
+        title: "GitHub App installation token",
     },
     Rule {
         id: "github-user",
         pattern: r"\bghu_[0-9A-Za-z]{36,}\b",
         risk: "high",
-        title: "GitHub user-to-user token",
+        title: "GitHub App user token",
     },
     Rule {
         id: "github-refresh",
@@ -218,7 +218,7 @@ pub const RULES: &[Rule] = &[
         id: "slack-app-token",
         pattern: r"\bxoxa-[0-9A-Za-z\-]{20,}\b",
         risk: "high",
-        title: "Slack app-level token",
+        title: "Slack legacy workspace token",
     },
     Rule {
         id: "slack-webhook",

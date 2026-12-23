@@ -629,6 +629,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   yourself out or lose data: the default of a firewall, logins and keys of
   sshd, sudo, containers that are created again, a new disk in a RAID. For
   Arch it names `pacman -Syu`, as `pacman -Sy` alone can break the system.
+- (security, plugins) Findings that were wrong are corrected: the names of
+  the tokens of GitHub Apps and of old Slack tokens, X11 forwarding (it is the
+  user's display that is at risk, not the host's), `kernel.kptr_restrict`, the
+  age of kernel 5.10, and `mysql_config_editor`. In English it needs the next
+  versions of `sys-security` and `sys-config-audit`.
 - (security, plugins, server) Passwords in command lines are masked before
   they leave the host. The server masks them again when it receives a result,
   for hosts with an earlier version of the plugin, and a `masked` inventory

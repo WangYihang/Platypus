@@ -542,8 +542,8 @@
         },
         "kernel.version.outdated": {
             "title": "内核版本低于 5.10",
-            "description": "长期支持的内核从 5.10（2021 年 3 月）开始。使用更旧内核的主机，缺少好几年的 CVE 修复。",
-            "remediation": "升级到自带 5.10 或更新内核的发行版版本，然后重启。"
+            "description": "Linux 5.10 发布于 2020 年 12 月，kernel.org 已停止支持所有更旧的版本线。只有仍在自行维护旧内核的发行版，才会继续修复它。",
+            "remediation": "先备份主机，升级到自带 5.10 或更新内核的发行版版本，然后重启。如果发行版仍在维护这个内核，保持更新即可。"
         },
         "kernel.mitigations.*": {
             "title": "CPU 漏洞 {{name}} 没有缓解措施",
@@ -553,26 +553,26 @@
         "ssh.permit_root_login": {
             "title": "SSH 服务允许 root 登录",
             "description": "PermitRootLogin yes 让任何有 root 密码（或 root 的 SSH 密钥）的人直接以 root 身份登录。最佳做法：用非 root 用户登录，再使用 sudo。",
-            "remediation": "在 /etc/ssh/sshd_config 中把 PermitRootLogin 设为 \"no\"（或 \"prohibit-password\"），然后重启 sshd。"
+            "remediation": "在 /etc/ssh/sshd_config 中把 PermitRootLogin 设为 \"no\"（或 \"prohibit-password\"），然后重启 sshd。先确认有其他用户能登录并使用 sudo；如果设为 \"prohibit-password\"，先确认 root 有密钥。在新的登录成功之前，不要断开当前会话。"
         },
         "ssh.password_authentication": {
             "title": "SSH 服务允许密码认证",
             "description": "密码认证可以被暴力破解。公钥认证没有这种问题，生产主机推荐使用公钥认证。",
-            "remediation": "给用户分发 SSH 密钥，在 /etc/ssh/sshd_config 中把 PasswordAuthentication 设为 \"no\"，然后重启 sshd。"
+            "remediation": "给每个用户配置 SSH 密钥并试着登录，在 /etc/ssh/sshd_config 中把 PasswordAuthentication 设为 \"no\"，然后重启 sshd。在新的登录成功之前，不要断开当前会话。"
         },
         "ssh.permit_empty_passwords": {
             "title": "SSH 服务允许空密码",
             "description": "PermitEmptyPasswords yes 让没有设置密码的账号不经任何认证就能通过 SSH 登录。",
-            "remediation": "在 /etc/ssh/sshd_config 中把 PermitEmptyPasswords 设为 \"no\"，然后重启 sshd。"
+            "remediation": "先给没有密码的账号设置密钥或密码，否则它们无法再登录。在 /etc/ssh/sshd_config 中把 PermitEmptyPasswords 设为 \"no\"，然后重启 sshd。"
         },
         "ssh.x11_forwarding": {
             "title": "SSH X11 转发已开启",
-            "description": "X11Forwarding yes 会通过 SSH 会话暴露主机的 X 服务器。恶意的或被攻破的客户端，可以读取用户运行的任何 X11 程序的键盘输入和屏幕内容。",
+            "description": "X11Forwarding yes 让这台主机上的程序能访问连接过来的用户的 X 显示。控制了这台主机的人，就能攻击那个显示；如果用户的客户端信任它（ForwardX11Trusted），还可能读取那里的键盘输入和屏幕内容。",
             "remediation": "在 /etc/ssh/sshd_config 中把 X11Forwarding 设为 \"no\"，除非你的运维人员依赖远程 X11 程序。"
         },
         "sysctl.kernel.kptr_restrict": {
-            "title": "内核指针通过 /proc 暴露",
-            "description": "kernel.kptr_restrict<2 时，非特权进程可以读取内核的原始地址，会削弱 KASLR。",
+            "title": "内核指针没有对所有人隐藏",
+            "description": "kernel.kptr_restrict=0 时，内核不隐藏 /proc 里的地址，只做哈希。设为 1，对非特权进程隐藏，但有 CAP_SYSLOG 的进程仍能看到；设为 2，对所有人隐藏。地址被知道会削弱 KASLR。",
             "remediation": "在 /etc/sysctl.d/99-hardening.conf 中设置 kernel.kptr_restrict=2，然后运行 sysctl --system。"
         },
         "sysctl.kernel.dmesg_restrict": {
@@ -583,12 +583,12 @@
         "sysctl.kernel.unprivileged_bpf_disabled": {
             "title": "允许非特权用户使用 eBPF",
             "description": "kernel.unprivileged_bpf_disabled=0 会留下一个反复出现 CVE 的提权攻击面（CVE-2021-3490、CVE-2022-23222 等）。",
-            "remediation": "设置 kernel.unprivileged_bpf_disabled=1，除非你有以非特权方式运行的 eBPF 用户态工具，确实需要它。"
+            "remediation": "设置 kernel.unprivileged_bpf_disabled=2，除非你有以非特权方式运行的 eBPF 用户态工具，确实需要它。设为 2，管理员以后还能改；设为 1，重启前都不能改回。"
         },
         "sysctl.net.ipv4.conf.all.rp_filter": {
             "title": "反向路径过滤已关闭",
             "description": "net.ipv4.conf.all.rp_filter=0 时，在接入多个网络的主机上，伪造源地址的数据包可以到达本地服务。",
-            "remediation": "设置 net.ipv4.conf.all.rp_filter=1（严格模式）；如果预期会有非对称路由，就设为 2。"
+            "remediation": "设置 net.ipv4.conf.all.rp_filter=1（严格模式）；如果主机接入了多个网络、使用 VPN 或有非对称路由，就设为 2：这时设为 1 可能会切断连接，包括你自己的。"
         },
         "sysctl.net.ipv4.conf.all.accept_redirects": {
             "title": "接受 ICMP 重定向",
@@ -632,7 +632,7 @@
         },
         "shell.history.gitleaks.*": {
             "description": "在 shell 历史里发现了这种凭据。历史文件里的明文凭据，会通过 .bash_history 的备份、屏幕共享，以及任何能读取该用户主目录的人泄露。",
-            "remediation": "更换这个凭据。从 {{path}} 中清除相关的行（或清除整个文件）。设置 HISTCONTROL=ignorespace，并在敏感命令前加一个空格。"
+            "remediation": "更换这个凭据。从 {{path}} 中清除相关的行（或清除整个文件）。不想让命令留在历史里，就在前面加一个空格；bash 需要设置 HISTCONTROL=ignorespace，zsh 需要 `setopt HIST_IGNORE_SPACE`。"
         },
         "shell.history.behavior.mysql-inline-password": {
             "title": "命令行里直接写了 MySQL 密码",
@@ -661,7 +661,7 @@
         "ssh.private_keys.unencrypted_private": {
             "title": "磁盘上有未加密的 SSH 私钥",
             "description": "这个文件里有 PEM 格式的 SSH 私钥，没有密码短语。任何能读取它的人，都能用它以所有者的身份通过认证。",
-            "remediation": "加上密码短语：执行 `ssh-keygen -p -f {{path}}`。更好的办法是把密钥放在 ssh-agent 里（`ssh-add`），并更换可能已经泄露的密钥。"
+            "remediation": "加上密码短语：执行 `ssh-keygen -p -f {{path}}`。更好的办法是把密钥放在 ssh-agent 里（`ssh-add`），并更换可能已经泄露的密钥。自动使用密钥的程序无法输入密码短语：这样的密钥，改为在授权了它的主机上用 `from=` 和 `restrict,command=` 限制。"
         },
         "ssh.private_keys.private_world_readable": {
             "title": "任何用户都能读取 SSH 私钥",
@@ -671,7 +671,7 @@
         "ssh.private_keys.authorized_no_options": {
             "title": "authorized_keys 中有一条没有任何限制",
             "description": "authorized_keys 里的这一条允许完整的交互式登录。如果这个密钥用于自动任务，可以加上 `from=`、`command=` 或 `restrict` 选项，缩小影响范围。",
-            "remediation": "在这一条前面加上选项，例如 `from=\"10.0.0.0/8\",no-pty,no-port-forwarding,command=\"<binary>\"`。"
+            "remediation": "在这一条前面加上选项，例如 `from=\"10.0.0.0/8\",no-pty,no-port-forwarding,command=\"<binary>\"`。不要对你自己登录用的密钥这样做：加了 `command=` 就不能再打开 shell，加了 `from=` 就不能从其他地址登录。"
         },
         "env.process.gitleaks.*": {
             "description": "在这个进程的环境变量里发现了这种凭据。每个子进程，以及能以该 uid 读取 /proc 的任何人，都能看到环境变量。",
@@ -679,32 +679,32 @@
         },
         "db.config.gitleaks.*": {
             "description": "在这个数据库配置里发现了这种凭据。任何能读取这个文件的人，都能用它通过认证。",
-            "remediation": "使用凭据辅助工具（mysql-config-editor、.my.cnf 的 [client] 段并 chmod 600）、AUTH socket，或密钥管理服务。"
+            "remediation": "使用凭据辅助工具（mysql_config_editor、.my.cnf 的 [client] 段并 chmod 600）、AUTH socket，或密钥管理服务。"
         },
         "db.config.password_kv": {
             "title": "数据库密码以明文写在配置里",
             "description": "这个数据库配置里有 `password=` 一行，说明凭据以明文保存在磁盘上。",
-            "remediation": "使用凭据辅助工具或 AUTH socket，或把文件权限限制为 600，并记录威胁模型。"
+            "remediation": "使用凭据辅助工具或 AUTH socket，或把文件权限限制为 600，并记录威胁模型。文件的所有者必须是运行服务的用户，否则服务无法再读取它。"
         },
         "db.config.pg_hba_trust": {
             "title": "PostgreSQL 对网络客户端使用 trust 认证",
             "description": "pg_hba.conf 中认证方式为 `trust` 的条目，让地址匹配的任何客户端不经凭据检查就能以任意数据库用户登录。如果不是回环地址，就等于对远程开放。",
-            "remediation": "把 `trust` 换成 `md5`、`scram-sha-256` 或 `cert`，然后执行 `pg_ctl reload`。"
+            "remediation": "先设置 `password_encryption = 'scram-sha-256'`，再给每个用这种方式登录的用户设置新密码，否则他们无法再登录。把 `trust` 换成 `scram-sha-256`（或 `cert`），然后执行 `pg_ctl reload`。"
         },
         "db.config.redis_no_auth": {
             "title": "Redis 接受未认证的连接",
             "description": "Redis 没有设置 `requirepass`，也没有用 `bind` 绑定到回环地址时，任何网络可达的主机都能访问它，并能读写整个数据库。",
-            "remediation": "设置 `requirepass <strong-secret>` 和 `bind 127.0.0.1 ::1`，然后重启 redis。"
+            "remediation": "设置 `requirepass <strong-secret>`；如果只有这台主机使用它，再设置 `bind 127.0.0.1 ::1`，然后重启 redis。客户端和副本也要配置密码，否则会被拒绝。如果 redis 不保存到磁盘，重启后数据会丢失：先保存。"
         },
         "db.config.redis_protected_mode_off": {
             "title": "Redis 的 protected-mode 已关闭",
             "description": "`protected-mode no` 去掉了 redis 的最后一道防线，使它会接受来自非回环地址的未认证连接。",
-            "remediation": "设置 `protected-mode yes`，并确保 `bind` 只绑定回环地址，或设置了 `requirepass`。"
+            "remediation": "设置 `protected-mode yes`，并确保 `bind` 只绑定回环地址，或设置了 `requirepass`。其他主机上的客户端需要密码，否则会被拒绝。"
         },
         "db.config.mongo_no_auth": {
             "title": "MongoDB 没有开启访问控制",
             "description": "没有 `security.authorization: enabled` 时，mongod 接受未认证的客户端，并允许它们完全访问所有数据库。",
-            "remediation": "加上 `security:` 段并写入 `authorization: enabled`，创建一个管理员用户，然后重启 mongod。"
+            "remediation": "先创建一个管理员用户，并给每个应用创建用户、配置好登录信息。然后加上 `security:` 段并写入 `authorization: enabled`，重启 mongod：从这时起，它会拒绝其他所有人。"
         },
         "webapp.config.gitleaks.*": {
             "description": "在这个 Web 应用配置里发现了这种凭据。如果这个文件被打进容器镜像，或其他 UID 也能读取，凭据泄露就会波及整台主机。",
@@ -755,10 +755,10 @@
             "title": "GitHub OAuth 访问令牌"
         },
         "*.github-server": {
-            "title": "GitHub user-to-server 令牌"
+            "title": "GitHub App 安装令牌"
         },
         "*.github-user": {
-            "title": "GitHub user-to-user 令牌"
+            "title": "GitHub App 用户令牌"
         },
         "*.github-refresh": {
             "title": "GitHub 刷新令牌"
@@ -776,7 +776,7 @@
             "title": "Slack 用户令牌"
         },
         "*.slack-app-token": {
-            "title": "Slack 应用级令牌"
+            "title": "Slack 旧版工作区令牌"
         },
         "*.slack-webhook": {
             "title": "Slack 传入 webhook 地址"
@@ -896,7 +896,7 @@
     "check": {
         "kernel.version": {
             "title": "内核版本较新",
-            "description": "内核低于 5.10 的主机缺少好几年的 CVE 修复；长期支持的内核从 5.10（2021 年 3 月）开始。这项检查解析 /proc/sys/kernel/osrelease。"
+            "description": "内核低于 5.10 的主机缺少好几年的 CVE 修复；kernel.org 已停止支持所有更旧的版本线。这项检查解析 /proc/sys/kernel/osrelease。"
         },
         "kernel.mitigations": {
             "title": "CPU 漏洞的缓解措施已生效",
