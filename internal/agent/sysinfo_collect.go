@@ -233,7 +233,7 @@ func hasOverlayRoot(parts []diskinfo.PartitionStat) bool {
 }
 
 func includePartition(p diskinfo.PartitionStat, overlayRoot bool) bool {
-	if skipFsType(p.Fstype) {
+	if IsPseudoFS(p.Fstype) {
 		return false
 	}
 	if strings.EqualFold(p.Fstype, "overlay") {
@@ -242,11 +242,11 @@ func includePartition(p diskinfo.PartitionStat, overlayRoot bool) bool {
 	return !overlayRoot
 }
 
-// skipFsType hides pseudo / virtual filesystems that would otherwise
+// IsPseudoFS hides pseudo / virtual filesystems that would otherwise
 // pollute the disk report. Overlayfs is intentionally kept: inside a
 // container it is the root filesystem, so hiding it would report no
 // disk usage at all for containerized agents.
-func skipFsType(fs string) bool {
+func IsPseudoFS(fs string) bool {
 	switch strings.ToLower(fs) {
 	case "tmpfs", "devtmpfs", "proc", "sysfs",
 		"cgroup", "cgroup2", "pstore", "bpf", "debugfs", "tracefs",

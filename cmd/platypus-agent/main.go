@@ -22,6 +22,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/agent/androiddns"
+	"github.com/WangYihang/Platypus/internal/agent/diskspace"
 	"github.com/WangYihang/Platypus/internal/agent/neighbours"
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
 	pluginbridge "github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
@@ -161,6 +162,7 @@ func main() {
 
 	// Usage is measured across links, so a reconnect leaves no hole.
 	meter := usage.New(agent.FileSystemUsage())
+	disks := diskspace.New()
 	go meter.Run(ctx)
 
 	// Extra CA for the outer HTTPS hop: the one given on the command
@@ -302,6 +304,7 @@ func main() {
 			Upgrade:      buildUpgradeHandler(logger, opts, fmt.Sprintf("https://%s", endpoint), tlsCAPEM, installedBin),
 			PluginMgmt:   pluginRegistry.HandleMgmt,
 			PluginStream: pluginRegistry.DispatchStream,
+			DiskSpace:    disks.Handle,
 			OnDrain: func(within time.Duration, reason string) {
 				logger.Info("server is draining; reconnecting after a random delay",
 					slog.String("reason", reason), slog.Duration("within", within))
