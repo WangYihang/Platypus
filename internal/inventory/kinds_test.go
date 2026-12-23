@@ -31,7 +31,7 @@ func TestRegistry_Complete(t *testing.T) {
 			}
 		}
 	}
-	if !slices.Equal(Kinds, []string{storage.InventoryKindEnv, storage.InventoryKindHistory, storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles, storage.InventoryKindNetworkSecurity, storage.InventoryKindPackageAudit, storage.InventoryKindHardware, storage.InventoryKindDeveloperTools, storage.InventoryKindGitRepositories, storage.InventoryKindFileIntegrity, storage.InventoryKindNeighbours}) {
+	if !slices.Equal(Kinds, []string{storage.InventoryKindEnv, storage.InventoryKindHistory, storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles, storage.InventoryKindNetworkSecurity, storage.InventoryKindPackageAudit, storage.InventoryKindHardware, storage.InventoryKindDeveloperTools, storage.InventoryKindGitRepositories, storage.InventoryKindFileIntegrity, storage.InventoryKindNeighbours, storage.InventoryKindServices}) {
 		t.Fatalf("Kinds = %v", Kinds)
 	}
 	if PluginFor("nope", "linux") != "" {

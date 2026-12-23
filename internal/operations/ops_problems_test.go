@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/hardware"
+	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/hostservices"
 )
 
 // The web UI has the texts of the problems itself, to have them in every
@@ -23,8 +25,14 @@ func TestProblemTextsOfTheUI(t *testing.T) {
 		return texts
 	}
 	en, zh := read("en-US"), read("zh-CN")
+	rules := map[string]hostaudit.Rule{}
 	for _, id := range hardware.Flags() {
-		r := hardware.Rule(id)
+		rules[id] = hardware.Rule(id)
+	}
+	for _, id := range hostservices.Flags() {
+		rules[id] = hostservices.Rule(id)
+	}
+	for id, r := range rules {
 		if en.Title[id] != r.Title || en.Meaning[id] != r.Description || en.Remedy[id] != r.Remediation {
 			t.Errorf("%s: problems.json says something else than the rule", id)
 		}

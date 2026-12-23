@@ -96,6 +96,12 @@ var Kinds = []Kind{
 		Params: Params{MinSeverity: storage.SeverityHigh},
 	},
 	{
+		Name: storage.AlertServiceFailed, Reads: authz.InventoryRead,
+		Title: "Failed service", Severity: storage.SeverityHigh, Enabled: true,
+		// One that keeps restarting is medium.
+		Params: Params{MinSeverity: storage.SeverityMedium},
+	},
+	{
 		Name: storage.AlertOomKill, Reads: authz.HostsRead,
 		Title: "Out of memory", Severity: storage.SeverityMedium,
 		Enabled: true,

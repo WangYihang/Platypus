@@ -106,6 +106,14 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         params: { min_severity: "high" },
         severity: "high",
     },
+    service_failed: {
+        label: "Failed service",
+        view: "services",
+        when: (p) =>
+            `A service or timed job on a Linux host fails (high) or restarts by itself 3 times within 15 minutes (medium), of ${orWorse(p.min_severity)}. Each has its own alert, which ends when it runs again or somebody marks it as expected.`,
+        params: { min_severity: "medium" },
+        severity: "high",
+    },
     file_changed: {
         label: "Watched file changed",
         view: "file-integrity",

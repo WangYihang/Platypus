@@ -28,10 +28,15 @@ const RULES = {
         remediation: "Watch the number, and replace the module if it grows.",
     },
     reboot_pending: { title: "The host waits for a reboot", explanation: "Updates were installed that only take effect after a reboot, such as a new kernel.", remediation: "Plan a reboot." },
+    service_failed: {
+        title: "Service failed",
+        explanation: "The service or timed job ended with an error and does not run.",
+        remediation: "Read its last log lines with `journalctl -u NAME`, remove the cause and start it again.",
+    },
 } as const;
 
 const problem = (host: [string, string], severity: string, rule: keyof typeof RULES, item: string, detail: string, ago: number) => ({
-    host_id: host[0], hostname: host[1], kind: "hardware", item, name: item.split(" ")[1], problem: rule, severity, detail, ...RULES[rule],
+    host_id: host[0], hostname: host[1], kind: rule === "service_failed" ? "services" : "hardware", item, name: rule === "service_failed" ? item : item.split(" ")[1], problem: rule, severity, detail, ...RULES[rule],
     first_seen_unix: now() - ago, checked_at_unix: now() - 2 * HOUR,
     expected: undefined as undefined | { everywhere: boolean; note: string; marked_by: string; marked_at_unix: number },
 });
@@ -48,6 +53,7 @@ export function fakeProblems({ role = "admin", empty = false }: { role?: string;
         ? []
         : [
               problem(web, "high", "raid_degraded", "disk md0", "md0 (raid1): 1 missing", 3 * HOUR),
+              problem(web, "high", "service_failed", "backup-db.service", "backup-db.service: exit code 1", 3 * HOUR),
               problem(cache, "high", "disk_offline", "disk sdc", "sdc: offline", 2 * DAY),
               problem(cache, "medium", "memory_corrected", "memory", "12 corrected errors", 9 * DAY),
               problem(web, "low", "reboot_pending", "boot", "running 6.8.0-49-generic, installed 6.8.0-51-generic", 12 * DAY),
@@ -68,12 +74,12 @@ export function fakeProblems({ role = "admin", empty = false }: { role?: string;
             return {
                 problems: [...(params.get("expected") === "true" ? matching : open)].sort((a, b) => sign * (by(a) - by(b))),
                 counts: Object.fromEntries(RANK.map((s) => [s, open.filter((r) => r.severity === s).length])),
-                kinds: { hardware: open.length },
+                kinds: Object.fromEntries(["hardware", "services"].map((k) => [k, open.filter((r) => r.kind === k).length])),
                 hosts: new Set(open.map((r) => r.host_id)).size,
                 expected: matching.length - open.length,
                 coverage: [{ kind: "hardware", checked: empty ? 0 : 2, failed: empty ? 0 : 1, never: empty ? 0 : 3 }],
                 can_mark: role !== "viewer",
-                all_kinds: ["hardware"],
+                all_kinds: ["hardware", "services"],
             };
         },
         expect(mark: Mark) {

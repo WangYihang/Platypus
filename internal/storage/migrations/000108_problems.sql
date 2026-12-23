@@ -45,3 +45,31 @@ CREATE TABLE expected_problems (
 UPDATE alert_rules SET enabled = 1 WHERE builtin = 'host_health' AND enabled = 0 AND updated_by = '';
 
 UPDATE permissions SET description = 'Accept changes of watched files and mark problems as expected.' WHERE slug = 'inventory:accept';
+
+-- The services of a host (#583). Their items are in host_audit_items (000088).
+
+ALTER TABLE inventory_policies ADD COLUMN collect_services BIGINT NOT NULL DEFAULT 1;
+
+-- A source of alerts, see 000073_alerts.sql.
+
+CREATE TRIGGER alert_source_services_insert AFTER INSERT ON host_inventory_status
+WHEN new.kind = 'services' BEGIN
+    INSERT INTO alert_sources (host_id, source, project_id, rev) VALUES (new.host_id, new.kind, new.project_id, 1)
+    ON CONFLICT(host_id, source) DO UPDATE SET rev = rev + 1, project_id = excluded.project_id;
+END;
+
+CREATE TRIGGER alert_source_services_update AFTER UPDATE ON host_inventory_status
+WHEN new.kind = 'services' BEGIN
+    INSERT INTO alert_sources (host_id, source, project_id, rev) VALUES (new.host_id, new.kind, new.project_id, 1)
+    ON CONFLICT(host_id, source) DO UPDATE SET rev = rev + 1, project_id = excluded.project_id;
+END;
+
+-- They are collected every few minutes and are not in the list of hosts, so
+-- they do not make it new each time.
+
+DROP TRIGGER host_list_rev_audits_update;
+CREATE TRIGGER host_list_rev_audits_update AFTER UPDATE ON host_audits
+WHEN new.kind <> 'services' BEGIN
+    INSERT INTO host_list_revs (project_id, rev) VALUES (new.project_id, 1)
+    ON CONFLICT(project_id) DO UPDATE SET rev = rev + 1;
+END;

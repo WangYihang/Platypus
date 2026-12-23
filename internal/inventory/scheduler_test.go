@@ -47,11 +47,13 @@ type fixedInterval time.Duration
 
 func (f fixedInterval) InventoryScheduleInterval() time.Duration { return time.Duration(f) }
 func (f fixedInterval) InventoryAccessInterval() time.Duration   { return time.Duration(f) }
+func (f fixedInterval) InventoryServicesInterval() time.Duration { return time.Duration(f) }
 
 type twoIntervals struct{ all, access time.Duration }
 
 func (i twoIntervals) InventoryScheduleInterval() time.Duration { return i.all }
 func (i twoIntervals) InventoryAccessInterval() time.Duration   { return i.access }
+func (i twoIntervals) InventoryServicesInterval() time.Duration { return i.access }
 
 func TestInterval(t *testing.T) {
 	for _, tc := range []struct {

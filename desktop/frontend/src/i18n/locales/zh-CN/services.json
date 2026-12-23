@@ -1,0 +1,62 @@
+{
+    "title": "失败和反复重启的服务",
+    "about": "上次采集到的服务和定时器",
+    "none": "没有失败或反复重启的服务。",
+    "notYet": "还没有采集过服务",
+    "notYetWhy": "agent 连接时、每隔几分钟以及点击“立即采集”时会读取。",
+    "missed": "如果服务在两次采集之间失败后又恢复运行，这里不会显示。重启次数也只能通过前后两次采集来对比。",
+    "collected_other": "已采集 {{count}} 个服务和定时器",
+    "collect": "立即采集",
+    "all": "全部服务",
+    "offline": "全部服务需要从主机实时读取",
+    "offlineHint": "主机重新上线后即可查看。上方是上次采集时失败的服务。",
+    "problems": "在“故障”页面标记为预期内",
+    "unavailable": {
+        "not_available": "该主机没有运行 systemd 或 OpenRC，无法得知服务的状态。容器中通常如此。",
+        "plugin_too_old": "该主机上的服务插件版本太旧，无法判断哪些服务失败。请在“插件”页面更新。"
+    },
+    "state": {
+        "service_failed": "失败",
+        "service_looping": "反复重启"
+    },
+    "end": {
+        "code": "退出码 {{code}}",
+        "codeMeaning": "退出码 {{code}}：{{meaning}}",
+        "signal": "信号 {{signal}}",
+        "unknown": "未知"
+    },
+    "result": {
+        "timeout": "启动或停止超时",
+        "oom-kill": "内存不足",
+        "watchdog": "没有响应 watchdog",
+        "start-limit-hit": "短时间内启动次数过多",
+        "resources": "systemd 无法为启动做好准备",
+        "protocol": "没有按约定报告启动状态",
+        "exit-code": "主程序之前或之后的命令执行失败",
+        "crashed": "自行退出"
+    },
+    "exit": {
+        "126": "程序无法执行",
+        "127": "找不到程序",
+        "200": "无法打开工作目录",
+        "203": "程序无法启动",
+        "216": "用户组不存在",
+        "217": "用户不存在",
+        "226": "无法建立沙箱"
+    },
+    "detail": {
+        "restarts": "自动重启次数",
+        "recent": "{{total}} 次，其中最近 15 分钟 {{recent}} 次",
+        "lastGood": "上次成功运行"
+    },
+    "log": {
+        "title": "最近的日志",
+        "empty": "系统日志中没有该服务的记录，或者 agent 无权读取：需要 root 权限或加入 systemd-journal 组。",
+        "needsRoot": "agent 无权读取系统日志：需要 root 权限或加入 systemd-journal 组。",
+        "openrc": "OpenRC 没有系统日志（journal），因此这里没有日志。",
+        "offline": "日志需要从主机实时读取，而主机已离线。",
+        "noPlugin": "日志由系统日志插件读取，该主机没有安装。",
+        "all": "打开日志"
+    },
+    "more_other": "另有 {{count}} 个，见“故障”页面。"
+}

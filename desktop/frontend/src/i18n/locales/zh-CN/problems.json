@@ -20,7 +20,7 @@
     },
     "empty": {
         "unchecked": "还没有检查过主机",
-        "uncheckedWhy": "采集主机的硬件信息后，故障会显示在这里。",
+        "uncheckedWhy": "采集主机的硬件和服务信息后，故障会显示在这里。",
         "none": "没有已知的故障",
         "checked_other": "已检查 {{count}} 台主机。安全问题在“安全”页面。"
     },
@@ -79,7 +79,9 @@
         "disk_cable_errors": "数据在传到磁盘的途中损坏",
         "disk_hot": "磁盘温度超过上限",
         "reboot_pending": "主机需要重启",
-        "module_unsigned": "加载了没有有效签名的内核模块"
+        "module_unsigned": "加载了没有有效签名的内核模块",
+        "service_failed": "服务运行失败",
+        "service_looping": "服务反复重启"
     },
     "meaning": {
         "memory_uncorrected": "内存控制器自开机以来记录到 ECC 无法纠正的错误。数据可能有误，程序或内核可能崩溃。",
@@ -101,7 +103,9 @@
         "disk_cable_errors": "最近几天，磁盘收到过校验错误的数据，数据已重新发送。原因多半是数据线或接头，而不是磁盘。",
         "disk_hot": "磁盘温度超过了厂商允许的上限。它会降速，可能自行关闭，寿命也会缩短。",
         "reboot_pending": "已安装的更新（例如新内核）要在重启后才生效。",
-        "module_unsigned": "模块没有用内核信任的密钥签名。在主机上编译的驱动通常如此；但也可能是用来隐藏入侵者的模块。"
+        "module_unsigned": "模块没有用内核信任的密钥签名。在主机上编译的驱动通常如此；但也可能是用来隐藏入侵者的模块。",
+        "service_failed": "服务或定时任务出错退出，目前没有运行。定时任务会一直保持失败状态，直到下一次成功运行。",
+        "service_looping": "服务一再退出并被自动重启，15 分钟内达到 3 次或以上。它不会显示为失败，但功能时有时无。"
     },
     "remedy": {
         "memory_uncorrected": "在内核日志或服务器的管理日志中找出是哪条内存，然后更换。",
@@ -123,6 +127,8 @@
         "disk_cable_errors": "重新插好磁盘的数据线，或更换数据线。",
         "disk_hot": "检查风扇、风道和机房温度。",
         "reboot_pending": "安排一次重启。",
-        "module_unsigned": "用 `modinfo` 确认你知道这个模块的来源。"
+        "module_unsigned": "用 `modinfo` 确认你知道这个模块的来源。",
+        "service_failed": "用 `journalctl -u NAME` 查看最近的日志，解决问题后重新启动。如果不再需要它，用 `systemctl reset-failed NAME` 清除失败状态。",
+        "service_looping": "用 `journalctl -u NAME` 查看它为什么退出，然后解决问题。"
     }
 }

@@ -34,6 +34,8 @@ type KindSpec struct {
 	// who can or did log in and what listens, and the health of its hardware.
 	// It is collected at the shorter interval, many hosts at once.
 	Access bool
+	// Frequent is collected every few minutes, more hosts at once than any other.
+	Frequent bool
 }
 
 // registry lists the inventory kinds in collection order.
@@ -97,6 +99,7 @@ var registry = []KindSpec{
 	gitRepositories.spec(),
 	fileIntegritySpec(),
 	hostNeighbours.spec(),
+	hostServices.spec(),
 }
 
 // Kinds lists the inventory kinds in collection order.

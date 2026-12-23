@@ -310,6 +310,15 @@ func PluginUnavailable(err error) bool {
 		strings.Contains(msg, "plugin_disabled")
 }
 
+// oldPlugin says it when err is that the plugin on the host does not have the
+// method yet.
+func oldPlugin(pluginID string, err error) error {
+	if strings.HasPrefix(err.Error(), "method_not_declared") {
+		return fmt.Errorf("plugin_too_old: %s on this host does not collect this yet, install its newer version", pluginID)
+	}
+	return err
+}
+
 // ---------- environment collection ----------
 
 type envCollectState struct {

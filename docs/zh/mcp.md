@@ -46,6 +46,8 @@ AI agent 使用一个令牌，以令牌所有者的身份操作。它能做的�
 | `list_host_package_audit` | 有多少更新还没有安装、这个结果有多旧，每个更新、软件源、信任的密钥、自动更新，以及是否需要重启；按 `types`、`flag`、`flagged` 和 `query` 筛选；分页，每页 50 条，最多 200 条。 | `inventory:read` |
 | `get_host_hardware` | 主机[硬件](../host-inventory.md#hardware)的概要，不含各个部件：健康问题、每一类有多少个、哪些没能读取。 | `inventory:read` |
 | `list_host_hardware` | 主机的各个部件：启动信息、处理器、内存、系统、PCI 和 USB 设备、磁盘和内核模块，按 `types`、`flag`、`flagged` 和 `query` 筛选；分页，每页 50 个，最多 200 个。序列号、UUID、模块参数和内核命令行会脱敏。 | `inventory:read`（脱敏的内容：`inventory:secrets` 和 `--mcp-allow-secret-values`） |
+| `get_host_services` | 主机上哪些[服务和定时任务](../host-inventory.md#services)失败或反复重启，以及总共有多少个。 | `inventory:read` |
+| `list_host_services` | 主机的服务和定时器：状态、上次运行如何结束以及何时结束、上次成功运行的时间、自动重启次数，按 `types`、`flag`、`flagged` 和 `query` 筛选；分页，每页 50 个，最多 200 个。 | `inventory:read` |
 | `get_host_developer_tools` | 主机[开发工具](../host-inventory.md#developer-tools)的概要，不含各个版本：每种工具有多少个、属于谁、哪些没能读取。 | `inventory:read` |
 | `list_host_developer_tools` | 语言运行时和工具的每个版本：路径、来源、属于谁、直接输入命令名时用的是不是它，按 `types`、`user` 和 `query` 筛选；分页，每页 50 个，最多 200 个。 | `inventory:read` |
 | `get_host_git_repositories` | 主机 [Git 仓库](../host-inventory.md#git-repositories)的概要，不含各个仓库：安全问题、每一类有多少个、哪些没能查看。 | `inventory:read` |
@@ -78,6 +80,7 @@ AI agent 使用一个令牌，以令牌所有者的身份操作。它能做的�
 | `refresh_host_package_audit` | 马上采集未安装的更新、软件源和信任的密钥，不刷新软件包列表；返回数量、各严重程度的安全问题数和 `warnings`。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
 | `list_host_listeners` | 主机现在[监听的端口](../host-inventory.md#network)，TCP 和 UDP，包括每个端口的进程、用户、systemd 服务和容器，按 `port` 和 `exposure` 筛选；最多 200 个。命令按主机的策略脱敏，最多 256 字节。有频率限制。主机必须在线。**只有设置了 `--mcp-allow-actions` 才有。** | `rpc:invoke`（容器名：还需要 `inventory:read`） |
 | `refresh_host_hardware` | 马上采集硬件、内核模块和启动状况，返回部件数、各严重程度的问题数和 `warnings`。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
+| `refresh_host_services` | 马上检查服务和定时器，返回数量和各严重程度的问题数。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
 | `refresh_host_file_integrity` | 马上检查[受监控的文件](../host-inventory.md#file-integrity)，返回文件数和各严重程度的未处理变化数。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
 | `refresh_host_developer_tools` | 马上查找开发工具，返回版本数和 `warnings`。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
 | `refresh_host_git_repositories` | 马上查找 Git 仓库，返回数量、各严重程度的安全问题数和 `warnings`。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |

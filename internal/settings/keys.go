@@ -52,6 +52,7 @@ const (
 	KeyInventoryFileVersionsRetention    = "inventory.file_versions_retention_days"
 	KeyInventoryScheduleIntervalHours    = "inventory.schedule_interval_hours"
 	KeyInventoryAccessIntervalHours      = "inventory.access_interval_hours"
+	KeyInventoryServicesIntervalMinutes  = "inventory.services_interval_minutes"
 	// Plugin publisher trust (#475).
 	KeyPluginsAllowUnknownPublishers = "plugins.allow_unknown_publishers"
 	// Terminal recording switch and retention (#519).
@@ -149,6 +150,8 @@ const (
 	// The SSH audit and the login events, which alert rules read (#467),
 	// are collected more often.
 	DefaultInventoryAccessIntervalHours = 1
+	// A failed service is noticed within this time (#583).
+	DefaultInventoryServicesIntervalMinutes = 5
 	// Strict by default — every fresh agent enrollment lands in
 	// `pending` until an admin clicks Approve. Operators can flip
 	// this off for low-trust environments where every host is known

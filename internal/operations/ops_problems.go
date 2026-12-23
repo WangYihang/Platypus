@@ -13,6 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/hardware"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/hostservices"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -37,7 +38,7 @@ func (s *Service) registerProblems() {
 type ProblemsRequest struct {
 	Project    string   `json:"project"`
 	HostID     string   `json:"host_id,omitempty" jsonschema:"Only those of this host."`
-	Kinds      []string `json:"kinds,omitempty" jsonschema:"Only those that the collection of these inventory kinds found: hardware. Omit for all."`
+	Kinds      []string `json:"kinds,omitempty" jsonschema:"Only those that the collection of these inventory kinds found: hardware, services. Omit for all."`
 	Severities []string `json:"severities,omitempty" jsonschema:"Only these severities: critical, high, medium, low, info. Omit for all."`
 	Tag        string   `json:"tag,omitempty" jsonschema:"Only hosts with this tag: a key, or key=value."`
 	Query      string   `json:"query,omitempty" jsonschema:"Case-insensitive part of the thing, the title, the detail or the host's name."`
@@ -156,7 +157,10 @@ func (s *Service) listProblems(ctx context.Context, c *Call, req *ProblemsReques
 }
 
 // problemRules has the rules of each kind of problem.
-var problemRules = map[string]func(id string) hostaudit.Rule{storage.InventoryKindHardware: hardware.Rule}
+var problemRules = map[string]func(id string) hostaudit.Rule{
+	storage.InventoryKindHardware: hardware.Rule,
+	storage.InventoryKindServices: hostservices.Rule,
+}
 
 func problemView(p *storage.Problem) *Problem {
 	var rule hostaudit.Rule

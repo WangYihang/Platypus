@@ -4,12 +4,12 @@ import { HeartPulse } from "lucide-react";
 import { toast } from "sonner";
 
 import CheckboxLabel from "@/components/CheckboxLabel";
+import Commands from "@/components/Commands";
 import DataList from "@/components/DataList";
 import DataTable, { type FilterLook, type FilterValues, type ServerColumn } from "@/components/DataTable";
 import Field from "@/components/Field";
 import FormDialog from "@/components/FormDialog";
 import HostLink from "@/components/HostLink";
-import Mono from "@/components/Mono";
 import OptionSelect from "@/components/OptionSelect";
 import { PageBody } from "@/components/PageShell";
 import RelativeTime from "@/components/RelativeTime";
@@ -246,11 +246,6 @@ const problemColumns = (
           ]
         : []),
 ];
-
-/** Text with its commands, which are between backticks, as code. */
-function Commands({ text }: { text: string }) {
-    return text.split("`").map((part, i) => (i % 2 ? <Mono key={i}>{part}</Mono> : part));
-}
 
 function MarkButton({ problem, mark }: { problem: Problem; mark: (p: Problem) => void }) {
     const t = useT();

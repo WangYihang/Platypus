@@ -24,6 +24,7 @@ const RULES = [
     ["host_offline", "Host offline", "medium", false, { offline_min: 15 }, 2 * DAY],
     ["usage_high", "High usage", "medium", false, { metric: "disk", limit_percent: 90, high_min: 15 }, undefined],
     ["host_health", "Host health", "high", true, { min_severity: "high" }, undefined],
+    ["service_failed", "Failed service", "high", true, { min_severity: "medium" }, undefined],
     ["oom_kill", "Out of memory", "medium", true, {}, 40 * MIN],
     ["item_new", "New on a host", "medium", false, { items: ["entry", "container", "port"] }, undefined],
     ["file_changed", "Watched file changed", "high", true, { min_severity: "high" }, undefined],

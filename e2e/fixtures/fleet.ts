@@ -8,6 +8,7 @@ import { hardware, hardwareItems, kernelLog, type JournalQuery } from "./hardwar
 import { hostListeners } from "./listeners";
 import { fakeDiskSpace } from "./disk_space";
 import { fakeProblems } from "./problems";
+import { failedServices, hostServices, serviceLog } from "./services";
 import { fakeMachines } from "./neighbours";
 
 // A made-up fleet, answered in the browser: hosts in every state (online,
@@ -877,6 +878,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 kind("git_repositories", sys("git-repos-linux")[0], noCollectors),
                 kind("file_integrity", sys("files-read")[0], noCollectors),
                 { ...kind("neighbours", "", false), auto_collect: neighbours },
+                kind("services", sys("systemd-linux")[0], noCollectors),
             ],
         };
     };
@@ -1000,6 +1002,12 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, hardwareItems(url.searchParams, hidden));
             case "/hardware/refresh":
                 return reply(route, { items: hardware().items_total, findings: { critical: 0, high: 2, medium: 1, low: 2, info: 0 } });
+            case "/services":
+                return reply(route, hostServices(!nothing));
+            case "/services/items":
+                return reply(route, failedServices());
+            case "/services/refresh":
+                return reply(route, { items: 87, findings: { critical: 0, high: 1, medium: 1, low: 0, info: 0 } });
             case "/timeline":
                 return reply(route, hostTimeline(url.searchParams, role, nothing));
             case "/developer-tools":
@@ -1035,7 +1043,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         if (url.pathname.endsWith("/agents/bulk/plugin_call")) {
             const call = route.request().postDataJSON() as { plugin_id: string; payload: string };
             if (!call.plugin_id.endsWith("sys-journald-linux")) return reply(route, { results: [{ ok: true }] });
-            const answer = kernelLog(JSON.parse(Buffer.from(call.payload, "base64").toString()) as JournalQuery);
+            const asked = JSON.parse(Buffer.from(call.payload, "base64").toString()) as JournalQuery;
+            const answer = asked.unit ? serviceLog(asked.unit) : kernelLog(asked);
             return reply(route, { results: [{ ok: true, payload: Buffer.from(JSON.stringify(answer)).toString("base64") }] });
         }
         const [, scope, id, rest = ""] = url.pathname.match(/\/(hosts|agents)(?:\/([^/]+)(\/.*)?)?$/) ?? [];

@@ -282,6 +282,12 @@ func (r *Registry) InventoryAccessInterval() time.Duration {
 	return time.Duration(max(r.intSetting(KeyInventoryAccessIntervalHours), 0)) * time.Hour
 }
 
+// InventoryServicesInterval is InventoryScheduleInterval for the services
+// (#583).
+func (r *Registry) InventoryServicesInterval() time.Duration {
+	return time.Duration(max(r.intSetting(KeyInventoryServicesIntervalMinutes), 0)) * time.Minute
+}
+
 // EnrollmentRequireApproval controls whether fresh agent enrollments
 // land in `pending` (true) or auto-promote to `approved` (false). The
 // per-PAT auto_approve flag overrides this — a PAT minted with

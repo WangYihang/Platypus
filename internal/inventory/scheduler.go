@@ -18,16 +18,23 @@ type ScheduleSettings interface {
 	InventoryScheduleInterval() time.Duration
 	// InventoryAccessInterval is that of the kinds with KindSpec.Access.
 	InventoryAccessInterval() time.Duration
+	// InventoryServicesInterval is that of the kinds with KindSpec.Frequent.
+	InventoryServicesInterval() time.Duration
 }
 
 // Interval is how often kind is collected. Turning the schedule off
 // turns it off for every kind.
 func Interval(s ScheduleSettings, kind string) time.Duration {
 	all := s.InventoryScheduleInterval()
-	if k := kindSpec(kind); all <= 0 || k == nil || !k.Access {
+	switch k := kindSpec(kind); {
+	case all <= 0 || k == nil:
 		return max(all, 0)
+	case k.Frequent:
+		return max(s.InventoryServicesInterval(), 0)
+	case k.Access:
+		return max(s.InventoryAccessInterval(), 0)
 	}
-	return max(s.InventoryAccessInterval(), 0)
+	return all
 }
 
 // Collections at once. An environment snapshot takes up to 16 MiB while
@@ -38,6 +45,9 @@ func Interval(s ScheduleSettings, kind string) time.Duration {
 const (
 	bulkConcurrency   = 4
 	accessConcurrency = 16
+	// frequentConcurrency is enough for 5,000 hosts every 5 minutes if each takes
+	// 2 seconds, most of which is waiting for systemctl.
+	frequentConcurrency = 40
 	// soonerConcurrency is for the hosts of Sooner. They have turns of
 	// their own, so that the others do not wait for them.
 	soonerConcurrency = 2
@@ -46,8 +56,8 @@ const (
 // Scheduler re-collects the inventory of connected hosts on a schedule
 // (#461). It runs on the leader replica only. Hosts are taken from the
 // live agent links, so offline hosts are never attempted; each
-// collection has the usual Timeout. The access kinds, the others and what
-// is collected sooner have a lane each, so none waits for another.
+// collection has the usual Timeout. The kinds of each interval
+// and what is collected sooner have a lane each, so none waits for another.
 type Scheduler struct {
 	db       *storage.DB
 	settings ScheduleSettings
@@ -70,15 +80,18 @@ type lane struct {
 }
 
 func lanes() []lane {
-	bulk, access := lane{concurrency: bulkConcurrency}, lane{concurrency: accessConcurrency}
+	bulk, access, frequent := lane{concurrency: bulkConcurrency}, lane{concurrency: accessConcurrency}, lane{concurrency: frequentConcurrency}
 	for _, k := range registry {
-		if k.Access {
+		switch {
+		case k.Frequent:
+			frequent.kinds = append(frequent.kinds, k.Kind)
+		case k.Access:
 			access.kinds = append(access.kinds, k.Kind)
-		} else {
+		default:
 			bulk.kinds = append(bulk.kinds, k.Kind)
 		}
 	}
-	return []lane{bulk, access, {kinds: SoonerKinds, concurrency: soonerConcurrency, sooner: true}}
+	return []lane{bulk, access, frequent, {kinds: SoonerKinds, concurrency: soonerConcurrency, sooner: true}}
 }
 
 // NewScheduler builds a scheduler checking for due hosts every minute.

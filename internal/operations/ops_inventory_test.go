@@ -516,6 +516,9 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 		if slices.Contains([]string{storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindNetworkSecurity, storage.InventoryKindFileIntegrity, storage.InventoryKindHardware}, k.Kind) {
 			want = 3600
 		}
+		if k.Kind == storage.InventoryKindServices {
+			want = 300
+		}
 		if k.IntervalSeconds != want {
 			t.Errorf("%s is collected every %d s, want %d", k.Kind, k.IntervalSeconds, want)
 		}

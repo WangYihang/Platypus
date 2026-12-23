@@ -212,9 +212,10 @@ func TestSoonerIsBounded(t *testing.T) {
 		}
 		return nil
 	}
-	go s.sweep(ctx, s.lanes[2])
+	last := len(s.lanes) - 1
+	go s.sweep(ctx, s.lanes[last])
 	<-sooners
-	for _, l := range s.lanes[:2] {
+	for _, l := range s.lanes[:last] {
 		if n := s.sweep(ctx, l); n == 0 {
 			t.Error("the other collections waited")
 		}

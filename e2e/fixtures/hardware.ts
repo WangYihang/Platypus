@@ -129,6 +129,7 @@ export function hardwareItems(params: URLSearchParams, hidden: boolean) {
 export interface JournalQuery {
     kernel?: boolean;
     priority?: string;
+    unit?: string;
 }
 
 export function kernelLog({ kernel, priority = "7" }: JournalQuery) {

@@ -48,6 +48,8 @@ var coalescibleActions = map[string]struct{}{
 	"inventory.package_audit.list":    {},
 	"inventory.hardware.view":         {},
 	"inventory.hardware.list":         {},
+	"inventory.services.view":         {},
+	"inventory.services.list":         {},
 	"inventory.developer_tools.view":  {},
 	"inventory.developer_tools.list":  {},
 	"inventory.git_repositories.view": {},

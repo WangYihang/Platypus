@@ -207,6 +207,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "Re-collect the SSH audit, login events and network security (listening ports, firewall, certificates) and hardware of connected hosts this often. Alerts on them can be this late. 0 = only on connect and on demand.",
 	},
 	{
+		Key:         KeyInventoryServicesIntervalMinutes,
+		Type:        typeInt,
+		Section:     "inventory",
+		Label:       "Service collection interval (minutes)",
+		Description: "Look for failed and restarting services of connected Linux hosts this often. Alerts on them can be this late. 0 = only on connect and on demand.",
+	},
+	{
 		Key:         KeyEnrollmentRequireApproval,
 		Type:        typeBool,
 		Section:     "enrollment",
@@ -343,6 +350,7 @@ var intDefaults = map[string]int{
 	KeyInventoryChangesMaxPerHost:        DefaultInventoryChangesMaxPerHost,
 	KeyInventoryScheduleIntervalHours:    DefaultInventoryScheduleIntervalHours,
 	KeyInventoryAccessIntervalHours:      DefaultInventoryAccessIntervalHours,
+	KeyInventoryServicesIntervalMinutes:  DefaultInventoryServicesIntervalMinutes,
 	KeyRecordingsRetentionDays:           DefaultRecordingsRetentionDays,
 	KeyBulkTaskRetentionDays:             DefaultBulkTaskRetentionDays,
 	KeyAlertRetentionDays:                DefaultAlertRetentionDays,

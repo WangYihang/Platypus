@@ -37,7 +37,8 @@ package trust](#updates-and-package-trust), how far behind its packages
 are; a tenth, [hardware](#hardware), the hardware, kernel modules and boot health; an
 eleventh, [developer tools](#developer-tools), its language runtimes and tools;
 a twelfth, [Git repositories](#git-repositories); a thirteenth, [file
-integrity](#file-integrity), which important files changed; a fourteenth, switched
+integrity](#file-integrity), which important files changed; a fourteenth, its
+[services](#services), which failed or keep restarting; a fifteenth, switched
 off until you want it, the [machines on its networks](#machines-on-the-networks).
 **Containers**, **Updates & trust**, **Hardware**, **Developer tools** and **Repositories** are
 under *System*, the others are under
@@ -1008,11 +1009,61 @@ of their own; the firmware of devices; GPUs beyond their PCI entry.
 
 Pages hold 50 rows by default, at most 200.
 
+## Services
+
+`com.platypus.sys-systemd-linux` 1.1.0 (#583) says how the services and timers
+of a host do, as the kind `services`. It asks systemd once for all that are
+loaded (`systemctl show`), or OpenRC (`rc-status`) where systemd does not run.
+Commands and environments are not read: they can hold passwords.
+
+| Check (`services.…`) | Severity | When |
+|---|---|---|
+| `service_failed` | high | systemd says `failed`: by exit code, signal, timeout, lack of memory, or because it was started too often. With OpenRC: `crashed`. A stopped service is no problem |
+| `service_looping` | medium | it was restarted automatically 3 or more times within 15 minutes, and until 15 minutes pass without a restart |
+
+These are about health, not security: they are [problems](#problems) and open the
+[alert](alerts.md) *Failed service*. A timed job that failed stays failed until its
+next good run.
+
+**How restarts are counted.** The host has a counter, and the server compares it
+with that of the collection before. A lower one means that somebody started the
+service by hand or that the host restarted, and counting begins again. When more
+than 15 minutes are between two collections, the average counts, so a service
+that restarts often is found at the second collection.
+
+**What is missed.** A service that failed and ran again between two collections,
+as after a restart by hand. A job that no timer or target refers to is forgotten
+by systemd as soon as it ends, so its result is not known.
+
+The view *Services* has the failed and restarting ones on top: since when, how
+they ended, what to do, and the last good run. Opening one reads its last 10 log
+lines from the host, as *Logs* does, with the same permission; passwords in them
+are masked and nothing is stored. The agent must be root or in the group
+`systemd-journal` for that. Below are all services, read from the host, to start,
+stop and restart.
+
+**Unknown is not good.** On a host with neither systemd nor OpenRC, as in most
+containers, the collection fails and says so, and with an older plugin it says that
+the plugin is too old. The host then counts as not checked under *Problems*.
+
+`last_good_unix` of a service is when its last run ended that ended with exit code
+0. The server keeps it when the host restarts, as long as the service is loaded.
+
+Services are collected every 5 minutes (`inventory.services_interval_minutes`). A
+collection that finds nothing new writes only a few rows, however many services
+the host has. Changes of services are not in the [history](#changes).
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/services` (findings, counts) | `inventory:read` |
+| `GET hosts/{hid}/services/items` (`type`, `flag`, `flagged=true`, `q`, `limit`, `cursor`) | `inventory:read` |
+| `POST hosts/{hid}/services/refresh` | `inventory:refresh` |
+
 ## Problems
 
 *Inventory → Problems* lists what is broken on the hosts of a project, one row
 for each thing: two RAIDs without a disk on a host are two rows. It has what the
-[hardware](#hardware) collection finds, the worst first, with what it means,
+[hardware](#hardware) and [services](#services) collections find, the worst first, with what it means,
 what to do, since when, and a link to the view of the host. Filter by severity,
 host or tag, or search. Security findings are on the *Security* page.
 
@@ -1370,10 +1421,10 @@ Both take `kind`, `change` (`added`, `removed`, `changed`, `many`) and
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security, Updates & trust, Developer tools, Repositories, Neighbours and Hardware views, serial numbers masked; the [machines on the networks](#machines-on-the-networks) and the [problems](#problems); open the [changes](#changes), commands masked | viewer, operator, admin |
+| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security, Updates & trust, Developer tools, Repositories, Neighbours, Services and Hardware views, serial numbers masked; the [machines on the networks](#machines-on-the-networks) and the [problems](#problems); open the [changes](#changes), commands masked | viewer, operator, admin |
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, serial numbers, module parameters and the kernel command line, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
-| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools, Git repositories, watched files and neighbours on demand | operator, admin |
+| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools, Git repositories, watched files, services and neighbours on demand | operator, admin |
 | `inventory:accept` | Accept [changes of watched files](#file-integrity); mark [problems](#problems) as expected | operator, admin |
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
@@ -1473,7 +1524,8 @@ containers (`inventory.containers.view`, `inventory.containers.list`,
 credential files (`inventory.credential_files.view`, `.list`, `.refresh`), of
 network security (`inventory.network_security.view`, `.list`, `.refresh`), of
 updates (`inventory.package_audit.view`, `.list`, `.refresh`, `.check_files`), of hardware
-(`inventory.hardware.view`, `.list`, `.refresh`), of developer tools
+(`inventory.hardware.view`, `.list`, `.refresh`), of services
+(`inventory.services.view`, `.list`, `.refresh`), of developer tools
 (`inventory.developer_tools.view`, `.list`, `.refresh`), of Git repositories
 (`inventory.git_repositories.view`, `.list`, `.refresh`) and of neighbours
 (`inventory.neighbours.view`, `.list`, `.refresh`). The machines of a project
@@ -1508,6 +1560,7 @@ The MCP server offers the inventory as bounded, paginated tools
 `get_host_network_security`, `list_host_network_security`,
 `get_host_package_audit`, `list_host_package_audit`,
 `get_host_hardware`, `list_host_hardware`,
+`get_host_services`, `list_host_services`,
 `get_host_developer_tools`, `list_host_developer_tools`,
 `get_host_git_repositories`, `list_host_git_repositories`,
 `get_host_file_integrity`, `list_file_changes`,
@@ -1520,7 +1573,7 @@ with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` ex
 
 ## Scheduled collection
 
-The environment, command history, SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools, Git repositories, watched files and, where switched on, neighbours are
+The environment, command history, SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools, Git repositories, watched files, services and, where switched on, neighbours are
 collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
 schedule, on which the leader replica re-collects every connected host:
 
@@ -1528,6 +1581,7 @@ schedule, on which the leader replica re-collects every connected host:
 |---|---|---|
 | `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, updates, developer tools, Git repositories and neighbours; `0` turns the schedule off for **every** kind |
 | `inventory.access_interval_hours` | 1 | SSH audit, login events, [watched files](#file-integrity) network security (listening ports, firewall, certificates) and [hardware](#hardware), which most [alerts](alerts.md) are based on; `0` turns only these off |
+| `inventory.services_interval_minutes` | 5 | [services](#services); `0` turns only these off |
 
 The number of other hosts that have a key, in the findings, can be up to
 10 minutes old for a key that is on 100 hosts or more.
@@ -1555,9 +1609,9 @@ others for 5 seconds at most each time it is asked.
 
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
-`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true, "package_audit": true, "hardware": true, "developer_tools": true, "git_repositories": true, "file_integrity": true, "neighbours": false}`.
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true, "package_audit": true, "hardware": true, "developer_tools": true, "git_repositories": true, "file_integrity": true, "services": true, "neighbours": false}`.
 Environment or command history left out is on; `ssh_audit`,
-`auth_events`, `autostart`, `containers`, `credential_files`, `network_security`, `package_audit`, `hardware`, `developer_tools`, `git_repositories`, `file_integrity` or `neighbours` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
+`auth_events`, `autostart`, `containers`, `credential_files`, `network_security`, `package_audit`, `hardware`, `developer_tools`, `git_repositories`, `file_integrity`, `services` or `neighbours` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
 all the time, and works like the latter. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works, except for `neighbours`, which is off by
@@ -1622,7 +1676,7 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 
 Those of the [SSH audit](#ssh-audit), the
 [login timeline](#login-timeline), [autostart](#autostart),
-[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [problems](#problems), [developer tools](#developer-tools), [Git repositories](#git-repositories), [file integrity](#file-integrity), [machines on the networks](#machines-on-the-networks), [changes](#changes) and the [network](#network) are in their sections. All
+[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [services](#services), [problems](#problems), [developer tools](#developer-tools), [Git repositories](#git-repositories), [file integrity](#file-integrity), [machines on the networks](#machines-on-the-networks), [changes](#changes) and the [network](#network) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host), `host_audits`
@@ -1783,7 +1837,7 @@ changes.
 
 Every stage is bounded, and the bounds are tested (#480). Those of the
 [SSH audit](#ssh-audit), the [login timeline](#login-timeline),
-[autostart](#autostart), [containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools), [Git repositories](#git-repositories), [file integrity](#file-integrity) and [machines on the networks](#machines-on-the-networks) are above, and stored login events have none by default:
+[autostart](#autostart), [containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [services](#services), [developer tools](#developer-tools), [Git repositories](#git-repositories), [file integrity](#file-integrity) and [machines on the networks](#machines-on-the-networks) are above, and stored login events have none by default:
 
 | Stage | Bound | When reached |
 |---|---|---|

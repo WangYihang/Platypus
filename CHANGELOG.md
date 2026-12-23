@@ -457,11 +457,22 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   collected every hour with the logins (`inventory.access_interval_hours`), no
   longer once a day. Needs `sys-hardware-linux` 1.1.0; with an older one the
   view says what is not collected. Tested with emulated disks only.
+- (inventory, alerts) **Failed and restarting services** (#583): the server
+  looks at the services and timers of connected Linux hosts every 5 minutes.
+  *Services* of a host shows those that failed or keep restarting on top, with
+  since when, why, and their last log lines, and *Inventory → Problems* lists
+  those of all hosts. The new alert rule *Failed service* is on; what has failed
+  when a host is first collected opens no alert. A service that failed and ran again between two
+  collections is not seen. The setting `inventory.services_interval_minutes`
+  changes the interval, `0` turns it off. The API has
+  `/hosts/{hid}/services`, MCP `get_host_services`, `list_host_services` and
+  `refresh_host_services`. Needs `sys-systemd-linux` 1.1.0. See
+  [services](docs/host-inventory.md#services).
 - (plugins) `sys-systemd-linux` 1.1.0 reports the state of every service and
   timer: failed and why, how often it was restarted, and how and when its last
   run ended (#583). Commands and environments of services are not read, as they
   may hold passwords. On hosts with OpenRC it runs one more program,
-  `rc-status`. No page shows this yet.
+  `rc-status`.
 - (plugins) `sys-files-read` 1.2.0 finds the newest files that match a path
   like `/backup/db/*.sql.gz`, with size and time, for checks of backups (#585).
   It opens none of them and needs no new permission. A directory with more than
