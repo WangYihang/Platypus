@@ -28,39 +28,52 @@ agent already has. Inside is the host's own connection to the server, as today.
 
 **Finding each other:** the list of the project's hosts, which the server sends while
 connected and the host keeps on disk; an address in the install command; and, only
-while a host has no way, a question to the local network (one small packet, at most
-every 20 s), which says nothing about the project.
+while a host has no way, a question to the local network (one small packet a second, after
+ten of them at most every 20 s), which says nothing about the project.
 
-**Better ways.** Every few minutes a host with a hop between tries the server directly
-and asks for ways that take at most 0.7 of its time. It moves only after two such
-looks, and only while no terminal or transfer is open, as the server accepts one link
-for each agent and ends the old one.
+**Noticing a break.** A host asks the server every 2 s. Without an answer in 1 to 4 s
+(by how slow the line was of late, and twice that with a terminal open) it offers its
+way to nobody and tries the server by the other ways. Only if one of these works while
+the link stays silent does it end the link; else it waits up to 10 s. So a server that
+is away, or a cable that is out for a moment, ends no terminal.
+
+**Better ways.** About every 2 minutes a host with a hop between tries the server
+directly and asks for ways that take at most 0.7 of its time. It moves only after two
+such looks, and only while no terminal or transfer is open, as the server accepts one
+link for each agent and ends the old one.
+
+**Spreading.** An answer also has the number of connections on the busiest host of the
+way. If a way as good and as short carries clearly fewer, a host moves by chance, so
+that about half the difference does. One that carries many moves only if it is worth
+that, as those behind it follow.
 
 **A bad neighbour.** A way through which the link fails, ends within the hour, or
 takes three times as long as promised gives that neighbour a strike: it is asked last,
-for 10 s, then twice that, up to an hour, and nobody leaves a working way for it
-again. A host judges only by its own link, never by what others say.
+for 10 s, then twice that, up to an hour, and for ten times as long nobody leaves a
+working way for it. A gateway that was restarted is used again after two minutes. A
+host judges only by its own link, never by what others say.
 
 ## What was tried
 
 `scripts/relaylab heal`: 30 hosts and a server as 31 machines on one Linux. Two
 gateways reach the server, 10 hosts reach the gateways, 10 only those, and 8 only two
-of these: three hosts between them and the server. The prototype uses the product's
-own link. Time until **every** host that could be online answered the server again,
-and stayed so for 12 s. Yggdrasil's library, for comparison, had the same machines,
-and only had to answer packets, not to open links (its first start took 62 s, and it
-could not be tried as a program, as the machine has no IPv6):
+of these: three hosts between them and the server. They run `internal/relay` with the
+product's own link; the prototype before it is there to compare. Time until **every**
+host that could be online answered the server again, and stayed so for 12 s.
+Yggdrasil's library had the same machines, and only had to answer packets, not to open
+links (its first start took 62 s, and it could not be tried as a program, as the
+machine has no IPv6):
 
-| What happened | Prototype, 5 runs | Yggdrasil, 3 runs |
-|---|---|---|
-| All restarted at once; the same without any address | 1.2–1.4 s; 0.9–1.8 s | 6.4–8.3 s |
-| A gateway killed; 8 hosts killed | up to 1.2 s | up to 1.7 s; 3.5–4.0 s |
-| A gateway without power | 10.5–11.8 s | 2.9–3.0 s |
-| A gateway loses only its cable to the server | 9.4–12.4 s | 7.0–9.9 s |
-| Network cut in two for 60 s, after the join | 0.7–1.4 s | 2.8–6.6 s |
-| Server away for 60 s, after its return | 2.1–6.6 s | 2.3–3.0 s, once 62 s |
-| A host offers the best way and drops all; sends hosts astray | up to 1.0 s; none noticed | |
-| … goes silent after 5 s; delays all by 2 s | up to 14.8 s; up to 26.6 s | |
+| What happened | internal/relay, 3 runs | Prototype, 5 runs | Yggdrasil, 3 runs |
+|---|---|---|---|
+| All restarted at once; the same without any address | 1.3–1.5 s; 2.5–2.8 s | 1.2–1.4 s; 0.9–1.8 s | 6.4–8.3 s |
+| A gateway killed; 8 hosts killed | up to 1.3 s; 1.4 s | up to 1.2 s | up to 1.7 s; 3.5–4.0 s |
+| A gateway without power | 3.7–4.4 s | 10.5–11.8 s | 2.9–3.0 s |
+| A gateway loses only its cable to the server | 4.6–6.0 s | 9.4–12.4 s | 7.0–9.9 s |
+| Network cut in two for 60 s, after the join | 0.8–1.0 s | 0.7–1.4 s | 2.8–6.6 s |
+| Server away for 60 s, after its return | 4.3–13.4 s | 2.1–6.6 s | 2.3–3.0 s, once 62 s |
+| A host offers the best way and drops all; sends hosts astray | none noticed | up to 1.0 s; none noticed | |
+| … goes silent after 5 s; delays all by 2 s | up to 8.4 s; 1.3 s | up to 14.8 s; 26.6 s | |
 
 A host with a certificate of another project got no way. Experiments 1 and 2, with one
 relay, still hold: today's agent and server work through such a pipe unchanged, and it
@@ -68,13 +81,17 @@ sees the server's name and nothing else.
 
 What it shows:
 - What says goodbye (a program killed, a restart) is repaired in about a second. A
-  cable pulled or a machine without power says nothing: that takes 9 to 15 s, nearly
-  all of it to notice (a question every 3 s, two without answer in 4 s). Today it is
-  37 s.
+  cable pulled or a machine without power says nothing: that takes 4 to 6 s, some
+  seconds more with a terminal open. Today it is 37 s.
+- The price of noticing it early is one small question every 2 s: by calculation about
+  11 MB a day for each host, and as much again on each host it passes.
 - **Terminals and running downloads end** at each repair, for all hosts behind the
   break. Uploads over 8 MB go on.
-- Hosts do not spread evenly: after a failure most go through the gateway that was
-  left, and stay there. That works, but the next failure hits all of them.
+- After a failure all are on the gateway that was left. In a simulation with 17 hosts
+  a third had moved back after 7 minutes in half of the runs and after 24 in the worst
+  of 60, and none with a terminal open was moved. After that it was quiet.
+- A server silent for 6 s, a line that swings between 0 and 0.6 s, and a cable out for
+  1.5 s ended no link with a terminal open, in the same simulation.
 
 Not tried: this inside the real agent, a new host without a certificate over several
 hops, hundreds of hosts, hours of running, wireless lines, Windows and BSD.
@@ -89,7 +106,7 @@ hops, hundreds of hosts, hours of running, wireless lines, Windows and BSD.
 | The mesh Platypus had until v2.0.0 | Existed | Every host told all about all; 4,560 lines, and no agent joined it |
 
 The self-organising part is small because there is one destination. A library would
-replace about 400 lines and bring a network that then has to be locked again. So it is
+replace part of it and bring a network that then has to be locked again. So it is
 our own. The price: terminals and downloads end when a way breaks.
 
 ## The hard questions
@@ -134,18 +151,21 @@ behind it. **Measured:** changes of way, strikes, hosts carried, refusals, bytes
 
 ```go
 func New(Config) *Relay                                     // identity, server, state file, limits
-func (r *Relay) Dial(ctx context.Context) (net.Conn, error) // to the server, by the best way; for all three HTTP clients
-func (r *Relay) Up(rtt time.Duration)                       // the agent's link is up: others may be carried
-func (r *Relay) Down()                                      // it is not: what is carried ends
+func (r *Relay) Dial(ctx) (net.Conn, Way, error)            // to the server, by the best way; for all three HTTP clients
+func (r *Relay) Watch(ctx, Way, Link) error                 // the link is up: carry others, and return when it should end
 func (r *Relay) Learn(List)                                 // from the server: hosts, revoked, may I carry
+func (r *Relay) Wait(ctx)                                   // until a neighbour has a way
+func (r *Relay) Serve(net.Listener) error                   // for the others
+func (r *Relay) Search(ctx, port) error                     // in the local networks
 ```
 
-About 1,000 lines and as many of tests; the prototype has 790. Server: a switch for
+1,600 lines and 1,100 of tests. Server: a switch for
 the deployment, one for the project, a mark on the host, and the list as one new field
 in `Welcome` and one stream type. The mesh Platypus had goes before v2.0.0, all but
 the table `mesh_link_stats`, which a later release drops.
 
-1. The agent notices a dead link in about 11 s, not 37. Useful for every host.
+0. `internal/relay`, without an agent that uses it. Done.
+1. The agent notices a dead link in about 10 s, not 37. Useful for every host.
 2. The agent keeps an address given at install and uses it as next hop: one hop, named
    by hand.
 3. The list from the server, the choice, the repair, several hops. Off by default.
@@ -153,10 +173,11 @@ the table `mesh_link_stats`, which a later release drops.
 5. UI, alerts, upgrades from the outside in.
 6. A security review by somebody else, and only then a release that has it.
 
-**Tests.** Every CI run: rules and limits in one process with a clock of its own,
-hostile neighbours, fuzzed requests; and `relaylab heal` with 12 hosts and one round,
-3 minutes. Each night: 30 hosts, all cases five times, the last released agent among
-them. By hand before a release: 24 hours of random failures, Windows and FreeBSD.
+**Tests.** Every CI run: rules and limits in one process with a clock of its own and
+hostile neighbours, some seconds; and `relaylab heal -small`, 13 hosts in networks of
+their own and one round, 2.5 minutes. Still to come, each night: 30 hosts, all cases
+five times, the last released agent among them. By hand before a release: 24 hours of
+random failures, Windows and FreeBSD.
 
 ## Decisions
 
