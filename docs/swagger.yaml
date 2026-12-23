@@ -7076,6 +7076,23 @@ definitions:
     required:
     - recorded
     type: object
+  github_com_WangYihang_Platypus_internal_operations.RelayPolicy:
+    properties:
+      enabled:
+        type: boolean
+      never_hosts:
+        description: NeverHosts are the ids of the hosts that carry nobody.
+        items:
+          type: string
+        type: array
+      server_enabled:
+        description: ServerEnabled is the switch of the server.
+        type: boolean
+    required:
+    - enabled
+    - never_hosts
+    - server_enabled
+    type: object
   github_com_WangYihang_Platypus_internal_operations.ReportCommand:
     properties:
       at_unix:
@@ -11840,6 +11857,14 @@ definitions:
     - entries
     - forwarding
     type: object
+  internal_api.hostRelayRequest:
+    properties:
+      never:
+        description: 'Never: the host carries nobody.'
+        type: boolean
+    required:
+    - never
+    type: object
   internal_api.hostResponse:
     properties:
       agent_id:
@@ -13149,6 +13174,13 @@ definitions:
         type: array
       per_auditor_timeout_ms:
         type: integer
+    type: object
+  internal_api.relayPolicyRequest:
+    properties:
+      enabled:
+        type: boolean
+    required:
+    - enabled
     type: object
   internal_api.replaceHostRequest:
     properties:
@@ -23033,6 +23065,51 @@ paths:
       summary: Reject a host
       tags:
       - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/relay:
+    put:
+      consumes:
+      - application/json
+      description: |-
+        A host marked with never carries nobody, whatever the project says. It may
+        still reach the server through others. Needs projects:settings.
+      operationId: set_host_relay
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host id
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: The mark
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.hostRelayRequest'
+      responses:
+        "204":
+          description: stored
+        "400":
+          description: no mark in the body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Say whether a host carries the connections of others
+      tags:
+      - hosts
   /api/v1/projects/{pid}/hosts/{hid}/replace:
     post:
       consumes:
@@ -27459,6 +27536,74 @@ paths:
       summary: Get a link to a recording in the object store
       tags:
       - recordings
+  /api/v1/projects/{pid}/relay_policy:
+    get:
+      description: Needs projects:read. It works only while the server's switch is
+        on too.
+      operationId: get_relay_policy
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RelayPolicy'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Whether hosts of a project reach the server through others
+      tags:
+      - projects
+    put:
+      consumes:
+      - application/json
+      description: Switching it off cuts off the hosts that need others. Needs projects:settings.
+      operationId: set_relay_policy
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: The switch
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.relayPolicyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RelayPolicy'
+        "400":
+          description: no switch in the body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Let hosts of a project reach the server through others
+      tags:
+      - projects
   /api/v1/projects/{pid}/resumable-job-schedules:
     get:
       description: |-

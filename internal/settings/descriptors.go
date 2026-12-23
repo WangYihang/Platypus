@@ -279,6 +279,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "Delete hourly usage older than this many days. 0 = keep forever.",
 	},
 	{
+		Key:         KeyRelayEnabled,
+		Type:        typeBool,
+		Section:     "relay",
+		Label:       "Reach hosts through other hosts",
+		Description: "Lets hosts of projects that turn it on carry the connections of hosts that cannot reach the server. Turning it off cuts those hosts off.",
+	},
+	{
 		Key:         KeyTunnelsEnabled,
 		Type:        typeBool,
 		Section:     "tunnels",
@@ -424,6 +431,7 @@ var boolDefaults = map[string]bool{
 	KeyPluginsOfficialIndex:          DefaultPluginsOfficialIndex,
 	KeyRecordingsEnabled:             DefaultRecordingsEnabled,
 	KeyTunnelsEnabled:                DefaultTunnelsEnabled,
+	KeyRelayEnabled:                  DefaultRelayEnabled,
 }
 
 // intSetting resolves a plain-integer setting with its registered

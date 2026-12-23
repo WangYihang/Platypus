@@ -167,8 +167,10 @@ func (r *Relay) Search(ctx, port) error                     // in the local netw
 ```
 
 1,600 lines and 1,100 of tests. Server: a switch for
-the deployment, one for the project, a mark on the host, and the list as one new field
-in `Welcome` and one stream type. The mesh Platypus had goes before v2.0.0, all but
+the deployment, one for the project, a mark on the host, and the list as a stream
+type of its own, sent when a link begins and at most 13 s after a change. An agent hears
+of 256 hosts at most: those of its own networks first, then those that others go through.
+The mesh Platypus had goes before v2.0.0, all but
 the table `mesh_link_stats`, which a later release drops.
 
 0. `internal/relay`, without an agent that uses it. Done.

@@ -3037,6 +3037,11 @@ export interface HostPlacesResult {
     unknown: HostCount;
 }
 
+export interface HostRelayRequest {
+    /** Never: the host carries nobody. */
+    never: boolean;
+}
+
 export interface HostReport {
     alerts?: ReportListAlertView;
     autostart?: ReportListReportEntry;
@@ -5050,6 +5055,18 @@ export interface RefreshHistoryResult {
      * denied (#512). Also in the status's warnings.
      */
     warnings?: string[];
+}
+
+export interface RelayPolicy {
+    enabled: boolean;
+    /** NeverHosts are the ids of the hosts that carry nobody. */
+    never_hosts: string[];
+    /** ServerEnabled is the switch of the server. */
+    server_enabled: boolean;
+}
+
+export interface RelayPolicyRequest {
+    enabled: boolean;
 }
 
 export interface Remote {

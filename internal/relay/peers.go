@@ -2,6 +2,7 @@ package relay
 
 import (
 	"encoding/json"
+	"math/big"
 	"math/rand/v2"
 	"net"
 	"os"
@@ -20,6 +21,8 @@ type List struct {
 	Hosts   []Host   `json:"hosts"`
 	Revoked []string `json:"revoked"` // names whose certificates are not to be taken
 	Carry   bool     `json:"carry"`   // this host carries others
+	// Certs are serials of revoked certificates of hosts that have another one.
+	Certs []int64 `json:"certs"`
 }
 
 type peer struct {
@@ -76,6 +79,10 @@ func (r *Relay) take(l List) {
 	r.revoked = map[string]bool{}
 	for _, n := range l.Revoked {
 		r.revoked[n] = true
+	}
+	r.certs = map[int64]bool{}
+	for _, c := range l.Certs {
+		r.certs[c] = true
 	}
 	// The list is the truth: who is not on it any more is forgotten.
 	old := r.peers
@@ -181,8 +188,8 @@ func (r *Relay) held(name string) {
 	delete(r.strikes, name)
 }
 
-func (r *Relay) isRevoked(name string) bool {
+func (r *Relay) isRevoked(name string, cert *big.Int) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.revoked[name]
+	return r.revoked[name] || cert != nil && cert.IsInt64() && r.certs[cert.Int64()]
 }

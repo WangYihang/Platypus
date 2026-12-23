@@ -167,7 +167,7 @@ func (r *Relay) verify(s tls.ConnectionState, use x509.ExtKeyUsage) (string, err
 		return "", err
 	case name == "" || name == r.cfg.Name:
 		return "", errors.New("relay: the certificate of this host itself")
-	case r.isRevoked(name):
+	case r.isRevoked(name, leaf.SerialNumber):
 		return "", errors.New("relay: the certificate of " + name + " was revoked")
 	}
 	return name, nil

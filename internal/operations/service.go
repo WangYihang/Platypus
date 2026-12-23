@@ -159,6 +159,7 @@ type Service struct {
 	comparing, reporting places
 	// refreshing and collecting limit what connecting agents start.
 	refreshing, collecting turns
+	relays                 relayProjects
 	// resumable and logs: see Deps.
 	resumable ResumableRunner
 	logs      HostLogSource
@@ -457,6 +458,10 @@ type Service struct {
 	GetTunnelPolicy *Op[ProjectRequest, TunnelPolicyView]
 	SetTunnelPolicy *Op[SetTunnelPolicyRequest, TunnelPolicyView]
 
+	GetRelayPolicy *Op[ProjectRequest, RelayPolicy]
+	SetRelayPolicy *Op[SetRelayPolicyRequest, RelayPolicy]
+	SetHostRelay   *Op[SetHostRelayRequest, Done]
+
 	ListRecordings       *Op[ListRecordingsRequest, RecordingPage]
 	GetRecording         *Op[RecordingRequest, RecordingView]
 	OpenRecordingCast    *Op[RecordingRequest, RecordingCast]
@@ -600,6 +605,7 @@ func New(d Deps) *Service {
 	s.registerSessions()
 	s.registerTerminal()
 	s.registerTunnels()
+	s.registerRelay()
 	s.registerRecordings()
 
 	s.registerAuth()

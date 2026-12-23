@@ -175,8 +175,10 @@ message RelayHosts {
   // This host carries others.
   bool carry = 2;
   repeated RelayHost hosts = 3;
-  // Agent ids whose certificates are revoked but have not expired.
+  // Agent ids that the server refuses although they have a certificate.
   repeated string revoked = 4;
+  // Serials of revoked certificates that have not expired.
+  repeated int64 revoked_certs = 5;
 }
 
 message RelayHost {

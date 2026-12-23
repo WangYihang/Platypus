@@ -26,7 +26,7 @@ import (
 )
 
 // Port is where a host carries others.
-const Port = 7420
+const Port = relay.Port
 
 // stateFile keeps the hosts known. That it exists says that this is on.
 const stateFile = "relay-hosts.json"
@@ -234,7 +234,7 @@ func (w *Ways) Take(h *v2pb.RelayHosts) {
 		}
 		defer w.watch()
 	}
-	l := relay.List{Revoked: h.GetRevoked(), Carry: w.carry(h.GetCarry())}
+	l := relay.List{Revoked: h.GetRevoked(), Certs: h.GetRevokedCerts(), Carry: w.carry(h.GetCarry())}
 	for _, x := range h.GetHosts() {
 		l.Hosts = append(l.Hosts, relay.Host{Name: x.GetAgentId(), Addrs: x.GetAddrs()})
 	}

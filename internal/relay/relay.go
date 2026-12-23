@@ -92,11 +92,15 @@ type Relay struct {
 	peers      map[string]*peer // by address
 	strikes    map[string]*mark // by name
 	revoked    map[string]bool  // names
+	certs      map[int64]bool   // revoked too
 	carry      bool
 	pipes      map[io.Closer]pipe // carried
 	load       map[string]int     // carried, by neighbour
 	waiting    map[string]int     // questions open, by neighbour
 }
+
+// Port is where hosts carry others.
+const Port = searchPort
 
 // New returns a Relay that knows the hosts of its state file.
 func New(cfg Config) *Relay {

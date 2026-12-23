@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -272,6 +273,16 @@ func TestRefusals(t *testing.T) {
 		g.relay.Learn(l)
 		if got, err := w.speak(g, cert, a, connect(serverAddr, "a1")); err == nil {
 			t.Errorf("a revoked host: %q", got)
+		}
+		l = w.list()
+		leaf, _ := x509.ParseCertificate(cert.Certificate[0])
+		l.Certs = []int64{leaf.SerialNumber.Int64()}
+		g.relay.Learn(l)
+		if got, err := w.speak(g, cert, a, connect(serverAddr, "a1")); err == nil {
+			t.Errorf("a revoked certificate: %q", got)
+		}
+		if got, err := w.speak(g, w.ca.cert("a1"), a, connect(serverAddr, "a1")); err != nil {
+			t.Errorf("another one of the same host: %q, %v", got, err)
 		}
 		l = w.list()
 		l.Carry = false

@@ -253,8 +253,10 @@ type RelayHosts struct {
 	// This host carries others.
 	Carry bool         `protobuf:"varint,2,opt,name=carry,proto3" json:"carry,omitempty"`
 	Hosts []*RelayHost `protobuf:"bytes,3,rep,name=hosts,proto3" json:"hosts,omitempty"`
-	// Agent ids whose certificates are revoked but have not expired.
-	Revoked       []string `protobuf:"bytes,4,rep,name=revoked,proto3" json:"revoked,omitempty"`
+	// Agent ids that the server refuses although they have a certificate.
+	Revoked []string `protobuf:"bytes,4,rep,name=revoked,proto3" json:"revoked,omitempty"`
+	// Serials of revoked certificates that have not expired.
+	RevokedCerts  []int64 `protobuf:"varint,5,rep,packed,name=revoked_certs,json=revokedCerts,proto3" json:"revoked_certs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -313,6 +315,13 @@ func (x *RelayHosts) GetHosts() []*RelayHost {
 func (x *RelayHosts) GetRevoked() []string {
 	if x != nil {
 		return x.Revoked
+	}
+	return nil
+}
+
+func (x *RelayHosts) GetRevokedCerts() []int64 {
+	if x != nil {
+		return x.RevokedCerts
 	}
 	return nil
 }
@@ -624,13 +633,14 @@ var File_common_proto protoreflect.FileDescriptor
 
 const file_common_proto_rawDesc = "" +
 	"\n" +
-	"\fcommon.proto\x12\vplatypus.v2\"z\n" +
+	"\fcommon.proto\x12\vplatypus.v2\"\x9f\x01\n" +
 	"\n" +
 	"RelayHosts\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\bR\x02on\x12\x14\n" +
 	"\x05carry\x18\x02 \x01(\bR\x05carry\x12,\n" +
 	"\x05hosts\x18\x03 \x03(\v2\x16.platypus.v2.RelayHostR\x05hosts\x12\x18\n" +
-	"\arevoked\x18\x04 \x03(\tR\arevoked\"<\n" +
+	"\arevoked\x18\x04 \x03(\tR\arevoked\x12#\n" +
+	"\rrevoked_certs\x18\x05 \x03(\x03R\frevokedCerts\"<\n" +
 	"\tRelayHost\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x14\n" +
 	"\x05addrs\x18\x02 \x03(\tR\x05addrs\"S\n" +
