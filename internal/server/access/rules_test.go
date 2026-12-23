@@ -58,6 +58,7 @@ signed in
 	GET /api/v1/ipinfo
 	GET /api/v1/marketplace/plugins
 	GET /api/v1/marketplace/plugins/:id/versions
+	GET /api/v1/marketplace/plugins/:id/versions/:version
 	GET /api/v1/marketplace/status
 	DELETE /api/v1/mcp
 	GET /api/v1/mcp

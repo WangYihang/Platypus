@@ -55,6 +55,16 @@ export async function pluginVersions(pluginID: string): Promise<MarketplacePlugi
     return r.versions ?? [];
 }
 
+/** What one version asks for, and the hash of the files the server read. */
+export type MarketplaceBuild = api.MarketplaceBuildInfo;
+
+/** Fetches one version, checks its signature and reads its manifest. */
+export function inspectMarketplacePlugin(pluginID: string, version: string): Promise<MarketplaceBuild> {
+    return authJSON<MarketplaceBuild>(
+        `/api/v1/marketplace/plugins/${encodeURIComponent(pluginID)}/versions/${encodeURIComponent(version)}`,
+    );
+}
+
 /**
  * Whether there is an index, and the last-sync row: the literal string
  * `"never_synced"` when the catalog has never been refreshed.

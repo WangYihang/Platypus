@@ -20,6 +20,7 @@ vi.mock("@/lib/api/agents/plugins", async (orig) => ({
 vi.mock("@/lib/api/marketplace", async (orig) => ({
     ...(await orig<typeof import("@/lib/api/marketplace")>()),
     searchPlugins: vi.fn(),
+    inspectMarketplacePlugin: vi.fn(),
 }));
 
 import {
@@ -36,7 +37,7 @@ import {
     startBulkInstall,
     startBulkPluginUpgrade,
 } from "@/lib/api/agents/plugins";
-import { type MarketplacePlugin, searchPlugins } from "@/lib/api/marketplace";
+import { type MarketplaceBuild, type MarketplacePlugin, inspectMarketplacePlugin, searchPlugins } from "@/lib/api/marketplace";
 import { confirmWith } from "@/testing/dialogs";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
@@ -158,14 +159,20 @@ describe("installing a plugin", () => {
         wasm_sha256_hex: "", capabilities: ["log", "fs.read"],
     } as MarketplacePlugin;
 
-    beforeEach(() => void vi.mocked(searchPlugins).mockResolvedValue([plugin]));
+    beforeEach(() => {
+        vi.mocked(searchPlugins).mockResolvedValue([plugin]);
+        vi.mocked(inspectMarketplacePlugin).mockResolvedValue({
+            capabilities: [{ family: "log" }, { family: "fs.read", paths: ["/etc/example"] }], build_sha256: "f1",
+        } as MarketplaceBuild);
+    });
 
     it("takes a marketplace version, one grant, then the hosts", async () => {
         vi.mocked(startBulkInstall).mockResolvedValue(task);
         const user = userEvent.setup();
         renderWithQueryClient(<BulkInstallPluginDialog {...props()} />);
         await user.click(await screen.findByText("Hello"));
-        await user.click(await screen.findByRole("button", { name: /read-only inspection/i }));
+        expect(await screen.findByText("/etc/example")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: /read-only inspection/i }));
         await user.click(screen.getByRole("button", { name: /^install$/i }));
         await user.click(await screen.findByRole("button", { name: "Install on 3 hosts…" }));
         expect(await screen.findByRole("alertdialog")).toHaveTextContent("Install Hello 0.2.0 on 3 hosts?");
@@ -173,7 +180,7 @@ describe("installing a plugin", () => {
         await waitFor(() => expect(openTask).toHaveBeenCalledWith(task));
         const [pid, agents, selector, source] = vi.mocked(startBulkInstall).mock.calls[0]!;
         expect([pid, agents, selector]).toEqual(["p1", ["a1", "a2", "a3"], "tag:env=prod"]);
-        expect(source).toMatchObject({ kind: "marketplace", pluginID: "com.example.hello", version: "0.2.0" });
+        expect(source).toMatchObject({ kind: "marketplace", pluginID: "com.example.hello", version: "0.2.0", buildSHA256: "f1" });
         expect(source.kind === "marketplace" && source.grantedCapabilities.length).toBeGreaterThan(0);
     });
 

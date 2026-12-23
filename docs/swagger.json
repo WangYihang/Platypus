@@ -1571,6 +1571,72 @@
                 }
             }
         },
+        "/api/v1/marketplace/plugins/{id}/versions/{version}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Fetches the version, checks its signature and returns its manifest: the\ncapabilities with every command, path and host. Send build_sha256 back with\nthe install, so that only the files read here are installed.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Read what a marketplace version asks for",
+                "operationId": "inspect_marketplace_plugin",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Plugin ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Version",
+                        "name": "version",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.marketplaceBuildInfo"
+                        }
+                    },
+                    "400": {
+                        "description": "the signature or the manifest is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such version",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "no marketplace",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/marketplace/refresh": {
             "post": {
                 "security": [
@@ -2711,7 +2777,7 @@
                         }
                     },
                     "409": {
-                        "description": "the publisher key is refused (code publisher_not_trusted or publisher_key_conflict); nothing was sent to any agent",
+                        "description": "the publisher key is refused (code publisher_not_trusted or publisher_key_conflict), or the files are not those of build_sha256 (code build_changed); nothing was sent to any agent",
                         "schema": {
                             "$ref": "#/definitions/internal_api.publisherRefusedJSON"
                         }
@@ -5354,7 +5420,7 @@
                         }
                     },
                     "409": {
-                        "description": "the scope change needs approval (code scope_change_needs_approval), the publisher key is refused (publisherRefusedJSON), or the agent cannot run the version (incompatibleJSON)",
+                        "description": "the scope change needs approval (code scope_change_needs_approval), the publisher key is refused (publisherRefusedJSON), the agent cannot run the version (incompatibleJSON), or the files are not those of build_sha256 (code build_changed)",
                         "schema": {
                             "$ref": "#/definitions/internal_api.scopeChangeJSON"
                         }
@@ -21483,6 +21549,7 @@
                 "publisher_not_trusted",
                 "publisher_key_conflict",
                 "scope_change_needs_approval",
+                "build_changed",
                 "manifest_not_signed",
                 "plugin_not_installed",
                 "upload_position",
@@ -21491,6 +21558,7 @@
             "x-enum-comments": {
                 "CodeAlreadyExists": "The name is taken.",
                 "CodeAlreadyRunning": "Such a job is running already (active_job_id).",
+                "CodeBuildChanged": "The marketplace now gives other files than those approved (build_sha256).",
                 "CodeCanceled": "Somebody canceled the transfer.",
                 "CodeConflict": "The current state does not allow this.",
                 "CodeForbidden": "The role or the token does not allow this.",
@@ -21545,6 +21613,7 @@
                 "The server does not trust the plugin's publisher (key_id).",
                 "The server knows this key id with another key (key_id).",
                 "The plugin asks for more than before (scope_change).",
+                "The marketplace now gives other files than those approved (build_sha256).",
                 "The plugin's signature does not cover plugin.yaml.",
                 "The host lacks the plugin that does this (plugin_id).",
                 "The upload is at another place (upload).",
@@ -21576,6 +21645,7 @@
                 "CodePublisherNotTrusted",
                 "CodePublisherKeyConflict",
                 "CodeScopeChangeNeedsApproval",
+                "CodeBuildChanged",
                 "CodeManifestNotSigned",
                 "CodePluginNotInstalled",
                 "CodeUploadPosition",
@@ -30274,6 +30344,7 @@
         "github_com_WangYihang_Platypus_internal_operations.PluginUpgradePreview": {
             "type": "object",
             "required": [
+                "build_sha256",
                 "compatible",
                 "direction",
                 "from_version",
@@ -30284,6 +30355,10 @@
                 "to_version"
             ],
             "properties": {
+                "build_sha256": {
+                    "description": "BuildSHA256 names the files previewed; an upgrade that sends it back\ninstalls no others.",
+                    "type": "string"
+                },
                 "compatible": {
                     "description": "Compatible is false when the agent cannot run the target\nversion; Incompatible then says why.",
                     "type": "boolean"
@@ -36372,6 +36447,10 @@
                     "description": "Async answers 202 with the stored bulk task at once instead of\nwaiting for the agents.",
                     "type": "boolean"
                 },
+                "build_sha256": {
+                    "description": "BuildSHA256 is the build_sha256 of the version as it was shown. If the\nmarketplace now gives other files, the answer is 409 build_changed.",
+                    "type": "string"
+                },
                 "confirm_scope_change": {
                     "description": "ConfirmScopeChange approves the change.",
                     "type": "boolean"
@@ -36458,6 +36537,10 @@
                 "async": {
                     "description": "Async answers 202 with the stored bulk task at once instead of\nwaiting for the agents.",
                     "type": "boolean"
+                },
+                "build_sha256": {
+                    "description": "BuildSHA256 is the build_sha256 of the version as it was shown. If the\nmarketplace now gives other files, the answer is 409 build_changed.",
+                    "type": "string"
                 },
                 "confirm_scope_change": {
                     "description": "ConfirmScopeChange approves the change.",
@@ -37602,6 +37685,10 @@
                 "version"
             ],
             "properties": {
+                "build_sha256": {
+                    "description": "BuildSHA256 is the build_sha256 of the version as it was shown. If the\nmarketplace now gives other files, the answer is 409 build_changed.",
+                    "type": "string"
+                },
                 "confirm_scope_change": {
                     "description": "ConfirmScopeChange approves the change.",
                     "type": "boolean"
@@ -38263,6 +38350,66 @@
                 }
             }
         },
+        "internal_api.marketplaceBuildInfo": {
+            "type": "object",
+            "required": [
+                "author",
+                "build_sha256",
+                "capabilities",
+                "description",
+                "entry",
+                "manifest_key_id",
+                "name",
+                "plugin_id",
+                "sig_file",
+                "version"
+            ],
+            "properties": {
+                "author": {
+                    "type": "string"
+                },
+                "build_sha256": {
+                    "description": "BuildSHA256 names the files read; an install that sends it back\ninstalls no others.",
+                    "type": "string"
+                },
+                "capabilities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope"
+                    }
+                },
+                "description": {
+                    "type": "string"
+                },
+                "entry": {
+                    "type": "string"
+                },
+                "manifest_key_id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "publisher_key_id": {
+                    "type": "string"
+                },
+                "requires_features": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "sig_file": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.mcpInfoResponse": {
             "type": "object",
             "required": [
@@ -38592,6 +38739,10 @@
                 "version"
             ],
             "properties": {
+                "build_sha256": {
+                    "description": "BuildSHA256 is the build_sha256 of the version as it was shown. If the\nmarketplace now gives other files, the answer is 409 build_changed.",
+                    "type": "string"
+                },
                 "confirm_scope_change": {
                     "description": "ConfirmScopeChange approves the change.",
                     "type": "boolean"

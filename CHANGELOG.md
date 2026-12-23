@@ -707,6 +707,10 @@ What to do before you upgrade, and what is new, in short:
 
 ### Changed
 
+- (server, web) **Installing a plugin shows every command, path and address it
+  asks for**, from the marketplace or from files, on one host and on many. Only
+  the files that were shown are installed: if the marketplace gives others by
+  then, the server refuses with `build_changed`.
 - (web) The form for a plugin's settings in the enrollment wizard no longer
   offers project secrets, because a plugin never received their value; the API
   for project secrets stays as it is.

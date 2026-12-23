@@ -1262,6 +1262,11 @@ export interface BulkInstallRequest {
      * waiting for the agents.
      */
     async?: boolean;
+    /**
+     * BuildSHA256 is the build_sha256 of the version as it was shown. If the
+     * marketplace now gives other files, the answer is 409 build_changed.
+     */
+    build_sha256?: string;
     /** ConfirmScopeChange approves the change. */
     confirm_scope_change?: boolean;
     granted_capabilities?: CapabilityID[];
@@ -1321,6 +1326,11 @@ export interface BulkPluginUpgradeRequest {
      * waiting for the agents.
      */
     async?: boolean;
+    /**
+     * BuildSHA256 is the build_sha256 of the version as it was shown. If the
+     * marketplace now gives other files, the answer is 409 build_changed.
+     */
+    build_sha256?: string;
     /** ConfirmScopeChange approves the change. */
     confirm_scope_change?: boolean;
     granted_capabilities?: string[];
@@ -1625,7 +1635,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space";
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space";
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -3648,6 +3658,11 @@ export interface InstallListItem {
 }
 
 export interface InstallMarketplaceRequest {
+    /**
+     * BuildSHA256 is the build_sha256 of the version as it was shown. If the
+     * marketplace now gives other files, the answer is 409 build_changed.
+     */
+    build_sha256?: string;
     /** ConfirmScopeChange approves the change. */
     confirm_scope_change?: boolean;
     granted_capabilities?: CapabilityID[];
@@ -4182,6 +4197,25 @@ export interface MarkNetworkMachineRequest {
      * none.
      */
     note?: string;
+}
+
+export interface MarketplaceBuildInfo {
+    author: string;
+    /**
+     * BuildSHA256 names the files read; an install that sends it back
+     * installs no others.
+     */
+    build_sha256: string;
+    capabilities: CapabilityScope[];
+    description: string;
+    entry: string;
+    manifest_key_id: string;
+    name: string;
+    plugin_id: string;
+    publisher_key_id?: string;
+    requires_features?: string[];
+    sig_file: string;
+    version: string;
 }
 
 export interface MatchBlock {
@@ -4730,6 +4764,11 @@ export interface PluginUpdates {
 
 export interface PluginUpgradePreview {
     /**
+     * BuildSHA256 names the files previewed; an upgrade that sends it back
+     * installs no others.
+     */
+    build_sha256: string;
+    /**
      * Compatible is false when the agent cannot run the target
      * version; Incompatible then says why.
      */
@@ -4760,6 +4799,11 @@ export interface PluginUpgradePreviewRequest {
 }
 
 export interface PluginUpgradeRequest {
+    /**
+     * BuildSHA256 is the build_sha256 of the version as it was shown. If the
+     * marketplace now gives other files, the answer is 409 build_changed.
+     */
+    build_sha256?: string;
     /** ConfirmScopeChange approves the change. */
     confirm_scope_change?: boolean;
     granted_capabilities?: string[];

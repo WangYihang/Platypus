@@ -16,12 +16,13 @@ vi.mock("sonner", () => ({ toast: toastMocks }));
 
 vi.mock("../../../lib/api/marketplace", () => ({
     searchPlugins: vi.fn(),
+    inspectMarketplacePlugin: vi.fn(),
 }));
 vi.mock("../../../lib/api/agents/plugins", () => ({
     installFromMarketplace: vi.fn(),
 }));
 
-import { searchPlugins } from "../../../lib/api/marketplace";
+import { type MarketplaceBuild, inspectMarketplacePlugin, searchPlugins } from "../../../lib/api/marketplace";
 import { installFromMarketplace } from "../../../lib/api/agents/plugins";
 import InstallFromMarketplaceDialog from "./InstallFromMarketplaceDialog";
 
@@ -33,6 +34,7 @@ const mocked = {
 beforeEach(() => {
     mocked.searchPlugins.mockReset();
     mocked.installFromMarketplace.mockReset();
+    vi.mocked(inspectMarketplacePlugin).mockReset().mockResolvedValue(build);
 });
 
 function makeClient(): QueryClient {
@@ -81,6 +83,13 @@ const fakePlugin = {
     fetched_at_unix: 0,
 };
 
+const build = {
+    plugin_id: fakePlugin.plugin_id,
+    version: fakePlugin.version,
+    capabilities: [{ family: "fs.read", paths: ["/etc/example"] }, { family: "log" }],
+    build_sha256: "f1",
+} as MarketplaceBuild;
+
 describe("<InstallFromMarketplaceDialog>", () => {
     it("shows the catalog list when opened", async () => {
         mocked.searchPlugins.mockResolvedValueOnce([fakePlugin]);
@@ -118,16 +127,8 @@ describe("<InstallFromMarketplaceDialog>", () => {
         // Pick the plugin (its row's name is clickable).
         await user.click(screen.getByText(/Example Plugin/i));
 
-        // CapabilityConfirmDialog opens with the plugin's declared
-        // capabilities. The new UX leads with collection presets;
-        // the plugin declares fs.read + log, so picking "Read-only
-        // inspection" grants exactly { fs.read, log } (sysinfo / kv
-        // are filtered because the plugin doesn't declare them).
-        await waitFor(() => {
-            expect(
-                screen.getByRole("button", { name: /read-only inspection/i }),
-            ).toBeInTheDocument();
-        });
+        // What the version asks for is there without a click.
+        expect(await screen.findByText("/etc/example")).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: /read-only inspection/i }));
         await user.click(screen.getByRole("button", { name: /^install$/i }));
 
@@ -138,6 +139,7 @@ describe("<InstallFromMarketplaceDialog>", () => {
                 expect.objectContaining({
                     pluginID: "com.example.x",
                     version: "1.0.0",
+                    buildSHA256: "f1",
                     grantedCapabilities: expect.arrayContaining(["log", "fs.read"]),
                 }),
             );
@@ -169,9 +171,7 @@ describe("<InstallFromMarketplaceDialog>", () => {
         await waitFor(() => screen.getByText(/Example Plugin/i));
         await user.click(screen.getByText(/Example Plugin/i));
         // Just open + immediately install (empty grant set is allowed).
-        await waitFor(() =>
-            screen.getByRole("button", { name: /read-only inspection/i }),
-        );
+        await screen.findByText("/etc/example");
         await user.click(screen.getByRole("button", { name: /^install$/i }));
 
         await waitFor(() => {
