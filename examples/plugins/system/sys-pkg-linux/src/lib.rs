@@ -14,6 +14,7 @@
 #![cfg_attr(not(target_arch = "wasm32"), allow(dead_code, unused_imports))]
 
 mod changed;
+mod checksums;
 mod pending;
 
 use pending::{Command, Runner};
@@ -157,6 +158,17 @@ mod entry_points {
         let found = detect_backend(&Host).map(|b| changed::changed(&Host, b));
         Ok(serde_json::to_string(&found.unwrap_or_else(|| {
             changed::Changed {
+                unknown: NO_MANAGER.to_string(),
+                ..Default::default()
+            }
+        }))?)
+    }
+
+    #[plugin_fn]
+    pub fn config_checksums(req: Json<checksums::ChecksumsRequest>) -> FnResult<String> {
+        let found = detect_backend(&Host).map(|b| checksums::checksums(&Host, b, &req.0.paths));
+        Ok(serde_json::to_string(&found.unwrap_or_else(|| {
+            checksums::Checksums {
                 unknown: NO_MANAGER.to_string(),
                 ..Default::default()
             }

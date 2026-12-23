@@ -2,6 +2,7 @@
 //
 //   list_dir + stat (RPCs)        ← was sys-listdir
 //   read (stream pump)            ← was sys-file-read     (FILE_READ)
+//   hash_files, file_contents     file integrity (integrity.rs)
 //   scan (stream pump)            ← was sys-file-scan     (FILE_SCAN)
 //   archive (stream pump)         ← was sys-file-archive  (FILE_ARCHIVE)
 //
@@ -31,6 +32,9 @@ use flate2::write::GzEncoder;
 use flate2::Compression;
 use serde::{Deserialize, Serialize};
 use std::io::Write;
+
+mod integrity;
+mod secrets;
 
 // ============================================================
 // Shared host-fn declarations
@@ -704,6 +708,20 @@ pub fn stat(req: Json<StatRequest>) -> FnResult<Json<StatResponse>> {
         entry: Some(list_entry_to_file_entry(raw)),
         error: String::new(),
     }))
+}
+
+#[cfg(target_arch = "wasm32")]
+#[plugin_fn]
+pub fn hash_files(req: Json<integrity::HashRequest>) -> FnResult<String> {
+    let files = integrity::hash_files(&collector::wasm::WasmHost, &req.0).map_err(Error::msg)?;
+    Ok(serde_json::to_string(&files)?)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[plugin_fn]
+pub fn file_contents(req: Json<integrity::ContentRequest>) -> FnResult<String> {
+    let files = integrity::file_contents(&collector::wasm::WasmHost, &req.0);
+    Ok(serde_json::to_string(&files)?)
 }
 
 // ============================================================

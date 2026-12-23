@@ -106,7 +106,7 @@ pub fn changed(host: &dyn Runner, backend: Backend) -> Changed {
 }
 
 /// failed says why an answer cannot be relied on. A part of it is not one.
-fn failed(got: &ExecOutput, differ: i32) -> Option<String> {
+pub fn failed(got: &ExecOutput, differ: i32) -> Option<String> {
     if got.stdout_truncated || got.stderr_truncated {
         return Some("the package manager printed too much".into());
     }
