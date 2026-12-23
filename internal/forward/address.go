@@ -31,6 +31,14 @@ var metadata = ipranges.Parse(
 	"fd00:c1::a9fe:a9fe/128",
 	// Oracle Classic. docs.oracle.com/en/cloud/iaas/compute-iaas-cloud/stcsg/retrieving-instance-metadata.html
 	"192.0.0.192/32",
+	// Akamai. techdocs.akamai.com/cloud-computing/docs/access-the-metadata-service-api
+	"fd00:a9fe:a9fe::1/128",
+	// Scaleway. github.com/scaleway/scaleway-sdk-go/blob/master/api/instance/v1/instance_metadata_sdk.go
+	"169.254.42.42/32", "fd00:42::42/128",
+	// Volcengine. github.com/volcengine/volcengine-go-sdk/blob/master/docs/1-Credentials-zh.md
+	"100.96.0.96/32",
+	// UCloud. github.com/ucloud/ucloud-sdk-go/blob/master/ucloud/metadata/client.go
+	"100.80.80.80/32",
 	// Google. docs.cloud.google.com/compute/docs/metadata/querying-metadata
 	"fd20:ce::254/128",
 )
@@ -85,7 +93,7 @@ func (g Grant) Keeps(old Grant, ip netip.Addr) bool {
 // IPv4 address are judged as that address.
 func (g Grant) allows(ip netip.Addr, own []netip.Addr) bool {
 	ip = ipranges.Plain(ip)
-	isMetadata := IsMetadata(ip)
+	isMetadata, inNetworks := IsMetadata(ip), ipranges.Contain(g.Networks, ip)
 	switch {
 	case !ip.IsValid():
 		return false
@@ -93,8 +101,10 @@ func (g Grant) allows(ip netip.Addr, own []netip.Addr) bool {
 		return g.ThisHost
 	case ipranges.Contain(never, ip) && !isMetadata:
 		return false
+	case isMetadata && !inNetworks: // also if the host itself has the address
+		return false
 	case isOwn(ip, own):
 		return g.ThisHost
 	}
-	return g.Named && !isMetadata || ipranges.Contain(g.Networks, ip)
+	return g.Named || inNetworks
 }

@@ -41,17 +41,25 @@ func TestAllows_Metadata(t *testing.T) {
 		"169.254.169.254", "::ffff:169.254.169.254", "64:ff9b::169.254.169.254", "64:ff9b::a9fe:a9fe%eth0",
 		"169.254.170.2", "169.254.170.23", "169.254.0.23", "169.254.10.10", "100.100.100.200", "168.63.129.16", "192.0.0.192",
 		"fd00:ec2::254", "fd00:ec2::23", "fd00:c1::a9fe:a9fe", "fd20:ce::254",
+		"fd00:a9fe:a9fe::1", "169.254.42.42", "fd00:42::42", "100.96.0.96", "100.80.80.80",
 	} {
 		ip := netip.MustParseAddr(s)
 		if !IsMetadata(ip) || !(Grant{Networks: everything}).allows(ip, nil) {
 			t.Errorf("%s: metadata %v, or refused to a network that covers it", s, IsMetadata(ip))
 		}
-		if (Grant{Named: true, ThisHost: true, Networks: ipranges.Parse("10.0.0.0/8")}).allows(ip, ownAddrs) {
-			t.Errorf("%s is allowed without a network", s)
+		// Some machines serve metadata from an interface of their own: then
+		// it takes a network and host.
+		own := append([]netip.Addr{ip}, ownAddrs...)
+		for _, g := range []Grant{
+			{Named: true, ThisHost: true, Networks: ipranges.Parse("10.0.0.0/8")},
+			{Networks: everything},
+		} {
+			if g.allows(ip, own) || g.ThisHost && g.allows(ip, ownAddrs) {
+				t.Errorf("%s is allowed by %+v", s, g)
+			}
 		}
-		// Some machines serve metadata from an interface of their own.
-		if (Grant{Networks: everything}).allows(ip, []netip.Addr{ip}) {
-			t.Errorf("%s: the host itself is allowed without host", s)
+		if !(Grant{ThisHost: true, Networks: everything}).allows(ip, own) {
+			t.Errorf("%s, an address of the host itself, is refused to a network and host", s)
 		}
 	}
 	for _, s := range []string{"169.254.169.253", "10.0.0.1", "8.8.8.8", "127.0.0.1"} {
