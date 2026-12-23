@@ -153,14 +153,8 @@ func TestCatalog_EmptyIndexURLNoOps(t *testing.T) {
 	}
 }
 
-// TestCatalog_RefreshLoop_TicksAndExits verifies the periodic refresh
-// worker:
-//   - calls Refresh on first tick (kick-start, not interval-delayed)
-//   - calls Refresh again every `interval`
-//   - exits cleanly when its ctx is cancelled
-//
-// The test uses a tight interval (5 ms) and waits for at least 3
-// successful hits — well within the test's overall 1 s budget.
+// RefreshLoop refreshes at once, then every interval, and ends with its
+// context.
 func TestCatalog_RefreshLoop_TicksAndExits(t *testing.T) {
 	db := newTestDB(t)
 
