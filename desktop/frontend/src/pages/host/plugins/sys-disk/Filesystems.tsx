@@ -2,8 +2,10 @@ import { useMemo } from "react";
 
 import type { CompleteColumn } from "@/components/DataTable";
 import UsageBar from "@/components/UsageBar";
+import { getHostSysInfo } from "@/lib/api";
 import { systemOf } from "@/lib/hostSystem";
 
+import { isDrive } from "../../files/paths";
 import { formatBytes } from "../../format";
 import type { PluginUIProps } from "../registry";
 import { field, without } from "@/components/tableField";
@@ -38,6 +40,23 @@ const columns = (t: T): readonly CompleteColumn<Filesystem>[] => [
     }),
 ];
 
+// volumesInFolders are the volumes of a Windows host that have no letter but a
+// folder of a drive. Its plugin lists only drives; the agent knows both.
+async function volumesInFolders(projectID: string, hostID: string): Promise<Filesystem[]> {
+    const { disks = [] } = await getHostSysInfo(projectID, hostID);
+    return disks
+        .filter((d) => !isDrive(d.mountpoint ?? ""))
+        .map(({ mountpoint = "", device = "", fstype = "", total_bytes: size = 0, used_bytes: used = 0 }) => ({
+            mountpoint,
+            source: device,
+            fstype,
+            sizeBytes: size,
+            usedBytes: used,
+            availableBytes: size - used,
+            percentUsed: size > 0 ? Math.round((used / size) * 100) : 0,
+        }));
+}
+
 export function Filesystems(plugin: PluginUIProps) {
     const t = useT();
     const { posix } = systemOf(plugin.hostOS);
@@ -50,6 +69,7 @@ export function Filesystems(plugin: PluginUIProps) {
             toggles={posix ? [{ id: "pseudo", label: t("system:mounts.includePseudo") }] : undefined}
             request={(on) => ({ skip_pseudo: !on.includes("pseudo") })}
             rowsFrom={(r) => r.filesystems}
+            more={posix ? undefined : () => volumesInFolders(plugin.projectID, plugin.hostID)}
             // One can be mounted over another at the same place.
             rowID={(f) => `${f.mountpoint} ${f.source}`}
             // A drive of Windows is its own mount point.

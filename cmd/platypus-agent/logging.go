@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
+	"io"
 	"log/slog"
-	"os"
 
 	"github.com/WangYihang/Platypus/internal/agent/logship"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -11,12 +11,12 @@ import (
 )
 
 // setupLogging installs the agent logger: JSON (or text, per
-// --log-format) on stderr, with every line also offered to the log
+// --log-format) on w, with every line also offered to the log
 // shipper, which forwards what the server's level asks for. It
 // returns the logger and the shipper.
-func setupLogging(format, hostname string) (*slog.Logger, *logship.Shipper) {
+func setupLogging(w io.Writer, format, hostname string) (*slog.Logger, *logship.Shipper) {
 	shipper := logship.New(logship.Options{})
-	log.SetHandler(shipper.Handler(log.NewHandler(os.Stderr, format)))
+	log.SetHandler(shipper.Handler(log.NewHandler(w, format)))
 	// log.L (used by all internal/agent library code) gets stable
 	// per-process fields up-front. agent_id is filled in once we've
 	// loaded / enrolled an Identity — until then logs render without

@@ -613,7 +613,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (ui) The pages of a Windows host leave out what Windows does not have:
   permissions such as `rwxr-xr-x`, UID, GID and sudoers, the load, the fstab,
   pseudo file systems, and columns that were always empty. *Mounts* is gone
-  there, as *Disks* lists the same drives.
+  there, as *Disks* lists the same drives, and also the volumes that have a
+  folder instead of a letter.
 - (ui) On a slow line, a first visit shows its page before the fonts are
   there, and the host list is asked for earlier: it is there after 4.7 s in
   place of 5.5 (#562).
@@ -696,6 +697,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   yourself out or lose data: the default of a firewall, logins and keys of
   sshd, sudo, containers that are created again, a new disk in a RAID. For
   Arch it names `pacman -Syu`, as `pacman -Sy` alone can break the system.
+- (install, agent) **On Windows the agent is a service** (#589): run as
+  administrator, the install command makes it the service `platypus-agent`,
+  which starts with Windows, is restarted when it fails, and upgrades itself.
+  Without administrator rights it runs until its window closes, and the command
+  says so. An agent that was started by hand becomes a service, as the same
+  host, when you stop it and run a new install command as administrator. One
+  command removes everything. See
+  [as a Windows service](docs/agent-link.md#as-a-windows-service).
 - (security, plugins) Findings that were wrong are corrected: the names of
   the tokens of GitHub Apps and of old Slack tokens, X11 forwarding (it is the
   user's display that is at risk, not the host's), `kernel.kptr_restrict`, the
@@ -839,7 +848,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   hand in a terminal, or as a container, ended after it had replaced its
   binary, and nothing started the new one. Every agent goes on as the new
   binary by itself now, and keeps the old one if the new one does not run on
-  the host. On Windows, where it cannot, the upgrade is refused. See
+  the host. On Windows only the service can do that; other agents refuse the upgrade. See
   [self-upgrade](docs/agent-link.md#reboot-persistence-and-self-upgrade).
 - (agent) An enrolled agent started without `--server` tried to reach a
   server without a name for ever, although its help says that it needs none.

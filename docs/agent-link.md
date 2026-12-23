@@ -205,6 +205,62 @@ knows its server and identity from its data directory. For the
 agent of a normal user, set `User=` and use that user's home directory in
 both lines.
 
+### As a Windows service
+
+Run the install command in a PowerShell that was started with *Run as
+administrator*. The agent enrolls, becomes the service `platypus-agent`
+("Platypus agent" in `services.msc`) and starts with Windows. Without
+administrator rights it runs in the window it was started in, does not come
+back after a reboot, and the command says so: run a new install command as
+administrator.
+
+| | |
+|---|---|
+| Program | `C:\Program Files\Platypus\platypus-agent.exe` |
+| Data: identity, plugins | `C:\ProgramData\Platypus\agent` |
+| Log | `logs\agent.log` in the data, 10 MB and two older files; crashes in `logs\stderr.log` |
+| Account | `LocalSystem` |
+| When it fails | Windows starts it again after 5 seconds, twice, then after a minute each time |
+
+Only SYSTEM and the administrators can read or change these directories, and
+only they can start, stop or change the service. If
+`C:\ProgramData\Platypus` exists and somebody else owns it or can write to it,
+or it is a link, the installation stops.
+
+The service runs as `LocalSystem`, as the agent on Linux runs as root: whoever
+may use a terminal or run commands on the host in Platypus acts as SYSTEM
+there. With a lesser account the agent could not control services, read the
+security event log and the files of all users, see all processes, or replace
+its own program for an upgrade.
+
+An agent upgrades itself as on Linux. Windows cannot replace a running
+program, so the old one is renamed to `platypus-agent.exe.bak` first. In the
+unlikely case that the computer loses power between the two steps the program
+is missing, and the service cannot start until an administrator puts it back:
+
+```powershell
+Move-Item "$env:ProgramFiles\Platypus\platypus-agent.exe.bak" "$env:ProgramFiles\Platypus\platypus-agent.exe"; Start-Service platypus-agent
+```
+
+As on Linux, the agent does not go back to the old version by itself when the
+new one starts but cannot connect. The old program is the `.bak`.
+
+To remove the service, its data and its program, as administrator:
+
+```powershell
+& "$env:ProgramFiles\Platypus\platypus-agent.exe" --service remove; Remove-Item -Recurse -Force "$env:ProgramFiles\Platypus"
+```
+
+**An agent that was started by hand** or by a scheduled task becomes a service
+in the same way: stop it, and its task, then run a new install command as
+administrator. The host stays the same one. The service copies its identity
+from `.platypus\agent` in the profile of the user who runs the command;
+plugins come from the server again. If the data is elsewhere, run the agent's
+program with `--service install --data-dir <directory>`. The old directory is
+not changed. Delete it once the host is online: it still has the key of the
+host. An agent by hand that is not stopped first is noticed, except one from
+before v2.0.0-rc.2.
+
 ### Recovering an agent whose certificate expired
 
 An agent offline for longer than the lifetime, or enrolled by a version
@@ -331,6 +387,12 @@ verify the server even if a proxy in between is compromised:
   `--server-key` / `PLATYPUS_SERVER_KEY` and `--tls-ca` (base64 PEM) /
   `--tls-ca-file`.
 
+Both kinds pass the install token to the agent on its command line. While that
+process runs, an administrator of the host can see it there, and so can other
+users on Linux; Windows writes it to the security log if it is set to log
+command lines. The token works once. The service or the job that starts the
+agent later does not contain it.
+
 The install trust endpoint and install scripts report the CA to trust
 only when system roots would not verify the server's certificate for the
 `--external-addr` host.
@@ -385,7 +447,8 @@ An agent started by the install script copies its (verified) binary to
 temporary download, and writes `~/.platypus/agent/reboot-command`,
 which the Linux cron-reboot system plugin installs as an `@reboot` job.
 This needs Linux, an agent that runs as root, and a cron that reads
-`/etc/cron.d`. Elsewhere the host stays offline after a reboot, and the
+`/etc/cron.d`. On Windows the agent is [a service](#as-a-windows-service)
+instead. Elsewhere the host stays offline after a reboot, and the
 install command says so: install cron, or run the agent as a service, for
 example from a [systemd unit](#as-a-systemd-service). The job:
 
@@ -411,8 +474,8 @@ anything:
   Start a container of the new image instead, and keep its data directory
   on a volume. A container of your own whose agent may write its binary is
   upgraded, but has the old agent again when it is created anew;
-* one on Windows, where nothing would start the new agent. Stop the agent
-  and run a new install command on the host.
+* one on Windows that is not [a service](#as-a-windows-service), as nothing
+  would start the new agent. Make it a service.
 
 An agent installed some other way (a systemd unit, a package) runs
 from where it is installed, and an existing `reboot-command` is pointed

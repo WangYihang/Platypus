@@ -421,11 +421,15 @@ used and total space. A click opens the drive, *Up* from `C:\` leads back to
 them, and a link to a path opens that path. Removable and network drives are
 there while they are connected; an empty DVD drive is left out. A network drive
 that a user has mapped belongs to that user's logon: an agent that runs as
-SYSTEM does not see it.
+SYSTEM does not see it. A volume that has a folder instead of a letter is
+under *Disks*; in *Files* it is in its folder.
 
 A page leaves out what Windows does not have, such as permissions like
 `rwxr-xr-x`, UID and GID, sudoers, the load average and mounts. *Processes*
 shows the PID, name, command line and working set, and starts with the largest.
+
+The agent runs [as a Windows service](agent-link.md#as-a-windows-service) when
+an administrator installs it.
 
 ## Refreshing a page
 
