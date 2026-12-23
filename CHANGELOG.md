@@ -631,7 +631,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     and the download of the agent took minutes behind a progress bar.
   - The agent refused `sys-info`, `sys-files-read`, `sys-files-write`,
     `sys-security` and `sys-config-audit`, so there was no file browser and no
-    machine ID. The file browser also could not handle paths of a drive, and
+    machine ID. The last two are not installed on Windows any more and have no
+    page there: they look at Linux paths only. The file browser also could not handle paths of a drive, and
     neither could its trash.
   - Host details such as the boot time and the user stayed those of the
     enrollment (on macOS too).
@@ -640,7 +641,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     (`sys-tasks-windows` 1.0.3), the firewall rules took minutes
     (`sys-firewall-windows` 1.0.2), and files in a downloaded folder had the
     whole path as their name (`sys-files-read` 1.1.1).
-- (agent) A command of a plugin that was stopped at its time limit says so.
+- (agent, install) On Windows the agent restricts its data directory to
+  SYSTEM, the administrators and its own user, and the install script also
+  checks the host name in the server's certificate.
+- (api, ui) A command on many hosts runs through `cmd /c` on Windows hosts and
+  `sh -c` on the others. In the API that is `"shell": true` with the line as
+  `command`; `sh` with `-c` still works as before.
+- (agent) A command that is stopped at its time limit says so, and the
+  processes it started end with it.
+- (api, ui) Folders are no longer offered as a zip archive, which no agent
+  could make. `POST …/fs/archive` answers 400 for it instead of 502.
 - (security, plugins, server) Passwords in command lines are masked before
   they leave the host. The server masks them again when it receives a result,
   for hosts with an earlier version of the plugin, and a `masked` inventory

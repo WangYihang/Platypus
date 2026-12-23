@@ -157,7 +157,7 @@
             "submit_other": "在 {{count}} 台主机上执行",
             "which": "命令只在下面勾选的主机上执行，之后才符合标签的主机不算。",
             "command": "命令",
-            "shell": "通过 <code>sh -c</code> 执行（Unix 主机）。取消勾选则直接运行程序，参数按空格拆分。",
+            "shell": "通过 <code>sh -c</code> 执行，Windows 主机上为 <code>cmd /c</code>。取消勾选则直接运行程序，参数按空格拆分。",
             "timeout": "超时",
             "timeoutHint": "秒（每台主机，1 到 {{max}}）。stdout 和 stderr 各保留最多 16 KiB。"
         },

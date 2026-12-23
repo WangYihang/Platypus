@@ -204,10 +204,11 @@ const mono = (value?: string) => value && <span className="font-mono text-xs bre
 
 function requestFacts(task: BulkTask): DataListItem[] {
     const r = task.request ?? {};
-    const shell = r.command === "sh" && r.args?.[0] === "-c" && r.args.length === 2;
+    // Before there was `shell`, the web UI sent sh and -c itself.
+    const sh = r.command === "sh" && r.args?.[0] === "-c" && r.args.length === 2;
     const facts: [string, DataListItem["value"] | undefined][] = [
-        [t("tasks:request.command"), mono(shell ? r.args?.[1] : [r.command, ...(r.args ?? [])].filter(Boolean).join(" "))],
-        [t("tasks:request.through"), shell && mono("sh -c")],
+        [t("tasks:request.command"), mono(sh ? r.args?.[1] : [r.command, ...(r.args ?? [])].filter(Boolean).join(" "))],
+        [t("tasks:request.through"), sh ? mono("sh -c") : r.shell && t("tasks:request.shell")],
         [t("tasks:request.directory"), mono(r.cwd)],
         [t("tasks:request.timeout"), r.timeout_ms && t("tasks:request.perHost", { time: formatSeconds(r.timeout_ms / 1000) })],
         [t("tasks:request.environment"), mono(r.env_names?.join(", "))],

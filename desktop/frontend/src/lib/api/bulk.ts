@@ -42,6 +42,7 @@ export interface BulkTask {
 export interface BulkTaskRequest {
     command?: string;
     args?: string[];
+    shell?: boolean;
     cwd?: string;
     timeout_ms?: number;
     /** The environment variables; their values are not kept. */
@@ -97,9 +98,11 @@ export interface BulkExecOutput {
 
 export interface BulkExecRequest {
     agent_ids: string[];
-    /** Program to run; not a shell line (use "sh" with ["-c", line]). */
+    /** Program to run or, with shell, a line for the shell of each host. */
     command: string;
     args?: string[];
+    /** `sh -c`, on Windows hosts `cmd /c`. */
+    shell?: boolean;
     timeout_ms?: number;
     selector?: string;
 }

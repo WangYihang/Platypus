@@ -7563,6 +7563,11 @@ definitions:
           "tag:env=prod,tag:role=db". Recorded in the activity log only:
           the command goes to agent_ids.
         type: string
+      shell:
+        description: |-
+          Shell takes command as a line for the shell of each host:
+          `sh -c`, on Windows `cmd /c`. args must be empty then.
+        type: boolean
       timeout_ms:
         description: |-
           TimeoutMS bounds the command on each host: 0 means 30 s, and
@@ -12050,8 +12055,8 @@ paths:
       - application/json
       description: |-
         Listed as a transfer; its ID is in the header X-Transfer-Id. X-Total-Bytes
-        is the size of the files, not of the archive. format is tar, tar.gz or
-        zip. What the agent cannot read is left out: the transfer's error_message
+        is the size of the files, not of the archive. format is tar or
+        tar.gz. What the agent cannot read is left out: the transfer's error_message
         then starts with "incomplete", and PLATYPUS-INCOMPLETE.txt in the archive
         lists it. Needs files:read.
       operationId: fs_archive
@@ -12075,7 +12080,6 @@ paths:
       produces:
       - application/x-tar
       - application/gzip
-      - application/zip
       - application/json
       responses:
         "200":
@@ -13819,7 +13823,9 @@ paths:
       consumes:
       - application/json
       description: |-
-        Runs the same shell command on every agent_id in parallel.
+        Runs the same command on every agent_id in parallel: the program
+        command with args or, with "shell": true, the line command through
+        `sh -c`, on Windows hosts `cmd /c`.
         ok=true means the agent ran the command and reported back; a
         non-zero exit_code does NOT flip ok to false (that's a successful
         round-trip with a structured "command failed" outcome). Use the

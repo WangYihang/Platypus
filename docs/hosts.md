@@ -468,9 +468,9 @@ the key, not the value, and the host ids.
 
 ### Run a command
 
-The dialog takes a command line, run through `sh -c` by default
-(untick it for Windows hosts, or to run the program directly with the
-line split on spaces), and a timeout in seconds (default 30, at most
+The dialog takes a command line, run through `sh -c` and on
+Windows hosts through `cmd /c` (untick it to run the program directly
+with the line split on spaces), and a timeout in seconds (default 30, at most
 300). For more than one host it asks you to type the number of hosts
 before **Run** is enabled. The task's page then shows each host's exit
 code and output.
@@ -480,12 +480,15 @@ Over REST:
 ```sh
 curl -X POST -H "$H" "$API/agents/bulk/exec" -d '{
   "agent_ids": ["'$AGENT1'", "'$AGENT2'"],
-  "command": "sh", "args": ["-c", "uptime && df -h /"],
+  "command": "uptime && df -h /", "shell": true,
   "timeout_ms": 60000,
   "selector": "tag:env=prod"
 }'
 ```
 
+- With `shell`, `command` is a line for the shell of each host: `sh -c`,
+  on Windows `cmd /c`. Without it, `command` is a program and `args` are
+  its arguments.
 - `timeout_ms` is per host: 30 000 when absent or 0, lowered to
   300 000 (5 minutes) when larger.
 - Each host's `stdout` and `stderr` (base64 in JSON) are cut to their
@@ -536,7 +539,7 @@ hosts with their outcome: filter them, copy the names of the failed ones
 
 | `kind` | Started by | Permission | `request` |
 |---|---|---|---|
-| `exec` | [`agents/bulk/exec`](#run-a-command) | `hosts:exec` | The command, `args`, `cwd`, `timeout_ms`, `env_names` |
+| `exec` | [`agents/bulk/exec`](#run-a-command) | `hosts:exec` | The command, `args`, `shell`, `cwd`, `timeout_ms`, `env_names` |
 | `agent_upgrade` | [`agent_upgrades`](#upgrade-agents) | `hosts:upgrade` | `target_version`, `channel` |
 | `plugin_install` | [`agents/bulk/install_plugin`](#install-a-plugin) | `plugins:manage` | `plugin_id`, `version`, `source`, `publisher_key_id`, `wasm_sha256`, `granted_capabilities`, and the approved `scope_digest` |
 | `plugin_upgrade` | [`agents/bulk/upgrade_plugin`](plugins/USERS.md#upgrading-and-rolling-back) | `plugins:manage` | The same; `granted_capabilities` is what it grants beyond each host's own |
