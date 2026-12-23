@@ -1,13 +1,7 @@
-// Package ops is the operational surface shared by the server and the
-// agent: the internal "ops" HTTP listener (Prometheus /metrics and
-// net/http/pprof), liveness / readiness probes, and the Prometheus
-// registry both binaries build their metrics on.
-//
-// The ops listener is separate from the public listener on purpose:
-// metrics describe the fleet (agent counts, plugin usage, error
-// rates) and must not be reachable by whoever can reach the public
-// port. Probes are cheap and reveal nothing sensitive, so they are
-// served on both.
+// Package ops has what the server and the agent share to be operated: the
+// listener for /metrics and pprof, the probes, and the Prometheus registry.
+// The listener is apart from the public one, as metrics tell about the fleet.
+// The probes reveal nothing and are on both.
 package ops
 
 import (
@@ -75,15 +69,10 @@ func NewMux(reg *prometheus.Registry, probes *Probes) *Mux {
 	return m
 }
 
-// mountPprof serves net/http/pprof under /debug/pprof/: the index,
-// every runtime profile by name (heap, allocs, goroutine, mutex,
-// block, threadcreate), CPU profile, execution trace and symbol
-// lookup, for go tool pprof, Grafana Alloy's pyroscope.scrape or
-// Parca. /debug/pprof/cmdline is deliberately not served: the agent
-// may have been started with its install token on the command line.
-//
-// Importing net/http/pprof also registers these handlers on
-// http.DefaultServeMux; neither binary serves DefaultServeMux.
+// mountPprof serves net/http/pprof under /debug/pprof/, except cmdline: the
+// agent may have been started with its install token on the command line. The
+// import also registers handlers on http.DefaultServeMux, which neither binary
+// serves.
 func mountPprof(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+PathPprof+"cmdline", http.NotFound)
 	mux.HandleFunc("GET "+PathPprof, pprof.Index)
