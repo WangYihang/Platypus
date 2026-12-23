@@ -37,6 +37,8 @@ var restRules = map[string]string{
 // why.
 var leftOut = map[string]string{
 	storage.InventoryKindGitRepositories: "came after the checks were agreed on (#448)",
+	storage.InventoryKindServices:        "came after the checks were agreed on (#583)",
+	storage.InventoryKindBackups:         "has problems, not findings, and came after the checks were agreed on (#585)",
 }
 
 // A new kind of data with findings fails this until it has a check, or is
