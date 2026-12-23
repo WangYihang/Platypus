@@ -228,7 +228,8 @@
     "run": {
         "hint": "Run this on the target machine. The agent appears in Fleet automatically once it dials back — usually within 10 seconds.",
         "bundleHint": "For air-gapped or scripted bootstraps where <code>| sh</code> isn't appropriate. The downloader returns a self-contained <code>pinst_</code> token; pipe it straight to <code>platypus-agent</code>.",
-        "bundleHintWindows": "For air-gapped or scripted bootstraps where <code>iwr | iex</code> isn't appropriate. <code>Invoke-RestMethod</code> returns a self-contained <code>pinst_</code> token; pass it straight to <code>platypus-agent.exe</code>."
+        "bundleHintWindows": "For air-gapped or scripted bootstraps where <code>iwr | iex</code> isn't appropriate. <code>Invoke-RestMethod</code> returns a self-contained <code>pinst_</code> token; pass it straight to <code>platypus-agent.exe</code>.",
+        "windows": "Use a PowerShell started with “Run as administrator”: the agent then becomes a Windows service and starts with Windows."
     },
     "plugins": {
         "what": "system plugins",

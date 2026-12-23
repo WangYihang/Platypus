@@ -8,6 +8,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -16,7 +17,6 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 
@@ -40,18 +40,33 @@ func main() {
 		printUsage(err)
 		os.Exit(1)
 	}
-	// Re-exec into the background before clearing the token env so the
-	// detached child inherits the bootstrap environment it needs.
-	if maybeDetach(opts) {
+	if opts.Service != "" {
+		if err := manageService(opts); err != nil {
+			fmt.Fprintln(os.Stderr, "platypus-agent: "+err.Error())
+			os.Exit(1)
+		}
 		return
 	}
+	// Re-exec into the background before clearing the token env so the
+	// detached child inherits the bootstrap environment it needs.
+	if maybeDetach(opts) || runAsService(opts) {
+		return
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	run(ctx, opts, os.Stderr)
+}
+
+// run is the agent: it returns when ctx ends, and exits the process on what
+// it cannot go on from. Its log goes to logTo.
+func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 	// The bootstrap script passes the install token via env; clear it
 	// as soon as options are parsed so child processes spawned through
 	// plugins cannot inherit it. The parsed opts.Token remains usable
 	// for enrollment/retry.
 	_ = os.Unsetenv(options.EnvInstallToken)
 	hostname, _ := os.Hostname()
-	logger, logShipper := setupLogging(opts.LogFormat, hostname)
+	logger, logShipper := setupLogging(logTo, opts.LogFormat, hostname)
 	// One agent per data dir, before anything there is written.
 	lock := lockInstance(logger, opts)
 	// Persist (and, for a bootstrap temp binary, install a local copy
@@ -75,9 +90,6 @@ func main() {
 	}
 	prepareInstallToken(logger, opts)
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
 	identityDir := agent.ResolveIdentityDir(opts.DataDir)
 
 	recallServer(opts, identityDir)
@@ -90,18 +102,6 @@ func main() {
 	state := agent.Init()
 	meshPeers := append([]string(nil), opts.MeshPeers...)
 
-	// Project ID is derived from the enrolled cert when an identity
-	// already exists on disk; fresh installs leave it empty until
-	// after BootstrapV2, at which point the next process restart
-	// picks it up.
-	var meshProjectID string
-	if id, err := agent.LoadIdentity(identityDir); err == nil && id != nil {
-		if block, _ := pem.Decode(id.CertPEM); block != nil {
-			if cert, err := x509.ParseCertificate(block.Bytes); err == nil {
-				meshProjectID = projectIDFromURIs(cert.URIs)
-			}
-		}
-	}
 	// Mesh state lives under the active enrollment's per-CA subdir.
 	// Migrate any pre-multi-CA flat layout so the active pointer
 	// becomes meaningful before we read it.
@@ -120,7 +120,7 @@ func main() {
 	// identity. Fresh installs hit ErrIdentityNotFound inside
 	// tryStartMesh and will only join the mesh after the first
 	// BootstrapV2 + agent restart.
-	if node := tryStartMesh(ctx, logger, identityDir, meshPeers, meshProjectID, opts); node != nil {
+	if node := tryStartMesh(ctx, logger, identityDir, meshPeers, opts); node != nil {
 		agent.AttachMesh(state, node)
 	}
 
@@ -168,33 +168,6 @@ func main() {
 	// always trusted; server identity rests on the pinned link key.
 	tlsCAPEM := agent.ResolveTLSCA(identityDir, opts.TLSCAPEM)
 
-	// Bootstrap can run before the agent has any persisted identity
-	// (fresh install) so we promote agent_id into the log base fields
-	// the first time we manage to load one off disk after a successful
-	// enrollment. Idempotent across reconnects.
-	var agentIDPromoted sync.Once
-	promoteAgentID := func() {
-		agentIDPromoted.Do(func() {
-			id, err := agent.LoadIdentity(identityDir)
-			if err != nil || id == nil {
-				return
-			}
-			block, _ := pem.Decode(id.CertPEM)
-			if block == nil {
-				return
-			}
-			cert, err := x509.ParseCertificate(block.Bytes)
-			if err != nil {
-				return
-			}
-			agentID := agentIDFromURIs(cert.URIs)
-			if agentID == "" {
-				return
-			}
-			log.SetBaseFields("agent_id", agentID)
-		})
-	}
-
 	var connectAttempt int
 	expiry := newExpiryGuard(identityDir, logger, endpoint, lock)
 	connect := func() (time.Duration, error) {
@@ -208,57 +181,16 @@ func main() {
 			slog.Int("attempt", connectAttempt),
 		)
 
-		sess, err := agent.BootstrapV2(ctx, agent.BootstrapV2Options{
-			IdentityDir:     identityDir,
-			ServerURL:       fmt.Sprintf("wss://%s/api/v1/agent/link", endpoint),
-			EnrollURL:       fmt.Sprintf("https://%s", endpoint),
-			PAT:             opts.Token,
-			ServerKey:       opts.ServerKey,
-			TLSCAPEM:        opts.TLSCAPEM,
-			Hostname:        hostname,
-			BuildVersion:    version.Version,
-			BuildCommit:     version.Commit,
-			BuildDate:       version.Date,
-			ProtocolVersion: link.ProtocolVersion,
-			AgentSupport:    pluginrt.AdvertisementProto(),
-			ReenrollExpired: expiry.reenroll,
-			OnEnrolled:      expiry.enrolled,
-		})
+		bootstrap := bootstrapOptions(opts, identityDir)
+		bootstrap.ReenrollExpired, bootstrap.OnEnrolled = expiry.reenroll, expiry.enrolled
+		sess, err := agent.BootstrapV2(ctx, bootstrap)
 		expiry.attempted(err)
 		if err != nil {
-			// Approval gate: the agent is enrolled but the operator
-			// hasn't clicked Approve yet. Don't spam the log with the
-			// full error chain — print a single friendly status line
-			// and let the backoff retry. Treated as a transient
-			// failure so backoff keeps growing.
-			if errors.Is(err, link.ErrPendingApproval) {
-				logger.Info("agent waiting for admin approval — ask an administrator to approve this host in the Web UI",
-					slog.String("endpoint", endpoint),
-					slog.Int("attempt", connectAttempt),
-				)
-				return 0, err
-			}
-			// Hard reject: the cert is dead from the server's
-			// perspective (rejected, revoked, wrong project) or the
-			// agent has no server key to authenticate the server.
-			// Stop retrying — backoff.Permanent breaks the loop —
-			// unless the agent's own certificate expired (see
-			// expiryGuard.refused).
-			if errors.Is(err, link.ErrApprovalRejected) || errors.Is(err, link.ErrLinkDenied) ||
-				errors.Is(err, agent.ErrNoServerKey) || errors.Is(err, agent.ErrCertificateExpired) {
-				return 0, expiry.refused(err)
-			}
-			logger.Warn("agent bootstrap failed",
-				slog.String("endpoint", endpoint),
-				slog.Int("attempt", connectAttempt),
-				slog.Duration("elapsed", time.Since(dialStart)),
-				slog.String("error", err.Error()),
-			)
-			return 0, err
+			return 0, expiry.failed(err, connectAttempt, time.Since(dialStart))
 		}
 		defer sess.Close()
 		rememberServer(logger, opts, identityDir)
-		promoteAgentID()
+		promoteAgentID(identityDir)
 		stopLogShipping := startLogShipping(ctx, sess, logShipper)
 		defer stopLogShipping()
 		stopCertRenewal := startCertRenewal(ctx, sess, identityDir)
@@ -340,6 +272,26 @@ func main() {
 	}
 	_ = state // kept for when mesh Phase IV wires v2 back into agent.State
 	logger.Info("agent stopped")
+}
+
+// bootstrapOptions is what enrolls and links the agent of opts.
+func bootstrapOptions(opts *options.Options, identityDir string) agent.BootstrapV2Options {
+	endpoint := fmt.Sprintf("%s:%d", opts.RemoteHost, opts.RemotePort)
+	hostname, _ := os.Hostname()
+	return agent.BootstrapV2Options{
+		IdentityDir:     identityDir,
+		ServerURL:       fmt.Sprintf("wss://%s/api/v1/agent/link", endpoint),
+		EnrollURL:       fmt.Sprintf("https://%s", endpoint),
+		PAT:             opts.Token,
+		ServerKey:       opts.ServerKey,
+		TLSCAPEM:        opts.TLSCAPEM,
+		Hostname:        hostname,
+		BuildVersion:    version.Version,
+		BuildCommit:     version.Commit,
+		BuildDate:       version.Date,
+		ProtocolVersion: link.ProtocolVersion,
+		AgentSupport:    pluginrt.AdvertisementProto(),
+	}
 }
 
 // startCertRenewal renews the agent's certificate over link while it
@@ -434,6 +386,36 @@ func reenrollUnreached(err error) bool {
 	return errors.Is(err, agent.ErrCertificateExpired) && errors.As(err, &ne)
 }
 
+// failed logs why a connect failed and returns the error for the reconnect
+// loop: with err as it is, that tries again.
+func (g *expiryGuard) failed(err error, attempt int, elapsed time.Duration) error {
+	// Approval gate: the agent is enrolled but the operator hasn't clicked
+	// Approve yet. Don't spam the log with the full error chain: print a
+	// single friendly status line and let the backoff retry.
+	if errors.Is(err, link.ErrPendingApproval) {
+		g.logger.Info("agent waiting for admin approval — ask an administrator to approve this host in the Web UI",
+			slog.String("endpoint", g.endpoint),
+			slog.Int("attempt", attempt),
+		)
+		return err
+	}
+	// Hard reject: the cert is dead from the server's perspective
+	// (rejected, revoked, wrong project) or the agent has no server key to
+	// authenticate the server. Stop retrying, unless the agent's own
+	// certificate expired (see refused).
+	if errors.Is(err, link.ErrApprovalRejected) || errors.Is(err, link.ErrLinkDenied) ||
+		errors.Is(err, agent.ErrNoServerKey) || errors.Is(err, agent.ErrCertificateExpired) {
+		return g.refused(err)
+	}
+	g.logger.Warn("agent bootstrap failed",
+		slog.String("endpoint", g.endpoint),
+		slog.Int("attempt", attempt),
+		slog.Duration("elapsed", elapsed),
+		slog.String("error", err.Error()),
+	)
+	return err
+}
+
 // refused handles a hard refusal: when the agent's own certificate has
 // expired, a retry with the usual backoff while re-enrolling it has
 // not reached the server, else an hourly retry; otherwise a permanent
@@ -480,13 +462,41 @@ func activeKeyIs(root string, key []byte) bool {
 	return cur == nil || bytes.Equal(cur, key)
 }
 
+// enrolledCert is the certificate of the identity in identityDir, nil when
+// there is none.
+func enrolledCert(identityDir string) *x509.Certificate {
+	id, err := agent.LoadIdentity(identityDir)
+	if err != nil {
+		return nil
+	}
+	block, _ := pem.Decode(id.CertPEM)
+	if block == nil {
+		return nil
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return nil
+	}
+	return cert
+}
+
+// promoteAgentID puts the ID of the enrolled agent into every log line; a
+// fresh install has none until its first link.
+func promoteAgentID(identityDir string) {
+	if cert := enrolledCert(identityDir); cert != nil {
+		if agentID := agentIDFromURIs(cert.URIs); agentID != "" {
+			log.SetBaseFields("agent_id", agentID)
+		}
+	}
+}
+
 // tryStartMesh loads the enrolled cert material, builds a cert-
 // bound mesh.Identity + project-CA pool, and starts mesh. Any
 // step failing is logged and returns nil — the agent continues in
 // pure hub-and-spoke mode. A fresh-install agent hits the
 // ErrIdentityNotFound branch (no cert on disk yet) and will only
 // join the mesh after the next restart following BootstrapV2.
-func tryStartMesh(ctx context.Context, logger *slog.Logger, identityDir string, peers []string, projectID string, opts *options.Options) *mesh.Node {
+func tryStartMesh(ctx context.Context, logger *slog.Logger, identityDir string, peers []string, opts *options.Options) *mesh.Node {
 	agentID, err := agent.LoadIdentity(identityDir)
 	if err != nil {
 		if errors.Is(err, agent.ErrIdentityNotFound) {
@@ -505,6 +515,10 @@ func tryStartMesh(ctx context.Context, logger *slog.Logger, identityDir string, 
 	if err != nil {
 		logger.Error("mesh: parse project CA", slog.String("error", err.Error()))
 		return nil
+	}
+	projectID := ""
+	if cert := enrolledCert(identityDir); cert != nil {
+		projectID = projectIDFromURIs(cert.URIs)
 	}
 	node, err := mesh.NewNode(mesh.Config{
 		Identity:          meshID,

@@ -50,6 +50,8 @@ platypus-server
 
 在网页界面点击 **Enroll agent**，会得到一行 `curl … | sh` 命令。在主机上执行后，它会出现在
 *Hosts* 里，等你点击 **Approve** 批准；如果你事先允许它跳过批准，就不用等。
+Windows 主机请把目标平台选为 Windows，并在“以管理员身份运行”的 PowerShell 里执行命令：agent 会安装为
+[服务](hosts.md#windows-服务)，随系统启动。
 
 安装链接默认只能用一次。要批量安装，可以在生成命令时调大 **Max URL uses** 和
 **Expires in**，得到一个有效期更长、可以重复使用的 `curl … | sh` 链接（每次获取仍会生成一个

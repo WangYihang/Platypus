@@ -906,8 +906,16 @@ func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins instal
 	)
 	lines = append(lines, ps1ChecksumLines(platforms)...)
 	lines = append(lines,
+		// As administrator the agent becomes a service: it copies itself
+		// and goes on without this console.
+		"$Service = @()",
+		"if (([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { $Service = '--service', 'install' }",
+		"else { Write-Warning 'platypus: not started as administrator: the agent runs in this window only and will not start again after a reboot; to install it as a service, run a new install command in a PowerShell started with \"Run as administrator\"' }",
 		// Single --server flag carries host:port, token stays positional.
-		"& $Bin --server \"${AgentHost}:${AgentPort}\" --server-key $AgentServerKey $AgentToken",
+		"& $Bin @Service --server \"${AgentHost}:${AgentPort}\" --server-key $AgentServerKey $AgentToken",
+		"$Code = $LASTEXITCODE",
+		"Remove-Item -Force -LiteralPath $Bin -ErrorAction SilentlyContinue",
+		"if ($Code) { exit $Code }",
 	)
 	return strings.Join(lines, "\r\n") + "\r\n"
 }

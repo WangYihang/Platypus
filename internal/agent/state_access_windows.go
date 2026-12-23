@@ -41,14 +41,27 @@ func stateSIDs() ([]*windows.SID, error) {
 		return nil, err
 	}
 	sids := []*windows.SID{user.User.Sid}
+	admins, err := adminSIDs()
+	if err != nil {
+		return nil, err
+	}
+	for _, sid := range admins {
+		if !sid.Equals(sids[0]) {
+			sids = append(sids, sid)
+		}
+	}
+	return sids, nil
+}
+
+// adminSIDs are SYSTEM and the administrators.
+func adminSIDs() ([]*windows.SID, error) {
+	var sids []*windows.SID
 	for _, known := range []windows.WELL_KNOWN_SID_TYPE{windows.WinLocalSystemSid, windows.WinBuiltinAdministratorsSid} {
 		sid, err := windows.CreateWellKnownSid(known)
 		if err != nil {
 			return nil, err
 		}
-		if !sid.Equals(sids[0]) {
-			sids = append(sids, sid)
-		}
+		sids = append(sids, sid)
 	}
 	return sids, nil
 }
@@ -101,8 +114,8 @@ func restrict(path string, dir bool, allowed []*windows.SID) error {
 		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, acl, nil)
 }
 
-// onlyAllows reports whether acl lets in the user of this process and
-// none but the allowed. No list at all lets in everybody.
+// onlyAllows reports whether acl lets in the first of allowed and none but
+// the allowed. No list at all lets in everybody.
 func onlyAllows(acl *windows.ACL, allowed []*windows.SID) bool {
 	if acl == nil {
 		return false
@@ -120,4 +133,70 @@ func onlyAllows(acl *windows.ACL, allowed []*windows.SID) bool {
 		user = user || sid.Equals(allowed[0])
 	}
 	return user
+}
+
+// PrivateDir creates the directory path, below one that exists, for SYSTEM
+// and the administrators alone. One that is there already must be like that:
+// ordinary users may create folders in ProgramData, and what somebody else
+// made, or can write to, is refused and not adopted.
+func PrivateDir(path string) error {
+	sd, err := windows.SecurityDescriptorFromString("O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")
+	if err != nil {
+		return err
+	}
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return err
+	}
+	sa := &windows.SecurityAttributes{SecurityDescriptor: sd}
+	sa.Length = uint32(unsafe.Sizeof(*sa))
+	err = windows.CreateDirectory(name, sa)
+	if errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
+		if err = checkPrivateDir(name); err != nil {
+			err = fmt.Errorf("%w; look at what is in it, then delete or rename it and try again", err)
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return nil
+}
+
+// checkPrivateDir looks at one handle, so that the directory cannot be
+// exchanged between two questions.
+func checkPrivateDir(name *uint16) error {
+	h, err := windows.CreateFile(name, windows.READ_CONTROL|windows.FILE_READ_ATTRIBUTES,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING,
+		windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = windows.CloseHandle(h) }()
+	var info windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(h, &info); err != nil {
+		return err
+	}
+	if info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 || info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY == 0 {
+		return errors.New("exists and is a link or a file, not a directory")
+	}
+	sd, err := windows.GetSecurityInfo(h, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		return err
+	}
+	allowed, err := adminSIDs()
+	if err != nil {
+		return err
+	}
+	owner, _, err := sd.Owner()
+	if err != nil {
+		return err
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		return err
+	}
+	if !contains(allowed, owner) || !onlyAllows(dacl, allowed) {
+		return errors.New("exists, and others than SYSTEM and the administrators own it or have access to it")
+	}
+	return nil
 }

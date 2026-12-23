@@ -296,6 +296,33 @@ MCP 的 `list_hosts` 工具用 `tags` 接受同样的筛选（`["env=prod", "rol
 页面上不显示 Windows 没有的内容，例如 `rwxr-xr-x` 这样的权限、UID 和 GID、sudoers、平均负载和挂载点。
 *Processes* 显示 PID、名称、命令行和工作集，占用内存最多的排在最前面。
 
+### Windows 服务
+
+在“以管理员身份运行”的 PowerShell 里执行安装命令，agent 会成为服务 `platypus-agent`（在 `services.msc` 里叫
+“Platypus agent”），随 Windows 启动，出错时由 Windows 重新启动。没有管理员权限时，agent 只在当前窗口里运行，
+重启后不会自动启动，安装命令会说明这一点；要改成服务，请以管理员身份运行一条新的安装命令。
+
+- 程序在 `C:\Program Files\Platypus`，数据在 `C:\ProgramData\Platypus\agent`，日志是数据目录里的
+  `logs\agent.log`。只有 SYSTEM 和管理员能读取或修改它们。
+- 服务以 `LocalSystem` 运行，和 Linux 上以 root 运行一样：在 Platypus 里能打开终端或运行命令的人，在这台主机上就是
+  SYSTEM。权限更低的账户不能控制服务，不能读取安全日志和所有用户的文件，看不到所有进程，也不能升级 agent 自己。
+- 原来手动启动或用计划任务启动的 agent：先停止它和它的计划任务，再以管理员身份运行一条新的安装命令。它仍然是同一台主机。
+  旧的数据目录不会被修改，里面还有这台主机的密钥，主机上线后请删除它。
+
+完全删除服务、数据和程序（以管理员身份）：
+
+```powershell
+& "$env:ProgramFiles\Platypus\platypus-agent.exe" --service remove; Remove-Item -Recurse -Force "$env:ProgramFiles\Platypus"
+```
+
+如果升级过程中断电，程序文件可能只剩下 `.bak`，服务无法启动。用这条命令恢复：
+
+```powershell
+Move-Item "$env:ProgramFiles\Platypus\platypus-agent.exe.bak" "$env:ProgramFiles\Platypus\platypus-agent.exe"; Start-Service platypus-agent
+```
+
+其他细节见 [As a Windows service](../agent-link.md#as-a-windows-service)（英文）。
+
 ## 刷新页面
 
 页面会跟着服务端的通知更新，例如有主机离线；其他内容大多每隔几秒到一分钟重新读取一次。点击顶栏里你名字缩写左边的刷新按钮，

@@ -208,7 +208,7 @@ setsid sh -c 'sleep 2; pkill platypus-agent; sleep 1; sh ~/.platypus/agent/reboo
 
 每台主机会离线几秒，然后以同一台主机的身份重新上线，运行的是新 agent。从这以后，它会自己续期证书，也能自己升级。
 请先在一台主机上试。它下载 agent 的方式和当初的安装命令相同；如果你当时选了不检查证书，这次也不会检查。
-装有 cron 的 Linux 主机会在下次重启时自动这样做。在 Windows 上，请停止 agent，再运行一条新的安装命令。
+装有 cron 的 Linux 主机会在下次重启时自动这样做。在 Windows 上，请停止 agent，再以管理员身份运行一条新的安装命令，它会安装为[服务](hosts.md#windows-服务)。
 
 证书已经过期的主机，需要[恢复](../agent-link.md#recovering-an-agent-whose-certificate-expired)。
 

@@ -644,6 +644,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   yourself out or lose data: the default of a firewall, logins and keys of
   sshd, sudo, containers that are created again, a new disk in a RAID. For
   Arch it names `pacman -Syu`, as `pacman -Sy` alone can break the system.
+- (install, agent) **On Windows the agent is a service** (#589): run as
+  administrator, the install command makes it the service `platypus-agent`,
+  which starts with Windows, is restarted when it fails, and upgrades itself.
+  Without administrator rights it runs until its window closes, and the command
+  says so. An agent that was started by hand becomes a service, as the same
+  host, when you stop it and run a new install command as administrator. One
+  command removes everything. See
+  [as a Windows service](docs/agent-link.md#as-a-windows-service).
 - (install, agent, ui) **Windows works again.** The agent was tried on Windows
   Server 2022 for the first time in long, and this was broken there:
   - The install command failed against a server with a certificate of its own,
@@ -781,7 +789,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   hand in a terminal, or as a container, ended after it had replaced its
   binary, and nothing started the new one. Every agent goes on as the new
   binary by itself now, and keeps the old one if the new one does not run on
-  the host. On Windows, where it cannot, the upgrade is refused. See
+  the host. On Windows only the service can do that; other agents refuse the upgrade. See
   [self-upgrade](docs/agent-link.md#reboot-persistence-and-self-upgrade).
 - (agent) An enrolled agent started without `--server` tried to reach a
   server without a name for ever, although its help says that it needs none.

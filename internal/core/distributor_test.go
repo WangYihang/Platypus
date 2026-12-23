@@ -231,3 +231,18 @@ func TestRenderInstallScriptPS1_NoScriptBlockCallback(t *testing.T) {
 		}
 	}
 }
+
+// An administrator gets a service; anybody else is told that the agent ends
+// with the window.
+func TestRenderInstallScriptPS1_Service(t *testing.T) {
+	got := renderInstallScriptPS1(testConsume(), testPinsWithCA, "distributor.example.com", false)
+	for _, want := range []string{
+		"::Administrator)) { $Service = '--service', 'install' }",
+		"else { Write-Warning 'platypus: not started as administrator",
+		"& $Bin @Service --server ",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("script lacks %q\n%s", want, got)
+		}
+	}
+}
