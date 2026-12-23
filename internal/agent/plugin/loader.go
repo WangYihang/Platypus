@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
 	extism "github.com/extism/go-sdk"
 	"github.com/jedisct1/go-minisign"
+	"github.com/tetratelabs/wazero"
 
 	"github.com/WangYihang/Platypus/internal/log"
 )
@@ -19,19 +21,19 @@ import (
 // instances made from it (pool.go), and the log buffer host_log
 // writes into.
 //
-// The module is compiled on first use (or by hotLoad's smoke
-// instantiation) and instances are made lazily, so cold start stays
-// cheap: the first call pays the wazero compile, later instances only
-// instantiate.
+// The module is compiled on first use and instances are made lazily, so
+// cold start stays cheap: the first call pays the wazero compile, later
+// instances only instantiate.
 type loaded struct {
 	id       string
 	manifest *Manifest
 	entry    CatalogEntry
 	pubKey   minisign.PublicKey
 	stateDir string
-	wasmPath string // resolved at load time, never changes
-	sigPath  string
+	dir      string // where the package is, never changes
 	logs     *logBuffer
+	// manifestNotSigned: signed the old way, over the wasm only.
+	manifestNotSigned bool
 
 	// pctx is the plugin-wide host context the compiled host
 	// functions are bound to; each instance gets its own copy
@@ -57,6 +59,10 @@ func (l *loaded) initRuntime(granted map[CapabilityID]bool, opts LoadOptions) {
 		maxKVValueSize:  opts.MaxKVValueBytes,
 	}
 	l.pool = newInstancePool(poolSize(l.manifest), l.newInstance, l.closeCompiled)
+	if l.manifest.Resources.MaxInstances != 1 {
+		l.pool.recent = opts.recent
+		l.pool.unloadWhenIdle(opts.IdleUnload)
+	}
 }
 
 // compiledPlugin returns the plugin's compiled module, compiling it on
@@ -67,17 +73,29 @@ func (l *loaded) compiledPlugin(ctx context.Context) (*extism.CompiledPlugin, er
 	if l.compiled != nil {
 		return l.compiled, nil
 	}
-
-	// Re-verify the on-disk binary. Cheap (<1ms for a typical 1MB
-	// .wasm) and catches tamper-after-install: a host operator who
-	// trusts the agent must also trust that nothing edited the .wasm
-	// out from under it between installs.
-	if err := VerifyWasmFile(l.pubKey, l.wasmPath, l.sigPath); err != nil {
-		return nil, fmt.Errorf("plugin: re-verify on load: %w", err)
-	}
-	wasm, err := os.ReadFile(l.wasmPath)
+	compiled, err := l.compile(ctx, wazero.NewRuntimeConfig())
 	if err != nil {
-		return nil, fmt.Errorf("plugin: read wasm: %w", err)
+		return nil, err
+	}
+	l.compiled = compiled
+	return compiled, nil
+}
+
+func (l *loaded) compile(ctx context.Context, runtime wazero.RuntimeConfig) (compiled *extism.CompiledPlugin, err error) {
+	// wazero's compiler panics where it cannot go on. The interpreter that
+	// checked the plugin (check) may not have had the same trouble.
+	defer func() {
+		if p := recover(); p != nil {
+			compiled, err = nil, fmt.Errorf("plugin: compile: %v", p)
+		}
+	}()
+	// Re-verify the package on disk. Cheap (<1ms for a typical 1MB
+	// .wasm) and catches tamper-after-install: a host operator who
+	// trusts the agent must also trust that nothing edited the files
+	// out from under it between installs.
+	_, wasm, err := verifyInstalled(l.pubKey, l.dir)
+	if err != nil && !errors.Is(err, ErrManifestNotSigned) {
+		return nil, fmt.Errorf("plugin: re-verify on load: %w", err)
 	}
 
 	// Build the manifest as extism understands it. We deliberately do
@@ -108,14 +126,14 @@ func (l *loaded) compiledPlugin(ctx context.Context) (*extism.CompiledPlugin, er
 	// useful for plugin development) but leaves filesystem / sockets
 	// inaccessible because AllowedPaths/AllowedHosts are empty.
 	cfg := extism.PluginConfig{
-		EnableWasi: true,
+		EnableWasi:    true,
+		RuntimeConfig: runtime,
 	}
 
-	compiled, err := extism.NewCompiledPlugin(ctx, emanifest, cfg, l.pctx.buildHostFunctions())
+	compiled, err = extism.NewCompiledPlugin(ctx, emanifest, cfg, l.pctx.buildHostFunctions())
 	if err != nil {
 		return nil, fmt.Errorf("plugin: compile: %w", err)
 	}
-	l.compiled = compiled
 	return compiled, nil
 }
 
@@ -126,6 +144,18 @@ func (l *loaded) newInstance(ctx context.Context) (*instance, error) {
 	if err != nil {
 		return nil, err
 	}
+	return l.instantiate(ctx, compiled)
+}
+
+func (l *loaded) maxInvocation() time.Duration {
+	return time.Duration(l.manifest.Resources.MaxInvocationMS) * time.Millisecond //nolint:gosec // G115: what is too large ends at once
+}
+
+func (l *loaded) instantiate(ctx context.Context, compiled *extism.CompiledPlugin) (*instance, error) {
+	// A module may run code when an instance is made. That is no call, so
+	// extism sets no time for it.
+	ctx, cancel := context.WithTimeout(ctx, l.maxInvocation())
+	defer cancel()
 	p, err := compiled.Instance(ctx, extism.PluginInstanceConfig{})
 	if err != nil {
 		return nil, fmt.Errorf("plugin: instantiate: %w", err)
@@ -170,6 +200,7 @@ func (l *loaded) close(ctx context.Context) {
 // prevent the agent from booting.
 func LoadAll(ctx context.Context, paths Paths, cat *Catalog, pubResolver PublisherResolver, opts LoadOptions) []*loaded {
 	out := make([]*loaded, 0, 8)
+	var unsigned []string // manifests the signature does not cover
 	for _, e := range cat.All() {
 		l, err := loadOne(ctx, paths, e, pubResolver, opts)
 		if err != nil {
@@ -177,10 +208,42 @@ func LoadAll(ctx context.Context, paths Paths, cat *Catalog, pubResolver Publish
 			continue
 		}
 		out = append(out, l)
+		if l.manifestNotSigned {
+			unsigned = append(unsigned, e.ID)
+		}
 		log.L.Info("plugin.load.ok", "plugin_id", e.ID, "version", e.Version,
 			"granted_capabilities", e.GrantedCapabilities)
 	}
+	if len(unsigned) > 0 {
+		// Once per start, not per plugin: after an upgrade it is most of
+		// them, until each gets its next version (#568).
+		log.L.Warn("plugin.load.manifest_not_signed", "count", len(unsigned), "plugin_ids", unsigned)
+	}
 	return out
+}
+
+// verifyInstalled checks the package in dir and returns its manifest
+// and the wasm that was checked. Like VerifyPackage it returns them
+// with ErrManifestNotSigned too: what was installed keeps running.
+func verifyInstalled(pk minisign.PublicKey, dir string) (*Manifest, []byte, error) {
+	raw, err := os.ReadFile(filepath.Join(dir, "plugin.yaml"))
+	if err != nil {
+		return nil, nil, fmt.Errorf("read manifest: %w", err)
+	}
+	m, err := ParseManifest(raw)
+	if err != nil {
+		return nil, nil, err
+	}
+	wasm, err := os.ReadFile(filepath.Join(dir, m.Runtime.Entry))
+	if err != nil {
+		return nil, nil, fmt.Errorf("read wasm: %w", err)
+	}
+	sig, err := os.ReadFile(filepath.Join(dir, m.Runtime.Entry+".minisig"))
+	if err != nil {
+		return nil, nil, fmt.Errorf("read signature: %w", err)
+	}
+	m, err = VerifyPackage(pk, raw, wasm, sig)
+	return m, wasm, err
 }
 
 // LoadOptions tunes per-plugin runtime caps. Sensible defaults are
@@ -190,6 +253,9 @@ type LoadOptions struct {
 	MaxKVValueBytes  int64
 	LogBufferLines   int
 	Now              func() time.Time
+	// IdleUnload is how long a plugin stays loaded without a call.
+	IdleUnload time.Duration
+	recent     *recentPools // of the registry; nil: no limit
 }
 
 func (o *LoadOptions) fillDefaults() {
@@ -201,6 +267,9 @@ func (o *LoadOptions) fillDefaults() {
 	}
 	if o.LogBufferLines <= 0 {
 		o.LogBufferLines = 256
+	}
+	if o.IdleUnload <= 0 {
+		o.IdleUnload = idleUnloadAfter
 	}
 	if o.Now == nil {
 		o.Now = time.Now
@@ -233,23 +302,19 @@ func FilesystemPublisherResolver(paths Paths) PublisherResolver {
 func loadOne(ctx context.Context, paths Paths, e CatalogEntry, resolve PublisherResolver, opts LoadOptions) (*loaded, error) {
 	opts.fillDefaults()
 
-	manifestBytes, err := os.ReadFile(paths.ManifestFile(e.ID, e.Version))
-	if err != nil {
-		return nil, fmt.Errorf("read manifest: %w", err)
-	}
-	m, err := ParseManifest(manifestBytes)
-	if err != nil {
-		return nil, err
-	}
 	pk, err := resolve(e.PublisherKeyID)
 	if err != nil {
 		return nil, fmt.Errorf("resolve publisher %q: %w", e.PublisherKeyID, err)
 	}
 
-	wasmPath := paths.WasmFile(e.ID, e.Version, m.Runtime.Entry)
-	sigPath := paths.SignatureFile(e.ID, e.Version, m.Runtime.Entry)
-	if err := VerifyWasmFile(pk, wasmPath, sigPath); err != nil {
+	dir := paths.VersionDir(e.ID, e.Version)
+	m, _, err := verifyInstalled(pk, dir)
+	notSigned := errors.Is(err, ErrManifestNotSigned)
+	if err != nil && !notSigned {
 		return nil, err
+	}
+	if m.ID != e.ID || m.Version != e.Version {
+		return nil, fmt.Errorf("plugin: %s holds %s@%s", dir, m.ID, m.Version)
 	}
 
 	stateDir := paths.StateDir(e.ID)
@@ -269,9 +334,10 @@ func loadOne(ctx context.Context, paths Paths, e CatalogEntry, resolve Publisher
 		entry:    e,
 		pubKey:   pk,
 		stateDir: stateDir,
-		wasmPath: wasmPath,
-		sigPath:  sigPath,
+		dir:      dir,
 		logs:     newLogBuffer(opts.LogBufferLines),
+
+		manifestNotSigned: notSigned,
 	}
 	l.initRuntime(granted, opts)
 	return l, nil

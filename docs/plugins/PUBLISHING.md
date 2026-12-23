@@ -76,7 +76,8 @@ true:
 - the entry follows [the schema](https://github.com/WangYihang/Platypus/blob/main/website/registry/schema.json),
   and nobody else uses the key id;
 - each file has its sha256, and none of an earlier version has changed;
-- the signature is over this wasm, by this key, and `plugin.yaml` names the key;
+- the signature is over this wasm and this `plugin.yaml`, by this key, and
+  `plugin.yaml` names the key;
 - `plugin.yaml` has the id and version of the entry, and an agent accepts it;
 - the agent and the website read the same permissions in it;
 - the current agent has every host function and feature the wasm needs.
@@ -95,10 +96,9 @@ only, with a limit for size and time.
 2. Read the report in the summary of the *Plugin registry* job, above all what
    is under "Look at".
 3. Is the publisher who they say they are? For a new version: did the
-   publisher send it? **The signature covers the code, not `plugin.yaml`**
-   ([SECURITY.md](SECURITY.md#signature-verification)), so somebody else can
-   put another `plugin.yaml` beside signed code. An unchanged key does not
-   rule this out. The repository of the plugin should show the same release.
+   publisher send it? The signature shows that the owner of the key made both
+   files, not that they asked for this listing. The repository of the plugin
+   should show the same release.
 4. Does the plugin need each permission for what it says it does? Is what it
    does in its source?
 5. The check cannot tell whether the wasm was built from that source, and it

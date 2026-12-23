@@ -22,11 +22,15 @@ const (
 	AlertFindingNew         = "finding_new"
 	AlertLoginFailures      = "login_failures"
 	AlertHostOffline        = "host_offline"
+	AlertUsageHigh          = "usage_high"
+	AlertHostHealth         = "host_health"
+	AlertOomKill            = "oom_kill"
+	AlertItemNew            = "item_new"
 )
 
 // alertEventKinds is the SQL list of the kinds whose alerts are about
 // something that happened and cannot end: acknowledging finishes them.
-const alertEventKinds = `'` + AlertSSHKeyAdded + `', '` + AlertLoginAfterFailures + `', '` + AlertLoginFailures + `'`
+const alertEventKinds = `'` + AlertSSHKeyAdded + `', '` + AlertLoginAfterFailures + `', '` + AlertLoginFailures + `', '` + AlertItemNew + `'`
 
 // States of an alert.
 const (
@@ -39,11 +43,12 @@ const (
 var AlertStates = []string{AlertOpen, AlertAcknowledged, AlertResolved}
 
 // Sources of alert_sources: the inventory kinds of the same name, the
-// security scan, and every kind that HasFindings.
+// security scan, host_oom_kills, and every kind that HasFindings.
 const (
 	AlertSourceSSHAudit     = InventoryKindSSHAudit
 	AlertSourceAuthEvents   = InventoryKindAuthEvents
 	AlertSourceSecurityScan = "security_scan"
+	AlertSourceOomKills     = "oom_kills"
 )
 
 // ErrAlertSourceMoved: another server has evaluated the source since it
@@ -163,9 +168,14 @@ type AlertResolve struct {
 type AlertChanges struct {
 	Raise   []AlertRaise
 	Resolve []AlertResolve
+	// Items is what is known of the source's items now, nil when that is
+	// as before; without State only its time is new. Changed is what
+	// changed since. Only CommitSource stores them.
+	Items   *SourceItems
+	Changed []InventoryChange
 }
 
-func (c *AlertChanges) empty() bool { return len(c.Raise)+len(c.Resolve) == 0 }
+func (c *AlertChanges) empty() bool { return len(c.Raise)+len(c.Resolve)+len(c.Changed) == 0 }
 
 // AlertSource is a row of alert_sources without its baseline.
 type AlertSource struct {
@@ -438,8 +448,23 @@ type AlertFilter struct {
 	// Unix milliseconds.
 	SeenFrom   int64
 	SeenBefore int64
+	// ByOpened orders and pages by when an alert opened, not by when it was
+	// last seen. OpenedFrom bounds that, in Unix milliseconds.
+	ByOpened   bool
+	OpenedFrom int64
+	// Query is a case-insensitive substring of the title.
+	Query string
 	PageOpts
 }
+
+func (f AlertFilter) order() (string, func(*Alert) []string) {
+	if f.ByOpened {
+		return "opened_at", (*Alert).openedKey
+	}
+	return "last_seen_at", func(a *Alert) []string { return []string{intKey(a.LastSeenAt), a.ID} }
+}
+
+func (a *Alert) openedKey() []string { return []string{intKey(a.OpenedAt), a.ID} }
 
 func (f AlertFilter) where() (string, []any) {
 	q, args := `project_id = ?`, []any{f.ProjectID}
@@ -467,16 +492,21 @@ func (f AlertFilter) where() (string, []any) {
 		q += ` AND last_seen_at < ?`
 		args = append(args, f.SeenBefore)
 	}
-	return q, args
+	if f.OpenedFrom > 0 {
+		q += ` AND opened_at >= ?`
+		args = append(args, f.OpenedFrom)
+	}
+	return anyLike(q, args, f.Query, []string{"title"})
 }
 
-// List returns one page of f's alerts, the last seen first.
+// List returns one page of f's alerts, the last seen first, or the last opened.
 func (r *AlertsRepo) List(ctx context.Context, f AlertFilter) ([]*Alert, string, error) {
 	if len(f.Kinds) == 0 {
 		return []*Alert{}, "", nil
 	}
 	where, args := f.where()
-	after, afterArgs, err := afterKeyID(f.Cursor, "last_seen_at", "id", keyInt)
+	col, key := f.order()
+	after, afterArgs, err := afterKeyID(f.Cursor, col, "id", keyInt)
 	if err != nil {
 		return nil, "", err
 	}
@@ -485,8 +515,7 @@ func (r *AlertsRepo) List(ctx context.Context, f AlertFilter) ([]*Alert, string,
 		args = append(args, afterArgs...)
 	}
 	alerts, next, err := queryPage(ctx, r.db,
-		`SELECT `+alertCols+` FROM alerts WHERE `+where+` ORDER BY last_seen_at DESC, id DESC`, args, f.Size(), scanAlertRow,
-		func(a *Alert) []string { return []string{intKey(a.LastSeenAt), a.ID} })
+		`SELECT `+alertCols+` FROM alerts WHERE `+where+` ORDER BY `+col+` DESC, id DESC`, args, f.Size(), scanAlertRow, key)
 	if err != nil {
 		return nil, "", fmt.Errorf("alerts: list: %w", err)
 	}
@@ -637,8 +666,12 @@ func (r *AlertsRepo) CommitSource(ctx context.Context, s AlertSource, baseline *
 		q += `, baseline = ?`
 		args = append(args, *baseline)
 	}
-	q += ` WHERE host_id = ? AND source = ? AND evaluated_rev = ?`
-	args = append(args, s.HostID, s.Source, s.EvaluatedRev)
+	set, setArgs, err := changes.Items.set()
+	if err != nil {
+		return fmt.Errorf("alert_sources: items: %w", err)
+	}
+	q += set + ` WHERE host_id = ? AND source = ? AND evaluated_rev = ?`
+	args = append(append(args, setArgs...), s.HostID, s.Source, s.EvaluatedRev)
 	moved := func(res sql.Result, err error) error {
 		if err != nil {
 			return err
@@ -654,6 +687,11 @@ func (r *AlertsRepo) CommitSource(ctx context.Context, s AlertSource, baseline *
 	return r.inTx(ctx, "evaluate", func(tx *sql.Tx) error {
 		if err := moved(tx.ExecContext(ctx, q, args...)); err != nil {
 			return err
+		}
+		if len(changes.Changed) > 0 {
+			if err := insertInventoryChanges(ctx, tx, s, changes.Items.At, changes.Changed); err != nil {
+				return err
+			}
 		}
 		return applyAlerts(ctx, tx, changes, now)
 	})
@@ -850,6 +888,48 @@ func (r *AlertsRepo) ReturnedHosts(ctx context.Context, ruleID string, seenFrom 
 		return nil, fmt.Errorf("alerts: returned hosts: %w", err)
 	}
 	return scanStrings(rows)
+}
+
+// ActiveSubjects returns the subjects of the active alerts of a rule, by
+// host.
+func (r *AlertsRepo) ActiveSubjects(ctx context.Context, ruleID string) (map[string][]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT host_id, active_key FROM alerts WHERE rule_id = ? AND active_key IS NOT NULL`, ruleID)
+	if err != nil {
+		return nil, fmt.Errorf("alerts: active subjects: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string][]string{}
+	for rows.Next() {
+		var host, subject string
+		if err := rows.Scan(&host, &subject); err != nil {
+			return nil, err
+		}
+		out[host] = append(out[host], subject)
+	}
+	return out, rows.Err()
+}
+
+// LatestOpen returns when the last open alert of kind was last seen on each
+// host, in Unix milliseconds: those since then, the newest limit hosts.
+func (r *AlertsRepo) LatestOpen(ctx context.Context, kind string, since time.Time, limit int) (map[string]int64, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT host_id, MAX(last_seen_at) FROM alerts
+		 WHERE kind = ? AND active_key IS NOT NULL AND state = '`+AlertOpen+`' AND last_seen_at > ?
+		 GROUP BY host_id ORDER BY 2 DESC, host_id LIMIT ?`, kind, since.UnixMilli(), limit)
+	if err != nil {
+		return nil, fmt.Errorf("alerts: latest open: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]int64{}
+	for rows.Next() {
+		var host string
+		var at int64
+		if err := rows.Scan(&host, &at); err != nil {
+			return nil, err
+		}
+		out[host] = at
+	}
+	return out, rows.Err()
 }
 
 // ResolveGone resolves the active alerts of hosts that were archived or

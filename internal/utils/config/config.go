@@ -59,7 +59,7 @@ type Options struct {
 
 	// --- Required / commonly set --------------------------------------
 
-	ExternalAddr string `name:"external-addr" env:"PLATYPUS_EXTERNAL_ADDR" placeholder:"HOST:PORT" help:"Address agents reach (drives TLS cert SAN). For deployments behind NAT or DNS this differs from --listen. Empty: <this host's primary IP>:9443 (localhost:9443 when there is no route), logged at startup; set it explicitly for anything but a first try."`
+	ExternalAddr string `name:"external-addr" env:"PLATYPUS_EXTERNAL_ADDR" placeholder:"HOST:PORT" help:"Address agents reach (drives TLS cert SAN). For deployments behind NAT or DNS this differs from --listen. Empty: this host's primary IP (localhost when there is no route) and port 9443, or the host and port of --listen, logged at startup; set it explicitly for anything but a first try."`
 
 	DataDir string `name:"data-dir" env:"PLATYPUS_DATA_DIR" default:"./data" placeholder:"PATH" help:"Persistent state root: SQLite DB, recordings, release artifacts, optional TLS cert."`
 
@@ -68,6 +68,8 @@ type Options struct {
 	DatabaseURL string `name:"database-url" env:"PLATYPUS_DATABASE_URL" secret:"true" placeholder:"URL" help:"Server database. Empty (the default) uses the single-file SQLite store at <data-dir>/platypus.db, for single-binary and small deployments. A postgres://user:pass@host:5432/dbname[?sslmode=require] URL uses PostgreSQL instead, for high-availability multi-replica deployments; see docs/database.md. A sqlite:/path or file: URL also selects SQLite explicitly."`
 
 	DatabaseURLFile string `name:"database-url-file" env:"PLATYPUS_DATABASE_URL_FILE" placeholder:"PATH" help:"Read --database-url from this file (trailing newline trimmed), for a Docker/Kubernetes secret that holds the Postgres password inside the URL. Mutually exclusive with --database-url."`
+
+	DatabaseMaxConnections int `name:"database-max-connections" env:"PLATYPUS_DATABASE_MAX_CONNECTIONS" default:"30" placeholder:"N" help:"Most connections this server opens to the database; further queries wait for a free one. With PostgreSQL, all replicas together must stay below its max_connections (100 by default), also while a rolling update runs one more."`
 
 	// --- Network ------------------------------------------------------
 
@@ -78,6 +80,10 @@ type Options struct {
 	ShutdownGrace time.Duration `name:"shutdown-grace" env:"PLATYPUS_SHUTDOWN_GRACE" default:"20s" placeholder:"DURATION" help:"On SIGTERM the server drains: /readyz answers 503 at once, new agent links are refused, agent links are handed over (to the other replicas with --cluster), and in-flight requests, terminals and transfers get this long to finish before they are closed with a \"connection moved\" reason. Keep it below the orchestrator's kill timeout (Kubernetes terminationGracePeriodSeconds, Docker stop timeout) minus about 15 s. See docs/upgrading.md."`
 
 	TrustedProxies []string `name:"trusted-proxy" env:"PLATYPUS_TRUSTED_PROXIES" placeholder:"CIDR" help:"Reverse proxies (IP or CIDR, e.g. 10.0.0.0/8) whose X-Forwarded-For / X-Real-IP headers name the client. The client address drives the login throttle, audit rows and enrollment records. Empty (the default) trusts no proxy: the address of the TCP peer is the client, and forwarded headers are ignored. Set it to the address range of your Ingress controller or load balancer, never to 0.0.0.0/0. Repeatable; comma-separated in the environment."`
+
+	AllowInternalAddress []string `name:"allow-internal-address" env:"PLATYPUS_ALLOW_INTERNAL_ADDRESS" placeholder:"CIDR|HOST" help:"Internal addresses (IP or CIDR, e.g. 10.0.5.20 or 10.0.5.0/24) that the server may connect to for the alert channels of projects, also over plain http://, and for the builds that the plugin index lists. Project admins choose the URL of a channel and the request leaves from the server's network, so by default loopback, private, link-local and other addresses that are not public are refused. Allow the receivers only, not the whole network. With --alert-channel-proxy also full host names, e.g. chat.example.com, that the proxy may be asked for; without a proxy a name does nothing. Repeatable; comma-separated in the environment. See docs/alerts.md."`
+
+	MaxRequestSize int `name:"max-request-size" env:"PLATYPUS_MAX_REQUEST_SIZE" default:"1" placeholder:"MIB" help:"Largest body, in MiB, of a request to the API, from 1 to 1024. A larger one is refused with 413 before it is read. The server holds a body in memory while it works on it. Files written to a host have no limit, as they are passed on as they come; signing in (16 KiB), enrolling an agent and installing a plugin (96 MiB) have limits of their own."`
 
 	AgentHostnames []string `name:"agent-hostname" env:"PLATYPUS_AGENT_HOSTNAMES" placeholder:"HOST" help:"Extra hostnames agents may use to reach this server, besides the host of --external-addr and the loopback names. Agents bind the hostname they dial into the link handshake, and the server refuses hostnames it does not answer for. Repeatable; comma-separated in the environment."`
 
@@ -93,7 +99,25 @@ type Options struct {
 
 	WebURL string `name:"web-url" env:"PLATYPUS_WEB_URL" placeholder:"URL" help:"Public base URL of the Web UI, used for one-click host links in external notifications, e.g. https://platypus.example.com. Empty: https://<external-addr>. Set it explicitly behind a TLS-terminating proxy or when the browser URL differs from --external-addr."`
 
-	AlertChannelAllow []string `name:"alert-channel-allow" env:"PLATYPUS_ALERT_CHANNEL_ALLOW" placeholder:"CIDR" help:"Internal addresses (IP or CIDR, e.g. 10.0.5.0/24) that the alert channels of projects may reach, also over plain http://. Project admins choose the URL of a channel and the request leaves from the server's network, so by default loopback, private, link-local and other addresses that are not public are refused. Allow the receivers only, not the whole network. Repeatable; comma-separated in the environment. See docs/alerts.md."`
+	AlertChannelProxy string `name:"alert-channel-proxy" env:"PLATYPUS_ALERT_CHANNEL_PROXY" secret:"true" placeholder:"[KIND=]URL,..." help:"Proxy that the alert channels of projects send through: http://, https:// or socks5://[user:password@]host:port, for all channels or, as kind=URL, for one kind. Comma-separated. The proxy is asked only for the hosts of known services and for the names in --allow-internal-address; allowed internal addresses are reached directly, and nothing is sent directly when the proxy fails. Empty connects directly: HTTPS_PROXY is not used. See docs/alerts.md."`
+
+	AlertChannelProxyFile string `name:"alert-channel-proxy-file" env:"PLATYPUS_ALERT_CHANNEL_PROXY_FILE" placeholder:"PATH" help:"Read --alert-channel-proxy from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with --alert-channel-proxy."`
+
+	TelegramAPIURL string `name:"telegram-api-url" env:"PLATYPUS_TELEGRAM_API_URL" placeholder:"URL" help:"Self-hosted Telegram Bot API server for Telegram alert channels, e.g. http://telegram-bot-api:8081. It is reached directly, also at an internal address and with --alert-channel-proxy set, and gets the bot tokens of all projects. Empty uses https://api.telegram.org."`
+
+	SMTPAddress string `name:"smtp-address" env:"PLATYPUS_SMTP_ADDRESS" placeholder:"HOST:PORT" help:"Mail server that the email channels of projects send through, e.g. mail.example.com:587. Project admins choose the recipients only. It is reached directly, also at an internal address. Empty: no email. See docs/alerts.md."`
+
+	SMTPTLS string `name:"smtp-tls" env:"PLATYPUS_SMTP_TLS" default:"starttls" placeholder:"MODE" help:"How the connection to --smtp-address is encrypted: starttls (usually port 587) or implicit (port 465), both with the certificate checked, or none, for a relay in the same network that needs no account."`
+
+	SMTPUsername string `name:"smtp-username" env:"PLATYPUS_SMTP_USERNAME" placeholder:"NAME" help:"Account at the mail server. Empty sends without one."`
+
+	SMTPPassword string `name:"smtp-password" env:"PLATYPUS_SMTP_PASSWORD" secret:"true" placeholder:"PASSWORD" help:"Password of --smtp-username."`
+
+	SMTPPasswordFile string `name:"smtp-password-file" env:"PLATYPUS_SMTP_PASSWORD_FILE" placeholder:"PATH" help:"Read --smtp-password from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with --smtp-password."`
+
+	SMTPFrom string `name:"smtp-from" env:"PLATYPUS_SMTP_FROM" placeholder:"ADDRESS" help:"Sender of the mails, e.g. Platypus <alerts@example.com>. Required with --smtp-address."`
+
+	SMTPHourlyLimit int `name:"smtp-hourly-limit" env:"PLATYPUS_SMTP_HOURLY_LIMIT" default:"200" placeholder:"N" help:"How many mails each project may send in an hour, so that the server cannot be used for spam. A mail to 5 recipients counts as 5. At the limit alerts wait and are sent later."`
 
 	NotifyTitleTemplate string `name:"notify-title-template" env:"PLATYPUS_NOTIFY_TITLE_TEMPLATE" placeholder:"TEMPLATE" help:"Go text/template for external host online/offline notification titles. Empty uses the built-in Chinese title. Available fields and examples: docs/notifications.md."`
 
@@ -115,7 +139,7 @@ type Options struct {
 
 	// --- Mesh overlay -------------------------------------------------
 
-	MeshProjectID string `name:"mesh-project" env:"PLATYPUS_MESH_PROJECT" default:"default" placeholder:"NAME" help:"Project ID under whose CA the mesh leaf is issued. Most deployments leave this at default."`
+	MeshProjectID string `name:"mesh-project" env:"PLATYPUS_MESH_PROJECT" default:"default" placeholder:"NAME" help:"ID of the project whose CA signs the certificates that the server issues to itself: the one of its own TLS listener and the one of its mesh node. The mesh runs only when it is on in Admin, Settings, Mesh. Most deployments leave this at default."`
 
 	// --- AI agents (MCP) ----------------------------------------------
 
@@ -123,7 +147,7 @@ type Options struct {
 
 	MCPAllowExec bool `name:"mcp-allow-exec" env:"PLATYPUS_MCP_ALLOW_EXEC" help:"Also offer the exec tool on /api/v1/mcp: an AI agent may then run commands on hosts where the token's owner holds hosts:exec. Off by default. See docs/mcp.md."`
 
-	MCPAllowActions bool `name:"mcp-allow-actions" env:"PLATYPUS_MCP_ALLOW_ACTIONS" help:"Also offer the refresh_host_environment, refresh_command_history, refresh_host_ssh_audit, refresh_auth_events, refresh_host_autostart and refresh_host_containers tools on /api/v1/mcp: an AI agent may then collect a host's environment, command history, SSH audit, login events, autostart entries or containers now, where the token's owner holds inventory:refresh. Off by default. See docs/mcp.md."`
+	MCPAllowActions bool `name:"mcp-allow-actions" env:"PLATYPUS_MCP_ALLOW_ACTIONS" help:"Also offer the refresh_host_environment, refresh_command_history, refresh_host_ssh_audit, refresh_auth_events, refresh_host_autostart, refresh_host_containers, refresh_host_credential_files, refresh_host_network_security, refresh_host_package_audit, refresh_host_hardware, refresh_host_developer_tools and refresh_host_git_repositories tools on /api/v1/mcp: an AI agent may then collect a host's environment, command history, SSH audit, login events, autostart entries, containers, credential files, network security, updates or hardware now, where the token's owner holds inventory:refresh. Off by default. See docs/mcp.md."`
 
 	MCPAllowSecretValues bool `name:"mcp-allow-secret-values" env:"PLATYPUS_MCP_ALLOW_SECRET_VALUES" help:"Let environment variable values, the commands in sshd settings and SSH key options, and names tried in failed logins that may be passwords, through the MCP inventory tools to tokens whose owner holds inventory:secrets. Off by default: over MCP every value is masked, so values never reach the AI model's provider. See docs/mcp.md."`
 
@@ -143,7 +167,7 @@ type Options struct {
 
 	// --- Plugin marketplace -------------------------------------------
 
-	PluginIndex string `name:"plugin-index" env:"PLATYPUS_PLUGIN_INDEX" placeholder:"URL" help:"Plugin marketplace index URL (https://, http:// or file://). Empty = no marketplace; the Marketplace page says so."`
+	PluginIndex string `name:"plugin-index" env:"PLATYPUS_PLUGIN_INDEX" placeholder:"URL" help:"Plugin marketplace index URL (https://, http:// or file://). Empty = no marketplace; the Marketplace page says so. It may be on an internal host; what it lists has to be on the same host, at public addresses or at ones in --allow-internal-address, or, for a file:// index, in its directory."`
 
 	PluginIndexRefreshInterval time.Duration `name:"plugin-index-refresh-interval" env:"PLATYPUS_PLUGIN_INDEX_REFRESH_INTERVAL" default:"15m" placeholder:"DURATION" help:"How often the marketplace index is re-fetched. 0 disables the periodic refresh (manual refresh keeps working)."`
 

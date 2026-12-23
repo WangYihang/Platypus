@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
@@ -32,10 +33,15 @@ type AlertChannelView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
 	Name      string `json:"name"`
-	Kind      string `json:"kind" enums:"json,slack,feishu"`
-	// Target says where it sends to: the host of a URL.
+	Kind      string `json:"kind" enums:"json,slack,feishu,telegram,wecom,dingtalk,email,ntfy,gotify,bark,discord"`
+	// Target says where it sends to: the host of a URL, a chat id,
+	// or the recipients of mails.
 	Target  string `json:"target"`
 	Enabled bool   `json:"enabled"`
+	// HostEvents: it is told of hosts that go online or offline.
+	HostEvents bool `json:"host_events"`
+	// Events are the other events it is told of.
+	Events []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
 	// Settings are the names of the settings that are stored. Their values
 	// are never returned.
 	Settings []string `json:"settings"`
@@ -54,6 +60,47 @@ type AlertChannelView struct {
 type AlertChannelsPage struct {
 	Channels   []AlertChannelView `json:"channels"`
 	NextCursor string             `json:"next_cursor,omitempty"`
+	// ServerBot: the server has a bot of its own that is told of the hosts
+	// of all projects.
+	ServerBot bool `json:"server_bot"`
+	// Unavailable are the kinds this server cannot send to, with the reason.
+	Unavailable map[string]string `json:"unavailable"`
+}
+
+// AlertChannelDelivery is a message to a channel and how much it told.
+type AlertChannelDelivery struct {
+	ID          string `json:"id"`
+	State       string `json:"state" enums:"pending,sent,failed"`
+	Attempts    int    `json:"attempts"`
+	CreatedAtMs int64  `json:"created_at_ms"`
+	// NextAttemptAtMs is when a pending one is sent, at the earliest.
+	NextAttemptAtMs int64  `json:"next_attempt_at_ms,omitempty"`
+	Error           string `json:"error,omitempty"`
+	FinishedAtMs    int64  `json:"finished_at_ms,omitempty"`
+	// Opened and Resolved count alerts, without those deleted since.
+	Opened       int `json:"opened"`
+	Resolved     int `json:"resolved"`
+	HostsOnline  int `json:"hosts_online"`
+	HostsOffline int `json:"hosts_offline"`
+	Events       int `json:"events"`
+}
+
+// AlertChannelDeliveriesPage is one page of a channel's messages.
+type AlertChannelDeliveriesPage struct {
+	Deliveries []AlertChannelDelivery `json:"deliveries"`
+	NextCursor string                 `json:"next_cursor,omitempty"`
+}
+
+// ListAlertChannelDeliveriesRequest lists a channel's messages, the latest
+// first.
+type ListAlertChannelDeliveriesRequest struct {
+	Project string
+	ID      string
+	ListPage
+}
+
+func (r *ListAlertChannelDeliveriesRequest) scope() Scope {
+	return Scope{Project: r.Project, Object: &ObjectRef{Kind: ObjectAlertChannel, ID: r.ID}}
 }
 
 // AlertDeliveryView is what a channel was told about an alert, or will
@@ -85,8 +132,17 @@ func (r *ListAlertChannelsRequest) scope() Scope { return Scope{Project: r.Proje
 type AlertChannelFields struct {
 	Name    *string `json:"name,omitempty"`
 	Enabled *bool   `json:"enabled,omitempty"`
-	// Settings depend on the kind. All have url; json and feishu may have
-	// signing_key: the key of the HMAC, and the bot's signing secret. In a
+	// HostEvents has the channel told of hosts that go online or offline.
+	HostEvents *bool `json:"host_events,omitempty"`
+	// Events are the other events the channel is told of, [] for none. To
+	// add one also needs activity:read, and enrollment_token.created
+	// hosts:enroll.
+	Events *[]string `json:"events,omitempty" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
+	// Settings depend on the kind. All but telegram and email have url;
+	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
+	// and the bot's signing secret. telegram has bot_token, chat_id and
+	// optionally topic_id, ntfy topic and optionally token, gotify token,
+	// bark device_key, and email recipients, separated by commas. In a
 	// change "" removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitempty"`
 }
@@ -154,6 +210,7 @@ func (s *Service) registerAlertChannels() {
 		return &AuditSpec{Category: storage.CategoryAdmin, Action: action, Target: TargetProject}
 	}
 	s.ListAlertChannels = define(s, Spec{Name: "list_alert_channels", Action: authz.AlertsManage}, s.listAlertChannels)
+	s.ListAlertChannelDeliveries = define(s, Spec{Name: "list_alert_channel_deliveries", Action: authz.AlertsManage}, s.listAlertChannelDeliveries)
 	s.CreateAlertChannel = define(s, Spec{
 		Name: "create_alert_channel", Action: authz.AlertsManage, SideEffect: Additive, Audit: audit("alert_channel.create"),
 	}, s.createAlertChannel)
@@ -188,7 +245,8 @@ func alertDeliveryView(d storage.AlertDelivery) AlertDeliveryView {
 
 func (s *Service) alertChannelView(ctx context.Context, w *storage.AlertChannel, names map[string]string) AlertChannelView {
 	return AlertChannelView{
-		ID: w.ID, ProjectID: w.ProjectID, Name: w.Name, Kind: w.Kind, Target: w.Target, Enabled: w.Enabled, Settings: append([]string{}, w.Settings...),
+		ID: w.ID, ProjectID: w.ProjectID, Name: w.Name, Kind: w.Kind, Target: w.Target, Enabled: w.Enabled, HostEvents: w.HostEvents,
+		Settings: append([]string{}, w.Settings...), Events: append([]string{}, w.Events...),
 		LastOKMs: w.LastOKAt, LastError: w.LastError, LastErrorAtMs: w.LastErrorAt, CreatedAtMs: w.CreatedAt,
 		UpdatedAtMs: w.UpdatedAt, UpdatedBy: w.UpdatedBy, UpdatedByName: s.username(ctx, w.UpdatedBy, names),
 	}
@@ -204,9 +262,33 @@ func (s *Service) listAlertChannels(ctx context.Context, c *Call, req *ListAlert
 		return nil, listError("list channels", err)
 	}
 	names := map[string]string{}
-	out := &AlertChannelsPage{Channels: make([]AlertChannelView, len(rows)), NextCursor: next}
+	out := &AlertChannelsPage{Channels: make([]AlertChannelView, len(rows)), NextCursor: next, Unavailable: map[string]string{}}
+	if s.channels != nil {
+		out.ServerBot, out.Unavailable = s.channels.ServerBot != "", s.channels.Unavailable()
+	}
 	for i, w := range rows {
 		out.Channels[i] = s.alertChannelView(ctx, w, names)
+	}
+	return out, nil
+}
+
+func (s *Service) listAlertChannelDeliveries(ctx context.Context, c *Call, req *ListAlertChannelDeliveriesRequest) (*AlertChannelDeliveriesPage, error) {
+	page, err := req.page()
+	if err != nil {
+		return nil, err
+	}
+	rows, next, err := s.db.Alerts().ChannelDeliveries(ctx, c.Object.(*storage.AlertChannel).ID, page)
+	if err != nil {
+		return nil, listError("list the messages of a channel", err)
+	}
+	out := &AlertChannelDeliveriesPage{Deliveries: make([]AlertChannelDelivery, len(rows)), NextCursor: next}
+	for i, d := range rows {
+		v := alertDeliveryView(d.AlertDelivery)
+		out.Deliveries[i] = AlertChannelDelivery{
+			ID: v.ID, State: v.State, Attempts: v.Attempts, CreatedAtMs: d.CreatedAt, NextAttemptAtMs: v.NextAttemptAtMs, Error: v.Error,
+			FinishedAtMs: v.FinishedAtMs, Opened: d.Opened, Resolved: d.Resolved, HostsOnline: d.Hosts.Online, HostsOffline: d.Hosts.Offline,
+			Events: d.Events,
+		}
 	}
 	return out, nil
 }
@@ -234,16 +316,72 @@ func (s *Service) applyChannel(ctx context.Context, f *AlertChannelFields, w *st
 		return Errorf(apierror.CodeInvalidArgument, "%v", err)
 	}
 	w.Target = cmp.Or(target, w.Target)
+	if f.HostEvents != nil {
+		w.HostEvents = *f.HostEvents
+	}
+	if !w.HostEvents || !w.Enabled {
+		return nil
+	}
+	twice, err := s.channels.IsServerBot(ctx, w, f.Settings)
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "read channel", Err: err}
+	}
+	if twice {
+		return Errorf(apierror.CodeInvalidArgument, "host_events: the server's own bot sends these to the same address already")
+	}
 	return nil
 }
 
-// auditChannel records what of a channel may be recorded.
-func auditChannel(c *Call, w *storage.AlertChannel, f *AlertChannelFields) {
+// auditChannel records what of a channel may be recorded. before is its
+// target until now.
+func auditChannel(c *Call, w *storage.AlertChannel, before string, f *AlertChannelFields) {
+	if w.Kind == alerts.ChannelEmail {
+		had, has := alerts.Recipients(before), alerts.Recipients(w.Target)
+		c.setMeta("recipients_added", without(has, had))
+		c.setMeta("recipients_removed", without(had, has))
+	}
 	c.setTarget("alert_channel", w.ID, w.Name)
 	c.setMeta("kind", w.Kind)
 	c.setMeta("target", w.Target)
 	c.setMeta("enabled", w.Enabled)
+	c.setMeta("host_events", w.HostEvents)
+	c.setMeta("events", w.Events)
 	c.setMeta("settings_changed", slices.Sorted(maps.Keys(f.Settings)))
+}
+
+// without returns what of list is not in other.
+func without(list, other []string) []string {
+	return slices.DeleteFunc(slices.Clone(list), func(v string) bool { return slices.Contains(other, v) })
+}
+
+// applyEvents sets the events w is told of. Who adds one has to be allowed
+// to read where it comes from.
+func (s *Service) applyEvents(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) error {
+	if f.Events == nil {
+		return nil
+	}
+	chosen := slices.Compact(slices.Sorted(slices.Values(*f.Events)))
+	for _, event := range without(chosen, w.Events) {
+		if !slices.Contains(storage.ChannelEvents, event) {
+			return Errorf(apierror.CodeInvalidArgument, "events: no such event; there are %s", strings.Join(storage.ChannelEvents, ", "))
+		}
+		needs := authz.ActivityRead
+		switch event {
+		case storage.EventEnrollmentTokenCreated:
+			needs = authz.HostsEnroll
+		case storage.EventInspectionEnded: // it counts the results of every check
+			needs = authz.InventoryRead
+		}
+		ok, err := s.authz.Can(ctx, &c.Caller.Principal, needs, c.Resource)
+		if err != nil {
+			return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
+		}
+		if !ok {
+			return Errorf(apierror.CodeForbidden, "missing %s, which the event %s needs", needs, event)
+		}
+	}
+	w.Events = chosen
+	return nil
 }
 
 func channelStoreError(err error, msg string) error {
@@ -263,10 +401,13 @@ func (s *Service) createAlertChannel(ctx context.Context, c *Call, req *CreateAl
 	if err := s.applyChannel(ctx, &req.AlertChannelFields, w); err != nil {
 		return nil, err
 	}
+	if err := s.applyEvents(ctx, c, &req.AlertChannelFields, w); err != nil {
+		return nil, err
+	}
 	if err := s.db.Alerts().CreateChannel(ctx, w, req.Settings, MaxAlertChannels, c.Caller.UserID, s.now()); err != nil {
 		return nil, channelStoreError(err, "create channel")
 	}
-	auditChannel(c, w, &req.AlertChannelFields)
+	auditChannel(c, w, "", &req.AlertChannelFields)
 	return s.changedAlertChannel(ctx, c, w.ID)
 }
 
@@ -284,16 +425,20 @@ func (s *Service) changedAlertChannel(ctx context.Context, c *Call, id string) (
 func (s *Service) updateAlertChannel(ctx context.Context, c *Call, req *UpdateAlertChannelRequest) (*AlertChannelView, error) {
 	w := c.Object.(*storage.AlertChannel)
 	c.setTarget("alert_channel", w.ID, w.Name)
-	if req.Name == nil && req.Enabled == nil && len(req.Settings) == 0 {
+	if req.Name == nil && req.Enabled == nil && req.HostEvents == nil && req.Events == nil && len(req.Settings) == 0 {
 		return nil, Errorf(apierror.CodeInvalidArgument, "nothing to change")
 	}
+	before := w.Target
 	if err := s.applyChannel(ctx, &req.AlertChannelFields, w); err != nil {
+		return nil, err
+	}
+	if err := s.applyEvents(ctx, c, &req.AlertChannelFields, w); err != nil {
 		return nil, err
 	}
 	if err := s.db.Alerts().UpdateChannel(ctx, w, req.Settings, c.Caller.UserID, s.now()); err != nil {
 		return nil, channelStoreError(err, "update channel")
 	}
-	auditChannel(c, w, &req.AlertChannelFields)
+	auditChannel(c, w, before, &req.AlertChannelFields)
 	return s.changedAlertChannel(ctx, c, w.ID)
 }
 

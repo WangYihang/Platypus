@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -88,7 +89,7 @@ func TestSessionsV2_ListForHost_IncludesHistorical(t *testing.T) {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 	}
 	var resp struct {
-		Sessions []sessionResponse `json:"sessions"`
+		Sessions []operations.SessionView `json:"sessions"`
 	}
 	_ = json.NewDecoder(w.Body).Decode(&resp)
 	if len(resp.Sessions) != 2 {
@@ -139,7 +140,7 @@ func TestSessionsV2_ListForProject_FiltersLiveAndSince(t *testing.T) {
 		t.Fatalf("base status=%d body=%s", w.Code, w.Body.String())
 	}
 	var all struct {
-		Sessions []sessionResponse `json:"sessions"`
+		Sessions []operations.SessionView `json:"sessions"`
 	}
 	_ = json.NewDecoder(w.Body).Decode(&all)
 	if len(all.Sessions) != 2 {
@@ -149,7 +150,7 @@ func TestSessionsV2_ListForProject_FiltersLiveAndSince(t *testing.T) {
 	// live=true → just the live one.
 	w = probeReqWithPath(r, "GET", "/api/v1/projects/"+proj.ID+"/sessions?live=true", tok, nil)
 	var liveOnly struct {
-		Sessions []sessionResponse `json:"sessions"`
+		Sessions []operations.SessionView `json:"sessions"`
 	}
 	_ = json.NewDecoder(w.Body).Decode(&liveOnly)
 	if len(liveOnly.Sessions) != 1 || liveOnly.Sessions[0].ID != "live-now" {
@@ -161,7 +162,7 @@ func TestSessionsV2_ListForProject_FiltersLiveAndSince(t *testing.T) {
 	w = probeReqWithPath(r, "GET",
 		"/api/v1/projects/"+proj.ID+"/sessions?since="+since, tok, nil)
 	var recent struct {
-		Sessions []sessionResponse `json:"sessions"`
+		Sessions []operations.SessionView `json:"sessions"`
 	}
 	_ = json.NewDecoder(w.Body).Decode(&recent)
 	if len(recent.Sessions) != 1 || recent.Sessions[0].ID != "live-now" {
@@ -171,7 +172,7 @@ func TestSessionsV2_ListForProject_FiltersLiveAndSince(t *testing.T) {
 	// q searches the server's rows.
 	w = probeReqWithPath(r, "GET", "/api/v1/projects/"+proj.ID+"/sessions?q=OLD-", tok, nil)
 	var found struct {
-		Sessions []sessionResponse `json:"sessions"`
+		Sessions []operations.SessionView `json:"sessions"`
 	}
 	_ = json.NewDecoder(w.Body).Decode(&found)
 	if len(found.Sessions) != 1 || found.Sessions[0].ID != "old-closed" {
@@ -180,10 +181,10 @@ func TestSessionsV2_ListForProject_FiltersLiveAndSince(t *testing.T) {
 
 	// host_id and user narrow, sort=connected_at turns the order round,
 	// and a row carries its host's name.
-	list := func(query string) (int, []sessionResponse) {
+	list := func(query string) (int, []operations.SessionView) {
 		w := probeReqWithPath(r, "GET", "/api/v1/projects/"+proj.ID+"/sessions?"+query, tok, nil)
 		var got struct {
-			Sessions []sessionResponse `json:"sessions"`
+			Sessions []operations.SessionView `json:"sessions"`
 		}
 		_ = json.NewDecoder(w.Body).Decode(&got)
 		return w.Code, got.Sessions
@@ -308,7 +309,7 @@ func TestSessionsV2_ListForProject_LiveFilter_ExcludesUnregisteredAgents(t *test
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 	}
 	var resp struct {
-		Sessions []sessionResponse `json:"sessions"`
+		Sessions []operations.SessionView `json:"sessions"`
 	}
 	_ = json.NewDecoder(w.Body).Decode(&resp)
 	if len(resp.Sessions) != 1 || resp.Sessions[0].ID != "s-registered" {

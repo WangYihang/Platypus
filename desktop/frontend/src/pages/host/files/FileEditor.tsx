@@ -7,7 +7,7 @@ import { Save } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { WriteFile } from "@wails/go/app/App";
+import { WriteFile } from "@/platform/App.web";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 import { useRemoteFileText } from "./remoteFile";
 import { useLanguageExtension } from "./languageExtension";
@@ -17,10 +17,6 @@ import InlineError from "@/components/InlineError";
 // SMALL_FILE_LIMIT is the in-memory edit threshold. Below: full load,
 // edit, save. Above: caller should route to FileViewerPaged instead.
 export const SMALL_FILE_LIMIT = 5 * 1024 * 1024;
-
-// WRITE_CHUNK matches the server's existing 256 KiB contract. The first
-// chunk overwrites; subsequent ones append.
-const WRITE_CHUNK = 256 * 1024;
 
 interface Props {
     projectID: string;
@@ -79,17 +75,9 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved }: Pr
         setSaving(true);
         setSaveError(null);
         try {
-            const bytes = new TextEncoder().encode(content);
-            // First chunk overwrites; subsequent append. Matches the
-            // contract the existing UploadFile logic uses.
-            if (bytes.length === 0) {
-                await WriteFile(projectID, sessionHash, path, [], false);
-            } else {
-                for (let off = 0; off < bytes.length; off += WRITE_CHUNK) {
-                    const slice = bytes.subarray(off, Math.min(off + WRITE_CHUNK, bytes.length));
-                    await WriteFile(projectID, sessionHash, path, Array.from(slice), off > 0);
-                }
-            }
+            // One request: the file is written in place, so that it keeps
+            // its owner and mode. If it fails, the text stays here.
+            await WriteFile(projectID, sessionHash, path, new TextEncoder().encode(content));
             setDirty(false);
             toast.success(`Saved ${path}`);
             onSaved?.();
@@ -138,7 +126,11 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved }: Pr
                     </Button>
                 </div>
             </div>
-            <InlineError error={saveError} className="m-3" />
+            <InlineError
+                error={saveError}
+                what="Not saved. Your text is still here, but the file on the host may be incomplete until you save again."
+                className="m-3"
+            />
             <div className="flex-1 overflow-hidden">
                 <CodeMirror
                     value={content}

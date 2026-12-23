@@ -1,6 +1,11 @@
 package plugin
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
 
 func TestValidKVKey(t *testing.T) {
 	cases := []struct {
@@ -32,5 +37,33 @@ func TestValidKVKey(t *testing.T) {
 	}
 	if validKVKey(string(long)) {
 		t.Errorf("expected over-long key to be rejected")
+	}
+}
+
+func TestKVRoom(t *testing.T) {
+	dir := t.TempDir()
+	for name, size := range map[string]int{"a": 10, "b": 30, ".c.1.tmp": 5} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(strings.Repeat("x", size)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		name     string
+		key      string
+		size     int64
+		maxKeys  int
+		maxBytes int64
+		ok       bool
+	}{
+		{"a new key that fits", "n", 55, 3, 100, true},
+		{"one byte too many", "n", 56, 3, 100, false},
+		{"one key too many", "n", 1, 2, 100, false},
+		{"replace at the key limit", "a", 20, 2, 100, true},
+		{"grow over the size", "a", 66, 2, 100, false},
+		{"shrink when over both limits", "b", 30, 1, 10, true},
+	} {
+		if err := kvRoom(dir, tc.key, tc.size, tc.maxKeys, tc.maxBytes); (err == nil) != tc.ok {
+			t.Errorf("%s: %v, want ok=%v", tc.name, err, tc.ok)
+		}
 	}
 }

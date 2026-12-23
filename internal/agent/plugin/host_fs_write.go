@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -43,7 +44,15 @@ type fsRenameRequest struct {
 
 func (pctx *pluginCtx) hostFSWrite(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	pctx.runFSWriteCall(p, stack, "write", func(req fsWriteRequest, target string) envelope {
-		if err := os.WriteFile(target, []byte(req.Data), 0o600); err != nil {
+		f, err := createFileChecked(target, true, 0o600, pctx.fsWriteAllowed)
+		if err != nil {
+			return failed("write: " + err.Error())
+		}
+		_, err = f.Write([]byte(req.Data))
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
 			return failed("write: " + err.Error())
 		}
 		return envelope{Ok: true}
@@ -67,8 +76,8 @@ type fsWriteRangeRequest struct {
 }
 
 // hostFSWriteRange writes one chunk of bytes at a specific offset of
-// a destination file. Stateless on the host: each call opens with
-// O_WRONLY|O_CREATE (and optionally O_TRUNC), seeks, writes, closes.
+// a destination file. Stateless on the host: each call opens (creating
+// and optionally truncating), seeks, writes, closes.
 // Per-call overhead is a few syscalls — fine for the 256-KiB-chunk
 // pattern these plugins use, and avoids per-plugin file-handle state.
 func (pctx *pluginCtx) hostFSWriteRange(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
@@ -96,7 +105,7 @@ func (pctx *pluginCtx) hostFSWriteRange(_ context.Context, p *extism.CurrentPlug
 		// directory it creates on a plugin's behalf has no reason to be
 		// traversable by every local user. Files inside still get the
 		// mode the plugin asked for.
-		if err := os.MkdirAll(filepath.Dir(clean), 0o750); err != nil {
+		if err := mkdirChecked(filepath.Dir(clean), 0o750, true, pctx.fsWriteAllowed); err != nil {
 			returnEnvelope(p, stack, failed("mkdirs: "+err.Error()))
 			return
 		}
@@ -105,21 +114,15 @@ func (pctx *pluginCtx) hostFSWriteRange(_ context.Context, p *extism.CurrentPlug
 	if mode == 0 {
 		mode = 0o644
 	}
-	flag := os.O_WRONLY | os.O_CREATE
-	if req.Truncate {
-		flag |= os.O_TRUNC
-	}
-	f, err := os.OpenFile(clean, flag, mode)
+	f, err := createFileChecked(clean, req.Truncate, mode, pctx.fsWriteAllowed)
 	if err != nil {
 		returnEnvelope(p, stack, failed("open: "+err.Error()))
 		return
 	}
 	defer f.Close()
-	if req.Offset > 0 {
-		if _, err := f.Seek(req.Offset, 0); err != nil {
-			returnEnvelope(p, stack, failed("seek: "+err.Error()))
-			return
-		}
+	if err := pctx.seekForWrite(f, req.Offset); err != nil {
+		returnEnvelope(p, stack, failed("seek: "+err.Error()))
+		return
 	}
 	body, err := base64.StdEncoding.DecodeString(req.Data)
 	if err != nil {
@@ -133,43 +136,50 @@ func (pctx *pluginCtx) hostFSWriteRange(_ context.Context, p *extism.CurrentPlug
 	returnEnvelope(p, stack, envelope{Ok: true})
 }
 
+// seekForWrite goes to offset, or to the end of f in a stream that appends
+// (the plugin, which counts from 0, cannot learn the file's size).
+func (pctx *pluginCtx) seekForWrite(f *os.File, offset int64) error {
+	whence := io.SeekStart
+	if s := pctx.activeStream(); s != nil && s.appendMode {
+		offset, whence = 0, io.SeekEnd
+	}
+	_, err := f.Seek(offset, whence)
+	return err
+}
+
 func (pctx *pluginCtx) hostFSMkdir(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	pctx.runFSWriteCall(p, stack, "mkdir", func(req fsWriteRequest, target string) envelope {
-		mode := os.FileMode(req.Mode)
-		if mode == 0 {
-			mode = 0o755
-		}
-		var err error
-		if req.MakeDirs {
-			err = os.MkdirAll(target, mode)
-		} else {
-			err = os.Mkdir(target, mode)
-		}
-		if err != nil {
-			return failed("mkdir: " + err.Error())
-		}
-		return envelope{Ok: true}
-	})
+	pctx.runFSWriteCall(p, stack, "mkdir", pctx.fsMkdir)
+}
+
+func (pctx *pluginCtx) fsMkdir(req fsWriteRequest, target string) envelope {
+	mode := req.perm()
+	if mode == 0 {
+		mode = 0o755
+	}
+	if err := mkdirChecked(target, mode, req.MakeDirs, pctx.fsWriteAllowed); err != nil {
+		return failed("mkdir: " + err.Error())
+	}
+	return envelope{Ok: true}
 }
 
 func (pctx *pluginCtx) hostFSChmod(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	pctx.runFSWriteCall(p, stack, "chmod", func(req fsWriteRequest, target string) envelope {
-		if err := os.Chmod(target, os.FileMode(req.Mode)); err != nil {
-			return failed("chmod: " + err.Error())
-		}
-		return envelope{Ok: true}
-	})
+	pctx.runFSWriteCall(p, stack, "chmod", pctx.fsChmod)
 }
+
+func (pctx *pluginCtx) fsChmod(req fsWriteRequest, target string) envelope {
+	if err := chmodChecked(target, req.perm(), pctx.fsWriteAllowed); err != nil {
+		return failed("chmod: " + err.Error())
+	}
+	return envelope{Ok: true}
+}
+
+// perm is the mode a plugin asked for. Only permission bits count, as in
+// the file API of the server.
+func (r *fsWriteRequest) perm() os.FileMode { return os.FileMode(r.Mode) & os.ModePerm }
 
 func (pctx *pluginCtx) hostFSDelete(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	pctx.runFSWriteCall(p, stack, "delete", func(req fsWriteRequest, target string) envelope {
-		var err error
-		if req.Recursive {
-			err = os.RemoveAll(target)
-		} else {
-			err = os.Remove(target)
-		}
-		if err != nil {
+		if err := removeChecked(target, req.Recursive, pctx.fsWriteAllowed); err != nil {
 			return failed("delete: " + err.Error())
 		}
 		return envelope{Ok: true}
@@ -205,7 +215,7 @@ func (pctx *pluginCtx) hostFSRename(_ context.Context, p *extism.CurrentPlugin, 
 		returnEnvelope(p, stack, failed("to: "+err.Error()))
 		return
 	}
-	if err := os.Rename(from, to); err != nil {
+	if err := renameChecked(from, to, pctx.fsWriteAllowed); err != nil {
 		returnEnvelope(p, stack, failed("rename: "+err.Error()))
 		return
 	}
@@ -247,7 +257,9 @@ func (pctx *pluginCtx) runFSWriteCall(p *extism.CurrentPlugin, stack []uint64, o
 // dir pointing outside it cannot be used as a write portal. For
 // not-yet-existing targets (mkdir, write to a new file), the deepest
 // existing ancestor is what we resolve — the new entries inherit its
-// allowlist position.
+// allowlist position. A final component that is a link which does not
+// resolve stays unresolved: it can be deleted or renamed as a link, but
+// the *Checked functions refuse to write or chmod through it.
 func (pctx *pluginCtx) checkFSWritePath(path string) (string, error) {
 	if pctx.manifest.Capabilities.FSWrite == nil {
 		return "", errors.New("capability_denied: fs.write (no manifest spec)")
@@ -293,15 +305,17 @@ func (pctx *pluginCtx) fsWriteAllowedEntry(resolved, allowed string) bool {
 		if rh, err := resolveForCreate(resolvedHome); err == nil {
 			resolvedHome = rh
 		}
-		if allowed == "~" {
-			return pathHasPrefix(resolved, resolvedHome)
-		}
-		rest := filepath.FromSlash(allowed[2:])
-		return pathHasPrefix(resolved, filepath.Clean(filepath.Join(resolvedHome, rest)))
+		return matchEntry(resolvedHome, func(home string) bool {
+			if allowed == "~" {
+				return pathHasPrefix(resolved, home)
+			}
+			rest := filepath.FromSlash(allowed[2:])
+			return pathHasPrefix(resolved, filepath.Clean(filepath.Join(home, rest)))
+		})
 	}
 	allowedClean, err := resolveForCreate(filepath.Clean(allowed))
 	if err != nil {
 		allowedClean = filepath.Clean(allowed)
 	}
-	return pathHasPrefix(resolved, allowedClean)
+	return matchEntry(allowedClean, func(entry string) bool { return pathHasPrefix(resolved, entry) })
 }

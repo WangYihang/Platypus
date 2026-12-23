@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path"
 	"sort"
 	"strconv"
@@ -81,10 +82,13 @@ func Open(path string) (*DB, error) { return openWith(path, migrationsFS) }
 // openWith is Open with the migration files taken from files (tests
 // simulate another release with their own set).
 func openWith(path string, files fs.FS) (*DB, error) {
-	raw, err := otelsql.Open("sqlite", buildDSN(path), dbTraceOptions(sqliteDialect{})...)
+	createPrivate(path)
+	connector, err := newSQLiteConnector(buildDSN(path))
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite %q: %w", path, err)
 	}
+	raw := otelsql.OpenDB(connector, dbTraceOptions(sqliteDialect{})...)
+	limitConns(raw, DefaultMaxConns)
 	if err := pingSQLite(raw); err != nil {
 		return nil, closeWith(raw, fmt.Errorf("ping sqlite %q: %w", path, err))
 	}
@@ -93,6 +97,18 @@ func openWith(path string, files fs.FS) (*DB, error) {
 		return nil, closeWith(raw, err)
 	}
 	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}}, nil
+}
+
+// createPrivate creates a new database file as 0600: SQLite would take the
+// umask's mode, and gives the -wal and -shm files that of the database. An
+// existing file keeps its mode. On an error SQLite reports the better one.
+func createPrivate(path string) {
+	if path == ":memory:" || strings.HasPrefix(path, "file:") {
+		return
+	}
+	if f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600); err == nil { //nolint:gosec // G304: operator-given path
+		_ = f.Close()
+	}
 }
 
 // OpenURL opens the database named by a configuration URL and runs every
@@ -117,7 +133,7 @@ func openURLWith(url string, files fs.FS) (*DB, error) {
 		return nil, fmt.Errorf("open postgres: %w", err)
 	}
 	raw := otelsql.OpenDB(connector, dbTraceOptions(dialect)...)
-	raw.SetMaxIdleConns(10)
+	limitConns(raw, DefaultMaxConns)
 	if err := raw.Ping(); err != nil {
 		return nil, closeWith(raw, fmt.Errorf("ping postgres: %w", err))
 	}
@@ -125,6 +141,24 @@ func openURLWith(url string, files fs.FS) (*DB, error) {
 		return nil, closeWith(raw, err)
 	}
 	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}}, nil
+}
+
+// DefaultMaxConns is how many database connections a server opens at most:
+// two replicas and a third during a rolling update fit in the 100 that
+// PostgreSQL allows by default. SQLite has no limit of its own, but each
+// connection has a page cache, and many opened at once hold each other up.
+const DefaultMaxConns = 30
+
+// LimitConnections changes how many connections are open at most. Calls
+// beyond that wait for one.
+func (db *DB) LimitConnections(most int) { limitConns(db.DB, most) }
+
+func limitConns(raw *sql.DB, most int) {
+	raw.SetMaxOpenConns(most)
+	// As many may stay: opening one costs more than a query.
+	raw.SetMaxIdleConns(most)
+	raw.SetConnMaxIdleTime(5 * time.Minute)
+	raw.SetConnMaxLifetime(time.Hour)
 }
 
 // sqlitePathFromURL strips a sqlite: scheme prefix so callers may write
@@ -152,6 +186,8 @@ func sqlitePathFromURL(url string) string {
 //     this; SQLite defaults it to off, per-connection.
 //   - busy_timeout=5000:  block up to 5s on a RESERVED write lock before
 //     returning SQLITE_BUSY.
+//   - journal_size_limit: the log file shrinks to 64 MB when it starts
+//     from its beginning again. Without it, it keeps its largest size.
 //   - synchronous=NORMAL: safe with WAL (fsync on checkpoint, not on
 //     every commit). The durability window is "power loss within the
 //     last few seconds", which is acceptable for our workload.
@@ -174,6 +210,7 @@ func buildDSN(path string) string {
 		"&_pragma=journal_mode(WAL)" +
 		"&_pragma=foreign_keys(ON)" +
 		"&_pragma=busy_timeout(5000)" +
+		"&_pragma=journal_size_limit(67108864)" +
 		"&_pragma=synchronous(NORMAL)"
 	if path == ":memory:" {
 		n := memDBCounter.Add(1)

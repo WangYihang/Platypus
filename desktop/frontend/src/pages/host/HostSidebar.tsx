@@ -6,6 +6,7 @@ import CountBadge from "@/components/CountBadge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { SeverityCounts } from "@/lib/api";
+import type { Access } from "@/lib/permissions";
 import { openFindings } from "@/lib/severity";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 
@@ -13,6 +14,7 @@ import { type HostView, VIEW_GROUPS, hostViews, missingPlugins } from "./views";
 
 interface Props {
     os: string;
+    access: Access;
     active?: HostView;
     href: (key: string) => string;
     installed: ReadonlySet<string> | null;
@@ -23,11 +25,11 @@ interface Props {
 }
 
 // HostSidebar lists the views of one host in groups that fold.
-export default function HostSidebar({ os, active, ...item }: Props) {
+export default function HostSidebar({ os, access, active, ...item }: Props) {
     const [folded, setFolded] = useState<readonly string[]>([]);
     // A view reached some other way (a link, the palette) shows where it is.
     useOnValueChange(active?.key, () => setFolded((f) => f.filter((g) => g !== active?.group)));
-    const views = hostViews(os);
+    const views = hostViews(os, access);
     return (
         <nav aria-label="Host views" className="flex flex-col gap-4">
             {VIEW_GROUPS.map((group) => {
@@ -68,8 +70,9 @@ function Entry({
     os,
     href,
     pending,
+    liveSessions,
     ...marks
-}: Omit<Props, "active"> & { view: HostView; current: boolean }) {
+}: Omit<Props, "access" | "active"> & { view: HostView; current: boolean }) {
     const look = "flex h-8 items-center justify-between gap-2 rounded-md px-2 whitespace-nowrap";
     if (pending && view.key !== "info") {
         return (
@@ -78,19 +81,35 @@ function Entry({
             </span>
         );
     }
-    return (
+    const link = (
         <Link
             to={href(view.key)}
             aria-current={current ? "page" : undefined}
             data-testid={`host-view-${view.key}`}
             className={cn(
                 look,
-                "text-text-secondary hover:bg-surface aria-[current=page]:bg-surface aria-[current=page]:font-medium aria-[current=page]:text-text-primary",
+                "min-w-0 flex-1 text-text-secondary hover:bg-surface aria-[current=page]:bg-surface aria-[current=page]:font-medium aria-[current=page]:text-text-primary",
             )}
         >
             {view.title}
             {!pending && <Mark view={view} os={os} {...marks} />}
         </Link>
+    );
+    if (view.key !== "timeline" || liveSessions === 0) return link;
+    // The count leads to the connections: which are live, and from where.
+    const label = `${liveSessions} live ${liveSessions === 1 ? "session" : "sessions"}`;
+    return (
+        <div className="flex items-center">
+            {link}
+            <Link
+                to={href("timeline?source=connections")}
+                aria-label={label}
+                title={label}
+                className="rounded-md px-2 py-1 text-xs text-text-muted tabular-nums hover:bg-surface hover:text-text-primary"
+            >
+                {liveSessions}
+            </Link>
+        </div>
     );
 }
 
@@ -98,18 +117,10 @@ function Mark({
     view,
     os,
     installed,
-    liveSessions,
     findings,
-}: Pick<Props, "os" | "installed" | "liveSessions" | "findings"> & { view: HostView }) {
+}: Pick<Props, "os" | "installed" | "findings"> & { view: HostView }) {
     if (missingPlugins(view, os, installed).length > 0) {
         return <span className="text-xs font-normal text-text-muted">Needs plugin</span>;
-    }
-    if (view.key === "sessions" && liveSessions > 0) {
-        return (
-            <span className="text-xs text-text-muted tabular-nums" aria-label={`${liveSessions} live sessions`} role="img">
-                {liveSessions}
-            </span>
-        );
     }
     if (view.key === "security") {
         const { count, tone } = openFindings(findings);

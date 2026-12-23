@@ -66,6 +66,9 @@ func TestInterval(t *testing.T) {
 		if env, auth := Interval(tc.s, storage.InventoryKindEnv), Interval(tc.s, storage.InventoryKindAuthEvents); env != tc.env || auth != tc.auth {
 			t.Errorf("%+v: environment %v, logins %v; want %v, %v", tc.s, env, auth, tc.env, tc.auth)
 		}
+		if ports := Interval(tc.s, storage.InventoryKindNetworkSecurity); ports != tc.auth {
+			t.Errorf("%+v: ports %v, want %v", tc.s, ports, tc.auth)
+		}
 	}
 }
 
@@ -109,11 +112,11 @@ func TestSchedulerSweep(t *testing.T) {
 		db: db, settings: fixedInterval(24 * time.Hour), logger: discardLogger(),
 		lanes: lanes(), now: func() time.Time { return now },
 		connected: func() []string { return []string{"agent-a", "agent-unknown"} },
-		collect: func(_ context.Context, h *storage.Host, kind string) error {
+		collect: func(_ context.Context, h *storage.Host, kind, trigger string) error {
 			mu.Lock()
 			ran[kind]++
 			mu.Unlock()
-			return db.InventoryStatuses().Record(ctx, h.ID, h.ProjectID, kind, storage.InventoryTriggerSchedule, now.Unix(), "", nil)
+			return db.InventoryStatuses().Record(ctx, h.ID, h.ProjectID, kind, trigger, now.Unix(), "", nil)
 		},
 	}
 	if n := s.Sweep(ctx); n != len(Kinds) || len(ran) != n {
@@ -165,7 +168,7 @@ func TestSchedulerBoundsConcurrency(t *testing.T) {
 		db: db, settings: fixedInterval(time.Hour), logger: discardLogger(),
 		lanes: []lane{{kinds: Kinds, concurrency: 3}}, now: time.Now,
 		connected: func() []string { return agents },
-		collect: func(context.Context, *storage.Host, string) error {
+		collect: func(context.Context, *storage.Host, string, string) error {
 			n := inFlight.Add(1)
 			for {
 				p := peak.Load()

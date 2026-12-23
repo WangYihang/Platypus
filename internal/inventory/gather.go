@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 // gatherLimits bound one collection. Whatever they leave out is named in
 // Coverage.IncompleteReasons.
 type gatherLimits struct {
+	// warnings is how many are kept, of maxWarningBytes together.
 	warnings int
 	// bytes bounds the items as the collector sent them.
 	bytes int
@@ -27,7 +29,11 @@ type gatherLimits struct {
 
 var defaultGatherLimits = gatherLimits{warnings: 2000, bytes: 32 << 20, pages: 400, budget: 75 * time.Second}
 
-const gatherPageMaxItems = 1000
+const (
+	gatherPageMaxItems = 1000
+	maxWarningBytes    = 4 << 20
+	seenOverhead       = 64 // of an entry of gathered.seen, about
+)
 
 // gathered is what the pages of a collector had.
 type gathered struct {
@@ -41,8 +47,10 @@ type gathered struct {
 	last string
 	// seen are the items so far: what changes between two pages may come
 	// again.
-	seen  map[string]bool
-	bytes int
+	seen         map[string]bool
+	seenBytes    int
+	bytes        int
+	warningBytes int
 	// dropped counts what a limit left out, by reason.
 	dropped map[string]int
 }
@@ -63,6 +71,7 @@ func (g *gathered) addPage(pg *gatherPage) error {
 			continue
 		}
 		g.seen[string(raw)] = true
+		g.seenBytes += len(raw) + seenOverhead
 		if err := g.addItem(raw); err != nil {
 			return err
 		}
@@ -84,6 +93,11 @@ func (g *gathered) addItem(raw json.RawMessage) error {
 		g.drop(fmt.Sprintf("warnings left out, over %d", g.limits.warnings))
 		return nil
 	}
+	if g.warningBytes+len(raw) > maxWarningBytes {
+		g.drop(fmt.Sprintf("warnings left out, over %d MiB", maxWarningBytes>>20))
+		return nil
+	}
+	g.warningBytes += len(raw)
 	return appendItem(raw, &g.cover.Warnings)
 }
 
@@ -124,6 +138,8 @@ func (g *gathered) gather(
 	ctx context.Context, svc *core.AgentLinkService, agentID, pluginID, method string, each func(json.RawMessage) error,
 ) error {
 	g.seen, g.dropped = map[string]bool{}, map[string]int{}
+	// Items that a limit leaves out are remembered too.
+	tooMuch := ""
 	stopped, err := walkPages("", g.limits.pages, g.limits.budget, func(cursor string) (string, bool, error) {
 		var raw json.RawMessage
 		req := map[string]any{"cursor": cursor, "max_items": gatherPageMaxItems, "max_bytes": pageMaxBytes}
@@ -141,11 +157,16 @@ func (g *gathered) gather(
 		if err != nil {
 			return "", false, fmt.Errorf("decode %s: %w", method, err)
 		}
+		if g.seenBytes > 2*g.limits.bytes && !pg.Done {
+			tooMuch = fmt.Sprintf("stopped at more than %d MiB", 2*g.limits.bytes>>20)
+			return "", true, nil
+		}
 		return pg.NextCursor, pg.Done, nil
 	})
 	if err != nil {
 		return err
 	}
+	stopped = cmp.Or(stopped, tooMuch)
 	g.sumUp(stopped)
 	return nil
 }

@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"sync"
-	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -28,8 +26,10 @@ import (
 const (
 	termOpcodeInput  byte = '0' // browser→server: stdin bytes
 	termOpcodeResize byte = '1' // browser→server: JSON {columns, rows}
-	termOpcodePause  byte = '2' // ignored (legacy zmodem)
-	termOpcodeResume byte = '3' // ignored (legacy zmodem)
+	// File transfer with sz and rz, both ways: control messages (JSON)
+	// and file bytes. See handler_terminal_transfer.go.
+	termOpcodeTransfer byte = '2'
+	termOpcodeFileData byte = '3'
 	// termOpcodeShell is server→browser: the shell that started (its
 	// path, UTF-8), sent once before any output so the UI can show
 	// which shell of the fallback chain is running (#500).
@@ -49,6 +49,9 @@ const (
 	agentReconnectedReason    = "agent_reconnected"
 	linkLostCloseCode         = 4003
 	linkLostReason            = "link_lost"
+	// The user signed out or may not use a shell on this host any more.
+	accessEndedCloseCode = 4004
+	accessEndedReason    = "access_ended"
 	// maxCloseReason is the WebSocket limit on a close reason (125
 	// bytes of control-frame payload less the 2-byte code).
 	maxCloseReason = 123
@@ -82,7 +85,7 @@ type termResize struct {
 // enabled, the handler also streams every stdout/stderr/resize event
 // into an asciinema v2 cast file via the recording.Manager so
 // operators can replay the session later.
-func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager) gin.HandlerFunc {
+func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, transfers *FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		caller := restCaller(c)
 		term, err := ops.OpenTerminal.Do(c.Request.Context(), caller, &operations.TerminalRequest{
@@ -106,6 +109,7 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager) gi
 			return
 		}
 		defer func() { _ = ws.CloseNow() }()
+		ws.SetReadLimit(termReadLimit)
 
 		ctx, cancel := context.WithCancel(c.Request.Context())
 		defer cancel()
@@ -115,6 +119,16 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager) gi
 		dr := drain.FromContext(c.Request.Context())
 		defer dr.Track()()
 		go closeOnDrainExpiry(ctx, ws, dr)
+		// The caller's access is checked again while the terminal is open.
+		// Only the shell's stream ends with it: ending a read of ws drops
+		// the connection without a close frame.
+		shellCtx, stopWatch := term.WatchAccess(ctx)
+		defer stopWatch()
+		defer context.AfterFunc(shellCtx, func() {
+			if operations.AccessEnded(shellCtx) {
+				closeAccessEnded(ws)
+			}
+		})()
 
 		// The operation wrote the "shell.open" row; Closed writes the
 		// matching "shell.close" row with the session's lifetime.
@@ -127,9 +141,13 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager) gi
 			// of term.Shells the agent actually started.
 			StartedAt: time.Now().UTC(),
 		}
-		runErr := runV2Terminal(ctx, ws, term, recMgr, recMeta)
+		runErr := runV2Terminal(ctx, shellCtx, ws, term, recMgr, recMeta, caller, transfers)
 		if runErr != nil && !errors.Is(runErr, context.Canceled) {
 			log.Debug("v2 terminal %s: %v", agentID, runErr)
+		}
+		if operations.AccessEnded(shellCtx) {
+			runErr = operations.ErrAccessEnded
+			closeAccessEnded(ws)
 		}
 		closeIfMoved(ws, dr, term)
 		closeIfShellFailed(ws, runErr)
@@ -160,6 +178,10 @@ func openShellWithFallback(chain []string, open func(shell string) (io.ReadWrite
 		lastAgentErr = ackErr
 	}
 	return nil, "", &shellOpenError{msg: lastAgentErr}
+}
+
+func closeAccessEnded(ws *websocket.Conn) {
+	_ = ws.Close(websocket.StatusCode(accessEndedCloseCode), accessEndedReason)
 }
 
 // closeIfShellFailed closes a terminal whose shell did not start with
@@ -199,9 +221,9 @@ func truncateCloseReason(s string) string {
 
 // openTerminalShell opens the PTY on the agent with the first shell of
 // term.Shells it can start, reading each candidate's open ack.
-func openTerminalShell(term *operations.Terminal, cols, rows uint32) (io.ReadWriteCloser, string, error) {
+func openTerminalShell(ctx context.Context, term *operations.Terminal, cols, rows uint32) (io.ReadWriteCloser, string, error) {
 	return openShellWithFallback(term.Shells, func(sh string) (io.ReadWriteCloser, string, error) {
-		st, oerr := term.OpenShell(&v2pb.ProcessOpenRequest{
+		st, oerr := term.OpenShell(ctx, &v2pb.ProcessOpenRequest{
 			Command: sh,
 			Cols:    cols,
 			Rows:    rows,
@@ -256,8 +278,9 @@ func closeIfMoved(ws *websocket.Conn, dr *drain.State, term *operations.Terminal
 // It returns with the WebSocket still open and its input pump still
 // reading, so that the caller can close it with a reason: cancelling a
 // read drops the connection without a close frame (#532). The pump ends
-// when the caller closes ws or ctx ends.
-func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Terminal, recMgr *recording.Manager, recMeta recording.BeginInput) error {
+// when the caller closes ws or ctx ends. The shell's stream, and a file
+// transfer, end with shellCtx.
+func runV2Terminal(ctx, shellCtx context.Context, ws *websocket.Conn, term *operations.Terminal, recMgr *recording.Manager, recMeta recording.BeginInput, caller *operations.Caller, transfers *FileArchiveDeps) error {
 	agentID := term.Host.AgentID
 	firstType, firstData, err := ws.Read(ctx)
 	if err != nil {
@@ -274,7 +297,7 @@ func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Ter
 	recMeta.Cols = cols
 	recMeta.Rows = rows
 
-	stream, shell, err := openTerminalShell(term, cols, rows)
+	stream, shell, err := openTerminalShell(shellCtx, term, cols, rows)
 	if err != nil {
 		return err
 	}
@@ -296,53 +319,18 @@ func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Ter
 	recSess := beginTerminalRecording(recMgr, recMeta, agentID)
 	defer recSess.Finish(context.Background(), "") // nil-safe
 
-	// writeWS serialises the single browser-facing write stream.
-	var wsMu sync.Mutex
-	writeWS := func(op byte, payload []byte) error {
-		wsMu.Lock()
-		defer wsMu.Unlock()
-		buf := make([]byte, 1+len(payload))
-		buf[0] = op
-		copy(buf[1:], payload)
-		return ws.Write(ctx, websocket.MessageBinary, buf)
-	}
+	bridge := newTerminalBridge(ctx, shellCtx, ws, stream, term, caller, transfers, recSess)
 
-	// WS → stream pump. Closing the stream unblocks link.ReadFrame on the
-	// main pump, so a silent browser disconnect does not leak the
-	// goroutine and the agent-side PTY.
-	var browserGone atomic.Bool
+	// WS → stream pump. When the browser is gone it stops the main pump,
+	// and with it a transfer; closing the stream ends the agent-side PTY.
+	// So a silent disconnect leaks neither.
+	defer bridge.stop(nil)
 	go func() {
 		defer func() { _ = stream.Close() }()
-		browserGone.Store(pumpTerminalInput(ctx, ws, stream, recSess))
+		pumpTerminalInput(ctx, ws, bridge, recSess)
 	}()
 
-	// stream → WS pump.
-	for {
-		var f v2pb.ProcessFrame
-		if err := link.ReadFrame(stream, &f); err != nil {
-			if browserGone.Load() {
-				return nil
-			}
-			return &linkLostError{err}
-		}
-		switch p := f.Payload.(type) {
-		case *v2pb.ProcessFrame_Stdout:
-			recSess.WriteOutput(p.Stdout)
-			if err := writeWS(termOpcodeInput, p.Stdout); err != nil {
-				return nil
-			}
-		case *v2pb.ProcessFrame_Stderr:
-			recSess.WriteOutput(p.Stderr)
-			if err := writeWS(termOpcodeInput, p.Stderr); err != nil {
-				return nil
-			}
-		case *v2pb.ProcessFrame_Exit:
-			// Agent-side exit ends the session. Propagate an empty
-			// input frame so xterm shows the usual "process exited"
-			// beat and close the WS.
-			return nil
-		}
-	}
+	return bridge.run(stream)
 }
 
 // beginTerminalRecording opens a recording session for the terminal.
@@ -367,23 +355,21 @@ func beginTerminalRecording(recMgr *recording.Manager, recMeta recording.BeginIn
 
 // pumpTerminalInput is the WS → stream pump: it forwards browser
 // input and resize frames to the agent's process stream until the WS
-// read (the browser is gone) or a stdin write fails.
-func pumpTerminalInput(ctx context.Context, ws *websocket.Conn, stream io.Writer, recSess *recording.Session) (browserGone bool) {
+// read or a stdin write fails.
+func pumpTerminalInput(ctx context.Context, ws *websocket.Conn, bridge *terminalBridge, recSess *recording.Session) {
 	for {
 		typ, data, err := ws.Read(ctx)
 		if err != nil {
-			return true
+			bridge.stop(nil)
+			return
 		}
 		if typ != websocket.MessageBinary || len(data) == 0 {
 			continue
 		}
 		switch data[0] {
 		case termOpcodeInput:
-			recSess.WriteInput(data[1:])
-			if err := link.WriteFrame(stream, &v2pb.ProcessFrame{
-				Payload: &v2pb.ProcessFrame_Stdin{Stdin: data[1:]},
-			}); err != nil {
-				return false
+			if err := bridge.input(data[1:]); err != nil {
+				return
 			}
 		case termOpcodeResize:
 			cols, rows, perr := parseResizeFrame(data)
@@ -391,30 +377,20 @@ func pumpTerminalInput(ctx context.Context, ws *websocket.Conn, stream io.Writer
 				continue
 			}
 			recSess.WriteResize(cols, rows)
-			_ = link.WriteFrame(stream, &v2pb.ProcessFrame{
+			_ = bridge.send(&v2pb.ProcessFrame{
 				Payload: &v2pb.ProcessFrame_Resize{Resize: &v2pb.WindowSize{Cols: cols, Rows: rows}},
 			})
-		case termOpcodePause, termOpcodeResume:
-			// ignored
+		case termOpcodeTransfer, termOpcodeFileData:
+			bridge.fromBrowser(data[0], data[1:])
 		}
 	}
 }
 
-// Sub-MIN dims indicate a layout transient on the browser side
-// (xterm-fit reading from a drawer/panel that's still animating).
-// Forwarding them to the agent's PTY thrashes the live shell AND
-// pollutes the recorded .cast with "huge text" jumps mid-stream.
-// The browser already filters this; the server clamp is defense in
-// depth so an old / third-party client can't ship 9×7 either.
-const (
-	minTermCols = 40
-	minTermRows = 10
-)
-
 // parseResizeFrame unpacks the opcode-'1' JSON body into cols+rows.
 // Accepts a frame with or without the leading opcode byte so callers
-// that already stripped it still work. Floors absurdly-small values
-// to a sane minimum (see minTerm*) — see the comment on those consts.
+// that already stripped it still work. A small size is passed on as it
+// is: full-screen programs draw wrongly if the shell believes its pane is
+// larger. The browser leaves out the sizes a pane has while it opens.
 func parseResizeFrame(data []byte) (cols, rows uint32, err error) {
 	body := data
 	if len(body) > 0 && body[0] == termOpcodeResize {
@@ -424,18 +400,12 @@ func parseResizeFrame(data []byte) (cols, rows uint32, err error) {
 	if err := json.Unmarshal(body, &r); err != nil {
 		return 0, 0, err
 	}
-	// Treat a missing field (0) as "use the conventional default"
-	// rather than the floor — most callers that omit the field
-	// genuinely want 80×24, not 20×5.
+	// No pane has 0 of either: the caller left it out.
 	if r.Columns == 0 {
 		r.Columns = 80
-	} else if r.Columns < minTermCols {
-		r.Columns = minTermCols
 	}
 	if r.Rows == 0 {
 		r.Rows = 24
-	} else if r.Rows < minTermRows {
-		r.Rows = minTermRows
 	}
 	return r.Columns, r.Rows, nil
 }
@@ -451,9 +421,9 @@ func parseResizeFrame(data []byte) (cols, rows uint32, err error) {
 // passes the token as a "Bearer.<token>" Sec-WebSocket-Protocol entry;
 // the middleware extracts it and sets the principal the operation
 // authorizes.
-func RegisterV2TerminalRoute(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC, recMgr *recording.Manager) {
+func RegisterV2TerminalRoute(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC, recMgr *recording.Manager, opts ...TerminalOption) {
 	ops := newRESTOperations(rbac, svc, nil)
 	grp := engine.Group("/api/v1/projects/:pid/agents/:agent_id")
 	grp.Use(rbac.RequireAuthWS())
-	grp.GET("/terminal/ws", NewV2TerminalHandler(ops, recMgr))
+	grp.GET("/terminal/ws", NewV2TerminalHandler(ops, recMgr, terminalTransfers(ops, opts)))
 }

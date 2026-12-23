@@ -34,9 +34,26 @@ extern "ExtismHost" {
     fn host_fs_chmod(req: String) -> Json<Envelope>;
     fn host_fs_delete(req: String) -> Json<Envelope>;
     fn host_fs_rename(req: String) -> Json<Envelope>;
-    fn host_fs_write_range(req: String) -> Json<Envelope>;
     fn host_stream_write(bytes: Vec<u8>) -> Json<Envelope>;
-    fn host_stream_read() -> Json<Envelope>;
+}
+
+// The two calls made for every chunk are imported by hand: #[host_fn]
+// copies a result and never frees its block, so the frames of one upload
+// piled up until max_memory_mb was full, after 11 MiB (#567).
+#[cfg(target_arch = "wasm32")]
+mod raw {
+    #[link(wasm_import_module = "platypus")]
+    extern "C" {
+        pub fn host_fs_write_range(req: u64) -> u64;
+        pub fn host_stream_read() -> u64;
+    }
+}
+
+// take_result decodes the result block at offset and frees it.
+#[cfg(target_arch = "wasm32")]
+fn take_result(offset: u64) -> Result<Envelope, Error> {
+    let block = ManagedMemory::from(Memory::from(offset));
+    Ok(serde_json::from_slice(&block.as_ref().to_vec())?)
 }
 
 #[derive(Deserialize, Default)]
@@ -221,6 +238,10 @@ pub fn rename(req: Json<RenameRequest>) -> FnResult<Json<ErrorOnlyResponse>> {
 // each chunk's data through subsequent host_fs_write_range calls
 // at running offsets, emits FileWriteResponse + FileWriteResult
 // frames matching the legacy wire contract.
+//
+// With append the offsets count from 0 too: this plugin may not read the
+// file's size, so the agent puts the chunks at the end (its feature
+// file_write_append). The server refuses an append on an agent without it.
 
 #[derive(Serialize)]
 struct WriteRangeArgs {
@@ -259,7 +280,7 @@ pub fn write(input: Vec<u8>) -> FnResult<()> {
     let mut bytes_written: i64 = 0;
     let mut first_error = String::new();
     loop {
-        let env: Envelope = unsafe { host_stream_read()?.0 };
+        let env = take_result(unsafe { raw::host_stream_read() })?;
         if !env.ok {
             first_error = format!("read frame: {}", env.error);
             break;
@@ -313,7 +334,8 @@ fn call_write_range(
         truncate,
     };
     let json = serde_json::to_string(&args).map_err(|e| e.to_string())?;
-    let env: Envelope = unsafe { host_fs_write_range(json).map_err(|e| e.to_string())?.0 };
+    let req = ManagedMemory::from(Memory::from_bytes(json).map_err(|e| e.to_string())?);
+    let env = take_result(unsafe { raw::host_fs_write_range(req.offset()) }).map_err(|e| e.to_string())?;
     if !env.ok {
         return Err(env.error);
     }

@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-security
 name: Security checks (system)
-version: 3.0.4
+version: 3.1.0
 author:
   name: Platypus
   email: dev@example.com
@@ -28,6 +28,9 @@ description: |
                           PATH or the standard fallback set
     - fs.suid_outliers    setuid/setgid binaries outside the
                           allowlist of well-known distro helpers
+    - integrity.*         places where the kernel tells the same thing
+                          twice and the answers differ: a process, a
+                          loaded module, a mount that covers a process
 
 runtime:
   type: wasm
@@ -43,9 +46,10 @@ rpc:
     response: { proto: ListSecurityChecksResponse }
 
 # fs.read covers:
-#   /proc  — osrelease, sysctls, PID 1 environ for live PATH
+#   /proc  — osrelease, sysctls, PID 1 environ for live PATH, and the
+#            lists of processes, modules and mounts
 #   /etc   — sshd_config
-#   /sys   — CPU vulnerability mitigation reports
+#   /sys   — CPU vulnerability mitigation reports, modules, cgroups
 #   binary dirs — listdir for SUID outliers + stat for path-writable
 capabilities:
   fs.read:

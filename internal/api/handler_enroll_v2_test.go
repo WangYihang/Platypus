@@ -20,6 +20,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -46,13 +47,19 @@ func init() {
 // server key the handler holds.
 func enrollV2TestSetupKey(t *testing.T) (*gin.Engine, string, *storage.Project, link.StaticKey) {
 	t.Helper()
-	gin.SetMode(gin.TestMode)
-
 	db, err := storage.Open(":memory:")
 	if err != nil {
 		t.Fatalf("storage.Open: %v", err)
 	}
 	t.Cleanup(func() { db.Close() })
+	return enrollV2TestSetupOn(t, db)
+}
+
+// enrollV2TestSetupOn is enrollV2TestSetupKey on db, which the caller
+// closes.
+func enrollV2TestSetupOn(t *testing.T, db *storage.DB) (*gin.Engine, string, *storage.Project, link.StaticKey) {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
 
 	kek := make([]byte, 32)
 	_, _ = rand.Read(kek)
@@ -92,7 +99,7 @@ func enrollV2TestSetupKey(t *testing.T) (*gin.Engine, string, *storage.Project, 
 	}
 
 	h := NewEnrollV2Handler(enrollSvc, pkiSvc, link.StaticKeys(testEnrollServerKey)).
-		WithAllowedHosts(func(h string) bool { return h == "platypus.test" })
+		WithAllowedHosts(func(h string) bool { return h == "platypus.test" }).WithDB(db)
 	r := gin.New()
 	RegisterV2AgentEnrollRoute(r, h)
 	return r, patRes.PlaintextToken, proj, testEnrollServerKey
@@ -186,6 +193,26 @@ func TestEnrollV2_HappyPath(t *testing.T) {
 	}
 }
 
+// An enrollment that fails after the token was accepted does not use it up:
+// the host can try again with the install command it has.
+func TestEnrollV2_FailureKeepsTheToken(t *testing.T) {
+	r, pat, _, key := enrollV2TestSetupKey(t)
+	good, _ := generateEd25519CSR(t)
+	enroll := func(csr []byte) int {
+		w, _ := postSealedEnroll(t, r, key.Public, "platypus.test", &v2pb.EnrollRequest{Pat: pat, CsrPem: csr, Hostname: "h"})
+		return w.Code
+	}
+	if code := enroll([]byte("not a request")); code != http.StatusBadRequest {
+		t.Fatalf("broken request = %d", code)
+	}
+	if code := enroll(good); code != http.StatusOK {
+		t.Errorf("second try with the same token = %d; want 200", code)
+	}
+	if code := enroll(good); code != http.StatusUnauthorized {
+		t.Errorf("after the enrollment the single-use token = %d; want 401", code)
+	}
+}
+
 // A plaintext (unsealed) protobuf body is refused without touching
 // the PAT.
 func TestEnrollV2_PlaintextBodyRefused(t *testing.T) {
@@ -257,5 +284,23 @@ func TestEnrollV2_MissingCSR(t *testing.T) {
 	w, _ := postSealedEnroll(t, r, testEnrollServerKey.Public, "platypus.test", &v2pb.EnrollRequest{Pat: pat})
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d; want 400; body = %s", w.Code, w.Body.String())
+	}
+}
+
+// Control characters in what the agent reports are left out of its
+// host's row.
+func TestEnrollV2_CleansTexts(t *testing.T) {
+	db := storagetest.OpenDB(t)
+	r, pat, proj, key := enrollV2TestSetupOn(t, db)
+	csrPEM, _ := generateEd25519CSR(t)
+	w, _ := postSealedEnroll(t, r, key.Public, "platypus.test", &v2pb.EnrollRequest{
+		Pat: pat, CsrPem: csrPEM, Hostname: "unit\x00-test\x1b", ProductName: "Model X\x00",
+	})
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d; body = %s", w.Code, w.Body.String())
+	}
+	hosts, err := db.Hosts().ListByProject(context.Background(), proj.ID)
+	if err != nil || len(hosts) != 1 || hosts[0].Hostname != "unit-test" || hosts[0].ProductName != "Model X" {
+		t.Fatalf("hosts = %+v, %v", hosts, err)
 	}
 }

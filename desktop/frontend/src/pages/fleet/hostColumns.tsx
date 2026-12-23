@@ -3,11 +3,13 @@ import Mono from "@/components/Mono";
 import OsName from "@/components/OsName";
 import RelativeTime from "@/components/RelativeTime";
 import RemoteAddr from "@/components/RemoteAddr";
+import UsageBar from "@/components/UsageBar";
 import { Badge } from "@/components/ui/badge";
 import type { AgentUpgradeSummary, Host, HostFacet, HostFilterValues } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
 import { publicAddress } from "@/lib/ipinfo";
 import { osName } from "@/lib/os";
+import { HOST_SORTS } from "@/lib/queries/hosts";
 import { hostOnline, hostState } from "@/lib/time";
 import { formatBytes, latencyText } from "@/pages/host/format";
 import { MACHINE_TYPES } from "@/pages/host/pills";
@@ -16,10 +18,6 @@ import AgentUpgradeBadge from "./AgentUpgradeBadge";
 import { upgradeRowsByHostID } from "./agentUpgrades";
 import SecurityBadge from "./SecurityBadge";
 import HostTagChips from "./tags/HostTagChips";
-
-// The filters of the host table: columns, and parameters of the hosts API.
-export const HOST_FILTERS = ["status", "tag", "os", "agent", "machine_type"] as const;
-export type HostFilter = (typeof HOST_FILTERS)[number];
 
 const secondary = "text-text-secondary";
 
@@ -61,6 +59,31 @@ function HostStatus({ host }: { host: Host }) {
     );
 }
 
+type Usage = NonNullable<Host["usage"]>;
+
+// usageColumn is a column of what the hosts use now, in percent.
+function usageColumn(
+    id: string,
+    header: string,
+    percent: (u: Usage) => number | undefined,
+    title?: (u: Usage) => string | undefined,
+): ServerColumn<Host> {
+    return {
+        id,
+        header,
+        hidden: true,
+        cell: ({ usage }) => {
+            const value = usage && percent(usage);
+            if (value === undefined) return nothing;
+            return (
+                <span title={title?.(usage!)}>
+                    <UsageBar value={value} label={header} />
+                </span>
+            );
+        },
+    };
+}
+
 // hostColumns are the columns of the host table. Those the server can
 // order by have sort; values fills the filters.
 export function hostColumns({
@@ -76,8 +99,8 @@ export function hostColumns({
     onToggleTag: (tag: string) => void;
 }): ServerColumn<Host>[] {
     const upgradeByHost = upgradeRowsByHostID(upgrades);
-    return [
-        { id: "hostname", header: "Host", primary: true, sort: true, cell: hostName },
+    const columns: ServerColumn<Host>[] = [
+        { id: "hostname", header: "Host", primary: true, cell: hostName },
         {
             id: "status",
             header: "Status",
@@ -105,7 +128,6 @@ export function hostColumns({
         {
             id: "os",
             header: "OS",
-            sort: true,
             phone: "left",
             cell: (h) => <OsName host={h} more={h.arch} className="md:inline-block md:max-w-56 md:truncate md:align-bottom" />,
             filter: { options: options(values?.os, osOption) },
@@ -133,7 +155,6 @@ export function hostColumns({
         {
             id: "last_seen",
             header: "Last seen",
-            sort: true,
             phone: "right",
             className: secondary,
             cell: (h) => <RelativeTime value={h.last_seen_at} online={hostOnline(h)} className={secondary} />,
@@ -141,7 +162,6 @@ export function hostColumns({
         {
             id: "cpu",
             header: "CPU",
-            sort: true,
             hidden: true,
             className: secondary,
             cell: (h) => (h.num_cpu ? `${h.num_cpu} core${h.num_cpu === 1 ? "" : "s"}` : "—"),
@@ -149,11 +169,13 @@ export function hostColumns({
         {
             id: "memory",
             header: "Memory",
-            sort: true,
             hidden: true,
             className: secondary,
             cell: (h) => formatBytes(h.mem_total_bytes),
         },
+        usageColumn("cpu_used", "CPU used", (u) => u.cpu),
+        usageColumn("memory_used", "Memory used", (u) => u.memory),
+        usageColumn("disk_used", "Fullest disk", (u) => u.disk, (u) => u.disk_mount),
         { id: "egress_ip", header: "Egress IP", hidden: true, className: secondary, cell: (h) => mono(h.egress_ip) },
         { id: "machine_id", header: "Machine ID", hidden: true, className: secondary, cell: (h) => mono(h.machine_id) },
         {
@@ -177,4 +199,5 @@ export function hostColumns({
                 ),
         },
     ];
+    return columns.map((c) => (HOST_SORTS.includes(c.id) ? { ...c, sort: true } : c));
 }

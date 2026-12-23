@@ -22,6 +22,7 @@ const (
 	CodeNotFound            Code = "not_found"             // It does not exist, or the caller may not know that it does.
 	CodeOffline             Code = "offline"               // The host's agent is not connected.
 	CodeCanceled            Code = "canceled"              // Somebody canceled the transfer.
+	CodeRequestTimeout      Code = "request_timeout"       // The request body did not arrive in time.
 	CodeConflict            Code = "conflict"              // The current state does not allow this.
 	CodeGone                Code = "gone"                  // It existed and was removed for good.
 	CodeTooLarge            Code = "too_large"             // The request is larger than the server accepts.
@@ -44,6 +45,8 @@ const (
 	CodePublisherKeyConflict     Code = "publisher_key_conflict"      // The server knows this key id with another key (key_id).
 	CodeScopeChangeNeedsApproval Code = "scope_change_needs_approval" // The plugin asks for more than before (scope_change).
 	CodePluginNotInstalled       Code = "plugin_not_installed"        // The host lacks the plugin that does this (plugin_id).
+	CodeUploadPosition           Code = "upload_position"             // The upload is at another place (upload).
+	CodeNoSpace                  Code = "no_space"                    // The host's disk has no room for it.
 )
 
 // Info is what a code means to a client.
@@ -62,6 +65,7 @@ var Codes = []Info{
 	{CodeNotFound, http.StatusNotFound, "no"},
 	{CodeOffline, http.StatusNotFound, "once the host is back"},
 	{CodeCanceled, http.StatusRequestTimeout, "no"},
+	{CodeRequestTimeout, http.StatusRequestTimeout, "yes"},
 	{CodeConflict, http.StatusConflict, "no"},
 	{CodeAlreadyExists, http.StatusConflict, "no"},
 	{CodeAlreadyRunning, http.StatusConflict, "once that job has ended"},
@@ -70,6 +74,7 @@ var Codes = []Info{
 	{CodePublisherNotTrusted, http.StatusConflict, "after trusting the key"},
 	{CodePublisherKeyConflict, http.StatusConflict, "no"},
 	{CodeScopeChangeNeedsApproval, http.StatusConflict, "with the approval"},
+	{CodeUploadPosition, http.StatusConflict, "from the position in the answer"},
 	{CodeGone, http.StatusGone, "no"},
 	{CodeTooLarge, http.StatusRequestEntityTooLarge, "no"},
 	{CodeRangeNotSatisfiable, http.StatusRequestedRangeNotSatisfiable, "no"},
@@ -81,6 +86,7 @@ var Codes = []Info{
 	{CodeUnavailable, http.StatusServiceUnavailable, "yes, after a pause"},
 	{CodeNotConfigured, http.StatusServiceUnavailable, "no: ask whoever runs the server"},
 	{CodeTimeout, http.StatusGatewayTimeout, "reads only: a change may have happened"},
+	{CodeNoSpace, http.StatusInsufficientStorage, "after making room"},
 }
 
 var statuses = func() map[Code]int {

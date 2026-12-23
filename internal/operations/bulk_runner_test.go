@@ -853,3 +853,28 @@ func TestBulkExecNeedsKey(t *testing.T) {
 		t.Errorf("err = %v, run %d times", err, agents.count(f.hostA.AgentID))
 	}
 }
+
+// A panic in one host's work ends that host only; whether the agent
+// acted is not known.
+func TestBulkHostPanic(t *testing.T) {
+	f := newFixture(t)
+	s := newBulkServer(f.db, core.NewAgentLinkService(), "r1", "")
+	kind := s.svc.bulk.kinds[bulkKindExec]
+	kind.prepare = func(context.Context, *storage.BulkTask, string) (*bulkWork, error) {
+		return &bulkWork{timeout: time.Minute, run: func(_ context.Context, h *storage.Host, _ func(string)) bulkOutcome {
+			if h.ID == f.hostA.ID {
+				panic("unexpected answer")
+			}
+			return bulkOutcome{state: storage.BulkSucceeded}
+		}}, nil
+	}
+	s.svc.bulk.kinds[bulkKindExec] = kind
+	task := s.submit(t, f.callers["admin"], 2, nil, f.hostA, f.dbA)
+	hosts := ended(t, f.db, task.ID)
+	if h := hosts[f.hostA.AgentID]; h.State != storage.BulkUnknown || h.Error == "" {
+		t.Errorf("host with the panic = %+v", h)
+	}
+	if h := hosts[f.dbA.AgentID]; h.State != storage.BulkSucceeded {
+		t.Errorf("other host = %+v", h)
+	}
+}

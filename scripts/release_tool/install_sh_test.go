@@ -37,6 +37,9 @@ func TestInstallScript(t *testing.T) {
 		{name: "bad checksum", wantErr: "sha256 mismatch", tamper: func(dist string) {
 			_ = os.WriteFile(filepath.Join(dist, asset), []byte("#!/bin/sh\necho evil\n"), 0o755)
 		}},
+		{name: "no signature", wantErr: "no signature", tamper: func(dist string) {
+			_ = os.Remove(filepath.Join(dist, "checksums.txt.sig"))
+		}},
 		{name: "unknown key", wantErr: "does NOT verify", tamper: func(dist string) {
 			other := t.TempDir()
 			_ = keygen(filepath.Join(other, "s"), filepath.Join(other, "p"), &bytes.Buffer{})
@@ -67,6 +70,12 @@ func TestInstallScript(t *testing.T) {
 				if got, _ := exec.Command(filepath.Join(bin, "platypus-server")).Output(); strings.TrimSpace(string(got)) != "v9.9.9" {
 					t.Fatalf("installed binary prints %q\n%s", got, out)
 				}
+				if st, err := os.Stat(filepath.Join(bin, "platypus-server")); err != nil || st.Mode().Perm() != 0o755 {
+					t.Fatalf("installed binary: %v, %v; want mode 0755", st, err)
+				}
+				if entries, _ := os.ReadDir(bin); len(entries) != 1 {
+					t.Fatalf("install dir holds %v, want only the binary", entries)
+				}
 				return
 			}
 			if err == nil || !strings.Contains(string(out), tc.wantErr) {
@@ -76,6 +85,77 @@ func TestInstallScript(t *testing.T) {
 				t.Fatal("refused release was installed anyway")
 			}
 		})
+	}
+}
+
+// TestInstallScriptKey keeps the key in install.sh the committed one, and
+// checks that it is the one used when none is given.
+func TestInstallScriptKey(t *testing.T) {
+	pub, err := os.ReadFile("../release-signing.pub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script, err := os.ReadFile("../install.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "\nRELEASE_PUBKEY=\"" + strings.TrimSpace(string(pub)) + "\"\n"; !strings.Contains(string(script), want) {
+		t.Fatal("RELEASE_PUBKEY in install.sh is not scripts/release-signing.pub")
+	}
+	if runtime.GOOS != "linux" {
+		t.Skip("needs OpenSSL 3")
+	}
+	asset := fmt.Sprintf("platypus-server_%s_%s", runtime.GOOS, runtime.GOARCH)
+	dist, _ := fakeSignedRelease(t, asset) // signed with a key that is not the project's
+	srv := httptest.NewServer(http.StripPrefix("/o/r/releases/download/v9.9.9", http.FileServer(http.Dir(dist))))
+	defer srv.Close()
+	cmd := exec.Command("sh", "../install.sh")
+	cmd.Env = append(os.Environ(), "PLATYPUS_VERSION=v9.9.9", "PLATYPUS_REPO=o/r",
+		"PLATYPUS_DOWNLOAD_BASE="+srv.URL, "PLATYPUS_INSTALL_DIR="+t.TempDir(),
+		"PLATYPUS_REQUIRE_SIGNATURE=1")
+	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "does NOT verify") {
+		t.Fatalf("release signed with another key: err=%v\n%s", err, out)
+	}
+}
+
+// TestInstallScriptUnsigned: without OpenSSL 3 the release installs, and
+// a warning is the last line on stderr; PLATYPUS_REQUIRE_SIGNATURE refuses.
+func TestInstallScriptUnsigned(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("install.sh supports linux and darwin")
+	}
+	asset := fmt.Sprintf("platypus-server_%s_%s", runtime.GOOS, runtime.GOARCH)
+	dist, _ := fakeSignedRelease(t, asset)
+	srv := httptest.NewServer(http.StripPrefix("/o/r/releases/download/v9.9.9", http.FileServer(http.Dir(dist))))
+	defer srv.Close()
+	tools := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tools, "openssl"), []byte("#!/bin/sh\necho LibreSSL 3.3.6\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run := func(bin string, extra ...string) (string, error) {
+		cmd := exec.Command("sh", "../install.sh")
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		cmd.Env = append(append(os.Environ(), "PATH="+tools+":"+os.Getenv("PATH"),
+			"PLATYPUS_VERSION=v9.9.9", "PLATYPUS_REPO=o/r",
+			"PLATYPUS_DOWNLOAD_BASE="+srv.URL, "PLATYPUS_INSTALL_DIR="+bin), extra...)
+		err := cmd.Run()
+		return strings.TrimSpace(stderr.String()), err
+	}
+	bin := t.TempDir()
+	out, err := run(bin)
+	if err != nil {
+		t.Fatalf("install.sh: %v\n%s", err, out)
+	}
+	if last := out[strings.LastIndex(out, "\n")+1:]; !strings.HasPrefix(last, "WARNING:") {
+		t.Errorf("last line is %q, want a WARNING\n%s", last, out)
+	}
+	bin = t.TempDir()
+	if out, err := run(bin, "PLATYPUS_REQUIRE_SIGNATURE=1"); err == nil {
+		t.Errorf("installed without a signature check:\n%s", out)
+	}
+	if entries, _ := os.ReadDir(bin); len(entries) != 0 {
+		t.Errorf("refused, but the install dir holds %v", entries)
 	}
 }
 

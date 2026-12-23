@@ -1,0 +1,107 @@
+api_version: 1
+id: com.platypus.sys-net-security-linux
+name: Network security (linux)
+version: 1.0.1
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Linux network security collector. One read-only RPC,
+  collect_network_security, paged by cursor: the sockets that wait for
+  others and the programs that have them, who answers DNS questions, and the
+  TLS certificates in the usual places of servers.
+
+  It reads files and /proc, looks nothing up and connects to nothing. Of a
+  file with a certificate, only the first certificate leaves the host; a
+  private key in the same file is not reported and not kept. The server adds
+  what sys-firewall-linux says about the firewall.
+
+  A path that ends in ? stands for that directory itself, without what is
+  below it: /pro? is /proc.
+
+runtime:
+  type: wasm
+  entry: sys_net_security_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: collect_network_security
+
+capabilities:
+  fs.read:
+    paths:
+      # Listeners. The agent follows a link before it looks here, so the
+      # files that a process has open cannot be read through these.
+      - /proc/net/tcp
+      - /proc/net/tcp6
+      - /proc/net/udp
+      - /proc/net/udp6
+      - /proc/net/if_inet6
+      - /pro?
+      - /proc/*/fd
+      - /proc/*/fd/*
+      - /proc/*/status
+      - /proc/*/cgroup
+      - /etc/passwd
+      # Resolver.
+      - /etc/resolv.conf
+      - /run/systemd/resolve/resolv.conf
+      - /run/systemd/resolve/stub-resolv.conf
+      - /run/NetworkManager/resolv.conf
+      - /run/NetworkManager/no-stub-resolv.conf
+      - /run/resolvconf/resolv.conf
+      - /run/netconfig/resolv.conf
+      - /etc/systemd/resolved.conf
+      - /etc/systemd/resolved.conf.d
+      # Certificates: each directory without what is below, and in it the
+      # files by their ending.
+      - /etc/?sl
+      - /etc/ssl/*.pem
+      - /etc/ssl/*.crt
+      - /etc/ssl/*.cer
+      - /etc/ssl/cert?
+      - /etc/ssl/certs/*.pem
+      - /etc/ssl/certs/*.crt
+      - /etc/ssl/certs/*.cer
+      - /etc/pki/tls/cert?
+      - /etc/pki/tls/certs/*.pem
+      - /etc/pki/tls/certs/*.crt
+      - /etc/pki/tls/certs/*.cer
+      - /etc/nginx/ss?
+      - /etc/nginx/ssl/*.pem
+      - /etc/nginx/ssl/*.crt
+      - /etc/nginx/ssl/*.cer
+      - /etc/nginx/cert?
+      - /etc/nginx/certs/*.pem
+      - /etc/nginx/certs/*.crt
+      - /etc/nginx/certs/*.cer
+      - /etc/apache2/ss?
+      - /etc/apache2/ssl/*.pem
+      - /etc/apache2/ssl/*.crt
+      - /etc/apache2/ssl/*.cer
+      - /etc/httpd/ss?
+      - /etc/httpd/ssl/*.pem
+      - /etc/httpd/ssl/*.crt
+      - /etc/httpd/ssl/*.cer
+      - /etc/haproxy/cert?
+      - /etc/haproxy/certs/*.pem
+      - /etc/haproxy/certs/*.crt
+      - /etc/haproxy/certs/*.cer
+      - /etc/kubernetes/pk?
+      - /etc/kubernetes/pki/*.crt
+      - /etc/kubernetes/pki/etc?
+      - /etc/kubernetes/pki/etcd/*.crt
+      - /etc/letsencrypt/liv?
+      - /etc/letsencrypt/archive/*/cert*.pem
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_net_security_linux.wasm.minisig

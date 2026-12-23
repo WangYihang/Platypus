@@ -10,7 +10,7 @@ import (
 
 // AlertChannelCreateRequest is the body of POST .../alert_channels.
 type AlertChannelCreateRequest struct {
-	Kind string `json:"kind" enums:"json,slack,feishu"`
+	Kind string `json:"kind" enums:"json,slack,feishu,telegram,wecom,dingtalk,email,ntfy,gotify,bark,discord"`
 	operations.AlertChannelFields
 }
 
@@ -45,7 +45,7 @@ func listAlertChannels(ops *operations.Service) gin.HandlerFunc {
 // @Description Needs alerts:manage. Rules send to it once they name it (channel_ids). kind, name and the
 // @Description settings of the kind are required; it starts on. The settings are stored encrypted and never
 // @Description returned. A URL must be https:// and lead to a public address, or to one that the
-// @Description server's operator allowed with --alert-channel-allow. A project may have 20.
+// @Description server's operator allowed with --allow-internal-address. A project may have 20.
 // @ID          create_alert_channel
 // @Tags        alerts
 // @Accept      json
@@ -126,6 +126,33 @@ func deleteAlertChannel(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		res, err := ops.DeleteAlertChannel.Do(c.Request.Context(), restCaller(c), &operations.AlertChannelRequest{
 			Project: c.Param("pid"), ID: c.Param("id"),
+		})
+		writeOpResult(c, http.StatusOK, res, err)
+	}
+}
+
+// listAlertChannelDeliveries lists the messages to a channel.
+//
+// @Summary     List the messages of an alert channel
+// @Description Needs alerts:manage. The latest first, with how many alerts and hosts each told of and
+// @Description whether it arrived. What waits to join a message is not in the list.
+// @ID          list_alert_channel_deliveries
+// @Tags        alerts
+// @Produce     json
+// @Param       pid    path  string true  "Project ID"
+// @Param       id     path  string true  "Channel ID"
+// @Param       limit  query int    false "page size (default 50, max 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Success     200 {object} operations.AlertChannelDeliveriesPage
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON "missing alerts:manage"
+// @Failure     404 {object} errorJSON "no such channel"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/alert_channels/{id}/deliveries [get]
+func listAlertChannelDeliveries(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		res, err := ops.ListAlertChannelDeliveries.Do(c.Request.Context(), restCaller(c), &operations.ListAlertChannelDeliveriesRequest{
+			Project: c.Param("pid"), ID: c.Param("id"), ListPage: listPage(c),
 		})
 		writeOpResult(c, http.StatusOK, res, err)
 	}

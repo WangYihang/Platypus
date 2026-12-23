@@ -1,5 +1,7 @@
 package plugin
 
+import "time"
+
 // OpenDirStreams reports how many filesystem-order directory listings
 // the plugin holds open; zero whenever no call is in flight.
 func (r *Registry) OpenDirStreams(pluginID string) int {
@@ -26,4 +28,29 @@ func (r *Registry) SetProcRootForTest(pluginID, dir string) {
 	}
 	l.pctx.procRoot = dir
 	l.pool.forEach(func(pctx *pluginCtx) { pctx.procRoot = dir })
+}
+
+// SetIdleUnloadForTest changes how long pluginID, and what is installed
+// from now on, stays loaded without a call. Call it while pluginID
+// serves none.
+func (r *Registry) SetIdleUnloadForTest(pluginID string, d time.Duration) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.options.IdleUnload = d
+	if l, ok := r.plugins[pluginID]; ok {
+		l.pool.mu.Lock()
+		l.pool.idleAfter = d
+		l.pool.idleClockLocked()
+		l.pool.mu.Unlock()
+	}
+}
+
+// CompiledForTest says whether pluginID's machine code is in memory.
+func (r *Registry) CompiledForTest(pluginID string) bool {
+	r.mu.RLock()
+	l := r.plugins[pluginID]
+	r.mu.RUnlock()
+	l.compileMu.Lock()
+	defer l.compileMu.Unlock()
+	return l.compiled != nil
 }

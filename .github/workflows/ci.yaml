@@ -33,6 +33,10 @@ jobs:
       - name: Build
         run: go build ./cmd/...
 
+      # The tests of terminal transfers run the real sz and rz.
+      - name: Install lrzsz
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends lrzsz
+
       - name: Test
         run: go test -race -count=1 -timeout=300s -coverprofile=coverage.out ./...
 
@@ -110,6 +114,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # plugins:changes looks up what was staged
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -141,3 +147,8 @@ jobs:
       # the pinned go-task first.
       - name: task complexity:check
         run: scripts/task complexity:check
+
+      # A system plugin that changed under the version that is signed would
+      # never reach a host.
+      - name: task plugins:changes
+        run: scripts/task plugins:changes

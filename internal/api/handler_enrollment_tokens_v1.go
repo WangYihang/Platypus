@@ -163,7 +163,7 @@ func (h *EnrollmentTokensHandler) List(c *gin.Context) {
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       tid path string true "Token ID"
-// @Success     200 {object} object{token=enrollmentTokenListItem,events=[]activityItem}
+// @Success     200 {object} object{token=enrollmentTokenListItem,events=[]operations.ActivityView}
 // @Failure     403 {object} deniedJSON "missing hosts:enroll"
 // @Failure     404 {object} errorJSON "no such project or token"
 // @Security    BearerAuth
@@ -178,7 +178,7 @@ func (h *EnrollmentTokensHandler) Get(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"token":  toEnrollmentListItem(res.Token, time.Now().UTC()),
-		"events": toActivityItems(res.Events),
+		"events": operations.ActivityViews(res.Events),
 	})
 }
 

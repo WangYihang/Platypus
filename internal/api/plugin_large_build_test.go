@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,7 +23,7 @@ import (
 // manager.
 type registrySession struct{ reg *agentplugin.Registry }
 
-func (s registrySession) Open(_ v2pb.StreamType, metadata []byte, _ string) (io.ReadWriteCloser, error) {
+func (s registrySession) OpenContext(_ context.Context, _ v2pb.StreamType, metadata []byte, _ string) (io.ReadWriteCloser, error) {
 	var req v2pb.PluginMgmtRequest
 	if err := proto.Unmarshal(metadata, &req); err != nil {
 		return nil, err
@@ -36,22 +37,9 @@ func (s registrySession) Open(_ v2pb.StreamType, metadata []byte, _ string) (io.
 // frame (#534).
 func TestPluginSyncLargeBuild(t *testing.T) {
 	const id = "com.platypus.sys-large"
-	sk, pk, err := agentplugin.GenerateKeyPair()
-	if err != nil {
-		t.Fatal(err)
-	}
-	wasm := wasmtest.Pad(wasmtest.Module(), 3<<20)
-	sig, err := agentplugin.Sign(sk, wasm, agentplugin.DefaultTrustedComment("plugin.wasm"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	root := t.TempDir()
 	stageBundle(t, root, id, "1.0.0", nil)
-	for name, data := range map[string][]byte{"plugin.wasm": wasm, "plugin.wasm.minisig": []byte(agentplugin.EncodeSignature(sig))} {
-		if err := os.WriteFile(filepath.Join(root, id, "1.0.0", name), data, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	stageWasm(t, root, id, "1.0.0", wasmtest.Pad(wasmtest.Module(), 3<<20))
 	reg, err := agentplugin.New(agentplugin.Options{Paths: agentplugin.NewPaths(t.TempDir())})
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +49,7 @@ func TestPluginSyncLargeBuild(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	err = installOneViaMgmt(ctx, registrySession{reg}, "ag", systemPluginInfo{ID: id, Version: "1.0.0"},
-		storage.PluginSpec{PluginID: id}, []byte(agentplugin.EncodePublicKey(pk, "")), os.DirFS(root))
+		storage.PluginSpec{PluginID: id}, []byte(bundlePublisher(t).Pubkey), os.DirFS(root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,10 +65,42 @@ func TestArtefactFetcherLimit(t *testing.T) {
 	if err := os.WriteFile(file, []byte("12345"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if b, err := (&httpArtefactFetcher{maxBytes: 5}).Fetch(context.Background(), "file://"+file); err != nil || string(b) != "12345" {
+	if b, err := (&httpArtefactFetcher{maxBytes: 5, dir: filepath.Dir(file)}).Fetch(context.Background(), "file://"+file); err != nil || string(b) != "12345" {
 		t.Errorf("at the limit = %q, %v", b, err)
 	}
-	if _, err := (&httpArtefactFetcher{maxBytes: 4}).Fetch(context.Background(), "file://"+file); err == nil || !strings.Contains(err.Error(), "4 bytes") {
+	if _, err := (&httpArtefactFetcher{maxBytes: 4, dir: filepath.Dir(file)}).Fetch(context.Background(), "file://"+file); err == nil || !strings.Contains(err.Error(), "4 bytes") {
 		t.Errorf("above the limit: %v", err)
+	}
+}
+
+// file:// artefacts are read for an index that is a file, from its
+// directory only.
+func TestArtefactFetcherFiles(t *testing.T) {
+	base := t.TempDir()
+	dir := filepath.Join(base, "index")
+	if err := os.MkdirAll(filepath.Join(dir, "p"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"index/p/a.wasm", "other"} {
+		if err := os.WriteFile(filepath.Join(base, name), []byte(name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(base, "other"), filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	local := NewHTTPArtefactFetcher(http.DefaultClient, "file://"+dir+"/index.json")
+	remote := NewHTTPArtefactFetcher(http.DefaultClient, "https://plugins.example.com/index.json")
+	inside := "file://" + dir + "/p/a.wasm"
+	if b, err := local.Fetch(t.Context(), inside); err != nil || string(b) != "index/p/a.wasm" {
+		t.Errorf("in the index's directory: %q, %v", b, err)
+	}
+	if _, err := remote.Fetch(t.Context(), inside); err == nil {
+		t.Error("an index from the web read a file")
+	}
+	for _, u := range []string{"file://" + base + "/other", "file://" + dir + "/../other", "file://" + dir + "/link", "file://relative"} {
+		if b, err := local.Fetch(t.Context(), u); err == nil {
+			t.Errorf("%s: read %q", u, b)
+		}
 	}
 }

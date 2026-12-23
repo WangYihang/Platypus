@@ -1,4 +1,11 @@
 # See docs/design/website.md for the format.
 feature: network
-reads: /proc/net/tcp and /proc/net/tcp6. TCP only.
-probe: { method: list_connections, expect: connections }
+reads: /proc/net/tcp, tcp6, udp and udp6, and /proc/<pid> for the process behind a socket. Connections are TCP only.
+probe:
+  - { method: list_connections, expect: connections }
+  # The process of a port is what 1.1.0 is for.
+  - method: list_listeners
+    seed: ssh-keygen -A && mkdir -p /run/sshd && chmod 755 /run/sshd && /usr/sbin/sshd -p 2222
+    request: { limit: 5000 }
+    expect: listeners
+    contains: /usr/sbin/sshd

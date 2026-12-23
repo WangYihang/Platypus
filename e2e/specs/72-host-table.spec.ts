@@ -63,7 +63,7 @@ test.describe("the host table", () => {
         await expect(page.getByRole("columnheader", { name: "Egress IP" })).toHaveCount(0);
         await expect(page.getByRole("columnheader", { name: "Machine ID" })).toHaveCount(0);
         await page.getByRole("button", { name: "Columns" }).click();
-        await page.getByRole("menuitemcheckbox", { name: "CPU" }).click();
+        await page.getByRole("menuitemcheckbox", { name: "CPU", exact: true }).click();
         await page.getByRole("menuitemcheckbox", { name: "Primary IP" }).click();
         await page.getByRole("menuitemcheckbox", { name: "Agent version" }).click();
         await page.keyboard.press("Escape");

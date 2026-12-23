@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -21,6 +20,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 // Agent self-upgrade (#408): one agent, or a batch of them, which is a
@@ -296,7 +296,9 @@ func (s *Service) startUpgradeBatch(ctx context.Context, c *Call, req *StartUpgr
 	setSelectorMeta(c, req.Selector)
 
 	b, err := s.upgradeBatch(ctx, t)
-	s.bulk.start(ctx, t.ID, nil)
+	if t.FinishedAt == 0 { // else no host is left to upgrade
+		s.bulk.start(ctx, t.ID, nil)
+	}
 	return b, err
 }
 
@@ -478,7 +480,7 @@ func distributorAgentVersion(ctx context.Context) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	_, version, _ := d.LivePlatforms(ctx)
+	version := d.LiveVersion(ctx)
 	return version
 }
 
@@ -631,7 +633,7 @@ func (u *AgentUpgrades) run(
 
 	ctx, cancel := context.WithTimeout(ctx, upgradeStreamTimeout)
 	defer cancel()
-	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE, metaBytes, "upgrade-"+agentID+"-"+sessionID)
+	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE, metaBytes, "upgrade-"+agentID+"-"+sessionID)
 	if err != nil {
 		log.Warn("agent.upgrade: open stream agent=%s err=%v", agentID, err)
 		end.write("failed", "stream_open_failed", err.Error())
@@ -783,50 +785,13 @@ func (c *versionCache) get(ctx context.Context, fetch func(context.Context) stri
 
 // ---- versions -----------------------------------------------------------------
 
-// AgentVersionOlder reports whether have trails latest. Either one
-// empty means "unknown": not older. Both MAJOR.MINOR.PATCH (with an
-// optional "v" prefix and pre-release / build suffix) compare
-// numerically, a pre-release sorting before its release. A build
-// version that is not semver (a dev build) differs from any release
-// and is treated as older, matching the host page's "outdated" pill.
+// AgentVersionOlder reports whether have trails latest (version.Compare,
+// the order in which an agent accepts an upgrade). Either one empty means
+// "unknown": not older. A build version that is no version at all counts
+// as older than any release.
 func AgentVersionOlder(have, latest string) bool {
-	if have == "" || latest == "" || have == latest {
+	if have == "" || version.Canonical(latest) == "" {
 		return false
 	}
-	lv, lpre, lok := parseAgentVersion(latest)
-	if !lok {
-		return false
-	}
-	hv, hpre, hok := parseAgentVersion(have)
-	if !hok {
-		return true
-	}
-	for i := range hv {
-		if hv[i] != lv[i] {
-			return hv[i] < lv[i]
-		}
-	}
-	return hpre && !lpre
-}
-
-func parseAgentVersion(v string) (nums [3]int, prerelease, ok bool) {
-	v = strings.TrimPrefix(v, "v")
-	if i := strings.IndexByte(v, '+'); i >= 0 {
-		v = v[:i]
-	}
-	if i := strings.IndexByte(v, '-'); i >= 0 {
-		v, prerelease = v[:i], true
-	}
-	parts := strings.Split(v, ".")
-	if len(parts) != 3 {
-		return nums, false, false
-	}
-	for i, p := range parts {
-		n, err := strconv.Atoi(p)
-		if err != nil || n < 0 {
-			return nums, false, false
-		}
-		nums[i] = n
-	}
-	return nums, prerelease, true
+	return version.Compare(have, latest) < 0
 }

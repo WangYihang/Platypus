@@ -3,20 +3,25 @@
 // It only decides what to offer; the server checks every request.
 
 export type Permission =
+    | "activity:read"
     | "admin:roles"
     | "admin:settings"
     | "admin:users"
     | "alerts:ack"
     | "alerts:manage"
     | "files:delete"
+    | "files:read"
     | "files:write"
     | "hosts:annotate"
     | "hosts:enroll"
     | "hosts:exec"
     | "hosts:manage"
+    | "hosts:read"
     | "hosts:scan"
     | "hosts:upgrade"
+    | "inventory:history"
     | "inventory:policy"
+    | "inventory:read"
     | "inventory:refresh"
     | "plugins:manage"
     | "plugins:read"
@@ -60,4 +65,11 @@ export function toAccess(
         error,
         refetch,
     };
+}
+
+// whyNot is why the caller may not do what takes all of these, or "" if
+// they may, or if that is not known yet.
+export function whyNot(access: Access | undefined, ...needs: Permission[]): string {
+    const missing = access?.known ? needs.find((p) => !access.can(p)) : undefined;
+    return missing ? access!.need(missing) : "";
 }

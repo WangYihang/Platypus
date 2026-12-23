@@ -1,36 +1,28 @@
 api_version: 1
 id: com.platypus.sys-env-windows
 name: Environment variables (windows)
-version: 1.0.0
+version: 1.1.0
 author:
   name: Platypus
   email: dev@example.com
 license: Apache-2.0
 description: |
-  Windows environment-variable inventory. RPC-equivalent to
-  sys-env-linux (identical JSON wire shapes so the server/UI reuse the
-  existing tabs): collect_env returns the agent's inherited process
-  environment as one process entry and collect_env_files pages the
-  Machine and User scopes plus parsed PowerShell profile scripts.
+  Windows environment-variable inventory, with the answers of sys-env-linux:
+  collect_env for processes, collect_env_files for places that set
+  variables. Nothing is redacted.
 
-  The Machine and User environment scopes (the HKLM
-  ...\Session Manager\Environment and HKCU\Environment registry keys)
-  are read through PowerShell's
-  [Environment]::GetEnvironmentVariables('Machine'/'User'/'Process'),
-  emitted as compact JSON by a -NoProfile probe. Each scope becomes an
-  env "file" with a synthetic registry: path so the UI groups them like
-  the Linux /etc files. PowerShell profile scripts (per-user
-  Documents\{WindowsPowerShell,PowerShell}\*profile.ps1 and the system
-  v1.0 profiles) are parsed for literal `$env:NAME = '...'` and
-  [Environment]::SetEnvironmentVariable('NAME','...') assignments.
-  Nothing is redacted.
+  One fixed PowerShell script, which only reads, returns the variables of
+  the machine and those of every user whose registry is loaded: who is
+  logged in, and the accounts services run as. Values of users are as the
+  registry has them, with %NAME% not replaced. The PowerShell profiles of
+  the system and of every profile in C:\Users, also those that OneDrive
+  moved, are read for variables set to a plain text.
 
-  Unavailable without elevated / native access: the environment block
-  of an *arbitrary* process (Windows exposes it only via
-  NtQueryInformationProcess + ReadProcessMemory per target, not through
-  the plugin host surface) — only the agent's own inherited
-  environment is reported. Volatile (HKCU\Volatile Environment) and
-  non-literal profile assignments are not captured.
+  Of the processes only the agent itself is reported, as PowerShell gets its
+  environment (it changes PSModulePath): Windows has no command that shows
+  the environment of another process.
+
+  Other users need an administrator or SYSTEM.
 
 runtime:
   type: wasm
@@ -50,7 +42,7 @@ capabilities:
   fs.read:
     paths:
       - "C:\\Users"
-      - "C:\\Windows"
+      - "C:\\Windows\\System32\\WindowsPowerShell\\v1.0"
 
 resources:
   max_memory_mb: 64

@@ -185,7 +185,7 @@ func TestAuthorizationMatrix(t *testing.T) {
 	ops := []string{"list_projects", "list_hosts", "get_host", "list_processes", "fs_list", "fs_read", "exec"}
 	// role → operations allowed on a host of project A.
 	want := map[string][]string{
-		"viewer":       {"list_projects", "list_hosts", "get_host", "list_processes", "fs_list", "fs_read"},
+		"viewer":       {"list_projects", "list_hosts", "get_host", "list_processes"},
 		"operator":     ops,
 		"admin":        ops,
 		"global-admin": ops,

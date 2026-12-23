@@ -14,7 +14,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 const ListDirBrowse = vi.fn();
 const ListDirPage = vi.fn();
 
-vi.mock("@wails/go/app/App", () => ({
+vi.mock("@/platform/App.web", () => ({
     ListDirBrowse: (...args: unknown[]) => ListDirBrowse(...args),
     ListDirPage: (...args: unknown[]) => ListDirPage(...args),
     ReadFile: vi.fn(async () => new Uint8Array()),

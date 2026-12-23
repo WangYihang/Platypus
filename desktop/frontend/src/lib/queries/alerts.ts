@@ -1,22 +1,18 @@
-import { useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 
 import { type AlertsSummary, getAlertsSummary, listAlertChannels } from "@/lib/api";
-import { type AlertsChangedPayload, NotifyEvent, onNotify } from "@/lib/notify";
+import { NotifyEvent } from "@/lib/notify";
 import { qk } from "@/lib/queryKeys";
 import { severityTone, worstSeverity } from "@/lib/severity";
 
+import { useLiveQueries } from "./live";
+
+const reloadAlerts = (client: QueryClient, projectID: string) =>
+    client.invalidateQueries({ queryKey: qk.alerts(projectID) });
+
 /** useLiveAlerts keeps all that is shown of a project's alerts current. */
 export function useLiveAlerts(projectID: string | undefined) {
-    const client = useQueryClient();
-    useEffect(
-        () =>
-            onNotify(NotifyEvent.AlertsChanged, (data) => {
-                const { project_id } = data as AlertsChangedPayload;
-                if (project_id === projectID) void client.invalidateQueries({ queryKey: qk.alerts(project_id) });
-            }),
-        [client, projectID],
-    );
+    useLiveQueries(NotifyEvent.AlertsChanged, projectID, reloadAlerts);
 }
 
 /** The open alerts, counted by the server over what the caller may see. */

@@ -358,6 +358,8 @@ func TestAgentVersionOlder(t *testing.T) {
 		{"1.10.0", "1.9.0", false},
 		{"1.6.0-rc1", "1.6.0", true},
 		{"1.6.0", "1.6.0-rc1", false},
+		{"v2.0.0-rc.1", "v2.0.0-rc.2", true},
+		{"v2.0.0-rc.10", "v2.0.0-rc.9", false},
 		{"1.6.0+abc", "1.6.0", false},
 		{"dev", "1.6.0", true},
 		{"", "1.6.0", false},
@@ -696,9 +698,7 @@ func TestFleetUpgrade_EndToEnd_BlocksClearAfterReadvertise(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "system-plugins")
 	stagePublisherKey(t, root)
 	stageBundle(t, root, pluginID, "1.1.0", nil)
-	if err := os.WriteFile(filepath.Join(root, pluginID, "1.1.0", "plugin.wasm"), pagingWasm(), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	stageWasm(t, root, pluginID, "1.1.0", pagingWasm())
 
 	pki := mintAgentLinkPKI(t, agentID, e.projectID)
 	pki.recordIssued(t, db, agentID)

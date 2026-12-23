@@ -22,7 +22,7 @@
 #   python   the Python client (sdk/python)
 #
 # plus a few verb-specific ones (complexity and vulns for check,
-# proto/swagger/config/wails/helm for gen, server/agent/publisher for image).
+# proto/swagger/config/helm for gen, server/agent/publisher for image).
 # `task --summary <verb>` lists them.
 #
 # Builds and generated code declare sources/generates and are skipped
@@ -60,7 +60,7 @@ vars:
   # the CLI pin in .github/workflows/desktop.yaml. webkit2_41 is a no-op
   # on macOS / Windows, required on Linux (only webkit2gtk-4.1 ships on
   # Ubuntu 22.04+ / Fedora 37+ / Debian 12+).
-  WAILS_VERSION: '{{.WAILS_VERSION | default "v2.15.0"}}'
+  WAILS_VERSION: '{{.WAILS_VERSION | default "v2.17.3"}}'
   WAILS_TAGS: '{{.WAILS_TAGS | default "webkit2_41"}}'
   GO_ENV:
     sh: '{{.GO}} env -json GOPATH GOEXE'
@@ -228,7 +228,7 @@ tasks:
                       integration tests load them; vet, golangci-lint, tsc,
                       oxlint, docs typecheck, complexity ratchet
         task test     cargo test, go test -race, desktop Go, vitest
-        web UI        production bundle (vite build)
+        web UI        production bundle (vite build), and the desktop app's
         vulns         known vulnerabilities in the dependencies (see vulns)
       Arguments narrow every step to the same scopes. The Python client
       (`-- python`) is checked only when asked for. The slower build-only
@@ -244,6 +244,8 @@ tasks:
       - task: test
         vars: { SCOPES: '{{.SCOPES}}', FROM_CHECK: '1' }
       - task: _web:bundle
+        if: '{{has "ts" (splitList " " .SCOPES)}}'
+      - task: _desktop:bundle
         if: '{{has "ts" (splitList " " .SCOPES)}}'
       - task: vulns
         if: '{{has "vulns" (splitList " " .SCOPES)}}'
@@ -264,13 +266,12 @@ tasks:
         dir: desktop
 
   gen:
-    desc: 'Protobuf, swagger, config reference, Wails bindings, Helm copies  [-- proto swagger config wails helm python]'
+    desc: 'Protobuf, swagger, config reference, Helm copies  [-- proto swagger config helm python]'
     summary: |
       Scopes (each skipped when its inputs are unchanged):
         proto    pkg/proto/v2/*.pb.go from proto/v2 (needs protoc + protoc-gen-go)
         swagger  docs/swagger.{yaml,json} and docs/docs.go (swag, pinned)
         config   docs/configuration.md from the option structs
-        wails    desktop/frontend/wailsjs bindings (needs the Wails CLI)
         helm     deploy/grafana copied into the Helm chart, and
                  deploy/kustomize/base rendered from it (needs helm)
         python   sdk/python/platypus_client/_generated from docs/swagger.json
@@ -278,8 +279,8 @@ tasks:
                  asked for
       Commit what changes.
     vars:
-      ALL: proto swagger config wails helm python
-      SCOPES: '{{.SCOPES | default .ARGS | default "proto swagger config wails helm"}}'
+      ALL: proto swagger config helm python
+      SCOPES: '{{.SCOPES | default .ARGS | default "proto swagger config helm"}}'
       BAD: '{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}'
     preconditions: *scopes
     cmds:
@@ -330,6 +331,7 @@ tasks:
       scripts/stage_system_plugins, which signs them with the system key at
       scripts/.system-signing.secret and stages them under
       internal/server/sysplugins/embedded/system-plugins/. Commit the result.
+      It stops when the key is not there; `-- --new-key` makes one.
     vars:
       CRATES:
         sh: ls -d examples/plugins/system/*/Cargo.toml
@@ -340,7 +342,19 @@ tasks:
       - for: { var: CRATES }
         task: _plugin:wasm
         vars: { CRATE: '{{dir .ITEM}}' }
-      - '{{.GO}} run ./scripts/stage_system_plugins'
+      - '{{.GO}} run ./scripts/stage_system_plugins {{.CLI_ARGS}}'
+
+  plugins:changes:
+    desc: 'List the system plugins the next signing would ship  [-- -permissions]'
+    summary: |
+      Compares the sources of the system plugins with what is embedded in the
+      server: new ones, those with a new version, and those that changed but
+      kept their version, which hosts would never get. Fails only on the last.
+      `-- -permissions` prints what they may read, write or run that the
+      embedded ones may not. Signs nothing; needs the full git history, and
+      cargo when a source changed under the same version.
+    cmds:
+      - '{{.GO}} run ./scripts/plugin_changes {{.CLI_ARGS}}'
 
   image:
     desc: 'Docker images; IMAGE_TAG=…, IMAGE_PUSH=1  [-- server agent publisher]'
@@ -522,6 +536,44 @@ tasks:
         task: '_bench:inventory:{{.ITEM}}'
         if: '{{has .ITEM (splitList " " .SCOPES)}}'
 
+  perf:
+    desc: 'Server, database and agent under the load of a fleet  [-- sqlite 1000 | postgres 1000 | agent | agent-busy]'
+    summary: |
+      Measures the binaries of this tree against the targets of
+      docs/design/performance.md and prints a table (scripts/loadtest).
+      Linux only. docs/performance.md has the last numbers.
+        sqlite N    N simulated hosts, a year of data, on SQLite
+        postgres N  the same on PostgreSQL: the server at
+                    PLATYPUS_PERF_POSTGRES_URL, else a postgres:17 container
+                    (needs docker), whose data stays in the volume
+                    platypus-perf
+        agent       one real agent in a container (needs docker)
+        agent-busy  the same on a host with many processes, files and logs
+                    (needs root and 6 GB of disk)
+      The data for a database and N is made once and kept in build/perf:
+      minutes for 100 hosts, an hour or more from 1000. A run then takes
+      about 10 minutes. Tables, JSON and profiles are in build/perf/results.
+      Flags come first: -- -compare build/perf/results/…/result.json sqlite 1000
+    preconditions:
+      - sh: '[ -n "{{.CLI_ARGS}}" ]'
+        msg: 'say what to measure: scripts/task perf -- sqlite 1000'
+    cmds:
+      - for: [platypus-server, platypus-agent]
+        task: _build:bin
+        vars: { BIN: '{{.ITEM}}', OUT: 'perf/{{.ITEM}}' }
+      - '{{.GO}} build -o {{.BUILD_DIR}}/perf/loadtest ./scripts/loadtest'
+      - |
+        case " {{.CLI_ARGS}} " in *" postgres "*)
+          if [ -z "${PLATYPUS_PERF_POSTGRES_URL:-}" ]; then
+            id=$(docker run -d --rm -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=perf -v platypus-perf:/var/lib/postgresql/data postgres:17 -c max_connections=300 -c shared_preload_libraries=pg_stat_statements)
+            trap 'docker stop "$id" >/dev/null' EXIT
+            addr=$(docker port "$id" 5432/tcp | head -n1)
+            until docker exec "$id" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do sleep 1; done
+            export PLATYPUS_PERF_POSTGRES_URL="postgres://postgres:perf@$addr/postgres?sslmode=disable"
+          fi
+        esac
+        {{.BUILD_DIR}}/perf/loadtest {{.CLI_ARGS}}
+
   fuzz:
     desc: 'Run each Go fuzz target for a while (FUZZTIME=30s)  [-- package …]'
     summary: |
@@ -690,6 +742,16 @@ tasks:
       - task: _e2e
         vars: { SCRIPT: screenshots }
 
+  perf:web:
+    desc: How fast the web UI is, on a slow line and with 1,000 hosts
+    summary: |
+      Boots the same stack as e2e:run and measures the web UI that the
+      server embeds, with made-up hosts (e2e/perf), in about 15 minutes.
+      Prints tables and keeps them as JSON in build/perf/web.
+    cmds:
+      - task: _e2e
+        vars: { SCRIPT: perf }
+
   _e2e:
     internal: true
     cmds:
@@ -853,6 +915,15 @@ tasks:
     cmds:
       - pnpm run build
 
+  # Nobody opens it here: this only proves that it still builds.
+  _desktop:bundle:
+    internal: true
+    label: desktop UI bundle
+    dir: desktop/frontend
+    deps: [_deps:frontend]
+    cmds:
+      - pnpm run build:desktop
+
   _web:bundle:
     internal: true
     label: web UI bundle
@@ -891,7 +962,9 @@ tasks:
       - |
         wasm=$(ls -1 target/wasm32-unknown-unknown/release/*.wasm)
         [ "$(echo "$wasm" | wc -l)" -eq 1 ] || { echo "expected exactly 1 .wasm under {{.CRATE}}"; exit 1; }
-        "{{.ROOT_DIR}}/{{.BUILD_DIR}}/platypus-cli" plugin sign --force --key "$PLATYPUS_PUBLISHER_KEY" --wasm "$wasm"
+        cp plugin.yaml "$(dirname "$wasm")/plugin.yaml"
+        "{{.ROOT_DIR}}/{{.BUILD_DIR}}/platypus-cli" plugin sign --force --set-key-id --key "$PLATYPUS_PUBLISHER_KEY" \
+          --manifest "$(dirname "$wasm")/plugin.yaml" --wasm "$wasm"
 
   # dev
 
@@ -1236,16 +1309,6 @@ tasks:
     generates: [docs/configuration.md]
     cmds:
       - '{{.GO}} generate ./internal/utils/config'
-
-  _gen:wails:
-    internal: true
-    label: gen wails
-    dir: desktop
-    sources: ['*.go', internal/**/*.go, go.mod]
-    generates: [frontend/wailsjs/go/**/*]
-    preconditions: *wails
-    cmds:
-      - '{{.WAILS}} generate module'
 
   # release
 

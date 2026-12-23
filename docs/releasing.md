@@ -45,7 +45,9 @@ A dedicated Ed25519 key, separate from the system-plugin key, signs
 `checksums.txt` and `agent-manifest.json`. Its public half is baked
 into the server (to verify what it downloads from the release: agent
 binaries, geo data) and into the agents (to verify the manifest before
-every self-upgrade), and `install.sh` can check it.
+every self-upgrade), and `install.sh` holds a copy to check downloads
+with. When the key changes, change `RELEASE_PUBKEY` there too; a test
+compares the two.
 
 ### Create it once
 
@@ -136,6 +138,15 @@ cause and re-run just that part by hand; the commands are in
 existing GitHub Release.
 
 ### Try it first
+
+Run the browser tests with the slow parts, which the default run leaves out
+(waiting for a real alert on disk usage, about 4 minutes):
+
+```bash
+PLATYPUS_E2E_SLOW=1 scripts/task e2e:run
+```
+
+Then build the release:
 
 ```bash
 scripts/task release:snapshot              # SKIP_IMAGES=1 to leave the images out

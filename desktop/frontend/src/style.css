@@ -59,6 +59,10 @@
 
     /* Hues that tell things apart and mean nothing: server and host
        tiles (brand-fg text on top), file-type icons. */
+    --color-chart-1: #338ced;
+    --color-chart-2: #e76624;
+    --color-chart-3: #00a888;
+    --color-chart-4: #d28e05;
     --color-hue-blue: #3b82f6;
     --color-hue-violet: #8b5cf6;
     --color-hue-pink: #ec4899;
@@ -100,8 +104,8 @@
        IDs, hashes, paths, commands, versions, logs, code, the terminal):
        <Mono> or the font-mono utility. The CJK families are for terminal
        output, which has no other fallback. */
-    --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
-    --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+    --font-sans: "Geist", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, SFMono-Regular, Menlo, Monaco,
         Consolas, "Liberation Mono", "PingFang SC", "Microsoft YaHei",
         "Noto Sans Mono CJK SC", "WenQuanYi Micro Hei Mono", monospace;
 
@@ -126,19 +130,42 @@
     --radius-pill: 9999px;
 }
 
+/* Geist itself comes after the page (lib/fonts.ts). Until then text is in
+   a font that most systems have, with the width and height of Geist. */
 @font-face {
-    font-family: "Geist";
-    src: url("../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2-variations");
-    font-weight: 100 900;
-    font-style: normal;
-    font-display: swap;
+    font-family: "Geist Fallback";
+    src: local("Arial"), local("Liberation Sans");
+    font-weight: 100 400;
+    size-adjust: 105%;
+    ascent-override: 95.7%;
+    descent-override: 28.1%;
+    line-gap-override: 0%;
 }
 @font-face {
-    font-family: "Geist Mono";
-    src: url("../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2-variations");
+    font-family: "Geist Fallback";
+    src: local("Arial"), local("Liberation Sans");
+    font-weight: 500;
+    size-adjust: 107%;
+    ascent-override: 93.9%;
+    descent-override: 27.6%;
+    line-gap-override: 0%;
+}
+@font-face {
+    font-family: "Geist Fallback";
+    src: local("Arial Bold"), local("Liberation Sans Bold");
+    font-weight: 600 900;
+    size-adjust: 102%;
+    ascent-override: 98.5%;
+    descent-override: 28.9%;
+    line-gap-override: 0%;
+}
+@font-face {
+    font-family: "Geist Mono Fallback";
+    src: local("Menlo"), local("Liberation Mono"), local("Courier New");
     font-weight: 100 900;
-    font-style: normal;
-    font-display: swap;
+    ascent-override: 100.5%;
+    descent-override: 29.5%;
+    line-gap-override: 0%;
 }
 
 @layer base {

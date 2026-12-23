@@ -84,10 +84,10 @@ func TestSwagger_DocumentsRoutes(t *testing.T) {
 
 // Activity rows carry the coalescing fields (#427).
 func TestSwagger_ActivityItemFields(t *testing.T) {
-	props := loadSpec(t).Definitions["internal_api.activityItem"].Properties
+	props := loadSpec(t).Definitions["github_com_WangYihang_Platypus_internal_operations.ActivityView"].Properties
 	for _, f := range []string{"count", "first_at", "last_at"} {
 		if _, ok := props[f]; !ok {
-			t.Errorf("activityItem lacks %s", f)
+			t.Errorf("ActivityView lacks %s", f)
 		}
 	}
 }

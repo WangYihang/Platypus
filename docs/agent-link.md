@@ -18,7 +18,7 @@ be reinstalled with a fresh install command.
 | Agent link (`GET /api/v1/agent/link`, WebSocket subprotocol `ptps-link-v3`) | `Noise_XK_25519_ChaChaPoly_SHA256`, then yamux over the Noise transport. |
 | Enrollment (`POST /api/v1/agents/enroll`, `Content-Type: application/x-platypus-noise-enroll`) | `Noise_NK_25519_ChaChaPoly_SHA256` in a single request/response. |
 | Upgrade downloads | Ordinary HTTPS plus the existing manifest and artifact signatures. |
-| Agent ↔ agent mesh | Unchanged (mutual TLS with project certificates). |
+| [Mesh](#the-mesh) | Unchanged (mutual TLS with project certificates). Off by default. |
 
 ### Why XK for the link
 
@@ -154,11 +154,7 @@ same way) for as long as the link is up. An older server answers the
 unknown stream with `unsupported_type`; the agent then tries again on
 its next link.
 
-The agent's mesh identity (when the mesh is enabled) is loaded once, at
-agent start, and does not follow renewals: restart the agent to have
-the mesh present the renewed certificate (it must, before the
-certificate it started with expires, or mesh peers refuse it). The
-server's own mesh certificate lasts 30 days whatever
+The server's own certificate for the [mesh](#the-mesh) lasts 30 days whatever
 `--agent-cert-ttl` says and is minted afresh at every server start.
 
 Revocation covers the key: revoking any certificate revokes every
@@ -168,12 +164,46 @@ and closes the links proved by any of them.
 ### Agents enrolled by v2.0.0-rc.1
 
 Agents enrolled with v2.0.0-rc.1 hold 30-day certificates and have no
-renewal. Upgrade them before those certificates expire, about 30 days
-after enrollment: self-upgrade from the host page, or for a group,
-[Bulk actions → Upgrade agents](hosts.md#upgrade-agents); a reinstall
-works too. An upgraded agent renews its current certificate over its
-link like any other, and gets one of `--agent-cert-ttl`. One that
-expired first must be recovered as below.
+renewal, and those that the install command started cannot upgrade
+themselves. Replace them before the certificates expire, as in
+[upgrading](upgrading.md#agents-of-v200-rc1). The new agent renews its
+current certificate over its link like any other, and gets one of
+`--agent-cert-ttl`. One that expired first must be recovered as below.
+
+### As a systemd service
+
+After the install command has enrolled the host, stop its agent and let
+systemd start the installed binary. For an agent of root, in
+`/etc/systemd/system/platypus-agent.service`:
+
+```ini
+[Unit]
+Description=Platypus agent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Environment=HOME=/root
+ExecStart=/root/.platypus/agent/bin/platypus-agent
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+pkill platypus-agent
+rm -f /root/.platypus/agent/reboot-command /etc/cron.d/platypus-agent
+systemctl daemon-reload
+systemctl enable --now platypus-agent
+```
+
+The two files are the reboot job. With it cron would start the agent too,
+and of two agents with one data directory only the first runs. The agent
+knows its server and identity from its data directory. For the
+agent of a normal user, set `User=` and use that user's home directory in
+both lines.
 
 ### Recovering an agent whose certificate expired
 
@@ -276,7 +306,8 @@ static key is its existing Ed25519 identity key, converted to X25519.
 
 The agent stores the pinned server keys in `server_keys` and the extra TLS
 CA, if any, in `tls_ca.crt`, next to its key and certificate in the active
-identity directory.
+identity directory. The address of the server is in `server` in the data
+directory: an enrolled agent that is started without one uses it.
 
 ## Install commands
 
@@ -348,7 +379,11 @@ verify. Nothing about the insecure mode is persisted.
 An agent started by the install script copies its (verified) binary to
 `~/.platypus/agent/bin/platypus-agent` (mode 0700) before removing the
 temporary download, and writes `~/.platypus/agent/reboot-command`,
-which the Linux cron-reboot system plugin installs as an `@reboot` job:
+which the Linux cron-reboot system plugin installs as an `@reboot` job.
+This needs Linux, an agent that runs as root, and a cron that reads
+`/etc/cron.d`. Elsewhere the host stays offline after a reboot, and the
+install command says so: install cron, or run the agent as a service, for
+example from a [systemd unit](#as-a-systemd-service). The job:
 
 ```sh
 export PLATYPUS_SERVER='host:port'; exec '/root/.platypus/agent/bin/platypus-agent' --detach
@@ -357,7 +392,24 @@ export PLATYPUS_SERVER='host:port'; exec '/root/.platypus/agent/bin/platypus-age
 Nothing is downloaded at boot. Self-upgrade replaces that installed
 binary only after verifying the signed release manifest and the
 binary's sha256, and only with a strictly newer version (no
-downgrades); a detached agent then re-executes the new binary in place.
+downgrades). Before it changes anything the agent starts the new binary
+once, to see that it runs on this host. Then it replaces the file in one
+step, keeping the old one as `.bak`, and goes on as the new binary with
+the same process id. So the host comes back by itself however its agent
+was started: in the background, in a terminal, by systemd or as a
+container. If any step fails, the old agent stays.
+
+Two kinds of agents are not upgraded this way, and say so without changing
+anything:
+
+* one that may not write where its binary is, such as the
+  `ghcr.io/wangyihang/platypus-agent` image, which runs as a normal user.
+  Start a container of the new image instead, and keep its data directory
+  on a volume. A container of your own whose agent may write its binary is
+  upgraded, but has the old agent again when it is created anew;
+* one on Windows, where nothing would start the new agent. Stop the agent
+  and run a new install command on the host.
+
 An agent installed some other way (a systemd unit, a package) runs
 from where it is installed, and an existing `reboot-command` is pointed
 at that binary.
@@ -368,6 +420,24 @@ the install skipped TLS verification. The first start of an agent with
 this release rewrites it to the local form above and removes the old
 `reboot-ca.crt`; the next agent connect refreshes `/etc/cron.d`.
 
+## The mesh
+
+The mesh is a network between the server and the agents beside the links
+described here. No host needs it: every agent has a link of its own to the
+server, and nothing of that link goes through the mesh, so it does not reach
+a host that cannot reach the server. For now only the server has a node in
+it; agents do not join, whatever their `--mesh-*` options and `--peers` say.
+
+It is off in a new deployment. While it is on, the server accepts mesh links
+at `/api/v1/mesh/link` on its main port and announces itself in its local
+network (mDNS, unless *LAN discovery* is off). While it is off there is
+neither.
+
+A deployment that existed before this setting keeps the mesh on after the
+upgrade. To change it, set *Admin → Settings → Mesh overlay → Run the mesh*
+and restart the server, with several replicas each of them. Agents need no
+restart.
+
 ## Running behind a TLS-terminating proxy
 
 1. Point the proxy at the server and let it terminate TLS with a
@@ -376,8 +446,8 @@ this release rewrites it to the local form above and removes the old
 2. Either keep the server's own TLS listener (the proxy re-encrypts), or
    run the server with `--listen-plain` (`PLATYPUS_LISTEN_PLAIN=1`) and
    bind `--listen` where only the proxy can reach it. In plain mode the
-   Web UI and API depend on the proxy for TLS, and agent-to-agent mesh
-   links to the server are unavailable.
+   Web UI and API depend on the proxy for TLS, and the
+   [mesh](#the-mesh) is unavailable.
 3. Set `--external-addr` to the public `host:port` agents dial. Add any
    other names agents may use with `--agent-hostname` (repeatable,
    comma-separated in `PLATYPUS_AGENT_HOSTNAMES`). The server refuses

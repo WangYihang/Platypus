@@ -154,6 +154,8 @@ func toResumableScheduleResponse(s *storage.ResumableJobSchedule) ResumableSched
 // @Description invokes the plugin repeatedly, passing the continuation token the
 // @Description previous segment returned, until a segment returns no continuation.
 // @Description At most one running/paused job may exist per (agent, plugin, method).
+// @Description Needs rpc:invoke, and for a method of a system plugin the permission of
+// @Description the matching operation too (docs/permissions.md).
 // @ID          start_resumable_job
 // @Tags        resumable-jobs
 // @Accept      json
@@ -162,7 +164,7 @@ func toResumableScheduleResponse(s *storage.ResumableJobSchedule) ResumableSched
 // @Param       body body StartResumableJobRequest true "Job"
 // @Success     201 {object} ResumableJobResponse
 // @Failure     400 {object} errorJSON
-// @Failure     403 {object} deniedJSON "agent not in project"
+// @Failure     403 {object} deniedJSON "agent not in project, a missing permission, or a method that cannot run as a job"
 // @Failure     404 {object} errorJSON "no such project"
 // @Failure     409 {object} activeJobJSON "an active job already exists, or the agent needs an upgrade (code needs_agent_upgrade)"
 // @Security    BearerAuth
@@ -275,7 +277,7 @@ func (h *ResumableJobsHandler) CancelJob(c *gin.Context) {
 // @Description Starts a fresh job (a new round) when due: once, hourly, daily or
 // @Description weekly, for one agent or (agent_id "") every approved host in the
 // @Description project. A firing is skipped for an agent whose previous job is
-// @Description still active.
+// @Description still active. Needs what starting the job needs.
 // @ID          create_resumable_schedule
 // @Tags        resumable-jobs
 // @Accept      json
@@ -284,7 +286,7 @@ func (h *ResumableJobsHandler) CancelJob(c *gin.Context) {
 // @Param       body body CreateResumableScheduleRequest  true "Schedule"
 // @Success     201 {object} ResumableScheduleResponse
 // @Failure     400 {object} errorJSON
-// @Failure     403 {object} deniedJSON "agent not in project"
+// @Failure     403 {object} deniedJSON "agent not in project, a missing permission, or a method that cannot run as a job"
 // @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-job-schedules [post]

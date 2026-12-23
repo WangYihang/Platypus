@@ -3,6 +3,10 @@
 package main
 
 import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -17,14 +21,25 @@ func TestReexecArgsDropsSelfDelete(t *testing.T) {
 	}
 }
 
-// Only a detached agent re-executes after an upgrade; a supervised one
-// exits for its supervisor (os.Exit, not a closure).
-func TestUpgradeExitFnSupervisedExits(t *testing.T) {
-	fn := upgradeExitFn(quietLogger(), &options.Options{Detach: false}, "/bin/agent")
-	if reflect.ValueOf(fn).Pointer() == 0 {
-		t.Fatal("nil exit fn")
+// The process that asked for the restart goes on as the new binary, in
+// the background and in a terminal alike.
+func TestRestartFnStartsTheNewBinaryInPlace(t *testing.T) {
+	if bin := os.Getenv("TEST_RESTART_BIN"); bin != "" {
+		opts := &options.Options{Detach: os.Getenv("TEST_RESTART_DETACH") == "1"}
+		t.Fatalf("still the old process: %v", restartFn(opts, bin)())
 	}
-	if fn2 := upgradeExitFn(quietLogger(), &options.Options{Detach: true}, ""); reflect.ValueOf(fn2).Pointer() != reflect.ValueOf(fn).Pointer() {
-		t.Fatal("detached agent without a binary path should fall back to exiting")
+	bin := filepath.Join(t.TempDir(), "platypus-agent")
+	script := "#!/bin/sh\necho \"new pid=$$ child=$PLATYPUS_DAEMON_CHILD\"\n"
+	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil { //nolint:gosec // G306: a script to run
+		t.Fatal(err)
+	}
+	for _, detach := range []string{"", "1"} {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestRestartFnStartsTheNewBinaryInPlace$") //nolint:gosec // G204: this test
+		cmd.Env = append(os.Environ(), "TEST_RESTART_BIN="+bin, "TEST_RESTART_DETACH="+detach, daemonChildEnv+"=")
+		out, err := cmd.Output()
+		want := fmt.Sprintf("new pid=%d child=%s\n", cmd.Process.Pid, detach)
+		if err != nil || string(out) != want {
+			t.Errorf("detach %q: got %q, %v; want %q", detach, out, err, want)
+		}
 	}
 }

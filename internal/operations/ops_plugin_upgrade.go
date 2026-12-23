@@ -7,6 +7,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 // Plugin upgrade and rollback (#475): replace an installed plugin with
@@ -238,7 +239,7 @@ func (s *Service) publisherVerdict(ctx context.Context, c *Call, b *PluginBuild)
 
 // direction is how to compares with from.
 func direction(from, to string) string {
-	switch c := CompareVersions(to, from); {
+	switch c := version.Compare(to, from); {
 	case c > 0:
 		return DirectionUpgrade
 	case c < 0:

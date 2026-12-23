@@ -300,15 +300,6 @@ func (s *Service) readFile(ctx context.Context, agentID string, req *v2pb.FileRe
 	if err != nil {
 		return nil, nil, &Error{Kind: apierror.CodeUpstream, Msg: "open stream: " + err.Error(), Err: err}
 	}
-	done := make(chan struct{})
-	defer close(done)
-	go func() {
-		select {
-		case <-ctx.Done():
-			_ = stream.Close()
-		case <-done:
-		}
-	}()
 	defer func() { _ = stream.Close() }()
 	return collectFile(ctx, stream, req.Length)
 }

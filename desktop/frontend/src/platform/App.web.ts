@@ -1,16 +1,16 @@
-// Web-mode backend for the @wails/go/app/App alias. Every name the pages
-// import from that alias is re-exported here with a REST/WebSocket
-// implementation that talks to platypus-server directly. tsconfig.json
-// also points the alias here unconditionally so `tsc` type-checks both
-// modes against this signature surface. The server's CORS config is `*`
-// (see internal/api/rest.go) so cross-origin fetch + WebSocket work.
+// What the pages do with a host's files and terminals, over REST and
+// WebSocket, in the browser and in the window of the desktop app. The
+// server's CORS config is `*` (see internal/api/rest.go).
 //
 // Auth comes from lib/auth — the JWT session set up by Login.tsx. The
 // in-memory access token there is the source of truth; this shim does
 // NOT manage its own token store any more (it used to, back when the
 // server only spoke the legacy single-secret /auth/token flow).
 
+import { whileDownloading } from "@/lib/staleCode";
 import { authFetch, authJSON, getSession } from "../lib/auth";
+import { foreignPage } from "../lib/liveConnections";
+import type { SendTransfer } from "../terminal/transfer";
 import { emitEvent } from "./runtime.web";
 
 // ---------- HTTP helpers ------------------------------------------------
@@ -31,40 +31,18 @@ function getServerURL(): string {
 // ---------- Files -------------------------------------------------------
 // Pages still call PickFileToUpload → upload path → UploadFile(path). In a
 // browser there are no real paths, so we stash the user-picked File in a
-// Map keyed by a synthetic "web-file://N" token and return that token as
-// the path. UploadFile reads the bytes back out and chunks them to the
-// server. Downloads trigger a browser download via a blob URL.
+// Map keyed by a synthetic "web-file://N/<name>" token and return that token
+// as the path; its basename is the file's name. UploadFile looks the File up
+// and streams it to the server. Downloads trigger a browser download via a blob URL.
 
 let uploadCounter = 0;
 const pendingUploads = new Map<string, File>();
 const pendingDownloadNames = new Map<string, string>();
 
-function pickFile(): Promise<File | null> {
-    return new Promise((resolve) => {
-        const input = document.createElement("input");
-        input.type = "file";
-        input.style.display = "none";
-        document.body.appendChild(input);
-        input.addEventListener("change", () => {
-            const f = input.files?.[0] ?? null;
-            document.body.removeChild(input);
-            resolve(f);
-        });
-        // Firing Cancel on a native file dialog doesn't fire a change event
-        // on older browsers, leaving the promise unresolved. window.focus
-        // after the picker closes is a heuristic for detecting cancel.
-        input.addEventListener("cancel", () => {
-            document.body.removeChild(input);
-            resolve(null);
-        });
-        input.click();
-    });
-}
-
 export async function PickFileToUpload(_title?: string): Promise<string> {
     const f = await pickFile();
     if (!f) return "";
-    const id = `web-file://${++uploadCounter}`;
+    const id = `web-file://${++uploadCounter}/${f.name}`;
     pendingUploads.set(id, f);
     return id;
 }
@@ -77,8 +55,7 @@ export async function PickSaveLocation(_title: string, defaultName: string): Pro
     return id;
 }
 
-// PickDirectoryToSave is the desktop directory picker; in web mode we
-// have no native equivalent that's available across browsers (the File
+// PickDirectoryToSave has no native equivalent that's available across browsers (the File
 // System Access API is gated behind a user gesture and unsupported in
 // Firefox/Safari). The shim returns a sentinel "browser-dl-dir://"
 // path; Download* helpers downstream see the prefix and fall back to
@@ -95,7 +72,6 @@ export async function PickDirectoryToSave(_title?: string): Promise<string> {
 // v2 REST contract (internal/api/handler_file_v2.go + handler_rpc_v2.go),
 // project-scoped under /api/v1/projects/:pid/agents/:agent_id/...:
 //   GET    .../fs/read?path=&offset=&length=   → octet-stream
-//   PUT    .../fs/write?path=&append=&mkdirs=  → { bytes_written }
 //   GET    .../fs/list?path=&cursor=&limit=    → { entries, next_cursor, complete, paged }
 //   GET    .../fs/list?path=&browse=1&snapshot=&offset=&limit=&sort=&desc=&dirs_first=&hide_hidden=&q=&fs_order=
 //                                              → { entries, browse, snapshot, total, dir_total, offset,
@@ -121,8 +97,6 @@ export async function FileSize(projectID: string, sessionHash: string, path: str
     return entry.size || 0;
 }
 
-const CHUNK_SIZE = 256 * 1024;
-
 export async function ReadFile(
     projectID: string,
     sessionHash: string,
@@ -140,19 +114,14 @@ export async function ReadFile(
     return Array.from(buf);
 }
 
+// WriteFile replaces the file with data. The caller knows what is there.
 export async function WriteFile(
     projectID: string,
     sessionHash: string,
     path: string,
-    data: number[],
-    appendMode: boolean,
+    data: Uint8Array<ArrayBuffer>,
 ): Promise<void> {
-    const q = new URLSearchParams({ path, append: String(appendMode) });
-    await apiFetch(fsURL(projectID, sessionHash, `write?${q}`), {
-        method: "PUT",
-        headers: { "Content-Type": "application/octet-stream" },
-        body: new Uint8Array(data),
-    });
+    await uploadFile({ projectId: projectID, agentId: sessionHash, path, file: new File([data], path.split("/").pop()!) });
 }
 
 export async function DownloadFile(
@@ -161,6 +130,10 @@ export async function DownloadFile(
     remotePath: string,
     localPath: string,
 ): Promise<void> {
+    return whileDownloading(() => downloadFile(projectID, sessionHash, remotePath, localPath));
+}
+
+async function downloadFile(projectID: string, sessionHash: string, remotePath: string, localPath: string): Promise<void> {
     const name = pendingDownloadNames.get(localPath) || "download.bin";
     pendingDownloadNames.delete(localPath);
 
@@ -216,8 +189,7 @@ export async function DownloadFolder(
 }
 
 // DownloadArchive packages remote paths into a single archive and
-// hands it off as a browser download. The format param matches the
-// desktop App.go binding so call sites are mode-agnostic.
+// hands it off as a browser download. 
 //
 // As of the agent-side archive rollout this is a thin wrapper around
 // lib/archive-download which POSTs once to /fs/archive and streams the
@@ -245,13 +217,15 @@ export async function DownloadArchive(
     const filename = pendingDownloadNames.get(localPath) || `archive${extForFormat(requested)}`;
     pendingDownloadNames.delete(localPath);
 
-    await streamingDownloadArchive({
-        projectId: projectID,
-        agentId: sessionHash,
-        paths: remotePaths,
-        format: normalizeArchiveFormat(requested),
-        filename,
-    });
+    await whileDownloading(() =>
+        streamingDownloadArchive({
+            projectId: projectID,
+            agentId: sessionHash,
+            paths: remotePaths,
+            format: normalizeArchiveFormat(requested),
+            filename,
+        }),
+    );
 }
 
 function normalizeArchiveFormat(s: string): ArchiveFormat {
@@ -270,46 +244,20 @@ function extForFormat(f: ArchiveFormat): string {
     }
 }
 
+// UploadFile resolves with false if the user keeps the file that is there.
 export async function UploadFile(
     projectID: string,
     sessionHash: string,
     remotePath: string,
     localPath: string,
-): Promise<void> {
+): Promise<boolean> {
     const f = pendingUploads.get(localPath);
     if (!f) throw new Error(`no pending upload for ${localPath} — did PickFileToUpload run?`);
     pendingUploads.delete(localPath);
-
-    const bytes = new Uint8Array(await f.arrayBuffer());
-    // Empty file: truncate the destination with an empty payload.
-    if (bytes.length === 0) {
-        const q = new URLSearchParams({ path: remotePath, append: "false" });
-        await apiFetch(fsURL(projectID, sessionHash, `write?${q}`), {
-            method: "PUT",
-            headers: { "Content-Type": "application/octet-stream" },
-            body: new Uint8Array(0),
-        });
-        return;
-    }
-    // First chunk truncates, rest append — matches Go WriteFile semantics.
-    for (let off = 0; off < bytes.length; off += CHUNK_SIZE) {
-        const slice = bytes.subarray(off, Math.min(off + CHUNK_SIZE, bytes.length));
-        const q = new URLSearchParams({
-            path: remotePath,
-            append: String(off > 0),
-        });
-        await apiFetch(fsURL(projectID, sessionHash, `write?${q}`), {
-            method: "PUT",
-            headers: { "Content-Type": "application/octet-stream" },
-            body: slice,
-        });
-    }
+    return UploadBrowserFile(projectID, sessionHash, remotePath, f);
 }
 
 // ---------- File management (list / stat / delete / rename / mkdir / chmod)
-// These mirror the Wails-side App methods with the same signatures. The
-// UI imports them from the platform barrel, so switching desktop ↔ web is
-// transparent.
 
 export interface FileEntryDTO {
     name: string;
@@ -699,44 +647,19 @@ export async function Chmod(projectID: string, sessionHash: string, path: string
     await apiFetch(fsURL(projectID, sessionHash, `mode?${q}`), { method: "PATCH" });
 }
 
-// UploadBrowserFile streams a File object directly (no synthetic token
-// indirection), matching the signature the Wails binding produces for
-// OS-drop callbacks. The React drop zone iterates dataTransfer.files and
-// calls this per file.
-//
-// As of the upload-tracking rollout this is a thin wrapper around
-// lib/file-upload, which PUTs once to /fs/upload (single fetch with
-// the File as body — browser streams it without loading into memory)
-// and creates a file_transfers row server-side so the upload shows
-// in the transfers tab with progress + cancel.
-import { uploadFile as streamingUploadFile } from "../lib/file-upload";
-
-function splitDirAndName(p: string): { dir: string; name: string } {
-    const i = p.lastIndexOf("/");
-    if (i < 0) return { dir: "/", name: p };
-    return { dir: p.slice(0, i) || "/", name: p.slice(i + 1) };
-}
+// UploadBrowserFile sends a File, picked or dropped. It asks before it
+// replaces one, and resolves with whether the file was sent.
+import { uploadFile } from "../lib/file-upload";
+import { pickFile } from "../lib/pickFile";
+import { askReplace } from "../lib/uploadQuestions";
 
 export async function UploadBrowserFile(
     projectID: string,
     sessionHash: string,
     remotePath: string,
     file: File,
-): Promise<void> {
-    const { dir, name } = splitDirAndName(remotePath);
-    // Reuse the supplied filename even when it differs from
-    // file.name — the caller may have rewritten the destination
-    // (e.g. drop-into-subdir flows). Wrap into a fresh File so the
-    // streaming upload's joinPath uses the right leaf name.
-    const renamed = file.name === name
-        ? file
-        : new File([file], name, { type: file.type, lastModified: file.lastModified });
-    await streamingUploadFile({
-        projectId: projectID,
-        agentId: sessionHash,
-        remoteDir: dir,
-        file: renamed,
-    });
+): Promise<boolean> {
+    return uploadFile({ projectId: projectID, agentId: sessionHash, path: remotePath, file, confirmReplace: askReplace });
 }
 
 // ---------- Terminal (project-scoped /api/v1/projects/:pid/agents/:id/terminal/ws)
@@ -744,7 +667,8 @@ export async function UploadBrowserFile(
 // uses subprotocol "tty" and binary frames shaped [opcode byte][payload...]:
 //   '0' = INPUT (c→s) / OUTPUT & STDERR (s→c)
 //   '1' = RESIZE {columns,rows}  (c→s; also required as the FIRST frame)
-//   '2'/'3' = pause/resume (ignored, legacy zmodem)
+//   '2' = TRANSFER: JSON about an rz or sz (see terminal/transfer.ts)
+//   '3' = FILE DATA of such a transfer
 //   '4' = SHELL (s→c): the shell that started, sent once before output
 //
 // An optional ?shell=<command> picks the shell (#485/#500); without it
@@ -764,6 +688,8 @@ export async function UploadBrowserFile(
 
 const OP_INPUT = 0x30; // '0'
 const OP_RESIZE = 0x31; // '1'
+const OP_TRANSFER = 0x32; // '2'
+const OP_FILE_DATA = 0x33; // '3'
 const OP_SHELL = 0x34; // '4'
 
 interface Term {
@@ -802,6 +728,14 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
     const term: Term = { ws, closed: false };
     terminals.set(termID, term);
 
+    // Bytes are file data, anything else a message about the transfer.
+    const sendTransfer: SendTransfer = (message) => {
+        if (term.closed) return;
+        const isData = message instanceof Uint8Array;
+        const payload = isData ? message : new TextEncoder().encode(JSON.stringify(message));
+        sendFrame(term, isData ? OP_FILE_DATA : OP_TRANSFER, payload);
+    };
+
     ws.addEventListener("message", (ev) => {
         if (!(ev.data instanceof ArrayBuffer)) return;
         const buf = new Uint8Array(ev.data);
@@ -809,12 +743,18 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
         const op = buf[0];
         const payload = buf.subarray(1);
         switch (op) {
-            case 0x30: // OUTPUT / STDERR → base64-encode to match the desktop
-                // Wails contract (Terminal.tsx does atob(b64)).
+            case 0x30: // OUTPUT / STDERR → base64-encode as Terminal.tsx
+                // does atob(b64).
                 emitEvent(`terminal:output:${termID}`, uint8ToBase64(payload));
                 break;
             case OP_SHELL:
                 emitEvent(`terminal:shell:${termID}`, new TextDecoder().decode(payload));
+                break;
+            case OP_TRANSFER:
+                emitEvent(`terminal:transfer:${termID}`, JSON.parse(new TextDecoder().decode(payload)), sendTransfer);
+                break;
+            case OP_FILE_DATA:
+                emitEvent(`terminal:transfer:${termID}`, payload, sendTransfer);
                 break;
             // Other opcodes (title, prefs) aren't emitted by the v2 handler.
         }
@@ -833,11 +773,11 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
         // close handler fires next; nothing special to do.
     });
 
-    // Wait for open or error before returning — matches desktop's contract
-    // that OpenTerminal's Promise resolves when the session is ready.
+    // Wait for open or error before returning:
+    // OpenTerminal's Promise resolves when the session is ready.
     await new Promise<void>((resolve, reject) => {
         ws.addEventListener("open", () => resolve(), { once: true });
-        ws.addEventListener("error", () => reject(new Error("terminal ws failed to open")), {
+        ws.addEventListener("error", () => reject(new Error(foreignPage(session.serverURL) ?? "terminal ws failed to open")), {
             once: true,
         });
     });
@@ -845,23 +785,23 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
     return termID;
 }
 
+function sendFrame(t: Term, op: number, payload: ArrayLike<number>) {
+    const frame = new Uint8Array(1 + payload.length);
+    frame[0] = op;
+    frame.set(payload, 1);
+    t.ws.send(frame);
+}
+
 export async function SendTerminalInput(termID: string, data: number[]): Promise<void> {
     const t = terminals.get(termID);
     if (!t || t.closed) return;
-    const frame = new Uint8Array(1 + data.length);
-    frame[0] = OP_INPUT;
-    frame.set(data, 1);
-    t.ws.send(frame);
+    sendFrame(t, OP_INPUT, data);
 }
 
 export async function ResizeTerminal(termID: string, cols: number, rows: number): Promise<void> {
     const t = terminals.get(termID);
     if (!t || t.closed) return;
-    const payload = new TextEncoder().encode(JSON.stringify({ Columns: cols, Rows: rows }));
-    const frame = new Uint8Array(1 + payload.length);
-    frame[0] = OP_RESIZE;
-    frame.set(payload, 1);
-    t.ws.send(frame);
+    sendFrame(t, OP_RESIZE, new TextEncoder().encode(JSON.stringify({ Columns: cols, Rows: rows })));
 }
 
 export async function CloseTerminal(termID: string): Promise<void> {

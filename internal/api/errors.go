@@ -104,6 +104,8 @@ func answerFor(err error, b errorJSON) apierror.Answer {
 		scope        *operations.PluginScopeChangeNeedsApproval
 		active       *operations.ActiveJobError
 		missing      *operations.PluginNotInstalled
+		position     *operations.UploadPosition
+		exists       *operations.UploadTargetExists
 	)
 	switch {
 	case authz.PermissionOf(err) != "":
@@ -118,6 +120,10 @@ func answerFor(err error, b errorJSON) apierror.Answer {
 		return activeJobJSON{Body: b, ActiveJobID: active.JobID}
 	case errors.As(err, &missing):
 		return pluginMissingJSON{Body: b, PluginID: missing.PluginID}
+	case errors.As(err, &position):
+		return uploadPositionJSON{Body: b, Upload: position.Status}
+	case errors.As(err, &exists):
+		return targetExistsJSON{Body: b, Target: exists.Target}
 	}
 	return b
 }
@@ -141,9 +147,42 @@ func badRequest(c *gin.Context, format string, args ...any) {
 	writeCode(c, apierror.CodeInvalidArgument, format, args...)
 }
 
-// upstreamError reports a failed exchange with an agent.
+// upstreamError reports a failed exchange with an agent, or that the
+// caller's access ended and cut it.
 func upstreamError(c *gin.Context, what string, err error) {
-	writeError(c, &operations.Error{Kind: apierror.CodeUpstream, Msg: what + ": " + err.Error(), Err: err})
+	if accessEnded(c) {
+		return
+	}
+	writeError(c, upstream(what, err))
+}
+
+func upstream(what string, err error) *operations.Error {
+	return &operations.Error{Kind: apierror.CodeUpstream, Msg: what + ": " + err.Error(), Err: err}
+}
+
+// accessEnded answers a request that was cut because the caller's access
+// ended (openHostFiles), and reports whether that is so.
+func accessEnded(c *gin.Context) bool {
+	if !operations.AccessEnded(c.Request.Context()) {
+		return false
+	}
+	writeError(c, &operations.Error{Kind: apierror.CodeCanceled, Msg: operations.ErrAccessEnded.Error(), Err: operations.ErrAccessEnded})
+	return true
+}
+
+// writeCut is writeCode for a transfer that was cut: when it was because
+// the caller's access ended, the answer says that instead.
+func writeCut(c *gin.Context, code apierror.Code, format string, args ...any) {
+	if !accessEnded(c) {
+		writeCode(c, code, format, args...)
+	}
+}
+
+// writeCutError is writeError for a transfer that was cut, as writeCut.
+func writeCutError(c *gin.Context, err error) {
+	if !accessEnded(c) {
+		writeError(c, err)
+	}
 }
 
 // writeUnparsed answers a request whose body could not be parsed: check

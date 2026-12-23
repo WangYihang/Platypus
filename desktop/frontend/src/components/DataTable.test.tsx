@@ -209,6 +209,23 @@ describe("columns", () => {
     });
 });
 
+describe("drawing", () => {
+    it("draws again only the row that changed", async () => {
+        const cell = vi.spyOn(completeColumns[0], "cell");
+        const drawn = () => cell.mock.calls.splice(0).map(([p]) => p.name);
+        const { user, again } = show(complete, { bar: vi.fn() });
+        drawn();
+        await user.click(screen.getByRole("checkbox", { name: "Select Tom" }));
+        expect(drawn()).toEqual(["Tom"]);
+        // The row's button does what the latest render says.
+        await user.click(screen.getByRole("checkbox", { name: "Select Rex" }));
+        expect(screen.getByTestId("selection-bar")).toHaveTextContent("2 selected");
+        drawn();
+        again({ mode: "complete", rows: [PETS[0], PETS[1], { ...PETS[2], name: "Ada" }] });
+        expect(drawn()).toEqual(["Ada"]);
+    });
+});
+
 describe("selection", () => {
     it("shows the bar in place of the toolbar and hands over the rows", async () => {
         const feed = vi.fn();
@@ -423,6 +440,29 @@ describe("a list whose filters take what is typed", () => {
         await user.click(screen.getByText("ada"));
         expect(screen.queryByText("Details of e1")).not.toBeInTheDocument();
     });
+});
+
+const nameColumn = serverColumns.slice(0, 1);
+
+it.each([false, true])("puts a heading where a group of rows starts (phone: %s)", (phone) => {
+    vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { matches: phone, media }) as MediaQueryList);
+    render(
+        <MemoryRouter>
+            <DataTable<Pet>
+                mode="server"
+                id="pets"
+                noun="pet"
+                state={FIXED_TABLE}
+                columns={nameColumn}
+                page={page()}
+                rowID={petID}
+                group={(p) => `All ${p.kind}`}
+                empty={null}
+            />
+        </MemoryRouter>,
+    );
+    expect(screen.getAllByText(/^(All |Rex|Tom|ada)/).map((e) => e.textContent)).toEqual(["All dog", "Rex", "All cat", "Tom", "All dog", "ada"]);
+    vi.restoreAllMocks();
 });
 
 const nameOnly = completeColumns.filter((c) => c.id === "name");

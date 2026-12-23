@@ -114,7 +114,7 @@ func (h *HostsHandler) ExportHostComparison(c *gin.Context) {
 func comparisonCSV(res *operations.Comparison) [][]string {
 	head, times := []string{"kind", "group", "name", "status"}, []string{"", "", "collected_at", ""}
 	for _, h := range res.Hosts {
-		head = append(head, csvSafe(h.Hostname+" ("+h.HostID+")"))
+		head = append(head, h.Hostname+" ("+h.HostID+")")
 		at := unixRFC3339(h.CollectedAtUnix)
 		switch {
 		case !h.Collected:

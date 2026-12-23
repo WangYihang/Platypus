@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	"golang.org/x/mod/semver"
+
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 // Anti-rollback for self-upgrade. A signed manifest stays valid
@@ -16,23 +18,6 @@ import (
 //
 // The server has no downgrade operation, so there is no override.
 // Downgrading an agent means reinstalling it from an install command.
-
-// canonicalSemver returns v as a "vMAJOR.MINOR.PATCH[-pre][+build]"
-// string semver understands, accepting the unprefixed "1.6.0" form
-// dev releases use. Returns "" when v is not a valid version.
-func canonicalSemver(v string) string {
-	v = strings.TrimSpace(v)
-	if v == "" {
-		return ""
-	}
-	if !strings.HasPrefix(v, "v") {
-		v = "v" + v
-	}
-	if !semver.IsValid(v) {
-		return ""
-	}
-	return v
-}
 
 // isDevBuild reports whether v is an unreleased build (pre-release
 // identifiers containing "dev", e.g. v0.0.0-dev+abc123). Dev builds
@@ -49,17 +34,16 @@ func isDevBuild(v string) bool {
 // ignored. An unparseable version on either side is refused: the
 // agent cannot prove the upgrade is not a rollback.
 func checkUpgradeVersion(running, candidate string) *upgradeError {
-	cur := canonicalSemver(running)
+	cur := version.Canonical(running)
 	if cur == "" {
 		return upgradeErrf("version_invalid",
 			"running agent version %q is not a semantic version; cannot rule out a rollback", running)
 	}
-	next := canonicalSemver(candidate)
-	if next == "" {
+	if version.Canonical(candidate) == "" {
 		return upgradeErrf("version_invalid",
 			"manifest version %q is not a semantic version", candidate)
 	}
-	switch c := semver.Compare(next, cur); {
+	switch c := version.Compare(candidate, running); {
 	case c > 0:
 		return nil
 	case c == 0 && isDevBuild(cur):

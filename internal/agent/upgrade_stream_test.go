@@ -10,12 +10,15 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -79,12 +82,17 @@ func (f *fakeDistributor) handler() http.Handler {
 // it landed by reading the file back.
 func buildFakeRelease(t *testing.T, version string) (*fakeDistributor, string, ed25519.PrivateKey) {
 	t.Helper()
+	return buildRelease(t, version, []byte("#!/bin/sh\necho fake-agent-"+version+"\n"))
+}
+
+// buildRelease is buildFakeRelease with the given agent.
+func buildRelease(t *testing.T, version string, binary []byte) (*fakeDistributor, string, ed25519.PrivateKey) {
+	t.Helper()
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatalf("genkey: %v", err)
 	}
 
-	binary := []byte("#!/bin/sh\necho fake-agent-" + version + "\n")
 	sum := sha256.Sum256(binary)
 
 	manifest := distributorManifest{
@@ -140,7 +148,7 @@ func readAllProgress(t *testing.T, r *bytes.Buffer, until time.Time) []*v2pb.Upg
 func runUpgrade(t *testing.T, fd *fakeDistributor, pubB64 string, req *v2pb.AgentUpgradeRequest) (
 	progress []*v2pb.UpgradeProgress,
 	binaryPath string,
-	exitCode *int,
+	restarted bool,
 	err error,
 ) {
 	t.Helper()
@@ -152,7 +160,7 @@ func runUpgrade(t *testing.T, fd *fakeDistributor, pubB64 string, req *v2pb.Agen
 func runUpgradeAs(t *testing.T, fd *fakeDistributor, pubB64 string, req *v2pb.AgentUpgradeRequest, running string) (
 	progress []*v2pb.UpgradeProgress,
 	binaryPath string,
-	exitCode *int,
+	restarted bool,
 	err error,
 ) {
 	t.Helper()
@@ -166,10 +174,6 @@ func runUpgradeAs(t *testing.T, fd *fakeDistributor, pubB64 string, req *v2pb.Ag
 		t.Fatalf("seed: %v", err)
 	}
 
-	// Capture exit code instead of dying.
-	var exitMu sync.Mutex
-	var captured *int
-
 	// One end of an in-memory full-duplex byte stream feeds the
 	// runner (it writes progress here); the other end is read in
 	// the test thread.
@@ -181,21 +185,15 @@ func runUpgradeAs(t *testing.T, fd *fakeDistributor, pubB64 string, req *v2pb.Ag
 		HTTPClient:          srv.Client(),
 		SigningPublicKeyB64: pubB64,
 		BinaryPath:          binaryPath,
-		ExitFn: func(code int) {
-			exitMu.Lock()
-			defer exitMu.Unlock()
-			c := code
-			captured = &c
-		},
-		Now:            time.Now,
-		CurrentVersion: running,
+		Restart:             func() error { restarted = true; return nil },
+		Now:                 time.Now,
+		CurrentVersion:      running,
 	}
 
 	stream := &readWriteCloser{Writer: pipeWrite, Reader: &bytes.Buffer{} /* runner only writes */}
 	err = runner.Handle(context.Background(), stream, req)
 
 	progress = readAllProgress(t, pipeRead, time.Now().Add(2*time.Second))
-	exitCode = captured
 	return
 }
 
@@ -231,11 +229,7 @@ func (r *readWriteCloser) Close() error                { return nil }
 func TestUpgradeRunner_HappyPath(t *testing.T) {
 	fd, pub, _ := buildFakeRelease(t, "1.6.0")
 
-	// HACK: the runner sleeps 100ms after PHASE_EXITING to let the
-	// frame flush before exiting. Tests don't care about that flush
-	// but they do block on ExitFn — we replace ExitFn with a no-op
-	// capture so the goroutine returns promptly.
-	progress, binaryPath, exitCode, err := runUpgrade(t, fd, pub, &v2pb.AgentUpgradeRequest{
+	progress, binaryPath, restarted, err := runUpgrade(t, fd, pub, &v2pb.AgentUpgradeRequest{
 		TargetVersion: "1.6.0",
 		Channel:       "stable",
 		Actor:         "user:tester",
@@ -244,8 +238,8 @@ func TestUpgradeRunner_HappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Handle: unexpected error: %v", err)
 	}
-	if exitCode == nil || *exitCode != 75 {
-		t.Fatalf("ExitFn not called with 75; got %v", exitCode)
+	if !restarted {
+		t.Fatal("not restarted")
 	}
 
 	// We expect to see at minimum: FETCH_MANIFEST → VERIFY_SIG →
@@ -298,15 +292,15 @@ func TestUpgradeRunner_HappyPath(t *testing.T) {
 func TestUpgradeRunner_VersionMismatchRefuses(t *testing.T) {
 	fd, pub, _ := buildFakeRelease(t, "1.6.0")
 
-	progress, _, exitCode, err := runUpgrade(t, fd, pub, &v2pb.AgentUpgradeRequest{
+	progress, _, restarted, err := runUpgrade(t, fd, pub, &v2pb.AgentUpgradeRequest{
 		TargetVersion: "1.7.0", // manifest says 1.6.0, operator wanted 1.7.0
 		Channel:       "stable",
 	})
 	if err == nil {
 		t.Fatalf("Handle: expected error on version mismatch")
 	}
-	if exitCode != nil {
-		t.Fatalf("ExitFn should NOT have been called on mismatch; got %v", *exitCode)
+	if restarted {
+		t.Fatal("restarted")
 	}
 	last := progress[len(progress)-1]
 	if last.Phase != v2pb.UpgradeProgress_PHASE_FAILED {
@@ -322,12 +316,12 @@ func TestUpgradeRunner_BadSignatureRefuses(t *testing.T) {
 	// Tamper: flip a bit in the signature.
 	fd.signature = []byte("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa==")
 
-	progress, _, exitCode, err := runUpgrade(t, fd, pub, &v2pb.AgentUpgradeRequest{Channel: "stable"})
+	progress, _, restarted, err := runUpgrade(t, fd, pub, &v2pb.AgentUpgradeRequest{Channel: "stable"})
 	if err == nil {
 		t.Fatalf("Handle: expected error on bad signature")
 	}
-	if exitCode != nil {
-		t.Fatalf("ExitFn should NOT have been called on bad sig; got %v", *exitCode)
+	if restarted {
+		t.Fatal("restarted")
 	}
 	last := progress[len(progress)-1]
 	if last.Phase != v2pb.UpgradeProgress_PHASE_FAILED {
@@ -338,17 +332,46 @@ func TestUpgradeRunner_BadSignatureRefuses(t *testing.T) {
 	}
 }
 
+// What is not the agent at all is named before the hash is compared.
+func TestUpgradeRunner_NamesAWrongDownload(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, code string
+	}{
+		{"a page", "<!DOCTYPE html><html></html>", "artifact_not_a_binary"},
+		{"cut", "#!/bin/sh", "size_mismatch"},
+		{"too long", strings.Repeat("x", 1000), "size_mismatch"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fd, pub, _ := buildFakeRelease(t, "1.6.0")
+			fd.binary = []byte(tc.body)
+			progress, bin, restarted, err := runUpgradeAs(t, fd, pub, &v2pb.AgentUpgradeRequest{}, "1.5.0")
+			if err == nil || restarted {
+				t.Fatalf("err = %v, exit = %v; want a refused upgrade", err, restarted)
+			}
+			if got := progress[len(progress)-1].ErrorCode; got != tc.code {
+				t.Errorf("error_code = %q; want %q", got, tc.code)
+			}
+			if raw, _ := os.ReadFile(bin); string(raw) != "OLD" {
+				t.Errorf("the binary was replaced by %q", raw)
+			}
+			if _, err := os.Stat(bin + ".new"); err == nil {
+				t.Error("the download was left behind")
+			}
+		})
+	}
+}
+
 func TestUpgradeRunner_NoSigningKeyRefuses(t *testing.T) {
 	fd, _, _ := buildFakeRelease(t, "1.6.0")
 
-	progress, _, exitCode, err := func() ([]*v2pb.UpgradeProgress, string, *int, error) {
+	progress, _, restarted, err := func() ([]*v2pb.UpgradeProgress, string, bool, error) {
 		// Replicate runUpgrade but with empty pubkey.
 		srv := httptest.NewTLSServer(fd.handler())
 		t.Cleanup(srv.Close)
 		dir := t.TempDir()
 		bin := filepath.Join(dir, "agent")
 		_ = os.WriteFile(bin, []byte("OLD"), 0o755)
-		var captured *int
+		var restarted bool
 		buf := &bytes.Buffer{}
 		stream := &readWriteCloser{Writer: &threadSafeWriter{w: buf}, Reader: &bytes.Buffer{}}
 		runner := &UpgradeRunner{
@@ -356,17 +379,17 @@ func TestUpgradeRunner_NoSigningKeyRefuses(t *testing.T) {
 			HTTPClient:          srv.Client(),
 			SigningPublicKeyB64: "", // the gate we're testing
 			BinaryPath:          bin,
-			ExitFn:              func(c int) { captured = &c },
+			Restart:             func() error { restarted = true; return nil },
 		}
 		err := runner.Handle(context.Background(), stream, &v2pb.AgentUpgradeRequest{Channel: "stable"})
-		return readAllProgress(t, buf, time.Now().Add(time.Second)), bin, captured, err
+		return readAllProgress(t, buf, time.Now().Add(time.Second)), bin, restarted, err
 	}()
 
 	if err == nil {
 		t.Fatalf("Handle: expected error when SigningPublicKeyB64 is empty")
 	}
-	if exitCode != nil {
-		t.Fatalf("ExitFn should NOT have been called; got %v", *exitCode)
+	if restarted {
+		t.Fatal("restarted")
 	}
 	if len(progress) == 0 {
 		t.Fatalf("expected at least a PHASE_FAILED frame")
@@ -384,12 +407,12 @@ func TestUpgradeRunner_ManifestFetchFailureSurfaces(t *testing.T) {
 	fd, pub, _ := buildFakeRelease(t, "1.6.0")
 	fd.manifestStatus = http.StatusServiceUnavailable
 
-	progress, _, exitCode, err := runUpgrade(t, fd, pub, &v2pb.AgentUpgradeRequest{Channel: "stable"})
+	progress, _, restarted, err := runUpgrade(t, fd, pub, &v2pb.AgentUpgradeRequest{Channel: "stable"})
 	if err == nil {
 		t.Fatalf("Handle: expected error on manifest 503")
 	}
-	if exitCode != nil {
-		t.Fatalf("ExitFn should not run on manifest fetch failure")
+	if restarted {
+		t.Fatal("restarted")
 	}
 	last := progress[len(progress)-1]
 	if last.Phase != v2pb.UpgradeProgress_PHASE_FAILED {
@@ -419,12 +442,12 @@ func TestUpgradeRunner_PlatformUnsupportedRefuses(t *testing.T) {
 	fd.manifest = mb
 	fd.signature = []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(priv, mb)))
 
-	progress, _, exitCode, err := runUpgrade(t, fd, pub, &v2pb.AgentUpgradeRequest{Channel: "stable"})
+	progress, _, restarted, err := runUpgrade(t, fd, pub, &v2pb.AgentUpgradeRequest{Channel: "stable"})
 	if err == nil {
 		t.Fatalf("Handle: expected error on platform mismatch")
 	}
-	if exitCode != nil {
-		t.Fatalf("ExitFn should not run when platform unsupported")
+	if restarted {
+		t.Fatal("restarted")
 	}
 	last := progress[len(progress)-1]
 	if last.Phase != v2pb.UpgradeProgress_PHASE_FAILED {
@@ -438,3 +461,130 @@ func TestUpgradeRunner_PlatformUnsupportedRefuses(t *testing.T) {
 // _ = tls is here so a future add of a TLS-cert assertion test
 // already has the import without a churn-y diff.
 var _ = tls.VersionTLS12
+
+// TestUpgradeRunner_OneAtATime: a second upgrade is refused while one
+// runs, the first still installs, and what an earlier one left is removed.
+func TestUpgradeRunner_OneAtATime(t *testing.T) {
+	fd, pub, _ := buildFakeRelease(t, "1.6.0")
+	started, release := make(chan struct{}), make(chan struct{})
+	inner := fd.handler()
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/v1/artifacts/") {
+			close(started)
+			<-release
+		}
+		inner.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "platypus-agent")
+	for _, name := range []string{"platypus-agent", "platypus-agent.new", "platypus-agent.123.new", "platypus-agent.conf.new"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("OLD"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runner := &UpgradeRunner{
+		DistributorBaseURL: srv.URL, HTTPClient: srv.Client(), SigningPublicKeyB64: pub,
+		BinaryPath: bin, Restart: func() error { return nil },
+	}
+	handle := func() error {
+		stream := &readWriteCloser{Writer: &threadSafeWriter{w: &bytes.Buffer{}}, Reader: &bytes.Buffer{}}
+		return runner.Handle(context.Background(), stream, &v2pb.AgentUpgradeRequest{})
+	}
+	first := make(chan error, 1)
+	go func() { first <- handle() }()
+	select {
+	case <-started:
+	case err := <-first:
+		t.Fatalf("ended before the download: %v", err)
+	}
+	second := handle()
+	close(release)
+	var ue *upgradeError
+	if !errors.As(second, &ue) || ue.Code != "upgrade_in_progress" {
+		t.Errorf("second upgrade: %v", second)
+	}
+	if err := <-first; err != nil {
+		t.Fatalf("first upgrade: %v", err)
+	}
+	if got, err := os.ReadFile(bin); err != nil || !bytes.Contains(got, []byte("fake-agent-1.6.0")) {
+		t.Errorf("installed %q, %v", got, err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	if want := []string{"platypus-agent", "platypus-agent.bak", "platypus-agent.conf.new"}; !slices.Equal(names, want) {
+		t.Errorf("files %v, want %v", names, want)
+	}
+}
+
+// TestUpgradeRunner_OtherBinaryRefuses: a download that is not what the
+// manifest names is not installed and leaves no file.
+func TestUpgradeRunner_OtherBinaryRefuses(t *testing.T) {
+	fd, pub, _ := buildFakeRelease(t, "1.6.0")
+	fd.binary = bytes.Repeat([]byte("x"), len(fd.binary))
+	_, bin, restarted, err := runUpgrade(t, fd, pub, &v2pb.AgentUpgradeRequest{})
+	var ue *upgradeError
+	if !errors.As(err, &ue) || ue.Code != "sha256_mismatch" || restarted {
+		t.Fatalf("err %v, restarted %v", err, restarted)
+	}
+	if got, _ := os.ReadFile(bin); string(got) != "OLD" {
+		t.Errorf("binary = %q", got)
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(bin)); len(entries) != 1 {
+		t.Errorf("files left: %v", entries)
+	}
+}
+
+// What can go wrong after the checks must leave the host with a running
+// agent and a whole binary: the old one.
+func TestUpgradeRunner_KeepsTheOldAgent(t *testing.T) {
+	restarts := func() error { return nil }
+	for name, tc := range map[string]struct {
+		binary  string
+		restart func() error
+		code    string // of the error
+		started bool   // the upgrade got as far as the restart
+	}{
+		"new one does not start":   {"#!/bin/sh\necho no such library >&2; exit 127\n", restarts, "install_failed", false},
+		"not for this system":      {"\x7fELF of another one", restarts, "install_failed", false},
+		"platform without restart": {"#!/bin/sh\n", nil, "restart_unsupported", false},
+		"restart fails":            {"#!/bin/sh\n", func() error { return errors.New("exec: permission denied") }, "restart_failed", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fd, pub, _ := buildRelease(t, "1.6.0", []byte(tc.binary))
+			srv := httptest.NewTLSServer(fd.handler())
+			defer srv.Close()
+			bin := filepath.Join(t.TempDir(), "platypus-agent")
+			if err := os.WriteFile(bin, []byte("OLD"), 0o700); err != nil { //nolint:gosec // G306: a binary
+				t.Fatal(err)
+			}
+			buf := &bytes.Buffer{}
+			runner := &UpgradeRunner{
+				DistributorBaseURL: srv.URL, HTTPClient: srv.Client(), SigningPublicKeyB64: pub,
+				BinaryPath: bin, Restart: tc.restart, CurrentVersion: "1.5.0",
+			}
+			err := runner.Handle(context.Background(), &readWriteCloser{Writer: buf, Reader: &bytes.Buffer{}}, &v2pb.AgentUpgradeRequest{})
+			var uerr *upgradeError
+			if !errors.As(err, &uerr) || uerr.Code != tc.code {
+				t.Fatalf("error %v; want %s", err, tc.code)
+			}
+			frames := readAllProgress(t, buf, time.Now().Add(time.Second))
+			if last := frames[len(frames)-1]; (last.Phase == v2pb.UpgradeProgress_PHASE_EXITING) != tc.started {
+				t.Errorf("ended with %v", last)
+			}
+			if got, err := os.ReadFile(bin); err != nil || string(got) != "OLD" { //nolint:gosec // G304: the test's file
+				t.Errorf("binary is %q, %v", got, err)
+			}
+			if _, err := os.Stat(bin + ".new"); err == nil {
+				t.Error(".new was left behind")
+			}
+		})
+	}
+}

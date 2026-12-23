@@ -74,7 +74,10 @@ You need:
      existingSecret: platypus-kek
    ```
 
-3. Install and wait until it is ready:
+3. Install and wait until it is ready. The chart can be pulled from
+   2.0.0-rc.2 on, which is not released yet; until then run
+   `deploy/helm/deps.sh` in a checkout and give `deploy/helm/platypus` in
+   place of the `oci://` address and `--version`:
 
    ```bash
    helm install platypus oci://ghcr.io/wangyihang/charts/platypus \
@@ -133,7 +136,7 @@ RuntimeDefault seccomp profile.
 
 The probes use the ops port:
 
-* `startupProbe` on `/livez` allows five minutes for migrations;
+* `startupProbe` on `/livez` allows 15 minutes for migrations;
 * `livenessProbe` on `/livez`;
 * `readinessProbe` on `/readyz`, which checks the database, the
   migrations, the data dir and, with S3, the bucket (see
@@ -168,8 +171,8 @@ TLS and talks plain HTTP to the pod. This is the simplest setup and
 works the same with every controller.
 
 * Agent links and enrollment stay end-to-end encrypted.
-* Plain mode gives up the server's own TLS listener. Only
-  agent-to-agent mesh links to the server need it.
+* Plain mode gives up the server's own TLS listener. Only the
+  [mesh](agent-link.md#the-mesh), off by default, needs it.
 * To limit who can reach the plain port inside the cluster, set
   `networkPolicy.ingressFrom` to your controller's namespace.
 

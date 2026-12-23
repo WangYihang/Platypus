@@ -167,7 +167,7 @@ streams progress back; the response body is the full progression:
 
 `status` is one of `installed` / `failed` / `in_progress`. Failed
 installs include a terminal frame with `error_code` +
-`error_message` (e.g. `signature_mismatch`, `manifest_invalid`,
+`error_message` (e.g. `signature_mismatch`, `manifest_changed`, `manifest_invalid`,
 `capability_overgrant`).
 
 ### Operator-side curl helper
@@ -241,6 +241,15 @@ The index is one JSON file with an entry per plugin version:
   ]
 }
 ```
+
+The server fetches the builds itself, so where they may be is limited: on
+the index's own host, wherever that is (an internal mirror works), or at
+a public address, redirects included. For builds on another internal
+host, allow its address with
+[`--allow-internal-address`](../configuration.md). `file://` URLs work only
+in an index that is itself a `file://`, for files in its directory. An
+index may be 16 MiB. Behind an `HTTPS_PROXY` the server checks the
+addresses it can resolve and leaves other names to the proxy.
 
 The keys an index lists are trusted for its plugins
 ([publisher trust](SECURITY.md#server-publisher-trust)), so use one you
@@ -513,6 +522,7 @@ the install / uninstall / enable rows for fleet-wide forensics.
 | `publisher_key_conflict` (409) on install        | The server knows that key id with another key — sign with that key or generate a new one           |
 | `scope_change_needs_approval` (409) on install or upgrade | The new version may do more than the installed one — review `scope_change`, then confirm with its `digest` |
 | `signature_mismatch` on install                  | Publisher key on the agent doesn't match the .minisig — re-distribute the .pub file               |
+| `manifest_changed` on install, "the signature is for another plugin.yaml" | `plugin.yaml` changed after the author signed the plugin — get the original file, or ask the author to sign again |
 | `capability_overgrant` on install                | `granted_capabilities` includes something the manifest doesn't request — narrow the list           |
 | `manifest_id_mismatch` on install                | The id in `plugin.yaml` doesn't match the install request's `plugin_id` field                      |
 | `plugin_not_installed` on call                   | Plugin isn't on this agent — install it first                                                     |

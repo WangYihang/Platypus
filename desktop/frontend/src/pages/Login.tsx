@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { humanizeError } from "../lib/humanizeError";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import Card from "../components/Card";

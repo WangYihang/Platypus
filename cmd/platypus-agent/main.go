@@ -24,6 +24,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/agent/androiddns"
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
 	pluginbridge "github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/agent/usage"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/mesh"
@@ -78,11 +79,13 @@ func main() {
 
 	identityDir := agent.ResolveIdentityDir(opts.DataDir)
 
-	if err := checkBootstrapInputs(opts, identityDir); err != nil {
+	recallServer(opts, identityDir)
+	if err := checkInputs(opts, identityDir, agent.HasPersistedIdentity); err != nil {
 		printUsage(err)
 		os.Exit(1)
 	}
 
+	limitHeapGrowth()
 	state := agent.Init()
 	meshPeers := append([]string(nil), opts.MeshPeers...)
 
@@ -105,12 +108,6 @@ func main() {
 		logger.Warn("migrate legacy identity", slog.String("error", err.Error()))
 	}
 	endpoint := fmt.Sprintf("%s:%d", opts.RemoteHost, opts.RemotePort)
-	if opts.RemoteHost == "" {
-		// Fall back to whatever the persisted identity dir knows
-		// about — the v2 dial path will retry-with-cached behavior
-		// once an identity is on disk.
-		endpoint = ""
-	}
 	// Never the token itself: this line is forwarded to the server
 	// when the project forwards info.
 	logger.Info("starting agent",
@@ -147,6 +144,7 @@ func main() {
 	agentMetrics.ObservePluginPools(pluginRegistry.PoolStats)
 	pluginRegistry.Load(ctx)
 	defer pluginRegistry.Close(ctx)
+	go pluginRegistry.RunUploadCleanup(ctx)
 
 	// No local system-plugin bootstrap. The server is the single
 	// source of truth: on every successful agent_link connect it
@@ -159,6 +157,10 @@ func main() {
 	// delay within the bound a draining server sends (#438), so the
 	// agents of a stopping replica do not stampede the others.
 	reconnect := agent.NewBackoff()
+
+	// Usage is measured across links, so a reconnect leaves no hole.
+	meter := usage.New(agent.FileSystemUsage())
+	go meter.Run(ctx)
 
 	// Extra CA for the outer HTTPS hop: the one given on the command
 	// line, else the one persisted at enrollment. System roots are
@@ -254,11 +256,14 @@ func main() {
 			return 0, err
 		}
 		defer sess.Close()
+		rememberServer(logger, opts, identityDir)
 		promoteAgentID()
 		stopLogShipping := startLogShipping(ctx, sess, logShipper)
 		defer stopLogShipping()
 		stopCertRenewal := startCertRenewal(ctx, sess, identityDir)
 		defer stopCertRenewal()
+		stopUsage := startUsage(ctx, sess, meter)
+		defer stopUsage()
 
 		linkStart := time.Now()
 		logger.Info("v2 link established; serving streams",
@@ -273,8 +278,8 @@ func main() {
 		// file_scan + file_archive], sys-files-write [file_write],
 		// sys-process [process_open], sys-tunnel-pull) claim the
 		// corresponding STREAM_TYPE_* and
-		// serve every wire frame in-sandbox. There are no Go-resident
-		// stream handlers any more.
+		// serve every wire frame in-sandbox. The one Go-resident file
+		// stream is FILE_UPLOAD (internal/agent/plugin/upload.go).
 		serveErr := agent.ServeLink(ctx, sess, agent.AgentHandlerDeps{
 			RPC: agent.AgentRPCHandlers{
 				Exec:               pluginbridge.Exec(pluginRegistry),
@@ -338,13 +343,25 @@ func main() {
 // startCertRenewal renews the agent's certificate over link while it
 // is up (agent.CertRenewer); call the returned func when the link ends.
 func startCertRenewal(ctx context.Context, sess agent.LinkOpener, identityDir string) func() {
+	r := &agent.CertRenewer{Root: identityDir}
+	return whileLinked(ctx, "certificate renewal", func(ctx context.Context) error { return r.Serve(ctx, sess) })
+}
+
+// startUsage sends what meter measures over link until the returned
+// func is called.
+func startUsage(ctx context.Context, sess usage.Opener, meter *usage.Meter) func() {
+	return whileLinked(ctx, "usage reporting", func(ctx context.Context) error { return meter.Serve(ctx, sess) })
+}
+
+// whileLinked runs serve in the background; the returned func ends it and
+// waits for it.
+func whileLinked(ctx context.Context, what string, serve func(ctx context.Context) error) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		r := &agent.CertRenewer{Root: identityDir}
-		if err := r.Serve(ctx, sess); err != nil {
-			log.L.Debug("certificate renewal stopped on this link", slog.String("error", err.Error()))
+		if err := serve(ctx); err != nil {
+			log.L.Debug(what+" stopped on this link", slog.String("error", err.Error()))
 		}
 	}()
 	return func() {
@@ -534,13 +551,10 @@ func tryStartMesh(ctx context.Context, logger *slog.Logger, identityDir string, 
 	return node
 }
 
-// checkBootstrapInputs enforces the first-run requirements while
-// allowing a restart with a persisted identity to omit token/server.
-func checkBootstrapInputs(opts *options.Options, identityDir string) error {
-	if agent.HasPersistedIdentity(identityDir) {
-		return nil
-	}
-	if opts.Token == "" {
+// checkInputs enforces that the agent knows a server and, until it is
+// enrolled, has an install token.
+func checkInputs(opts *options.Options, identityDir string, enrolled func(string) bool) error {
+	if opts.Token == "" && !enrolled(identityDir) {
 		return options.ErrMissingToken
 	}
 	if opts.RemoteHost == "" || opts.RemotePort == 0 {
@@ -616,7 +630,7 @@ func buildUpgradeHandler(logger *slog.Logger, opts *options.Options, distributor
 		HTTPClient:          newDistributorHTTPClient(logger, tlsCAPEM),
 		SigningPublicKeyB64: agent.SigningPublicKey,
 		BinaryPath:          binPath,
-		ExitFn:              upgradeExitFn(logger, opts, binPath),
+		Restart:             restartFn(opts, binPath),
 		CurrentVersion:      version.Version,
 	}
 	return runner.Handle

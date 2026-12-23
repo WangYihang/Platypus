@@ -9,7 +9,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// GCSettings supplies the limits on history and login events. The settings
+// GCSettings supplies the limits on history, login events and changes. The settings
 // registry implements it; values are re-read on every sweep so admin
 // edits apply without a restart. 0 disables a limit.
 type GCSettings interface {
@@ -17,9 +17,11 @@ type GCSettings interface {
 	InventoryHistoryMaxEntriesPerHost() int
 	InventoryAuthEventsRetentionDays() int
 	InventoryAuthEventsMaxPerHost() int
+	InventoryChangesRetentionDays() int
+	InventoryChangesMaxPerHost() int
 }
 
-// GC prunes command history and login events by age and per-host count
+// GC prunes command history, login events and changes by age and per-host count
 // and publishes inventory storage metrics (#465). Environment snapshots need no
 // pruning: there is one row per host, removed with the host.
 type GC struct {
@@ -96,6 +98,10 @@ func (g *GC) Sweep(ctx context.Context) GCResult {
 			"login events", g.settings.InventoryAuthEventsRetentionDays(), g.settings.InventoryAuthEventsMaxPerHost(),
 			g.db.AuthEvents().DeleteBefore, g.db.AuthEvents().TrimPerHost,
 		},
+		{
+			"changes", g.settings.InventoryChangesRetentionDays(), g.settings.InventoryChangesMaxPerHost(),
+			g.db.InventoryChanges().DeleteBefore, g.db.InventoryChanges().TrimPerHost,
+		},
 	} {
 		if k.days > 0 {
 			n, err := k.expire(ctx, g.now().Add(-time.Duration(k.days)*24*time.Hour).Unix(), g.batch)
@@ -138,4 +144,7 @@ func (g *GC) publishUsage(ctx context.Context) {
 	metrics.InventoryStored("autostart_entry", u.AutostartEntries, u.AutostartEntryBytes)
 	metrics.InventoryStored("container", u.Containers, u.ContainerBytes)
 	metrics.InventoryStored("container_image", u.ContainerImages, u.ContainerImageBytes)
+	for kind, n := range u.AuditItems {
+		metrics.InventoryStored(kind, n.Rows, n.Bytes)
+	}
 }

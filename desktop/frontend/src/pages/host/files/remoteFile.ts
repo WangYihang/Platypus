@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { ReadFile } from "@wails/go/app/App";
+import { ReadFile } from "@/platform/App.web";
 import { fsReadPreviewURL } from "@/lib/fs-preview";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
 
@@ -20,9 +20,7 @@ import { NOT_OF_PAGE } from "@/lib/refreshPage";
 // malformed read was a silent blank tile there and a visible error
 // everywhere else.
 
-// bytesFromWailsRead normalises what the Wails binding hands back.
-// The Go side returns []byte, which arrives as a Uint8Array under the
-// desktop runtime and as a plain number[] over the web JSON bridge.
+// bytesFromWailsRead checks what ReadFile hands back.
 export function bytesFromWailsRead(raw: unknown): Uint8Array {
     if (raw instanceof Uint8Array) return raw;
     if (Array.isArray(raw)) return new Uint8Array(raw as number[]);
@@ -107,49 +105,20 @@ export function useRemoteObjectURL(args: RemoteObjectURLArgs) {
 }
 
 /**
- * A URL the browser can load the file from, by whichever route this
- * build has.
- *
- * Web mode mints a short-lived signed preview URL and lets the browser
- * stream it — no bytes through React. Desktop reads via the Wails
- * binding and wraps the result in a blob URL. MediaViewer and
- * PdfViewer each carried their own copy of that branch plus its own
- * loading/error/cancel scaffolding; the choice is a property of "get
- * me a URL for this remote file", not of either viewer.
- *
- * Only the blob URL is ours to revoke — a signed URL is a plain string
- * and revoking it would be meaningless.
+ * A signed URL, valid for a short time, that the browser loads the file
+ * from itself: in parts as it needs them, with no bytes through React.
  */
-export function useRemotePreviewURL(args: RemoteObjectURLArgs) {
-    const { projectID, sessionHash, path, mime, enabled = true } = args;
-    const streamed = import.meta.env.MODE === "web";
-
+export function useRemotePreviewURL({ projectID, sessionHash, path, enabled = true }: RemoteFileArgs) {
     const q = useQuery({
-        queryKey: [...remoteFileKey({ projectID, sessionHash, path }), streamed ? "url" : "bytes"],
-        queryFn: async (): Promise<string | Uint8Array> =>
-            streamed
-                ? await fsReadPreviewURL(projectID, sessionHash, path)
-                : bytesFromWailsRead(await ReadFile(projectID, sessionHash, path, 0, 0)),
+        queryKey: [...remoteFileKey({ projectID, sessionHash, path }), "url"],
+        queryFn: () => fsReadPreviewURL(projectID, sessionHash, path),
         enabled,
         refetchOnWindowFocus: false,
         // The open file: loading it again would drop edits and playback.
         meta: NOT_OF_PAGE,
         retry: false,
     });
-
-    const url = useMemo(() => {
-        if (!q.data) return null;
-        if (typeof q.data === "string") return q.data;
-        return URL.createObjectURL(new Blob([q.data as BlobPart], { type: mime || undefined }));
-    }, [q.data, mime]);
-
-    const ownsURL = url !== null && typeof q.data !== "string";
-    useEffect(() => {
-        if (!url || !ownsURL) return;
-        return () => URL.revokeObjectURL(url);
-    }, [url, ownsURL]);
-
-    return { ...q, url };
+    return { ...q, url: q.data ?? null };
 }
 
 export interface RemoteFileRangeArgs extends RemoteFileArgs {

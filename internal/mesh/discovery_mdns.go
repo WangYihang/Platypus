@@ -115,6 +115,17 @@ func (n *Node) currentBrowseInterval() time.Duration {
 	return d
 }
 
+// logBrowseFailure logs the first of a row of failures as an error and the
+// others at debug: a host without multicast fails in every cycle.
+func (n *Node) logBrowseFailure(msg string, err error) {
+	level := slog.LevelError
+	if n.browseFailed {
+		level = slog.LevelDebug
+	}
+	n.browseFailed = true
+	n.logger.Log(context.Background(), level, msg, slog.String("error", err.Error()))
+}
+
 func (n *Node) doBrowse(ctx context.Context) {
 	// Per-cycle context so zeroconf's internal goroutines (mainloop,
 	// periodicQuery, two recv pumps for ipv4/ipv6) shut down at the
@@ -129,15 +140,16 @@ func (n *Node) doBrowse(ctx context.Context) {
 
 	resolver, err := zeroconf.NewResolver(nil)
 	if err != nil {
-		n.logger.Error("mdns resolver", slog.String("error", err.Error()))
+		n.logBrowseFailure("mdns resolver", err)
 		return
 	}
 
 	entries := make(chan *zeroconf.ServiceEntry)
 	if err := resolver.Browse(browseCtx, mdnsService, mdnsDomain, entries); err != nil {
-		n.logger.Error("mdns browse", slog.String("error", err.Error()))
+		n.logBrowseFailure("mdns browse", err)
 		return
 	}
+	n.browseFailed = false
 
 	// Give it some time to collect results (mDNS is somewhat asynchronous)
 	timeout := time.After(5 * time.Second)

@@ -28,12 +28,31 @@ import (
 // inactive users out far sooner.
 const SessionHardTTL = 30 * 24 * time.Hour
 
-// LoginThrottle is the per-(ip, username) failed-login throttle.
+// LoginOutcome is how an attempt LoginThrottle.Begin let through ended.
+type LoginOutcome int
+
+const (
+	// LoginUnchecked: no password was checked; the attempt does not count.
+	LoginUnchecked LoginOutcome = iota
+	LoginFailed
+	LoginSucceeded
+)
+
+// LoginThrottle limits password checks. Begin reserves an attempt before
+// its password is checked, so parallel attempts see each other, and
+// waits for its turn when many are being checked. It returns the
+// function that ends the attempt (only the first call counts), or nil
+// and how long to wait when the attempt is refused.
 type LoginThrottle interface {
-	Allow(ip, username string) bool
-	// RetryAfter is how long until Allow would let them try again.
-	RetryAfter(ip, username string) time.Duration
-	Record(ip, username string, success bool)
+	Begin(ctx context.Context, ip, username string) (end func(LoginOutcome), retryAfter time.Duration)
+}
+
+// beginAttempt is t.Begin; without a throttle every attempt goes ahead.
+func beginAttempt(ctx context.Context, t LoginThrottle, ip, username string) (func(LoginOutcome), time.Duration) {
+	if t == nil {
+		return func(LoginOutcome) {}, 0
+	}
+	return t.Begin(ctx, ip, username)
 }
 
 // AuthInfo is what the sign-in screen needs before anyone signs in.
@@ -203,19 +222,19 @@ func errInvalidCredentials() error {
 }
 
 // login checks a password and signs the user in. Failed attempts are
-// throttled per (ip, username): once over budget, attempts are refused
-// before any lookup or bcrypt work.
+// throttled: once over budget, attempts are refused before any lookup
+// or bcrypt work.
 func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSession, error) {
 	ip := c.Caller.IP
 	c.setMeta("username", req.Username)
-	if s.loginThrottle != nil && !s.loginThrottle.Allow(ip, req.Username) {
+	end, retryAfter := beginAttempt(ctx, s.loginThrottle, ip, req.Username)
+	if end == nil {
 		c.setAction("user.login_blocked")
 		c.setMeta("client_ip", ip)
 		c.setOutcome(storage.OutcomeDenied, "rate limit exceeded")
-		err := Errorf(apierror.CodeRateLimited, "too many login attempts — wait a moment and try again")
-		err.RetryAfter = s.loginThrottle.RetryAfter(ip, req.Username)
-		return nil, err
+		return nil, &Error{Kind: apierror.CodeRateLimited, Msg: "too many login attempts — wait a moment and try again", RetryAfter: retryAfter}
 	}
+	defer end(LoginUnchecked)
 	u, err := s.db.Users().GetByUsername(ctx, req.Username)
 	if errors.Is(err, storage.ErrNotFound) {
 		// Same bcrypt work as a wrong password, so timing does not
@@ -223,7 +242,8 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 		if dummy := loginDummyHash(); dummy != "" {
 			user.VerifyPassword(dummy, req.Password)
 		}
-		s.loginFailed(c, req.Username, "unknown_user", "unknown user")
+		end(LoginFailed)
+		loginFailed(c, "unknown_user", "unknown user")
 		return nil, errInvalidCredentials()
 	}
 	if err != nil {
@@ -231,12 +251,11 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 	}
 	if !user.VerifyPassword(u.PasswordHash, req.Password) {
 		c.setTarget("user", u.ID, u.Username)
-		s.loginFailed(c, req.Username, "bad_password", "invalid password")
+		end(LoginFailed)
+		loginFailed(c, "bad_password", "invalid password")
 		return nil, errInvalidCredentials()
 	}
-	if s.loginThrottle != nil {
-		s.loginThrottle.Record(ip, req.Username, true)
-	}
+	end(LoginSucceeded)
 	_ = s.db.Users().TouchLastLogin(ctx, u.ID) // non-fatal
 	c.setActorUser(u.ID)
 	c.setTarget("user", u.ID, u.Username)
@@ -245,12 +264,8 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 	return s.issueSession(ctx, c, u)
 }
 
-// loginFailed records a refused password in the throttle and the
-// activity row.
-func (s *Service) loginFailed(c *Call, username, reason, msg string) {
-	if s.loginThrottle != nil {
-		s.loginThrottle.Record(c.Caller.IP, username, false)
-	}
+// loginFailed records a refused password in the activity row.
+func loginFailed(c *Call, reason, msg string) {
 	c.setAction("user.login_failed")
 	c.setMeta("reason", reason)
 	c.setOutcome(storage.OutcomeDenied, msg)
@@ -302,13 +317,22 @@ func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswo
 		return nil, Errorf(apierror.CodeInvalidArgument, "new_password must not be empty")
 	}
 	c.setTarget("user", c.Caller.UserID, c.Caller.Username)
+	// Counted per session or token, not per user, so that sessions do
+	// not limit each other.
+	end, retryAfter := beginAttempt(ctx, s.passwordThrottle, c.Caller.IP, c.Caller.TokenID)
+	if end == nil {
+		return nil, &Error{Kind: apierror.CodeRateLimited, Msg: "too many wrong passwords — wait a moment and try again", RetryAfter: retryAfter}
+	}
+	defer end(LoginUnchecked)
 	u, err := s.db.Users().GetByID(ctx, c.Caller.UserID)
 	if err != nil || !user.VerifyPassword(u.PasswordHash, req.OldPassword) {
+		end(LoginFailed)
 		// Not apierror.CodeUnauthenticated: the caller is signed in, and clients
 		// read a 401 as a lost session.
 		return nil, Errorf(apierror.CodeForbidden, "current password is incorrect")
 	}
 	hashed, err := user.HashPassword(req.NewPassword)
+	end(LoginSucceeded) // both hashes ran in the one turn
 	if err != nil {
 		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}

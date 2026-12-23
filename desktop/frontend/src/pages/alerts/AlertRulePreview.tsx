@@ -12,10 +12,21 @@ function summary(kind: AlertKind, p: Preview): { title: string; note?: string } 
                 title: `${plural(p.found, "host")} offline that long now`,
                 note: "Hosts that went offline before the rule was turned on open no alert.",
             };
+        case "usage_high":
+            return {
+                title: `${plural(p.found, "alert")} now${on}`,
+                note: "After the rule is turned on it takes as many minutes as it says before the first one opens.",
+            };
         case "finding_new":
+        case "host_health":
             return {
                 title: `${plural(p.found, "finding")} of that severity now${on}`,
                 note: "These are the baseline and open no alerts, only later ones do.",
+            };
+        case "item_new":
+            return {
+                title: `${p.found} new in the last 7 days${on}`,
+                note: "More than 10 of a kind in one collection open one alert.",
             };
         case "ssh_key_added":
             return {

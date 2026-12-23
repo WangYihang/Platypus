@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ImageIcon } from "lucide-react";
 
-import { ReadFile } from "@wails/go/app/App";
+import { ReadFile } from "@/platform/App.web";
 import { bytesFromWailsRead } from "./remoteFile";
 
 interface Props {

@@ -1,0 +1,10 @@
+# See docs/design/website.md for the format.
+feature: network-security
+reads: /proc, the resolver's files and certificates in the usual places of servers. It looks nothing up and connects to nothing.
+limits:
+  - on: [linux]
+    text: The state of the firewall comes from sys-firewall-linux. Rules of iptables-legacy are missing where iptables-save is the nftables variant.
+probe:
+  method: collect_network_security
+  expect: items
+  contains: /etc/resolv.conf

@@ -2,7 +2,6 @@ import {
     ReactNode,
     Suspense,
     createContext,
-    lazy,
     useCallback,
     useContext,
     useEffect,
@@ -10,43 +9,35 @@ import {
 } from "react";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Outlet, useNavigate } from "react-router-dom";
-import { toast } from "sonner";
 
 import { qk } from "../lib/queryKeys";
 import { cn } from "../lib/cn";
 import { useTerminals } from "../terminal/terminals";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 
 import StatusBar from "../components/StatusBar";
 import TerminalDock from "../terminal/TerminalDock";
 import { TransfersDrawer, TransfersDrawerProvider } from "../components/TransfersDrawer";
-import { Project, createProject, listProjects } from "../lib/api";
+import { Project, listProjects } from "../lib/api";
 import { type SessionUser, getSessionUser, getSession } from "../lib/auth";
 import { startHostOnlineNotifications } from "../lib/hostNotifications";
 import { useLiveAlerts } from "../lib/queries/alerts";
 import { useLiveHosts } from "@/pages/fleet/fleetPolling";
+import { useEarlyHostList } from "../lib/queries/hosts";
 import { useLiveBulkTasks } from "../lib/queries/bulkTasks";
 import { listServers, setActiveServerId } from "../lib/servers";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
-// CommandPalette + AddServerDialog mount but don't render contents
-// until their `open` prop flips true — Cmd+K / "add server" click.
-// Code-split them so the always-on shell bundle drops cmdk + the
-// form stack + 12 lucide icons. Suspense fallback is null because
-// closed dialogs render nothing anyway; the chunk fetches in
-// parallel with the dialog's open animation on first use.
-const CommandPalette = lazy(() => import("./CommandPalette"));
-const AddServerDialog = lazy(() => import("./AddServerDialog"));
+import { useAccess } from "@/lib/useAccess";
+import { lazyPart, asDialog } from "@/components/lazyPart";
+// The dialogs bring cmdk and the form libraries, so each is fetched when
+// it is first opened.
+const CommandPalette = lazyPart(() => import("./CommandPalette"), asDialog);
+const AddServerDialog = lazyPart(() => import("./AddServerDialog"), asDialog);
+const CreateProjectDialog = lazyPart(() => import("./CreateProjectDialog"), asDialog);
 import TabRow from "./TabRow";
 import TopBar from "./TopBar";
-import { projectHref } from "./nav";
 import { useProjectSlug, useRouteHost } from "./useRouteHost";
 
-import { Form, FormRow } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import StateView from "@/components/StateView";
-import FormDialog from "@/components/FormDialog";
 
 interface ShellState {
     projects: Project[];
@@ -70,6 +61,12 @@ export function useCurrentProject(): Project {
     const { project } = useShell();
     if (!project) throw new Error("useCurrentProject called outside a project route");
     return project;
+}
+
+// A global admin passes every project check, also on the server's pages.
+function useSeesTransfers(user: SessionUser | null, projectID?: string): boolean {
+    const mayReadFiles = useAccess(projectID).can("files:read");
+    return user?.role === "admin" || mayReadFiles;
 }
 
 // ProjectShell is the frame of every signed-in page: the header, the page,
@@ -109,6 +106,8 @@ export default function ProjectShell() {
     useLiveBulkTasks(projectID);
     useLiveAlerts(projectID);
     useLiveHosts(projectID);
+    useEarlyHostList(projectID);
+    const seesTransfers = useSeesTransfers(user, projectID);
 
     if (!user) return null;
 
@@ -123,7 +122,7 @@ export default function ProjectShell() {
         <ProjectShellContext.Provider
             value={{ projects: projectList, project, refresh, loading }}
         >
-            <TransfersDrawerProvider projectID={project?.id}>
+            <TransfersDrawerProvider projectID={project?.id} allowed={seesTransfers}>
                 <ShellChrome user={user} serverURL={serverURL} refresh={refresh}>
                     <ShellContent projectsQuery={projectsQuery} slug={slug} found={project !== null} />
                 </ShellChrome>
@@ -216,93 +215,34 @@ function ShellChrome({
                 <TransfersDrawer />
             </div>
             <StatusBar />
-            <Suspense fallback={null}>
+            <OnceOpened open={paletteOpen}>
                 <CommandPalette
                     open={paletteOpen}
                     onOpenChange={setPaletteOpen}
                     onAddServer={() => setAddOpen(true)}
                     onManageServers={manageServers}
                 />
+            </OnceOpened>
+            <OnceOpened open={addOpen}>
                 <AddServerDialog open={addOpen} onOpenChange={setAddOpen} />
-            </Suspense>
-            <CreateProjectDialog
-                open={createOpen}
-                onOpenChange={setCreateOpen}
-                onCreated={() => void refresh()}
-            />
+            </OnceOpened>
+            <OnceOpened open={createOpen}>
+                <CreateProjectDialog
+                    open={createOpen}
+                    onOpenChange={setCreateOpen}
+                    onCreated={() => void refresh()}
+                />
+            </OnceOpened>
         </div>
     );
 }
 
-function CreateProjectDialog({
-    open,
-    onOpenChange,
-    onCreated,
-}: {
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-    onCreated: () => void;
-}) {
-    const navigate = useNavigate();
-    const projectSchema = z.object({
-        name: z.string().min(1, "project name is required"),
-        slug: z
-            .string()
-            .min(1, "slug is required")
-            .regex(/^[a-z0-9][a-z0-9_-]{0,62}$/, {
-                message: "a-z, 0-9, _ and - only; must start alphanumeric",
-            }),
-    });
-    type FormValues = z.infer<typeof projectSchema>;
-    const form = useForm<FormValues>({
-        resolver: zodResolver(projectSchema),
-        defaultValues: { name: "", slug: "" },
-    });
-
-    async function onSubmit(v: FormValues) {
-        await createProject(v.name, v.slug);
-        toast.success(`Created project ${v.slug}`);
-        onOpenChange(false);
-        form.reset();
-        onCreated();
-        // Land inside the new project on Hosts — Overview at zero
-        // hosts is uninformative; Hosts is the canonical "now
-        // enrol your first agent" surface.
-        void navigate(projectHref(v.slug, "hosts"));
-    }
-
-    return (
-        <Form {...form}>
-            <FormDialog
-                open={open}
-                onOpenChange={(o) => {
-                    onOpenChange(o);
-                    if (!o) form.reset();
-                }}
-                title="New project"
-                description="Projects scope every resource (hosts, sessions, tokens)."
-                submitLabel="Create"
-                onSubmit={form.handleSubmit(onSubmit)}
-            >
-                <FormRow
-                    control={form.control}
-                    name="name"
-                    label="Project name"
-                    description="Human-friendly — shown in the top bar."
-                >
-                    {(field) => <Input autoFocus placeholder="Production" {...field} />}
-                </FormRow>
-                <FormRow
-                    control={form.control}
-                    name="slug"
-                    label="Slug"
-                    description="URL-safe id, unique across projects."
-                >
-                    {(field) => <Input placeholder="prod" {...field} />}
-                </FormRow>
-            </FormDialog>
-        </Form>
-    );
+// OnceOpened mounts a lazy dialog when it first opens, and keeps it: it
+// still has to close, and what was typed stays.
+function OnceOpened({ open, children }: { open: boolean; children: ReactNode }) {
+    const [opened, setOpened] = useState(open);
+    if (open && !opened) setOpened(true);
+    return opened && <Suspense fallback={null}>{children}</Suspense>;
 }
 
 // MainColumn is the page. Its width is capped so lines stay readable on a

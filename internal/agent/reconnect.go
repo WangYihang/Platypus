@@ -28,8 +28,11 @@ import (
 // Reconnect backoff defaults.
 const (
 	DefaultReconnectBase = time.Second
-	DefaultReconnectCap  = time.Minute
-	StableLinkAfter      = 10 * time.Second
+	// DefaultReconnectCap: a server that took 30 seconds to start, for the
+	// migrations of an upgrade for example, has all its agents back before
+	// they count as offline, after a minute.
+	DefaultReconnectCap = 20 * time.Second
+	StableLinkAfter     = 10 * time.Second
 	// maxDrainDelay bounds the delay a server may ask for.
 	maxDrainDelay = time.Minute
 )

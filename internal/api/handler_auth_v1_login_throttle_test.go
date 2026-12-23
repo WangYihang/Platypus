@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -39,7 +40,7 @@ func TestLogin_RateLimitedAfterFailures(t *testing.T) {
 		t.Errorf("429 body should hint at the throttle: %s", w.Body.String())
 	}
 	if s, err := strconv.Atoi(w.Header().Get("Retry-After")); err != nil || s < 1 || s > 60 {
-		t.Errorf("Retry-After = %q, want the seconds until a failure leaves the window", w.Header().Get("Retry-After"))
+		t.Errorf("Retry-After = %q, want 1 to 60 seconds", w.Header().Get("Retry-After"))
 	}
 }
 
@@ -91,5 +92,44 @@ func TestLogin_RotatingAddressesStillThrottled(t *testing.T) {
 	}
 	if codes[http.StatusTooManyRequests] == 0 {
 		t.Errorf("throttle never engaged: %v", codes)
+	}
+}
+
+// The limits hold for parallel requests, for one name and for many from
+// one address.
+func TestLogin_ParallelAttempts(t *testing.T) {
+	r, _ := authTestSetup(t)
+	jsonReq(t, r, "POST", "/api/v1/auth/bootstrap", map[string]string{
+		"secret": bootstrapSecret, "username": "alice", "password": "hunter2",
+	})
+	attempt := func(n int, name func(i int) string) map[int]int {
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+		codes := map[int]int{}
+		for i := range n {
+			wg.Go(func() {
+				body := strings.NewReader(fmt.Sprintf(`{"username":%q,"password":"wrong"}`, name(i)))
+				req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", body)
+				req.Header.Set("Content-Type", "application/json")
+				w := httptest.NewRecorder()
+				r.ServeHTTP(w, req)
+				if w.Code == http.StatusTooManyRequests && w.Header().Get("Retry-After") == "" {
+					t.Error("429 without Retry-After")
+				}
+				mu.Lock()
+				codes[w.Code]++
+				mu.Unlock()
+			})
+		}
+		wg.Wait()
+		return codes
+	}
+	codes := attempt(100, func(int) string { return "alice" })
+	if codes[http.StatusUnauthorized] > loginRateMaxFailures || codes[http.StatusTooManyRequests] == 0 {
+		t.Errorf("one name: %v, want at most %d answers 401", codes, loginRateMaxFailures)
+	}
+	codes = attempt(200, func(i int) string { return fmt.Sprintf("u%d", i) })
+	if codes[http.StatusUnauthorized] > addrMaxFailures || codes[http.StatusTooManyRequests] == 0 {
+		t.Errorf("many names: %v, want at most %d answers 401", codes, addrMaxFailures)
 	}
 }

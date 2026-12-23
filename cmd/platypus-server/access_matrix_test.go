@@ -55,7 +55,7 @@ func routeOrder(rules map[string]string) []string {
 var others = map[string]string{
 	"users/:id": "ghost", "roles/:slug": "ghost", "settings/:key": "ghost", "publishers/:key_id": "ghost", "pat/:tid": "ghost",
 	"sessions/:sid": "ghost", "plugins/:id": "ghost", "install/:token": "ghost", "artifacts/:os": "linux", ":os/:arch": "amd64",
-	":arch/:version": "v1.0.0", "manifest/:channel": "stable", "swagger/*any": "ghost", "assets/*filepath": "ghost",
+	":arch/*ref": "v1.0.0", "manifest/:channel": "stable", "swagger/*any": "ghost", "assets/*filepath": "ghost",
 }
 
 // pathOf fills in the parameters of a route, those of a project with the
@@ -343,14 +343,15 @@ func withoutIDs(body string, ids map[string]string) string {
 	return body
 }
 
-// state is what a server admin sees of p's objects, by route.
+// state is what a server admin sees of p's objects, by route, but for what
+// lists this reading itself.
 func (s *accessServer) state(t *testing.T, p *accessProject) map[string]string {
 	t.Helper()
 	token := s.sessionOf(t, s.root.ID)
 	out := map[string]string{}
 	for name := range parseRules(t, routeRules) {
 		route, ok := strings.CutPrefix(name, "GET /api/v1/projects/:pid/")
-		if !ok || strings.HasPrefix(route, "activities") || strings.Contains(route, "crl") {
+		if !ok || strings.HasPrefix(route, "activities") || strings.HasSuffix(route, "/timeline") || strings.Contains(route, "crl") {
 			continue
 		}
 		code, body := s.call(t, name, p.id, p.objects, token)
@@ -359,7 +360,7 @@ func (s *accessServer) state(t *testing.T, p *accessProject) map[string]string {
 	return out
 }
 
-var times = regexp.MustCompile(`\d{4}-\d\d-\d\dT[0-9:.]+(Z|\+00:00)|"(generated_at|next_run_unix|collected_at_unix)":\d+`)
+var times = regexp.MustCompile(`\d{4}-\d\d-\d\dT[0-9:.]+(Z|\+00:00)|"(generated_at|next_run_unix|collected_at_unix|since|until)":\d+`)
 
 // Sessions and access tokens are their owner's alone.
 func TestSessionsAndTokensOfOthers(t *testing.T) {

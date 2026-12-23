@@ -66,7 +66,7 @@ func TestSysFirewallLinux_Manifest(t *testing.T) {
 	if got := m.Runtime.OSTargets; len(got) != 1 || got[0] != "linux" {
 		t.Errorf("os_targets = %v, want [linux]", got)
 	}
-	if len(m.RPC) != 1 || m.RPC[0].Name != "list_firewall_rules" {
+	if len(m.RPC) == 0 || m.RPC[0].Name != "list_firewall_rules" {
 		t.Errorf("rpc = %+v", m.RPC)
 	}
 }

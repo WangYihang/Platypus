@@ -44,6 +44,12 @@ func (s *Service) IssueAgentLeafFromCSR(ctx context.Context, in CSRInput) (*Issu
 	})
 }
 
+// CheckCSR reports whether a certificate can be issued for a CSR.
+func CheckCSR(csrPEM []byte) error {
+	_, err := parseCSRAndExtractPubkey(csrPEM)
+	return err
+}
+
 // parseCSRAndExtractPubkey decodes a PEM CSR, checks the signature,
 // and returns the Ed25519 public key. Any other key algorithm is
 // rejected — we only mint Ed25519 certs so a mismatched CSR is

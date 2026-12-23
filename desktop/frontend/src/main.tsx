@@ -1,5 +1,3 @@
-// First: configures zod before any schema runs.
-import "./lib/zodConfig";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router-dom";
@@ -8,10 +6,15 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 
 import "./style.css";
 import "./i18n";
-import { router } from "./routes";
+import { pageCode, router } from "./routes";
+import UploadQuestions from "@/components/UploadQuestions";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { isForbidden } from "./lib/apiError";
+import { loadFonts } from "./lib/fonts";
+import { openLinksInBrowser } from "./platform/desktop";
+
+openLinksInBrowser();
 
 // Single QueryClient for the whole app — every page uses it via
 // `useQuery` / `useInfiniteQuery` so cross-page reads share the
@@ -32,9 +35,7 @@ const queryClient = new QueryClient({
     },
 });
 
-// The terminal measures its cells once, when it opens, so the mono face
-// has to be loaded by then.
-void document.fonts?.load('1em "Geist Mono"');
+void loadFonts(queryClient, pageCode);
 
 const container = document.getElementById("root");
 const root = createRoot(container!);
@@ -47,6 +48,7 @@ root.render(
                 Toaster renders the sonner portal for toast.* calls. */}
             <TooltipProvider delayDuration={200}>
                 <RouterProvider router={router} />
+                <UploadQuestions />
                 {/* Sonner v2 measures `offset` from the viewport edge to
                     the toast container, but the rendered <li> picks up
                     additional internal padding/transforms that the

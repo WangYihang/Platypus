@@ -35,6 +35,7 @@ The owner's decisions are in the last section.
 | `at` | `/var/spool/cron/atjobs`, `/var/spool/at` | once, at the time in the file name |
 | `systemd` | unit files and drop-ins of services, timers, sockets and paths, system and user, generated ones too | boot, login, schedule, event |
 | `init` | `/etc/rc.local`, `/etc/rc.d/rc.local`, `/etc/init.d` with the links in `rc?.d` | boot |
+| `preload` | `/etc/ld.so.preload` ([why](rootkit-indicators.md)) | start of every program |
 | `shell` | `/etc/profile`, `/etc/profile.d`, bash and zsh files in `/etc`, the startup files in each home | login or shell start |
 | `ssh` | `/etc/ssh/sshrc`, `~/.ssh/rc` | SSH login |
 | `desktop` | `/etc/xdg/autostart`, `~/.config/autostart` | desktop login |
@@ -46,7 +47,7 @@ when it is not from a package directory. Units installed by packages that
 nothing starts are only counted. Drop-ins are applied, so the command
 shown is the one systemd runs. Masked units are counted.
 
-Not covered: PAM, udev rules, kernel modules, `ld.so.preload`, package
+Not covered: PAM, udev rules, kernel modules, package
 manager and network hooks, git hooks. The view says so.
 
 ### Item

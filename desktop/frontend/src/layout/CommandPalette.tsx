@@ -66,7 +66,7 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
         const hostCommands = slug ? hosts.map((h) => hostCommand(h, "Hosts", go(hostHref(slug, h.id)))) : [];
         const near = hosts.filter((h) => h.id === hostID || (query && mentions(h, query))).slice(0, HOSTS_WITH_VIEWS);
         return [
-            ...(slug ? near.flatMap((h) => hostViewCommands(h, h.id === hostID, (view) => go(hostHref(slug, h.id, view)))) : []),
+            ...(slug ? near.flatMap((h) => hostViewCommands(h, access, h.id === hostID, (view) => go(hostHref(slug, h.id, view)))) : []),
             ...(slug ? pageCommands(PROJECT_NAV, "Pages", access, (p) => go(projectHref(slug, p.path))) : []),
             ...(slug && access.can("hosts:enroll")
                 ? [
@@ -174,9 +174,9 @@ function pageCommands(
 const mentions = (h: Host, query: string) =>
     query.split(/\s+/).some((w) => w && rankCommands([hostCommand(h, "", () => {})], w).length > 0);
 
-function hostViewCommands(h: Host, here: boolean, run: (view: string) => () => void): Command[] {
+function hostViewCommands(h: Host, access: Access, here: boolean, run: (view: string) => () => void): Command[] {
     const name = hostName(h);
-    return hostViews(h.os ?? "").map((v) => ({
+    return hostViews(h.os ?? "", access).map((v) => ({
         id: `view-${h.id}-${v.key}`,
         group: name,
         // On the host's own page the view alone says enough.

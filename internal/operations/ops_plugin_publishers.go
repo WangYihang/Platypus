@@ -109,8 +109,8 @@ func (s *Service) trustDecision(b *PluginBuild, keyID, status string) error {
 		"publisher key "+keyID+" is not trusted; a server admin can trust it under Plugin publishers")
 }
 
-// classifyPublisher reads the key that signs b and returns its id and
-// status (checkPublisher without the trust decision).
+// classifyPublisher reads the key that signs b, verifies b with it and
+// returns its id and status (checkPublisher without the trust decision).
 func (s *Service) classifyPublisher(ctx context.Context, c *Call, b *PluginBuild) (keyID, status string, err error) {
 	pk, keyID, err := parsePublisherKey(b.PublisherPubkey)
 	if err != nil {
@@ -129,7 +129,32 @@ func (s *Service) classifyPublisher(ctx context.Context, c *Call, b *PluginBuild
 		return "", "", err
 	}
 	c.setMeta("publisher_status", status)
-	return keyID, status, nil
+	return keyID, status, verifyBuild(b, pk)
+}
+
+// verifyPackage is a variable for the tests of system builds, which
+// cannot be signed here.
+var verifyPackage = plugin.VerifyPackage
+
+// verifyBuild refuses a build whose signature does not cover its files,
+// or that is not the version it is offered as. The agent checks again;
+// one built before #568 does not check the manifest.
+func verifyBuild(b *PluginBuild, pk minisign.PublicKey) error {
+	if b.verified {
+		return nil
+	}
+	m, err := verifyPackage(pk, b.Manifest, b.Wasm, b.Signature)
+	switch {
+	case errors.Is(err, plugin.ErrManifestNotSigned):
+		log.Warn("plugin install: the signature of %s@%s does not cover plugin.yaml; a later version refuses it", b.PluginID, b.Version)
+	case err != nil:
+		return Errorf(apierror.CodeInvalidArgument, "%s@%s: %v", b.PluginID, b.Version, err)
+	}
+	if m.ID != b.PluginID || m.Version != b.Version {
+		return Errorf(apierror.CodeInvalidArgument, "plugin.yaml is %s@%s, not %s@%s", m.ID, m.Version, b.PluginID, b.Version)
+	}
+	b.verified = true
+	return nil
 }
 
 // publisherStatus classifies pk, refusing a key that conflicts with the

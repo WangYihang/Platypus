@@ -17,7 +17,9 @@ import (
 	"encoding/base32"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -135,7 +137,27 @@ type Service struct {
 	// the Web UI without a server restart. When nil, falls back to
 	// the DefaultEnrollmentTokenTTL constant.
 	settings SettingsProvider
+
+	mu        sync.Mutex
+	givenBack map[string]*givenBack // by token
 }
+
+// givenBack counts the uses of a token that were given back since then.
+type givenBack struct {
+	since time.Time
+	uses  int
+}
+
+// A server that cannot enroll agents may fail each for a while. A token of
+// which more is given back stays used, else whoever has it could go on
+// without end: each attempt leaves rows behind.
+const (
+	maxGivenBack    = 20
+	givenBackPeriod = time.Hour
+)
+
+// ErrGivenBackOften is GiveBackToken's when a token failed too often.
+var ErrGivenBackOften = errors.New("enrollment: the token failed too often, its use counts")
 
 // SettingsProvider exposes the subset of settings.Registry the
 // enrollment package consults at mint time. Kept as an interface so
@@ -298,6 +320,9 @@ func (s *Service) RevokeEnrollmentToken(ctx context.Context, tokenID, actorUser,
 // and issues the cert itself from a CSR — CertPEM will be "" on that
 // path, which is fine.
 type RedeemResult struct {
+	// TokenID is the token that was used, "" if none was.
+	TokenID string
+
 	AgentID   string
 	ProjectID string
 	Outcome   string // "success" always on nil error; diagnostic string otherwise
@@ -335,6 +360,32 @@ type RedeemContext struct {
 	// attached, enrollment mints a leaf cert binding this key and
 	// returns it in CertPEM. Empty → no cert.
 	AgentPubKey []byte
+}
+
+// GiveBackToken returns the use of the token behind res: the server could
+// not enroll the agent, which has got nothing for it and tries again with
+// the same token.
+func (s *Service) GiveBackToken(ctx context.Context, res *RedeemResult) error {
+	if !s.mayGiveBack(res.TokenID, time.Now()) {
+		return ErrGivenBackOften
+	}
+	return s.db.EnrollmentTokens().GiveBack(ctx, res.TokenID)
+}
+
+func (s *Service) mayGiveBack(tokenID string, now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	maps.DeleteFunc(s.givenBack, func(_ string, g *givenBack) bool { return now.Sub(g.since) >= givenBackPeriod })
+	g := s.givenBack[tokenID]
+	if g == nil {
+		g = &givenBack{since: now}
+		if s.givenBack == nil {
+			s.givenBack = map[string]*givenBack{}
+		}
+		s.givenBack[tokenID] = g
+	}
+	g.uses++
+	return g.uses <= maxGivenBack
 }
 
 // RedeemEnrollmentToken verifies a PAT string, atomically consumes one use, mints
@@ -380,6 +431,7 @@ func (s *Service) RedeemEnrollmentToken(ctx context.Context, raw string, rctx Re
 	}
 
 	return &RedeemResult{
+		TokenID:     tok.TokenID,
 		AgentID:     agentID,
 		ProjectID:   tok.ProjectID,
 		Outcome:     "success",

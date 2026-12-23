@@ -171,6 +171,8 @@ const (
 	ObjectAlertRule       = "alert rule"
 	ObjectAlertChannel    = "channel"
 	ObjectAlertDelivery   = "delivery"
+	ObjectInspection      = "inspection"
+	ObjectInspectionRun   = "inspection run"
 )
 
 // Personal object kinds Scope.Personal can name: objects of one user.
@@ -212,8 +214,26 @@ func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, 
 	switch ref.Kind {
 	case ObjectAlert, ObjectAlertRule, ObjectAlertChannel, ObjectAlertDelivery:
 		return s.alertObjectByID(ctx, ref)
+	case ObjectInspection, ObjectInspectionRun:
+		return s.inspectionObjectByID(ctx, ref)
 	}
 	return s.enrollmentObjectByID(ctx, ref)
+}
+
+// inspectionObjectByID is objectByID for inspections and their runs.
+func (s *Service) inspectionObjectByID(ctx context.Context, ref *ObjectRef) (string, any, error) {
+	if ref.Kind == ObjectInspectionRun {
+		run, err := s.db.Inspections().Run(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "load inspection run")
+		}
+		return run.ProjectID, run, nil
+	}
+	i, err := s.db.Inspections().Get(ctx, ref.ID)
+	if err != nil {
+		return "", nil, lookupError(err, ref.Kind, "load inspection")
+	}
+	return i.ProjectID, i, nil
 }
 
 // alertObjectByID is objectByID for alerts, their rules, channels and

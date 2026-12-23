@@ -3,7 +3,9 @@ package operations
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -274,6 +276,37 @@ func TestExportAuthEventsPages(t *testing.T) {
 	}
 	if seen != 450 {
 		t.Errorf("exported %d", seen)
+	}
+
+	// In pages it has the same events, and ends at the same place, also when
+	// others come and go meanwhile.
+	for _, limit := range []string{"1", "200", "201", "400", "450", ""} {
+		req := AuthEventSearchRequest{Project: "A", ListPage: ListPage{Limit: limit}}
+		whole, err := f.svc.ExportAuthEvents.Do(ctx, op, &req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []AuthEventView
+		req.Each = func(page []AuthEventView) error {
+			if len(page) > storage.MaxPageLimit {
+				t.Errorf("a page of %d", len(page))
+			}
+			got = append(got, page...)
+			newer := &storage.AuthEvent{EventKey: fmt.Sprint(limit, "-", len(got)), Source: "wtmp", Kind: "login", User: "u", TsUs: 1_700_000_000_000_000}
+			_, err := f.db.AuthEvents().Insert(ctx, f.dbA.ID, "A", []*storage.AuthEvent{newer}, 1)
+			return err
+		}
+		res, err := f.svc.ExportAuthEvents.Do(ctx, op, &req)
+		if err != nil || len(res.Events) != 0 {
+			t.Fatalf("limit %q: %d events, %v", limit, len(res.Events), err)
+		}
+		if !reflect.DeepEqual(got, whole.Events) || res.NextCursor != whole.NextCursor {
+			t.Errorf("limit %q: %d events up to %q; want %d up to %q", limit, len(got), res.NextCursor, len(whole.Events), whole.NextCursor)
+		}
+	}
+	failed := errors.New("disk full")
+	if _, err := f.svc.ExportAuthEvents.Do(ctx, op, &AuthEventSearchRequest{Project: "A", Each: func([]AuthEventView) error { return failed }}); !errors.Is(err, failed) {
+		t.Errorf("a failure of the reader: %v", err)
 	}
 	if _, err := f.svc.ExportAuthEvents.Do(ctx, op, &AuthEventSearchRequest{Project: "A", ListPage: ListPage{Limit: "10001"}}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("a limit over the maximum: %v", err)

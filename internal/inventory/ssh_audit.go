@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -48,6 +49,7 @@ const (
 	sshPageMaxItems = 1000
 	// sshMaxMissingUsers names are kept; the rest is counted.
 	sshMaxMissingUsers = 1000
+	sshMaxAccounts     = 50_000
 )
 
 type sshKeysPage struct {
@@ -102,7 +104,7 @@ func (s *sshCollectState) missingUser(user, reason string) {
 
 func (s *sshCollectState) incomplete(reason string) {
 	s.audit.Incomplete = true
-	s.audit.IncompleteReasons = appendNotes(s.audit.IncompleteReasons, []string{reason}, 1000)
+	s.audit.IncompleteReasons = appendNotes(s.audit.IncompleteReasons, []string{hostaudit.OneLine(reason)}, 1000)
 }
 
 // addItem adds one item of a page. A kind this server does not know,
@@ -127,6 +129,10 @@ func (s *sshCollectState) addItem(raw json.RawMessage) error {
 		return appendItem(raw, &s.audit.Warnings)
 	}
 	if s.account == nil || s.account.User != head.User {
+		if len(s.audit.Accounts) >= sshMaxAccounts {
+			s.incomplete(fmt.Sprintf("more than %d accounts: the rest left out", sshMaxAccounts))
+			return nil
+		}
 		s.account = &sshaudit.Account{User: head.User}
 		s.bytes = 0
 		s.audit.Accounts = append(s.audit.Accounts, s.account)

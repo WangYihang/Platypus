@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -26,6 +27,8 @@ type loginAgent struct {
 	calls    int
 	// fail makes the nth call fail.
 	fail map[int]string
+	// old does not know without_failed.
+	old bool
 	// forgets drops every cursor.
 	forgets bool
 }
@@ -45,6 +48,7 @@ func (a *loginAgent) handle(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse
 		Since   map[string]int64
 		Now     int64
 		Cursor  string
+		Without bool `json:"without_failed"`
 	}
 	_ = json.Unmarshal(pc.GetPayload(), &req)
 	var n, at int
@@ -71,7 +75,11 @@ func (a *loginAgent) handle(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse
 	}
 	l := a.listings[n]
 	end := min(at+a.perPage, len(l.events))
-	resp := item{"events": l.events[at:end], "done": end == len(l.events), "errors": []string{}, "sources_status": []item{}}
+	events := slices.Clone(l.events[at:end])
+	if req.Without && !a.old {
+		events = slices.DeleteFunc(events, func(e item) bool { return e["kind"] == "login_failed" })
+	}
+	resp := item{"events": events, "done": end == len(l.events), "errors": []string{}, "sources_status": []item{}}
 	if end < len(l.events) {
 		resp["next_cursor"] = fmt.Sprintf("%d:%d", n, end)
 		return pluginResp(resp)
@@ -375,5 +383,28 @@ func TestGC_AuthEvents(t *testing.T) {
 	}
 	if cov := c.coverage(); cov.FromUnix == nil || *cov.FromUnix != now.Unix() {
 		t.Errorf("coverage %+v", cov)
+	}
+}
+
+// An answer with an empty entry among its events: the others are stored.
+func TestCollectAuthEvents_SkipsEmptyEntries(t *testing.T) {
+	c := newLoginCollection(t, &loginAgent{logs: map[string][]item{}})
+	at := c.now.Add(-time.Hour)
+	c.agent.logs[storage.AuthSourceWtmp] = []item{
+		loginAt(storage.AuthSourceWtmp, storage.AuthKindLogin, "alice", at),
+		{"ts_us": at.UnixMicro()},
+		loginAt(storage.AuthSourceWtmp, storage.AuthKindLogin, "bob", at.Add(-time.Minute)),
+	}
+	svc := fakePluginAgent(t, c.host.AgentID, func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+		resp := c.agent.handle(pc)
+		resp.Payload = bytes.ReplaceAll(resp.Payload, fmt.Appendf(nil, `{"ts_us":%d}`, at.UnixMicro()), []byte("null"))
+		return resp
+	})
+	res, err := collectAuthEvents(context.Background(), svc, c.db, c.host, c.limits, c.now)
+	if err != nil || res.NewEvents != 2 {
+		t.Fatalf("res = %+v, err = %v", res, err)
+	}
+	if got := c.users(storage.AuthSourceWtmp); got != "alice bob" {
+		t.Fatalf("users = %q", got)
 	}
 }

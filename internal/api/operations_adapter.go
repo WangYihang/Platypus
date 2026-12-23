@@ -1,8 +1,12 @@
 package api
 
 import (
+	"context"
+	"errors"
+
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
@@ -103,7 +107,30 @@ func restGrantCaller(c *gin.Context) *operations.Caller {
 func newRESTOperations(rbac *RBAC, links *core.AgentLinkService, cancels operations.TransferCanceler) *operations.Service {
 	return operations.New(operations.Deps{
 		DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle(), Cancels: cancels, Marketplace: marketplaceCache(rbac.storage),
+		Refresh: refreshPrincipal(rbac.verifier), AccessRecheck: rbac.accessRecheck,
 	})
+}
+
+// refreshPrincipal is operations.Deps.Refresh over v.
+func refreshPrincipal(v *TokenVerifier) func(context.Context, *authz.Principal) (*authz.Principal, error) {
+	if v == nil {
+		return nil
+	}
+	return func(ctx context.Context, p *authz.Principal) (*authz.Principal, error) {
+		was := &Principal{Kind: PrincipalUser, UserID: p.UserID, TokenID: p.TokenID}
+		if p.Token {
+			was.Kind = PrincipalPATKind
+		}
+		now, err := v.Recheck(ctx, was)
+		if errors.Is(err, authn.ErrSignedOut) {
+			return nil, &authz.Denied{Kind: authz.ErrUnauthenticated, Msg: err.Error()}
+		}
+		if err != nil {
+			return nil, err
+		}
+		cur := authzPrincipal(now)
+		return &cur, nil
+	}
 }
 
 // marketplaceCache reads the marketplace index the server last fetched

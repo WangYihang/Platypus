@@ -2,6 +2,9 @@ package operations
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -74,7 +77,7 @@ func TestSearchEnvironmentRedactsAndBounds(t *testing.T) {
 	}
 }
 
-func TestSearchCommandHistoryWithholdsMaskedMatches(t *testing.T) {
+func TestMaskedHistoryIsNotSearched(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	seedInventory(t, f, f.dbA)
@@ -95,9 +98,51 @@ func TestSearchCommandHistoryWithholdsMaskedMatches(t *testing.T) {
 	if err := f.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: "A", Mode: storage.InventoryModeMasked, UpdatedAtUnix: 1}); err != nil {
 		t.Fatal(err)
 	}
-	// The query only matches the masked value: withheld.
-	if res = search(HistorySearchRequest{Query: "raw-secret"}); res.Total != 0 || len(res.Entries) != 0 || res.Withheld != 1 {
-		t.Fatalf("masked probe: %+v", res)
+	// One with a time, as the timeline leaves out those of the first collection.
+	if _, err := f.db.CommandHistory().UpsertEntries(ctx, f.dbA.ID, "A", []*storage.CommandHistoryEntry{
+		{Username: "alice", Shell: "bash", SourcePath: "/h", Command: "deploy --password=raw-secret", OccurredAtUnix: 20},
+	}, 30); err != nil {
+		t.Fatal(err)
+	}
+	// The text is only in a masked value: the answer is that of a text which is
+	// nowhere, in every search.
+	timeline := func(query string) *HostTimeline {
+		t.Helper()
+		res, err := f.svc.ListHostTimeline.Do(ctx, f.callers["operator"], &HostTimelineRequest{
+			HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}, Sources: []string{storage.TimelineCommands}, Query: query, SinceUnix: 1,
+			ListPage: ListPage{Limit: "1"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	list := func(query string) *CommandHistoryResult {
+		t.Helper()
+		res, err := f.svc.ListCommandHistory.Do(ctx, f.callers["operator"], &CommandHistoryRequest{
+			HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}, Query: query,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	for name, answer := range map[string]func(string) any{
+		"project":  func(q string) any { return search(HistorySearchRequest{Query: q}) },
+		"host":     func(q string) any { return list(q) },
+		"timeline": func(q string) any { return timeline(q) },
+	} {
+		got, _ := json.Marshal(answer("raw-secret"))
+		want, _ := json.Marshal(answer("is-nowhere"))
+		if string(got) != string(want) {
+			t.Errorf("%s:\n%s\n%s", name, got, want)
+		}
+	}
+	if res := list("EXPORT"); res.Total != 1 || len(res.Entries) != 1 {
+		t.Errorf("host: %+v", res)
+	}
+	if res := timeline("DEPLOY"); len(res.Events) != 1 {
+		t.Errorf("timeline: %+v", res)
 	}
 	res = search(HistorySearchRequest{Query: "export"})
 	if len(res.Entries) != 1 || strings.Contains(res.Entries[0].Command, "raw-secret") || res.Redaction != inventory.RedactPolicy {
@@ -114,5 +159,112 @@ func TestHistoryMaskedWithoutSecretsPermission(t *testing.T) {
 	pol := &storage.InventoryPolicy{Mode: storage.InventoryModeMasked}
 	if got := historyRedactor(pol).Command("export API_TOKEN=raw"); strings.Contains(got, "raw") {
 		t.Fatalf("history redactor left %q", got)
+	}
+}
+
+// TestEnvMatcherIn: a snapshot is only passed over when no name in it can
+// match, whatever the case, and never for a name that JSON may escape.
+func TestEnvMatcherIn(t *testing.T) {
+	payload := []byte(`{"processes":[{"environment":[{"name":"Api_Token","value":"C:\\Temp\u003c1"},{"name":"A\u0026B","value":"y"}]}]}`)
+	for _, tc := range []struct {
+		req  EnvSearchRequest
+		want bool
+	}{
+		{EnvSearchRequest{Name: "api_tok"}, true},
+		{EnvSearchRequest{Name: "API_TOKEN", Exact: true}, true},
+		{EnvSearchRequest{Name: "A&B"}, true},
+		{EnvSearchRequest{Value: `c:\temp<1`}, true},
+		{EnvSearchRequest{Value: "TEMP"}, true},
+		{EnvSearchRequest{Name: "api_token", Value: "no-such-value"}, false},
+		{EnvSearchRequest{Name: "NO_SUCH"}, false},
+	} {
+		if got := newEnvMatcher(&tc.req).in(payload); got != tc.want {
+			t.Errorf("%+v: %v, want %v", tc.req, got, tc.want)
+		}
+	}
+}
+
+// TestUnescaped: what in() looks for as it is must be the same in JSON.
+func TestUnescaped(t *testing.T) {
+	for r := range rune(256) {
+		raw, err := json.Marshal(string(r))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if same := string(raw) == `"`+string(r)+`"`; unescaped.MatchString(string(r)) && !same {
+			t.Errorf("%q is %s in JSON", r, raw)
+		}
+	}
+}
+
+// Exports in pages have the same rows and totals as whole ones.
+func TestExportInPages(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	op := f.callers["operator"]
+	seedInventory(t, f, f.dbA)
+	var entries []*storage.CommandHistoryEntry
+	for i := range 450 {
+		entries = append(entries, &storage.CommandHistoryEntry{
+			Username: "root", Shell: "bash", SourcePath: "/h", EntryIndex: int64(i), LineNo: int64(i), OccurredAtUnix: int64(i / 3), Command: fmt.Sprint("mysql --password=cmd", i),
+		})
+	}
+	if _, err := f.db.CommandHistory().UpsertEntries(ctx, f.dbA.ID, "A", entries, 500); err != nil {
+		t.Fatal(err)
+	}
+	masked := false
+	for _, req := range []HistorySearchRequest{
+		{}, {Limit: 201}, {Offset: 300}, {Offset: 1000}, {Query: "cmd44"}, {Query: "mysql", Limit: 10}, {Query: "mysql"},
+		{Project: "masked"}, {Project: "masked", Query: "cmd44"}, {Project: "masked", Query: "mysql", Limit: 201, Offset: 7},
+	} {
+		if req.Project == "masked" && !masked {
+			masked = true
+			if err := f.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: "A", Mode: storage.InventoryModeMasked, UpdatedAtUnix: 1}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		req.Project = "A"
+		whole, err := f.svc.ExportCommandHistory.Do(ctx, op, &req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := []HistoryMatch{}
+		req.Each = func(page []HistoryMatch) error {
+			got = append(got, page...)
+			newer := &storage.CommandHistoryEntry{Username: "late", Shell: "bash", SourcePath: "/h", OccurredAtUnix: 1000, Command: fmt.Sprint("late", len(got))}
+			_, err := f.db.CommandHistory().UpsertEntries(ctx, f.dbA.ID, "A", []*storage.CommandHistoryEntry{newer}, 500)
+			return err
+		}
+		res, err := f.svc.ExportCommandHistory.Do(ctx, op, &req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.db.ExecContext(ctx, `DELETE FROM host_command_history WHERE username = 'late'`); err != nil {
+			t.Fatal(err)
+		}
+		if masked && (strings.Contains(fmt.Sprint(got), "cmd") || (req.Query == "cmd44") != (len(got) == 0)) {
+			t.Errorf("masked, %q: %d entries, %+v", req.Query, len(got), got)
+		}
+		if !reflect.DeepEqual(got, whole.Entries) {
+			t.Errorf("%+v: %d entries; want %d", req.Limit, len(got), len(whole.Entries))
+		}
+		res.Entries = whole.Entries
+		if !reflect.DeepEqual(res, whole) {
+			t.Errorf("limit %d, offset %d, %q: total %d, withheld %d; want %d, %d", req.Limit, req.Offset, req.Query, res.Total, res.Withheld, whole.Total, whole.Withheld)
+		}
+	}
+
+	for _, limit := range []int{0, 1} {
+		req := EnvSearchRequest{Project: "A", Limit: limit}
+		whole, err := f.svc.ExportEnvironment.Do(ctx, op, &req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := []EnvMatch{}
+		req.Each = func(page []EnvMatch) error { got = append(got, page...); return nil }
+		res, err := f.svc.ExportEnvironment.Do(ctx, op, &req)
+		if err != nil || !reflect.DeepEqual(got, whole.Matches) || res.Truncated != whole.Truncated || res.HostsScanned != whole.HostsScanned {
+			t.Errorf("environment, limit %d: %d rows, %+v, %v; want %d", limit, len(got), res, err, len(whole.Matches))
+		}
 	}
 }

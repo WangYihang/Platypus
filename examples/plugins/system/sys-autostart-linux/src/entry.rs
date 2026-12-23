@@ -3,6 +3,7 @@
 use crate::flags::{self, Flag};
 use collector::accounts::Account;
 use collector::host::Stat;
+use collector::source::Count;
 use collector::text::{clean, Clean, Warning, MAX_PATH};
 use serde::Serialize;
 
@@ -15,12 +16,26 @@ const MAX_TEXT: usize = 512;
 #[serde(tag = "item", rename_all = "snake_case")]
 pub enum Item {
     Entry(Box<Entry>),
-    /// Something left out on purpose, and how much of it.
-    Count {
-        name: &'static str,
-        value: usize,
-    },
+    Count(Count),
     Warning(Warning),
+}
+
+pub type Source<'a> = collector::source::Source<'a, Item>;
+
+impl From<Entry> for Item {
+    fn from(e: Entry) -> Self {
+        e.finish()
+    }
+}
+impl From<Count> for Item {
+    fn from(c: Count) -> Self {
+        Item::Count(c)
+    }
+}
+impl From<Warning> for Item {
+    fn from(w: Warning) -> Self {
+        Item::Warning(w)
+    }
 }
 
 /// One thing that starts by itself, or one sudoers rule.
@@ -170,15 +185,4 @@ impl Entry {
         }
         Item::Entry(Box::new(self))
     }
-}
-
-/// too_large replaces an item that does not fit a page.
-pub fn too_large(item: &Item) -> Item {
-    let (path, line) = match item {
-        Item::Entry(e) => (e.path.as_str(), e.line),
-        Item::Warning(w) => (w.path.as_str(), w.line),
-        Item::Count { .. } => ("", 0),
-    };
-    let msg = "not listed: too large for a page of this size";
-    Item::Warning(Warning::new("entry_too_large", path, line, msg))
 }

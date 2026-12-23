@@ -105,8 +105,6 @@ func (r *Registry) hotLoad(ctx context.Context, e CatalogEntry, m *Manifest, pk 
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		return nil, fmt.Errorf("mkdir state: %w", err)
 	}
-	wasmPath := r.paths.WasmFile(e.ID, e.Version, m.Runtime.Entry)
-	sigPath := r.paths.SignatureFile(e.ID, e.Version, m.Runtime.Entry)
 
 	opts := r.options
 	opts.fillDefaults()
@@ -117,18 +115,13 @@ func (r *Registry) hotLoad(ctx context.Context, e CatalogEntry, m *Manifest, pk 
 	}
 	l := &loaded{
 		id: e.ID, manifest: m, entry: e, pubKey: pk,
-		stateDir: stateDir, wasmPath: wasmPath, sigPath: sigPath,
+		stateDir: stateDir, dir: r.paths.VersionDir(e.ID, e.Version),
 		logs: newLogBuffer(opts.LogBufferLines),
 	}
 	l.initRuntime(granted, opts)
-	// Smoke-instantiate so a malformed wasm is caught here, not on
-	// the first invocation. The instance stays in the pool for the
-	// first call.
-	inst, err := l.pool.acquire(ctx)
-	if err != nil {
+	if err := l.check(ctx); err != nil {
 		l.close(ctx)
 		return nil, err
 	}
-	l.pool.release(inst, false)
 	return l, nil
 }

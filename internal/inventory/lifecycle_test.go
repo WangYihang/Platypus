@@ -43,12 +43,34 @@ func TestPayloadAt(t *testing.T) {
 	}
 }
 
-type fakeGCSettings struct{ days, max, authDays, authMax int }
+type fakeGCSettings struct{ days, max, authDays, authMax, changeDays, changeMax int }
 
 func (f fakeGCSettings) InventoryHistoryRetentionDays() int     { return f.days }
 func (f fakeGCSettings) InventoryHistoryMaxEntriesPerHost() int { return f.max }
 func (f fakeGCSettings) InventoryAuthEventsRetentionDays() int  { return f.authDays }
 func (f fakeGCSettings) InventoryAuthEventsMaxPerHost() int     { return f.authMax }
+func (f fakeGCSettings) InventoryChangesRetentionDays() int     { return f.changeDays }
+func (f fakeGCSettings) InventoryChangesMaxPerHost() int        { return f.changeMax }
+
+// seedInventoryChanges records n changes that were seen at.
+func seedInventoryChanges(t *testing.T, db *storage.DB, host *storage.Host, at int64, n int) {
+	t.Helper()
+	ctx := context.Background()
+	if err := db.InventoryStatuses().Record(ctx, host.ID, host.ProjectID, storage.InventoryKindAutostart, storage.InventoryTriggerSchedule, at, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	pending, err := db.Alerts().PendingSources(ctx, nil, 10)
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("%v, %v", pending, err)
+	}
+	rows := make([]storage.InventoryChange, n)
+	for i := range rows {
+		rows[i] = storage.InventoryChange{Item: "entry", Change: storage.ChangeAdded, ItemKey: fmt.Sprint(i), Title: "x", Severity: storage.SeverityInfo}
+	}
+	if err := db.Alerts().CommitSource(ctx, pending[0], nil, storage.AlertChanges{Items: &storage.SourceItems{At: at}, Changed: rows}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestGCSweep(t *testing.T) {
 	db, host := newInventoryTestDB(t)
@@ -76,6 +98,12 @@ func TestGCSweep(t *testing.T) {
 	res := gc.Sweep(ctx)
 	if res.Expired != 6 || res.Trimmed != 4 {
 		t.Fatalf("sweep = %+v; want 6 expired, 4 trimmed", res)
+	}
+	seedInventoryChanges(t, db, host, old, 3)
+	seedInventoryChanges(t, db, host, recent, 7)
+	gc.settings = fakeGCSettings{changeDays: 30, changeMax: 5}
+	if res := gc.Sweep(ctx); res.Expired != 3 || res.Trimmed != 2 {
+		t.Fatalf("changes: %+v; want 3 expired, 2 trimmed", res)
 	}
 	// Disabled limits delete nothing.
 	gc.settings = fakeGCSettings{}

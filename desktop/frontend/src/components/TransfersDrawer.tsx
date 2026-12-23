@@ -5,7 +5,6 @@ import { font, palette, radius, space } from "../layout/theme";
 import { getSession, onSessionChange } from "../lib/auth";
 import {
     TERMINAL_STATUSES,
-    cancelTransfer,
     createTransfersStore,
     formatCompressionRatio,
     transferCompressionRatio,
@@ -13,25 +12,33 @@ import {
     transferDisplaySize,
     transferProgressPct,
     type TransferItem,
-    type TransferStatus,
 } from "../lib/transfers";
-import TransferPace, { TotalPace, TransferPaceProvider } from "./TransferPace";
+import { TransferActions, TransferBadge, TransferNow, useMoving } from "./TransferControls";
+import { TotalPace, TransferPaceProvider } from "./TransferPace";
 import { Button } from "./ui/button";
-import { Badge } from "@/components/ui/badge";
 
 // TransfersDrawerContext is a tiny app-level toggle for the right-side
 // transfers drawer, so the Files toolbar and the status bar can both open
 // it.
 interface TransfersDrawerContextValue {
+    // Whether the caller may see transfers.
+    allowed: boolean;
     open: boolean;
     setOpen: (v: boolean) => void;
     rows: TransferItem[];
-    activeCount: number;
 }
 
 const TransfersDrawerContext = createContext<TransfersDrawerContextValue | null>(null);
 
-export function TransfersDrawerProvider({ projectID, children }: { projectID?: string; children: ReactNode }) {
+export function TransfersDrawerProvider({
+    projectID,
+    allowed = true,
+    children,
+}: {
+    projectID?: string;
+    allowed?: boolean;
+    children: ReactNode;
+}) {
     const [open, setOpen] = useState(false);
     const [rows, setRows] = useState<TransferItem[]>([]);
     const [sessionToken, setSessionToken] = useState<string | null>(
@@ -50,8 +57,8 @@ export function TransfersDrawerProvider({ projectID, children }: { projectID?: s
     const everywhere = getSession()?.user.role === "admin";
     const scope = everywhere ? "" : projectID;
     const store = useMemo(
-        () => (sessionToken && scope !== undefined ? createTransfersStore({ projectId: scope || undefined }) : null),
-        [sessionToken, scope],
+        () => (allowed && sessionToken && scope !== undefined ? createTransfersStore({ projectId: scope || undefined }) : null),
+        [allowed, sessionToken, scope],
     );
 
     useEffect(() => {
@@ -77,11 +84,9 @@ export function TransfersDrawerProvider({ projectID, children }: { projectID?: s
         };
     }, [store]);
 
-    const activeCount = rows.filter((r) => r.status === "running" || r.status === "pending").length;
-
     const value = useMemo<TransfersDrawerContextValue>(
-        () => ({ open, setOpen, rows, activeCount }),
-        [open, rows, activeCount],
+        () => ({ allowed, open: open && allowed, setOpen, rows }),
+        [allowed, open, rows],
     );
     return (
         <TransfersDrawerContext.Provider value={value}>
@@ -96,21 +101,10 @@ export function useTransfersDrawer(): TransfersDrawerContextValue {
         // Outside the provider (login screens, the projects landing
         // route) the drawer is meaningless. Returning a no-op shape
         // lets the button render conditionally without throwing.
-        return { open: false, setOpen: () => {}, rows: [], activeCount: 0 };
+        return { allowed: true, open: false, setOpen: () => {}, rows: [] };
     }
     return ctx;
 }
-
-const STATUS_TONES: Record<
-    TransferStatus,
-    "neutral" | "success" | "warning" | "danger" | "info"
-> = {
-    pending: "neutral",
-    running: "info",
-    done: "success",
-    failed: "danger",
-    canceled: "warning",
-};
 
 function formatPaths(paths: string[]): string {
     if (paths.length === 0) return "";
@@ -121,7 +115,10 @@ function formatPaths(paths: string[]): string {
 // TransfersButton opens the drawer from the status bar. It counts what
 // runs, with its speed.
 export function TransfersButton() {
-    const { rows, activeCount, open, setOpen } = useTransfersDrawer();
+    const { allowed, rows, open, setOpen } = useTransfersDrawer();
+    const moving = useMoving(rows);
+    const activeCount = moving.length;
+    if (!allowed) return null;
     return (
         <Button
             variant="ghost"
@@ -136,7 +133,7 @@ export function TransfersButton() {
             {activeCount > 0 && (
                 // Not part of the button's name, which would change every second.
                 <span aria-hidden className="min-w-16 text-right max-md:hidden">
-                    <TotalPace rows={rows} />
+                    <TotalPace rows={moving} />
                 </span>
             )}
         </Button>
@@ -157,13 +154,12 @@ export function TransfersDrawer() {
             data-testid="transfers-drawer"
             role="dialog"
             aria-label="File transfers"
+            className="w-105 max-md:w-full"
             style={{
                 position: "absolute",
                 top: 0,
                 right: 0,
                 bottom: 0,
-                width: 420,
-                maxWidth: "90vw",
                 background: palette.surface,
                 borderLeft: `1px solid ${palette.border}`,
                 display: "flex",
@@ -277,7 +273,7 @@ function TransferRow({ item }: { item: TransferItem }) {
                 >
                     {formatPaths(item.paths)}
                 </span>
-                <Badge tone={STATUS_TONES[item.status]}>{item.status}</Badge>
+                <TransferBadge it={item} />
             </div>
             <div
                 style={{
@@ -317,39 +313,21 @@ function TransferRow({ item }: { item: TransferItem }) {
                     />
                 )}
             </div>
-            <div
-                style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    fontSize: font.size.xs,
-                    color: palette.textMuted,
-                }}
-            >
+            <div className="flex justify-between gap-2 text-xs text-text-muted max-md:flex-col">
                 <span className="flex flex-col tabular-nums" data-testid="transfers-drawer-stats">
                     <span>
                         {transferDisplaySize(item)}
                         {pct !== null ? ` · ${pct}%` : ""}
                         {compression !== "—" ? ` · ${compression}` : ""}
                     </span>
-                    <TransferPace it={item} />
+                    <TransferNow it={item} />
                 </span>
-                {!TERMINAL_STATUSES.has(item.status) ? (
-                    <Button
-                        variant="ghost"
-                        size="xs"
-                        className="text-text-muted"
-                        onClick={() =>
-                            cancelTransfer({
-                                projectId: item.project_id,
-                                transferId: item.id,
-                            }).catch(() => {})
-                        }
-                    >
-                        Cancel
-                    </Button>
-                ) : (
-                    <span>{new Date(item.started_at).toLocaleTimeString()}</span>
-                )}
+                <span className="flex flex-col items-end gap-1 max-md:flex-row max-md:items-center max-md:justify-end max-md:gap-3">
+                    {TERMINAL_STATUSES.has(item.status) && (
+                        <span>{new Date(item.started_at).toLocaleTimeString()}</span>
+                    )}
+                    <TransferActions it={item} />
+                </span>
             </div>
             {item.error_message ? (
                 <span

@@ -37,6 +37,9 @@ type Deps struct {
 	// Cancels tears down in-flight file transfers. Nil disables
 	// cancel_transfer.
 	Cancels TransferCanceler
+	// Uploads runs uploads in parts; cancel_transfer cancels them there.
+	// Nil when the caller has none.
+	Uploads *FileUploads
 	// HostJobs cancels an archived host's background jobs. Nil skips
 	// that step of archive_host.
 	HostJobs HostJobCanceller
@@ -70,8 +73,18 @@ type Deps struct {
 
 	// BootstrapSecret is the secret bootstrap requires.
 	BootstrapSecret string
-	// LoginThrottle throttles failed logins. Nil disables it.
+	// Refresh re-reads a signed-in caller for streams that outlive their
+	// authorization: an *authz.Denied once their session or token is no
+	// longer valid. Nil keeps the caller as they were.
+	Refresh func(context.Context, *authz.Principal) (*authz.Principal, error)
+	// AccessRecheck is how often such a stream is checked; 0 is the
+	// default.
+	AccessRecheck time.Duration
+	// LoginThrottle limits password checks at login. Nil disables it.
 	LoginThrottle LoginThrottle
+	// PasswordThrottle does the same for the current password that a
+	// password change asks for, per session. Nil disables it.
+	PasswordThrottle LoginThrottle
 	// Enrollment mints and revokes enrollment tokens and install
 	// links. Nil disables those operations.
 	Enrollment *enrollment.Service
@@ -114,6 +127,10 @@ type Hooks struct {
 	// changed by hand (api.AlertsNotifier in production; the engine
 	// reports its own changes).
 	AlertsChanged func(projectID string)
+	// InspectionsChanged runs after an inspection was changed or started by
+	// hand (api.InspectionsNotifier in production; the runner reports what
+	// ended).
+	InspectionsChanged func(projectID string)
 }
 
 // Service holds every registered operation. Construct it with New;
@@ -125,12 +142,15 @@ type Service struct {
 	limiter     Limiter
 	nameLimiter Limiter
 	cancels     TransferCanceler
+	uploads     *FileUploads
 	jobs        HostJobCanceller
 	upg         *AgentUpgrades
 	bulk        *BulkTasks
 	market      MarketplaceIndex
 	// comparing and reporting limit comparisons and host reports.
 	comparing, reporting places
+	// refreshing and collecting limit what connecting agents start.
+	refreshing, collecting turns
 	// resumable and logs: see Deps.
 	resumable ResumableRunner
 	logs      HostLogSource
@@ -142,6 +162,9 @@ type Service struct {
 	// The rest of Deps (batch 5b).
 	bootstrapSecret  string
 	loginThrottle    LoginThrottle
+	passwordThrottle LoginThrottle
+	refresh          func(context.Context, *authz.Principal) (*authz.Principal, error)
+	accessRecheck    time.Duration
 	enrollment       *enrollment.Service
 	pki              *pki.Service
 	agentHostAllowed func(string) bool
@@ -149,7 +172,7 @@ type Service struct {
 	agentLinks       AgentLinkDeps
 	chain            []Interceptor
 	specs            []Spec
-	// now is the clock certificate renewal judges validity by.
+	// now is the clock of certificate renewal and usage history.
 	now func() time.Time
 
 	ListProjects  *Op[ListProjectsRequest, ListProjectsResult]
@@ -205,9 +228,9 @@ type Service struct {
 	GetControlProof    *Op[GetHostRequest, ControlProofResult]
 	RotateControlProof *Op[GetHostRequest, ControlProofResult]
 
-	Topology       *Op[ProjectRequest, TopologyResult]
-	LinkHistory    *Op[LinkHistoryRequest, LinkHistoryResult]
-	MachineHistory *Op[MachineHistoryRequest, MachineHistoryResult]
+	Topology    *Op[ProjectRequest, TopologyResult]
+	LinkHistory *Op[LinkHistoryRequest, LinkHistoryResult]
+	HostMetrics *Op[HostMetricsRequest, HostMetrics]
 
 	UpgradeAgent      *Op[UpgradeAgentRequest, UpgradeOutcome]
 	UpgradeSummary    *Op[ProjectRequest, UpgradeSummary]
@@ -263,10 +286,39 @@ type Service struct {
 	ListHostAutostart    *Op[AutostartListRequest, HostAutostartEntries]
 	RefreshHostAutostart *Op[RefreshRequest, AutostartRefreshed]
 
+	ListHostListeners *Op[HostListenersRequest, HostListeners]
+
 	GetHostContainers       *Op[HostContainersRequest, HostContainers]
 	ListHostContainers      *Op[ContainerListRequest, HostContainerList]
 	ListHostContainerImages *Op[ContainerImageListRequest, HostContainerImages]
 	RefreshHostContainers   *Op[RefreshRequest, ContainersRefreshed]
+
+	GetHostCredentialFiles     *Op[HostAuditRequest, HostAudit]
+	ListHostCredentialFiles    *Op[AuditItemsRequest, HostCredentialFiles]
+	RefreshHostCredentialFiles *Op[RefreshRequest, AuditRefreshed]
+	GetHostNetworkSecurity     *Op[HostAuditRequest, HostAudit]
+	ListHostNetworkSecurity    *Op[AuditItemsRequest, HostNetworkSecurity]
+	RefreshHostNetworkSecurity *Op[RefreshRequest, AuditRefreshed]
+	// Hardware, kernel modules and boot health (#449).
+	GetHostHardware       *Op[HostAuditRequest, HostAudit]
+	ListHostHardwareItems *Op[AuditItemsRequest, HostHardwareItems]
+	RefreshHostHardware   *Op[RefreshRequest, AuditRefreshed]
+
+	GetHostPackageAudit     *Op[HostAuditRequest, HostAudit]
+	ListHostPackageAudit    *Op[AuditItemsRequest, HostPackageAudit]
+	RefreshHostPackageAudit *Op[RefreshRequest, AuditRefreshed]
+	CheckHostPackageFiles   *Op[RefreshRequest, PackageFileCheck]
+
+	// Developer tools (#452) and Git repositories (#448).
+	GetHostDeveloperTools      *Op[HostAuditRequest, HostAudit]
+	ListHostDeveloperTools     *Op[AuditItemsRequest, HostDeveloperTools]
+	RefreshHostDeveloperTools  *Op[RefreshRequest, AuditRefreshed]
+	ListHostChanges            *Op[HostChangesRequest, HostInventoryChanges]
+	ListInventoryChanges       *Op[ProjectChangesRequest, InventoryChanges]
+	ListHostTimeline           *Op[HostTimelineRequest, HostTimeline]
+	GetHostGitRepositories     *Op[HostAuditRequest, HostAudit]
+	ListHostGitRepositories    *Op[AuditItemsRequest, HostGitRepositories]
+	RefreshHostGitRepositories *Op[RefreshRequest, AuditRefreshed]
 
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
@@ -404,12 +456,23 @@ type Service struct {
 	DeleteAlertRule   *Op[AlertRuleRequest, DeletedAlertRule]
 	PreviewAlertRule  *Op[PreviewAlertRuleRequest, alerts.Preview]
 
-	ListAlertChannels  *Op[ListAlertChannelsRequest, AlertChannelsPage]
-	CreateAlertChannel *Op[CreateAlertChannelRequest, AlertChannelView]
-	UpdateAlertChannel *Op[UpdateAlertChannelRequest, AlertChannelView]
-	DeleteAlertChannel *Op[AlertChannelRequest, DeletedAlertChannel]
-	TestAlertChannel   *Op[AlertChannelRequest, AlertChannelTest]
-	RetryAlertDelivery *Op[RetryAlertDeliveryRequest, RetriedAlertDelivery]
+	ListAlertChannels          *Op[ListAlertChannelsRequest, AlertChannelsPage]
+	CreateAlertChannel         *Op[CreateAlertChannelRequest, AlertChannelView]
+	ListAlertChannelDeliveries *Op[ListAlertChannelDeliveriesRequest, AlertChannelDeliveriesPage]
+	UpdateAlertChannel         *Op[UpdateAlertChannelRequest, AlertChannelView]
+	DeleteAlertChannel         *Op[AlertChannelRequest, DeletedAlertChannel]
+	TestAlertChannel           *Op[AlertChannelRequest, AlertChannelTest]
+	RetryAlertDelivery         *Op[RetryAlertDeliveryRequest, RetriedAlertDelivery]
+
+	ListInspections         *Op[ListInspectionsRequest, InspectionsPage]
+	CreateInspection        *Op[CreateInspectionRequest, InspectionView]
+	UpdateInspection        *Op[UpdateInspectionRequest, InspectionView]
+	DeleteInspection        *Op[InspectionRequest, DeletedInspection]
+	RunInspection           *Op[InspectionRequest, InspectionRunView]
+	ListInspectionRuns      *Op[ListInspectionRunsRequest, InspectionRunsPage]
+	GetInspectionRun        *Op[InspectionRunRequest, InspectionRunDetail]
+	ListInspectionResults   *Op[InspectionResultsRequest, InspectionResultsPage]
+	ExportInspectionResults *Op[InspectionResultsRequest, InspectionExport]
 
 	ListSettings *Op[SettingsRequest, Settings]
 	SetSetting   *Op[SetSettingRequest, Done]
@@ -424,13 +487,15 @@ type Service struct {
 func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, nameLimiter: d.NameLimiter,
-		cancels: d.Cancels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
+		cancels: d.Cancels, uploads: d.Uploads, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, presignTTL: d.PresignTTL,
-		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle,
+		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle,
+		refresh: d.Refresh, accessRecheck: d.AccessRecheck,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
+		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
 	}
 	if s.bulk == nil {
 		s.bulk = NewBulkTasks(d.DB, d.Links)
@@ -445,12 +510,14 @@ func New(d Deps) *Service {
 	s.registerTransfers()
 	s.registerExec()
 	s.registerAgentRPCs()
+	s.registerListeners()
 	s.registerBulkTasks()
 	s.registerHostLifecycle()
 	s.registerHostSummary()
 	s.registerHostConflicts()
 	s.registerControlProof()
 	s.registerTopology()
+	s.registerHostMetrics()
 	s.registerUpgrades()
 
 	s.registerHostAnnotations()
@@ -465,6 +532,7 @@ func New(d Deps) *Service {
 	s.registerConfigAudit()
 	s.registerAlerts()
 	s.registerAlertChannels()
+	s.registerInspections()
 
 	s.registerResumable()
 	s.registerActivities()

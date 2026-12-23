@@ -7,6 +7,7 @@ import StateView from "@/components/StateView";
 import { invokePluginRPC } from "@/lib/api/agents/plugins";
 import { type TableSort, toggled, useTableState } from "@/lib/useTableState";
 
+import { useWhyNot } from "../../HostContext";
 import type { PluginUIProps } from "../registry";
 import LiveTable, { type LiveRows } from "./LiveTable";
 import { MetaStrip, useRefreshInterval } from "./MetaStrip";
@@ -45,6 +46,7 @@ interface Props<Resp extends PluginAnswer, Row extends object> {
     /** The request field that searches on the host, for a list too long to
      *  be read whole. */
     hostSearch?: string;
+    /** What can be done to a row, for who may run commands on the host. */
     actions?: readonly RowAction<Row>[];
     /** A remark beside the toggles, such as a link to a related view. */
     aside?: ReactNode;
@@ -104,6 +106,7 @@ function useColumns<Resp extends PluginAnswer, Row extends object>(props: Props<
     const { plugin, method, columns, actions, rowID } = props;
     const { projectID, agentID, pluginID, active } = plugin;
     const queryClient = useQueryClient();
+    const why = useWhyNot("hosts:exec");
     return useMemo((): readonly CompleteColumn<Row>[] => {
         if (!actions) return columns;
         const at = { projectID, agentID, pluginID, active };
@@ -119,10 +122,10 @@ function useColumns<Resp extends PluginAnswer, Row extends object>(props: Props<
                 header: "Actions",
                 actions: true,
                 phone: "beside",
-                cell: (row) => <RowActions row={row} name={rowID(row)} actions={actions} run={run} />,
+                cell: (row) => <RowActions row={row} name={rowID(row)} actions={actions} why={why} run={run} />,
             },
         ];
-    }, [columns, actions, rowID, method, projectID, agentID, pluginID, active, queryClient]);
+    }, [columns, actions, why, rowID, method, projectID, agentID, pluginID, active, queryClient]);
 }
 
 function partNote(rows: number, of: LiveRows<unknown>["of"], onHost: boolean, searching: boolean) {

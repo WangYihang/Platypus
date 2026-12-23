@@ -2,3 +2,6 @@
 feature: history
 optional: true
 reads: The history files of shells, databases and language prompts in each home.
+limits:
+  - on: [darwin]
+    text: Not tried on a real Mac yet.

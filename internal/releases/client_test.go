@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/core/artifact"
 	"github.com/WangYihang/Platypus/internal/objstore"
@@ -261,6 +263,95 @@ func TestAgentStoreUnavailable(t *testing.T) {
 	_, _ = s.GetObject(context.Background(), "manifest/stable.json")
 	if f.hits.Load() != before {
 		t.Error("failed manifest fetch retried immediately")
+	}
+}
+
+// Who asks may leave: what is fetched is there for the next one, and it is no
+// failure of the release.
+func TestAgentStoreCallerLeaves(t *testing.T) {
+	f := agentRelease(t, []byte("agent-binary"))
+	arrived, answer := make(chan struct{}, 10), make(chan struct{})
+	files := f.srv.Config.Handler
+	f.srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		arrived <- struct{}{}
+		<-answer
+		files.ServeHTTP(w, r)
+	})
+	s := &AgentStore{Client: f.client(), Objects: localObjects(t, t.TempDir())}
+	ctx, leave := context.WithCancel(context.Background())
+	left := make(chan error, 1)
+	go func() {
+		_, err := s.GetObject(ctx, "manifest/stable.json")
+		left <- err
+	}()
+	<-arrived
+	leave()
+	if err := <-left; !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want canceled", err)
+	}
+	close(answer)
+	if _, err := s.GetObject(context.Background(), "manifest/stable.json"); err != nil {
+		t.Fatalf("the next one: %v", err)
+	}
+	if got := f.hits.Load(); got != 2 {
+		t.Errorf("HTTP requests = %d, want 2: the manifest and its signature", got)
+	}
+}
+
+// Each failure in a row doubles the wait, up to a few minutes, and a success
+// starts again with the first.
+func TestFetchBacksOff(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := &AgentStore{}
+		tries, failing := 0, true
+		ask := func() {
+			_ = s.once(t.Context(), "file", time.Minute, func(context.Context) error {
+				tries++
+				if failing {
+					return errors.New("no route")
+				}
+				return nil
+			})
+		}
+		waits := func(most time.Duration) {
+			t.Helper()
+			ask()
+			failed := tries
+			time.Sleep(most*3/4 - time.Millisecond)
+			ask()
+			if tries != failed {
+				t.Fatalf("tried again before %v", most*3/4)
+			}
+			time.Sleep(most/4 + time.Millisecond)
+		}
+		first := []time.Duration{5 * time.Second, 10 * time.Second, 20 * time.Second}
+		for _, most := range first {
+			waits(most)
+		}
+		for range 5 {
+			ask()
+			time.Sleep(retryMost)
+		}
+		waits(retryMost)
+		failing = false
+		ask()
+		failing = true
+		waits(first[0])
+		waits(first[1])
+	})
+}
+
+func TestAgentStoreFailedDownloadWaits(t *testing.T) {
+	f := agentRelease(t, []byte("agent-binary"))
+	f.assets["platypus-agent_v2.0.0_linux_amd64"] = []byte("other")
+	s := &AgentStore{Client: f.client(), Objects: localObjects(t, t.TempDir())}
+	for i := range 3 {
+		if _, _, _, err := s.GetObjectReader(context.Background(), "platypus-agent_v2.0.0_linux_amd64"); !errors.Is(err, ErrChecksum) {
+			t.Fatalf("try %d: %v", i, err)
+		}
+	}
+	if got := f.hits.Load(); got != 3 {
+		t.Errorf("HTTP requests = %d, want 3: manifest, signature and one download", got)
 	}
 }
 

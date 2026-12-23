@@ -54,7 +54,7 @@ export function report(p, before, notes = []) {
         }
         for (const s of p.os) if (!before.os.includes(s)) changes.push(`+ system: ${s}`);
         lines.push("", `Compared with ${before.version}:`, ...(changes.length ? changes : ["the same permissions and systems"]).map((c) => `  ${c}`));
-        if (p.checked.wasmSHA256 === before.checked.wasmSHA256) notes.push(`The code is that of ${before.version}: only plugin.yaml is new, and the signature does not cover it. Make sure that the publisher sent this.`);
+        if (p.checked.wasmSHA256 === before.checked.wasmSHA256) notes.push(`The code is that of ${before.version}: only plugin.yaml is new.`);
     }
     for (const c of may) if (everything(c.scope)) notes.push(`"${c.label}" has no limit: ${everything(c.scope)}`);
     if (notes.length) lines.push("", "Look at:", ...notes.map((n) => `  ! ${n}`));

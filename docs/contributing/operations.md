@@ -21,7 +21,7 @@ and bulk agent RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`,
 (`bulk_task_list`, `bulk_task_get`, `bulk_task_hosts`,
 `bulk_task_host`, `bulk_task_cancel`, `bulk_task_retry`), the host control proof
 (`get_control_proof`, `rotate_control_proof`), topology (`topology`,
-`link_history`, `machine_history`) and agent upgrades (`upgrade_agent`,
+`link_history`), the usage of a host over time (`host_metrics`) and agent upgrades (`upgrade_agent`,
 `upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`), agent
 plugins (`list_plugins`, `plugin_logs`, `plugin_compat`,
 `install_plugin`, `uninstall_plugin`, `enable_plugin`), the plugin
@@ -96,8 +96,14 @@ authorize interceptor binds them per call with `BindScopes`).
 A resumable job schedule fires through `start_resumable_job` too
 (`Service.ScheduledStart`, origin `schedule`), as the schedule's
 creator: a creator who may no longer start the job (left the project,
-lost `rpc:invoke`, was deleted) gets a denied audit row instead of a
+lost `rpc:invoke` or what the plugin's method needs, was deleted) gets a denied audit row instead of a
 job, and the schedule is disabled with its `disabled_reason`.
+
+A request that names a plugin and a method sets `Scope.Plugin`; the
+authorize interceptor then also checks what `systemPluginRules`
+(`internal/operations/plugin_calls.go`) says that method needs. A new
+method of a system plugin has to be added there: until then it is
+refused, and `TestSystemPluginRulesCoverManifests` fails.
 
 Changes other parts of the server must follow at once go through
 `Deps.Hooks`, called after the change is stored: `UserChanged` and

@@ -271,7 +271,7 @@ func livePlatforms(ctx context.Context) []storage.SeedPlatform {
 	}
 	timeoutCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	_, _, artifacts := d.LivePlatforms(timeoutCtx)
+	artifacts := d.LivePlatforms(timeoutCtx).Artifacts
 	out := make([]storage.SeedPlatform, 0, len(artifacts))
 	for _, a := range artifacts {
 		out = append(out, storage.SeedPlatform{OS: a.OS, Arch: a.Arch})

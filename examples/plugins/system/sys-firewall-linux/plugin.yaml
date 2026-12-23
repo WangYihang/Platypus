@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-firewall-linux
 name: Firewall rules (linux)
-version: 1.0.2
+version: 1.0.3
 author:
   name: Platypus
   email: dev@example.com
@@ -25,6 +25,10 @@ description: |
   line for full fidelity, and the backend: nftables, iptables,
   nftables+iptables, ufw or firewalld.
 
+  firewall_state sums the kernel's rules up for the network security
+  audit: per address family, whether what no rule allows is dropped on
+  its way in.
+
   All backends require either CAP_NET_ADMIN or root to read the
   kernel-side rules. The plugin runs whatever it can; missing
   backends produce backend="" + a contextual error rather than
@@ -41,6 +45,7 @@ rpc:
   - name: list_firewall_rules
     request:  { proto: FirewallListRequest }
     response: { proto: FirewallListResponse }
+  - name: firewall_state
 
 capabilities:
   exec:

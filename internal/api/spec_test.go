@@ -23,26 +23,27 @@ import (
 // internalRoutes are the routes the API description leaves out: no
 // program written against the API calls them. Each has its reason.
 var internalRoutes = map[string]string{
-	"GET /":                                "the web UI",
-	"GET /assets/*filepath":                "the web UI",
-	"GET /favicon.ico":                     "the web UI",
-	"GET /swagger/*any":                    "shows the API description",
-	"GET /livez":                           "health probe, for the platform that runs the server",
-	"GET /healthz":                         "health probe, for the platform that runs the server",
-	"GET /readyz":                          "health probe, for the platform that runs the server",
-	"GET /api/v1/mcp":                      "MCP has its own protocol (docs/mcp.md)",
-	"POST /api/v1/mcp":                     "MCP has its own protocol (docs/mcp.md)",
-	"DELETE /api/v1/mcp":                   "MCP has its own protocol (docs/mcp.md)",
-	"POST /api/v1/agents/enroll":           "only agents call it",
-	"GET /api/v1/agent/link":               "only agents call it, a WebSocket",
-	"GET " + mesh.LinkPath:                 "only agents call it, a WebSocket",
-	"GET /v1/manifest/:channel":            "only agents and install scripts call it",
-	"GET /v1/manifest/:channel/signature":  "only agents and install scripts call it",
-	"GET /v1/artifacts/:os/:arch/:version": "only agents and install scripts call it",
-	"GET /api/v1/install/:token":           "an install script, for a shell",
-	"GET /notify":                          "WebSocket of the web UI",
-	"GET " + terminalPath:                  "WebSocket of the web UI's terminal",
-	"POST /api/v1/auth/refresh":            "always 410: tells old clients that it is gone",
+	"GET /":                               "the web UI",
+	"GET /assets/*filepath":               "the web UI",
+	"HEAD /assets/*filepath":              "the web UI",
+	"GET /favicon.ico":                    "the web UI",
+	"GET /swagger/*any":                   "shows the API description",
+	"GET /livez":                          "health probe, for the platform that runs the server",
+	"GET /healthz":                        "health probe, for the platform that runs the server",
+	"GET /readyz":                         "health probe, for the platform that runs the server",
+	"GET /api/v1/mcp":                     "MCP has its own protocol (docs/mcp.md)",
+	"POST /api/v1/mcp":                    "MCP has its own protocol (docs/mcp.md)",
+	"DELETE /api/v1/mcp":                  "MCP has its own protocol (docs/mcp.md)",
+	"POST /api/v1/agents/enroll":          "only agents call it",
+	"GET /api/v1/agent/link":              "only agents call it, a WebSocket",
+	"GET " + mesh.LinkPath:                "only agents call it, a WebSocket",
+	"GET /v1/manifest/:channel":           "only agents and install scripts call it",
+	"GET /v1/manifest/:channel/signature": "only agents and install scripts call it",
+	"GET /v1/artifacts/:os/:arch/*ref":    "only agents and install scripts call it",
+	"GET /api/v1/install/:token":          "an install script, for a shell",
+	"GET /notify":                         "WebSocket of the web UI",
+	"GET " + terminalPath:                 "WebSocket of the web UI's terminal",
+	"POST /api/v1/auth/refresh":           "always 410: tells old clients that it is gone",
 }
 
 const terminalPath = "/api/v1/projects/:pid/agents/:agent_id/terminal/ws"
@@ -56,7 +57,7 @@ func mountServer(t *testing.T) *gin.Engine {
 	RegisterWebSocketRoutes(r, NewAuth(), NewNotifyHub(nil, nil))
 	RegisterV2AgentEnrollRoute(r, &EnrollV2Handler{})
 	RegisterV2AgentLinkRoute(r, &AgentLinkHandler{})
-	RegisterMCPRoutes(r, core.NewAgentLinkService(), f.RBAC, mcpserver.Options{})
+	RegisterMCPRoutes(r, core.NewAgentLinkService(), f.RBAC, nil, mcpserver.Options{})
 	core.RegisterDistributorRoutes(r, core.DistributorArgs{})
 	webui.RegisterRoutes(r)
 	r.GET(mesh.LinkPath, func(*gin.Context) {}) // as main.go does
@@ -79,6 +80,10 @@ var ownNames = map[string]string{
 	"update_project":             "no operation of its own: each setting has one",
 	"lookup_ip":                  "no operation",
 	"fs_write":                   "fs_upload without a transfer entry",
+	"fs_upload_start":            "a step of fs_upload in parts",
+	"fs_upload_status":           "a step of fs_upload in parts",
+	"fs_upload_part":             "a step of fs_upload in parts",
+	"fs_upload_finish":           "a step of fs_upload in parts",
 	"list_host_transfers":        "list_transfers of a host",
 	"list_system_plugins":        "no operation",
 	"get_host_inventory_policy":  "get_inventory_policy of a host",

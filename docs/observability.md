@@ -145,8 +145,8 @@ global one. Label values are bounded:
 | `platypus_cluster_forward_open_seconds` | histogram | `kind` | Time to open a forwarded stream on the replica holding the agent. |
 | `platypus_cluster_bus_events_total` | counter | `direction` = `in`, `out`; `result` = `ok`, `error`, `dropped` | Cross-replica bus events. |
 | `platypus_cluster_replicas_live` | gauge | | Replicas with a recent heartbeat. |
-| `platypus_inventory_stored_rows` | gauge | `kind` = `env_snapshot`, `command_history`, `ssh_audit`, `ssh_key`, `auth_event`, `autostart_entry`, `container`, `container_image` | Stored [host inventory](host-inventory.md#storage-lifecycle) rows, as of the last inventory GC sweep (leader only). |
-| `platypus_inventory_stored_bytes` | gauge | `kind` = `env_snapshot`, `env_snapshot_raw`, `command_history`, `ssh_audit`, `ssh_key`, `auth_event`, `autostart_entry`, `container`, `container_image` | Stored inventory payload bytes; `env_snapshot_raw` is the uncompressed size of the stored snapshots. |
+| `platypus_inventory_stored_rows` | gauge | `kind` = `env_snapshot`, `command_history`, `ssh_audit`, `ssh_key`, `auth_event`, `autostart_entry`, `container`, `container_image`, `credential_files`, `network_security`, `package_audit`, `hardware`, `developer_tools`, `git_repositories` | Stored [host inventory](host-inventory.md#storage-lifecycle) rows, as of the last inventory GC sweep (leader only). |
+| `platypus_inventory_stored_bytes` | gauge | `kind` = `env_snapshot`, `env_snapshot_raw`, `command_history`, `ssh_audit`, `ssh_key`, `auth_event`, `autostart_entry`, `container`, `container_image`, `credential_files`, `network_security`, `package_audit`, `hardware`, `developer_tools`, `git_repositories` | Stored inventory payload bytes; `env_snapshot_raw` is the uncompressed size of the stored snapshots. |
 | `platypus_inventory_gc_duration_seconds` | histogram | | Duration of one inventory GC sweep. |
 | `platypus_inventory_gc_deleted_total` | counter | `reason` = `retention`, `per_host_cap` | Command history entries and login events the inventory GC deleted. |
 | `platypus_db_query_duration_seconds` | histogram | `query` = `ping`, `schema_version`, `agents_enrolled`, `resumable_jobs` | Latency of the server's own probe and metrics queries. This is a cheap proxy for database latency. |
@@ -178,7 +178,7 @@ scrape; the rest of the scrape still succeeds.
 | `platypus_agent_plugin_calls_total` | counter | `plugin`, `method`, `result` = `ok`, `error` | Plugin calls served by this agent. Calls refused before dispatch (plugin not installed or disabled, method not declared) are labelled `other`/`other`. |
 | `platypus_agent_plugin_call_duration_seconds` | histogram | `plugin`, `method` | Plugin call latency on the agent. |
 | `platypus_agent_plugin_pool_max_instances` | gauge | `plugin` | Cap of the plugin's wasm instance pool: 4, or the manifest's `resources.max_instances`, lowered so instances × `max_memory_mb` fit in 512 MiB. |
-| `platypus_agent_plugin_pool_instances` | gauge | `plugin` | Live instances, idle or in use. Instances are made on demand. |
+| `platypus_agent_plugin_pool_instances` | gauge | `plugin` | Live instances, idle or in use. Instances are made on demand; 0 for a plugin nobody used for 5 minutes. |
 | `platypus_agent_plugin_pool_in_use` | gauge | `plugin` | Instances serving a call or stream now. |
 | `platypus_agent_plugin_pool_wait_seconds` | histogram | `plugin` | Time calls and streams waited for a free instance. Sustained waits mean the pool is saturated (for example by long streams). |
 | `platypus_agent_log_forward_sent_total` | counter | | Log lines written to the forwarding stream. |

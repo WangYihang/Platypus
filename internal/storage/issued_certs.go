@@ -109,13 +109,13 @@ func (r *IssuedCertRepo) Get(ctx context.Context, projectID string, serial int64
 }
 
 // Revoke marks a cert revoked. Idempotent — revoking an already-revoked
-// cert is a no-op.
+// cert is a no-op. byUser is "" when the server itself revokes it.
 func (r *IssuedCertRepo) Revoke(ctx context.Context, projectID string, serial int64, byUser, reason string, at time.Time) error {
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE issued_certs
 		   SET revoked_at = ?, revoked_by_user = ?, revoked_reason = ?
 		 WHERE project_id = ? AND serial = ? AND revoked_at IS NULL`,
-		at.UTC(), byUser, nullableString(reason), projectID, serial)
+		at.UTC(), nullableString(byUser), nullableString(reason), projectID, serial)
 	if err != nil {
 		return err
 	}

@@ -62,8 +62,8 @@ const (
 	// signed binary from the distributor over HTTPS. Header metadata
 	// is AgentUpgradeRequest. The stream body carries UpgradeProgress
 	// events from agent->server until the agent either reports
-	// success (and exits with EX_TEMPFAIL so the supervisor restarts
-	// it) or reports a terminal failure.
+	// success (and restarts as the new binary) or reports a terminal
+	// failure.
 	//
 	// Trust model: the agent verifies the manifest's detached
 	// Ed25519 signature against a public key baked into the agent
@@ -127,6 +127,30 @@ const (
 	// handler answers StreamReject, which decodes as a CertRenewResponse
 	// carrying reject_code "unsupported_type".
 	StreamType_STREAM_TYPE_CERT_RENEW StreamType = 13
+	// agent->server. Resource usage over time (host_metrics.proto).
+	// Opened by the agent once per link when it advertises the
+	// "host_metrics" feature; no header metadata. The server writes
+	// HostMetricsControl frames (the interval first, then again on every
+	// change), the agent writes one HostMetricsSample per interval. A
+	// server without a handler answers StreamReject, which decodes as a
+	// HostMetricsControl carrying reject_code, so the agent stops
+	// measuring until the next link.
+	StreamType_STREAM_TYPE_HOST_METRICS StreamType = 14
+	// server->agent. One step of a file upload in parts (#565,
+	// file_upload.proto); metadata: FileUploadRequest. The agent serves
+	// it itself, within what sys-files-write may write. Agents that have
+	// it advertise the "file_upload_parts" feature; an older one answers
+	// StreamReject, which decodes as a FileUploadReply carrying
+	// error "unsupported_type".
+	StreamType_STREAM_TYPE_FILE_UPLOAD StreamType = 15
+	// Both ways, only between peers whose handshake says they have a budget
+	// (internal/link/arrivals.go); at most one from each side at a time, no
+	// metadata. The opener writes one byte after each piece of data it sends
+	// on any stream of the link. The other side answers each byte with its
+	// clock, 8 bytes, big-endian, in nanoseconds from any fixed moment: from
+	// this the opener learns how long its data waits on the way. The session
+	// answers it itself. 16 is taken by other work.
+	StreamType_STREAM_TYPE_LINK_ARRIVALS StreamType = 17
 )
 
 // Enum value maps for StreamType.
@@ -146,6 +170,9 @@ var (
 		11: "STREAM_TYPE_LOG_FORWARD",
 		12: "STREAM_TYPE_LINK_DRAIN",
 		13: "STREAM_TYPE_CERT_RENEW",
+		14: "STREAM_TYPE_HOST_METRICS",
+		15: "STREAM_TYPE_FILE_UPLOAD",
+		17: "STREAM_TYPE_LINK_ARRIVALS",
 	}
 	StreamType_value = map[string]int32{
 		"STREAM_TYPE_UNSPECIFIED":   0,
@@ -162,6 +189,9 @@ var (
 		"STREAM_TYPE_LOG_FORWARD":   11,
 		"STREAM_TYPE_LINK_DRAIN":    12,
 		"STREAM_TYPE_CERT_RENEW":    13,
+		"STREAM_TYPE_HOST_METRICS":  14,
+		"STREAM_TYPE_FILE_UPLOAD":   15,
+		"STREAM_TYPE_LINK_ARRIVALS": 17,
 	}
 )
 
@@ -463,7 +493,7 @@ const file_common_proto_rawDesc = "" +
 	"\fStreamAccept\"<\n" +
 	"\fStreamReject\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage*\x93\x03\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage*\xed\x03\n" +
 	"\n" +
 	"StreamType\x12\x1b\n" +
 	"\x17STREAM_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
@@ -480,7 +510,10 @@ const file_common_proto_rawDesc = "" +
 	"\x12\x1b\n" +
 	"\x17STREAM_TYPE_LOG_FORWARD\x10\v\x12\x1a\n" +
 	"\x16STREAM_TYPE_LINK_DRAIN\x10\f\x12\x1a\n" +
-	"\x16STREAM_TYPE_CERT_RENEW\x10\rB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
+	"\x16STREAM_TYPE_CERT_RENEW\x10\r\x12\x1c\n" +
+	"\x18STREAM_TYPE_HOST_METRICS\x10\x0e\x12\x1b\n" +
+	"\x17STREAM_TYPE_FILE_UPLOAD\x10\x0f\x12\x1d\n" +
+	"\x19STREAM_TYPE_LINK_ARRIVALS\x10\x11B2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
 
 var (
 	file_common_proto_rawDescOnce sync.Once

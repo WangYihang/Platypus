@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/WangYihang/Platypus/internal/log"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -87,7 +88,11 @@ func FanOutRPC(
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			resp, err := disp(ctx, id, req)
+			var resp *v2pb.RpcResponse
+			err := log.Guard("a call to an agent", func() (err error) {
+				resp, err = disp(ctx, id, req)
+				return err
+			})
 			if err != nil {
 				results[i].Err = err
 				return

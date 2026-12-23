@@ -24,10 +24,12 @@ vi.mock("@/lib/notify", () => ({
 
 import type { Alert, AlertRule } from "@/lib/api";
 import { authJSON } from "@/lib/auth";
+import { clockTime } from "@/lib/time";
 import { useLiveAlerts } from "@/lib/queries/alerts";
 import AlertRulePreview from "./AlertRulePreview";
 import AlertRulesPage from "./AlertRulesPage";
 import AlertsPage from "./AlertsPage";
+import { ALERT_KINDS, METRICS } from "./kinds";
 
 const send = vi.mocked(authJSON);
 const alert = (id: string, over: Partial<Alert> = {}): Alert => ({
@@ -105,6 +107,15 @@ describe("<AlertsPage>", () => {
         await waitFor(() => expect(screen.queryByTestId("selection-bar")).toBeNull());
     }, 20_000);
 
+    it("says what is collected every hour because of a login, and until when", async () => {
+        const until = Date.now() + 3_600_000;
+        show("/", [alert("a", { kind: "login_after_failures", collecting: { kinds: ["command_history", "autostart"], until_ms: until } }), alert("b")]);
+        for (const button of await screen.findAllByRole("button", { name: "Details" })) await userEvent.click(button);
+        const said = screen.getAllByText(/every hour until/);
+        expect(said).toHaveLength(1);
+        expect(said[0]).toHaveTextContent(`Command history, Autostart: every hour until ${clockTime(until)}, or until the alert is acknowledged.`);
+    });
+
     it("offers a viewer nothing to change", async () => {
         as.role = "viewer";
         show("/", [alert("a")]);
@@ -140,13 +151,35 @@ describe("<AlertRulePreview>", () => {
     const preview = (over: object) => ({ found: 1, hosts: 1, hosts_in_scope: 9, hosts_checked: 9, examples: [], ...over });
     it.each([
         ["host_offline", {}, "1 host offline that long now"],
+        ["usage_high", {}, "1 alert now on 1 host"],
         ["finding_new", { found: 4, hosts: 2 }, "4 findings of that severity now on 2 hosts"],
+        ["host_health", {}, "1 finding of that severity now on 1 host"],
         ["ssh_key_added", { found: 0, hosts: 0 }, "0 SSH keys known now"],
         ["login_failures", {}, "1 alert in the last 7 days on 1 host"],
+        ["oom_kill", {}, "1 alert in the last 7 days on 1 host"],
+        ["item_new", { found: 4, hosts: 2 }, "4 new in the last 7 days on 2 hosts"],
     ] as const)("says what %s counts", (kind, over, title) => {
         renderWithQueryClient(<AlertRulePreview kind={kind} preview={preview(over)} />);
         expect(screen.getByText(title)).toBeInTheDocument();
         expect(screen.queryByText(/too many/)).toBeNull();
+    });
+});
+
+describe("a rule on usage", () => {
+    const when = ALERT_KINDS.usage_high.when;
+    it("says what it watches", () => {
+        expect(when({ metric: "memory", limit_percent: 95, high_min: 1 })).toBe("The memory of a host is 95% used or more for a minute. The alert ends below 93%.");
+        expect(when({ metric: "memory_pressure", ...METRICS.memory_pressure.limits })).toBe(
+            "A Linux host waits for memory 10% of the time or more for 5 minutes. The alert ends below 8%.",
+        );
+    });
+});
+
+describe("a rule on new items", () => {
+    const when = ALERT_KINDS.item_new.when;
+    it("says what it tells of", () => {
+        expect(when(ALERT_KINDS.item_new.params)).toMatch(/^A collection finds a new autostart entry, container, or port on a host\./);
+        expect(when({ items: ["program"] })).toMatch(/^A collection finds a new program on a host\./);
     });
 });
 

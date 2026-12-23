@@ -32,6 +32,49 @@ The browser remembers the last shell that started, for each host, and
 uses it for the next terminal there. **Default** goes back to the list
 above. A remembered shell that no longer starts is forgotten.
 
+## Recordings
+
+A recording holds what the terminal showed and what was typed, passwords
+included. Everybody with `recordings:read` in the project can play and
+download it; the built-in roles Viewer, Operator and Admin have it. See
+[turning recording off and how long recordings are kept](object-storage.md#turning-recording-off-and-retention).
+
+## Sending files with rz and sz
+
+In the web UI a terminal can move files with `sz` and `rz`, from the
+package `lrzsz` on the host. This suits a small file on a host you are
+already working on; for folders and large files use the **Files** page.
+
+- `sz report.pdf` offers the file. **Save** downloads it, and with it the
+  other files of the same command (`sz *.log`), up to 1 GiB each. A larger
+  one asks again.
+- `rz` asks for files. **Choose files…** sends them to the current
+  directory. `rz` keeps a file that exists; `rz -y` overwrites it.
+
+**Cancel**, or Ctrl+C in the terminal, ends a transfer, and the shell is
+ready again. A canceled or failed transfer starts over; it cannot resume.
+
+`sz` needs the permission `files:read` and `rz` needs `files:write`, as on
+the **Files** page. Each file shows in **Transfers** and in the activity
+log. A recording of the terminal keeps the name and the size, not the
+content.
+
+A file that contains the start of a transfer, such as a captured terminal
+session, looks like `sz` or `rz` when you print it. The terminal pauses for
+up to 2 seconds and then goes on. Until you enter another line it
+recognises no transfer: after `cat session.log; sz a.txt`, run `sz a.txt`
+again. If `sz` starts only after the pause, it shows `rz` and a line of
+protocol text and waits: press Enter, and the offer comes within about 10
+seconds.
+
+`sz` prints nothing, or some protocol text, when it can open none of its
+files: check the name.
+
+Limits: less than 4 GiB a file and 1000 files a command. The browser holds
+a download in memory until it is complete. A file whose size is not known
+(`sz -`) may have 1 GiB. It does not work on Windows
+hosts, nor inside `tmux` or `screen`.
+
 ## When a terminal closes by itself
 
 A message says why:
@@ -41,6 +84,13 @@ A message says why:
 - **The agent connected again**: a newer connection of the same agent
   replaced the one the terminal ran on. Once in a while that is a network
   that dropped and came back.
+- **Your access ended** (close code 4004, `access_ended`): you signed out,
+  your session or token was revoked or expired, or your role no longer has
+  `hosts:exec` in the project. An open terminal is checked every 15 seconds.
+  A file transfer that is running then is cut the same way. A transfer
+  with `sz` or `rz` ends too when only `files:read` or `files:write` is
+  gone; the terminal stays open. While the
+  server cannot read its database, both keep going for up to 5 minutes.
 
 If terminals close again and again, a few seconds to a minute after they
 open, two agents with the same identity are running and keep cutting each

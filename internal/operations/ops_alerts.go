@@ -29,7 +29,7 @@ type ListAlertsRequest struct {
 	Project  string `json:"project" jsonschema:"Project id."`
 	State    string `json:"state,omitempty" jsonschema:"Only these states, separated by commas: open, acknowledged, resolved. Default: all."`
 	Severity string `json:"severity,omitempty" jsonschema:"Only these severities, separated by commas: critical, high, medium, low, info."`
-	Kind     string `json:"kind,omitempty" jsonschema:"Only alerts of these kinds of rules, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline."`
+	Kind     string `json:"kind,omitempty" jsonschema:"Only alerts of these kinds of rules, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, oom_kill, item_new."`
 	HostID   string `json:"host_id,omitempty" jsonschema:"Only alerts about this host."`
 	RuleID   string `json:"rule_id,omitempty" jsonschema:"Only alerts of this rule."`
 	// SeenFromMs and SeenBeforeMs bound when an alert was last seen.
@@ -48,7 +48,7 @@ type AlertView struct {
 	RuleID    string `json:"rule_id"`
 	// RuleName and Hostname are the names when the alert opened.
 	RuleName string `json:"rule_name"`
-	Kind     string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline"`
+	Kind     string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,oom_kill,item_new"`
 	HostID   string `json:"host_id"`
 	Hostname string `json:"hostname"`
 	// State is open until someone acknowledges the alert or what it is
@@ -66,11 +66,21 @@ type AlertView struct {
 	AcknowledgedByName string `json:"acknowledged_by_name,omitempty"`
 	ResolvedAtMs       int64  `json:"resolved_at_ms,omitempty"`
 	ResolvedReason     string `json:"resolved_reason,omitempty"`
+	// Collecting is set while the alert has its host collected every hour.
+	Collecting *AlertCollecting `json:"collecting,omitempty"`
 	// Deliveries are what channels were told about it, or will be: the last
 	// 50, the latest first. DeliveriesTotal counts all. A list of alerts
 	// leaves them out.
 	Deliveries      []AlertDeliveryView `json:"deliveries,omitempty"`
 	DeliveriesTotal int                 `json:"deliveries_total,omitempty"`
+}
+
+// AlertCollecting says what is collected every hour on the host of an open
+// alert login_after_failures, while the host is online.
+type AlertCollecting struct {
+	// Kinds are inventory kinds, without those the policy turns off.
+	Kinds   []string `json:"kinds"`
+	UntilMs int64    `json:"until_ms"`
 }
 
 // maxAlertDeliveries is how many deliveries come with an alert.
@@ -128,14 +138,14 @@ func (r *ListAlertRulesRequest) scope() Scope { return Scope{Project: r.Project}
 type AlertRuleView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline"`
+	Kind      string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,oom_kill,item_new"`
 	// Builtin rules cannot be deleted.
 	Builtin bool   `json:"builtin"`
 	Name    string `json:"name"`
 	Enabled bool   `json:"enabled"`
 	// ActiveFromMs: what happened before does not open an alert.
 	ActiveFromMs int64 `json:"active_from_ms"`
-	// Severity of the rule's alerts; those of finding_new have the
+	// Severity of the rule's alerts; those of finding_new and host_health have the
 	// severity of their finding.
 	Severity string             `json:"severity" enums:"critical,high,medium,low,info"`
 	Params   alerts.Params      `json:"params"`
@@ -196,10 +206,11 @@ type AlertRuleFields struct {
 // apply checks the fields and sets them on r, a rule of kind k.
 func (f *AlertRuleFields) apply(k *alerts.Kind, r *storage.AlertRule) error {
 	if f.Name != nil {
-		r.Name = strings.TrimSpace(*f.Name)
-		if r.Name == "" || utf8.RuneCountInString(r.Name) > maxAlertRuleName || strings.ContainsFunc(r.Name, unicode.IsControl) {
-			return Errorf(apierror.CodeInvalidArgument, "name must be 1 to %d characters on one line", maxAlertRuleName)
+		name, err := checkName(*f.Name)
+		if err != nil {
+			return err
 		}
+		r.Name = name
 	}
 	if f.Enabled != nil {
 		r.Enabled = *f.Enabled
@@ -230,8 +241,18 @@ func (f *AlertRuleFields) apply(k *alerts.Kind, r *storage.AlertRule) error {
 	return nil
 }
 
+// checkName returns the name of a rule or an inspection without the blanks
+// around it.
+func checkName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > maxAlertRuleName || strings.ContainsFunc(name, unicode.IsControl) {
+		return "", Errorf(apierror.CodeInvalidArgument, "name must be 1 to %d characters on one line", maxAlertRuleName)
+	}
+	return name, nil
+}
+
 func checkAlertSeverity(k *alerts.Kind, severity string) error {
-	if k.Name == storage.AlertFindingNew {
+	if k.Params.MinSeverity != "" {
 		return Errorf(apierror.CodeInvalidArgument, "a rule on findings has no severity: its alerts have that of their finding")
 	}
 	if !slices.Contains(alerts.Severities, severity) {
@@ -343,16 +364,28 @@ func (s *Service) visibleAlertKinds(ctx context.Context, c *Call, only ...string
 		if len(only) > 0 && !slices.Contains(only, k.Name) {
 			continue
 		}
-		err := s.mayInProject(ctx, c.Caller, k.Reads, c.Resource.ProjectID)
-		var denied *authz.Denied
-		switch {
-		case err == nil:
+		ok, err := s.mayRead(ctx, c, k.Reads)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			kinds = append(kinds, k.Name)
-		case !errors.As(err, &denied):
-			return nil, fromAuthz(err)
 		}
 	}
 	return kinds, nil
+}
+
+// mayRead says whether the caller holds action in the call's project.
+func (s *Service) mayRead(ctx context.Context, c *Call, action authz.Action) (bool, error) {
+	err := s.mayInProject(ctx, c.Caller, action, c.Resource.ProjectID)
+	var denied *authz.Denied
+	if errors.As(err, &denied) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fromAuthz(err)
+	}
+	return true, nil
 }
 
 // alertKindVisible is the error of a call about an object of a kind the
@@ -418,6 +451,9 @@ func (s *Service) listAlerts(ctx context.Context, c *Call, req *ListAlertsReques
 	for i, a := range rows {
 		out.Alerts[i] = s.alertView(ctx, a, names)
 	}
+	if err := s.addCollecting(ctx, out.Alerts); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -441,7 +477,11 @@ func (s *Service) getAlert(ctx context.Context, c *Call, _ *AlertRequest) (*Aler
 	if err := s.alertKindVisible(ctx, c, a.Kind, ObjectAlert); err != nil {
 		return nil, err
 	}
-	v := s.alertView(ctx, a, map[string]string{})
+	views := []AlertView{s.alertView(ctx, a, map[string]string{})}
+	if err := s.addCollecting(ctx, views); err != nil {
+		return nil, err
+	}
+	v := &views[0]
 	rows, total, err := s.db.Alerts().AlertDeliveries(ctx, a.ID, maxAlertDeliveries)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list deliveries", Err: err}
@@ -450,7 +490,42 @@ func (s *Service) getAlert(ctx context.Context, c *Call, _ *AlertRequest) (*Aler
 		v.Deliveries = append(v.Deliveries, alertDeliveryView(d))
 	}
 	v.DeliveriesTotal = total
-	return &v, nil
+	return v, nil
+}
+
+// addCollecting says for which of the alerts the host is collected every
+// hour.
+func (s *Service) addCollecting(ctx context.Context, views []AlertView) error {
+	starts := func(v AlertView) bool {
+		return v.Kind == storage.AlertLoginAfterFailures && v.State == storage.AlertOpen
+	}
+	if !slices.ContainsFunc(views, starts) {
+		return nil
+	}
+	sooner, err := inventory.LoadSooner(ctx, s.db, s.now())
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "load what is collected sooner", Err: err}
+	}
+	policies, err := s.db.InventoryPolicies().All(ctx)
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "load inventory policies", Err: err}
+	}
+	schedule := settings.New(s.db, nil)
+	for i := range views {
+		v := &views[i]
+		until := sooner.Until(v.HostID)
+		if !starts(*v) || until.IsZero() {
+			continue
+		}
+		policy := policies.Effective(v.ProjectID, v.HostID)
+		kinds := slices.DeleteFunc(slices.Clone(inventory.SoonerKinds), func(kind string) bool {
+			return !policy.AutoCollects(kind) || inventory.Interval(schedule, kind) == 0
+		})
+		if len(kinds) > 0 {
+			v.Collecting = &AlertCollecting{Kinds: kinds, UntilMs: until.UnixMilli()}
+		}
+	}
+	return nil
 }
 
 func (s *Service) alertsSummary(ctx context.Context, c *Call, _ *ProjectRequest) (*AlertsSummary, error) {
@@ -652,7 +727,7 @@ func (s *Service) previewAlertRule(ctx context.Context, c *Call, req *PreviewAle
 	if err != nil {
 		return nil, err
 	}
-	out, err := alerts.PreviewRule(ctx, s.db, *r, s.now())
+	out, err := alerts.PreviewRule(ctx, s.db, *r, s.now(), s.metricsEvery())
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "preview alert rule", Err: err}
 	}

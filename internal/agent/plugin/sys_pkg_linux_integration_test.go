@@ -67,8 +67,8 @@ func TestSysPkgLinux_Manifest(t *testing.T) {
 	if got := m.Runtime.OSTargets; len(got) != 1 || got[0] != "linux" {
 		t.Errorf("os_targets = %v, want [linux]", got)
 	}
-	if len(m.RPC) != 2 {
-		t.Errorf("rpc len = %d, want 2", len(m.RPC))
+	if len(m.RPC) < 2 {
+		t.Errorf("rpc len = %d, want at least 2", len(m.RPC))
 	}
 	if m.Capabilities.Exec == nil || len(m.Capabilities.Exec.Commands) < 6 {
 		t.Errorf("exec cap should allowlist /bin/sh + 5 backends, got: %+v", m.Capabilities.Exec)

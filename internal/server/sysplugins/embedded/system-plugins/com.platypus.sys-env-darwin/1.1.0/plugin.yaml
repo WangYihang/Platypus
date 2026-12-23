@@ -1,0 +1,58 @@
+api_version: 1
+id: com.platypus.sys-env-darwin
+name: Environment variables (darwin)
+version: 1.1.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  macOS environment-variable inventory, with the answers of sys-env-linux:
+  collect_env for processes, collect_env_files for files that set
+  variables. Nothing is redacted.
+
+  Processes come from /bin/ps. It prints the environment behind the
+  arguments and does not mark where a value ends, so a value with spaces is
+  a best guess. macOS hides the environment of the programs it protects;
+  those are reported without one.
+
+  Files: /etc/paths and /etc/paths.d (as PATH), /etc/profile, /etc/zshrc and
+  the like, the EnvironmentVariables of launchd jobs in /Library and in each
+  home, and the shell startup files of root and of every home in /Users.
+  Only plain NAME=value lines are read. A job in the binary format of
+  property lists is reported and not read. What "launchctl setenv" set is in
+  no file and is missing.
+
+  The processes and homes of other users need root.
+
+runtime:
+  type: wasm
+  entry: sys_env_darwin.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [darwin]
+
+rpc:
+  - name: collect_env
+  - name: collect_env_files
+
+capabilities:
+  exec:
+    commands:
+      - /bin/ps
+  fs.read:
+    paths:
+      - /etc
+      - /Users
+      - /Library/LaunchAgents
+      - /Library/LaunchDaemons
+      - /var/root
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_env_darwin.wasm.minisig

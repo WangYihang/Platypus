@@ -102,6 +102,11 @@ func (pctx *pluginCtx) hostNetDial(ctx context.Context, p *extism.CurrentPlugin,
 		return
 	}
 
+	if refusal := pctx.netHandlesFull(); refusal != nil {
+		returnEnvelope(p, stack, *refusal)
+		return
+	}
+
 	timeout := defaultNetDialTimeout
 	if req.DialTimeoutMS > 0 {
 		timeout = time.Duration(req.DialTimeoutMS) * time.Millisecond
@@ -278,6 +283,11 @@ func (pctx *pluginCtx) hostNetListen(_ context.Context, p *extism.CurrentPlugin,
 		return
 	}
 
+	if refusal := pctx.netHandlesFull(); refusal != nil {
+		returnEnvelope(p, stack, *refusal)
+		return
+	}
+
 	ln, err := net.Listen("tcp", req.Bind)
 	if err != nil {
 		returnEnvelope(p, stack, failed("listen: "+err.Error()))
@@ -339,6 +349,11 @@ func (pctx *pluginCtx) hostNetAccept(_ context.Context, p *extism.CurrentPlugin,
 	pctx.netMu.Unlock()
 	if h == nil || h.listener == nil {
 		returnEnvelope(p, stack, failed("unknown_listener_handle"))
+		return
+	}
+
+	if refusal := pctx.netHandlesFull(); refusal != nil {
+		returnEnvelope(p, stack, *refusal)
 		return
 	}
 

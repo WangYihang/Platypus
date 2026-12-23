@@ -5,7 +5,7 @@
 // shown come from the manifest inside each package, in the words and with the
 // risk of the web UI (desktop/frontend/src/lib/capabilities.ts).
 import path from "node:path";
-import { readTree } from "../../scripts/plugins.mjs";
+import { coversManifest, readTree } from "../../scripts/plugins.mjs";
 import { FETCHED, readEntries } from "../../scripts/registry.mjs";
 import { OS, plugins as builtin, rows, short, targets } from "./matrix.mjs";
 import { permissions } from "./permissions.mjs";
@@ -38,7 +38,7 @@ function pack(p) {
     const mine = rows.filter((r) => r.plugins.some((q) => q.id === p.id));
     return {
         id: p.id, name: m.name.replace(/ \((system|linux|darwin|windows)\)$/, ""), version: p.version, versions: p.versions,
-        kind: p.builtin ? "builtin" : p.entry ? "registry" : "example", category: p.entry?.category, repository: p.entry?.repository, optional: Boolean(p.platforms?.optional), license: m.license, author: m.author?.name, keyID: m.signature?.key_id,
+        kind: p.builtin ? "builtin" : p.entry ? "registry" : "example", category: p.entry?.category, repository: p.entry?.repository, optional: Boolean(p.platforms?.optional), license: m.license, author: m.author?.name, keyID: m.signature?.key_id, manifestSigned: coversManifest(p),
         description: unwrap(m.description), first: first(m.description), reads: p.platforms?.reads,
         rows: mine, permissions: permissions(m), systems: p.os.length ? p.os.map((o) => OS[o]) : p.builtin ? systemsOf(mine) : [],
     };

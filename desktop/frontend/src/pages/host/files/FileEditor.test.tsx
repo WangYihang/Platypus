@@ -1,0 +1,44 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+
+const WriteFile = vi.fn();
+vi.mock("@/platform/App.web", () => ({ WriteFile: (...args: unknown[]) => WriteFile(...args) }));
+
+const text = "old";
+vi.mock("./remoteFile", () => ({
+    useRemoteFileText: () => ({ text, error: null, isFetching: false, refetch: vi.fn() }),
+}));
+vi.mock("./languageExtension", () => ({ useLanguageExtension: () => null }));
+vi.mock("@uiw/react-codemirror", () => ({
+    default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+        <textarea aria-label="text" value={value} onChange={(e) => onChange(e.target.value)} />
+    ),
+}));
+
+import FileEditor from "./FileEditor";
+
+beforeEach(() => {
+    WriteFile.mockReset();
+});
+
+async function save(content: string) {
+    render(<FileEditor projectID="p" sessionHash="a" path="/tmp/f" />);
+    fireEvent.change(screen.getByLabelText("text"), { target: { value: content } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /save/i })));
+}
+
+it("saves a large text in one write", async () => {
+    WriteFile.mockResolvedValue(undefined);
+    await save("x".repeat(300 * 1024));
+    await waitFor(() => expect(screen.queryByText("unsaved")).toBeNull());
+    expect(WriteFile).toHaveBeenCalledTimes(1);
+    expect((WriteFile.mock.calls[0][3] as Uint8Array).length).toBe(300 * 1024);
+});
+
+it("says that the host's file may be cut when a save fails, and keeps the text", async () => {
+    WriteFile.mockRejectedValue(new Error("boom"));
+    await save("new text");
+    expect(await screen.findByText(/may be incomplete until you save again/)).toBeTruthy();
+    expect((screen.getByLabelText("text") as HTMLTextAreaElement).value).toBe("new text");
+    expect(screen.getByText("unsaved")).toBeTruthy();
+});

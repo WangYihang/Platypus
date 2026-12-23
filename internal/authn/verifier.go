@@ -2,6 +2,7 @@ package authn
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/optoken"
@@ -264,22 +265,36 @@ func (v *TokenVerifier) OnInvalidateUser(fn func(userID string)) {
 // expired (sessions: idle-expired too) or the user is gone, and the
 // principal returned carries the user's current role and scopes. The
 // /notify hub calls it so an open socket follows revocation and role
-// changes. It does not push the idle window forward.
+// changes. It does not push the idle window forward. A lookup that
+// fails is false too; Recheck tells the two apart.
 func (v *TokenVerifier) Refresh(ctx context.Context, p *Principal) (*Principal, bool) {
+	cur, err := v.Recheck(ctx, p)
+	return cur, err == nil
+}
+
+// ErrSignedOut is Recheck's answer for a token that is no longer valid.
+var ErrSignedOut = errors.New("signed out")
+
+// Recheck is Refresh with the reason: ErrSignedOut when the token or its
+// user is no longer valid, any other error when that could not be read.
+func (v *TokenVerifier) Recheck(ctx context.Context, p *Principal) (*Principal, error) {
 	if p == nil || p.TokenID == "" {
-		return nil, false
+		return nil, ErrSignedOut
 	}
-	userID, scopes, enforced, ok := v.liveToken(ctx, p)
-	if !ok || userID != p.UserID {
-		return nil, false
+	userID, scopes, enforced, err := v.liveToken(ctx, p)
+	if err != nil {
+		return nil, signedOut(err)
+	}
+	if userID != p.UserID {
+		return nil, ErrSignedOut
 	}
 	u, err := v.db.Users().GetByID(ctx, userID)
 	if err != nil {
-		return nil, false
+		return nil, signedOut(err)
 	}
 	ceiling, err := v.rolePermissions(ctx, string(u.Role))
 	if err != nil {
-		return nil, false
+		return nil, signedOut(err)
 	}
 	cur := *p
 	cur.Role, cur.Username = u.Role, u.Username
@@ -288,25 +303,39 @@ func (v *TokenVerifier) Refresh(ctx context.Context, p *Principal) (*Principal, 
 	} else {
 		cur.Scopes, cur.ScopesEnforced = scopes, enforced
 	}
-	return &cur, true
+	return &cur, nil
 }
 
-// liveToken loads p's token row and reports whether it is still
-// usable, with its owner and (PATs) stored scopes and where they bind.
-func (v *TokenVerifier) liveToken(ctx context.Context, p *Principal) (userID string, scopes []string, enforced, ok bool) {
+// signedOut is err, or ErrSignedOut when it says that a row is gone.
+func signedOut(err error) error {
+	if errors.Is(err, storage.ErrNotFound) {
+		return ErrSignedOut
+	}
+	return err
+}
+
+// liveToken loads p's token row, ErrSignedOut when it is not usable any
+// more, with its owner and (PATs) stored scopes and where they bind.
+func (v *TokenVerifier) liveToken(ctx context.Context, p *Principal) (userID string, scopes []string, enforced bool, err error) {
 	now := v.clock()
 	if p.Kind == PrincipalUser {
 		s, err := v.db.AuthTokens().GetSession(ctx, p.TokenID)
-		if err != nil || s.Revoked || !s.ExpiresAt.After(now) || !s.IdleExpiresAt.After(now) {
-			return "", nil, false, false
+		if err != nil {
+			return "", nil, false, err
 		}
-		return s.UserID, nil, false, true
+		if s.Revoked || !s.ExpiresAt.After(now) || !s.IdleExpiresAt.After(now) {
+			return "", nil, false, ErrSignedOut
+		}
+		return s.UserID, nil, false, nil
 	}
 	t, err := v.db.AuthTokens().GetPAT(ctx, p.TokenID)
-	if err != nil || t.Revoked || !t.ExpiresAt.After(now) {
-		return "", nil, false, false
+	if err != nil {
+		return "", nil, false, err
 	}
-	return t.UserID, t.Scopes, t.ScopesEnforced, true
+	if t.Revoked || !t.ExpiresAt.After(now) {
+		return "", nil, false, ErrSignedOut
+	}
+	return t.UserID, t.Scopes, t.ScopesEnforced, nil
 }
 
 // rolePermissions returns the live permission set for a role slug.

@@ -15,7 +15,8 @@
 // Sign with:
 //
 //   platypus-cli plugin sign \
-//     --key path/to/your/secret.platypus \
+//     --key path/to/your/secret.platypus --set-key-id \
+//     --manifest plugin.yaml \
 //     --wasm target/wasm32-unknown-unknown/release/echo.wasm
 //
 // Then bundle the .wasm + .minisig + plugin.yaml into a tarball / push

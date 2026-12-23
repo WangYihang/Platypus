@@ -1,8 +1,9 @@
 //! A host made of maps, for native tests.
 
+use crate::glob;
 use crate::host::{DirEntry, Host, HostError, Stat};
-use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet};
 
 pub struct FakeHost {
     pub files: BTreeMap<String, (Stat, Vec<u8>)>,
@@ -12,6 +13,33 @@ pub struct FakeHost {
     pub in_scope: fn(&str) -> bool,
     /// Host calls so far.
     pub calls: Cell<usize>,
+    /// The files that were opened.
+    pub opened: RefCell<BTreeSet<String>>,
+}
+
+/// allowed says whether a plugin.yaml has the path in its fs.read, as the
+/// agent decides it.
+pub fn allowed(manifest: &str, path: &str) -> bool {
+    let path = &slashes(path);
+    let entries = manifest.lines().map(str::trim);
+    let mut paths = entries
+        .filter_map(|l| l.strip_prefix("- "))
+        .map(|p| slashes(&p.trim_matches('"').replace("\\\\", "\\")))
+        .filter(|p| p.starts_with(['/', 'C']));
+    paths.any(|p| match p.contains(['*', '?']) {
+        true => glob::matches(&p, path),
+        false => path
+            .strip_prefix(p.as_str())
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/')),
+    })
+}
+
+/// A path of Windows as FakeHost keeps it.
+fn slashes(path: &str) -> String {
+    match path.starts_with("C:\\") {
+        true => path.replace('\\', "/"),
+        false => path.to_string(),
+    }
 }
 
 impl FakeHost {
@@ -22,6 +50,7 @@ impl FakeHost {
             errors: BTreeMap::new(),
             in_scope,
             calls: Cell::new(0),
+            opened: RefCell::default(),
         }
     }
 
@@ -33,7 +62,7 @@ impl FakeHost {
             gid: Some(0),
             ..Default::default()
         };
-        self.files.insert(path.to_string(), (stat, data.to_vec()));
+        self.files.insert(slashes(path), (stat, data.to_vec()));
         self
     }
 
@@ -82,17 +111,17 @@ impl FakeHost {
     }
 
     pub fn error(mut self, path: &str, e: HostError) -> Self {
-        self.errors.insert(path.to_string(), e);
+        self.errors.insert(slashes(path), e);
         self
     }
 
     /// The path itself and where it leads, as the agent resolves it.
     fn resolve(&self, path: &str) -> Result<String, HostError> {
         self.calls.set(self.calls.get() + 1);
-        if let Some(e) = self.errors.get(path) {
+        let mut path = slashes(path);
+        if let Some(e) = self.errors.get(&path) {
             return Err(e.clone());
         }
-        let mut path = path.to_string();
         for _ in 0..8 {
             let link = self.links.iter().find(|(from, _)| {
                 path == **from || path.strip_prefix(*from).is_some_and(|r| r.starts_with('/'))
@@ -145,7 +174,17 @@ impl Host for FakeHost {
             ..Default::default()
         };
         let files = self.files.iter().map(|(p, (stat, _))| (p, stat));
-        let links = self.links.keys().map(|p| (p, &link));
+        // An open file: a socket for reading and writing, others for reading.
+        let of_file = |mode| Stat {
+            mode,
+            ..link.clone()
+        };
+        let (socket, file) = (of_file(0o700), of_file(0o500));
+        let links = self.links.iter().map(|(p, target)| match target {
+            t if t.starts_with("socket:") => (p, &socket),
+            _ if p.starts_with("/proc/") => (p, &file),
+            _ => (p, &link),
+        });
         let mut names: BTreeMap<&str, Stat> = BTreeMap::new();
         for (p, stat) in files.chain(links) {
             if let Some(rest) = p.strip_prefix(&prefix) {
@@ -173,6 +212,7 @@ impl Host for FakeHost {
         len: usize,
     ) -> Result<(Vec<u8>, bool), HostError> {
         let path = self.resolve(path)?;
+        self.opened.borrow_mut().insert(path.clone());
         let (stat, data) = self.files.get(&path).ok_or(HostError::NotFound)?;
         assert!(
             stat.size > 0,

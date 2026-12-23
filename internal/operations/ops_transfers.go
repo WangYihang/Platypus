@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -55,6 +56,8 @@ type ListTransfersResult struct {
 	NextCursor string                  `json:"next_cursor,omitempty"`
 	// HostNames has the names of the transfers' hosts by id.
 	HostNames map[string]string `json:"-"`
+	// Uploads has, by transfer id, the uploads in parts that go on.
+	Uploads map[string]*storage.FileUpload `json:"-"`
 }
 
 // CancelTransferRequest cancels one in-flight transfer of a project.
@@ -104,12 +107,33 @@ func (s *Service) transfers(ctx context.Context, project string, f TransferFilte
 	if err != nil {
 		return nil, err
 	}
-	return &ListTransfersResult{Transfers: rows, NextCursor: next, HostNames: names}, nil
+	uploads, err := s.openUploads(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
+	return &ListTransfersResult{Transfers: rows, NextCursor: next, HostNames: names, Uploads: uploads}, nil
 }
 
-func (s *Service) cancelTransfer(_ context.Context, c *Call, _ *CancelTransferRequest) (*Done, error) {
+func (s *Service) openUploads(ctx context.Context, rows []*storage.FileTransfer) (map[string]*storage.FileUpload, error) {
+	var ids []string
+	for _, ft := range rows {
+		if ft.Direction == storage.TransferDirectionUpload && ft.Status == storage.TransferStatusRunning {
+			ids = append(ids, ft.ID)
+		}
+	}
+	uploads, err := s.db.FileUploads().ByTransfers(ctx, ids)
+	if err != nil {
+		return nil, uploadDBError(err)
+	}
+	return uploads, nil
+}
+
+func (s *Service) cancelTransfer(ctx context.Context, c *Call, _ *CancelTransferRequest) (*Done, error) {
 	ft := c.Transfer
 	c.setMeta("transfer_id", ft.ID)
+	if done, err := s.cancelUpload(ctx, ft); err != nil || done {
+		return &Done{}, err
+	}
 	if s.cancels == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "transfer cancel not configured")
 	}
@@ -120,6 +144,16 @@ func (s *Service) cancelTransfer(_ context.Context, c *Call, _ *CancelTransferRe
 		return nil, Errorf(apierror.CodeNotFound, "no in-flight transfer to cancel")
 	}
 	return &Done{}, nil
+}
+
+// cancelUpload cancels ft if it is an upload in parts, which no replica
+// need be working on; false when it is not.
+func (s *Service) cancelUpload(ctx context.Context, ft *storage.FileTransfer) (bool, error) {
+	host, err := s.db.Hosts().GetByID(ctx, ft.HostID)
+	if err != nil && !errors.Is(err, storage.ErrNotFound) {
+		return false, &Error{Kind: apierror.CodeInternal, Msg: "host lookup", Err: err}
+	}
+	return s.uploads.Cancel(ctx, ft, host)
 }
 
 // TransferRecorder writes file_transfers rows for the streaming file
@@ -182,7 +216,7 @@ func (a *TransferAudit) Finished(ft *storage.FileTransfer, action, label string,
 		ActorUser:   ft.UserID,
 		Category:    storage.CategoryFile,
 		Action:      action,
-		TargetType:  "agent",
+		TargetType:  "host",
 		TargetID:    ft.HostID,
 		TargetLabel: label,
 		Outcome:     outcome,

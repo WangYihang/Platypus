@@ -29,19 +29,8 @@ const bigWasm = 5 << 20
 // and the publisher that signed it.
 func signedBuild(t *testing.T, pad int) (testPublisher, *PluginBuild) {
 	t.Helper()
-	sk, pk, err := plugin.GenerateKeyPair()
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := publisherOf(pk)
-	b := p.build()
-	b.Wasm = wasmtest.Pad(wasmtest.Module(), pad)
-	sig, err := plugin.Sign(sk, b.Wasm, plugin.DefaultTrustedComment("x.wasm"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	b.Signature = []byte(plugin.EncodeSignature(sig))
-	return p, b
+	p := newTestPublisher()
+	return p, p.sign("com.example.trust", "1.0.0", p.manifest("com.example.trust", "1.0.0"), wasmtest.Pad(wasmtest.Module(), pad))
 }
 
 func newRegistry(t *testing.T) *plugin.Registry {
@@ -326,5 +315,30 @@ func TestInstallTooLarge(t *testing.T) {
 	refused("bulk", err)
 	if pushed.Load() != 0 {
 		t.Errorf("%d installs reached the agent", pushed.Load())
+	}
+}
+
+// An agent that says nothing after the build does not hold the install
+// past its context.
+func TestInstallEndsWithItsContext(t *testing.T) {
+	sess := fakeStreamSession(t, func(_ *v2pb.StreamHeader, stream io.ReadWriteCloser) { _, _ = io.Copy(io.Discard, stream) })
+	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, nil, "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := InstallOverStream(ctx, stream, []byte("m"), []byte("w"), []byte("s"))
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("err = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("still waiting 5 s later")
 	}
 }

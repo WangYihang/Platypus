@@ -11,8 +11,13 @@ in [host inventory](../host-inventory.md).
 `examples/plugins/shared/collector` is a library crate for the Linux
 collectors: the file calls behind a trait with a fake for tests, the
 accounts of `/etc/passwd` and `/home`, text cleaning, a page with its
-budgets, and the crontab line format. `sys-ssh-audit-linux`,
-`sys-cron-linux`, `sys-autostart-linux` and `sys-containers-linux` use it.
+budgets, a cursor over named sources, a file source that keeps warnings,
+the crontab line format, and the socket tables of `/proc/net` with the
+processes that have each socket. `sys-ssh-audit-linux`, `sys-cron-linux`,
+`sys-autostart-linux`, `sys-containers-linux`,
+`sys-credential-files-linux`, `sys-net-security-linux`,
+`sys-pkg-audit-linux`, `sys-net-linux`,
+`sys-hardware-linux`, `sys-devtools-linux` and `sys-git-repos-linux` use it.
 
 ## The limits a page must fit
 
@@ -204,13 +209,16 @@ Whatever drives yours should bound the loop the same way:
 ### Trying a page by hand
 
 `POST /api/v1/projects/{pid}/agents/bulk/plugin_call` (`rpc:invoke`)
-calls one method; `payload` is base64 in both directions:
+calls one method; `payload` is base64 in both directions. It refuses the
+collectors of the system plugins, whose results the inventory policy
+masks ([permissions](../permissions.md#calling-a-plugin-by-id-and-method)),
+so install the build you are trying under an `id` of your own:
 
 ```sh
 req=$(printf '{"cursor":"","max_entries":50,"max_bytes":65536}' | base64 -w0)
 curl -s -X POST -H "Authorization: Bearer $PLATYPUS_TOKEN" \
   "$API/agents/bulk/plugin_call" \
-  -d '{"agent_ids":["'$AGENT'"],"plugin_id":"com.platypus.sys-command-history-linux",
+  -d '{"agent_ids":["'$AGENT'"],"plugin_id":"com.example.my-history",
        "method":"collect_history","payload":"'$req'","timeout_ms":30000}' |
   jq -r '.results[0].payload' | base64 -d |
   jq '{next_cursor, done, truncated, n: (.entries | length), errors}'
@@ -349,6 +357,8 @@ for data that has no end but has a time, newest first:
   0 for everything. A plugin has no clock: without `now` it uses the
   newest time it finds on the host. A page with a `cursor` ignores all
   three.
+  `without_failed: true` leaves out failed attempts to log in. It is not
+  part of the cursor, so a caller can go on without them from any page.
 - **Paging.** A page may have no events and `done: false`. Each source's
   status comes once, on the page that finishes it.
 - **`covers_from_ts`** says how far back a source goes: everything it has
@@ -460,9 +470,11 @@ refreshes its timestamps.
 2. `scripts/task test -- rust` runs every plugin crate's tests;
    `scripts/task lint -- rust` builds them for wasm32 with warnings as
    errors.
-3. Try it against a real agent with the `plugin_call` loop above,
-   including a page budget small enough to force many pages, a host
-   with an unreadable file and one with a huge item.
+3. Try it against a real agent with the `plugin_call` loop above
+   (under an id of your own), including a page budget small enough to
+   force many pages, a host with an unreadable file and one with a huge
+   item. A method of a system plugin also goes into `systemPluginRules`
+   (`internal/operations/plugin_calls.go`), marked as masked.
 4. Bump `version` in `plugin.yaml`; the agent only replaces a plugin
    with a newer version.
 5. Sign and ship:
@@ -474,10 +486,8 @@ refreshes its timestamps.
    - a system plugin: `scripts/task plugins:stage` builds every crate
      under `examples/plugins/system/`, signs them with the system key
      (`scripts/.system-signing.secret`) and stages them under
-     `internal/server/sysplugins/embedded/system-plugins/<id>/<version>/`;
-     commit the staged files. A collector that was mandatory before its
-     bundle was there has an exception in
-     `TestMandatorySystemPlugins_Bundled`
-     (`internal/api/plugin_sync_test.go`), which fails once it is
-     staged: remove it, and add the id to
-     `TestReconcileSystemPlugins_PrebuiltEmbed`.
+     `internal/server/sysplugins/embedded/system-plugins/<id>/<version>/`.
+     [SIGNING.md](SIGNING.md) has the steps. Until then hosts go without a
+     new collector; add its id to the two lists in
+     `TestReconcileSystemPlugins_PrebuiltEmbed`
+     (`internal/api/plugin_sync_test.go`).

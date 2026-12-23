@@ -15,11 +15,22 @@ pub enum HostError {
 impl HostError {
     pub fn classify(raw: &str) -> Self {
         let lower = raw.to_ascii_lowercase();
-        if lower.contains("no such file") || lower.contains("not a directory") {
+        let has = |parts: &[&str]| parts.iter().any(|p| lower.contains(p));
+        // Windows and macOS have words of their own.
+        if has(&[
+            "no such file",
+            "not a directory",
+            "cannot find the file",
+            "cannot find the path",
+        ]) {
             Self::NotFound
         } else if lower.contains("capability_denied") {
             Self::OutOfScope
-        } else if lower.contains("permission denied") {
+        } else if has(&[
+            "permission denied",
+            "operation not permitted",
+            "access is denied",
+        ]) {
             Self::PermissionDenied
         } else {
             Self::Other(raw.to_string())
@@ -90,6 +101,8 @@ pub struct ExecOutput {
     pub stderr: String,
     #[serde(default)]
     pub stdout_truncated: bool,
+    #[serde(default)]
+    pub stderr_truncated: bool,
 }
 
 pub trait Host {

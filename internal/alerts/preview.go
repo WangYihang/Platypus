@@ -2,13 +2,14 @@ package alerts
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 const (
-	// previewSpan is how far back the preview of the login kinds goes.
+	// previewSpan is how far back the preview of what happened goes.
 	previewSpan = 7 * 24 * time.Hour
 	// previewExamples are shown at most.
 	previewExamples = 20
@@ -21,8 +22,8 @@ var previewEvents = 200_000
 // counted depends on the kind: see Found.
 type Preview struct {
 	// Found counts the alerts a login rule would have opened since
-	// FromMs, the hosts that are offline that long now, the findings that
-	// are severe enough now, or the SSH keys that are known now. The last
+	// FromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above
+	// the limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last
 	// two are the baseline: only later ones open alerts.
 	Found int `json:"found"`
 	// Hosts is how many hosts these are on, HostsInScope how many the rule
@@ -31,7 +32,7 @@ type Preview struct {
 	HostsInScope int `json:"hosts_in_scope"`
 	// Examples are up to 20 of them; none for SSH keys.
 	Examples []PreviewExample `json:"examples"`
-	// FromMs is set for the login kinds.
+	// FromMs is set for the login kinds and oom_kill.
 	FromMs int64 `json:"from_ms,omitempty"`
 	// Truncated: there was too much to read, and only HostsChecked hosts
 	// were looked at in full.
@@ -60,7 +61,8 @@ func (p *Preview) add(found ...storage.AlertRaise) {
 }
 
 // PreviewRule runs a rule, which need not be stored, on what is stored.
-func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, now time.Time) (*Preview, error) {
+// Usage is recorded once every usageEvery, 0 for never.
+func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, now time.Time, usageEvery time.Duration) (*Preview, error) {
 	params, err := RuleParams(&stored)
 	if err != nil {
 		return nil, err
@@ -74,10 +76,18 @@ func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, 
 	switch r.Kind {
 	case storage.AlertSSHKeyAdded:
 		out.Found, out.Hosts, err = db.Alerts().CountScopeKeys(ctx, r.ProjectID, r.Scope)
-	case storage.AlertFindingNew:
+	case storage.AlertFindingNew, storage.AlertHostHealth:
 		err = previewFindings(ctx, db, r, out)
 	case storage.AlertHostOffline:
 		err = previewOffline(ctx, db, r, now, out)
+	case storage.AlertUsageHigh:
+		if usageEvery > 0 {
+			err = previewUsage(ctx, usageReader{db: db, now: now, every: usageEvery}, r, out)
+		}
+	case storage.AlertItemNew:
+		err = previewItems(ctx, db, r, now, out)
+	case storage.AlertOomKill:
+		err = previewOom(ctx, db, r, now, out)
 	default:
 		err = previewLogins(ctx, db, r, now, out)
 	}
@@ -91,13 +101,27 @@ func previewFindings(ctx context.Context, db *storage.DB, r rule, out *Preview) 
 			wanted = append(wanted, s)
 		}
 	}
-	found, total, hosts, err := db.SecurityScans().FindingsInScope(ctx, r.ProjectID, r.Scope, wanted, previewExamples)
+	found, total, hosts, err := db.SecurityScans().FindingsInScope(ctx, r.ProjectID, r.Kind == storage.AlertHostHealth, r.Scope, wanted, previewExamples)
 	if err != nil {
 		return err
 	}
 	out.Found, out.Hosts = total, hosts
 	for _, f := range found {
 		out.Examples = append(out.Examples, PreviewExample{HostID: f.HostID, Hostname: f.Hostname, Title: f.Title, Detail: f.Severity})
+	}
+	return nil
+}
+
+func previewItems(ctx context.Context, db *storage.DB, r rule, now time.Time, out *Preview) error {
+	from := now.Add(-previewSpan)
+	out.FromMs = from.UnixMilli()
+	found, total, hosts, err := db.InventoryChanges().AddedInScope(ctx, r.ProjectID, r.Scope, r.Items, from.Unix(), previewExamples)
+	if err != nil {
+		return err
+	}
+	out.Found, out.Hosts = total, hosts
+	for _, c := range found {
+		out.Examples = append(out.Examples, PreviewExample{HostID: c.HostID, Hostname: c.Hostname, Title: c.Title, Detail: itemSeen(&c)})
 	}
 	return nil
 }
@@ -114,6 +138,21 @@ func previewOffline(ctx context.Context, db *storage.DB, r rule, now time.Time, 
 		}
 		after = hosts[len(hosts)-1].ID
 	}
+}
+
+func previewUsage(ctx context.Context, u usageReader, r rule, out *Preview) error {
+	return u.found(ctx, r, time.Time{}, nil, func(raise []storage.AlertRaise) error {
+		// Those of a host follow each other.
+		for len(raise) > 0 {
+			n := slices.IndexFunc(raise, func(a storage.AlertRaise) bool { return a.HostID != raise[0].HostID })
+			if n < 0 {
+				n = len(raise)
+			}
+			out.add(raise[:n]...)
+			raise = raise[n:]
+		}
+		return nil
+	})
 }
 
 func previewLogins(ctx context.Context, db *storage.DB, r rule, now time.Time, out *Preview) error {

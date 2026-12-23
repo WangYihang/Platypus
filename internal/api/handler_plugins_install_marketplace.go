@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +18,7 @@ import (
 
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
@@ -123,7 +126,8 @@ func (h *AgentPluginsHandler) catalogRow(ctx context.Context, pluginID, version 
 	defer cancel()
 	row, ok, err := h.catalog.Get(lookupCtx, pluginID, version)
 	if err != nil {
-		return row, operations.Errorf(apierror.CodeUpstream, "catalog lookup: %s", err.Error())
+		log.L.Error("plugin catalog: lookup", "plugin", pluginID, "error", err.Error())
+		return row, operations.Errorf(apierror.CodeUpstream, "catalog lookup failed")
 	}
 	if !ok {
 		return row, operations.Errorf(apierror.CodeNotFound, "no marketplace entry for %s@%s", pluginID, version)
@@ -196,31 +200,35 @@ func (f CatalogFunc) Get(ctx context.Context, pluginID, version string) (Marketp
 type httpArtefactFetcher struct {
 	client   *http.Client
 	maxBytes int64
+	// dir is where file:// artefacts may be, "" for none.
+	dir string
 }
 
-// NewHTTPArtefactFetcher wires a default-tuned http.Client. No artefact
-// may be larger than the wasm an agent takes.
-func NewHTTPArtefactFetcher() ArtefactFetcher {
-	return &httpArtefactFetcher{
-		client: &http.Client{
-			Timeout: 90 * time.Second,
-		},
-		maxBytes: agentplugin.MaxWasmBytes,
+// NewHTTPArtefactFetcher fetches what the index at indexURL lists with
+// client. file:// artefacts are read only for an index that is a file
+// itself, and only from its directory. No artefact may be larger than
+// the wasm an agent takes.
+func NewHTTPArtefactFetcher(client *http.Client, indexURL string) ArtefactFetcher {
+	f := &httpArtefactFetcher{client: client, maxBytes: agentplugin.MaxWasmBytes}
+	if path, ok := strings.CutPrefix(indexURL, "file://"); ok {
+		f.dir = filepath.Dir(path)
 	}
+	return f
 }
 
 func (f *httpArtefactFetcher) Fetch(ctx context.Context, url string) ([]byte, error) {
 	// file:// URLs come from the compose publisher container
 	// (PLATYPUS_PLUGIN_INDEX=file://... bundle under <data-dir>/plugin-
-	// marketplace/). Read directly off disk rather than spinning up an
-	// in-cluster HTTP server just to serve the artefacts back. Production
-	// indexes use https:// and skip this branch entirely.
-	if strings.HasPrefix(url, "file://") {
-		path := strings.TrimPrefix(url, "file://")
-		if strings.Contains(path, "/../") || strings.HasSuffix(path, "/..") {
-			return nil, fmt.Errorf("file url path contains parent traversal: %s", path)
+	// marketplace/).
+	if path, ok := strings.CutPrefix(url, "file://"); ok {
+		if f.dir == "" {
+			return nil, errors.New("the plugin index names a file:// URL; only an index that is a file itself may")
 		}
-		fh, err := os.Open(path)
+		rel, err := filepath.Rel(f.dir, path)
+		if err != nil {
+			return nil, err
+		}
+		fh, err := os.OpenInRoot(f.dir, rel) // refuses to leave dir
 		if err != nil {
 			return nil, err
 		}

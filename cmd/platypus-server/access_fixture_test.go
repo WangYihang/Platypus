@@ -159,6 +159,10 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 		ID: id("transfers/:id"), ProjectID: p.id, HostID: p.host.ID, UserID: s.root.ID, Direction: "download", Kind: "file",
 		PathsJSON: "[]", Status: storage.TransferStatusRunning, StartedAt: now,
 	}))
+	must(t, s.db.FileUploads().Create(ctx, &storage.FileTransfer{
+		ID: id("uploads/:id"), ProjectID: p.id, HostID: p.host.ID, UserID: s.root.ID, Direction: "upload", Kind: "file",
+		PathsJSON: "[]", Status: storage.TransferStatusRunning, StartedAt: now,
+	}, &storage.FileUpload{FileName: "f", PartSize: 1, Keep: time.Hour}, 9, now))
 	must(t, s.db.ResumableJobs().Create(ctx, &storage.ResumableJob{
 		ID: id("resumable-jobs/:jid"), ProjectID: p.id, HostID: p.host.ID, AgentID: agent, PluginID: "org.example.plugin", Method: "scan",
 		RequestJSON: "{}", State: storage.ResumableStateWaiting, CreatedBy: s.root.ID, CreatedAt: ms, UpdatedAt: ms,
@@ -183,7 +187,7 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	must(t, s.db.Alerts().Apply(ctx, storage.AlertChanges{Raise: []storage.AlertRaise{{
 		Rule: rule, HostID: p.host.ID, Hostname: p.host.Hostname, Subject: "x", Severity: "low", Title: "gone",
 	}}}, now))
-	delivery, err := s.db.Alerts().ClaimDelivery(ctx, channel.ID, 0, future)
+	delivery, err := s.db.Alerts().ClaimDelivery(ctx, channel.ID, 0, nil, future)
 	must(t, err)
 	if delivery == "" {
 		t.Fatal("the alert was not sent to its channel")
@@ -193,6 +197,13 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	raised, _, err := s.db.Alerts().List(ctx, storage.AlertFilter{ProjectID: p.id, Kinds: []string{rule.Kind}})
 	must(t, err)
 	o["alerts/:id"] = raised[0].ID
+	inspection := &storage.Inspection{ProjectID: p.id, Name: "own inspection", Checks: []storage.InspectionCheck{{Check: "sudo", MaxAgeHours: 48, Severity: "medium"}}}
+	must(t, s.db.Inspections().Create(ctx, inspection, 20, s.root.ID, now))
+	o["inspections/:id"] = inspection.ID
+	run, err := s.db.Inspections().StartRun(ctx, inspection, s.root.ID, now)
+	must(t, err)
+	must(t, s.db.Inspections().FinishRun(ctx, run, "", now))
+	o["inspection_runs/:id"] = run.ID
 
 	sum := sha256.Sum256([]byte("secret"))
 	must(t, s.db.EnrollmentTokens().Create(ctx, &storage.EnrollmentToken{
@@ -222,8 +233,9 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 		o["certs/:serial"] = strconv.FormatInt(cert.Serial, 10)
 	}
 
-	cpu := 12.5
-	must(t, s.db.MeshStats().InsertMachineStats(ctx, []storage.MachineStat{{At: now, HostID: p.host.ID, ProjectID: p.id, CPUPercent: &cpu}}))
+	used := storage.HostUsage{At: now.Truncate(time.Minute)}
+	used.Values[storage.UsageCPU] = &storage.UsageValue{Avg: 12.5, Max: 20}
+	must(t, s.db.HostUsage().Insert(ctx, storage.UsageMinutes, []storage.UsageRow{{HostID: p.host.ID, HostUsage: used}}))
 	must(t, s.db.MeshStats().InsertLinkStats(ctx, []storage.MeshLinkStat{{At: now, ProjectID: p.id, NodeA: agent, NodeB: "server", BytesIn: 7}}))
 	o["links/:a"], o[":a/:b"] = agent, "server"
 

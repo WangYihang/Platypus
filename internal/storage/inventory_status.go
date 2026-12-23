@@ -21,6 +21,20 @@ const (
 	InventoryKindAutostart = "autostart"
 	// InventoryKindContainers: containers and images (#446).
 	InventoryKindContainers = "containers"
+	// InventoryKindCredentialFiles: files that hold credentials (#478).
+	InventoryKindCredentialFiles = "credential_files" //nolint:gosec // G101: a kind
+	// InventoryKindNetworkSecurity: listeners, firewall, resolvers and
+	// certificates (#477).
+	InventoryKindNetworkSecurity = "network_security"
+	// InventoryKindPackageAudit: pending updates, repositories and the
+	// keys the package manager trusts (#451).
+	InventoryKindPackageAudit = "package_audit"
+	// InventoryKindHardware: hardware, kernel modules and boot health (#449).
+	InventoryKindHardware = "hardware"
+	// InventoryKindDeveloperTools: runtimes and tools with their versions (#452).
+	InventoryKindDeveloperTools = "developer_tools"
+	// InventoryKindGitRepositories: Git repositories and their remotes (#448).
+	InventoryKindGitRepositories = "git_repositories"
 )
 
 // Collection triggers recorded in host_inventory_status.last_trigger.
@@ -28,6 +42,8 @@ const (
 	InventoryTriggerConnect  = "connect"
 	InventoryTriggerManual   = "manual"
 	InventoryTriggerSchedule = "schedule"
+	// InventoryTriggerAlert: the schedule, sooner because of an alert.
+	InventoryTriggerAlert = "alert"
 )
 
 // inventoryErrorMax bounds the stored error text.
@@ -69,6 +85,14 @@ type InventoryStatusRepo struct {
 func (r *InventoryStatusRepo) Record(
 	ctx context.Context, hostID, projectID, kind, trigger string, atUnix int64, errMsg string, warnings []string,
 ) error {
+	return r.RecordFrom(ctx, hostID, projectID, kind, trigger, atUnix, errMsg, warnings, "")
+}
+
+// RecordFrom is Record with the version of the plugin that collected, ""
+// when it is not known. A failure keeps the version of the last success.
+func (r *InventoryStatusRepo) RecordFrom(
+	ctx context.Context, hostID, projectID, kind, trigger string, atUnix int64, errMsg string, warnings []string, collector string,
+) error {
 	if hostID == "" || kind == "" {
 		return errors.New("host_inventory_status: host_id + kind required")
 	}
@@ -81,8 +105,8 @@ func (r *InventoryStatusRepo) Record(
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO host_inventory_status (
 			host_id, kind, project_id, last_attempt_unix, last_success_unix,
-			last_error, last_trigger, consecutive_failures, last_warnings
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			last_error, last_trigger, consecutive_failures, last_warnings, collector
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(host_id, kind) DO UPDATE SET
 			project_id           = excluded.project_id,
 			last_attempt_unix    = excluded.last_attempt_unix,
@@ -96,12 +120,26 @@ func (r *InventoryStatusRepo) Record(
 			                            ELSE host_inventory_status.consecutive_failures + 1 END,
 			last_warnings        = CASE WHEN excluded.last_error = ''
 			                            THEN excluded.last_warnings
-			                            ELSE host_inventory_status.last_warnings END`,
-		hostID, kind, projectID, atUnix, success, errMsg, trigger, failures, warn)
+			                            ELSE host_inventory_status.last_warnings END,
+			collector            = CASE WHEN excluded.last_error = ''
+			                            THEN excluded.collector
+			                            ELSE host_inventory_status.collector END`,
+		hostID, kind, projectID, atUnix, success, errMsg, trigger, failures, warn, collector)
 	if err != nil {
 		return fmt.Errorf("host_inventory_status: record: %w", err)
 	}
 	return nil
+}
+
+// Collector returns when kind was last collected on the host and the
+// version of the plugin that did, "" when it is not known.
+func (r *InventoryStatusRepo) Collector(ctx context.Context, hostID, kind string) (version string, at int64, err error) {
+	err = r.db.QueryRowContext(ctx, `SELECT collector, last_success_unix FROM host_inventory_status WHERE host_id = ? AND kind = ?`, hostID, kind).
+		Scan(&version, &at)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", 0, fmt.Errorf("host_inventory_status: collector: %w", err)
+	}
+	return version, at, nil
 }
 
 // ListByHost returns the host's status rows keyed by kind.

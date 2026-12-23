@@ -26,30 +26,31 @@ role's permissions under *Admin → Access control*.
 
 As seeded on a new server (`internal/storage/migrations`). A
 permission added by an upgrade goes to the roles that could already do
-the same thing, so existing roles keep their access; the one deliberate
-exception is the viewer tier losing environment values and command
-history ([host inventory](host-inventory.md#permissions)).
+the same thing, so existing roles keep their access. There are two
+deliberate exceptions: the viewer tier lost environment values and command
+history ([host inventory](host-inventory.md#permissions)), and the viewer
+role lost [reading files](#reading-files).
 
 | Permission | Allows | viewer | operator | admin |
 |---|---|:-:|:-:|:-:|
 | `projects:read` | See a project and its members | ✓ | ✓ | ✓ |
-| `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag; list bulk tasks (only those of a kind the user may run), [alerts](alerts.md#permissions) and alert rules (only those on data the user may read); make a [host report](host-report.md) of what they may see, read those of others [as far as they may see what is in them](host-report.md#who-may-read-a-report), delete their own | ✓ | ✓ | ✓ |
-| `files:read` | List, read and download files on hosts | ✓ | ✓ | ✓ |
+| `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag; list bulk tasks (only those of a kind the user may run), [alerts](alerts.md#permissions) and alert rules (only those on data the user may read), [inspections](inspections.md#permissions) and their results; read the [timeline](host-timeline.md#sources) of a host as far as they may read its sources; make a [host report](host-report.md) of what they may see, read those of others [as far as they may see what is in them](host-report.md#who-may-read-a-report), delete their own | ✓ | ✓ | ✓ |
+| `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); the list of transfers | | ✓ | ✓ |
 | `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
-| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked, SSH key search; [compare hosts](host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
-| `hosts:exec` | Open terminals, run commands, **bulk run a command**; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
-| `files:write` | Upload, edit, rename, chmod files | | ✓ | ✓ |
+| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools and Git repositories; hardware, serial numbers masked; SSH key search; [compare hosts](host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
+| `hosts:exec` | Open terminals, run commands, start and stop services, renew the control proof token of a host, **bulk run a command**; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
+| `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
-| `rpc:invoke` | Bulk sysinfo and bulk plugin calls; cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison | | ✓ | ✓ |
-| `hosts:scan` | Run security scans and config audits | | ✓ | ✓ |
+| `rpc:invoke` | Bulk sysinfo and [calling a plugin by id and method](#calling-a-plugin-by-id-and-method); cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison; see what a host listens on | | ✓ | ✓ |
+| `hosts:scan` | Run security scans and config audits; start [inspections](inspections.md) | | ✓ | ✓ |
 | `recordings:manage` | Rename and delete recordings | | ✓ | ✓ |
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, and names in failed logins that may be passwords | | ✓ | ✓ |
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
-| `alerts:manage` | Change alert rules | | | ✓ |
+| `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
 | `hosts:annotate` | **Edit host notes and tags** | | | ✓ |
 | `hosts:manage` | Approve, reject, archive, restore and replace hosts | | | ✓ |
 | `hosts:upgrade` | **Upgrade agents**, one or in a batch; read every upgrade batch of the project, whoever started it, cancel and retry it | | | ✓ |
@@ -77,6 +78,58 @@ agent runs as root or is in the `docker` group is in
 `enrollment:issue` and `enrollment:revoke` are still seeded (operator
 and admin hold them) but no operation checks them; enrollment needs
 `hosts:enroll`.
+
+## Reading files
+
+Reading files on hosts starts at operator. An agent often runs as root, so
+who may read files may read keys and passwords. A viewer keeps the host
+details, alerts and reports, and has no *Files* view and no *Transfers*.
+
+An upgrade to this version takes `files:read` from the built-in viewer role
+and changes nothing else:
+
+- **A role you made** keeps `files:read` if it names it, also one that you
+  copied from viewer. Look through them under *Admin → Access control*.
+- **A token** keeps its scopes. It can still do only what its owner's role
+  allows, so a viewer's token that names `files:read` no longer reads
+  files; an operator's does.
+- To let viewers read files again, give `files:read` back to the role under
+  *Admin → Access control*, or better, make a role for those who need it.
+
+## Calling a plugin by id and method
+
+`POST .../agents/bulk/plugin_call` and
+[resumable jobs](plugins/RESUMABLE_JOBS.md) with their schedules name a
+plugin and a method. They need `rpc:invoke`, which is enough for a plugin
+of your own. A method of a system plugin (`com.platypus.sys-*`) also
+needs the permission of the matching operation:
+
+| Method | Needs beside `rpc:invoke` |
+|---|---|
+| `sys-process`: `exec` | `hosts:exec` |
+| `sys-systemd-linux`, `sys-services-*`: `unit_action` | `hosts:exec` |
+| `sys-files-read`: `list_dir`, `stat` | `files:read` |
+| `sys-files-write`: `mkdir`, `chmod`, `rename` | `files:write` |
+| `sys-files-write`: `delete` | `files:delete` |
+| `sys-security`: `security_scan`; `sys-config-audit`: `config_audit` | `hosts:scan` |
+| `sys-pkg-linux`: `pending_updates` | `inventory:read` |
+| `sys-info`, `sys-procs-*`; `list_security_checks`, `list_config_auditors` | `hosts:read` |
+| The lists of services, packages, listening ports, connections, disks, mounts, firewall rules, file capabilities and users, cron jobs, scheduled tasks, the system log | nothing more |
+| The inventory collectors (`collect_*`), `show_unit`; `sys-pkg-linux`: `changed_files` | refused: the server judges what they return, and the inventory policy masks it; use the operation of that inventory |
+| `sys-home-proof`, `sys-cron-reboot-linux` | refused: only the server calls them |
+| Any method this server does not know | refused |
+
+In the answers, the commands of cron jobs, scheduled tasks and sudo rules are
+masked as in [autostart](host-inventory.md#autostart): in full without
+`inventory:secrets`, and by a `masked` policy for everyone. A `masked`
+policy also masks secrets in system log messages and in the arguments of the
+processes behind listening ports. None of these can run as a job, which would
+store the answer unmasked.
+
+The activity row names the plugin and the method. One that runs a
+command, controls a service or touches files is recorded as that, for
+example `command.exec.bulk`, `service.control.bulk` or
+`file.delete.bulk` (without `.bulk` for a job).
 
 ## Give someone one project
 

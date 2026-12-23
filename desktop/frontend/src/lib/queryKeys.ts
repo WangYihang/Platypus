@@ -39,12 +39,16 @@ export const qk = {
         ["projectSessions", projectId, ...(query ? [query] : [])] as const,
     sessionStats: (projectId: string) =>
         ["projectSessions", projectId, "stats"] as const,
+    hostMetrics: (projectId: string, hostId: string, range: string) =>
+        ["hostMetrics", projectId, hostId, range] as const,
     hostSessionsOf: (projectId: string) =>
         ["hostSessions", projectId] as const,
     hostSessions: (projectId: string, hostId: string) =>
         ["hostSessions", projectId, hostId] as const,
     hostProcesses: (projectId: string, hostId: string) =>
         ["hostProcesses", projectId, hostId] as const,
+    hostListeners: (projectId: string, hostId: string) =>
+        ["hostListeners", projectId, hostId] as const,
     hostEnvironment: (projectId: string, hostId: string) =>
         ["hostEnvironment", projectId, hostId] as const,
     inventoryStatus: (projectId: string, hostId: string) =>
@@ -72,6 +76,20 @@ export const qk = {
         ["hostAutostart", projectId, hostId] as const,
     hostContainers: (projectId: string, hostId: string) =>
         ["hostContainers", projectId, hostId] as const,
+    hostCredentialFiles: (projectId: string, hostId: string) =>
+        ["hostCredentialFiles", projectId, hostId] as const,
+    hostNetworkSecurity: (projectId: string, hostId: string) =>
+        ["hostNetworkSecurity", projectId, hostId] as const,
+    hostPackageAudit: (projectId: string, hostId: string) =>
+        ["hostPackageAudit", projectId, hostId] as const,
+    hostHardware: (projectId: string, hostId: string) =>
+        ["hostHardware", projectId, hostId] as const,
+    hostDeveloperTools: (projectId: string, hostId: string) =>
+        ["hostDeveloperTools", projectId, hostId] as const,
+    hostTimeline: (projectId: string, hostId: string) =>
+        ["hostTimeline", projectId, hostId] as const,
+    hostGitRepositories: (projectId: string, hostId: string) =>
+        ["hostGitRepositories", projectId, hostId] as const,
     hostSecurityScan: (projectId: string, hostId: string, scanId?: string) =>
         ["hostSecurityScan", projectId, hostId, scanId ?? null] as const,
     hostSecurityScans: (projectId: string, hostId: string, limit: number) =>
@@ -132,8 +150,20 @@ export const qk = {
         ["alerts", projectId, "rules"] as const,
     alertChannels: (projectId: string) =>
         ["alerts", projectId, "channels"] as const,
+    channelDeliveries: (projectId: string, id: string) =>
+        ["alerts", projectId, "channels", id, "deliveries"] as const,
     alert: (projectId: string, id: string) =>
         ["alerts", projectId, "alert", id] as const,
+
+    // The prefix of all about a project's inspections and their runs.
+    inspections: (projectId: string) =>
+        ["inspections", projectId] as const,
+    inspectionRuns: (projectId: string, id: string) =>
+        ["inspections", projectId, "runs", id] as const,
+    inspectionRun: (projectId: string, runId: string) =>
+        ["inspections", projectId, "run", runId] as const,
+    inspectionResults: (projectId: string, runId: string, query: object) =>
+        ["inspections", projectId, "run", runId, "results", query] as const,
 
     // --- Project-scoped lists -------------------------------------
     activities: (projectId: string, query: object) =>

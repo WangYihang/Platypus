@@ -75,6 +75,18 @@ describe("<BuildVersionValue>", () => {
 });
 
 describe("<UpgradeAgentButton>", () => {
+    it.each([
+        ["v2.0.0-rc.1", true],
+        ["v2.0.0-rc.2", false],
+        [undefined, false],
+    ])("names the command that works for an agent of rc.1 (%s)", (version, shown) => {
+        renderInClient(
+            <UpgradeAgentButton projectID="p1" hostID="h1" currentVersion={version} latestVersion="v2.0.0" />,
+        );
+        fireEvent.click(screen.getByTestId("host-upgrade-button"));
+        expect(screen.queryByText(/reboot-command/) !== null).toBe(shown);
+    });
+
     it("does not render when no manifest version is available", () => {
         renderInClient(
             <UpgradeAgentButton
@@ -101,17 +113,19 @@ describe("<UpgradeAgentButton>", () => {
         expect(btn).not.toBeDisabled();
     });
 
-    it("renders a `Reinstall` button when host is already on latest", () => {
+    // The agent refuses its own version and older ones; only a development
+    // build takes its own again.
+    it.each([
+        ["v2.0.0-rc.2", "v2.0.0-rc.2", false],
+        ["v2.0.0", "v2.0.0-rc.2", false],
+        ["v2.0.0-rc.9", "v2.0.0-rc.10", true],
+        ["v0.0.0-dev+abc", "v0.0.0-dev+def", true],
+        [undefined, "v2.0.0", true],
+    ])("an agent of %s with %s on the server: offered %s", (current, latest, shown) => {
         renderInClient(
-            <UpgradeAgentButton
-                projectID="p1"
-                hostID="h1"
-                currentVersion="1.6.0"
-                latestVersion="1.6.0"
-            />,
+            <UpgradeAgentButton projectID="p1" hostID="h1" currentVersion={current} latestVersion={latest} />,
         );
-        const btn = screen.getByTestId("host-upgrade-button");
-        expect(btn.textContent).toMatch(/^Reinstall$/i);
+        expect(screen.queryByTestId("host-upgrade-button") !== null).toBe(shown);
     });
 
     it("opens an AlertDialog naming the target version on click", async () => {

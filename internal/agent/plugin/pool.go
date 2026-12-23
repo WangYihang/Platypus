@@ -28,8 +28,7 @@ import (
 // instances × resources.max_memory_mb stays within poolMemoryBudgetMB:
 // wazero's memory limit is per instance, so a plugin's linear memory
 // never exceeds max(max_memory_mb, poolMemoryBudgetMB). Instances are
-// created lazily, so an idle plugin holds at most the one its first
-// call made.
+// created lazily, and a plugin nobody uses is unloaded (pool_idle.go).
 //
 // Per-instance state. Every instance has its own pluginCtx (see
 // pluginCtx.forInstance) for the state a host function keeps for the
@@ -122,6 +121,10 @@ type instancePool struct {
 	closed    bool
 	drained   chan struct{} // closed once closed and nothing is in use
 	drainDone bool
+	// See pool_idle.go. A pool without timers never unloads.
+	instancesAfter, idleAfter time.Duration
+	instancesTimer, idleTimer *time.Timer
+	recent                    *recentPools
 
 	waitCounts []uint64 // per PoolWaitBuckets bound, not cumulative
 	waitCount  uint64
@@ -146,6 +149,7 @@ func newInstancePool(size int, newInstance func(context.Context) (*instance, err
 // be released (or ctx to end, or the pool to close). The caller must
 // release it.
 func (p *instancePool) acquire(ctx context.Context) (*instance, error) {
+	p.recent.use(p)
 	start := time.Now()
 	select {
 	case p.slots <- struct{}{}:
@@ -166,6 +170,7 @@ func (p *instancePool) acquire(ctx context.Context) (*instance, error) {
 		return nil, errPoolClosed
 	}
 	p.inUse++
+	p.stopIdleClockLocked()
 	if n := len(p.idle); n > 0 {
 		inst := p.idle[n-1]
 		p.idle = p.idle[:n-1]
@@ -194,12 +199,12 @@ func (p *instancePool) acquire(ctx context.Context) (*instance, error) {
 	return nil, err
 }
 
-// release returns inst to the pool. discard (the call failed) or a
-// closed pool closes it instead.
+// release returns inst to the pool. discard (the call failed), a closed
+// pool or worn memory (pool_worn.go) closes it instead.
 func (p *instancePool) release(inst *instance, discard bool) {
 	p.mu.Lock()
 	p.inUse--
-	keep := !discard && !p.closed
+	keep := !discard && !p.closed && (p.idleTimer == nil || !inst.worn())
 	if keep {
 		p.idle = append(p.idle, inst)
 	} else {
@@ -228,6 +233,7 @@ func (p *instancePool) do(ctx context.Context, fn func(*instance) error) error {
 }
 
 func (p *instancePool) checkDrainedLocked() {
+	p.idleClockLocked()
 	if p.closed && p.inUse == 0 && !p.drainDone {
 		p.drainDone = true
 		close(p.drained)

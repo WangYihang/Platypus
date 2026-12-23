@@ -79,7 +79,7 @@ func newUpgradeRouteEnv(t *testing.T) *upgradeRouteEnv {
 			WasmSHA256Hex: hex.EncodeToString(sum[:]),
 		}
 		files[base+"/x.wasm"] = wasm
-		files[base+"/x.wasm.minisig"] = []byte("SIG")
+		files[base+"/x.wasm.minisig"] = pub.sign(t, upgradeManifest(pub, version, paths), wasm)
 		files[base+"/plugin.yaml"] = upgradeManifest(pub, version, paths)
 	}
 	gin.SetMode(gin.TestMode)

@@ -97,6 +97,28 @@ func TestParseDefaultsExternalAddr(t *testing.T) {
 	}
 }
 
+// With --listen the derived address is where the server listens.
+func TestParseDefaultsExternalAddrFromListen(t *testing.T) {
+	for listen, want := range map[string]string{
+		"0.0.0.0:8443":    config.DetectHost() + ":8443",
+		"[::]:8443":       config.DetectHost() + ":8443",
+		":8443":           config.DetectHost() + ":8443",
+		"127.0.0.1:19443": "127.0.0.1:19443",
+		"0.0.0.0:0":       config.DetectHost() + ":" + config.DefaultPort,
+	} {
+		opts, err := parseFromEnv(t, map[string]string{"PLATYPUS_LISTEN": listen})
+		if err != nil {
+			t.Fatalf("%s: %v", listen, err)
+		}
+		if opts.ExternalAddr != want || opts.Listen != listen || !opts.ExternalAddrDefaulted() {
+			t.Errorf("--listen %s: ExternalAddr = %q, Listen = %q; want %q", listen, opts.ExternalAddr, opts.Listen, want)
+		}
+	}
+	if _, err := parseFromEnv(t, map[string]string{"PLATYPUS_LISTEN": "8443"}); err == nil {
+		t.Error("--listen without a host and colon was accepted")
+	}
+}
+
 // L1: minimal happy path — only external_addr set. Listen and
 // data_dir come from defaults / derivations.
 func TestParseMinimal(t *testing.T) {

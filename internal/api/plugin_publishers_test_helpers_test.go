@@ -17,15 +17,26 @@ type testPublisher struct {
 	// Pubkey is the .pub file.
 	Pubkey string
 	KeyID  string
+	sk     agentplugin.SecretKey
 }
 
 func newTestPublisher(t *testing.T) testPublisher {
 	t.Helper()
-	_, pk, err := agentplugin.GenerateKeyPair()
+	sk, pk, err := agentplugin.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return testPublisher{Pubkey: agentplugin.EncodePublicKey(pk, ""), KeyID: agentplugin.HumanKeyID(pk)}
+	return testPublisher{Pubkey: agentplugin.EncodePublicKey(pk, ""), KeyID: agentplugin.HumanKeyID(pk), sk: sk}
+}
+
+// sign is the .minisig file of a package.
+func (p testPublisher) sign(t *testing.T, manifest, wasm []byte) []byte {
+	t.Helper()
+	sig, err := agentplugin.SignPackage(p.sk, manifest, wasm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sig
 }
 
 // manifestFor is a valid plugin.yaml for id@version signed by keyID.

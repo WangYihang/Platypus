@@ -40,6 +40,15 @@ export const palette = {
     infoSoft: "var(--color-info-soft)",
     onSolid: "var(--color-on-solid)",
 
+    // The series of a chart, in this order: neighbours stay apart for the
+    // colour-blind too.
+    chart: [
+        "var(--color-chart-1)",
+        "var(--color-chart-2)",
+        "var(--color-chart-3)",
+        "var(--color-chart-4)",
+    ],
+
     // Tell servers apart (lib/servers.ts); accentFg goes on top.
     avatarBgs: [
         "var(--color-hue-blue)",

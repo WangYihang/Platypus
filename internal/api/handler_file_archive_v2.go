@@ -23,6 +23,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -67,8 +68,11 @@ type FileArchiveDeps struct {
 	Broadcaster NotifyPublisher
 	// Activity writes the activity row of a finished transfer; nil
 	// to skip audit logging.
-	Activity    *operations.TransferAudit
-	Cancels     *TransferCancelRegistry
+	Activity *operations.TransferAudit
+	Cancels  *TransferCancelRegistry
+	// Uploads runs the uploads in parts; nil builds one with default
+	// limits, for tests.
+	Uploads     *operations.FileUploads
 	IDGenerator func() string // optional; defaults to uuid.NewString
 	// PreviewSigner mints + verifies the short-lived URL tokens that
 	// browser <video>/<audio>/pdf.js elements use to authenticate
@@ -114,6 +118,8 @@ type FileTransferEvent struct {
 	ErrorMessage     string   `json:"error_message,omitempty"`
 	StartedAt        string   `json:"started_at"`
 	FinishedAt       string   `json:"finished_at,omitempty"`
+	// Upload is set for an upload in parts that has not ended.
+	Upload *transferUpload `json:"upload,omitempty"`
 }
 
 // EventTypeFileTransferUpdated is the WS event type for transfer
@@ -234,6 +240,9 @@ func RegisterV2FileArchiveRoutes(engine *gin.Engine, deps FileArchiveDeps) {
 	if deps.Cancels == nil {
 		deps.Cancels = NewTransferCancelRegistry()
 	}
+	if deps.Uploads == nil {
+		deps.Uploads = operations.NewFileUploads(deps.RBAC.storage, deps.Service, settings.New(deps.RBAC.storage, nil), deps.Activity)
+	}
 	deps.ops = newRESTOperations(deps.RBAC, deps.Service, nil)
 	base := engine.Group("/api/v1/projects/:pid/agents/:agent_id")
 
@@ -264,22 +273,29 @@ func RegisterV2FileArchiveRoutes(engine *gin.Engine, deps FileArchiveDeps) {
 	// audit log, and cancel-registry entry through the same plumbing
 	// the /fs/archive download path uses.
 	authed.PUT("/fs/upload", v2FileUploadTracked(deps))
+	registerFileUploads(authed, deps)
 }
 
 // openHostFiles runs op, one of the streaming file operations, for
 // the route's host. On failure it has written the response: a refusal
 // as the JSON body of the middleware it replaced, anything else (the
-// agent not connected) as text.
-func openHostFiles(c *gin.Context, op *operations.Op[operations.HostFilesRequest, operations.HostFiles], caller *operations.Caller, path string) (*operations.HostFiles, bool) {
-	files, err := op.Do(c.Request.Context(), caller, &operations.HostFilesRequest{
-		HostTarget: restAgentTarget(c),
-		Path:       path,
-	})
+// agent not connected) as text. The caller's access is checked again
+// until the request ends: when it is over, the request's context ends
+// with operations.ErrAccessEnded, and the agent's streams with it.
+// The caller calls done once it no longer uses files.
+func openHostFiles(c *gin.Context, op *operations.Op[operations.HostFilesRequest, operations.HostFiles], caller *operations.Caller, path string) (files *operations.HostFiles, done func(), ok bool) {
+	return openHost(c, op, caller, &operations.HostFilesRequest{HostTarget: restAgentTarget(c), Path: path})
+}
+
+func openHost(c *gin.Context, op *operations.Op[operations.HostFilesRequest, operations.HostFiles], caller *operations.Caller, req *operations.HostFilesRequest) (files *operations.HostFiles, done func(), ok bool) {
+	files, err := op.Do(c.Request.Context(), caller, req)
 	if err != nil {
 		writeError(c, err)
-		return nil, false
+		return nil, nil, false
 	}
-	return files, true
+	ctx, done := files.WatchAccess(c.Request.Context())
+	c.Request = c.Request.WithContext(ctx)
+	return files, done, true
 }
 
 // v2FileScan opens a STREAM_TYPE_FILE_SCAN stream and returns the
@@ -299,15 +315,17 @@ func openHostFiles(c *gin.Context, op *operations.Op[operations.HostFilesRequest
 // @Failure     400 {object} errorJSON "invalid body or no paths"
 // @Failure     403 {object} deniedJSON "missing files:read"
 // @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     408 {object} errorJSON "the caller's access ended while it ran"
 // @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/scan [post]
 func v2FileScan(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		files, ok := openHostFiles(c, deps.ops.FsScan, restCaller(c), "")
+		files, done, ok := openHostFiles(c, deps.ops.FsScan, restCaller(c), "")
 		if !ok {
 			return
 		}
+		defer done()
 		var body scanRequestBody
 		if err := c.ShouldBindJSON(&body); err != nil {
 			badRequest(c, "invalid body: %s", err)
@@ -353,7 +371,6 @@ func runScan(ctx context.Context, files *operations.HostFiles, body scanRequestB
 	if err := link.ReadFrame(stream, &resp); err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
-	_ = ctx // reserved for future deadline propagation
 	return &resp, nil
 }
 
@@ -383,15 +400,17 @@ func runScan(ctx context.Context, files *operations.HostFiles, body scanRequestB
 // @Failure     400 {object} errorJSON "invalid body, no paths or unknown format"
 // @Failure     403 {object} deniedJSON "missing files:read"
 // @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     408 {object} errorJSON "the caller's access ended while it ran"
 // @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/archive [post]
 func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		files, ok := openHostFiles(c, deps.ops.FsArchive, restCaller(c), "")
+		files, done, ok := openHostFiles(c, deps.ops.FsArchive, restCaller(c), "")
 		if !ok {
 			return
 		}
+		defer done()
 		var body archiveRequestBody
 		if err := c.ShouldBindJSON(&body); err != nil {
 			badRequest(c, "invalid body: %s", err)
@@ -455,37 +474,23 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		deps.Cancels.Register(transferID, cancel)
 		defer deps.Cancels.Unregister(transferID)
 
-		meta, _ := proto.Marshal(&v2pb.FileArchiveRequest{
+		stream, err := openChunks(streamCtx, files, v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE, &v2pb.FileArchiveRequest{
 			Paths:            body.Paths,
 			Format:           fmtEnum,
 			FollowSymlinks:   body.FollowSymlinks,
 			CompressionLevel: body.CompressionLevel,
-		})
-		stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE, meta, "fs-arch-"+transferID)
+		}, "fs-arch-"+transferID)
 		if err != nil {
-			finalizeTransfer(deps, ft, storage.TransferStatusFailed, 0, 0, err.Error(), body.Paths)
-			upstreamError(c, "open stream", err)
+			finalizeTransfer(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed), 0, 0, endReason(streamCtx, err), body.Paths)
+			writeCutError(c, err)
 			return
 		}
-		// Closing the stream when the streamCtx fires cuts the
-		// agent off cleanly and lets us return promptly on cancel.
-		// yamux.Stream.Close is half-close — it doesn't abort an
-		// in-flight Read while the peer keeps sending. Setting a
-		// past read deadline forces the read to error out
-		// immediately with the deadline error so the main loop
-		// notices the cancel.
-		go func() {
-			<-streamCtx.Done()
-			if dl, ok := stream.(interface{ SetReadDeadline(time.Time) error }); ok {
-				_ = dl.SetReadDeadline(time.Now().Add(-time.Second))
-			}
-			_ = stream.Close()
-		}()
+		defer stream.close()
 
 		var hdr v2pb.FileArchiveResponse
 		if err := link.ReadFrame(stream, &hdr); err != nil {
 			finalizeTransfer(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
-				0, 0, err.Error(), body.Paths)
+				0, 0, endReason(streamCtx, err), body.Paths)
 			upstreamError(c, "read header", err)
 			return
 		}
@@ -523,20 +528,11 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		lastFlushWire := int64(0)
 		lastFlushAt := time.Now()
 		for {
-			var ch v2pb.FileChunk
-			if err := link.ReadFrame(stream, &ch); err != nil {
-				var finalStatus string
-				errMsg := ""
-				if errors.Is(err, io.EOF) {
-					// EOF without explicit eof=true frame is treated
-					// as a clean close (some agent crashes look like
-					// this). Mark done with whatever we got.
-					finalStatus = storage.TransferStatusDone
-				} else {
-					errMsg = err.Error()
-					finalStatus = statusFromCtx(streamCtx, storage.TransferStatusFailed)
-				}
-				finalizeTransfer(deps, ft, finalStatus, sourceBytes, wireBytes, errMsg, body.Paths)
+			ch, err := stream.next()
+			if err != nil {
+				finalizeTransfer(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
+					sourceBytes, wireBytes, endReason(streamCtx, err), body.Paths)
+				breakResponse(c)
 				return
 			}
 			if ch.SourceBytesSoFar > sourceBytes {
@@ -562,16 +558,21 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 				}
 			}
 			if ch.Eof {
-				if ch.Error != "" {
-					finalizeTransfer(deps, ft, storage.TransferStatusFailed, sourceBytes, wireBytes, ch.Error, body.Paths)
-					return
-				}
 				finalizeTransfer(deps, ft, storage.TransferStatusDone, sourceBytes, wireBytes, "", body.Paths)
 				c.Writer.Flush()
 				return
 			}
 		}
 	}
+}
+
+// endReason is err as a transfer's error message: the reason ctx was
+// cancelled for when the caller's access ended.
+func endReason(ctx context.Context, err error) string {
+	if operations.AccessEnded(ctx) {
+		return operations.ErrAccessEnded.Error()
+	}
+	return err.Error()
 }
 
 // statusFromCtx maps a stream context's error onto the closest
@@ -604,6 +605,10 @@ func finalizeTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, status str
 }
 
 func broadcastTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []string) {
+	publishTransfer(deps, ft, paths, nil)
+}
+
+func publishTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []string, u *storage.FileUpload) {
 	if deps.Broadcaster == nil {
 		return
 	}
@@ -622,6 +627,7 @@ func broadcastTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []s
 		TotalBytes:       ft.TotalBytes,
 		ErrorMessage:     ft.ErrorMessage,
 		StartedAt:        ft.StartedAt.Format(time.RFC3339Nano),
+		Upload:           toTransferUpload(u),
 	}
 	if ft.FinishedAt != nil {
 		ev.FinishedAt = ft.FinishedAt.Format(time.RFC3339Nano)
@@ -669,6 +675,7 @@ func broadcastTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []s
 // @Failure     400 {object} errorJSON "no path"
 // @Failure     403 {object} deniedJSON "missing files:read"
 // @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     408 {object} errorJSON "the caller's access ended while it ran"
 // @Failure     416 {object} errorJSON "the range is not in the file"
 // @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
 // @Security    BearerAuth
@@ -676,10 +683,11 @@ func broadcastTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []s
 func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Query("path")
-		files, ok := openHostFiles(c, deps.ops.FsDownload, restGrantCaller(c), path)
+		files, done, ok := openHostFiles(c, deps.ops.FsDownload, restGrantCaller(c), path)
 		if !ok {
 			return
 		}
+		defer done()
 		if path == "" {
 			badRequest(c, "path query param required")
 			return
@@ -709,42 +717,29 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			userIDStr = claims.UserID
 		}
 
-		meta, _ := proto.Marshal(&v2pb.FileReadRequest{
-			Path: path, Offset: offset, Length: length,
-		})
-		stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_READ, meta,
-			"fs-read-"+agentID)
+		streamCtx, cancel := context.WithCancel(c.Request.Context())
+		defer cancel()
+		file, err := openFileRead(streamCtx, files, path, "fs-read-"+agentID, offset, length)
 		if err != nil {
-			upstreamError(c, "open stream", err)
+			writeCutError(c, err)
 			return
 		}
-		defer func() { _ = stream.Close() }()
-
-		var hdr v2pb.FileReadResponse
-		if err := link.ReadFrame(stream, &hdr); err != nil {
-			upstreamError(c, "read header", err)
-			return
-		}
-		if hdr.Error != "" {
-			writeError(c, operations.AgentError(hdr.Error))
-			return
-		}
+		defer file.close()
 
 		// Total bytes is only meaningful for full downloads —
 		// offset/length slices have a smaller effective size we
 		// don't pre-compute. Mirrors the un-tracked v2FileDownload's
 		// Content-Length behaviour.
 		var totalBytes int64
-		if hdr.Size > 0 && length == 0 && offset == 0 {
-			totalBytes = hdr.Size
+		if length == 0 && offset == 0 {
+			totalBytes = file.size
 		}
 
 		var ft *storage.FileTransfer
 		var transferID string
-		streamCtx := c.Request.Context()
 		if deps.Recorder != nil {
 			transferID = deps.IDGenerator()
-			pathsJSON := pathsJSONOne(path)
+			pathsJSON := operations.TransferPath(path)
 			now := time.Now().UTC()
 			ft = &storage.FileTransfer{
 				ID:         transferID,
@@ -764,20 +759,10 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			}
 			broadcastTransfer(deps, ft, []string{path})
 
-			var cancel context.CancelFunc
-			streamCtx, cancel = context.WithCancel(c.Request.Context())
-			defer cancel()
 			if deps.Cancels != nil {
 				deps.Cancels.Register(transferID, cancel)
 				defer deps.Cancels.Unregister(transferID)
 			}
-			go func() {
-				<-streamCtx.Done()
-				if dl, ok := stream.(interface{ SetReadDeadline(time.Time) error }); ok {
-					_ = dl.SetReadDeadline(time.Now().Add(-time.Second))
-				}
-				_ = stream.Close()
-			}()
 		}
 
 		c.Writer.Header().Set("Content-Type", "application/octet-stream")
@@ -805,65 +790,44 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		lastFlushBytes := int64(0)
 		lastFlushAt := time.Now()
 		for {
-			var ch v2pb.FileChunk
-			if err := link.ReadFrame(stream, &ch); err != nil {
+			data, err := file.next()
+			if err != nil {
+				status, errMsg := storage.TransferStatusDone, ""
+				if !errors.Is(err, io.EOF) {
+					status, errMsg = statusFromCtx(streamCtx, storage.TransferStatusFailed), endReason(streamCtx, err)
+					breakResponse(c)
+				}
 				if ft != nil {
-					if errors.Is(err, io.EOF) {
-						finalizeFileDownload(deps, ft, storage.TransferStatusDone, bytesOut, "", path)
-					} else {
-						finalizeFileDownload(deps, ft,
-							statusFromCtx(streamCtx, storage.TransferStatusFailed),
-							bytesOut, err.Error(), path)
-					}
+					finalizeFileDownload(deps, ft, status, bytesOut, errMsg, path)
 				}
 				return
 			}
-			if len(ch.Data) > 0 {
-				if _, werr := c.Writer.Write(ch.Data); werr != nil {
-					if ft != nil {
-						finalizeFileDownload(deps, ft, storage.TransferStatusCanceled,
-							bytesOut, werr.Error(), path)
-					}
-					return
-				}
-				bytesOut += int64(len(ch.Data))
-				now := time.Now()
-				if ft != nil && (bytesOut-lastFlushBytes >= progressFlushBytes ||
-					now.Sub(lastFlushAt) >= progressFlushInterval) {
-					_ = deps.Recorder.UpdateProgress(c.Request.Context(), transferID, bytesOut, bytesOut, totalBytes)
-					ft.BytesTransferred = bytesOut
-					ft.WireBytes = bytesOut
-					broadcastTransfer(deps, ft, []string{path})
-					lastFlushBytes = bytesOut
-					lastFlushAt = now
-				}
-				c.Writer.Flush()
-			}
-			if ch.Eof {
+			if _, werr := c.Writer.Write(data); werr != nil {
 				if ft != nil {
-					finalizeFileDownload(deps, ft, storage.TransferStatusDone, bytesOut, "", path)
+					finalizeFileDownload(deps, ft, storage.TransferStatusCanceled,
+						bytesOut, werr.Error(), path)
 				}
 				return
 			}
+			bytesOut += int64(len(data))
+			now := time.Now()
+			if ft != nil && (bytesOut-lastFlushBytes >= progressFlushBytes ||
+				now.Sub(lastFlushAt) >= progressFlushInterval) {
+				_ = deps.Recorder.UpdateProgress(c.Request.Context(), transferID, bytesOut, bytesOut, totalBytes)
+				ft.BytesTransferred = bytesOut
+				ft.WireBytes = bytesOut
+				broadcastTransfer(deps, ft, []string{path})
+				lastFlushBytes = bytesOut
+				lastFlushAt = now
+			}
+			c.Writer.Flush()
 		}
 	}
 }
 
-// finalizeFileDownload mirrors finalizeTransfer but emits a different
-// activity action so the unified audit log distinguishes single-file
-// downloads from archive downloads at a glance.
+// finalizeFileDownload ends the download of a file.
 func finalizeFileDownload(deps FileArchiveDeps, ft *storage.FileTransfer, status string, bytes int64, errMsg string, path string) {
-	at := time.Now().UTC()
-	ft.Status = status
-	ft.BytesTransferred = bytes
-	ft.WireBytes = bytes
-	ft.ErrorMessage = errMsg
-	ft.FinishedAt = &at
-	if err := deps.Recorder.Finish(context.Background(), ft.ID, status, bytes, bytes, errMsg, at); err != nil {
-		log.Warn("file_transfer finish (download): %v", err)
-	}
-	broadcastTransfer(deps, ft, []string{path})
-	deps.Activity.Finished(ft, "download.file", path, nil)
+	finalizeFile(deps, ft, "download.file", status, bytes, errMsg, path, nil)
 }
 
 // parseInt64Query reads an integer query param; missing / unparsable

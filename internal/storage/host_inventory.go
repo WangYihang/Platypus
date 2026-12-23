@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -61,7 +62,12 @@ type InventoryUsage struct {
 	ContainerBytes      int64 // command and detail text bytes
 	ContainerImages     int64
 	ContainerImageBytes int64 // tag and detail text bytes
+	// AuditItems are those of host_audit_items by kind.
+	AuditItems map[string]StoredRows
 }
+
+// StoredRows counts rows and the bytes of their names and details.
+type StoredRows struct{ Rows, Bytes int64 }
 
 // InventoryUsage sums the inventory tables. It scans them, so callers
 // run it from a background loop, not per request.
@@ -108,7 +114,8 @@ func (db *DB) InventoryUsage(ctx context.Context) (*InventoryUsage, error) {
 	if err != nil {
 		return nil, fmt.Errorf("inventory usage: containers: %w", err)
 	}
-	return &u, nil
+	u.AuditItems, err = db.auditUsage(ctx)
+	return &u, err
 }
 
 // CommandHistoryEntry is one recorded command-history entry for a host.
@@ -156,7 +163,9 @@ func historyRowArgs(
 	}
 	id := e.ID
 	if id == "" {
-		id = uuid.NewString()
+		// In the order of time, so new rows go to the end of the index and
+		// not each to a page of its own.
+		id = uuid.Must(uuid.NewV7()).String()
 	}
 	occurred := max(e.OccurredAtUnix, 0)
 	return []any{
@@ -168,14 +177,38 @@ func historyRowArgs(
 const (
 	historyCols = `id, host_id, project_id, username, shell, source_path, entry_index, line_no,
 		occurred_at_unix, command, command_hash, first_seen_at_unix, last_seen_at_unix`
-	historyConflict = `
-		ON CONFLICT(host_id, source_path, entry_index, command_hash) DO UPDATE SET
+	historySeen = ` DO UPDATE SET
 			username           = excluded.username,
 			shell              = excluded.shell,
 			line_no            = excluded.line_no,
 			occurred_at_unix   = excluded.occurred_at_unix,
 			last_seen_at_unix  = excluded.last_seen_at_unix`
+	historyConflict = `ON CONFLICT(host_id, source_path, entry_index, command_hash)` + historySeen
+	// historyKnown is for rows that are stored under their id. The text only
+	// differs when an older agent read it wrongly.
+	historyKnown = `ON CONFLICT(id)` + historySeen + `,
+			entry_index        = excluded.entry_index,
+			command            = excluded.command,
+			command_hash       = excluded.command_hash`
 )
+
+// touchHistory marks stored rows as seen again and returns how many. Only
+// their line number may differ from what is stored, as it does when the
+// shell dropped lines before them. historyKnown would write every index of
+// each row, because it sets occurred_at_unix.
+func touchHistory(ctx context.Context, tx execer, rows [][]any, nowUnix int64) (int64, error) {
+	args := make([]any, 0, 2*len(rows)+1)
+	args = append(args, nowUnix)
+	for _, r := range rows {
+		args = append(args, r[0], r[7]) // id, line_no
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE host_command_history AS h SET last_seen_at_unix = ?, line_no = v.column2
+		FROM (VALUES `+valuesList(len(rows), "(?, CAST(? AS BIGINT))")+`) AS v WHERE h.id = v.column1`, args...)
+	if err != nil {
+		return 0, fmt.Errorf("host_command_history: touch %d rows: %w", len(rows), err)
+	}
+	return res.RowsAffected()
+}
 
 // historyRows returns the rows to write for entries and the number of
 // valid entries. An entry whose key comes twice in the batch is one
@@ -204,35 +237,16 @@ func historyRows(hostID, projectID string, entries []*CommandHistoryEntry, nowUn
 	return rows, valid
 }
 
-// UpsertEntries records a batch of entries atomically. Re-seeing an
-// unchanged entry only advances last_seen_at_unix; a new line appended
-// to a history file (or a rotated file with a different command at the
-// same index) inserts a new row. Returns the number of entries written.
+// UpsertEntries records entries at the EntryIndex they have. A collection
+// goes through a Recorder, which finds that index. Returns the number of
+// entries written.
 func (r *CommandHistoryRepo) UpsertEntries(
 	ctx context.Context, hostID, projectID string, entries []*CommandHistoryEntry, nowUnix int64,
 ) (int, error) {
 	if len(entries) == 0 {
 		return 0, nil
 	}
-	if hostID == "" || projectID == "" {
-		return 0, errors.New("host_command_history: host_id + project_id required")
-	}
-	rows, written := historyRows(hostID, projectID, entries, nowUnix)
-	if len(rows) == 0 {
-		return 0, nil
-	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, fmt.Errorf("host_command_history: begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := insertRows(ctx, tx, "host_command_history", historyCols, historyConflict, rows); err != nil {
-		return 0, err
-	}
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("host_command_history: commit: %w", err)
-	}
-	return written, nil
+	return r.record(ctx, hostID, projectID, historyParts{added: entries}, nowUnix)
 }
 
 // CommandHistoryFilter narrows a per-host command-history listing. Empty
@@ -244,6 +258,10 @@ type CommandHistoryFilter struct {
 	Query  string
 	Limit  int
 	Offset int
+	// Visible, if set, says which of the matching entries exist for the
+	// caller; the total leaves out the others too. It must not use the
+	// database.
+	Visible func(*CommandHistoryEntry) bool
 }
 
 func (f CommandHistoryFilter) limit() int {
@@ -290,7 +308,7 @@ func (r *CommandHistoryRepo) List(
 		args = append(args, pat, pat, pat)
 	}
 
-	return r.page(ctx, where, args, f.limit(), f.Offset)
+	return r.page(ctx, where, args, f.limit(), f.Offset, f.Visible)
 }
 
 // CommandHistoryUse sums up what one user ran in one shell.
@@ -323,46 +341,28 @@ func (r *CommandHistoryRepo) Use(ctx context.Context, hostID string) ([]CommandH
 	return out, rows.Err()
 }
 
-// page runs one filtered, newest-first page query plus its count.
-func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any, limit, offset int) (*CommandHistoryPage, error) {
-	var total int
-	if err := r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM host_command_history WHERE `+where, args...).Scan(&total); err != nil {
-		return nil, fmt.Errorf("host_command_history: count: %w", err)
-	}
+// page runs one filtered, newest-first page query, plus its count when
+// the page does not show the end: a search that finds little has to read
+// everything, once is enough.
+func (r *CommandHistoryRepo) page(
+	ctx context.Context, where string, args []any, limit, offset int, visible func(*CommandHistoryEntry) bool,
+) (*CommandHistoryPage, error) {
 	offset = max(offset, 0)
+	if visible != nil {
+		return r.visiblePage(ctx, where, args, limit, offset, visible)
+	}
 	pageArgs := append(append([]any{}, args...), limit, offset)
 	// where is built by List and CommandHistorySearch.where from literal
 	// fragments; every value is bound through args.
 	//nolint:gosec // G202: literal fragments, values bound via args
-	q := `SELECT id, host_id, project_id, username, shell, source_path,
-		       entry_index, line_no, occurred_at_unix, command,
-		       command_hash, first_seen_at_unix, last_seen_at_unix
-		  FROM host_command_history
-		 WHERE ` + where + `
-		 ORDER BY occurred_at_unix DESC, first_seen_at_unix DESC,
-		          entry_index DESC, id DESC
-		 LIMIT ? OFFSET ?`
-	rows, err := r.db.QueryContext(ctx, q, pageArgs...)
+	q := historySelect + where + ` ORDER BY ` + historyOrder + ` LIMIT ? OFFSET ?`
+	out, err := queryRows(ctx, r.db, q, pageArgs, limit, scanHistoryValue)
 	if err != nil {
 		return nil, fmt.Errorf("host_command_history: list: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-
-	out := make([]CommandHistoryEntry, 0, limit)
-	for rows.Next() {
-		var e CommandHistoryEntry
-		if err := rows.Scan(
-			&e.ID, &e.HostID, &e.ProjectID, &e.Username, &e.Shell, &e.SourcePath,
-			&e.EntryIndex, &e.LineNo, &e.OccurredAtUnix, &e.Command,
-			&e.CommandHash, &e.FirstSeenAtUnix, &e.LastSeenAtUnix,
-		); err != nil {
-			return nil, fmt.Errorf("host_command_history: scan: %w", err)
-		}
-		out = append(out, e)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("host_command_history: rows: %w", err)
+	total, err := r.total(ctx, where, args, limit, offset, len(out))
+	if err != nil {
+		return nil, err
 	}
 	return &CommandHistoryPage{
 		Entries: out,
@@ -370,6 +370,83 @@ func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any,
 		Limit:   limit,
 		Offset:  offset,
 	}, nil
+}
+
+const historySelect = `SELECT ` + historyCols + ` FROM host_command_history WHERE `
+
+// visiblePage is page for entries that only visible can choose: it reads
+// every match, and keeps the page.
+func (r *CommandHistoryRepo) visiblePage(
+	ctx context.Context, where string, args []any, limit, offset int, visible func(*CommandHistoryEntry) bool,
+) (*CommandHistoryPage, error) {
+	out := &CommandHistoryPage{Entries: []CommandHistoryEntry{}, Limit: limit, Offset: offset}
+	var err error
+	out.Total, err = r.eachVisible(ctx, where, args, limit, offset, visible, func(e *CommandHistoryEntry) {
+		out.Entries = append(out.Entries, *e)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// eachVisible gives keep the entries of a page of the visible ones, and
+// counts them all.
+func (r *CommandHistoryRepo) eachVisible(ctx context.Context, where string, args []any, limit, offset int,
+	visible func(*CommandHistoryEntry) bool, keep func(*CommandHistoryEntry),
+) (int, error) {
+	rows, err := r.db.QueryContext(ctx, historySelect+where+` ORDER BY `+historyOrder, args...)
+	if err != nil {
+		return 0, fmt.Errorf("host_command_history: list: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	total := 0
+	for rows.Next() {
+		e, err := scanHistoryEntry(rows)
+		if err != nil {
+			return 0, fmt.Errorf("host_command_history: scan: %w", err)
+		}
+		if !visible(e) {
+			continue
+		}
+		if total >= offset && total-offset < limit {
+			keep(e)
+		}
+		total++
+	}
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("host_command_history: rows: %w", err)
+	}
+	return total, nil
+}
+
+// total counts what matches where. A page of n rows that is not full is the
+// last one, and says it.
+func (r *CommandHistoryRepo) total(ctx context.Context, where string, args []any, limit, offset, n int) (int, error) {
+	total := offset + n
+	if n == limit || n == 0 && offset > 0 {
+		if err := r.db.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM host_command_history WHERE `+where, args...).Scan(&total); err != nil {
+			return 0, fmt.Errorf("host_command_history: count: %w", err)
+		}
+	}
+	return total, nil
+}
+
+const historyOrder = "occurred_at_unix DESC, first_seen_at_unix DESC, entry_index DESC, id DESC"
+
+func scanHistoryValue(s rowScanner) (CommandHistoryEntry, error) {
+	e, err := scanHistoryEntry(s)
+	return *e, err
+}
+
+func scanHistoryEntry(s rowScanner) (*CommandHistoryEntry, error) {
+	e := &CommandHistoryEntry{}
+	return e, s.Scan(
+		&e.ID, &e.HostID, &e.ProjectID, &e.Username, &e.Shell, &e.SourcePath,
+		&e.EntryIndex, &e.LineNo, &e.OccurredAtUnix, &e.Command,
+		&e.CommandHash, &e.FirstSeenAtUnix, &e.LastSeenAtUnix,
+	)
 }
 
 // CommandHistorySearch filters command history across a project's
@@ -387,6 +464,8 @@ type CommandHistorySearch struct {
 	UntilUnix int64
 	Limit     int
 	Offset    int
+	// Visible is that of CommandHistoryFilter.
+	Visible func(*CommandHistoryEntry) bool
 }
 
 // MaxSearchLimit caps one fleet search or export page.
@@ -435,7 +514,53 @@ func (r *CommandHistoryRepo) Search(ctx context.Context, f CommandHistorySearch)
 		limit = 200
 	}
 	where, args := f.where()
-	return r.page(ctx, where, args, min(limit, MaxSearchLimit), f.Offset)
+	return r.page(ctx, where, args, min(limit, MaxSearchLimit), f.Offset, f.Visible)
+}
+
+// SearchEach is Search with at most MaxPageLimit entries in memory: it
+// gives them to each, in order, and returns the page without them. Which
+// entries these are is decided at the start, so none is left out or comes
+// twice when others are added meanwhile; one deleted meanwhile may be
+// missing.
+func (r *CommandHistoryRepo) SearchEach(ctx context.Context, f CommandHistorySearch, each func([]CommandHistoryEntry) error) (*CommandHistoryPage, error) {
+	if f.ProjectID == "" {
+		return nil, errors.New("host_command_history: search needs a project")
+	}
+	where, args := f.where()
+	limit, offset := min(f.Limit, MaxSearchLimit), max(f.Offset, 0)
+	ids, total, err := r.pageIDs(ctx, where, args, limit, offset, f.Visible)
+	if err != nil {
+		return nil, err
+	}
+	for chunk := range slices.Chunk(ids, MaxPageLimit) {
+		in, args := inList(chunk)
+		entries, err := queryRows(ctx, r.db, `SELECT `+historyCols+` FROM host_command_history WHERE id IN (`+in+`) ORDER BY `+historyOrder,
+			args, len(chunk), scanHistoryValue)
+		if err != nil {
+			return nil, fmt.Errorf("host_command_history: read: %w", err)
+		}
+		if err := each(entries); err != nil {
+			return nil, err
+		}
+	}
+	return &CommandHistoryPage{Total: total, Limit: limit, Offset: offset}, nil
+}
+
+// pageIDs is page for the ids alone.
+func (r *CommandHistoryRepo) pageIDs(ctx context.Context, where string, args []any, limit, offset int,
+	visible func(*CommandHistoryEntry) bool,
+) (ids []string, total int, err error) {
+	if visible != nil {
+		total, err = r.eachVisible(ctx, where, args, limit, offset, visible, func(e *CommandHistoryEntry) { ids = append(ids, e.ID) })
+		return ids, total, err
+	}
+	ids, err = queryRows(ctx, r.db, `SELECT id FROM host_command_history WHERE `+where+` ORDER BY `+historyOrder+` LIMIT ? OFFSET ?`,
+		slices.Concat(args, []any{limit, offset}), 0, func(s rowScanner) (id string, err error) { return id, s.Scan(&id) })
+	if err != nil {
+		return nil, 0, fmt.Errorf("host_command_history: list: %w", err)
+	}
+	total, err = r.total(ctx, where, args, limit, offset, len(ids))
+	return ids, total, err
 }
 
 // DeleteNotSeenSince deletes history entries last seen by a

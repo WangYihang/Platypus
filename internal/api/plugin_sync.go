@@ -57,6 +57,12 @@ var mandatorySystemPlugins = []string{
 	SysSSHAuditPluginID,
 	SysAutostartPluginID,
 	SysContainersPluginID,
+	SysCredentialFilesPluginID,
+	SysNetSecurityPluginID,
+	SysPkgAuditPluginID,
+	SysHardwarePluginID,
+	SysDevtoolsPluginID,
+	SysGitReposPluginID,
 	SysLoginsPluginID,
 	SysHomeProofPluginID,
 	SysCronRebootPluginID,
@@ -129,10 +135,35 @@ func loadSystemPluginCatalog(systemBundle fs.FS) (*systemPluginCatalog, error) {
 	// enumerateSystemPlugins sorts by (id asc, version asc); the last
 	// row for any id is the highest staged version.
 	latestByID := make(map[string]systemPluginInfo, len(catalog))
+	notSigned := 0
 	for _, p := range catalog {
+		err := verifySystemPlugin(systemBundle, pubkeyBytes, p)
+		if errors.Is(err, agentplugin.ErrManifestNotSigned) {
+			notSigned++
+		} else if err != nil {
+			log.Error("system plugins: %s@%s is left out: %v", p.ID, p.Version, err)
+			continue
+		}
 		latestByID[p.ID] = p
 	}
+	if notSigned > 0 {
+		log.Warn("system plugins: the signatures of %d of %d do not cover plugin.yaml; a later version refuses them", notSigned, len(catalog))
+	}
 	return &systemPluginCatalog{latestByID: latestByID, pubkey: pubkeyBytes}, nil
+}
+
+// verifySystemPlugin checks p's files in the bundle with its key.
+func verifySystemPlugin(bundle fs.FS, pubkey []byte, p systemPluginInfo) error {
+	pk, _, err := agentplugin.LoadPublicKeyFromBytes(pubkey)
+	if err != nil {
+		return err
+	}
+	manifest, wasm, sig, err := readSystemBundle(bundle, p.ID, p.Version)
+	if err != nil {
+		return err
+	}
+	_, err = agentplugin.VerifyPackage(pk, manifest, wasm, sig)
+	return err
 }
 
 // notBundled remembers the plugins already logged as missing from the
@@ -348,8 +379,9 @@ func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginI
 
 // systemScopeWidening is the scope change of upgrading installed to
 // the staged system build info, when it widens what the plugin may do;
-// nil for a fresh install, a change that does not widen, or a build
-// whose manifest cannot be read.
+// nil for a fresh install, a change that does not widen, a build whose
+// manifest cannot be read, or an agent that did not tell what the installed
+// plugin may do, when nothing that changed can be named.
 func systemScopeWidening(installed *v2pb.PluginInfo, info systemPluginInfo, spec storage.PluginSpec, systemBundle fs.FS) *operations.ScopeChange {
 	if installed == nil {
 		return nil
@@ -359,7 +391,7 @@ func systemScopeWidening(installed *v2pb.PluginInfo, info systemPluginInfo, spec
 		return nil
 	}
 	ch, err := operations.SystemScopeChange(installed, manifest, chooseCaps(spec.GrantedCapabilities, info.Capabilities))
-	if err != nil || !ch.Widens {
+	if err != nil || !ch.PublisherChanged && len(ch.AddedFamilies) == 0 && len(ch.Widened) == 0 {
 		return nil
 	}
 	return ch
@@ -386,7 +418,7 @@ func platformMatches(targets []string, value string) bool {
 // a link session. Defined as an interface so tests can substitute a
 // fake without standing up yamux.
 type pluginSyncSession interface {
-	Open(streamType v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error)
+	OpenContext(ctx context.Context, streamType v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error)
 }
 
 func listInstalledViaMgmt(ctx context.Context, sess pluginSyncSession, agentID string) ([]*v2pb.PluginInfo, error) {
@@ -395,7 +427,7 @@ func listInstalledViaMgmt(ctx context.Context, sess pluginSyncSession, agentID s
 	if err != nil {
 		return nil, fmt.Errorf("marshal list: %w", err)
 	}
-	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta, "plugin-sync-list-"+agentID)
+	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta, "plugin-sync-list-"+agentID)
 	if err != nil {
 		return nil, fmt.Errorf("open list stream: %w", err)
 	}
@@ -450,7 +482,7 @@ func installOneViaMgmt(
 	if err != nil {
 		return fmt.Errorf("marshal install: %w", err)
 	}
-	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta,
+	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta,
 		"plugin-sync-install-"+agentID+"-"+info.ID)
 	if err != nil {
 		return fmt.Errorf("open install stream: %w", err)
