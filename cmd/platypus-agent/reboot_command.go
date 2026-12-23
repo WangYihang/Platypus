@@ -26,21 +26,17 @@ const (
 	installedBinDir = "bin"
 )
 
-// persistRebootCommand keeps <identity>/reboot-command pointing at a
-// local agent binary and returns that binary's path ("" when reboot
-// persistence is not in use).
+// persistRebootCommand keeps <identity>/reboot-command pointing at the agent's
+// binary on this host and returns its path, or "" when that is not in use.
+// Nothing is downloaded at boot, so nothing unverified runs.
 //
-// The command re-executes the binary that is already on this host:
-// nothing is downloaded at boot, so nothing unverified is ever run.
-// An agent started from a bootstrap temp file (which --self-delete
-// removes) first copies itself to <identity>/bin/platypus-agent;
-// that binary is the one the install script verified, and later the
-// one self-upgrade replaces after checking the signed manifest.
+// An agent started from a temporary file, which --self-delete removes, first
+// copies itself to <identity>/bin/platypus-agent, where self-upgrade replaces
+// it later.
 //
-// Persistence is in use when the bootstrap script started the agent
-// (PLATYPUS_ARTIFACT_BASE is set) or a reboot-command file already
-// exists. The latter rewrites the curl re-download form older agents
-// wrote, on the first start of an agent with this code.
+// It is in use when the install script started the agent
+// (PLATYPUS_ARTIFACT_BASE) or the file exists already. An older agent wrote a
+// download with curl into it, which this replaces.
 func persistRebootCommand(logger *slog.Logger, opts *options.Options) string {
 	identityDir := agent.ResolveIdentityDir(opts.DataDir)
 	cmdPath := filepath.Join(identityDir, rebootCommandFile)
