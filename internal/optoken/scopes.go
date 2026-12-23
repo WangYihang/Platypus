@@ -135,13 +135,8 @@ func HasScope(granted []string, want string) bool {
 	return false
 }
 
-// IntersectScopes returns the scopes present in both a and b,
-// preserving a's ordering. Used by the verifier to enforce that a
-// scoped token (issued at time T1 with scope set S) cannot exceed the
-// holder's role-derived scope set at time T2 if the role was
-// downgraded between T1 and T2 — the cap shrinks but never grows.
-//
-// Returns a fresh slice; callers can safely retain it.
+// IntersectScopes returns a new slice with the scopes in both, in a's order. A
+// token never has more than its owner's role has now.
 func IntersectScopes(a, b []string) []string {
 	if len(a) == 0 || len(b) == 0 {
 		return nil

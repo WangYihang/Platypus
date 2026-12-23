@@ -9,12 +9,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// Verified is the cache-friendly form of an authenticated token: the
-// data the verifier needs both to short-circuit a future request
-// (matching the presented secret against Hash) and to reconstruct an
-// api.Principal without re-reading storage. Pure data, no methods —
-// the api package owns Principal semantics; optoken just stores the
-// fields.
+// Verified is an authenticated token in the cache: the hash to compare the
+// secret with, and the fields of its principal.
 type Verified struct {
 	TokenID  string
 	Kind     Kind
