@@ -136,7 +136,7 @@ RuntimeDefault seccomp profile.
 
 The probes use the ops port:
 
-* `startupProbe` on `/livez` allows five minutes for migrations;
+* `startupProbe` on `/livez` allows 15 minutes for migrations;
 * `livenessProbe` on `/livez`;
 * `readinessProbe` on `/readyz`, which checks the database, the
   migrations, the data dir and, with S3, the bucket (see
