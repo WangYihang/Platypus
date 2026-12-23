@@ -675,7 +675,7 @@ task changes, about once a second at most; read the task again then.
   not masked and not sealed**, up to 16 KiB per stream; do not print
   secrets. The build of a plugin task (manifest, wasm, signature and
   publisher key, not where it was fetched from) is kept once in the
-  [object store](object-storage.md#key-layout) and removed within about
+  [object store](object-storage.md#what-is-stored) and removed within about
   two hours of the last task that refers to it being deleted.
 - **Kept forever** by default. *Admin → Settings*,
   `bulk_tasks.retention_days`, deletes finished tasks and their output
