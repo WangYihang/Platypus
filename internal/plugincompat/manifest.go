@@ -6,14 +6,10 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// ManifestFeatures reads the requires_features list from a plugin.yaml.
-//
-// A plugin declares there the agent feature flags it depends on beyond
-// its wasm imports. Names are not checked against the flags this
-// server knows: a name no agent advertises yet simply reads as
-// "needs agent upgrade: missing feature X". Agents built before #411
-// ignore the key (their manifest decoding is not strict); later agents
-// refuse the install themselves when they lack a named flag. An empty or nil manifest declares nothing.
+// ManifestFeatures reads requires_features from a plugin.yaml: the features of
+// an agent the plugin needs beyond its wasm imports. An unknown name is no
+// error; no agent has it, so they all need an upgrade. Agents from before #411
+// ignore the key, later ones refuse the install themselves.
 func ManifestFeatures(manifest []byte) ([]string, error) {
 	if len(manifest) == 0 {
 		return nil, nil

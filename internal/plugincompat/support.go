@@ -58,15 +58,10 @@ const (
 	// agent without it forwards nothing; the server shows its logs
 	// view as unavailable for that host.
 	FeatureLogForward = "log_forward"
-	// FeatureExecMaxOutput: host_exec honours the request's
-	// max_output_bytes cap, bounding each captured stream and keeping
-	// its tail, and reports stdout_truncated / stderr_truncated in the
-	// response (#434). An agent without it ignores the field (older
-	// agents already apply no cap and buffer the whole output) and
-	// never sets the truncated flags, so a plugin only needs to
-	// require this when it must have the cap enforced or must read the
-	// truncated flags; a plugin that merely sets a limit as a hint
-	// need not require it.
+	// FeatureExecMaxOutput: host_exec honours max_output_bytes, keeps the tail
+	// of each stream and reports stdout_truncated and stderr_truncated. An
+	// agent without it ignores the field, so a plugin requires it only when it
+	// needs the limit or reads the flags.
 	FeatureExecMaxOutput = "exec_max_output"
 	// FeatureFSStatOwner: host_fs_stat and the host_fs_listdir(_page)
 	// entries carry the owner's numeric "uid" and "gid" on unix agents
@@ -156,14 +151,11 @@ var LegacyHostFunctions = []string{
 	"host_net_accept",
 }
 
-// ExtismKernelFunctions are the functions the extism kernel module
-// (ModuleExtismKernel) exports in extism go-sdk v1.7.1, the version
-// every agent so far has linked. The agent cannot enumerate them at
-// runtime (the go-sdk keeps the module private), so the server checks
-// kernel imports against this list; a plugin built with a PDK that
-// needs a newer kernel function is reported as needing an agent
-// upgrade instead of failing to load. When the agent moves to a go-sdk
-// that adds kernel functions, advertise them with a feature flag.
+// ExtismKernelFunctions are the exports of the kernel module
+// (ModuleExtismKernel) of extism go-sdk v1.7.1, which every agent so far
+// links. An agent cannot list them itself, as the go-sdk keeps the module
+// private. When the agent moves to one with more functions, advertise them
+// with a feature.
 var ExtismKernelFunctions = []string{
 	"alloc", "free", "length", "length_unsafe", "reset",
 	"load_u8", "load_u64", "store_u8", "store_u64",
