@@ -52,12 +52,9 @@ type MintInstallArtifactInput struct {
 	PATMaxUses          int
 	PATBindingMachineID string
 	PATDescription      string
-	// AutoApprove makes the host that redeems this install link
-	// enroll directly to `approved`, skipping the admin Approve step.
-	// Use for automation flows (Ansible, CI, cloud-init) where there
-	// is no human-in-the-loop. Default false: a leaked install link
-	// can still create a `pending` host but can't reach the agent
-	// runtime until an admin clicks Approve.
+	// AutoApprove makes the host approved at once, for automation without a
+	// person. By default it is not: with a leaked link someone can enroll a
+	// host, but it stays pending until an admin approves it.
 	AutoApprove bool
 	// PluginSpecs is the operator-chosen baseline. Each entry's
 	// plugin_id, version, granted_capabilities, config_overrides,
@@ -139,12 +136,9 @@ func (s *Service) MintInstallArtifact(ctx context.Context, in MintInstallArtifac
 	}, nil
 }
 
-// ConsumeResult is what ConsumeInstallDownload returns to the distributor.
-// PATPlaintext is the freshly-minted PAT that should be embedded into
-// the rendered shell script. Outcome is always set for audit logging.
-//
-// What the agent trusts (the server's pinned link key, an optional TLS
-// CA) is added by the distributor, not here.
+// ConsumeResult is the new PAT for the install script; Outcome is always set.
+// What the agent trusts, the server's key and a CA, is added by the
+// distributor.
 type ConsumeResult struct {
 	Outcome        string // "success" / "unknown_id" / "invalid_secret" / "expired" / "revoked" / "already_consumed" / "malformed"
 	DownloadID     string

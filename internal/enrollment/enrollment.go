@@ -304,13 +304,9 @@ func (s *Service) RevokeEnrollmentToken(ctx context.Context, tokenID, actorUser,
 	return nil
 }
 
-// RedeemResult is returned to the v2 enrollment handler after a
-// successful PAT redemption. AgentID / ProjectID are the bindings the
-// caller stamps into the final client certificate; CertPEM / CAPem
-// are populated by the legacy IssueForAgent path when the caller
-// supplied an Ed25519 pubkey. Today's v2 handler leaves pubkey empty
-// and issues the cert itself from a CSR — CertPEM will be "" on that
-// path, which is fine.
+// RedeemResult is what a redeemed token gives. CertPEM and CAPem are set only
+// if the caller supplied a public key; the enroll handler does not, and issues
+// the certificate from the CSR.
 type RedeemResult struct {
 	// TokenID is the token that was used, "" if none was.
 	TokenID string
@@ -322,21 +318,13 @@ type RedeemResult struct {
 	CertPEM string
 	CAPem   string
 
-	// AutoApprove mirrors the redeemed PAT's flag so the v2 enroll
-	// handler can decide whether to stamp the freshly-inserted hosts
-	// row as `approved` (PAT was pre-authorized) or `pending` (the
-	// default — admin still has to click Approve). Plumbed through
-	// the result rather than re-fetched from the DB so the redeem +
-	// host insert stay decoupled.
+	// AutoApprove is that of the token: the host is approved at once instead
+	// of waiting for an admin.
 	AutoApprove bool
 
-	// PluginSpecs is the operator-chosen baseline recovered from
-	// the install_download_tokens row that minted this PAT. The
-	// v2 enroll handler stamps the spec onto the host record so
-	// the agent-link reconciler has version + caps + config to
-	// push at connect time. nil when the PAT was minted directly
-	// (no install flow), in which case the host gets the default
-	// bundled system plugins after reconciliation.
+	// PluginSpecs are the plugins that the operator chose for the install
+	// link; the enroll handler stores them on the host. nil for a token that
+	// was made without one: the host then gets the system plugins.
 	PluginSpecs []storage.PluginSpec
 }
 
@@ -380,12 +368,10 @@ func (s *Service) mayGiveBack(tokenID string, now time.Time) bool {
 	return g.uses <= maxGivenBack
 }
 
-// RedeemEnrollmentToken verifies a PAT string, atomically consumes one use, mints
-// a fresh agent_id, and records audit events. Post-v2, agent identity
-// is carried by the client certificate the caller issues from the
-// returned (AgentID, ProjectID) — no server-side session token is
-// created. The result's Outcome is always populated even on the
-// nil-error path so callers can log a consistent classification.
+// RedeemEnrollmentToken verifies the token, takes one use of it, assigns a new
+// agent id and writes the audit events. The agent's credential is the
+// certificate that the caller issues for the returned ids. The Outcome is
+// always set.
 func (s *Service) RedeemEnrollmentToken(ctx context.Context, raw string, rctx RedeemContext) (*RedeemResult, error) {
 	parsed, parseErr := Parse(raw)
 	if parseErr != nil || parsed.Kind != KindEnrollmentToken {
