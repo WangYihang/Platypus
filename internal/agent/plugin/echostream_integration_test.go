@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -41,21 +42,21 @@ func TestEchoStream_RustExamplePluginRoundTrip(t *testing.T) {
 
 	root := t.TempDir()
 	paths := NewPaths(root)
-	sk, pk, err := GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatalf("keygen: %v", err)
 	}
 	if err := os.MkdirAll(paths.PublishersDir(), 0o700); err != nil {
 		t.Fatalf("mkdir publishers: %v", err)
 	}
-	if err := os.WriteFile(paths.PublisherKeyFile(HumanKeyID(pk)),
-		[]byte(EncodePublicKey(pk, "")), 0o600); err != nil {
+	if err := os.WriteFile(paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk)),
+		[]byte(pluginbundle.EncodePublicKey(pk, "")), 0o600); err != nil {
 		t.Fatalf("write pubkey: %v", err)
 	}
 
-	manifestStr := strings.Replace(string(manifestBytes), "REPLACE_WITH_YOUR_KEY_ID", HumanKeyID(pk), 1)
+	manifestStr := strings.Replace(string(manifestBytes), "REPLACE_WITH_YOUR_KEY_ID", pluginbundle.HumanKeyID(pk), 1)
 
-	sig, err := SignPackage(sk, []byte(manifestStr), wasm)
+	sig, err := pluginbundle.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatalf("sign: %v", err)
 	}
@@ -66,14 +67,14 @@ func TestEchoStream_RustExamplePluginRoundTrip(t *testing.T) {
 	}
 	defer reg.Close(context.Background())
 
-	parsed, err := ParseManifest([]byte(manifestStr))
+	parsed, err := pluginbundle.ParseManifest([]byte(manifestStr))
 	if err != nil {
 		t.Fatalf("parse manifest: %v", err)
 	}
 	if err := reg.InstallFromBytes(context.Background(), InstallParams{
 		PluginID:        "com.platypus.example-echo-stream",
 		Version:         parsed.Version,
-		PublisherPubkey: []byte(EncodePublicKey(pk, "")),
+		PublisherPubkey: []byte(pluginbundle.EncodePublicKey(pk, "")),
 		Manifest:        []byte(manifestStr),
 		Wasm:            wasm,
 		Signature:       sig,

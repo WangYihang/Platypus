@@ -13,6 +13,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // These tests run the build of sys-net-linux from source, so that a change
@@ -21,7 +22,7 @@ import (
 
 func installSysNetLinuxSource(t *testing.T) *plugin.Registry {
 	t.Helper()
-	return installSourceInventoryPluginCaps(t, "sys-net-linux", "com.platypus.sys-net-linux", "sys_net_linux.wasm", []plugin.CapabilityID{"fs.read"})
+	return installSourceInventoryPluginCaps(t, "sys-net-linux", "com.platypus.sys-net-linux", "sys_net_linux.wasm", []pluginbundle.CapabilityID{"fs.read"})
 }
 
 func TestSysNetLinux_Scope(t *testing.T) {
@@ -29,11 +30,11 @@ func TestSysNetLinux_Scope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := plugin.ParseManifest(raw)
+	m, err := pluginbundle.ParseManifest(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := m.DeclaredCapabilities(); !slices.Equal(got, []plugin.CapabilityID{"log", "fs.read"}) {
+	if got := m.DeclaredCapabilities(); !slices.Equal(got, []pluginbundle.CapabilityID{"log", "fs.read"}) {
 		t.Errorf("capabilities = %v; want fs.read, and log, which all have", got)
 	}
 	want := []string{

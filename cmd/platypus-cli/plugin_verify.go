@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // pluginVerifyCmd is the standalone counterpart to the check the server
@@ -20,7 +20,7 @@ type pluginVerifyCmd struct {
 }
 
 func (c *pluginVerifyCmd) Run(_ *runContext) error {
-	pk, keyID, err := plugin.LoadPublicKey(c.Pub)
+	pk, keyID, err := pluginbundle.LoadPublicKey(c.Pub)
 	if err != nil {
 		return err
 	}
@@ -34,8 +34,8 @@ func (c *pluginVerifyCmd) Run(_ *runContext) error {
 			return err
 		}
 	}
-	m, err := plugin.VerifyPackage(pk, files[0], files[1], files[2])
-	if errors.Is(err, plugin.ErrManifestNotSigned) {
+	m, err := pluginbundle.VerifyPackage(pk, files[0], files[1], files[2])
+	if errors.Is(err, pluginbundle.ErrManifestNotSigned) {
 		return fmt.Errorf("%w: the wasm is signed by %s, but the old way; sign again with `platypus-cli plugin sign --manifest`", err, keyID)
 	}
 	if err != nil {

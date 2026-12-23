@@ -31,7 +31,7 @@ func pluginTaskFixture(t *testing.T, agents ...string) (*fixture, *pluginFleet, 
 	}
 	fl, deps := newPluginFleet(t, agents...)
 	store := localStore(t)
-	deps.DB, deps.BulkTasks = f.db, NewBulkTasks(f.db, deps.Links)
+	deps.DB, deps.BulkTasks = f.db, NewBulkTasks(f.db, deps.Links, nil)
 	deps.BulkTasks.Builds = store
 	f.svc = New(deps)
 	p := newTestPublisher()
@@ -313,7 +313,7 @@ func TestBulkBuildSweep(t *testing.T) {
 			f := newFixtureOn(t, storagetest.OpenDB(t))
 			ctx := context.Background()
 			bulkTestPublisher.trust(t, f.db)
-			bulk := NewBulkTasks(f.db, newLinks())
+			bulk := NewBulkTasks(f.db, newLinks(), nil)
 			bulk.Builds = open(t)
 			svc := New(Deps{DB: f.db, Links: newLinks(), BulkTasks: bulk})
 			b, _ := testBuild(new(atomic.Int32))(ctx)

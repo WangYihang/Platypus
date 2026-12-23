@@ -22,7 +22,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	plugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 const (
@@ -42,7 +42,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("read secret: %w", err)
 	}
-	sk, err := plugin.DecodeSecretKey(string(skBytes))
+	sk, err := pluginbundle.DecodeSecretKey(string(skBytes))
 	if err != nil {
 		return fmt.Errorf("decode secret: %w", err)
 	}
@@ -68,8 +68,8 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		manifest := plugin.SetKeyID(raw, sk.PublicKey())
-		sig, err := plugin.SignPackage(sk, manifest, wasmBytes)
+		manifest := pluginbundle.SetKeyID(raw, sk.PublicKey())
+		sig, err := pluginbundle.SignPackage(sk, manifest, wasmBytes)
 		if err != nil {
 			return fmt.Errorf("sign %s: %w", wasmPath, err)
 		}
@@ -86,6 +86,6 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("resigned %d / %d minisig files (key %s)\n", signed, walked, plugin.HumanKeyID(sk.PublicKey()))
+	fmt.Printf("resigned %d / %d minisig files (key %s)\n", signed, walked, pluginbundle.HumanKeyID(sk.PublicKey()))
 	return nil
 }

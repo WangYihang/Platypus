@@ -7,9 +7,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // installRequest is the POST body for inline-source installs. The
@@ -21,13 +21,13 @@ import (
 // agent enforces this set on every host-function call regardless of
 // what the manifest claims, so under-grant is the safe default.
 type installRequest struct {
-	PluginID            string                     `json:"plugin_id" binding:"required"`
-	Version             string                     `json:"version" binding:"required"`
-	PublisherPubkey     string                     `json:"publisher_pubkey" binding:"required"` // raw minisign .pub file contents
-	ManifestB64         string                     `json:"manifest_b64" binding:"required"`
-	WasmB64             string                     `json:"wasm_b64" binding:"required"`
-	SignatureB64        string                     `json:"signature_b64" binding:"required"`
-	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities,omitempty"`
+	PluginID            string                      `json:"plugin_id" binding:"required"`
+	Version             string                      `json:"version" binding:"required"`
+	PublisherPubkey     string                      `json:"publisher_pubkey" binding:"required"` // raw minisign .pub file contents
+	ManifestB64         string                      `json:"manifest_b64" binding:"required"`
+	WasmB64             string                      `json:"wasm_b64" binding:"required"`
+	SignatureB64        string                      `json:"signature_b64" binding:"required"`
+	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty"`
 	scopeApprovalJSON
 }
 
@@ -138,7 +138,7 @@ func inlineBuildFrom(body *installRequest) (*operations.PluginBuild, error) {
 	return &operations.PluginBuild{
 		PluginID: body.PluginID, Version: body.Version, PublisherPubkey: []byte(body.PublisherPubkey),
 		Manifest: manifest, Wasm: wasm, Signature: sig,
-		GrantedCapabilities: agentplugin.CapabilityIDsToStrings(body.GrantedCapabilities),
+		GrantedCapabilities: pluginbundle.CapabilityIDsToStrings(body.GrantedCapabilities),
 		Requirements:        req, RequirementsErr: reqErr,
 	}, nil
 }

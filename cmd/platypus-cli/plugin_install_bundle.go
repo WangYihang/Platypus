@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // pluginBundle is the four files an install from files needs: the
@@ -20,7 +20,7 @@ type pluginBundle struct {
 	ManifestPath, WasmPath, SigPath, PubPath string
 
 	Manifest, Wasm, Sig, Pub []byte
-	Info                     *plugin.BundleInfo
+	Info                     *pluginbundle.BundleInfo
 }
 
 // bundleSlot maps a file to the bundle field it fills, by extension.
@@ -74,7 +74,7 @@ func (b *pluginBundle) fromDir(dir string) error {
 	if err != nil {
 		return fmt.Errorf("read manifest: %w", err)
 	}
-	info, err := plugin.InspectBundle(raw, nil)
+	info, err := pluginbundle.InspectBundle(raw, nil)
 	if err != nil {
 		return fmt.Errorf("%s: %w", b.ManifestPath, err)
 	}
@@ -95,7 +95,7 @@ func (b *pluginBundle) finish(pubkey string) (*pluginBundle, error) {
 	if err := b.read(); err != nil {
 		return nil, err
 	}
-	info, err := plugin.InspectBundle(b.Manifest, b.Pub)
+	info, err := pluginbundle.InspectBundle(b.Manifest, b.Pub)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", b.ManifestPath, err)
 	}
@@ -134,20 +134,20 @@ func (b *pluginBundle) read() error {
 // a tampered or mis-signed package fails here with a plain message. The
 // agent verifies again; it is the check that counts.
 func (b *pluginBundle) verifyLocally() error {
-	pk, _, err := plugin.LoadPublicKeyFromBytes(b.Pub)
+	pk, _, err := pluginbundle.LoadPublicKeyFromBytes(b.Pub)
 	if err != nil {
 		return err
 	}
-	_, err = plugin.VerifyPackage(pk, b.Manifest, b.Wasm, b.Sig)
+	_, err = pluginbundle.VerifyPackage(pk, b.Manifest, b.Wasm, b.Sig)
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, plugin.ErrManifestNotSigned):
+	case errors.Is(err, pluginbundle.ErrManifestNotSigned):
 		return fmt.Errorf("signature check failed: %s was signed the old way and does not cover %s; "+
 			"sign again with `platypus-cli plugin sign --manifest`: %w", b.SigPath, b.ManifestPath, err)
-	case errors.Is(err, plugin.ErrManifestChanged):
+	case errors.Is(err, pluginbundle.ErrManifestChanged):
 		return fmt.Errorf("signature check failed: %s changed after signing: %w", b.ManifestPath, err)
-	case errors.Is(err, plugin.ErrSignatureMismatch):
+	case errors.Is(err, pluginbundle.ErrSignatureMismatch):
 		return fmt.Errorf("signature check failed: %s does not match %s under key %s "+
 			"(the wasm changed after signing, or it was signed with another key): %w",
 			b.WasmPath, b.SigPath, b.Info.PublisherKeyID, err)
@@ -158,7 +158,7 @@ func (b *pluginBundle) verifyLocally() error {
 // parseGrant turns --grant into the capabilities to grant: none when
 // empty, every requested one for "all", else the listed ones, each of
 // which the manifest must request.
-func parseGrant(grant string, requested []plugin.CapabilityScope) ([]string, error) {
+func parseGrant(grant string, requested []pluginbundle.CapabilityScope) ([]string, error) {
 	grant = strings.TrimSpace(grant)
 	if grant == "" {
 		return []string{}, nil

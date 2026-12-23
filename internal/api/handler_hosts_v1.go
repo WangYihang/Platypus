@@ -26,6 +26,7 @@ type HostsHandler struct {
 	svc      *core.AgentLinkService
 	hostJobs HostJobCanceller
 	settings *settings.Registry
+	dist     *core.Distributor
 	// ops serves the routes migrated to the operation layer.
 	ops *operations.Service
 }
@@ -43,7 +44,7 @@ func NewHostsHandler(db *storage.DB) *HostsHandler {
 
 // buildOps rebuilds the operation layer after a dependency changes.
 func (h *HostsHandler) buildOps() {
-	h.ops = operations.New(operations.Deps{DB: h.db, Links: h.svc, HostJobs: h.hostJobs, Settings: h.settings})
+	h.ops = operations.New(operations.Deps{DB: h.db, Links: h.svc, HostJobs: h.hostJobs, Settings: h.settings, Distributor: h.dist})
 }
 
 // WithAgentLinks attaches the live-link registry so GetSysInfo can
@@ -59,6 +60,14 @@ func (h *HostsHandler) WithAgentLinks(svc *core.AgentLinkService) *HostsHandler 
 // reports and usage are kept. Optional.
 func (h *HostsHandler) WithSettings(reg *settings.Registry) *HostsHandler {
 	h.settings = reg
+	h.buildOps()
+	return h
+}
+
+// WithDistributor attaches what knows the current agent build, by which
+// the list finds outdated hosts. Optional.
+func (h *HostsHandler) WithDistributor(dist *core.Distributor) *HostsHandler {
+	h.dist = dist
 	h.buildOps()
 	return h
 }

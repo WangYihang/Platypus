@@ -75,10 +75,6 @@ type Distributor struct {
 // on an existing gin engine. Since PR-E the distributor no longer owns
 // its own port — it shares the unified-ingress HTTP virtual listener
 // with the REST API, so this is the only entry point callers need.
-//
-// The Distributor instance is stashed on core.Ctx.Distributor so legacy
-// callers (e.g. the update sender in agent.go) can look it up without a
-// param thread.
 func RegisterDistributorRoutes(engine *gin.Engine, cfg DistributorArgs) *Distributor {
 	gin.SetMode(gin.ReleaseMode)
 	gin.DefaultWriter = io.Discard
@@ -87,9 +83,6 @@ func RegisterDistributorRoutes(engine *gin.Engine, cfg DistributorArgs) *Distrib
 		Settings: cfg.Settings,
 		Store:    cfg.Store,
 		Fallback: cfg.Fallback,
-	}
-	if Ctx != nil {
-		Ctx.Distributor = d
 	}
 
 	engine.GET("/v1/manifest/:channel", d.handleManifest)
@@ -385,14 +378,23 @@ type Platforms struct {
 	Limited string
 }
 
+// manifestTimeout is how long LivePlatforms waits for the store.
+const manifestTimeout = 5 * time.Second
+
 // LivePlatforms loads the active channel's manifest and returns the
 // (os, arch) pairs it pins, alongside the channel name and version.
 // A missing or unreadable manifest yields no Artifacts and
 // no error so the install dialog can render an explicit "publish first"
 // hint instead of failing the request — matches the rest of the
 // distributor's "best-effort, never block the UI" stance. The
-// underlying error is still logged for operator visibility.
+// underlying error is still logged for operator visibility. Without a
+// distributor or a store there are no platforms either.
 func (d *Distributor) LivePlatforms(ctx context.Context) Platforms {
+	if d == nil || d.Store == nil {
+		return Platforms{}
+	}
+	ctx, cancel := context.WithTimeout(ctx, manifestTimeout)
+	defer cancel()
 	p := Platforms{Channel: d.currentChannel()}
 	m, err := loadManifest(ctx, d.Store, p.Channel)
 	if err != nil {
@@ -448,26 +450,6 @@ func (m *Manifest) findArtifact(os, arch string) *ManifestArtifact {
 // the format at curl time means the admin doesn't have to mint two
 // separate install tokens for the two flows.
 func (d *Distributor) serveInstallScript(c *gin.Context) {
-	serveInstallScriptWith(c, d)
-}
-
-// serveInstallScript is kept as a package-level handler for tests and
-// callers that only have the route; it resolves the distributor from
-// Ctx (when present) so the generated script can still be pinned to
-// the live manifest.
-func serveInstallScript(c *gin.Context) {
-	serveInstallScriptWith(c, distributorFromContext())
-}
-
-func distributorFromContext() *Distributor {
-	if Ctx == nil {
-		return nil
-	}
-	d, _ := Ctx.Distributor.(*Distributor)
-	return d
-}
-
-func serveInstallScriptWith(c *gin.Context, d *Distributor) {
 	token := c.Param("token")
 	if token == "" {
 		c.String(http.StatusBadRequest, "missing install token")
@@ -485,7 +467,7 @@ func serveInstallScriptWith(c *gin.Context, d *Distributor) {
 	if bootstrapRes, ok := resolveBootstrapInstall(token); ok {
 		var platforms []ManifestArtifact
 		if c.Query("format") != "bundle" {
-			platforms = d.installPlatforms(c.Request.Context())
+			platforms = d.LivePlatforms(c.Request.Context()).Artifacts
 		}
 		writeInstallResponse(c, bootstrapRes, pins, platforms)
 		return
@@ -511,22 +493,9 @@ func serveInstallScriptWith(c *gin.Context, d *Distributor) {
 	}
 	var platforms []ManifestArtifact
 	if c.Query("format") != "bundle" {
-		platforms = d.installPlatforms(c.Request.Context())
+		platforms = d.LivePlatforms(c.Request.Context()).Artifacts
 	}
 	writeInstallResponse(c, res, pins, platforms)
-}
-
-// installPlatforms returns the active channel manifest's artifacts for
-// pinning generated bootstrap scripts. A nil distributor/store or an
-// unreachable manifest yields nil, which the renderer treats as "not
-// pinned" (fall back to the canonical release matrix).
-func (d *Distributor) installPlatforms(ctx context.Context) []ManifestArtifact {
-	if d == nil || d.Store == nil {
-		return nil
-	}
-	timeoutCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	return d.LivePlatforms(timeoutCtx).Artifacts
 }
 
 // consumeOutcomeStatus maps a consume outcome to an HTTP status and

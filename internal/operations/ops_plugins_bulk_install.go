@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -154,7 +154,7 @@ func (p *pushPlan) checkRequested() error {
 	if !p.upgrade {
 		return nil
 	}
-	m, err := plugin.ParseManifest(p.build.Manifest)
+	m, err := pluginbundle.ParseManifest(p.build.Manifest)
 	if err != nil {
 		return Errorf(apierror.CodeInvalidArgument, "manifest: %v", err)
 	}

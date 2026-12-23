@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // ResolveAndValidate is the single composed entry point every server
@@ -33,7 +33,7 @@ import (
 func ResolveAndValidate(
 	ctx context.Context,
 	reader SecretReader,
-	manifest *agentplugin.Manifest,
+	manifest *pluginbundle.Manifest,
 	overrides json.RawMessage,
 	schemaVersion int,
 ) (json.RawMessage, error) {

@@ -6,6 +6,8 @@ import (
 	"runtime"
 
 	extism "github.com/extism/go-sdk"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // host_uname returns the host's os/arch/kernel info — primitives the
@@ -33,7 +35,7 @@ type unameJSON struct {
 }
 
 func (pctx *pluginCtx) hostUname(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapSysInfo] {
+	if !pctx.granted[pluginbundle.CapSysInfo] {
 		returnEnvelope(p, stack, denied("sysinfo"))
 		return
 	}

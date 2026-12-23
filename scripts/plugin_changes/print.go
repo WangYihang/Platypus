@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	plugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 func short(id string) string { return strings.TrimPrefix(id, "com.platypus.") }
@@ -37,7 +37,7 @@ func printPermissions(w io.Writer, changes []change) {
 		if c.src == nil || c.state == unchanged {
 			continue
 		}
-		var old []plugin.CapabilityScope
+		var old []pluginbundle.CapabilityScope
 		version := "new, " + c.src.Version
 		if c.old != nil {
 			old, version = c.old.CapabilityScopes(), c.old.Version+" → "+c.src.Version
@@ -48,8 +48,8 @@ func printPermissions(w io.Writer, changes []change) {
 }
 
 // scopes describes what a allows and b does not.
-func scopes(a, b []plugin.CapabilityScope) string {
-	d := plugin.DiffScopes(b, a, nil)
+func scopes(a, b []pluginbundle.CapabilityScope) string {
+	d := pluginbundle.DiffScopes(b, a, nil)
 	var out []string
 	for _, s := range a {
 		entries := d.Widened[s.Family]

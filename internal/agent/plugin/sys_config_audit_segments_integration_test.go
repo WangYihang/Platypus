@@ -12,6 +12,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -56,19 +57,19 @@ func sourceSysConfigAuditGrant(t *testing.T, grantPaths []string, configJSON str
 	manifest = grant.ReplaceAll(manifest, []byte(block))
 
 	paths := plugin.NewPaths(t.TempDir())
-	sk, pk, err := plugin.GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(paths.PublishersDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(paths.PublisherKeyFile(plugin.HumanKeyID(pk)),
-		[]byte(plugin.EncodePublicKey(pk, "")), 0o600); err != nil {
+	if err := os.WriteFile(paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk)),
+		[]byte(pluginbundle.EncodePublicKey(pk, "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	signed := []byte(rewriteManifestKeyID(string(manifest), plugin.HumanKeyID(pk)))
-	sig, err := plugin.SignPackage(sk, signed, wasm)
+	signed := []byte(rewriteManifestKeyID(string(manifest), pluginbundle.HumanKeyID(pk)))
+	sig, err := pluginbundle.SignPackage(sk, signed, wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,12 +81,12 @@ func sourceSysConfigAuditGrant(t *testing.T, grantPaths []string, configJSON str
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            "com.platypus.sys-config-audit",
 		Version:             version,
-		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
+		PublisherPubkey:     []byte(pluginbundle.EncodePublicKey(pk, "")),
 		Manifest:            signed,
 		Wasm:                wasm,
 		Signature:           sig,
 		Actor:               "test",
-		GrantedCapabilities: []plugin.CapabilityID{"fs.read", "kv"},
+		GrantedCapabilities: []pluginbundle.CapabilityID{"fs.read", "kv"},
 		ConfigJSON:          []byte(configJSON),
 		ConfigSchemaVersion: 1,
 	}, nil); err != nil {

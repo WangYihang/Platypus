@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -36,13 +35,17 @@ type InstallTokensHandler struct {
 	// bind that hostname into the link handshake and the server only
 	// answers for the hostnames it allows.
 	allowHost func(string) bool
+
+	// dist has the platforms that agents can be installed on, nil for none.
+	dist *core.Distributor
 }
 
-func NewInstallTokensHandler(db *storage.DB, enroll *enrollment.Service, distributorBase string) *InstallTokensHandler {
+func NewInstallTokensHandler(db *storage.DB, enroll *enrollment.Service, distributorBase string, dist *core.Distributor) *InstallTokensHandler {
 	h := &InstallTokensHandler{
 		db:                     db,
 		enroll:                 enroll,
 		defaultDistributorBase: distributorBase,
+		dist:                   dist,
 	}
 	h.ops = h.newOps()
 	return h
@@ -535,14 +538,7 @@ type installPlatformsResponse struct {
 // @Router      /api/v1/install/platforms [get]
 func (h *InstallTokensHandler) Platforms(c *gin.Context) {
 	resp := installPlatformsResponse{Platforms: []installPlatform{}}
-	d, ok := core.Ctx.Distributor.(*core.Distributor)
-	if !ok || d == nil {
-		c.JSON(http.StatusOK, resp)
-		return
-	}
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
-	defer cancel()
-	live := d.LivePlatforms(ctx)
+	live := h.dist.LivePlatforms(c.Request.Context())
 	resp.Channel, resp.Version, resp.Limited = live.Channel, live.Version, live.Limited
 	for _, a := range live.Artifacts {
 		resp.Platforms = append(resp.Platforms, installPlatform{OS: a.OS, Arch: a.Arch})

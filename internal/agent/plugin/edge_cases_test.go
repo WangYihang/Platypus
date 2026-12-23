@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -39,10 +40,10 @@ func TestEdge_CorruptCatalogFails(t *testing.T) {
 func TestEdge_VersionMismatchTriggersReinstall(t *testing.T) {
 	root := t.TempDir()
 	paths := NewPaths(root)
-	sk, pk, _ := GenerateKeyPair()
-	pubBytes := []byte(EncodePublicKey(pk, ""))
-	manifest1 := installManifestFor("com.example.upgrade", "1.0.0", HumanKeyID(pk))
-	manifest2 := installManifestFor("com.example.upgrade", "1.0.1", HumanKeyID(pk))
+	sk, pk, _ := pluginbundle.GenerateKeyPair()
+	pubBytes := []byte(pluginbundle.EncodePublicKey(pk, ""))
+	manifest1 := installManifestFor("com.example.upgrade", "1.0.0", pluginbundle.HumanKeyID(pk))
+	manifest2 := installManifestFor("com.example.upgrade", "1.0.1", pluginbundle.HumanKeyID(pk))
 
 	reg, err := New(Options{Paths: paths})
 	if err != nil {
@@ -52,7 +53,7 @@ func TestEdge_VersionMismatchTriggersReinstall(t *testing.T) {
 
 	mustInstall := func(version string, manifest []byte) {
 		t.Helper()
-		sig, _ := SignPackage(sk, manifest, edgeNoopWasm)
+		sig, _ := pluginbundle.SignPackage(sk, manifest, edgeNoopWasm)
 		if err := reg.InstallFromBytes(context.Background(), InstallParams{
 			PluginID:        "com.example.upgrade",
 			Version:         version,
@@ -83,10 +84,10 @@ func TestEdge_VersionMismatchTriggersReinstall(t *testing.T) {
 func TestEdge_InstallPersistsPublisherKeyAcrossRestart(t *testing.T) {
 	root := t.TempDir()
 	paths := NewPaths(root)
-	sk, pk, _ := GenerateKeyPair()
+	sk, pk, _ := pluginbundle.GenerateKeyPair()
 	const id = "com.example.restart"
-	manifest := installManifestFor(id, "1.0.0", HumanKeyID(pk))
-	sig, _ := SignPackage(sk, []byte(manifest), edgeNoopWasm)
+	manifest := installManifestFor(id, "1.0.0", pluginbundle.HumanKeyID(pk))
+	sig, _ := pluginbundle.SignPackage(sk, []byte(manifest), edgeNoopWasm)
 
 	reg, err := New(Options{Paths: paths})
 	if err != nil {
@@ -95,7 +96,7 @@ func TestEdge_InstallPersistsPublisherKeyAcrossRestart(t *testing.T) {
 	if err := reg.InstallFromBytes(context.Background(), InstallParams{
 		PluginID:        id,
 		Version:         "1.0.0",
-		PublisherPubkey: []byte(EncodePublicKey(pk, "")),
+		PublisherPubkey: []byte(pluginbundle.EncodePublicKey(pk, "")),
 		Manifest:        []byte(manifest),
 		Wasm:            edgeNoopWasm,
 		Signature:       sig,
@@ -122,8 +123,8 @@ func TestEdge_CapabilityWithoutManifestSpec(t *testing.T) {
 	// fs.read.paths. Every host_fs_* call must return capability_denied
 	// — the empty allowlist is not the same as "any path allowed".
 	pctx := &pluginCtx{
-		manifest: &Manifest{Capabilities: ManifestCapabilities{ /* fs.read absent */ }},
-		granted:  map[CapabilityID]bool{CapFSRead: true},
+		manifest: &pluginbundle.Manifest{Capabilities: pluginbundle.ManifestCapabilities{ /* fs.read absent */ }},
+		granted:  map[pluginbundle.CapabilityID]bool{pluginbundle.CapFSRead: true},
 	}
 	if _, err := pctx.checkFSReadPath("/etc/nginx/nginx.conf"); err == nil ||
 		!strings.Contains(err.Error(), "capability_denied") {
@@ -142,9 +143,9 @@ func TestEdge_ConcurrentInvokesSerialisePerPlugin(t *testing.T) {
 	// of the runtime safe to leave un-synchronised.
 	root := t.TempDir()
 	paths := NewPaths(root)
-	sk, pk, _ := GenerateKeyPair()
-	manifest := installManifestFor("com.example.concurrent", "1.0.0", HumanKeyID(pk))
-	sig, _ := SignPackage(sk, []byte(manifest), edgeNoopWasm)
+	sk, pk, _ := pluginbundle.GenerateKeyPair()
+	manifest := installManifestFor("com.example.concurrent", "1.0.0", pluginbundle.HumanKeyID(pk))
+	sig, _ := pluginbundle.SignPackage(sk, []byte(manifest), edgeNoopWasm)
 
 	reg, err := New(Options{Paths: paths})
 	if err != nil {
@@ -154,7 +155,7 @@ func TestEdge_ConcurrentInvokesSerialisePerPlugin(t *testing.T) {
 	if err := reg.InstallFromBytes(context.Background(), InstallParams{
 		PluginID:        "com.example.concurrent",
 		Version:         "1.0.0",
-		PublisherPubkey: []byte(EncodePublicKey(pk, "")),
+		PublisherPubkey: []byte(pluginbundle.EncodePublicKey(pk, "")),
 		Manifest:        []byte(manifest),
 		Wasm:            edgeNoopWasm,
 		Signature:       sig,
@@ -230,8 +231,8 @@ func TestEdge_InvalidPluginIDRejectedAtInstall(t *testing.T) {
 func TestEdge_ListSortedByID(t *testing.T) {
 	root := t.TempDir()
 	paths := NewPaths(root)
-	sk, pk, _ := GenerateKeyPair()
-	pubBytes := []byte(EncodePublicKey(pk, ""))
+	sk, pk, _ := pluginbundle.GenerateKeyPair()
+	pubBytes := []byte(pluginbundle.EncodePublicKey(pk, ""))
 
 	reg, err := New(Options{Paths: paths})
 	if err != nil {
@@ -239,8 +240,8 @@ func TestEdge_ListSortedByID(t *testing.T) {
 	}
 	defer reg.Close(context.Background())
 	for _, id := range []string{"com.example.zebra", "com.example.alpha", "com.example.middle"} {
-		manifest := installManifestFor(id, "1.0.0", HumanKeyID(pk))
-		sig, _ := SignPackage(sk, []byte(manifest), edgeNoopWasm)
+		manifest := installManifestFor(id, "1.0.0", pluginbundle.HumanKeyID(pk))
+		sig, _ := pluginbundle.SignPackage(sk, []byte(manifest), edgeNoopWasm)
 		if err := reg.InstallFromBytes(context.Background(), InstallParams{
 			PluginID:        id,
 			Version:         "1.0.0",
@@ -271,9 +272,9 @@ func TestEdge_NonSystemRemoveSucceeds(t *testing.T) {
 	// without System=true must still be removable.
 	root := t.TempDir()
 	paths := NewPaths(root)
-	sk, pk, _ := GenerateKeyPair()
-	manifest := installManifestFor("com.example.user-installable", "1.0.0", HumanKeyID(pk))
-	sig, _ := SignPackage(sk, []byte(manifest), edgeNoopWasm)
+	sk, pk, _ := pluginbundle.GenerateKeyPair()
+	manifest := installManifestFor("com.example.user-installable", "1.0.0", pluginbundle.HumanKeyID(pk))
+	sig, _ := pluginbundle.SignPackage(sk, []byte(manifest), edgeNoopWasm)
 
 	reg, err := New(Options{Paths: paths})
 	if err != nil {
@@ -283,7 +284,7 @@ func TestEdge_NonSystemRemoveSucceeds(t *testing.T) {
 	if err := reg.InstallFromBytes(context.Background(), InstallParams{
 		PluginID:        "com.example.user-installable",
 		Version:         "1.0.0",
-		PublisherPubkey: []byte(EncodePublicKey(pk, "")),
+		PublisherPubkey: []byte(pluginbundle.EncodePublicKey(pk, "")),
 		Manifest:        []byte(manifest),
 		Wasm:            edgeNoopWasm,
 		Signature:       sig,

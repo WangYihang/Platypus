@@ -15,6 +15,8 @@ import (
 	"strings"
 
 	extism "github.com/extism/go-sdk"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // host_fs_read / host_fs_listdir(_page) / host_fs_stat / host_fs_readlink
@@ -101,7 +103,7 @@ func newFSListEntry(info fs.FileInfo, readlink func() (string, error)) fsListEnt
 }
 
 func (pctx *pluginCtx) hostFSRead(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapFSRead] {
+	if !pctx.granted[pluginbundle.CapFSRead] {
 		returnEnvelope(p, stack, denied("fs.read"))
 		return
 	}
@@ -191,7 +193,7 @@ const maxFileReadRangeBytes = 256 * 1024
 // requires per-plugin state lifecycle that's not worth the
 // complexity for the (rare-in-practice) high-throughput case.
 func (pctx *pluginCtx) hostFSReadRange(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapFSRead] {
+	if !pctx.granted[pluginbundle.CapFSRead] {
 		returnEnvelope(p, stack, denied("fs.read"))
 		return
 	}
@@ -478,7 +480,7 @@ func (d *fsDir) list(entries []fs.DirEntry) []fsListEntry {
 // hostFSListdirPage implements host_fs_listdir_page; see the comment
 // above listdirDefaultLimit for the request and response shapes.
 func (pctx *pluginCtx) hostFSListdirPage(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapFSRead] {
+	if !pctx.granted[pluginbundle.CapFSRead] {
 		returnEnvelope(p, stack, denied("fs.read"))
 		return
 	}
@@ -535,7 +537,7 @@ func (pctx *pluginCtx) namePage(path, cursor string, limit int) (fsListdirPage, 
 // older plugins keep their response shape and still get a bounded
 // listing instead of an error on large directories.
 func (pctx *pluginCtx) hostFSListdir(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapFSRead] {
+	if !pctx.granted[pluginbundle.CapFSRead] {
 		returnEnvelope(p, stack, denied("fs.read"))
 		return
 	}
@@ -553,7 +555,7 @@ func (pctx *pluginCtx) hostFSListdir(_ context.Context, p *extism.CurrentPlugin,
 }
 
 func (pctx *pluginCtx) hostFSStat(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapFSRead] {
+	if !pctx.granted[pluginbundle.CapFSRead] {
 		returnEnvelope(p, stack, denied("fs.read"))
 		return
 	}
@@ -672,7 +674,7 @@ func (pctx *pluginCtx) hostFSReadlink(_ context.Context, p *extism.CurrentPlugin
 
 // fsReadlink is hostFSReadlink without the wasm memory plumbing.
 func (pctx *pluginCtx) fsReadlink(path string) envelope {
-	if !pctx.granted[CapFSRead] {
+	if !pctx.granted[pluginbundle.CapFSRead] {
 		return denied("fs.read")
 	}
 	link, err := pctx.checkFSReadlinkPath(path)
@@ -805,7 +807,7 @@ func (pctx *pluginCtx) fsReadAllowed(resolved string) bool {
 // below home is re-attached un-followed so a symlink inside the allowed
 // directory cannot widen the allowlist.
 func (pctx *pluginCtx) fsReadAllowedEntry(resolved, allowed string) bool {
-	if isHomeRelativePath(allowed) || allowed == "~" {
+	if pluginbundle.IsHomeRelativePath(allowed) || allowed == "~" {
 		home, err := pluginHomeDir()
 		if err != nil {
 			return false

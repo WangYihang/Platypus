@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -27,11 +27,11 @@ func TestSysPkgAuditLinux_Scope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := plugin.ParseManifest(raw)
+	m, err := pluginbundle.ParseManifest(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := m.DeclaredCapabilities(); !slices.Equal(got, []plugin.CapabilityID{"log", "fs.read"}) {
+	if got := m.DeclaredCapabilities(); !slices.Equal(got, []pluginbundle.CapabilityID{"log", "fs.read"}) {
 		t.Errorf("capabilities = %v; want fs.read, and log, which all have", got)
 	}
 	for _, p := range m.Capabilities.FSRead.Paths {
@@ -45,7 +45,7 @@ func TestSysPkgAuditLinux_Scope(t *testing.T) {
 // this machine, with small pages.
 func TestSysPkgAuditLinux_Collect(t *testing.T) {
 	reg, paths := newInventoryRegistry(t)
-	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-audit-linux", pkgAuditID, "sys_pkg_audit_linux.wasm", []plugin.CapabilityID{"fs.read"})
+	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-audit-linux", pkgAuditID, "sys_pkg_audit_linux.wasm", []pluginbundle.CapabilityID{"fs.read"})
 	counts := map[string]int{}
 	pages, started := 0, time.Now()
 	for cursor, done := "", false; !done; pages++ {

@@ -33,7 +33,7 @@ func (e *upgradeRouteEnv) taskRoutes(t *testing.T) {
 	}
 	r := gin.New()
 	f := e.a.fixture
-	tasks := RegisterV2BulkRPCRoutes(r, e.a.svc, f.RBAC)
+	tasks := RegisterV2BulkRPCRoutes(r, e.a.svc, f.RBAC, nil)
 	tasks.Builds = builds
 	RegisterV1AgentPluginRoutes(r, NewAgentPluginsHandler(e.a.svc).WithMarketplace(e.h.catalog, e.h.fetcher).WithBulkTasks(tasks), f.RBAC)
 	RegisterV1FleetUpgradeRoutes(r, NewFleetUpgradesHandler(f.DB, e.a.svc).WithBulkTasks(tasks), f.RBAC)

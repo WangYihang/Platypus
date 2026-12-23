@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 const installTestManifest = `api_version: 1
@@ -50,13 +50,13 @@ signature:
 func signedPluginDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	sk, pk, err := plugin.GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	wasm := []byte("\x00asm-not-really")
-	manifest := strings.Replace(installTestManifest, "KEYID", plugin.HumanKeyID(pk), 1)
-	sig, err := plugin.SignPackage(sk, []byte(manifest), wasm)
+	manifest := strings.Replace(installTestManifest, "KEYID", pluginbundle.HumanKeyID(pk), 1)
+	sig, err := pluginbundle.SignPackage(sk, []byte(manifest), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func signedPluginDir(t *testing.T) string {
 		"plugin.yaml":        manifest,
 		"hello.wasm":         string(wasm),
 		"hello.wasm.minisig": string(sig),
-		"publisher.pub":      plugin.EncodePublicKey(pk, ""),
+		"publisher.pub":      pluginbundle.EncodePublicKey(pk, ""),
 	}
 	for name, data := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o600); err != nil {
@@ -194,8 +194,8 @@ func TestPluginInstallRefusesLocally(t *testing.T) {
 			return []string{dir}
 		},
 		"other key": func(dir string) []string {
-			_, pk, _ := plugin.GenerateKeyPair()
-			_ = os.WriteFile(filepath.Join(dir, "publisher.pub"), []byte(plugin.EncodePublicKey(pk, "")), 0o600)
+			_, pk, _ := pluginbundle.GenerateKeyPair()
+			_ = os.WriteFile(filepath.Join(dir, "publisher.pub"), []byte(pluginbundle.EncodePublicKey(pk, "")), 0o600)
 			return []string{dir}
 		},
 		"unknown file": func(dir string) []string { return []string{filepath.Join(dir, "README.md")} },

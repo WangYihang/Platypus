@@ -3,7 +3,7 @@ package plugin_test
 import (
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // Per-OS sys-log siblings — manifest sanity only on linux CI;
@@ -13,7 +13,7 @@ import (
 
 func TestSysLogDarwin_Manifest(t *testing.T) {
 	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-log-darwin", stagedVersion(t, "com.platypus.sys-log-darwin"))
-	m, err := plugin.ParseManifest(manifestBytes)
+	m, err := pluginbundle.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -31,7 +31,7 @@ func TestSysLogDarwin_Manifest(t *testing.T) {
 
 func TestSysLogWindows_Manifest(t *testing.T) {
 	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-log-windows", stagedVersion(t, "com.platypus.sys-log-windows"))
-	m, err := plugin.ParseManifest(manifestBytes)
+	m, err := pluginbundle.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}

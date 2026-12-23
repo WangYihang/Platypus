@@ -9,6 +9,8 @@ import (
 	"time"
 
 	extism "github.com/extism/go-sdk"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // fakePool builds a pool whose instances carry no wasm (plugin nil),
@@ -42,7 +44,7 @@ func TestPoolSize_DefaultCapAndMemoryBudget(t *testing.T) {
 		{64, 16, poolMemoryBudgetMB / 64},
 	}
 	for _, c := range cases {
-		m := &Manifest{Resources: ManifestResources{MaxMemoryMB: c.mb, MaxInstances: c.maxInst}}
+		m := &pluginbundle.Manifest{Resources: pluginbundle.ManifestResources{MaxMemoryMB: c.mb, MaxInstances: c.maxInst}}
 		got := poolSize(m)
 		if got != c.want {
 			t.Errorf("poolSize(mem=%d, max_instances=%d) = %d; want %d", c.mb, c.maxInst, got, c.want)
@@ -50,17 +52,6 @@ func TestPoolSize_DefaultCapAndMemoryBudget(t *testing.T) {
 		if got > 1 && got*int(c.mb) > poolMemoryBudgetMB {
 			t.Errorf("poolSize(mem=%d) = %d exceeds the %d MB budget", c.mb, got, poolMemoryBudgetMB)
 		}
-	}
-}
-
-func TestManifestValidate_MaxInstancesCeiling(t *testing.T) {
-	r := ManifestResources{MaxMemoryMB: 16, MaxInvocationMS: 1000, MaxInstances: MaxManifestInstances + 1}
-	if errs := r.validate(); len(errs) != 1 {
-		t.Errorf("validate() = %v; want the max_instances error", errs)
-	}
-	r.MaxInstances = 1
-	if errs := r.validate(); len(errs) != 0 {
-		t.Errorf("validate() = %v; want none", errs)
 	}
 }
 

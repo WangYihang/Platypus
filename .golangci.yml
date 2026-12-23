@@ -52,6 +52,13 @@ linters:
             - &api { pkg: github.com/WangYihang/Platypus/internal/api$ } # $: not internal/apierror
             - &core { pkg: github.com/WangYihang/Platypus/internal/core }
             - &server { pkg: github.com/WangYihang/Platypus/internal/server }
+        # What both sides need of a plugin is in internal/pluginbundle.
+        # Tests of the server may start a real agent.
+        server:
+          list-mode: lax
+          files: ["**/internal/**", "**/cmd/platypus-server/**", "!**/internal/agent/**", "!$test"]
+          deny:
+            - { pkg: github.com/WangYihang/Platypus/internal/agent }
         storage:
           list-mode: lax
           files: ["**/internal/storage/**", "!$test"]

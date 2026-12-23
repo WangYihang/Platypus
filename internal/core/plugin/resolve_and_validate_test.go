@@ -8,7 +8,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // TestResolveAndValidate_ResolvesThenValidates: the happy path —
@@ -150,4 +150,4 @@ func nodeFromYAML(t *testing.T, src string) yaml.Node {
 // reference the helper to silence unused warnings if a future test
 // drops it; cheap insurance for the test file's stability.
 var _ = nodeFromYAML
-var _ = agentplugin.Manifest{}
+var _ = pluginbundle.Manifest{}

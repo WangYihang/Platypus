@@ -15,6 +15,7 @@
 # The plugin capability sandbox: the filesystem allowlist, the command
 # allowlist, and signature verification for plugin artefacts.
 /internal/agent/plugin/         @WangYihang
+/internal/pluginbundle/         @WangYihang
 
 # Enrollment, identity, and the mTLS setup between agent and server.
 /internal/agent/identity*.go    @WangYihang

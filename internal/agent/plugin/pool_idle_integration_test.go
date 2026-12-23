@@ -9,6 +9,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -126,20 +127,20 @@ func upgradeSysFilesRead(t *testing.T, reg *plugin.Registry, version string) {
 	t.Helper()
 	old := stagedVersion(t, filesReadID)
 	wasm := stagedWasmBytes(t, filesReadID, old, "sys_files_read.wasm")
-	sk, pk, err := plugin.GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest := rewriteManifestKeyID(string(stagedManifestBytes(t, filesReadID, old)), plugin.HumanKeyID(pk))
+	manifest := rewriteManifestKeyID(string(stagedManifestBytes(t, filesReadID, old)), pluginbundle.HumanKeyID(pk))
 	manifest = strings.Replace(manifest, "\nversion: "+old, "\nversion: "+version, 1)
-	sig, err := plugin.SignPackage(sk, []byte(manifest), wasm)
+	sig, err := pluginbundle.SignPackage(sk, []byte(manifest), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
-		PluginID: filesReadID, Version: version, PublisherPubkey: []byte(plugin.EncodePublicKey(pk, "")),
+		PluginID: filesReadID, Version: version, PublisherPubkey: []byte(pluginbundle.EncodePublicKey(pk, "")),
 		Manifest: []byte(manifest), Wasm: wasm, Signature: sig,
-		Actor: "test", GrantedCapabilities: []plugin.CapabilityID{"fs.read"},
+		Actor: "test", GrantedCapabilities: []pluginbundle.CapabilityID{"fs.read"},
 	}, nil); err != nil {
 		t.Fatal(err)
 	}

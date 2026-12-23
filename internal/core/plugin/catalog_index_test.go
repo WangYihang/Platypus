@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
 
@@ -116,18 +116,18 @@ func TestCatalog_VersionsNewestFirst(t *testing.T) {
 // Ids of the built-in plugins are listed only with a key that signs them.
 func TestCatalog_ReservedIDs(t *testing.T) {
 	keyFile := func() []byte {
-		_, pk, err := agentplugin.GenerateKeyPair()
+		_, pk, err := pluginbundle.GenerateKeyPair()
 		if err != nil {
 			t.Fatal(err)
 		}
-		return []byte(agentplugin.EncodePublicKey(pk, ""))
+		return []byte(pluginbundle.EncodePublicKey(pk, ""))
 	}
 	own, other := keyFile(), keyFile()
 	db := newTestDB(t)
 	cat := New(db, indexFile(t,
 		entry("com.platypus.other", "1.0.0", other),
 		entry("com.platypus.nokey", "1.0.0", nil),
-		entry("com.platypus.system", "1.0.0", []byte(agentplugin.SystemPublisherKey)),
+		entry("com.platypus.system", "1.0.0", []byte(pluginbundle.SystemPublisherKey)),
 		entry("com.platypus.own", "1.0.0", own),
 		entry("com.example.a", "1.0.0", other),
 	)).WithSystemKey(own)

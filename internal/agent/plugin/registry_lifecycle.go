@@ -7,6 +7,7 @@ import (
 	"os"
 	"sort"
 
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -22,11 +23,11 @@ func (r *Registry) List() []*v2pb.PluginInfo {
 			Version:        l.entry.Version,
 			Author:         l.manifest.Author.Name,
 			Enabled:        l.entry.Enabled,
-			Capabilities:   CapabilityIDsToStrings(l.entry.GrantedCapabilities),
+			Capabilities:   pluginbundle.CapabilityIDsToStrings(l.entry.GrantedCapabilities),
 			InstallUnix:    uint64(l.entry.InstalledAt.Unix()),
 			SourceUrl:      l.entry.SourceURL,
 			PublisherKeyId: l.entry.PublisherKeyID,
-			DeclaredScopes: ScopesToProto(l.manifest.CapabilityScopes()),
+			DeclaredScopes: pluginbundle.ScopesToProto(l.manifest.CapabilityScopes()),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].GetId() < out[j].GetId() })

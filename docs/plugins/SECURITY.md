@@ -67,7 +67,7 @@ Every plugin instance is a fresh wazero runtime with:
 ## Capability model
 
 Capabilities are a small, fixed set defined in
-`internal/agent/plugin/manifest.go`:
+`internal/pluginbundle/manifest.go`:
 
 ```
 log         kv          sysinfo     exec        fs.read
@@ -231,7 +231,7 @@ trusted comment: platypus-plugin:1 com.example.disk@1.2.0 manifest-sha256:<64 he
 So the id, the version and the permissions are the publisher's: any
 change to `plugin.yaml`, also of one space, needs a new signature. The
 CLI, the server, the agent and the check of the website use the same
-function for this, `VerifyPackage` in `internal/agent/plugin/package.go`.
+function for this, `VerifyPackage` in `internal/pluginbundle/package.go`.
 
 Verification happens three times in the lifecycle:
 
@@ -263,7 +263,7 @@ signed wasm, so a signature on its own only proves the plugin is what
 the server vouches for. The agent pins keys by key id:
 
 - **System publisher key.** Compiled into the agent
-  (`SystemPublisherKey` in `internal/agent/plugin/publisher_pin.go`,
+  (`SystemPublisherKey` in `internal/pluginbundle/system_publisher.go`,
   the same key as the server's
   `internal/server/sysplugins/embedded/system-plugins/publisher.pub`;
   a test keeps them equal). An install presenting another key under

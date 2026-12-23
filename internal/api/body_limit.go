@@ -26,7 +26,7 @@ const (
 	// signInBodyLimit is for the routes that answer without a session.
 	signInBodyLimit = 16 << 10
 	// pluginBodyLimit fits the largest module an agent takes
-	// (agentplugin.MaxWasmBytes, 64 MiB) as base64, with its manifest.
+	// (pluginbundle.MaxWasmBytes, 64 MiB) as base64, with its manifest.
 	pluginBodyLimit = 96 << 20
 	// defaultBodyTimeout is how long a client may take to send a body.
 	defaultBodyTimeout = 30 * time.Second

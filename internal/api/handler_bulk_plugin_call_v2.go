@@ -53,11 +53,12 @@ type BulkPluginCallResponse struct {
 // (single request → N agent calls, so the burst budget bites in bulk
 // too).
 //
+// dist has the agent build that upgrades compare with, nil for none.
 // It returns the runner of the bulk tasks these routes create (#533).
 // The caller sets it up for its deployment and starts its Run before
 // serving requests.
-func RegisterV2BulkRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC) *operations.BulkTasks {
-	tasks := operations.NewBulkTasks(rbac.storage, svc)
+func RegisterV2BulkRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC, dist *core.Distributor) *operations.BulkTasks {
+	tasks := operations.NewBulkTasks(rbac.storage, svc, dist)
 	ops := operations.New(operations.Deps{DB: rbac.storage, Links: svc, Limiter: rbac.RPCThrottle(), BulkTasks: tasks})
 	base := engine.Group("/api/v1/projects/:pid/agents/bulk")
 	base.Use(rbac.RequireAuth())

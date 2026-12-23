@@ -16,8 +16,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/agent"
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/server/sysplugins"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -46,7 +46,7 @@ func installedPlugins() ([]*v2pb.PluginInfo, error) {
 		if err != nil {
 			return nil, err
 		}
-		m, err := plugin.ParseManifest(raw)
+		m, err := pluginbundle.ParseManifest(raw)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", file, err)
 		}
@@ -55,7 +55,7 @@ func installedPlugins() ([]*v2pb.PluginInfo, error) {
 		}
 		info := &v2pb.PluginInfo{
 			Id: m.ID, Name: m.Name, Author: m.Author.Name, Version: path.Base(path.Dir(file)), Enabled: true,
-			Capabilities: plugin.CapabilityIDsToStrings(m.DeclaredCapabilities()), PublisherKeyId: plugin.HumanKeyID(key),
+			Capabilities: pluginbundle.CapabilityIDsToStrings(m.DeclaredCapabilities()), PublisherKeyId: pluginbundle.HumanKeyID(key),
 		}
 		// The files come in the order of their version, so the last is kept.
 		if n := len(out); n > 0 && out[n-1].GetId() == info.GetId() {

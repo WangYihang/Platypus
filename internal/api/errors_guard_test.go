@@ -14,10 +14,10 @@ import (
 // ownErrors are the functions that answer errors in another format,
 // because no client of the API reads them.
 var ownErrors = map[string]string{
-	"Enroll":                 "read by agents, which show the text",
-	"serveInstallScriptWith": "piped into a shell",
-	"writeInstallResponse":   "the install script again",
-	"serveFile":              "a missing file of the web UI",
+	"Enroll":               "read by agents, which show the text",
+	"serveInstallScript":   "piped into a shell",
+	"writeInstallResponse": "the install script again",
+	"serveFile":            "a missing file of the web UI",
 }
 
 // statusHelpers write a success with the status they are given. Their

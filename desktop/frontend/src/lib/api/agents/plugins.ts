@@ -193,7 +193,7 @@ export async function installFromSystem(
 }
 
 /** A requested capability with the manifest's upper bound on it.
- *  Mirrors plugin.CapabilityScope (internal/agent/plugin/inspect.go). */
+ *  Mirrors pluginbundle.CapabilityScope (internal/pluginbundle/inspect.go). */
 export type CapabilityScope = api.CapabilityScope;
 
 /** A plugin.yaml as the server read it. Mirrors inspectResponse in

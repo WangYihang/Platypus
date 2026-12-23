@@ -9,6 +9,8 @@ import (
 
 	extism "github.com/extism/go-sdk"
 	"github.com/tetratelabs/wazero/api"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // hostNamespace is the wasm import namespace under which every host
@@ -26,8 +28,8 @@ const hostNamespace = "platypus"
 // the instance making it (see pool.go).
 type pluginCtx struct {
 	id              string
-	manifest        *Manifest
-	granted         map[CapabilityID]bool
+	manifest        *pluginbundle.Manifest
+	granted         map[pluginbundle.CapabilityID]bool
 	stateDir        string
 	logSink         *logBuffer
 	now             func() time.Time
