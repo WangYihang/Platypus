@@ -12,21 +12,14 @@ import (
 	"github.com/coder/websocket"
 )
 
-// Subprotocol is the WebSocket Sec-WebSocket-Protocol header value
-// both sides negotiate. Bumping this string means "incompatible
-// wire format" — readers on the current code path refuse to speak
-// to peers that didn't offer it, so old/new agents don't silently
-// talk past each other. v3 runs a Noise handshake inside the
-// WebSocket before yamux.
+// Subprotocol is the version of the link, negotiated in
+// Sec-WebSocket-Protocol: peers of another version refuse each other. Change
+// it with an incompatible change. v3 has the Noise handshake before yamux.
 const Subprotocol = "ptps-link-v3"
 
-// DialOptions configures a single Dial attempt.
-//
-// TLSConfig only governs the outer HTTPS hop, which may end at any
-// proxy; it is not what authenticates the server. That is ServerKey:
-// the server's Noise static key pinned at install. HTTPClient is an
-// optional override for tests; production callers leave it nil and
-// get a fresh client with TLSConfig applied to the transport.
+// DialOptions is one attempt to connect. ServerKey, pinned at the install,
+// authenticates the server; TLSConfig is only for the HTTPS around it, which
+// may end at a proxy. HTTPClient is for tests.
 type DialOptions struct {
 	URL        string
 	TLSConfig  *tls.Config

@@ -243,13 +243,10 @@ func (s *Session) Open(t v2pb.StreamType, metadata []byte, correlationID string)
 	return s.OpenContext(context.Background(), t, metadata, correlationID)
 }
 
-// OpenContext is Open that also stamps the W3C trace context of the
-// span in ctx on the StreamHeader, so the peer's spans for this
-// stream join the caller's trace (nothing is added when tracing is
-// off). The stream is bound to ctx until it is closed: when ctx ends, its
-// reads and writes fail at once, also those already waiting, and it is
-// closed. An error wrapping *NotSentError means the header, and with it
-// metadata, never left; after another one the peer may have it.
+// OpenContext opens a stream that carries the trace of ctx and is bound to it:
+// when ctx ends, reads and writes fail at once, also those that wait, and it
+// is closed. An error wrapping *NotSentError means that nothing of the header
+// and metadata was sent; after another one the peer may have it.
 func (s *Session) OpenContext(ctx context.Context, t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error) {
 	var (
 		stream io.ReadWriteCloser
@@ -391,12 +388,8 @@ func (s *Session) BeginMax(stream net.Conn, limit uint32) (*v2pb.StreamHeader, n
 	if err := readFrameMax(stream, &hdr, limit); err != nil {
 		return nil, nil, fmt.Errorf("link: read header: %w", err)
 	}
-	// Mirror the link-session id back onto the Session the first time
-	// we see one. Lets the agent side learn its server-assigned id
-	// from the very first stream the server opens — typically the
-	// initial sysinfo refresh, fired right after link.connected
-	// — so subsequent agent-initiated streams (events) carry it too
-	// without a dedicated Hello frame.
+	// The agent learns the id that the server gave the link from the first
+	// stream that the server opens, and sends it with its own from then on.
 	if id := hdr.GetLinkSessionId(); id != "" && s.LinkSessionID() == "" {
 		s.SetLinkSessionID(id)
 	}
