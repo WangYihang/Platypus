@@ -188,7 +188,7 @@
         "ssh_audit.unencrypted_private_key": {
             "title": "私钥没有密码短语",
             "description": "任何人拿到这个文件（例如从备份里），都能在任何授权了这个密钥的地方使用它。",
-            "remediation": "用 `ssh-keygen -p` 设置密码短语。如果是程序要用这个密钥，就在对方那边用 `from=` 和 `restrict,command=` 限制它。"
+            "remediation": "用 `ssh-keygen -p` 设置密码短语。如果是程序要用这个密钥，就在授权了它的主机上用 `from=` 和 `restrict,command=` 限制它。"
         },
         "ssh_audit.shared_authorized_key_users": {
             "title": "多个用户授权了同一个密钥",
@@ -216,7 +216,7 @@
             "remediation": "如果只有这台主机使用它，让它监听 127.0.0.1；否则在防火墙中只放行需要它的主机。"
         },
         "network_security.cleartext_service_exposed": {
-            "title": "可以访问以明文传输密码的服务",
+            "title": "其他主机可以访问以明文传输密码的服务",
             "description": "Telnet、FTP 和 r 系列命令以明文传输登录信息，TFTP 则完全不要求登录。处在传输路径上的人可以读取和篡改内容。",
             "remediation": "改用 SSH、SFTP 或 HTTPS，并关闭这个服务。"
         },
@@ -291,7 +291,7 @@
             "remediation": "使用单独的网络，只发布它需要的端口。"
         },
         "containers.confinement_off": {
-            "title": "容器运行时没有隔离限制",
+            "title": "容器的隔离限制被关闭",
             "description": "它关闭了 Seccomp、AppArmor、SELinux 或对 /proc 的屏蔽。有这些限制，被攻破的容器就接触不到内核的大部分攻击面。",
             "remediation": "去掉这个选项（seccomp=unconfined、apparmor=unconfined、label=disable、systempaths=unconfined），或使用只放行所缺部分的配置文件。"
         },
@@ -477,7 +477,7 @@
         },
         "hardware.raid_degraded": {
             "title": "RAID 缺少磁盘",
-            "description": "这个 RAID 正在缺少磁盘的情况下运行。取决于它的级别，再坏一块磁盘，数据就会丢失。",
+            "description": "这个 RAID 正在缺少磁盘的情况下运行。对某些 RAID 级别来说，再坏一块磁盘，数据就会丢失。",
             "remediation": "查看 `cat /proc/mdstat` 和 `mdadm --detail`，更换磁盘，再用 `mdadm --add` 把它加进去。"
         },
         "hardware.disk_offline": {
@@ -661,7 +661,7 @@
         "ssh.private_keys.unencrypted_private": {
             "title": "磁盘上有未加密的 SSH 私钥",
             "description": "这个文件里有 PEM 格式的 SSH 私钥，没有密码短语。任何能读取它的人，都能用它以所有者的身份通过认证。",
-            "remediation": "加上密码短语：对这个文件执行 `ssh-keygen -p -f`。更好的办法是把密钥放在 agent 里（`ssh-add`），并更换可能已经泄露的密钥。"
+            "remediation": "加上密码短语：对这个文件执行 `ssh-keygen -p -f`。更好的办法是把密钥放在 ssh-agent 里（`ssh-add`），并更换可能已经泄露的密钥。"
         },
         "ssh.private_keys.private_world_readable": {
             "title": "任何用户都能读取 SSH 私钥",
@@ -903,7 +903,7 @@
             "description": "读取 /sys/devices/system/cpu/vulnerabilities/ 下的每个文件，开头不是 'Mitigation:' 或 'Not affected' 的都会报告。可以发现 Spectre/Meltdown/MDS/L1TF 等漏洞的缓解措施被关闭的情况（往往是因为启动参数 mitigations=off）。"
         },
         "ssh.config": {
-            "title": "SSH 服务端配置",
+            "title": "SSH 服务配置",
             "description": "读取 /etc/ssh/sshd_config，报告有风险的设置：PermitRootLogin yes、PasswordAuthentication yes、PermitEmptyPasswords yes、X11Forwarding yes。"
         },
         "sysctl.posture": {
