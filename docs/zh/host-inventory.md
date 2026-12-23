@@ -46,7 +46,7 @@ SSH 密钥和登录记录可以[跨主机搜索](#跨主机搜索和导出)。
 ![一台主机的登录记录视图：统计和最近的登录、没有覆盖的日志和时间，以及登录、sudo 和失败尝试的时间线](../screenshots/host-logins.png)
 
 主机资产里经常有凭据，所以访问分成几个单独的权限，每次查看都会记录（#460）。agent 连接对每一帧的大小有限制，
-这两个采集插件怎样分页传输数据，见写给插件作者的 [plugins/COLLECTORS.md](plugins/COLLECTORS.md)。
+这两个采集插件怎样分页传输数据，见写给插件作者的 [COLLECTORS.md](../plugins/COLLECTORS.md)（英文）。
 
 ## 采集哪些内容
 
@@ -225,7 +225,7 @@ fish 的 `fish_history`（在 `.local/share/fish` 或 `.config/fish` 里）、`.
 | `utmp` | 现在谁登录着；显示在汇总里，不在时间线里 |
 
 轮转过的文件也会读取。只保存解析出来的字段，从不保存日志原文。systemd 较新的 `wtmpdb` 不读取。细节见
-[COLLECTORS.md](plugins/COLLECTORS.md#例子从后往前读日志)。
+[COLLECTORS.md](../plugins/COLLECTORS.md#example-logs-read-backwards)（英文）。
 
 ### 保存什么、保存多久
 
@@ -1379,7 +1379,7 @@ GC 提供这些指标：`platypus_inventory_stored_rows`、`platypus_inventory_s
 
 | 阶段 | 上限 | 达到上限时 |
 |---|---|---|
-| 采集 | [采集的上限](#采集哪些内容)；每一页都不超过 agent 连接里一次响应的 1 MiB（[采集程序](plugins/COLLECTORS.md#一页不能超过的限制)） | 快照标为不完整；命令历史到 50 000 条为止 |
+| 采集 | [采集的上限](#采集哪些内容)；每一页都不超过 agent 连接里一次响应的 1 MiB（[COLLECTORS.md](../plugins/COLLECTORS.md#the-limits-a-page-must-fit)，英文） | 快照标为不完整；命令历史到 50 000 条为止 |
 | 存储 | 每台主机一行快照，压缩保存；命令历史按每台主机清理（[存储和清理](#存储和清理)） | 删除最久没有出现的命令 |
 | REST | 命令历史每页最多 1000 条；跨主机搜索和导出最多 10 000 行 | 过大的 `limit` 会降到上限（命令历史）或被拒绝（搜索） |
 | MCP | [AI 客户端](#ai-客户端mcp)里的每页大小和截断长度 | `next_cursor`、`*_truncated` 或 `truncated` 标记 |

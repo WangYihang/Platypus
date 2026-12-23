@@ -79,7 +79,7 @@ Viewer 仍能查看主机详情、告警和报告，但看不到*文件*和*传�
 
 ## 按 ID 和方法调用插件
 
-`POST .../agents/bulk/plugin_call`，以及[可续传的任务](plugins/RESUMABLE_JOBS.md)和它们的定时计划，都会指明一个插件和一个方法。
+`POST .../agents/bulk/plugin_call`，以及[可续传的任务](../plugins/RESUMABLE_JOBS.md)（英文）和它们的定时计划，都会指明一个插件和一个方法。
 它们需要 `rpc:invoke`；调用你自己的插件，有这个权限就够了。调用系统插件（`com.platypus.sys-*`）的方法，
 还需要对应操作的权限：
 

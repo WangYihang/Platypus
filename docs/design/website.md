@@ -120,7 +120,7 @@ The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder o
 
 ## Chinese
 
-The pages of the site exist in Chinese (`TRANSLATED` in `src/lib/i18n.ts`). So do the docs that have a file in `docs/zh/`: the install page, the quickstart and 12 guides, on Docker Compose, Kubernetes, upgrading, hardening, permissions, hosts, alerts, notifications, MCP, the terminal, file transfers and the host report. The others follow after v2.0.0. The rest is English. On a Chinese page the middleware leads every link to the Chinese version of its page, or marks it 英文 when there is none.
+The pages of the site exist in Chinese (`TRANSLATED` in `src/lib/i18n.ts`). So do all docs of the main branch that `data/docs.yaml` lists, as `docs/zh/<file>`. The rest is English. On a Chinese page the middleware leads every link to the Chinese version of its page, or marks it 英文 when there is none.
 
 What is said about one plugin has its Chinese in `src/i18n/directory.zh.yaml`: the functions, what each plugin reads and needs, its limits, what the tests recorded, the permissions and their risk. It cannot be in `plugin.yaml`, which is signed. The text of the author stays English, and so does a plugin by somebody else.
 
@@ -134,7 +134,7 @@ The headings of the Chinese docs pages get the ids of the English ones, so a lin
 
 **When the English changes.** `src/i18n/zh.json` holds a hash of the English text each translation was made from. For the pages of the site, and for `docs/install.md` and `docs/quickstart.md`, `pnpm check` fails when the English changed and the Chinese did not follow. Change the Chinese, then run `pnpm zh:done`. For the plugin directory it compares each function, plugin and permission by itself, so a new plugin needs its Chinese before the check passes. The check also compares the commands of the docs pages. It cannot tell whether the translation is right.
 
-**Adding a guide.** The other guides change too often for that rule, so a translation of them may stay behind.
+**Adding a guide.** The website is for people who use Platypus. Guides for plugin authors and contributors are not in `data/docs.yaml`: they stay on GitHub, in English only. The other guides change too often for that rule, so a translation of them may stay behind.
 
 1. Translate `docs/<file>` into `docs/zh/<file>`, with the same path below it, the same headings in the same order and the same blocks of commands. The file must be in `data/docs.yaml`. Links are those that work on GitHub; the website leads them to the Chinese pages.
 2. Run `pnpm zh:done docs/zh/<file>` in `website/`. It writes the hash and the day into `zh.json`. Without it `pnpm check` fails, once, for whoever adds the guide.
@@ -248,6 +248,8 @@ The build is a folder of static files, so every option works and moving later is
 **Publishing** is a workflow that somebody starts by hand, `.github/workflows/pages.yaml`. It takes main, builds and checks it with `website.yaml` and deploys it. Before the first run, set *Settings > Pages > Source* to *GitHub Actions*.
 
 **Cloudflare Workers** serves the site for now, since GitHub Actions has no runners. It is connected to the repository and publishes main by itself: root directory `website`, build command `pnpm build`, deploy command `npx wrangler deploy` and the build variable `NODE_VERSION` 26. GitHub Pages would need `SITE_URL=https://wangyihang.github.io/Platypus`, or styles and pictures are looked for in the wrong place. Everything else is in `website/wrangler.jsonc`.
+
+**Old addresses** of guides that left the website lead to their file on GitHub, by `website/public/_redirects`. Cloudflare reads that file, GitHub Pages does not. `pnpm check` looks whether the files exist.
 
 ## Decisions
 

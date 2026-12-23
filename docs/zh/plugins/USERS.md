@@ -1,6 +1,6 @@
 # 安装和管理 Platypus 插件
 
-这份指南写给**管理员**，也就是在主机的 agent 上安装插件的人。怎样编写插件见 [AUTHORS.md](AUTHORS.md)，
+这份指南写给**管理员**，也就是在主机的 agent 上安装插件的人。怎样编写插件见 [AUTHORS.md](../../plugins/AUTHORS.md)（英文），
 安全模型见 [SECURITY.md](SECURITY.md)。
 
 ## 插件能做什么
@@ -48,7 +48,7 @@
 ## 安装到一个 agent
 
 插件市场里的插件，在主机的**插件**标签页安装（**从插件市场安装**）。你或同事自己构建并签名的插件
-（见 [AUTHORS.md](AUTHORS.md)）是四个文件：
+（见英文的 [AUTHORS.md](../../plugins/AUTHORS.md)）是四个文件：
 
 - `plugin.yaml`，即清单
 - `<name>.wasm`
@@ -397,6 +397,6 @@ GET /api/v1/projects/:pid/agents/:agent_id/plugins/com.acme.disk-monitor/logs?ta
 
 ## 相关文档
 
-- [AUTHORS.md](AUTHORS.md)：自己构建插件
+- [AUTHORS.md](../../plugins/AUTHORS.md)：自己构建插件（英文）
 - [SECURITY.md](SECURITY.md)：信任模型和沙箱的保证
 - [主机](../hosts.md)：标签和批量操作（运行命令、升级、安装）
