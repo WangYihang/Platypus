@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { quickPathsForHost, QuickPath } from "./quickPaths";
+import { quickPathsForHost, QuickPath, rootPathOf } from "./quickPaths";
 
 // quickPathsForHost is the brain behind the FileBrowser chip row —
 // pure data, derived from the agent-reported Host so we can render
@@ -59,7 +59,7 @@ describe("quickPathsForHost", () => {
 
     it("returns Windows-shaped shortcuts for Windows hosts", () => {
         const out = quickPathsForHost(
-            host({ os: "windows", platform: "windows", current_user: "Alice" }),
+            host({ os: "windows", platform: "windows", current_user: "WIN-VM\\Alice" }),
         );
         const m = pathsByLabel(out);
         expect(m["C:\\"]).toBe("C:\\");
@@ -68,6 +68,8 @@ describe("quickPathsForHost", () => {
         expect(m["/etc"]).toBeUndefined();
         // Home expands under C:\Users\<user>.
         expect(m["~"]).toBe("C:\\Users\\Alice");
+        const asSystem = host({ os: "windows", current_user: "WORKGROUP\\WIN-VM$" });
+        expect(pathsByLabel(quickPathsForHost(asSystem))["~"]).toBeUndefined();
     });
 
     it("falls back to the Unix set when the host has no platform info at all", () => {
@@ -82,5 +84,11 @@ describe("quickPathsForHost", () => {
         // The chip row consumer treats null as 'not yet ready' and
         // hides while waiting on the host fetch.
         expect(quickPathsForHost(null)).toBeNull();
+    });
+
+    it("starts at the root the host has", () => {
+        expect(rootPathOf(host({ os: "windows" }))).toBe("C:\\");
+        expect(rootPathOf(host({ os: "linux" }))).toBe("/");
+        expect(rootPathOf(null)).toBe("/");
     });
 });

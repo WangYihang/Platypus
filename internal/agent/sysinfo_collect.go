@@ -19,6 +19,7 @@ import (
 	loadinfo "github.com/shirou/gopsutil/v4/load"
 	meminfo "github.com/shirou/gopsutil/v4/mem"
 	procinfo "github.com/shirou/gopsutil/v4/process"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/agent/neighbours"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -45,6 +46,31 @@ func StampBuild(resp *v2pb.SysInfoResponse) {
 // both at enrollment (one-shot, warm) and via the SysInfo RPC
 // (on-demand refresh from the Web UI).
 func CollectSysInfo(ctx context.Context) *v2pb.SysInfoResponse {
+	resp, hostStat := collectHostFacts(ctx)
+
+	// Hardware / chassis / machine classification. Pulled after the
+	// gopsutil host probe so we can reuse its VirtualizationSystem
+	// field without a second read.
+	mach := collectMachineSnapshot(hostStat)
+	resp.MachineType = mach.MachineType
+	resp.ContainerRuntime = mach.ContainerRuntime
+	resp.ChassisType = mach.ChassisType
+	resp.ProductVendor = mach.ProductVendor
+	resp.ProductName = mach.ProductName
+	resp.BiosVendor = mach.BIOSVendor
+	resp.BiosVersion = mach.BIOSVersion
+
+	// GPU enumeration is opt-in via ghw; nvidia-smi runtime stats
+	// are added best-effort on top. Deliberately *not* blocking on
+	// the 1s nvidia-smi timeout — collectGPUs already caps it.
+	resp.Gpus = collectGPUs(ctx)
+
+	return resp
+}
+
+// collectHostFacts is CollectSysInfo without the hardware, which takes
+// seconds to ask Windows for; the server gives a refresh five in all.
+func collectHostFacts(ctx context.Context) (*v2pb.SysInfoResponse, *hostinfo.InfoStat) {
 	resp := &v2pb.SysInfoResponse{
 		Os:     runtime.GOOS,
 		Arch:   runtime.GOARCH,
@@ -147,24 +173,7 @@ func CollectSysInfo(ctx context.Context) *v2pb.SysInfoResponse {
 		resp.PublicIp = resp.PublicIpv6
 	}
 
-	// Hardware / chassis / machine classification. Pulled after the
-	// gopsutil host probe so we can reuse its VirtualizationSystem
-	// field without a second read.
-	mach := collectMachineSnapshot(hostStat)
-	resp.MachineType = mach.MachineType
-	resp.ContainerRuntime = mach.ContainerRuntime
-	resp.ChassisType = mach.ChassisType
-	resp.ProductVendor = mach.ProductVendor
-	resp.ProductName = mach.ProductName
-	resp.BiosVendor = mach.BIOSVendor
-	resp.BiosVersion = mach.BIOSVersion
-
-	// GPU enumeration is opt-in via ghw; nvidia-smi runtime stats
-	// are added best-effort on top. Deliberately *not* blocking on
-	// the 1s nvidia-smi timeout — collectGPUs already caps it.
-	resp.Gpus = collectGPUs(ctx)
-
-	return resp
+	return resp, hostStat
 }
 
 // collectDisks fills both the aggregate (disk_total / disk_used) and
@@ -496,12 +505,17 @@ var publicIPCache struct {
 // capability. These are the agent's cached public egress addresses, which
 // the server persists on the host row and uses for geo attribution, and
 // the network interfaces, by which it knows the host among the neighbours
-// of others (#490).
+// of others (#490). Off Linux it is nearly everything: the plugin reads
+// /proc and /etc.
 func SysInfoOfHost(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse) func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
 	return func(ctx context.Context, req *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
 		resp := next(ctx, req)
 		if resp == nil {
 			return nil
+		}
+		if runtime.GOOS != "linux" {
+			facts, _ := collectHostFacts(ctx)
+			resp = fillGaps(resp, facts)
 		}
 		v4, v6 := PublicIPs(ctx)
 		if resp.PublicIpv4 == "" {
@@ -523,6 +537,12 @@ func SysInfoOfHost(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInf
 		fillUsageSnapshot(ctx, resp)
 		return resp
 	}
+}
+
+// fillGaps returns facts with everything that resp says on top.
+func fillGaps(resp, facts *v2pb.SysInfoResponse) *v2pb.SysInfoResponse {
+	proto.Merge(facts, resp)
+	return facts
 }
 
 // fillUsageSnapshot adds a lightweight CPU/memory/disk usage sample

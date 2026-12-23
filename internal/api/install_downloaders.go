@@ -1,6 +1,10 @@
 package api
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/WangYihang/Platypus/internal/core"
+)
 
 // downloader is one row in the registry of bootstrap one-liners we
 // hand admins on the enrollment wizard's RunStep. Each entry knows
@@ -214,7 +218,7 @@ func renderPowerShell(url string, opts renderOpts) string {
 	// is added only when skipping verification.
 	setup := "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;"
 	if opts.insecure {
-		setup += "[Net.ServicePointManager]::ServerCertificateValidationCallback={$true};"
+		setup += core.PS1AcceptAnyCert + ";"
 	}
 	if opts.asBundle {
 		// Invoke-RestMethod returns the body as a string; parens make

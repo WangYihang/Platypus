@@ -53,7 +53,7 @@ export interface IssueInstallResponse {
     install_command: string;
     // Per-downloader one-liners keyed by downloader name in the
     // "skip TLS verification" flavour (`-k`, --no-check-certificate,
-    // ServerCertificateValidationCallback={$true}, etc). Default
+    // ServerCertificateValidationCallback, etc). Default
     // when the wizard's "Skip TLS verification" toggle is ON.
     // Optional for backwards-compat with old server builds.
     install_commands?: Record<string, string>;

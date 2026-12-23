@@ -94,7 +94,7 @@
     "selectFirst": "至少选择一项才能下载",
     "badName": "文件名不能包含“/”或“\\”",
     "thisDirectory": "此目录",
-    "goToRoot": "转到 /",
+    "goToRoot": "转到 {{root}}",
     "preview": {
         "open": "打开预览",
         "title": "预览",
@@ -187,7 +187,8 @@
         "comfortableRows": "宽松",
         "behaviour": "操作方式",
         "trash": "删除时移到回收站",
-        "trashHint": "不直接删除，而是移到 /tmp/.platypus-trash。主机重启后会清空。"
+        "trashHint": "不直接删除，而是移到 {{trash}}。主机重启后会清空。",
+        "trashHintDrive": "不直接删除，而是移到 {{trash}}。"
     },
     "editor": {
         "saved": "已保存 {{path}}",
