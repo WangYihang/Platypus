@@ -56,15 +56,16 @@ export function attention(slug: string, sources: Sources): Attention {
     const { access, hosts, findings, problems, alerts, agents, plugins } = sources;
     const mayUpgrade = access.can("hosts:upgrade");
     const mayUpdate = mayUpdatePlugins(access);
+    const updates = (mayUpdate && plugins.data) || [];
     const rows: (AttentionRow | null)[] = [
         alerts.data ? alertsRow(slug, alerts.data) : null,
         problems.data ? problemsRow(slug, problems.data) : null,
         findings.data ? findingsRow(slug, findings.data) : null,
         access.can("hosts:manage") && hosts.data ? pendingRow(slug, hosts.data) : null,
-        mayUpdate && plugins.data ? withdrawnRow(slug, plugins.data) : null,
+        withdrawnRow(slug, updates),
         hosts.data ? offlineRow(slug, hosts.data) : null,
         mayUpgrade && agents.data ? agentsRow(slug, agents.data) : null,
-        mayUpdate && plugins.data ? pluginsRow(plugins.data) : null,
+        pluginsRow(updates),
     ];
 
     const read: { what: string; error: unknown; done: boolean; refetch: () => unknown }[] = [
