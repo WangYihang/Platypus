@@ -45,7 +45,10 @@ release builds.
 4. **Work**, 90 s: the people of the table open pages, search, ask hosts
    and type in terminals. Then every request 20 times alone, and bulk
    commands on every host while people type in terminals.
-5. **Report**: a table and JSON; `-compare old.json` shows the change.
+5. With `-more`, in place of 3 and 4: a recording of 1 GB and the largest
+   exports are read by one and by five people; then every alert rule is on
+   and all hosts return with something new. Time and memory of each.
+6. **Report**: a table and JSON; `-compare old.json` shows the change.
    CPU and heap profiles are kept beside it, and PostgreSQL's most
    expensive statements.
 
@@ -59,7 +62,9 @@ with a small server.
 **Data:** a host has 120 processes in its snapshot, 1,500 commands in its
 history and 10 login events a day; one in 100 is open to the internet and
 gets 500 failed logins a day, which two logs record. People add activity, recordings, alerts,
-bulk tasks and reports per host and day. 5,000 hosts get the login events
+bulk tasks and reports per host and day. The usage of a host (#553) has a row
+for each hour of the year and for each minute of the last 7 days, and the
+simulated agents send it once a minute as real ones do. 5,000 hosts get the login events
 of 73 days, as many rows as 1,000 hosts in a year; the size after a year is
 then calculated from the bytes per row, and the report says so.
 
