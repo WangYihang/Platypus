@@ -1,0 +1,10 @@
+[default]
+crash =  crashed 
+gaveup =  stopped 
+good =  started 00:00:24 (0)
+loop =  started 00:00:01 (5)
+nostart =  stopped 
+recorder =  started 
+[Dynamic hotplugged]
+[Dynamic needed/wanted]
+[Dynamic manual]

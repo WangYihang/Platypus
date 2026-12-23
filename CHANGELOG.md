@@ -421,6 +421,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (plugins) `sys-systemd-linux` 1.1.0 reports the state of every service and
+  timer: failed and why, how often it was restarted, and how and when its last
+  run ended (#583). Commands and environments of services are not read, as they
+  may hold passwords. On hosts with OpenRC it runs one more program,
+  `rc-status`. No page shows this yet.
 - (inventory) Machines on the networks of your hosts, and which of them have
   no agent (#490). Linux hosts report whom their kernel knows on their own
   networks; nothing is sent into the network. Off by default, because the list
