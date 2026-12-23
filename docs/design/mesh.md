@@ -98,8 +98,30 @@ host without its network is back in 2 to 5 s, 0.2 to 1 s after its gateway was k
 new host enrolls, is upgraded and rejected behind another one. The same goes with two
 servers, and with the release before on the other side.
 
-Not tried: a new host without a certificate over several hops outside of memory, hundreds
-of hosts, hours of running, wireless lines. For Windows and BSD the agent is only built.
+With `--rare --old` it does what is seldom: the old server is put back while a host is cut
+off by the switch or has lost the server, hosts move to another project, and that is
+deleted. All were there again, and no host carried one of another project.
+
+`relaylab heal -hosts 100`, one round, as many programs on 4 processors: all were back in
+every case, 3 to 7 s after a restart of all or a gateway killed, 11 to 14 s after a
+gateway lost its power or its cable, 6 s after the server returned, 18 s with a host that
+delays all.
+
+**Before the release**, still to be tried:
+
+- Windows, macOS and BSD: only built so far. The Windows firewall, and the service with
+  `--no-relay`.
+- IPv6: the machines of the tests have none. The search is IPv4 only.
+- Wireless lines, and laptops that sleep.
+- More than 100 hosts. With 200 on 4 processors the machine was too busy to
+  measure, and 132 of them were behind one host, more than the limit.
+- A day of running with random failures; memory and open files at its end.
+- Deleting a project in the UI, once projects with hosts can be deleted: tried by
+  removing its rows. Moving a host is tried: a new enrollment with an empty data
+  directory.
+- A new host without a certificate over several hops, outside of memory.
+- The UI in a browser on the release's code: the switch, the mark, a host that refuses,
+  the topology, the commands in both install dialogs, both languages.
 
 ## An existing library instead?
 
@@ -138,7 +160,9 @@ behind them.
 
 **Limits.** 512 connections carried, 128 for one neighbour with all behind it, 8 hops,
 4 KiB and 10 s for a request. Who is full says so and the next is taken, unless somebody
-else takes much more: then one of those connections ends. A mark on a host says that it
+else takes much more: then one of those connections ends. So at most 128 hosts can be
+behind one host that is itself behind another. With more, some stay offline, or take turns.
+A site like that needs a second host at each step, with room for all if one fails. A mark on a host says that it
 never carries others. The host itself can refuse too (`--no-relay`): then its agent does
 not open the port, whatever the server sends.
 
@@ -199,7 +223,8 @@ the table `mesh_link_stats`, which a later release drops.
 3. The list from the server, the choice, the repair, several hops. Off by default.
 4. The search in the local network; new hosts through a neighbour.
 5. UI, alerts, upgrades from the outside in.
-6. A security review by somebody else, and only then a release that has it.
+6. A security review by somebody else: done, and what it found is repaired. Then the list
+   [before the release](#what-was-tried).
 
 **Tests.** Every CI run: rules and limits in one process with a clock of its own and
 hostile neighbours, some seconds. Each night, and when the relay, the link or the lab

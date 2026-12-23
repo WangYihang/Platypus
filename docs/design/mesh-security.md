@@ -1,7 +1,7 @@
 # What a host in between can learn and do (#595)
 
-For the security review of [hosts that find their own way](mesh.md), which starts
-here. It is about `internal/relay`, `internal/agent/ways` and `internal/operations/relay.go`
+For [hosts that find their own way](mesh.md). A review by somebody else is done, and
+what it found is repaired. It is about `internal/relay`, `internal/agent/ways` and `internal/operations/relay.go`
 as they are now. All of it is off by default.
 
 Terms: **A** has no way of its own, **B** carries it, **G** is the last host before the
@@ -43,7 +43,7 @@ before it asks for one: agent id and project id.
 | Change bytes | The connection breaks | Layers 2 and 3 |
 | Pretend to be the server | A refuses it, and gives B a strike | A proves each way with a TLS handshake with the server before it uses it (`Probe`, which the agent has to supply) |
 | Drop all, or go silent | A looks for another way after 1 to 4 s, and ends the link after 10 s at the latest | The question every 2 s |
-| Delay all | A leaves B after three slow answers, if another way is better | The same |
+| Delay all | A leaves B after three slow answers, or some seconds after the start if it was slow at once, if another way is better | The same |
 | Slow down only large transfers | **Not noticed** while the small questions stay quick | Nothing |
 | Choose moments: cut a link each time a terminal opens, by its size and times | Seen as a failing neighbour; asked last for up to an hour | Strikes, by the name in the certificate |
 | Attract hosts by a false time or load | A false time is noticed by the proof. **A false load is not**: idle hosts move to B, and B sees their sizes and times | Hosts that work are not moved; after a strike hosts come ever more seldom |
@@ -131,8 +131,21 @@ back) and the serials of revoked certificates. Neighbours refuse both, and end w
 they carry for either, as it need not be a link, which the server would end itself. A host hears of it at once if it has a link, and after 13 s at
 most if a server missed the word of another.
 
-## Open before the review
+## What stays
 
-1. Whether the server's port should have a way to accept only the agent's requests from
-   gateways. It would need a port or a name of its own.
-2. Revocation while the server is away: see [mesh.md](mesh.md#the-hard-questions).
+- **A host that waits for approval, or is marked, can still offer itself.** It has a
+  certificate, and the search does not ask the server who may carry. The agent does not
+  do it; one that was changed can. Waiting for approval it has no link, so it can only
+  pass on what it reaches by itself, and learns what any host between does. Rejecting it
+  ends that.
+- **The ticket lives as long as its command, an hour at most, also when that was used.**
+  Who sees it reaches the server's port through the hosts until then. Revoking the
+  command ends it.
+- **A host that was taken over learns the ids and internal addresses of up to 256 hosts**
+  of its project, more if it reports other addresses of its own.
+- **Hosts of a deleted project keep their port open** until the agent is stopped: their
+  links end before they are told. They have no way then, so they carry nobody.
+- **Not decided:**
+  1. Whether the server's port should have a way to accept only the agent's requests from
+     gateways. It would need a port or a name of its own.
+  2. Revocation while the server is away: see [mesh.md](mesh.md#the-hard-questions).
