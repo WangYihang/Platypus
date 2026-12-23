@@ -12,8 +12,7 @@ import (
 )
 
 // configAuditPluginID owns ConfigAudit + ListConfigAuditors. Same
-// forwarding shape as sys-security; the gitleaks-backed auditor
-// registry stays in agent/config_audit.
+// forwarding shape as sys-security.
 const configAuditPluginID = "com.platypus.sys-config-audit"
 
 // ConfigAudit is the plugin-backed replacement for

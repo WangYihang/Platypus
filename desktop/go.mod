@@ -13,7 +13,7 @@ module github.com/WangYihang/Platypus/desktop
 // worth requiring, add `toolchain go1.X.Y` below the `go` line rather
 // than raising `go`, so the language version stays where the code
 // actually needs it. The regression test in
-// cmd/platypus-server/dependencies_test.go asserts the effective floor
+// scripts/repo_checks/dependencies_test.go asserts the effective floor
 // either way.
 go 1.27.0
 
