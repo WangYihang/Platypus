@@ -426,6 +426,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   run ended (#583). Commands and environments of services are not read, as they
   may hold passwords. On hosts with OpenRC it runs one more program,
   `rc-status`. No page shows this yet.
+- (plugins) `sys-files-read` 1.2.0 finds the newest files that match a path
+  like `/backup/db/*.sql.gz`, with size and time, for checks of backups (#585).
+  It opens none of them and needs no new permission. A directory with more than
+  100,000 entries is reported as not checked. No page uses this yet.
 - (inventory) Machines on the networks of your hosts, and which of them have
   no agent (#490). Linux hosts report whom their kernel knows on their own
   networks; nothing is sent into the network. Off by default, because the list

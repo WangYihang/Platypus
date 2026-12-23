@@ -96,6 +96,8 @@ var systemPluginRules = func() map[string]map[string]pluginRule {
 		"stat":     file(authz.FilesRead, "file.stat", "path"),
 		// Of the watched files, which have operations.
 		"hash_files": {refused: refusedCollector}, "file_contents": {refused: refusedCollector},
+		// For the backup checks.
+		"newest_files": {refused: refusedCollector},
 	}, "files-read")
 	add(map[string]pluginRule{
 		"mkdir":  file(authz.FilesWrite, "file.mkdir", "path", "mode", "mkdirs"),

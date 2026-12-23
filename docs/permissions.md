@@ -116,7 +116,7 @@ needs the permission of the matching operation:
 | `sys-pkg-linux`: `pending_updates` | `inventory:read` |
 | `sys-info`, `sys-procs-*`; `list_security_checks`, `list_config_auditors` | `hosts:read` |
 | The lists of services, packages, listening ports, connections, disks, mounts, firewall rules, file capabilities and users, cron jobs, scheduled tasks, the system log | nothing more |
-| The inventory collectors (`collect_*`), `show_unit`; `sys-pkg-linux`: `changed_files` | refused: the server judges what they return, and the inventory policy masks it; use the operation of that inventory |
+| The inventory collectors (`collect_*`), `show_unit`; `sys-files-read`: `hash_files`, `file_contents`, `newest_files`; `sys-pkg-linux`: `changed_files` | refused: the server judges what they return, and the inventory policy masks it; use the operation of that inventory |
 | `sys-home-proof`, `sys-cron-reboot-linux` | refused: only the server calls them |
 | Any method this server does not know | refused |
 
