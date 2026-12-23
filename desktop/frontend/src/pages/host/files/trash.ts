@@ -2,23 +2,10 @@ import type { TextKey } from "@/i18n";
 
 import { joinPath } from "./paths";
 
-// Move-to-Trash semantics. The agent does not expose a true Trash
-// RPC, so we emulate it by `RenameFile`-ing entries into a fixed root
-// path. That keeps the operation O(1) when source + destination share
-// a filesystem (the typical case for $HOME / / on a sane Linux box)
-// and degrades to a clear EXDEV error otherwise.
-//
-// We chose `/tmp/.platypus-trash` rather than the XDG-standard
-// `~/.local/share/Trash/files/` for two reasons:
-//   · the agent doesn't surface $HOME, so we'd have to special-case
-//     guessing it (`/root` vs `/home/<user>`);
-//   · /tmp is reliably writable by every user and is local to one
-//     filesystem on most distros, so a rename stays cheap.
-//
-// The tradeoff is volatility: /tmp may be tmpfs and lose its
-// contents at reboot. That's a feature for a recycle-bin-style
-// trash — we surface it in the UI as "Move to Trash (cleared on
-// reboot)".
+// The trash is a folder on the host, /tmp/.platypus-trash, to which entries are renamed:
+// the agent has no trash. Every user can write there, and we do not know the home. It is
+// lost at a reboot, which the UI says, and a rename from another file system fails with
+// EXDEV.
 
 //
 // Windows has no /tmp, and a rename does not leave a drive: there the

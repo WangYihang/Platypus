@@ -7,20 +7,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// Per-capability rendering is structured as four parallel
-// registries keyed by pluginbundle.CapabilityID instead of
-// switch-on-string blocks. Three properties drop out of this:
-//
-//   - the compiler catches a typo'd CapabilityID at the call site
-//     (it's a defined string-derived type, not an arbitrary string)
-//   - adding a new capability only requires adding a constant in
-//     internal/pluginbundle/manifest.go AND an entry in the
-//     authority list AllCapabilityIDs; init() at the bottom of
-//     this file panics on startup if any of these registries
-//     misses one, before any user-facing CLI runs
-//   - the YAML / SDK-hint / description text for a single family
-//     stays grep-able to one map entry instead of scattered
-//     across four switch arms
+// Four registries by CapabilityID render the capabilities. init() at the end
+// of this file panics when one of them lacks an entry of
+// pluginbundle.AllCapabilityIDs, so a new capability cannot be forgotten here.
 
 // capYAMLEntries renders the YAML fragment for one family inside
 // the manifest's `capabilities:` block. CapLog is the empty string
@@ -58,12 +47,9 @@ var capHints = map[pluginbundle.CapabilityID]string{
 	pluginbundle.CapNetListen: "// net.listen: let lst = host::net_listen(\"127.0.0.1:1080\")?;",
 }
 
-// capDescriptions mirrors the operator-facing copy in
-// desktop/frontend/src/i18n/locales/en-US/plugins.json so the generated
-// README's per-family description matches what the operator sees
-// in the install dialog. Keep these in sync if either side
-// changes — the init() check below catches the case where a new
-// capability is added but a description is missed.
+// capDescriptions has the same texts as
+// desktop/frontend/src/i18n/locales/en-US/plugins.json, which the install
+// dialog shows. Change both; init below only finds a family without a text.
 var capDescriptions = map[pluginbundle.CapabilityID]string{
 	pluginbundle.CapLog:       "structured log output to the agent's per-plugin ring buffer",
 	pluginbundle.CapKV:        "namespaced key-value store (the plugin's own scope only)",
@@ -77,12 +63,8 @@ var capDescriptions = map[pluginbundle.CapabilityID]string{
 	pluginbundle.CapNetListen: "bind a TCP listener at a host-side bind allowlist",
 }
 
-// init asserts that every capability the agent recognises
-// (pluginbundle.AllCapabilityIDs) has an entry in every renderer
-// registry. A future addition to the CapabilityID constants must
-// also land here, or `platypus-cli` panics on startup with a
-// list of the missing ones — much louder than a silent default-
-// arm switch fall-through.
+// init panics when a capability of pluginbundle.AllCapabilityIDs has no entry
+// in one of the tables, so that a new one is not forgotten.
 func init() {
 	registries := []struct {
 		name string
@@ -106,12 +88,8 @@ func init() {
 	}
 }
 
-// renderCapabilitiesYAML joins per-family fragments into the
-// `capabilities:` block body. Empty input → empty output, and
-// the template uses {{- if .CapabilitiesYAML }} to skip the
-// section header entirely (no `capabilities:` line at all). That
-// matches the manifest validator's rule: an empty capabilities
-// map and an absent capabilities key are both valid.
+// renderCapabilitiesYAML returns the body of the `capabilities:` block, empty
+// for no families; the template then leaves the block out.
 func renderCapabilitiesYAML(families []pluginbundle.CapabilityID) string {
 	var parts []string
 	for _, f := range families {

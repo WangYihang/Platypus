@@ -3,12 +3,14 @@ package settings_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
+	"github.com/WangYihang/Platypus/internal/website"
 )
 
 func newTestDB(t *testing.T) *storage.DB {
@@ -46,12 +48,6 @@ func TestRegistry_DefaultWhenNoConfigOrDB(t *testing.T) {
 	}
 	if got := reg.DistributorChannel(); got != settings.DefaultDistributorChannel {
 		t.Errorf("DistributorChannel default = %q, want %q", got, settings.DefaultDistributorChannel)
-	}
-	if reg.MeshEnabled() {
-		t.Error("the mesh is on by default")
-	}
-	if got := reg.MeshDiscoveryLAN(); got != settings.DefaultMeshDiscoveryLAN {
-		t.Errorf("MeshDiscoveryLAN default = %v, want %v", got, settings.DefaultMeshDiscoveryLAN)
 	}
 	if got := reg.DistributorPresignedTTL(); got != settings.DefaultPresignedTTL {
 		t.Errorf("DistributorPresignedTTL default = %v, want %v", got, settings.DefaultPresignedTTL)
@@ -133,7 +129,7 @@ func TestRegistry_SetRejectsWrongType(t *testing.T) {
 		raw string
 	}{
 		{settings.KeyAuthAccessTokenTTL, "\"fifteen\""}, // string where duration expected
-		{settings.KeyMeshDiscoveryLAN, "42"},            // number where bool expected
+		{settings.KeyEnrollmentRequireApproval, "42"},   // number where bool expected
 		{settings.KeyDistributorChannel, "true"},        // bool where string expected
 	}
 	for _, c := range cases {
@@ -169,8 +165,8 @@ func TestRegistry_DescribeAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DescribeAll: %v", err)
 	}
-	if len(descs) != 44 {
-		t.Fatalf("len = %d, want 44", len(descs))
+	if len(descs) != 40 {
+		t.Fatalf("len = %d, want 40", len(descs))
 	}
 
 	byKey := map[string]settings.SettingDescriptor{}
@@ -278,5 +274,52 @@ func TestRegistry_InventoryLifecycleSettings(t *testing.T) {
 		if d.Key == settings.KeyInventoryHistoryRetentionDays && (d.Effective != int64(7) || d.DefaultValue != int64(180)) {
 			t.Fatalf("descriptor = %+v", d)
 		}
+	}
+}
+
+// The official plugin directory is a setting only where the website has an
+// address, and off by default.
+func TestRegistry_PluginsOfficialIndex(t *testing.T) {
+	defer func(was string) { website.Address = was }(website.Address)
+	for address, want := range map[string]bool{"": false, "https://example.org": true} {
+		website.Address = address
+		db := newTestDB(t)
+		seedAdminUser(t, db, "admin")
+		reg := settings.New(db, nil)
+		descs, err := reg.DescribeAll(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.ContainsFunc(descs, func(d settings.SettingDescriptor) bool { return d.Key == settings.KeyPluginsOfficialIndex }); got != want {
+			t.Errorf("website %q: listed = %v", address, got)
+		}
+		if reg.PluginsOfficialIndex() {
+			t.Error("on by default")
+		}
+		if err := reg.Set(t.Context(), settings.KeyPluginsOfficialIndex, "true", "admin"); (err == nil) != want || reg.PluginsOfficialIndex() != want {
+			t.Errorf("website %q: set = %v, on = %v", address, err, reg.PluginsOfficialIndex())
+		}
+	}
+}
+
+// What an older version stored under a key that is gone does no harm.
+func TestRegistry_StoredKeyThatIsGone(t *testing.T) {
+	db := newTestDB(t)
+	seedAdminUser(t, db, "admin")
+	if err := db.AdminSettings().Upsert(context.Background(), "mesh.enabled", "true", "admin", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	reg := settings.New(db, nil)
+	list, err := reg.DescribeAll(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range list {
+		if d.Key == "mesh.enabled" {
+			t.Error("listed")
+		}
+	}
+	if err := reg.Set(context.Background(), "mesh.enabled", "true", "admin"); !errors.Is(err, settings.ErrUnknownKey) {
+		t.Errorf("Set = %v, want ErrUnknownKey", err)
 	}
 }

@@ -321,4 +321,3 @@ PLATYPUS_BIND=127.0.0.1
 Caddy 在 Compose 网络内用 TLS 连接服务端，证书是服务端自己签的，Caddy 不验证它
 （`deploy/compose/config/Caddyfile`）。如果这一段不想用 TLS，在覆盖文件里给服务端设置
 `PLATYPUS_LISTEN_PLAIN: "1"`，并把 `reverse_proxy` 的目标改成 `http://platypus-server:9443`。
-这样做以后，[mesh](agent-link.md#mesh-网络)（默认关闭）就不能用了。

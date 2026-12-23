@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { type Arranged, scaleOf } from "./arrange";
 import { SERVER, type TreeHost } from "./hostTree";
 import { MORE, picture } from "./picture";
+import { nth } from "@/lib/list";
 
 // The full page says what the hosts use, the overview does not.
 const FULL = { width: 1260, height: 560, usage: true };
@@ -35,7 +36,7 @@ function expectTidy(a: Arranged) {
         if (shared.length > 0) expect(own[0]).toEqual(shared.at(-1));
         // Only across and down.
         const way = [...shared, ...own.slice(shared.length > 0 ? 1 : 0)];
-        way.slice(1).forEach((p, i) => expect(p.x === way[i].x || p.y === way[i].y).toBe(true));
+        way.slice(1).forEach((p, i) => expect(p.x === nth(way, i).x || p.y === nth(way, i).y).toBe(true));
     }
 }
 
@@ -54,9 +55,9 @@ describe("picture", () => {
 
     it("puts three hosts in a row below the middle of the server", () => {
         const { arranged } = draw(many(3), CARD);
-        const [server, a, b, c] = arranged.cards;
+        const [a, b, c] = [at(arranged, "h0000"), at(arranged, "h0001"), at(arranged, "h0002")];
         expect(new Set([a.y, b.y, c.y]).size).toBe(1);
-        expect(server.x).toBe(b.x);
+        expect(at(arranged, SERVER).x).toBe(b.x);
         expect(b.x - a.x).toBe(c.x - b.x);
     });
 
@@ -79,7 +80,7 @@ describe("picture", () => {
     it("puts the hosts behind another one below it and to its right", () => {
         const { arranged } = draw([host("a"), host("b", "a"), host("c", "b"), host("d")], CARD);
         expectTidy(arranged);
-        const [a, b, c] = ["a", "b", "c"].map((id) => at(arranged, id));
+        const [a, b, c] = [at(arranged, "a"), at(arranged, "b"), at(arranged, "c")];
         expect([b.x > a.x, b.y > a.y, c.x > b.x, c.y > b.y]).toEqual([true, true, true, true]);
     });
 
@@ -93,13 +94,13 @@ describe("picture", () => {
     it("gives a host all of its line that no other shares", () => {
         const own = (a: Arranged, id: string) => a.lines.find((l) => l.to === id)!;
         const one = draw(many(1), CARD).arranged;
-        expect(one.lines[0].shared).toEqual([]);
-        expect(one.lines[0].own[0].y).toBe(one.card.height);
+        expect(one.lines[0]?.shared).toEqual([]);
+        expect(one.lines[0]?.own[0]?.y).toBe(one.card.height);
         // From the branch to the card, also below another host.
         const { arranged } = draw([...many(12), host("x", "h0003"), host("y", "h0003")], FULL);
         for (const id of ["h0000", "h0001", "x", "y"]) {
             const line = own(arranged, id);
-            expect(at(arranged, id).x - line.own[0].x).toBe(28);
+            expect(at(arranged, id).x - nth(line.own, 0).x).toBe(28);
             expect(line.shared.length).toBeGreaterThan(1);
         }
     });

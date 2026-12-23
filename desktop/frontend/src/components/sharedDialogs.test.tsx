@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import SecretDialog from "@/components/SecretDialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 function Confirm({ onConfirm }: { onConfirm: () => unknown }) {
     const [open, setOpen] = useState(false);
@@ -22,6 +23,31 @@ function Confirm({ onConfirm }: { onConfirm: () => unknown }) {
         </>
     );
 }
+
+describe("<DialogContent>", () => {
+    it("gives focus back to what opened it, also when a field in it took the focus", async () => {
+        const user = userEvent.setup();
+        function Rename() {
+            const [open, setOpen] = useState(false);
+            return (
+                <>
+                    <button onClick={() => setOpen(true)}>Rename</button>
+                    <Dialog open={open} onOpenChange={setOpen}>
+                        <DialogContent aria-describedby={undefined}>
+                            <DialogTitle>Rename</DialogTitle>
+                            <input autoFocus />
+                        </DialogContent>
+                    </Dialog>
+                </>
+            );
+        }
+        render(<Rename />);
+        await user.click(screen.getByRole("button", { name: "Rename" }));
+        expect(await screen.findByRole("textbox")).toHaveFocus();
+        await user.keyboard("{Escape}");
+        await waitFor(() => expect(screen.getByRole("button", { name: "Rename" })).toHaveFocus());
+    });
+});
 
 describe("<ConfirmDialog>", () => {
     it("closes when the action is done and gives focus back to the trigger", async () => {

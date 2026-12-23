@@ -13,8 +13,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
 
-// Fleet-sized tests and benchmarks of the bounded inventory views
-// (#472, #480): every MCP page stays within its cap, paging reaches the
+// Fleet-sized tests and benchmarks of the bounded inventory views:
+// every MCP page stays within its cap, paging reaches the
 // end exactly once, long values and commands are cut. The benchmarks
 // run on the backend PLATYPUS_TEST_DB names (SQLite by default):
 //

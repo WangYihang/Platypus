@@ -9,16 +9,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// MarketplaceHandler exposes the server-side catalog cache over REST:
-// read endpoints every authenticated user may call (browsing the
-// marketplace) plus a refresh trigger for global admins, so an
-// operator doesn't have to wait for the periodic refresh worker to see
-// a freshly-published plugin. Thin adapters over the marketplace
-// operations (internal/operations).
-//
-// All endpoints serve from the cache, never from the upstream index
-// directly: a slow or down index doesn't degrade the operator UI's
-// browsing latency.
+// MarketplaceHandler serves the marketplace from the cached index, over its
+// operations, so a slow or broken upstream does not matter. A global admin can
+// refresh it.
 type MarketplaceHandler struct {
 	catalog *corepkg.Catalog
 	// ops serves the routes; built when they are registered.
@@ -83,11 +76,12 @@ func (h *MarketplaceHandler) Versions(c *gin.Context) {
 //
 // @Summary     Say when the marketplace was last refreshed
 // @Description status is the text never_synced before the first time. configured is false
-// @Description on a server without a marketplace address.
+// @Description on a server without a marketplace address. official says that it is the official
+// @Description directory, official_available that the setting plugins.official_index can turn it on.
 // @ID          marketplace_status
 // @Tags        plugins
 // @Produce     json
-// @Success     200 {object} object{configured=bool,status=any}
+// @Success     200 {object} object{configured=bool,official=bool,official_available=bool,status=any}
 // @Failure     503 {object} errorJSON "no marketplace"
 // @Security    BearerAuth
 // @Router      /api/v1/marketplace/status [get]
@@ -101,7 +95,9 @@ func (h *MarketplaceHandler) Status(c *gin.Context) {
 	if res.Synced {
 		status = res.Status
 	}
-	c.JSON(http.StatusOK, gin.H{"configured": res.Configured, "status": status})
+	c.JSON(http.StatusOK, gin.H{
+		"configured": res.Configured, "official": res.Official, "official_available": res.OfficialAvailable, "status": status,
+	})
 }
 
 // Refresh handles POST /api/v1/marketplace/refresh. Synchronous, so
@@ -128,12 +124,10 @@ func (h *MarketplaceHandler) Refresh(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"plugin_count": res.Count})
 }
 
-// RegisterV1MarketplaceRoutes mounts the four endpoints and the
-// project's plugin updates, with
-// authentication only: the operations authorize. Browsing (search,
-// versions, status) needs nothing more; refresh hits the network and
-// rebuilds rows for the whole server, so it needs plugins:manage on
-// the server (a global role holding every permission of admin).
+// RegisterV1MarketplaceRoutes mounts the marketplace and the plugin updates of
+// a project. The routes only authenticate. Browsing needs nothing more; a
+// refresh goes to the network and changes the index for the whole server, so
+// it needs plugins:manage on the server.
 func RegisterV1MarketplaceRoutes(engine *gin.Engine, h *MarketplaceHandler, rbac *RBAC) {
 	deps := operations.Deps{DB: rbac.storage}
 	if h.catalog != nil {
@@ -148,7 +142,7 @@ func RegisterV1MarketplaceRoutes(engine *gin.Engine, h *MarketplaceHandler, rbac
 		g.GET("/status", h.Status)
 		g.POST("/refresh", h.Refresh)
 	}
-	// A project's available plugin updates (#475) compare its
+	// A project's available plugin updates compare its
 	// installed plugins with the index.
 	engine.GET("/api/v1/projects/:pid/plugins/updates", rbac.RequireAuth(), h.Updates)
 }

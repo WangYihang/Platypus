@@ -15,13 +15,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Invoke is the single entry point bound to AgentRPCHandlers.PluginCall.
-// It is safe for concurrent calls: each call takes its own instance
-// from the plugin's pool (pool.go), waiting only when every instance
-// is busy.
-//
-// Each call is one plugin.call span, a child of the rpc.serve span
-// (and so of the server's trace) when tracing is on.
+// Invoke calls a method of a plugin, for AgentRPCHandlers.PluginCall. Calls
+// may run at the same time: each takes an instance from the pool (pool.go) and
+// waits only when all are busy.
 func (r *Registry) Invoke(ctx context.Context, req *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
 	ctx, span := telemetry.Tracer().Start(ctx, "plugin.call "+req.GetPluginId()+"/"+req.GetMethod(),
 		trace.WithAttributes(
@@ -99,8 +95,6 @@ func (r *Registry) audit(req *v2pb.PluginCallRequest, resp *v2pb.PluginCallRespo
 		CorrelationID: corr,
 		ElapsedMS:     time.Since(start).Milliseconds(),
 		Error:         resp.GetError(),
-		FuelUsed:      resp.GetFuelUsed(),
-		MemPeakBytes:  resp.GetMemPeakBytes(),
 	}
 	if ok {
 		rec.GrantedCapabilities = l.entry.GrantedCapabilities

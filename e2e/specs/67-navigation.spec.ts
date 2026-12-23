@@ -85,7 +85,7 @@ for (const width of [1440, 390]) {
         // The page listens for the key once it is there.
         await expect(page.getByTestId("hosts-table")).toBeVisible();
         await page.keyboard.press("Control+k");
-        await page.getByRole("combobox").fill("mesh");
+        await page.getByRole("combobox").fill("graph");
         await page.getByRole("option", { name: /^Topology/ }).click();
         await expect(page).toHaveURL(`${P}/hosts/topology`);
     });

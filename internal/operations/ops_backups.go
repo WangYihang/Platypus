@@ -15,7 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Operations on the backup checks of a project and what they found (#585). Names,
+// Operations on the backup checks of a project and what they found. Names,
 // sizes and times leave a host, no content.
 
 // backupStates are the states of a check on a host, what needs attention first.

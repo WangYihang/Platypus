@@ -14,12 +14,9 @@ import (
 // session — final commands + final outputs.
 const MaxExtractBytes = 50 * 1024
 
-// tailKeep is the size of the bounded tail buffer ExtractFromCast
-// maintains while streaming: about 2× the output cap. Keeping 2× the
-// final cap means the last MaxExtractBytes bytes are always identical
-// to stripping the whole recording and taking its tail, while memory
-// stays O(MaxExtractBytes) instead of O(recording size). See
-// ExtractFromCast.
+// tailKeep is how much ExtractFromCast keeps while it reads. Twice the cap
+// makes the last MaxExtractBytes those of the whole recording, without holding
+// it in memory.
 const tailKeep = 2 * MaxExtractBytes
 
 // tailTrimAt is the high-water mark at which the tail buffer is shifted
@@ -28,23 +25,10 @@ const tailKeep = 2 * MaxExtractBytes
 // size at tailTrimAt.
 const tailTrimAt = 3 * MaxExtractBytes
 
-// ExtractFromCast reads an asciinema v2 .cast file and returns the
-// human-readable terminal text suitable for an LLM prompt:
-//
-//   - drops the JSON header and resize ("r") events
-//   - decodes "o" output events into their raw bytes
-//   - strips ANSI / DEC private-mode escape sequences
-//   - tail-trims to MaxExtractBytes
-//
-// Memory is bounded: the cast is streamed a line at a time, output is
-// stripped of ANSI incrementally (escape sequences split across events
-// are carried over), and only a bounded tail (about 2× the cap) of the
-// cleaned text is retained. The result is byte-for-byte identical to
-// concatenating every output event, stripping ANSI over the whole
-// string, and keeping the last MaxExtractBytes.
-//
-// Errors propagate from the reader; a malformed event line is
-// skipped silently (matches asciinema-player's tolerant parser).
+// ExtractFromCast returns the readable text of an asciinema v2 recording: its
+// output without escape sequences, the last MaxExtractBytes of it. It reads
+// line by line and keeps about twice that in memory. Malformed lines are
+// skipped, as asciinema-player does.
 func ExtractFromCast(r io.Reader) (string, error) {
 	tb := &tailBuf{keep: tailKeep, trimAt: tailTrimAt}
 	stripper := ansiStripper{sink: tb}
@@ -94,12 +78,8 @@ func ExtractFromCast(r io.Reader) (string, error) {
 	return string(data), nil
 }
 
-// tailBuf keeps only the most recent bytes written to it. It never
-// grows past trimAt: once it does, the oldest bytes are dropped in
-// place so that the last keep bytes remain. Because the buffer always
-// holds a suffix of the full cleaned stream (and keep >= MaxExtractBytes
-// once the stream is large enough), taking its last MaxExtractBytes
-// yields the same bytes as trimming the full stream.
+// tailBuf keeps the last bytes written to it: above trimAt it drops the oldest
+// down to keep. So its last MaxExtractBytes are those of the full stream.
 type tailBuf struct {
 	data   []byte
 	keep   int
@@ -137,18 +117,9 @@ const (
 	stOSCEsc // inside OSC and saw ESC, awaiting '\' to complete ST
 )
 
-// ansiStripper removes the escape sequences a normal bash session
-// emits (CSI colours, cursor moves, mode toggles) one byte at a time,
-// writing the surviving text to its sink. It is the incremental form
-// of the old whole-string stripANSI and produces identical output. It
-// handles:
-//
-//   - CSI (ESC [ ... letter), including DEC private-mode (ESC [ ? ...)
-//   - OSC (ESC ] ... ESC \ or BEL)
-//   - single-char ESC sequences (ESC = / ESC > etc.)
-//
-// It also drops \r so the LLM sees clean line breaks, and applies \b
-// by removing the previously emitted byte.
+// ansiStripper removes escape sequences one byte at a time, so that one split
+// across events is found too: CSI, OSC and single-character ones. It drops \r,
+// and \b removes the byte before it.
 type ansiStripper struct {
 	state int
 	sink  ansiSink

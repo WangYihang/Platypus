@@ -8,21 +8,12 @@ import (
 	"path/filepath"
 )
 
-// LocalStore is a Store backed by a directory on the server's
-// filesystem. The directory layout matches the bucket layout
-// documented at the top of store.go:
+// LocalStore is a Store in a directory, which the server only reads. The
+// layout is that of the bucket, see store.go:
 //
 //	<root>/manifest/<channel>.json
 //	<root>/manifest/<channel>.json.sig
 //	<root>/artifacts/<version>/<os>/<arch>/platypus-agent[.exe]
-//
-// Operators populate <root> by rsyncing release artifacts from the
-// CI pipeline; the server never writes here. Single-server fleets
-// (the typical Platypus deployment) get the entire distribution
-// pipeline without a MinIO sidecar or AWS account.
-//
-// Larger deployments that need multi-server / CDN / regional egress
-// keep using the S3Store implementation.
 type LocalStore struct {
 	root string
 }

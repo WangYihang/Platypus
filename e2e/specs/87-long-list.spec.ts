@@ -126,7 +126,7 @@ test("the browser's search, select all and printing get every row", async ({ pag
     await page.locator("main").focus();
     await page.keyboard.press("ControlOrMeta+a");
     await expect(rows(page)).toHaveCount(HOSTS);
-    expect((await page.evaluate(() => getSelection()!.toString())).match(/node-\d+/g)!.length).toBeGreaterThanOrEqual(HOSTS - 3);
+    expect((await page.evaluate(() => getSelection()!.getRangeAt(0).toString())).match(/node-\d+/g)!.length).toBeGreaterThanOrEqual(HOSTS - 3);
 
 
     // Another search draws only what is in view again.

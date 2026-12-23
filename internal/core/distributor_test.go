@@ -131,12 +131,8 @@ func TestRenderInstallScriptPS1_SystemTrustByDefault(t *testing.T) {
 	}
 }
 
-// TestRenderInstallScript_DownloadCascade locks in the multi-tool
-// fallback that solves the macOS LibreSSL "unsupported algorithm"
-// cascade: the inner script must probe curl → wget → python3 →
-// fetch → ftp and proceed with the first one that's installed AND
-// succeeds. Without this, a single broken curl on the target host
-// blocks the whole install even though wget / python3 would work.
+// The script tries curl, wget, python3, fetch and ftp until one works: the
+// curl of macOS cannot read some self-signed certificates.
 func TestRenderInstallScript_DownloadCascade(t *testing.T) {
 	got := renderInstallScript(testConsume(), testPinsWithCA, "distributor.example.com", false)
 
@@ -201,13 +197,9 @@ func TestRenderInstallScript_ForceInsecureDownload(t *testing.T) {
 	}
 }
 
-// TestRenderInstallScriptPS1_ForceInsecureDownload covers the Windows
-// half of the same thread-through: force-insecure mode must install
-// an accept-all callback (so IWR succeeds against any cert) and must
-// drop the BITS fallback. BITS uses the Windows system trust store
-// and IGNORES the SPM callback — falling through to it would replace
-// the IWR result with a misleading "certificate authority is invalid"
-// error from the BITS layer.
+// Without certificate checks the PowerShell script accepts any, and does not
+// fall back to BITS, which ignores that and would replace the error with a
+// misleading one.
 func TestRenderInstallScriptPS1_ForceInsecureDownload(t *testing.T) {
 	got := renderInstallScriptPS1(testConsume(), testPinsWithCA, "distributor.example.com", true)
 	if !strings.Contains(got, PS1AcceptAnyCert) || !strings.Contains(got, "['Invoke-WebRequest:SkipCertificateCheck'] = $true") {

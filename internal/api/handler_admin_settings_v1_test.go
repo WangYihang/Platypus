@@ -50,8 +50,8 @@ func TestAdminSettings_ListReturnsAllDescriptors(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if len(body.Settings) != 44 {
-		t.Fatalf("len=%d want=44 body=%s", len(body.Settings), w.Body.String())
+	if len(body.Settings) != 40 {
+		t.Fatalf("len=%d want=40 body=%s", len(body.Settings), w.Body.String())
 	}
 }
 
@@ -77,8 +77,8 @@ func TestAdminSettings_UpdateRejectsBadType(t *testing.T) {
 	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
 	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
 
-	// mesh.discovery_lan is a bool; sending a string should fail validation.
-	w := probeReqWithPath(r, "PUT", "/api/v1/admin/settings/"+settings.KeyMeshDiscoveryLAN, tok,
+	// enrollment.require_approval is a bool; sending a string should fail validation.
+	w := probeReqWithPath(r, "PUT", "/api/v1/admin/settings/"+settings.KeyEnrollmentRequireApproval, tok,
 		map[string]string{"value": "nope"})
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())

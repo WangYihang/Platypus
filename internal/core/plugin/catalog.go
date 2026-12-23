@@ -1,23 +1,10 @@
-// Package plugin (server-side) caches the marketplace index repo
-// (com.platypus.platypus-plugins-style git tree) into SQLite so the
-// operator UI can browse / search without round-tripping to GitHub
-// per click, and so the per-agent install flow can fetch the
-// matching wasm + signature URLs deterministically.
-//
-// The cache is one-direction: the index repo is the source of truth,
-// the catalog is a denormalised SELECT-friendly mirror. Refreshes
-// happen on a periodic worker (RefreshLoop) plus on explicit
-// operator-triggered refresh via the REST endpoint.
-//
-// The "index format" the catalog expects is the JSON file the index
-// repo's CI generates from the per-plugin manifests; see
-// docs/plugins/AUTHORS.md (Marketplace section) for the contract.
-// Format is simple enough that the server doesn't need a
-// platypus-plugins SDK — encoding/json + this struct set is
-// sufficient.
+// Package plugin caches the index of the marketplace in the database, so that
+// browsing and installing do not depend on GitHub. The index is the source of
+// truth, and its format is in docs/plugins/AUTHORS.md (Marketplace).
 package plugin
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	b64 "encoding/base64"
@@ -31,8 +18,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jedisct1/go-minisign"
+
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
+	"github.com/WangYihang/Platypus/internal/pluginindex"
 )
 
 // base64Std is a tiny alias kept readable at the call site —
@@ -40,46 +30,25 @@ import (
 // `base64.StdEncoding.DecodeString` inline in the Refresh loop.
 var base64Std = b64.StdEncoding
 
-// IndexEntry is the per-version row the index.json publishes. One
-// plugin contributes one entry per published version.
-type IndexEntry struct {
-	PluginID       string   `json:"plugin_id"`
-	Version        string   `json:"version"`
-	Name           string   `json:"name"`
-	Author         string   `json:"author,omitempty"`
-	License        string   `json:"license,omitempty"`
-	Homepage       string   `json:"homepage,omitempty"`
-	Description    string   `json:"description,omitempty"`
-	LatestVersion  string   `json:"latest_version"`
-	PublisherKeyID string   `json:"publisher_key_id"`
-	WasmURL        string   `json:"wasm_url"`
-	SignatureURL   string   `json:"signature_url"`
-	ManifestURL    string   `json:"manifest_url,omitempty"`
-	WasmSHA256Hex  string   `json:"wasm_sha256_hex"`
-	Capabilities   []string `json:"capabilities"`
-	Tags           []string `json:"tags,omitempty"`
-
-	// PublisherPubkeyB64 is the base64 of the publisher's minisign
-	// .pub file. Optional in the index format for backward compat;
-	// when absent the install_marketplace REST endpoint refuses to
-	// install (the agent can't verify the signature without it).
-	PublisherPubkeyB64 string `json:"publisher_pubkey_b64,omitempty"`
-}
-
-// Index is the top-level shape of index.json.
-type Index struct {
-	GeneratedAt int64        `json:"generated_at_unix"`
-	Plugins     []IndexEntry `json:"plugins"`
-}
+// IndexEntry is one plugin version in an index, Index the whole file.
+type (
+	IndexEntry = pluginindex.Entry
+	Index      = pluginindex.Index
+)
 
 // Catalog wraps the SQLite tables. Constructed once at server
 // startup with the live *sql.DB from internal/storage. Methods are
 // goroutine-safe (sqlite handles its own locking).
 type Catalog struct {
 	db         *sql.DB
-	indexURL   string
 	httpClient *http.Client
 	now        func() time.Time
+	// own is the index that the operator set. Without one, official is
+	// used while useOfficial says so.
+	own, official string
+	useOfficial   func() bool
+	// indexKey signs indexes.
+	indexKey minisign.PublicKey
 	// systemKey is the key file of the server's system bundle.
 	systemKey []byte
 }
@@ -89,10 +58,35 @@ type Catalog struct {
 func New(db *sql.DB, indexURL string) *Catalog {
 	return &Catalog{
 		db:         db,
-		indexURL:   indexURL,
+		own:        indexURL,
 		httpClient: &http.Client{},
 		now:        time.Now,
+		indexKey:   pluginindex.SystemKey(),
 	}
+}
+
+// WithOfficial offers the official index at url, "" for none, to a server
+// without an index of its own; use says whether an admin turned it on. It is
+// asked each time, so the answer may change.
+func (c *Catalog) WithOfficial(url string, use func() bool) *Catalog {
+	if c.own == "" && url != "" {
+		c.official, c.useOfficial = url, use
+	}
+	return c
+}
+
+// index is the address of the index in use, "" for none.
+func (c *Catalog) index() string {
+	if c.official != "" && c.useOfficial() {
+		return c.official
+	}
+	return c.own
+}
+
+// Official says whether the official index can be turned on here, and
+// whether it is.
+func (c *Catalog) Official() (available, used bool) {
+	return c.official != "", c.official != "" && c.useOfficial()
 }
 
 // WithHTTPClient makes Refresh fetch the index with client.
@@ -109,24 +103,15 @@ func (c *Catalog) WithSystemKey(key []byte) *Catalog {
 }
 
 // Configured says whether there is an index to refresh from.
-func (c *Catalog) Configured() bool { return c.indexURL != "" }
+func (c *Catalog) Configured() bool { return c.index() != "" }
 
-// RefreshLoop runs Refresh on a kick-start tick and then every
-// `interval` until ctx is cancelled. Errors are logged via the
-// recordRefresh status row (`marketplace_refresh_status` table) so
-// the operator UI can surface them via GET /marketplace/status —
-// the loop never propagates an error up that would kill the
-// goroutine. A wedged upstream index doesn't take the worker down.
+// RefreshLoop runs Refresh now and then every interval, until ctx ends. An
+// error is recorded for GET /marketplace/status and does not end the loop.
 //
-// With no indexURL, or interval 0 (no periodic refresh), it only drops
-// what another index listed and returns, so callers run it always: the
-// replica that takes over from one with the previous index cleans up.
-//
-// Spawned by main.go alongside the rest of the per-process workers;
-// the operator's manual REST POST /marketplace/refresh path keeps
-// working independently for "I just published, I want it now".
+// Without an index or interval it only drops what another index listed, so
+// callers run it always. The official index is asked once a day at most.
 func (c *Catalog) RefreshLoop(ctx context.Context, interval time.Duration) {
-	if c.indexURL == "" || interval <= 0 {
+	if (c.own == "" && c.official == "") || interval <= 0 {
 		if err := c.DropOthers(ctx); err != nil {
 			log.L.Warn("plugin catalog", "error", err.Error())
 		}
@@ -155,20 +140,44 @@ func (c *Catalog) RefreshLoop(ctx context.Context, interval time.Duration) {
 // refreshAlone refreshes with nobody to tell: the status row says how it
 // went, and the log why the database refused.
 func (c *Catalog) refreshAlone(ctx context.Context) {
+	if _, official := c.Official(); official {
+		rs, ok, err := c.LastRefresh(ctx)
+		if err == nil && ok && rs.IndexURL == c.official && rs.LastStatus == "ok" && c.now().Sub(time.Unix(rs.LastFetchedUnix, 0)) < officialInterval {
+			return
+		}
+	}
 	if _, err := c.Refresh(ctx); errors.Is(err, ErrStore) {
 		log.L.Warn("plugin catalog", "error", err.Error())
 	}
 }
 
+// officialInterval is how often a server asks for the official index.
+const officialInterval = 24 * time.Hour
+
+// ErrOlder is a signed index made before one that was accepted from the same
+// address: somebody may be hiding a newer one.
+var ErrOlder = errors.New("the plugin index is older than the one this server already has")
+
 // ErrStore is a refresh that failed at the server's own database. The
 // status row of the catalog says no more than that.
 var ErrStore = errors.New("the server could not store the plugin catalog")
 
-// DropOthers forgets what an index other than indexURL listed, and its
+const (
+	ofOthers = ` WHERE EXISTS (SELECT 1 FROM marketplace_index_refreshes WHERE index_url <> ?)
+	    OR NOT EXISTS (SELECT 1 FROM marketplace_index_refreshes WHERE index_url = ?)`
+	dropOtherVersions  = `DELETE FROM marketplace_plugin_versions` + ofOthers
+	dropOtherWithdrawn = `DELETE FROM marketplace_withdrawn` + ofOthers
+)
+
+// DropOthers forgets what an index other than the one in use listed, and its
 // status: every reader of the shared database, on each replica, trusts the
-// keys of the versions it finds there. The versions indexURL listed stay,
-// also while it cannot be fetched. With no indexURL nothing stays.
+// keys of the versions it finds there. The versions the index in use listed
+// stay, also while it cannot be fetched. With no index nothing stays.
 func (c *Catalog) DropOthers(ctx context.Context) error {
+	return c.dropOthers(ctx, c.index())
+}
+
+func (c *Catalog) dropOthers(ctx context.Context, url string) error {
 	tx, err := c.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("%w: begin tx: %w", ErrStore, err)
@@ -176,13 +185,12 @@ func (c *Catalog) DropOthers(ctx context.Context) error {
 	defer func() { _ = tx.Rollback() }()
 	// The versions do not name their index. They are of the one index
 	// with a status, as no other keeps one.
-	if _, err := tx.ExecContext(ctx, `
-		DELETE FROM marketplace_plugin_versions
-		 WHERE EXISTS (SELECT 1 FROM marketplace_index_refreshes WHERE index_url <> ?)
-		    OR NOT EXISTS (SELECT 1 FROM marketplace_index_refreshes WHERE index_url = ?)`, c.indexURL, c.indexURL); err != nil {
-		return fmt.Errorf("%w: drop other versions: %w", ErrStore, err)
+	for _, drop := range []string{dropOtherVersions, dropOtherWithdrawn} {
+		if _, err := tx.ExecContext(ctx, drop, url, url); err != nil {
+			return fmt.Errorf("%w: drop other versions: %w", ErrStore, err)
+		}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM marketplace_index_refreshes WHERE index_url <> ?`, c.indexURL); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM marketplace_index_refreshes WHERE index_url <> ?`, url); err != nil {
 		return fmt.Errorf("%w: drop other indexes: %w", ErrStore, err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -191,73 +199,126 @@ func (c *Catalog) DropOthers(ctx context.Context) error {
 	return nil
 }
 
-// Refresh fetches indexURL and replaces every cached row. The whole
+// Refresh fetches the index in use and replaces every cached row. The whole
 // refresh runs in a single transaction so a partial failure leaves
 // the previous catalog intact, unless it was another index's
 // (DropOthers). Returns the number of plugin-version rows landed.
 func (c *Catalog) Refresh(ctx context.Context) (int, error) {
-	if err := c.DropOthers(ctx); err != nil || c.indexURL == "" {
+	url := c.index()
+	if err := c.dropOthers(ctx, url); err != nil || url == "" {
 		return 0, err
 	}
-	idx, err := c.fetchIndex(ctx)
-	status := "ok"
-	errMsg := ""
+	idx, signed, err := c.fetchIndex(ctx, url)
+	if err == nil {
+		err = c.store(ctx, url, idx, signed)
+	}
 	if err != nil {
-		status = errorBucket(err)
-		errMsg = err.Error()
-		_ = c.recordRefresh(ctx, c.db, status, errMsg, 0)
+		msg := err.Error()
+		if errors.Is(err, ErrStore) {
+			msg = ErrStore.Error()
+		}
+		_ = c.recordRefresh(ctx, c.db, url, errorBucket(err), msg, 0)
 		return 0, err
 	}
+	if c.index() != url {
+		// Turned off or on while it was fetched.
+		return 0, c.DropOthers(ctx)
+	}
+	return len(idx.Plugins), nil
+}
 
+// store replaces the versions, the withdrawn ones and the status, all or
+// nothing.
+func (c *Catalog) store(ctx context.Context, url string, idx *Index, signed bool) error {
 	tx, err := c.db.BeginTx(ctx, nil)
 	if err != nil {
-		_ = c.recordRefresh(ctx, c.db, "db_error", ErrStore.Error(), 0)
-		return 0, fmt.Errorf("%w: begin tx: %w", ErrStore, err)
+		return fmt.Errorf("%w: begin tx: %w", ErrStore, err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
+	if signed {
+		if err := acceptSigned(ctx, tx, url, idx.GeneratedAt); err != nil {
+			return err
+		}
+	}
+	if err := c.insert(ctx, tx, idx); err != nil {
+		return fmt.Errorf("%w: %w", ErrStore, err)
+	}
+	// In the same transaction: DropOthers tells by the status whose the
+	// versions are.
+	if err := c.recordRefresh(ctx, tx, url, "ok", "", len(idx.Plugins)); err != nil {
+		return fmt.Errorf("%w: record refresh: %w", ErrStore, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("%w: commit: %w", ErrStore, err)
+	}
+	return nil
+}
 
-	if _, err := tx.ExecContext(ctx, `DELETE FROM marketplace_plugin_versions`); err != nil {
-		_ = c.recordRefresh(ctx, c.db, "db_error", ErrStore.Error(), 0)
-		return 0, fmt.Errorf("%w: clear: %w", ErrStore, err)
+// acceptSigned remembers when the signed index from url was made, or
+// refuses it with ErrOlder. One statement, so that of two replicas at once
+// the older index never wins.
+func acceptSigned(ctx context.Context, tx *sql.Tx, url string, madeAt int64) error {
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO marketplace_signed_indexes (index_url, generated_at_unix) VALUES (?, ?)
+		ON CONFLICT(index_url) DO UPDATE SET generated_at_unix = excluded.generated_at_unix
+		 WHERE marketplace_signed_indexes.generated_at_unix <= excluded.generated_at_unix`, url, madeAt)
+	if err != nil {
+		return fmt.Errorf("%w: signed index: %w", ErrStore, err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("%w: signed index: %w", ErrStore, err)
+	} else if n == 0 {
+		return ErrOlder
+	}
+	return nil
+}
+
+func (c *Catalog) insert(ctx context.Context, tx *sql.Tx, idx *Index) error {
+	for _, clearAll := range []string{`DELETE FROM marketplace_plugin_versions`, `DELETE FROM marketplace_withdrawn`} {
+		if _, err := tx.ExecContext(ctx, clearAll); err != nil {
+			return fmt.Errorf("clear: %w", err)
+		}
 	}
 	stmt, err := tx.PrepareContext(ctx, insertSQL)
 	if err != nil {
-		_ = c.recordRefresh(ctx, c.db, "db_error", ErrStore.Error(), 0)
-		return 0, fmt.Errorf("%w: prepare: %w", ErrStore, err)
+		return fmt.Errorf("prepare: %w", err)
 	}
-	defer stmt.Close()
-
+	defer func() { _ = stmt.Close() }()
+	withdrawn := map[[2]string]bool{}
+	for _, w := range idx.Withdrawn {
+		withdrawn[[2]string{w.PluginID, w.Version}] = true
+	}
 	for _, e := range idx.Plugins {
+		if withdrawn[[2]string{e.PluginID, e.Version}] {
+			continue // an index of one's own may list it still
+		}
 		caps, _ := json.Marshal(e.Capabilities)
 		tags, _ := json.Marshal(e.Tags)
 		if _, err := stmt.ExecContext(ctx,
 			e.PluginID, e.Version, e.Name, e.Author, e.License, webURL(e.Homepage),
 			e.Description, e.LatestVersion, e.PublisherKeyID,
-			e.WasmURL, e.SignatureURL, e.ManifestURL, e.WasmSHA256Hex,
+			e.WasmURL, e.SignatureURL, e.ManifestURL, e.WasmSHA256Hex, e.ManifestSHA256Hex,
 			string(caps), string(tags), c.now().Unix(),
-			e.pubkey(),
+			pubkeyOf(e),
 		); err != nil {
-			_ = c.recordRefresh(ctx, c.db, "db_error", ErrStore.Error(), 0)
-			return 0, fmt.Errorf("%w: insert %s/%s: %w",
-				ErrStore, e.PluginID, e.Version, err)
+			return fmt.Errorf("insert %s/%s: %w", e.PluginID, e.Version, err)
 		}
 	}
-	// In the same transaction: DropOthers tells by the status whose the
-	// versions are.
-	if err := c.recordRefresh(ctx, tx, status, errMsg, len(idx.Plugins)); err != nil {
-		return 0, fmt.Errorf("%w: record refresh: %w", ErrStore, err)
+	for _, w := range idx.Withdrawn {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO marketplace_withdrawn (plugin_id, version, reason) VALUES (?, ?, ?)
+			ON CONFLICT(plugin_id, version) DO NOTHING`, w.PluginID, w.Version, cmp.Or(w.Reason, "no reason given")); err != nil {
+			return fmt.Errorf("insert withdrawn %s/%s: %w", w.PluginID, w.Version, err)
+		}
 	}
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("%w: commit: %w", ErrStore, err)
-	}
-	return len(idx.Plugins), nil
+	return nil
 }
 
-// pubkey is the publisher's .pub file, which the index has as base64 for
+// pubkeyOf is the publisher's .pub file, which the index has as base64 for
 // JSON. Empty/invalid → empty BLOB (NOT nil — SQLite rejects nil against
 // the NOT NULL column even with a DEFAULT). Legacy index files keep
 // working: install_marketplace names the missing key.
-func (e *IndexEntry) pubkey() []byte {
+func pubkeyOf(e IndexEntry) []byte {
 	key, err := base64Std.DecodeString(e.PublisherPubkeyB64)
 	if err != nil || key == nil {
 		return []byte{}
@@ -271,7 +332,7 @@ func (c *Catalog) reservedID(e IndexEntry) bool {
 	if !strings.HasPrefix(e.PluginID, pluginbundle.ReservedIDPrefix) {
 		return false // whatever the key: an install says what is wrong with it
 	}
-	pk, _, err := pluginbundle.LoadPublicKeyFromBytes(e.pubkey())
+	pk, _, err := pluginbundle.LoadPublicKeyFromBytes(pubkeyOf(e))
 	if err == nil && pluginbundle.MaySignID(e.PluginID, pk, c.systemKey) {
 		return false
 	}
@@ -283,28 +344,66 @@ func (c *Catalog) reservedID(e IndexEntry) bool {
 const insertSQL = `INSERT INTO marketplace_plugin_versions
     (plugin_id, version, name, author, license, homepage, description,
      latest_version, publisher_key_id, wasm_url, signature_url,
-     manifest_url, wasm_sha256_hex, capabilities_json, tags_json,
+     manifest_url, wasm_sha256_hex, manifest_sha256_hex, capabilities_json, tags_json,
      fetched_at_unix, publisher_pubkey)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
 
-// fetchIndex reads + parses the JSON. Separated so tests can
-// substitute the http.Client. Supports both http(s):// and file://
-// URLs — the latter is how the dev-mode publisher container hands the
-// server an index without standing up a separate HTTP server inside
-// the compose stack.
-func (c *Catalog) fetchIndex(ctx context.Context) (*Index, error) {
-	ctx, cancel := context.WithTimeout(ctx, indexTimeout)
+// fetchIndex says also whether the index is signed. For one of the operator's
+// own a signature that is missing, or by a key of their own, is no error,
+// unless the address had one of Platypus.
+func (c *Catalog) fetchIndex(ctx context.Context, url string) (*Index, bool, error) {
+	fetchCtx, cancel := context.WithTimeout(ctx, indexTimeout)
 	defer cancel()
-	body, err := readURLBytes(ctx, c.httpClient, c.indexURL)
+	body, err := readURLBytes(fetchCtx, c.httpClient, url)
+	if err != nil {
+		return nil, false, err
+	}
+	idx, err := c.verifyIndex(fetchCtx, url, body)
+	signed := err == nil
+	if !signed {
+		unsigned, dbErr := c.mayBeUnsigned(ctx, url)
+		if dbErr != nil || !unsigned {
+			return nil, false, cmp.Or(dbErr, err)
+		}
+		idx = &Index{}
+		if err := json.Unmarshal(body, idx); err != nil {
+			return nil, false, fmt.Errorf("index parse: %w", err)
+		}
+	}
+	idx.Resolve(url)
+	idx.Plugins = slices.DeleteFunc(idx.Plugins, c.reservedID)
+	idx.Withdrawn = slices.DeleteFunc(idx.Withdrawn, func(w pluginindex.Withdrawn) bool {
+		return strings.HasPrefix(w.PluginID, pluginbundle.ReservedIDPrefix)
+	})
+	return idx, signed, nil
+}
+
+func (c *Catalog) verifyIndex(ctx context.Context, url string, body []byte) (*Index, error) {
+	at, err := pluginindex.SignatureURL(url)
 	if err != nil {
 		return nil, err
 	}
-	var idx Index
-	if err := json.Unmarshal(body, &idx); err != nil {
-		return nil, fmt.Errorf("index parse: %w", err)
+	sig, err := readURLBytes(ctx, c.httpClient, at)
+	var status httpError
+	switch {
+	case errors.Is(err, os.ErrNotExist), errors.As(err, &status) && status >= 400 && status < 500:
+		return nil, fmt.Errorf("%w: no signature: %w", pluginindex.ErrSignature, err)
+	case err != nil:
+		return nil, fmt.Errorf("signature of the index: %w", err)
 	}
-	idx.Plugins = slices.DeleteFunc(idx.Plugins, c.reservedID)
-	return &idx, nil
+	return pluginindex.Verify(c.indexKey, body, sig)
+}
+
+// mayBeUnsigned: neither the official index nor one that was signed before.
+func (c *Catalog) mayBeUnsigned(ctx context.Context, url string) (bool, error) {
+	if url == c.official {
+		return false, nil
+	}
+	var n int
+	if err := c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM marketplace_signed_indexes WHERE index_url = ?`, url).Scan(&n); err != nil {
+		return false, fmt.Errorf("%w: signed index: %w", ErrStore, err)
+	}
+	return n == 0, nil
 }
 
 // webURL is u when it is a web address, else "": the UI links to it.
@@ -336,10 +435,15 @@ func readURLBytes(ctx context.Context, client *http.Client, url string) ([]byte,
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("fetch: HTTP %d", resp.StatusCode)
+		return nil, httpError(resp.StatusCode)
 	}
 	return readBounded(resp.Body)
 }
+
+// httpError is an answer other than 200.
+type httpError int
+
+func (e httpError) Error() string { return fmt.Sprintf("fetch: HTTP %d", int(e)) }
 
 const (
 	indexTimeout = 30 * time.Second
@@ -360,11 +464,17 @@ func readBounded(r io.Reader) ([]byte, error) {
 // refresh row records. Coarse on purpose — the UI cares about
 // "what kind of failure?" not "which line of which file?".
 func errorBucket(err error) string {
-	msg := err.Error()
+	var status httpError
 	switch {
-	case strings.Contains(msg, "HTTP "):
+	case errors.Is(err, ErrStore):
+		return "db_error"
+	case errors.Is(err, pluginindex.ErrSignature):
+		return "signature_error"
+	case errors.Is(err, ErrOlder):
+		return "older_index"
+	case errors.As(err, &status):
 		return "http_error"
-	case strings.Contains(msg, "index parse"):
+	case strings.HasPrefix(err.Error(), "index parse"), strings.HasPrefix(err.Error(), "plugin index:"):
 		return "parse_error"
 	default:
 		return "fetch_error"
@@ -376,7 +486,7 @@ func errorBucket(err error) string {
 // leaves them as they are, the database itself, best-effort.
 func (c *Catalog) recordRefresh(ctx context.Context, db interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}, status, errMsg string, count int) error {
+}, url, status, errMsg string, count int) error {
 	_, err := db.ExecContext(ctx, `
 		INSERT INTO marketplace_index_refreshes
 		    (index_url, last_fetched_unix, last_status, last_error, plugin_count)
@@ -386,6 +496,6 @@ func (c *Catalog) recordRefresh(ctx context.Context, db interface {
 		    last_status       = excluded.last_status,
 		    last_error        = excluded.last_error,
 		    plugin_count      = excluded.plugin_count`,
-		c.indexURL, c.now().Unix(), status, errMsg, count)
+		url, c.now().Unix(), status, errMsg, count)
 	return err
 }

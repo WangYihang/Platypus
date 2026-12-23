@@ -11,54 +11,13 @@ import (
 	"testing"
 	"time"
 
-	_ "modernc.org/sqlite"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
 
 func newTestDB(t *testing.T) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", ":memory:")
-	if err != nil {
-		t.Fatalf("open: %v", err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-
-	// Apply just the marketplace migration. Keeps the test
-	// self-contained; the production startup path runs every
-	// migration via internal/storage's runMigrations.
-	if _, err := db.ExecContext(context.Background(), marketplaceSchema); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-	return db
+	return storagetest.OpenDB(t).DB
 }
-
-const marketplaceSchema = `
-CREATE TABLE marketplace_plugin_versions (
-    plugin_id           TEXT NOT NULL,
-    version             TEXT NOT NULL,
-    name                TEXT NOT NULL,
-    author              TEXT NOT NULL DEFAULT '',
-    license             TEXT NOT NULL DEFAULT '',
-    homepage            TEXT NOT NULL DEFAULT '',
-    description         TEXT NOT NULL DEFAULT '',
-    latest_version      TEXT NOT NULL,
-    publisher_key_id    TEXT NOT NULL,
-    wasm_url            TEXT NOT NULL,
-    signature_url       TEXT NOT NULL,
-    manifest_url        TEXT NOT NULL DEFAULT '',
-    wasm_sha256_hex     TEXT NOT NULL,
-    capabilities_json   TEXT NOT NULL DEFAULT '[]',
-    tags_json           TEXT NOT NULL DEFAULT '[]',
-    fetched_at_unix     INTEGER NOT NULL,
-    publisher_pubkey    BLOB NOT NULL DEFAULT x'',
-    PRIMARY KEY (plugin_id, version)
-);
-CREATE TABLE marketplace_index_refreshes (
-    index_url           TEXT PRIMARY KEY,
-    last_fetched_unix   INTEGER NOT NULL,
-    last_status         TEXT NOT NULL,
-    last_error          TEXT NOT NULL DEFAULT '',
-    plugin_count        INTEGER NOT NULL DEFAULT 0
-);`
 
 func TestCatalog_RefreshPopulatesAndSearchFinds(t *testing.T) {
 	db := newTestDB(t)
@@ -125,7 +84,7 @@ func TestCatalog_RefreshPopulatesAndSearchFinds(t *testing.T) {
 	if len(rows[0].Tags) != 2 {
 		t.Errorf("tags decode = %+v", rows[0].Tags)
 	}
-	// The query also matches the id and the description (#475).
+	// The query also matches the id and the description.
 	for q, want := range map[string]string{"example.alpha": "com.example.alpha", "DISK usage": "com.example.alpha"} {
 		if rows, _ := cat.Search(context.Background(), q); len(rows) != 1 || rows[0].PluginID != want {
 			t.Errorf("search %q = %+v, want %s", q, rows, want)
@@ -194,14 +153,8 @@ func TestCatalog_EmptyIndexURLNoOps(t *testing.T) {
 	}
 }
 
-// TestCatalog_RefreshLoop_TicksAndExits verifies the periodic refresh
-// worker:
-//   - calls Refresh on first tick (kick-start, not interval-delayed)
-//   - calls Refresh again every `interval`
-//   - exits cleanly when its ctx is cancelled
-//
-// The test uses a tight interval (5 ms) and waits for at least 3
-// successful hits — well within the test's overall 1 s budget.
+// RefreshLoop refreshes at once, then every interval, and ends with its
+// context.
 func TestCatalog_RefreshLoop_TicksAndExits(t *testing.T) {
 	db := newTestDB(t)
 

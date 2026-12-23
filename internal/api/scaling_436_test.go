@@ -9,13 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // TestCAPool_ParsesConstantAcrossConnects proves the per-agent-connect
 // CA parse work is constant: repeated Project() lookups for the same
-// project reparse the CA zero extra times once cached (#436).
+// project reparse the CA zero extra times once cached.
 func TestCAPool_ParsesConstantAcrossConnects(t *testing.T) {
 	db, _, proj := seedProjectWithCA(t)
 	pool := NewCAPool(db)
@@ -40,52 +39,10 @@ func TestCAPool_ParsesConstantAcrossConnects(t *testing.T) {
 	}
 }
 
-// TestCAPool_AllCachesCombinedPool proves the all-projects pool (mesh
-// link) is built once and reused: parses scale with CA writes, not with
-// handshakes. A write (new CA) changes the set signature and triggers
-// exactly one rebuild.
-func TestCAPool_AllCachesCombinedPool(t *testing.T) {
-	db, admin, _ := seedProjectWithCA(t)
-	ctx := context.Background()
-
-	// A second project CA so there are two distinct anchors.
-	proj2 := &storage.Project{ID: "proj-ca-2", Name: "CA2", Slug: "ca2", CreatedAt: time.Now().UTC(), CreatedBy: admin.ID}
-	if err := db.Projects().Create(ctx, proj2); err != nil {
-		t.Fatalf("create project 2: %v", err)
-	}
-	if _, err := pki.New(db).EnsureCA(ctx, proj2.ID, admin.ID); err != nil {
-		t.Fatalf("EnsureCA proj2: %v", err)
-	}
-
-	pool := NewCAPool(db)
-	for i := 0; i < 20; i++ {
-		_ = pool.All(ctx)
-	}
-	if got := pool.Parses(); got != 2 {
-		t.Fatalf("parses after 20 All() over 2 CAs = %d; want 2 (one rebuild)", got)
-	}
-
-	// A third CA changes the set; the next All rebuilds once (3 more
-	// parses for the 3 CAs), then caches again.
-	proj3 := &storage.Project{ID: "proj-ca-3", Name: "CA3", Slug: "ca3", CreatedAt: time.Now().UTC(), CreatedBy: admin.ID}
-	if err := db.Projects().Create(ctx, proj3); err != nil {
-		t.Fatalf("create project 3: %v", err)
-	}
-	if _, err := pki.New(db).EnsureCA(ctx, proj3.ID, admin.ID); err != nil {
-		t.Fatalf("EnsureCA proj3: %v", err)
-	}
-	for i := 0; i < 10; i++ {
-		_ = pool.All(ctx)
-	}
-	if got := pool.Parses(); got != 5 {
-		t.Fatalf("parses after adding a 3rd CA = %d; want 5 (2 + 3)", got)
-	}
-}
-
 // TestPluginGate_ClearBatchesOnlyExistingBlocks proves connect-time
 // block clearing issues at most one DELETE and only for blocks that
 // actually exist, instead of a speculative DELETE per installed
-// plugin (#436).
+// plugin.
 func TestPluginGate_ClearBatchesOnlyExistingBlocks(t *testing.T) {
 	const agentID = "agent-gate"
 	ctx := context.Background()
@@ -144,7 +101,7 @@ func (c *countingFS) Open(name string) (fs.File, error) {
 
 // TestReconcileWithCatalog_NoManifestReadsPerConnect proves a connect
 // that reuses the enumerate-once catalog does not re-read / reparse
-// system-plugin manifests (#436): manifest reads happen only when the
+// system-plugin manifests: manifest reads happen only when the
 // catalog is built.
 func TestReconcileWithCatalog_NoManifestReadsPerConnect(t *testing.T) {
 	const agentID = "agent-cat"

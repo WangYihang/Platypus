@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import type { CompleteColumn } from "@/components/DataTable";
 import { invokePluginRPC } from "@/lib/api/agents/plugins";
+import { nth } from "@/lib/list";
 import type { Permission } from "@/lib/permissions";
 import { accessAs } from "@/testing/access";
 import { pickOption } from "@/testing/dialogs";
@@ -86,7 +87,7 @@ const names = () =>
     screen
         .getAllByRole("row")
         .slice(1)
-        .map((r) => within(r).getAllByRole("cell")[0].textContent);
+        .map((r) => nth(within(r).getAllByRole("cell"), 0).textContent);
 const requests = () => rpc.mock.calls.map((c) => c[4]);
 
 beforeEach(() => {
@@ -115,7 +116,7 @@ describe("<PluginTable>", () => {
         await waitFor(() => expect(names()).toEqual(["nginx"]));
         await userEvent.clear(screen.getByRole("searchbox"));
         // The filter; the other one is the head of the column.
-        await userEvent.click(screen.getAllByRole("button", { name: "State" })[0]);
+        await userEvent.click(nth(screen.getAllByRole("button", { name: "State" }), 0));
         await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: /failed/ }));
         await userEvent.keyboard("{Escape}");
         await waitFor(() => expect(names()).toEqual(["broken"]));
@@ -154,7 +155,8 @@ describe("<PluginTable> actions", () => {
 
     it("runs one and reads the list again", async () => {
         show({ actions: ACTIONS });
-        const [start, stop] = await menu("ssh");
+        const items = await menu("ssh");
+        const [start, stop] = [nth(items, 0), nth(items, 1)];
         expect(start).toHaveAttribute("data-variant", "default");
         expect(stop).toHaveAttribute("data-variant", "destructive");
         await userEvent.click(start);
@@ -167,12 +169,12 @@ describe("<PluginTable> actions", () => {
 
     it("asks before one that needs it", async () => {
         show({ actions: ACTIONS });
-        await userEvent.click((await menu("nginx"))[1]);
+        await userEvent.click(nth(await menu("nginx"), 1));
         const dialog = await screen.findByRole("alertdialog");
         expect(dialog).toHaveTextContent("Stop nginx?");
         expect(rpc).toHaveBeenCalledTimes(1);
         await userEvent.click(within(dialog).getByRole("button", { name: "Stop" }));
-        await waitFor(() => expect(rpc.mock.calls[1][4]).toEqual({ stop: "nginx" }));
+        await waitFor(() => expect(rpc.mock.calls[1]?.[4]).toEqual({ stop: "nginx" }));
         await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     });
 
@@ -190,7 +192,7 @@ describe("<PluginTable> actions", () => {
 
     it("says when the plugin could not do it", async () => {
         show({ actions: ACTIONS });
-        const [start] = await menu("ssh");
+        const start = nth(await menu("ssh"), 0);
         rpc.mockResolvedValueOnce({ error: "unit is masked" });
         await userEvent.click(start);
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/unit is masked/i)));

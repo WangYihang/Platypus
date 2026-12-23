@@ -202,6 +202,7 @@ async function drive(c: Unsent, st: UploadStatus, sender: Sender): Promise<boole
                 return status();
             }
             if (!c.file) throw new Error(t("transfers:error.noFile"));
+            await checkReadable(c.file);
             return call(c, `${url}?offset=${st.received}&chain=${st.chain}`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/octet-stream" },
@@ -212,6 +213,9 @@ async function drive(c: Unsent, st: UploadStatus, sender: Sender): Promise<boole
             // The host could not finish it. That may pass, as a lost link does.
             if (finishes >= FINISH_TRIES) throw new Error(st.error || t("transfers:error.notFinished"));
             await sender.sleep(waitFor(finishes), c.signal);
+        }
+        if (c.file && finishes === 0 && readsOn() && (await chainOf(c.file, st.size, st.part_size!, c.signal)) !== st.chain) {
+            throw new Error(t("transfers:error.fileGone"));
         }
         finishes++;
         return finish(false);
@@ -224,7 +228,7 @@ async function drive(c: Unsent, st: UploadStatus, sender: Sender): Promise<boole
         } catch (e) {
             c.signal?.throwIfAborted();
             failures++;
-            if (c.file) await checkReadable(c.file, e);
+            if (c.file) await checkReadable(c.file);
             if (!passing(e, failures)) throw e;
             st = await resync(c, sender, status, failures, e);
         }
@@ -281,12 +285,13 @@ function passing(e: unknown, tries: number): boolean {
     }
 }
 
-/** A file that changed on disk fails like a lost connection. */
-async function checkReadable(file: File, e: unknown): Promise<void> {
-    if (!(e instanceof TypeError)) return;
-    try {
-        await file.slice(0, 1).arrayBuffer();
-    } catch {
-        throw new Error(t("transfers:error.fileGone"));
-    }
+// Firefox reads on in a file that changed on disk: what has arrived may be a
+// part of the old one and a part of the new. Other browsers refuse to.
+const readsOn = () => navigator.userAgent.includes("Firefox/");
+
+/** A file that changed on disk may fail like a lost connection. */
+async function checkReadable(file: File): Promise<void> {
+    if (file.size === 0) return;
+    const last = await file.slice(-1).arrayBuffer().catch(() => undefined);
+    if (!last?.byteLength) throw new Error(t("transfers:error.fileGone"));
 }

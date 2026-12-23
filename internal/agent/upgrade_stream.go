@@ -27,16 +27,10 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// UpgradeRunner executes one STREAM_TYPE_AGENT_UPGRADE flow per call.
-// All knobs are dependency-injected so tests can drive the flow with
-// a fake distributor server, an alternate binary path, and a captured
-// "exit" function instead of os.Exit.
-//
-// Handle runs one upgrade at a time and refuses a second. It reads its
-// AgentUpgradeRequest, walks every PhaseFn in order, and emits an
-// UpgradeProgress frame at each transition. A terminal phase
-// (PHASE_EXITING on success, PHASE_FAILED on error) is always the
-// last frame written before the stream closes.
+// UpgradeRunner runs self-upgrades. Handle runs one at a time and refuses a
+// second; it goes through the phases in order and sends an UpgradeProgress at
+// each. The last is PHASE_EXITING or PHASE_FAILED. The fields let tests
+// replace the server, the binary and the exit.
 type UpgradeRunner struct {
 	// DistributorBaseURL is the https://host[:port] root the agent
 	// hits to fetch the manifest and the binary. Resolved once at
@@ -88,12 +82,9 @@ func (u *UpgradeRunner) runningVersion() string {
 	return version.Version
 }
 
-// distributorManifest is the agent-side copy of the JSON shape
-// served by internal/core/distributor.go. Duplicated rather than
-// imported so the agent package doesn't pull in the server-only
-// distributor + S3 deps. Field tags must stay in sync with
-// internal/core.Manifest; the version test in upgrade_stream_test.go
-// pins the contract.
+// distributorManifest is the agent's copy of internal/core.Manifest, so that
+// the agent does not import the server's code. The tags must stay the same; a
+// test in upgrade_stream_test.go checks it.
 type distributorManifest struct {
 	Version    string                `json:"version"`
 	Channel    string                `json:"channel"`
@@ -128,13 +119,9 @@ func upgradeErrf(code, format string, args ...any) *upgradeError {
 // one signed manifest of a version, for different platforms.
 const platformQuery = "?os=" + runtime.GOOS + "&arch=" + runtime.GOARCH
 
-// Handle drives one upgrade end-to-end. The stream stays open the
-// whole time so the server can render real-time progress.
-//
-// In production a success never returns: Restart replaces the process.
-// Any error before PHASE_EXITING is reported on-stream as
-// PHASE_FAILED and also surfaced to the caller; the dispatch loop in
-// serve_link.go logs the latter at WARN.
+// Handle runs one upgrade and reports its progress on the stream. On success
+// it does not return, as Restart replaces the process. An error is sent as
+// PHASE_FAILED and also returned.
 func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.AgentUpgradeRequest) error {
 	if !u.running.TryLock() {
 		return u.fail(stream, upgradeErrf("upgrade_in_progress", "another upgrade of this agent is running"))
@@ -458,12 +445,10 @@ func fileSHA256(path string) ([]byte, error) {
 	return h.Sum(nil), nil
 }
 
-// download streams the artifact into a new file beside the binary and
-// returns its path and size; the caller compares the hash. The progress
-// stream gets an update every progressReader.emitEvery bytes, for the UI's
-// progress bar. No file is left when it fails.
+// download writes the artifact to a new file beside the binary and returns its
+// path and size; the caller compares the hash. No file is left when it fails.
 //
-// It asks by version, the one form servers of every release know.
+// It asks by version, the one form that servers of every release know.
 func (u *UpgradeRunner) download(
 	ctx context.Context,
 	art *distributorArtifact,

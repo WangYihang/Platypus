@@ -18,7 +18,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// CredentialFilesPluginID collects credential files (#478), for Linux only.
+// CredentialFilesPluginID collects credential files, for Linux only.
 const CredentialFilesPluginID = "com.platypus.sys-credential-files-linux" //nolint:gosec // G101: a plugin ID
 
 // auditKind is an inventory kind whose items are in host_audit_items.

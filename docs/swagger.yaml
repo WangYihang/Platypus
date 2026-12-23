@@ -282,15 +282,9 @@ definitions:
         description: |-
           ConfigSchema, ConfigDefaults, ConfigSecretFields, and
           ConfigSchemaVersion surface the manifest's config block so the
-          FE can render a schema-driven editor and so server-side
-          validation has the schema available without re-fetching the
-          manifest. All four are absent for plugins that don't declare a
-          config block — the FE renders no config form in that case and
-          the validator allows empty configs only.
-
-          Schema and Defaults are pass-through json.RawMessage. The
-          catalog ingester normalises the YAML into JSON; the FE feeds
-          these into ajv / RJSF directly.
+          web UI can make a form of it. All four are absent for plugins
+          without a config block. The server does not check a
+          configuration against the schema.
         type: object
       config_schema_version:
         type: integer
@@ -307,6 +301,9 @@ definitions:
       latest_version:
         type: string
       license:
+        type: string
+      manifest_sha256_hex:
+        description: ManifestSHA256Hex is empty when the index does not give it.
         type: string
       manifest_url:
         type: string
@@ -6084,6 +6081,9 @@ definitions:
         type: string
       version:
         type: string
+      withdrawn_reason:
+        description: WithdrawnReason is set if the plugin index withdrew the version.
+        type: string
     required:
     - author
     - enabled
@@ -6633,6 +6633,9 @@ definitions:
         type: integer
       version:
         type: string
+      withdrawn_reason:
+        description: WithdrawnReason is set if the plugin index withdrew the version.
+        type: string
     required:
     - hosts
     - version
@@ -6718,6 +6721,12 @@ definitions:
         - marketplace
         - unknown
         type: string
+      withdrawn_hosts:
+        description: WithdrawnHosts are the first maxSeenBy hosts with a withdrawn
+          version.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostRef'
+        type: array
     required:
     - hosts_behind
     - installed
@@ -8681,6 +8690,8 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_packageaudit.Updates:
     properties:
+      installed_unix:
+        type: integer
       listed:
         description: Listed is lower than Total when there are too many.
         type: integer
@@ -9957,11 +9968,9 @@ definitions:
     properties:
       config_overrides:
         description: |-
-          ConfigOverrides holds the operator's deltas over the manifest's
-          schema defaults. json.RawMessage so we never round-trip through
-          a Go-typed AST: the schema is plugin-author-controlled, so the
-          server passes the bytes through and validates against the schema
-          elsewhere.
+          ConfigOverrides is the configuration that the plugin receives, as it
+          is: it is not checked against the plugin's schema, the defaults are
+          not merged in, and it is stored in clear.
         type: object
       granted_capabilities:
         description: |-
@@ -9981,12 +9990,9 @@ definitions:
         type: string
       schema_version:
         description: |-
-          SchemaVersion pins which version of the manifest's config_schema
-          these overrides were authored against. The agent and the server
-          validator both refuse to apply a spec whose schema_version
-          doesn't match the manifest currently published — without that,
-          a manifest update that adds a required field would silently
-          produce undefined behaviour on every previously-deployed host.
+          SchemaVersion is the version of the plugin's config_schema that
+          config_overrides was written for. It is stored, but not compared with
+          that of the plugin.
         type: integer
       version:
         type: string
@@ -12102,6 +12108,9 @@ definitions:
         type: string
       version:
         type: string
+      withdrawn_reason:
+        description: WithdrawnReason is set if the plugin index withdrew the version.
+        type: string
     required:
     - author
     - capabilities
@@ -12646,27 +12655,6 @@ definitions:
     - remediation
     - risk
     - title
-    type: object
-  internal_api.linkHistoryPoint:
-    properties:
-      at:
-        type: string
-      bytes_in:
-        type: integer
-      bytes_out:
-        type: integer
-      msgs_in:
-        type: integer
-      msgs_out:
-        type: integer
-      rtt_ns:
-        type: integer
-    required:
-    - at
-    - bytes_in
-    - bytes_out
-    - msgs_in
-    - msgs_out
     type: object
   internal_api.listActivitiesResponse:
     properties:
@@ -13501,27 +13489,13 @@ definitions:
         type: string
       b:
         type: string
-      bytes_in:
-        type: integer
-      bytes_out:
-        type: integer
-      msgs_in:
-        type: integer
-      msgs_out:
-        type: integer
       rtt_ns:
         type: integer
-      since:
-        type: string
       up:
         type: boolean
     required:
     - a
     - b
-    - bytes_in
-    - bytes_out
-    - msgs_in
-    - msgs_out
     - up
     type: object
   internal_api.topologyLinkTraffic:
@@ -13591,7 +13565,7 @@ definitions:
     - project_id
     - sessions
     type: object
-  internal_api.topologyMeshNodeRef:
+  internal_api.topologyNode:
     properties:
       host_id:
         type: string
@@ -13622,8 +13596,6 @@ definitions:
         type: string
       id:
         type: string
-      mesh_node_id:
-        type: string
       remote_addr:
         type: string
       remote_info:
@@ -13649,11 +13621,9 @@ definitions:
         items:
           $ref: '#/definitions/internal_api.topologyMachine'
         type: array
-      mesh_enabled:
-        type: boolean
       mesh_nodes:
         items:
-          $ref: '#/definitions/internal_api.topologyMeshNodeRef'
+          $ref: '#/definitions/internal_api.topologyNode'
         type: array
       project_id:
         type: string
@@ -13661,7 +13631,6 @@ definitions:
     - generated_at
     - links
     - machines
-    - mesh_enabled
     - mesh_nodes
     - project_id
     type: object
@@ -15192,7 +15161,8 @@ paths:
     get:
       description: |-
         status is the text never_synced before the first time. configured is false
-        on a server without a marketplace address.
+        on a server without a marketplace address. official says that it is the official
+        directory, official_available that the setting plugins.official_index can turn it on.
       operationId: marketplace_status
       produces:
       - application/json
@@ -15202,6 +15172,10 @@ paths:
           schema:
             properties:
               configured:
+                type: boolean
+              official:
+                type: boolean
+              official_available:
                 type: boolean
               status: {}
             type: object
@@ -15224,7 +15198,8 @@ paths:
         them before an install from files. With publisher_pubkey, also checks
         that the manifest's signature.key_id names that key (key_id_error when
         not) and returns publisher_status, how an install would classify the key
-        (system, trusted, marketplace or unknown). Touches no agent and stores
+        (system, trusted, marketplace or unknown). withdrawn_reason says why the
+        plugin index withdrew this version, if it did. Touches no agent and stores
         nothing; the agent verifies the signature at install time.
       operationId: inspect_plugin
       parameters:
@@ -23439,6 +23414,10 @@ paths:
           description: no such host in the project, or its agent is offline
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a Windows host whose agent is too old for the checks (needs_agent_upgrade)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
         "502":
           description: the agent failed or lacks the plugin
           schema:
@@ -23528,6 +23507,10 @@ paths:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
           description: no such host in the project, or its agent is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a Windows host whose agent is too old for the checks (needs_agent_upgrade)
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "502":
@@ -28158,63 +28141,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Get a project's topology
-      tags:
-      - topology
-  /api/v1/projects/{pid}/topology/links/{a}/{b}/stats:
-    get:
-      description: Needs hosts:read.
-      operationId: link_history
-      parameters:
-      - description: Project ID
-        in: path
-        name: pid
-        required: true
-        type: string
-      - description: Node ID of one end
-        in: path
-        name: a
-        required: true
-        type: string
-      - description: Node ID of the other end
-        in: path
-        name: b
-        required: true
-        type: string
-      - description: From this time (RFC3339; default an hour ago)
-        in: query
-        name: since
-        type: string
-      - description: Until this time (RFC3339; default now)
-        in: query
-        name: until
-        type: string
-      - description: At most this many points, evenly spaced (default 500, max 2000)
-        in: query
-        name: max
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            properties:
-              points:
-                items:
-                  $ref: '#/definitions/internal_api.linkHistoryPoint'
-                type: array
-            type: object
-        "403":
-          description: missing hosts:read
-          schema:
-            $ref: '#/definitions/internal_api.deniedJSON'
-        "404":
-          description: no such project
-          schema:
-            $ref: '#/definitions/internal_api.errorJSON'
-      security:
-      - BearerAuth: []
-      summary: Get the traffic of a mesh link over time
       tags:
       - topology
   /api/v1/projects/{pid}/topology/traffic:

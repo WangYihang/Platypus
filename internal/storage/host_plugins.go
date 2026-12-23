@@ -11,18 +11,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// HostPlugin is one row in host_plugins — the authoritative record of
-// "this plugin, at this version, with this resolved config, is
-// installed on this host". The composite primary key (host_id,
-// plugin_id) gives upsert semantics: re-installing the same plugin on
-// a host updates the row in place rather than appending.
-//
-// ConfigResolved is the post-secret-substitution form. Storing the
-// resolved value (not the saved-with-refs form) is deliberate: if the
-// underlying ProjectSecret is later revoked or rotated, the audit
-// trail still answers "what config was actually deployed at install
-// time". Re-installs after a rotation produce a new resolved config
-// and update the row.
+// HostPlugin says that a plugin is installed on a host, at which version and
+// with which configuration. There is one row for a host and plugin; installing
+// it again updates it. ConfigResolved is what the agent received.
 type HostPlugin struct {
 	HostID              string
 	PluginID            string

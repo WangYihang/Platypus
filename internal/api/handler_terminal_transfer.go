@@ -10,6 +10,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -27,7 +28,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// File transfer with sz and rz in a terminal (#488). The server speaks
+// File transfer with sz and rz in a terminal. The server speaks
 // ZMODEM with the program on the host and checks, limits and records each
 // file as the file routes do; the browser only gets an offer and bytes.
 // See docs/design/terminal-transfers.md.
@@ -146,7 +147,8 @@ type terminalBridge struct {
 	caller *operations.Caller
 	host   operations.HostTarget
 
-	writeMu sync.Mutex // one frame at a time to stream
+	writeMu sync.Mutex  // one frame at a time to stream
+	reading atomic.Bool // the input pump waits for the browser
 
 	questions int // asked so far
 

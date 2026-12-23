@@ -398,25 +398,24 @@ func (*FileUploadAbort) Descriptor() ([]byte, []int) {
 type FileUploadReply struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Machine-readable, empty on success:
-	//
-	//	"unsupported_type"    the agent is too old
-	//	"invalid"             a malformed request
-	//	"denied"              sys-files-write is missing, disabled or may
-	//	                      not write there
-	//	"target_exists"       open without replace; target is set
-	//	"target_changed"      finish without replace; target is set, and
-	//	                      the parts are kept
-	//	"broken_link"         the path is a link that leads to no file
-	//	"target_unsupported"  the target is not a file the agent can replace
-	//	"no_space"            free_bytes and needed_bytes are set
-	//	"unknown_upload"      never opened, aborted or expired
-	//	"parts_lost"          the part file is gone, too short or not the
-	//	                      one the agent made: start again
-	//	"checksum"            the file is not what was sent; it was deleted
-	//	"incomplete"          the stream ended before the part did
-	//	"superseded"          a newer stream took the upload over
-	//	"finished"            the upload has its name already
-	//	"io"                  anything else; message says what
+	//   "unsupported_type"    the agent is too old
+	//   "invalid"             a malformed request
+	//   "denied"              sys-files-write is missing, disabled or may
+	//                         not write there
+	//   "target_exists"       open without replace; target is set
+	//   "target_changed"      finish without replace; target is set, and
+	//                         the parts are kept
+	//   "broken_link"         the path is a link that leads to no file
+	//   "target_unsupported"  the target is not a file the agent can replace
+	//   "no_space"            free_bytes and needed_bytes are set
+	//   "unknown_upload"      never opened, aborted or expired
+	//   "parts_lost"          the part file is gone, too short or not the
+	//                         one the agent made: start again
+	//   "checksum"            the file is not what was sent; it was deleted
+	//   "incomplete"          the stream ended before the part did
+	//   "superseded"          a newer stream took the upload over
+	//   "finished"            the upload has its name already
+	//   "io"                  anything else; message says what
 	Error   string `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
 	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	// The part file holds this many bytes (open, part).

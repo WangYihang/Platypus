@@ -248,6 +248,7 @@ test("hosts at no known place are said to be, beside the topology", async ({ pag
 });
 
 test.describe("with a finger", () => {
+    test.skip(({ browserName }) => browserName !== "chromium", "the swipes go through Chromium's protocol");
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
     test("the page scrolls over the hosts, and a tap opens one", async ({ page }) => {
@@ -266,8 +267,13 @@ test.describe("with a finger", () => {
             for (let y = 10; y <= 120; y += 10) {
                 await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(y) });
             }
+            // The page glides on, and a tap would only stop it.
+            const glide = await page.evaluateHandle(() => ({
+                end: new Promise((done) => document.addEventListener("scrollend", done, { capture: true, once: true })),
+            }));
             await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-            await expect.poll(top).toBeLessThan(start - 60);
+            await glide.evaluate(async ({ end }) => void (await end));
+            expect(await top()).toBeLessThan(start - 60);
         };
         await swipeUp();
         await card(page).getByRole("tab", { name: "Topology" }).tap();

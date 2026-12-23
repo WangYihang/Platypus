@@ -1,11 +1,9 @@
-// Package usage measures how busy the host is and sends it to the
-// server over the agent link (#553): processor, memory, swap, load, file
-// systems and network, as average and maximum of each interval.
+// Package usage measures processor, memory, swap, load, file systems and
+// network, and sends the average and maximum of each interval to the server.
 //
-// The server decides the interval. Nothing is measured before it says
-// so, and nothing when it says 0 or does not know the stream. While the
-// link is down, measuring goes on and samples are held for maxAge, so a
-// restart of the server leaves no hole; older ones are dropped.
+// The server sets the interval; nothing is measured before, nor when it is 0.
+// While the link is down, samples are kept for maxAge, so that a restart of
+// the server leaves no gap.
 package usage
 
 import (

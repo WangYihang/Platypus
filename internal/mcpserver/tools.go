@@ -58,12 +58,9 @@ func auditRefreshedText(what string) func(*operations.RefreshRequest, *operation
 	}
 }
 
-// tools is the MCP tool table: one entry per exposed operation. The
-// tool's name, input and output schemas (from the request and result
-// structs) and annotations (from the side-effect class) all come from
-// the operation; an entry adds only the description, the one-line
-// summary and, for tools with side effects, the server flag that
-// enables them.
+// tools has one entry per operation offered over MCP. Name, schemas and
+// annotations come from the operation; the entry adds the description, a
+// summary, and for one with side effects the flag that enables it.
 func tools(ops *operations.Service) []Tool {
 	return append([]Tool{
 		toolFor(ops.ListProjects,
@@ -97,13 +94,13 @@ func tools(ops *operations.Service) []Tool {
 	}, slices.Concat(inventoryTools(ops), devtoolsGitTools(ops), networkMachineTools(ops), serviceTools(ops), backupTools(ops), problemTools(ops), inventoryChangesTools(ops), fileIntegrityTools(ops), timelineTools(ops), diskSpaceTools(ops), pluginTools(ops), alertTools(ops), inspectionTools(ops))...)
 }
 
-// pluginTools are the read-only plugin tools (#475): what a host has
+// pluginTools are the read-only plugin tools: what a host has
 // installed and which updates a project's hosts wait for. Installs and
 // upgrades are not exposed.
 func pluginTools(ops *operations.Service) []Tool {
 	return []Tool{
 		toolFor(ops.ListPlugins,
-			"List the plugins installed on a host: version, enabled, granted capabilities, declared scope, and the key that signed each with its status (system, trusted by a server admin, marketplace: listed by the configured marketplace index, or unknown). Paginated: pass next_cursor back as cursor. The host must be online."+untrusted,
+			"List the plugins installed on a host: version, enabled, granted capabilities, declared scope, and the key that signed each with its status (system, trusted by a server admin, marketplace: listed by the configured marketplace index, or unknown). withdrawn_reason says why the index withdrew the installed version. Paginated: pass next_cursor back as cursor. The host must be online."+untrusted,
 			func(_ *operations.PluginsRequest, r *operations.PluginList) string {
 				unknown := 0
 				for _, p := range r.Plugins {
@@ -114,7 +111,7 @@ func pluginTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("%d plugins (%d signed by an unknown publisher)%s", len(r.Plugins), unknown, more(r.NextCursor))
 			}),
 		toolMapped(ops.PluginUpdates,
-			"List the plugins a project's hosts run, as they last reported them: per plugin and signing key, the versions installed and on how many hosts, the newest version the marketplace index lists signed by the same key, and how many hosts run an older one. Paginated by plugin id: pass next_cursor back as cursor."+untrusted,
+			"List the plugins a project's hosts run, as they last reported them: per plugin and signing key, the versions installed and on how many hosts, the newest version the marketplace index lists signed by the same key, and how many hosts run an older one. withdrawn_reason marks a version that the index withdrew, withdrawn_hosts are hosts that run one. Paginated by plugin id: pass next_cursor back as cursor."+untrusted,
 			func(_ *operations.PluginUpdatesRequest, r *operations.PluginUpdates) *operations.PluginUpdates {
 				out := &operations.PluginUpdates{Plugins: make([]operations.PluginUpdate, 0, len(r.Plugins)), NextCursor: r.NextCursor}
 				for _, u := range r.Plugins {
@@ -135,7 +132,7 @@ func pluginTools(ops *operations.Service) []Tool {
 	}
 }
 
-// alertTools are the read-only alert tools (#467). Acknowledging alerts
+// alertTools are the read-only alert tools. Acknowledging alerts
 // and changing rules is for people. The texts by code are for the web UI and
 // say nothing more.
 func alertTools(ops *operations.Service) []Tool {
@@ -175,7 +172,7 @@ func alertTools(ops *operations.Service) []Tool {
 	}
 }
 
-// inspectionTools read inspections and what their runs found (#470).
+// inspectionTools read inspections and what their runs found.
 // Changing and running them is for people.
 func inspectionTools(ops *operations.Service) []Tool {
 	return []Tool{
@@ -206,7 +203,7 @@ func inspectionTools(ops *operations.Service) []Tool {
 	}
 }
 
-// inventoryTools are the host inventory tools (#472): read-only views
+// inventoryTools are the host inventory tools: read-only views
 // of what the collectors stored, bounded for a model's context, and
 // the refreshes behind --mcp-allow-actions.
 func inventoryTools(ops *operations.Service) []Tool {

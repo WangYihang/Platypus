@@ -20,6 +20,10 @@ type Opener interface {
 	OpenContext(ctx context.Context, t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error)
 }
 
+// MaxWaiting is how many connections of a tunnel wait to be accepted by the
+// server. The CLI keeps to it.
+const MaxWaiting = 32
+
 // maxMessage bounds what the other end says about a refusal, in bytes.
 const maxMessage = 256
 

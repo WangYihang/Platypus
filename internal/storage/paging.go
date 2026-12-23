@@ -13,7 +13,7 @@ import (
 // Every list that grows with data pages the same way, for every caller
 // (REST, MCP, the web UI): a page holds DefaultPageLimit rows unless
 // the caller asks for fewer or more, and never more than MaxPageLimit.
-// A page ends with an opaque next cursor, "" on the last page (#518).
+// A page ends with an opaque next cursor, "" on the last page.
 const (
 	DefaultPageLimit = 50
 	MaxPageLimit     = 200
@@ -125,7 +125,7 @@ func afterKeyID[K any](cursor, col, idCol string, parse func(string) (K, error))
 	}
 	// The leading col <= ? is implied by the rest; it is a range
 	// the index on col can seek to, where the OR alone makes the
-	// planner read the list from the top and filter (#518).
+	// planner read the list from the top and filter.
 	return col + ` <= ? AND (` + col + ` < ? OR (` + col + ` = ? AND ` + idCol + ` < ?))`, []any{at, at, at, key[1]}, nil
 }
 

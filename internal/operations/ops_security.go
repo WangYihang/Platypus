@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -110,8 +111,20 @@ func (s *Service) liveAgent(c *Call, notConfigured string) (string, error) {
 	return needAgent(c)
 }
 
-func (s *Service) securityScan(ctx context.Context, c *Call, req *SecurityScanRequest) (*SecurityScanResult, error) {
+// securityAgent is the host's agent, if it is new enough for the checks.
+func (s *Service) securityAgent(c *Call) (string, error) {
 	agentID, err := s.liveAgent(c, "live security scan not configured")
+	if err != nil {
+		return "", err
+	}
+	if c.Host.OS == "windows" && !plugincompat.Resolve(c.Host.AgentSupport).HasFeature(plugincompat.FeatureWindowsSecurity) {
+		return "", Errorf(apierror.CodeNeedsAgentUpgrade, "the agent on this host is too old for the security checks of Windows: upgrade the agent")
+	}
+	return agentID, nil
+}
+
+func (s *Service) securityScan(ctx context.Context, c *Call, req *SecurityScanRequest) (*SecurityScanResult, error) {
+	agentID, err := s.securityAgent(c)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +221,7 @@ func (s *Service) inventorySecurity(ctx context.Context, hostID string) (*storag
 
 // withInventory puts the findings of the host's SSH audit into its
 // current result, in place of the ssh.config check unless the audit is
-// stale (#444). Only the answer changes, not the stored scan.
+// stale. Only the answer changes, not the stored scan.
 func (s *Service) withInventory(ctx context.Context, hostID string, res *SecurityScanResult) (*SecurityScanResult, error) {
 	inv, replaced, err := s.inventorySecurity(ctx, hostID)
 	if err != nil {
@@ -240,7 +253,7 @@ func (s *Service) listSecurityScans(ctx context.Context, c *Call, req *HostHisto
 }
 
 func (s *Service) listSecurityChecks(ctx context.Context, c *Call, _ *GetHostRequest) (*SecurityChecks, error) {
-	agentID, err := s.liveAgent(c, "live security scan not configured")
+	agentID, err := s.securityAgent(c)
 	if err != nil {
 		return nil, err
 	}
@@ -349,12 +362,8 @@ func buildStorageRows(projectID, hostID string, src *v2pb.SecurityScanResponse) 
 	return scan, findings
 }
 
-// mergePartialScan folds a partial scan (only the targeted checks ran)
-// into the prior one, so the new row carries every check's latest
-// state: the checks the agent ran this time keep their fresh data; the
-// others' findings and check entries are copied from the prior scan,
-// re-stamped onto the new one. Without it, re-running ssh.config alone
-// would save a scan with no kernel or sysctl findings.
+// mergePartialScan adds to a scan of only some checks the results of the
+// others from prior, so that the new row has the latest state of every check.
 func mergePartialScan(
 	freshScan *storage.SecurityScan,
 	freshFindings []*storage.SecurityFinding,

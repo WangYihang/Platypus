@@ -17,12 +17,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// Project administration (#441 batch 5): creating and deleting
-// projects (server permissions: projects:create, projects:delete),
-// reading one (projects:read), its settings and members
-// (projects:settings). Giving a member a role needs every permission
-// of that role (authz grants), so a member cannot hand out more than
-// they hold.
+// Creates and deletes projects, reads them, and changes their settings and
+// members. Giving a member a role needs every permission of that role, so
+// nobody hands out more than they hold.
 
 // SlugPattern matches "prod", "staging-eu", "red_team_2026": no
 // slashes, colons or whitespace, so a slug is safe in routes and logs.
@@ -133,7 +130,7 @@ func (s *Service) registerProjectAdmin() {
 }
 
 // createProject creates the project together with its CA, so agents can
-// enroll into it straight away (#523); without the PKI key nothing is
+// enroll into it straight away; without the PKI key nothing is
 // created.
 func (s *Service) createProject(ctx context.Context, c *Call, req *CreateProjectRequest) (*ProjectRow, error) {
 	if !SlugPattern.MatchString(req.Slug) {

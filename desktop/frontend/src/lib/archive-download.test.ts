@@ -1,16 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
-// archive-download.ts is the streaming-download primitive shared by
-// the file browser (folder downloads) and the transfers tab (retry).
-// It POSTs to /fs/archive, drains the streaming response, and either:
-//   * writes through a File System Access API FileSystemWritableFileStream
-//     when window.showSaveFilePicker is available, OR
-//   * accumulates chunks in-memory and triggers an <a download> blob URL.
-//
-// Progress reaches the UI via the onProgress callback (called as bytes
-// flow through) AND via the optional WS event subscription separately
-// (not exercised here).
+// The download of an archive goes to disk through showSaveFilePicker where that exists,
+// else through a blob URL, and reports its progress.
 
 vi.mock("./auth", () => ({
     authFetch: vi.fn(),
@@ -19,6 +11,7 @@ vi.mock("./auth", () => ({
 
 import { authFetch } from "./auth";
 import { downloadArchive } from "./archive-download";
+import { nth } from "@/lib/list";
 
 const authFetchMock = vi.mocked(authFetch);
 
@@ -71,7 +64,7 @@ describe("downloadArchive", () => {
             filename: "etc.tar.gz",
         });
         expect(authFetchMock).toHaveBeenCalledTimes(1);
-        const [path, init] = authFetchMock.mock.calls[0];
+        const [path, init] = nth(authFetchMock.mock.calls, 0);
         expect(path).toBe("/api/v1/projects/p1/agents/a1/fs/archive");
         expect(init?.method).toBe("POST");
         const body = JSON.parse(init?.body as string);
@@ -92,7 +85,7 @@ describe("downloadArchive", () => {
             compressionLevel: 9,
         });
         const body = JSON.parse(
-            (authFetchMock.mock.calls[0][1] as RequestInit).body as string,
+            (nth(authFetchMock.mock.calls, 0)[1] as RequestInit).body as string,
         );
         expect(body.follow_symlinks).toBe(true);
         expect(body.compression_level).toBe(9);
@@ -119,9 +112,7 @@ describe("downloadArchive", () => {
         });
         expect(progress.length).toBeGreaterThanOrEqual(2);
         // Final progress reports the full total.
-        const last = progress[progress.length - 1];
-        expect(last.received).toBe(1536);
-        expect(last.total).toBe(1536);
+        expect(progress.at(-1)).toEqual({ received: 1536, total: 1536 });
     });
 
     it("returns the transfer id from the response header", async () => {

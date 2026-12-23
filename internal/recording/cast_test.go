@@ -127,7 +127,7 @@ func TestWriter_WriteAfterCloseFails(t *testing.T) {
 }
 
 // The agent reads a terminal in blocks, so a character can be split over
-// two events. It must not become U+FFFD (#492).
+// two events. It must not become U+FFFD.
 func TestWriter_SplitCharacters(t *testing.T) {
 	text := "中文 zażółć 🦆\r\n"
 	path := filepath.Join(t.TempDir(), "split.cast")

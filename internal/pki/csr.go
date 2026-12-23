@@ -23,13 +23,10 @@ type CSRInput struct {
 	IssuedByUser string
 }
 
-// IssueAgentLeafFromCSR parses a PEM-encoded PKCS#10 CSR, validates
-// that the embedded public key is Ed25519 and that the CSR signature
-// is self-consistent, then delegates to IssueAgentCert with the
-// extracted pubkey. The resulting leaf cert has the server-supplied
-// AgentID in its CN and the URI SAN platypus://agent/<id>, plus
-// platypus://project/<id>; mesh peers verify NodeID (which is
-// derivable from the pubkey) against the cert-bound identity.
+// IssueAgentLeafFromCSR checks that the CSR is signed by its own Ed25519 key
+// and issues a certificate for that key. The names in it are the server's: the
+// agent's id as CN and platypus://agent/<id> and platypus://project/<id> as
+// URIs.
 func (s *Service) IssueAgentLeafFromCSR(ctx context.Context, in CSRInput) (*IssueResult, error) {
 	pub, err := parseCSRAndExtractPubkey(in.CSRPEM)
 	if err != nil {
@@ -81,7 +78,7 @@ func parseCSRAndExtractPubkey(csrPEM []byte) (ed25519.PublicKey, error) {
 
 // agentURISANs builds the URI SAN list stamped into leaf certs. The
 // server trusts AgentID / ProjectID — they came from the enrollment
-// flow — so these URIs are authoritative and callers (mesh handshake,
+// flow — so these URIs are authoritative and callers (TLS handshake,
 // AgentLink accept) can key off them without re-deriving.
 func agentURISANs(agentID, projectID string) ([]*url.URL, error) {
 	if agentID == "" {

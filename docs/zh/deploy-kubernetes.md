@@ -147,7 +147,6 @@ agent 连接的是 `externalAddr`，默认是 `<hostname>:443`。用其他名称
 Ingress 终止 TLS，再用明文 HTTP 访问 pod。这种方式最简单，对任何控制器都适用。
 
 * agent 连接和注册过程仍然是端到端加密的。
-* 明文模式下，服务端没有自己的 TLS 监听端口。只有 [mesh](agent-link.md#mesh-网络)（默认关闭）需要它。
 * 要限制集群内谁能访问这个明文端口，把 `networkPolicy.ingressFrom` 设为你的控制器所在的命名空间。
 
 如果想让 Ingress 后面这一段仍然用服务端自己的 TLS（重新加密），设置 `server.listenPlain: false`，
@@ -193,8 +192,8 @@ ingress:
 ```
 
 ingress-nginx 会关闭空闲 60 秒的代理连接。chart 默认的 `ingress.annotations` 把 `proxy-read-timeout` 和
-`proxy-send-timeout` 设为一小时，供终端和文件传输使用，还把请求体的上限设为 256 MiB。agent 连接每 30 秒发送一次保活消息。
-WebSocket 升级不需要其他设置。
+`proxy-send-timeout` 设为一小时，供需要等待主机的文件传输使用，还把请求体的上限设为 256 MiB。
+agent 连接、终端、端口转发和实时更新每分钟至少发送一次数据，所以 WebSocket 不需要更长的超时，也不需要其他设置。
 
 ### Traefik
 

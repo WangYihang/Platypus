@@ -22,7 +22,7 @@ type InventoryStatusRequest struct {
 
 func (r *InventoryStatusRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 
-// InventoryStatusResult is a host's inventory collection status (#461).
+// InventoryStatusResult is a host's inventory collection status.
 type InventoryStatusResult struct {
 	HostID string `json:"host_id"`
 	Online bool   `json:"online"`

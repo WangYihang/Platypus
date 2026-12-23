@@ -1,15 +1,10 @@
-// Package mcpserver exposes the operation layer (internal/operations)
-// as a Model Context Protocol server, so AI agents can use Platypus.
+// Package mcpserver offers the operations (internal/operations) to AI agents
+// over the Model Context Protocol. Like the HTTP API it has no logic and no
+// authorization of its own: a call runs through the same checks, limits and
+// audit. The route has authenticated the caller. The tools are in tools.go.
 //
-// It is a thin adapter like the HTTP API: it authenticates nothing
-// itself (the caller arrives in the request context, put there by the
-// HTTP route after bearer authentication), it holds no business logic
-// and no authorization code; every tool call runs the operation
-// through the same interceptor chain (authorize, rate limit, audit)
-// as the HTTP API. Tools come from one table, tools.go.
-//
-// The transport is Streamable HTTP in stateless mode: no session is
-// kept between requests, so any server replica can answer any call.
+// The transport is stateless Streamable HTTP, so any replica can answer any
+// call.
 package mcpserver
 
 import (

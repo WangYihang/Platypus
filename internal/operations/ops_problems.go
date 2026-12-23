@@ -18,7 +18,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// What is broken on the hosts of a project (#583, #584, #585), and what of it
+// What is broken on the hosts of a project, and what of it
 // somebody expects.
 
 // maxProblemNoteLen is for a line about why a problem is expected.

@@ -13,45 +13,33 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// Instance pool (#429).
+// Instance pool. A plugin is compiled once and served by several
+// instances, so that a long call or stream does not hold up short ones. An
+// instance is not safe for concurrent use: each call or stream has its own.
 //
-// Each plugin is compiled once (extism.CompiledPlugin) and served by a
-// small pool of wasm instances made from it, so a long call or stream
-// (a folder archive, a large download, a sys-files scan) holds one
-// instance while short calls (stat, list_dir) take another. extism
-// instances are not goroutine-safe, so an instance runs one call at a
-// time; the pool hands each call or stream its own.
+// Size: defaultMaxInstances, with streams up to MaxManifestInstances, or
+// resources.max_instances (1 for a plugin that keeps state in wasm memory).
+// wazero limits the memory of each instance, so the number is also capped to
+// keep instances × max_memory_mb within poolMemoryBudgetMB. Unused plugins are
+// unloaded (pool_idle.go).
 //
-// Size. A plugin gets up to defaultMaxInstances instances, or its
-// manifest's resources.max_instances (1 = every call and stream on
-// one instance, the behaviour before pooling, for plugins that keep
-// global state in wasm memory). Both are then capped so
-// instances × resources.max_memory_mb stays within poolMemoryBudgetMB:
-// wazero's memory limit is per instance, so a plugin's linear memory
-// never exceeds max(max_memory_mb, poolMemoryBudgetMB). Instances are
-// created lazily, and a plugin nobody uses is unloaded (pool_idle.go).
+// A stream holds its instance as long as it lasts, a terminal for days. So
+// streams together leave one instance for calls, if there are two or more.
 //
-// Per-instance state. Every instance has its own pluginCtx (see
-// pluginCtx.forInstance) for the state a host function keeps for the
-// call in flight: the active stream, the directory walk handles of
-// host_fs_listdir_page (#413), the correlation id host_log stamps
-// (#418), and the process / TCP handle tables. The rest is shared by
-// the plugin's instances and safe for concurrent use: the log ring,
-// the KV store (file per key, atomic rename), the browse snapshot
-// store (#414), and the capability grant.
+// Each instance has its own pluginCtx (forInstance) with the state of the call
+// in flight: the active stream, open directories, the correlation id,
+// processes and connections. The log, the KV store, the browse snapshots and
+// the capabilities are shared and safe for concurrent use.
 //
-// Failure. An instance whose call fails is closed, not returned to
-// the pool: a trap, a timeout (wazero closes the module when the call's
-// context ends) or a guest error can leave wasm memory in a state the
-// next call must not see. The next acquire makes a fresh instance.
+// An instance whose call failed is closed, as a trap, a timeout or an error
+// can leave its memory in a state that the next call must not see.
 //
-// Close. Reload, upgrade and uninstall close the pool: new acquires
-// fail, idle instances close at once, and close waits up to
-// poolDrainTimeout (or its context) for busy instances to finish. Any
-// still running then have their child processes and connections
-// reaped and the runtime closed under them.
+// Reload, upgrade and uninstall close the pool: no new calls, idle instances
+// close at once, and busy ones have poolDrainTimeout (or the context). Then
+// their processes and connections are ended and the runtime is closed under
+// them.
 const (
-	defaultMaxInstances = 4
+	defaultMaxInstances = 4 // of a plugin without streams
 	poolMemoryBudgetMB  = 512
 	poolDrainTimeout    = 30 * time.Second
 )
@@ -68,6 +56,9 @@ var PoolWaitBuckets = []float64{.0001, .001, .01, .05, .1, .5, 1, 5, 30}
 // default), lowered to fit the memory budget, never below 1.
 func poolSize(m *pluginbundle.Manifest) int {
 	n := defaultMaxInstances
+	if len(m.Streams) > 0 {
+		n = pluginbundle.MaxManifestInstances
+	}
 	if m.Resources.MaxInstances > 0 {
 		n = int(m.Resources.MaxInstances)
 	}
@@ -81,6 +72,7 @@ func poolSize(m *pluginbundle.Manifest) int {
 type instance struct {
 	plugin *extism.Plugin
 	pctx   *pluginCtx
+	stream bool // serves a stream: release gives back its place
 }
 
 type instanceCtxKey struct{}
@@ -110,6 +102,8 @@ type instancePool struct {
 	max   int
 	slots chan struct{} // one token per instance in use or being made
 	done  chan struct{} // closed by close: acquires stop waiting
+	// streams has one token per stream, in use or waiting for its slot.
+	streams chan struct{}
 
 	newInstance func(ctx context.Context) (*instance, error)
 	onClose     func(ctx context.Context) // frees the compiled module
@@ -136,6 +130,7 @@ func newInstancePool(size int, newInstance func(context.Context) (*instance, err
 		max:         size,
 		slots:       make(chan struct{}, size),
 		done:        make(chan struct{}),
+		streams:     make(chan struct{}, max(size-1, 1)),
 		newInstance: newInstance,
 		onClose:     onClose,
 		all:         map[*instance]struct{}{},
@@ -144,23 +139,51 @@ func newInstancePool(size int, newInstance func(context.Context) (*instance, err
 	}
 }
 
-// acquire returns an instance for one call or stream, making one when
-// none is idle and the pool is below its cap, else waiting for one to
-// be released (or ctx to end, or the pool to close). The caller must
+// acquire returns an instance for one call, making one when none is
+// idle and the pool is below its cap, else waiting for one to be
+// released (or ctx to end, or the pool to close). The caller must
 // release it.
 func (p *instancePool) acquire(ctx context.Context) (*instance, error) {
-	p.recent.use(p)
+	return p.acquireSince(ctx, time.Now())
+}
+
+// acquireStream is acquire for a stream, which first waits for its place
+// among the streams.
+func (p *instancePool) acquireStream(ctx context.Context) (*instance, error) {
 	start := time.Now()
+	if err := p.wait(ctx, p.streams); err != nil {
+		return nil, err
+	}
+	inst, err := p.acquireSince(ctx, start)
+	if err != nil {
+		<-p.streams
+		return nil, err
+	}
+	inst.stream = true
+	return inst, nil
+}
+
+// wait puts a token into places.
+func (p *instancePool) wait(ctx context.Context, places chan struct{}) error {
 	select {
-	case p.slots <- struct{}{}:
+	case places <- struct{}{}:
+		return nil
 	default:
-		select {
-		case p.slots <- struct{}{}:
-		case <-ctx.Done():
-			return nil, fmt.Errorf("wait for instance: %w", ctx.Err())
-		case <-p.done:
-			return nil, errPoolClosed
-		}
+	}
+	select {
+	case places <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("wait for instance: %w", ctx.Err())
+	case <-p.done:
+		return errPoolClosed
+	}
+}
+
+func (p *instancePool) acquireSince(ctx context.Context, start time.Time) (*instance, error) {
+	p.recent.use(p)
+	if err := p.wait(ctx, p.slots); err != nil {
+		return nil, err
 	}
 	p.mu.Lock()
 	p.observeWaitLocked(time.Since(start))
@@ -202,6 +225,10 @@ func (p *instancePool) acquire(ctx context.Context) (*instance, error) {
 // release returns inst to the pool. discard (the call failed), a closed
 // pool or worn memory (pool_worn.go) closes it instead.
 func (p *instancePool) release(inst *instance, discard bool) {
+	if inst.stream {
+		inst.stream = false
+		defer func() { <-p.streams }()
+	}
 	p.mu.Lock()
 	p.inUse--
 	keep := !discard && !p.closed && (p.idleTimer == nil || !inst.worn())
@@ -221,7 +248,16 @@ func (p *instancePool) release(inst *instance, discard bool) {
 // do runs fn on an instance and releases it, discarding the instance
 // when fn fails.
 func (p *instancePool) do(ctx context.Context, fn func(*instance) error) error {
-	inst, err := p.acquire(ctx)
+	return p.run(ctx, p.acquire, fn)
+}
+
+// doStream is do for a stream.
+func (p *instancePool) doStream(ctx context.Context, fn func(*instance) error) error {
+	return p.run(ctx, p.acquireStream, fn)
+}
+
+func (p *instancePool) run(ctx context.Context, acquire func(context.Context) (*instance, error), fn func(*instance) error) error {
+	inst, err := acquire(ctx)
 	if err != nil {
 		return fmt.Errorf("instantiate: %w", err)
 	}

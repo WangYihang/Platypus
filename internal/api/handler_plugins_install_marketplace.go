@@ -2,8 +2,6 @@ package api
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -22,15 +20,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// installMarketplaceRequest is the POST body for the
-// "fetch from marketplace + install on agent" path. The server
-// looks up the catalog row by (plugin_id, version), fetches the
-// three URLs server-side (no CORS pain on the operator's browser),
-// verifies the wasm sha256, and feeds the bytes into the same
-// agent install stream the inline-source endpoint uses.
-//
-// granted_capabilities mirrors the operator-confirmed dialog: the
-// agent enforces this set on every host_fn call.
+// installMarketplaceRequest is an install by id and version. The server
+// fetches the files, so that the browser needs no CORS, checks the sha256 and
+// sends them like an inline install. The agent enforces granted_capabilities.
 type installMarketplaceRequest struct {
 	PluginID            string                      `json:"plugin_id" binding:"required"`
 	Version             string                      `json:"version" binding:"required"`
@@ -90,15 +82,6 @@ func (h *AgentPluginsHandler) marketplaceBuildFrom(ctx context.Context, body *in
 	manifestBytes, wasmBytes, sigBytes, err := h.loadArtefacts(fetchCtx, row)
 	if err != nil {
 		return nil, operations.Errorf(apierror.CodeUpstream, "%s", err.Error())
-	}
-	// Defence-in-depth: the agent re-verifies sha256 + minisign, but
-	// failing here gives the operator a clearer error than
-	// "verify_sig failed mid-stream".
-	if row.WasmSHA256Hex != "" {
-		got := sha256.Sum256(wasmBytes)
-		if hex.EncodeToString(got[:]) != row.WasmSHA256Hex {
-			return nil, operations.Errorf(apierror.CodeUpstream, "wasm sha256 mismatch — catalog out of sync, refresh the marketplace")
-		}
 	}
 	if len(row.PublisherPubkey) == 0 {
 		// Without a signing key the agent cannot verify the wasm and

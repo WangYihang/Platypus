@@ -96,7 +96,7 @@ func TestHeldBackAndScheduler(t *testing.T) {
 	}
 }
 
-// Collectors are per OS (#462): a block on the darwin build is held
+// Collectors are per OS: a block on the darwin build is held
 // back for darwin hosts and does not affect Linux hosts.
 func TestHeldBackPerOS(t *testing.T) {
 	db, _ := newInventoryTestDB(t)

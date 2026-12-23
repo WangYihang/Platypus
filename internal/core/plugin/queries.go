@@ -14,47 +14,38 @@ import (
 // Differs from IndexEntry only in that capabilities + tags are
 // already-decoded slices instead of raw JSON strings.
 type PluginRow struct {
-	PluginID       string   `json:"plugin_id"`
-	Version        string   `json:"version"`
-	Name           string   `json:"name"`
-	Author         string   `json:"author"`
-	License        string   `json:"license"`
-	Homepage       string   `json:"homepage"`
-	Description    string   `json:"description"`
-	LatestVersion  string   `json:"latest_version"`
-	PublisherKeyID string   `json:"publisher_key_id"`
-	WasmURL        string   `json:"wasm_url"`
-	SignatureURL   string   `json:"signature_url"`
-	ManifestURL    string   `json:"manifest_url,omitempty"`
-	WasmSHA256Hex  string   `json:"wasm_sha256_hex"`
-	Capabilities   []string `json:"capabilities" extensions:"x-nullable"`
-	Tags           []string `json:"tags,omitempty"`
-	FetchedAtUnix  int64    `json:"fetched_at_unix"`
+	PluginID       string `json:"plugin_id"`
+	Version        string `json:"version"`
+	Name           string `json:"name"`
+	Author         string `json:"author"`
+	License        string `json:"license"`
+	Homepage       string `json:"homepage"`
+	Description    string `json:"description"`
+	LatestVersion  string `json:"latest_version"`
+	PublisherKeyID string `json:"publisher_key_id"`
+	WasmURL        string `json:"wasm_url"`
+	SignatureURL   string `json:"signature_url"`
+	ManifestURL    string `json:"manifest_url,omitempty"`
+	WasmSHA256Hex  string `json:"wasm_sha256_hex"`
+	// ManifestSHA256Hex is empty when the index does not give it.
+	ManifestSHA256Hex string   `json:"manifest_sha256_hex,omitempty"`
+	Capabilities      []string `json:"capabilities" extensions:"x-nullable"`
+	Tags              []string `json:"tags,omitempty"`
+	FetchedAtUnix     int64    `json:"fetched_at_unix"`
 
 	// ConfigSchema, ConfigDefaults, ConfigSecretFields, and
 	// ConfigSchemaVersion surface the manifest's config block so the
-	// FE can render a schema-driven editor and so server-side
-	// validation has the schema available without re-fetching the
-	// manifest. All four are absent for plugins that don't declare a
-	// config block — the FE renders no config form in that case and
-	// the validator allows empty configs only.
-	//
-	// Schema and Defaults are pass-through json.RawMessage. The
-	// catalog ingester normalises the YAML into JSON; the FE feeds
-	// these into ajv / RJSF directly.
+	// web UI can make a form of it. All four are absent for plugins
+	// without a config block. The server does not check a
+	// configuration against the schema.
 	ConfigSchema        json.RawMessage `json:"config_schema,omitempty" swaggertype:"object"`
 	ConfigDefaults      json.RawMessage `json:"config_defaults,omitempty" swaggertype:"object"`
 	ConfigSecretFields  []string        `json:"config_secret_fields,omitempty"`
 	ConfigSchemaVersion int             `json:"config_schema_version,omitempty"`
 
-	// PublisherPubkey is the raw .pub file contents (minisign Ed25519
-	// public key) the agent uses to verify the wasm signature on
-	// install. Empty for legacy index files; the install_marketplace
-	// REST endpoint refuses to install when empty so the operator
-	// hits a clear error instead of a silent agent-side rejection.
-	// JSON-omitted: never wanted on the wire — REST clients shouldn't
-	// touch the raw key, the install endpoint reads it directly from
-	// the catalog.
+	// PublisherPubkey is the minisign public key the agent verifies the wasm
+	// with. Empty for old index files, which cannot be installed. Never on the
+	// wire.
 	PublisherPubkey []byte `json:"-"`
 }
 
@@ -65,7 +56,7 @@ func (c *Catalog) Search(ctx context.Context, q string) ([]PluginRow, error) {
 	const baseQuery = `
 		SELECT plugin_id, version, name, author, license, homepage,
 		       description, latest_version, publisher_key_id,
-		       wasm_url, signature_url, manifest_url, wasm_sha256_hex,
+		       wasm_url, signature_url, manifest_url, wasm_sha256_hex, manifest_sha256_hex,
 		       capabilities_json, tags_json, fetched_at_unix,
 		       publisher_pubkey
 		  FROM marketplace_plugin_versions
@@ -99,7 +90,7 @@ func (c *Catalog) Versions(ctx context.Context, pluginID string) ([]PluginRow, e
 	rows, err := c.db.QueryContext(ctx, `
 		SELECT plugin_id, version, name, author, license, homepage,
 		       description, latest_version, publisher_key_id,
-		       wasm_url, signature_url, manifest_url, wasm_sha256_hex,
+		       wasm_url, signature_url, manifest_url, wasm_sha256_hex, manifest_sha256_hex,
 		       capabilities_json, tags_json, fetched_at_unix,
 		       publisher_pubkey
 		  FROM marketplace_plugin_versions
@@ -120,7 +111,7 @@ func (c *Catalog) Get(ctx context.Context, pluginID, version string) (PluginRow,
 	row := c.db.QueryRowContext(ctx, `
 		SELECT plugin_id, version, name, author, license, homepage,
 		       description, latest_version, publisher_key_id,
-		       wasm_url, signature_url, manifest_url, wasm_sha256_hex,
+		       wasm_url, signature_url, manifest_url, wasm_sha256_hex, manifest_sha256_hex,
 		       capabilities_json, tags_json, fetched_at_unix,
 		       publisher_pubkey
 		  FROM marketplace_plugin_versions
@@ -135,6 +126,25 @@ func (c *Catalog) Get(ctx context.Context, pluginID, version string) (PluginRow,
 	return r, true, nil
 }
 
+// Withdrawn are the versions of pluginID that the index has withdrawn, with
+// the reasons.
+func (c *Catalog) Withdrawn(ctx context.Context, pluginID string) (map[string]string, error) {
+	rows, err := c.db.QueryContext(ctx, `SELECT version, reason FROM marketplace_withdrawn WHERE plugin_id = ?`, pluginID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]string{}
+	for rows.Next() {
+		var version, reason string
+		if err := rows.Scan(&version, &reason); err != nil {
+			return nil, err
+		}
+		out[version] = reason
+	}
+	return out, rows.Err()
+}
+
 // LastRefresh is the single-row "when did the catalog sync last?"
 // readout the operator UI shows in the Marketplace tab header.
 type RefreshStatus struct {
@@ -143,16 +153,19 @@ type RefreshStatus struct {
 	LastStatus      string `json:"last_status"`
 	LastError       string `json:"last_error,omitempty"`
 	PluginCount     int    `json:"plugin_count"`
+	// SignedAt is when the signed index that is in use was made, 0 when the
+	// index has no signature.
+	SignedAt int64 `json:"signed_at_unix,omitempty"`
 }
 
 func (c *Catalog) LastRefresh(ctx context.Context) (RefreshStatus, bool, error) {
 	row := c.db.QueryRowContext(ctx, `
-		SELECT index_url, last_fetched_unix, last_status, last_error, plugin_count
-		  FROM marketplace_index_refreshes
+		SELECT index_url, last_fetched_unix, last_status, last_error, plugin_count, COALESCE(generated_at_unix, 0)
+		  FROM marketplace_index_refreshes LEFT JOIN marketplace_signed_indexes USING (index_url)
 		 ORDER BY last_fetched_unix DESC
 		 LIMIT 1`)
 	var rs RefreshStatus
-	err := row.Scan(&rs.IndexURL, &rs.LastFetchedUnix, &rs.LastStatus, &rs.LastError, &rs.PluginCount)
+	err := row.Scan(&rs.IndexURL, &rs.LastFetchedUnix, &rs.LastStatus, &rs.LastError, &rs.PluginCount, &rs.SignedAt)
 	if err == sql.ErrNoRows {
 		return RefreshStatus{}, false, nil
 	}
@@ -174,7 +187,7 @@ func scanRow(scan func(...any) error) (PluginRow, error) {
 	if err := scan(
 		&r.PluginID, &r.Version, &r.Name, &r.Author, &r.License, &r.Homepage,
 		&r.Description, &r.LatestVersion, &r.PublisherKeyID,
-		&r.WasmURL, &r.SignatureURL, &r.ManifestURL, &r.WasmSHA256Hex,
+		&r.WasmURL, &r.SignatureURL, &r.ManifestURL, &r.WasmSHA256Hex, &r.ManifestSHA256Hex,
 		&capsJSON, &tagsJSON, &r.FetchedAtUnix,
 		&r.PublisherPubkey,
 	); err != nil {

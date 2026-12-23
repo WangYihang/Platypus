@@ -39,18 +39,14 @@ var ErrTargetNotEmpty = errors.New("target database is not empty")
 // replaced by the source's (which may carry edited or custom roles).
 var seedTables = map[string]bool{"permissions": true, "roles": true, "role_permissions": true}
 
-// CopySQLiteToPostgres copies every row of a SQLite database into a
-// PostgreSQL one, for `platypus-server db migrate-to-postgres`. Both
-// handles must be open (so both are migrated to this binary's schema) and
-// no server may be using either.
+// CopySQLiteToPostgres copies every row, for `platypus-server db
+// migrate-to-postgres`. Both databases must be open, thus migrated, and no
+// server may use them.
 //
-// The copy is one transaction on the target: it either lands completely,
-// with every table's row count verified against the source, or not at
-// all, so a failed run can simply be re-run. Tables are filled in
-// foreign-key order with their user triggers disabled (the source already
-// holds what the triggers would derive, such as host_list_revs), then the
-// activity search vectors are rebuilt and identity sequences moved past
-// the copied ids.
+// It is one transaction on the target with every count checked, so a failed
+// run can simply be repeated. Triggers are off, as the source already has what
+// they would derive; afterwards the search vectors are rebuilt and the
+// sequences moved past the copied ids.
 func CopySQLiteToPostgres(ctx context.Context, src, dst *DB, opts CopyOptions) (*CopyReport, error) {
 	if dialectOf(src) != dialectSQLite || dialectOf(dst) != dialectPostgres {
 		return nil, errors.New("copy: source must be SQLite and target PostgreSQL")

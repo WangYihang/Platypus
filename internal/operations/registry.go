@@ -123,12 +123,10 @@ type Scope struct {
 	OwnAgent string
 }
 
-// GrantRef names what an operation grants or acts over: a role given
-// to someone (by slug), the role of a user it changes, the role of a
-// project member it changes or removes, the role it edits, explicit
-// permissions. The authorize interceptor resolves it into permissions;
-// an unknown role, user or member adds none (the operation then
-// rejects the request, or has nothing to protect).
+// GrantRef names what an operation gives or acts over: a role, the role of a
+// user or a project member, or permissions. The authorize interceptor resolves
+// it into permissions. One that does not exist adds none, and the operation
+// rejects the request itself.
 type GrantRef struct {
 	Role       string
 	UserRole   string // a user id: that user's global role
@@ -291,12 +289,10 @@ func (o *Op[Req, Res]) Do(ctx context.Context, caller *Caller, req *Req) (*Res, 
 	return res, err
 }
 
-// Check runs only the operation's authorization for caller and req,
-// without auditing: nil when Do would get past it, else the refusal
-// Do would return. An adapter uses it to answer a request it cannot
-// parse the way Do would: a caller without access is refused rather
-// than told what is wrong with the body, as the route middleware
-// did.
+// Check runs only the authorization, without an audit row, and returns nil or
+// the refusal of Do. An adapter calls it for a request that it cannot parse,
+// so that a caller without access is refused and not told what is wrong with
+// the body.
 func (o *Op[Req, Res]) Check(ctx context.Context, caller *Caller, req *Req) error {
 	if caller == nil {
 		return refuse(Errorf(apierror.CodeUnauthenticated, "unauthenticated"))

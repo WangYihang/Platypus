@@ -24,6 +24,7 @@ vi.mock("@/lib/api/plugin_publishers", async (orig) => ({
 
 import AdminPluginPublishers from "./AdminPluginPublishers";
 import { confirmWith } from "@/testing/dialogs";
+import { nth } from "@/lib/list";
 
 const PUB = "untrusted comment: minisign public key C5EEA69EB5A9A8A0\nRWTF7qaetamooN2dBV21sRsESKXr2LeGIVNziI8hD0M91PQB3qmlIc3I\n";
 
@@ -76,7 +77,7 @@ describe("<AdminPluginPublishers>", () => {
         expect(screen.getByRole("alert")).toHaveTextContent(/not c5eea69eb5a9a8a0/);
         expect(save).toBeDisabled();
         await userEvent.clear(screen.getByLabelText(/public key/i));
-        await userEvent.type(screen.getByLabelText(/public key/i), PUB.split("\n")[1]);
+        await userEvent.type(screen.getByLabelText(/public key/i), nth(PUB.split("\n"), 1));
         await userEvent.type(screen.getByLabelText(/^name/i), "Ada");
         await userEvent.click(save);
         await waitFor(() =>

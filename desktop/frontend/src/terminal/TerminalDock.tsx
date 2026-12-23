@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useShell } from "@/layout/ProjectShell";
 import { useRouteHost } from "@/layout/useRouteHost";
+import { focusOr, lastUsed } from "@/lib/returnFocus";
 import { type Host, listRecordings } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { hostName } from "@/lib/hostName";
@@ -217,14 +218,10 @@ function useDockToggle(dock: React.RefObject<HTMLElement | null>) {
     const cameFrom = useRef<HTMLElement | null>(null);
     const toggle = useCallback(() => {
         const { open, setOpen } = useTerminals.getState();
-        const active = document.activeElement as HTMLElement | null;
-        const inside = dock.current?.contains(active);
-        if (!open && !inside) cameFrom.current = active;
+        const inside = dock.current?.contains(document.activeElement);
+        if (!open) cameFrom.current = lastUsed(dock.current);
         setOpen(!open);
-        if (open && inside) {
-            const back = cameFrom.current;
-            (back?.isConnected && back !== document.body ? back : document.getElementById("main"))?.focus();
-        }
+        if (open && inside) focusOr(cameFrom.current);
     }, [dock]);
     useEffect(() => {
         // Before xterm sees the key.

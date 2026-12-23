@@ -21,23 +21,15 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// EnrollV2Handler implements POST /api/v1/agents/enroll. Agents
-// redeem an install token (PAT) here and receive a client certificate;
-// the cert IS their long-term identity for all future link handshakes
-// (no session_token).
+// EnrollV2Handler implements POST /api/v1/agents/enroll: an agent redeems an
+// enrollment token for a client certificate, its identity from then on.
 //
-// The request and response bodies are one Noise NK round trip
-// (link.SealEnrollRequest / link.OpenEnrollRequest): the request,
-// install token included, is readable only by this server, and the
-// response is authenticated by the server's static key the agent
-// pinned at install. Enrollment therefore works through any
-// TLS-terminating proxy without trusting it.
+// Request and response are one Noise NK round trip (link.OpenEnrollRequest),
+// so a proxy that ends TLS can neither read the token nor forge the answer.
 //
-// The handler opens the request and authenticates the agent by its
-// token (authn.RedeemEnrollmentToken, which spends it); issuing the
-// certificate and recording the host is operations' enroll_agent,
-// called as that agent (#441). A failure after the token is spent
-// needs a new token; the retry gets a new agent id.
+// The handler redeems the token (authn.RedeemEnrollmentToken) and then calls
+// enroll_agent as that agent. After a failure behind that point the agent
+// needs a new token, and gets a new id.
 type EnrollV2Handler struct {
 	enroll *enrollment.Service
 	pki    *pki.Service
@@ -120,16 +112,15 @@ func enrollFail(status int, format string, args ...any) *enrollError {
 	return &enrollError{status: status, msg: fmt.Sprintf(format, args...)}
 }
 
-// Enroll is the POST handler. The opened payload is a protobuf
-// v2pb.EnrollRequest; the sealed response payload a protobuf
-// v2pb.EnrollResponse. Errors short-circuit with the appropriate
-// HTTP status and a plain-text body:
+// Enroll opens a v2pb.EnrollRequest and seals a v2pb.EnrollResponse. An error
+// is plain text:
 //
 //	400 malformed or unopenable request, or bad CSR
-//	401 PAT rejected (malformed / revoked / exhausted / expired)
+//	401 token rejected (malformed / revoked / exhausted / expired)
 //	403 hostname not served by this server
 //	421 request sealed to a server key this server does not hold
-//	500 cert issuance failure or the host could not be recorded (the use of the PAT is given back)
+//	500 no certificate, or the host could not be recorded (the use of
+//	    the token is given back)
 //	503 PKI not configured on this server
 func (h *EnrollV2Handler) Enroll(c *gin.Context) {
 	if h.pki == nil {

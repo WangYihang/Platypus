@@ -17,18 +17,8 @@ function offered(current: string | undefined, latest: string): boolean {
     return c > 0 || (c === 0 && /-.*dev/.test(current));
 }
 
-// UpgradeAgentButton fires a server-driven self-upgrade against this
-// host. It asks before the mutation runs because the
-// agent will exit + restart — destructive in the systemd-level sense
-// even though the binary is rolled back on rename failure. The
-// button hides itself when there's no manifest to upgrade *to*
-// (distributor disabled), or none that the agent would take.
-//
-// Lives outside pills.tsx (its sibling, holding BuildVersionValue +
-// other purely-presentational helpers) because this component owns
-// state — useAgentUpgradeMutation — and the dialog. Mixing stateful
-// components into pills.tsx would erode that file's "no hooks, no
-// state" invariant.
+// Upgrades the agent of this host, after a question, as it restarts. Hidden when there is
+// no release for it.
 export function UpgradeAgentButton({
     projectID,
     hostID,

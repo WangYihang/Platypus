@@ -8,22 +8,9 @@ import (
 	"time"
 )
 
-// CPUSampler samples the current process's CPU% in the background so
-// the /api/v1/info handler can report it without paying the
-// gopsutil-blocks-for-1s cost on every request. The contract pinned
-// here:
-//
-//   1. Percent() returns a non-negative finite float.
-//   2. After at least one sample tick has fired, Percent() is
-//      bounded by 100 * NumCPU plus generous slack — gopsutil can
-//      briefly overshoot under load on busy hosts.
-//   3. Cancelling the sampler's ctx is idempotent: subsequent
-//      Percent() calls return the last sampled value rather than
-//      panicking, and the goroutine exits.
-//   4. The package-level api.CPUPercent variable defaults to a
-//      function that returns 0 (so handler tests that don't want a
-//      sampler still see a sane response shape) and can be re-bound
-//      to a sampler's Percent method for production wiring.
+// CPUSampler: the value is finite and not negative, at most about 100 % for
+// each CPU, and stays after the sampler ends. Without a sampler CPUPercent is
+// 0.
 
 func TestCPUSampler_PercentNonNegative(t *testing.T) {
 	t.Parallel()
@@ -114,7 +101,7 @@ func TestCPUSampler_ConcurrentReadsAreSafe(t *testing.T) {
 }
 
 func TestCPUPercent_PackageVarDefaultsToZero(t *testing.T) {
-	// Production wires this to a sampler in cmd/platypus-server/main.go;
+	// Production wires this to a sampler in internal/server/engine.go;
 	// tests that don't bother get a no-op default so /api/v1/info
 	// still produces a valid response shape.
 	if CPUPercent == nil {

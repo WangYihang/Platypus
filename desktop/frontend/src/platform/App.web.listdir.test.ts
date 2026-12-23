@@ -10,6 +10,7 @@ vi.mock("../lib/auth", () => ({
 }));
 
 import { LIST_DIR_AGENT_PAGE_MAX, ListDirAll, ListDirBrowse, ListDirPage } from "./App.web";
+import { nth } from "@/lib/list";
 
 function names(n: number, from = 0) {
     return Array.from({ length: n }, (_, i) => ({
@@ -30,13 +31,13 @@ describe("ListDirPage", () => {
     it("sends cursor and limit only when set and maps the paging fields", async () => {
         authJSON.mockResolvedValueOnce({ entries: names(2), next_cursor: "c1", complete: false, paged: true });
         const first = await ListDirPage("p", "a", "/big");
-        expect([...query(authJSON.mock.calls[0][0]).keys()]).toEqual(["path"]);
+        expect([...query(nth(authJSON.mock.calls, 0)[0]).keys()]).toEqual(["path"]);
         expect(first).toMatchObject({ nextCursor: "c1", complete: false, paged: true });
         expect(first.entries).toHaveLength(2);
 
         authJSON.mockResolvedValueOnce({ entries: names(1), complete: true, paged: true });
         const last = await ListDirPage("p", "a", "/big", "c1", 500);
-        const q = query(authJSON.mock.calls[1][0]);
+        const q = query(nth(authJSON.mock.calls, 1)[0]);
         expect(q.get("cursor")).toBe("c1");
         expect(q.get("limit")).toBe("500");
         expect(last).toMatchObject({ nextCursor: "", complete: true });
@@ -107,8 +108,8 @@ describe("ListDirAll", () => {
         const all = await ListDirAll("p", "a", "/huge");
         expect(all.map((e) => e.name)).toEqual(names(4).map((e) => e.name));
         const qs = authJSON.mock.calls.map((c) => query(c[0]));
-        expect(qs[1].get("browse")).toBeNull();
-        expect(qs[2].get("cursor")).toBe("c1");
+        expect(nth(qs, 1).get("browse")).toBeNull();
+        expect(nth(qs, 2).get("cursor")).toBe("c1");
     });
 });
 
@@ -136,7 +137,7 @@ describe("ListDirBrowse", () => {
             hideHidden: false,
             q: "log",
         });
-        const q = query(authJSON.mock.calls[0][0]);
+        const q = query(nth(authJSON.mock.calls, 0)[0]);
         expect(Object.fromEntries(q)).toEqual({
             path: "/big",
             browse: "1",
@@ -163,7 +164,7 @@ describe("ListDirBrowse", () => {
     it("maps a reply from an agent without snapshots", async () => {
         authJSON.mockResolvedValueOnce({ entries: names(1), next_cursor: "c1", paged: true, complete: false });
         const page = await ListDirBrowse("p", "a", "/", { sort: "name" });
-        expect(query(authJSON.mock.calls[0][0]).get("sort")).toBeNull();
+        expect(query(nth(authJSON.mock.calls, 0)[0]).get("sort")).toBeNull();
         expect(page).toMatchObject({ browse: false, total: null, takenAt: null, nextCursor: "c1", paged: true });
     });
 });

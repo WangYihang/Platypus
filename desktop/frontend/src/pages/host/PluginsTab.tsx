@@ -48,6 +48,7 @@ import { viewsNeedingPlugin } from "./views";
 import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import InlineError from "@/components/InlineError";
+import { Alert } from "@/components/ui/alert";
 import CheckboxLabel from "@/components/CheckboxLabel";
 import PluginItem from "./PluginItem";
 import { t, useT } from "@/i18n";
@@ -75,14 +76,8 @@ interface Props {
     active: boolean;
 }
 
-// PluginsTab is the per-host plugin management surface. It lists what
-// the agent reports as installed, lets the operator toggle each one
-// enabled/disabled, uninstall (with optional state purge), and tail
-// the plugin's forwarded logs (served from the server, #418).
-//
-// Install-from-marketplace lives in a sibling iteration; that flow
-// reuses the CapabilityConfirmDialog from components/ and posts to
-// the same `/plugins` endpoint this tab reads from.
+// The plugins that the agent has: switch on and off, uninstall, with their state if wanted,
+// and read their log, which the server keeps.
 export default function PluginsTab({
     projectID,
     hostID,
@@ -185,14 +180,8 @@ export default function PluginsTab({
         onError: (err) => toast.error(humanizeError(err)),
     });
 
-    // Memoised derivations — declared BEFORE the early-return guards
-    // below so React's rules-of-hooks invariant holds across the
-    // loading→loaded transition (every render must call the same
-    // hooks in the same order).
-    // useMemo so the identity is stable across renders: this feeds
-    // effect and memo dependency arrays below, and `?? []` alone
-    // hands them a fresh array every time, which defeats the
-    // memoisation entirely and re-runs the effects on every render.
+    // Before the early returns below, as every render must call the same hooks. useMemo
+    // because `?? []` is a new array each time, which would run the effects below again.
     const list = useMemo(() => plugins.data ?? [], [plugins.data]);
     const installedIDs = useMemo(
         () => new Set(list.map((p) => p.id)),
@@ -511,15 +500,29 @@ function PluginRow({
             }
         >
             {block && <HeldBackNotice block={block} />}
+            {plugin.withdrawn_reason && (
+                <Alert
+                    tone="danger"
+                    className="mt-1"
+                    title={t("plugins:withdrawn.title")}
+                    action={
+                        <Button size="sm" variant="destructive" onClick={onUninstall}>
+                            {t("host:plugins.uninstall.do")}
+                        </Button>
+                    }
+                >
+                    {t("plugins:withdrawn.installed", { reason: plugin.withdrawn_reason })}
+                </Alert>
+            )}
         </PluginItem>
     );
 }
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
     return (
-        <h3 className="mb-2 text-sm font-semibold">
+        <h2 className="mb-2 text-sm font-semibold">
             {children}
-        </h3>
+        </h2>
     );
 }
 

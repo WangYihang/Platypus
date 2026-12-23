@@ -2,14 +2,8 @@ import { Suspense, useCallback, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Plus, Settings } from "lucide-react";
 
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 import { CrumbButton } from "./Crumb";
 import {
@@ -36,7 +30,8 @@ interface Props {
 }
 
 // ServerSwitcher is the server step of the location: its menu lists the
-// saved servers (drag to reorder), and adds or manages them.
+// saved servers (drag to reorder), and adds or manages them. A popover: in a
+// menu the keyboard would reach neither the servers nor their buttons.
 export default function ServerSwitcher({ onAddServer, onManageServers }: Props) {
     const t = useT();
     const profiles = useServerList();
@@ -63,8 +58,8 @@ export default function ServerSwitcher({ onAddServer, onManageServers }: Props) 
     );
 
     return (
-        <DropdownMenu open={open} onOpenChange={setOpen}>
-            <DropdownMenuTrigger asChild>
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
                 <CrumbButton
                     data-testid="server-switcher-trigger"
                     aria-label={active ? t("layout:servers.current", { name: active.name }) : t("layout:servers.select")}
@@ -77,16 +72,17 @@ export default function ServerSwitcher({ onAddServer, onManageServers }: Props) 
                     </span>
                     <span className="max-w-40 truncate">{active?.name ?? t("layout:servers.none")}</span>
                 </CrumbButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
+            </PopoverTrigger>
+            <PopoverContent
                 align="start"
                 sideOffset={4}
+                aria-label={t("layout:nav.servers")}
                 className="w-[280px] p-1"
                 data-testid="server-switcher-menu"
             >
-                <DropdownMenuLabel className="px-2 py-1 text-xs text-text-muted">
+                <p className="px-2 py-1 text-xs text-text-muted">
                     {t("layout:nav.servers")}
-                </DropdownMenuLabel>
+                </p>
                 {/* As high as the rows that come. */}
                 <Suspense fallback={<div style={{ height: profiles.length * ROW_HEIGHT }} aria-busy />}>
                     <ServerRows
@@ -96,30 +92,34 @@ export default function ServerSwitcher({ onAddServer, onManageServers }: Props) 
                         onCloseMenu={() => setOpen(false)}
                     />
                 </Suspense>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                    onSelect={() => {
+                <div className="my-1 border-t border-border" />
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
                         setOpen(false);
                         onAddServer();
                     }}
                     data-testid="server-switcher-add"
-                    className="gap-2"
+                    className="w-full justify-start px-2 font-normal"
                 >
                     <Plus className="size-3.5" />
                     {t("layout:servers.add")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                    onSelect={() => {
+                </Button>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
                         setOpen(false);
                         onManageServers();
                     }}
                     data-testid="server-switcher-manage"
-                    className="gap-2"
+                    className="w-full justify-start px-2 font-normal"
                 >
                     <Settings className="size-3.5" />
                     {t("layout:servers.manageAll")}
-                </DropdownMenuItem>
-            </DropdownMenuContent>
-        </DropdownMenu>
+                </Button>
+            </PopoverContent>
+        </Popover>
     );
 }

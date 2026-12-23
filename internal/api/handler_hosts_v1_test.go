@@ -83,7 +83,7 @@ func TestHosts_ListFiltersByProject(t *testing.T) {
 	}
 }
 
-// GET /hosts?tag=... keeps the hosts carrying every tag (#503), shows
+// GET /hosts?tag=... keeps the hosts carrying every tag, shows
 // each host's tags, and gives each filter its own ETag.
 func TestHosts_ListFiltersByTag(t *testing.T) {
 	r, db := hostsTestSetup(t)
@@ -231,7 +231,7 @@ func TestHosts_SortFilterAndBulkTag(t *testing.T) {
 	}
 }
 
-// GET /hosts/by-tag leaves archived hosts out (#502): bulk actions
+// GET /hosts/by-tag leaves archived hosts out: bulk actions
 // select their targets from it, and an archived host has no agent.
 func TestHosts_ByTagExcludesArchived(t *testing.T) {
 	r, db := hostsTestSetup(t)

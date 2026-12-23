@@ -11,20 +11,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// TestEcho_RustExamplePluginRoundTrip drives the runtime through the
-// real Rust example plugin from examples/plugins/echo/. Skipped when
-// the .wasm hasn't been built (so CI without rustup still passes —
-// the canonical "does the runtime accept a real Rust extism plugin"
-// answer comes from running this locally after `cargo build` in the
-// example dir).
-//
-// Verifies:
-//   - real Rust extism PDK output loads via wazero + extism without
-//     manual ABI massaging
-//   - install pipeline accepts a freshly-signed real plugin
-//   - Invoke routes input bytes to the plugin and echoes them back
-//
-// To run: see examples/plugins/echo/README.md.
+// The real Rust plugin of examples/plugins/echo is installed and returns its
+// input. Skipped while its .wasm is not built, see its README.md.
 func TestEcho_RustExamplePluginRoundTrip(t *testing.T) {
 	wasmPath := echoWasmPath(t)
 	wasm, err := os.ReadFile(wasmPath)

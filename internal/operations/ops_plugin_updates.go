@@ -15,7 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// Available plugin updates (#475), read from the installed-plugin
+// Available plugin updates, read from the installed-plugin
 // snapshot and the marketplace index: per plugin and publisher key,
 // the versions a project's hosts run, the newest version the index
 // lists signed by the same key, and how many hosts run an older one.
@@ -33,6 +33,8 @@ func (r *PluginUpdatesRequest) scope() Scope { return Scope{Project: r.Project} 
 type PluginInstalledVersion struct {
 	Version string `json:"version"`
 	Hosts   int    `json:"hosts"`
+	// WithdrawnReason is set if the plugin index withdrew the version.
+	WithdrawnReason string `json:"withdrawn_reason,omitempty"`
 }
 
 // PluginUpdate is one plugin, as signed by one key, on a project's
@@ -56,6 +58,8 @@ type PluginUpdate struct {
 	// BehindAgentIDs are the agent ids of the hosts behind, at most
 	// MaxBulkAgents (one bulk upgrade), in agent id order.
 	BehindAgentIDs []string `json:"behind_agent_ids,omitempty"`
+	// WithdrawnHosts are the first maxSeenBy hosts with a withdrawn version.
+	WithdrawnHosts []HostRef `json:"withdrawn_hosts,omitempty"`
 }
 
 // PluginUpdates is one page of a project's plugins, by plugin id.
@@ -82,8 +86,8 @@ func (s *Service) pluginUpdates(ctx context.Context, _ *Call, req *PluginUpdates
 	keys := publisherStatuses{svc: s, ctx: ctx, known: map[string]storage.PluginPublisher{}}
 	for _, group := range groupByPluginKey(counts) {
 		u := PluginUpdate{PluginID: group[0].PluginID, PublisherKeyID: group[0].PublisherKeyID}
-		for _, v := range group {
-			u.Installed = append(u.Installed, PluginInstalledVersion{Version: v.Version, Hosts: v.Hosts})
+		if err := s.installedVersions(ctx, req.Project, &u, group); err != nil {
+			return nil, err
 		}
 		slices.SortFunc(u.Installed, func(a, b PluginInstalledVersion) int { return version.Compare(b.Version, a.Version) })
 		listed := s.listedVersions(ctx, u.PluginID, u.PublisherKeyID)
@@ -97,6 +101,27 @@ func (s *Service) pluginUpdates(ctx context.Context, _ *Call, req *PluginUpdates
 		out.Plugins = append(out.Plugins, u)
 	}
 	return out, nil
+}
+
+// installedVersions sets what u's hosts run, and those that run a withdrawn
+// version.
+func (s *Service) installedVersions(ctx context.Context, project string, u *PluginUpdate, group []storage.PluginVersionCount) error {
+	reasons := s.WithdrawnVersions(ctx, u.PluginID)
+	var withdrawn []string
+	for _, v := range group {
+		u.Installed = append(u.Installed, PluginInstalledVersion{Version: v.Version, Hosts: v.Hosts, WithdrawnReason: reasons[v.Version]})
+		if reasons[v.Version] != "" {
+			withdrawn = append(withdrawn, v.Version)
+		}
+	}
+	hosts, err := s.db.HostPlugins().ProjectPluginHosts(ctx, project, u.PluginID, u.PublisherKeyID, withdrawn, maxSeenBy)
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "list hosts with a withdrawn version", Err: err}
+	}
+	for _, h := range hosts {
+		u.WithdrawnHosts = append(u.WithdrawnHosts, HostRef{ID: h.ID, Name: h.Name})
+	}
+	return nil
 }
 
 // hostsBehind counts u's hosts that run a version older than
@@ -113,11 +138,13 @@ func (s *Service) hostsBehind(ctx context.Context, project string, u *PluginUpda
 	if len(older) == 0 {
 		return nil
 	}
-	ids, err := s.db.HostPlugins().ProjectPluginAgents(ctx, project, u.PluginID, u.PublisherKeyID, older, MaxBulkAgents)
+	hosts, err := s.db.HostPlugins().ProjectPluginHosts(ctx, project, u.PluginID, u.PublisherKeyID, older, MaxBulkAgents)
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "list hosts behind", Err: err}
 	}
-	u.BehindAgentIDs = ids
+	for _, h := range hosts {
+		u.BehindAgentIDs = append(u.BehindAgentIDs, h.AgentID)
+	}
 	return nil
 }
 
@@ -154,6 +181,19 @@ func (s *Service) listedVersions(ctx context.Context, pluginID, keyID string) []
 	}
 	slices.SortFunc(out, func(a, b string) int { return version.Compare(b, a) })
 	return out
+}
+
+// WithdrawnVersions are the versions of pluginID that the plugin index
+// withdrew, with the reasons.
+func (s *Service) WithdrawnVersions(ctx context.Context, pluginID string) map[string]string {
+	if s.market == nil {
+		return nil
+	}
+	reasons, err := s.market.Withdrawn(ctx, pluginID)
+	if err != nil {
+		log.Warn("plugins: withdrawn versions of %s: %v", pluginID, err)
+	}
+	return reasons
 }
 
 // catalogKeyID is the id of the key a catalog row's build is signed

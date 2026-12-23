@@ -14,7 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// The sections of a host comparison (#473): each loader turns what is
+// The sections of a host comparison: each loader turns what is
 // stored about a host into items by key. Whatever the data does not
 // cover must be left to CompareSide.Covers, so that it does not read as
 // missing on the host.
@@ -267,7 +267,7 @@ func hostListCutNote(list *inventory.HostList, kind string) string {
 	return fmt.Sprintf("only %d of %d %s were read", len(list.Items), list.Total, kind)
 }
 
-// compareHostList loads a list that was read on request (#473).
+// compareHostList loads a list that was read on request.
 func compareHostList(kind string) func(*Service, context.Context, *inventory.Redactor, *storage.Host) (*compareSide, error) {
 	return func(s *Service, ctx context.Context, _ *inventory.Redactor, h *storage.Host) (*compareSide, error) {
 		list, at, err := s.hostList(ctx, kind, h.ID)

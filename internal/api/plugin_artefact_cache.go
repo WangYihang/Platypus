@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/log"
@@ -11,17 +12,16 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// pluginArtefactPrefix is where verified marketplace artefacts are
-// cached in the object store:
+// pluginArtefactPrefix is where verified plugins from the marketplace are
+// cached:
 //
 //	plugin-artifacts/<plugin id>/<version>/<wasm sha256>/{manifest,plugin.wasm,signature}
 //
-// The wasm hash is part of the key, so an entry is write-once: every
-// replica caching the same release writes the same bytes.
+// With the hash in the key, every replica writes the same bytes.
 const pluginArtefactPrefix = "plugin-artifacts/"
 
-// WithArtefactCache caches marketplace artefacts in store once their
-// wasm matched the catalog's sha256, so later installs (from any
+// WithArtefactCache caches marketplace artefacts in store once they
+// matched the sha256 in the catalog, so later installs (from any
 // replica) skip the marketplace and survive it being unreachable.
 func (h *AgentPluginsHandler) WithArtefactCache(store objstore.Store) *AgentPluginsHandler {
 	h.artefacts = store
@@ -45,20 +45,30 @@ func artefactCacheDir(row MarketplaceRow) string {
 }
 
 // loadArtefacts returns (manifest, wasm, signature) from the cache when
-// a verified copy is there, else from the marketplace (caching them).
+// a verified copy is there, else from the marketplace (caching them). They
+// are those the index lists, or it is an error.
 func (h *AgentPluginsHandler) loadArtefacts(ctx context.Context, row MarketplaceRow) ([]byte, []byte, []byte, error) {
+	if row.WasmSHA256Hex == "" {
+		return nil, nil, nil, fmt.Errorf("the plugin index gives no wasm_sha256_hex for %s@%s", row.PluginID, row.Version)
+	}
 	dir := ""
 	if h.artefacts != nil {
 		dir = artefactCacheDir(row)
 	}
 	if dir != "" {
-		if m, w, s, ok := h.cachedArtefacts(ctx, dir, row.WasmSHA256Hex); ok {
+		if m, w, s, ok := h.cachedArtefacts(ctx, dir, row); ok {
 			return m, w, s, nil
 		}
 	}
 	m, w, s, err := fetchArtefacts(ctx, h.fetcher, row)
-	if err != nil || dir == "" || !wasmMatches(w, row.WasmSHA256Hex) {
-		return m, w, s, err
+	if err == nil {
+		err = asListed(row, m, w)
+	}
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if dir == "" {
+		return m, w, s, nil
 	}
 	// Wasm last: a reader needs all three, so a partial write is just
 	// a cache miss.
@@ -74,7 +84,7 @@ func (h *AgentPluginsHandler) loadArtefacts(ctx context.Context, row Marketplace
 	return m, w, s, nil
 }
 
-func (h *AgentPluginsHandler) cachedArtefacts(ctx context.Context, dir, wantSHA string) ([]byte, []byte, []byte, bool) {
+func (h *AgentPluginsHandler) cachedArtefacts(ctx context.Context, dir string, row MarketplaceRow) ([]byte, []byte, []byte, bool) {
 	var out [3][]byte
 	for i, name := range artefactNames {
 		data, err := objstore.ReadAll(ctx, h.artefacts, dir+name, pluginbundle.MaxWasmBytes)
@@ -83,13 +93,25 @@ func (h *AgentPluginsHandler) cachedArtefacts(ctx context.Context, dir, wantSHA 
 		}
 		out[i] = data
 	}
-	if !wasmMatches(out[1], wantSHA) {
+	if asListed(row, out[0], out[1]) != nil {
 		return nil, nil, nil, false
 	}
 	return out[0], out[1], out[2], true
 }
 
-func wasmMatches(wasm []byte, wantSHA string) bool {
-	got := sha256.Sum256(wasm)
-	return strings.EqualFold(hex.EncodeToString(got[:]), wantSHA)
+// asListed compares the files with the sha256 of the index. Failing here
+// gives the operator a clearer error than the agent's.
+func asListed(row MarketplaceRow, manifest, wasm []byte) error {
+	if !hasSHA256(wasm, row.WasmSHA256Hex) {
+		return fmt.Errorf("wasm sha256 mismatch: %s@%s is not the file that the plugin index lists. Sync the index and try again", row.PluginID, row.Version)
+	}
+	if row.ManifestSHA256Hex != "" && !hasSHA256(manifest, row.ManifestSHA256Hex) {
+		return fmt.Errorf("manifest sha256 mismatch: %s@%s is not the file that the plugin index lists. Sync the index and try again", row.PluginID, row.Version)
+	}
+	return nil
+}
+
+func hasSHA256(data []byte, want string) bool {
+	got := sha256.Sum256(data)
+	return strings.EqualFold(hex.EncodeToString(got[:]), want)
 }

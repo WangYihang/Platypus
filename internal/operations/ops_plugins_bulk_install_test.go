@@ -37,7 +37,7 @@ func fakePluginAgents(t *testing.T, handle func(agentID string, req *v2pb.Plugin
 }
 
 // emptyList answers a list request with no plugins, the agent's list
-// before an install (#475), and reports whether req was one.
+// before an install, and reports whether req was one.
 func emptyList(req *v2pb.PluginMgmtRequest, stream io.Writer) bool {
 	if req.GetList() == nil {
 		return false

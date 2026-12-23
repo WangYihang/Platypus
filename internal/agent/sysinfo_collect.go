@@ -35,17 +35,9 @@ func StampBuild(resp *v2pb.SysInfoResponse) {
 	resp.ProtocolVersion = link.ProtocolVersion
 }
 
-// CollectSysInfo gathers a rich snapshot of the agent host: OS /
-// kernel / platform, hardware totals, live CPU / memory / disk,
-// network interfaces, logged-in users, etc. All gopsutil calls are
-// wrapped so a single probe failure doesn't blank the whole payload
-// — missing fields leave the proto defaults in place.
-//
-// The function is deliberately best-effort: on locked-down hosts
-// where /proc is masked or a given syscall is denied we keep going
-// and surface whatever *is* available. The caller uses the result
-// both at enrollment (one-shot, warm) and via the SysInfo RPC
-// (on-demand refresh from the Web UI).
+// CollectSysInfo describes the host: system, hardware, current load, network
+// and users. What cannot be read stays empty, as on a host with a masked
+// /proc. It is sent at enrollment and on request.
 func CollectSysInfo(ctx context.Context) *v2pb.SysInfoResponse {
 	resp, hostStat := collectHostFacts(ctx)
 
@@ -380,22 +372,13 @@ func detectDefaultGateway() string {
 	return ""
 }
 
-// publicIPProbeEndpoints lists the v4 / v6 HTTP endpoints we hit to
-// learn the host's apparent public address. Each pair has a v4-only
-// hostname and a v6-only hostname so the underlying dial naturally
-// picks the right transport without us having to force a family —
-// `api.ipify.org` resolves only to A records, `api6.ipify.org` only
-// to AAAA, and the body is a bare IP string. The fallback set
-// (ident.me) is unrelated infrastructure so a single provider outage
-// or geographic block can't silence us; we always try the first pair
-// and fall through to the second on per-family error.
+// publicIPProbeEndpoints tell the host its public address. Each has a name
+// with only A and one with only AAAA records, which picks the family; the
+// second pair is of another provider, for when the first is down or blocked.
 //
-// Why HTTP instead of DNS: the o-o.myaddr.l.google.com TXT trick we
-// used previously returns the *DNS resolver's* IP, which under a
-// campus / corporate network is often a recursive resolver many hops
-// removed from the host's actual egress (e.g. CERNET resolvers in
-// front of every Tsinghua box). HTTP echoes the server-observed TCP
-// source IP, which is the precise NAT-translated egress we want.
+// HTTP and not a DNS name such as o-o.myaddr.l.google.com: that returns the
+// address of the resolver, which in a large network is not where the host's
+// traffic leaves.
 var publicIPProbeEndpoints = []struct {
 	v4URL string
 	v6URL string
@@ -404,17 +387,9 @@ var publicIPProbeEndpoints = []struct {
 	{v4URL: "https://v4.ident.me", v6URL: "https://v6.ident.me"},
 }
 
-// detectPublicIPs probes the v4 / v6 endpoints in parallel and
-// returns the apparent public addresses for each family. Either side
-// may come back empty: dual-stack hosts get both, single-stack hosts
-// get whichever family has working egress, and a host with no
-// outbound connectivity gets nothing. The 1500ms timeout caps the
-// whole pair so a stalled v6 path can't hold up the snapshot.
-//
-// Each family runs sequentially through its fallback chain so a
-// blocked / slow primary doesn't waste the whole budget — we move on
-// to the next provider as soon as the previous one fails. The two
-// families never block each other.
+// detectPublicIPs returns the public addresses, each empty if the family has
+// no way out. The families are asked at the same time, the providers of one in
+// turn, all within 1500 ms.
 func detectPublicIPs(ctx context.Context) (v4, v6 string) {
 	c, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
 	defer cancel()
@@ -499,13 +474,11 @@ var publicIPCache struct {
 	ttl       time.Duration
 }
 
-// SysInfoOfHost decorates a SysInfo RPC handler with what the wasm
-// sys-info plugin cannot tell: it runs sandboxed and has no network
-// capability. These are the agent's cached public egress addresses, which
-// the server persists on the host row and uses for geo attribution, and
-// the network interfaces, by which it knows the host among the neighbours
-// of others (#490). Off Linux it is nearly everything: the plugin reads
-// /proc and /etc.
+// SysInfoOfHost adds what the sys-info plugin cannot tell from its sandbox:
+// the public addresses, which the server uses for the location, and the
+// network interfaces, by which it knows the host among the neighbours of
+// others. Off Linux that is nearly everything, as the plugin reads /proc and
+// /etc.
 func SysInfoOfHost(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse) func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
 	return func(ctx context.Context, req *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
 		resp := next(ctx, req)
@@ -601,13 +574,9 @@ func sampleCPUPercent(ctx context.Context) float64 {
 	return percents[0]
 }
 
-// fetchPublicIP issues a single GET against url and returns the body
-// parsed as an IP literal of the requested family. The dialer is
-// pinned to the matching network ("tcp4" / "tcp6") so a v4-only
-// hostname accidentally resolved over a happy-eyeballs preferred v6
-// path can't ever come back as a v6 address (and vice versa). Empty
-// return means "this provider didn't give us a usable answer" — the
-// caller falls through to the next provider in the chain.
+// fetchPublicIP asks one provider and returns the address, or "" when it gave
+// none of that family. The dialer is pinned to the family, so that a name with
+// both cannot answer for the other.
 func fetchPublicIP(ctx context.Context, url, family string) string {
 	network := "tcp4"
 	if family == "v6" {

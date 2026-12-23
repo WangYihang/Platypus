@@ -12,7 +12,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// The machines on a host's networks (#490). The agent reads them itself: the
+// The machines on a host's networks. The agent reads them itself: the
 // kernel tells about IPv6, and when one last answered, only over netlink, which
 // a plugin cannot use.
 var hostNeighbours = &auditKind{

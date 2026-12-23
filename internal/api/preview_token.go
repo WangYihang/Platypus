@@ -10,29 +10,17 @@ import (
 	"time"
 )
 
-// PreviewSigner mints + verifies short-lived URL tokens for browser
-// elements (<video>, <audio>) that cannot carry an Authorization
-// header. The signing key is generated fresh on process start and held
-// only in memory, so URLs do not survive a restart — that's a feature,
-// not a bug: the 5-minute TTL is short enough that a fresh mint is
-// cheap, and not persisting the secret means a database breach can't
-// be replayed into long-lived previews.
-//
-// Wire shape, modeled on AWS S3 presigned URLs:
+// PreviewSigner signs URLs for <video> and <audio>, which cannot send an
+// Authorization header. The key is made at the start and only in memory, so a
+// URL does not outlive the server, and the database cannot help to forge one.
 //
 //	GET /api/v1/projects/<pid>/agents/<aid>/fs/read
 //	    ?path=<urlencoded path>
 //	    &exp=<unix-seconds>
 //	    &preview_token=<base64url HMAC-SHA256>
 //
-// The token signs the canonical string
-//
-//	"<pid>|<agentID>|<path>|<exp>"
-//
-// Every URL field that bound the issuer's intent must therefore match
-// the verifier's view exactly — flipping any one of them invalidates
-// the signature, so a token minted for /etc/passwd cannot be reused to
-// read /etc/shadow on the same agent.
+// It signs "<pid>|<agentID>|<path>|<exp>", so a token for one file cannot read
+// another.
 type PreviewSigner struct {
 	secret []byte
 	ttl    time.Duration
@@ -100,13 +88,9 @@ func (s *PreviewSigner) Verify(projectID, agentID, path string, exp int64, token
 	return true
 }
 
-// canonicalPreviewString centralises the field-ordering / delimiter
-// choice so Sign and Verify can never disagree. The pipe is safe
-// because none of the fields can legitimately contain one (project
-// ids are UUIDs, agent ids are lowercase hex, exp is a number; path
-// can technically contain pipes but the entire string is HMAC'd as
-// raw bytes so collisions only matter cross-field, which the leading
-// length-stable fields prevent in practice).
+// canonicalPreviewString is what Sign and Verify hash. Only the path can
+// contain the separator; the project and agent ids before it cannot, so no two
+// inputs give the same string.
 func canonicalPreviewString(projectID, agentID, path string, exp int64) string {
 	return projectID + "|" + agentID + "|" + path + "|" + strconv.FormatInt(exp, 10)
 }

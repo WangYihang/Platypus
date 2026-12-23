@@ -12,15 +12,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// StreamHandler consumes a single accepted yamux stream on the
-// server side. It receives the fully-parsed StreamHeader plus the
-// live stream; once the handler returns, Serve moves on to the
-// next stream. The handler is responsible for closing the stream
-// (explicitly or by returning — Serve also defers Close as a
-// safety net).
-//
-// Runs on its own goroutine per stream, so handlers are free to do
-// blocking I/O without starving the accept loop.
+// StreamHandler handles one accepted stream, on a goroutine of its own. The
+// stream is closed when it returns.
 type StreamHandler func(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser)
 
 // Accept upgrades r to a WebSocket (requiring the link subprotocol)
@@ -52,16 +45,10 @@ type ServeOptions struct {
 	Authorize func(*Peer) Welcome
 }
 
-// Serve is a self-contained HTTP handler for the link endpoint: it
-// accepts the WebSocket, runs the handshake, asks opts.Authorize, then
-// wraps the encrypted connection in a yamux server Session and runs
-// an accept loop that dispatches each new stream to a goroutine
-// running handler. The production server uses Accept directly so it
-// can register sessions; Serve exists for tests and small embeddings.
-//
-// Blocks until the session closes (peer disconnect, ctx cancellation,
-// or fatal yamux error). Returns nil on a graceful peer-initiated
-// close or a refused peer.
+// Serve accepts a WebSocket, runs the handshake, asks opts.Authorize and gives
+// each new stream to handler, until the session closes. It returns nil when
+// the peer was refused or closed it. The server uses Accept, to register its
+// sessions; Serve is for tests.
 func Serve(ctx context.Context, w http.ResponseWriter, r *http.Request, opts ServeOptions, handler StreamHandler) error {
 	if handler == nil {
 		return errors.New("link: Serve: handler required")

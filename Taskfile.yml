@@ -197,7 +197,7 @@ tasks:
         rust        build every plugin crate for wasm32 with warnings as errors
         go          go vet + golangci-lint (pinned) over the root module
         desktop     go vet over desktop/internal
-        ts          tsc --noEmit + oxlint over desktop/frontend
+        ts          tsc --noEmit over desktop/frontend and e2e, oxlint over desktop/frontend
         docs        website build with its data and link check, swagger drift (docs/swagger.* vs swag),
                     `docker compose config` over the Compose files (skipped
                     without docker compose), Helm chart lint/template, its
@@ -376,6 +376,19 @@ tasks:
       cargo when a source changed under the same version.
     cmds:
       - '{{.GO}} run ./scripts/plugin_changes {{.CLI_ARGS}}'
+
+  plugins:index:
+    desc: 'Make and sign the index of the plugin directory  [-- -check]'
+    summary: |
+      Checks the registry (website/registry) and downloads the packages it
+      names, shows what is new since the last index, asks, and signs with the
+      system key at scripts/.system-signing.secret. Commit the two files it
+      writes, website/data/plugin-index.json and its .minisig; the website
+      publishes them. The step that reads the key runs no npm package.
+      `-- -check` only verifies the index that is there, without the key.
+    cmds:
+      - '{{if not (contains "-check" .CLI_ARGS)}}cd website && node scripts/check-registry.ts{{end}}'
+      - '{{.GO}} run ./scripts/plugin_index {{.CLI_ARGS}}'
 
   image:
     desc: 'Docker images; IMAGE_TAG=…, IMAGE_PUSH=1  [-- server agent publisher]'
@@ -762,10 +775,11 @@ tasks:
         vars: { SCRIPT: 'e2e {{.CLI_ARGS}}' }
 
   e2e:screenshots:
-    desc: Retake the images in docs/screenshots (nothing else writes them)
+    desc: Retake the images in docs/screenshots and docs/zh/screenshots (nothing else writes them)
     summary: |
       Boots the same stack as e2e:run and runs e2e/screenshots/ instead of
-      the suite. Look at the images before you commit them.
+      the suite. Look at the images before you commit them. The Chinese ones
+      need a Chinese font, such as fonts-noto-cjk.
     cmds:
       - task: _e2e
         vars: { SCRIPT: screenshots }
@@ -847,6 +861,18 @@ tasks:
     label: frontend packages
     run: once
     dir: desktop/frontend
+    preconditions: *pnpm
+    sources: [package.json, pnpm-lock.yaml]
+    generates: [node_modules/.modules.yaml]
+    cmds:
+      - pnpm install --frozen-lockfile
+
+  # Only the packages: e2e:deps installs the browser as well.
+  _deps:e2e:
+    internal: true
+    label: e2e packages
+    run: once
+    dir: e2e
     preconditions: *pnpm
     sources: [package.json, pnpm-lock.yaml]
     generates: [node_modules/.modules.yaml]
@@ -1169,9 +1195,10 @@ tasks:
   _lint:ts:
     internal: true
     dir: desktop/frontend
-    deps: [_deps:frontend]
+    deps: [_deps:frontend, _deps:e2e]
     cmds:
       - pnpm exec tsc --noEmit
+      - pnpm exec tsc --noEmit -p ../../e2e
       - pnpm run lint
 
   _lint:docs:

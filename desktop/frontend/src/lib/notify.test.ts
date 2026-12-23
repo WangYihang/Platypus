@@ -16,6 +16,7 @@ vi.mock("./servers", () => ({
 }));
 
 import { connectionState, onNotify } from "./notify";
+import { nth } from "@/lib/list";
 
 class Socket extends EventTarget {
     static all: Socket[] = [];
@@ -49,19 +50,19 @@ it("connects again after a break, waiting longer each time, until signed out", a
     expect(Socket.all).toHaveLength(1);
 
     m.ticket.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-    Socket.all[0].close();
+    nth(Socket.all, 0).close();
     await vi.advanceTimersByTimeAsync(1_000); // refused
     await vi.advanceTimersByTimeAsync(1_999);
     expect(Socket.all).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(Socket.all).toHaveLength(2);
-    Socket.all[1].dispatchEvent(new MessageEvent("message", { data: '{"type":"x","data":7}' }));
+    nth(Socket.all, 1).dispatchEvent(new MessageEvent("message", { data: '{"type":"x","data":7}' }));
     expect(got).toHaveBeenCalledWith(7);
 
     // The next break starts from 1 s again, with one series of tries
     // however many listeners there are.
     m.ticket.mockRejectedValue(new TypeError("Failed to fetch"));
-    Socket.all[1].close();
+    nth(Socket.all, 1).close();
     for (const type of ["y", "z"]) onNotify(type, got, { serverId: "s1" });
     await vi.advanceTimersByTimeAsync(0);
     m.ticket.mockClear();
@@ -72,11 +73,11 @@ it("connects again after a break, waiting longer each time, until signed out", a
     m.ticket.mockImplementation(async () => new Response('{"ticket":"t"}'));
     await vi.advanceTimersByTimeAsync(4_000);
     expect(Socket.all).toHaveLength(3);
-    Socket.all[1].dispatchEvent(new Event("close")); // late, of the old one
+    nth(Socket.all, 1).dispatchEvent(new Event("close")); // late, of the old one
     await vi.advanceTimersByTimeAsync(60_000);
     expect(Socket.all).toHaveLength(3);
 
-    Socket.all[2].close();
+    nth(Socket.all, 2).close();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(Socket.all).toHaveLength(4);
 

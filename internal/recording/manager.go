@@ -33,28 +33,19 @@ const uploadRetries = 4
 
 var uploadRetryDelay = 2 * time.Second
 
-// Manager coordinates cast-file storage + the terminal_recordings DB
-// rows. The terminal handler asks for a Session at shell-open and
-// hands all stdout/stderr/resize events to it; on close, the manager
-// finalises the file and stamps ended_at + size_bytes on the row.
+// Manager records sessions: Begin returns a Session that takes the output, and
+// Finish completes the file and its row in the database.
 //
-// A live session is written to a local spool file (<spool>/<id>.cast)
-// and uploaded to the object store under <prefix><id>.cast when it
-// finishes, so the store only ever sees whole, write-once objects
-// (S3 has no append). Casts left in the spool by a crash are uploaded
-// by RecoverSpool at the next start.
-//
-// Disabled is the no-op flag: when recordings are turned off (no
-// config or explicit Enabled=false) every Begin call returns a Session
-// whose write methods are no-ops and whose Finish does nothing. Lets
-// the terminal handler stay free of "is recording on?" branches.
+// A live session is a local file in the spool, uploaded when it ends, as S3
+// cannot append. RecoverSpool uploads what a crash left there. When recordings
+// are off, Begin returns a Session that does nothing.
 type Manager struct {
 	db       *storage.DB
 	objects  objstore.Store
 	prefix   string // object key prefix, e.g. "recordings/"
 	spool    string // local directory live casts are written to
 	disabled bool
-	// policy is the admin switch and retention window (#519); nil
+	// policy is the admin switch and retention window; nil
 	// records always and keeps recordings forever.
 	policy Policy
 
@@ -106,7 +97,7 @@ func (m *Manager) WithLLM(c *llm.Client) *Manager {
 	return m
 }
 
-// Policy supplies the admin settings recordings follow (#519). The
+// Policy supplies the admin settings recordings follow. The
 // settings registry implements it; it is consulted on every use, so an
 // edit applies without a restart.
 type Policy interface {
@@ -218,12 +209,8 @@ func (m *Manager) Begin(ctx context.Context, in BeginInput) (*Session, error) {
 	}, nil
 }
 
-// Session is the per-shell handle the terminal handler interacts
-// with. Methods are safe to call from the WS goroutine and the
-// stream-pump goroutine — internal locking lives in Writer.
-//
-// A Session is single-use: once Finish has been called, further
-// writes and a second Finish are no-ops.
+// Session is the recording of one shell. Its methods may be called from
+// several goroutines, and do nothing after Finish.
 type Session struct {
 	manager *Manager
 	writer  *Writer
@@ -293,15 +280,9 @@ func (s *Session) Finish(ctx context.Context, errMsg string) {
 		bytes = fi.Size()
 	}
 
-	// A clean session that captured nothing has no playback value: the
-	// .cast file holds only its header, the thumbnail renders as an
-	// error tile, and the row still occupies a slot in the operator's
-	// Recordings list. Opening a terminal and closing it without
-	// typing produced one of these every time. Drop it instead.
-	//
-	// Only for clean exits — a failed session with zero frames is
-	// evidence that something went wrong early, which is worth
-	// keeping.
+	// A clean session that captured nothing, a terminal opened and closed, is
+	// nothing to play. A failed one without output stays: it shows that
+	// something went wrong early.
 	if errMsg == "" && frames == 0 {
 		_ = os.Remove(s.absPath)
 		_ = s.manager.db.TerminalRecordings().Delete(ctx, s.id)

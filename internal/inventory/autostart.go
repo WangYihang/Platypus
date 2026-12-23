@@ -12,7 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// The autostart collector (#443), for Linux only.
+// The autostart collector, for Linux only.
 const (
 	AutostartPluginID = "com.platypus.sys-autostart-linux"
 	autostartMethod   = "collect_autostart"

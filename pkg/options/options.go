@@ -1,11 +1,6 @@
-// Package options is the platypus-agent command-line surface.
-// Parsing runs through alecthomas/kong with the standard resolution
-// chain: explicit flag → env var → default value (struct-tag).
-//
-// On top of that, main.go overlays a third source — persisted state
-// on disk — so an agent restart picks up the server endpoint embedded
-// in the cert (and similar invariants stamped by the previous
-// bootstrap). That layer lives in main.go, not here.
+// Package options is the command line of platypus-agent: a flag, else its
+// variable, else the default. main.go adds what is stored on disk, such as the
+// server's address after a restart.
 package options
 
 import (
@@ -14,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -31,6 +27,10 @@ type Options struct {
 	RemoteHost string
 	RemotePort int
 	DataDir    string
+
+	// WithoutEffect are the options given that do nothing any more, as
+	// "--peers", for the log.
+	WithoutEffect []string
 
 	// ServerKey is the server's Noise static public key the install
 	// command pins (base64url). Empty on restarts.
@@ -65,12 +65,6 @@ type Options struct {
 
 	// NoForwarding refuses port forwarding through this host.
 	NoForwarding bool
-
-	MeshListen            string
-	MeshPeers             []string
-	MeshAdvertise         []string
-	MeshDiscoveryLAN      bool
-	MeshDiscoveryInterval int
 }
 
 // Env-var names exposed for tests / docs / install scripts.
@@ -92,12 +86,9 @@ var (
 type cli struct {
 	Token string `name:"install-token" env:"PLATYPUS_INSTALL_TOKEN" placeholder:"TOKEN" help:"Install token (PAT) to redeem on first run; ignored after enrollment. May embed server as 'host:port@<token>', or be a 'pinst_' install bundle. Takes precedence over the positional alias." secret:"true"`
 
-	// LegacyToken keeps the original positional form
-	// (`platypus-agent <token>`) working for existing scripts and docs.
-	// It deliberately carries no env tag: env resolution belongs to the
-	// real flag above, so a stray positional argument (for example the
-	// duplicate argv[0] injected by Termux's termux-exec shim) cannot
-	// shadow PLATYPUS_INSTALL_TOKEN through Kong's flag/env precedence.
+	// LegacyToken is the old form `platypus-agent <token>`. It has no env tag,
+	// so that a stray argument, such as the argv[0] that Termux adds, does not
+	// take precedence over PLATYPUS_INSTALL_TOKEN.
 	LegacyToken string `arg:"" optional:"" name:"token" help:"Deprecated positional alias for --install-token; prefer --install-token or PLATYPUS_INSTALL_TOKEN." secret:"true"`
 
 	TokenFile string `name:"install-token-file" env:"PLATYPUS_INSTALL_TOKEN_FILE" placeholder:"PATH" help:"Read the install token from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with the positional token / PLATYPUS_INSTALL_TOKEN."`
@@ -129,11 +120,13 @@ type cli struct {
 	PyroscopePasswordFile string `name:"pyroscope-password-file" env:"PLATYPUS_AGENT_PYROSCOPE_PASSWORD_FILE" placeholder:"PATH" help:"Read --pyroscope-password from this file (trailing newline trimmed). Mutually exclusive with --pyroscope-password."`
 	PyroscopeTenant       string `name:"pyroscope-tenant" env:"PLATYPUS_AGENT_PYROSCOPE_TENANT" placeholder:"ID" help:"Tenant id (X-Scope-OrgID) for a multi-tenant Pyroscope."`
 
-	MeshListen            string   `name:"mesh-listen" placeholder:"HOST:PORT" help:"Address to accept mesh links from other agents. Empty = accept none. Without effect for now, like the other mesh options: agents do not join the mesh yet and connect to the server directly."`
-	MeshDiscoveryLAN      bool     `name:"mesh-discovery" default:"true" negatable:"" help:"Enable mDNS LAN discovery."`
-	MeshDiscoveryInterval int      `name:"mesh-discovery-interval" default:"30" placeholder:"SECS" help:"mDNS scan interval (seconds)."`
-	MeshAdvertise         []string `name:"mesh-advertise" placeholder:"HOST:PORT" help:"Override advertised mesh listen address(es). Repeatable."`
-	MeshPeers             []string `name:"peers" placeholder:"HOST:PORT" help:"Explicit mesh bootstrap peer. Repeatable."`
+	// The mesh of earlier versions is gone. One more release takes its
+	// options, so that the start commands of existing hosts still work.
+	OldMeshListen            string   `name:"mesh-listen" hidden:""`
+	OldMeshDiscovery         bool     `name:"mesh-discovery" default:"true" negatable:"" hidden:""`
+	OldMeshDiscoveryInterval int      `name:"mesh-discovery-interval" hidden:""`
+	OldMeshAdvertise         []string `name:"mesh-advertise" hidden:""`
+	OldMeshPeers             []string `name:"peers" hidden:""`
 
 	Version kong.VersionFlag `short:"v" help:"Print version and exit."`
 }
@@ -166,6 +159,20 @@ func cleanArgv(args []string) []string {
 	return argv
 }
 
+// withoutEffect returns the options of the old mesh that were given.
+func withoutEffect(given *kong.Context) []string {
+	var names []string
+	for _, p := range given.Path {
+		if p.Flag == nil || p.Flag.Name != "peers" && !strings.HasPrefix(p.Flag.Name, "mesh-") {
+			continue
+		}
+		if name := "--" + p.Flag.Name; !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 func parseArgs(argv []string) (*Options, error) {
 	var c cli
 	parser, err := kong.New(&c,
@@ -177,7 +184,8 @@ func parseArgs(argv []string) (*Options, error) {
 	if err != nil {
 		return nil, fmt.Errorf("agent options: kong.New: %w", err)
 	}
-	if _, err := parser.Parse(argv); err != nil {
+	given, err := parser.Parse(argv)
+	if err != nil {
 		return nil, err
 	}
 
@@ -201,22 +209,18 @@ func parseArgs(argv []string) (*Options, error) {
 	}
 
 	opts := &Options{
-		Token:                 token,
-		ServerKey:             strings.TrimSpace(c.ServerKey),
-		TLSCAPEM:              tlsCA,
-		DataDir:               c.DataDir,
-		Detach:                c.Detach,
-		SelfDelete:            c.SelfDelete,
-		NoForwarding:          c.NoForwarding,
-		Service:               c.Service,
-		MetricsListen:         c.MetricsListen,
-		LogFormat:             c.LogFormat,
-		Profiling:             prof,
-		MeshListen:            c.MeshListen,
-		MeshPeers:             append([]string(nil), c.MeshPeers...),
-		MeshAdvertise:         append([]string(nil), c.MeshAdvertise...),
-		MeshDiscoveryLAN:      c.MeshDiscoveryLAN,
-		MeshDiscoveryInterval: c.MeshDiscoveryInterval,
+		Token:         token,
+		WithoutEffect: withoutEffect(given),
+		ServerKey:     strings.TrimSpace(c.ServerKey),
+		TLSCAPEM:      tlsCA,
+		DataDir:       c.DataDir,
+		Detach:        c.Detach,
+		SelfDelete:    c.SelfDelete,
+		NoForwarding:  c.NoForwarding,
+		Service:       c.Service,
+		MetricsListen: c.MetricsListen,
+		LogFormat:     c.LogFormat,
+		Profiling:     prof,
 	}
 
 	// --server takes precedence; --install-token's "host:port@..."

@@ -175,7 +175,7 @@ func TestHosts_ArchivedListing_NotMistakenForHostID(t *testing.T) {
 
 // Archiving a host cancels its running and paused resumable jobs with
 // the reason "host archived", so they do not wait forever for an agent
-// that will not come back under that host (#411).
+// that will not come back under that host.
 func TestHosts_Archive_CancelsResumableJobs(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db, err := storage.Open(":memory:")

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -27,6 +28,7 @@ import {
     listAvailableChecks,
     rescanHost,
 } from "../../lib/api";
+import { ApiError } from "../../lib/apiError";
 import { qk } from "../../lib/queryKeys";
 import { fromNow } from "../../lib/time";
 
@@ -45,7 +47,9 @@ import { Alert } from "@/components/ui/alert";
 import Disclosure from "@/components/Disclosure";
 
 import FindingText, { DetailBlock, linkifyReference } from "./FindingText";
-import { HostActionButton } from "./HostContext";
+import { HostActionButton, useHostContext } from "./HostContext";
+import AgentUpgradeNotice from "./plugins/shared/AgentUpgradeNotice";
+import { agentPlatform } from "./useLatestAgent";
 
 interface Props {
     projectID: string;
@@ -60,14 +64,9 @@ const SECURITY_REFRESH_KEY = "builtin-security";
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 
-// Per-row status drives the icon + label on each checklist entry.
-//   not_run        — never persisted + not currently scanning
-//   running        — mutation in flight covering this check
-//   pass           — last run was ok with zero findings
-//   findings       — last run was ok with N findings
-//   skipped        — last run reported the check as not applicable
-//   error          — last run errored (agent could not read the data)
-//   not_applicable — Applicable() = false at enumeration time
+// The state of a check: not_run was never run, running is under way, pass and findings are
+// results, skipped did not apply in the last scan, error could not read its data,
+// not_applicable does not apply to this host.
 type RowStatus =
     | "not_run"
     | "running"
@@ -88,22 +87,9 @@ interface RowModel {
     findings: SecurityFinding[];
 }
 
-// SecurityTab renders the host's hardening posture as an interactive
-// checklist. The data sources stack:
-//
-//   1. listAvailableChecks() — every checker the agent has registered,
-//      whether or not it has ever run. Renders "not run yet" rows on
-//      a fresh host so the operator can see what'll happen before
-//      clicking.
-//   2. getHostSecurityScan() — the latest persisted scan. Per-row
-//      status (pass / findings / skipped / error) and findings come
-//      from here.
-//   3. rescanHost() — fires either the full registry or one check id.
-//      Server-side merge logic keeps non-targeted findings intact, so
-//      re-running ssh.config doesn't blank kernel/sysctl rows.
-//
-// While a mutation is in flight we mark only the *targeted* rows as
-// "running" so the operator sees per-check spinners on partial reruns.
+// The security checks of a host: all that the agent has, also before the first scan, with
+// the results of the last one. Running a single check keeps the results of the others, and
+// only that row shows as running.
 export default function SecurityTab({
     projectID,
     hostID,
@@ -112,6 +98,7 @@ export default function SecurityTab({
 }: Props) {
     const t = useT();
     const queryClient = useQueryClient();
+    const { host } = useHostContext();
 
     const { effectiveMs, chooseInterval } = useRefreshInterval(
         SECURITY_REFRESH_KEY,
@@ -180,7 +167,8 @@ export default function SecurityTab({
     // a single "Run scan" button — the agent doesn't have to be
     // online to display this; the click path will surface its own
     // error if the agent isn't reachable when triggered.
-    const noChecklist = (rows.length === 0) && !checksQuery.isFetching && !scanQuery.isFetching;
+    const tooOld = checksQuery.error instanceof ApiError && checksQuery.error.code === "needs_agent_upgrade";
+    const noChecklist = !tooOld && (rows.length === 0) && !checksQuery.isFetching && !scanQuery.isFetching;
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
@@ -199,6 +187,18 @@ export default function SecurityTab({
 
             <InlineError error={scanQuery.error} onRetry={() => void scanQuery.refetch()} />
             <InlineError error={rescan.error} what={t("security:errors.scanFailed")} />
+
+            {tooOld && (
+                <AgentUpgradeNotice
+                    feature={t("layout:views.security")}
+                    pluginID="com.platypus.sys-security-windows"
+                    projectID={projectID}
+                    hostID={hostID}
+                    agentID={agentID}
+                    agentVersion={host?.build_version}
+                    platform={agentPlatform(host)}
+                />
+            )}
 
             {noChecklist && (
                 <StateView state="empty"
@@ -478,9 +478,15 @@ function ChecklistRow({
                     cursor: expandable ? "pointer" : "default",
                     opacity: row.applicable ? 1 : 0.55,
                 }}
-                aria-expanded={expandable ? open : undefined}
             >
-                <span style={{ display: "inline-flex", alignItems: "center", width: 18 }}>
+                {/* The click does what one anywhere on the row does. */}
+                <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-expanded={open}
+                    aria-label={t("common:table.details")}
+                    className={expandable ? undefined : "invisible"}
+                >
                     {expandable ? (
                         open ? (
                             <ChevronDown className="size-3.5" />
@@ -488,7 +494,7 @@ function ChecklistRow({
                             <ChevronRight className="size-3.5" />
                         )
                     ) : null}
-                </span>
+                </Button>
                 <StatusIcon status={row.status} />
                 <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                     <span style={{ display: "inline-flex", gap: space[2], alignItems: "center" }}>
@@ -618,18 +624,9 @@ function FindingDetail({ f }: { f: SecurityFinding }) {
     );
 }
 
-// buildRows fuses three data sources into one displayable list:
-//   - available: ListSecurityChecks RPC (ground truth for "what
-//     checks exist", regardless of whether they've run)
-//   - scan.checks + scan.findings: per-check last-known status +
-//     findings from the persisted scan
-//   - runningSet: which check ids are currently being re-scanned
-//
-// Precedence: an entry in `available` always wins on identity (ids,
-// applicability). When the agent is offline (`available` is null)
-// we degrade to deriving the row set from the persisted scan's
-// checks[]; if neither source exists, we render zero rows and the
-// caller surfaces the never-scanned empty state.
+// Joins the checks that the agent has, the results of the last scan and the ones that run
+// now. When the agent is offline the scan names the checks; without either there are no
+// rows.
 function buildRows(
     available: AvailableCheck[] | null | undefined,
     scan: HostSecurityScan | null | undefined,

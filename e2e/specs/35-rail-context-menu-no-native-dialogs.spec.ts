@@ -24,7 +24,7 @@ test.describe("server-switcher row actions use themed dialogs", () => {
         await row.hover();
         await row.getByRole("button", { name: "Rename" }).click();
 
-        const dialog = page.getByRole("dialog");
+        const dialog = page.getByRole("dialog", { name: /^Rename/ });
         await expect(dialog).toBeVisible();
         await expect(dialog.getByRole("textbox")).toBeVisible();
 

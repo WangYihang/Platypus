@@ -24,6 +24,8 @@ export default defineConfig({
             { find: "@", replacement: path.resolve(import.meta.dirname, "src") },
         ],
     },
+    // A test reads a Go file of the repository.
+    server: { fs: { allow: [path.resolve(import.meta.dirname, "../..")] } },
     test: {
         globals: false,
         maxWorkers: "100%", // the default leaves one core idle

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
 import type { ActivityItem } from "@/lib/api";
+import { nth } from "@/lib/list";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -124,7 +125,7 @@ describe("<ActivitiesPage>", () => {
         expect(screen.getByTitle(gone)).toHaveTextContent("5c861924…");
         expect(screen.getByText("system")).toBeInTheDocument();
 
-        fireEvent.click(screen.getAllByRole("button", { name: "Details" })[0]);
+        fireEvent.click(nth(screen.getAllByRole("button", { name: "Details" }), 0));
         expect(screen.getByText(ITEM.actor_user)).toBeInTheDocument();
     });
 
@@ -138,7 +139,7 @@ describe("<ActivitiesPage>", () => {
     it("asks the server for what the URL filters by", async () => {
         renderPage("/?within=24h&category=auth&category=file&source=agent&actor=ada&outcome=denied&scope=all");
         await advance(0);
-        const opts = list.mock.calls[0][1]!;
+        const opts = nth(list.mock.calls, 0)[1]!;
         expect(opts).toMatchObject({
             category: ["auth", "file"],
             sources: ["agent"],

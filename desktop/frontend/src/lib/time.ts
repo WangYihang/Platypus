@@ -156,7 +156,7 @@ export function clockTime(value: string | number | Date | null | undefined, now:
 }
 
 // dayToUnix parses a yyyy-mm-dd date input to unix seconds (start or end of day, UTC).
-export function dayToUnix(day: string, endOfDay: boolean): number | undefined {
+export function dayToUnix(day: string | undefined, endOfDay: boolean): number | undefined {
     if (!day) return undefined;
     const ms = Date.parse(`${day}T${endOfDay ? "23:59:59" : "00:00:00"}Z`);
     return Number.isNaN(ms) ? undefined : Math.floor(ms / 1000);

@@ -9,39 +9,39 @@ import (
 	"unicode/utf8"
 )
 
-// Inventory kinds, the rows of host_inventory_status (#461).
+// Inventory kinds, the rows of host_inventory_status.
 const (
 	InventoryKindEnv     = "environment"
 	InventoryKindHistory = "command_history"
-	// InventoryKindSSHAudit: sshd settings, keys and accounts (#444).
+	// InventoryKindSSHAudit: sshd settings, keys and accounts.
 	InventoryKindSSHAudit = "ssh_audit"
-	// InventoryKindAuthEvents: logins, failed logins, sudo and su (#445).
+	// InventoryKindAuthEvents: logins, failed logins, sudo and su.
 	InventoryKindAuthEvents = "auth_events"
-	// InventoryKindAutostart: what starts by itself, and sudoers (#443).
+	// InventoryKindAutostart: what starts by itself, and sudoers.
 	InventoryKindAutostart = "autostart"
-	// InventoryKindContainers: containers and images (#446).
+	// InventoryKindContainers: containers and images.
 	InventoryKindContainers = "containers"
-	// InventoryKindCredentialFiles: files that hold credentials (#478).
+	// InventoryKindCredentialFiles: files that hold credentials.
 	InventoryKindCredentialFiles = "credential_files" //nolint:gosec // G101: a kind
 	// InventoryKindNetworkSecurity: listeners, firewall, resolvers and
-	// certificates (#477).
+	// certificates.
 	InventoryKindNetworkSecurity = "network_security"
 	// InventoryKindPackageAudit: pending updates, repositories and the
-	// keys the package manager trusts (#451).
+	// keys the package manager trusts.
 	InventoryKindPackageAudit = "package_audit"
-	// InventoryKindHardware: hardware, kernel modules and boot health (#449).
+	// InventoryKindHardware: hardware, kernel modules and boot health.
 	InventoryKindHardware = "hardware"
-	// InventoryKindDeveloperTools: runtimes and tools with their versions (#452).
+	// InventoryKindDeveloperTools: runtimes and tools with their versions.
 	InventoryKindDeveloperTools = "developer_tools"
-	// InventoryKindGitRepositories: Git repositories and their remotes (#448).
+	// InventoryKindGitRepositories: Git repositories and their remotes.
 	InventoryKindGitRepositories = "git_repositories"
-	// InventoryKindFileIntegrity: changes of watched files (#466).
+	// InventoryKindFileIntegrity: changes of watched files.
 	InventoryKindFileIntegrity = "file_integrity"
-	// InventoryKindNeighbours: the machines on the host's networks (#490).
+	// InventoryKindNeighbours: the machines on the host's networks.
 	InventoryKindNeighbours = "neighbours"
-	// InventoryKindServices: services and timers, and which failed (#583).
+	// InventoryKindServices: services and timers, and which failed.
 	InventoryKindServices = "services"
-	// InventoryKindBackups: how the project's backup checks went (#585).
+	// InventoryKindBackups: how the project's backup checks went.
 	InventoryKindBackups = "backups"
 )
 

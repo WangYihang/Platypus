@@ -103,7 +103,7 @@ export function AuditCoverage({
     of,
     children,
 }: {
-    audit: { warnings: readonly InventoryWarning[]; counts: Record<string, number> };
+    audit: { warnings: readonly InventoryWarning[]; counts: Record<string, number>; incomplete: boolean };
     /** The text of each of the audit's counts, with {{n}}. */
     counts: Record<string, TextKey>;
     of: LookedAt;
@@ -124,7 +124,8 @@ export function AuditCoverage({
                         })}
                     </p>
                 )}
-                <Unread warnings={audit.warnings} of={of} />
+                {/* Incomplete without a warning: NotCovered has said what is missing. */}
+                {(audit.warnings.length > 0 || !audit.incomplete) && <Unread warnings={audit.warnings} of={of} />}
             </div>
         </Section>
     );

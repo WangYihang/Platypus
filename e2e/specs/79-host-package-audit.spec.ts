@@ -5,6 +5,12 @@ import { fakeFleet } from "../fixtures/fleet";
 // The Updates & trust view (#451).
 const VIEW = "/projects/default/hosts/host-web/package-audit";
 
+// A collection that could not find out which updates are missing.
+const noAudit = {
+    host_id: "host-ad", collected: true, collected_at_unix: Math.floor(Date.now() / 1000) - 60, incomplete: true, items_total: 1,
+    types: { updates: 1 }, users: [], counts: {}, warnings: [], policy_mode: "full", findings: [],
+};
+
 test("Updates & trust shows what is missing, how old that is, and who is trusted", async ({ page }) => {
     const fleet = await fakeFleet(page);
     await loginAsAdmin(page);
@@ -65,6 +71,25 @@ test("a number that is not known is not shown as none", async ({ page }) => {
     await expect(summary).not.toContainText("None");
 });
 
+test("updates that nobody knows about are not reported as none", async ({ page }) => {
+    const unknown = "Windows has not searched for updates yet";
+    await fakeFleet(page);
+    await page.route("**/api/v1/**/hosts/host-ad/package-audit", async (route) => {
+        await route.fulfill({ json: { ...noAudit, incomplete_reasons: [`the pending updates are not known: ${unknown}`] } });
+    });
+    await page.route("**/api/v1/**/hosts/host-ad/package-audit/items?**", (route) => {
+        const items = [{ type: "updates", updates: { manager: "windows", unknown, listed: 0, security: "not_known" }, flags: [] }];
+        const wanted = new URL(route.request().url()).searchParams.getAll("type").includes("updates") ? items : [];
+        return route.fulfill({ json: { ...noAudit, items: wanted, total: wanted.length } });
+    });
+    await loginAsAdmin(page);
+    await page.goto("/projects/default/hosts/host-ad/package-audit");
+    const view = page.getByTestId("host-view-body-package-audit");
+    await expect(view.getByRole("region", { name: "Pending updates" })).toContainText("Whether updates are missing is not known");
+    await expect(view).not.toContainText("No pending updates found");
+    await expect(view.getByRole("region", { name: "Coverage" })).not.toContainText("could be read");
+});
+
 test("the live list of updates says how old it is", async ({ page }) => {
     await fakeFleet(page);
     await loginAsAdmin(page);
@@ -73,4 +98,26 @@ test("the live list of updates says how old it is", async ({ page }) => {
     await expect(page.getByText("The host refreshed its package lists 9 days ago")).toBeVisible();
     await page.getByRole("link", { name: "Updates & trust" }).last().click();
     await expect(page).toHaveURL(VIEW);
+});
+
+test("a Windows host has updates with KB numbers, and no repositories, keys or package files", async ({ page }) => {
+    await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.goto("/projects/default/hosts/host-ad/package-audit");
+    const view = page.getByTestId("host-view-body-package-audit");
+    const summary = view.getByRole("region", { name: "Updates", exact: true });
+    await expect(summary).toContainText("2 pending");
+    await expect(summary).toContainText("Last search5 hours ago");
+    await expect(summary).toContainText("Last installation");
+    await expect(summary).toContainText("Running: Windows 26100.7171.");
+    const updates = view.getByTestId("updates-table").locator("tbody tr");
+    await expect(updates).toHaveCount(3);
+    await expect(updates.first()).toContainText("Critical · KB5072033");
+    await expect(updates.first()).not.toContainText("→");
+    for (const name of ["Repositories", "Trusted keys", "Changed programs and libraries"]) {
+        await expect(view.getByRole("region", { name })).toHaveCount(0);
+    }
+    await expect(view.getByRole("region", { name: "Coverage" })).toContainText("Windows was not told to search");
+    await view.getByPlaceholder("Search title or KB number").fill("KB890830");
+    await expect(updates).toHaveCount(1);
 });

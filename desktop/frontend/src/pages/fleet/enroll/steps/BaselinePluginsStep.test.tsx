@@ -15,24 +15,9 @@ vi.mock("../../../../lib/api/system_plugins", () => ({
     listSystemPlugins: vi.fn(),
 }));
 
-// PR 5.1 mounted PluginSpecEditor inline; the editor's
-// SecretPicker reads from project_secrets which the step now
-// fetches via useCurrentProject + useQuery. Stubbing both keeps
-// the test focused on the picker UI.
-vi.mock("../../../../lib/api/project_secrets", () => ({
-    listProjectSecrets: vi.fn().mockResolvedValue([]),
-    createProjectSecret: vi.fn(),
-}));
-vi.mock("../../../../layout/ProjectShell", () => ({
-    useCurrentProject: () => ({
-        id: "p1",
-        slug: "test-project",
-        name: "Test Project",
-    }),
-}));
-
 import { listSystemPlugins, type SystemPlugin } from "../../../../lib/api/system_plugins";
 import BaselinePluginsStep from "./BaselinePluginsStep";
+import { nth } from "@/lib/list";
 
 const mocked = {
     listSystemPlugins: vi.mocked(listSystemPlugins),
@@ -73,7 +58,7 @@ function renderStep(selected: string[], onChange = vi.fn()) {
 function asIDs(onChange: ReturnType<typeof vi.fn>): string[] {
     const calls = onChange.mock.calls;
     if (calls.length === 0) return [];
-    const last = calls[calls.length - 1][0] as { plugin_id: string }[];
+    const last = nth(calls, calls.length - 1)[0] as { plugin_id: string }[];
     return last.map((s) => s.plugin_id);
 }
 
@@ -211,7 +196,7 @@ describe("<BaselinePluginsStep>", () => {
         // form rendering, since this fake plugin has no
         // config_schema.
         await user.click(screen.getByLabelText(/^fs\.read$/i));
-        const last = onChange.mock.calls[onChange.mock.calls.length - 1][0];
+        const last = onChange.mock.lastCall?.[0];
         expect(last[0].granted_capabilities).toEqual(["fs.read"]);
     });
 });

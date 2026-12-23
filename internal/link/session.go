@@ -16,18 +16,10 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Session is the v2 link session: a hashicorp/yamux multiplexer
-// plus helpers that pair every new stream with a StreamHeader
-// handshake. Both sides of the connection wrap the same underlying
-// net.Conn in a Session; the yamux protocol is symmetric aside
-// from the initial role negotiation.
+// Session is a yamux session in which every stream begins with a StreamHeader.
 //
-// linkSessionID is a logging-only identifier. The server stamps it
-// after Register so every StreamHeader emitted on this session can
-// carry the same id without callers threading it through. Empty on
-// the agent side until / unless we wire a Hello frame to push it
-// down — empty stays a valid value (just renders as an empty field
-// in the agent log line).
+// linkSessionID is only for logs: the server sets it after Register and every
+// StreamHeader carries it. It stays empty on the agent.
 type Session struct {
 	sess *yamux.Session
 	// client marks a Session made by Dial: closing it reports
@@ -37,13 +29,13 @@ type Session struct {
 	mu            sync.RWMutex
 	linkSessionID string
 
-	// opener, when set, makes this a remote session (#425): the agent's
+	// opener, when set, makes this a remote session: the agent's
 	// link is held by another server replica and every stream is
 	// opened through the replica-to-replica channel instead of a local
 	// yamux session. sess is nil then.
 	opener StreamOpener
 
-	// Drain hand-over (#438) on a local session: active counts the
+	// Drain hand-over on a local session: active counts the
 	// streams this side opened that are not closed yet; once moving is
 	// set new ones are refused with ErrLinkMoving.
 	active atomic.Int64
@@ -161,6 +153,16 @@ func NewClientSession(conn net.Conn) (*Session, error) {
 	return newSession(conn, yamux.Client)
 }
 
+// NewLimitedClientSession is NewClientSession for a peer with a
+// NewLimitedServerSession: with waiting streams not accepted yet, the next one
+// waits here. The peer would reset it.
+func NewLimitedClientSession(conn net.Conn, waiting int) (*Session, error) {
+	return newSession(conn, func(conn io.ReadWriteCloser, cfg *yamux.Config) (*yamux.Session, error) {
+		cfg.AcceptBacklog = waiting
+		return yamux.Client(conn, cfg)
+	})
+}
+
 // NewServerSession is the counterpart used on the server side of
 // the connection.
 func NewServerSession(conn net.Conn) (*Session, error) {
@@ -235,29 +237,16 @@ func (s *Session) Close() error {
 	return s.sess.Close()
 }
 
-// Open initiates a new yamux stream and writes a StreamHeader
-// carrying the supplied type, correlation id, and pre-marshalled
-// service-specific metadata (often a ProcessOpenRequest, RpcRequest,
-// etc. — the caller marshals with marshalMeta).
-// The per-link logging id is taken off the Session itself so every
-// stream over the same session inherits the same value without the
-// caller threading it through.
-//
-// The returned ReadWriteCloser is the live stream; the caller is
-// responsible for reading the peer's accept/reject reply (one
-// WriteFrame of StreamResponse, not yet wired) and then issuing
-// service-specific I/O.
+// Open starts a stream and writes its StreamHeader. metadata is the marshalled
+// request of the type of stream, see marshalMeta.
 func (s *Session) Open(t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error) {
 	return s.OpenContext(context.Background(), t, metadata, correlationID)
 }
 
-// OpenContext is Open that also stamps the W3C trace context of the
-// span in ctx on the StreamHeader, so the peer's spans for this
-// stream join the caller's trace (nothing is added when tracing is
-// off). The stream is bound to ctx until it is closed: when ctx ends, its
-// reads and writes fail at once, also those already waiting, and it is
-// closed. An error wrapping *NotSentError means the header, and with it
-// metadata, never left; after another one the peer may have it.
+// OpenContext opens a stream that carries the trace of ctx and is bound to it:
+// when ctx ends, reads and writes fail at once, also those that wait, and it
+// is closed. An error wrapping *NotSentError means that nothing of the header
+// and metadata was sent; after another one the peer may have it.
 func (s *Session) OpenContext(ctx context.Context, t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error) {
 	var (
 		stream io.ReadWriteCloser
@@ -348,14 +337,9 @@ func EndStream(stream io.Closer) {
 	_ = stream.Close()
 }
 
-// Accept blocks for the next incoming stream, reads and parses its
-// StreamHeader, and returns both to the caller. Caller decides
-// whether to handle or reject based on StreamHeader.Type and then
-// continues reading per-stream-type frames. An accepted stream is
-// just a raw io.ReadWriteCloser; any further framing is the
-// handler's responsibility.
-//
-// Returns io.EOF when the peer has closed the session cleanly.
+// Accept waits for the next stream and reads its StreamHeader. The caller
+// handles or rejects it. It returns io.EOF when the peer has closed the
+// session.
 func (s *Session) Accept() (*v2pb.StreamHeader, io.ReadWriteCloser, error) {
 	for {
 		raw, err := s.AcceptRaw()
@@ -404,12 +388,8 @@ func (s *Session) BeginMax(stream net.Conn, limit uint32) (*v2pb.StreamHeader, n
 	if err := readFrameMax(stream, &hdr, limit); err != nil {
 		return nil, nil, fmt.Errorf("link: read header: %w", err)
 	}
-	// Mirror the link-session id back onto the Session the first time
-	// we see one. Lets the agent side learn its server-assigned id
-	// from the very first stream the server opens — typically the
-	// initial sysinfo refresh, fired right after link.connected
-	// — so subsequent agent-initiated streams (events) carry it too
-	// without a dedicated Hello frame.
+	// The agent learns the id that the server gave the link from the first
+	// stream that the server opens, and sends it with its own from then on.
 	if id := hdr.GetLinkSessionId(); id != "" && s.LinkSessionID() == "" {
 		s.SetLinkSessionID(id)
 	}
@@ -435,7 +415,7 @@ func unmarshalMeta(b []byte, m proto.Message) error {
 	return proto.Unmarshal(b, m)
 }
 
-// SendDrain tells the agent the server is draining (#438): one
+// SendDrain tells the agent the server is draining: one
 // STREAM_TYPE_LINK_DRAIN stream carrying LinkDrain. It waits (up to
 // wait) for the agent to close the stream, so the frame is delivered
 // before the caller closes the link. An agent that predates the stream

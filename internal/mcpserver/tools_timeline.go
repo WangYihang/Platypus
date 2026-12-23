@@ -7,7 +7,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// timelineTools reads what happened on a host by time (#468).
+// timelineTools reads what happened on a host by time.
 func timelineTools(ops *operations.Service) []Tool {
 	return []Tool{toolFor(ops.ListHostTimeline,
 		"What happened on a host and to it, newest first, from several sources: changes, logins, failed_logins (only when asked for), commands, connections of its agent, alerts, and platypus (what people did through Platypus). "+

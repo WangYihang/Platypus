@@ -1,5 +1,5 @@
 // Package autostart holds what starts by itself on a host as the server
-// keeps it (#443) and the rules that turn it into findings. The collector
+// keeps it and the rules that turn it into findings. The collector
 // flags what it sees, here is how serious that is. Collecting is
 // internal/inventory's job.
 package autostart

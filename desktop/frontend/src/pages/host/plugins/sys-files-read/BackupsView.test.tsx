@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { loadTexts, setLanguage } from "@/i18n";
 import type { HostBackups } from "@/lib/api";
 import { authJSON } from "@/lib/auth";
+import { nth } from "@/lib/list";
 import { accessAs } from "@/testing/access";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
@@ -56,10 +57,10 @@ describe("BackupsView", () => {
             expect.stringMatching(/^GoodFilesNewest: .*, 5\.0 KiB$/),
         ]);
         expect(screen.getByText(/not that it can be restored/)).toBeInTheDocument();
-        fireEvent.click(rows[0]);
+        fireEvent.click(nth(rows, 0));
         expect(screen.getByText("The last good run was long ago.")).toBeInTheDocument();
         expect(screen.getByText(/older than the check allows/)).toBeInTheDocument();
-        fireEvent.click(rows[2]);
+        fireEvent.click(nth(rows, 2));
         expect(await screen.findByText("/b/gone")).toBeInTheDocument();
         expect(screen.getByText("1,234")).toBeInTheDocument();
     });

@@ -31,7 +31,7 @@ export function compareColumns(t: T, { section, hosts, counts, phone }: Options)
     return [
         {
             id: "name",
-            header: noun[0].toUpperCase() + noun.slice(1),
+            header: noun.charAt(0).toUpperCase() + noun.slice(1),
             primary: true,
             className: "md:max-w-72 md:whitespace-normal md:wrap-anywhere",
             cell: (r) => (section.prose ? r.name : <Mono>{r.name}</Mono>),

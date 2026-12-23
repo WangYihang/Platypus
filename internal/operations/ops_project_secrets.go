@@ -10,7 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Project secrets (#441 batch 5): the at-rest encrypted values plugin
+// Project secrets: the at-rest encrypted values plugin
 // configs reference by id. Listing, creating and revoking them needs
 // projects:secrets; a secret must belong to the project it is reached
 // through (authz). No operation ever returns a secret's value.

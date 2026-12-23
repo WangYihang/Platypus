@@ -58,12 +58,10 @@ func (r *Registry) persistInstallBytes(pluginID, version string, m *pluginbundle
 	return nil
 }
 
-// persistPublisherKey records the verified publisher public key under
-// publishers/<key_id>.pub so plugins installed during a link session
-// still resolve their trust anchor after the agent restarts. A key id
-// that already has a stored key keeps it: the same key is a no-op, a
-// different one is refused (ErrPublisherKeyConflict), never written
-// over (see publisher_pin.go).
+// persistPublisherKey stores a verified publisher key as
+// publishers/<key_id>.pub, so that the plugin still verifies after a restart.
+// Another key for a known id is refused (ErrPublisherKeyConflict), never
+// written over; see publisher_pin.go.
 func (r *Registry) persistPublisherKey(keyID string, pubkeyBytes []byte) error {
 	if keyID == "" || len(pubkeyBytes) == 0 {
 		return errors.New("empty publisher key")

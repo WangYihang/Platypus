@@ -1,14 +1,8 @@
-// archive.ts is the single source of truth for "what compression
-// formats does the folder-download dialog offer, and how does each
-// map onto a file extension / MIME type / display label?". The
-// dialog component, the FileBrowser glue code, and the Go backend
-// (via `format` query) all read these helpers so they don't drift.
-//
-// Order in ARCHIVE_FORMATS is the order the dialog renders them.
-// `tar.gz` is first because it's the most common Linux operator
-// expectation.
+// The archive formats, in the order of the dialog, with extension, MIME type and label. The
+// ids are those of the server's `format`.
 
 import { t } from "@/i18n";
+import { only } from "@/lib/list";
 
 export type ArchiveFormat = "tar" | "tar.gz";
 
@@ -55,8 +49,8 @@ export function suggestedArchiveFilename(
 ): string {
     const ext = archiveExtension(format);
     if (Array.isArray(name)) {
-        if (name.length === 1) return suggestedArchiveFilename(name[0], format);
-        return `selection${ext}`;
+        const one = only(name);
+        return one === undefined ? `selection${ext}` : suggestedArchiveFilename(one, format);
     }
     const trimmed = name.replace(/[\\/]+$/, "");
     if (!trimmed) return `archive${ext}`;

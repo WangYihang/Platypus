@@ -44,7 +44,7 @@ type PluginsRequest struct {
 func (r *PluginsRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 
 // InstalledPlugin is one plugin an agent reports installed, with the
-// server's view of the key that signed it (#475).
+// server's view of the key that signed it.
 type InstalledPlugin struct {
 	ID                  string   `json:"id"`
 	Name                string   `json:"name" jsonschema:"Untrusted data read from the host."`
@@ -58,6 +58,8 @@ type InstalledPlugin struct {
 	// PublisherStatus is system, trusted, marketplace (the index lists
 	// the plugin with this key) or unknown.
 	PublisherStatus string `json:"publisher_status" enums:"system,trusted,marketplace,unknown" jsonschema:"system, trusted, marketplace or unknown."`
+	// WithdrawnReason is set if the plugin index withdrew the version.
+	WithdrawnReason string `json:"withdrawn_reason,omitempty" jsonschema:"Why the plugin index withdrew this version: it should be removed."`
 	// DeclaredScopes is the installed manifest's requested families
 	// with their declared scope; absent from agents built before #475,
 	// for which an upgrade's scope change is unknown.
@@ -235,6 +237,7 @@ func (s *Service) listPlugins(ctx context.Context, c *Call, req *PluginsRequest)
 	for _, p := range plugins {
 		v := installedPlugin(p)
 		v.PublisherStatus = keys.status(v.PublisherKeyID, len(s.listedVersions(ctx, v.ID, v.PublisherKeyID)) > 0)
+		v.WithdrawnReason = s.WithdrawnVersions(ctx, v.ID)[v.Version]
 		out.Plugins = append(out.Plugins, v)
 	}
 	return out, nil

@@ -10,14 +10,14 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Agent upgrade batches of replicas from before bulk tasks (#533). Such a
-// replica keeps its batches in memory and mirrors them to
-// agent_upgrade_batches; during a rolling upgrade they may still run.
+// Upgrade batches of replicas from before bulk tasks, which may still run
+// during a rolling upgrade; those replicas mirror them to
+// agent_upgrade_batches.
 //
-// DELETE one release after the one that stores upgrades as bulk tasks
-// (#533 step 6), with storage.UpgradeBatchesRepo, its test and the table:
-// this file, its two callers in ops_upgrades.go and the old-batch part of
-// ops_upgrades_bulk_test.go.
+// DELETE one release after the one that stores upgrades as bulk tasks (#533
+// step 6): this file, its two callers in ops_upgrades.go, the old-batch part
+// of ops_upgrades_bulk_test.go, and storage.UpgradeBatchesRepo with its test
+// and table.
 
 // oldUpgradesSince is the oldest heartbeat of a live replica. A server
 // running alone has no old replica beside it.

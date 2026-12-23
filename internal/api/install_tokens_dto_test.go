@@ -7,11 +7,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// TestIssueInstallRequest_AcceptsPluginSpecs: the rich PluginSpec
-// shape JSON-decodes into the request struct faithfully so the
-// handler can route it through to the enrollment service. PR 5
-// finished the migration; baseline_plugin_ids no longer exists on
-// the wire.
+// The plugins with version, grants and config decode from the request.
 func TestIssueInstallRequest_AcceptsPluginSpecs(t *testing.T) {
 	body := []byte(`{
 		"server_endpoint": "1.2.3.4:13337",

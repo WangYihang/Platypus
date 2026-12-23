@@ -7,6 +7,7 @@ const errors = vi.hoisted(() => [] as string[]);
 vi.mock("sonner", () => ({ toast: { error: (m: string) => errors.push(m) } }));
 
 import { type SendTransfer, Transfer, type TransferView } from "./transfer";
+import { nth } from "@/lib/list";
 
 function setup() {
     const sent: Parameters<SendTransfer>[0][] = [];
@@ -48,8 +49,8 @@ describe("Transfer", () => {
         transfer.receive({ type: "end" });
 
         expect(saved.map((s) => s.name)).toEqual(["a.txt", "empty"]);
-        expect(await read(saved[0].blob)).toBe("hello");
-        expect(saved[1].blob.size).toBe(0);
+        expect(await read(nth(saved, 0).blob)).toBe("hello");
+        expect(saved[1]?.blob.size).toBe(0);
         expect(views.at(-1)).toBeNull();
     });
 

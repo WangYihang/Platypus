@@ -20,12 +20,10 @@ import (
 // our names by binding into the default namespace.
 const hostNamespace = "platypus"
 
-// pluginCtx carries the state every host function needs to enforce
-// its capability. One plugin-wide pluginCtx is built at load time and
-// the host functions are bound to it when the plugin is compiled;
-// every pooled instance then gets its own copy (forInstance) holding
-// the per-call state, and route sends each host call to the copy of
-// the instance making it (see pool.go).
+// pluginCtx is what the host functions need to enforce a plugin's
+// capabilities. It is built at load, and every pooled instance has a copy with
+// its own state (forInstance); route finds the copy of the instance that
+// calls. See pool.go.
 type pluginCtx struct {
 	id              string
 	manifest        *pluginbundle.Manifest
@@ -40,24 +38,13 @@ type pluginCtx struct {
 	// instance, stamped on host_log lines; set per call.
 	corr atomic.Pointer[string]
 
-	// activeStreamPtr holds the instance's active wasm-streaming
-	// context. Set by the agent's dispatcher just before invoking
-	// the wasm method, cleared after the method returns. The
-	// host_stream_* primitives consult it via the activeStream() /
-	// setActiveStream() / clearActiveStream() helpers.
-	//
-	// Only one stream is in flight per instance because the pool
-	// gives each call its own instance — so a single pointer slot
-	// (no map / id scheme) is sufficient.
+	// activeStreamPtr is the stream of the call in flight, for host_stream_*.
+	// One is enough: an instance runs one call at a time.
 	activeStreamPtr atomic.Pointer[streamCtx]
 
-	// processHandles is the per-instance spawn table for the
-	// host_process_* family. Cleared on plugin teardown via
-	// reapProcessHandles so a crashed plugin doesn't leak a
-	// background child. processHandleCounter is the monotonically-
-	// increasing handle id; uint32 is plenty (the table is short-
-	// lived per plugin instance and a busy plugin spawning thousands
-	// of long-lived processes is out of scope).
+	// processHandles are the processes that this instance started with
+	// host_process_*. reapProcessHandles ends them, so that a crashed plugin
+	// leaves none.
 	processMu            sync.Mutex
 	processHandles       map[uint32]*processHandle
 	processHandleCounter uint32
@@ -87,26 +74,12 @@ type pluginCtx struct {
 	procRoot string
 }
 
-// buildHostFunctions returns the slice handed to extism.NewPlugin for
-// one plugin. Each function captures pctx; missing capabilities cause
-// the host fn to return an error JSON to the plugin without doing the
-// actual work.
+// buildHostFunctions returns the host functions for one plugin. One whose
+// capability is missing answers with an error and does nothing.
 //
-// Wire conventions:
-//   - Inputs that are bytes/strings come in as a single i64 offset into
-//     the plugin's linear memory (allocated by the plugin's PDK, freed
-//     by extism after the call returns).
-//   - Outputs are JSON envelopes ({"ok":bool,"data":...,"error":"..."})
-//     written back into plugin memory; the host returns the i64 offset.
-//   - Numeric outputs (e.g. host_log returns nothing) are i32 status
-//     codes: 0 = ok, non-zero = capability_denied or transport error.
-//
-// The JSON envelope is uniform on purpose — every PDK can decode the
-// same shape, and we don't have to chase per-call protobuf descriptors
-// at runtime.
-//
-// Per-family implementations live in host_log.go, host_kv.go,
-// host_fs.go, host_exec.go, host_uname.go, host_http.go.
+// Input comes as an i64 offset into the plugin's memory. The answer is the
+// offset of a JSON envelope, {"ok":bool,"data":...,"error":"..."}, which every
+// PDK can decode; host_log returns an i32, 0 for ok.
 func (pctx *pluginCtx) buildHostFunctions() []extism.HostFunction {
 	return []extism.HostFunction{
 		pctx.newHostFunc("host_log", []api.ValueType{api.ValueTypeI32, api.ValueTypeI64},
@@ -146,18 +119,8 @@ func (pctx *pluginCtx) buildHostFunctions() []extism.HostFunction {
 		pctx.newHostFunc("host_http", []api.ValueType{api.ValueTypeI64},
 			[]api.ValueType{api.ValueTypeI64}, (*pluginCtx).hostHTTP),
 
-		// Wasm-streaming primitives (groundwork for migrating
-		// PROCESS_OPEN / FILE_* off the legacy host-provider claim
-		// path). Today no plugin manifest references
-		// "wasm:" host_handler markers, so the dispatch path that
-		// allocates per-stream channels + populates pctx.streams
-		// hasn't been wired yet — the primitives return
-		// "stream_not_found" until that lands.
-		// Wasm-streaming primitives operate on the instance's
-		// "active stream" slot the dispatcher sets before each
-		// wasm method call. No stream id parameter — an instance
-		// runs one call at a time, so it has at most one active
-		// stream.
+		// They work on the active stream of the instance, so they take no id
+		// of a stream.
 		pctx.newHostFunc("host_stream_read", []api.ValueType{},
 			[]api.ValueType{api.ValueTypeI64}, (*pluginCtx).hostStreamRead),
 		pctx.newHostFunc("host_stream_write", []api.ValueType{api.ValueTypeI64},
@@ -210,13 +173,12 @@ func (pctx *pluginCtx) newHostFunc(name string, params, returns []api.ValueType,
 	return hf
 }
 
-// route binds m to the pluginCtx of the instance making the call: the
-// compiled module's host functions are shared by all its instances, so
-// the instance is found through the call's context (instance.call puts
-// it there). A call without one (tests, the support probe) uses pctx.
+// route calls m with the pluginCtx of the calling instance, which
+// instance.call puts into the context: all instances share the module's host
+// functions. A call without one, as in tests, uses pctx.
 //
 // In a typed stream it also frees each result once the next call comes
-// (see streamCtx.freeLastResult).
+// (streamCtx.freeLastResult).
 func (pctx *pluginCtx) route(m hostMethod, params, returns []api.ValueType) func(context.Context, *extism.CurrentPlugin, []uint64) {
 	returnsBlock := len(returns) == 1 && returns[0] == api.ValueTypeI64
 	return func(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {

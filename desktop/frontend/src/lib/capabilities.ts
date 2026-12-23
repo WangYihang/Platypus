@@ -48,15 +48,8 @@ export function collectionByID(id: string): CapabilityCollection | undefined {
     return CAPABILITY_COLLECTIONS.find((c) => c.id === id);
 }
 
-// matchingCollection returns the highest-coverage collection that's
-// fully satisfied by `granted` AND whose families are all declared
-// (we can't claim "process" if the plugin doesn't even declare exec).
-// Returns null when no collection matches — i.e. the operator's set
-// is a custom mix.
-//
-// "Highest-coverage" = the longest families[] of the matching ones,
-// so picking { fs.read, fs.write } highlights "file-management"
-// rather than "read-only".
+// Returns the largest collection that `granted` covers and whose families the plugin
+// declares, or null when none fits.
 export function matchingCollection(
     declared: Set<string>,
     granted: Set<string>,

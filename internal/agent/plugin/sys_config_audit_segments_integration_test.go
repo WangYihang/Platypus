@@ -18,11 +18,8 @@ import (
 )
 
 // sourceSysConfigAudit installs the sys-config-audit built from
-// examples/plugins/system/sys-config-audit (3.1.0+: segmented audits,
-// coverage), skipping when that build is absent. The manifest's
-// fs.read grant is narrowed to root, so the audit sees only the test
-// fixture: no host evidence (/etc, /proc) and no clock, which makes
-// the entry budget the only one and the run deterministic.
+// examples/plugins/system, or skips. Its fs.read grant is only root, so there
+// is no clock (/proc) and the budget of entries alone ends a segment.
 func sourceSysConfigAudit(t *testing.T, root, configJSON string) (*plugin.Registry, plugin.Paths) {
 	t.Helper()
 	return sourceSysConfigAuditGrant(t, []string{root}, configJSON)

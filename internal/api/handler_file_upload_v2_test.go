@@ -21,17 +21,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// /api/v1/projects/:pid/agents/:agent_id/fs/upload streams a request
-// body to the agent as a single STREAM_TYPE_FILE_WRITE, AND records
-// the operation as a file_transfers row (direction=upload) so the UI
-// shows it in the transfers tab.
-//
-// Wire shape mirrors the existing /fs/write but adds:
-//   * X-Transfer-Id response header
-//   * total_bytes query param so the server can size progress before
-//     reading the body
-//   * cancel registry registration so an in-flight upload can be
-//     aborted via /transfers/:id/cancel
+// .../fs/upload sends the body to the agent as one STREAM_TYPE_FILE_WRITE and
+// records it as a transfer that can be watched (X-Transfer-Id, total_bytes)
+// and cancelled.
 
 // uploadTestAgent registers a paired Session and answers
 // STREAM_TYPE_FILE_WRITE streams via the supplied callback.

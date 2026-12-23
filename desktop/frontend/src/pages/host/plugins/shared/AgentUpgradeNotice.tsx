@@ -23,7 +23,9 @@ export default function AgentUpgradeNotice({
     /** The view that does not work, e.g. "Environment". */
     feature: string;
     pluginID: string;
-    hold: PluginHold;
+    /** Why the server holds the plugin back; without it the server refused to
+     *  ask this agent, as it is too old. */
+    hold?: PluginHold;
     projectID: string;
     hostID: string;
     agentID?: string;
@@ -32,16 +34,17 @@ export default function AgentUpgradeNotice({
     platform?: string;
 }) {
     const t = useT();
-    const { latest, missing } = useLatestAgent(platform, hold.needs_agent_upgrade);
+    const upgrade = !hold || hold.needs_agent_upgrade;
+    const { latest, missing } = useLatestAgent(platform, upgrade);
     return (
         <Alert
             tone="warning"
             data-testid={`agent-upgrade-notice-${pluginID}`}
             title={
-                t(hold.needs_agent_upgrade ? "system:shared.heldBack.needsNewer" : "system:shared.heldBack.cannotRun", { feature })
+                t(upgrade ? "system:shared.heldBack.needsNewer" : "system:shared.heldBack.cannotRun", { feature })
             }
             action={
-                hold.needs_agent_upgrade &&
+                upgrade &&
                 !missing && (
                     <UpgradeAgentButton
                         projectID={projectID}
@@ -53,13 +56,17 @@ export default function AgentUpgradeNotice({
                 )
             }
         >
-            <Trans
-                k="system:shared.heldBack.why"
-                values={{ plugin: pluginID, version: hold.version, reason: hold.reason }}
-                parts={{ plugin: <Mono>{pluginID}</Mono> }}
-            />
-            {t("common:space")}
-            {hold.needs_agent_upgrade &&
+            {hold && (
+                <>
+                    <Trans
+                        k="system:shared.heldBack.why"
+                        values={{ plugin: pluginID, version: hold.version, reason: hold.reason }}
+                        parts={{ plugin: <Mono>{pluginID}</Mono> }}
+                    />
+                    {t("common:space")}
+                </>
+            )}
+            {upgrade &&
                 (missing
                     ? t("system:shared.heldBack.noAgent", { version: latest!, platform: platform! })
                     : latest ? t("system:shared.heldBack.upgradeTo", { version: latest }) : t("system:shared.heldBack.upgrade"))}

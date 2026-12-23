@@ -5,7 +5,7 @@ that time (#468)? It lists by time what the server has from several sources,
 the newest first. It keeps nothing of its own: what a source no longer has, the
 timeline does not show.
 
-![Timeline of a host: today's logins, commands, changes and alerts under each other, with a row of failed logins open](screenshots/host-timeline.png)
+![Timeline of a host: today's logins, commands, changes and alerts under each other, with a row of failed logins open](screenshots/host-timeline.webp)
 
 ## On the host page
 

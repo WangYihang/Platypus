@@ -5,16 +5,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
 
-// clearAgentEnv unsets every agent-side env var the tests care about,
-// so a CI runner with PLATYPUS_INSTALL_TOKEN exported in its
-// environment can't poison a test that means to verify "no env at
-// all". t.Setenv with empty string puts the var in the process env
-// as "" rather than unsetting it, which is the desired behaviour
-// here — kong reads "" as not-set.
+// clearAgentEnv sets the agent's variables to "", which kong reads as not set,
+// so that those of the CI runner do not change a test.
 func clearAgentEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{
@@ -176,15 +173,28 @@ func TestSplitTokenWithServer(t *testing.T) {
 	})
 }
 
-// TestParseArgs_RepeatablePeers exercises the --peers slice flag.
-func TestParseArgs_RepeatablePeers(t *testing.T) {
+// The options of the mesh that is gone are still taken, and not shown.
+func TestParseArgs_OldMeshOptions(t *testing.T) {
 	clearAgentEnv(t)
-	opts, err := parseArgs([]string{"--peers", "a:1", "--peers", "b:2", "plt_x.y"})
+	opts, err := parseArgs([]string{
+		"--mesh-listen", "h:1", "--no-mesh-discovery", "--mesh-discovery-interval", "5",
+		"--mesh-advertise", "h:1", "--peers", "a:1", "--peers", "b:2", "plt_x.y",
+	})
 	if err != nil {
 		t.Fatalf("parseArgs: %v", err)
 	}
-	if len(opts.MeshPeers) != 2 || opts.MeshPeers[0] != "a:1" || opts.MeshPeers[1] != "b:2" {
-		t.Fatalf("MeshPeers = %v", opts.MeshPeers)
+	if opts.Token != "plt_x.y" {
+		t.Fatalf("Token = %q", opts.Token)
+	}
+	want := []string{"--mesh-listen", "--mesh-discovery", "--mesh-discovery-interval", "--mesh-advertise", "--peers"}
+	if !slices.Equal(opts.WithoutEffect, want) {
+		t.Errorf("without effect: %q", opts.WithoutEffect)
+	}
+	if opts, err := parseArgs([]string{"--mesh-discovery=false"}); err != nil || !slices.Equal(opts.WithoutEffect, []string{"--mesh-discovery"}) {
+		t.Fatalf("parseArgs: %+v, %v", opts, err)
+	}
+	if opts, err := parseArgs([]string{"plt_x.y"}); err != nil || opts.WithoutEffect != nil {
+		t.Errorf("none given: %+v, %v", opts, err)
 	}
 }
 

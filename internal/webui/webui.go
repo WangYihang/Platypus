@@ -1,24 +1,13 @@
-// Package webui serves the embedded React frontend bundle at the root
-// of the platypus-server gin engine. The bundle is produced by
-// `pnpm run build:web` (under desktop/frontend/) and staged into
-// internal/webui/dist/ by `task build -- ts` before `go build`. The
-// dist/ tree is a build product — gitignored end-to-end. A committed
-// stub.html sibling to this file is embedded as a separate fallback,
-// so a fresh checkout still compiles without a Node toolchain and the
-// resulting binary serves a "UI not embedded" page that points
-// contributors at the right Make target.
+// Package webui serves the web UI embedded in the binary. `task build -- ts`
+// puts it into dist/, which is not committed; without it a page (stub.html)
+// says so, and the server still compiles.
 //
-// Routing layout (Gin matches explicit routes first, NoRoute is the
-// last-resort fallback):
-//
-//	GET /                     → dist/index.html or stub.html (no-cache)
-//	GET /favicon.ico          → dist/favicon.ico
-//	GET /assets/*filepath     → dist/assets/...    (immutable, 1y cache, gzip)
-//	NoRoute                   → JSON 404 under /api/, /swagger/, etc.;
-//	                            otherwise try a real top-level file
-//	                            (manifest.webmanifest, robots.txt) and
-//	                            finally fall back to index.html so
-//	                            React Router deep links survive refresh.
+//	GET /                     dist/index.html or stub.html (no-cache)
+//	GET /favicon.ico          dist/favicon.ico
+//	GET /assets/*filepath     dist/assets/... (immutable, 1y cache, gzip)
+//	anything else             JSON 404 under /api/, /swagger/, etc.; else a
+//	                          file of dist/, else index.html, so that links
+//	                          into the UI survive a reload
 package webui
 
 import (
@@ -50,7 +39,7 @@ var stubHTML []byte
 // apiPrefixes lists the path prefixes owned by the API/WebSocket layer.
 // A NoRoute miss under any of these returns a JSON 404 so curl clients
 // don't get an HTML body for a missing /api/v1/foo. Keep this list in
-// sync with the route registrations in cmd/platypus-server/main.go.
+// sync with the route registrations in internal/server/engine.go.
 var apiPrefixes = []string{
 	"/api/",
 	"/swagger/",

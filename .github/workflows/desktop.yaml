@@ -75,9 +75,7 @@ jobs:
 
       # Blocking. `lint` runs oxlint with --type-aware, so this covers
       # both the parser-only correctness class and the type-aware rules
-      # (no-floating-promises, no-base-to-string, …). The remaining
-      # react-hooks / set-state-in-effect warnings print but do not
-      # fail — see .oxlintrc.json for why each is a warning.
+      # (no-floating-promises, no-base-to-string, …). Warnings fail too.
       - name: Lint
         working-directory: desktop/frontend
         run: pnpm run lint

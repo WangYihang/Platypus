@@ -15,17 +15,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// install_system reads plugin.yaml + .wasm + .minisig + the system
-// publisher.pub off the server's local data-dir and streams them
-// into the agent install pipeline. Test contract:
-//
-//   1. Happy path: data-dir has the staged bundle → agent receives
-//      the install op with the on-disk publisher.pub bytes, then
-//      we emit a terminal PHASE_INSTALLED so the handler renders
-//      status="installed".
-//   2. WithSystemBundle was never called → 503.
-//   3. data-dir exists but the requested plugin isn't staged → 404.
-//   4. data-dir exists but publisher.pub is missing → 503.
+// install_system sends the staged files with publisher.pub to the agent. It
+// answers 503 without a bundle or without publisher.pub, and 404 for a plugin
+// that is not staged.
 
 const systemTestManifest = `api_version: 1
 id: com.platypus.sys-test
@@ -100,14 +92,8 @@ func TestInstallFromSystem_HappyPath(t *testing.T) {
 			if string(install.GetPublisherPubkey()) == "" {
 				t.Errorf("publisher pubkey not threaded through (empty)")
 			}
-			// install_system inlines the wasm bytes into the same
-			// chunk-pump the marketplace path uses, so the agent
-			// drains 3 chunks (manifest, wasm, sig).
-			// install_system inlines the wasm bytes into the same
-			// 3-chunk pump the marketplace path uses (manifest +
-			// wasm + signature, each frame carries last=true). We
-			// drain all three and assert the wasm one matches
-			// what stageSystemBundle wrote.
+			// The plugin arrives as three chunks: manifest, wasm and
+			// signature. The wasm must be what stageSystemBundle wrote.
 			seenWasm := false
 			for i := 0; i < 3; i++ {
 				var c v2pb.PluginInstallChunk

@@ -8,32 +8,15 @@ import { useBeforeRefresh } from "@/lib/refreshPage";
 import { usePreference } from "../../../lib/preferences";
 import { DRIVES } from "./paths";
 
-// useDirectory wraps the file-listing RPC for a session. Remembers
-// the last visited path in localStorage so reopening the tab lands
-// the user where they were. Backed by react-query, so each page is
-// cached per (session, path, view, position) — bouncing between
-// directories and back is instant after the first visit, with a
-// background refetch behind it.
+// Lists a folder, a page at a time, and remembers the last path of each session. What a
+// page is depends on the agent:
 //
-// Directories come a page at a time (#414). How depends on the agent:
-//
-//   - "snapshot": the agent keeps a browse snapshot of the directory.
-//     Pages are offsets into it, so there is a total, page jumps, and
-//     sort / search (`view`) cover the whole directory on the agent.
-//     The snapshot id is carried between requests; Refresh drops it so
-//     the agent reads the directory again. `takenAt` says when.
-//   - "fsorder": the directory is over the agent's snapshot caps. Pages
-//     come in filesystem order by offset: previous / next only, no
-//     total, no sort or search.
-//   - "cursor": the agent (or its sys-files-read) has no snapshots
-//     (#409 paging). Name-order cursors give previous / next only, no
-//     total; sort and search are applied by the caller to the page.
-//
-// Why a custom localStorage key instead of `lib/preferences`? The
-// path is per-session-hash; the typed registry's keys are global,
-// and adding a Map<sessionHash, path> there would just move the
-// complexity. Sticking with the existing key keeps the diff
-// surgical.
+//   snapshot  the agent keeps the listing: total, any page, and sorting and
+//             search over all of it. Refresh reads the folder again.
+//   fsorder   too large for that: previous and next in the order of the file
+//             system, no total, sorting or search.
+//   cursor    an agent without snapshots: previous and next by name; the caller
+//             sorts and searches the page.
 
 const LAST_DIR_KEY = (sessionHash: string) => `platypus:lastDir:${sessionHash}`;
 
@@ -278,8 +261,8 @@ export function useDirectory(
 
     const back = useCallback(() => {
         setHistory((h) => {
-            if (h.back.length === 0) return h;
-            const target = h.back[h.back.length - 1];
+            const target = h.back.at(-1);
+            if (target === undefined) return h;
             setPath(target);
             // Push the *current* path onto the forward stack so the
             // forward arrow returns the user to where they were.
@@ -292,8 +275,8 @@ export function useDirectory(
 
     const forward = useCallback(() => {
         setHistory((h) => {
-            if (h.forward.length === 0) return h;
-            const target = h.forward[h.forward.length - 1];
+            const target = h.forward.at(-1);
+            if (target === undefined) return h;
             setPath(target);
             return {
                 back: [...h.back, currentPathRef.current],
@@ -402,8 +385,9 @@ function usePaging(
     const prev = useCallback(() => {
         setPos((p) => {
             if (mode !== "cursor") return { ...START, offset: Math.max(0, p.offset - pageSize) };
-            if (p.back.length === 0) return p;
-            return { offset: 0, cursor: p.back[p.back.length - 1], back: p.back.slice(0, -1) };
+            const cursor = p.back.at(-1);
+            if (cursor === undefined) return p;
+            return { offset: 0, cursor, back: p.back.slice(0, -1) };
         });
     }, [mode, pageSize, setPos]);
     const first = useCallback(() => setPos(START), [setPos]);

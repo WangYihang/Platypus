@@ -10,7 +10,7 @@ import (
 )
 
 // inventoryAccessMigration is the version of the migration that adds
-// the inventory:* permissions (#460).
+// the inventory:* permissions.
 const inventoryAccessMigration = "000052"
 
 // migrationsBefore returns the embedded migrations older than version.

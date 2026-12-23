@@ -34,11 +34,9 @@ func installStagedInventoryPlugin(
 }
 
 // installSourceInventoryPlugin installs the collector built from
-// examples/plugins/system/<crate> (wasm32 release build, honouring
-// CARGO_TARGET_DIR) with its source manifest, so a change is tested
-// before it is staged. Skipped when that build is absent, like
-// sourceSysFilesRead; `task test -- go` builds it first. It grants
-// fs.read only; see installSourceInventoryPluginCaps.
+// examples/plugins/system/<crate>, so that a change is tested before it is
+// staged. It skips when there is no build; `task test -- go` makes it. It
+// grants fs.read only, see installSourceInventoryPluginCaps.
 func installSourceInventoryPlugin(t *testing.T, crate, pluginID, entry string) *plugin.Registry {
 	t.Helper()
 	return installSourceInventoryPluginCaps(t, crate, pluginID, entry, []pluginbundle.CapabilityID{"fs.read"})
@@ -46,7 +44,7 @@ func installSourceInventoryPlugin(t *testing.T, crate, pluginID, entry string) *
 
 // installSourceInventoryPluginCaps is installSourceInventoryPlugin
 // granting caps, e.g. fs.read and exec for a collector that runs a
-// command (#444).
+// command.
 func installSourceInventoryPluginCaps(
 	t *testing.T, crate, pluginID, entry string, caps []pluginbundle.CapabilityID,
 ) *plugin.Registry {
@@ -283,7 +281,7 @@ func TestSysCommandHistoryLinux_CollectsAndPaginates(t *testing.T) {
 	}
 }
 
-// TestSysEnvLinux_OversizedCmdlineDoesNotStopCollection (#511, #521):
+// TestSysEnvLinux_OversizedCmdlineDoesNotStopCollection:
 // a process whose command line and environment take ~2 MB, five pages,
 // is split across pages and joined back in full, byte for byte, and the
 // processes after it are still collected.

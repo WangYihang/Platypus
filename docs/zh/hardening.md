@@ -23,7 +23,6 @@
 | 运行用户 | `install`：非特权的系统用户，并有沙箱限制。镜像：uid 65532，没有任何 capability，根文件系统只读 | 不要用 root 直接运行 `platypus-server` |
 | 文件 | 数据目录创建时权限为 0700；密钥文件和首次登录用的密钥为 0600 | 恢复备份时保持数据目录的权限 |
 | 新主机 | 等待管理员批准 | 保持*需要管理员批准*开启 |
-| [Mesh](agent-link.md#mesh-网络) 及其局域网发现（mDNS） | 关闭；在这个设置出现之前就有的部署里是开启的 | 保持*管理 → 服务端设置 → mesh 网络 → 运行 mesh 网络*关闭，主机不需要它。修改后要重启服务端才生效 |
 | Compose 可观测性 profile 里的 Grafana | `127.0.0.1:3000`，`admin` / `admin` | 第一次启动之前，在 `.env` 里设置 `GRAFANA_ADMIN_PASSWORD` |
 | 对外访问 | 从 github.com 下载 agent 和地理位置数据，并用发布公钥验证 | `PLATYPUS_RELEASE_URL=off`，或使用镜像站 |
 

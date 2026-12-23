@@ -1,20 +1,6 @@
-// Package cryptobox owns the project's at-rest sealing primitive: a
-// single AES-256-GCM key (the KEK) loaded from the operator's
-// environment, used to seal everything that the server stores
-// encrypted — project CA private keys, project secrets, and any
-// future at-rest sensitive blob.
-//
-// The package exists to break a would-be import cycle: both pki and
-// storage seal blobs at rest, but pki already imports storage, so
-// the seal/open helpers can't live in either of those packages
-// without forming a loop. cryptobox depends on neither, so both
-// callers can use it cleanly.
-//
-// The KEK itself is small: a 32-byte AES-256 key. There is one KEK
-// per server installation (not per-project, despite the prefix on
-// the env var). Per-project key derivation could come later via
-// HKDF if multi-tenant isolation requirements demand it; today the
-// shared-KEK posture matches the existing project_ca design.
+// Package cryptobox seals what the server stores encrypted, such as CA keys
+// and project secrets, with AES-256-GCM and one key for the installation, the
+// KEK. It imports neither pki nor storage, as both use it.
 package cryptobox
 
 import (
@@ -36,14 +22,9 @@ import (
 )
 
 const (
-	// EnvVar is where the AES-256 key-encryption-key lives.
-	// Hex-encoded (64 chars). Empty or missing → operator hasn't
-	// configured at-rest encryption; sealers refuse to operate
-	// rather than silently downgrading.
-	//
-	// The env var name is shared with the legacy CA-only flow because
-	// we want one KEK across the whole at-rest surface; operators
-	// don't need to configure two.
+	// EnvVar has the KEK, 32 bytes in hex. Without one nothing is sealed or
+	// opened, instead of being stored in the clear. The name says CA for
+	// historical reasons.
 	EnvVar = "PLATYPUS_CA_KEK"
 
 	NonceLen = 12 // AES-GCM standard nonce length
@@ -59,17 +40,12 @@ var ErrKEKMissing = errors.New("cryptobox: PLATYPUS_CA_KEK not set")
 // bytes of hex.
 var ErrKEKMalformed = errors.New("cryptobox: PLATYPUS_CA_KEK must be 64 hex chars (32 bytes)")
 
-// FilePath, when non-empty, enables a dev-friendly fallback: if
-// EnvVar is unset, readKEK reads the hex-encoded KEK from this file,
-// and if the file is missing it generates a random KEK and writes it
-// there (0600). The server main sets this to "<data-dir>/ca.kek" so
-// `docker compose up` works with zero config. Tests and strict
-// "env var required" paths leave it empty.
+// FilePath, when set, is where readKEK finds the KEK if EnvVar is unset, and
+// writes a new one (0600) if the file is missing. The server sets it to
+// "<data-dir>/ca.kek", so that it starts without configuration.
 //
-// Trade-off when the fallback is active: the KEK sits next to the
-// SQLite file it's supposed to protect, so encrypted blobs are
-// effectively plaintext to anyone who can read the data volume. For
-// production, set the env var explicitly (env takes precedence).
+// The key is then next to the database: whoever can read the volume can read
+// the secrets. Set EnvVar in production.
 var FilePath string
 
 var autoWarnOnce sync.Once
@@ -107,16 +83,9 @@ func Derive(purpose string) ([]byte, error) {
 	return mac.Sum(nil), nil
 }
 
-// readKEK loads the KEK in priority order:
-//
-//  1. EnvVar — production path; the operator wires the value in.
-//  2. FilePath — dev fallback if the package var is set.
-//  3. Generate a random KEK and persist it at FilePath, emitting a
-//     one-shot WARN. Only reachable when FilePath is set.
-//
-// Returns ErrKEKMissing when neither env nor FilePath yields a
-// value. ErrKEKMalformed when the source is present but not 32
-// bytes of hex.
+// readKEK takes the KEK from EnvVar, else from the file at FilePath, else
+// makes one there and warns. It returns ErrKEKMissing without any of them, and
+// ErrKEKMalformed for a value that is not 32 bytes of hex.
 func readKEK() ([]byte, error) {
 	if raw := os.Getenv(EnvVar); raw != "" {
 		return decodeKEK(raw)

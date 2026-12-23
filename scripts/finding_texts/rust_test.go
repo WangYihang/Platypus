@@ -35,9 +35,9 @@ var literals = map[string]literal{
 // taken from one of the other structs, or from a call of finding().
 var filledIn = []string{"id", "sysctl.*", "shell.history.behavior.*"}
 
-// rustTexts adds the findings, checks and auditors of the two plugins.
+// rustTexts adds the findings, checks and auditors of the plugins.
 func rustTexts(t *testing.T, into texts) {
-	for _, plugin := range []string{"sys-security", "sys-config-audit"} {
+	for _, plugin := range []string{"sys-security", "sys-security-windows", "sys-config-audit"} {
 		files, err := filepath.Glob(plugins + plugin + "/src/*.rs")
 		if err != nil || len(files) == 0 {
 			t.Fatalf("no source of %s: %v", plugin, err)

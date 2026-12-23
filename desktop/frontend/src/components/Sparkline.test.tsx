@@ -27,11 +27,9 @@ describe("<Sparkline>", () => {
             <Sparkline values={[0, 100]} width={40} height={20} />,
         );
         const poly = container.querySelector("polyline")!;
-        const [p1, p2] = poly.getAttribute("points")!.split(" ");
-        const y1 = Number(p1.split(",")[1]);
-        const y2 = Number(p2.split(",")[1]);
+        const [y1, y2] = poly.getAttribute("points")!.split(" ").map((p) => Number(p.split(",")[1]));
         // First sample is the minimum → drawn lower (larger y);
         // second sample is the maximum → drawn higher (smaller y).
-        expect(y1).toBeGreaterThan(y2);
+        expect(y1).toBeGreaterThan(y2 ?? NaN);
     });
 });

@@ -9,7 +9,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Routes of the backup checks (#585): thin adapters over the operations of
+// Routes of the backup checks: thin adapters over the operations of
 // ops_backups.go.
 
 func registerBackupsRoutes(g *gin.RouterGroup, h *HostsHandler) {

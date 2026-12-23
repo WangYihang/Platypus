@@ -1,24 +1,11 @@
-// Server profile store — one "workspace" per Platypus server the user
-// has saved. The sidebar's ServerSwitcher reads from here; the auth pool
-// keys each session by `ServerProfile.id`; the notify pool opens a
-// dedicated WebSocket per profile.
-//
-// Persistence: localStorage only. Refresh tokens live next door in
-// auth.ts under a namespaced key; profiles here carry no secrets,
-// just metadata the rail needs to render.
-//
-// Implementation: zustand store underlies the `profiles` + `activeId`
-// state slots; the function-export API (listServers / addServer /
-// onServersChange / …) is preserved so every existing consumer keeps
-// working without an import-list change. The previous hand-rolled
-// `Set<listener> + emit()` registry is gone; `onServersChange` now
-// delegates to zustand's `subscribe`. Listener errors stay non-fatal
-// for siblings (the wrapper below catches and logs).
+// The saved servers, in localStorage. auth.ts keeps a session per id, notify.ts a socket.
+// There are no secrets here. A listener that throws does not stop the others.
 
 import { create } from "zustand";
 
 import { palette } from "../layout/theme";
 import { t } from "@/i18n";
+import { nth } from "./list";
 
 export interface ServerProfile {
     id: string;
@@ -265,12 +252,10 @@ export function addServer(input: AddServerInput): ServerProfile {
 
 export function renameServer(id: string, name: string): void {
     const { profiles } = useServersStore.getState();
-    const idx = profiles.findIndex((s) => s.id === id);
-    if (idx < 0) return;
-    const trimmed = name.trim() || profiles[idx].name;
-    if (trimmed === profiles[idx].name) return;
-    const next = profiles.slice();
-    next[idx] = { ...profiles[idx], name: trimmed };
+    const old = profiles.find((s) => s.id === id);
+    const trimmed = name.trim();
+    if (!old || !trimmed || trimmed === old.name) return;
+    const next = profiles.map((s) => (s === old ? { ...old, name: trimmed } : s));
     writeListToStorage(next);
     useServersStore.setState({ profiles: next });
 }
@@ -331,7 +316,7 @@ export function avatarBg(url: string): string {
     for (let i = 0; i < url.length; i++) {
         hash = ((hash << 5) + hash + url.charCodeAt(i)) | 0;
     }
-    return bgs[Math.abs(hash) % bgs.length];
+    return nth(bgs, Math.abs(hash) % bgs.length);
 }
 
 export interface Avatar {

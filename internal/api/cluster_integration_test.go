@@ -30,7 +30,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Multi-replica integration test (#425): three in-process replicas
+// Multi-replica integration test: three in-process replicas
 // share one PostgreSQL database and one S3 (MinIO) bucket, each with
 // its own database pool, token cache, /notify hub, link registry,
 // replica channel, bus listener and elector, wired as main.go wires
@@ -66,7 +66,7 @@ type itCluster struct {
 	// runner, when set, runs resumable jobs on the elected replica.
 	runner *resumable.Config
 	// startOld, when set, starts replicas as the previous release: they
-	// advertise none of the gated on-disk formats (#484).
+	// advertise none of the gated on-disk formats.
 	startOld bool
 }
 

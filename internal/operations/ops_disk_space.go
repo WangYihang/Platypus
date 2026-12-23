@@ -20,7 +20,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// What uses the space of a file system (#582, docs/design/ops-plugins.md). A
+// What uses the space of a file system (docs/design/ops-plugins.md). A
 // search runs only when somebody asks for it; the last one per file system is
 // kept.
 

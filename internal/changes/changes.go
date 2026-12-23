@@ -1,5 +1,5 @@
 // Package changes finds what appeared, went or changed on a host between two
-// collections of its inventory (#453). kinds.go says what the items of a
+// collections of its inventory. kinds.go says what the items of a
 // kind are; the engine of internal/alerts calls Compare and stores the
 // result.
 package changes

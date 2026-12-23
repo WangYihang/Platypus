@@ -1,34 +1,25 @@
-// Package config is the platypus-server configuration surface.
+// Package config is the configuration that the server needs to start. What an
+// administrator changes while it runs is in internal/settings.
 //
-// Every setting is exposed as a --kebab-case CLI flag, a
-// PLATYPUS_<UPPER_SNAKE> environment variable and a key in the
-// optional YAML config file (--config / PLATYPUS_CONFIG). Precedence
-// is flag > env > config file > default. Secret-bearing settings also
-// accept a *_FILE variant (Docker / Kubernetes secrets) whose value is
-// read from the named file.
+// Every setting is a --kebab-case flag, a PLATYPUS_<UPPER_SNAKE> variable and
+// a key of the optional YAML file (--config), in this order of precedence,
+// before the default. Secrets also have a *_FILE variant that names a file.
 //
-// The operator-facing reference, docs/configuration.md, is generated
-// from the Options struct tags (go generate ./internal/utils/config)
-// and a test fails when it drifts.
+// docs/configuration.md is generated from the tags of Options (go generate
+// ./internal/utils/config); a test fails when it is out of date.
 //
-// File conventions (everything under <data_dir>/):
+// Files in the data directory:
 //
-//	platypus.db                — SQLite store (auto)
-//	ca.kek                     — CA key-encryption-key dev fallback (--dev only)
-//	recordings/                — terminal session captures (auto)
-//	releases/<channel>/...     — agent release artifacts (operator drops in)
-//	cert.pem + key.pem         — custom TLS leaf (optional; otherwise self-signed)
-//	release-cache/<version>/   — agent binaries fetched from the release (auto)
-//	plugin-artifacts/          — marketplace plugin artefacts (auto)
+//	platypus.db                SQLite
+//	ca.kek                     the key that seals secrets (only with --dev)
+//	recordings/                recorded terminals
+//	releases/<channel>/...     agent releases (put there by the operator)
+//	cert.pem, key.pem          own TLS certificate (otherwise self-signed)
+//	release-cache/<version>/   agents fetched from the release
+//	plugin-artifacts/          plugins of the marketplace
 //
-// recordings/, releases/, release-cache/ and plugin-artifacts/ are
-// object-store keys: with --objects-backend s3 they live in the bucket
-// instead (see ObjectsConfig and internal/objstore).
-//
-// Anything not in this list is admin-UI policy (TTLs, channels,
-// discovery toggles) and lives in the admin_settings DB table, not
-// here. Bootstrap configuration vs runtime policy is a deliberate
-// split — see internal/settings for the runtime side.
+// With --objects-backend s3 all but the first two and the certificate are in
+// the bucket (ObjectsConfig, internal/objstore).
 package config
 
 //go:generate go run ./gendoc -o ../../../docs/configuration.md
@@ -40,18 +31,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/telemetry"
 )
 
-// Options is the canonical server configuration surface, populated
-// once at startup by kong (see NewParser). All consumers receive a
-// pointer to this; nothing else reads env / args directly.
+// Options is the configuration of the server, filled once by NewParser.
+// Nothing else reads the environment or the arguments. The order of the fields
+// is that of --help and of the reference: what is set first comes first.
 //
-// Field order is "what an operator typically sets first" → "rare
-// overrides" so the --help output and the generated reference read
-// top-down.
-//
-// Tags beyond kong's own:
-//
-//	secret:"true"  value is redacted by `config print` and in the docs;
-//	               the field has a matching <name>-file sibling.
+// secret:"true" hides the value in `config print` and in the reference; such a
+// field has a sibling <name>-file.
 type Options struct {
 	// --- Config file --------------------------------------------------
 
@@ -75,7 +60,7 @@ type Options struct {
 
 	Listen string `name:"listen" env:"PLATYPUS_LISTEN" placeholder:"HOST:PORT" help:"Bind address. Defaults to 0.0.0.0:<port-of-external-addr>."`
 
-	ListenPlain bool `name:"listen-plain" env:"PLATYPUS_LISTEN_PLAIN" help:"Serve plain HTTP (no TLS) on --listen, for a trusted TLS-terminating reverse proxy, Ingress or CDN in front of the server. Agent links and enrollment stay end-to-end encrypted (Noise, pinned server key); the Web UI and API rely on the proxy for TLS. Agent-to-agent mesh links to the server need the server's own TLS and do not work in this mode. Only bind it where nothing but the proxy can connect."`
+	ListenPlain bool `name:"listen-plain" env:"PLATYPUS_LISTEN_PLAIN" help:"Serve plain HTTP (no TLS) on --listen, for a trusted TLS-terminating reverse proxy, Ingress or CDN in front of the server. Agent links and enrollment stay end-to-end encrypted (Noise, pinned server key); the Web UI and API rely on the proxy for TLS. Only bind it where nothing but the proxy can connect."`
 
 	ShutdownGrace time.Duration `name:"shutdown-grace" env:"PLATYPUS_SHUTDOWN_GRACE" default:"20s" placeholder:"DURATION" help:"On SIGTERM the server drains: /readyz answers 503 at once, new agent links are refused, agent links are handed over (to the other replicas with --cluster), and in-flight requests, terminals and transfers get this long to finish before they are closed with a \"connection moved\" reason. Keep it below the orchestrator's kill timeout (Kubernetes terminationGracePeriodSeconds, Docker stop timeout) minus about 15 s. See docs/upgrading.md."`
 
@@ -137,9 +122,12 @@ type Options struct {
 
 	PyroscopeTenant string `name:"pyroscope-tenant" env:"PLATYPUS_PYROSCOPE_TENANT" placeholder:"ID" help:"Tenant id (X-Scope-OrgID) for a multi-tenant Pyroscope."`
 
-	// --- Mesh overlay -------------------------------------------------
+	// --- The server's own certificate ----------------------------------
 
-	MeshProjectID string `name:"mesh-project" env:"PLATYPUS_MESH_PROJECT" default:"default" placeholder:"NAME" help:"ID of the project whose CA signs the certificates that the server issues to itself: the one of its own TLS listener and the one of its mesh node. The mesh runs only when it is on in Admin, Settings, Mesh. Most deployments leave this at default."`
+	ServerCertProject string `name:"server-cert-project" env:"PLATYPUS_SERVER_CERT_PROJECT" default:"default" placeholder:"NAME" help:"ID of the project whose CA signs the certificate that the server issues to its own TLS listener. Most deployments leave this at default."`
+	// The name of --server-cert-project up to v2.0.0-rc.1, taken for one
+	// more release.
+	OldMeshProject string `name:"mesh-project" env:"PLATYPUS_MESH_PROJECT" hidden:""`
 
 	// --- AI agents (MCP) ----------------------------------------------
 

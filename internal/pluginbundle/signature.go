@@ -9,12 +9,9 @@ import (
 	"github.com/jedisct1/go-minisign"
 )
 
-// HumanKeyID returns a stable, operator-readable identifier for a
-// minisign public key. The minisign format reserves an 8-byte KeyId
-// inside the key material; we render it as 16 hex chars (the same
-// shape minisign(1) prints in its `untrusted comment`). Used both as
-// the publishers/<keyid>.pub filename and in audit log records so
-// rotating one key never collides with another in display.
+// HumanKeyID returns the 8-byte id in a minisign key as 16 hex digits, as
+// minisign(1) prints it. It names the file of the key and appears in the audit
+// log.
 func HumanKeyID(pk minisign.PublicKey) string {
 	return hex.EncodeToString(pk.KeyId[:])
 }
@@ -64,13 +61,9 @@ func LoadSignatureFromBytes(b []byte) (minisign.Signature, error) {
 	return sig, nil
 }
 
-// VerifyWasm checks that `wasmBytes` was signed by `pk` and the
-// detached signature `sig`; it says nothing about the manifest
-// (VerifyPackage does). Returns nil on success; a wrapped
-// error otherwise. The minisign library returns a bool+error pair where
-// success is (true, nil) and verification failure is (false, err); we
-// flatten that here so callers don't accidentally treat (false, nil)
-// as success.
+// VerifyWasm checks that pk signed wasmBytes with sig. It says nothing about
+// the manifest; VerifyPackage does. Every failure is an error, also where the
+// library returns only false.
 func VerifyWasm(pk minisign.PublicKey, wasmBytes []byte, sig minisign.Signature) error {
 	ok, err := pk.Verify(wasmBytes, sig)
 	if err != nil {

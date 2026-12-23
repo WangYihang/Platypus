@@ -16,15 +16,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Fleet-wide inventory search and export (#464). Both run over the
-// stored data of one project's live hosts, under the same permissions
-// and redaction as the per-host views: inventory:read for environment
-// variables (values masked unless the caller also holds
-// inventory:secrets), inventory:history for command history (masked
-// by each host's policy). Matching runs on the redacted text, so a
-// search never reveals more than the caller could read on the host
-// itself. Exports are the same queries with a larger bound, audited
-// and rate limited separately.
+// Search and export of the inventory of a project's live hosts, with the
+// permissions and the masking of the view of one host. The search runs on the
+// masked text, so that it cannot find more than the caller may read. An export
+// is the same query with a higher limit, audited and rate limited apart.
 
 // DefaultSearchLimit is the row bound of a search page; an export
 // defaults to storage.MaxSearchLimit, which also caps both.

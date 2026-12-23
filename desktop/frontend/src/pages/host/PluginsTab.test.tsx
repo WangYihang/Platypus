@@ -1,14 +1,5 @@
-// Spec for the per-host PluginsTab.
-//
-// Coverage focus:
-//   - empty state vs populated list
-//   - row controls call the API client (toggle / uninstall / logs)
-//   - uninstall is gated behind an explicit confirmation
-//   - Available section: shows un-installed system plugins, filtered
-//     by host OS, with Install action wired to installFromSystem
-// We don't test the offline (404) error path here — it's handled
-// upstream by the shared error boundary; reproducing it would require
-// faking the auth wrapper.
+// The plugins of a host: the list, its controls, the question before uninstalling, and the
+// system plugins that fit its system and are not installed.
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -221,6 +212,28 @@ describe("<PluginsTab>", () => {
         await screen.findByText(/System Info/i);
         await waitFor(() => expect(mocked.getPluginCompat).toHaveBeenCalled());
         expect(screen.queryByText(/held back/i)).not.toBeInTheDocument();
+    });
+
+    it("says why a version was withdrawn and offers to remove it", async () => {
+        mocked.listPlugins.mockResolvedValueOnce([
+            {
+                id: "io.github.anna.disk",
+                name: "Disk health",
+                version: "1.0.0",
+                author: "Anna",
+                enabled: true,
+                granted_capabilities: [],
+                install_unix: 1_700_000_000,
+                publisher_key_id: "abcd",
+                publisher_status: "marketplace",
+                withdrawn_reason: "sends data away",
+            },
+        ]);
+        renderTab();
+        expect(await screen.findByText(/withdrew it: sends data away$/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Uninstall" }));
+        expect(await screen.findByText("Uninstall Disk health?")).toBeInTheDocument();
+        expect(mocked.uninstallPlugin).not.toHaveBeenCalled();
     });
 
     it("renders the empty state when the agent has no plugins", async () => {

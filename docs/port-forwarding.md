@@ -26,7 +26,7 @@ It is off until both are on:
    (permission `projects:settings`). List the [targets](#allowed-targets)
    there as well: without any, a tunnel leads nowhere.
 
-![The port forwarding settings of a project](screenshots/port-forwarding-settings.png)
+![The port forwarding settings of a project](screenshots/port-forwarding-settings.webp)
 
 Then everyone whose role has `tunnels:open` can open tunnels through every
 host of the project to every target in the list. The built-in roles
@@ -101,7 +101,7 @@ Get `platypus-cli` for your system from the
 [releases](https://github.com/WangYihang/Platypus/releases), in the version
 of your server. Then, on the host's page under **Port forwarding**:
 
-![Opening a tunnel on the page of a host](screenshots/port-forwarding-host.png)
+![Opening a tunnel on the page of a host](screenshots/port-forwarding-host.webp)
 
 1. Choose **One target** and write it as the host sees it, such as
    `db.internal:5432`, or `localhost:5432` for the host itself. Or choose
@@ -180,6 +180,10 @@ answer.
 | the code is wrong, too old or was used before | Get a new code |
 | want an https:// URL | The command sends your token or code only encrypted. Use the `https://` address of the server |
 | an error about the certificate | Pass the server's CA with `--ca`; the host's page has the file |
+
+Many connections at once are slowed down, not lost: a tunnel starts 50
+connections a second. A user can have 128 connections open through one host,
+and all users together 256; further ones are refused.
 
 The design, with its limits and measurements:
 [port forwarding](design/port-forwarding.md).

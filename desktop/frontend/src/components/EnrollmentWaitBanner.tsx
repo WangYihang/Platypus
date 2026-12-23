@@ -10,22 +10,11 @@ import { hostHref } from "@/layout/nav";
 import { hostName } from "@/lib/hostName";
 import { useT } from "@/i18n";
 
-// EnrollmentWaitBanner is the "did my agent show up yet?" affordance
-// shown above Fleet after a user has just generated an install
-// command. Without it, the path "Generate command → run on box → ???
-// → check Fleet" left the user wondering whether anything happened —
-// no signal that we're actively watching, no confirmation when the
-// agent dialled back.
+// EnrollmentWaitBanner tells whether the agent of a new install command has shown up. With
+// `?await=enroll` it asks for the newest hosts every 3 s and reports one that was not there
+// on mount; after 90 s it says that it still waits.
 //
-// Activates only when the URL carries `?await=enroll`. Every 3s it asks
-// for the newest hosts and switches into a green "agent enrolled" state
-// once one is newer than those there on mount. After 90s without any new
-// host the wording gracefully degrades to a "still waiting" message, so a
-// user who walks away comes back to honest copy.
-//
-// The component intentionally has no fetch error handling beyond
-// silently resetting the spinner — if the API is failing, the rest
-// of Fleet will surface the same error in its own toast.
+// It shows no errors of its own: the page behind it has the same.
 
 const POLL_MS = 3000;
 const STALE_AFTER_MS = 90_000;
@@ -35,7 +24,7 @@ interface Props {
     projectSlug: string;
 }
 
-type State = { kind: "waiting" | "stale" } | { kind: "arrived"; newHosts: Host[] };
+type State = { kind: "waiting" | "stale" } | { kind: "arrived"; first: Host; count: number };
 
 const NEWEST = { sort: "first_seen", desc: true };
 
@@ -63,13 +52,15 @@ export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) 
                 if (cancelled) return;
                 const seen = (h: Host) => Date.parse(h.first_seen_at);
                 if (newest === undefined) {
-                    newest = items.length > 0 ? seen(items[0]) : 0;
+                    newest = items[0] ? seen(items[0]) : 0;
                     setState({ kind: "waiting" });
                     return;
                 }
-                const newHosts = items.filter((h) => seen(h) > (newest as number));
-                if (newHosts.length > 0) {
-                    setState({ kind: "arrived", newHosts });
+                const since = newest;
+                const newHosts = items.filter((h) => seen(h) > since);
+                const [first] = newHosts;
+                if (first) {
+                    setState({ kind: "arrived", first, count: newHosts.length });
                     window.clearInterval(id);
                 } else if (Date.now() - startedAt > STALE_AFTER_MS) {
                     setState({ kind: "stale" });
@@ -95,15 +86,15 @@ export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) 
     }
 
     if (state.kind === "arrived") {
-        const first = state.newHosts[0];
+        const { first, count } = state;
         const label = hostName(first);
         return (
             <Frame
                 tone="success"
                 title={
-                    state.newHosts.length === 1
+                    count === 1
                         ? t("enrollment:wait.one", { host: label })
-                        : t("enrollment:wait.many", { n: state.newHosts.length })
+                        : t("enrollment:wait.many", { n: count })
                 }
                 action={
                     <Button asChild size="sm">

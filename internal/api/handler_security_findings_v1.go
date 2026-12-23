@@ -301,6 +301,7 @@ type rescanRequest struct {
 // @Success     200 {object} scanResponse
 // @Failure     403 {object} deniedJSON "missing hosts:scan"
 // @Failure     404 {object} errorJSON "no such host in the project, or its agent is offline"
+// @Failure     409 {object} errorJSON "a Windows host whose agent is too old for the checks (needs_agent_upgrade)"
 // @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
 // @Failure     504 {object} errorJSON "no answer in time"
 // @Security    BearerAuth
@@ -397,6 +398,7 @@ type availableCheckResponse struct {
 // @Success     200 {object} object{checks=[]availableCheckResponse}
 // @Failure     403 {object} deniedJSON "missing hosts:read"
 // @Failure     404 {object} errorJSON "no such host in the project, or its agent is offline"
+// @Failure     409 {object} errorJSON "a Windows host whose agent is too old for the checks (needs_agent_upgrade)"
 // @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
 // @Failure     504 {object} errorJSON "no answer in time"
 // @Security    BearerAuth

@@ -16,14 +16,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// setupArchiveAgentWithSlicableRead is the offset/length-honouring
-// twin of setupArchiveAgentWithRead. The existing helper always
-// streams the full body regardless of FileReadRequest.Offset/Length,
-// which is fine for the legacy full-download tests but useless for
-// Range coverage where the whole point is that the agent serves a
-// slice. The agent here mirrors the production agent's Clamp +
-// Length semantics exactly so the HTTP-side translation logic can
-// be checked end-to-end.
+// setupArchiveAgentWithSlicableRead is setupArchiveAgentWithRead with an agent
+// that honours Offset and Length, as the real one does.
 func setupArchiveAgentWithSlicableRead(t *testing.T, agentID string, body []byte) *archiveTestAgent {
 	t.Helper()
 	fixture := newAgentRouteFixture(t, agentID)

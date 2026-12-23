@@ -14,16 +14,14 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Generic plugin calls: a call that names a plugin and a method, one-shot
-// (bulk_plugin_call) or as a resumable job or its schedule. A third-party
-// plugin needs rpc:invoke. A method of a system plugin also needs what the
-// operation that offers it needs, as systemPluginRules says; this file is
-// the one place that decides it.
+// Calls that name a plugin and a method, one-shot (bulk_plugin_call), as a
+// resumable job or its schedule. A third-party plugin needs rpc:invoke; a
+// method of a system plugin also what systemPluginRules says, which is decided
+// only here.
 //
-// A method of a system plugin that is not in the table is refused, for
-// everyone, rather than allowed to whoever holds the strictest permission:
-// nobody has said yet what it does, whether its answer must be masked or
-// how the activity log should name it, and no permission makes up for that.
+// A method of a system plugin that is not in the table is refused for
+// everyone: nobody has said yet what it does, whether its answer must be
+// masked or how to log it, and no permission makes up for that.
 
 // systemPluginPrefix is what the id of every system plugin begins with,
 // and no other plugin's may.
@@ -112,7 +110,7 @@ var systemPluginRules = func() map[string]map[string]pluginRule {
 	add(map[string]pluginRule{"process_list": needs(authz.HostsRead)}, perOS("procs")...)
 	add(map[string]pluginRule{
 		"security_scan": needs(authz.HostsScan), "list_security_checks": needs(authz.HostsRead),
-	}, "security")
+	}, "security", "security-windows")
 	add(map[string]pluginRule{
 		"config_audit": {needs: []authz.Action{authz.HostsScan}, text: []string{"match", "location"}, strict: true}, "list_config_auditors": needs(authz.HostsRead),
 	}, "config-audit")
@@ -129,7 +127,7 @@ var systemPluginRules = func() map[string]map[string]pluginRule {
 	add(map[string]pluginRule{"collect_network_security": masked}, "net-security-linux")
 	add(map[string]pluginRule{"collect_devtools": masked}, "devtools-linux")
 	add(map[string]pluginRule{"collect_git_repos": masked}, "git-repos-linux")
-	add(map[string]pluginRule{"collect_package_audit": {refused: refusedCollector}}, "pkg-audit-linux")
+	add(map[string]pluginRule{"collect_package_audit": {refused: refusedCollector}}, "pkg-audit-linux", "pkg-audit-windows")
 	add(map[string]pluginRule{"write_proof": serverOnly}, "home-proof")
 	add(map[string]pluginRule{"install_reboot": serverOnly}, "cron-reboot-linux")
 

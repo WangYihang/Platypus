@@ -1,4 +1,5 @@
 import { useCallback, useImperativeHandle, useRef, useState } from "react";
+import type { NonEmpty } from "@/lib/list";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 import {
     ArrowDown,
@@ -87,7 +88,7 @@ interface SortOption {
     descLabel: TextKey;
 }
 
-const SORT_OPTIONS: SortOption[] = [
+const SORT_OPTIONS: NonEmpty<SortOption> = [
     { id: "name", label: "files:column.name", ascLabel: "files:sort.nameAsc", descLabel: "files:sort.nameDesc" },
     { id: "size", label: "files:column.size", ascLabel: "files:sort.sizeAsc", descLabel: "files:sort.sizeDesc" },
     { id: "modTimeUnix", label: "files:column.modified", ascLabel: "files:sort.timeAsc", descLabel: "files:sort.timeDesc" },
@@ -95,14 +96,8 @@ const SORT_OPTIONS: SortOption[] = [
 ];
 
 /**
- * What the file browser's keyboard shortcuts need the chrome to do.
- *
- * These are actions, not state, and expressing them as actions is the
- * point: they used to be numbers the parent incremented, which the
- * chrome watched with an effect. A counter cannot say "do this now"
- * without also being a value, so the child needed a `=== 0` guard to
- * ignore the first render, and the effect that read the current path
- * had to depend on it — re-firing on navigation.
+ * What the shortcuts ask of the chrome. Methods and not props, as these are actions and not
+ * state.
  */
 export interface FilesChromeHandle {
     openPathInput: () => void;
@@ -471,6 +466,7 @@ export default function FilesChrome({
                         </PopoverTrigger>
                         <PopoverContent
                             align="end"
+                            aria-label={t("files:view.options")}
                             className="w-auto min-w-[220px] p-3"
                         >
                             <div className="flex flex-col gap-3 text-xs">

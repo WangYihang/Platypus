@@ -17,8 +17,13 @@ import (
 // MarketplaceIndex is the catalog cache (*plugin.Catalog).
 type MarketplaceIndex interface {
 	Configured() bool
+	// Official says whether the official index can be turned on, and
+	// whether it is.
+	Official() (available, used bool)
 	Search(ctx context.Context, q string) ([]corepkg.PluginRow, error)
 	Versions(ctx context.Context, pluginID string) ([]corepkg.PluginRow, error)
+	// Withdrawn are the withdrawn versions of a plugin, with the reasons.
+	Withdrawn(ctx context.Context, pluginID string) (map[string]string, error)
 	LastRefresh(ctx context.Context) (corepkg.RefreshStatus, bool, error)
 	Refresh(ctx context.Context) (int, error)
 }
@@ -50,10 +55,14 @@ func (r *MarketplaceStatusRequest) scope() Scope { return Scope{} }
 
 // MarketplaceStatus is the last refresh; Synced is false before the
 // first one. Configured is false while the server has no index to fetch.
+// Official says that it is the official one, OfficialAvailable that an admin
+// can turn that on (settings.KeyPluginsOfficialIndex).
 type MarketplaceStatus struct {
-	Configured bool                  `json:"configured"`
-	Status     corepkg.RefreshStatus `json:"status"`
-	Synced     bool                  `json:"synced"`
+	Configured        bool                  `json:"configured"`
+	Official          bool                  `json:"official"`
+	OfficialAvailable bool                  `json:"official_available"`
+	Status            corepkg.RefreshStatus `json:"status"`
+	Synced            bool                  `json:"synced"`
 }
 
 // RefreshMarketplaceRequest fetches the index anew.
@@ -120,7 +129,8 @@ func (s *Service) marketplaceStatus(ctx context.Context, _ *Call, _ *Marketplace
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read the plugin catalog", Err: err}
 	}
-	return &MarketplaceStatus{Configured: m.Configured(), Status: rs, Synced: ok}, nil
+	available, used := m.Official()
+	return &MarketplaceStatus{Configured: m.Configured(), Official: used, OfficialAvailable: available, Status: rs, Synced: ok}, nil
 }
 
 func (s *Service) refreshMarketplace(ctx context.Context, c *Call, _ *RefreshMarketplaceRequest) (*MarketplaceRefreshed, error) {

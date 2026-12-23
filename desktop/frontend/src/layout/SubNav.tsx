@@ -4,6 +4,7 @@ import CountBadge from "@/components/CountBadge";
 import { segmentItem, segmentList } from "@/components/ui/tabs";
 import { alertsTone, useAlertsSummary } from "@/lib/queries/alerts";
 import { usePendingHostCount } from "@/lib/queries/hosts";
+import { useShownTab } from "@/lib/shownTab";
 import { useAccess } from "@/lib/useAccess";
 
 import { GLOBAL_NAV, type NavPage, PROJECT_NAV, activePage, allPages, mayOpen, pathInProject, projectHref, subTabs } from "./nav";
@@ -61,8 +62,9 @@ export default function SubNav({ of }: { of: string }) {
     const page = allPages(pages).find((p) => p.path === of);
     const tabs = subTabs(page).filter((t) => mayOpen(access, t));
     const active = activePage(tabs, path);
+    const row = useShownTab<HTMLElement>(active?.path);
     return (
-        <nav aria-label={page && t("layout:pagesOf", { page: page.label })} className={segmentList}>
+        <nav ref={row} aria-label={page && t("layout:pagesOf", { page: page.label })} className={segmentList}>
             {tabs.map((tab) => (
                 <Link key={tab.path} to={href(tab)} aria-current={tab === active ? "page" : undefined} className={segmentItem}>
                     {tab.label}

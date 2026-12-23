@@ -21,12 +21,9 @@ const summariseTimeout = 60 * time.Second
 // requests that the provider will rate-limit anyway.
 const maxConcurrentSummaries = 4
 
-// summarise kicks off the LLM summary for a finished recording and
-// returns immediately. Never blocks Session.Finish: the caller is on
-// the terminal-close path and the round-trip is a network call.
-//
-// Skipped silently when no LLM is configured, which is the default —
-// see llm.FromEnv.
+// summarise starts the LLM summary of a finished recording and returns at
+// once, as closing a terminal must not wait for it. Without an LLM, the
+// default, it does nothing (llm.FromEnv).
 func (m *Manager) summarise(recID string) {
 	if m.llm == nil || !m.llm.Available() {
 		return

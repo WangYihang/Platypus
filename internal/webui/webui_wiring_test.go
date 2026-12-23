@@ -11,12 +11,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/webui"
 )
 
-// TestWebUIWiring smoke-checks that the webui package's contract used
-// by main.go (`webui.RegisterRoutes(*gin.Engine)` + a working SPA
-// fallback) still holds, from outside the package. The full
-// buildRESTEngine wiring needs a DB, PKI, and settings registry; the
-// api-level integration test in internal/api/startup_integration_test.go
-// covers the rest of the pipeline.
+// Outside the package, RegisterRoutes serves the web UI and its fallback for
+// unknown paths.
 func TestWebUIWiring(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	engine := gin.New()

@@ -35,6 +35,7 @@ went or changed between two collections.
 
 - **Linux.** For the environment and the command history there are also
   collectors for [macOS and Windows](inventory/environment.md#macos-and-windows), which you install.
+  [Updates](inventory/software.md#updates-of-windows) work on Windows too.
 - **Root.** The collectors read through the agent. An agent that does not run
   as root sees only what its user can read.
 - **A recent agent.** An older one gets no collector; the view says so and has

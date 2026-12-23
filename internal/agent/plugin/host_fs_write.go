@@ -15,18 +15,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// host_fs_write / mkdir / chmod / rename / delete give plugins
-// destructive filesystem access bounded to
-// manifest.capabilities.fs.write.paths. Same enforcement model as
-// fs.read: capability gate (CapFSWrite) + per-path allowlist + eager
-// symlink resolution before the prefix check.
-//
-// Capability gate: CapFSWrite. The granted set comes from the
-// operator-confirmed install or the system-bundle's full grant.
-//
-// Wire conventions follow host_fs.go: each call takes a single JSON
-// request, returns a JSON envelope. The Rust side speaks to all of
-// these via #[host_fn("platypus")].
+// Changing files, within capabilities.fs.write.paths and with CapFSWrite.
+// Links are followed before the check, as for reading. Each function takes a
+// JSON request and returns the envelope of host_fs.go.
 
 // fsWriteRequest is the JSON shape for write-class operations that
 // only need a single target path: mkdir, chmod, delete. Rename
@@ -254,14 +245,11 @@ func (pctx *pluginCtx) runFSWriteCall(p *extism.CurrentPlugin, stack []uint64, o
 	_ = fmt.Sprintf
 }
 
-// checkFSWritePath mirrors checkFSReadPath but against the fs.write
-// allowlist. Resolves symlinks eagerly so a symlink under an allowed
-// dir pointing outside it cannot be used as a write portal. For
-// not-yet-existing targets (mkdir, write to a new file), the deepest
-// existing ancestor is what we resolve — the new entries inherit its
-// allowlist position. A final component that is a link which does not
-// resolve stays unresolved: it can be deleted or renamed as a link, but
-// the *Checked functions refuse to write or chmod through it.
+// checkFSWritePath is checkFSReadPath for the fs.write allowlist. Of a target
+// that does not exist yet, the deepest existing ancestor is resolved. A last
+// component that is a link and does not resolve stays: it can be deleted or
+// renamed as a link, but the *Checked functions do not write or chmod through
+// it.
 func (pctx *pluginCtx) checkFSWritePath(path string) (string, error) {
 	if pctx.manifest.Capabilities.FSWrite == nil {
 		return "", errors.New("capability_denied: fs.write (no manifest spec)")
@@ -290,13 +278,10 @@ func (pctx *pluginCtx) fsWriteAllowed(resolved string) bool {
 	return false
 }
 
-// fsWriteAllowedEntry matches one allowlist entry. A leading "~" is
-// expanded against the resolved agent home. Only the home prefix is
-// resolved through symlinks; the tail below home is re-attached
-// un-followed so a symlink at ~/.platypus pointing outside home
-// cannot turn the allowlist into its target. Literal entries resolve
-// every existing ancestor (including a not-yet-created allowed dir
-// below a symlinked home or /var) with resolveForCreate.
+// fsWriteAllowedEntry matches one entry of the allowlist. Of "~/…" only the
+// home is resolved through symlinks, not what follows, so that a link at
+// ~/.platypus cannot make its target writable. Other entries resolve every
+// folder that exists (resolveForCreate).
 func (pctx *pluginCtx) fsWriteAllowedEntry(resolved, allowed string) bool {
 	if pluginbundle.IsHomeRelativePath(allowed) || allowed == "~" {
 		home, err := pluginHomeDir()

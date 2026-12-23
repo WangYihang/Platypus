@@ -30,13 +30,8 @@ func TestStream_NoClaimFallsThrough(t *testing.T) {
 	}
 }
 
-// TestStream_PluginStreamRoutesToWasmDispatcher verifies that
-// STREAM_TYPE_PLUGIN_STREAM bypasses the per-type claim lookup
-// (which would never match — the type is the generic wasm-streaming
-// slot, not a per-plugin claim) and routes straight into
-// DispatchPluginStream. We feed garbage metadata; success here is
-// observing handled=true with the wasm dispatcher's parse_metadata
-// error code, which proves the route taken.
+// STREAM_TYPE_PLUGIN_STREAM goes to DispatchPluginStream and not through the
+// claims of the manifests; its error for the garbage metadata shows that.
 func TestStream_PluginStreamRoutesToWasmDispatcher(t *testing.T) {
 	reg := freshRegistryWithSysPlugins(t)
 	defer reg.Close(context.Background())

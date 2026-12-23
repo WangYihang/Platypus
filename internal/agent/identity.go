@@ -17,7 +17,7 @@ import (
 // Identity bundles what a v2 agent needs to dial the server: its
 // private key, its client certificate (signed by the project CA
 // during enrollment and presented inside the Noise handshake), the
-// project CA (mesh peers verify each other against it), and the
+// project CA (hosts can verify each other against it), and the
 // server trust it pinned at install time.
 type Identity struct {
 	PrivateKey ed25519.PrivateKey
@@ -49,8 +49,6 @@ func (id *Identity) PinsServerKey(key string) bool {
 // the enrollment flow.
 var ErrIdentityNotFound = errors.New("agent: identity not found on disk")
 
-// identityFileNames maps the on-disk basenames to their purpose;
-// keeping them in one place so tests and production agree.
 const (
 	keyFileName = "client.key"
 	crtFileName = "client.crt"
@@ -178,12 +176,10 @@ func SaveServerTrust(dir string, keys []string, tlsCAPEM []byte) error {
 	return nil
 }
 
-// SaveCertificate replaces the client certificate in dir with certPEM
-// (a renewal: the key and the project CA stay). The swap is one atomic
-// rename, so the agent always finds either the old certificate or the
-// new one. certPEM must be for the key on disk: when the host was
-// enrolled again meanwhile (another key), nothing is written and the
-// error is ErrIdentityReplaced.
+// SaveCertificate replaces the certificate in dir after a renewal, by one
+// rename, so a reader finds the old or the new one. If the key on disk is
+// another, because the host was enrolled again meanwhile, it writes nothing
+// and returns ErrIdentityReplaced.
 func SaveCertificate(dir string, certPEM []byte) error {
 	leaf, err := parseCertPEM(certPEM)
 	if err != nil {

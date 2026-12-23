@@ -6,7 +6,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Autostart routes (#443): thin adapters over the autostart operations.
+// Autostart routes: thin adapters over the autostart operations.
 
 func registerAutostartRoutes(g *gin.RouterGroup, h *HostsHandler) {
 	g.GET("/hosts/:hid/autostart", h.GetHostAutostart)

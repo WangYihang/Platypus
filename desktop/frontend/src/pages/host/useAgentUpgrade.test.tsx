@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/apiError";
+import { nth } from "@/lib/list";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -74,7 +75,7 @@ describe("useAgentUpgradeMutation", () => {
         expect(toastMocks.success).toHaveBeenCalledTimes(1);
         // resolved_version surfaces in the toast so operators see the
         // version they installed without checking the activity log.
-        expect(toastMocks.success.mock.calls[0][0]).toMatch(/1\.6\.0/);
+        expect(toastMocks.success.mock.calls[0]?.[0]).toMatch(/1\.6\.0/);
 
         // Hosts list + host detail both refresh so the build_version
         // row repaints once the agent reconnects under the new
@@ -107,7 +108,7 @@ describe("useAgentUpgradeMutation", () => {
         // problem. Toast routes through .error() so the operator
         // notices, but no Error gets thrown into onError.
         expect(toastMocks.error).toHaveBeenCalledTimes(1);
-        const msg = toastMocks.error.mock.calls[0][0] as string;
+        const msg = nth(toastMocks.error.mock.calls, 0)[0] as string;
         expect(msg).toContain("signature_mismatch");
         expect(msg).toContain("manifest sig did not verify");
     });

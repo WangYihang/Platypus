@@ -20,14 +20,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// TestTraceSpansServerAndAgentOverLink drives one HTTP request on the
-// server through a real agent link (WebSocket + Noise + yamux, the
-// production AgentLinkHandler and agent.ServeLink with the real
-// plugin registry) and checks that the server's HTTP and agent.rpc
-// spans and the agent's rpc.serve and plugin.call spans form one
-// trace. Server and agent share the in-memory exporter here; in
-// production each exports to its own OTLP endpoint and the backend
-// joins them by trace id.
+// One HTTP request through a real agent link makes one trace: the spans of the
+// server (HTTP, agent.rpc) and of the agent (rpc.serve, plugin.call). Both
+// share an exporter here; in production the backend joins them by trace id.
 func TestTraceSpansServerAndAgentOverLink(t *testing.T) {
 	exp := tracetest.NewInMemoryExporter()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exp))

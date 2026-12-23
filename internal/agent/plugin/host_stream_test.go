@@ -5,15 +5,8 @@ import (
 	"testing"
 )
 
-// Pure-Go unit tests for the streamCtx state machine. The wasm-side
-// host_stream_* host functions go through extism's runtime, which
-// we don't exercise here (mocking the extism.CurrentPlugin handle
-// is impractical); instead we cover the channel + atomics shape
-// that the host functions delegate to. End-to-end coverage with a
-// real wasm-streaming plugin is the dispatchWasmStream tests.
-//
-// streamRegistry was removed in favour of pctx.activeStream — see
-// host_stream_active_test.go for its lifecycle tests.
+// The state of streamCtx, without wasm: extism.CurrentPlugin cannot be faked
+// well. The tests of the dispatchers cover the host functions.
 
 func TestStreamCtx_AtomicsZeroValueBehaviour(t *testing.T) {
 	var s streamCtx

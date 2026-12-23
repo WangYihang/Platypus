@@ -91,7 +91,7 @@ then calculated from the bytes per row, and the report says so.
 
 **Left out:** the browser and the plugins' own cost (#562), a slow network,
 the first push of plugins to a new host, file transfers, several server
-replicas, Windows and macOS hosts, and mesh links between agents.
+replicas, and Windows and macOS hosts.
 
 ## Measure it yourself
 

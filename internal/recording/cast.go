@@ -1,18 +1,6 @@
-// Package recording captures interactive shell sessions to disk in
-// asciinema v2 format ("cast files"). The format is a JSON header
-// line followed by newline-delimited 3-tuple events:
-//
-//	{"version": 2, "width": 80, "height": 24, "timestamp": 1700000000, ...}
-//	[0.012, "o", "ls\r\n"]
-//	[0.034, "o", "file1\nfile2\n"]
-//	[1.002, "r", "120 30"]
-//
-// Format reference: https://docs.asciinema.org/manual/asciicast/v2/
-//
-// The writer is goroutine-safe (one mutex protects the file handle and
-// the cumulative counters). It buffers writes through the OS file —
-// callers that want stronger durability should arrange their own
-// fsync schedule.
+// Package recording writes shell sessions to disk as asciinema v2 "cast
+// files", https://docs.asciinema.org/manual/asciicast/v2/: a line with a JSON
+// header, then one [seconds, kind, payload] for each event.
 package recording
 
 import (
@@ -41,12 +29,8 @@ type Header struct {
 	Env       map[string]string `json:"env,omitempty"`
 }
 
-// Writer streams events into a .cast file. New starts the header line;
-// every subsequent WriteOutput / WriteResize call appends an event
-// with a delta computed from the writer's birth time.
-//
-// The writer owns its file handle. Close finalises the file (flush +
-// close) and is safe to call multiple times.
+// Writer writes events to a .cast file, with their time since the start. It
+// owns the file; Close may be called more than once.
 type Writer struct {
 	path  string
 	start time.Time
@@ -102,15 +86,9 @@ func NewWriter(path string, h Header) (*Writer, error) {
 		return nil, fmt.Errorf("recording: write header: %w", err)
 	}
 
-	// Use time.Now() (not time.Unix(h.Timestamp, 0)) so the writer's
-	// reference instant carries:
-	//   * sub-second precision — h.Timestamp is integer seconds, which
-	//     would otherwise smear up to one second of drift onto the
-	//     first event's delta.
-	//   * Go's monotonic clock reading — time.Unix() strips it, which
-	//     means time.Since() against that start would fall back to the
-	//     wall clock and could produce negative deltas across NTP step
-	//     adjustments.
+	// Not time.Unix(h.Timestamp, 0): that has only whole seconds and no
+	// monotonic clock, so deltas would be off by up to a second, or negative
+	// when the clock is set.
 	return &Writer{
 		path:         path,
 		start:        time.Now(),
@@ -152,17 +130,10 @@ func (w *Writer) WriteResize(cols, rows uint32) error {
 	return w.writeEvent("r", fmt.Sprintf("%dx%d", cols, rows))
 }
 
-// writeEvent serialises one event tuple. asciinema uses a top-level
-// JSON array, not an object — `[delta, kind, payload]`. We hand-craft
-// the line because json.Marshal of `[]any{f, s, p}` produces the same
-// shape but allocates two intermediate slices per event; for a chatty
-// shell session that adds up.
-//
-// The delta is computed UNDER the mutex (not in the caller). Two
-// concurrent goroutines — one writing stdin echoes, one writing
-// stdout coming back from the agent — would otherwise capture
-// time.Now() before serialising into different orders, breaking the
-// non-decreasing time invariant the asciicast spec requires.
+// writeEvent writes one [delta, kind, payload]. It is put together by hand, as
+// json.Marshal allocates twice for each event of a chatty shell. The delta is
+// taken under the mutex: the events of two goroutines would otherwise not be
+// in the order of time, which the format requires.
 func (w *Writer) writeEvent(kind, payload string) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()

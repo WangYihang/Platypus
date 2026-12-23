@@ -13,7 +13,7 @@ import (
 )
 
 // ListFinishedBefore returns the finished recordings started before the
-// cutoff, oldest first, never one still in progress (#519).
+// cutoff, oldest first, never one still in progress.
 func TestRecordingsListFinishedBefore(t *testing.T) {
 	db := newTestDB(t)
 	ctx := context.Background()

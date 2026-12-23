@@ -22,7 +22,7 @@
 2. **项目**：项目里的*设置 → 端口转发*（需要 `projects:settings` 权限）。
    [允许的目标](#允许的目标)也在这里填写：一个都没有时，隧道连不到任何地方。
 
-![项目的端口转发设置](../screenshots/port-forwarding-settings.png)
+![项目的端口转发设置](screenshots/port-forwarding-settings.webp)
 
 之后，角色带有 `tunnels:open` 的每个人，都能通过本项目的任何主机访问列表中的所有目标。
 内置角色中，**Operator 和 Admin 有这个权限**；你自己创建的角色只有在
@@ -82,7 +82,7 @@ agent 检查的是它实际连接的地址。访问主机自己必须有 `host` 
 从[发布页](https://github.com/WangYihang/Platypus/releases)下载适合你系统的
 `platypus-cli`，版本与服务端一致。然后打开主机页面的**端口转发**：
 
-![在主机页面打开隧道](../screenshots/port-forwarding-host.png)
+![在主机页面打开隧道](screenshots/port-forwarding-host.webp)
 
 1. 选择**单个目标**，填写从主机看到的地址，例如 `db.internal:5432`；主机自己写
    `localhost:5432`。或者选择 **SOCKS 代理**，由你的程序指定目标。
@@ -149,3 +149,6 @@ platypus-cli forward -L 5432:db.internal:5432 \
 | the code is wrong, too old or was used before | 重新获取代码 |
 | want an https:// URL | 命令只通过加密连接发送你的令牌或代码。请使用服务端的 `https://` 地址 |
 | 证书错误 | 用 `--ca` 指定服务端的 CA，主机页面可以下载这个文件 |
+
+同时建立很多连接时，会变慢，但不会丢失：每条隧道每秒最多新建 50 个连接。通过同一台主机，
+每个用户最多同时保持 128 个连接，所有用户合计最多 256 个，超出的会被拒绝。

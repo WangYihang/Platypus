@@ -47,7 +47,7 @@ the gate to run before pushing. Or, for whichever part you touched:
 | Website, `docs/` | `task lint -- docs` |
 | Python client | `task lint -- python` and `task test -- python` (need Python 3.11 and Java 11) |
 | Anything user-visible | `task e2e:run` |
-| A page shown in `docs/screenshots` | `task e2e:screenshots`, look at the images and commit them |
+| A page shown in `docs/screenshots` | `task e2e:screenshots`, look at the images, English and Chinese (`docs/zh/screenshots`), and commit them |
 | Release packaging | `task desktop:package-test` |
 | Protobuf | `task gen -- proto`, and commit the regenerated files |
 | The types of the REST API, and swagger annotations | `task gen -- swagger`, and commit `docs/` and `desktop/frontend/src/lib/api/schema.gen.ts`; then the Python client's checks. See [Types of the REST API](#types-of-the-rest-api) |
@@ -97,8 +97,7 @@ That pass needs to build the program, so it takes seconds rather than
 milliseconds. Bare `pnpm exec oxlint` gives you the fast parser-only
 subset while editing; CI and pre-commit run the type-aware one.
 
-There is no warning backlog: `pnpm run lint:strict`, which treats
-warnings as errors, passes too. If you need to silence something,
+Warnings block too. If you need to silence something,
 `oxlint-disable-next-line <rule>` with a comment saying why — a bare
 suppression will be asked about in review, same as `//nolint` on the
 Go side. Note the comment has to sit on the line the rule reports,
@@ -121,14 +120,15 @@ To change
 
 - **what the server does**: the three files of one area, for hosts
   `internal/operations/ops_hosts.go` (the rule), `internal/storage/hosts.go`
-  (the data) and `internal/api/handler_hosts_v1.go` (the route). See
+  (the data) and `internal/api/handler_hosts_v1.go` (the route);
+  `internal/server/engine.go` mounts the routes. See
   [Adding an operation](docs/contributing/operations.md).
 - **a page**: `desktop/frontend/src/pages`, the web UI of the server as well
   as of the desktop app.
 - **what happens on a host**: `internal/agent`, or a plugin in
   `examples/plugins/system`. The product ships those plugins, they are not
   examples; they move to `plugins/` later.
-- **what both ends share**: `internal/link`, `internal/mesh`, `proto`.
+- **what both ends share**: `internal/link`, `proto`.
 
 At the top:
 
@@ -146,10 +146,12 @@ At the top:
 
 In `internal`, besides `agent`:
 
+- the whole server: `server` puts it together, `server/access` tests who may
+  do what on it; `cmd/platypus-server` has the flags and subcommands
 - a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
 - who may do what: `authn`, `authz`, `user`, `optoken`, `enrollment`
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
-- connections: `link`, `mesh`, `core`, `cluster`, `drain`,
+- connections: `link`, `core`, `cluster`, `drain`,
   `forward` (port forwarding), `ipranges` (address lists for checks)
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
@@ -158,11 +160,11 @@ In `internal`, besides `agent`:
 - watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
 - plugins and shipped files: `pluginbundle` (manifest, signature and
-  permissions, for both sides; `internal/agent/plugin` runs it), `server`,
-  `plugincompat`, `resumable`, `releases`, `bundled`
+  permissions, for both sides; `internal/agent/plugin` runs it),
+  `server/sysplugins`, `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
 - the rest: `settings`, `utils`, `apierror`, `httpgzip`, `llm`,
-  `ipinfo`, `geoplace`, `recording`, `zmodem`
+  `ipinfo`, `geoplace`, `recording`, `zmodem`, `website` (its address)
 
 `.golangci.yml` says which of these may not import each other. Only the agent
 imports `internal/agent`; the server does so in tests, to run a real one.
@@ -215,6 +217,11 @@ fail, so that a difference between the backends is not missed.
 don't use them for a change to storage or the cluster.
 `scripts/task test -- postgres` and `-- s3` run only those. More in the
 [design of the PostgreSQL support](docs/design/postgres.md#7-tests).
+
+It runs in Chromium. For another engine, install it once with
+`pnpm exec playwright install --with-deps firefox` and set `E2E_BROWSER=firefox`,
+or the same with `webkit`, which is close to Safari. `92-chinese-pages` also
+checks every page with axe, for the keyboard and screen readers.
 
 In a test binary that imports `internal/storage/storagetest`, `storage.Open`
 fills an empty database with a copy of a migrated one; only the tests of

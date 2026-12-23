@@ -51,6 +51,9 @@ steps for each deployment.
   keep running where they are, but no longer install: sign them again before
   you upgrade, also those in `<data-dir>/system-plugins/`. See
   [signatures](plugins/SECURITY.md).
+- **A plugin index of your own:** add `wasm_sha256_hex` to every version that
+  has none. Without it a version is listed, but no longer installs. See
+  [setting up a marketplace](plugins/USERS.md#setting-up-a-marketplace).
 - **Stored results of the configuration audit:** the upgrade masks the
   passwords in command lines in them, which cannot be undone. Backups made
   before it still contain them. With several servers, do
@@ -61,9 +64,8 @@ steps for each deployment.
   [configuration](configuration.md).
 - **Several servers:** `PLATYPUS_REPLICA_SECRET` needs at least 32 bytes; with a
   shorter one the server does not start.
-- **The mesh** stays on in a deployment that you upgrade and is off in a new
-  one. No host needs it, so you can turn it off. See
-  [the mesh](agent-link.md#the-mesh).
+- **The mesh** is gone, with its settings. No host used it, so there is nothing
+  to do.
 - **Your own TLS certificate:** rc.1 replaced a `cert.pem` in the data
   directory that did not also name `localhost`. Check that the server uses
   yours.

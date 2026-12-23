@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authJSONRevalidated, login } from "./auth";
+import { nth } from "@/lib/list";
 
 // authJSONRevalidated sends the last ETag and hands back the kept body
 // on 304, so an unchanged host list costs no body and no re-render.
@@ -30,7 +31,7 @@ describe("authJSONRevalidated", () => {
     });
 
     const sentIfNoneMatch = (call: number) =>
-        new Headers((fetchMock.mock.calls[call][1] as RequestInit).headers).get("If-None-Match");
+        new Headers((nth(fetchMock.mock.calls, call)[1] as RequestInit).headers).get("If-None-Match");
 
     it("revalidates with the last ETag and reuses the body on 304", async () => {
         fetchMock.mockResolvedValueOnce(

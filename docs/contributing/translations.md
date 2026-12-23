@@ -74,7 +74,8 @@ no such file in English. `lib/findingText` reads it, and keeps the text of the
 server for an id it does not know. In an id `*` stands for a part that differs:
 `kernel.mitigations.*` is for each vulnerability, `*.jwt` is the title of that
 kind of secret wherever it was found. After a change of a rule in Go or of a
-finding in the plugins `sys-security` and `sys-config-audit`:
+finding in the plugins `sys-security`, `sys-security-windows` and
+`sys-config-audit`:
 
 1. `go test ./scripts/finding_texts` names the texts that changed. Correct
    their Chinese, with the same commands, paths, values and conditions: a wrong
@@ -175,7 +176,6 @@ the English for what it means and write that; do not follow its sentences.
 | settings, preferences | 设置, 偏好设置 | |
 | marketplace, publisher | 插件市场, 发布者 | |
 | expires | 过期时间 | |
-| mesh | mesh 网络 | |
 | report | 报告 | |
 | enable, disable | 启用, 停用 | |
 | retry, refresh, cancel, close | 重试, 刷新, 取消, 关闭 | |

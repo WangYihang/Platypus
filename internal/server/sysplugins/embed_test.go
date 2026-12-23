@@ -10,13 +10,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// TestPrebuiltFSContainsExpectedShape asserts the staged tree
-// embedded by go:embed has the publisher.pub trust anchor and the
-// mandatory system bundles (sys-info, sys-env-linux,
-// sys-command-history-linux, sys-home-proof). If this fails the binary either ships
-// an empty system-plugins set (operator dropped a binary on a fresh
-// box → no plugins → broken UI) or scripts/stage_system_plugins
-// produced a malformed tree.
+// The embedded tree has the publisher's key and the plugins that the server
+// cannot do without. An empty one would leave the UI without data.
 func TestPrebuiltFSContainsExpectedShape(t *testing.T) {
 	fsys := PrebuiltFS()
 
@@ -137,7 +132,7 @@ func TestResolveRefusesCustomKeyWithoutFlag(t *testing.T) {
 }
 
 // Every plugin that ships is signed together with its plugin.yaml, by
-// the system key; the server leaves out any other (#568).
+// the system key; the server leaves out any other.
 func TestPrebuiltPackagesVerify(t *testing.T) {
 	fsys := PrebuiltFS()
 	pub, err := fs.ReadFile(fsys, "publisher.pub")

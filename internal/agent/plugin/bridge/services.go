@@ -7,18 +7,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// services.go covers the three OS-specific service-management
-// plugins: sys-systemd-linux (systemctl), sys-services-darwin
-// (launchctl), sys-services-windows (Get-Service). Their wire
-// shapes diverge on list_units (different identifiers per platform)
-// but converge on unit_action (a uniform "name + action → ok/exit").
-//
-// The three list_units functions are kept separate rather than
-// hidden behind runtime.GOOS dispatch — operators can target a
-// specific OS-of-fleet via the bulk RPC endpoint and the typed
-// shape carries the per-platform fields (load/active/sub for
-// systemd, label/pid for launchd, display_name/start_type for
-// Windows) instead of a lossy union.
+// The services of systemd, launchd and Windows. Each has its own list
+// function, as the fields differ (load/active/sub, label/pid,
+// display_name/start_type); the action on a unit is the same for all.
 
 const (
 	systemdPluginID = "com.platypus.sys-systemd-linux"

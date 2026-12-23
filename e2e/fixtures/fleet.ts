@@ -12,6 +12,9 @@ import { fakeProblems } from "./problems";
 import { failedServices, hostServices, serviceLog } from "./services";
 import { fakeMachines } from "./neighbours";
 
+/** An entry of a plugin's list: what it is, its flags, and what its type has. */
+type ListedItem = { type: string; flags: { flag: string }[]; [what: string]: unknown };
+
 // A made-up fleet, answered in the browser: hosts in every state (online,
 // offline, waiting for approval) with complete data. The real baseline agent
 // has one state, no sshd and no login logs, and its figures change all the
@@ -28,7 +31,7 @@ const sys = (...names: string[]) => names.map((n) => `com.platypus.sys-${n}`);
 const INSTALLED = sys(
     "info", "files-read", "files-write", "procs-linux", "process", "systemd-linux", "pkg-linux", "cron-linux",
     "users-linux", "disk-linux", "mounts-linux", "env-linux", "security", "ssh-audit-linux", "logins-linux",
-    "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "pkg-audit-linux", "hardware-linux", "devtools-linux", "git-repos-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
+    "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "pkg-audit-linux", "hardware-linux", "devtools-linux", "git-repos-linux", "security-windows", "pkg-audit-windows", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
 );
 
 type FakeTag = { key: string; value?: string };
@@ -555,9 +558,9 @@ function networkSecurityItems(params: URLSearchParams) {
     });
     const resolver = (address: string, line: number, scope: string, operator?: string) => ({ type: "resolver", resolver: { address, scope, operator, path: "/etc/resolv.conf", line }, flags: [] });
     const setting = (name: string, value: string, path: string) => ({ type: "setting", setting: { name, value, path, line: 4 }, flags: [] });
-    const all: { type: string; flags: { flag: string }[] }[] = [
-        { type: "firewall", firewall: { family: "ipv4", state: "default_deny", backend: "nftables", rules: 14 }, flags: [] } as never,
-        { type: "firewall", firewall: { family: "ipv6", state: "open", backend: "nftables", rules: 0 }, flags: flags("ipv6_not_filtered") } as never,
+    const all: ListedItem[] = [
+        { type: "firewall", firewall: { family: "ipv4", state: "default_deny", backend: "nftables", rules: 14 }, flags: [] },
+        { type: "firewall", firewall: { family: "ipv6", state: "open", backend: "nftables", rules: 0 }, flags: flags("ipv6_not_filtered") },
         listener(22, "0.0.0.0", "all", "sshd", "SSH"),
         listener(443, "::", "all", "nginx", "HTTPS", undefined, undefined, "tcp6"),
         listener(6379, "0.0.0.0", "all", "docker-proxy", "Redis", "data_service_exposed", "high"),
@@ -566,7 +569,7 @@ function networkSecurityItems(params: URLSearchParams) {
         listener(53, "127.0.0.53", "loopback", "systemd-resolve", "DNS", undefined, undefined, "udp"),
         listener(9000, "127.0.0.1", "loopback", "php-fpm", ""),
         resolver("10.0.0.2", 1, "private"), resolver("1.1.1.1", 2, "public", "Cloudflare"), resolver("203.0.113.53", 3, "public"),
-        { type: "resolver_file", resolver_file: { path: "/etc/resolv.conf", mode: 0o644, uid: 0 }, flags: [] } as never,
+        { type: "resolver_file", resolver_file: { path: "/etc/resolv.conf", mode: 0o644, uid: 0 }, flags: [] },
         setting("search", "example.com", "/etc/resolv.conf"), setting("DNSSEC", "no", "/etc/systemd/resolved.conf"),
         certificate("/etc/nginx/ssl/intranet.pem", ["intranet.example.com"], "CN=Example Internal CA,O=Example", -40, { key: "RSA 2048", signature: "SHA256-RSA" }, "certificate_expired"),
         certificate("/etc/letsencrypt/live/example.com/cert.pem", ["example.com", "www.example.com", "shop.example.com"], "CN=E7,O=Let's Encrypt,C=US", 61),
@@ -625,10 +628,10 @@ function packageAuditItems(params: URLSearchParams, manager: Packages = "apt", c
     const numbers = manager === "apt"
         ? { manager, total: 5, listed: 5, security: "partly_known", security_total: 2, not_marked: 1, refreshed_unix }
         : { manager, total: 5, listed: 5, security: "not_known", security_reason: "this package manager does not mark security updates", refreshed_unix };
-    const all: { type: string; flags: { flag: string }[] }[] = [
-        { type: "updates", updates: numbers, flags: flags("lists_outdated", "low") } as never,
-        { type: "automatic_updates", automatic_updates: { state: "lists_only", settings: [{ name: "apt-daily.timer", value: "enabled" }] }, flags: [] } as never,
-        { type: "restart", restart: { state: "needed", reason: "A newer kernel is installed than the one that runs.", running: "6.1.0-28-amd64", newest: "6.1.0-31-amd64" }, flags: flags("restart_needed") } as never,
+    const all: ListedItem[] = [
+        { type: "updates", updates: numbers, flags: flags("lists_outdated", "low") },
+        { type: "automatic_updates", automatic_updates: { state: "lists_only", settings: [{ name: "apt-daily.timer", value: "enabled" }] }, flags: [] },
+        { type: "restart", restart: { state: "needed", reason: "A newer kernel is installed than the one that runs.", running: "6.1.0-28-amd64", newest: "6.1.0-31-amd64" }, flags: flags("restart_needed") },
         update("libssl3", "3.0.15-1~deb12u1", "3.0.16-1~deb12u1", "stable-security", "yes", "security_updates_pending"),
         update("openssl", "3.0.15-1~deb12u1", "3.0.16-1~deb12u1", "stable-security", "yes", "security_updates_pending"),
         update("base-files", "12.4+deb12u8", "12.4+deb12u9", "stable", "no"),
@@ -647,6 +650,87 @@ function packageAuditItems(params: URLSearchParams, manager: Packages = "apt", c
     const items = all.filter((i) =>
         JSON.stringify(i).includes(q) && (!types.length || types.includes(i.type)) &&
         (!flag || i.flags.some((x) => x.flag === flag)) && (!params.has("flagged") || i.flags.length > 0));
+    return { items, total: items.length };
+}
+
+const windowsFindings = () =>
+    [
+        ["windows.firewall", "off", "network", "medium", "The Windows firewall is off", "public: EnableFirewall = 0"],
+        ["windows.administrators", "everybody", "accounts", "high", "Nearly everybody is an administrator", "Domain Users (S-1-5-21-9-9-9-513)"],
+    ].map(([check, name, category, severity, title, evidence]) => ({
+        id: `row-${name}`,
+        finding_id: `${check}.${name}`,
+        check_id: check,
+        category,
+        severity,
+        title,
+        evidence,
+        description: "What it means.",
+        remediation: "What to do.",
+    }));
+
+/** The checks of sys-security-windows, one of which could not be read. */
+const windowsChecks = () =>
+    [
+        ["windows.defender", "system", "error", "Defender is not running. If another antivirus protects this host, that is right; Windows Server does not say which one does"],
+        ["windows.firewall", "network", "ok"],
+        ["windows.rdp", "network", "ok"],
+        ["windows.administrators", "accounts", "ok"],
+        ["windows.bitlocker", "system", "skipped"],
+    ].map(([id, category, status, error]) => ({
+        id,
+        category,
+        status,
+        error,
+        elapsed_ms: 0,
+        finding_count: windowsFindings().filter((f) => f.check_id === id).length,
+    }));
+
+function windowsScan(host: string) {
+    return {
+        id: "scan-ad",
+        host_id: host,
+        project_id: "p",
+        started_at_unix: now() - HOUR,
+        elapsed_ms: 9000,
+        checks: windowsChecks(),
+        findings: windowsFindings(),
+        severity_counts: { critical: 0, high: 1, medium: 1, low: 0, info: 0 },
+    };
+}
+
+// Windows has updates and no package manager.
+function windowsUpdates() {
+    const finding = (flag: string, severity: string, title: string, evidence: string, remediation: string) => ({
+        check_id: `package_audit.${flag}`, severity, confidence: "high", title, evidence, remediation,
+    });
+    return {
+        ...packageAudit(),
+        host_id: "host-ad",
+        items_total: 6,
+        types: { updates: 1, automatic_updates: 1, restart: 1, update: 3 },
+        findings: [
+            finding("security_updates_pending", "medium", "Security updates are not installed", "pending updates that fix a security flaw: 2 of 3\n2026-12 Cumulative Update for Microsoft server operating system version 24H2 for x64-based Systems (KB5072033), Critical, KB5072033", "On Windows under Settings, Windows Update."),
+            finding("restart_needed", "medium", "The host needs a restart to finish an update", "The system asks for it, running Windows 26100.7171", "Restart the host when it suits."),
+        ],
+    };
+}
+
+function windowsUpdateItems(params: URLSearchParams) {
+    const update = (name: string, security: string, severity: string, advisory: string) => ({
+        type: "update", update: { name, available: "", repository: "WSUS wsus.example.com:8531", security, severity, advisory },
+        flags: security === "yes" ? [{ flag: "security_updates_pending", severity: "medium" }] : [],
+    });
+    const all = [
+        { type: "updates", updates: { manager: "windows", total: 3, listed: 3, security: "known", security_total: 2, refreshed_unix: now() - 5 * HOUR, installed_unix: now() - 40 * DAY }, flags: [] },
+        { type: "automatic_updates", automatic_updates: { state: "lists_only", settings: [{ name: "NotificationLevel", value: "3" }, { name: "WUServer", value: "wsus.example.com:8531" }] }, flags: [] },
+        { type: "restart", restart: { state: "needed", reason: "The system asks for it.", running: "Windows 26100.7171" }, flags: [{ flag: "restart_needed", severity: "medium" }] },
+        update("2026-12 Cumulative Update for Microsoft server operating system version 24H2 for x64-based Systems (KB5072033)", "yes", "Critical", "KB5072033"),
+        update("2026-12 Cumulative Update for .NET Framework 3.5 and 4.8.1 (KB5071999)", "yes", "Important", "KB5071999"),
+        update("Windows Malicious Software Removal Tool x64 - v5.138 (KB890830)", "no", "", "KB890830"),
+    ];
+    const [q, types, flag] = [params.get("q") ?? "", params.getAll("type"), params.get("flag")];
+    const items = all.filter((i) => JSON.stringify(i).includes(q) && (!types.length || types.includes(i.type)) && (!flag || i.flags.some((x) => x.flag === flag)));
     return { items, total: items.length };
 }
 
@@ -981,9 +1065,17 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, credentialFileList(url.searchParams));
             case "/credential-files/refresh":
                 return reply(route, { items: 7, findings: { critical: 0, high: 2, medium: 1, low: 1, info: 0 } });
+            case "/security-checks":
+                if (host.os !== "windows") return route.fallback();
+                return reply(route, { checks: windowsChecks().map((c) => ({ id: c.id, category: c.category, applicable: true })) });
+            case "/security-scan":
+                if (host.os !== "windows") return route.fallback();
+                return reply(route, windowsScan(host.id));
             case "/package-audit":
+                if (host.os === "windows") return reply(route, windowsUpdates());
                 return reply(route, nothing ? { ...packageAudit(), collected: false, incomplete: false, items_total: 0 } : packageAudit(filesChecked));
             case "/package-audit/items":
+                if (host.os === "windows") return reply(route, windowsUpdateItems(url.searchParams));
                 return reply(route, packageAuditItems(url.searchParams, options.packages, filesChecked));
             case "/package-audit/check-files":
                 filesChecked = true;

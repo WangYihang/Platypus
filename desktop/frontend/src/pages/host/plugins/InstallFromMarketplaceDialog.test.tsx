@@ -1,14 +1,4 @@
-// Spec for the "Install from Marketplace" dialog operating from the
-// per-host PluginsTab. The dialog has three phases:
-//
-//   1. PICK     — operator searches/picks a plugin from the catalog
-//   2. CONFIRM  — operator ticks the capabilities to grant
-//   3. PROGRESS — server streams install phases; ends in installed/
-//                 failed
-//
-// We mock the marketplace + per-agent API clients so the spec runs
-// without a backend. Coverage is the path through the three phases
-// + the "no plugins in catalog" empty state.
+// The three phases of the dialog, pick, confirm and progress, and an empty marketplace.
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";

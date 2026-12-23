@@ -93,7 +93,7 @@ test.describe("the host table", () => {
         expect(Math.round(await height("ad-ams-01"))).toBe(40);
         // The columns fit: the table is no scroller.
         const box = table(page).locator("table");
-        expect(await box.evaluate((t) => t.offsetWidth <= t.parentElement!.clientWidth)).toBe(true);
+        expect(await box.evaluate((t: HTMLElement) => t.offsetWidth <= t.parentElement!.clientWidth)).toBe(true);
     });
 
     test("measures the latency of a real agent", async ({ page }) => {

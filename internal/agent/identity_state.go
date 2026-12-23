@@ -14,8 +14,7 @@ import (
 
 // activeFile holds the CA fingerprint of the currently-active enrollment
 // under the identity root. Restarts read this file to find the per-CA
-// subdirectory that owns the live identity, pinned server keys and
-// mesh state.
+// subdirectory that owns the live identity and pinned server keys.
 const activeFile = "active"
 
 // ResolveIdentityDir returns the effective persistent state ROOT — the
@@ -34,15 +33,9 @@ func ResolveIdentityDir(identityDir string) string {
 	return filepath.Join(home, ".platypus", "agent")
 }
 
-// CAFingerprint returns a stable, filesystem-friendly identifier for a
-// project CA. The first 16 hex chars (8 bytes / 64 bits) of the SHA-256
-// of the CA's DER bytes — short enough to read in `ls`, wide enough that
-// random Ed25519 CAs won't collide in any realistic deployment.
-//
-// Used as the per-CA subdirectory name under the identity root so an
-// agent that re-enrolls into a new server (or sees its old server's CA
-// rotate) doesn't overwrite identity material that still belongs to a
-// different enrollment.
+// CAFingerprint returns the first 16 hex digits of the SHA-256 of the CA. It
+// names the directory of the identity under the root, so that enrolling with
+// another server does not overwrite the identity of the first.
 func CAFingerprint(caPEM []byte) (string, error) {
 	block, _ := pem.Decode(caPEM)
 	if block == nil || block.Type != "CERTIFICATE" {
@@ -56,7 +49,7 @@ func CAFingerprint(caPEM []byte) (string, error) {
 }
 
 // IdentitySubdir returns the per-CA subdirectory under root that holds
-// one enrollment's identity files (cert/key/CA + mesh state). Multiple
+// one enrollment's identity files (cert/key/CA). Multiple
 // fingerprints coexist under the same root.
 func IdentitySubdir(root, fingerprint string) string {
 	return filepath.Join(root, fingerprint)
@@ -86,12 +79,9 @@ func WriteActive(root, fingerprint string) error {
 	return os.Rename(tmp, activePath(root))
 }
 
-// HasPersistedIdentity reports whether the agent has a usable
-// identity already on disk under root. Cheap stat-only check used by
-// main.go to decide whether the user needs to supply an install token
-// and server endpoint on the command line, or whether a re-run can
-// reuse the cached cert + a server endpoint baked into the active
-// pointer's metadata.
+// HasPersistedIdentity reports whether there is an identity under root,
+// without which the command line must have an install token and the server's
+// address.
 func HasPersistedIdentity(root string) bool {
 	fp, err := ReadActive(root)
 	if err != nil || fp == "" {

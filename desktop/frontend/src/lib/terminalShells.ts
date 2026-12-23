@@ -1,14 +1,9 @@
-// Shell choice for a terminal session (#500, on the #485 backend).
+// The shell of a terminal. Without ?shell= the server tries those usual for the system
+// (defaultShells in ./hostSystem). A named one is started as it is, and if the host lacks
+// it the terminal closes with the error; the agent's allowlist still applies.
 //
-// The terminal WebSocket takes an optional ?shell=<command>. Without
-// it the server picks a per-OS chain and starts the first shell the
-// agent can (defaultShells in ./hostSystem). A named shell is taken
-// verbatim with no fallback: if the host lacks it the terminal closes
-// with the agent's error. The agent runs it directly (not through a
-// shell), and its process allowlist still gates every command.
-//
-// The agent does not report which shells a host has, so the picker
-// offers the usual ones for the host's OS plus a custom path.
+// The agent does not say which shells a host has, so the picker offers the usual ones and a
+// path.
 
 import { getActiveServerId } from "./servers";
 import { systemOf } from "./hostSystem";

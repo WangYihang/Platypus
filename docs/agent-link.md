@@ -205,7 +205,7 @@ an upgrade, is not announced.
 2. Let the proxy connect to the server's own TLS port. Or start the server with
    `--listen-plain` (`PLATYPUS_LISTEN_PLAIN=1`) and set `--listen` to an address
    that **only the proxy can reach**: the web UI and API then have no TLS of
-   their own. The [mesh](#the-mesh) does not work in that mode.
+   their own.
 3. Set `--external-addr` to the public `host:port`. Add other names that agents
    use with `--agent-hostname` (repeatable; `PLATYPUS_AGENT_HOSTNAMES`, with
    commas). Agents and tokens with any other name are refused.
@@ -235,15 +235,3 @@ restarted.
 
 If the key may be known to somebody else, rotate and retire at once and install
 every agent again.
-
-## The mesh
-
-Leave it off: no host needs it, and it does not reach hosts that cannot reach
-the server. It is a second network beside the links described here, and for now
-only the server takes part, whatever `--mesh-*` and `--peers` of an agent say.
-
-It is off in a new deployment. One that is older than this setting keeps it on
-after the upgrade. To switch it off, set *Admin → Settings → Mesh overlay → Run the mesh*
-and restart every replica of the server. While it is on, the server accepts mesh
-links at `/api/v1/mesh/link` and announces itself in its local network (mDNS,
-unless *LAN discovery* is off).

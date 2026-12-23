@@ -129,7 +129,7 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
   @media (max-width: 900px) {
     .docs { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 20px; }
     .docs .menu { position: static; max-height: none; border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 10px 16px; }
-    .docs .menu summary { display: list-item; cursor: pointer; font-weight: 500; }
+    .docs .menu summary { display: list-item; padding-block: 1px; cursor: pointer; font-weight: 500; }
     .docs .menu nav { padding: 12px 0; }
     .docs .menu li a { padding-block: 9px; }
   }

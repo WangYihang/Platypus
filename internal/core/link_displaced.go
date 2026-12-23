@@ -8,15 +8,14 @@ import (
 	"github.com/WangYihang/Platypus/internal/metrics"
 )
 
-// A newer link of an agent displaces the one before it. That is normal
-// once: the agent noticed a dead connection before the server did. Two
-// live agents with one identity (started twice on a host, or a copied
-// data dir) displace each other for ever, and each time every terminal
-// and transfer of the host is cut.
+// A newer link of an agent displaces the one before. That is normal once, when
+// the agent noticed a dead connection first. Two agents with one identity
+// (started twice, or a copied data directory) do it for ever, and cut every
+// terminal and transfer each time.
 //
-// An agent needs about 30s to notice a dead link by its keepalive, so a
-// link displaced younger than displacedYoung hints at a second agent.
-// displacedAlarm of them within displacedWindow count as one.
+// An agent needs about 30s to notice a dead link, so a link displaced before
+// displacedYoung hints at a second agent; displacedAlarm of them within
+// displacedWindow count as one.
 const (
 	displacedYoung  = 20 * time.Second
 	displacedWindow = 5 * time.Minute
@@ -39,7 +38,7 @@ type LinkDisplaced struct {
 	Young bool `json:"young,omitempty"`
 }
 
-// displacedRelay tells the other replicas about a displaced link (#425),
+// displacedRelay tells the other replicas about a displaced link,
 // so each of them can say why a terminal ended and whether two agents
 // compete. The cluster node implements it next to LinkPresence.
 type displacedRelay interface {

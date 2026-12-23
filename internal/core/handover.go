@@ -35,12 +35,10 @@ const announceLead = 250 * time.Millisecond
 // the drain notice before closing the link.
 const drainAckWait = time.Second
 
-// Handover moves this server's agent links away (#438): for each link
-// (staggered over Spread) it refuses new streams, waits for the open
-// ones to finish (until IdleBy), tells the agent to reconnect after a
-// random delay and closes the link. Behind a load balancer the agent
-// lands on another replica. It returns when every link is closed or
-// ctx ends.
+// Handover moves the agents to other replicas: for each link, spread over
+// Spread, it refuses new streams, waits for the open ones until IdleBy, tells
+// the agent to reconnect after a random delay and closes it. It returns when
+// all are closed or ctx ends.
 func (s *AgentLinkService) Handover(ctx context.Context, o HandoverOptions) {
 	links := s.All()
 	if len(links) == 0 {

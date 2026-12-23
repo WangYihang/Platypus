@@ -15,7 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Terminal recordings (#441 batch 6): a project's recorded shell
+// Terminal recordings: a project's recorded shell
 // sessions, their metadata and their asciinema casts in the object
 // store. A recording must belong to the project it is reached through
 // (authz's ownership check): one of another project reads as "not

@@ -11,20 +11,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// RequireAuthWS is the WebSocket-friendly auth middleware. Browsers
-// can't set Authorization on a WS upgrade, so it accepts:
-//
-//  1. Authorization: Bearer <token>            — native clients
-//  2. Sec-WebSocket-Protocol: ..., Bearer.<tok> — browser-friendly
-//
-// A previously-supported third path (?access_token=<tok>) is rejected
-// since security audit M3: query strings end up in nginx / cloudflare
-// access logs and HTTP referer headers, and a 30-day session token
-// in either of those is a long-lived credential leak.
-//
-// The tests below cover all three carriers explicitly so a future
-// maintainer can't reintroduce the query-string fallback without
-// noticing.
+// RequireAuthWS takes the Authorization header and the subprotocol
+// "Bearer.<token>", but not ?access_token=: a query string ends up in the logs
+// of proxies.
 func mountProtectedWS(rb *RBAC, mw ...gin.HandlerFunc) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()

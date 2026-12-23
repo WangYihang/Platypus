@@ -1,4 +1,5 @@
 import { ArrowRight } from "lucide-react";
+import { usePageTitle } from "@/lib/pageTitle";
 import { useT } from "@/i18n";
 
 import { font, palette, space } from "../../layout/theme";
@@ -6,10 +7,12 @@ import { Button } from "@/components/ui/button";
 
 export default function WelcomeStep({ onNext }: { onNext: () => void }) {
     const t = useT();
+    const heading = usePageTitle();
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[4] }}>
             <div>
                 <h1
+                    ref={heading}
                     style={{
                         margin: 0,
                         fontSize: font.size.xl,

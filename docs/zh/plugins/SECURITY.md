@@ -32,9 +32,10 @@
 - **只有线性内存。** 没有系统调用，也不能通过 FFI 调用 agent 的 Go 代码，只能使用我们明确注册的主机函数。
 - **每次调用都有时限**，用 `context.WithTimeout` 实现，时长来自 `manifest.resources.max_invocation_ms`。
   wazero 的 `WithCloseOnContextDone(true)` 保证到了时限，停下的是运行时本身，而不只是调用它的 goroutine。
+  流会一直持续到对端结束；对流来说，时限只计算从上次传输数据到现在的时间，不包括等待读写的时间。
 - **内存上限**，用 `wazero.RuntimeConfig.WithMemoryLimitPages` 设置，数值来自 `manifest.resources.max_memory_mb`。
-  要求超过 1 GiB 的插件，在检查清单时就会被拒绝。这个上限针对每个 wasm 实例；agent 为每个插件最多保留 4 个实例
-  （可以用 `resources.max_instances` 调低，或调高到最多 16），并且按插件的 `max_memory_mb` 计算，总数不超过 512 MiB 能容纳的数量。
+  要求超过 1 GiB 的插件，在检查清单时就会被拒绝。这个上限针对每个 wasm 实例；agent 为每个插件最多保留 4 个实例，
+  有流的插件最多 16 个（可以用 `resources.max_instances` 调低，或调高到最多 16），并且按插件的 `max_memory_mb` 计算，总数不超过 512 MiB 能容纳的数量。
   所以一个插件的线性内存始终不超过 max(`max_memory_mb`, 512 MiB)。调用发生 trap、超时或失败的实例会被丢弃；
   5 分钟没有人使用的插件会被卸下。
 - **没有默认的 WASI 挂载。** EnableWasi=true 让插件能使用 extism 的 WASI 标准库（printf、malloc），
@@ -177,7 +178,18 @@ agent 按 key id 固定公钥：
   并作为安装失败的原因报告给服务端）。已保存的公钥绝不会被覆盖，所以已安装的插件始终使用当初验证它的公钥。
 
 固定公钥并不能阻止服务端带来 agent 从未见过的 key id：哪些密钥可以为服务端安装的插件签名，由服务端决定（见下文）。
-插件市场的索引（`plugin-marketplace/index.json`）里有发布者的公钥，但索引目前没有签名，这项工作推迟到以后。
+
+## 插件索引
+
+索引里有发布者的公钥，所以能修改索引的人，就能让服务端信任一个密钥。因此，官方索引用系统密钥签名
+（[设计说明](../../design/plugin-directory.md)，英文）。服务端只在下面两条都符合时才接受它：
+
+- 签名 `index.json.minisig` 覆盖整个文件，并写有 `platypus-index:1`，所以插件的签名不能用在这里；
+- 签名的时间不早于这台服务端从这个地址接受的上一份索引。
+
+安装之前，服务端还会把插件的 wasm 和 `plugin.yaml` 与索引里的 sha256 核对。
+
+你自己的索引可以不签名，除非同一个地址以前的索引有签名。不签名时，能修改这个文件的人就能加入密钥。
 
 ## 服务端信任哪些发布者
 
@@ -199,8 +211,8 @@ agent 按 key id 固定公钥：
 
 - **编译在服务端里的系统发布者密钥**（自动信任，不保存；用它签名的安装跳过这项检查）；
 - **插件市场的索引**为要安装的这个插件版本**列出的密钥**，除非管理员取消了对它的信任。这种信任也是自动的，不保存：
-  索引的 URL 由管理员选择，但索引本身没有签名，所以能修改索引的人，就能为它列出的插件加入密钥。
-  只有当前配置的索引才算：不配置索引，或换用另一个之后，服务端在启动时会忘掉之前那个列出的密钥；
+  使用哪个索引由管理员选择。
+  只有当前使用的索引才算：不使用索引，或换用另一个之后，服务端会忘掉之前那个列出的密钥；
 - **管理员信任的密钥**（`PUT /api/v1/plugins/publishers/:key_id`，活动日志里是 `plugin.publisher.trust`；
   `DELETE` 取消信任，即 `plugin.publisher.untrust`）。
 
@@ -267,7 +279,7 @@ MCP 没有安装或升级的工具。
 
 - `plugin_id`、`method`、`correlation_id`
 - `granted_capabilities`（这次调用实际拥有的权限）
-- `fuel_used`、`mem_peak_bytes`、`elapsed_ms`（前两项目前没有测量，始终是 0）
+- `elapsed_ms`
 - `error`（成功时为空，否则是 `capability_denied: …` 等）
 
 服务端的活动日志里也有安装、卸载和启用的记录。两者合在一起，可以查到：哪个管理员安装了由哪个密钥签名的哪个插件，

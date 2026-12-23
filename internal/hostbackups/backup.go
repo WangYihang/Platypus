@@ -1,5 +1,5 @@
-// Package hostbackups says whether the backups that a project expects are there
-// (#585): new enough, not empty and not much smaller than before. That a file is
+// Package hostbackups says whether the backups that a project expects are there:
+// new enough, not empty and not much smaller than before. That a file is
 // there does not say that it can be restored. Collecting is internal/inventory's job.
 package hostbackups
 
