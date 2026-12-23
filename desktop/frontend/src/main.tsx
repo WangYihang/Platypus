@@ -1,7 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 
 import "./style.css";
@@ -10,25 +10,14 @@ import { pageCode, router } from "./routes";
 import UploadQuestions from "@/components/UploadQuestions";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { isForbidden } from "./lib/apiError";
 import { loadFonts } from "./lib/fonts";
+import { newQueryClient } from "./lib/queries/client";
 import { sayReloaded } from "./lib/staleCode";
 import { openLinksInBrowser } from "./platform/desktop";
 
 openLinksInBrowser();
 
-// One QueryClient for all pages. Data is fresh for 30 s and read again on focus; one retry
-// bridges a short failure without hiding a real one.
-const queryClient = new QueryClient({
-    defaultOptions: {
-        queries: {
-            staleTime: 30_000,
-            refetchOnWindowFocus: true,
-            // A role that may not does not on the second try either.
-            retry: (failures, error) => failures < 1 && !isForbidden(error),
-        },
-    },
-});
+const queryClient = newQueryClient();
 
 void loadFonts(queryClient, pageCode);
 

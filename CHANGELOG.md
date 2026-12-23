@@ -807,6 +807,9 @@ What to do before you upgrade, and what is new, in short:
   server's own certificate, usually *Default*, cannot be deleted (409).
 - (web) A terminal that is open when its project is deleted says so. It said that
   the connection was lost, and to try again once the host is online.
+- (web) A page that is open when its project or host is deleted, or when you lose
+  access to the project, says so within seconds. It went on showing the last
+  values, with the host online.
 - (plugins) *Packages*, reports and comparisons of Debian and Ubuntu hosts no
   longer list packages that were removed but left their configuration files
   ("rc" in `dpkg -l`) as installed.
