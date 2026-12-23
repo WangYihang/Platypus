@@ -233,16 +233,19 @@ const tests: Record<string, () => Promise<void>> = {
     }),
     "Back and a reload after the button": () => bothWays(async ({ page, open, is, zh, what }) => {
         await open(`${zh}/docs/alerts/`); await read(page, ".md h2 >> nth=4", 100);
-        // The browser's own work, which can be some pixels off once the font is
-        // there. After a reload it now and then misses by a few hundred, with or
-        // without the script, when the pictures come late.
-        const { y } = await place(page), same = async (y: number, step: string, off = 40) => { const now = (await place(page)).y; assert.ok(Math.abs(now - y) <= off, `${what}, ${step}: ${y} became ${now}`); };
+        // The browser itself goes back to the place, by a smooth scroll that ends about a second after loading.
+        const { y } = await place(page), same = async (y: number, step: string) => {
+            await page.waitForFunction((y) => Math.abs(scrollY - y) <= 40, y, { timeout: 10_000 }).catch(() => {});
+            await still(page);
+            const now = (await place(page)).y;
+            assert.ok(Math.abs(now - y) <= 40, `${what}, ${step}: ${y} became ${now}`);
+        };
         await press(page); await is(other(`${zh}/docs/alerts/`));
         await read(page, ".md h2 >> nth=1", 0);
         const there = (await place(page)).y;
         await page.goBack(); await is(`${zh}/docs/alerts/`); await same(y, "back");
         await page.goForward(); await is(other(`${zh}/docs/alerts/`)); await same(there, "forward");
-        await page.reload(); await is(other(`${zh}/docs/alerts/`)); await same(there, "reload", 600);
+        await page.reload(); await is(other(`${zh}/docs/alerts/`)); await same(there, "reload");
         // The place was for one click only.
         await open("/v1/"); await open(other(`${zh}/docs/alerts/`)); assert.equal((await place(page)).y, 0, `${what}: opened again`);
     }),

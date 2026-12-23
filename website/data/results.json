@@ -1200,7 +1200,7 @@
         "com.platypus.sys-files-read": {
           "result": "pass",
           "detail": "listed and read",
-          "version": "1.1.0"
+          "version": "1.2.0"
         },
         "com.platypus.sys-files-write": {
           "result": "pass",
@@ -1210,7 +1210,7 @@
         "com.platypus.sys-info": {
           "result": "pass",
           "detail": "windows, amd64",
-          "version": "2.0.4"
+          "version": "2.0.5"
         },
         "com.platypus.sys-log-windows": {
           "result": "pass",
