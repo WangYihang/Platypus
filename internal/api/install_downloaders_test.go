@@ -101,6 +101,16 @@ func TestInstallDownloaders_RenderShape(t *testing.T) {
 	}
 }
 
+// zsh reads an unquoted "?" as a pattern and stops.
+func TestInstallDownloaders_QuoteTheURL(t *testing.T) {
+	const url = "https://example.test/api/v1/install/dl_abc.def?download_tls=insecure"
+	for _, d := range installDownloaders {
+		if got := d.render(url, renderOpts{insecure: true}); !strings.Contains(got, "'"+url+"'") {
+			t.Errorf("%s: the URL is not quoted: %s", d.name, got)
+		}
+	}
+}
+
 // TestRenderInstallCommandsFor_FamilyFiltering covers the OS-aware
 // dispatch in both flavours: a unix target must surface only
 // unix-family downloaders (and vice versa) in BOTH the insecure and

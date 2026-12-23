@@ -627,6 +627,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (enrollment) The install commands with `curl` and `wget` work in zsh, the
+  shell of macOS, for a server with a self-signed certificate. zsh stopped with
+  "no matches found" because the address was not quoted.
 - (agent) The install script refuses ARMv5 and older with a clear message. It
   installed the agent for ARMv6, which stops there with "Illegal instruction"
   (#489).
