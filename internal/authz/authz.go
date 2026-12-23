@@ -322,12 +322,10 @@ type Resource struct {
 	// must hold the action itself. ProjectID, when set, only names the
 	// project the call is about (a deletion), it is not checked.
 	Server bool
-	// Grants are permissions the action hands to someone or acts over
-	// (the role a member or user is given, the role a user holds, the
-	// permissions of a role being edited). The principal must hold
-	// each of them itself, in its global role for a Server resource,
-	// in its project role otherwise, so nobody grants or takes over
-	// more than they have. A global admin holds everything.
+	// Grants are the permissions that the action gives to someone or acts
+	// over. The principal must hold each of them itself, so that nobody gives
+	// or takes over more than they have: in the global role for a Server
+	// resource, else in the project role.
 	Grants []string
 	// ProjectGrants are permissions a Server action acts over in single
 	// projects, by project id (the project roles of a user it changes).
@@ -530,12 +528,10 @@ func (a *Authorizer) holdsGrants(ctx context.Context, p *Principal, projectID st
 	return nil
 }
 
-// owns applies the ownership rule: every host and object the resource
-// names belongs to its project. A host the caller named but that does
-// not exist comes with an empty ProjectID and is refused like one in
-// another project, so agent ids do not leak. A host elsewhere is forbidden (the
-// REST routes name hosts by agent id, and have always answered "agent
-// not in project"); an object elsewhere is not found.
+// owns requires that every host and object of the resource belongs to its
+// project. An unknown host has no project and is refused like one of another
+// project, so that agent ids do not leak: as forbidden, which is what the
+// routes always answered. An object elsewhere is not found.
 func owns(res Resource) error {
 	for _, h := range res.Hosts {
 		if h.ProjectID == res.ProjectID {
