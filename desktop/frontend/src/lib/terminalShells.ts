@@ -2,8 +2,7 @@
 //
 // The terminal WebSocket takes an optional ?shell=<command>. Without
 // it the server picks a per-OS chain and starts the first shell the
-// agent can (defaultShellChain in internal/operations/ops_terminal.go,
-// mirrored below for the "Default" label). A named shell is taken
+// agent can (defaultShells in ./hostSystem). A named shell is taken
 // verbatim with no fallback: if the host lacks it the terminal closes
 // with the agent's error. The agent runs it directly (not through a
 // shell), and its process allowlist still gates every command.
@@ -12,40 +11,13 @@
 // offers the usual ones for the host's OS plus a custom path.
 
 import { getActiveServerId } from "./servers";
+import { systemOf } from "./hostSystem";
 import { t } from "@/i18n";
 
 // DEFAULT_SHELL ("") means "let the server choose": no ?shell= sent.
 export const DEFAULT_SHELL = "";
 
 const MAX_SHELL_LEN = 256;
-
-function normOS(os?: string): string {
-    return (os ?? "").trim().toLowerCase();
-}
-
-// defaultShellChain mirrors the server's per-OS fallback chain.
-export function defaultShellChain(os?: string): string[] {
-    switch (normOS(os)) {
-        case "windows":
-            return ["powershell.exe", "cmd.exe"];
-        case "darwin":
-            return ["/bin/zsh", "/bin/bash", "/bin/sh"];
-        default:
-            return ["/bin/bash", "/bin/sh"];
-    }
-}
-
-// shellChoices is the explicit shells the picker offers for an OS.
-export function shellChoices(os?: string): string[] {
-    switch (normOS(os)) {
-        case "windows":
-            return ["powershell.exe", "pwsh.exe", "cmd.exe"];
-        case "darwin":
-            return ["/bin/zsh", "/bin/bash", "/bin/sh"];
-        default:
-            return ["/bin/bash", "/bin/sh", "/bin/zsh"];
-    }
-}
 
 // shellName is the short name of a shell command: "/bin/bash" → "bash".
 export function shellName(shell: string): string {
@@ -54,7 +26,18 @@ export function shellName(shell: string): string {
 
 // defaultShellLabel reads "Default (bash → sh)".
 export function defaultShellLabel(os?: string): string {
-    return t("common:shell.default", { shells: defaultShellChain(os).map(shellName).join(" → ") });
+    return t("common:shell.default", { shells: systemOf(os).defaultShells.map(shellName).join(" → ") });
+}
+
+// cdCommand is what to type into the shell to go to a directory. The name of
+// a directory must not be able to run anything. It ends as Enter does: a
+// Windows console takes a line feed for another line of the command.
+export function cdCommand(dir: string, os: string | undefined, shell: string): string {
+    if (!systemOf(os).drives) return `cd '${dir.replace(/'/g, "'\\''")}'\r`;
+    // No name on Windows has a double quote.
+    if (/^cmd(\.exe)?$/i.test(shellName(shell))) return `cd /d "${dir}"\r`;
+    // PowerShell takes the typographic quotes for quotes too.
+    return `cd -LiteralPath '${dir.replace(/['\u2018-\u201b]/g, "$&$&")}'\r`;
 }
 
 // shellError mirrors the server's validateShell: it returns why a

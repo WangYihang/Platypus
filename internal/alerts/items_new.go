@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -62,20 +63,20 @@ func (in *input) newOf(r rule, item string, added []storage.InventoryChange) []s
 		for _, c := range added[:cap(titles)] {
 			titles = append(titles, c.Title)
 		}
-		a := in.raise(r, item, r.Severity, fmt.Sprintf("New: %d %s", len(added), itemNames[item]),
-			fmt.Sprintf("%s and %d more. %s", strings.Join(titles, ", "), len(added)-len(titles), itemSeen(&added[0])))
+		a := in.raise(r, item, r.Severity, sentence.Of("items_new", "New: %d %s", "count", len(added), "item", sentence.Word{ID: item, English: itemNames[item]}),
+			sentence.Of("and_more", "%s and %d more.", "names", strings.Join(titles, ", "), "more", len(added)-len(titles)).And(itemSeen(&added[0])))
 		a.Count = int64(len(added))
 		return []storage.AlertRaise{a}
 	}
 	out := make([]storage.AlertRaise, len(added))
 	for i := range added {
 		c := &added[i]
-		out[i] = in.raise(r, item+" "+c.ItemKey, r.Severity, "New: "+c.Title, itemSeen(c))
+		out[i] = in.raise(r, item+" "+c.ItemKey, r.Severity, sentence.Of("item_new", "New: %s", "name", c.Title), itemSeen(c))
 	}
 	return out
 }
 
 // itemSeen says when c happened, which is between two collections.
-func itemSeen(c *storage.InventoryChange) string {
-	return fmt.Sprintf("It came between %s and %s.", utc(time.Unix(c.AfterAt, 0)), utc(time.Unix(c.SeenAt, 0)))
+func itemSeen(c *storage.InventoryChange) sentence.Text {
+	return sentence.Of("item_when", "It came between %s and %s.", "from", utc(time.Unix(c.AfterAt, 0)), "to", utc(time.Unix(c.SeenAt, 0)))
 }

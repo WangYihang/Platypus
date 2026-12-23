@@ -2,15 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./servers", () => ({ getActiveServerId: () => "srv1" }));
 
+import { systemOf } from "./hostSystem";
 import {
+    cdCommand,
     DEFAULT_SHELL,
     defaultShellLabel,
     rememberShell,
     rememberedShell,
-    shellChoices,
     shellError,
     shellName,
 } from "./terminalShells";
+
+const shellChoices = (os?: string) => systemOf(os).shells;
 
 describe("terminal shell choices (#500)", () => {
     it("offers Unix shells on Linux and on an unknown OS", () => {
@@ -41,6 +44,18 @@ describe("terminal shell choices (#500)", () => {
         expect(shellError("/bin/sh\n")).not.toBeNull();
         expect(shellError("/bin/\u0007sh")).not.toBeNull();
         expect(shellError("/" + "a".repeat(256))).not.toBeNull();
+    });
+});
+
+describe("going to a directory", () => {
+    it.each([
+        ["linux", "", "/a b/it's", "cd '/a b/it'\\''s'\r"],
+        ["windows", "", "C:\\a b\\it's", "cd -LiteralPath 'C:\\a b\\it''s'\r"],
+        // PowerShell ends a string at these as well.
+        ["windows", "pwsh.exe", "C:\\a\u2019;b", "cd -LiteralPath 'C:\\a\u2019\u2019;b'\r"],
+        ["windows", "cmd.exe", "D:\\a & b", 'cd /d "D:\\a & b"\r'],
+    ])("on %s with %s", (os, shell, dir, want) => {
+        expect(cdCommand(dir, os, shell)).toBe(want);
     });
 });
 

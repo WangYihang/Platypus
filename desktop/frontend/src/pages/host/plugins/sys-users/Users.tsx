@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import ViewTabs from "@/components/ViewTabs";
 
 import type { PluginUIProps } from "../registry";
-import { field } from "@/components/tableField";
+import { field, without } from "@/components/tableField";
+import { systemOf } from "@/lib/hostSystem";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 import { type T, useT, word } from "@/i18n";
 
@@ -68,16 +69,20 @@ const sudoerColumns = (t: T): readonly CompleteColumn<SudoEntry>[] => [
     field("source", t("system:columns.source"), { mono: true, cut: true }),
 ];
 
-// Windows has neither numbers for its accounts nor sudo.
-const notOfWindows = (c: { id?: string }) => c.id !== "uid" && c.id !== "gid";
-
 type View = "users" | "groups" | "sudoers";
 
 export function Users(plugin: PluginUIProps) {
     const t = useT();
-    const columns = useMemo(() => ({ users: userColumns(t), groups: groupColumns(t), sudoers: sudoerColumns(t) }), [t]);
+    const { posix } = systemOf(plugin.hostOS);
+    const columns = useMemo(() => {
+        const [users, groups] = [userColumns(t), groupColumns(t)];
+        return {
+            users: posix ? users : without(users, "uid", "home", "shell"),
+            groups: posix ? groups : without(groups, "gid"),
+            sudoers: sudoerColumns(t),
+        };
+    }, [t, posix]);
     const [view, setView] = useState<View>("users");
-    const windows = plugin.hostOS === "windows";
     const list = {
         plugin,
         method: "list_users",
@@ -92,7 +97,7 @@ export function Users(plugin: PluginUIProps) {
                 options={[
                     { value: "users", label: t("system:users.users") },
                     { value: "groups", label: t("system:users.groups") },
-                    ...(windows ? [] : [{ value: "sudoers" as const, label: t("system:users.sudoers") }]),
+                    ...(posix ? [{ value: "sudoers" as const, label: t("system:users.sudoers") }] : []),
                 ]}
             />
             {view === "users" && (
@@ -102,7 +107,7 @@ export function Users(plugin: PluginUIProps) {
                     noun="user"
                     rowsFrom={(r) => r.users}
                     rowID={(u) => `${u.uid} ${u.username}`}
-                    columns={windows ? columns.users.filter(notOfWindows) : columns.users}
+                    columns={columns.users}
                     search={t("system:users.searchUsers")}
                     empty={t("system:users.none")}
                 />
@@ -114,7 +119,7 @@ export function Users(plugin: PluginUIProps) {
                     noun="group"
                     rowsFrom={(r) => r.groups}
                     rowID={(g) => `${g.gid} ${g.name}`}
-                    columns={windows ? columns.groups.filter(notOfWindows) : columns.groups}
+                    columns={columns.groups}
                     search={t("system:users.searchGroups")}
                     empty={t("system:users.noGroups")}
                 />

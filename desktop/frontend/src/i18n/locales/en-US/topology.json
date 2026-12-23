@@ -70,7 +70,8 @@
     "machine": {
         "connected": "Connected",
         "notConnected": "Not connected",
-        "sessions": "{{n}} active sessions",
+        "sessions_one": "{{count}} active session",
+        "sessions_other": "{{count}} active sessions",
         "info": "Host Information",
         "os": "OS",
         "kernel": "Kernel",

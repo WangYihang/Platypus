@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/WangYihang/Platypus/internal/sentence"
 )
 
 // Results of a check on a host.
@@ -136,6 +138,9 @@ type InspectionFinding struct {
 	ID       string `json:"id"`
 	Severity string `json:"severity,omitempty" enums:"critical,high,medium,low,info"`
 	Title    string `json:"title"`
+	// TitleText is the title by code, for a finding that the inspection made
+	// itself and whose title is a sentence.
+	TitleText sentence.Text `json:"title_text,omitempty"`
 }
 
 // InspectionResult is the result of a check on a host.
@@ -143,9 +148,11 @@ type InspectionResult struct {
 	Check  string
 	Result string
 	// Reason says why it is not known, or what to mind.
-	Reason   string
-	Findings []InspectionFinding
-	Total    int
+	Reason string
+	// ReasonText is Reason by code; what an older server stored has none.
+	ReasonText sentence.Text
+	Findings   []InspectionFinding
+	Total      int
 }
 
 // InspectionHost is a host with what a run found on it.

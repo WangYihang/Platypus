@@ -6,6 +6,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -61,13 +62,17 @@ const (
 
 // SaveIdentity writes the private key as a PKCS#8 PEM block plus the
 // two certificate PEMs into dir. All three files land with mode
-// 0600; the directory is created with 0700 if it doesn't exist.
+// 0600; the directory is created with 0700 if it doesn't exist (see
+// RestrictState for Windows).
 func SaveIdentity(dir string, priv ed25519.PrivateKey, certPEM, caPEM []byte) error {
 	if len(priv) != ed25519.PrivateKeySize {
 		return fmt.Errorf("agent: SaveIdentity: private key wrong length %d", len(priv))
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("agent: SaveIdentity mkdir %s: %w", dir, err)
+	}
+	if err := restrictTree(dir); err != nil {
+		slog.Warn("cannot restrict the identity to the agent's user and the administrators", "dir", dir, "error", err)
 	}
 
 	// Marshal the Ed25519 key through PKCS#8 so the on-disk format

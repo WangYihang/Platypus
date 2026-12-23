@@ -67,7 +67,7 @@ export default function LoginsView({ projectID, hostID, active }: PluginUIProps)
                             collect={() => refreshHostAuthEvents(projectID, hostID)}
                             done={(res) => {
                                 void queryClient.invalidateQueries({ queryKey: key });
-                                return t("collected:logins.collected", { n: res.new_events });
+                                return t("collected:logins.collected", { count: res.new_events });
                             }}
                         />
                     }

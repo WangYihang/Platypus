@@ -977,7 +977,8 @@ const PS1AcceptAnyCert = "Add-Type 'public class PlatypusAnyCert{public static v
 
 // ps1TLSValidation installs the download's certificate check: accept
 // anything when the operator forced insecure mode; with the server's
-// own CA, accept a chain the system trusts or one ending at that CA;
+// own CA, accept a chain the system trusts or one ending at that CA,
+// for the name asked for;
 // otherwise leave the system trust store in charge. PowerShell 7 does
 // not use ServicePointManager.
 func ps1TLSValidation(pins installPins, forceInsecureDownload bool) []string {
@@ -998,7 +999,7 @@ func ps1TLSValidation(pins installPins, forceInsecureDownload bool) []string {
 			"    var ca = new X509Certificate2(pem);",
 			"    ServicePointManager.ServerCertificateValidationCallback = delegate(object s, X509Certificate cert, X509Chain chain, SslPolicyErrors err) {",
 			"      if (err == SslPolicyErrors.None) return true;",
-			"      if (cert == null) return false;",
+			"      if (cert == null || (err & SslPolicyErrors.RemoteCertificateNameMismatch) != 0) return false;",
 			"      var ch = new X509Chain();",
 			"      ch.ChainPolicy.ExtraStore.Add(ca);",
 			"      ch.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;",

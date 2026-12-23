@@ -1,10 +1,10 @@
 import { type TextKey, t } from "@/i18n";
+import type { HostOS } from "@/lib/hostSystem";
 import type { Access, Permission } from "@/lib/permissions";
 
 // The views of one host: what the sidebar, the command palette and the URL
 // know about them. plugins/registry.tsx has the component of each.
 
-export type HostOS = "linux" | "darwin" | "windows";
 
 // layout:viewGroups has their names.
 export const VIEW_GROUPS = ["overview", "files", "system", "security", "logs"] as const;
@@ -85,7 +85,8 @@ const TABLE = [
     },
     { key: "users", group: "system", plugins: onEachOS("users"), live: true },
     { key: "disks", group: "system", plugins: onEachOS("disk"), live: true },
-    { key: "mounts", group: "system", plugins: onEachOS("mounts"), live: true },
+    // On Windows these are the drives again: see Disks.
+    { key: "mounts", group: "system", plugins: { linux: sys("mounts-linux"), darwin: sys("mounts-darwin") }, live: true },
     {
         key: "containers",
         group: "system",
@@ -122,7 +123,8 @@ const TABLE = [
         },
     },
 
-    { key: "security", group: "security", plugins: sys("security") },
+    // The checks and the places of the audit are paths of Linux, some of macOS.
+    { key: "security", group: "security", plugins: { linux: sys("security"), darwin: sys("security") } },
     {
         key: "ssh",
         group: "security",
@@ -168,7 +170,7 @@ const TABLE = [
         plugins: { linux: sys("file-caps-linux") },
         live: true,
     },
-    { key: "config", group: "security", plugins: sys("config-audit") },
+    { key: "config", group: "security", plugins: { linux: sys("config-audit"), darwin: sys("config-audit") } },
 
     {
         key: "logs",

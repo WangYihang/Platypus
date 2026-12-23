@@ -96,7 +96,7 @@ export default function NewTerminalButton({ active, labelled = false }: { active
                     <OtherHosts besides={target?.host.id} />
                 </DropdownMenuContent>
             </DropdownMenu>
-            <CustomShellDialog open={custom} onOpenChange={setCustom} onSubmit={open} />
+            <CustomShellDialog os={target?.host.os} open={custom} onOpenChange={setCustom} onSubmit={open} />
         </span>
     );
 }

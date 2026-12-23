@@ -15,6 +15,7 @@ import { hostHref } from "@/layout/nav";
 import { palette } from "@/layout/theme";
 import { type HostMetrics, type HostMetricsPoint, type MetricsValue, type ServiceUsage, getHostMetrics } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
+import { systemOf } from "@/lib/hostSystem";
 
 import { useHostContext } from "./HostContext";
 import OutOfMemory from "./OutOfMemory";
@@ -51,7 +52,7 @@ interface Chart {
     services?: "cpu" | "memory";
 }
 
-function allCharts(t: T): Chart[] {
+function allCharts(t: T, os?: string): Chart[] {
     const [cpu, memory] = [t("host:usage.cpu"), t("host:usage.memory")];
     return [
         { id: "cpu", title: cpu, unit: "percent", series: [series(cpu, (p) => p.cpu)], services: "cpu" },
@@ -59,7 +60,7 @@ function allCharts(t: T): Chart[] {
             id: "memory",
             title: memory,
             unit: "percent",
-            series: [series(memory, (p) => p.memory), series(t("host:usage.swap"), (p) => p.swap)],
+            series: [series(memory, (p) => p.memory), series(t(systemOf(os).posix ? "host:usage.swap" : "host:usage.pageFile"), (p) => p.swap)],
             services: "memory",
         },
         {
@@ -143,7 +144,7 @@ function Charts({ data }: { data: HostMetrics }) {
     const time = { points, since, until, step };
     // A chart of something the host never reports is left out.
     const has = (s: PointSeries) => points.some((p) => s.value(p) !== undefined);
-    const charts = allCharts(t).map((c) => ({ ...c, series: c.series.filter(has) })).filter((c) => c.series.length > 0);
+    const charts = allCharts(t, host.os).map((c) => ({ ...c, series: c.series.filter(has) })).filter((c) => c.series.length > 0);
     return (
         <div className="grid gap-x-10 gap-y-7 lg:grid-cols-2">
             {charts.map(({ id, services, ...c }) => (
@@ -157,7 +158,7 @@ function Charts({ data }: { data: HostMetrics }) {
                 </Section>
             ))}
             <Disks {...time} />
-            {host.os === "linux" && !charts.some((c) => c.id === "pressure") && (
+            {systemOf(host.os).linux && !charts.some((c) => c.id === "pressure") && (
                 <p className="text-xs text-text-secondary">
                     <Trans k="host:usage.noPressure" parts={{ code: <Mono /> }} />
                 </p>

@@ -33,7 +33,7 @@ import Split from "@/components/ui/Split";
 import { useViewMode } from "./useViewMode";
 import { useListingView, visiblePageEntries } from "./useListingView";
 import { listingStatusText, needsIncompleteNotice } from "./listingStatus";
-import { allowedChanges, menuTargetsOf, targetMenuProps } from "./listingMenu";
+import { allowedChanges, menuTargetsOf, rightsAt, targetMenuProps } from "./listingMenu";
 import { entryNameAt } from "./useRowDropTarget";
 import FilePagination from "./FilePagination";
 import { usePreference } from "../../../lib/preferences";
@@ -45,7 +45,7 @@ import {
     suggestedArchiveFilename,
 } from "./archive";
 import FolderArchiveDialog from "./FolderArchiveDialog";
-import { quickPathsForHost, rootPathOf } from "./quickPaths";
+import { type QuickPath, rootOf } from "./quickPaths";
 import type { Host } from "../../../lib/api";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTransfersDrawer } from "../../../components/TransfersDrawer";
@@ -56,7 +56,8 @@ import {
     NewFolderDialog,
     RenameDialog,
 } from "./dialogs";
-import { isAbsolute, isRoot, joinPath, parentPath, splitCrumbs } from "./paths";
+import DriveList from "./DriveList";
+import { DRIVES, isAbsolute, isRoot, joinPath, parentPath, splitCrumbs } from "./paths";
 import { type FileRights, skipShortcut } from "./keymap";
 import { useAskedFile } from "./useAskedFile";
 import { useDensity } from "./useDensity";
@@ -77,21 +78,12 @@ interface Props extends FileRights {
     projectID: string;
     sessionHash: string;
     host?: Host | null;
-    // Opens a terminal that first runs the command; absent when the caller
-    // cannot.
-    onOpenTerminal?: (command: string) => void;
+    // Opens a terminal in the directory; absent when the caller cannot.
+    onOpenTerminal?: (dir: string) => void;
     // A file to show at the start, by its path.
     file?: string;
     // Whether it is the open view; another one does not ask the host.
     active: boolean;
-}
-
-// shellQuote wraps a path in POSIX single-quotes so a `cd` command
-// fed to a remote shell survives spaces, $-expansions, and embedded
-// quotes. Single-quote-only is enough — bash, zsh, sh, and dash all
-// agree on the rule.
-function shellQuote(s: string): string {
-    return "'" + s.replace(/'/g, "'\\''") + "'";
 }
 
 /** What is missing in the archive of a finished transfer, "" for nothing.
@@ -103,6 +95,34 @@ async function missingIn(projectID: string, transferID: string): Promise<string 
     return transfer && (transfer.error_message ?? "");
 }
 
+// DirectoryError offers the ways out of a directory that does not open.
+function DirectoryError({ dir, root }: { dir: ReturnType<typeof useDirectory>; root: QuickPath }) {
+    const t = useT();
+    return (
+        <div className="flex h-full flex-col items-center justify-center">
+            <StateView state="error" what={t("files:thisDirectory")} error={dir.error} onRetry={dir.reload} />
+            <div className="flex gap-2">
+                {dir.canBack && (
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={dir.back}
+                    >
+                        {t("common:actions.back")}
+                    </Button>
+                )}
+                <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => dir.cd(root.path)}
+                >
+                    {t("files:goToRoot", { root: root.label })}
+                </Button>
+            </div>
+        </div>
+    );
+}
+
 export default function FileBrowser({
     projectID,
     sessionHash,
@@ -110,8 +130,7 @@ export default function FileBrowser({
     onOpenTerminal,
     file,
     active,
-    canWrite,
-    canDelete,
+    ...rights
 }: Props) {
     const t = useT();
     const { setOpen: setTransfersDrawerOpen } = useTransfersDrawer();
@@ -139,7 +158,9 @@ export default function FileBrowser({
     const [filter, setFilter] = useState(asked.name);
     const showHidden = asked.showHidden(hiddenPref, filter);
     const view = useListingView(sorting, foldersFirst, showHidden, filter);
-    const dir = useDirectory(projectID, sessionHash, view, asked.dir, active, rootPathOf(host));
+    const root = rootOf(host);
+    const dir = useDirectory(projectID, sessionHash, view, asked.dir, active, root.path);
+    const { canWrite, canDelete } = rightsAt(dir.path, rights);
     // Increment-on-trigger signals that pop the path input or focus
     // the filter box. Using a counter rather than a boolean lets the
     // chrome subscribe via `useEffect([signal])` and re-trigger every
@@ -238,7 +259,7 @@ export default function FileBrowser({
             setSelected(new Set([entry.name]));
             preview.setOpen(true);
         },
-        [dir, preview, projectID, sessionHash],
+        [dir, preview, projectID, sessionHash, setSelected],
     );
 
     // One context menu for the whole listing (#414). A right-click is
@@ -478,7 +499,7 @@ export default function FileBrowser({
         const targetDir = entry && entry.isDir
             ? joinPath(dir.path, entry.name)
             : dir.path;
-        onOpenTerminal?.(`cd ${shellQuote(targetDir)}\n`);
+        onOpenTerminal?.(targetDir);
     }
 
     function handleInternalMove(from: FileEntryDTO, toDirName: string) {
@@ -560,8 +581,7 @@ export default function FileBrowser({
         return () => window.removeEventListener("keydown", onKey);
     }, [goUp, dir, preview, openEntry, selectedEntries, canWrite, canDelete]);
 
-    const crumbs = splitCrumbs(dir.path);
-    const quickPaths = quickPathsForHost(host);
+    const crumbs = splitCrumbs(dir.path, t("files:drives.title"));
     const statusText = listingStatusText({
         shown: visibleEntries.length,
         paging: dir.paging,
@@ -573,6 +593,7 @@ export default function FileBrowser({
     const previewExpanded = preview.open && !!previewEntry;
 
     const change = allowedChanges(
+        dir.path,
         { canWrite, canDelete },
         {
             rename: () => setShowRename(true),
@@ -612,27 +633,7 @@ export default function FileBrowser({
                 {...dropHandlers}
             >
                 {dir.error ? (
-                    <div className="flex h-full flex-col items-center justify-center">
-                        <StateView state="error" what={t("files:thisDirectory")} error={dir.error} onRetry={dir.reload} />
-                        <div className="flex gap-2">
-                            {dir.canBack && (
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={dir.back}
-                                >
-                                    {t("common:actions.back")}
-                                </Button>
-                            )}
-                            <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => dir.cd(rootPathOf(host))}
-                            >
-                                {t("files:goToRoot", { root: rootPathOf(host) })}
-                            </Button>
-                        </div>
-                    </div>
+                    <DirectoryError dir={dir} root={root} />
                 ) : visibleEntries.length === 0 && !dir.loading ? (
                     <EmptyDirectoryState
                         hasFilter={!!filterTrimmed}
@@ -673,6 +674,7 @@ export default function FileBrowser({
                 <FilesChrome
                     crumbs={crumbs}
                     currentPath={dir.path}
+                    host={host}
                     canGoUp={!isRoot(dir.path)}
                     onGoUp={goUp}
                     canBack={dir.canBack}
@@ -681,7 +683,6 @@ export default function FileBrowser({
                     onForward={dir.forward}
                     onCd={dir.cd}
                     statusText={statusText}
-                    quickPaths={quickPaths}
                     viewMode={viewMode}
                     setViewMode={setViewMode}
                     density={density}
@@ -707,55 +708,58 @@ export default function FileBrowser({
                     preview is showing: selecting a file (a right-click
                     does) can open the preview, and a remount would
                     close the listing's context menu. */}
-                <div className="flex min-h-0 flex-1 gap-1">
-                    <Split
-                        direction="row"
-                        storageKey="files-preview-split"
-                        defaultPercent={62}
-                        minPercent={30}
-                        maxPercent={80}
-                        className="flex-1"
-                        collapsed={!previewExpanded}
-                    >
-                        {listing}
-                        {previewExpanded && (
-                            <FilePreview
-                                entry={previewEntry}
-                                canToggleEdit={canToggleEdit}
-                                previewKind={previewKind}
-                                editMode={editMode}
-                                setEditMode={setEditMode}
-                                onClose={preview.close}
-                                projectID={projectID}
-                                sessionHash={sessionHash}
-                                dirPath={dir.path}
-                                onDownload={handleDownloadClick}
-                                onReload={dir.reload}
-                            />
-                        )}
-                    </Split>
-                    {!previewExpanded && (
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    type="button"
-                                    aria-label={t("files:preview.open")}
-                                    data-testid="files-preview-rail"
-                                    onClick={() => preview.setOpen(true)}
-                                    size="icon-xs"
-                                    variant="outline"
-                                    className="h-full shrink-0"
-                                >
-                                    <PanelRightOpen className="size-3.5" />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent side="left">{t("files:preview.title")}</TooltipContent>
-                        </Tooltip>
-                    )}
-                </div>
-
-                {!dir.error && (
-                    <FilePagination paging={dir.paging} />
+                {dir.path === DRIVES ? (
+                    <DriveList onOpen={dir.cd} />
+                ) : (
+                    <>
+                        <div className="flex min-h-0 flex-1 gap-1">
+                            <Split
+                                direction="row"
+                                storageKey="files-preview-split"
+                                defaultPercent={62}
+                                minPercent={30}
+                                maxPercent={80}
+                                className="flex-1"
+                                collapsed={!previewExpanded}
+                            >
+                                {listing}
+                                {previewExpanded && (
+                                    <FilePreview
+                                        entry={previewEntry}
+                                        canToggleEdit={canToggleEdit}
+                                        previewKind={previewKind}
+                                        editMode={editMode}
+                                        setEditMode={setEditMode}
+                                        onClose={preview.close}
+                                        projectID={projectID}
+                                        sessionHash={sessionHash}
+                                        dirPath={dir.path}
+                                        onDownload={handleDownloadClick}
+                                        onReload={dir.reload}
+                                    />
+                                )}
+                            </Split>
+                            {!previewExpanded && (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button
+                                            type="button"
+                                            aria-label={t("files:preview.open")}
+                                            data-testid="files-preview-rail"
+                                            onClick={() => preview.setOpen(true)}
+                                            size="icon-xs"
+                                            variant="outline"
+                                            className="h-full shrink-0"
+                                        >
+                                            <PanelRightOpen className="size-3.5" />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="left">{t("files:preview.title")}</TooltipContent>
+                                </Tooltip>
+                            )}
+                        </div>
+                        {!dir.error && <FilePagination paging={dir.paging} />}
+                    </>
                 )}
             </div>
 

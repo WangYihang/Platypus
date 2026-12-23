@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { hostHref, inspectionHref, inspectionRunHref } from "@/layout/nav";
 import {
+    type InspectionFinding,
     type InspectionResult,
     type InspectionResultName,
     type InspectionRunDetail,
@@ -29,6 +30,7 @@ import { RUN_POLL_MS, useInspectionRun } from "@/lib/queries/inspections";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { saveBlob } from "@/lib/saveBlob";
+import { sentences } from "@/lib/sentence";
 import { severityLabel, severityTone } from "@/lib/severity";
 import { FIXED_TABLE, useTableState } from "@/lib/useTableState";
 
@@ -335,11 +337,13 @@ function resultColumns(t: T, slug: string, run: InspectionRunDetail): ServerColu
     ];
 }
 
+const titleOf = (f: InspectionFinding) => (f.title_text ? sentences(f.title, f.title_text) : findingText(f.id, f).title);
+
 // found is the worst finding, how many more there are, or why nothing is
 // known.
-function found({ findings, findings_total, reason }: InspectionResult) {
-    if (findings.length === 0) return reason;
-    const { title } = findingText(findings[0].id, findings[0]);
+function found({ findings, findings_total, reason, reason_text }: InspectionResult) {
+    if (findings.length === 0) return reason && sentences(reason, reason_text);
+    const title = titleOf(findings[0]);
     return findings_total > 1 ? t("inspections:foundMore", { title, n: findings_total - 1 }) : title;
 }
 
@@ -348,13 +352,13 @@ function ResultDetail({ result: r, slug }: { result: InspectionResult; slug: str
     const more = r.findings_total - r.findings.length;
     return (
         <div className="grid max-w-prose gap-2 text-sm">
-            {r.reason && <p>{r.reason}</p>}
+            {r.reason && <p>{sentences(r.reason, r.reason_text)}</p>}
             {r.findings.length > 0 && (
                 <ul className="grid gap-1.5">
                     {r.findings.map((f, i) => (
                         <li key={`${f.id} ${i}`} className="flex items-start gap-2">
                             {f.severity && <Badge tone={severityTone(f.severity)}>{severityLabel(f.severity)}</Badge>}
-                            <span className="min-w-0 break-words">{findingText(f.id, f).title}</span>
+                            <span className="min-w-0 break-words">{titleOf(f)}</span>
                         </li>
                     ))}
                 </ul>

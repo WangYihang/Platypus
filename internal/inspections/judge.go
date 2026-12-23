@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/networksecurity"
 	"github.com/WangYihang/Platypus/internal/packageaudit"
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -68,7 +69,7 @@ func (j *judge) host(h *storage.InspectedHost) storage.InspectionHost {
 		c := CheckOf(p.Check)
 		if c == nil {
 			// Another server, newer than this one, stored it.
-			out.Results = append(out.Results, unknown(p.Check, "This server does not know the check."))
+			out.Results = append(out.Results, unknown(p.Check, sentence.Of("check_unknown", "This server does not know the check.")))
 			continue
 		}
 		at := collectedAt(c.Kind, h)
@@ -76,17 +77,18 @@ func (j *judge) host(h *storage.InspectedHost) storage.InspectionHost {
 			out.Collected[c.Kind] = at
 		}
 		r := j.check(c, p, h, policy, at)
-		r.Check, r.Reason = p.Check, cut(r.Reason)
+		r.Check, r.Reason, r.ReasonText = p.Check, cut(r.Reason), r.ReasonText.Cut(cut)
 		for i := range r.Findings {
-			r.Findings[i].ID, r.Findings[i].Title = cut(r.Findings[i].ID), cut(r.Findings[i].Title)
+			f := &r.Findings[i]
+			f.ID, f.Title, f.TitleText = cut(f.ID), cut(f.Title), f.TitleText.Cut(cut)
 		}
 		out.Results = append(out.Results, r)
 	}
 	return out
 }
 
-func unknown(check, reason string) storage.InspectionResult {
-	return storage.InspectionResult{Check: check, Result: storage.InspectionUnknown, Reason: reason}
+func unknown(check string, reason sentence.Text) storage.InspectionResult {
+	return storage.InspectionResult{Check: check, Result: storage.InspectionUnknown, Reason: reason.String(), ReasonText: reason}
 }
 
 func collectedAt(kind string, h *storage.InspectedHost) int64 {
@@ -107,33 +109,34 @@ func collectedAt(kind string, h *storage.InspectedHost) int64 {
 func (j *judge) check(c *Check, p storage.InspectionCheck, h *storage.InspectedHost, policy *storage.InventoryPolicy, at int64) storage.InspectionResult {
 	metrics := c.Kind == storage.PolicyKindMetrics
 	if !metrics && !inventory.Collects(c.Kind, h.OS) {
-		return storage.InspectionResult{Result: storage.InspectionNotApplicable, Reason: "Not collected on this operating system."}
+		reason := sentence.Of("os_not_collected", "Not collected on this operating system.")
+		return storage.InspectionResult{Result: storage.InspectionNotApplicable, Reason: reason.String(), ReasonText: reason}
 	}
-	off := ""
+	var off sentence.Text
 	if !policy.AutoCollects(c.Kind) {
-		off = " Automatic collection is switched off for this host."
+		off = sentence.Of("collection_off", "Automatic collection is switched off for this host.")
 	}
 	if at == 0 {
-		return unknown(p.Check, neverCollected(h.Kinds[c.Kind], metrics, p)+off)
+		return unknown(p.Check, neverCollected(h.Kinds[c.Kind], metrics, p).And(off))
 	}
-	var doubt string
+	var doubt sentence.Text
 	if c.ID == ChangedFiles {
 		doubt = j.filesDoubt(h.Items[c.items], p)
 	} else {
 		doubt = j.doubt(h.Kinds[c.Kind], p, at, off)
 	}
-	if doubt == "" && c.ID == Updates {
+	if doubt == nil && c.ID == Updates {
 		doubt = updatesDoubt(h.Items[c.items])
 	}
 	found, fails, err := c.find(p, h)
 	if err != nil {
-		return unknown(p.Check, err.Error())
+		return unknown(p.Check, sentence.Of("error", "%s", "error", err))
 	}
-	r := storage.InspectionResult{Result: storage.InspectionPassed, Reason: doubt, Findings: found[:min(len(found), maxFindings)], Total: len(found)}
+	r := storage.InspectionResult{Result: storage.InspectionPassed, Reason: doubt.String(), ReasonText: doubt, Findings: found[:min(len(found), maxFindings)], Total: len(found)}
 	switch {
 	case fails:
 		r.Result = storage.InspectionFailed
-	case doubt != "":
+	case doubt != nil:
 		r.Result = storage.InspectionUnknown
 	case len(found) > 0:
 		r.Result = storage.InspectionWarning
@@ -141,71 +144,77 @@ func (j *judge) check(c *Check, p storage.InspectionCheck, h *storage.InspectedH
 	return r
 }
 
-func neverCollected(k *storage.InspectedKind, metrics bool, p storage.InspectionCheck) string {
+func neverCollected(k *storage.InspectedKind, metrics bool, p storage.InspectionCheck) sentence.Text {
 	switch {
 	case metrics:
-		return fmt.Sprintf("No usage was recorded in the last %d hours.", p.MaxAgeHours)
+		return sentence.Of("no_usage", "No usage was recorded in the last %d hours.", "hours", p.MaxAgeHours)
 	case k != nil && k.LastError != "":
-		return "Never collected: " + k.LastError
+		return sentence.Of("never_collected_why", "Never collected: %s", "error", k.LastError)
 	}
-	return "Never collected."
+	return sentence.Of("never_collected", "Never collected.")
 }
 
-// doubt says why data that was collected at may not tell everything, "" when
+// doubt says why data that was collected at may not tell everything, nil when
 // it does.
-func (j *judge) doubt(k *storage.InspectedKind, p storage.InspectionCheck, at int64, off string) string {
+func (j *judge) doubt(k *storage.InspectedKind, p storage.InspectionCheck, at int64, off sentence.Text) sentence.Text {
 	if age := j.now.Sub(time.Unix(at, 0)); age > maxAge(p) {
-		why := fmt.Sprintf("Collected %d hours ago, the check allows %d.", int(age.Hours()), p.MaxAgeHours)
+		why := sentence.Of("too_old", "Collected %d hours ago, the check allows %d.", "hours", int(age.Hours()), "limit", p.MaxAgeHours)
 		if k != nil && k.LastError != "" {
-			why += " Last attempt: " + k.LastError
+			why = why.And(sentence.Of("last_attempt", "Last attempt: %s", "error", k.LastError))
 		}
-		return why + off
+		return why.And(off)
 	}
 	if k != nil && k.Incomplete {
-		return strings.TrimSuffix("The last collection was incomplete: "+k.Reason, ": ")
+		if k.Reason == "" {
+			return sentence.Of("incomplete", "The last collection was incomplete")
+		}
+		return sentence.Of("incomplete_why", "The last collection was incomplete: %s", "reason", k.Reason)
 	}
-	return ""
+	return nil
 }
 
 // updatesDoubt says why no finding about security updates does not mean that
-// there are none, "" when it does.
-func updatesDoubt(items []json.RawMessage) string {
+// there are none, nil when it does.
+func updatesDoubt(items []json.RawMessage) sentence.Text {
 	if len(items) == 0 {
-		return "The numbers of updates are missing."
+		return sentence.Of("updates_missing", "The numbers of updates are missing.")
 	}
 	var it packageaudit.Item
 	if err := json.Unmarshal(items[0], &it); err != nil || it.Updates == nil {
-		return "The stored numbers of updates cannot be read."
+		return sentence.Of("updates_unread", "The stored numbers of updates cannot be read.")
 	}
 	switch u := it.Updates; {
 	case u.SecurityTotal == nil:
-		return strings.TrimSuffix("It is not known which updates fix a security flaw: "+cmp.Or(u.SecurityReason, u.Unknown), ": ")
+		if why := cmp.Or(u.SecurityReason, u.Unknown); why != "" {
+			return sentence.Of("updates_kind_unknown_why", "It is not known which updates fix a security flaw: %s", "reason", why)
+		}
+		return sentence.Of("updates_kind_unknown", "It is not known which updates fix a security flaw")
 	case u.NotMarked > 0:
-		return fmt.Sprintf("Of %d pending updates it is not known whether they fix a security flaw.", u.NotMarked)
+		return sentence.Of("updates_not_marked", "Of %d pending updates it is not known whether they fix a security flaw.", "count", u.NotMarked)
 	case u.RefreshedUnix == 0:
-		return "It is not known when the host last looked for updates."
+		return sentence.Of("updates_when_unknown", "It is not known when the host last looked for updates.")
 	}
-	return ""
+	return nil
 }
 
 // filesDoubt says why no finding about changed files does not mean that there
-// are none, "" when it does. Collections do not check the files, so how old or
+// are none, nil when it does. Collections do not check the files, so how old or
 // complete the last one is does not matter.
-func (j *judge) filesDoubt(items []json.RawMessage, p storage.InspectionCheck) string {
+func (j *judge) filesDoubt(items []json.RawMessage, p storage.InspectionCheck) sentence.Text {
 	if len(items) == 0 {
-		return "Nobody has asked for a check of the files yet."
+		return sentence.Of("files_never_checked", "Nobody has asked for a check of the files yet.")
 	}
 	var it packageaudit.Item
 	if err := json.Unmarshal(items[0], &it); err != nil || it.FileCheck == nil {
-		return "The stored check of the files cannot be read."
+		return sentence.Of("files_unread", "The stored check of the files cannot be read.")
 	}
 	if age := j.now.Sub(time.Unix(it.FileCheck.CheckedUnix, 0)); age > maxAge(p) {
-		return fmt.Sprintf("The files were checked %d hours ago, the check allows %d.", int(age.Hours()), p.MaxAgeHours)
+		return sentence.Of("files_too_old", "The files were checked %d hours ago, the check allows %d.", "hours", int(age.Hours()), "limit", p.MaxAgeHours)
 	}
 	if n := it.FileCheck.NotRead; n > 0 {
-		return fmt.Sprintf("Programs or libraries that the agent could not read: %d.", n)
+		return sentence.Of("files_not_read", "Programs or libraries that the agent could not read: %d.", "count", n)
 	}
-	return ""
+	return nil
 }
 
 // find returns what the check is about on h, the worst first, and whether
@@ -262,7 +271,8 @@ func fullDisks(p storage.InspectionCheck, disks map[string]float64) []storage.In
 	var found []storage.InspectionFinding
 	for mount, percent := range disks {
 		if percent >= float64(p.Percent) {
-			found = append(found, storage.InspectionFinding{ID: mount, Title: fmt.Sprintf("%s is %.0f%% full", mount, percent)})
+			title := sentence.Of("mount_full", "%s is %s%% full", "mount", mount, "percent", fmt.Sprintf("%.0f", percent))
+			found = append(found, storage.InspectionFinding{ID: mount, Title: title.String(), TitleText: title})
 		}
 	}
 	slices.SortFunc(found, func(a, b storage.InspectionFinding) int {

@@ -188,7 +188,7 @@ function fleetFacts(
         ...(h && gone > 0
             ? [
                   {
-                      label: t("overview:fleet.offlineFor", { n: h.recently_offline_days }),
+                      label: t("overview:fleet.offlineFor", { count: h.recently_offline_days }),
                       value: (
                           <Link to={hostsHref(slug, { status: "offline" })} className="hover:underline">
                               {counted(t, "host", gone, gone)}

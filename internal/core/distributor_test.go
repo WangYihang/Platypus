@@ -105,6 +105,7 @@ func TestRenderInstallScriptPS1_ServerCA(t *testing.T) {
 		"X509Certificate2",
 		"ServerCertificateValidationCallback",
 		"SslPolicyErrors.None",
+		"SslPolicyErrors.RemoteCertificateNameMismatch) != 0) return false",
 		"[PlatypusServerCA]::On([Convert]::FromBase64String($env:PLATYPUS_TLS_CA))",
 		"$AgentToken = '",
 		"$AgentServerKey = '" + testServerKey + "'",

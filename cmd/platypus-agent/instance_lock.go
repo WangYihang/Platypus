@@ -161,5 +161,6 @@ func lockInstance(logger *slog.Logger, opts *options.Options) *instanceLock {
 		maybeSelfDelete(slog.New(slog.DiscardHandler), opts.SelfDelete)
 		os.Exit(1)
 	}
+	agent.RestrictState(logger, l.dir, instanceLockFile, serverAddrFile, rebootCommandFile, legacyRebootCAFile, installedBinDir)
 	return l
 }

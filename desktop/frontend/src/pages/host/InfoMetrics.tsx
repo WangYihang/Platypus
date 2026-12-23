@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import UsageBar from "@/components/UsageBar";
 import type { Host, HostSysInfo } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { systemOf } from "@/lib/hostSystem";
 
 import { formatBytes, renderUptime } from "./format";
 import { reported } from "./reported";
@@ -67,8 +68,9 @@ function memory({ mem_used, mem_total_bytes, mem_total = mem_total_bytes }: Know
     return gauge(t("host:usage.memory"), (mem_used / mem_total) * 100, `${formatBytes(mem_used)} / ${formatBytes(mem_total)}`);
 }
 
-function load({ load1, load5, load15, num_cpu }: Known): Metric | undefined {
-    if (load1 === undefined) return undefined;
+// Windows has no load average; the agent can only make one up.
+function load({ os, load1, load5, load15, num_cpu }: Known): Metric | undefined {
+    if (load1 === undefined || !systemOf(os).posix) return undefined;
     return {
         label: t("host:info.load1"),
         value: load1.toFixed(2),

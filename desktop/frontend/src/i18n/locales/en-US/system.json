@@ -119,7 +119,8 @@
             "any": "Any flag",
             "show": "Show the {{what}}"
         },
-        "emptyFiles": "{{n}} empty files",
+        "emptyFiles_one": "{{count}} empty file",
+        "emptyFiles_other": "{{count}} empty files",
         "asOfLast": "As of the last collection",
         "onOff": {
             "on": "On",
@@ -135,7 +136,8 @@
         "notKnown": "Not known",
         "notReported": "Not reported",
         "empty": "Empty",
-        "items": "{{n}} items",
+        "items_one": "{{count}} item",
+        "items_other": "{{count}} items",
         "andMore": "{{items}} and {{n}} more",
         "firstListed": "the first {{n}} are listed",
         "notCollected": "Not collected",
@@ -145,9 +147,12 @@
     },
     "autostart": {
         "notListed": {
-            "notStarted": "{{n}} systemd units from packages that nothing starts",
-            "masked": "{{n}} masked systemd units",
-            "replaced": "{{n}} init scripts that a systemd unit replaces"
+            "notStarted_one": "{{count}} systemd unit from packages that nothing starts",
+            "notStarted_other": "{{count}} systemd units from packages that nothing starts",
+            "masked_one": "{{count}} masked systemd unit",
+            "masked_other": "{{count}} masked systemd units",
+            "replaced_one": "{{count}} init script that a systemd unit replaces",
+            "replaced_other": "{{count}} init scripts that a systemd unit replaces"
         },
         "whatOfThis": "What of this starts by itself",
         "off": "Off",
@@ -200,7 +205,8 @@
             "sudoNegatedCommand": "Forbids single commands"
         },
         "these": "what starts by itself",
-        "collected": "{{n}} entries",
+        "collected_one": "{{count}} entry",
+        "collected_other": "{{count}} entries",
         "notCollected": "What starts by itself was not collected yet",
         "hint": "It is read when the agent connects, on a schedule, and with “Collect now”. The text of scripts and startup files stays on the host.",
         "entries": "Entries",
@@ -257,8 +263,10 @@
             "search": "Search name or path"
         },
         "notListed": {
-            "authorities": "{{n}} files of trusted authorities",
-            "binary": "{{n}} certificates in binary form"
+            "authorities_one": "{{count}} file of trusted authorities",
+            "authorities_other": "{{count}} files of trusted authorities",
+            "binary_one": "{{count}} certificate in binary form",
+            "binary_other": "{{count}} certificates in binary form"
         },
         "flags": {
             "dataService": "Often has no login",
@@ -346,7 +354,8 @@
             "title": "Trusted keys",
             "search": "Search name, fingerprint or file"
         },
-        "notListed": "{{n}} repositories over the limit",
+        "notListed_one": "{{count}} repository over the limit",
+        "notListed_other": "{{count}} repositories over the limit",
         "flags": {
             "security": "Security update",
             "notSigned": "Not signed",
@@ -629,7 +638,7 @@
             "active": "Active"
         },
         "includeSystem": "Include system accounts",
-        "searchUsers": "Search name, group or shell",
+        "searchUsers": "Search name or group",
         "searchGroups": "Search name or member",
         "search": "Search",
         "none": "No accounts but those of the system",
@@ -650,7 +659,8 @@
         "missing": {
             "onlyLinux": "Which process listens is only known on Linux.",
             "updatePlugin": "Update the plugin sys-net-linux to see which process listens.",
-            "unreadable": "The agent may not look into {{n}} processes, so a port may lack its process. As root it can.",
+            "unreadable_one": "The agent may not look into {{count}} process, so a port may lack its process. As root it can.",
+            "unreadable_other": "The agent may not look into {{count}} processes, so a port may lack its process. As root it can.",
             "tooMany": "The host has too many open files to look at all, so a port may lack its process."
         },
         "local": "Local",
@@ -675,7 +685,8 @@
     "hardware": {
         "these": "the hardware",
         "parts": "the parts",
-        "collected": "{{n}} parts",
+        "collected_one": "{{count}} part",
+        "collected_other": "{{count}} parts",
         "hidden": "Serial numbers, module parameters and the kernel command line are hidden",
         "notCollected": "The hardware was not collected yet",
         "hint": "It is read when the agent connects, on a schedule, and with “Collect now”.",
