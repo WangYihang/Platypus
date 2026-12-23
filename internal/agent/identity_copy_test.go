@@ -67,7 +67,9 @@ func TestCopyIdentity(t *testing.T) {
 		}
 		return out
 	}
-	if got := names(to); !slices.Equal(got, []string{fp, "active", "server"}) {
+	want := []string{fp, "active", "server"}
+	slices.Sort(want) // fp is random
+	if got := names(to); !slices.Equal(got, want) {
 		t.Errorf("root has %q", got)
 	}
 	if got := names(IdentitySubdir(to, fp)); !slices.Equal(got, []string{crtFileName, keyFileName, caFileName, serverKeysFileName}) {
