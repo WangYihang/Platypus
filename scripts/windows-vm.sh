@@ -89,7 +89,7 @@ sys.exit(r.status_code)
 PY
 }
 
-# WinRM answers before the first boot is over, so ask twice with a pause.
+# wait_up <n>: ask n times, 20 seconds apart.
 wait_up() {
     for _ in $(seq "$1"); do
         running || { echo "QEMU has stopped" >&2; exit 1; }
