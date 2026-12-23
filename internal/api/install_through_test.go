@@ -15,14 +15,17 @@ import (
 
 func TestInstallThrough(t *testing.T) {
 	res := &enrollment.InstallArtifact{
-		PlaintextDownloadToken: "dl_a.b", ServerEndpoint: "server:9443",
-		Through: &enrollment.InstallThrough{Ticket: "T", ExpiresAt: time.Now(), Gateways: []storage.RelayGateway{
+		PlaintextDownloadToken: "dl_a.b", ServerEndpoint: "server:9443", ExpiresAt: time.Now().Add(5 * time.Minute),
+		Through: &enrollment.InstallThrough{Ticket: "T", ExpiresAt: time.Now().Add(time.Hour), Gateways: []storage.RelayGateway{
 			{HostID: "1", Hostname: "g", Addrs: []string{"10.0.0.1:7420", "[fd00::1]:7420"}},
 		}},
 	}
 	l, until := installThrough(res)
 	if len(l) != 2 || until == nil || l[1].Address != "[fd00::1]:7420" || !strings.Contains(l[1].Command, relay.ProxyURL(l[1].Address, "T")) {
 		t.Fatalf("%+v", l)
+	}
+	if !until.Equal(res.ExpiresAt) {
+		t.Errorf("until %s, but the link in it is good until %s", until, res.ExpiresAt)
 	}
 	for _, h := range l {
 		if strings.Contains(h.Command, " -k") || strings.Contains(h.Command, "download_tls") {

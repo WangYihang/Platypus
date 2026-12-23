@@ -38246,7 +38246,7 @@
                     "type": "string"
                 },
                 "through_expires_at": {
-                    "description": "ThroughExpiresAt is an hour after the link was made, also if the link\nitself is good for longer.",
+                    "description": "ThroughExpiresAt is when the link expires, an hour after it was made at\nthe latest.",
                     "type": "string"
                 },
                 "through_hosts": {

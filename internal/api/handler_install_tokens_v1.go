@@ -150,8 +150,8 @@ type issueInstallResponse struct {
 	// one command for each address of a host that carries others. Empty
 	// where that is off, and for Windows.
 	ThroughHosts []installThroughHost `json:"through_hosts,omitempty"`
-	// ThroughExpiresAt is an hour after the link was made, also if the link
-	// itself is good for longer.
+	// ThroughExpiresAt is when the link expires, an hour after it was made at
+	// the latest.
 	ThroughExpiresAt *time.Time `json:"through_expires_at,omitempty"`
 }
 

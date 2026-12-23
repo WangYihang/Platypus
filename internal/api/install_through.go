@@ -10,7 +10,7 @@ import (
 )
 
 // installThrough returns the commands of an install link that go through other
-// hosts (#595), and until when.
+// hosts (#595), and until when: they begin with the link, which may end first.
 func installThrough(res *enrollment.InstallArtifact) ([]installThroughHost, *time.Time) {
 	if res.Through == nil || downloaderOSFamily(res.TargetOS) == osFamilyWindows {
 		return nil, nil
@@ -24,7 +24,11 @@ func installThrough(res *enrollment.InstallArtifact) ([]installThroughHost, *tim
 			})
 		}
 	}
-	return out, &res.Through.ExpiresAt
+	until := res.Through.ExpiresAt
+	if res.ExpiresAt.Before(until) {
+		until = res.ExpiresAt
+	}
+	return out, &until
 }
 
 // renderThrough never skips the check of the server's certificate: the host in

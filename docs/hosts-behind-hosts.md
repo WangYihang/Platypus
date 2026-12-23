@@ -32,7 +32,8 @@ Make an install command as usual, with *Enroll agent*. Below it, *The host canno
 reach the server?* has a command that installs the agent through a host of the
 project. Choose one that the new host reaches.
 
-- It works for **one hour** and the new host needs `curl`. There is none for Windows yet.
+- It works for as long as the install link in it, and **one hour** at most. The new
+  host needs `curl`. There is none for Windows yet.
 - The host between sees neither the enrollment token nor the key of the new host.
 - The new host waits for approval like every other.
 

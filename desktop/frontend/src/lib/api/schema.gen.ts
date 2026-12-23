@@ -4051,8 +4051,8 @@ export interface IssueInstallResponse {
     target_arch?: string;
     target_os?: string;
     /**
-     * ThroughExpiresAt is an hour after the link was made, also if the link
-     * itself is good for longer.
+     * ThroughExpiresAt is when the link expires, an hour after it was made at
+     * the latest.
      */
     through_expires_at?: string;
     /**
