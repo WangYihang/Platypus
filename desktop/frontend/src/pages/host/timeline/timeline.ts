@@ -1,11 +1,12 @@
 import dayjs from "dayjs";
 
-import { AUTH_EVENT_KINDS, type TimelineEvent, type TimelineSource, type TimelineSourceName } from "@/lib/api";
+import { type TimelineEvent, type TimelineSource, type TimelineSourceName } from "@/lib/api";
 import { listWords } from "@/lib/listWords";
 import type { Permission } from "@/lib/permissions";
 
 import { CHANGE_LABEL, KIND_LABEL } from "../changes/changes";
 import { loginFrom } from "../plugins/sys-logins/authEventColumns";
+import { word } from "@/i18n";
 
 /** The sources, as the page calls them, and what each needs. */
 export const SOURCES: Record<TimelineSourceName, { label: string; needs: Permission }> = {
@@ -48,7 +49,7 @@ export function titleOf(e: TimelineEvent): string {
     if (!l) return "";
     const from = loginFrom(l);
     return [
-        AUTH_EVENT_KINDS[l.kind] ?? l.kind,
+        word("collected:logins.kinds", l.kind),
         l.target_user && `as ${l.target_user}`,
         from && `from ${from}`,
         l.command && `: ${l.command}`,

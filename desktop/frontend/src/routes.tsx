@@ -31,15 +31,15 @@ const InspectionsPage = page(() => import("./pages/inspections/InspectionsPage")
 const InspectionPage = page(() => import("./pages/inspections/InspectionPage"));
 const InspectionRunPage = page(() => import("./pages/inspections/InspectionRunPage"));
 const InventoryShell = page(() => import("./pages/InventoryShell"));
-const InventorySearchPage = page(() => import("./pages/InventorySearchPage"));
-const FileChangesPage = page(() => import("./pages/inventory/FileChangesPage"));
+const InventorySearchPage = page(() => import("./pages/InventorySearchPage"), "collected");
+const FileChangesPage = page(() => import("./pages/inventory/FileChangesPage"), "collected");
 const NetworkMachinesPage = page(() => import("./pages/inventory/NetworkMachinesPage"));
 const HostComparePage = page(() => import("./pages/inventory/HostComparePage"));
 const HostsView = page(() => import("./pages/fleet/HostsView"), "security");
 const MapPanel = page(() => import("./pages/fleet/MapPanel"));
 const TopologyPanel = page(() => import("./pages/fleet/TopologyPanel"));
 const ArchivedHostsPage = page(() => import("./pages/fleet/ArchivedHostsPage"));
-const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "files", "logs", "security");
+const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "collected", "files", "logs", "security");
 const AlertsShell = page(() => import("./pages/alerts/AlertsShell"));
 const AlertsPage = page(() => import("./pages/alerts/AlertsPage"));
 const AlertRulesPage = page(() => import("./pages/alerts/AlertRulesPage"));

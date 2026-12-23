@@ -47,6 +47,7 @@ import {
     missingSources,
     reach,
 } from "./timeline/timeline";
+import { t } from "@/i18n";
 
 const ICONS: Record<TimelineSourceName, LucideIcon> = {
     changes: GitCompareArrows,
@@ -147,7 +148,7 @@ function Users({ row }: { row: Entry }) {
     if (!users[0]) return null;
     return (
         <span className="text-text-secondary">
-            <HiddenValue value={users[0]} why={row.events[0].login && NAME_HIDDEN} />
+            <HiddenValue value={users[0]} why={row.events[0].login && t(NAME_HIDDEN)} />
             {users.length > 1 && ` and ${users.length - 1} more`}
         </span>
     );

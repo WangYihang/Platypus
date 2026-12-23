@@ -5,6 +5,7 @@ import DataList from "@/components/DataList";
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
 import { type GitRepository, type HostAudit, gitRepositories } from "@/lib/api";
+import { nameOf } from "@/lib/nouns";
 import { qk } from "@/lib/queryKeys";
 import { type TableState, useTableState } from "@/lib/useTableState";
 
@@ -15,13 +16,15 @@ import AuditTable from "../shared/AuditTable";
 import AuditView, { type HostProps } from "../shared/AuditView";
 import { list, text } from "../shared/details";
 import { ShowFlagged, flagQuery } from "../shared/flags";
-import { FLAG_LABEL, headOf, remoteText, repositoryColumns, TRAIT_LABEL, upstreamText } from "./repositories";
+import { flagLabels, headOf, remoteText, repositoryColumns, stateWord, upstreamText } from "./repositories";
+import { locale, useT, word } from "@/i18n";
 
 const FILTERS = ["type", "user", "flags"] as const;
 
 // RepositoriesView is the stored inventory of the host's Git repositories
 // (#448).
 export default function RepositoriesView({ projectID, hostID, active }: PluginUIProps) {
+    const t = useT();
     const host = { projectID, hostID, active };
     const state = useTableState(FILTERS);
     const show = (flag: string) => {
@@ -32,21 +35,25 @@ export default function RepositoriesView({ projectID, hostID, active }: PluginUI
         <AuditView
             {...host}
             kind="git_repositories"
-            what="Git repositories"
-            noun={["repository", "repositories"]}
+            what={t("collected:repositories.what")}
+            noun={[nameOf(t, "repository", 1), nameOf(t, "repository")]}
             icon={<FolderGit2 />}
-            hint="They are looked for when the agent connects, on a schedule, and with “Collect now”. Git is not run."
+            hint={t("collected:repositories.hint")}
             queryKey={qk.hostGitRepositories(projectID, hostID)}
             api={gitRepositories}
-            findings={(f) => <ShowFlagged finding={f} labels={FLAG_LABEL} what="repositories" show={show} />}
+            findings={(f) => <ShowFlagged finding={f} labels={flagLabels(t)} what={nameOf(t, "repository")} show={show} />}
         >
             {(audit) => (
                 <>
                     <Repositories {...host} audit={audit} state={state} />
-                    <AuditCoverage audit={audit} counts={{}} one="place" many="places" none="Every place that was looked at could be read.">
-                        Looked at: homes, /srv, /opt and /var/www, six directories deep. Not known, because Git is not run: whether files
-                        are changed, how far a branch is ahead, and who made the last commit. Not looked at: other places, network file
-                        systems, containers and submodules.
+                    <AuditCoverage
+                        audit={audit}
+                        counts={{}}
+                        one={t("collected:coverage.place")}
+                        many={t("collected:coverage.places")}
+                        none={t("collected:coverage.allRead")}
+                    >
+                        {t("collected:repositories.coverage")}
                     </AuditCoverage>
                 </>
             )}
@@ -55,11 +62,12 @@ export default function RepositoriesView({ projectID, hostID, active }: PluginUI
 }
 
 function Repositories({ audit, state, ...host }: HostProps & { audit: HostAudit; state: TableState<(typeof FILTERS)[number]> }) {
+    const t = useT();
     const { type, user, flags } = state.filters;
-    const columns = useMemo(() => repositoryColumns(audit.users), [audit.users]);
+    const columns = useMemo(() => repositoryColumns(t, audit.users), [t, audit.users]);
     return (
         <div id="repositories">
-            <Section title="Repositories" aside="Passwords in addresses stay on the host">
+            <Section title={t("collected:repositories.title")} aside={t("collected:repositories.aside")}>
                 <AuditTable<GitRepository>
                     {...host}
                     id="repositories"
@@ -71,34 +79,35 @@ function Repositories({ audit, state, ...host }: HostProps & { audit: HostAudit;
                     state={state}
                     columns={columns}
                     rowID={(r) => r.path}
-                    search="Search path, branch or remote"
+                    search={t("collected:repositories.search")}
                     detail={(r) => <Details repo={r} />}
-                    empty={<StateView state="empty" title="No Git repositories found" />}
+                    empty={<StateView state="empty" title={t("collected:repositories.none")} />}
                 />
             </Section>
         </div>
     );
 }
 
-const time = (unix?: number) => unix && new Date(unix * 1000).toLocaleString();
+const time = (unix?: number) => unix && new Date(unix * 1000).toLocaleString(locale());
 
 function Details({ repo: r }: { repo: GitRepository }) {
+    const t = useT();
     return (
         <DataList
             items={[
-                { label: "Checked out", value: <span className="font-mono wrap-anywhere">{headOf(r)}</span> },
-                ...text("Commit", r.commit && <span className="font-mono wrap-anywhere">{r.commit}</span>),
-                ...text("Follows", upstreamText(r)),
-                ...text("Not finished", r.state),
-                ...list("Remotes", r.remotes.map(remoteText)),
-                ...text("Worktree of", r.main && <span className="font-mono wrap-anywhere">{r.main}</span>),
-                ...text("Last fetch", time(r.fetched_unix)),
-                { label: "Owner", value: r.owner || (r.uid === undefined ? "Not reported" : `uid ${r.uid}`) },
+                { label: t("collected:repositories.checkedOut"), value: <span className="font-mono wrap-anywhere">{headOf(r)}</span> },
+                ...text(t("collected:repositories.commit"), r.commit && <span className="font-mono wrap-anywhere">{r.commit}</span>),
+                ...text(t("collected:repositories.follows"), upstreamText(r)),
+                ...text(t("collected:repositories.notFinished"), r.state && stateWord(r.state)),
+                ...list(t("collected:repositories.remotes"), r.remotes.map(remoteText)),
+                ...text(t("collected:repositories.worktreeOf"), r.main && <span className="font-mono wrap-anywhere">{r.main}</span>),
+                ...text(t("collected:repositories.lastFetch"), time(r.fetched_unix)),
+                { label: t("collected:facts.owner"), value: r.owner || (r.uid === undefined ? t("collected:facts.notReported") : `uid ${r.uid}`) },
                 {
-                    label: "Mode",
+                    label: t("collected:facts.mode"),
                     value: <span className="font-mono">{formatModeDetail({ mode: r.mode, isDir: true, isSymlink: false })}</span>,
                 },
-                ...text("Has", r.traits.map((t) => TRAIT_LABEL[t] ?? t).join(", ")),
+                ...text(t("collected:repositories.has"), r.traits.map((trait) => word("collected:repositories.traits", trait)).join(t("collected:separator"))),
             ]}
         />
     );

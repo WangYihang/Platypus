@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileCheck, ShieldCheck } from "lucide-react";
 
@@ -8,7 +8,7 @@ import LoadMoreButton from "@/components/LoadMoreButton";
 import OptionSelect from "@/components/OptionSelect";
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
-import { Badge } from "@/components/ui/badge";
+
 import { Button } from "@/components/ui/button";
 import {
     type FileVersion,
@@ -22,7 +22,7 @@ import {
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { FIXED_TABLE, useTableState } from "@/lib/useTableState";
-import { plural } from "@/pages/fleet/agentUpgrades";
+import { counted } from "@/lib/nouns";
 
 import { useHostContext } from "../../HostContext";
 import type { PluginUIProps } from "../registry";
@@ -31,19 +31,21 @@ import AuditHead from "../shared/AuditHead";
 import type { HostProps } from "../shared/AuditView";
 import AcceptDialog from "./AcceptDialog";
 import FileChangeDetails from "./FileChangeDetails";
-import { CHANGE_COLUMNS, FILE_COLUMNS } from "./fileColumns";
-import { REVIEW, whatChanged } from "./fileStates";
+import { ReviewBadge, changeColumns, fileColumns } from "./fileColumns";
+import { whatChanged } from "./fileStates";
+import { locale, useT } from "@/i18n";
 
 const NO_FILTERS: readonly never[] = [];
 
 // FileIntegrityView is what changed in the important files of the host, and
 // which are watched (#466).
 export default function FileIntegrityView({ projectID, hostID, active }: PluginUIProps) {
+    const t = useT();
     const host = { projectID, hostID, active };
     const queryKey = qk.hostFileIntegrity(projectID, hostID);
     const query = useQuery({ queryKey, queryFn: () => getFileIntegrity(projectID, hostID), enabled: active });
     const head = query.data;
-    if (!head) return <StateView state="loading" what="the watched files" error={query.error} onRetry={query.refetch} />;
+    if (!head) return <StateView state="loading" what={t("collected:integrity.what")} error={query.error} onRetry={query.refetch} />;
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
             <AuditHead
@@ -53,7 +55,7 @@ export default function FileIntegrityView({ projectID, hostID, active }: PluginU
                 query={query}
                 queryKey={queryKey}
                 collect={async () => ({ files: (await refreshFileIntegrity(projectID, hostID)).files, findings: undefined })}
-                collected={({ files }) => plural(files, "file")}
+                collected={({ files }) => counted(t, "file", files, files)}
             />
             {head.collected ? (
                 <>
@@ -65,8 +67,8 @@ export default function FileIntegrityView({ projectID, hostID, active }: PluginU
                 <StateView
                     state="empty"
                     icon={<FileCheck />}
-                    title="The files were not looked at yet"
-                    description="They are looked at when the agent connects, on a schedule, and with “Collect now”. What the first scan finds is only a baseline."
+                    title={t("collected:integrity.notYet")}
+                    description={t("collected:integrity.notYetWhy")}
                 />
             )}
         </div>
@@ -74,6 +76,8 @@ export default function FileIntegrityView({ projectID, hostID, active }: PluginU
 }
 
 function Changes({ projectID, hostID, active }: HostProps) {
+    const t = useT();
+    const columns = useMemo(() => changeColumns(t), [t]);
     const queryClient = useQueryClient();
     const queryKey = qk.hostFileIntegrity(projectID, hostID);
     const mayAccept = useHostContext().access.can("inventory:accept");
@@ -86,16 +90,16 @@ function Changes({ projectID, hostID, active }: HostProps) {
     });
     return (
         <Section
-            title="Changes"
+            title={t("collected:integrity.changes")}
             aside={
                 <OptionSelect
-                    aria-label="Which changes"
+                    aria-label={t("collected:integrity.which")}
                     size="sm"
                     value={show}
                     onChange={setShow}
                     options={[
-                        { value: "open", label: "To review" },
-                        { value: "all", label: "All" },
+                        { value: "open", label: t("collected:integrity.reviews.open") },
+                        { value: "all", label: t("collected:integrity.all") },
                     ]}
                 />
             }
@@ -107,7 +111,7 @@ function Changes({ projectID, hostID, active }: HostProps) {
                 id="file-changes"
                 noun="change"
                 state={FIXED_TABLE}
-                columns={CHANGE_COLUMNS}
+                columns={columns}
                 page={page}
                 rowID={(v) => v.id}
                 detail={(v) => <FileChangeDetails projectID={projectID} version={v} against="accepted" />}
@@ -117,7 +121,7 @@ function Changes({ projectID, hostID, active }: HostProps) {
                               label: (v) => v.path,
                               actions: (rows) => (
                                   <Button size="sm" onClick={() => setAccepting(rows)}>
-                                      Accept
+                                      {t("collected:integrity.accept.do")}
                                   </Button>
                               ),
                           }
@@ -127,14 +131,18 @@ function Changes({ projectID, hostID, active }: HostProps) {
                     <StateView
                         state="empty"
                         icon={<ShieldCheck />}
-                        title={show === "open" ? "No change to review" : "No change since the first scan"}
-                        description={show === "open" ? "What a package delivers, and what is put back, needs no review." : undefined}
+                        title={t(show === "open" ? "collected:integrity.noneOpen" : "collected:integrity.noneAtAll")}
+                        description={show === "open" ? t("collected:integrity.noneOpenWhy") : undefined}
                     />
                 }
             />
             {accepting && (
                 <AcceptDialog
-                    what={accepting.length === 1 ? accepting[0]!.path : plural(accepting.length, "change")}
+                    what={
+                        accepting.length === 1
+                            ? t("collected:integrity.accept.file", { path: accepting[0]!.path })
+                            : counted(t, "change", accepting.length, accepting.length)
+                    }
                     accept={(note) =>
                         acceptFileChanges(
                             projectID,
@@ -155,6 +163,8 @@ function Changes({ projectID, hostID, active }: HostProps) {
 }
 
 function Files({ projectID, hostID, active, head }: HostProps & { head: HostFileIntegrity }) {
+    const t = useT();
+    const columns = useMemo(() => fileColumns(t), [t]);
     const state = useTableState(NO_FILTERS);
     const q = state.q.trim();
     const page = usePagedList(
@@ -163,19 +173,19 @@ function Files({ projectID, hostID, active, head }: HostProps & { head: HostFile
         { enabled: active, keepPrevious: true },
     );
     return (
-        <Section title="Watched files" aside={`${plural(head.files, "file")}, ${head.not_reviewed} from no package and never reviewed`}>
+        <Section title={t("collected:integrity.watched")} aside={t("collected:integrity.watchedCount", { count: head.files, n: head.not_reviewed })}>
             <DataTable<FileVersion>
                 mode="server"
                 id="watched-files"
                 noun="file"
                 state={state}
-                columns={FILE_COLUMNS}
+                columns={columns}
                 page={page}
                 totalUnfiltered={head.files}
                 rowID={(v) => v.path}
-                search="Search path"
+                search={t("collected:integrity.search")}
                 detail={(v) => <History projectID={projectID} hostID={hostID} path={v.path} />}
-                empty={<StateView state="empty" title="No watched file exists" />}
+                empty={<StateView state="empty" title={t("collected:integrity.noFiles")} />}
             />
         </Section>
     );
@@ -183,10 +193,11 @@ function Files({ projectID, hostID, active, head }: HostProps & { head: HostFile
 
 // History is every kept version of a file, the last first.
 function History({ projectID, hostID, path }: { projectID: string; hostID: string; path: string }) {
+    const t = useT();
     const page = usePagedList([...qk.hostFileIntegrity(projectID, hostID), "history", path], (cursor) =>
         listFileChanges(projectID, hostID, { path }, cursor),
     );
-    if (!page.items) return <StateView state="loading" what="the versions" error={page.error} onRetry={page.refetch} />;
+    if (!page.items) return <StateView state="loading" what={t("collected:integrity.versions")} error={page.error} onRetry={page.refetch} />;
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
             {page.items.map((v) => (
@@ -195,8 +206,8 @@ function History({ projectID, hostID, path }: { projectID: string; hostID: strin
                     summary={
                         <>
                             <span className="min-w-0 flex-1 basis-60">{whatChanged(v)}</span>
-                            <Badge tone={REVIEW[v.review]?.tone}>{REVIEW[v.review]?.label ?? v.review}</Badge>
-                            <span className="text-xs text-text-secondary">{new Date(v.seen_at_unix * 1000).toLocaleString()}</span>
+                            <ReviewBadge review={v.review} />
+                            <span className="text-xs text-text-secondary">{new Date(v.seen_at_unix * 1000).toLocaleString(locale())}</span>
                         </>
                     }
                 >
@@ -209,17 +220,17 @@ function History({ projectID, hostID, path }: { projectID: string; hostID: strin
 }
 
 function Coverage({ head }: { head: HostFileIntegrity }) {
+    const t = useT();
     const warnings = [...head.warnings, ...head.unread.map((u) => ({ code: "unread", path: u.path, message: u.reason }))];
     return (
         <AuditCoverage
             audit={{ warnings, counts: {} }}
             counts={{}}
-            one="path"
-            many="paths"
-            none="Every watched path could be read."
+            one={t("collected:integrity.unreadPath")}
+            many={t("collected:integrity.unreadPaths")}
+            none={t("collected:integrity.allRead")}
         >
-            Looked at: accounts, sudo, SSH, PAM, scheduled jobs, services and the paths of the project&apos;s settings. A change that is
-            undone between two scans is not seen, and nobody knows who made one. Somebody with root on the host can hide a change.
+            {t("collected:integrity.coverage")}
         </AuditCoverage>
     );
 }

@@ -3,85 +3,77 @@ import type { ServerColumn } from "@/components/DataTable";
 import type { CredentialFile } from "@/lib/api";
 
 import { formatModeOctal } from "../../files/paths";
-import { filterOptions, flagsColumn } from "../shared/flags";
+import { flagsColumn } from "../shared/flags";
+import { type T, t, type TextKey, word } from "@/i18n";
 
 // The kinds of internal/credentialfiles.
-export const KIND_LABEL: Record<string, string> = {
-    cloud: "Cloud",
-    cluster: "Cluster",
-    registry: "Package registry",
-    git: "Git and login",
-    database: "Database",
-    gpg: "GPG key",
-    mail: "Mail",
-    tls_key: "TLS key",
-    network: "VPN and network",
-    env_file: ".env file",
-};
+const KINDS = ["cloud", "cluster", "registry", "git", "database", "gpg", "mail", "tls_key", "network", "env_file"] as const;
 
 // The flags of the collector, in the order of
 // internal/credentialfiles/rules.go.
-export const FLAG_LABEL: Record<string, string> = {
-    readable_by_everyone: "Anyone can read",
-    writable_by_everyone: "Anyone can write",
-    owned_by_other: "Owned by another user",
-    writable_by_group: "A group can write",
-    readable_by_group: "A group can read",
-    owner_has_no_account: "Owner has no account",
-    protected_by_directory_only: "Only the directory is closed",
+const FLAGS: Record<string, TextKey> = {
+    readable_by_everyone: "collected:credentials.flags.readable_by_everyone",
+    writable_by_everyone: "collected:credentials.flags.writable_by_everyone",
+    owned_by_other: "collected:credentials.flags.of_another_user",
+    writable_by_group: "collected:credentials.flags.writable_by_group",
+    readable_by_group: "collected:credentials.flags.readable_by_group",
+    owner_has_no_account: "collected:credentials.flags.owner_has_no_account",
+    protected_by_directory_only: "collected:credentials.flags.protected_by_directory_only",
 };
+export const flagLabels = (t: T): Record<string, string> =>
+    Object.fromEntries(Object.entries(FLAGS).map(([flag, text]) => [flag, t(text)]));
 
 const secondary = "text-text-secondary";
 
-export const ownerOf = (f: CredentialFile) => f.owner || (f.uid === undefined ? "Not reported" : `uid ${f.uid}`);
+export const ownerOf = (f: CredentialFile) => f.owner || (f.uid === undefined ? t("collected:facts.notReported") : `uid ${f.uid}`);
 
-export function credentialFileColumns(users: readonly string[]): ServerColumn<CredentialFile>[] {
+export function credentialFileColumns(t: T, users: readonly string[]): ServerColumn<CredentialFile>[] {
     return [
         {
             id: "path",
-            header: "File",
+            header: t("collected:facts.file"),
             primary: true,
             cell: (f) => <span className="font-mono text-xs wrap-anywhere">{f.path}</span>,
         },
         {
             id: "kind",
-            header: "Kind",
+            header: t("collected:facts.kind"),
             phone: "left",
             className: secondary,
-            filter: { options: filterOptions(KIND_LABEL) },
+            filter: { options: KINDS.map((value) => ({ value, label: t(`collected:credentials.kinds.${value}`) })) },
             cell: (f) => (
                 <>
-                    {KIND_LABEL[f.kind] ?? f.kind}
-                    {!f.certain && <div className="text-xs text-text-muted">May hold none</div>}
+                    {word("collected:credentials.kinds", f.kind)}
+                    {!f.certain && <div className="text-xs text-text-muted">{t("collected:credentials.uncertain")}</div>}
                 </>
             ),
         },
         {
             id: "user",
-            header: "Home of",
+            header: t("collected:facts.homeOf"),
             className: secondary,
-            filter: { chip: "User", single: true, mono: true, options: users.map((value) => ({ value })) },
-            cell: (f) => (f.user ? <span className="font-mono wrap-anywhere">{f.user}</span> : "System"),
+            filter: { chip: t("collected:facts.user"), single: true, mono: true, options: users.map((value) => ({ value })) },
+            cell: (f) => (f.user ? <span className="font-mono wrap-anywhere">{f.user}</span> : t("collected:facts.system")),
         },
         {
             id: "owner",
-            header: "Owner",
+            header: t("collected:facts.owner"),
             className: secondary,
             cell: (f) => <span className="font-mono wrap-anywhere">{ownerOf(f)}</span>,
         },
         {
             id: "mode",
-            header: "Mode",
+            header: t("collected:facts.mode"),
             phone: "right",
             className: `font-mono ${secondary}`,
             cell: (f) => formatModeOctal(f.mode),
         },
         {
             id: "changed",
-            header: "Changed",
+            header: t("collected:facts.changed"),
             className: secondary,
             cell: (f) => <Ago at={new Date(f.mtime_unix * 1000)} />,
         },
-        flagsColumn<CredentialFile>(FLAG_LABEL),
+        flagsColumn<CredentialFile>(flagLabels(t)),
     ];
 }

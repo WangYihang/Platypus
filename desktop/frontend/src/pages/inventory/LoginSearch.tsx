@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+
 import type { ServerColumn } from "@/components/DataTable";
 import DayField from "@/components/DayField";
 import OptionSelect from "@/components/OptionSelect";
@@ -10,13 +12,14 @@ import {
 } from "@/lib/api";
 import { dayToUnix } from "@/lib/time";
 import {
-    AUTH_EVENT_COLUMNS,
-    KIND_OPTIONS,
-    RESULT_OPTIONS,
     SOURCE_OPTIONS,
+    authEventColumns,
+    kindOptions,
+    resultOptions,
 } from "@/pages/host/plugins/sys-logins/authEventColumns";
 
 import SearchPanel, { HostField, SearchField } from "./SearchPanel";
+import { type T, useT } from "@/i18n";
 
 const BLANK = {
     kind: "",
@@ -40,15 +43,10 @@ const toOpts = ({ user, remote, fingerprint, since, until, ...d }: Draft): AuthE
     until: dayToUnix(until, true),
 });
 
-const { user, kind, time, remote, details, source } = AUTH_EVENT_COLUMNS;
-const COLUMNS: ServerColumn<AuthEventMatch>[] = [
-    { ...user, primary: false, phone: "below" },
-    kind,
-    remote,
-    time,
-    details,
-    { ...source, hidden: true },
-];
+function loginColumns(t: T): ServerColumn<AuthEventMatch>[] {
+    const { user, kind, time, remote, details, source } = authEventColumns(t);
+    return [{ ...user, primary: false, phone: "below" }, kind, remote, time, details, { ...source, hidden: true }];
+}
 
 const note = ([first]: readonly AuthEventSearchPage[]) =>
     first?.names_hidden &&
@@ -56,6 +54,8 @@ const note = ([first]: readonly AuthEventSearchPage[]) =>
 
 // LoginSearch finds who logged in, tried to, or used sudo, and where from.
 export default function LoginSearch() {
+    const t = useT();
+    const columns = useMemo(() => loginColumns(t), [t]);
     return (
         <SearchPanel
             id="login-matches"
@@ -81,8 +81,8 @@ export default function LoginSearch() {
                             value={d.fingerprint}
                             onChange={(fingerprint) => change({ fingerprint })}
                         />
-                        {select("kind", "Kind", "All kinds", KIND_OPTIONS)}
-                        {select("result", "Result", "Any result", RESULT_OPTIONS)}
+                        {select("kind", "Kind", "All kinds", kindOptions(t))}
+                        {select("result", "Result", "Any result", resultOptions(t))}
                         {select("source", "Log", "All logs", SOURCE_OPTIONS)}
                         <DayField label="Since" value={d.since} onChange={(since) => change({ since })} />
                         <DayField label="Until" value={d.until} onChange={(until) => change({ until })} />
@@ -91,7 +91,7 @@ export default function LoginSearch() {
                 );
             }}
             search={(projectID, d, cursor) => searchProjectAuthEvents(projectID, toOpts(d), cursor)}
-            columns={COLUMNS}
+            columns={columns}
             rowID={(e) => `${e.host_id} ${e.id}`}
             note={note}
             export={{ kind: "auth-events", params: (d) => authEventSearchParams(toOpts(d)) }}
