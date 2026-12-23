@@ -1,11 +1,7 @@
-// Command platypus-cli is the Platypus tool for an operator's or a plugin
-// author's own machine: port forwarding through a host, and helpers such
-// as keygen, sign, verify and manifest validation. Distinct from platypus-server / platypus-agent
-// so production deployments don't ship developer commands.
-//
-// Subcommand entry points live in sibling files under this directory
-// (plugin_keygen.go, plugin_sign.go, ...). Add new subcommands by
-// dropping a new field on `cli.Plugin` and writing the matching file.
+// Command platypus-cli is the tool for the machine of an operator or a plugin
+// author: port forwarding through a host, and making, signing and checking
+// plugins. It is apart from the server and the agent, so that they do not ship
+// commands for developers.
 package main
 
 import (

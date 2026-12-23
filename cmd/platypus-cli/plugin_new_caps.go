@@ -7,20 +7,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// Per-capability rendering is structured as four parallel
-// registries keyed by pluginbundle.CapabilityID instead of
-// switch-on-string blocks. Three properties drop out of this:
-//
-//   - the compiler catches a typo'd CapabilityID at the call site
-//     (it's a defined string-derived type, not an arbitrary string)
-//   - adding a new capability only requires adding a constant in
-//     internal/pluginbundle/manifest.go AND an entry in the
-//     authority list AllCapabilityIDs; init() at the bottom of
-//     this file panics on startup if any of these registries
-//     misses one, before any user-facing CLI runs
-//   - the YAML / SDK-hint / description text for a single family
-//     stays grep-able to one map entry instead of scattered
-//     across four switch arms
+// Four registries by CapabilityID render the capabilities. init() at the end
+// of this file panics when one of them lacks an entry of
+// pluginbundle.AllCapabilityIDs, so a new capability cannot be forgotten here.
 
 // capYAMLEntries renders the YAML fragment for one family inside
 // the manifest's `capabilities:` block. CapLog is the empty string
