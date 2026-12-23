@@ -48,6 +48,9 @@ func Run(cfg *config.Options) {
 	if logFileErr != nil {
 		log.L.Warn("log_file_open_failed", "path", cfg.LogFile, "error", logFileErr.Error())
 	}
+	if cfg.OldMeshProject != "" {
+		log.L.Warn("--mesh-project (PLATYPUS_MESH_PROJECT) is now called --server-cert-project (PLATYPUS_SERVER_CERT_PROJECT); the old name will be removed in the next release")
+	}
 	api.SetDevMode(cfg.Dev)
 	api.SetMaxRequestSize(int64(cfg.MaxRequestSize) << 20)
 	log.L.Info("server_starting", "version", version.Version,

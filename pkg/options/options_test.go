@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -189,8 +190,15 @@ func TestParseArgs_OldMeshOptions(t *testing.T) {
 	if opts.Token != "plt_x.y" {
 		t.Fatalf("Token = %q", opts.Token)
 	}
-	if _, err := parseArgs([]string{"--mesh-discovery=false"}); err != nil {
-		t.Fatalf("parseArgs: %v", err)
+	want := []string{"--mesh-listen", "--mesh-discovery", "--mesh-discovery-interval", "--mesh-advertise", "--peers"}
+	if !slices.Equal(opts.WithoutEffect, want) {
+		t.Errorf("without effect: %q", opts.WithoutEffect)
+	}
+	if opts, err := parseArgs([]string{"--mesh-discovery=false"}); err != nil || !slices.Equal(opts.WithoutEffect, []string{"--mesh-discovery"}) {
+		t.Fatalf("parseArgs: %+v, %v", opts, err)
+	}
+	if opts, err := parseArgs([]string{"plt_x.y"}); err != nil || opts.WithoutEffect != nil {
+		t.Errorf("none given: %+v, %v", opts, err)
 	}
 }
 
