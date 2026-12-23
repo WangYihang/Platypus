@@ -11,13 +11,11 @@ import (
 	"github.com/WangYihang/Platypus/internal/metrics"
 )
 
-// Moving agents (#438). A draining replica hands its agent links over:
-// it announces the agents it is about to drop (agents.moving), refuses
-// new streams to them (not_here) and closes each link once its open
-// streams finished. Until such an agent registers again, on any
-// replica, a stream opened to it waits for it to land instead of
-// failing: opening a stream is a pure handshake, nothing reached the
-// agent yet, so retrying it elsewhere is safe.
+// Moving agents to another replica (docs/design/multi-replica.md). A draining
+// replica announces the agents it is about to drop, refuses new streams to
+// them (not_here) and closes each link once its streams are done. A stream
+// opened meanwhile waits until the agent has registered somewhere: nothing of
+// it had reached the agent, so that is safe.
 
 // maxMoveWait caps how long a stream open waits for a moving agent.
 const maxMoveWait = 30 * time.Second
