@@ -8,9 +8,9 @@ import {
     useState,
 } from "react";
 
+import ConfirmDialog from "@/components/ConfirmDialog";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
     canReload,
     isMissingCode,
@@ -25,11 +25,11 @@ import { useTerminals } from "@/terminal/terminals";
 const TITLE = "Part of the page could not be loaded";
 
 // lazyPart is React's lazy for a part whose code may be missing: the rest
-// of the page, and with it the open terminals, then stays. frame is what
-// the message goes into where the part's own place would not do.
+// of the page, and with it the open terminals, then stays. The message is
+// in the part's place, or a dialog for a part that is one.
 export function lazyPart<P extends object>(
     load: () => Promise<{ default: ComponentType<P> }>,
-    frame: (missing: ReactNode, props: P) => ReactNode = (missing) => missing,
+    dialog?: (props: P) => DialogState,
 ): (props: P) => ReactNode {
     const fresh = () => lazy(() => loadCode(load)) as LazyExoticComponent<ComponentType<P>>;
     // lazy keeps a failure for good, so another try takes a new one.
@@ -43,7 +43,9 @@ export function lazyPart<P extends object>(
         return (
             <CodeBoundary
                 key={partKey(Part)}
-                missing={(error) => frame(<MissingPart onRetry={mayComeBack(error) ? again : undefined} />, props)}
+                missing={(error) => (
+                    <MissingPart onRetry={mayComeBack(error) ? again : undefined} dialog={dialog?.(props)} />
+                )}
             >
                 <Part {...props} />
             </CodeBoundary>
@@ -60,18 +62,13 @@ function partKey(part: object) {
     return keys.get(part);
 }
 
-/** The frame of a part that is a dialog. */
-export const missingInDialog = (
-    missing: ReactNode,
-    { open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void },
-) => (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent aria-describedby={undefined}>
-            <DialogTitle className="sr-only">{TITLE}</DialogTitle>
-            {missing}
-        </DialogContent>
-    </Dialog>
-);
+interface DialogState {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+}
+
+/** For a part that is a dialog. */
+export const asDialog = ({ open, onOpenChange }: DialogState): DialogState => ({ open, onOpenChange });
 
 class CodeBoundary extends Component<
     { missing: (error: unknown) => ReactNode; children: ReactNode },
@@ -94,9 +91,9 @@ class CodeBoundary extends Component<
 
 // MissingPart loads the page again where that costs the user nothing, and
 // else says what it would cost.
-function MissingPart({ onRetry }: { onRetry?: () => void }) {
+function MissingPart({ onRetry, dialog }: { onRetry?: () => void; dialog?: DialogState }) {
     const terminals = useTerminals((s) => s.shells.length);
-    const [waiting, setWaiting] = useState(() => canReload() && !reloadWould(terminals));
+    const [waiting, setWaiting] = useState(() => dialog?.open !== false && canReload() && !reloadWould(terminals));
     useEffect(() => {
         if (!waiting) return;
         let gone = false;
@@ -110,14 +107,31 @@ function MissingPart({ onRetry }: { onRetry?: () => void }) {
             gone = true;
         };
     }, [waiting]);
-    if (waiting) return <StateView state="loading" />;
+    if (waiting) return dialog ? null : <StateView state="loading" />;
     const cost = reloadWould(terminals);
+    const why = `The server cannot be reached, or it was updated a moment ago.${cost ? ` Reloading the page ${cost}.` : ""}`;
+    if (dialog) {
+        return (
+            <ConfirmDialog
+                open={dialog.open}
+                onOpenChange={(open) => {
+                    dialog.onOpenChange(open);
+                    // For the next time it is opened.
+                    if (!open) onRetry?.();
+                }}
+                title={TITLE}
+                description={why}
+                confirmLabel="Reload page"
+                onConfirm={() => window.location.reload()}
+            />
+        );
+    }
     return (
         <div role="alert">
             <StateView
                 state="empty"
                 title={TITLE}
-                description={`The server cannot be reached, or it was updated a moment ago.${cost ? ` Reloading the page ${cost}.` : ""}`}
+                description={why}
                 action={
                     <div className="flex gap-2">
                         {onRetry && (

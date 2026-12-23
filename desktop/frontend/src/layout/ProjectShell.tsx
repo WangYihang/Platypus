@@ -26,12 +26,12 @@ import { useLiveBulkTasks } from "../lib/queries/bulkTasks";
 import { listServers, setActiveServerId } from "../lib/servers";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
 import { useAccess } from "@/lib/useAccess";
-import { lazyPart, missingInDialog } from "@/components/lazyPart";
+import { lazyPart, asDialog } from "@/components/lazyPart";
 // The dialogs bring cmdk and the form libraries, so each is fetched when
 // it is first opened.
-const CommandPalette = lazyPart(() => import("./CommandPalette"), missingInDialog);
-const AddServerDialog = lazyPart(() => import("./AddServerDialog"), missingInDialog);
-const CreateProjectDialog = lazyPart(() => import("./CreateProjectDialog"), missingInDialog);
+const CommandPalette = lazyPart(() => import("./CommandPalette"), asDialog);
+const AddServerDialog = lazyPart(() => import("./AddServerDialog"), asDialog);
+const CreateProjectDialog = lazyPart(() => import("./CreateProjectDialog"), asDialog);
 import TabRow from "./TabRow";
 import TopBar from "./TopBar";
 import { useProjectSlug, useRouteHost } from "./useRouteHost";

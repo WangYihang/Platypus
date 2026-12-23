@@ -6,7 +6,7 @@ import * as staleCode from "@/lib/staleCode";
 import { whileUploading } from "@/lib/upload-senders";
 import { useTerminals } from "@/terminal/terminals";
 
-import { lazyPart } from "./lazyPart";
+import { asDialog, lazyPart } from "./lazyPart";
 
 const gone = () => Promise.reject(new TypeError("Failed to fetch dynamically imported module: /assets/a.js"));
 const there = () => Promise.resolve({ default: () => <p>the part</p> });
@@ -87,5 +87,23 @@ describe("lazyPart", () => {
         window.removeEventListener("beforeunload", ask);
         expect(reload).not.toHaveBeenCalled();
         expect(screen.getByRole("alert").textContent).toContain("loses what is not saved");
+    });
+
+    it("says so in a dialog for a part that is one, and tries again when it is next opened", async () => {
+        useTerminals.setState({ shells: [{ id: "1" }] as never });
+        const load = vi.fn(there).mockImplementationOnce(gone).mockImplementationOnce(gone);
+        const Part = lazyPart<{ open: boolean; onOpenChange: (open: boolean) => void }>(load, asDialog);
+        const onOpenChange = vi.fn();
+        render(
+            <Suspense fallback="loading">
+                <Part open onOpenChange={onOpenChange} />
+            </Suspense>,
+        );
+        await settle();
+        expect(screen.getByRole("alertdialog").textContent).toContain("Reloading the page closes the open terminal.");
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        expect(onOpenChange).toHaveBeenCalledWith(false);
+        await settle();
+        expect(screen.getByText("the part")).toBeTruthy();
     });
 });
