@@ -75,7 +75,7 @@ type openCall struct {
 	installSchemaVersion int32
 }
 
-func (f *fakeSession) Open(t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error) {
+func (f *fakeSession) OpenContext(_ context.Context, t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error) {
 	var req v2pb.PluginMgmtRequest
 	if err := proto.Unmarshal(metadata, &req); err != nil {
 		return nil, err

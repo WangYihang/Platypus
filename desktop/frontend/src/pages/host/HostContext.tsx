@@ -1,8 +1,9 @@
 import { type ComponentProps, createContext, useContext } from "react";
 
-import { Button } from "@/components/ui/button";
+import GatedButton from "@/components/GatedButton";
+import type { Button } from "@/components/ui/button";
 import type { Host, HostSysInfo } from "@/lib/api";
-import type { Access, Permission } from "@/lib/permissions";
+import { type Access, type Permission, whyNot } from "@/lib/permissions";
 
 // HostContext is what the page of one host shares with its views.
 export interface HostContextValue {
@@ -31,19 +32,17 @@ export function useHostContext(): HostContextValue {
     return ctx;
 }
 
+// useWhyNot is why the caller may not do on this host what takes all of
+// these permissions, or "".
+export function useWhyNot(...needs: Permission[]): string {
+    return whyNot(useContext(HostContextInternal)?.access, ...needs);
+}
+
 // HostActionButton is a button that makes the host do something. While the
 // host is offline, or the caller lacks the permission for it, it is disabled and
 // says why.
 export function HostActionButton({ needs, ...button }: ComponentProps<typeof Button> & { needs: Permission }) {
     const ctx = useContext(HostContextInternal);
-    let why = "";
-    if (ctx && !ctx.live) why = "The host is offline";
-    if (ctx?.access.known && !ctx.access.can(needs)) why = ctx.access.need(needs);
-    if (!why) return <Button {...button} />;
-    return (
-        // A disabled button has no tooltip of its own.
-        <span title={why} className="inline-flex">
-            <Button {...button} disabled />
-        </span>
-    );
+    const why = whyNot(ctx?.access, needs) || (ctx && !ctx.live ? "The host is offline" : "");
+    return <GatedButton why={why} {...button} />;
 }

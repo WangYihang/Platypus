@@ -73,8 +73,18 @@ type Deps struct {
 
 	// BootstrapSecret is the secret bootstrap requires.
 	BootstrapSecret string
-	// LoginThrottle throttles failed logins. Nil disables it.
+	// Refresh re-reads a signed-in caller for streams that outlive their
+	// authorization: an *authz.Denied once their session or token is no
+	// longer valid. Nil keeps the caller as they were.
+	Refresh func(context.Context, *authz.Principal) (*authz.Principal, error)
+	// AccessRecheck is how often such a stream is checked; 0 is the
+	// default.
+	AccessRecheck time.Duration
+	// LoginThrottle limits password checks at login. Nil disables it.
 	LoginThrottle LoginThrottle
+	// PasswordThrottle does the same for the current password that a
+	// password change asks for, per session. Nil disables it.
+	PasswordThrottle LoginThrottle
 	// Enrollment mints and revokes enrollment tokens and install
 	// links. Nil disables those operations.
 	Enrollment *enrollment.Service
@@ -152,6 +162,9 @@ type Service struct {
 	// The rest of Deps (batch 5b).
 	bootstrapSecret  string
 	loginThrottle    LoginThrottle
+	passwordThrottle LoginThrottle
+	refresh          func(context.Context, *authz.Principal) (*authz.Principal, error)
+	accessRecheck    time.Duration
 	enrollment       *enrollment.Service
 	pki              *pki.Service
 	agentHostAllowed func(string) bool
@@ -477,7 +490,8 @@ func New(d Deps) *Service {
 		cancels: d.Cancels, uploads: d.Uploads, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, presignTTL: d.PresignTTL,
-		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle,
+		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle,
+		refresh: d.Refresh, accessRecheck: d.AccessRecheck,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),

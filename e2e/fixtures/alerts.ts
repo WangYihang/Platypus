@@ -239,7 +239,7 @@ function channelRoute(route: Route, path: string, all: ReturnType<typeof channel
     if (url?.startsWith("https://10.")) {
         return route.fulfill({
             status: 400,
-            json: { error: "the address is internal or reserved. The server's operator can allow it with --alert-channel-allow <address or CIDR range>" },
+            json: { error: "the address is internal or reserved. The server's operator can allow it with --allow-internal-address 10.0.5.20" },
         });
     }
     const target = channel ?? { ...all[2], id: "w-new", enabled: true };

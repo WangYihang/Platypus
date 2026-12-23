@@ -246,7 +246,7 @@ func (s *Service) registerInspections() {
 		Name: "delete_inspection", Action: authz.AlertsManage, SideEffect: Destructive, Audit: audit("inspection.delete", false),
 	}, s.deleteInspection)
 	s.RunInspection = define(s, Spec{
-		Name: "run_inspection", Action: authz.HostsScan, SideEffect: Additive, Audit: audit("inspection.run", false),
+		Name: "run_inspection", Action: authz.HostsScan, SideEffect: Additive, RateLimited: true, Audit: audit("inspection.run", false),
 	}, s.runInspection)
 	s.ListInspectionRuns = define(s, Spec{Name: "list_inspection_runs", Action: authz.HostsRead, Audit: audit("inspection_run.list", true)}, s.listInspectionRuns)
 	s.GetInspectionRun = define(s, Spec{Name: "get_inspection_run", Action: authz.HostsRead, Audit: audit("inspection_run.get", true)}, s.getInspectionRun)

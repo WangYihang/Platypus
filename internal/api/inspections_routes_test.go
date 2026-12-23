@@ -97,8 +97,13 @@ func TestInspectionCSVRows(t *testing.T) {
 	if len(rows) != 2 || rows[1][8] != "9" || rows[1][11] != "y" {
 		t.Errorf("rows: %v", rows)
 	}
-	csvSafeRow(rows[0])
-	if rows[0][1] != "'=cmd()" {
-		t.Errorf("host name: %s", rows[0][1])
+	var b strings.Builder
+	w := newCSVWriter(&b)
+	if err := w.Write(rows[0]); err != nil {
+		t.Fatal(err)
+	}
+	w.Flush()
+	if !strings.HasPrefix(b.String(), ",'=cmd(),") {
+		t.Errorf("host name: %s", b.String())
 	}
 }

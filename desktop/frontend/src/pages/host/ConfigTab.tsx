@@ -24,7 +24,7 @@ import {
 } from "./plugins/shared/MetaStrip";
 import StateView from "@/components/StateView";
 import InlineError from "@/components/InlineError";
-import { HostActionButton } from "./HostContext";
+import { HostActionButton, useWhyNot } from "./HostContext";
 
 interface Props {
     projectID: string;
@@ -124,6 +124,10 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
         void queryClient.invalidateQueries({ queryKey: qk.hosts(projectID) });
     }, [queryClient, projectID, hostID]);
 
+    // The job is a generic plugin call that runs an audit.
+    const whyNotRun = useWhyNot("rpc:invoke", "hosts:scan");
+    const whyNotStop = useWhyNot("rpc:invoke");
+
     const audit = auditQuery.data;
     const auditors = useDerivedAuditors(auditorsQuery.data, audit);
 
@@ -164,6 +168,8 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
                 method="config_audit"
                 title="Background audit"
                 active={active}
+                whyNotRun={whyNotRun}
+                whyNotStop={whyNotStop}
                 onJobDone={onBackgroundAuditDone}
             />
 

@@ -1,0 +1,44 @@
+api_version: 1
+id: com.platypus.sys-command-history-darwin
+name: Command history (darwin)
+version: 1.1.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  macOS user command-history collector, with the answers of
+  sys-command-history-linux. Reads the history files of root and of every
+  home in /Users: zsh with its sessions (~/.zsh_sessions), bash, sh, ksh,
+  csh, tcsh, fish and PowerShell, and the prompts of python, mysql, psql,
+  redis, node, sqlite, ruby, php, scala and ghci. Entries are returned
+  unredacted with user, shell, source path, index, line number, time when
+  the shell stores one, and command.
+
+  A file that cannot be read is reported in the page's errors. Reading the
+  homes of other users needs root.
+
+runtime:
+  type: wasm
+  entry: sys_command_history_darwin.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [darwin]
+
+rpc:
+  - name: collect_history
+
+capabilities:
+  fs.read:
+    paths:
+      - /Users
+      - /var/root
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_command_history_darwin.wasm.minisig

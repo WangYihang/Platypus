@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -309,7 +308,7 @@ func streamJSONL(c *gin.Context, exp *operations.ActivityExport) {
 }
 
 func streamCSV(c *gin.Context, exp *operations.ActivityExport) {
-	w := csv.NewWriter(c.Writer)
+	w := newCSVWriter(c.Writer)
 	defer w.Flush()
 
 	if err := w.Write([]string{

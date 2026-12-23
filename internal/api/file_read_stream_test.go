@@ -221,3 +221,22 @@ func TestFileRead_AbortFreesTheAgent(t *testing.T) {
 		})
 	}
 }
+
+// An agent that sends more than was asked for: nothing of it is passed on.
+func TestFileRead_MoreThanAskedFor(t *testing.T) {
+	a, srv := readServer(t, true, func(_ v2pb.StreamType, _ *v2pb.FileReadRequest, s io.ReadWriteCloser) {
+		_ = link.WriteFrame(s, &v2pb.FileReadResponse{Size: 4 * readFrame})
+		_ = link.WriteFrame(s, &v2pb.FileChunk{Data: make([]byte, readFrame)})
+	})
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+a.fixture.URL("/fs/read?path=/big"), nil)
+	req.Header.Set("Authorization", "Bearer "+a.fixture.Token)
+	req.Header.Set("Range", "bytes=0-9")
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		return // cut before its first byte
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if b, err := io.ReadAll(resp.Body); err == nil || len(b) != 0 {
+		t.Errorf("%d with %d bytes, %v; want no data and no clean end", resp.StatusCode, len(b), err)
+	}
+}

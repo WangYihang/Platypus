@@ -165,3 +165,22 @@ func TestChangePassword_SuccessRotatesAndCascadesSessions(t *testing.T) {
 		t.Errorf("active sessions = %d, want 1 (caller only)", otherCount)
 	}
 }
+
+// Wrong current passwords are limited per session: another session of
+// the same user can still change the password.
+func TestChangePassword_WrongPasswordsAreLimited(t *testing.T) {
+	r, db, _, u, _ := passwordTestSetup(t)
+	first, own := mintSessionFor(t, db, u), mintSessionFor(t, db, u)
+	for i := range loginRateMaxFailures {
+		if w := passwordReq(r, first, "wrong", "new-secure-one"); w.Code != http.StatusForbidden {
+			t.Fatalf("attempt %d = %d; want 403", i, w.Code)
+		}
+	}
+	w := passwordReq(r, first, "wrong", "new-secure-one")
+	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
+		t.Errorf("one more = %d, Retry-After %q; want 429 with one", w.Code, w.Header().Get("Retry-After"))
+	}
+	if w := passwordReq(r, own, "wrong", "new-secure-one"); w.Code != http.StatusForbidden {
+		t.Errorf("the user's other session = %d; want 403, not limited", w.Code)
+	}
+}

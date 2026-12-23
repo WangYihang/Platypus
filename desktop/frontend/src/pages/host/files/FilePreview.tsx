@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Suspense } from "react";
 import { Eye, Pencil, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -7,14 +7,15 @@ import type { FileEntryDTO } from "@/platform/App.web";
 import { joinPath } from "./paths";
 import { pickViewerKind } from "./viewerKind";
 import StateView from "@/components/StateView";
+import { lazyPart } from "@/components/lazyPart";
 
 // Lazy-loaded so CodeMirror's ~300 KiB payload doesn't land unless a file is opened.
-const FileEditor = lazy(() => import("./FileEditor"));
-const FileViewerPaged = lazy(() => import("./FileViewerPaged"));
-const ImageViewer = lazy(() => import("./ImageViewer"));
-const PdfViewer = lazy(() => import("./PdfViewer"));
-const MediaViewer = lazy(() => import("./MediaViewer"));
-const MarkdownViewer = lazy(() => import("./MarkdownViewer"));
+const FileEditor = lazyPart(() => import("./FileEditor"));
+const FileViewerPaged = lazyPart(() => import("./FileViewerPaged"));
+const ImageViewer = lazyPart(() => import("./ImageViewer"));
+const PdfViewer = lazyPart(() => import("./PdfViewer"));
+const MediaViewer = lazyPart(() => import("./MediaViewer"));
+const MarkdownViewer = lazyPart(() => import("./MarkdownViewer"));
 
 // Files larger than 5 MiB use the paged read-only viewer; smaller files load
 // whole into CodeMirror.

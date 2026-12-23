@@ -27,6 +27,9 @@ logins all day, laptops and nightly shutdowns go offline every day, how
 full a disk may be differs between hosts, `host_health` is about hardware,
 not security, and every deployment brings something new.
 
+The titles of `item_new` carry names and paths as they are on the host. So a
+secret in the name of a file or container reaches the channels of that rule.
+
 `usage_high` watches each disk, the memory or the CPU of a host, or how much
 of the time something waited for memory (`memory_pressure`, Linux), as
 [recorded](hosts.md#usage): add a rule for each. It opens an alert per disk
@@ -44,6 +47,7 @@ missing it can fall again, to 5 % in that test, because everything waits for the
 is one per program: what restarts for ever, each time in a new container, is
 one alert, which names the last one. It ends after 24 hours without
 another. When the agent may not read the kernel's log, there is one per host.
+Within 24 hours at most 50 services and programs of a host get one.
 A kill opens no alert when the server hears of it more than 24 hours later, or
 when it was before the host was added.
 
@@ -114,11 +118,11 @@ then stay, until it answers again.
 
 An alert opens within about 10 seconds of the data reaching the server
 (a minute for an offline host or for usage, and up to a minute more until the agent reports memory that ran out). How old the data is by then depends on
-its [collection](host-inventory.md#scheduled-collection): logins and the
-SSH audit are collected when an agent connects, on demand and every hour
+its [collection](host-inventory.md#scheduled-collection): logins, the
+SSH audit and network security are collected when an agent connects, on demand and every hour
 (`inventory.access_interval_hours`), so an alert on them can be an hour
 late, and a few minutes more on a large fleet. Autostart, containers,
-credential files, network security, updates, hardware and Git repositories are collected with the environment, once a day
+credential files, updates, hardware and Git repositories are collected with the environment, once a day
 (`inventory.schedule_interval_hours`), so an alert on them can be a day
 late. A full security scan runs only when someone starts it.
 
@@ -515,8 +519,8 @@ loopback, private, link-local (cloud metadata) and reserved addresses are
 refused, when the channel is saved and again with every message.
 
 For a receiver in your own network, the server's operator allows its
-address with `--alert-channel-allow 10.0.5.20` (or a range,
-`10.0.5.0/24`; `PLATYPUS_ALERT_CHANNEL_ALLOW`). `http://` works for these
+address with `--allow-internal-address 10.0.5.20` (or a range,
+`10.0.5.0/24`; `PLATYPUS_ALLOW_INTERNAL_ADDRESS`). `http://` works for these
 addresses only. Everyone who may manage alerts in any project can then
 have the server send requests there, so allow the receivers and not the
 whole network.
@@ -540,8 +544,8 @@ file with `--alert-channel-proxy-file`. For channels with a proxy:
 | The receiver | |
 |---|---|
 | A host of the channel's service: `hooks.slack.com`, `hooks.slack-gov.com`, `open.feishu.cn`, `open.larksuite.com` (Feishu / Lark), `api.telegram.org`, `qyapi.weixin.qq.com` (WeCom), `oapi.dingtalk.com`, `discord.com`, `ntfy.sh`, `api.day.app` (Bark) | Through the proxy |
-| A host name in `--alert-channel-allow`, such as `chat.example.com`. It must be exact, without wildcards | Through the proxy |
-| An address in `--alert-channel-allow`, or a name that leads only there | Directly |
+| A host name in `--allow-internal-address`, such as `chat.example.com`. It must be exact, without wildcards | Through the proxy |
+| An address in `--allow-internal-address`, or a name that leads only there | Directly |
 | Anything else, so also a JSON receiver on the internet that the operator did not name | Refused |
 
 - Through the proxy only `https://` is used, and the certificate has to be
@@ -551,7 +555,7 @@ file with `--alert-channel-proxy-file`. For channels with a proxy:
   sees the messages and the secrets in the URLs.**
 - When the proxy fails, the message is tried again later. It is never sent
   directly instead.
-- Without a proxy, a host name in `--alert-channel-allow` does nothing, and
+- Without a proxy, a host name in `--allow-internal-address` does nothing, and
   the log says so at the start: allow the address.
 
 The settings of a channel, such as its URL and signing key, are stored

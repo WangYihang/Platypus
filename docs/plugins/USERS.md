@@ -242,6 +242,15 @@ The index is one JSON file with an entry per plugin version:
 }
 ```
 
+The server fetches the builds itself, so where they may be is limited: on
+the index's own host, wherever that is (an internal mirror works), or at
+a public address, redirects included. For builds on another internal
+host, allow its address with
+[`--allow-internal-address`](../configuration.md). `file://` URLs work only
+in an index that is itself a `file://`, for files in its directory. An
+index may be 16 MiB. Behind an `HTTPS_PROXY` the server checks the
+addresses it can resolve and leaves other names to the proxy.
+
 The keys an index lists are trusted for its plugins
 ([publisher trust](SECURITY.md#server-publisher-trust)), so use one you
 control.

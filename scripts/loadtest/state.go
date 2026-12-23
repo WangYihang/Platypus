@@ -279,7 +279,7 @@ func writeHistory(ctx context.Context, p place, st *state) error {
 	if _, err := db.ExecContext(ctx, `PRAGMA cache_size = -2000000; PRAGMA synchronous = OFF; PRAGMA journal_mode = MEMORY`); err != nil {
 		return err
 	}
-	g := &history{db: db, now: time.Now().UTC(), days: st.Days, log: say}
+	g := &history{db: db, now: time.Now().UTC(), days: st.Days, minuteDays: usageDays, log: say}
 	for i := range mostPeople {
 		u, err := db.Users().GetByUsername(ctx, personName(i))
 		if err != nil {

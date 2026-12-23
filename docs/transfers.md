@@ -13,7 +13,12 @@ keeps the parts beside the target, and the file gets its name only when all of
 it is there and its checksum is right. Until then an existing file with that
 name stays as it is.
 
-This needs an updated agent. With an older one, and for smaller files, an
+Before an upload replaces a file, the page asks. If the name is a symbolic
+link, it says so and names the file that the link leads to: that one is
+replaced, and the link stays. A link that leads to no file is an error.
+Naming the file needs an updated agent.
+
+Uploads in parts need an updated agent. With an older one, and for smaller files, an
 upload that breaks off has to start again.
 
 | The entry says | What it means | What you can do |

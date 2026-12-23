@@ -32,6 +32,13 @@ The browser remembers the last shell that started, for each host, and
 uses it for the next terminal there. **Default** goes back to the list
 above. A remembered shell that no longer starts is forgotten.
 
+## Recordings
+
+A recording holds what the terminal showed and what was typed, passwords
+included. Everybody with `recordings:read` in the project can play and
+download it; the built-in roles Viewer, Operator and Admin have it. See
+[turning recording off and how long recordings are kept](object-storage.md#turning-recording-off-and-retention).
+
 ## Sending files with rz and sz
 
 In the web UI a terminal can move files with `sz` and `rz`, from the
@@ -77,6 +84,13 @@ A message says why:
 - **The agent connected again**: a newer connection of the same agent
   replaced the one the terminal ran on. Once in a while that is a network
   that dropped and came back.
+- **Your access ended** (close code 4004, `access_ended`): you signed out,
+  your session or token was revoked or expired, or your role no longer has
+  `hosts:exec` in the project. An open terminal is checked every 15 seconds.
+  A file transfer that is running then is cut the same way. A transfer
+  with `sz` or `rz` ends too when only `files:read` or `files:write` is
+  gone; the terminal stays open. While the
+  server cannot read its database, both keep going for up to 5 minutes.
 
 If terminals close again and again, a few seconds to a minute after they
 open, two agents with the same identity are running and keep cutting each

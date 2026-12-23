@@ -3,6 +3,7 @@ import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
+import GatedButton from "@/components/GatedButton";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -28,16 +29,25 @@ interface Props<Row> {
     row: Row;
     name: string;
     actions: readonly RowAction<Row>[];
+    /** Why the caller may not do any of it. */
+    why?: string;
     run: (action: RowAction<Row>, row: Row) => Promise<void>;
 }
 
 // RowActions is the menu at the end of a row.
-export default function RowActions<Row>({ row, name, actions, run }: Props<Row>) {
+export default function RowActions<Row>({ row, name, actions, why, run }: Props<Row>) {
     const [asking, setAsking] = useState<RowAction<Row> | null>(null);
     const start = async (action: RowAction<Row>) => {
         await run(action, row);
         toast.success(`${action.label} ${name}: ok`);
     };
+    if (why) {
+        return (
+            <GatedButton why={why} variant="ghost" size="icon-sm" aria-label={`Actions for ${name}`}>
+                <MoreHorizontal />
+            </GatedButton>
+        );
+    }
     return (
         <>
             <DropdownMenu>

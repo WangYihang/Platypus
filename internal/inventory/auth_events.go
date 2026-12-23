@@ -2,12 +2,14 @@ package inventory
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -30,6 +32,11 @@ const (
 	authPageMaxItems = 5000
 	authMaxGaps      = 8
 	authMaxSessions  = 500
+	// What the state of a log keeps of the collector's own words. A cursor
+	// is some 100 bytes for each file of the log.
+	authMaxCursor   = 16 << 10
+	authMaxStatuses = 200
+	authMaxPath     = 4 << 10
 )
 
 // authLogGroups are the logs in the order they are read. The journal and
@@ -45,7 +52,7 @@ var authLogGroups = []struct {
 }{
 	{storage.AuthSourceUtmp, []string{storage.AuthSourceUtmp}, 0.1},
 	{storage.AuthSourceLog, []string{storage.AuthSourceJournal, storage.AuthSourceAuthLog}, 0.5},
-	{storage.AuthSourceWtmp, []string{storage.AuthSourceWtmp}, 0.65},
+	{storage.AuthSourceWtmp, []string{storage.AuthSourceWtmp}, 0.75},
 	{storage.AuthSourceBtmp, []string{storage.AuthSourceBtmp}, 0.85},
 }
 
@@ -169,6 +176,13 @@ func (c *authCollector) read(ctx context.Context, req map[string]any, cursor str
 		if err := c.addPage(ctx, p, &pg); err != nil {
 			return "", false, err
 		}
+		if req[withoutFailed] != nil && slices.ContainsFunc(pg.Events, isFailedLogin) {
+			p.stopped = "this version of the collector cannot leave out failed logins"
+			return "", true, nil
+		}
+		if len(pg.NextCursor) > authMaxCursor {
+			return "", false, errors.New("the collector's cursor is too long")
+		}
 		pages++
 		if pg.NextCursor != "" {
 			p.cursor = pg.NextCursor
@@ -180,23 +194,28 @@ func (c *authCollector) read(ctx context.Context, req map[string]any, cursor str
 		p.stopped = stopped
 	case err != nil && pages > 0 && ctx.Err() == nil:
 		// What was read is stored; go on from there next time.
-		p.stopped = "stopped by an error: " + err.Error()
+		p.stopped = "stopped by an error: " + hostaudit.OneLine(err.Error())
 		err = nil
 	}
 	return p, err
 }
 
 func (c *authCollector) addPage(ctx context.Context, p *authPass, pg *authEventsPage) error {
-	p.statuses = append(p.statuses, pg.SourcesStatus...)
+	p.statuses = addStatuses(p.statuses, pg.SourcesStatus)
 	for _, e := range pg.Errors {
 		p.lost = p.lost || strings.HasPrefix(e, "cursor: ")
 	}
 	c.warn(pg.Errors...)
 	events := make([]*storage.AuthEvent, 0, len(pg.Events))
 	for _, e := range pg.Events {
+		if e == nil { // an empty entry in the answer
+			continue
+		}
 		if e.Kind == storage.AuthKindSessionActive {
-			e.Normalize()
-			p.sessions = append(p.sessions, e)
+			if len(p.sessions) <= authMaxSessions { // one more says that some are missing
+				e.Normalize()
+				p.sessions = append(p.sessions, e)
+			}
 			continue
 		}
 		events = append(events, e)
@@ -251,7 +270,11 @@ func (c *authCollector) collectNew(ctx context.Context, s *storage.AuthSourceSta
 		c.setComplete(s, p.statuses, since)
 	case !onlyOverlap:
 		setIfNil(&s.CompleteFromUnix, since)
-		s.Gaps = addGap(s.Gaps, storage.AuthGap{FromUnix: since, ToUnix: c.reached(p, since), Cursor: p.cursor, Reason: p.stopped, Statuses: p.statuses})
+		gap := storage.AuthGap{FromUnix: since, ToUnix: c.reached(p, since), Cursor: p.cursor, Reason: p.stopped, Statuses: p.statuses}
+		if err := c.readOthers(ctx, s, &gap, authOthersShare); err != nil {
+			return err
+		}
+		s.Gaps = addGap(s.Gaps, gap)
 	}
 	return c.save(ctx, s)
 }
@@ -270,6 +293,17 @@ func (c *authCollector) reached(p *authPass, since int64) int64 {
 
 func readable(s storage.AuthSourceStatus) bool { return s.Available }
 
+// addStatuses adds what the state of a log has room for.
+func addStatuses(to, statuses []storage.AuthSourceStatus) []storage.AuthSourceStatus {
+	for _, st := range statuses {
+		if len(to) < authMaxStatuses && len(st.Source)+len(st.Path) <= authMaxPath {
+			st.Reason = hostaudit.OneLine(st.Reason)
+			to = append(to, st)
+		}
+	}
+	return to
+}
+
 // mergeStatuses replaces what is known about each file or journal. The collector
 // mentions wtmpdb only to say that it does not read it.
 func mergeStatuses(old, statuses []storage.AuthSourceStatus) []storage.AuthSourceStatus {
@@ -279,7 +313,7 @@ func mergeStatuses(old, statuses []storage.AuthSourceStatus) []storage.AuthSourc
 		}
 		i := slices.IndexFunc(old, func(o storage.AuthSourceStatus) bool { return o.Source == st.Source && o.Path == st.Path })
 		if i < 0 {
-			old = append(old, st)
+			old = addStatuses(old, []storage.AuthSourceStatus{st})
 		} else {
 			old[i] = st
 		}
@@ -338,6 +372,9 @@ func addGap(gaps []storage.AuthGap, g storage.AuthGap) []storage.AuthGap {
 // fillGaps spends the time that is left on what earlier collections, and
 // this one, did not get to, the newest first.
 func (c *authCollector) fillGaps(ctx context.Context) error {
+	if err := c.goOnWithOthers(ctx); err != nil {
+		return err
+	}
 	for _, g := range authLogGroups {
 		s := c.states[g.name]
 		gaps := slices.DeleteFunc(s.Gaps, func(gap storage.AuthGap) bool { return gap.ToUnix <= s.PrunedBeforeUnix })
@@ -364,7 +401,7 @@ func (c *authCollector) fillGap(ctx context.Context, s *storage.AuthSourceState,
 		return ctx.Err()
 	}
 	s.Statuses = mergeStatuses(s.Statuses, p.statuses)
-	gap.Statuses = append(gap.Statuses, p.statuses...)
+	gap.Statuses = addStatuses(gap.Statuses, p.statuses)
 	switch {
 	case p.lost:
 		gap.Cursor, gap.Reason = "", "the log changed and the place was not found again"

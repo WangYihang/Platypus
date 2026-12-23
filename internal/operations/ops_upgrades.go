@@ -296,7 +296,9 @@ func (s *Service) startUpgradeBatch(ctx context.Context, c *Call, req *StartUpgr
 	setSelectorMeta(c, req.Selector)
 
 	b, err := s.upgradeBatch(ctx, t)
-	s.bulk.start(ctx, t.ID, nil)
+	if t.FinishedAt == 0 { // else no host is left to upgrade
+		s.bulk.start(ctx, t.ID, nil)
+	}
 	return b, err
 }
 
@@ -631,7 +633,7 @@ func (u *AgentUpgrades) run(
 
 	ctx, cancel := context.WithTimeout(ctx, upgradeStreamTimeout)
 	defer cancel()
-	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE, metaBytes, "upgrade-"+agentID+"-"+sessionID)
+	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE, metaBytes, "upgrade-"+agentID+"-"+sessionID)
 	if err != nil {
 		log.Warn("agent.upgrade: open stream agent=%s err=%v", agentID, err)
 		end.write("failed", "stream_open_failed", err.Error())

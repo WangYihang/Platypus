@@ -6,14 +6,13 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/link"
-	"github.com/WangYihang/Platypus/internal/logfwd"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // stream is the usage stream of an agent.
 type stream struct {
 	projectID, agentID string
-	budget             *logfwd.Bucket
+	budget             *budget // shared by the agent's streams
 	// writing keeps frames whole.
 	writing sync.Mutex
 	w       io.Writer
@@ -41,11 +40,19 @@ func (s *stream) every() time.Duration {
 	return s.interval
 }
 
-// tell sends the interval in force to the agent.
+// tell sends the interval in force to the agent. When that fails, the
+// stream ends: part of the frame may have left.
 func (s *stream) tell() error {
 	s.writing.Lock()
 	defer s.writing.Unlock()
-	return link.WriteFrame(s.w, &v2pb.HostMetricsControl{IntervalSeconds: uint32(s.every() / time.Second)}) //nolint:gosec // G115: an hour at most
+	if d, ok := s.w.(interface{ SetWriteDeadline(time.Time) error }); ok {
+		_ = d.SetWriteDeadline(time.Now().Add(tellTimeout))
+	}
+	err := link.WriteFrame(s.w, &v2pb.HostMetricsControl{IntervalSeconds: uint32(s.every() / time.Second)}) //nolint:gosec // G115: an hour at most
+	if d, ok := s.w.(interface{ SetReadDeadline(time.Time) error }); ok && err != nil {
+		_ = d.SetReadDeadline(time.Unix(1, 0))
+	}
+	return err
 }
 
 // Reject answers a stream the server will not serve, in the shape agents

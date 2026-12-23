@@ -931,3 +931,63 @@ fn the_journal_says_how_far_back_it_goes() {
     let all = collect_all(&FakeHost::new().journal(vec![]), request(&["journal"]));
     assert_eq!((all.status(LOG).0, all.covers(LOG)), (false, None));
 }
+
+/// Without failed attempts everything else comes, with the same keys, and
+/// it can be asked for from the middle.
+#[test]
+fn failed_attempts_can_be_left_out() {
+    let others = [
+        "Accepted publickey for alice from 203.0.113.7 port 50022 ssh2: ED25519 SHA256:x",
+        "Disconnected from user alice 203.0.113.7 port 50022",
+        "pam_unix(sshd:session): session opened for user alice(uid=1000) by (uid=0)",
+    ];
+    let failed = [
+        "Failed password for root from 198.51.100.9 port 4 ssh2",
+        "Invalid user oracle from 198.51.100.9 port 4",
+        "User eve from 198.51.100.9 not allowed because not listed in AllowUsers",
+        "Connection closed by authenticating user root 198.51.100.9 port 4 [preauth]",
+        "Disconnected from invalid user oracle 198.51.100.9 port 4 [preauth]",
+        "pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.9  user=root",
+    ];
+    let line = |i: i64| match i % 500 {
+        n @ 0..=2 => others[n as usize],
+        _ => failed[(i % 6) as usize],
+    };
+    let entries = (0..6000)
+        .map(|i| entry((NOW - 6000 + i) * 1_000_000, "sshd", line(i)))
+        .collect();
+    let text: String = (0..60_000)
+        .map(|i| {
+            let at = crate::time::rfc3339(NOW - 60_000 + i);
+            format!("{at} web sshd[7]: {}\n", line(i))
+        })
+        .collect();
+    let cases = [
+        ("journal", FakeHost::new().journal(entries), 36),
+        (
+            "auth_log",
+            FakeHost::new().file("/var/log/auth.log", NOW, text.as_bytes()),
+            360,
+        ),
+    ];
+    for (source, host, want) in cases {
+        let all = collect_all(&host, request(&[source]));
+        let mut req = request(&[source]);
+        req.without_failed = true;
+        let kept = collect_all(&host, req.clone());
+        assert_eq!(kept.events.len(), want, "{source}");
+        assert!(kept.events.iter().all(|e| !e.is_failed_attempt()));
+        assert!(kept.keys().is_subset(&all.keys()));
+        assert_eq!(kept.errors(), all.errors());
+
+        let first = collect(&host, &request(&[source]));
+        let mut seen = first
+            .events
+            .iter()
+            .filter(|e| !e.is_failed_attempt())
+            .count();
+        req.cursor = first.next_cursor;
+        seen += collect_all(&host, req).events.len();
+        assert_eq!(seen, want, "{source}, from the second page");
+    }
+}

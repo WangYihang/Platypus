@@ -107,7 +107,7 @@ manifest (and operator confirmation at install time):
 | Host fn                         | Capability  | What it does                                      |
 |---------------------------------|-------------|---------------------------------------------------|
 | `host_log`                      | `log`       | Structured log line (always granted)              |
-| `host_kv_get` / `host_kv_put`   | `kv`        | Per-plugin namespaced scratch on disk             |
+| `host_kv_get` / `host_kv_put`   | `kv`        | Per-plugin namespaced scratch on disk: 256 KiB a value, 1024 keys, 64 MiB in all |
 | `host_fs_read`                  | `fs.read`   | Read a file under a manifest-allowlisted path     |
 | `host_fs_listdir_page`          | `fs.read`   | One page of a directory listing (see below)        |
 | `host_fs_listdir`               | `fs.read`   | Legacy: first page only, as a bare array           |
@@ -404,7 +404,9 @@ discarded rather than reused.
 stream ended, the agent drops the instances and the compiled module, and
 what your globals held. The next call loads it again, about 0.1 s for a
 small plugin. It stays loaded with `max_instances: 1`, and while a process
-or connection it opened is still open.
+or connection it opened is still open. Close what you no longer need: an
+instance has at most 128 processes, and 128 connections and listeners, open
+at a time, and gets `too_many_open_handles` for more.
 
 **Capability declarations are an upper bound.** The operator
 installing your plugin ticks each capability separately; if they

@@ -81,30 +81,70 @@ var secretDetectors = []*regexp.Regexp{
 	regexp.MustCompile(`(?P<keep>[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]+:)[^/\s@]+@`),
 }
 
-// quoted is the start of a value that may have spaces: in quotes, or in
-// parentheses as PowerShell has it. argValue is a value in a command line,
-// up to the next space.
-const (
-	quoted   = `(?:"[^"]*"|'[^']*'|\([^)]*\))[^\s;&|]*`
-	argValue = `(` + quoted + `|[^\s;&|]+)`
-)
-
-// assignment finds a name with its value in a command line, so a name
-// pattern can mask the value, which every form has at its end. The groups
-// are a variable and its value, or a flag and its value.
+// assignment finds a name that a value follows in a command line; argument
+// finds the end of the value. The groups are the names, a form each: those of
+// variables, then from firstFlag on those of flags.
 var assignment = regexp.MustCompile(strings.Join([]string{
 	// $NAME = value and $env:NAME = value of PowerShell.
-	`\$\{?(?:[A-Za-z]+:)?([A-Za-z_][A-Za-z0-9_]*)\}?[ \t]*\+?=+[ \t]*` + argValue,
-	`(?i:SetEnvironmentVariable)\(\s*["']?([A-Za-z_][A-Za-z0-9_]*)["']?\s*,\s*("[^"]*"|'[^']*'|[^\s;&|,)]+)`,
-	`\b([A-Za-z_][A-Za-z0-9_]*)=` + argValue,
-	`--([A-Za-z][A-Za-z0-9_-]*)=` + argValue,
-	// What follows a space is no value if it is a flag itself. One dash
-	// starts a flag only at the start of a word: Get-Token is a command.
-	`(?:--|(?:^|[\s;&|({])-)([A-Za-z][A-Za-z0-9_-]*)(?:[ \t]+|:[ \t]*)(` + quoted + `|[^\s;&|"'-][^\s;&|]*)`,
+	`\$\{?(?:[A-Za-z]+:)?([A-Za-z_][A-Za-z0-9_]*)\}?[ \t]*\+?=+[ \t]*`,
+	`(?i:SetEnvironmentVariable)\(\s*["']?([A-Za-z_][A-Za-z0-9_]*)["']?\s*,\s*`,
+	`\b([A-Za-z_][A-Za-z0-9_]*)=`,
+	`--([A-Za-z][A-Za-z0-9_-]*)=`,
+	// One dash starts a flag only at the start of a word: Get-Token is a
+	// command.
+	`(?:--|(?:^|[\s;&|({])-)([A-Za-z][A-Za-z0-9_-]*)(?:[ \t]+|:[ \t]*)`,
 }, "|"))
 
-// firstFlag is where the groups of the forms with a flag start.
-const firstFlag = 2 + 3*4
+const (
+	formCall  = 2 // SetEnvironmentVariable(name, value
+	firstFlag = 4
+	formSpace = 5 // --flag value
+)
+
+// closers end a value that may have spaces: in quotes, or in parentheses as
+// PowerShell has it.
+var closers = map[byte]string{'"': `"`, '\'': `'`, '(': `)`}
+
+const wordEnd = " \t\r\n\f;&|"
+
+// arguments finds the values in a command line. It is asked about ever later
+// parts of it, and remembers which closers do not come any more, so that it
+// need not look for them again.
+type arguments struct{ gone map[string]bool }
+
+// end is the length of the value that s starts with, 0 when there is none.
+func (a *arguments) end(s string, form int) int {
+	if s == "" {
+		return 0
+	}
+	stop := wordEnd
+	if form == formCall {
+		stop += ",)"
+	}
+	if c := closers[s[0]]; c != "" && !a.gone[c] && (c != ")" || form != formCall) {
+		if n := strings.Index(s[1:], c); n >= 0 {
+			end := n + 2
+			if form != formCall {
+				end += until(s[end:], stop)
+			}
+			return end
+		}
+		a.gone[c] = true
+	}
+	// What follows a space is no value if it is a flag itself.
+	if form == formSpace && strings.IndexByte(`"'-`, s[0]) >= 0 {
+		return 0
+	}
+	return until(s, stop)
+}
+
+// until is the length of what s has before one of the bytes of stop.
+func until(s, stop string) int {
+	if n := strings.IndexAny(s, stop); n >= 0 {
+		return n
+	}
+	return len(s)
+}
 
 // flagArgument is an argument that is a flag, with its value or without.
 var flagArgument = regexp.MustCompile(`^--?([A-Za-z][A-Za-z0-9_-]*)(=[\s\S]+)?$`)
@@ -221,25 +261,28 @@ func (r *Redactor) Command(cmd string) string {
 		return cmd
 	}
 	var out strings.Builder
+	args := arguments{gone: map[string]bool{}}
 	for {
 		m := assignment.FindStringSubmatchIndex(cmd)
 		if m == nil {
 			break
 		}
-		// Only the groups of one form are set: a name and its value.
-		g := 2
-		for m[g] < 0 {
-			g += 4
+		// Only the group of one form is set: a name.
+		form := 1
+		for m[2*form] < 0 {
+			form++
 		}
-		name, next := cmd[m[g]:m[g+1]], m[g+1]
-		if r.nameMatches(name) || g >= firstFlag && r.flagMatches(name) {
-			r.masked++
-			out.WriteString(cmd[:m[g+2]] + Mask)
-			next = m[g+3]
-		} else {
-			// Its value may have a name of its own: -e DB_PASSWORD=x.
-			out.WriteString(cmd[:next])
+		// A value that stays may have a name of its own: -e DB_PASSWORD=x.
+		name, next := cmd[m[2*form]:m[2*form+1]], m[2*form+1]
+		if r.nameMatches(name) || form >= firstFlag && r.flagMatches(name) {
+			if n := args.end(cmd[m[1]:], form); n > 0 {
+				r.masked++
+				out.WriteString(cmd[:m[1]] + Mask)
+				cmd = cmd[m[1]+n:]
+				continue
+			}
 		}
+		out.WriteString(cmd[:next])
 		cmd = cmd[next:]
 	}
 	out.WriteString(cmd)

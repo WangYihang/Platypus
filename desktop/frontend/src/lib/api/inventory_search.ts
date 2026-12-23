@@ -50,7 +50,7 @@ export interface HistoryMatch extends HostCommandHistoryEntry {
 export interface HistorySearchPage extends Page<HistoryMatch> {
     /** Every match, but for those of this page that were withheld. */
     total: number;
-    /** Matches of this page that only masked text would have shown. */
+    /** Matches of this page on hosts that are archived. */
     withheld?: number;
     redaction: InventoryRedaction;
 }

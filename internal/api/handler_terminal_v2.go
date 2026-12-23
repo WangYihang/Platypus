@@ -49,6 +49,9 @@ const (
 	agentReconnectedReason    = "agent_reconnected"
 	linkLostCloseCode         = 4003
 	linkLostReason            = "link_lost"
+	// The user signed out or may not use a shell on this host any more.
+	accessEndedCloseCode = 4004
+	accessEndedReason    = "access_ended"
 	// maxCloseReason is the WebSocket limit on a close reason (125
 	// bytes of control-frame payload less the 2-byte code).
 	maxCloseReason = 123
@@ -116,6 +119,16 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 		dr := drain.FromContext(c.Request.Context())
 		defer dr.Track()()
 		go closeOnDrainExpiry(ctx, ws, dr)
+		// The caller's access is checked again while the terminal is open.
+		// Only the shell's stream ends with it: ending a read of ws drops
+		// the connection without a close frame.
+		shellCtx, stopWatch := term.WatchAccess(ctx)
+		defer stopWatch()
+		defer context.AfterFunc(shellCtx, func() {
+			if operations.AccessEnded(shellCtx) {
+				closeAccessEnded(ws)
+			}
+		})()
 
 		// The operation wrote the "shell.open" row; Closed writes the
 		// matching "shell.close" row with the session's lifetime.
@@ -128,9 +141,13 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 			// of term.Shells the agent actually started.
 			StartedAt: time.Now().UTC(),
 		}
-		runErr := runV2Terminal(ctx, ws, term, recMgr, recMeta, caller, transfers)
+		runErr := runV2Terminal(ctx, shellCtx, ws, term, recMgr, recMeta, caller, transfers)
 		if runErr != nil && !errors.Is(runErr, context.Canceled) {
 			log.Debug("v2 terminal %s: %v", agentID, runErr)
+		}
+		if operations.AccessEnded(shellCtx) {
+			runErr = operations.ErrAccessEnded
+			closeAccessEnded(ws)
 		}
 		closeIfMoved(ws, dr, term)
 		closeIfShellFailed(ws, runErr)
@@ -161,6 +178,10 @@ func openShellWithFallback(chain []string, open func(shell string) (io.ReadWrite
 		lastAgentErr = ackErr
 	}
 	return nil, "", &shellOpenError{msg: lastAgentErr}
+}
+
+func closeAccessEnded(ws *websocket.Conn) {
+	_ = ws.Close(websocket.StatusCode(accessEndedCloseCode), accessEndedReason)
 }
 
 // closeIfShellFailed closes a terminal whose shell did not start with
@@ -200,9 +221,9 @@ func truncateCloseReason(s string) string {
 
 // openTerminalShell opens the PTY on the agent with the first shell of
 // term.Shells it can start, reading each candidate's open ack.
-func openTerminalShell(term *operations.Terminal, cols, rows uint32) (io.ReadWriteCloser, string, error) {
+func openTerminalShell(ctx context.Context, term *operations.Terminal, cols, rows uint32) (io.ReadWriteCloser, string, error) {
 	return openShellWithFallback(term.Shells, func(sh string) (io.ReadWriteCloser, string, error) {
-		st, oerr := term.OpenShell(&v2pb.ProcessOpenRequest{
+		st, oerr := term.OpenShell(ctx, &v2pb.ProcessOpenRequest{
 			Command: sh,
 			Cols:    cols,
 			Rows:    rows,
@@ -257,8 +278,9 @@ func closeIfMoved(ws *websocket.Conn, dr *drain.State, term *operations.Terminal
 // It returns with the WebSocket still open and its input pump still
 // reading, so that the caller can close it with a reason: cancelling a
 // read drops the connection without a close frame (#532). The pump ends
-// when the caller closes ws or ctx ends.
-func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Terminal, recMgr *recording.Manager, recMeta recording.BeginInput, caller *operations.Caller, transfers *FileArchiveDeps) error {
+// when the caller closes ws or ctx ends. The shell's stream, and a file
+// transfer, end with shellCtx.
+func runV2Terminal(ctx, shellCtx context.Context, ws *websocket.Conn, term *operations.Terminal, recMgr *recording.Manager, recMeta recording.BeginInput, caller *operations.Caller, transfers *FileArchiveDeps) error {
 	agentID := term.Host.AgentID
 	firstType, firstData, err := ws.Read(ctx)
 	if err != nil {
@@ -275,7 +297,7 @@ func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Ter
 	recMeta.Cols = cols
 	recMeta.Rows = rows
 
-	stream, shell, err := openTerminalShell(term, cols, rows)
+	stream, shell, err := openTerminalShell(shellCtx, term, cols, rows)
 	if err != nil {
 		return err
 	}
@@ -297,7 +319,7 @@ func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Ter
 	recSess := beginTerminalRecording(recMgr, recMeta, agentID)
 	defer recSess.Finish(context.Background(), "") // nil-safe
 
-	bridge := newTerminalBridge(ctx, ws, stream, term, caller, transfers, recSess)
+	bridge := newTerminalBridge(ctx, shellCtx, ws, stream, term, caller, transfers, recSess)
 
 	// WS → stream pump. When the browser is gone it stops the main pump,
 	// and with it a transfer; closing the stream ends the agent-side PTY.
@@ -364,21 +386,11 @@ func pumpTerminalInput(ctx context.Context, ws *websocket.Conn, bridge *terminal
 	}
 }
 
-// Sub-MIN dims indicate a layout transient on the browser side
-// (xterm-fit reading from a drawer/panel that's still animating).
-// Forwarding them to the agent's PTY thrashes the live shell AND
-// pollutes the recorded .cast with "huge text" jumps mid-stream.
-// The browser already filters this; the server clamp is defense in
-// depth so an old / third-party client can't ship 9×7 either.
-const (
-	minTermCols = 40
-	minTermRows = 10
-)
-
 // parseResizeFrame unpacks the opcode-'1' JSON body into cols+rows.
 // Accepts a frame with or without the leading opcode byte so callers
-// that already stripped it still work. Floors absurdly-small values
-// to a sane minimum (see minTerm*) — see the comment on those consts.
+// that already stripped it still work. A small size is passed on as it
+// is: full-screen programs draw wrongly if the shell believes its pane is
+// larger. The browser leaves out the sizes a pane has while it opens.
 func parseResizeFrame(data []byte) (cols, rows uint32, err error) {
 	body := data
 	if len(body) > 0 && body[0] == termOpcodeResize {
@@ -388,18 +400,12 @@ func parseResizeFrame(data []byte) (cols, rows uint32, err error) {
 	if err := json.Unmarshal(body, &r); err != nil {
 		return 0, 0, err
 	}
-	// Treat a missing field (0) as "use the conventional default"
-	// rather than the floor — most callers that omit the field
-	// genuinely want 80×24, not 20×5.
+	// No pane has 0 of either: the caller left it out.
 	if r.Columns == 0 {
 		r.Columns = 80
-	} else if r.Columns < minTermCols {
-		r.Columns = minTermCols
 	}
 	if r.Rows == 0 {
 		r.Rows = 24
-	} else if r.Rows < minTermRows {
-		r.Rows = minTermRows
 	}
 	return r.Columns, r.Rows, nil
 }

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -129,6 +130,21 @@ func TestRedactor_Command(t *testing.T) {
 		if got := r.Command("export API_TOKEN=abc"); got != "export API_TOKEN=abc" {
 			t.Errorf("level %s changed command: %q", r.Level(), got)
 		}
+	}
+}
+
+// Hosts choose how long a command is: masking takes time in proportion to it.
+func TestRedactor_LongCommands(t *testing.T) {
+	r := NewRedactor(masked(), true)
+	for _, part := range []string{"a=(x ", "-p (x ", "$a=(", "API_TOKEN=(x ", "a=a=", `"a='`} {
+		start := time.Now()
+		r.Command(strings.Repeat(part, 100_000/len(part)))
+		if took := time.Since(start); took > 20*time.Second {
+			t.Errorf("%q: %s", part, took)
+		}
+	}
+	if got := r.Command("API_TOKEN=(x y; API_TOKEN='a b'"); got != "API_TOKEN="+Mask+" y; API_TOKEN="+Mask {
+		t.Errorf("an open parenthesis: %q", got)
 	}
 }
 

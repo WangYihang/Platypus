@@ -18,7 +18,9 @@ import (
 
 // Resumable plugin jobs (#404) and their schedules. Reading them needs
 // hosts:read; starting, cancelling and scheduling them makes agents
-// run plugin methods, so it needs rpc:invoke, like a bulk plugin call.
+// run plugin methods, so it needs rpc:invoke, like a bulk plugin call, and
+// starting and scheduling need what the plugin's method needs too
+// (plugin_calls.go).
 // The job or schedule must belong to the project it is reached
 // through (authz), an agent named in a request too.
 
@@ -83,7 +85,18 @@ type StartResumableJobRequest struct {
 	ScheduleID string `json:"-"`
 }
 
-func (r *StartResumableJobRequest) scope() Scope { return Scope{Project: r.Project} }
+func (r *StartResumableJobRequest) scope() Scope {
+	return Scope{Project: r.Project, Plugin: jobPluginRef(r.PluginID, r.Method, []byte(r.Request))}
+}
+
+// jobPluginRef is the plugin call of a job; nil while a request does not
+// name one, which the operation refuses.
+func jobPluginRef(pluginID, method string, request []byte) *PluginRef {
+	if pluginID == "" || method == "" {
+		return nil
+	}
+	return &PluginRef{PluginID: pluginID, Method: method, Payload: request, Job: true}
+}
 
 // ActiveJobError is the conflict of a start while the agent already
 // runs a job of the same plugin method: JobID names that job when it
@@ -123,7 +136,9 @@ type CreateResumableScheduleRequest struct {
 	FirstRunAtMs int64           `json:"first_run_at_ms,omitempty"`
 }
 
-func (r *CreateResumableScheduleRequest) scope() Scope { return Scope{Project: r.Project} }
+func (r *CreateResumableScheduleRequest) scope() Scope {
+	return Scope{Project: r.Project, Plugin: jobPluginRef(r.PluginID, r.Method, []byte(r.Request))}
+}
 
 // ResumableSchedule is one schedule row.
 type ResumableSchedule struct {
@@ -225,8 +240,6 @@ func (s *Service) startResumableJob(ctx context.Context, c *Call, req *StartResu
 		return nil, &Error{Kind: apierror.CodeInvalidArgument, Msg: err.Error(), Err: err}
 	}
 	c.setMeta("job_id", job.ID)
-	c.setMeta("plugin_id", req.PluginID)
-	c.setMeta("method", req.Method)
 	if req.ScheduleID != "" {
 		c.setMeta("schedule_id", req.ScheduleID)
 	}

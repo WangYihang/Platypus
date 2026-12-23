@@ -195,6 +195,10 @@ its owner's role in that project allows: a token with `hosts:exec` whose owner
 is operator in one project and viewer in another can run commands in the first
 only.
 
+No tool calls a plugin by id and method. A token with `rpc:invoke` can do that
+over REST, within what its other permissions allow
+([permissions](permissions.md#calling-a-plugin-by-id-and-method)).
+
 The same scopes bind the token on the REST API. So **a token with `hosts:exec`
 can run commands over REST even while `--mcp-allow-exec` is off**: that setting
 is about the MCP tool only.

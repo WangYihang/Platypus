@@ -7,9 +7,12 @@ import { toast } from "sonner";
 
 import type { CompleteColumn } from "@/components/DataTable";
 import { invokePluginRPC } from "@/lib/api/agents/plugins";
+import type { Permission } from "@/lib/permissions";
+import { accessAs } from "@/testing/access";
 import { pickOption } from "@/testing/dialogs";
 
 import { field } from "@/components/tableField";
+import { HostContextProvider, type HostContextValue } from "../../HostContext";
 import PluginTable, { MAX_ROWS, type PluginAnswer } from "./PluginTable";
 import type { RowAction } from "./RowActions";
 
@@ -54,9 +57,11 @@ interface Answer extends PluginAnswer {
 
 type Extra = Partial<Parameters<typeof PluginTable<Answer, Unit>>[0]>;
 
-function show({ active = true, ...extra }: Extra & { active?: boolean } = {}) {
+function show({ active = true, holds, ...extra }: Extra & { active?: boolean; holds?: readonly Permission[] } = {}) {
+    const access = holds && accessAs(holds);
     return render(
         <MemoryRouter>
+            <HostContextProvider value={access ? ({ access } as HostContextValue) : null}>
             <QueryClientProvider client={new QueryClient()}>
                 <PluginTable<Answer, Unit>
                     plugin={{ projectID: "p1", agentID: "a1", pluginID: "plug", active }}
@@ -71,6 +76,7 @@ function show({ active = true, ...extra }: Extra & { active?: boolean } = {}) {
                     {...extra}
                 />
             </QueryClientProvider>
+            </HostContextProvider>
         </MemoryRouter>,
     );
 }
@@ -168,6 +174,18 @@ describe("<PluginTable> actions", () => {
         await userEvent.click(within(dialog).getByRole("button", { name: "Stop" }));
         await waitFor(() => expect(rpc.mock.calls[1][4]).toEqual({ stop: "nginx" }));
         await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    });
+
+    it("needs the permission to run commands", async () => {
+        show({ actions: ACTIONS, holds: ["rpc:invoke"] });
+        const button = await screen.findByRole("button", { name: "Actions for ssh" });
+        expect(button).toBeDisabled();
+        expect(button.parentElement).toHaveAttribute("title", "You need permission to use hosts:exec");
+    });
+
+    it("offers them to who may run commands", async () => {
+        show({ actions: ACTIONS, holds: ["rpc:invoke", "hosts:exec"] });
+        expect(await menu("ssh")).toHaveLength(2);
     });
 
     it("says when the plugin could not do it", async () => {

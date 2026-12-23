@@ -3,7 +3,6 @@ package api
 import (
 	"bytes"
 	"compress/gzip"
-	"encoding/csv"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -23,7 +22,7 @@ type exportFile[T any] struct {
 	row  func(*T) []string
 	buf  bytes.Buffer
 	zip  *gzip.Writer
-	csv  *csv.Writer
+	csv  *csvWriter
 	size int
 	rows int
 }
@@ -34,7 +33,7 @@ type exportFile[T any] struct {
 func newExportFile[T any](format, list string, head []string, row func(*T) []string) *exportFile[T] {
 	f := &exportFile[T]{json: format == "json", row: row}
 	f.zip = gzip.NewWriter(&f.buf)
-	f.csv = csv.NewWriter(f)
+	f.csv = newCSVWriter(f)
 	if f.json {
 		_, _ = f.Write([]byte(`{"` + list + `":[`))
 	} else {
@@ -52,9 +51,7 @@ func (f *exportFile[T]) Write(p []byte) (int, error) {
 func (f *exportFile[T]) add(rows []T) error {
 	for i := range rows {
 		if !f.json {
-			row := f.row(&rows[i])
-			csvSafeRow(row)
-			if err := f.csv.Write(row); err != nil {
+			if err := f.csv.Write(f.row(&rows[i])); err != nil {
 				return err
 			}
 			continue

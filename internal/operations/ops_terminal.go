@@ -55,20 +55,24 @@ type Terminal struct {
 	// shell is the command that actually started, set by the handler
 	// so the shell.close row records it; empty until then.
 	shell string
+	*hostAccess
 }
 
 // Started records the shell the agent actually started, for the
 // shell.close audit row.
 func (t *Terminal) Started(shell string) { t.shell = shell }
 
-// OpenShell opens the agent's process stream (a PTY running req). It
-// is the only stream a terminal opens.
-func (t *Terminal) OpenShell(req *v2pb.ProcessOpenRequest) (io.ReadWriteCloser, error) {
+// OpenShell opens the agent's process stream (a PTY running req), which
+// ends with ctx. It is the only stream a terminal opens.
+func (t *Terminal) OpenShell(ctx context.Context, req *v2pb.ProcessOpenRequest) (io.ReadWriteCloser, error) {
+	if ctx.Err() != nil {
+		return nil, context.Cause(ctx)
+	}
 	meta, err := proto.Marshal(req)
 	if err != nil {
 		return nil, err
 	}
-	return t.sess.Open(v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, meta, "terminal-"+t.Host.AgentID)
+	return t.sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, meta, "terminal-"+t.Host.AgentID)
 }
 
 // Moving reports whether the host's agent link is being handed over
@@ -148,7 +152,7 @@ func (s *Service) openTerminal(_ context.Context, c *Call, req *TerminalRequest)
 	// or the head of the per-OS default chain. The handler records the
 	// shell that actually started (which may be a fallback) on close.
 	c.setMeta("shell", shells[0])
-	return &Terminal{Host: c.Host, Shells: shells, sess: sess, links: s.links, caller: *c.Caller, opened: time.Now()}, nil
+	return &Terminal{Host: c.Host, Shells: shells, sess: sess, links: s.links, caller: *c.Caller, opened: time.Now(), hostAccess: s.newHostAccess(c)}, nil
 }
 
 // resolveShells turns a caller-named shell (or "") and the host's OS

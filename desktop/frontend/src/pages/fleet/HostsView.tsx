@@ -11,22 +11,29 @@ import { useCurrentProject } from "@/layout/ProjectShell";
 import {
     type Host,
     type HostFacet,
-    type HostQuery,
     MAX_COMPARE_HOSTS,
     MIN_COMPARE_HOSTS,
     listMatchingHosts,
 } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
-import { DECIDED, useHostPages, useHostFilters, usePendingHosts } from "@/lib/queries/hosts";
+import {
+    DECIDED,
+    HOST_FILTERS,
+    HOSTS_BY_NAME,
+    hostListQuery,
+    useHostFilters,
+    useHostPages,
+    usePendingHosts,
+} from "@/lib/queries/hosts";
 import { useAccess } from "@/lib/useAccess";
-import { sortOf, type TableSort, useTableState } from "@/lib/useTableState";
+import { useTableState } from "@/lib/useTableState";
 
 import AgentUpgradeBanner from "./AgentUpgradeBanner";
 import { useAgentUpgradeSummary } from "./agentUpgrades";
 import { BulkActionButtons, TagBulkMenu, useBulkActions } from "./bulk/bulkActions";
 import EnrollAgentButton from "./enroll/EnrollAgentButton";
 import { useFleetPollMs } from "./fleetPolling";
-import { HOST_FILTERS, hostColumns } from "./hostColumns";
+import { hostColumns } from "./hostColumns";
 import HostsViewSwitch from "./HostsViewSwitch";
 import PendingHosts from "./PendingHosts";
 import PluginUpdatesPanel from "./PluginUpdatesPanel";
@@ -42,14 +49,12 @@ export default function HostsView() {
     );
 }
 
-const BY_NAME: TableSort = { id: "hostname", desc: false };
-
 function HostsTable() {
     const project = useCurrentProject();
     const { can } = useAccess(project.id);
     const pollMs = useFleetPollMs();
-    const state = useTableState(HOST_FILTERS, BY_NAME);
-    const { q, filters, toggleFilter } = state;
+    const state = useTableState(HOST_FILTERS, HOSTS_BY_NAME);
+    const { filters, toggleFilter } = state;
     const { data: values } = useHostFilters(project.id, pollMs);
     const { data: pending = [] } = usePendingHosts(project.id, pollMs);
     const { data: upgrades } = useAgentUpgradeSummary(project.id);
@@ -59,14 +64,7 @@ function HostsTable() {
         [values, upgrades, filters.tag, toggleFilter],
     );
 
-    const sort = sortOf(state, columns, BY_NAME);
-    const query: HostQuery = {
-        ...filters,
-        q: q.trim(),
-        status: filters.status.length > 0 ? filters.status : DECIDED,
-        sort: sort.id,
-        desc: sort.desc,
-    };
+    const query = hostListQuery(state);
     const page = useHostPages(project.id, query, pollMs);
     const loadAll = () => listMatchingHosts(project.id, query);
     const total = page.first?.total;

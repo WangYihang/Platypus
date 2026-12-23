@@ -242,8 +242,8 @@ func (b *terminalBridge) run(stream io.Reader) error {
 	b.output = output
 	var readErr error
 	go func() {
-		readErr = readProcessOutput(stream, output, done)
-		close(output)
+		defer close(output)
+		readErr = log.Guard("terminal output", func() error { return readProcessOutput(stream, output, done) })
 	}()
 
 	var det zmodem.Detector
@@ -394,6 +394,7 @@ type terminalTransfer struct {
 	*terminalBridge
 	ctx     context.Context
 	cancel  context.CancelFunc
+	end     context.CancelCauseFunc // cancel with a reason
 	kind    zmodem.Kind
 	answers chan transferMessage
 	data    chan []byte
@@ -401,6 +402,7 @@ type terminalTransfer struct {
 	firstID int  // of its questions
 	started int  // files so far
 	asked   bool // the user agreed
+	watched bool // see authorize
 
 	// Under mu of the bridge.
 	confirmed bool   // sz or rz is really there
@@ -448,10 +450,11 @@ func (t *terminalTransfer) passOn(cleared bool) {
 // transfer runs a transfer to its end and returns the output that follows.
 // ran is false when neither sz nor rz answered.
 func (b *terminalBridge) transfer(kind zmodem.Kind, rest []byte) (after []byte, ran bool) {
-	ctx, cancel := context.WithCancel(b.ctx)
+	ctx, end := context.WithCancelCause(b.ctx)
+	cancel := func() { end(nil) }
 	defer cancel()
 	t := &terminalTransfer{
-		terminalBridge: b, ctx: ctx, cancel: cancel, kind: kind, firstID: b.questions + 1,
+		terminalBridge: b, ctx: ctx, cancel: cancel, end: end, kind: kind, firstID: b.questions + 1,
 		answers: make(chan transferMessage, 1), data: make(chan []byte, uploadAhead),
 	}
 	b.mu.Lock()
@@ -473,12 +476,12 @@ func (b *terminalBridge) transfer(kind zmodem.Kind, rest []byte) (after []byte, 
 		b.active = nil
 		b.mu.Unlock()
 	}()
-	end := transferMessage{Type: "end"}
+	last := transferMessage{Type: "end"}
 	if err != nil {
-		end.Error = t.reason(err)
-		b.notice("%s", end.Error)
+		last.Error = t.reason(err)
+		b.notice("%s", last.Error)
 	}
-	_ = t.tell(end)
+	_ = t.tell(last)
 	return after, true
 }
 
@@ -490,6 +493,8 @@ func (t *terminalTransfer) reason(err error) string {
 	case operations.KindOf(err) == apierror.CodeForbidden:
 		return "upload refused: needs the permission files:write"
 	case errors.Is(err, errHostBlocked):
+	case operations.AccessEnded(t.ctx):
+		return "file transfer ended: " + operations.ErrAccessEnded.Error()
 	case t.ctx.Err() != nil, errors.Is(err, context.Canceled):
 		return "file transfer canceled"
 	}
@@ -505,13 +510,24 @@ func (t *terminalTransfer) tell(m transferMessage) error {
 }
 
 // authorize asks for the permission of the file manager. It is asked for
-// each file: a run and its question may take long.
+// each file: a run and its question may take long. From the first time on
+// it is also checked meanwhile, and t ends once it is gone; the terminal
+// itself only needs hosts:exec.
 func (t *terminalTransfer) authorize(op *operations.Op[operations.HostFilesRequest, operations.HostFiles]) error {
 	files, err := op.Do(t.ctx, t.caller, &operations.HostFilesRequest{HostTarget: t.host})
 	if err != nil {
 		return err
 	}
 	t.hostID = files.Host.ID
+	if !t.watched {
+		t.watched = true
+		access, _ := files.WatchAccess(t.ctx) // stops with t.ctx
+		context.AfterFunc(access, func() {
+			if operations.AccessEnded(access) {
+				t.end(operations.ErrAccessEnded)
+			}
+		})
+	}
 	return nil
 }
 
@@ -764,6 +780,8 @@ func (r *transferRow) finish(err error) {
 	}
 	status, msg := storage.TransferStatusDone, ""
 	switch {
+	case err != nil && operations.AccessEnded(r.t.ctx):
+		status, msg = storage.TransferStatusCanceled, operations.ErrAccessEnded.Error()
 	case errors.Is(err, errTerminalClosed):
 		status, msg = storage.TransferStatusCanceled, errTerminalClosed.Error()
 	case errors.Is(err, errHostBlocked):
@@ -822,11 +840,11 @@ func fileSize(n int64) string {
 	return fmt.Sprintf("%.1f %s", v, units[unit])
 }
 
-// newTerminalBridge returns the bridge of one terminal. deps is nil when
-// transfers are off.
-func newTerminalBridge(ctx context.Context, ws *websocket.Conn, stream io.WriteCloser, term *operations.Terminal, caller *operations.Caller, deps *FileArchiveDeps, rec *recording.Session) *terminalBridge {
+// newTerminalBridge returns the bridge of one terminal, which ends with
+// shellCtx. ctx is that of ws. deps is nil when transfers are off.
+func newTerminalBridge(ctx, shellCtx context.Context, ws *websocket.Conn, stream io.WriteCloser, term *operations.Terminal, caller *operations.Caller, deps *FileArchiveDeps, rec *recording.Session) *terminalBridge {
 	var wsMu sync.Mutex
-	runCtx, stop := context.WithCancelCause(ctx)
+	runCtx, stop := context.WithCancelCause(shellCtx)
 	return &terminalBridge{
 		ctx: runCtx, stop: stop, stream: stream, rec: rec, deps: deps, caller: caller,
 		host: operations.HostTarget{Project: term.Host.ProjectID, AgentID: term.Host.AgentID},

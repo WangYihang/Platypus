@@ -12,8 +12,8 @@ import (
 )
 
 // TestSysJournald_Kernel: with kernel only what the kernel logged comes
-// back (#449). From source: 1.1.0 is not staged yet, and the versions
-// before ignore the field.
+// back (#449). It runs the build from source; versions before 1.1.0
+// ignore the field.
 func TestSysJournald_Kernel(t *testing.T) {
 	const id = "com.platypus.sys-journald-linux"
 	reg := installSourceInventoryPluginCaps(t, "sys-journald-linux", id, "sys_journald_linux.wasm", []plugin.CapabilityID{"exec"})

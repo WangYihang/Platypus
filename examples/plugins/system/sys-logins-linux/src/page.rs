@@ -22,6 +22,8 @@ const MAX_ERRORS: usize = 12;
 /// the 30 seconds a call has.
 const MAX_COST: u64 = 48 << 20;
 pub const MAX_EXECS: u32 = 2;
+/// Failed attempts that one page leaves out. They cost time to read too.
+const MAX_LEFT_OUT: usize = 50_000;
 
 const PASSWD: &str = "/etc/passwd";
 const LOCALTIME: &str = "/etc/localtime";
@@ -56,6 +58,9 @@ pub struct Page<'a> {
     truncated: bool,
     /// An event did not fit.
     full: bool,
+    /// Failed attempts are left out, and how many were.
+    pub without_failed: bool,
+    left_out: usize,
     /// (what it is about, what happened) and how often; 0 when that is
     /// not counted.
     errors: BTreeMap<(String, String), u64>,
@@ -85,6 +90,8 @@ impl<'a> Page<'a> {
             max_bytes: bytes - ENVELOPE,
             truncated: false,
             full: false,
+            without_failed: false,
+            left_out: 0,
             errors: BTreeMap::new(),
             more_errors: 0,
             statuses: Vec::new(),
@@ -97,7 +104,10 @@ impl<'a> Page<'a> {
 
     /// Whether the page did its share of work.
     pub fn spent(&self) -> bool {
-        self.full || self.cost > MAX_COST || self.events.len() >= self.max_items
+        self.full
+            || self.cost > MAX_COST
+            || self.events.len() >= self.max_items
+            || self.left_out >= MAX_LEFT_OUT
     }
 
     /// push adds an event, or says the page is full. The first event of a
@@ -105,6 +115,10 @@ impl<'a> Page<'a> {
     pub fn push(&mut self, mut e: Event) -> bool {
         if self.events.len() >= self.max_items {
             return false;
+        }
+        if self.without_failed && e.is_failed_attempt() {
+            self.left_out += 1;
+            return true;
         }
         if self.accounts.get().is_none() {
             let accounts = self.read_accounts();

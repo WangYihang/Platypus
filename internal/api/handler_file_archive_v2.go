@@ -279,17 +279,23 @@ func RegisterV2FileArchiveRoutes(engine *gin.Engine, deps FileArchiveDeps) {
 // openHostFiles runs op, one of the streaming file operations, for
 // the route's host. On failure it has written the response: a refusal
 // as the JSON body of the middleware it replaced, anything else (the
-// agent not connected) as text.
-func openHostFiles(c *gin.Context, op *operations.Op[operations.HostFilesRequest, operations.HostFiles], caller *operations.Caller, path string) (*operations.HostFiles, bool) {
-	files, err := op.Do(c.Request.Context(), caller, &operations.HostFilesRequest{
-		HostTarget: restAgentTarget(c),
-		Path:       path,
-	})
+// agent not connected) as text. The caller's access is checked again
+// until the request ends: when it is over, the request's context ends
+// with operations.ErrAccessEnded, and the agent's streams with it.
+// The caller calls done once it no longer uses files.
+func openHostFiles(c *gin.Context, op *operations.Op[operations.HostFilesRequest, operations.HostFiles], caller *operations.Caller, path string) (files *operations.HostFiles, done func(), ok bool) {
+	return openHost(c, op, caller, &operations.HostFilesRequest{HostTarget: restAgentTarget(c), Path: path})
+}
+
+func openHost(c *gin.Context, op *operations.Op[operations.HostFilesRequest, operations.HostFiles], caller *operations.Caller, req *operations.HostFilesRequest) (files *operations.HostFiles, done func(), ok bool) {
+	files, err := op.Do(c.Request.Context(), caller, req)
 	if err != nil {
 		writeError(c, err)
-		return nil, false
+		return nil, nil, false
 	}
-	return files, true
+	ctx, done := files.WatchAccess(c.Request.Context())
+	c.Request = c.Request.WithContext(ctx)
+	return files, done, true
 }
 
 // v2FileScan opens a STREAM_TYPE_FILE_SCAN stream and returns the
@@ -309,15 +315,17 @@ func openHostFiles(c *gin.Context, op *operations.Op[operations.HostFilesRequest
 // @Failure     400 {object} errorJSON "invalid body or no paths"
 // @Failure     403 {object} deniedJSON "missing files:read"
 // @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     408 {object} errorJSON "the caller's access ended while it ran"
 // @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/scan [post]
 func v2FileScan(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		files, ok := openHostFiles(c, deps.ops.FsScan, restCaller(c), "")
+		files, done, ok := openHostFiles(c, deps.ops.FsScan, restCaller(c), "")
 		if !ok {
 			return
 		}
+		defer done()
 		var body scanRequestBody
 		if err := c.ShouldBindJSON(&body); err != nil {
 			badRequest(c, "invalid body: %s", err)
@@ -363,7 +371,6 @@ func runScan(ctx context.Context, files *operations.HostFiles, body scanRequestB
 	if err := link.ReadFrame(stream, &resp); err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
 	}
-	_ = ctx // reserved for future deadline propagation
 	return &resp, nil
 }
 
@@ -393,15 +400,17 @@ func runScan(ctx context.Context, files *operations.HostFiles, body scanRequestB
 // @Failure     400 {object} errorJSON "invalid body, no paths or unknown format"
 // @Failure     403 {object} deniedJSON "missing files:read"
 // @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     408 {object} errorJSON "the caller's access ended while it ran"
 // @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/archive [post]
 func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		files, ok := openHostFiles(c, deps.ops.FsArchive, restCaller(c), "")
+		files, done, ok := openHostFiles(c, deps.ops.FsArchive, restCaller(c), "")
 		if !ok {
 			return
 		}
+		defer done()
 		var body archiveRequestBody
 		if err := c.ShouldBindJSON(&body); err != nil {
 			badRequest(c, "invalid body: %s", err)
@@ -472,8 +481,8 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 			CompressionLevel: body.CompressionLevel,
 		}, "fs-arch-"+transferID)
 		if err != nil {
-			finalizeTransfer(deps, ft, storage.TransferStatusFailed, 0, 0, err.Error(), body.Paths)
-			writeError(c, err)
+			finalizeTransfer(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed), 0, 0, endReason(streamCtx, err), body.Paths)
+			writeCutError(c, err)
 			return
 		}
 		defer stream.close()
@@ -481,7 +490,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		var hdr v2pb.FileArchiveResponse
 		if err := link.ReadFrame(stream, &hdr); err != nil {
 			finalizeTransfer(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
-				0, 0, err.Error(), body.Paths)
+				0, 0, endReason(streamCtx, err), body.Paths)
 			upstreamError(c, "read header", err)
 			return
 		}
@@ -522,7 +531,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 			ch, err := stream.next()
 			if err != nil {
 				finalizeTransfer(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
-					sourceBytes, wireBytes, err.Error(), body.Paths)
+					sourceBytes, wireBytes, endReason(streamCtx, err), body.Paths)
 				breakResponse(c)
 				return
 			}
@@ -555,6 +564,15 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 			}
 		}
 	}
+}
+
+// endReason is err as a transfer's error message: the reason ctx was
+// cancelled for when the caller's access ended.
+func endReason(ctx context.Context, err error) string {
+	if operations.AccessEnded(ctx) {
+		return operations.ErrAccessEnded.Error()
+	}
+	return err.Error()
 }
 
 // statusFromCtx maps a stream context's error onto the closest
@@ -657,6 +675,7 @@ func publishTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []str
 // @Failure     400 {object} errorJSON "no path"
 // @Failure     403 {object} deniedJSON "missing files:read"
 // @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     408 {object} errorJSON "the caller's access ended while it ran"
 // @Failure     416 {object} errorJSON "the range is not in the file"
 // @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
 // @Security    BearerAuth
@@ -664,10 +683,11 @@ func publishTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []str
 func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Query("path")
-		files, ok := openHostFiles(c, deps.ops.FsDownload, restGrantCaller(c), path)
+		files, done, ok := openHostFiles(c, deps.ops.FsDownload, restGrantCaller(c), path)
 		if !ok {
 			return
 		}
+		defer done()
 		if path == "" {
 			badRequest(c, "path query param required")
 			return
@@ -701,7 +721,7 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		defer cancel()
 		file, err := openFileRead(streamCtx, files, path, "fs-read-"+agentID, offset, length)
 		if err != nil {
-			writeError(c, err)
+			writeCutError(c, err)
 			return
 		}
 		defer file.close()
@@ -774,7 +794,7 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			if err != nil {
 				status, errMsg := storage.TransferStatusDone, ""
 				if !errors.Is(err, io.EOF) {
-					status, errMsg = statusFromCtx(streamCtx, storage.TransferStatusFailed), err.Error()
+					status, errMsg = statusFromCtx(streamCtx, storage.TransferStatusFailed), endReason(streamCtx, err)
 					breakResponse(c)
 				}
 				if ft != nil {

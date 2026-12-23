@@ -59,7 +59,10 @@ release builds.
 4. **Work**, 90 s: the people of the table open pages, search, ask hosts
    and type in terminals. Then every request 20 times alone, and bulk
    commands on every host while people type in terminals.
-5. **Report**: a table and JSON; `-compare old.json` shows the change.
+5. With `-more`, in place of 3 and 4: a recording of 1 GB and the largest
+   exports are read by one and by five people; then every alert rule is on
+   and all hosts return with something new. Time and memory of each.
+6. **Report**: a table and JSON; `-compare old.json` shows the change.
    CPU and heap profiles are kept beside it, and PostgreSQL's most
    expensive statements.
 
@@ -79,10 +82,24 @@ collects every kind alone. It needs root and 6 GB of disk.
 **Data:** a host has 120 processes in its snapshot, 1,500 commands in its
 history and 10 login events a day; one in 100 is open to the internet and
 gets 500 failed logins a day, which two logs record. People add activity, recordings, alerts,
-bulk tasks and reports per host and day. 5,000 hosts get the login events
+bulk tasks and reports per host and day. The usage of a host (#553) has a row
+for each hour of the year and for each minute of the last 7 days, and the
+simulated agents send it once a minute as real ones do. 5,000 hosts get the login events
 of 73 days, as many rows as 1,000 hosts in a year; the size after a year is
 then calculated from the bytes per row, and the report says so.
 
 **Left out:** the browser and the plugins' own cost (#562), a slow network,
 the first push of plugins to a new host, file transfers, several server
 replicas, Windows and macOS hosts, and mesh links between agents.
+
+## Where the plugins' CPU time goes
+
+About two thirds of it is one check. Every plugin call has a time limit, and
+for that wazero compiles a look at "was this cancelled?" into **every turn of
+every loop**. Without it, the process list took 1.3 s instead of 6.5, and
+shell history was 3.3 times as fast, logins 2.7 times.
+
+It stays: machine code that loops cannot be stopped from outside, so without
+the check a plugin that hangs would keep a core busy until the agent
+restarts. wazero has no setting to check only every so many turns; that needs
+a change there, and a fork is not worth keeping. Measured with wazero 1.12.0.

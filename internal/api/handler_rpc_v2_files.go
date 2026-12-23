@@ -238,14 +238,15 @@ func listDirReplyBody(ld *v2pb.ListDirResponse) listDirResponseJSON {
 // v2RPCStat adapts GET /fs/stat to the fs_stat operation.
 //
 // @Summary     Get a file or directory entry
-// @Description Needs files:read.
+// @Description Needs files:read. The entry is what the path leads to; link_to, set when the path
+// @Description itself is a link, is the file that an upload to it would replace.
 // @ID          fs_stat
 // @Tags        files
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
 // @Param       path query string true "Absolute path on the host"
-// @Success     200 {object} object{entry=RestFileEntry}
+// @Success     200 {object} object{entry=RestFileEntry,link_to=string}
 // @Failure     403 {object} deniedJSON "missing files:read"
 // @Failure     404 {object} errorJSON "no such file; or no such agent in the project, or it is offline"
 // @Failure     502 {object} errorJSON "the agent failed"
@@ -262,7 +263,11 @@ func v2RPCStat(ops *operations.Service) gin.HandlerFunc {
 			writeError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"entry": EnrichFileEntry(res.Raw)})
+		body := gin.H{"entry": EnrichFileEntry(res.Raw)}
+		if res.LinkTo != "" {
+			body["link_to"] = res.LinkTo
+		}
+		c.JSON(http.StatusOK, body)
 	}
 }
 

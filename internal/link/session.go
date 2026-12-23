@@ -240,7 +240,9 @@ func (s *Session) Open(t v2pb.StreamType, metadata []byte, correlationID string)
 // OpenContext is Open that also stamps the W3C trace context of the
 // span in ctx on the StreamHeader, so the peer's spans for this
 // stream join the caller's trace (nothing is added when tracing is
-// off). An error wrapping *NotSentError means the header, and with it
+// off). The stream is bound to ctx until it is closed: when ctx ends, its
+// reads and writes fail at once, also those already waiting, and it is
+// closed. An error wrapping *NotSentError means the header, and with it
 // metadata, never left; after another one the peer may have it.
 func (s *Session) OpenContext(ctx context.Context, t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error) {
 	var (
@@ -255,6 +257,7 @@ func (s *Session) OpenContext(ctx context.Context, t v2pb.StreamType, metadata [
 	if err != nil {
 		return nil, &NotSentError{Err: fmt.Errorf("link: open stream: %w", err)}
 	}
+	stream = bindStream(ctx, stream)
 	hdr := &v2pb.StreamHeader{
 		Type:          t,
 		Metadata:      metadata,
@@ -269,9 +272,66 @@ func (s *Session) OpenContext(ctx context.Context, t v2pb.StreamType, metadata [
 	}
 	if err := writeFramePayload(stream, payload); err != nil {
 		_ = stream.Close()
+		if ctx.Err() != nil {
+			err = ctx.Err()
+		}
 		return nil, fmt.Errorf("link: write header: %w", err)
 	}
 	return stream, nil
+}
+
+// boundStream is a stream that ends with a context.
+type boundStream struct {
+	io.ReadWriteCloser
+	stop func() bool
+}
+
+// bindStream ends stream when ctx does.
+func bindStream(ctx context.Context, stream io.ReadWriteCloser) io.ReadWriteCloser {
+	return &boundStream{ReadWriteCloser: stream, stop: context.AfterFunc(ctx, func() { EndStream(stream) })}
+}
+
+// Close closes the stream; ctx no longer matters then.
+func (b *boundStream) Close() error {
+	b.stop()
+	return b.ReadWriteCloser.Close()
+}
+
+// SetDeadline passes the deadline on, for EndStream.
+func (b *boundStream) SetDeadline(t time.Time) error {
+	if d, ok := b.ReadWriteCloser.(interface{ SetDeadline(time.Time) error }); ok {
+		return d.SetDeadline(t)
+	}
+	return nil
+}
+
+// SetReadDeadline passes the deadline on: it ends a read and leaves the
+// stream usable, for example to send on.
+func (b *boundStream) SetReadDeadline(t time.Time) error {
+	if d, ok := b.ReadWriteCloser.(interface{ SetReadDeadline(time.Time) error }); ok {
+		return d.SetReadDeadline(t)
+	}
+	return errNoDeadline
+}
+
+// SetWriteDeadline is SetReadDeadline for writes.
+func (b *boundStream) SetWriteDeadline(t time.Time) error {
+	if d, ok := b.ReadWriteCloser.(interface{ SetWriteDeadline(time.Time) error }); ok {
+		return d.SetWriteDeadline(t)
+	}
+	return errNoDeadline
+}
+
+var errNoDeadline = errors.New("link: the stream has no deadlines")
+
+// EndStream closes stream and ends the reads and writes waiting on it.
+// Close alone does not: it only says that this side sends no more, and a
+// read would wait for a peer that stays silent.
+func EndStream(stream io.Closer) {
+	if d, ok := stream.(interface{ SetDeadline(time.Time) error }); ok {
+		_ = d.SetDeadline(time.Unix(1, 0))
+	}
+	_ = stream.Close()
 }
 
 // Accept blocks for the next incoming stream, reads and parses its
@@ -283,37 +343,58 @@ func (s *Session) OpenContext(ctx context.Context, t v2pb.StreamType, metadata [
 //
 // Returns io.EOF when the peer has closed the session cleanly.
 func (s *Session) Accept() (*v2pb.StreamHeader, io.ReadWriteCloser, error) {
-	if s.opener != nil {
-		return nil, nil, errors.New("link: Accept on a remote session")
-	}
 	for {
-		stream, err := s.sess.AcceptStream()
+		raw, err := s.AcceptRaw()
 		if err != nil {
-			if errors.Is(err, yamux.ErrSessionShutdown) {
-				return nil, nil, io.EOF
-			}
-			return nil, nil, fmt.Errorf("link: accept stream: %w", err)
+			return nil, nil, err
 		}
-		var hdr v2pb.StreamHeader
-		if err := ReadFrame(stream, &hdr); err != nil {
-			_ = stream.Close()
-			return nil, nil, fmt.Errorf("link: read header: %w", err)
+		hdr, stream, err := s.Begin(raw)
+		if err != nil {
+			_ = raw.Close()
+			return nil, nil, err
 		}
-		// Mirror the link-session id back onto the Session the first time
-		// we see one. Lets the agent side learn its server-assigned id
-		// from the very first stream the server opens — typically the
-		// initial sysinfo refresh, fired right after link.connected
-		// — so subsequent agent-initiated streams (events) carry it too
-		// without a dedicated Hello frame.
-		if id := hdr.GetLinkSessionId(); id != "" && s.LinkSessionID() == "" {
-			s.SetLinkSessionID(id)
-		}
-		if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_LINK_ARRIVALS {
-			go answerArrivals(stream)
+		if IsArrivals(hdr) {
+			go ServeArrivals(raw)
 			continue
 		}
-		return &hdr, s.budgeted(stream), nil
+		return hdr, stream, nil
 	}
+}
+
+// AcceptRaw is Accept without reading the StreamHeader: the caller does
+// so with Begin, and the streams after this one do not wait for it. The
+// caller also serves the link's own streams (IsArrivals).
+func (s *Session) AcceptRaw() (net.Conn, error) {
+	if s.opener != nil {
+		return nil, errors.New("link: Accept on a remote session")
+	}
+	stream, err := s.sess.AcceptStream()
+	if err != nil {
+		if errors.Is(err, yamux.ErrSessionShutdown) {
+			return nil, io.EOF
+		}
+		return nil, fmt.Errorf("link: accept stream: %w", err)
+	}
+	return stream, nil
+}
+
+// Begin reads the StreamHeader of a stream from AcceptRaw, and returns the
+// stream to go on with.
+func (s *Session) Begin(stream net.Conn) (*v2pb.StreamHeader, net.Conn, error) {
+	var hdr v2pb.StreamHeader
+	if err := ReadFrame(stream, &hdr); err != nil {
+		return nil, nil, fmt.Errorf("link: read header: %w", err)
+	}
+	// Mirror the link-session id back onto the Session the first time
+	// we see one. Lets the agent side learn its server-assigned id
+	// from the very first stream the server opens — typically the
+	// initial sysinfo refresh, fired right after link.connected
+	// — so subsequent agent-initiated streams (events) carry it too
+	// without a dedicated Hello frame.
+	if id := hdr.GetLinkSessionId(); id != "" && s.LinkSessionID() == "" {
+		s.SetLinkSessionID(id)
+	}
+	return &hdr, s.budgeted(stream), nil
 }
 
 // marshalMeta is a tiny convenience wrapper so callers don't have

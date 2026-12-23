@@ -129,7 +129,7 @@ func enrollFail(status int, format string, args ...any) *enrollError {
 //	401 PAT rejected (malformed / revoked / exhausted / expired)
 //	403 hostname not served by this server
 //	421 request sealed to a server key this server does not hold
-//	500 cert issuance failure (PAT already consumed; operator must mint a new one)
+//	500 cert issuance failure or the host could not be recorded (the use of the PAT is given back)
 //	503 PKI not configured on this server
 func (h *EnrollV2Handler) Enroll(c *gin.Context) {
 	if h.pki == nil {
@@ -181,6 +181,7 @@ func (h *EnrollV2Handler) openRequest(c *gin.Context) (*v2pb.EnrollRequest, *lin
 	if err := proto.Unmarshal(payload, &req); err != nil {
 		return nil, nil, enrollFail(http.StatusBadRequest, "enroll: parse request: %s", err)
 	}
+	operations.CleanReported(&req)
 	return &req, sealer, nil
 }
 
@@ -191,6 +192,9 @@ func (h *EnrollV2Handler) enrollRequest(c *gin.Context, req *v2pb.EnrollRequest)
 	}
 	if len(req.CsrPem) == 0 {
 		return nil, enrollFail(http.StatusBadRequest, "enroll: csr_pem required")
+	}
+	if err := pki.CheckCSR(req.CsrPem); err != nil {
+		return nil, enrollFail(http.StatusBadRequest, "enroll: %s", err)
 	}
 	// AgentPubKey stays empty: the certificate is issued from the CSR
 	// (enroll_agent), so the leaf carries the URI SAN bindings and the
@@ -203,7 +207,8 @@ func (h *EnrollV2Handler) enrollRequest(c *gin.Context, req *v2pb.EnrollRequest)
 		// / "machine_mismatch". All of them map to 401.
 		return nil, enrollFail(http.StatusUnauthorized, "enroll: PAT rejected: %s", redeemed.Outcome)
 	case err != nil:
-		return nil, enrollFail(http.StatusInternalServerError, "enroll: redeem PAT: %s", err)
+		log.L.Error("enroll: redeem PAT", "error", err.Error())
+		return nil, enrollFail(http.StatusInternalServerError, "enroll: redeem PAT")
 	}
 	caller := &operations.Caller{
 		Principal: authz.Principal{Agent: &agent},

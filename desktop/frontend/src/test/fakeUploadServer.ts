@@ -17,6 +17,8 @@ export class FakeUploadServer {
     readonly servers = new Set<string>();
     /** Files on the host. */
     readonly files = new Map<string, Uint8Array>();
+    /** Links on the host; one to a file that is not there leads nowhere. */
+    readonly links = new Map<string, string>();
     /** Run before and after each request; they throw what goes wrong. */
     before: Fault = () => {};
     after: Fault = () => {};
@@ -42,21 +44,34 @@ export class FakeUploadServer {
     private async answer(method: string, path: string, url: URL, init: RequestInit): Promise<unknown> {
         const body = () => JSON.parse(init.body as string) as Record<string, never>;
         if (path === "/stat") {
-            const f = this.files.get(url.searchParams.get("path")!);
+            const path = url.searchParams.get("path")!;
+            const link_to = this.links.get(path);
+            const f = this.files.get(link_to ?? path);
+            if (!f && link_to) return { entry: { size: 7, mtime_unix_nano: 1.7e18, symlink_target: link_to } };
             if (!f) throw refuse(502, "upstream");
-            return { entry: { size: f.length, mtime_unix_nano: 1.7e18 } };
+            return { entry: { size: f.length, mtime_unix_nano: 1.7e18 }, link_to };
         }
         if (path === "/upload") {
             const f = await bytes(init.body as Blob);
-            this.files.set(url.searchParams.get("path")!, f);
+            this.files.set(this.real(url.searchParams.get("path")!), f);
             return { bytes_written: f.length };
         }
         if (path === "/uploads") return this.open(body());
         return this.goOn(method, path, url, init);
     }
 
-    private open({ path: target, size, replace }: Record<string, never>) {
-        if (this.files.has(target) && !replace) throw refuse(409, "already_exists", { target: { size: 1, modified_at: "2026-12-01T00:00:00Z" } });
+    /** The file at a path, which may be a link. */
+    private real(path: string): string {
+        const link = this.links.get(path);
+        if (link && !this.files.has(link)) throw refuse(409, "conflict");
+        return link ?? path;
+    }
+
+    private open({ path, size, replace }: Record<string, never>) {
+        const target = this.real(path);
+        if (this.files.has(target) && !replace) {
+            throw refuse(409, "already_exists", { target: { size: 1, modified_at: "2026-12-01T00:00:00Z", link_to: this.links.get(path) } });
+        }
         this.st = { path: target, transfer_id: "t1", status: "running", state: "open", size, part_size: this.partSize, received: 0, chain: "0".repeat(64) };
         this.data = new Uint8Array(size);
         this.chain = new Uint8Array(32);

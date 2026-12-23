@@ -13,6 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -463,7 +464,8 @@ func (s *Service) readHostLists(ctx context.Context, c *Call, req *ReadHostLists
 	for i, h := range hosts {
 		out.Hosts[i].HostID = h.ID
 		wg.Go(func() {
-			if err := s.readHostList(ctx, h, req.Section); err != nil {
+			err := log.Guard("a host's list", func() error { return s.readHostList(ctx, h, req.Section) })
+			if err != nil {
 				out.Hosts[i].Error = err.Error()
 			}
 		})

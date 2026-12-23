@@ -258,6 +258,10 @@ type CommandHistoryFilter struct {
 	Query  string
 	Limit  int
 	Offset int
+	// Visible, if set, says which of the matching entries exist for the
+	// caller; the total leaves out the others too. It must not use the
+	// database.
+	Visible func(*CommandHistoryEntry) bool
 }
 
 func (f CommandHistoryFilter) limit() int {
@@ -304,7 +308,7 @@ func (r *CommandHistoryRepo) List(
 		args = append(args, pat, pat, pat)
 	}
 
-	return r.page(ctx, where, args, f.limit(), f.Offset)
+	return r.page(ctx, where, args, f.limit(), f.Offset, f.Visible)
 }
 
 // CommandHistoryUse sums up what one user ran in one shell.
@@ -340,17 +344,18 @@ func (r *CommandHistoryRepo) Use(ctx context.Context, hostID string) ([]CommandH
 // page runs one filtered, newest-first page query, plus its count when
 // the page does not show the end: a search that finds little has to read
 // everything, once is enough.
-func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any, limit, offset int) (*CommandHistoryPage, error) {
+func (r *CommandHistoryRepo) page(
+	ctx context.Context, where string, args []any, limit, offset int, visible func(*CommandHistoryEntry) bool,
+) (*CommandHistoryPage, error) {
 	offset = max(offset, 0)
+	if visible != nil {
+		return r.visiblePage(ctx, where, args, limit, offset, visible)
+	}
 	pageArgs := append(append([]any{}, args...), limit, offset)
 	// where is built by List and CommandHistorySearch.where from literal
 	// fragments; every value is bound through args.
 	//nolint:gosec // G202: literal fragments, values bound via args
-	q := `SELECT ` + historyCols + `
-		  FROM host_command_history
-		 WHERE ` + where + `
-		 ORDER BY ` + historyOrder + `
-		 LIMIT ? OFFSET ?`
+	q := historySelect + where + ` ORDER BY ` + historyOrder + ` LIMIT ? OFFSET ?`
 	out, err := queryRows(ctx, r.db, q, pageArgs, limit, scanHistoryValue)
 	if err != nil {
 		return nil, fmt.Errorf("host_command_history: list: %w", err)
@@ -365,6 +370,54 @@ func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any,
 		Limit:   limit,
 		Offset:  offset,
 	}, nil
+}
+
+const historySelect = `SELECT ` + historyCols + ` FROM host_command_history WHERE `
+
+// visiblePage is page for entries that only visible can choose: it reads
+// every match, and keeps the page.
+func (r *CommandHistoryRepo) visiblePage(
+	ctx context.Context, where string, args []any, limit, offset int, visible func(*CommandHistoryEntry) bool,
+) (*CommandHistoryPage, error) {
+	out := &CommandHistoryPage{Entries: []CommandHistoryEntry{}, Limit: limit, Offset: offset}
+	var err error
+	out.Total, err = r.eachVisible(ctx, where, args, limit, offset, visible, func(e *CommandHistoryEntry) {
+		out.Entries = append(out.Entries, *e)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// eachVisible gives keep the entries of a page of the visible ones, and
+// counts them all.
+func (r *CommandHistoryRepo) eachVisible(ctx context.Context, where string, args []any, limit, offset int,
+	visible func(*CommandHistoryEntry) bool, keep func(*CommandHistoryEntry),
+) (int, error) {
+	rows, err := r.db.QueryContext(ctx, historySelect+where+` ORDER BY `+historyOrder, args...)
+	if err != nil {
+		return 0, fmt.Errorf("host_command_history: list: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	total := 0
+	for rows.Next() {
+		e, err := scanHistoryEntry(rows)
+		if err != nil {
+			return 0, fmt.Errorf("host_command_history: scan: %w", err)
+		}
+		if !visible(e) {
+			continue
+		}
+		if total >= offset && total-offset < limit {
+			keep(e)
+		}
+		total++
+	}
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("host_command_history: rows: %w", err)
+	}
+	return total, nil
 }
 
 // total counts what matches where. A page of n rows that is not full is the
@@ -411,6 +464,8 @@ type CommandHistorySearch struct {
 	UntilUnix int64
 	Limit     int
 	Offset    int
+	// Visible is that of CommandHistoryFilter.
+	Visible func(*CommandHistoryEntry) bool
 }
 
 // MaxSearchLimit caps one fleet search or export page.
@@ -459,7 +514,7 @@ func (r *CommandHistoryRepo) Search(ctx context.Context, f CommandHistorySearch)
 		limit = 200
 	}
 	where, args := f.where()
-	return r.page(ctx, where, args, min(limit, MaxSearchLimit), f.Offset)
+	return r.page(ctx, where, args, min(limit, MaxSearchLimit), f.Offset, f.Visible)
 }
 
 // SearchEach is Search with at most MaxPageLimit entries in memory: it
@@ -473,12 +528,7 @@ func (r *CommandHistoryRepo) SearchEach(ctx context.Context, f CommandHistorySea
 	}
 	where, args := f.where()
 	limit, offset := min(f.Limit, MaxSearchLimit), max(f.Offset, 0)
-	ids, err := queryRows(ctx, r.db, `SELECT id FROM host_command_history WHERE `+where+` ORDER BY `+historyOrder+` LIMIT ? OFFSET ?`,
-		slices.Concat(args, []any{limit, offset}), 0, func(s rowScanner) (id string, err error) { return id, s.Scan(&id) })
-	if err != nil {
-		return nil, fmt.Errorf("host_command_history: list: %w", err)
-	}
-	total, err := r.total(ctx, where, args, limit, offset, len(ids))
+	ids, total, err := r.pageIDs(ctx, where, args, limit, offset, f.Visible)
 	if err != nil {
 		return nil, err
 	}
@@ -494,6 +544,23 @@ func (r *CommandHistoryRepo) SearchEach(ctx context.Context, f CommandHistorySea
 		}
 	}
 	return &CommandHistoryPage{Total: total, Limit: limit, Offset: offset}, nil
+}
+
+// pageIDs is page for the ids alone.
+func (r *CommandHistoryRepo) pageIDs(ctx context.Context, where string, args []any, limit, offset int,
+	visible func(*CommandHistoryEntry) bool,
+) (ids []string, total int, err error) {
+	if visible != nil {
+		total, err = r.eachVisible(ctx, where, args, limit, offset, visible, func(e *CommandHistoryEntry) { ids = append(ids, e.ID) })
+		return ids, total, err
+	}
+	ids, err = queryRows(ctx, r.db, `SELECT id FROM host_command_history WHERE `+where+` ORDER BY `+historyOrder+` LIMIT ? OFFSET ?`,
+		slices.Concat(args, []any{limit, offset}), 0, func(s rowScanner) (id string, err error) { return id, s.Scan(&id) })
+	if err != nil {
+		return nil, 0, fmt.Errorf("host_command_history: list: %w", err)
+	}
+	total, err = r.total(ctx, where, args, limit, offset, len(ids))
+	return ids, total, err
 }
 
 // DeleteNotSeenSince deletes history entries last seen by a

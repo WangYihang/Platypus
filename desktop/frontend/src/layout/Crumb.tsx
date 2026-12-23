@@ -1,14 +1,15 @@
 import { ChevronsUpDown } from "lucide-react";
-import { type ComponentProps, type ReactNode, Suspense, lazy, useState } from "react";
+import { type ComponentProps, type ReactNode, Suspense, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
 
 import type { Command } from "./commandRank";
+import { lazyPart } from "@/components/lazyPart";
 
 // cmdk is only needed once a list opens.
-const CommandMenu = lazy(() => import("./CommandMenu"));
+const CommandMenu = lazyPart(() => import("./CommandMenu"));
 
 // CrumbButton is one step of the location in the top bar. It opens a menu
 // to switch it; other props go to the button.

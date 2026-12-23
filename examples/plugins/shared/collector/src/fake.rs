@@ -174,7 +174,17 @@ impl Host for FakeHost {
             ..Default::default()
         };
         let files = self.files.iter().map(|(p, (stat, _))| (p, stat));
-        let links = self.links.keys().map(|p| (p, &link));
+        // An open file: a socket for reading and writing, others for reading.
+        let of_file = |mode| Stat {
+            mode,
+            ..link.clone()
+        };
+        let (socket, file) = (of_file(0o700), of_file(0o500));
+        let links = self.links.iter().map(|(p, target)| match target {
+            t if t.starts_with("socket:") => (p, &socket),
+            _ if p.starts_with("/proc/") => (p, &file),
+            _ => (p, &link),
+        });
         let mut names: BTreeMap<&str, Stat> = BTreeMap::new();
         for (p, stat) in files.chain(links) {
             if let Some(rest) = p.strip_prefix(&prefix) {

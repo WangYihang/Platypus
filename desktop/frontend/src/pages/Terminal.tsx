@@ -11,9 +11,11 @@ import {
 } from "@/platform/App.web";
 import { EventsOff, EventsOn } from "@/platform/runtime.web";
 import { font, palette } from "../layout/theme";
+import { loadFont } from "@/lib/fonts";
 import { cssValue } from "@/lib/cssValue";
 import { readPreference } from "../lib/preferences";
 import { terminalClosedMessage } from "../lib/terminalClose";
+import { tellPaneSize } from "@/terminal/paneSize";
 import { useTerminals } from "../terminal/terminals";
 import { useTransfers } from "../terminal/useTransfers";
 
@@ -66,28 +68,6 @@ function xtermTheme(): ITheme {
     };
 }
 
-// Minimum cols/rows we ever forward to the agent. xterm-fit reads
-// `clientWidth` / `clientHeight` of the host element and divides by
-// the rendered char dimensions; while the terminal dock animates
-// open (or while a parent panel resizes) the host is briefly very
-// small, so fit() returns absurd dimensions like 9 cols × 7 rows.
-// Sending those over the wire makes the agent's PTY actually resize
-// to 9×7, which both wraps the live shell weirdly AND gets baked
-// into the recorded .cast — playback then jumps to "huge text" mid-
-// stream when the recording replays the bogus resize. The real
-// dims always settle to something sensible once layout finishes,
-// so we just suppress sub-threshold transients and let the next
-// ResizeObserver fire deliver the steady-state value.
-//
-// 40 × 10 is well below the DEC VT100 24-row historical minimum but
-// far above any layout glitch we've seen in the wild (9×7 was the
-// reported case). Picking the floor too low lets the player still
-// render "huge" text during the transient; too high and we'd lie
-// to the agent about a genuinely-small operator terminal. 40×10
-// keeps replay readable without inflating any realistic geometry.
-const MIN_TERM_COLS = 40;
-const MIN_TERM_ROWS = 10;
-
 // One <Terminal> per open session tab. Owns the xterm instance and the
 // underlying termID returned from OpenTerminal; reroutes Wails events to
 // xterm.write() and xterm.onData → SendTerminalInput.
@@ -131,13 +111,35 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
         const fit = new FitAddon();
         xterm.loadAddon(fit);
         xterm.open(containerRef.current);
-        fit.fit();
+        // A hidden terminal (another tab active, the dock collapsed) has no
+        // layout, but FitAddon still reads a width from the computed style
+        // ("100%" → 100px) and shrinks xterm to ~10 columns, which reflows
+        // and cuts the visible lines (the prompt read "root@deb" once the
+        // tab showed again). Fit only a laid-out terminal.
+        const measure = () => {
+            const el = containerRef.current;
+            if (!el || el.clientWidth === 0 || el.clientHeight === 0) return undefined;
+            fit.fit();
+            return { cols: xterm.cols, rows: xterm.rows };
+        };
+        measure();
+        // What tells the shell its size, once there is one.
+        let size: ReturnType<typeof tellPaneSize> | undefined;
 
         xtermRef.current = xterm;
         fitRef.current = fit;
 
         let cancelled = false;
         let cleanupFns: Array<() => void> = [];
+
+        // xterm keeps the size of a cell until its font is set to another.
+        void loadFont("Geist Mono").then((loaded) => {
+            if (cancelled || !loaded) return;
+            xterm.options.fontFamily = "monospace";
+            xterm.options.fontFamily = cssValue(font.mono);
+            measure();
+            size?.changed();
+        });
 
         OpenTerminal(projectID, sessionHash, shell)
             .then((id: string) => {
@@ -163,40 +165,11 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
                 // without firing window.resize. A ResizeObserver on the host
                 // element catches every case; window resizes come along for
                 // free because they also resize the container.
-                let lastCols = xterm.cols;
-                let lastRows = xterm.rows;
                 let rafHandle: number | null = null;
                 const applyResize = () => {
                     rafHandle = null;
-                    // A hidden terminal (another tab active, the dock
-                    // collapsed) has no layout, but FitAddon still reads a
-                    // width from the computed style ("100%" → 100px) and
-                    // shrinks xterm to ~10 columns, which reflows and cuts
-                    // the visible lines (the prompt read "root@deb" once
-                    // the tab showed again). Fit only a laid-out terminal.
-                    const el = containerRef.current;
-                    if (!el || el.clientWidth === 0 || el.clientHeight === 0) return;
-                    try {
-                        fit.fit();
-                    } catch {
-                        // Container has no layout yet (0×0); the observer
-                        // will fire again once it does.
-                        return;
-                    }
-                    if (xterm.cols === lastCols && xterm.rows === lastRows) {
-                        return;
-                    }
-                    // Drop transient layout glitches (dock animating
-                    // open, parent panel resizing). See MIN_TERM_*
-                    // comment above. Don't update lastCols/lastRows
-                    // either — the next observer fire will compare
-                    // against the previously valid steady-state value.
-                    if (xterm.cols < MIN_TERM_COLS || xterm.rows < MIN_TERM_ROWS) {
-                        return;
-                    }
-                    lastCols = xterm.cols;
-                    lastRows = xterm.rows;
-                    void ResizeTerminal(id, xterm.cols, xterm.rows);
+                    measure();
+                    size?.changed();
                 };
                 const scheduleResize = () => {
                     if (rafHandle !== null) return;
@@ -247,19 +220,9 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
                     EventsOff(`terminal:closed:${id}`);
                 });
 
-                // Trigger initial size sync now that the terminal is
-                // open. The server's WS handler blocks reading the
-                // first frame as a resize, so we MUST send something.
-                // If layout hasn't settled yet (e.g. the dock is
-                // mid-animation when OpenTerminal resolves) we still
-                // forward at least MIN_TERM_* — better than a 9×7
-                // PTY; the next ResizeObserver fire delivers the
-                // steady-state size.
-                void ResizeTerminal(
-                    id,
-                    Math.max(xterm.cols, MIN_TERM_COLS),
-                    Math.max(xterm.rows, MIN_TERM_ROWS),
-                );
+                // The server waits for a size before anything else.
+                size = tellPaneSize(measure, ({ cols, rows }) => void ResizeTerminal(id, cols, rows));
+                cleanupFns.push(size.stop);
 
                 // Type the shell's one-shot command. The "Open in terminal here"
                 // action in the file browser sets this to a

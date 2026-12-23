@@ -102,11 +102,11 @@ test("text is Geist Sans, machine values are Geist Mono, both bundled", async ({
     expect(await version.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"Geist Mono"/);
 
     // The faces loaded, from this app and not from the network.
-    const loaded = await page.evaluate(async () => {
-        await document.fonts.ready;
-        return [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replaceAll('"', ""));
-    });
-    expect(loaded).toEqual(expect.arrayContaining(["Geist", "Geist Mono"]));
+    const loaded = () =>
+        page.evaluate(() =>
+            [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replaceAll('"', "")),
+        );
+    await expect.poll(loaded).toEqual(expect.arrayContaining(["Geist", "Geist Mono"]));
     const app = new URL(page.url()).origin;
     expect(fontRequests.filter((u) => new URL(u).origin !== app)).toEqual([]);
 });

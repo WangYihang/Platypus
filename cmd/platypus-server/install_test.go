@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -89,5 +91,49 @@ func TestEnsureKEK(t *testing.T) {
 	}
 	if again, _ := os.ReadFile(path); !bytes.Equal(first, again) {
 		t.Error("existing KEK replaced")
+	}
+}
+
+// The binary is written anew also when it is already in place, so its
+// owner and mode are those of the install.
+func TestInstallExecutable(t *testing.T) {
+	dir := t.TempDir()
+	dst := filepath.Join(dir, "bin", "platypus-server")
+	src := filepath.Join(dir, "download")
+	if err := os.WriteFile(src, []byte("v1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, from := range []string{src, dst} {
+		if from == dst {
+			if err := os.Chmod(dst, 0o777); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(dst+".new", []byte("leftover"), 0o666); err != nil {
+				t.Fatal(err)
+			}
+			if os.Geteuid() == 0 {
+				for _, p := range []string{dst, dst + ".new"} {
+					if err := os.Chown(p, 1234, 1234); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+		}
+		if err := installExecutable(from, dst); err != nil {
+			t.Fatal(err)
+		}
+		if data, err := os.ReadFile(dst); err != nil || string(data) != "v1" {
+			t.Fatalf("contents = %q, %v", data, err)
+		}
+		st, err := os.Stat(dst)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if runtime.GOOS != "windows" && st.Mode().Perm() != 0o755 {
+			t.Errorf("mode = %v, want 0755", st.Mode())
+		}
+		if uid := reflect.Indirect(reflect.ValueOf(st.Sys())).FieldByName("Uid"); uid.IsValid() && int(uid.Uint()) != os.Geteuid() {
+			t.Errorf("owner = %d, want %d", uid.Uint(), os.Geteuid())
+		}
 	}
 }

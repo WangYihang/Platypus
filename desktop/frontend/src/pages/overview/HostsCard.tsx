@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { Link } from "react-router-dom";
 
 import Section from "@/components/Section";
@@ -11,10 +11,11 @@ import type { HostSummary, Project } from "@/lib/api";
 import { usePreference } from "@/lib/preferences";
 
 import type { Source } from "./attention";
+import { lazyPart } from "@/components/lazyPart";
 
 // Each brings its library and its data, and only when it is shown.
-const OverviewMap = lazy(() => import("./OverviewMap"));
-const HostTopology = lazy(() => import("@/pages/fleet/HostTopology"));
+const OverviewMap = lazyPart(() => import("./OverviewMap"));
+const HostTopology = lazyPart(() => import("@/pages/fleet/HostTopology"));
 
 const VIEWS = [
     { value: "map", label: "Map" },

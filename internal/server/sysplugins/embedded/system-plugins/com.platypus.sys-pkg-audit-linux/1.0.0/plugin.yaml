@@ -1,0 +1,93 @@
+api_version: 1
+id: com.platypus.sys-pkg-audit-linux
+name: Package trust (linux)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Whom the package manager of a Linux host trusts. One read-only RPC,
+  collect_package_audit, paged by cursor: the repositories of apt, dnf, yum,
+  zypper, pacman and apk and whether their packages must be signed, the public
+  keys, who can write to these files, how old the package lists are, what is
+  updated automatically, and whether a restart is due.
+
+  It reads files, runs nothing and connects to nothing. Repositories may need
+  a login: names, passwords and tokens stay on the host, the server only
+  learns that there is one. Of a key file, only public keys leave the host.
+  The server adds the pending updates of sys-pkg-linux.
+
+  A path that ends in ? stands for that directory itself, without what is
+  below it: /var/cache/dn? is /var/cache/dnf.
+
+runtime:
+  type: wasm
+  entry: sys_pkg_audit_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: collect_package_audit
+
+capabilities:
+  fs.read:
+    paths:
+      # Repositories. /etc/apt/auth.conf, with the passwords, is not here.
+      - /etc/ap?
+      - /etc/apt/sources.list
+      - /etc/apt/sources.list.d
+      - /etc/yum.repos.d
+      - /etc/yum.conf
+      - /etc/dnf/dnf.conf
+      - /etc/dnf/libdnf5.conf.d
+      - /etc/dnf/repos.override.?
+      - /usr/share/dnf5/libdnf.conf.d
+      - /etc/zypp/repos.d
+      - /etc/zypp/zypp.conf
+      - /etc/pacman.conf
+      - /etc/pacman.?
+      - /etc/pacman.d/*
+      - /etc/apk/repositories
+      - /etc/apk/repositories.d
+      # Keys. /etc/pacman.d/gnupg, with a private one, is not here.
+      - /etc/apt/trusted.gpg
+      - /etc/apt/trusted.gpg.d
+      - /etc/apt/keyrings
+      - /usr/share/keyrings
+      - /usr/share/pacman/keyring?
+      - /usr/share/pacman/keyrings/*-trusted
+      - /etc/apk/key?
+      - /etc/apk/keys/*.pub
+      # Age of the package lists.
+      - /var/lib/apt/lists/partia?
+      - /var/cache/dn?
+      - /var/cache/dnf/*/repodata/repomd.xml
+      - /var/cache/libdnf?
+      - /var/cache/libdnf5/*/repodata/repomd.xml
+      - /var/cache/zypp/ra?
+      - /var/cache/zypp/raw/*/repodata/repomd.xml
+      - /var/lib/pacman/syn?
+      - /var/cache/apk/APKINDEX.*
+      - /var/cache/a?k
+      # Automatic updates.
+      - /etc/dnf/automatic.conf
+      - /etc/systemd/system/timers.target.want?
+      - /etc/cron.*/opensuse.org-online_update
+      # Restart.
+      - /run/reboot-required
+      - /proc/sys/kernel/osrelease
+      - /lib/module?
+      - /lib/modules/*/modules.dep
+      - /usr/lib/module?
+      - /usr/lib/modules/*/modules.dep
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_pkg_audit_linux.wasm.minisig

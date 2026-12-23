@@ -14,6 +14,10 @@ import (
 // the server hears of later than that opens none.
 const oomQuiet = 24 * time.Hour
 
+// maxOomSubjects is how many services and containers of a host may have an
+// alert within oomQuiet: the names come from the host.
+const maxOomSubjects = 50
+
 // oomBaseline is the baseline of the kills.
 type oomBaseline struct {
 	// Seen are the ids of the kills within oomQuiet that were looked at.
@@ -31,9 +35,14 @@ func (e *Engine) oomKills(ctx context.Context, in *input, base *oomBaseline, out
 		return err
 	}
 	var fresh []storage.OomKill
-	seen := []string{}
+	seen, subjects := []string{}, map[string]bool{}
 	for _, k := range byHost[in.host.ID] {
 		seen = append(seen, k.ID)
+		if key := oomSubject(k); len(subjects) < maxOomSubjects {
+			subjects[key] = true
+		} else if !subjects[key] {
+			continue
+		}
 		if !slices.Contains(base.Seen, k.ID) {
 			fresh = append(fresh, k)
 		}

@@ -91,7 +91,8 @@ Table `host_inventory_changes`, by host and by project; deleted with the host.
 ## Limits and retention
 
 - At most 200 rows per collection and item type; the rest is one `many` row with
-  counts. A baseline holds at most 50,000 items; the view says when it is full.
+  counts. A baseline holds what a collection may bring, and up to 8 MiB of what
+  was not read again.
 - `inventory.changes_retention_days` = 180, `inventory.changes_max_per_host` =
   20,000, both through the existing GC. `0` turns a limit off.
 - Load: a collection with the same content hash is compared only while an item
@@ -120,9 +121,12 @@ Table `host_inventory_changes`, by host and by project; deleted with the host.
    Recommended: yes, like command history. No = only the field name.
 2. **All variables** but the fixed list, or only those of files? Recommended: all.
 3. **Collect listening ports** hourly, on by default? Recommended: yes, like the
-   SSH audit, since a port is a way in. **They stay daily:** to find the program
-   of a port the agent looks at every open file of the host. One collection took
-   1.7 to 6 s of CPU with 4,400 open files and 20 ports, 6 to 14 s with 17,500
-   and 1,000 ports, 0.2 s with 110. Hourly needs a cheaper way to find it.
+   SSH audit, since a port is a way in. **They are:** with
+   `inventory.access_interval_hours`. To find the program of a port the agent
+   follows only open files that can be a socket, and stops when each port has
+   its program. One collection takes 0.3 to 0.4 s of CPU with 4,400 open files
+   and 20 ports (0.9 s if nearly all can be sockets), 2.3 to 3.5 s with 17,500
+   and 1,000 ports, and 4.2 s, 0.12% of a core, with 2,000 processes, 23,000
+   such files and 300 ports. A port that no process has makes it look at all.
 4. **Keep 180 days?** Recommended: yes, as command history.
 5. **Alert rule off by default?** Recommended: yes; every deployment would raise it.

@@ -48,7 +48,10 @@ type AuthGap struct {
 	// Cursor is where to go on; "" when that is no longer possible and
 	// the gap stays.
 	Cursor string `json:"cursor,omitempty"`
-	Reason string `json:"reason"`
+	// OthersCursor is where to go on with everything but failed logins,
+	// which are read before those; "" when that is done or not possible.
+	OthersCursor string `json:"others_cursor,omitempty"`
+	Reason       string `json:"reason"`
 	// Statuses are of the sources that were finished before the stop.
 	Statuses []AuthSourceStatus `json:"statuses,omitempty"`
 }

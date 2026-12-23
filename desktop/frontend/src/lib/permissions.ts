@@ -66,3 +66,10 @@ export function toAccess(
         refetch,
     };
 }
+
+// whyNot is why the caller may not do what takes all of these, or "" if
+// they may, or if that is not known yet.
+export function whyNot(access: Access | undefined, ...needs: Permission[]): string {
+    const missing = access?.known ? needs.find((p) => !access.can(p)) : undefined;
+    return missing ? access!.need(missing) : "";
+}
