@@ -15,7 +15,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { TopologyMachine, TopologySnapshot } from "@/lib/api";
-import { type TopologyState, useTopology } from "@/pages/hooks/useTopology";
+import { useTopology } from "@/pages/hooks/useTopology";
 
 import { plural } from "./agentUpgrades";
 
@@ -32,8 +32,7 @@ interface Props {
 // HostTopology is the hosts as a graph, with the mesh links between them, as
 // large as what it is in. A host or a link opens its details.
 export default function HostTopology({ projectID, pageScrolls = false }: Props) {
-    const topology = useTopology(projectID);
-    const { snapshot, error, refetch } = topology;
+    const { data: snapshot, error, refetch } = useTopology(projectID);
     if (!snapshot) return <StateView state="loading" what="the topology" error={error} onRetry={refetch} />;
     if (!snapshot.machines?.length && !snapshot.mesh_nodes?.length) {
         return (
@@ -47,7 +46,7 @@ export default function HostTopology({ projectID, pageScrolls = false }: Props) 
     return (
         <div className="flex size-full flex-col">
             <InlineError error={error} className="m-3" />
-            <Graph projectID={projectID} pageScrolls={pageScrolls} snapshot={snapshot} topology={topology} />
+            <Graph projectID={projectID} pageScrolls={pageScrolls} snapshot={snapshot} />
         </div>
     );
 }
@@ -56,8 +55,7 @@ function Graph({
     projectID,
     pageScrolls,
     snapshot,
-    topology: { linkRates },
-}: Required<Props> & { snapshot: TopologySnapshot; topology: TopologyState }) {
+}: Required<Props> & { snapshot: TopologySnapshot }) {
     const [selectedMachine, setSelectedMachine] = useState<string | null>(null);
     const [selectedLink, setSelectedLink] = useState<string | null>(null);
     const scrollPast = useScrollPast();
@@ -73,7 +71,6 @@ function Graph({
                     machines={machines}
                     meshNodes={snapshot.mesh_nodes ?? []}
                     links={links}
-                    linkRates={linkRates}
                     onSelectMachine={setSelectedMachine}
                     onSelectLink={setSelectedLink}
                 />
@@ -87,7 +84,6 @@ function Graph({
             <LinkDetailPanel
                 projectId={projectID}
                 link={link}
-                rate={link ? linkRates.get(selectedLink ?? "") : undefined}
                 onClose={() => setSelectedLink(null)}
             />
         </>

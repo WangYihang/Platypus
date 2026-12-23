@@ -66,6 +66,9 @@ func TestInterval(t *testing.T) {
 		if env, auth := Interval(tc.s, storage.InventoryKindEnv), Interval(tc.s, storage.InventoryKindAuthEvents); env != tc.env || auth != tc.auth {
 			t.Errorf("%+v: environment %v, logins %v; want %v, %v", tc.s, env, auth, tc.env, tc.auth)
 		}
+		if ports := Interval(tc.s, storage.InventoryKindNetworkSecurity); ports != tc.auth {
+			t.Errorf("%+v: ports %v, want %v", tc.s, ports, tc.auth)
+		}
 	}
 }
 

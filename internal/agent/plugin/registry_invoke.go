@@ -80,6 +80,7 @@ func (r *Registry) invoke(ctx context.Context, req *v2pb.PluginCallRequest) *v2p
 		return resp
 	}
 	resp.Payload = out
+	compressPayload(req, resp)
 	r.audit(req, resp, start, corr)
 	return resp
 }

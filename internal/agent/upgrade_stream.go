@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
@@ -13,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -58,12 +60,12 @@ type UpgradeRunner struct {
 	// Test code overrides it to write into a temp dir.
 	BinaryPath string
 
-	// ExitFn is called after the install phase succeeds, with code
-	// 75 (EX_TEMPFAIL) so the supervisor restarts the new binary.
-	// Defaults to os.Exit. Tests substitute a recording closure
-	// that lets the test assert "would-have-exited(75)" without
-	// terminating the test runner.
-	ExitFn func(code int)
+	// Restart replaces this process by the binary at BinaryPath and
+	// returns only if that failed. Nobody else is counted on to start
+	// it: not every agent has a supervisor. Nil means that this
+	// platform cannot do it; the upgrade is refused then, before
+	// anything is changed.
+	Restart func() error
 
 	// Now is injected so tests can assert progress timing without
 	// flake. Defaults to time.Now.
@@ -118,20 +120,25 @@ func upgradeErrf(code, format string, args ...any) *upgradeError {
 	return &upgradeError{Code: code, Msg: fmt.Sprintf(format, args...)}
 }
 
+// platformQuery names this agent's platform: the server can have more than
+// one signed manifest of a version, for different platforms.
+const platformQuery = "?os=" + runtime.GOOS + "&arch=" + runtime.GOARCH
+
 // Handle drives one upgrade end-to-end. The stream stays open the
 // whole time so the server can render real-time progress.
 //
-// Returns nil only when the upgrade reached PHASE_EXITING and ExitFn
-// was invoked (in production that path never returns because os.Exit
-// terminates the process). Any earlier error is reported on-stream as
+// In production a success never returns: Restart replaces the process.
+// Any error before PHASE_EXITING is reported on-stream as
 // PHASE_FAILED and also surfaced to the caller; the dispatch loop in
 // serve_link.go logs the latter at WARN.
 func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.AgentUpgradeRequest) error {
 	if u.Now == nil {
 		u.Now = time.Now
 	}
-	if u.ExitFn == nil {
-		u.ExitFn = os.Exit
+	if u.Restart == nil {
+		return u.fail(stream, upgradeErrf("restart_unsupported",
+			"an agent on %s cannot restart itself, and an upgrade would leave the host offline; nothing was changed. "+
+				"Stop the agent on the host and run a new install command there", runtime.GOOS))
 	}
 
 	if u.SigningPublicKeyB64 == "" {
@@ -151,7 +158,7 @@ func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, r
 
 	// 1) Fetch manifest.
 	emitProgress(stream, &v2pb.UpgradeProgress{Phase: v2pb.UpgradeProgress_PHASE_FETCH_MANIFEST})
-	manifestBytes, err := u.fetchURL(ctx, "/v1/manifest/"+url.PathEscape(channel))
+	manifestBytes, err := u.fetchURL(ctx, "/v1/manifest/"+url.PathEscape(channel)+platformQuery)
 	if err != nil {
 		return u.fail(stream, upgradeErrf("manifest_fetch_failed", "%v", err))
 	}
@@ -173,7 +180,7 @@ func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, r
 		Phase:           v2pb.UpgradeProgress_PHASE_VERIFY_SIG,
 		ResolvedVersion: m.Version,
 	})
-	sigBytes, err := u.fetchURL(ctx, "/v1/manifest/"+url.PathEscape(channel)+"/signature")
+	sigBytes, err := u.fetchURL(ctx, "/v1/manifest/"+url.PathEscape(channel)+"/signature"+platformQuery)
 	if err != nil {
 		return u.fail(stream, upgradeErrf("signature_fetch_failed", "%v", err))
 	}
@@ -224,12 +231,9 @@ func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, r
 			"downloaded artifact hash mismatch: got %x want %x", gotSHA, expectedSHA))
 	}
 
-	// 6) Atomic install: chmod, rename old to .bak, rename new to
-	// final. On Linux/macOS rename(2) over a running binary works
-	// because the kernel keeps the old inode mmap'd until our
-	// process exits — no need to "stop ourselves first". Windows
-	// would need a different scheme; out of scope for v1 and the
-	// caller already platform-checked at manifest pick time.
+	// 6) Install. Until the one rename at the end the current binary
+	// stays where it is, so an agent killed at any point finds a whole
+	// one at its next start.
 	emitProgress(stream, &v2pb.UpgradeProgress{
 		Phase:           v2pb.UpgradeProgress_PHASE_INSTALL,
 		ResolvedVersion: m.Version,
@@ -251,44 +255,79 @@ func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, r
 		return u.fail(stream, upgradeErrf("install_failed", "chmod: %v", err))
 	}
 	bakPath := u.BinaryPath + ".bak"
-	if err := os.Rename(u.BinaryPath, bakPath); err != nil {
-		// On rare layouts (read-only mount, or a fresh install where
-		// .bak is already there from a previous run) this is the
-		// failure that leaves things working as before. Clean up the
-		// .new payload so we don't leak it, then report.
+	if err := u.install(ctx, tmpPath, bakPath); err != nil {
 		_ = os.Remove(tmpPath)
-		return u.fail(stream, upgradeErrf("install_failed", "rename current to .bak: %v", err))
-	}
-	if err := os.Rename(tmpPath, u.BinaryPath); err != nil {
-		// Best-effort restore: put the .bak back so the supervisor
-		// finds a working binary on the next restart. If that fails
-		// too, both .bak and the missing real binary remain — the
-		// host needs manual intervention either way.
-		_ = os.Rename(bakPath, u.BinaryPath)
-		_ = os.Remove(tmpPath)
-		return u.fail(stream, upgradeErrf("install_failed", "rename .new to current: %v", err))
+		return u.fail(stream, upgradeErrf("install_failed", "%v; the running agent is unchanged", err))
 	}
 
-	// 7) Terminal: report PHASE_EXITING and exit with EX_TEMPFAIL.
-	// The supervisor restarts us under the new binary; the new
-	// process re-enrolls (or reuses persisted identity) and the
-	// server sees the build_version flip from old to new on the
-	// EnrollRequest, closing the loop on the upgrade record.
+	// 7) Terminal: report PHASE_EXITING and restart. The new process
+	// uses the persisted identity; the server learns its version from
+	// the sys_info refresh of the new link.
 	emitProgress(stream, &v2pb.UpgradeProgress{
 		Phase:           v2pb.UpgradeProgress_PHASE_EXITING,
 		ResolvedVersion: m.Version,
 		ResolvedSha256:  expectedSHA,
 	})
 	// Give the terminal frame a moment to flush at the TLS layer
-	// before the OS reaps the connection on exit. Without this the
-	// server occasionally sees a bare EOF instead of the EXITING
-	// frame and has to infer success from the next reconnect.
+	// before the connection goes. Without this the server occasionally
+	// sees a bare EOF instead of the EXITING frame and has to infer
+	// success from the next reconnect.
 	_ = stream.Close()
 	time.Sleep(100 * time.Millisecond)
-	log.Info("agent: self-upgrade installed v=%s commit=%s; exiting for supervisor restart",
-		m.Version, art.Key)
-	u.ExitFn(75)
+	log.Info("agent: self-upgrade installed v=%s commit=%s; restarting", m.Version, art.Key)
+	if err := u.Restart(); err != nil {
+		// Still the old process, and a host with an old agent is better
+		// than one without: go on, with the old binary back in place.
+		restoreErr := os.Rename(bakPath, u.BinaryPath)
+		return upgradeErrf("restart_failed", "start the new agent: %v; going on with the running one (restored: %v)",
+			err, restoreErr == nil)
+	}
 	return nil
+}
+
+// install puts the checked binary at tmpPath in the place of the current
+// one, of which it keeps a copy at bakPath. It starts the new one before,
+// to print its version: on a filesystem mounted noexec, for one, the
+// restart would fail when there is no way back.
+func (u *UpgradeRunner) install(ctx context.Context, tmpPath, bakPath string) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	if out, err := exec.CommandContext(ctx, tmpPath, "--version").CombinedOutput(); err != nil { //nolint:gosec // G204: the binary just verified
+		return fmt.Errorf("the new agent does not start on this host: %w %s", err, bytes.TrimSpace(out[:min(len(out), 200)]))
+	}
+	if err := copyFile(u.BinaryPath, bakPath); err != nil {
+		return fmt.Errorf("keep the current agent as .bak: %w", err)
+	}
+	if err := os.Rename(tmpPath, u.BinaryPath); err != nil {
+		return fmt.Errorf("replace the current agent: %w", err)
+	}
+	return nil
+}
+
+// copyFile copies src to dst with its mode.
+func copyFile(src, dst string) error {
+	in, err := os.Open(src) //nolint:gosec // G304: the agent's own binary
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
+	fi, err := in.Stat()
+	if err != nil {
+		return err
+	}
+	// A new file, so that the mode is that of src.
+	if err := os.Remove(dst); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_EXCL, fi.Mode().Perm()) //nolint:gosec // G304: next to it
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		_ = out.Close()
+		return err
+	}
+	return out.Close()
 }
 
 // verifyManifest checks the manifest signature against the baked-in
@@ -379,7 +418,7 @@ func (u *UpgradeRunner) downloadTo(
 
 	out, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
-		return nil, 0, upgradeErrf("install_failed", "create tmp: %v", err)
+		return nil, 0, upgradeErrf("install_failed", "the agent cannot write next to its own binary: %v; nothing was changed", err)
 	}
 	defer func() { _ = out.Close() }()
 

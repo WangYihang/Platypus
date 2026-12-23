@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 const DEFAULT_DAYS: i64 = 30;
 
-#[derive(Deserialize, Default, Debug)]
+#[derive(Deserialize, Default, Debug, Clone)]
 pub struct Request {
     /// Empty: all.
     #[serde(default)]
@@ -29,6 +29,10 @@ pub struct Request {
     /// ignored.
     #[serde(default)]
     pub cursor: String,
+    /// Leave out failed attempts to log in. Not part of the cursor: a
+    /// caller can go on without them from any page.
+    #[serde(default)]
+    pub without_failed: bool,
     #[serde(default)]
     pub max_items: i64,
     #[serde(default)]
@@ -134,6 +138,7 @@ fn newest_time(page: &mut Page, pos: &mut JournalPosition) -> i64 {
 
 pub fn collect(host: &dyn Host, req: &Request) -> Reply {
     let mut page = Page::new(host, req.max_items, req.max_bytes);
+    page.without_failed = req.without_failed;
     let mut cur = if req.cursor.is_empty() {
         let cur = Cursor::start(&mut page, req);
         if cur.since[3].is_some() {

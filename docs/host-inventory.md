@@ -342,7 +342,9 @@ error, left out becomes a **gap**: the next collections go on where the
 last one stopped, the newest gap first. If that place cannot be found
 again (the log was rotated away), or there are more than eight gaps in a
 log (the two oldest are then joined into one), the gap stays for good.
-Open gaps are in the status' `warnings` and in `coverage`.
+When sshd's log has more than fits, what is left is read once more without
+failed logins, before any gap is filled: successful logins and sudo come
+first. This needs version 1.1.0 of the collector. Open gaps are in the status' `warnings` and in `coverage`.
 
 ### Coverage
 
@@ -1040,10 +1042,16 @@ repositories, 500 in one home, 20 remotes of one repository.
 
 ## Changes
 
-**Changes** on the host page lists what appeared, went or changed between
-two collections of [autostart](#autostart), [containers](#containers), the
-[environment](#what-is-collected) and the [SSH audit](#ssh-audit), the last seen
-first (#453). Other kinds are not recorded yet.
+The source *Changes* of the [timeline](host-timeline.md) on the host page lists
+what appeared, went or changed between two collections of
+[autostart](#autostart), [containers](#containers), the
+[environment](#what-is-collected), the [SSH audit](#ssh-audit),
+[credential files](#credential-files), [network security](#network-security),
+[hardware](#hardware), [developer tools](#developer-tools),
+[Git repositories](#git-repositories) and the
+[package manager's sources](#updates-and-package-trust), the last seen first
+(#453). Pending updates are not recorded; logins and the command history are
+sources of the timeline of their own.
 
 | Area | Item | A change of |
 |---|---|---|
@@ -1052,24 +1060,38 @@ first (#453). Other kinds are not recorded yet.
 | Environment | program, by executable and user; of an interpreter also by the script, module or class it runs | working directory |
 | Environment | file that sets variables, by path | |
 | Environment | variable of a program or file, by name | value: only **that** it changed |
+| Network security | port that is listened on, by protocol, address and number | programs, who reaches the address |
+| Network security | firewall, by address family; DNS server; file and setting of the resolver; certificate | state; mode, owner, value; subject, issuer, names, end, key |
+| Hardware | processor, memory, memory slot, machine, PCI and USB device, disk, kernel module | model, size, firmware, driver, state, serial number |
+| Hardware | kernel | version, command line, installed kernels |
+| Credential files | file, by path | mode, owner |
+| Developer tools | tool, by path | version, default |
+| Repositories | Git repository, by path | remotes, branch, commit, traits, mode, owner |
+| Updates & trust | package repository; key the package manager trusts | URLs, enabled, signed, keys; whether it counts for all repositories |
 | SSH | key that may log in, by user and fingerprint | comment, options |
 | SSH | `sshd` setting, by keyword and `Match` block | value |
 
 - **When** is a range: after the collection before, and before the one that
-  saw it. "May be older" marks an item in a place that could not be read
-  before. **Who** made a change is not known; *User* is whose item it is.
+  saw it. For an item in a place that could not be read before, when
+  it happened is not known. **Who** made a change is not known; *Owner* is whose item it is.
 - **The first collection** of a kind is what later ones are compared with, so
-  it brings no changes. The note below the list says since when each area is
-  recorded. A new version of the plugin that collects it, a new server version that
-  reads it in another way, or another [KEK](configuration.md) leaves out one
-  comparison.
+  it brings no changes. The note below the list says since when changes are
+  recorded, and of which area nothing was collected. A new version of the plugin
+  that collects it, a new server version that reads it in another way, or another
+  [KEK](configuration.md) leaves out one comparison.
 - **Not read is not gone.** What could not be read keeps its last known state:
   a runtime that does not answer removes no containers.
-- **Programs come and go.** One is *removed* after two collections without it.
+- **Programs, ports and kernel modules come and go.** One is *removed* after two collections without it.
   When it is back within 30 days it is not new, and it is not called removed
   again until it stayed for 30 days. A variable of a program is treated alike.
 - A new program or file is one change, whatever variables it has. The command
   line shown with it is that of one of its processes.
+- A port from 32768 on may have been given out by the system, with another
+  number after each start. It is told by its program, and a UDP one without a
+  known program is left out.
+- A disk or USB device is told by its serial number, a digest of which is kept,
+  so a disk with another name is the same disk. Memory and disk sizes are
+  rounded to half a GiB.
 - Several processes of a program are one item. While they differ in a variable
   or in the working directory, that is not compared. Neither is the working
   directory of what was started from a terminal.
@@ -1089,7 +1111,7 @@ first (#453). Other kinds are not recorded yet.
 - A collection brings at most 200 changes per type of item, the worst first,
   and one row with the number of the rest. A text is kept up to 1 KiB.
 
-Commands, key options and settings that run commands are masked as in their
+Commands, key options, serial numbers and settings that run commands are masked as in their
 own views (`inventory:secrets`, [policy](#policy)); the search looks at
 title, path and user only. The server keeps the last known state of each area
 beside the changes. Of a longer text it has a digest made with a key
@@ -1277,15 +1299,15 @@ schedule, on which the leader replica re-collects every connected host:
 
 | Setting (Admin → Settings → inventory) | Default | Collects |
 |---|---|---|
-| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, network security, hardware, developer tools and Git repositories; `0` turns the schedule off for **every** kind |
-| `inventory.access_interval_hours` | 1 | SSH audit and login events, which most [alerts](alerts.md) are based on; `0` turns only these off |
+| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, updates, hardware, developer tools and Git repositories; `0` turns the schedule off for **every** kind |
+| `inventory.access_interval_hours` | 1 | SSH audit, login events and network security (listening ports, firewall, certificates), which most [alerts](alerts.md) are based on; `0` turns only these off |
 
 The number of other hosts that have a key, in the findings, can be up to
 10 minutes old for a key that is on 100 hosts or more.
 
 The scheduler checks every minute, gives each collection the usual two-minute
-timeout, and skips offline hosts. At most 4 collections of environment
-and command history run at once, and at most 16 of the other two. Each
+timeout, and skips offline hosts. At most 16 collections of the hourly kinds
+run at once, and at most 4 of the others. Each
 host and kind has its turn at a time of its own within the interval, so
 the hosts are spread over it however they connected. The first turn can
 therefore come soon after a collection on connect; one that comes within
@@ -1300,7 +1322,7 @@ collections have places of their own, so other hosts do not wait for them.
 
 A server runs at most 8 collections on connect at once; the others wait
 for their turn. When many hosts come back together, as after a restart,
-this takes a while: two to four minutes for 1,000 hosts in our
+this takes a while: one to four minutes for 1,000 hosts in our
 [measurements](performance.md). A host that does not answer holds up the
 others for 5 seconds at most each time it is asked.
 

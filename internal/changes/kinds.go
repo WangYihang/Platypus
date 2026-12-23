@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/containers"
+	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -20,6 +22,14 @@ var readers = map[string]func(context.Context, *storage.DB, Key, string) (*Colle
 	storage.InventoryKindContainers: readContainers,
 	storage.InventoryKindSSHAudit:   readSSH,
 	storage.InventoryKindEnv:        readEnvironment,
+
+	storage.InventoryKindCredentialFiles: readAudit(storage.InventoryKindCredentialFiles, credentialItem),
+	storage.InventoryKindDeveloperTools:  readAudit(storage.InventoryKindDeveloperTools, toolItem),
+	storage.InventoryKindGitRepositories: readAudit(storage.InventoryKindGitRepositories, repositoryItem),
+	storage.InventoryKindHardware:        readAudit(storage.InventoryKindHardware, hardwareItem),
+	// The items have a field that says so when these are not known.
+	storage.InventoryKindNetworkSecurity: readAudit(storage.InventoryKindNetworkSecurity, networkItem, "the state of the firewall is not known"),
+	storage.InventoryKindPackageAudit:    readAudit(storage.InventoryKindPackageAudit, sourceItem, "the pending updates are not known"),
 }
 
 // Items are the item types of each kind, for filters.
@@ -28,12 +38,17 @@ var Items = map[string][]string{
 	storage.InventoryKindContainers: {"container"},
 	storage.InventoryKindSSHAudit:   {"key", "setting"},
 	storage.InventoryKindEnv:        {itemProgram, itemFile, itemVariable},
+
+	storage.InventoryKindCredentialFiles: {"credential_file"},
+	storage.InventoryKindDeveloperTools:  {"tool"},
+	storage.InventoryKindGitRepositories: {"repository"},
+	storage.InventoryKindHardware:        {"cpu", "dimm", "disk", "kernel", "memory", "module", "pci", "system", "usb"},
+	storage.InventoryKindNetworkSecurity: {"certificate", "firewall", "port", "resolver", "resolver_file", "setting"},
+	storage.InventoryKindPackageAudit:    {"source", "trusted_key"},
 }
 
 // Kinds are the kinds whose changes are recorded.
-func Kinds() []string {
-	return []string{storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindEnv, storage.InventoryKindSSHAudit}
-}
+func Kinds() []string { return slices.Sorted(maps.Keys(Items)) }
 
 // Recorded says whether the changes of an inventory kind are.
 func Recorded(kind string) bool { return readers[kind] != nil }
@@ -79,13 +94,7 @@ var autostartNames = map[string]string{
 }
 
 func readAutostart(ctx context.Context, db *storage.DB, key Key, hostID string) (*Collection, error) {
-	audit, err := head[struct {
-		Incomplete bool `json:"incomplete"`
-		Warnings   []struct {
-			Path string `json:"path"`
-			Line int64  `json:"line"`
-		} `json:"warnings"`
-	}](ctx, db.Autostart().Get, hostID)
+	cover, err := head[hostaudit.Coverage](ctx, db.Autostart().Get, hostID)
 	if err != nil {
 		return nil, err
 	}
@@ -96,13 +105,7 @@ func readAutostart(ctx context.Context, db *storage.DB, key Key, hostID string) 
 	if err != nil {
 		return nil, err
 	}
-	out := &Collection{Unread: Unread{All: audit.Incomplete}}
-	for _, w := range audit.Warnings {
-		// One about a line says that the rest was read.
-		if w.Path != "" && w.Line == 0 {
-			out.Unread.Paths = append(out.Unread.Paths, w.Path)
-		}
-	}
+	out := &Collection{Unread: unreadOf(cover, nil)}
 	for _, e := range entries {
 		out.Items = append(out.Items, autostartItem(key, e))
 	}

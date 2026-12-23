@@ -239,6 +239,10 @@ func TestTimelineFilters(t *testing.T) {
 	}{
 		"severity":      {func(f *storage.TimelineFilter) { f.Severities = []string{"high"} }, "A", 3},
 		"severity info": {func(f *storage.TimelineFilter) { f.Severities = []string{"info"} }, "c", 3},
+		"change kind":   {func(f *storage.TimelineFilter) { f.ChangeKinds = []string{"autostart"} }, "c", 3},
+		"other kind":    {func(f *storage.TimelineFilter) { f.ChangeKinds = []string{"containers"} }, "", 0},
+		"change":        {func(f *storage.TimelineFilter) { f.Changes = []string{"added"} }, "c", 3},
+		"other change":  {func(f *storage.TimelineFilter) { f.Changes = []string{"removed"} }, "", 0},
 		"user":          {func(f *storage.TimelineFilter) { f.User = "ada" }, "#dlsu", 18},
 		"owner":         {func(f *storage.TimelineFilter) { f.User = "root" }, "c", 3},
 		"actor id":      {func(f *storage.TimelineFilter) { f.User, f.ActorID = "someone", "bob" }, "#", 3},

@@ -6,6 +6,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 // What a host can write in one stream depends on its agent and on its
@@ -48,7 +49,7 @@ func (s *Service) pluginFreesFrames(ctx context.Context, hostID string) bool {
 	}
 	for _, p := range plugins {
 		if p.PluginID == filesWritePlugin {
-			return CompareVersions(p.Version, filesWriteFreesSince) >= 0
+			return version.Compare(p.Version, filesWriteFreesSince) >= 0
 		}
 	}
 	return false

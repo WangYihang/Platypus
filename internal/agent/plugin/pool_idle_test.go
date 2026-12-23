@@ -142,3 +142,20 @@ func TestPoolIdle_CallsRaceWithUnload(t *testing.T) {
 		t.Errorf("acquire after close = %v", err)
 	}
 }
+
+// Instances go first: the machine code stays for the next call.
+func TestPoolIdle_FreesInstancesBeforeTheCode(t *testing.T) {
+	p := newFakePool(4)
+	p.unloadWhenIdle(time.Hour)
+	p.instancesAfter = testIdle
+	for i := range int32(2) {
+		call(t, p)
+		waitFor(t, func() bool { return p.stats("x").Instances == 0 })
+		if n := p.made.Load(); n != i+1 {
+			t.Errorf("made %d instances in %d calls", n, i+1)
+		}
+	}
+	if n := p.closedCompiled.Load(); n != 0 {
+		t.Errorf("the code was unloaded %d times", n)
+	}
+}

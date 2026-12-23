@@ -6388,7 +6388,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, oom_kill",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, oom_kill, item_new",
                         "name": "kind",
                         "in": "query"
                     },
@@ -9162,7 +9162,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "What appeared, went or changed in the host's autostart, containers, environment and SSH audit\nbetween two collections, the last seen first. It happened between after_at_unix\nand seen_at_unix; who did it is not known. The first collection of a kind is what\nlater ones are compared with (since_unix). Commands are masked without\ninventory:secrets. Needs inventory:read.",
+                "description": "What appeared, went or changed in the host's inventory\nbetween two collections, the last seen first. It happened between after_at_unix\nand seen_at_unix; who did it is not known. The first collection of a kind is what\nlater ones are compared with (since_unix). Commands are masked without\ninventory:secrets. Needs inventory:read.",
                 "produces": [
                     "application/json"
                 ],
@@ -13665,6 +13665,26 @@ const docTemplate = `{
                         "collectionFormat": "multi",
                         "description": "critical | high | medium | low | info; may be repeated. Leaves only changes and alerts",
                         "name": "severity",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "autostart | containers | environment | ssh_audit; may be repeated. Leaves only changes",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "added | removed | changed | many; may be repeated. Leaves only changes",
+                        "name": "change",
                         "in": "query"
                     },
                     {
@@ -18749,6 +18769,19 @@ const docTemplate = `{
                 "high_min": {
                     "type": "integer"
                 },
+                "items": {
+                    "description": "Items are the types of what is new, of Items.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "entry",
+                            "container",
+                            "port",
+                            "program"
+                        ]
+                    }
+                },
                 "limit_percent": {
                     "type": "integer"
                 },
@@ -20493,7 +20526,8 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
-                        "oom_kill"
+                        "oom_kill",
+                        "item_new"
                     ]
                 },
                 "last_alert_at_ms": {
@@ -20608,7 +20642,8 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
-                        "oom_kill"
+                        "oom_kill",
+                        "item_new"
                     ]
                 },
                 "last_seen_at_ms": {
@@ -24034,7 +24069,13 @@ const docTemplate = `{
                     "enum": [
                         "autostart",
                         "containers",
+                        "credential_files",
+                        "developer_tools",
                         "environment",
+                        "git_repositories",
+                        "hardware",
+                        "network_security",
+                        "package_audit",
                         "ssh_audit"
                     ]
                 },
@@ -25812,9 +25853,23 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "limited": {
+                    "description": "Limited are those of which the host has more than is compared.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "needs": {
                     "description": "Needs is the permission it takes. AlsoNeeds are those of alerts that\nthe caller lacks; alerts of these kinds are not shown.",
                     "type": "string"
+                },
+                "not_collected": {
+                    "description": "NotCollected are the inventory kinds of changes that nothing was\ncollected of, so that their changes are not known.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "shown": {
                     "type": "boolean"
@@ -28059,7 +28114,8 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
-                        "oom_kill"
+                        "oom_kill",
+                        "item_new"
                     ]
                 },
                 "name": {
@@ -28102,7 +28158,8 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
-                        "oom_kill"
+                        "oom_kill",
+                        "item_new"
                     ]
                 },
                 "params": {
@@ -30006,6 +30063,10 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "channel": {
+                    "type": "string"
+                },
+                "limited": {
+                    "description": "Limited says why only the agents of the server's image are listed:\nthe release with the others could not be read.",
                     "type": "string"
                 },
                 "platforms": {

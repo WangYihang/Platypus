@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -114,5 +115,40 @@ func TestHistoryMaskedWithoutSecretsPermission(t *testing.T) {
 	pol := &storage.InventoryPolicy{Mode: storage.InventoryModeMasked}
 	if got := historyRedactor(pol).Command("export API_TOKEN=raw"); strings.Contains(got, "raw") {
 		t.Fatalf("history redactor left %q", got)
+	}
+}
+
+// TestEnvMatcherIn: a snapshot is only passed over when no name in it can
+// match, whatever the case, and never for a name that JSON may escape.
+func TestEnvMatcherIn(t *testing.T) {
+	payload := []byte(`{"processes":[{"environment":[{"name":"Api_Token","value":"C:\\Temp\u003c1"},{"name":"A\u0026B","value":"y"}]}]}`)
+	for _, tc := range []struct {
+		req  EnvSearchRequest
+		want bool
+	}{
+		{EnvSearchRequest{Name: "api_tok"}, true},
+		{EnvSearchRequest{Name: "API_TOKEN", Exact: true}, true},
+		{EnvSearchRequest{Name: "A&B"}, true},
+		{EnvSearchRequest{Value: `c:\temp<1`}, true},
+		{EnvSearchRequest{Value: "TEMP"}, true},
+		{EnvSearchRequest{Name: "api_token", Value: "no-such-value"}, false},
+		{EnvSearchRequest{Name: "NO_SUCH"}, false},
+	} {
+		if got := newEnvMatcher(&tc.req).in(payload); got != tc.want {
+			t.Errorf("%+v: %v, want %v", tc.req, got, tc.want)
+		}
+	}
+}
+
+// TestUnescaped: what in() looks for as it is must be the same in JSON.
+func TestUnescaped(t *testing.T) {
+	for r := range rune(256) {
+		raw, err := json.Marshal(string(r))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if same := string(raw) == `"`+string(r)+`"`; unescaped.MatchString(string(r)) && !same {
+			t.Errorf("%q is %s in JSON", r, raw)
+		}
 	}
 }

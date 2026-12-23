@@ -198,7 +198,7 @@ func (s *Scheduler) dueJobs(ctx context.Context, l lane, now time.Time) ([]sched
 	var jobs []scheduledJob
 	for _, agentID := range s.connected() {
 		h := fleet.hosts[agentID]
-		if h == nil {
+		if h == nil || onConnect.running(agentID) {
 			continue
 		}
 		for kind, every := range intervals {

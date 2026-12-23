@@ -1,9 +1,10 @@
-import { useEffect } from "react";
-import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 
 import { type Inspection, getInspectionRun, listInspections } from "@/lib/api";
-import { type InspectionsChangedPayload, NotifyEvent, onNotify } from "@/lib/notify";
+import { NotifyEvent } from "@/lib/notify";
 import { qk } from "@/lib/queryKeys";
+
+import { useLiveQueries } from "./live";
 
 /** reloadInspections reads what is shown of them again: the list first,
  *  so that nothing asks for the runs of an inspection that is gone. */
@@ -20,15 +21,7 @@ export async function reloadInspections(client: QueryClient, projectID: string) 
 /** useLiveInspections keeps what is shown of a project's inspections
  *  current. */
 export function useLiveInspections(projectID: string) {
-    const client = useQueryClient();
-    useEffect(
-        () =>
-            onNotify(NotifyEvent.InspectionsChanged, (data) => {
-                const { project_id } = data as InspectionsChangedPayload;
-                if (project_id === projectID) void reloadInspections(client, project_id);
-            }),
-        [client, projectID],
-    );
+    useLiveQueries(NotifyEvent.InspectionsChanged, projectID, reloadInspections);
 }
 
 // How often a run is read again until it ends. The server says when it

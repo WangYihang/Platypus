@@ -280,6 +280,7 @@ func (s *scenario) usage(phase string, u usage, memory, cpuTarget float64) {
 }
 
 func (s *scenario) quietPhase(ctx context.Context) error {
+	s.fleet.calm(ctx, connectMost)
 	say("the first collections are over; nobody works for %s", s.quiet)
 	if !pause(ctx, settle) {
 		return ctx.Err()

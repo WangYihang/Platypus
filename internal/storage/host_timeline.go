@@ -40,6 +40,8 @@ type TimelineFilter struct {
 	SinceUs, UntilUs int64
 	// Severities leaves only the sources that have one.
 	Severities []string
+	// ChangeKinds and Changes select changes, and leave only them.
+	ChangeKinds, Changes []string
 	// User is the account of a login or command, the owner of a changed
 	// item or, by ActorID too, who did something in Platypus. It leaves only
 	// the sources that have one.
@@ -123,6 +125,9 @@ var timelineFeeds = slices.Concat(
 )
 
 func (d *timelineFeed) wanted(f *TimelineFilter) bool {
+	if len(f.ChangeKinds)+len(f.Changes) > 0 && d.source != TimelineChanges {
+		return false
+	}
 	return slices.Contains(f.Sources, d.source) && (len(f.Severities) == 0 || d.severity) && (f.User == "" || d.user)
 }
 
@@ -335,8 +340,8 @@ func sinceTime(us int64) *time.Time {
 
 func readChanges(ctx context.Context, db *DB, f *TimelineFilter) ([]TimelineEvent, bool, error) {
 	rows, next, err := db.InventoryChanges().List(ctx, InventoryChangeFilter{
-		ProjectID: f.ProjectID, HostID: f.HostID, Severities: f.Severities, User: f.User, Query: f.Query,
-		Since: secondsFrom(f.SinceUs), PageOpts: f.PageOpts,
+		ProjectID: f.ProjectID, HostID: f.HostID, Kinds: f.ChangeKinds, Changes: f.Changes, Severities: f.Severities,
+		User: f.User, Query: f.Query, Since: secondsFrom(f.SinceUs), PageOpts: f.PageOpts,
 	})
 	return timelineEvents(rows, next, err, func(c *InventoryChange) int64 { return c.SeenAt * 1_000_000 }, (*InventoryChange).key)
 }

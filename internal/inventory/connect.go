@@ -15,6 +15,7 @@ import (
 // link has ended. It is best effort: a missing plugin, an offline agent
 // or a policy that disables collection never affects the link itself.
 func CollectOnConnect(db *storage.DB, svc *core.AgentLinkService, agentID, projectID string, turn func(do func()) bool) {
+	defer onConnect.begin(agentID)()
 	for _, kind := range Kinds {
 		if !turn(func() { collectOnConnect(db, svc, agentID, projectID, kind) }) {
 			return

@@ -19,7 +19,7 @@ const firewallPluginID = "com.platypus.sys-firewall-linux"
 
 var networkSecurity = &auditKind{
 	kind: storage.InventoryKindNetworkSecurity, plugins: map[string]string{"": NetworkSecurityPluginID}, method: "collect_network_security",
-	what: "items", view: "Network security",
+	what: "items", view: "Network security", access: true,
 	limits:       auditLimits{gatherLimits: defaultGatherLimits, items: 5000},
 	rulesVersion: networksecurity.RulesVersion,
 	items:        networksecurity.Items,

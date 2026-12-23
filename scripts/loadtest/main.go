@@ -29,6 +29,7 @@ const (
 	dbSQLite   = "sqlite"
 	dbPostgres = "postgres"
 	modeAgent  = "agent"
+	modeBusy   = "agent-busy"
 	yearDays   = 365
 )
 
@@ -100,12 +101,12 @@ func main() {
 
 // parse reads what to measure.
 func (c *config) parse(args []string) error {
-	if len(args) == 1 && args[0] == modeAgent {
-		c.database = modeAgent
+	if len(args) == 1 && (args[0] == modeAgent || args[0] == modeBusy) {
+		c.database = args[0]
 		return nil
 	}
 	if len(args) != 2 || args[0] != dbSQLite && args[0] != dbPostgres {
-		return errors.New("what to measure is missing: sqlite or postgres and a number of hosts, or agent")
+		return errors.New("what to measure is missing: sqlite or postgres and a number of hosts, agent or agent-busy")
 	}
 	hosts, err := strconv.Atoi(args[1])
 	if err != nil || hosts < 1 {
@@ -142,8 +143,8 @@ func run(ctx context.Context, c config) error {
 		return err
 	}
 	name, measure := fmt.Sprintf("%s-%d", c.database, c.hosts), measureServer
-	if c.database == modeAgent {
-		name, measure = modeAgent, measureAgent
+	if c.database == modeAgent || c.database == modeBusy {
+		name, measure = c.database, measureAgent
 	}
 	out := filepath.Join(c.dir, "results", name+"-"+time.Now().Format("20060102-150405"))
 	if err := os.MkdirAll(out, 0o750); err != nil {

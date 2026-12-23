@@ -136,3 +136,27 @@ func TestPersistRebootCommandNoEnvIsNoop(t *testing.T) {
 		t.Fatalf("reboot-command should not exist without bootstrap env, err=%v", err)
 	}
 }
+
+func TestRebootWarning(t *testing.T) {
+	bare, cron := t.TempDir(), t.TempDir()
+	for _, dir := range []string{"etc/cron.d", "usr/sbin/crond"} {
+		if err := os.MkdirAll(filepath.Join(cron, dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		goos, root string
+		uid        int
+		want       string // what the warning starts with, "" for none
+	}{
+		{"linux", cron, 0, ""},
+		{"linux", cron, 1000, "not started as root"},
+		{"linux", bare, 0, "this host has no cron"},
+		{"darwin", cron, 0, "the agent will not start again"},
+	} {
+		got := rebootWarning(tc.goos, tc.uid, tc.root)
+		if (got == "") != (tc.want == "") || !strings.HasPrefix(got, tc.want) {
+			t.Errorf("%s, uid %d: %q; want %q", tc.goos, tc.uid, got, tc.want)
+		}
+	}
+}

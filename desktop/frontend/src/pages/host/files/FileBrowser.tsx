@@ -23,8 +23,8 @@ import {
     StatFile,
     UploadFile,
     WriteFile,
-} from "@wails/go/app/App";
-import type { FileEntryDTO } from "@wails/go/app/App";
+} from "@/platform/App.web";
+import type { FileEntryDTO } from "@/platform/App.web";
 import { basename } from "../../../lib/format";
 
 import FileTable from "./FileTable";

@@ -16,6 +16,7 @@ import {
 } from "./auth";
 import { getActiveServerId, getServer, onServersChange } from "./servers";
 import type { RemoteIpInfo } from "./api";
+import { foreignPage } from "./liveConnections";
 import { wait, waitFor } from "./retryWait";
 
 type Listener = (data: unknown) => void;
@@ -37,6 +38,8 @@ interface Connection {
     /** Failures in a row, and whether the next try is waited for. */
     failures: number;
     waiting: boolean;
+    /** The server does not take this page's WebSocket: no use to try again. */
+    refused: boolean;
 }
 
 const pool = new Map<string, Connection>();
@@ -100,6 +103,7 @@ function getOrCreateConnection(serverId: string): Connection {
         state: "idle",
         failures: 0,
         waiting: false,
+        refused: false,
     };
     pool.set(serverId, c);
     return c;
@@ -152,6 +156,8 @@ async function connect(conn: Connection): Promise<void> {
                 });
             });
         } catch (err) {
+            // It just answered the ticket request, so it is there.
+            conn.refused = foreignPage(profile.url) !== null;
             setState(conn, "errored");
             conn.connecting = null;
             conn.socket = null;
@@ -227,6 +233,7 @@ function disconnect(serverId: string): void {
         conn.socket = null;
     }
     conn.connecting = null;
+    conn.refused = false;
     setState(conn, "closed");
 }
 
@@ -329,7 +336,7 @@ function removeListener(serverId: string, type: string, fn: Listener): void {
 
 async function connectIfPossible(serverId: string): Promise<void> {
     const conn = getOrCreateConnection(serverId);
-    if (conn.socket || conn.connecting) return;
+    if (conn.socket || conn.connecting || conn.refused) return;
     try {
         await connect(conn);
     } catch {
@@ -343,7 +350,7 @@ async function connectIfPossible(serverId: string): Promise<void> {
 // signed in to. What changed in between was not pushed: see
 // onConnectionStateChange.
 async function reconnect(conn: Connection): Promise<void> {
-    if (conn.waiting) return;
+    if (conn.waiting || conn.refused) return;
     conn.waiting = true;
     await wait(waitFor(++conn.failures));
     conn.waiting = false;
@@ -411,14 +418,9 @@ export const NotifyEvent = {
     HostSeen: "host.seen",
     SessionOpened: "session.opened",
     SessionClosed: "session.closed",
-    TopologyLinkUp: "topology.link_up",
-    TopologyLinkDown: "topology.link_down",
-    TopologyLinkStats: "topology.link_stats",
-    TopologyNodeJoined: "topology.node_joined",
-    TopologyNodeLeft: "topology.node_left",
     FileTransferUpdated: "file_transfer_updated",
     // A project's host list changed (a host row, its latest scan, or
-    // who is online); data is HostsChangedPayload.
+    // who is online); data is ProjectPayload.
     HostsChanged: "hosts.changed",
     // An approved host transitioned offline -> online; data is
     // HostOnlinePayload with enough detail to render a browser
@@ -428,10 +430,10 @@ export const NotifyEvent = {
     // second per task.
     BulkTaskUpdated: "bulk_task_updated",
     // A project's alerts or alert rules changed; data is
-    // AlertsChangedPayload.
+    // ProjectPayload.
     AlertsChanged: "alerts_changed",
     // An inspection changed, or a run of one began or ended; data is
-    // InspectionsChangedPayload.
+    // ProjectPayload.
     InspectionsChanged: "inspections_changed",
 } as const;
 
@@ -441,15 +443,8 @@ export interface BulkTaskUpdatedPayload {
     kind: string;
 }
 
-export interface AlertsChangedPayload {
-    project_id: string;
-}
-
-export interface InspectionsChangedPayload {
-    project_id: string;
-}
-
-export interface HostsChangedPayload {
+/** Says only that something of a project changed: ask the server what. */
+export interface ProjectPayload {
     project_id: string;
 }
 
@@ -483,41 +478,4 @@ export interface HostSeenPayload {
     host_id: string;
     hostname?: string;
     fingerprint_fallback?: boolean;
-}
-
-// --- Topology event payloads ----------------------------------------
-
-export interface TopologyLinkUpPayload {
-    project_id: string;
-    peer: string;
-    remote_addr: string;
-    at: string;
-}
-
-export interface TopologyLinkDownPayload {
-    project_id: string;
-    peer: string;
-    at: string;
-}
-
-export interface TopologyLinkStatsEntry {
-    a: string;
-    b: string;
-    rtt_ns: number;
-    bytes_in: number;
-    bytes_out: number;
-    msgs_in: number;
-    msgs_out: number;
-}
-
-export interface TopologyLinkStatsPayload {
-    project_id: string;
-    tick_at: string;
-    links: TopologyLinkStatsEntry[];
-}
-
-export interface TopologyNodeEventPayload {
-    project_id: string;
-    node_id: string;
-    machine_id?: string;
 }

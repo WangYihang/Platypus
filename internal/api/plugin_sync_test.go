@@ -828,18 +828,20 @@ func TestReconcileSystemPlugins_RecordsScopeWidening(t *testing.T) {
 	stagePublisherKey(t, root)
 	stageBundle(t, root, "com.platypus.sys-info", "2.0.0", nil)
 	stageBundle(t, root, "com.platypus.sys-process", "2.0.0", nil)
+	stageBundle(t, root, "com.platypus.sys-network", "2.0.0", nil)
 	sysKey := agentplugin.SystemPublisherKeyID()
 	logOnly := []*v2pb.PluginCapabilityScope{{Family: "log"}}
 	withSysinfo := []*v2pb.PluginCapabilityScope{{Family: "log"}, {Family: "sysinfo"}}
 	sess := &fakeSession{
 		// sys-info 1.0.0 declared only log: 2.0.0 adds sysinfo, granted
-		// by the reconcile. sys-process already had it.
-		installedVersions: map[string]string{"com.platypus.sys-info": "1.0.0", "com.platypus.sys-process": "1.0.0"},
-		publisherKeys:     map[string]string{"com.platypus.sys-info": sysKey, "com.platypus.sys-process": sysKey},
+		// by the reconcile. sys-process already had it. The agent has
+		// the same of sys-network, but did not tell its scopes.
+		installedVersions: map[string]string{"com.platypus.sys-info": "1.0.0", "com.platypus.sys-process": "1.0.0", "com.platypus.sys-network": "1.0.0"},
+		publisherKeys:     map[string]string{"com.platypus.sys-info": sysKey, "com.platypus.sys-process": sysKey, "com.platypus.sys-network": sysKey},
 		scopes:            map[string][]*v2pb.PluginCapabilityScope{"com.platypus.sys-info": logOnly, "com.platypus.sys-process": withSysinfo},
-		granted:           map[string][]string{"com.platypus.sys-process": {"log", "sysinfo"}},
+		granted:           map[string][]string{"com.platypus.sys-process": {"log", "sysinfo"}, "com.platypus.sys-network": {"log", "sysinfo"}},
 	}
-	specs := specsOf("com.platypus.sys-info", "com.platypus.sys-process")
+	specs := specsOf("com.platypus.sys-info", "com.platypus.sys-process", "com.platypus.sys-network")
 	if err := reconcileSystemPlugins(ctx, sess, "agent-w", specs, "linux", "amd64", os.DirFS(root), newPluginGate(ctx, db, "agent-w")); err != nil {
 		t.Fatal(err)
 	}
@@ -849,8 +851,8 @@ func TestReconcileSystemPlugins_RecordsScopeWidening(t *testing.T) {
 			installs++
 		}
 	}
-	if installs != 2 {
-		t.Fatalf("calls = %+v, want both upgraded", sess.calls)
+	if installs != 3 {
+		t.Fatalf("calls = %+v, want all upgraded", sess.calls)
 	}
 	rec.Close()
 	rows, _, err := db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"plugin.system.scope_widened"}})
@@ -863,7 +865,7 @@ func TestReconcileSystemPlugins_RecordsScopeWidening(t *testing.T) {
 		t.Fatalf("row = %+v", r)
 	}
 	snap, err := db.HostPlugins().ReportedByHost(ctx, h.ID)
-	if err != nil || len(snap) != 2 {
+	if err != nil || len(snap) != 3 {
 		t.Fatalf("snapshot = %+v, %v", snap, err)
 	}
 }

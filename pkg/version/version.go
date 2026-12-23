@@ -119,14 +119,25 @@ func Canonical(v string) string {
 	return v
 }
 
+// Compare orders versions by semantic versioning: 1.9.0 < 1.10.0, and
+// 2.0.0-rc.1 < 2.0.0-rc.2 < 2.0.0; build metadata does not count. What is
+// not a version sorts before every one, and two such as strings. It is
+// the one order for the server, the agents and the plugins.
+func Compare(a, b string) int {
+	va, vb := Canonical(a), Canonical(b)
+	if va == "" && vb == "" {
+		return strings.Compare(a, b)
+	}
+	return semver.Compare(va, vb)
+}
+
 // OlderRelease reports whether v is a release from before current. Dev
 // builds and what is not a version have no place in that order: false.
 func OlderRelease(v, current string) bool {
-	v, current = Canonical(v), Canonical(current)
-	if v == "" || current == "" || strings.Contains(semver.Prerelease(v), "dev") {
+	if Canonical(v) == "" || strings.Contains(semver.Prerelease(Canonical(v)), "dev") {
 		return false
 	}
-	return semver.Compare(v, current) < 0
+	return Compare(v, current) < 0
 }
 
 // IsPrerelease reports whether v carries a pre-release suffix

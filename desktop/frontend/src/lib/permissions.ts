@@ -3,6 +3,7 @@
 // It only decides what to offer; the server checks every request.
 
 export type Permission =
+    | "activity:read"
     | "admin:roles"
     | "admin:settings"
     | "admin:users"
@@ -15,9 +16,12 @@ export type Permission =
     | "hosts:enroll"
     | "hosts:exec"
     | "hosts:manage"
+    | "hosts:read"
     | "hosts:scan"
     | "hosts:upgrade"
+    | "inventory:history"
     | "inventory:policy"
+    | "inventory:read"
     | "inventory:refresh"
     | "plugins:manage"
     | "plugins:read"

@@ -7,7 +7,7 @@ import { formatSeconds } from "@/lib/time";
 
 import HiddenValue from "../shared/HiddenValue";
 
-const NAME_HIDDEN =
+export const NAME_HIDDEN =
     "Someone typed this name and did not get in, and it is no account here: it may be a password. Seeing it needs inventory:secrets";
 
 export const KIND_OPTIONS = Object.entries(AUTH_EVENT_KINDS).map(([value, label]) => ({ value, label }));

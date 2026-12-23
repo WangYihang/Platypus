@@ -3,11 +3,11 @@ import { screen, waitFor } from "@testing-library/react";
 import { renderWithQueryClient as render } from "@/testing/renderWithQueryClient";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@wails/go/app/App", () => ({
+vi.mock("@/platform/App.web", () => ({
     ReadFile: vi.fn(),
 }));
 
-import { ReadFile } from "@wails/go/app/App";
+import { ReadFile } from "@/platform/App.web";
 import ImageViewer from "./ImageViewer";
 
 // jsdom doesn't ship a real URL.createObjectURL — stub a deterministic

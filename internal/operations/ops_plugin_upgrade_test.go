@@ -141,20 +141,6 @@ const (
 	capsV2Same = "  fs.read: { paths: [/etc] }\n  exec: { commands: [/usr/bin/id] }"
 )
 
-func TestCompareVersionsIsSemver(t *testing.T) {
-	for _, c := range []struct {
-		a, b string
-		want int
-	}{
-		{"1.10.0", "1.9.0", 1}, {"1.9.0", "1.10.0", -1}, {"v1.2.3", "1.2.3", 0},
-		{"2.0.0", "2.0.0-rc.1", 1}, {"1.0.0", "garbage", 1}, {"a", "b", -1},
-	} {
-		if got := CompareVersions(c.a, c.b); got != c.want {
-			t.Errorf("CompareVersions(%q, %q) = %d, want %d", c.a, c.b, got, c.want)
-		}
-	}
-}
-
 // An upgrade that widens the scope is refused without confirmation and
 // pushed with it; the host keeps its grant (new families ungranted),
 // and the audit row records the change.

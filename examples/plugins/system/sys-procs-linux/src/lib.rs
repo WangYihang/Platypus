@@ -38,11 +38,21 @@ const PROC_LIST_CAP: u32 = 500;
 // Linux still supports for this agent (x86, arm, arm64, riscv, ...).
 const CLK_TCK: u64 = 100;
 
+// Plain imports, not #[host_fn]: that one never frees what the host
+// returns, and extism goes through all blocks on each call, so 2,000
+// processes took seconds.
 #[cfg(target_arch = "wasm32")]
-#[host_fn("platypus")]
-extern "ExtismHost" {
-    fn host_fs_read(path: String) -> Json<Envelope>;
-    fn host_fs_listdir_page(req: String) -> Json<Envelope>;
+#[link(wasm_import_module = "platypus")]
+extern "C" {
+    fn host_fs_read(path: u64) -> u64;
+    fn host_fs_listdir_page(req: u64) -> u64;
+}
+
+#[cfg(target_arch = "wasm32")]
+fn call_host(f: unsafe extern "C" fn(u64) -> u64, arg: &str) -> Result<Envelope, String> {
+    let arg = ManagedMemory::new(Memory::new(&arg).map_err(|e| e.to_string())?);
+    let reply = ManagedMemory::new(Memory::from(unsafe { f(arg.offset()) }));
+    serde_json::from_slice(&reply.0.to_vec()).map_err(|e| e.to_string())
 }
 
 // ---- host logging ----
@@ -310,9 +320,7 @@ fn fetch_listdir_page(
         close: limit == 0,
     })
     .map_err(|e| e.to_string())?;
-    let env: Envelope = unsafe { host_fs_listdir_page(req) }
-        .map_err(|e| e.to_string())?
-        .0;
+    let env = call_host(host_fs_listdir_page, &req)?;
     if !env.ok {
         return Err(env.error);
     }
@@ -433,7 +441,7 @@ fn read_system_times() -> SystemTimes {
 
 #[cfg(target_arch = "wasm32")]
 fn read_string(path: &str) -> Option<String> {
-    let env: Envelope = unsafe { host_fs_read(path.to_string()).ok()?.0 };
+    let env = call_host(host_fs_read, path).ok()?;
     if !env.ok {
         log_host_error("fs_read", path, &env.error);
         return None;

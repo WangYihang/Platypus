@@ -67,6 +67,16 @@ definitions:
         type: integer
       high_min:
         type: integer
+      items:
+        description: Items are the types of what is new, of Items.
+        items:
+          enum:
+          - entry
+          - container
+          - port
+          - program
+          type: string
+        type: array
       limit_percent:
         type: integer
       metric:
@@ -1349,6 +1359,7 @@ definitions:
         - usage_high
         - host_health
         - oom_kill
+        - item_new
         type: string
       last_alert_at_ms:
         description: |-
@@ -1439,6 +1450,7 @@ definitions:
         - usage_high
         - host_health
         - oom_kill
+        - item_new
         type: string
       last_seen_at_ms:
         type: integer
@@ -3958,7 +3970,13 @@ definitions:
         enum:
         - autostart
         - containers
+        - credential_files
+        - developer_tools
         - environment
+        - git_repositories
+        - hardware
+        - network_security
+        - package_audit
         - ssh_audit
         type: string
       place:
@@ -5295,11 +5313,23 @@ definitions:
         items:
           type: string
         type: array
+      limited:
+        description: Limited are those of which the host has more than is compared.
+        items:
+          type: string
+        type: array
       needs:
         description: |-
           Needs is the permission it takes. AlsoNeeds are those of alerts that
           the caller lacks; alerts of these kinds are not shown.
         type: string
+      not_collected:
+        description: |-
+          NotCollected are the inventory kinds of changes that nothing was
+          collected of, so that their changes are not known.
+        items:
+          type: string
+        type: array
       shown:
         type: boolean
       since_us:
@@ -6907,6 +6937,7 @@ definitions:
         - usage_high
         - host_health
         - oom_kill
+        - item_new
         type: string
       name:
         type: string
@@ -6940,6 +6971,7 @@ definitions:
         - usage_high
         - host_health
         - oom_kill
+        - item_new
         type: string
       params:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params'
@@ -8297,6 +8329,11 @@ definitions:
   internal_api.installPlatformsResponse:
     properties:
       channel:
+        type: string
+      limited:
+        description: |-
+          Limited says why only the agents of the server's image are listed:
+          the release with the others could not be read.
         type: string
       platforms:
         items:
@@ -14059,7 +14096,8 @@ paths:
         name: severity
         type: string
       - description: 'only these kinds, separated by commas: ssh_key_added, login_after_failures,
-          finding_new, login_failures, host_offline, usage_high, host_health, oom_kill'
+          finding_new, login_failures, host_offline, usage_high, host_health, oom_kill,
+          item_new'
         in: query
         name: kind
         type: string
@@ -15652,7 +15690,7 @@ paths:
   /api/v1/projects/{pid}/hosts/{hid}/changes:
     get:
       description: |-
-        What appeared, went or changed in the host's autostart, containers, environment and SSH audit
+        What appeared, went or changed in the host's inventory
         between two collections, the last seen first. It happened between after_at_unix
         and seen_at_unix; who did it is not known. The first collection of a kind is what
         later ones are compared with (since_unix). Commands are masked without
@@ -18783,6 +18821,22 @@ paths:
         items:
           type: string
         name: severity
+        type: array
+      - collectionFormat: multi
+        description: autostart | containers | environment | ssh_audit; may be repeated.
+          Leaves only changes
+        in: query
+        items:
+          type: string
+        name: kind
+        type: array
+      - collectionFormat: multi
+        description: added | removed | changed | many; may be repeated. Leaves only
+          changes
+        in: query
+        items:
+          type: string
+        name: change
         type: array
       - description: 'Exact name: the account of a login or command, the owner of
           a changed item, or a Platypus user. Leaves out connections and alerts'

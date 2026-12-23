@@ -23,6 +23,11 @@ function summary(kind: AlertKind, p: Preview): { title: string; note?: string } 
                 title: `${plural(p.found, "finding")} of that severity now${on}`,
                 note: "These are the baseline and open no alerts, only later ones do.",
             };
+        case "item_new":
+            return {
+                title: `${p.found} new in the last 7 days${on}`,
+                note: "More than 10 of a kind in one collection open one alert.",
+            };
         case "ssh_key_added":
             return {
                 title: `${plural(p.found, "SSH key")} known now${on}`,

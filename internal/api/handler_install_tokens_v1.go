@@ -514,6 +514,9 @@ type installPlatformsResponse struct {
 	Channel   string            `json:"channel"`
 	Version   string            `json:"version"`
 	Platforms []installPlatform `json:"platforms"`
+	// Limited says why only the agents of the server's image are listed:
+	// the release with the others could not be read.
+	Limited string `json:"limited,omitempty"`
 }
 
 // Platforms handles GET /api/v1/install/platforms. Returns the (os, arch)
@@ -538,10 +541,9 @@ func (h *InstallTokensHandler) Platforms(c *gin.Context) {
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 	defer cancel()
-	channel, version, artifacts := d.LivePlatforms(ctx)
-	resp.Channel = channel
-	resp.Version = version
-	for _, a := range artifacts {
+	live := d.LivePlatforms(ctx)
+	resp.Channel, resp.Version, resp.Limited = live.Channel, live.Version, live.Limited
+	for _, a := range live.Artifacts {
 		resp.Platforms = append(resp.Platforms, installPlatform{OS: a.OS, Arch: a.Arch})
 	}
 	c.JSON(http.StatusOK, resp)

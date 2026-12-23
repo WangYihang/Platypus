@@ -1,6 +1,14 @@
 import { ChevronDown, ChevronUp, Maximize2, Minimize2, TerminalSquare, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+    type KeyboardEvent as ReactKeyboardEvent,
+    Suspense,
+    lazy,
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import StateView from "@/components/StateView";
@@ -17,11 +25,13 @@ import { shellName } from "@/lib/terminalShells";
 import { useAccess } from "@/lib/useAccess";
 import { useSeamDrag } from "@/lib/useSeamDrag";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
-import Terminal from "@/pages/Terminal";
 
 import NewTerminalButton from "./NewTerminalButton";
 import { reportTerminalEnd } from "./reportTerminalEnd";
 import { type ShellEntry, useTerminals, whyNoTerminal } from "./terminals";
+
+// xterm is large, and most visits open no terminal.
+const Terminal = lazy(() => import("@/pages/Terminal"));
 
 // Below this an open terminal has fewer rows than the shell is told (see
 // MIN_TERM_ROWS in pages/Terminal).
@@ -298,21 +308,23 @@ function DockTabs({
                         tabIndex={-1}
                         className="absolute inset-0 px-4 py-3 data-[state=inactive]:hidden md:px-8"
                     >
-                        <Terminal
-                            shellId={s.id}
-                            projectID={s.projectID}
-                            sessionHash={s.host.agent_id ?? ""}
-                            shell={s.shell}
-                            focus={open && s.id === activeID ? focus : 0}
-                            onShellStarted={(shell) => setStartedShell(s.id, shell)}
-                            onClose={(reason) => {
-                                // The tab closes with the session, taking the
-                                // terminal's last line with it; a toast says
-                                // why when nobody asked for it.
-                                reportTerminalEnd(reason, s);
-                                closeShell(s.id);
-                            }}
-                        />
+                        <Suspense fallback={<StateView state="loading" what="the terminal" />}>
+                            <Terminal
+                                shellId={s.id}
+                                projectID={s.projectID}
+                                sessionHash={s.host.agent_id ?? ""}
+                                shell={s.shell}
+                                focus={open && s.id === activeID ? focus : 0}
+                                onShellStarted={(shell) => setStartedShell(s.id, shell)}
+                                onClose={(reason) => {
+                                    // The tab closes with the session, taking the
+                                    // terminal's last line with it; a toast says
+                                    // why when nobody asked for it.
+                                    reportTerminalEnd(reason, s);
+                                    closeShell(s.id);
+                                }}
+                            />
+                        </Suspense>
                     </TabsContent>
                 ))}
             </div>

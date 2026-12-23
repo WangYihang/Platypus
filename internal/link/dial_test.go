@@ -2,6 +2,8 @@ package link
 
 import (
 	"context"
+	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -145,5 +147,32 @@ func TestDial_ServerNotWebSocket(t *testing.T) {
 func TestDial_RequiresURL(t *testing.T) {
 	if _, err := Dial(context.Background(), DialOptions{}); err == nil {
 		t.Fatal("Dial with empty URL should fail")
+	}
+}
+
+// A server that accepts the connection and then says nothing must not keep
+// the agent from its next attempt.
+func TestDial_SilentServer(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	defer func(d time.Duration) { connectTimeout = d }(connectTimeout)
+	connectTimeout = 100 * time.Millisecond
+
+	tl := newTestLink(t)
+	done := make(chan error, 1)
+	go func() {
+		_, err := Dial(context.Background(), tl.dialOptions("ws://"+ln.Addr().String()+"/agent/link"))
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("Dial = %v, want a timeout", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Dial still waits for the server")
 	}
 }

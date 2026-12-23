@@ -74,3 +74,25 @@ func TestOlderRelease(t *testing.T) {
 		}
 	}
 }
+
+func TestCompare(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		want int
+	}{
+		{"1.10.0", "1.9.0", 1},
+		{"1.9.0", "1.10.0", -1},
+		{"v1.2.3", "1.2.3", 0},
+		{"v2.0.0-rc.1", "v2.0.0-rc.2", -1},
+		{"v2.0.0-rc.10", "v2.0.0-rc.9", 1},
+		{"2.0.0", "2.0.0-rc.1", 1},
+		{"1.6.0+abc", "1.6.0", 0},
+		{"1.0.0", "garbage", 1},
+		{"garbage", "1.0.0", -1},
+		{"a", "b", -1},
+	} {
+		if got := Compare(tc.a, tc.b); got != tc.want {
+			t.Errorf("Compare(%q, %q) = %d; want %d", tc.a, tc.b, got, tc.want)
+		}
+	}
+}
