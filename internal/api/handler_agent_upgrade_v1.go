@@ -10,19 +10,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// AgentUpgradeHandler handles the self-upgrade of a single agent, over
-// the upgrade_agent operation. The flow is server-initiated: the
-// caller POSTs a target version + channel, the server opens a
-// STREAM_TYPE_AGENT_UPGRADE stream against the live link, drains
-// progress frames, and waits for the agent to reach a terminal phase.
-//
-// We deliberately wait for completion (or first hard error) rather
-// than fire-and-forget. Operators clicking the button want to know
-// whether their fleet host actually picked up the new build before
-// they move on. The HTTP request stays open for at most five minutes;
-// longer-running installs (very slow links) still complete on the
-// agent side, but the API response returns "in progress" and the
-// audit trail is the source of truth.
+// AgentUpgradeHandler upgrades one agent, over the upgrade_agent operation. It
+// waits for the end, as an operator wants to know whether the host has the new
+// build, but for five minutes at most: then it answers "in progress", and the
+// activity log has the result.
 type AgentUpgradeHandler struct {
 	svc *core.AgentLinkService
 }
@@ -94,15 +85,9 @@ func trigger(ops *operations.Service) gin.HandlerFunc {
 }
 
 // RegisterV1AgentUpgradeRoutes mounts POST
-// /api/v1/projects/:pid/agents/:agent_id/upgrade. The route carries
-// authentication only: the operation authorizes (hosts:upgrade on the
-// project) and checks the agent belongs to it.
-//
-// The agent path param has to be `:agent_id` to share the
-// `/api/v1/projects/:pid/agents/:agent_id/...` prefix with the fs/
-// terminal/exec handlers — Gin's trie refuses to register two
-// distinct wildcard names under the same prefix and panics on
-// startup if it sees `:aid` here alongside `:agent_id` elsewhere.
+// /api/v1/projects/:pid/agents/:agent_id/upgrade, with authentication only:
+// the operation authorizes. The parameter must be named `:agent_id`, as gin
+// panics on two names under one prefix.
 func RegisterV1AgentUpgradeRoutes(engine *gin.Engine, h *AgentUpgradeHandler, rbac *RBAC) {
 	ops := newRESTOperations(rbac, h.svc, nil)
 	g := engine.Group("/api/v1/projects/:pid/agents")

@@ -6,20 +6,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 )
 
-// downloader is one row in the registry of bootstrap one-liners we
-// hand admins on the enrollment wizard's RunStep. Each entry knows
-// its OS family (so the wizard can filter the dropdown by target_os)
-// and a `render` function that produces the full one-liner for either
-// the `script` or `bundle` install shape, with or without TLS skip.
-//
-// One entry powers FOUR cells per downloader (script / bundle ×
-// insecure / strict) — the FE used to compose the bundle shape
-// itself, which meant the per-tool insecure-flag conventions lived
-// in two places (BE registry + FE bundleOneLinerFor) and could
-// drift. We collapsed that by moving every clipboard-bound shape
-// here so adding a new downloader is one entry that powers
-// install_commands + install_commands_strict + bundle_commands +
-// bundle_commands_strict.
+// downloader makes the install one-liners of one tool on one family of
+// systems: for a script or a bundle, with or without the check of the
+// certificate. All of them are here, so that the option of a tool that skips
+// the check is in one place.
 type downloader struct {
 	name     string
 	osFamily string // "unix" | "windows"
@@ -93,15 +83,10 @@ func downloaderOSFamily(targetOS string) string {
 	return osFamilyUnix
 }
 
-// renderInstallCommandsFor returns the per-downloader install
-// commands for the given target OS in BOTH flavours: insecure
-// (skip-cert-verify, default for self-signed) and strict (relies on
-// the system trust store, for prod servers with a real cert). Each
-// map is keyed by downloader name; the defaults are the family's
-// first entry in the matching flavour. Caller wires the
-// download_tls=insecure marker onto the insecure URL so the inner
-// script honours the same TLS trust mode (see renderInstallCommands
-// in handler_install_tokens_v1.go).
+// renderInstallCommandsFor returns the install commands for targetOS by
+// downloader, once without the check of the certificate and once with it, and
+// the default of each. The caller puts download_tls=insecure into the insecure
+// URL, so that the script behaves the same (renderInstallCommands).
 func renderInstallCommandsFor(url, targetOS string) (
 	insecureCommands, strictCommands map[string]string,
 	insecureDefault, strictDefault string,

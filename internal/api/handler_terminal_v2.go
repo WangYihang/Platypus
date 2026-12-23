@@ -76,15 +76,10 @@ type termResize struct {
 	Rows    uint32 `json:"rows"`
 }
 
-// NewV2TerminalHandler returns the Gin handler for the v2 browser
-// terminal endpoint. The open_terminal operation authorizes the caller
-// (hosts:exec on :pid), checks the agent belongs to :pid and resolves
-// its live link, here or on the replica holding it (#425); the handler
-// bridges the xterm.js WS protocol to the STREAM_TYPE_PROCESS_OPEN
-// stream the returned handle opens. When recMgr is non-nil and
-// enabled, the handler also streams every stdout/stderr/resize event
-// into an asciinema v2 cast file via the recording.Manager so
-// operators can replay the session later.
+// NewV2TerminalHandler serves the terminal of the browser. open_terminal
+// authorizes the caller (hosts:exec) and finds the agent's link, here or on
+// another replica; the handler carries the bytes between xterm.js and the
+// agent's STREAM_TYPE_PROCESS_OPEN. With recMgr it records them.
 func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, transfers *FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		caller := restCaller(c)
@@ -263,23 +258,14 @@ func closeIfMoved(ws *websocket.Conn, dr *drain.State, term *operations.Terminal
 	}
 }
 
-// runV2Terminal drives one browser WS session. Flow:
+// runV2Terminal drives one session. The first frame must be the size ('1'), as
+// vim or tmux break when a terminal starts with 0×0. Then it opens the
+// process, sends the name of the shell ('4') and copies both ways.
 //
-//  1. Read the first frame. It must be opcode '1' (resize) so we can
-//     pass real dimensions when opening the process stream —
-//     starting at 0×0 breaks ncurses apps (vim, tmux) until the
-//     first SIGWINCH.
-//  2. Open STREAM_TYPE_PROCESS_OPEN with those dimensions.
-//  3. Read ProcessOpenResponse; abort on Error (the handler then
-//     closes with shell_failed). Send the started shell (opcode '4').
-//  4. Open a recording session (no-op when recMgr is disabled).
-//  5. Run two pumps: WS → stream, stream → WS.
-//
-// It returns with the WebSocket still open and its input pump still
-// reading, so that the caller can close it with a reason: cancelling a
-// read drops the connection without a close frame (#532). The pump ends
-// when the caller closes ws or ctx ends. The shell's stream, and a file
-// transfer, end with shellCtx.
+// It returns with the WebSocket open and its input still read, so that the
+// caller can close it with a reason: cancelling a read drops the connection
+// without a close frame (#532). That reading ends when the caller closes ws or
+// ctx ends. The shell's stream, and a file transfer, end with shellCtx.
 func runV2Terminal(ctx, shellCtx context.Context, ws *websocket.Conn, term *operations.Terminal, recMgr *recording.Manager, recMeta recording.BeginInput, caller *operations.Caller, transfers *FileArchiveDeps) error {
 	agentID := term.Host.AgentID
 	firstType, firstData, err := ws.Read(ctx)
@@ -413,17 +399,11 @@ func parseResizeFrame(data []byte) (cols, rows uint32, err error) {
 	return r.Columns, r.Rows, nil
 }
 
-// RegisterV2TerminalRoute mounts the project-scoped terminal WS
-// endpoint at GET /api/v1/projects/:pid/agents/:agent_id/terminal/ws.
-// The route carries authentication only; the open_terminal operation
-// requires hosts:exec on :pid and refuses an agent of another project
-// (a cross-project pivot through a forged agent_id), #441.
-//
-// Auth uses RequireAuthWS (not RequireAuth) because browsers can't set
-// Authorization headers on WebSocket upgrade requests. The browser
-// passes the token as a "Bearer.<token>" Sec-WebSocket-Protocol entry;
-// the middleware extracts it and sets the principal the operation
-// authorizes.
+// RegisterV2TerminalRoute mounts the terminal's WebSocket at GET
+// /api/v1/projects/:pid/agents/:agent_id/terminal/ws, with authentication
+// only: open_terminal requires hosts:exec and refuses an agent of another
+// project. RequireAuthWS, because a browser cannot set a header on a
+// WebSocket.
 func RegisterV2TerminalRoute(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC, recMgr *recording.Manager, opts ...TerminalOption) {
 	ops := newRESTOperations(rbac, svc, nil)
 	grp := engine.Group("/api/v1/projects/:pid/agents/:agent_id")

@@ -16,19 +16,10 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Coverage for the install_marketplace handler. Two paths:
-//
-//  1. Happy path: catalog has the row + the publisher key, fetcher
-//     returns the artefacts, agent reports PHASE_INSTALLED.
-//  2. Missing publisher key: catalog has the row but pubkey is empty
-//     (legacy index without publisher_pubkey_b64) — the handler
-//     short-circuits with 502 Bad Gateway, never opens the
-//     mgmt stream.
-//
-// We don't re-cover the agent-side install pipeline here; that's
-// owned by handler_plugins_v1_test.go's TestAgentPluginsV1_Install.
-// This file's contract is "did the marketplace pre-stage step do
-// the right thing?".
+// install_marketplace: with a row, a publisher key and an agent that installs
+// it works; without the publisher key (an old index) it answers 502 and opens
+// no stream to the agent. The install on the agent is tested in
+// TestAgentPluginsV1_Install.
 
 // stubFetcher is an in-memory ArtefactFetcher keyed by URL.
 type stubFetcher map[string][]byte

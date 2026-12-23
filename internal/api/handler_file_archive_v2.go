@@ -39,16 +39,9 @@ const progressFlushBytes = 512 * 1024
 // updates so a slow stream still ticks the UI forward.
 const progressFlushInterval = 250 * time.Millisecond
 
-// TransferRecorder is the persistence + broadcast surface the
-// archive handler uses to record file_transfers rows. Production
-// implementations write to SQLite + broadcast WS events; tests
-// substitute an in-memory fake (FakeTransferRecorder).
-//
-// `bytes` is the *source* progress (uncompressed bytes processed so
-// far, comparable to the pre-scan total). `wireBytes` is the
-// *post-encoding* count — the bytes actually written to the HTTP
-// response body, used for compression-ratio + network-speed display.
-// For non-archive transfers the two are equal.
+// TransferRecorder stores the rows of file_transfers and tells the web UI.
+// bytes counts bytes of the files, comparable to the total; wireBytes what
+// went through the response, less when it is compressed.
 type TransferRecorder interface {
 	Create(ctx context.Context, ft *storage.FileTransfer) error
 	UpdateProgress(ctx context.Context, id string, bytes, wireBytes, total int64) error
@@ -246,16 +239,9 @@ func RegisterV2FileArchiveRoutes(engine *gin.Engine, deps FileArchiveDeps) {
 	deps.ops = newRESTOperations(deps.RBAC, deps.Service, nil)
 	base := engine.Group("/api/v1/projects/:pid/agents/:agent_id")
 
-	// /fs/read is split off because of its dual auth path: the
-	// browser's <video src> / <audio src> / pdf.js URL fetch can't
-	// set an Authorization header, so the route must additionally
-	// accept a short-lived signed-URL token. RequireFsReadAuth
-	// branches on the presence of ?preview_token= and authenticates
-	// either the bearer or the token. The other routes can't be
-	// reached from a browser-native element so they stay on plain
-	// RequireAuth. Every route here is authorized by its operation
-	// (fs_download, fs_scan, fs_archive, fs_preview_token, fs_upload):
-	// viewer-tier reads, operator-tier upload.
+	// /fs/read is apart because <video>, <audio> and pdf.js cannot send an
+	// Authorization header: RequireFsReadAuth also takes a signed
+	// ?preview_token=. Every route is authorized by its operation.
 	fsRead := base.Group("")
 	fsRead.Use(deps.RBAC.RequireFsReadAuth(deps.PreviewSigner))
 	fsRead.GET("/fs/read", v2FileDownloadTracked(deps))

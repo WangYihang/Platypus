@@ -6,18 +6,9 @@ import (
 	"testing"
 )
 
-// TestInstallDownloaders_RenderShape covers every entry in the
-// registry across the full {script, bundle} × {insecure, strict}
-// matrix:
-//
-//   - the insecure flavour MUST contain a per-tool skip-cert marker
-//   - the strict flavour MUST NOT contain that marker
-//   - script commands end with "| sh" (unix) or "| iex\"" (windows)
-//   - bundle commands wrap the fetch in `platypus-agent` (unix) or
-//     a PowerShell `& platypus-agent.exe (...)` invocation (windows)
-//   - Windows templates additionally lock in the TLS 1.2 protocol
-//     force regardless of trust mode (protocol-layer fix, not a
-//     verification one)
+// Every downloader, for a script and a bundle: only the insecure one has the
+// option that skips the check of the certificate, a script is piped into a
+// shell, a bundle goes to platypus-agent, and Windows always forces TLS 1.2.
 func TestInstallDownloaders_RenderShape(t *testing.T) {
 	const url = "https://example.test:9443/api/v1/install/dl_abc.def"
 	cases := []struct {

@@ -36,20 +36,10 @@ func chooseCaps(specGrants []pluginbundle.CapabilityID, manifestDeclared []plugi
 	return pluginbundle.CapabilityIDsToStrings(chosen)
 }
 
-// mandatorySystemPlugins is the set every host gets regardless of the
-// operator's baseline pick. It covers the bundled system plugins that
-// power the host UI out of the box: file browsing/management, shell
-// and process list, host inspection tabs, inventory collectors, and
-// security/config audit. OS-specific entries are filtered by the
-// reconciler using each manifest's os_targets, so Linux, macOS and
-// Windows agents only receive the matching variants (and their shared
-// universal plugins).
-//
-// An entry missing from the bundle is skipped: the hosts get the rest,
-// and the collection status says the collector is not installed.
-//
-// Mutable from tests via TestMain only — production callers should
-// treat this as a const.
+// mandatorySystemPlugins is what every host gets, whatever was chosen for it:
+// the plugins behind the pages of a host. The manifest's os_targets decide
+// which of them fit a system. One that is missing from the bundle is skipped,
+// and the collection status says so. Only tests change it.
 var mandatorySystemPlugins = []string{
 	// Core host info, inventory and bootstrap persistence.
 	"com.platypus.sys-info",
@@ -188,43 +178,20 @@ func warnNotBundled(id string) {
 	}
 }
 
-// reconcileSystemPlugins brings the agent's installed plugin catalog
-// in line with hostBaseline ∪ mandatorySystemPlugins. Idempotent: a
-// re-run when every plugin is already installed is a single
-// PluginMgmt:list and zero installs.
+// reconcileSystemPlugins installs what the agent lacks of
+// mandatorySystemPlugins and hostSpecs, with the configuration and
+// capabilities of the spec. It asks for the list first, so it may run again at
+// any time.
 //
-// systemBundle is rooted such that "publisher.pub" + each
-// "<plugin_id>/<version>/{plugin.yaml,*.wasm,*.minisig}" path
-// resolves with fs.ReadFile. The internal/server/sysplugins
-// resolver picks between an operator's <data-dir>/system-plugins/
-// override and the server binary's prebuilt embed.FS; this function
-// can't tell which.
+// systemBundle is the tree of internal/server/sysplugins; nil turns this off,
+// and a plugin missing from it is logged and skipped. A plugin whose
+// os_targets or arch_targets exclude the agent's is skipped too; an empty
+// agentOS or agentArch excludes nothing.
 //
-// agentOS / agentArch are the agent's reported runtime.GOOS /
-// runtime.GOARCH (e.g. "linux"/"amd64"). The reconciler skips any
-// plugin whose manifest declares non-empty os_targets/arch_targets
-// that don't include the agent's pair. Empty / "" input is treated
-// as "no filter" — preserves backward compat for fixtures that
-// don't populate the host record yet.
-//
-// nil bundle → returns nil (reconciliation disabled). Missing
-// entries in the bundle are logged and skipped; the agent surfaces
-// plugin_not_installed when an RPC actually tries to use them.
-// reconcileSystemPlugins is the agent-link reconciler. Takes the
-// host's PluginSpec rows and pushes whatever's missing relative to
-// the agent's reported catalog, threading per-spec
-// config_overrides + granted_capabilities + schema_version onto
-// each wire request so the agent's plugin runtime can hand them to
-// OnInstall hooks. Empty / nil specs → only the mandatory core
-// plugins get installed.
-//
-// gate (#406) holds what the agent advertised it can run. A staged
-// version whose wasm imports something the agent lacks is not pushed:
-// the agent keeps the version it has, and the refusal is recorded on
-// the gate (shown in the plugin UI, logged once per agent / plugin /
-// version). Once the agent re-advertises with the missing pieces, the
-// next reconcile installs the version and clears the record. nil gate
-// = legacy agent, refusals logged only.
+// gate has what the agent can run (#406). A version that needs more is not
+// sent: the agent keeps the one it has, and the refusal is recorded for the
+// web UI until a later agent can take it. A nil gate is an agent that does not
+// say; refusals are only logged.
 func reconcileSystemPlugins(
 	ctx context.Context,
 	sess pluginSyncSession,

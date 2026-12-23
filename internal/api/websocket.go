@@ -12,16 +12,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 )
 
-// RegisterWebSocketRoutes mounts GET /notify, the one-way event push
-// from server to browsers, on hub. Each connection keeps the principal
-// it authenticated as, and hub.Publish delivers an event only to the
-// connections allowed to see it (see NotifyHub).
-//
-// The v1 terminal WebSocket (/ws/:hash) was removed as part of the
-// v2 migration; interactive terminals now flow through
-// /api/v1/terminal/:agent_id/ws (see handler_terminal_v2.go) which
-// bridges xterm.js to STREAM_TYPE_PROCESS_OPEN on the agent's v2
-// yamux session.
+// RegisterWebSocketRoutes mounts GET /notify, the events for the browsers, on
+// hub. Each connection keeps its principal, and hub.Publish sends an event
+// only to those who may see it (see NotifyHub).
 func RegisterWebSocketRoutes(engine *gin.Engine, auth *Auth, hub *NotifyHub) {
 	engine.GET("/notify", wsAuthMiddleware(auth), hub.handle)
 }

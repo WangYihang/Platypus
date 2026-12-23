@@ -284,25 +284,12 @@ func (h *InstallTokensHandler) distributorBase(req *http.Request) string {
 	return scheme + "://" + host
 }
 
-// renderInstallCommands builds the family of bootstrap one-liners we
-// hand back to the admin: one per supported downloader (curl, wget,
-// python3, php, ruby on unix; powershell, pwsh on windows). The
-// caller stores the whole map in install_commands so the FE picker
-// can switch between them without re-issuing the install token, and
-// also picks the family default for the legacy install_command
-// field.
+// renderInstallCommands returns the one-liner for every downloader
+// (install_downloaders.go), as a system's own curl may not get along with the
+// server's certificate. One token serves all of them.
 //
-// Why a registry instead of OS-dispatch shell text inline: the
-// macOS LibreSSL "unsupported algorithm" cascade taught us that one
-// downloader is never enough — operators need a fallback when their
-// system curl is broken against the server's TLS cert. Pre-rendering
-// every variant lets the wizard offer the choice without an extra
-// round-trip and keeps every clipboard-bound shape reviewable in one
-// file (see internal/api/install_downloaders.go).
-//
-// The download token is base32-alphabet plus "." and "_" — safe to
-// embed in a single-quoted shell string without escaping. The render
-// helpers in the registry rely on that.
+// The token has only base32 characters, "." and "_", so it needs no escaping
+// in a single-quoted string; the renderers rely on that.
 func (h *InstallTokensHandler) renderInstallCommands(
 	req *http.Request, token, targetOS string,
 ) (insecure, strict map[string]string, insecureDefault, strictDefault string) {

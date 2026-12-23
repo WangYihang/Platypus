@@ -49,20 +49,18 @@ const (
 // still being checked, not because of failures.
 const retrySoon = time.Second
 
-// loginThrottle limits password attempts: per (address, username) and
-// per address over a rolling window, and per username with an
-// exponential backoff (userLock) that ignores the address. An attempt
-// is reserved before the password is checked and counts against every
-// limit until its outcome is known. A success gives the attempt back and clears the failures of its user.
+// loginThrottle limits password attempts: for an address and username, for an
+// address, and for a username with a growing delay whatever the address
+// (userLock). An attempt is reserved before the password is checked and counts
+// until its outcome is known; a success gives it back and clears the user's
+// failures.
 //
-// The state is in memory and a restart forgets it. The replicas of a
-// cluster count failures together in shared, and go by their own count
-// when the database does not answer (docs/design/multi-replica.md).
+// The state is in memory. Replicas count failures together in shared, and go
+// by their own count when the database does not answer
+// (docs/design/multi-replica.md).
 //
-// Concurrent access is gated by a single mutex. The maps are capped at maxKeys and
-// evict the oldest entry when one exceeds (best-effort, the cap is a
-// memory bound, not a security guarantee). Attempts under way are
-// counted apart from those maps, so an eviction does not lose them.
+// The maps hold at most maxKeys and drop the oldest entry, to bound memory.
+// Attempts under way are counted apart, so that this does not lose them.
 type loginThrottle struct {
 	mu      sync.Mutex
 	now     func() time.Time

@@ -21,15 +21,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// v2 one-shot RPCs routed through CallAgentRPC (project-scoped):
-//   GET    /api/v1/projects/:pid/agents/:agent_id/fs/list?path=...
-//   GET    /api/v1/projects/:pid/agents/:agent_id/fs/stat?path=...
-//   DELETE /api/v1/projects/:pid/agents/:agent_id/fs/remove?path=...&recursive=true
-//   POST   /api/v1/projects/:pid/agents/:agent_id/fs/rename?from=...&to=...
-//   POST   /api/v1/projects/:pid/agents/:agent_id/fs/mkdir?path=...&mkdirs=true
-//   PATCH  /api/v1/projects/:pid/agents/:agent_id/fs/mode?path=...&mode=...
-//   GET    /api/v1/projects/:pid/agents/:agent_id/sys
-//   POST   /api/v1/projects/:pid/agents/:agent_id/exec  (JSON body)
+// The one-shot RPCs under /api/v1/projects/:pid/agents/:agent_id: fs/list,
+// fs/stat, fs/remove, fs/rename, fs/mkdir, fs/mode, sys and exec.
 
 // rpcTestEnv bundles the live test server + the auth fixture so tests
 // can build authorized requests against the project-scoped routes

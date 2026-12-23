@@ -9,16 +9,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// MarketplaceHandler exposes the server-side catalog cache over REST:
-// read endpoints every authenticated user may call (browsing the
-// marketplace) plus a refresh trigger for global admins, so an
-// operator doesn't have to wait for the periodic refresh worker to see
-// a freshly-published plugin. Thin adapters over the marketplace
-// operations (internal/operations).
-//
-// All endpoints serve from the cache, never from the upstream index
-// directly: a slow or down index doesn't degrade the operator UI's
-// browsing latency.
+// MarketplaceHandler serves the marketplace from the cached index, over its
+// operations, so a slow or broken upstream does not matter. A global admin can
+// refresh it.
 type MarketplaceHandler struct {
 	catalog *corepkg.Catalog
 	// ops serves the routes; built when they are registered.

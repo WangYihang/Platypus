@@ -108,12 +108,12 @@ func terminalTransfers(ops *operations.Service, opts []TerminalOption) *FileArch
 
 // transferMessage is the JSON of a transfer frame, both ways.
 //
-//	server: offer {name, size}        save this file?
-//	        file {name, size}         its bytes follow
-//	        saved                     the file is complete
-//	        pick                      choose files for the host
-//	        read {file, offset, size} send this part
-//	        end {error}               the transfer is over
+//	server:  offer {name, size}        save this file?
+//	         file {name, size}         its bytes follow
+//	         saved                     the file is complete
+//	         pick                      choose files for the host
+//	         read {file, offset, size} send this part
+//	         end {error}               the transfer is over
 //	browser: accept, files {files}, cancel
 //
 // offer and pick have an id, which their answer repeats. cancel has that of

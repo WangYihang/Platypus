@@ -5,19 +5,10 @@ import (
 	"time"
 )
 
-// L3: a token-bucket rate limiter for the high-impact agent RPC
-// surface (/api/v1/projects/:pid/agents/:agent_id/exec, /fs/*).
-// Without it, a compromised session or future scoped token can drive an unlimited
-// rate of shell commands / file writes against every host in the
-// project — DoS by design. The default bucket (30 burst, 10/s
-// refill) lets normal interactive usage and small loops through
-// while capping sustained churn.
-//
-// Keying is per-principal so a noisy CI script on its own token can't
-// starve a human admin sharing the project. Per-(principal, agent)
-// would be tighter but creates a 2D map; one-dimensional keying
-// matches the practical attack model (a single compromised
-// credential).
+// The rate limit of the RPCs to agents, exec and fs/*: it bounds what a stolen
+// session or token can do to the hosts of a project, and lets ordinary use and
+// small loops through. It is by principal, so that a busy script does not slow
+// down a person.
 
 type rpcRateConfig struct {
 	burst  int           // max tokens that can accumulate

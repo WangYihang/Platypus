@@ -39,17 +39,9 @@ type byteRangeSpec struct {
 	n     int64 // only valid for rangeKindSuffix
 }
 
-// parseSingleByteRange parses one of:
-//
-//	bytes=A-B    → kind=both,  start=A, end=B
-//	bytes=A-     → kind=open,  start=A
-//	bytes=-N     → kind=suffix, n=N
-//
-// Returns ok=false for multi-range, missing "bytes=" prefix,
-// negative values, A > B, A < 0, or any field that fails strconv.
-// The caller is expected to fall through to the full 200 path on
-// ok=false rather than emitting 416 — multi-range is a valid client
-// request, we just don't support it.
+// parseSingleByteRange parses `bytes=A-B`, `bytes=A-` or `bytes=-N`. For
+// anything else, also several ranges, ok is false and the caller sends the
+// whole file with 200: such a request is valid, only not supported.
 func parseSingleByteRange(h string) (byteRangeSpec, bool) {
 	const prefix = "bytes="
 	if !strings.HasPrefix(h, prefix) {

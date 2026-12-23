@@ -27,17 +27,12 @@ import (
 // the handler wiring's name.
 type ProjectCAFunc = authn.ProjectCAFunc
 
-// AgentLinkHandler serves the v2 agent link endpoint. Agents dial
-// here over WebSocket — through any number of TLS-terminating
-// proxies — and run a Noise XK handshake against the server's static
-// key (internal/link). The handshake proves the agent holds its
-// identity key; the handler then checks the certificate the agent
-// sent inside it (chain to the agent's project CA, ClientAuth usage,
-// issued by this server and not revoked, key equal to the handshake
-// key, host approved), answers with an encrypted welcome, wraps the
-// encrypted connection in a yamux server Session, and registers that
-// Session in the process-wide AgentLinkService so other API handlers
-// can open streams against the agent.
+// AgentLinkHandler serves the link endpoint of the agents: a WebSocket with a
+// Noise XK handshake (internal/link), which proves the agent's key through any
+// proxy that ends TLS. The handler then checks the certificate: from the CA of
+// the agent's project, for ClientAuth, issued here and not revoked, with the
+// key of the handshake, for an approved host. It registers the yamux session
+// with AgentLinkService, through which others open streams.
 type AgentLinkHandler struct {
 	svc       *core.AgentLinkService
 	projectCA ProjectCAFunc

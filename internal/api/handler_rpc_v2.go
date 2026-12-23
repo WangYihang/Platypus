@@ -14,22 +14,13 @@ import (
 	_ "github.com/WangYihang/Platypus/pkg/proto/v2" // v2pb, in the annotations
 )
 
-// RegisterV2AgentRPCRoutes wires the one-shot RPC endpoints into
-// the Gin engine. Each route is a thin adapter over an operation
-// (internal/operations): parse query/body, call the operation, write
-// its result as JSON.
+// RegisterV2AgentRPCRoutes mounts the one-shot RPCs under
+// /api/v1/projects/:pid/agents/:agent_id/. Each calls an operation, which
+// authorizes the caller, checks that the agent belongs to the project, and
+// applies the rate limit to exec and changes of files.
 //
-// Semantics are uniform across the set:
-//   - Agent not connected → 404
-//   - Agent-reported err  → 502 with the error text
-//   - RPC not implemented by this agent build → 501 with "unsupported"
-//
-// URL shapes are project-scoped: every endpoint is mounted under
-// /api/v1/projects/:pid/agents/:agent_id/... . The routes carry
-// authentication only: each operation authorizes the caller on :pid
-// and checks the agent belongs to it, which closes the cross-project
-// pivot. Exec and the file mutations draw on the per-principal RPC
-// rate limit inside the operation, after authorization (#441).
+// An agent that is not connected gives 404, an error it reports 502, and an
+// RPC it does not know 501 "unsupported".
 func RegisterV2AgentRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC) {
 	ops := newRESTOperations(rbac, svc, nil)
 	base := engine.Group("/api/v1/projects/:pid/agents/:agent_id")
@@ -40,17 +31,10 @@ func RegisterV2AgentRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rb
 	base.POST("/exec", logRPCHandler("exec", v2RPCExec(ops)))
 }
 
-// logRPCHandler wraps a per-endpoint gin handler with start / finish
-// structured logs so each v2 agent-RPC HTTP call is traceable
-// without touching each body. The activity row is the operation's. The CallAgentRPC round-trip itself
-// is logged independently in internal/core; these two layers together
-// show: handler wallclock vs. RPC wallclock vs. middleware overhead.
-//
-// `http.rpc.start` and `http.rpc.finish` carry agent_id, project_id,
-// rpc_method and the canonical HTTP fields (`http_method`,
-// `http_path`, `client_ip`). Naming intentionally avoids `path`
-// because that key is also used by RPC payloads (e.g. list_dir.path);
-// `http_path` keeps them disjoint.
+// logRPCHandler logs the start and end of a request, http.rpc.start and
+// .finish; internal/core logs the RPC inside it, so the two tell the time of
+// the handler from that of the agent. The key is http_path, as `path` is one
+// of the RPCs' own.
 func logRPCHandler(method string, fn gin.HandlerFunc) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		start := time.Now()

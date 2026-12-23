@@ -22,16 +22,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// v2 terminal handler at /api/v1/projects/:pid/agents/:agent_id/terminal/ws:
-//   1. Look up the agent's *link.Session via AgentLinkService.
-//   2. Read the first binary WS frame (must be resize opcode '1')
-//      to learn cols/rows.
-//   3. Open STREAM_TYPE_PROCESS_OPEN on the agent's session.
-//   4. Read ProcessOpenResponse; if Error, close the WS.
-//   5. Bidirectionally bridge: browser WS frames (opcode '0' input,
-//      '1' resize) → ProcessFrame.stdin / .resize; agent
-//      ProcessFrame.stdout → browser binary frame '0' + bytes.
-//   6. On stream or WS EOF, close the other.
+// The terminal at /api/v1/projects/:pid/agents/:agent_id/terminal/ws: the
+// first frame must be the size ('1'), input and output are '0' and bytes, and
+// the end of either side closes the other.
 
 // terminalTestEnv pairs the live test server with the auth fixture so
 // each test can build the WS URL + cookie auth (browsers can't set
@@ -170,17 +163,9 @@ func TestTerminalV2_StdoutBridge(t *testing.T) {
 	t.Fatalf("did not see expected stdout; got %q", got)
 }
 
-// Browser-close should immediately tear down the agent-side
-// PROCESS_OPEN stream. Before the cross-cancel fix the WS-read pump
-// closed only the in-handler `done` channel; the main pump remained
-// blocked in link.ReadFrame waiting on the agent, leaking a
-// goroutine + a yamux stream + (in production) the agent-side PTY
-// process for as long as the agent was silent.
-//
-// Reproduce: a fake agent that holds the stream open without ever
-// writing an Exit frame. The browser closes the WS. The agent-side
-// stream MUST observe EOF/error within a tight bound; if it doesn't,
-// the leak is back.
+// Closing the browser ends the agent's stream at once, also when the agent is
+// silent. Otherwise a goroutine, a stream and the shell on the host would
+// stay.
 func TestTerminalV2_BrowserCloseTearsDownAgentStream(t *testing.T) {
 	const agentID = "agent-term-leak"
 	fixture := newAgentRouteFixture(t, agentID)

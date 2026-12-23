@@ -145,15 +145,8 @@ func (f *fakeSession) serveInstall(pluginID string) io.ReadWriteCloser {
 	return a
 }
 
-// stageBundle creates a minimal system-plugins/ tree with one plugin
-// staged at the given (id, version). The wasm + sig are random bytes
-// (the fake session never verifies them — that's the agent's job in
-// production).
-//
-// The capabilities arg is unused by the manifest (the test fakes the
-// agent side, so capability shapes don't matter), but the test does
-// pass it through to assert the correlation_id used by the install
-// stream.
+// stageBundle writes a system-plugins/ tree with one plugin. Its wasm and
+// signature are random bytes, which the fake agent does not check.
 func stageBundle(t *testing.T, root, pluginID, version string, _capabilities []string) {
 	t.Helper()
 	dir := filepath.Join(root, pluginID, version)
@@ -442,20 +435,10 @@ func TestReconcileSystemPlugins_MissingFromBundleIsLoggedNotFatal(t *testing.T) 
 	}
 }
 
-// TestReconcileSystemPlugins_PrebuiltEmbed exercises the actual
-// internal/server/sysplugins.PrebuiltFS() against the reconciler.
-// This is the end-to-end proof that the binary's embedded tree is
-// usable: a fresh server install (no <data-dir>/system-plugins/
-// override) goes through this exact path on every agent connect.
-//
-// Asserts every mandatory system plugin matching the agent's OS gets
-// installed and no install errors propagate.
-//
-// The agent advertises this build's host support. The embedded sys-info
-// (and the Linux collectors / home proof) need host functions such as
-// host_fs_listdir_page / host_home_dir, so a legacy agent (no
-// advertisement) must get nothing: that is #406 holding it back,
-// checked last.
+// TestReconcileSystemPlugins_PrebuiltEmbed installs the plugins embedded in
+// the binary, as a new server does: every mandatory one for the agent's
+// system. An agent that does not say what it supports gets nothing, as
+// sys-info needs newer host functions (#406).
 func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	bundle := sysplugins.PrebuiltFS()
 	gate := func(adv *plugincompat.Advertisement) *pluginGate {
