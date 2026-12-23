@@ -138,6 +138,9 @@ type InspectionFinding struct {
 	ID       string `json:"id"`
 	Severity string `json:"severity,omitempty"`
 	Title    string `json:"title"`
+	// TitleText is the title by code, for a finding that the inspection made
+	// itself and whose title is a sentence.
+	TitleText sentence.Text `json:"title_text,omitempty"`
 }
 
 // InspectionResult is the result of a check on a host.

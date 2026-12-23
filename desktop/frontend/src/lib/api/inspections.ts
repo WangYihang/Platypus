@@ -117,11 +117,19 @@ export interface InspectionResult {
     /** reason by code; absent for old runs. */
     reason_text?: Sentence[];
     /** The first of findings_total, the worst first. */
-    findings: { id: string; severity?: Severity; title: string }[];
+    findings: InspectionFinding[];
     findings_total: number;
     collected_at_ms?: number;
     previous?: InspectionResultName;
     change?: InspectionChange;
+}
+
+export interface InspectionFinding {
+    id: string;
+    severity?: Severity;
+    title: string;
+    /** The title by code, for other languages than English. */
+    title_text?: Sentence[];
 }
 
 export interface InspectionFields {

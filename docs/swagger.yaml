@@ -6979,6 +6979,13 @@ definitions:
         type: string
       title:
         type: string
+      title_text:
+        description: |-
+          TitleText is the title by code, for a finding that the inspection made
+          itself and whose title is a sentence.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence'
+        type: array
     type: object
   github_com_WangYihang_Platypus_internal_storage.InspectionSchedule:
     properties:

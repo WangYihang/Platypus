@@ -194,6 +194,9 @@ func inspectionTools(ops *operations.Service) []Tool {
 			func(_ *operations.InspectionResultsRequest, r *operations.InspectionResultsPage) *operations.InspectionResultsPage {
 				for i := range r.Results {
 					r.Results[i].ReasonText = nil
+					for k := range r.Results[i].Findings {
+						r.Results[i].Findings[k].TitleText = nil
+					}
 				}
 				return r
 			},

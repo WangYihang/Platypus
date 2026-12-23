@@ -79,7 +79,8 @@ func (j *judge) host(h *storage.InspectedHost) storage.InspectionHost {
 		r := j.check(c, p, h, policy, at)
 		r.Check, r.Reason, r.ReasonText = p.Check, cut(r.Reason), r.ReasonText.Cut(cut)
 		for i := range r.Findings {
-			r.Findings[i].ID, r.Findings[i].Title = cut(r.Findings[i].ID), cut(r.Findings[i].Title)
+			f := &r.Findings[i]
+			f.ID, f.Title, f.TitleText = cut(f.ID), cut(f.Title), f.TitleText.Cut(cut)
 		}
 		out.Results = append(out.Results, r)
 	}
@@ -270,7 +271,8 @@ func fullDisks(p storage.InspectionCheck, disks map[string]float64) []storage.In
 	var found []storage.InspectionFinding
 	for mount, percent := range disks {
 		if percent >= float64(p.Percent) {
-			found = append(found, storage.InspectionFinding{ID: mount, Title: fmt.Sprintf("%s is %.0f%% full", mount, percent)})
+			title := sentence.Of("mount_full", "%s is %s%% full", "mount", mount, "percent", fmt.Sprintf("%.0f", percent))
+			found = append(found, storage.InspectionFinding{ID: mount, Title: title.String(), TitleText: title})
 		}
 	}
 	slices.SortFunc(found, func(a, b storage.InspectionFinding) int {

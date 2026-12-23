@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { hostHref, inspectionHref, inspectionRunHref } from "@/layout/nav";
 import {
+    type InspectionFinding,
     type InspectionResult,
     type InspectionResultName,
     type InspectionRunDetail,
@@ -336,11 +337,13 @@ function resultColumns(t: T, slug: string, run: InspectionRunDetail): ServerColu
     ];
 }
 
+const titleOf = (f: InspectionFinding) => (f.title_text ? sentences(f.title, f.title_text) : findingText(f.id, f).title);
+
 // found is the worst finding, how many more there are, or why nothing is
 // known.
 function found({ findings, findings_total, reason, reason_text }: InspectionResult) {
     if (findings.length === 0) return reason && sentences(reason, reason_text);
-    const { title } = findingText(findings[0].id, findings[0]);
+    const title = titleOf(findings[0]);
     return findings_total > 1 ? t("inspections:foundMore", { title, n: findings_total - 1 }) : title;
 }
 
@@ -355,7 +358,7 @@ function ResultDetail({ result: r, slug }: { result: InspectionResult; slug: str
                     {r.findings.map((f, i) => (
                         <li key={`${f.id} ${i}`} className="flex items-start gap-2">
                             {f.severity && <Badge tone={severityTone(f.severity)}>{severityLabel(f.severity)}</Badge>}
-                            <span className="min-w-0 break-words">{findingText(f.id, f).title}</span>
+                            <span className="min-w-0 break-words">{titleOf(f)}</span>
                         </li>
                     ))}
                 </ul>

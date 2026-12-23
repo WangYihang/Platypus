@@ -29309,6 +29309,13 @@ const docTemplate = `{
                 },
                 "title": {
                     "type": "string"
+                },
+                "title_text": {
+                    "description": "TitleText is the title by code, for a finding that the inspection made\nitself and whose title is a sentence.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence"
+                    }
                 }
             }
         },

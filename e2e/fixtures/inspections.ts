@@ -82,14 +82,14 @@ function results() {
             change: "newly_failed",
             previous: "passed",
             findings: [
-                { id: "ssh.root_password_login", severity: "critical", title: "Root can log in with a password" },
-                { id: "ssh.password_authentication", severity: "medium", title: "Passwords are accepted" },
+                { id: "ssh_audit.root_password_login", severity: "critical", title: "Root can log in with a password" },
+                { id: "ssh_audit.password_authentication", severity: "medium", title: "Passwords are accepted" },
             ],
             findings_total: 7,
         }),
-        result("db-fra-01", "disk", "failed", { change: "newly_failed", previous: "passed", findings: [{ id: "disk", title: "/var/lib/postgresql is 94% full" }], findings_total: 1 }),
+        result("db-fra-01", "disk", "failed", { change: "newly_failed", previous: "passed", findings: [{ id: "disk", title: "/var/lib/postgresql is 94% full", title_text: [{ code: "mount_full", values: { mount: "/var/lib/postgresql", percent: "94" } }] }], findings_total: 1 }),
         result("web-fra-01", "ssh_logins", "passed", { change: "fixed", previous: "failed" }),
-        result("web-fra-01", "allowed_ports", "failed", { change: "still_failing", previous: "failed", findings: [{ id: "port", title: "9200/tcp (elasticsearch) can be reached" }], findings_total: 1 }),
+        result("web-fra-01", "allowed_ports", "failed", { change: "still_failing", previous: "failed", findings: [{ id: "9200/tcp", title: "tcp 0.0.0.0:9200, elasticsearch" }], findings_total: 1 }),
         result("web-fra-01", "certificates", "warning", { previous: "warning", findings: [{ id: "network_security.certificate_expires_soon", severity: "low", title: "A certificate expires soon" }], findings_total: 1 }),
     ];
 }

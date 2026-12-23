@@ -1111,6 +1111,9 @@
         "memory_waits": {
             "text": "{{percent}}% 的时间在等待内存"
         },
+        "mount_full": {
+            "text": "{{mount}} 已用 {{percent}}%"
+        },
         "never_collected": {
             "text": "从未采集过。"
         },
