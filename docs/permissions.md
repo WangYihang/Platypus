@@ -35,7 +35,7 @@ role lost [reading files](#reading-files).
 |---|---|:-:|:-:|:-:|
 | `projects:read` | See a project and its members | ✓ | ✓ | ✓ |
 | `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag; list bulk tasks (only those of a kind the user may run), [alerts](alerts.md#permissions) and alert rules (only those on data the user may read), [inspections](inspections.md#permissions) and their results; read the [timeline](host-timeline.md#sources) of a host as far as they may read its sources; make a [host report](host-report.md) of what they may see, read those of others [as far as they may see what is in them](host-report.md#who-may-read-a-report), delete their own | ✓ | ✓ | ✓ |
-| `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); the list of transfers | | ✓ | ✓ |
+| `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); [what uses the space of a disk](hosts.md#disk-space); the list of transfers | | ✓ | ✓ |
 | `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |

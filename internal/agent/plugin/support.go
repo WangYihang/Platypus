@@ -66,6 +66,8 @@ func SupportedFeatures() []string {
 		plugincompat.FeatureFileReadStops,
 		// STREAM_TYPE_FILE_UPLOAD (internal/agent/plugin/upload.go).
 		plugincompat.FeatureFileUploadParts,
+		// STREAM_TYPE_DISK_SPACE (internal/agent/diskspace).
+		plugincompat.FeatureDiskSpace,
 	}
 	if runtime.GOOS == "linux" {
 		// NeighboursRequest (internal/agent/neighbours).

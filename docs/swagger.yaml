@@ -139,6 +139,16 @@ definitions:
       title:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_apierror.Body:
+    properties:
+      code:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code'
+        description: Code says it for programs, and is stable.
+      error:
+        description: Error says what went wrong, for people. It may change.
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_apierror.Code:
     enum:
     - internal
@@ -2612,6 +2622,171 @@ definitions:
       deleted:
         type: boolean
     type: object
+  github_com_WangYihang_Platypus_internal_operations.DiskSpaceDeleted:
+    properties:
+      bytes:
+        type: integer
+      container:
+        type: boolean
+      path:
+        type: string
+      pid:
+        type: integer
+      process:
+        type: string
+      processes:
+        type: integer
+      service:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DiskSpaceDirectory:
+    properties:
+      entries:
+        type: integer
+      path:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DiskSpaceFile:
+    properties:
+      bytes:
+        type: integer
+      path:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DiskSpaceFileSystem:
+    properties:
+      device:
+        type: string
+      inodes:
+        type: integer
+      inodes_used:
+        type: integer
+      mountpoint:
+        type: string
+      total_bytes:
+        type: integer
+      type:
+        type: string
+      used_bytes:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DiskSpaceKnown:
+    properties:
+      bytes:
+        type: integer
+      kind:
+        enum:
+        - journal
+        - logs
+        - package_cache
+        - containers
+        - container_images
+        - container_volumes
+        - core_dumps
+        - kernels
+        type: string
+      path:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DiskSpaceProgress:
+    properties:
+      bytes:
+        type: integer
+      directories:
+        type: integer
+      elapsed_ms:
+        type: integer
+      files:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DiskSpaceResult:
+    properties:
+      agent_is_root:
+        type: boolean
+      deleted:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceDeleted'
+        type: array
+      deleted_bytes:
+        type: integer
+      deleted_files:
+        type: integer
+      directories:
+        description: Directories counts the mount point too.
+        type: integer
+      duration_ms:
+        type: integer
+      file_system:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceFileSystem'
+      files:
+        type: integer
+      found_bytes:
+        type: integer
+      known:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceKnown'
+        type: array
+      largest_files:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceFile'
+        type: array
+      most_entries:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceDirectory'
+        type: array
+      searched_at_unix:
+        type: integer
+      shared_blocks:
+        description: 'SharedBlocks: files share blocks, so the sizes can exceed what
+          is used.'
+        type: boolean
+      stopped_after:
+        enum:
+        - time
+        - directories
+        - hard_links
+        type: string
+      tree:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceTree'
+        description: Tree is the mount point, or the directory a request asked for.
+      unexplained_bytes:
+        type: integer
+      unreadable_directories:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DiskSpaceSearched:
+    properties:
+      duration_ms:
+        type: integer
+      searched_at_unix:
+        type: integer
+      stopped_after:
+        enum:
+        - time
+        - directories
+        - hard_links
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DiskSpaceTree:
+    properties:
+      bytes:
+        type: integer
+      cut:
+        type: boolean
+      directory:
+        type: boolean
+      entries:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceTree'
+        type: array
+      name:
+        type: string
+      others:
+        type: integer
+      others_bytes:
+        type: integer
+    type: object
   github_com_WangYihang_Platypus_internal_operations.DispatchReply:
     properties:
       error:
@@ -2823,6 +2998,25 @@ definitions:
         type: array
       total:
         description: Total may be more than are listed.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.FileSystemSpace:
+    properties:
+      device:
+        type: string
+      inodes:
+        type: integer
+      inodes_used:
+        type: integer
+      last_search:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceSearched'
+      mountpoint:
+        type: string
+      total_bytes:
+        type: integer
+      type:
+        type: string
+      used_bytes:
         type: integer
     type: object
   github_com_WangYihang_Platypus_internal_operations.FileVersionView:
@@ -3311,6 +3505,22 @@ definitions:
         type: integer
       online:
         type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostDiskSpace:
+    properties:
+      file_systems:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.FileSystemSpace'
+        type: array
+      host_id:
+        type: string
+      result:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceResult'
+      unavailable:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_apierror.Body'
+        description: Unavailable is why the host could not be asked, and cannot be
+          searched.
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostEnvironmentResult:
     properties:
@@ -8447,6 +8657,25 @@ definitions:
         type: string
       permission:
         type: string
+    type: object
+  internal_api.diskSpaceEvent:
+    properties:
+      code:
+        type: string
+      error:
+        type: string
+      progress:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceProgress'
+      result:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceResult'
+    type: object
+  internal_api.diskSpaceSearchBody:
+    properties:
+      mountpoint:
+        example: /
+        type: string
+    required:
+    - mountpoint
     type: object
   internal_api.dispatchV2Request:
     properties:
@@ -17359,6 +17588,129 @@ paths:
       summary: Look for the host's developer tools now
       tags:
       - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/disk-space:
+    get:
+      description: |-
+        Without mountpoint: file_systems, asked from the host now, each with when it
+        was last searched and how long that took. When the host cannot be searched,
+        unavailable says why, and file_systems are those searched before.
+        With mountpoint: result, the last search of that file system, or 404 when
+        there was none. Needs files:read.
+      operationId: get_host_disk_space
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Mount point of a file system
+        in: query
+        name: mountpoint
+        type: string
+      - description: Only this directory of the tree
+        in: query
+        name: path
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostDiskSpace'
+        "400":
+          description: path without mountpoint
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host, never searched, or path is not listed
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: What uses the space of a file system
+      tags:
+      - files
+  /api/v1/projects/{pid}/hosts/{hid}/disk-space/search:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        The agent reads the names and sizes of all files of the file system, for at
+        most 10 minutes. The answer has a line of JSON every second with progress; the
+        last line has result, or error and code. A search that fails before the first
+        line answers with a status as usual. Closing the request cancels the search,
+        and the result of the last one is kept. One search runs per host. Needs
+        files:read. Rate limited.
+      operationId: search_host_disk_space
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: The file system
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.diskSpaceSearchBody'
+      produces:
+      - application/x-ndjson
+      - application/json
+      responses:
+        "200":
+          description: one per line
+          schema:
+            $ref: '#/definitions/internal_api.diskSpaceEvent'
+        "400":
+          description: invalid body, or a network file system
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host or file system, or the host is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a search runs on the host (already_running), or its agent is
+            too old (needs_agent_upgrade)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "501":
+          description: the host does not run Linux
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the agent failed
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Search what uses the space of a file system
+      tags:
+      - files
   /api/v1/projects/{pid}/hosts/{hid}/env:
     get:
       description: |-

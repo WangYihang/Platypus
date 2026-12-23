@@ -10607,6 +10607,175 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/disk-space": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Without mountpoint: file_systems, asked from the host now, each with when it\nwas last searched and how long that took. When the host cannot be searched,\nunavailable says why, and file_systems are those searched before.\nWith mountpoint: result, the last search of that file system, or 404 when\nthere was none. Needs files:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "What uses the space of a file system",
+                "operationId": "get_host_disk_space",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Mount point of a file system",
+                        "name": "mountpoint",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only this directory of the tree",
+                        "name": "path",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostDiskSpace"
+                        }
+                    },
+                    "400": {
+                        "description": "path without mountpoint",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host, never searched, or path is not listed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/disk-space/search": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The agent reads the names and sizes of all files of the file system, for at\nmost 10 minutes. The answer has a line of JSON every second with progress; the\nlast line has result, or error and code. A search that fails before the first\nline answers with a status as usual. Closing the request cancels the search,\nand the result of the last one is kept. One search runs per host. Needs\nfiles:read. Rate limited.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/x-ndjson",
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Search what uses the space of a file system",
+                "operationId": "search_host_disk_space",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The file system",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.diskSpaceSearchBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "one per line",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.diskSpaceEvent"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, or a network file system",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host or file system, or the host is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "a search runs on the host (already_running), or its agent is too old (needs_agent_upgrade)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "501": {
+                        "description": "the host does not run Linux",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/env": {
             "get": {
                 "security": [
@@ -20190,6 +20359,23 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_apierror.Body": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Code says it for programs, and is stable.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code"
+                        }
+                    ]
+                },
+                "error": {
+                    "description": "Error says what went wrong, for people. It may change.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_apierror.Code": {
             "type": "string",
             "enum": [
@@ -23494,6 +23680,252 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.DiskSpaceDeleted": {
+            "type": "object",
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "container": {
+                    "type": "boolean"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "pid": {
+                    "type": "integer"
+                },
+                "process": {
+                    "type": "string"
+                },
+                "processes": {
+                    "type": "integer"
+                },
+                "service": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DiskSpaceDirectory": {
+            "type": "object",
+            "properties": {
+                "entries": {
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DiskSpaceFile": {
+            "type": "object",
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DiskSpaceFileSystem": {
+            "type": "object",
+            "properties": {
+                "device": {
+                    "type": "string"
+                },
+                "inodes": {
+                    "type": "integer"
+                },
+                "inodes_used": {
+                    "type": "integer"
+                },
+                "mountpoint": {
+                    "type": "string"
+                },
+                "total_bytes": {
+                    "type": "integer"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "used_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DiskSpaceKnown": {
+            "type": "object",
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "journal",
+                        "logs",
+                        "package_cache",
+                        "containers",
+                        "container_images",
+                        "container_volumes",
+                        "core_dumps",
+                        "kernels"
+                    ]
+                },
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DiskSpaceProgress": {
+            "type": "object",
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "directories": {
+                    "type": "integer"
+                },
+                "elapsed_ms": {
+                    "type": "integer"
+                },
+                "files": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DiskSpaceResult": {
+            "type": "object",
+            "properties": {
+                "agent_is_root": {
+                    "type": "boolean"
+                },
+                "deleted": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceDeleted"
+                    }
+                },
+                "deleted_bytes": {
+                    "type": "integer"
+                },
+                "deleted_files": {
+                    "type": "integer"
+                },
+                "directories": {
+                    "description": "Directories counts the mount point too.",
+                    "type": "integer"
+                },
+                "duration_ms": {
+                    "type": "integer"
+                },
+                "file_system": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceFileSystem"
+                },
+                "files": {
+                    "type": "integer"
+                },
+                "found_bytes": {
+                    "type": "integer"
+                },
+                "known": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceKnown"
+                    }
+                },
+                "largest_files": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceFile"
+                    }
+                },
+                "most_entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceDirectory"
+                    }
+                },
+                "searched_at_unix": {
+                    "type": "integer"
+                },
+                "shared_blocks": {
+                    "description": "SharedBlocks: files share blocks, so the sizes can exceed what is used.",
+                    "type": "boolean"
+                },
+                "stopped_after": {
+                    "type": "string",
+                    "enum": [
+                        "time",
+                        "directories",
+                        "hard_links"
+                    ]
+                },
+                "tree": {
+                    "description": "Tree is the mount point, or the directory a request asked for.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceTree"
+                        }
+                    ]
+                },
+                "unexplained_bytes": {
+                    "type": "integer"
+                },
+                "unreadable_directories": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DiskSpaceSearched": {
+            "type": "object",
+            "properties": {
+                "duration_ms": {
+                    "type": "integer"
+                },
+                "searched_at_unix": {
+                    "type": "integer"
+                },
+                "stopped_after": {
+                    "type": "string",
+                    "enum": [
+                        "time",
+                        "directories",
+                        "hard_links"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DiskSpaceTree": {
+            "type": "object",
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "cut": {
+                    "type": "boolean"
+                },
+                "directory": {
+                    "type": "boolean"
+                },
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceTree"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "others": {
+                    "type": "integer"
+                },
+                "others_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.DispatchReply": {
             "type": "object",
             "properties": {
@@ -23800,6 +24232,35 @@ const docTemplate = `{
                 },
                 "total": {
                     "description": "Total may be more than are listed.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.FileSystemSpace": {
+            "type": "object",
+            "properties": {
+                "device": {
+                    "type": "string"
+                },
+                "inodes": {
+                    "type": "integer"
+                },
+                "inodes_used": {
+                    "type": "integer"
+                },
+                "last_search": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceSearched"
+                },
+                "mountpoint": {
+                    "type": "string"
+                },
+                "total_bytes": {
+                    "type": "integer"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "used_bytes": {
                     "type": "integer"
                 }
             }
@@ -24480,6 +24941,31 @@ const docTemplate = `{
                 },
                 "online": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostDiskSpace": {
+            "type": "object",
+            "properties": {
+                "file_systems": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.FileSystemSpace"
+                    }
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "result": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceResult"
+                },
+                "unavailable": {
+                    "description": "Unavailable is why the host could not be asked, and cannot be searched.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Body"
+                        }
+                    ]
                 }
             }
         },
@@ -31519,6 +32005,35 @@ const docTemplate = `{
                 },
                 "permission": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.diskSpaceEvent": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "progress": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceProgress"
+                },
+                "result": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskSpaceResult"
+                }
+            }
+        },
+        "internal_api.diskSpaceSearchBody": {
+            "type": "object",
+            "required": [
+                "mountpoint"
+            ],
+            "properties": {
+                "mountpoint": {
+                    "type": "string",
+                    "example": "/"
                 }
             }
         },
