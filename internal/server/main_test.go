@@ -19,10 +19,3 @@ func TestMain(m *testing.M) {
 	_ = os.Setenv(cryptobox.EnvVar, strings.Repeat("7e", 32))
 	objstoretest.Main(m)
 }
-
-func must(t *testing.T, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}

@@ -438,7 +438,7 @@ export async function listHostProcesses(
 }
 
 // Ad-hoc enrichment for an IP that didn't ride along on a richer
-// payload (e.g. sysinfo's public_ip, mesh link telemetry). The
+// payload (e.g. sysinfo's public_ip). The
 // server caches lookups in-process, and React Query dedupes by IP
 // on the client, so a dashboard rendering N copies of the same IP
 // only triggers one round trip.

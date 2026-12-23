@@ -51,15 +51,7 @@
     "link": {
         "up": "已连接",
         "down": "已断开",
-        "rtt": "往返 {{time}}",
-        "bytesIn": "接收总量",
-        "bytesOut": "发送总量",
-        "messagesIn": "接收消息数",
-        "messagesOut": "发送消息数",
-        "lastHour": "最近 1 小时",
-        "reload": "重新加载",
-        "load": "加载",
-        "noSamples": "这段时间没有记录。"
+        "rtt": "往返 {{time}}"
     },
     "machine": {
         "sessions": "会话",

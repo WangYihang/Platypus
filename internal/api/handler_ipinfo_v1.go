@@ -10,7 +10,7 @@ import (
 
 // IPInfoHandler exposes ad-hoc IP enrichment to the Web UI for IP
 // values that don't ride along on a richer payload (sysinfo's
-// public_ip, mesh link telemetry, etc.). List endpoints already
+// public_ip, etc.). List endpoints already
 // embed *_info fields server-side; this is the escape hatch for
 // the rest.
 type IPInfoHandler struct{}

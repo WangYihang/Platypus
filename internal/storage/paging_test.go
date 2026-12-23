@@ -578,39 +578,3 @@ func TestPaging_InstallTokens(t *testing.T) {
 		create(fmt.Sprintf("dl_new_%d", round), base.Add(time.Hour))
 	}})
 }
-
-// A wide history window is thinned as it streams: at most MaxPoints
-// samples, evenly spaced, first and last included.
-func TestPaging_LinkHistorySampled(t *testing.T) {
-	db, _, proj := pagingProject(t)
-	ctx := context.Background()
-	base := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
-	rows := make([]storage.MeshLinkStat, 1000)
-	for i := range rows {
-		rows[i] = storage.MeshLinkStat{At: base.Add(time.Duration(i) * time.Second), ProjectID: proj.ID, NodeA: "a", NodeB: "b", BytesIn: int64(i)}
-	}
-	if err := db.MeshStats().InsertLinkStats(ctx, rows); err != nil {
-		t.Fatal(err)
-	}
-	for _, max := range []int{0, 1, 2, 7, 999, 1000, 5000} {
-		got, err := db.MeshStats().ListLinkHistory(ctx, proj.ID, "a", "b", storage.LinkHistoryOpts{Since: base, Until: base.Add(time.Hour), MaxPoints: max})
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := max
-		if max <= 0 || max > len(rows) {
-			want = len(rows)
-		}
-		if len(got) != want {
-			t.Fatalf("max %d: %d points, want %d", max, len(got), want)
-		}
-		if got[0].BytesIn != 0 || (want > 1 && got[len(got)-1].BytesIn != 999) {
-			t.Fatalf("max %d: first %v last %v, want 0 and 999", max, got[0].BytesIn, got[len(got)-1].BytesIn)
-		}
-		for i := 1; i < len(got); i++ {
-			if !got[i].At.After(got[i-1].At) {
-				t.Fatalf("max %d: points out of order", max)
-			}
-		}
-	}
-}

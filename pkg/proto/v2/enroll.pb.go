@@ -331,7 +331,7 @@ type EnrollResponse struct {
 	CertPem []byte `protobuf:"bytes,1,opt,name=cert_pem,json=certPem,proto3" json:"cert_pem,omitempty"`
 	// PEM-encoded chain of issuer certs ending at the project root.
 	// Agents must store this and use it as ClientCAs when they
-	// later want to verify peer certs (e.g. in mesh).
+	// later want to verify peer certs (e.g. of other hosts).
 	CaPem []byte `protobuf:"bytes,2,opt,name=ca_pem,json=caPem,proto3" json:"ca_pem,omitempty"`
 	// Stable agent id the server bound the cert to. Also appears in
 	// the cert CN.

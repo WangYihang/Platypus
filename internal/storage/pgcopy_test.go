@@ -40,7 +40,7 @@ func TestCopySQLiteToPostgres(t *testing.T) {
 	}
 	for table, min := range map[string]int64{
 		"users": 2, "projects": 1, "hosts": 1, "sessions": 1, "activities": 3, "roles": 4,
-		"role_permissions": 32, "enrollment_tokens": 1, "mesh_link_stats": 1, "host_list_revs": 1,
+		"role_permissions": 32, "enrollment_tokens": 1, "host_list_revs": 1,
 		"host_security_scans": 1, "host_security_latest_scans": 1,
 	} {
 		if counts[table] < min {
@@ -89,10 +89,6 @@ func seedCopySource(t *testing.T, db *storage.DB) (hostID string, lastActivity i
 	if err := db.SecurityScans().Save(ctx, &storage.SecurityScan{ID: "scan-1", ProjectID: proj.ID,
 		HostID: host.ID, StartedAtUnix: 100}, nil); err != nil {
 		t.Fatalf("scan: %v", err)
-	}
-	if err := db.MeshStats().InsertLinkStats(ctx, []storage.MeshLinkStat{{At: time.Now().UTC(),
-		ProjectID: proj.ID, NodeA: "a", NodeB: "b", BytesIn: 1}}); err != nil {
-		t.Fatalf("mesh: %v", err)
 	}
 	for _, label := range []string{"/etc/passwd", "carol", "Café menu"} {
 		e := &storage.Activity{Category: storage.CategoryFile, Action: "download.file", TargetLabel: label}

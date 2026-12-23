@@ -12,7 +12,7 @@ import (
 )
 
 // Topology: a project's hosts with their live sessions and which
-// agents hold a link now, plus the link statistics.
+// agents hold a link now, plus the traffic of those links.
 
 // TopologyResult is what the topology view is built from.
 type TopologyResult struct {
@@ -23,20 +23,6 @@ type TopologyResult struct {
 	Linked map[string]bool
 	// Usage is what those hosts use now, by host id: see currentUsage.
 	Usage map[string]*HostUsageNow
-}
-
-// LinkHistoryRequest names a link between two mesh nodes of a project.
-type LinkHistoryRequest struct {
-	Project string
-	A, B    string
-	Opts    storage.LinkHistoryOpts
-}
-
-func (r *LinkHistoryRequest) scope() Scope { return Scope{Project: r.Project} }
-
-// LinkHistoryResult is the link's samples.
-type LinkHistoryResult struct {
-	Points []storage.MeshLinkStat
 }
 
 // busyBytesPerSecond is from where a link is worth telling about: the
@@ -54,7 +40,6 @@ type LinkTrafficResult struct {
 func (s *Service) registerTopology() {
 	s.LinkTraffic = define(s, Spec{Name: "link_traffic", Action: authz.HostsRead}, s.linkTraffic)
 	s.Topology = define(s, Spec{Name: "topology", Action: authz.HostsRead}, s.topology)
-	s.LinkHistory = define(s, Spec{Name: "link_history", Action: authz.HostsRead}, s.linkHistory)
 }
 
 func (s *Service) topology(ctx context.Context, _ *Call, req *ProjectRequest) (*TopologyResult, error) {
@@ -90,22 +75,4 @@ func (s *Service) linkTraffic(_ context.Context, _ *Call, req *ProjectRequest) (
 	rates, known := s.links.Rates(req.Project, time.Now())
 	maps.DeleteFunc(rates, func(_ string, r core.LinkRate) bool { return r.ToAgent+r.FromAgent < busyBytesPerSecond })
 	return &LinkTrafficResult{Known: known, Busy: rates}, nil
-}
-
-// historyPoints bounds a link's history, for every caller:
-// a wide window is thinned server-side to this many samples (#518).
-var historyPoints = pageBounds{def: 500, max: 2000}
-
-// boundedHistory applies historyPoints to the requested max points.
-func boundedHistory(o storage.LinkHistoryOpts) storage.LinkHistoryOpts {
-	o.MaxPoints = boundedLimit(o.MaxPoints, historyPoints)
-	return o
-}
-
-func (s *Service) linkHistory(ctx context.Context, _ *Call, req *LinkHistoryRequest) (*LinkHistoryResult, error) {
-	rows, err := s.db.MeshStats().ListLinkHistory(ctx, req.Project, req.A, req.B, boundedHistory(req.Opts))
-	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list link history", Err: err}
-	}
-	return &LinkHistoryResult{Points: rows}, nil
 }
