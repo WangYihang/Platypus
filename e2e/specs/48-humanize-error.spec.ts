@@ -1,3 +1,4 @@
+import { devURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
 
 // F5: humanizeError replaces the previous toast.error(`x: ${String(e)}`)
@@ -16,7 +17,7 @@ test.describe("humanizeError mapping", () => {
     test("maps each transport shape to its user-facing string", async ({ page }) => {
         // Open any SPA page so Vite can resolve /src/lib/humanizeError.ts
         // via the dev server.
-        await page.goto("/");
+        await page.goto(devURL);
 
         const out = await page.evaluate(async () => {
             const m = await import("/src/lib/humanizeError.ts");

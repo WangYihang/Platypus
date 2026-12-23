@@ -727,11 +727,17 @@ tasks:
   e2e:run:
     desc: Playwright e2e suite against a fresh backend
     summary: |
-      Boots a fresh backend (temp SQLite + bootstrap), spawns one agent,
-      starts vite and runs every spec in e2e/specs/.
+      Boots four stacks, each a fresh backend (temp SQLite + bootstrap) and
+      one agent, serves the web UI and shares the files in e2e/specs/ out
+      among them. Arguments go to Playwright:
+
+        task e2e:run -- 67-navigation --workers=1
+
+      Once the binaries are built, the same in e2e/, without building:
+      pnpm run e2e 67-navigation --workers=1
     cmds:
       - task: _e2e
-        vars: { SCRIPT: e2e }
+        vars: { SCRIPT: 'e2e {{.CLI_ARGS}}' }
 
   e2e:screenshots:
     desc: Retake the images in docs/screenshots (nothing else writes them)
