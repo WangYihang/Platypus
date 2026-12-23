@@ -16,7 +16,7 @@
 // alert dialog, etc.).
 
 import { ApiError, deniedPermission } from "./apiError";
-import { t } from "@/i18n";
+import { t, translated } from "@/i18n";
 
 /** True if `e` looks like a fetch network failure (DNS, refused, offline). */
 function isNetworkError(e: unknown): boolean {
@@ -135,6 +135,9 @@ const BY_CODE: Record<string, (e: ApiError) => string> = {
 function apiErrorText(e: ApiError): string {
     const byCode = e.code ? BY_CODE[e.code] : undefined;
     if (byCode) return byCode(e);
+    // In English the server's own text says more, such as which job it is.
+    const said = e.code && translated("common:errorByCode", e.code, "");
+    if (said) return said;
     switch (e.status) {
         case 401:
             return t("common:error.sessionExpired");
