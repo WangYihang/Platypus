@@ -38,12 +38,10 @@ func seenOnline(s storage.HostSeen, now time.Time) bool {
 	return !s.Unlinked && operations.SeenRecently(s.LastSeenAt, now)
 }
 
-// hostListETag fingerprints everything GET /projects/:pid/hosts shows:
-// the project's host-list revision (any host row change and any latest
-// scan change), which location database is loaded, which of its hosts are
-// online now, and which of those have a latency. A heartbeat that keeps a
-// host online moves none of them, so an idle fleet polls 304s; for the
-// latencies themselves see hostLatencyTick.
+// hostListETag covers what the host list of a project shows: the revision of
+// the list, the location database, who is online and who has a latency. A
+// heartbeat changes none of them, so an idle fleet is answered with 304; for
+// the latencies see hostLatencyTick.
 func hostListETag(rev int64, seen []storage.HostSeen, now time.Time) string {
 	online := make([]string, 0, len(seen))
 	for _, s := range seen {
@@ -75,13 +73,10 @@ func hostLatencyTick(seen []storage.HostSeen, now time.Time) int64 {
 	return 0
 }
 
-// hostListUnchanged sends the ETag of a response read from project's
-// host list and reports whether the client has it already, in which case
-// it has answered 304 (or, on an error, that error). The ETag is the
-// list's own (see hostListETag; tag edits move the revision, 000064)
-// salted with the latency tick and with the path and query, so two
-// different responses never share one, and a page of an unchanged list
-// keeps its ETag until the next tick.
+// hostListUnchanged sends the ETag of an answer made from the project's host
+// list, and reports whether the client has it already; it has then answered
+// 304, or an error. The tag also covers the latency tick, the path and the
+// query.
 func (h *HostsHandler) hostListUnchanged(c *gin.Context, project string) (done bool) {
 	rev, err := h.ops.HostsRevision.Do(c.Request.Context(), restCaller(c), &operations.HostsRevisionRequest{Project: project})
 	if err != nil {
@@ -119,14 +114,10 @@ func etagMatches(ifNoneMatch, etag string) bool {
 // ETag.
 const HostListNotifyEvent = "hosts.changed"
 
-// HostListNotifier pushes HostListNotifyEvent over the /notify socket
-// whenever a project's host-list ETag changes: a host row or latest
-// scan changed, or a host came online or went offline. It also pushes
-// HostOnlineNotifyEvent (with the host's details) when an approved host
-// transitions offline -> online. It recomputes every project's state
-// each interval with two queries, and only while a browser is
-// connected. An event for a project goes only to connections whose
-// user may read that project's host list.
+// HostListNotifier tells browsers when the host list of a project changes, and
+// with HostOnlineNotifyEvent when a host comes online. It compares the ETag of
+// every project at each interval, with two queries, while a browser is
+// connected. Only those who may read the host list get the event.
 type HostListNotifier struct {
 	feed     *operations.HostListFeed
 	interval time.Duration
@@ -177,7 +168,7 @@ func NewHostListNotifier(db *storage.DB, hub *NotifyHub) *HostListNotifier {
 		listeners: hub.Len,
 		publish: func(pid string) {
 			// Every replica runs this notifier against the shared
-			// database, so its events stay on this replica (#425).
+			// database, so its events stay on this replica.
 			hub.PublishLocal(ProjectScope(pid), HostListNotifyEvent, map[string]string{"project_id": pid})
 		},
 		publishOnline: func(pid string, host *storage.Host, at time.Time) {

@@ -8,7 +8,7 @@ import (
 )
 
 // The points of the host metrics are 500 by default and at most 2000,
-// whoever asks (#518).
+// whoever asks.
 func TestMetricsPoints(t *testing.T) {
 	for asked, want := range map[int]int{0: 500, -3: 500, 120: 120, 2000: 2000, 1_000_000: 2000} {
 		if got := boundedLimit(asked, metricsPoints); got != want {

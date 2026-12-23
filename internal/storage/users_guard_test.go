@@ -9,16 +9,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// TestDeleteKeepProjectAdmins mirrors the project member guard for user
-// deletion: a user who is a project's only admin cannot be deleted
-// (ErrLastProjectAdmin), but once the project has another admin — or for
-// a non-admin member — the delete goes through. Deleting a missing user
-// is ErrNotFound.
-//
-// The project is created by a separate `owner` user (projects.created_by
-// references users(id)), so the admin members under test can be deleted
-// without tripping that foreign key — the role being exercised here is
-// project admin membership, not project ownership.
+// The only admin of a project cannot be deleted, one of several and a member
+// can. Somebody else creates the project, as the foreign key on created_by
+// would stop the delete too.
 func TestDeleteKeepProjectAdmins(t *testing.T) {
 	db := newTestDB(t)
 	ctx := context.Background()

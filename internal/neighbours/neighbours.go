@@ -1,5 +1,5 @@
 // Package neighbours holds the machines a host knows on its networks as the
-// server keeps them (#490). The agent reads them from its kernel and sends
+// server keeps them. The agent reads them from its kernel and sends
 // nothing into the network. Collecting is internal/inventory's job.
 package neighbours
 

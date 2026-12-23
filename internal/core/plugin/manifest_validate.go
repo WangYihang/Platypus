@@ -21,11 +21,8 @@ func ValidateConfig(manifest *pluginbundle.Manifest, configJSON []byte, schemaVe
 	if manifest == nil {
 		return errors.New("plugin: manifest is nil")
 	}
-	// The config block is optional. A plugin that doesn't declare a
-	// schema accepts any (or no) config. PR 1 lands the validator
-	// API; later PRs add stricter "no schema means no config
-	// allowed" enforcement once the install path can carry rich
-	// PluginSpecs end-to-end.
+	// The config block is optional; without a schema only an empty config is
+	// accepted.
 	if manifest.Config.Schema.IsZero() {
 		if len(configJSON) > 0 && string(configJSON) != "null" && string(configJSON) != "{}" {
 			return fmt.Errorf("plugin %q declares no config schema but a non-empty config was supplied", manifest.ID)
@@ -83,12 +80,9 @@ func yamlNodeToJSON(n *yaml.Node) ([]byte, error) {
 	return json.Marshal(v)
 }
 
-// normaliseYAMLValue rewrites map[interface{}]interface{} (which
-// gopkg.in/yaml.v3 emits for nested maps) into
-// map[string]interface{} so encoding/json can serialise it. JSON
-// keys must be strings; YAML keys can be anything, so we coerce
-// non-string keys via fmt.Sprintf — schemas with non-string keys
-// are pathological and very rare, but we don't want to panic.
+// normaliseYAMLValue turns map[interface{}]interface{}, as YAML can give, into
+// map[string]interface{} for encoding/json. Keys that are no strings are
+// formatted.
 func normaliseYAMLValue(v interface{}) interface{} {
 	switch t := v.(type) {
 	case map[string]interface{}:

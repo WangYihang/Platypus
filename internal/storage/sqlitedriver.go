@@ -11,16 +11,14 @@ import (
 	"modernc.org/sqlite"
 )
 
-// SQLite has one writer at a time. Left to itself, a second one tries again
-// and again until busy_timeout: nobody is in line, so under load some give
-// up while others that came later get through. Here the writers of this
-// process queue, first come, first served. It also keeps the log (WAL)
-// small: SQLite can start it from its beginning only when a checkpoint
-// catches up, and that happens at the end of a commit, while the others
-// still wait.
+// SQLite has one writer at a time and no queue: writers retry until
+// busy_timeout, and under load some give up while later ones get through. So
+// the writers of this process queue here. That also keeps the log (WAL) small,
+// as SQLite can start it again only when a checkpoint at the end of a commit
+// catches up, which it does while the others wait.
 //
-// Another process, such as a command of platypus-server, does not queue;
-// for that busy_timeout stays.
+// busy_timeout stays for other processes, such as a command of
+// platypus-server.
 
 // maxWriterWait bounds the wait of a caller without a deadline, so that a
 // write inside another write's transaction fails instead of hanging.

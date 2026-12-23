@@ -12,7 +12,7 @@ import (
 
 // TestSessions_KeysetPagination walks every session for a project in
 // fixed-size pages and asserts the union is the full set, in
-// newest-first order, with no gaps or repeats (#431).
+// newest-first order, with no gaps or repeats.
 func TestSessions_KeysetPagination(t *testing.T) {
 	db := newTestDB(t)
 	ctx := context.Background()

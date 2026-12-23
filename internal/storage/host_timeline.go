@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// Sources of a host's timeline (#468, docs/design/host-timeline.md).
+// Sources of a host's timeline (docs/design/host-timeline.md).
 const (
 	TimelineChanges      = "changes"
 	TimelineLogins       = "logins"

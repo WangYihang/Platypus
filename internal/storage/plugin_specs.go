@@ -7,17 +7,11 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// PluginSpec is the atomic deployment unit for a plugin: which plugin,
-// at which version, with which capabilities granted, and with which
-// configuration overrides on top of the manifest's defaults. The same
-// struct serialises across every layer that carries plugin deployment
-// intent — enrollment_presets.plugin_specs, install_download_tokens.
-// plugin_specs, hosts.plugin_specs, host_plugins, and the wire-side
-// PluginInstallRequest.PluginSpec — so each layer's encode/decode goes
-// through one helper rather than its own ad-hoc translation.
+// PluginSpec is a plugin to install: which, in what version, with which grants
+// and config. Presets, install links and hosts all store it in this form.
 //
-// ConfigOverrides goes to the agent as it is: a reference to a project
-// secret, {"$secret": "sec_<id>"}, is stored and sent, never resolved.
+// ConfigOverrides goes to the agent as it is: a reference to a project secret,
+// {"$secret": "sec_<id>"}, is stored and sent, never resolved.
 type PluginSpec struct {
 	PluginID string `json:"plugin_id"`
 	Version  string `json:"version,omitempty"`

@@ -19,7 +19,7 @@ const (
 	MetricMemory = "memory"
 	MetricCPU    = "cpu"
 	// MetricMemoryPressure is the share of the time in which something
-	// waited for memory (#450), on Linux.
+	// waited for memory, on Linux.
 	MetricMemoryPressure = "memory_pressure"
 )
 

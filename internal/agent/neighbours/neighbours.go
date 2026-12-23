@@ -1,5 +1,5 @@
 // Package neighbours reads which machines this host knows on the networks of
-// its cards (#490, docs/design/network-discovery.md), from the neighbour table
+// its cards (docs/design/network-discovery.md), from the neighbour table
 // of the Linux kernel. Reading it sends nothing into the network.
 package neighbours
 

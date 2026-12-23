@@ -155,7 +155,7 @@ type FileScan struct {
 	DropContent []string
 }
 
-// FileIntegrityRepo stores the watched files of hosts (#466).
+// FileIntegrityRepo stores the watched files of hosts.
 type FileIntegrityRepo struct{ db *sql.DB }
 
 func (db *DB) FileIntegrity() *FileIntegrityRepo { return &FileIntegrityRepo{db: db.DB} }

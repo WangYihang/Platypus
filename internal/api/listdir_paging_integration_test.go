@@ -80,7 +80,7 @@ func sourceBuiltSysFilesRead(t *testing.T) *agentplugin.Registry {
 	return reg
 }
 
-// Server + agent, end to end (#409): GET /fs/list over a real link
+// Server + agent, end to end: GET /fs/list over a real link
 // session, the agent's RPC dispatcher and ListDir bridge, and the
 // source-built sys-files-read, paging a 25,000-entry directory to the
 // end with next_cursor.
@@ -160,7 +160,7 @@ func TestListDirPaging_ServerAgent25k(t *testing.T) {
 	}
 }
 
-// Server + agent, end to end (#414): GET /fs/list browse pages over a
+// Server + agent, end to end: GET /fs/list browse pages over a
 // real link session and the source-built sys-files-read. The total and
 // a jump to the last page come from one snapshot; search and sort run
 // over the whole directory.

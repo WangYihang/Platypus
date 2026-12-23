@@ -84,7 +84,7 @@ func TestCatalog_RefreshPopulatesAndSearchFinds(t *testing.T) {
 	if len(rows[0].Tags) != 2 {
 		t.Errorf("tags decode = %+v", rows[0].Tags)
 	}
-	// The query also matches the id and the description (#475).
+	// The query also matches the id and the description.
 	for q, want := range map[string]string{"example.alpha": "com.example.alpha", "DISK usage": "com.example.alpha"} {
 		if rows, _ := cat.Search(context.Background(), q); len(rows) != 1 || rows[0].PluginID != want {
 			t.Errorf("search %q = %+v, want %s", q, rows, want)
@@ -153,14 +153,8 @@ func TestCatalog_EmptyIndexURLNoOps(t *testing.T) {
 	}
 }
 
-// TestCatalog_RefreshLoop_TicksAndExits verifies the periodic refresh
-// worker:
-//   - calls Refresh on first tick (kick-start, not interval-delayed)
-//   - calls Refresh again every `interval`
-//   - exits cleanly when its ctx is cancelled
-//
-// The test uses a tight interval (5 ms) and waits for at least 3
-// successful hits — well within the test's overall 1 s budget.
+// RefreshLoop refreshes at once, then every interval, and ends with its
+// context.
 func TestCatalog_RefreshLoop_TicksAndExits(t *testing.T) {
 	db := newTestDB(t)
 

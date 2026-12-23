@@ -1,10 +1,6 @@
-// Package notify delivers server-side events to external channels.
-//
-// A Notifier is one destination (Feishu webhook now; Slack/DingTalk/
-// WeCom/generic webhook later). HostPresenceMonitor watches approved
-// hosts' online/offline transitions and fans each event out to the
-// configured Notifier only on the elected leader, so a multi-replica
-// deployment sends one message per transition.
+// Package notify tells external channels about hosts that go offline or come
+// back. A Notifier is one channel. HostPresenceMonitor sends only on the
+// leader, so several replicas send one message.
 package notify
 
 import (

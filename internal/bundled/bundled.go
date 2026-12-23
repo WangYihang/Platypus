@@ -1,11 +1,9 @@
-// Package bundled exposes the files a "full" server build embeds: the
-// signed agent release tree and the ip2region geo databases, so that
-// build needs no network and no files next to it.
+// Package bundled has the files in a "full" build: the signed agent releases
+// and the ip2region databases, so that the server needs no network. `task
+// build:full` stages them and builds with -tags full; without the tag FS
+// returns nil.
 //
-// Build it with `task build:full`, which stages the payload and links
-// with -tags full. The default build embeds nothing and FS returns nil.
-//
-// Payload layout (internal/bundled/payload/, gitignored):
+// internal/bundled/payload/, not committed:
 //
 //	releases/manifest/<channel>.json(.sig)
 //	releases/artifacts/<version>/<os>/<arch>/platypus-agent[.exe]

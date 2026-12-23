@@ -12,7 +12,7 @@ import (
 )
 
 // AdminSettingsHandler exposes the admin-settings registry over HTTP:
-// a thin adapter over the settings operations (#441), which require
+// a thin adapter over the settings operations, which require
 // the server permission admin:settings.
 type AdminSettingsHandler struct {
 	reg *settings.Registry

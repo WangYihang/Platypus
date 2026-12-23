@@ -2,14 +2,9 @@ package plugin
 
 import "io"
 
-// ptySession is a child process attached to a pseudo-terminal. The
-// relay only needs these few operations, so each platform implements
-// them over its native API: creack/pty on Unix (pty_unix.go), ConPTY
-// on Windows (pty_windows.go).
-//
-// Reads return the terminal's output until Close; on Windows the
-// output stream stays open after the child exits, so callers must
-// Close after Wait to unblock a pending Read.
+// ptySession is a process on a terminal: creack/pty on Unix, ConPTY on
+// Windows. On Windows the output stays open after the exit, so call Close
+// after Wait to end a Read.
 type ptySession interface {
 	io.ReadWriteCloser
 	// Resize sets the terminal size in character cells.

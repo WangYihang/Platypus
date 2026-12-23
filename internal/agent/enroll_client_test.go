@@ -17,12 +17,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Enroll wraps POST /api/v1/agents/enroll: build a CSR, marshal a
-// v2pb.EnrollRequest, send it, parse the v2pb.EnrollResponse, and
-// return the freshly-minted Identity (cert + private key + CA).
-//
-// Tests drive it against a stub *httptest.Server so we can assert
-// request shape without depending on the real enrollment service.
+// Enroll against a stub server.
 
 // fakeEnrollServer returns a *httptest.Server that behaves like the
 // real /api/v1/agents/enroll endpoint: on receipt of a valid

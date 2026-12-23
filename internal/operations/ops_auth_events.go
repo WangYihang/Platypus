@@ -13,14 +13,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Login timeline operations (#445): the logins, failed logins, sudo and
-// su of a host or a project, a host's summary, and collecting now.
+// Login timeline: the logins, failed logins, sudo and su of a host or project.
 //
-// inventory:history shows all of it but two things. Commands are masked
-// by the host's policy, as in the command history. A user name that
-// someone typed who did not get in, and that is no account on the host,
-// may be a password: only a caller who may see inventory values
-// (canSeeValues) sees it, or finds an event by it.
+// inventory:history shows all but two things. Commands are masked by the
+// host's policy, as in the command history. A user name of a failed login that
+// is no account of the host may be a password: only a caller who may see
+// inventory values (canSeeValues) sees it, or finds an event by it.
 
 const (
 	// MaxAuthNameBytes and MaxAuthTextBytes cut names and commands for

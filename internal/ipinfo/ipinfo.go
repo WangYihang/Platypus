@@ -1,23 +1,16 @@
-// Package ipinfo enriches a bare IP address with cheap-to-derive
-// metadata: address class (private / loopback / link-local), IP
-// version, and best-effort geo / ISP attribution from an ip2region
-// xdb dataset loaded at runtime.
+// Package ipinfo tells the class of an IP address (private, loopback,
+// link-local) and, with an ip2region database, its country, city and provider.
 //
-// Resolution order for the v4 / v6 xdb files:
+// The first file that exists and parses is used:
 //
-//  1. Env override — PLATYPUS_IP2REGION_V4_XDB / PLATYPUS_IP2REGION_V6_XDB
-//  2. <exec dir>/data/ip2region_v{4,6}.xdb — what release tarballs ship
-//  3. <data-dir>/geo/ip2region_v{4,6}.xdb — the server's own copy,
-//     downloaded (checksum + signature verified) from the GitHub
-//     Release on first start, or unpacked from a "full" build
+//  1. PLATYPUS_IP2REGION_V4_XDB / PLATYPUS_IP2REGION_V6_XDB
+//  2. <exec dir>/data/ip2region_v{4,6}.xdb, in release archives
+//  3. <data-dir>/geo/ip2region_v{4,6}.xdb, downloaded and verified on
+//     first start, or unpacked from a "full" build
 //  4. $XDG_DATA_HOME/platypus/ip2region_v{4,6}.xdb (or ~/.local/share/...)
-//  5. ./data/ip2region_v{4,6}.xdb — dev-tree convenience
+//  5. ./data/ip2region_v{4,6}.xdb, for development
 //
-// First file that exists and parses wins. A missing / malformed file
-// degrades to "classification only" — the IP still gets a version /
-// private / loopback verdict, but country / ISP / city stay empty.
-// IPv6 enrichment is opt-in: drop a v6 xdb in any of the search
-// paths to turn it on.
+// Without one only the class is known.
 package ipinfo
 
 import (
@@ -278,21 +271,17 @@ func lookupV4(ip string) (string, bool) { return v4.search(ip) }
 
 func lookupV6(ip string) (string, bool) { return v6.search(ip) }
 
-// parseRegion splits ip2region's pipe-delimited region string. Its layout
-// changed over time, and a server may still hold an older file:
+// parseRegion splits ip2region's region, whose layout changed; a server may
+// still hold an older file:
 //
 //	country|province|city|ISP|ISO code   now
 //	country|province|city|ISP            before
 //	country|area|province|city|ISP       until 2025; area is almost always 0
 //
-// A record tells its layout by itself: with a code at the end it is a
-// current one, unless the area is empty and the province is not. No
-// record of the pinned databases has a city without a province, which
-// that would misread (0 of 58,911 distinct regions for IPv4 and 0 of
-// 155,032 for IPv6).
-//
-// Missing values are "0" in the dataset and come back empty, as does the
-// whole of a reserved range.
+// A code at the end means the current one, unless the area is empty and the
+// province is not. That would misread a city without a province, which no
+// record of the pinned databases has. Missing values are "0" and come back
+// empty.
 func parseRegion(region string) (info Info) {
 	parts := strings.Split(region, "|")
 	for i, v := range parts {

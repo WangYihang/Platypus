@@ -12,12 +12,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
-// Registry is the live source of truth for policy settings. Every
-// consumer (TokenIssuer, Distributor) holds a
-// *Registry and calls an accessor on each operation. Calls that hit
-// the cache are sub-microsecond; uncached reads do one DB round-trip.
-//
-// Concurrency-safe. Zero value is not usable — always construct via New.
+// Registry has the settings that an admin changes while the server runs.
+// Consumers ask it each time; it caches the values. It may be used from
+// several goroutines and must be made with New.
 type Registry struct {
 	db  *storage.DB
 	cfg *config.Options
@@ -30,7 +27,7 @@ type Registry struct {
 	cache sync.Map // string → *cacheEntry
 
 	// onChange hears every Set / Reset after the write, so the cluster
-	// bus can drop the key from the other replicas' caches (#425).
+	// bus can drop the key from the other replicas' caches.
 	onChange []func(key string)
 }
 
@@ -146,14 +143,14 @@ func (r *Registry) ClosedSessionRetentionDays() int {
 }
 
 // BulkTaskRetentionDays is the number of days finished bulk tasks are
-// kept before the retention reaper deletes them (#533). 0 = keep
+// kept before the retention reaper deletes them. 0 = keep
 // forever.
 func (r *Registry) BulkTaskRetentionDays() int {
 	return r.intSetting(KeyBulkTaskRetentionDays)
 }
 
 // AlertRetentionDays is the number of days finished alerts are kept
-// before the retention reaper deletes them (#467). 0 = keep forever.
+// before the retention reaper deletes them. 0 = keep forever.
 func (r *Registry) AlertRetentionDays() int {
 	return r.intSetting(KeyAlertRetentionDays)
 }
@@ -165,25 +162,25 @@ func (r *Registry) InspectionRetentionDays() int {
 }
 
 // ReportRetentionDays is the number of days host reports are kept before
-// the retention reaper deletes them (#471). 0 = keep forever.
+// the retention reaper deletes them. 0 = keep forever.
 func (r *Registry) ReportRetentionDays() int {
 	return r.intSetting(KeyReportRetentionDays)
 }
 
 // UploadKeep is how long an upload in parts is kept without progress
-// (#565), within what agents accept.
+// within what agents accept.
 func (r *Registry) UploadKeep() time.Duration {
 	return time.Duration(min(max(r.intSetting(KeyUploadKeepDays), 1), 90)) * 24 * time.Hour
 }
 
-// UploadMaxBytes is the largest file that may be uploaded in parts
-// (#565). 0 = no limit.
+// UploadMaxBytes is the largest file that may be uploaded in parts.
+// 0 = no limit.
 func (r *Registry) UploadMaxBytes() int64 {
 	return int64(max(r.intSetting(KeyUploadMaxSizeMB), 0)) * 1_000_000
 }
 
 // MetricsInterval is how often a host's resource usage is recorded
-// (#553), an hour at most: the hours are made of it. 0 = never.
+// an hour at most: the hours are made of it. 0 = never.
 func (r *Registry) MetricsInterval() time.Duration {
 	return min(max(time.Duration(r.intSetting(KeyMetricsIntervalMinutes)), 0), 60) * time.Minute
 }
@@ -201,44 +198,44 @@ func (r *Registry) MetricsHoursRetentionDays() int {
 }
 
 // InventoryHistoryRetentionDays bounds how long a command history
-// entry is kept after it was last seen on its host (#465). 0 = keep
+// entry is kept after it was last seen on its host. 0 = keep
 // forever.
 func (r *Registry) InventoryHistoryRetentionDays() int {
 	return r.intSetting(KeyInventoryHistoryRetentionDays)
 }
 
 // InventoryHistoryMaxEntriesPerHost caps stored command history
-// entries per host (#465). 0 = no cap.
+// entries per host. 0 = no cap.
 func (r *Registry) InventoryHistoryMaxEntriesPerHost() int {
 	return r.intSetting(KeyInventoryHistoryMaxEntriesPerHost)
 }
 
-// InventoryAuthEventsRetentionDays bounds how long login events are kept
-// (#445). 0 = keep forever.
+// InventoryAuthEventsRetentionDays bounds how long login events are kept.
+// 0 = keep forever.
 func (r *Registry) InventoryAuthEventsRetentionDays() int {
 	return r.intSetting(KeyInventoryAuthEventsRetentionDays)
 }
 
-// InventoryAuthEventsMaxPerHost caps stored login events per host
-// (#445). 0 = no cap.
+// InventoryAuthEventsMaxPerHost caps stored login events per host.
+// 0 = no cap.
 func (r *Registry) InventoryAuthEventsMaxPerHost() int {
 	return r.intSetting(KeyInventoryAuthEventsMaxPerHost)
 }
 
 // InventoryChangesRetentionDays bounds how long changes between collections
-// are kept (#453). 0 = keep forever.
+// are kept. 0 = keep forever.
 func (r *Registry) InventoryChangesRetentionDays() int {
 	return r.intSetting(KeyInventoryChangesRetentionDays)
 }
 
 // InventoryNeighboursRetentionDays bounds how long machines on the networks of
-// the hosts are kept after they were last seen (#490). 0 = keep forever.
+// the hosts are kept after they were last seen. 0 = keep forever.
 func (r *Registry) InventoryNeighboursRetentionDays() int {
 	return r.intSetting(KeyInventoryNeighboursRetentionDays)
 }
 
 // InventoryBackupHistoryRetentionDays bounds how long the backups that a check
-// found are kept (#585). 0 = keep forever.
+// found are kept. 0 = keep forever.
 func (r *Registry) InventoryBackupHistoryRetentionDays() int {
 	return r.intSetting(KeyInventoryBackupHistoryRetention)
 }
@@ -249,35 +246,31 @@ func (r *Registry) InventoryChangesMaxPerHost() int {
 }
 
 // InventoryFileVersionsRetentionDays bounds how long versions of watched
-// files are kept (#466). 0 = keep forever.
+// files are kept. 0 = keep forever.
 func (r *Registry) InventoryFileVersionsRetentionDays() int {
 	return r.intSetting(KeyInventoryFileVersionsRetention)
 }
 
 // InventoryScheduleInterval is how often connected hosts' inventory
-// is re-collected (#461). 0 disables scheduled collection.
+// is re-collected. 0 disables scheduled collection.
 func (r *Registry) InventoryScheduleInterval() time.Duration {
 	return time.Duration(max(r.intSetting(KeyInventoryScheduleIntervalHours), 0)) * time.Hour
 }
 
 // InventoryAccessInterval is InventoryScheduleInterval for the SSH audit
-// and the login events (#467).
+// and the login events.
 func (r *Registry) InventoryAccessInterval() time.Duration {
 	return time.Duration(max(r.intSetting(KeyInventoryAccessIntervalHours), 0)) * time.Hour
 }
 
-// InventoryServicesInterval is InventoryScheduleInterval for the services
-// (#583).
+// InventoryServicesInterval is InventoryScheduleInterval for the services.
 func (r *Registry) InventoryServicesInterval() time.Duration {
 	return time.Duration(max(r.intSetting(KeyInventoryServicesIntervalMinutes), 0)) * time.Minute
 }
 
-// EnrollmentRequireApproval controls whether fresh agent enrollments
-// land in `pending` (true) or auto-promote to `approved` (false). The
-// per-PAT auto_approve flag overrides this — a PAT minted with
-// auto_approve=true always pre-authorizes its host regardless of the
-// global setting. Default true: an out-of-the-box deployment is safe
-// against PAT leaks closing the loop without admin attention.
+// EnrollmentRequireApproval says whether a new host waits for an admin. True
+// by default, so that a leaked token alone does not let a host in. A token
+// with auto_approve overrides it.
 func (r *Registry) EnrollmentRequireApproval() bool {
 	return r.getBool(KeyEnrollmentRequireApproval, func() bool {
 		return DefaultEnrollmentRequireApproval
@@ -294,19 +287,19 @@ func (r *Registry) PluginsAllowUnknownPublishers() bool {
 }
 
 // PluginsOfficialIndex reports whether the server uses the official plugin
-// directory (#552).
+// directory.
 func (r *Registry) PluginsOfficialIndex() bool {
 	return r.getBool(KeyPluginsOfficialIndex, func() bool { return boolDefaults[KeyPluginsOfficialIndex] })
 }
 
-// RecordingEnabled reports whether new terminal sessions are recorded
-// (#519). Existing recordings stay readable either way.
+// RecordingEnabled reports whether new terminal sessions are recorded.
+// Existing recordings stay readable either way.
 func (r *Registry) RecordingEnabled() bool {
 	return r.getBool(KeyRecordingsEnabled, func() bool { return boolDefaults[KeyRecordingsEnabled] })
 }
 
 // RecordingRetentionDays is the number of days finished terminal
-// recordings are kept before the retention sweep deletes them (#519).
+// recordings are kept before the retention sweep deletes them.
 // 0 = keep forever.
 func (r *Registry) RecordingRetentionDays() int {
 	return r.intSetting(KeyRecordingsRetentionDays)

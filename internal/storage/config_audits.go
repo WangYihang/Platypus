@@ -79,13 +79,9 @@ func (db *DB) ConfigAudits() *ConfigAuditsRepo {
 	return &ConfigAuditsRepo{db: db.DB}
 }
 
-// Save inserts one audit and its leaks in a single transaction. The
-// denormalised risk counts on ConfigAudit are recomputed from the
-// supplied leaks rather than trusted from the caller — that way the
-// audit row and the leaks table can never disagree.
-//
-// As part of the same transaction, audits for HostID older than
-// AUDIT_KEEP_PER_HOST are deleted.
+// Save inserts an audit with its leaks and deletes the oldest of the host
+// beyond AUDIT_KEEP_PER_HOST, in one transaction. It counts the risks itself,
+// so that the row agrees with the leaks.
 func (r *ConfigAuditsRepo) Save(ctx context.Context, audit *ConfigAudit, leaks []*ConfigLeak) error {
 	if audit == nil {
 		return fmt.Errorf("config_audits: Save with nil audit")

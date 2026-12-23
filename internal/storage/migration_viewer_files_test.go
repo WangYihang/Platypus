@@ -6,7 +6,7 @@ import (
 )
 
 // viewerFilesMigration is the version of the migration that takes
-// files:read from the built-in viewer role (#570).
+// files:read from the built-in viewer role.
 const viewerFilesMigration = "000084"
 
 // A role that an admin made keeps what it names, also one copied from the

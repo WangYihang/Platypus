@@ -10,18 +10,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// ProjectSecretsHandler is the project-scoped CRUD surface for the
-// at-rest encrypted secret store. Secrets here are referenced by id
-// from plugin configs (PluginSpec.config_overrides carries
-// {"$secret":"sec_<id>"} placeholders); this handler is purely the
-// admin-facing identity / management surface for those rows.
-//
-// Plaintext only flows through this surface inbound on Create. Once
-// the value is sealed under the project KEK, no API path surfaces it
-// again, by design.
-//
-// The routes carry authentication only; the operations decide
-// (projects:secrets, the secret in the project; #441).
+// ProjectSecretsHandler manages the encrypted secrets of a project, which
+// configurations of plugins name as {"$secret":"sec_<id>"}. The value only
+// comes in, on Create; no route ever returns it. The operations authorize
+// (projects:secrets).
 type ProjectSecretsHandler struct {
 	ops *operations.Service
 }

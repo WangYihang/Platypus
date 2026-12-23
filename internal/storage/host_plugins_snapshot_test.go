@@ -11,7 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// The installed-plugin snapshot (#475): a host's reported list replaces
+// The installed-plugin snapshot: a host's reported list replaces
 // its installed rows, keeping config, and a plugin no longer reported
 // is marked removed.
 func TestHostPlugins_ReplaceReported(t *testing.T) {

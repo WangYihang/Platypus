@@ -21,7 +21,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Plugin upgrades (#475): available updates, the upgrade preview, the
+// Plugin upgrades: available updates, the upgrade preview, the
 // single and bulk upgrade with their scope approval, the same check on
 // an install over an installed plugin, and the system reconcile's
 // record of a widening.
@@ -588,7 +588,7 @@ func TestPluginSnapshotWrites(t *testing.T) {
 }
 
 // list_plugins gives each plugin its publisher key's status, pages for
-// bounded origins and records the read for them (#475).
+// bounded origins and records the read for them.
 func TestListPluginsPublisherStatusAndPaging(t *testing.T) {
 	f, fl, rec := upgradeFixture(t)
 	ctx := context.Background()

@@ -10,7 +10,7 @@ import (
 
 // AgentRequestForwarder sends an HTTP request about an agent to the
 // replica holding that agent's link, for the endpoints whose state
-// lives next to the link rather than in the database (#425): the
+// lives next to the link rather than in the database: the
 // forwarded-log window today. *cluster.Node in production.
 type AgentRequestForwarder interface {
 	// OwnerOf returns the channel address of the other replica holding

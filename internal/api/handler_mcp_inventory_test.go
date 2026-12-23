@@ -19,7 +19,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// MCP inventory tools (#472): permission and redaction filtering,
+// MCP inventory tools: permission and redaction filtering,
 // bounding and paging, the action gate, and the activity log.
 
 // inventoryAgent is echoAgent plus the inventory collector plugins:

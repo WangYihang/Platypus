@@ -34,7 +34,7 @@ func (s registrySession) OpenContext(_ context.Context, _ v2pb.StreamType, metad
 }
 
 // The automatic system plugin sync installs a build larger than one link
-// frame (#534).
+// frame.
 func TestPluginSyncLargeBuild(t *testing.T) {
 	const id = "com.platypus.sys-large"
 	root := t.TempDir()

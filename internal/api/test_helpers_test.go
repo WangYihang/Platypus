@@ -66,12 +66,8 @@ func mintSessionForTest(t *testing.T, db *storage.DB, u *user.User) string {
 	return plaintext
 }
 
-// mintBearerForUserID is the legacy shim for tests that hand-craft
-// synthetic claims (UserID="u-test") without seeding a real user row.
-// auth_tokens.user_id is FK to users.id, so we ensure the row exists
-// (idempotent insert) before issuing the session. Used by tests that
-// migrated away from issuer.IssueAccess(AccessClaims{UserID, Role})
-// — the call shape is identical so the migration is a one-liner.
+// mintBearerForUserID issues a session for userID and first creates that user
+// if needed, as auth_tokens refers to it.
 func mintBearerForUserID(t *testing.T, db *storage.DB, userID string, role user.Role) string {
 	t.Helper()
 	u := &user.User{

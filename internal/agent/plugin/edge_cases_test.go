@@ -135,12 +135,8 @@ func TestEdge_CapabilityWithoutManifestSpec(t *testing.T) {
 // ---- concurrent invoke -------------------------------------------
 
 func TestEdge_ConcurrentInvokesSerialisePerPlugin(t *testing.T) {
-	// extism.Plugin is documented as not goroutine-safe. Two
-	// concurrent Invoke calls against the same plugin id must
-	// serialise on loaded.mu — neither one corrupts state, both
-	// return cleanly. This tests the Registry's locking model;
-	// stability of the loaded.mu acquisition is what makes the rest
-	// of the runtime safe to leave un-synchronised.
+	// extism.Plugin is not safe for concurrent use. Two Invoke calls of one
+	// plugin must both return cleanly.
 	root := t.TempDir()
 	paths := NewPaths(root)
 	sk, pk, _ := pluginbundle.GenerateKeyPair()

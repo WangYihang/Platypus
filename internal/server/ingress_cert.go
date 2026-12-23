@@ -174,14 +174,10 @@ func readLeaf(path string) *x509.Certificate {
 	return leaf
 }
 
-// issueIngressLeafFromProjectCA self-issues a server TLS leaf from
-// the project CA. Agents do not need to trust it for identity (the
-// link authenticates the server by its pinned Noise key); install
-// scripts hand it to agents as the extra CA for the HTTPS hop. Returns
-// nil, err if the project CA isn't available yet (e.g. KEK
-// misconfigured) — the caller logs the error and falls back to the
-// stand-alone self-signed leaf. Hosts for the SAN come from
-// cfg.ExternalAddr (split off the port).
+// issueIngressLeafFromProjectCA issues the server's TLS certificate from the
+// project's CA, for the host of cfg.ExternalAddr. The install command gives
+// agents that CA for HTTPS. On an error, as without a KEK, the caller falls
+// back to a self-signed one.
 func issueIngressLeafFromProjectCA(ctx context.Context, pkiSvc *pki.Service, cfg *config.Options) (*tls.Certificate, string, string, error) {
 	projectID := cfg.ServerCertProject
 	if projectID == "" {
@@ -207,12 +203,8 @@ func issueIngressLeafFromProjectCA(ctx context.Context, pkiSvc *pki.Service, cfg
 	return &leaf, res.CertPEM, res.KeyPEM, nil
 }
 
-// certHostsForSAN returns the SAN list the auto-issued ingress leaf
-// should cover: cfg.ExternalAddr's host plus the loopback names so the
-// `curl https://localhost:9443/...` bootstrap path and the `curl
-// https://127.0.0.1:.../api/v1/install/...` path verify against the
-// same leaf without the operator having to line up hostnames with
-// public_addr. Returns an empty slice when ExternalAddr is unset.
+// certHostsForSAN returns the host of cfg.ExternalAddr and the names of
+// loopback, so that https://localhost works too. Empty without ExternalAddr.
 func certHostsForSAN(cfg *config.Options) []string {
 	addr := cfg.ExternalAddr
 	if addr == "" {

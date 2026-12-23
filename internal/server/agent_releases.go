@@ -111,12 +111,10 @@ var imageReleasesDir = func() string {
 	return filepath.Join(filepath.Dir(exe), "..", "share", "platypus", "releases")
 }
 
-// outdated reports whether the tree in store is of a release before this
-// server's: one left by an earlier server, such as the image of
-// v2.0.0-rc.1, which put its agents into the data volume. Serving it
-// would offer no upgrade and install the old agent on new hosts. A dev
-// tree, or one whose manifest cannot be read, is the operator's own and
-// stays in use. Nothing is deleted.
+// outdated reports whether the tree is of a release before this server's, as
+// an earlier image left in the data volume. It would offer no upgrade and
+// install old agents. A dev tree, or one without a readable manifest, is the
+// operator's own and stays in use. Nothing is deleted.
 func outdated(ctx context.Context, store artifact.Store, channel, where string) bool {
 	var manifest struct {
 		Version string `json:"version"`

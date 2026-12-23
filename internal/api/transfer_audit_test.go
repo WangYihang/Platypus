@@ -17,7 +17,7 @@ import (
 )
 
 // A finished upload writes exactly one activity row, its outcome, when
-// the routes are wired with a TransferAudit as in production (#441):
+// the routes are wired with a TransferAudit as in production:
 // the opening operation records only refusals and failures.
 func TestFileTransferCompletionAudited(t *testing.T) {
 	a := setupUploadAgent(t, "agent-up-audit", func(_ *v2pb.FileWriteRequest, stream io.ReadWriteCloser) {

@@ -16,7 +16,7 @@ import (
 )
 
 // PackageAuditPluginID collects repositories, keys and what updates by
-// itself (#451) on Linux, the other one all about updates on Windows (#590).
+// itself on Linux, the other one all about updates on Windows.
 const (
 	PackageAuditPluginID        = "com.platypus.sys-pkg-audit-linux"
 	PackageAuditWindowsPluginID = "com.platypus.sys-pkg-audit-windows"

@@ -8,7 +8,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// ListHostTimeline handles GET /projects/:pid/hosts/:hid/timeline (#468).
+// ListHostTimeline handles GET /projects/:pid/hosts/:hid/timeline.
 //
 // @Summary     Timeline of a host
 // @Description What happened on the host and to it, newest first: changes, logins, commands,

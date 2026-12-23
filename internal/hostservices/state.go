@@ -1,5 +1,5 @@
 // Package hostservices holds the services and timers of a host as the server
-// keeps them (#583), and says which have failed or keep restarting. Collecting
+// keeps them, and says which have failed or keep restarting. Collecting
 // is internal/inventory's job.
 package hostservices
 

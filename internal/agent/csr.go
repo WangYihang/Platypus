@@ -8,16 +8,9 @@ import (
 	"fmt"
 )
 
-// GenerateCSR mints a fresh Ed25519 keypair and wraps its public
-// half in a PKCS#10 Certificate Signing Request. The server ignores
-// the CSR's subject — the authoritative agent_id comes from PAT
-// redemption on the /api/v1/agents/enroll endpoint — so we leave
-// the subject empty.
-//
-// The returned PEM is ready to stuff straight into
-// v2pb.EnrollRequest.csr_pem; the returned private key must be
-// persisted alongside the cert the server issues, because the two
-// are only useful together.
+// GenerateCSR returns a new Ed25519 key and its certificate request, for
+// EnrollRequest.csr_pem. The subject is empty: the server ignores it and takes
+// the agent's id from the PAT. Keep the key with the certificate.
 func GenerateCSR() ([]byte, ed25519.PrivateKey, error) {
 	_, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {

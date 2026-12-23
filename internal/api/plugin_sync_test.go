@@ -65,11 +65,7 @@ type openCall struct {
 	correlationID string
 	pluginID      string
 	op            string // "list" / "install"
-	// installConfigJSON / installCaps / installSchemaVersion capture
-	// the rich-shape fields that PR 3.5 introduced on the
-	// PluginInstallRequest. They're only populated for "install"
-	// ops; tests that don't care about config leave them at the
-	// zero value.
+	// What an "install" was sent for the plugin; zero for other calls.
 	installConfigJSON    []byte
 	installCaps          []string
 	installSchemaVersion int32
@@ -145,15 +141,8 @@ func (f *fakeSession) serveInstall(pluginID string) io.ReadWriteCloser {
 	return a
 }
 
-// stageBundle creates a minimal system-plugins/ tree with one plugin
-// staged at the given (id, version). The wasm + sig are random bytes
-// (the fake session never verifies them — that's the agent's job in
-// production).
-//
-// The capabilities arg is unused by the manifest (the test fakes the
-// agent side, so capability shapes don't matter), but the test does
-// pass it through to assert the correlation_id used by the install
-// stream.
+// stageBundle writes a system-plugins/ tree with one plugin. Its wasm and
+// signature are random bytes, which the fake agent does not check.
 func stageBundle(t *testing.T, root, pluginID, version string, _capabilities []string) {
 	t.Helper()
 	dir := filepath.Join(root, pluginID, version)
@@ -189,7 +178,7 @@ signature:
 	if err := os.WriteFile(filepath.Join(dir, "plugin.yaml"), []byte(manifest), 0o644); err != nil {
 		t.Fatalf("write manifest: %v", err)
 	}
-	// A valid, import-free module: the reconciler parses imports (#406).
+	// A valid, import-free module: the reconciler parses imports.
 	stageWasm(t, root, pluginID, version, wasmtest.Module())
 }
 
@@ -236,7 +225,7 @@ signature:
 	if err := os.WriteFile(filepath.Join(dir, "plugin.yaml"), []byte(manifest), 0o644); err != nil {
 		t.Fatalf("write manifest: %v", err)
 	}
-	// A valid, import-free module: the reconciler parses imports (#406).
+	// A valid, import-free module: the reconciler parses imports.
 	stageWasm(t, root, pluginID, version, wasmtest.Module())
 }
 
@@ -442,20 +431,10 @@ func TestReconcileSystemPlugins_MissingFromBundleIsLoggedNotFatal(t *testing.T) 
 	}
 }
 
-// TestReconcileSystemPlugins_PrebuiltEmbed exercises the actual
-// internal/server/sysplugins.PrebuiltFS() against the reconciler.
-// This is the end-to-end proof that the binary's embedded tree is
-// usable: a fresh server install (no <data-dir>/system-plugins/
-// override) goes through this exact path on every agent connect.
-//
-// Asserts every mandatory system plugin matching the agent's OS gets
-// installed and no install errors propagate.
-//
-// The agent advertises this build's host support. The embedded sys-info
-// (and the Linux collectors / home proof) need host functions such as
-// host_fs_listdir_page / host_home_dir, so a legacy agent (no
-// advertisement) must get nothing: that is #406 holding it back,
-// checked last.
+// TestReconcileSystemPlugins_PrebuiltEmbed installs the plugins embedded in
+// the binary, as a new server does: every mandatory one for the agent's
+// system. An agent that does not say what it supports gets nothing, as
+// sys-info needs newer host functions.
 func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	bundle := sysplugins.PrebuiltFS()
 	gate := func(adv *plugincompat.Advertisement) *pluginGate {
@@ -709,14 +688,8 @@ func TestReconcileSystemPlugins_EmptyAgentOSAllowsAll(t *testing.T) {
 	}
 }
 
-// TestReconcileSystemPlugins_ForwardsConfigJsonFromHostSpecs: the
-// rich-shape entry point picks up per-plugin config_overrides +
-// granted_capabilities + schema_version from the host's stored
-// PluginSpec rows and threads them into the wire request. This is
-// the property that makes the whole rich-PluginSpec edifice
-// load-bearing — without it, all the storage / API / enrollment
-// plumbing in PR 3.1 would still be silently dropped at the
-// agent-link reconciler.
+// The config, the grants and the schema version that the operator chose for a
+// host reach the agent in the install request.
 func TestReconcileSystemPlugins_ForwardsConfigJsonFromHostSpecs(t *testing.T) {
 	dataDir := t.TempDir()
 	root := filepath.Join(dataDir, "system-plugins")
@@ -818,7 +791,7 @@ func TestPlatformMatches(t *testing.T) {
 
 // The reconciler records the publisher keys of the plugins an agent
 // already runs, by id and untrusted, so keys installed before the
-// server kept a trust list show up there (#475). The system key is
+// server kept a trust list show up there. The system key is
 // not stored.
 func TestReconcileSystemPlugins_RecordsInstalledPublisherKeys(t *testing.T) {
 	ctx := context.Background()
@@ -846,7 +819,7 @@ func TestReconcileSystemPlugins_RecordsInstalledPublisherKeys(t *testing.T) {
 // A system plugin upgrade that widens its scope goes through without
 // approval and is logged and recorded as plugin.system.scope_widened;
 // one that does not widen records nothing. The snapshot follows the
-// agent's list (#475).
+// agent's list.
 func TestReconcileSystemPlugins_RecordsScopeWidening(t *testing.T) {
 	ctx := context.Background()
 	db, err := storage.Open(":memory:")
@@ -919,7 +892,7 @@ func TestReconcileSystemPlugins_RecordsScopeWidening(t *testing.T) {
 
 // A system plugin whose files are not what its signature covers is left
 // out of the catalog, and the version before it is used; so is one signed
-// the old way, over the wasm only (#568).
+// the old way, over the wasm only.
 func TestSystemCatalogVerifiesPackages(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "system-plugins")
 	stagePublisherKey(t, root)

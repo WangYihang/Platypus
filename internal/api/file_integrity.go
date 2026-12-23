@@ -8,7 +8,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Routes of the watched files (#466): thin adapters over the operations of
+// Routes of the watched files: thin adapters over the operations of
 // ops_file_integrity.go.
 
 func registerFileIntegrityRoutes(g *gin.RouterGroup, h *HostsHandler) {

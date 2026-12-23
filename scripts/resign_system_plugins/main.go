@@ -1,17 +1,7 @@
-// resign_system_plugins re-signs every staged plugin under
-// internal/server/sysplugins/embedded/system-plugins/<id>/<ver>/
-// with the current scripts/.system-signing.secret. Unlike
-// stage_system_plugins it does NOT rebuild wasm bytes — it just
-// mints fresh .minisig files matching the current publisher.pub
-// key id, and patches each staged plugin.yaml's signature.key_id
-// so the manifest view + sig key id read coherently.
-//
-// Use case: the staged tree's signatures drifted (the active
-// signing secret was rotated but only some plugins were re-staged),
-// and you want to bring every embedded sig back in sync without
-// the rust + tinygo build cost of stage-system-plugins.
-//
-// Run from the repo root:
+// resign_system_plugins signs every plugin under
+// internal/server/sysplugins/embedded/system-plugins/ again with
+// scripts/.system-signing.secret and sets signature.key_id, without building
+// any wasm. For when the key changed and not all plugins were staged again.
 //
 //	go run ./scripts/resign_system_plugins
 package main

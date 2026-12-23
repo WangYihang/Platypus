@@ -14,7 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Machines on the networks of the hosts (#490): what each host saw at its last
+// Machines on the networks of the hosts: what each host saw at its last
 // collection, and what a project knows from all of them, over time.
 
 // maxMachineNoteLen is for a line about what a machine is.

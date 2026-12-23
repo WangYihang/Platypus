@@ -1,13 +1,8 @@
-// Package cluster runs one server as a replica of a multi-replica
-// deployment (#425): replica identity and heartbeats, the shared agent
-// presence table, the authenticated replica-to-replica channel that
-// forwards agent streams and HTTP requests to the replica holding an
-// agent's link, the cross-replica event bus and leader election for
-// singleton work. See docs/design/multi-replica.md.
-//
-// Multi-replica mode needs PostgreSQL and S3 object storage; a single
-// server (the default) runs none of this and keeps its historical
-// behaviour.
+// Package cluster runs the server as one of several replicas: heartbeats, the
+// shared table of connected agents, the channel to the replica that holds an
+// agent's link, the event bus and the election of a leader. It needs
+// PostgreSQL and S3; a single server runs none of it. See
+// docs/design/multi-replica.md.
 package cluster
 
 import (
@@ -49,7 +44,7 @@ type Config struct {
 	// Version is this build's version, published in the heartbeat.
 	Version string
 	// Formats are the on-disk formats this replica reads, published in
-	// the heartbeat (#484); nil means storage.ReadableFormats(). Tests
+	// the heartbeat; nil means storage.ReadableFormats(). Tests
 	// set an empty list to play an older version.
 	Formats []string
 	// Heartbeat is how often the heartbeat row is refreshed.
@@ -126,7 +121,7 @@ type Node struct {
 	remoteAt time.Time
 
 	// moving lists agents whose link a draining replica is handing
-	// over (#438), until they register again.
+	// over, until they register again.
 	moveMu sync.Mutex
 	moving map[string]moveEntry
 
@@ -448,7 +443,7 @@ func (n *Node) RemoteIDs() []string {
 // names. If that replica no longer holds the agent (it moved, or is
 // handing it over while draining), the stream opens wherever the agent
 // lands: at once when the presence already shows it elsewhere, after
-// waiting for it when it is announced as moving (#438).
+// waiting for it when it is announced as moving.
 func (n *Node) agentOpener(agentID string, p storage.AgentPresence) link.StreamOpener {
 	return func(ctx context.Context) (io.ReadWriteCloser, error) {
 		start := time.Now()
@@ -557,7 +552,7 @@ func (n *Node) untrackConn(s *yamux.Session) {
 // Draining reports whether BeginDrain was called.
 func (n *Node) Draining() bool { return n.draining.Load() }
 
-// BeginDrain starts this replica's drain (#438): it publishes the
+// BeginDrain starts this replica's drain: it publishes the
 // draining flag in its heartbeat and gives up the leader lease, so the
 // singleton work moves to another replica at once. The server's drain
 // (internal/drain) then hands the agent links over with

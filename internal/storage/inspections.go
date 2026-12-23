@@ -164,7 +164,7 @@ type InspectionHost struct {
 	Results   []InspectionResult
 }
 
-// InspectionsRepo stores inspections and their runs (#470).
+// InspectionsRepo stores inspections and their runs.
 type InspectionsRepo struct{ db *sql.DB }
 
 func (db *DB) Inspections() *InspectionsRepo { return &InspectionsRepo{db: db.DB} }

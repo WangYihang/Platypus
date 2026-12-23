@@ -17,7 +17,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// Signing in and the caller's own browser sessions (#441 batch 5b).
+// Signing in and the caller's own browser sessions.
 // auth_info, bootstrap and login are Public: the request carries its
 // own credential (a password, the bootstrap secret) or asks for
 // nothing secret. The others are Authenticated, and act on the

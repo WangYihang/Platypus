@@ -110,7 +110,7 @@ type AuthSession struct {
 	End   string
 }
 
-// AuthEventRepo stores host_auth_events and host_auth_sources (#445).
+// AuthEventRepo stores host_auth_events and host_auth_sources.
 type AuthEventRepo struct {
 	db *sql.DB
 }
@@ -170,14 +170,14 @@ func (e *AuthEvent) row(collectedAtUnix int64) []any {
 	}
 }
 
-// Insert stores the events of a host that are not there yet and returns
-// how many that were.
+// Insert stores the events of a host that are not there yet and returns how
+// many that were.
 //
-// An event that another source already has gets that one's id as DupOf.
-// Both must be of the same kind, user, address and, for sudo and su,
-// target and command, at most authDupWindow apart; the nearest in time
-// is taken, and each event stands for at most as many of every other
-// source as it counts, so five quick attempts in two logs stay five.
+// An event that another source already has gets that one's id as DupOf: the
+// nearest in time within authDupWindow of the same kind, user, address and,
+// for sudo and su, target and command. Each event stands for at most as many
+// of every other source as it counts, so five quick attempts in two logs stay
+// five.
 func (r *AuthEventRepo) Insert(ctx context.Context, hostID, projectID string, events []*AuthEvent, collectedAtUnix int64) (int, error) {
 	if hostID == "" || projectID == "" {
 		return 0, errors.New("host_auth_events: host_id + project_id required")

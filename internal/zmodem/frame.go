@@ -1,5 +1,5 @@
 // Package zmodem speaks the part of the ZMODEM protocol that lrzsz's sz
-// and rz use, over a terminal (#488). The server runs it, so that a file
+// and rz use, over a terminal. The server runs it, so that a file
 // moved by a shell is checked, limited and recorded like one moved by the
 // file manager. See docs/design/terminal-transfers.md.
 //

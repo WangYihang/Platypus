@@ -14,27 +14,13 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// DispatchPluginStream is the agent dispatcher's entry point for
-// STREAM_TYPE_PLUGIN_STREAM. The wire metadata is a marshalled
-// PluginStreamRequest identifying which plugin + which named
-// streams[] entry to invoke; the inner request bytes (e.g.
-// FileReadRequest) ride along in PluginStreamRequest.payload.
+// DispatchPluginStream serves STREAM_TYPE_PLUGIN_STREAM: metadata is a
+// PluginStreamRequest that names the plugin and one of its streams[], with the
+// inner request in payload. The plugin must be enabled and the handler a
+// "wasm:" one.
 //
-// The function:
-//  1. Parses the metadata + looks up the plugin in the registry.
-//  2. Verifies the plugin is enabled + declares the requested
-//     stream name + the manifest's host_handler is the wasm:
-//     marker. The legacy claim path (host_handler="agent.X") is
-//     explicitly NOT accepted — it has its own dispatcher.
-//  3. Allocates per-stream channels via runActiveStream + spawns
-//     pumpInboundFrames + pumpOutboundFrames around the wasm
-//     method invocation.
-//  4. After the wasm method returns, joins the pumps + writes the
-//     terminal frame so the wire peer sees a clean close.
-//
-// Error returns are surfaced to the caller AND emitted as KIND_ERROR
-// frames on the wire so the operator's UI sees a structured failure
-// rather than an unexplained connection drop.
+// An error is returned and also sent as KIND_ERROR, so that the web UI shows a
+// reason and not a lost connection.
 func (r *Registry) DispatchPluginStream(ctx context.Context, stream io.ReadWriteCloser, metadata []byte) error {
 	defer func() { _ = stream.Close() }()
 	// The pumps wait on the stream itself, not on ctx.

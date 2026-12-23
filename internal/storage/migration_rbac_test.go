@@ -28,12 +28,8 @@ func TestMigration_RBAC_Tables(t *testing.T) {
 	}
 }
 
-// TestMigration_RBAC_BuiltinRoles asserts the three builtin roles
-// (viewer / operator / admin) are present, marked is_builtin=1, and
-// have the expected slug → permissions mapping. The mapping is the
-// behaviour contract callers in optoken / api will rely on; pinning
-// it here keeps an unintended seed edit from silently shrinking
-// every existing user's effective permission set.
+// The builtin roles have exactly these permissions: a change of the seed would
+// silently change what every user may do.
 func TestMigration_RBAC_BuiltinRoles(t *testing.T) {
 	db, err := Open(":memory:")
 	if err != nil {
@@ -201,12 +197,9 @@ func TestMigration_RBAC_PermissionsCatalog(t *testing.T) {
 	}
 }
 
-// TestMigration_RBAC_UsersRoleFK pins the rebuild of users and
-// project_members in migration 19: the role column now FKs to
-// roles.slug, so an INSERT with an unknown slug fails and a known
-// slug succeeds. PRAGMA foreign_key_check stays clean — the rebuild
-// preserved every cross-table FK pointing at users(id) /
-// project_members(project_id, user_id).
+// Since migration 19 the role of a user and of a project member refers to
+// roles.slug: an unknown one fails. The rebuild of the tables broke no other
+// reference.
 func TestMigration_RBAC_UsersRoleFK(t *testing.T) {
 	db, err := Open(":memory:")
 	if err != nil {

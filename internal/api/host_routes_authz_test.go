@@ -16,12 +16,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// The host, agent RPC (/sys, /exec), bulk, topology and upgrade routes
-// carry authentication only; their operations decide (#441). These
-// tests pin that the decisions and the denial bodies are the ones the
-// removed middleware (RequireProjectRole, RequireAgentInProject,
-// checkAgentsInProject) gave. TestHostRoutes_DenialsMatchMiddleware
-// passes against the code from before the migration too.
+// These routes only authenticate; their operations decide. The decisions and
+// the refusals must stay those of the role checks that the routes had before.
 
 // hostAuthzEnv mounts every migrated route group on one engine over a
 // project with one host, members with each builtin role, a

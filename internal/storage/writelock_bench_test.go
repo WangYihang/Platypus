@@ -9,15 +9,11 @@ import (
 	"time"
 )
 
-// BenchmarkPGWriteLock measures what the global write lock (pgdriver.go)
-// costs when several replicas write at once (#425): small write
-// transactions (BEGIN, one upsert, COMMIT) from 1 or 3 connection pools,
-// with the lock (storage.DB) and without it (plain pgx, for comparison).
-// PostgreSQL only:
+// BenchmarkPGWriteLock measures the write lock (pgdriver.go) when 1 or 3
+// replicas write at once, with and without it; docs/design/multi-replica.md
+// has the numbers.
 //
 //	PLATYPUS_TEST_DB=postgres go test ./internal/storage -run '^$' -bench PGWriteLock
-//
-// docs/design/multi-replica.md records the numbers and the decision.
 func BenchmarkPGWriteLock(b *testing.B) {
 	if !onPostgres() {
 		b.Skip("PostgreSQL only (PLATYPUS_TEST_DB=postgres)")

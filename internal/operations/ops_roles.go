@@ -11,13 +11,11 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Roles and the permission catalogue (#441 batch 5). Managing them is
-// the server permission admin:roles. A caller may only put permissions
-// it holds into a role, and only edit or delete a role whose
-// permissions it holds (authz grants), in each project where a member
-// has the role too. Editing a role runs
-// Hooks.RoleChanged before the operation returns, so cached tokens of
-// its holders pick up the new permission set (#439).
+// Roles and permissions, managed with admin:roles. A caller may only give
+// permissions it holds, and only edit or delete a role whose permissions it
+// holds, also in each project where a member has the role. Hooks.RoleChanged
+// runs before the operation returns, so that cached tokens have the new
+// permissions.
 
 // Permissions is the permission catalogue, by (resource, slug).
 type Permissions struct {

@@ -8,24 +8,10 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// pumpInboundFrames reads PluginStreamFrame messages from the wire
-// and feeds the byte payload of every INBOUND DATA frame onto
-// s.inbound. KIND_EOF closes s.inbound + flips the inboundEOF flag
-// so subsequent host_stream_read calls return empty data without
-// blocking. Wire-level read errors (peer hangup, ctx cancel) also
-// close the channel — the wasm reader treats both EOF paths
-// identically.
-//
-// OUTBOUND-source frames received from the wire are a protocol
-// violation (server is supposed to send INBOUND only); the pump
-// silently drops them rather than corrupting the wasm reader's
-// view. Errors are logged at the dispatcher level — this function
-// stays a tight loop with no per-frame allocation beyond what
-// link.ReadFrame already does.
-//
-// Returns when the wire closes or ctx cancels. Idempotent close
-// of s.inbound: a second call to close() would panic, but the
-// guard via inboundEOF.Swap(true) prevents it.
+// pumpInboundFrames puts the data of INBOUND frames into s.inbound until
+// KIND_EOF, an error of the wire or the end of ctx. Then it closes the channel
+// and sets inboundEOF; the plugin sees the same end in each case. OUTBOUND
+// frames, which the server must not send, are dropped.
 func pumpInboundFrames(ctx context.Context, r io.Reader, s *streamCtx) {
 	defer func() {
 		if !s.inboundEOF.Swap(true) {
@@ -58,15 +44,9 @@ func pumpInboundFrames(ctx context.Context, r io.Reader, s *streamCtx) {
 	}
 }
 
-// pumpOutboundFrames drains s.outbound and writes one OUTBOUND DATA
-// frame per chunk. When s.outbound is closed (host_stream_close
-// fired or runActiveStream cleaned up) emits a terminal OUTBOUND
-// EOF frame so the peer knows the stream is done.
-//
-// Wire-level write errors stop the pump (peer hung up; nothing more
-// we can do) and are returned, so that the caller ends the method:
-// nothing takes its writes any more. Returns when s.outbound is closed
-// AND the EOF frame is written.
+// pumpOutboundFrames sends each chunk of s.outbound as an OUTBOUND frame, and
+// KIND_EOF once the channel is closed. An error of the wire is returned, so
+// that the caller ends the method: nothing takes its writes any more.
 func pumpOutboundFrames(ctx context.Context, w io.Writer, s *streamCtx) error {
 	for {
 		select {

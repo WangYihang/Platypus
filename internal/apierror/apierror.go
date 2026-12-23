@@ -1,4 +1,4 @@
-// Package apierror is the error answer of the HTTP API (#547): one JSON
+// Package apierror is the error answer of the HTTP API: one JSON
 // shape with a stable code, the list of codes, and the one function that
 // writes it. See docs/design/error-codes.md.
 package apierror

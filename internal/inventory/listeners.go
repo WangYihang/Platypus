@@ -11,8 +11,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// The sockets a host listens on now, with the processes behind them
-// (#447). They are read from the agent and not stored.
+// The sockets a host listens on now, with the processes behind them.
+// They are read from the agent and not stored.
 
 const (
 	protocolTCP = "tcp"

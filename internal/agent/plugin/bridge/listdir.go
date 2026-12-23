@@ -17,7 +17,7 @@ import (
 const listDirPluginID = "com.platypus.sys-files-read"
 
 // listDirPagingSince is the first sys-files-read whose list_dir takes
-// cursor/limit and returns next_cursor (#403). Older builds ignore the
+// cursor/limit and returns next_cursor. Older builds ignore the
 // paging fields and return one page, which may be cut at the host's
 // 10,000-entry maximum with nothing saying so.
 const listDirPagingSince = "v1.0.3"
@@ -29,7 +29,7 @@ const listDirPagingSince = "v1.0.3"
 const ErrListDirCannotPage = "list_dir_cannot_page: the installed sys-files-read predates directory paging; upgrade it to continue this listing"
 
 // listDirBrowseSince is the first sys-files-read whose list_dir takes
-// `browse` and pages the agent's browse snapshots (#414). Older builds
+// `browse` and pages the agent's browse snapshots. Older builds
 // ignore the browse fields and answer as for a plain request.
 const listDirBrowseSince = "v1.0.4"
 
@@ -71,29 +71,16 @@ func browseNeedsSnapshot(req *v2pb.ListDirRequest) bool {
 	return req.GetSnapshot() != "" || req.GetOffset() > 0 || req.GetFsOrder()
 }
 
-// ListDir is the plugin-backed replacement for the agent's
-// agent.HandleListDir built-in. Drop-in compatible: same proto
-// signature, same dispatch slot in AgentRPCHandlers.ListDir; the body
-// just delegates to the sys-files-read plugin instead of doing the
-// directory walk in Go.
+// ListDir lists a directory with sys-files-read. An error of the plugin is in
+// ListDirResponse.error.
 //
-// Paging (#409): cursor and limit are forwarded to the plugin and its
-// next_cursor comes back in the response. ListDirResponse.paged says
-// whether the plugin could page at all, so the caller can tell "this
-// is the whole directory" from "this is one page of unknown size".
+// paged says whether the plugin could page at all, so that the caller can tell
+// a whole directory from a page.
 //
-// Browse snapshots (#414): with req.browse and a sys-files-read that
-// has them, the request goes to the plugin as a browse request and the
-// snapshot id, total, taken_at and too_large come back with browse =
-// true. With an older plugin a first-page browse request is answered
-// as a plain one (browse = false), and one that needs a snapshot is
-// refused with ErrListDirCannotBrowse.
-//
-// On any plugin-level failure (capability denied, plugin not
-// installed, malformed wasm, etc.) the response carries the plugin
-// error in ListDirResponse.error, matching the legacy handler's
-// failure-encoding contract — clients distinguish read errors from
-// transport errors via the per-payload `error` field.
+// With req.browse the answer has the snapshot, total, taken_at and too_large,
+// and browse = true. An older plugin answers the first page as a plain
+// listing (browse = false); a request that needs a snapshot is refused with
+// ErrListDirCannotBrowse.
 func ListDir(reg *plugin.Registry) func(ctx context.Context, req *v2pb.ListDirRequest) *v2pb.ListDirResponse {
 	return func(ctx context.Context, req *v2pb.ListDirRequest) *v2pb.ListDirResponse {
 		if req.GetBrowse() && listDirPluginBrowses(reg) {
@@ -189,7 +176,7 @@ type listDirJSONRequest struct {
 	Cursor string `json:"cursor,omitempty"`
 	Limit  uint32 `json:"limit,omitempty"`
 
-	// Browse-snapshot fields (#414); only sent to sys-files-read >=
+	// Browse-snapshot fields; only sent to sys-files-read >=
 	// listDirBrowseSince.
 	Browse     bool   `json:"browse,omitempty"`
 	Snapshot   string `json:"snapshot,omitempty"`

@@ -1,18 +1,7 @@
-// Package llm wraps an OpenAI-compatible Chat Completions endpoint
-// and a one-shot recording-summariser built on top.
-//
-// We deliberately speak OpenAI's HTTP shape (POST <base>/chat/
-// completions, {"messages":[...], "model":"...", "max_tokens":N})
-// rather than any vendor's bespoke API. Anthropic, OpenAI,
-// OpenRouter, DeepSeek, local llama.cpp / vLLM, Together, Groq —
-// all of them expose this shape. Operators pick the provider via
-// PLATYPUS_LLM_BASE_URL and PLATYPUS_LLM_MODEL without recompiling.
-//
-// The package is intentionally tiny: no streaming, no tool use, no
-// retries beyond a single context-bound timeout. The summariser is
-// best-effort — it MUST never block the recording-finalise hot path
-// nor surface as a user-visible error. Callers wrap calls in a
-// goroutine + log on failure.
+// Package llm asks a Chat Completions endpoint in the shape of OpenAI, which
+// most providers and local servers offer, for a summary of a recording. It is
+// best effort: call it in a goroutine and log a failure, a recording must not
+// wait for it.
 package llm
 
 import (
@@ -81,14 +70,8 @@ func (c *Client) Available() bool {
 	return c != nil && c.apiKey != ""
 }
 
-// Summarise asks the configured model for a one-line description
-// of the given terminal-output text. The text should already be
-// extracted + redacted; this layer doesn't know what's in it.
-//
-// Returns the trimmed summary on success. On any error (no
-// credentials, HTTP failure, model error, malformed response,
-// timeout) returns "" and a non-nil error. The caller logs once
-// at WARN and persists NULL.
+// Summarise asks the model for a one-line description of terminalText, which
+// must already be extracted and redacted.
 func (c *Client) Summarise(ctx context.Context, terminalText string) (string, error) {
 	if !c.Available() {
 		return "", errors.New("llm: API key not configured")

@@ -100,7 +100,7 @@ type ContainerImage struct {
 }
 
 // ContainersRepo stores the containers and images of each host: the head
-// of the last collection, its items and its findings (#446).
+// of the last collection, its items and its findings.
 type ContainersRepo struct {
 	db *sql.DB
 }

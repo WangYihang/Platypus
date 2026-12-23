@@ -10,13 +10,10 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// Plugin upgrade and rollback (#475): replace an installed plugin with
-// another marketplace version, keeping the host's grant. A rollback is
-// an upgrade to an older version. The publisher trust gate applies as
-// for an install; a version that widens what the plugin may do (a
-// family added, an entry widened, another publisher, or a change the
-// agent cannot describe) needs the operator's approval unless the
-// system publisher signed it.
+// Replaces an installed plugin with another version and keeps the grant; a
+// rollback is an upgrade to an older one. The publisher must be trusted, as
+// for an install. A version that may do more needs the operator's approval,
+// unless the system publisher signed it.
 
 // UpgradePluginRequest upgrades (or rolls back) one plugin on a host
 // to Version. Resolve fetches the build of PluginID@Version from the

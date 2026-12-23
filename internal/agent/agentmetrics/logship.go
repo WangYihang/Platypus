@@ -6,7 +6,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/agent/logship"
 )
 
-// ObserveLogShipper exports the log forwarder's counters (#418):
+// ObserveLogShipper exports the log forwarder's counters:
 // lines sent, lines dropped by reason (buffer_full, rate_limited),
 // lines truncated, and what is buffered now.
 func (m *Metrics) ObserveLogShipper(stats func() logship.Stats) {

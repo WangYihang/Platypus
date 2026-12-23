@@ -45,18 +45,13 @@ type BulkPluginCallResponse struct {
 	Results []BulkPluginCallResult `json:"results"`
 }
 
-// RegisterV2BulkRPCRoutes wires the bulk-RPC endpoints onto the
-// project-scoped agent router. The routes only authenticate: each
-// operation authorizes the project and every listed agent (in order;
-// the first agent outside the project refuses the call by name) and
-// draws one token from the caller's RPC budget, after authorization
-// (single request → N agent calls, so the burst budget bites in bulk
-// too).
+// RegisterV2BulkRPCRoutes mounts the routes for many agents. They only
+// authenticate: each operation authorizes the project and every agent, and
+// then takes one token of the caller's RPC budget.
 //
-// dist has the agent build that upgrades compare with, nil for none.
-// It returns the runner of the bulk tasks these routes create (#533).
-// The caller sets it up for its deployment and starts its Run before
-// serving requests.
+// dist has the agent build that upgrades compare with, nil for none. It
+// returns the runner of the bulk tasks, which the caller sets up and starts
+// before serving requests.
 func RegisterV2BulkRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC, dist *core.Distributor) *operations.BulkTasks {
 	tasks := operations.NewBulkTasks(rbac.storage, svc, dist)
 	ops := operations.New(operations.Deps{DB: rbac.storage, Links: svc, Limiter: rbac.RPCThrottle(), BulkTasks: tasks})

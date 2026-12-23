@@ -30,14 +30,12 @@ func logStartupDefaults(cfg *config.Options) {
 	}
 }
 
-// handleBootstrapSecret makes the one-shot first-admin secret reachable
-// while no user exists, and removes it afterwards.
+// handleBootstrapSecret makes the secret for the first admin available while
+// no user exists, and removes it afterwards.
 //
-// The secret is never logged: whoever reads the server log (journald,
-// docker logs, a log pipeline) could replay it. It is written to
-// <data-dir>/bootstrap.secret (0600) and, when stderr is a terminal,
-// printed there as a ready-to-open bootstrap URL. The URL carries the
-// secret in its fragment, which browsers never send to the server.
+// It is never logged, as whoever reads the log could use it. It is in
+// <data-dir>/bootstrap.secret (0600), and a terminal on stderr shows a URL
+// with it, in the fragment, which browsers do not send.
 func handleBootstrapSecret(ctx context.Context, cfg *config.Options, db *storage.DB, secret string) {
 	path := bootstrapSecretPath(cfg)
 	if n, _ := db.Users().Count(ctx); n > 0 {

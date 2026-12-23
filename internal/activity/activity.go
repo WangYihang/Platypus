@@ -1,11 +1,6 @@
-// Package activity is the process-wide entry point for writing
-// structured activity rows to the storage.activities table. It
-// intentionally has no dependency on gin, so both HTTP handlers and
-// non-HTTP code paths (agent-side TCP handshake, server lifecycle,
-// enrollment service, …) can call through it.
-//
-// HTTP-aware helpers — which fill in actor_ip, actor_ua, request_id, and
-// the project id from the URL — live in internal/api.
+// Package activity writes to the activity log, from HTTP handlers and from
+// everything else, so it does not know gin. internal/api adds the caller's
+// address, the request id and the project.
 package activity
 
 import (

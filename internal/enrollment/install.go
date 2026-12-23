@@ -24,15 +24,10 @@ const (
 	DefaultInstallTTL = 5 * time.Minute
 )
 
-// InstallArtifact is what MintInstallArtifact returns to the admin
-// handler. The caller must surface PlaintextDownloadToken (i.e. the
-// complete `dl_<id>.<secret>` string) to the user in the HTTP response
-// and then drop the reference — the plaintext never appears again.
-//
-// The PAT itself is NOT materialised here: it only springs into
-// existence when the download URL is actually curled. That way an
-// unused install link carries no embedded credential at all, so a
-// leaked URL that's never consumed has zero blast radius.
+// InstallArtifact is the answer of MintInstallArtifact. PlaintextDownloadToken
+// is shown to the user once and never again. The enrollment token does not
+// exist until the URL is fetched, so an unused link holds no credential of an
+// agent.
 type InstallArtifact struct {
 	DownloadID             string
 	PlaintextDownloadToken string
@@ -57,12 +52,9 @@ type MintInstallArtifactInput struct {
 	PATMaxUses          int
 	PATBindingMachineID string
 	PATDescription      string
-	// AutoApprove makes the host that redeems this install link
-	// enroll directly to `approved`, skipping the admin Approve step.
-	// Use for automation flows (Ansible, CI, cloud-init) where there
-	// is no human-in-the-loop. Default false: a leaked install link
-	// can still create a `pending` host but can't reach the agent
-	// runtime until an admin clicks Approve.
+	// AutoApprove makes the host approved at once, for automation without a
+	// person. By default it is not: with a leaked link someone can enroll a
+	// host, but it stays pending until an admin approves it.
 	AutoApprove bool
 	// PluginSpecs is the operator-chosen baseline. Each entry's
 	// plugin_id, version, granted_capabilities, config_overrides,
@@ -144,12 +136,9 @@ func (s *Service) MintInstallArtifact(ctx context.Context, in MintInstallArtifac
 	}, nil
 }
 
-// ConsumeResult is what ConsumeInstallDownload returns to the distributor.
-// PATPlaintext is the freshly-minted PAT that should be embedded into
-// the rendered shell script. Outcome is always set for audit logging.
-//
-// What the agent trusts (the server's pinned link key, an optional TLS
-// CA) is added by the distributor, not here.
+// ConsumeResult is the new PAT for the install script; Outcome is always set.
+// What the agent trusts, the server's key and a CA, is added by the
+// distributor.
 type ConsumeResult struct {
 	Outcome        string // "success" / "unknown_id" / "invalid_secret" / "expired" / "revoked" / "already_consumed" / "malformed"
 	DownloadID     string
@@ -173,25 +162,11 @@ type ConsumeContext struct {
 	ClientUA string
 }
 
-// ConsumeInstallDownload validates a `dl_<id>.<secret>` credential,
-// mints a fresh PAT, and atomically marks the install token consumed.
-// The order-of-operations matters:
-//
-//  1. Validate the install token in a read (fast reject on unknown /
-//     invalid-secret / expired / revoked / already-consumed).
-//  2. Mint the PAT (this is the only side-effect we commit
-//     unconditionally on reach).
-//  3. Call TryConsume which atomically records the PAT linkage. If
-//     another curl beats us here the second caller sees
-//     "already_consumed" — the extra PAT we minted stays revokable
-//     from the admin UI (it's an orphan, but append-only storage
-//     policy forbids deleting it).
-//
-// An alternative would be to bring PAT minting inside the same
-// transaction, but storage.PATTokens.Create runs its own writes and
-// the resulting nested-tx logic would be much harder to reason about.
-// The orphan-PAT risk is bounded (only occurs on true race) and
-// observable (idx_pat_unrevoked shows it).
+// ConsumeInstallDownload checks a `dl_<id>.<secret>` credential, mints an
+// enrollment token and marks the install token as used, in this order. When
+// two fetches race, the second gets "already_consumed" and its token stays
+// unused, to be revoked in the web UI. One transaction would avoid that rare
+// orphan, but Create has its own.
 func (s *Service) ConsumeInstallDownload(ctx context.Context, raw string, cctx ConsumeContext) (*ConsumeResult, error) {
 	id, secret, err := parseInstallToken(raw)
 	if err != nil {

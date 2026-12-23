@@ -2,7 +2,7 @@ package metrics
 
 import "github.com/prometheus/client_golang/prometheus"
 
-// Multi-replica families (#425). Labels come from fixed sets; no
+// Multi-replica families. Labels come from fixed sets; no
 // family is labelled by agent. The replica id is on
 // platypus_cluster_replica_info only (Prometheus' instance label
 // already tells replicas apart on every other family).

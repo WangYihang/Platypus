@@ -90,19 +90,10 @@ func TestServeLink_DispatchesRPC(t *testing.T) {
 	}
 }
 
-// ServeLink must wait for in-flight per-stream handlers to finish
-// before returning. Without the join, the agent's reconnect loop
-// (cmd/platypus-agent/main.go) would race a fresh Bootstrap/Serve
-// against a previous session's still-draining handlers — process /
-// file write handlers can block in synchronous cleanup (fsync, kill
-// + wait), causing goroutines to overlap across reconnects and grow
-// over time on flapping links.
-//
-// Post-Phase-B every stream type other than RPC / upgrade /
-// plugin-mgmt is dispatched through PluginStream, so we exercise
-// the wait-for-inflight semantics through that path. The test
-// injects a PluginStreamDispatcher closure that claims the stream
-// and blocks until released.
+// ServeLink waits for the handlers in flight before it returns. Otherwise
+// those of the old link, which may still sync a file or kill a process, would
+// pile up with each reconnect. The handler here claims a stream and blocks
+// until it is released.
 func TestServeLink_WaitsForInflightHandlers(t *testing.T) {
 	clientSess, agentSess := pairedAgentSessions(t)
 

@@ -14,7 +14,7 @@ import (
 
 // TestCAPool_ParsesConstantAcrossConnects proves the per-agent-connect
 // CA parse work is constant: repeated Project() lookups for the same
-// project reparse the CA zero extra times once cached (#436).
+// project reparse the CA zero extra times once cached.
 func TestCAPool_ParsesConstantAcrossConnects(t *testing.T) {
 	db, _, proj := seedProjectWithCA(t)
 	pool := NewCAPool(db)
@@ -42,7 +42,7 @@ func TestCAPool_ParsesConstantAcrossConnects(t *testing.T) {
 // TestPluginGate_ClearBatchesOnlyExistingBlocks proves connect-time
 // block clearing issues at most one DELETE and only for blocks that
 // actually exist, instead of a speculative DELETE per installed
-// plugin (#436).
+// plugin.
 func TestPluginGate_ClearBatchesOnlyExistingBlocks(t *testing.T) {
 	const agentID = "agent-gate"
 	ctx := context.Background()
@@ -101,7 +101,7 @@ func (c *countingFS) Open(name string) (fs.File, error) {
 
 // TestReconcileWithCatalog_NoManifestReadsPerConnect proves a connect
 // that reuses the enumerate-once catalog does not re-read / reparse
-// system-plugin manifests (#436): manifest reads happen only when the
+// system-plugin manifests: manifest reads happen only when the
 // catalog is built.
 func TestReconcileWithCatalog_NoManifestReadsPerConnect(t *testing.T) {
 	const agentID = "agent-cat"

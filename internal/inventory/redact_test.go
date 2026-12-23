@@ -184,7 +184,7 @@ func TestRedactor_Snapshot(t *testing.T) {
 		t.Fatal("unredacted snapshot was copied")
 	}
 	// A masked policy masks command lines for a caller that may not
-	// see values too (#472).
+	// see values too.
 	out = NewRedactor(masked(), false).Snapshot(snap)
 	if out.Processes[0].Cmdline[1] != "--token="+Mask || out.Processes[0].Environment["LANG"] != Mask {
 		t.Fatalf("masked policy, may not see: %+v", out.Processes[0])

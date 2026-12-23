@@ -147,7 +147,7 @@ func Wanted(ctx context.Context, db *storage.DB, hostID, kind string) bool {
 func canAsk(kind, os string) bool { return PluginFor(kind, os) != "" || Collects(kind, os) }
 
 // PluginFor is the system plugin that collects kind on a host running
-// os (#462); "" for an unknown kind.
+// os; "" for an unknown kind.
 func PluginFor(kind, os string) string {
 	k := kindSpec(kind)
 	if k == nil {
@@ -168,7 +168,7 @@ var collectorPlugins = func() map[string]bool {
 }()
 
 // Refresh collects one kind and records the attempt, with the
-// collector's warnings, in host_inventory_status (#461, #512). A panic
+// collector's warnings, in host_inventory_status. A panic
 // counts as a failed collection.
 func Refresh(
 	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, kind, trigger string,

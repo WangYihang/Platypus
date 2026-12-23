@@ -17,7 +17,7 @@ import (
 )
 
 // The host lifecycle, live RPC, bulk, topology and upgrade operations
-// (#441 batch 2), addressed the way the REST routes address them:
+// addressed the way the REST routes address them:
 // project A plus a host id or an agent id.
 
 // hostOps lists those operations in an order that leaves the fixture

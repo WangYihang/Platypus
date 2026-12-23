@@ -9,7 +9,7 @@ import (
 )
 
 // projectAdminMigration is the version of the migration that adds
-// projects:secrets and schedules' disabled_reason (#441).
+// projects:secrets and schedules' disabled_reason.
 const projectAdminMigration = "000059"
 
 // TestMigrationProjectAdmin_KeepsRoleGate: projects:secrets goes to

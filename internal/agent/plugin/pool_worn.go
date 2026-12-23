@@ -1,11 +1,10 @@
 package plugin
 
-// maxKernelBytes is up to where extism's own memory may grow. What a
-// plugin and the host hand each other goes through it. It starts at 1 MiB
-// and never shrinks, and after calls that hand over thousands of pieces
-// each new one costs more, because extism goes through the blocks of the
-// earlier calls. Answers of several 100 KB, a page of logins, need 1.7 MB
-// and do not slow it down; a new instance for each of them would.
+// maxKernelBytes is up to where extism's own memory may grow, through which a
+// plugin and the host hand each other data. It never shrinks, and after calls
+// with thousands of pieces each new one costs more, as extism goes through the
+// old blocks. Large answers need 1.7 MB and do not slow it down; a new
+// instance after each of them would.
 const maxKernelBytes = 2 << 20
 
 // worn says whether a new instance would be faster than this one. One

@@ -38,7 +38,7 @@ type AgentLinkDeps struct {
 	// Logs serves the agents' log forwarding streams. Nil refuses
 	// them, and agents stop forwarding on that link.
 	Logs *logingest.Hub
-	// Metrics takes in the agents' usage samples (#553). Nil refuses
+	// Metrics takes in the agents' usage samples. Nil refuses
 	// them, and agents measure nothing on that link.
 	Metrics *hostmetrics.Hub
 	// OnConnect runs with the agent id once its link is registered
@@ -106,7 +106,7 @@ func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer
 	log.L.Info("link.connected", "agent_id", agentID, "project_id", projectID, "link_session_id", linkSessionID,
 		"remote_addr", peer.RemoteAddr, "client_ip", peer.ClientIP)
 
-	// The agent reads as online now: wake jobs waiting for it (#432).
+	// The agent reads as online now: wake jobs waiting for it.
 	if fn := l.s.agentLinks.OnConnect; fn != nil {
 		fn(agentID)
 	}
@@ -178,15 +178,13 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 	}
 }
 
-// afterConnect refreshes what is known about the host. The host row
-// comes first, from a fresh sys-info snapshot: it stores the agent's
-// runtime advertisement (#406), which the plugin reconciler must judge,
-// not last connect's.
+// afterConnect refreshes what is known about the host, the host row first: it
+// holds what the agent supports, which the plugin reconciler must judge as of
+// now.
 //
-// Every step waits for its turn: after a restart all agents come at
-// once. One turn for one step, so slow hosts do not hold up the others
-// for all their steps. When ctx, the link's, ends, it stops waiting; the
-// next connect queues again.
+// Every step waits for a turn of its own, as all agents come at once after a
+// restart, and slow hosts must not hold up the others. It stops waiting when
+// ctx, the link's, ends; the next connect queues again.
 func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	var host *storage.Host
 	if !l.s.refreshing.take(ctx, func() { host = l.refreshHost() }) || !l.admitted(sess, host) {
@@ -327,12 +325,9 @@ func (l *AgentLink) recordAgentEvent(ctx context.Context, in activity.Input) {
 	activity.RecordWithContext(ctx, in)
 }
 
-// startLiveSession records the link as a session of the agent's host,
-// so the host's terminal and files tabs and the sessions list show it,
-// and stamps the host's egress address. Returns the session id, or ""
-// when the host is not recorded yet or the insert failed; the heartbeat
-// tries again, as the row also tells that the host is linked
-// (storage.Host.Unlinked).
+// startLiveSession records the link as a session of the host, for its tabs and
+// the sessions list, and the address it came from. It returns "" when the host
+// has no row yet or the insert failed; the heartbeat tries again.
 func (l *AgentLink) startLiveSession(parent context.Context, peer AgentLinkPeer) string {
 	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
@@ -524,7 +519,7 @@ func (l *AgentLink) refreshHost() *storage.Host {
 	logConflict("agent link", projectID, host)
 	l.relabelLogs(host)
 	l.storeMetrics(ctx, host, s)
-	// The agent's own advertisement (#406), sent even when the
+	// The agent's own advertisement, sent even when the
 	// sys-info plugin failed; absent on older agents (NULL = legacy).
 	if err := l.s.db.Hosts().SetAgentSupport(ctx, agentID, AgentSupportFromProto(s.GetAgentSupport())); err != nil {
 		log.Warn("agent link: store agent support failed: agent=%s err=%v", agentID, err)
@@ -532,12 +527,10 @@ func (l *AgentLink) refreshHost() *storage.Host {
 	return host
 }
 
-// admitted applies the approval gate again after the refresh. host is
-// the row it wrote, nil when it wrote none (an agent that cannot answer,
-// for one): then the stored row counts. The link closes when there is no
-// row or it is not approved, as accept_agent_link would have refused it;
-// the row can have been removed since then, and the refresh then recorded
-// the agent anew.
+// admitted checks the approval again after the refresh. host is the row that
+// the refresh wrote; nil means none, and the stored one counts. Without an
+// approved row the link closes: the host can have been removed since
+// accept_agent_link, and the refresh recorded it anew.
 func (l *AgentLink) admitted(sess *link.Session, host *storage.Host) bool {
 	if host == nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

@@ -10,13 +10,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// AccountPATHandler serves the caller's own personal access tokens at
-// /api/v1/account/pat: thin adapters over the token operations
-// (internal/operations/ops_account_tokens.go). A token's scopes are
-// intersected, on every use, with its owner's live role where it acts.
-//
-// The plaintext `pat_<id>.<secret>` only ever leaves the server in the
-// POST response. List / Get strip it.
+// AccountPATHandler serves the caller's personal access tokens at
+// /api/v1/account/pat (internal/operations/ops_account_tokens.go). Only the
+// POST response has the token itself.
 type AccountPATHandler struct {
 	ops *operations.Service
 }

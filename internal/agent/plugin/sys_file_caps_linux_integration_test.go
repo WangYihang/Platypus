@@ -78,12 +78,8 @@ func TestSysFileCapsLinux_Manifest(t *testing.T) {
 	}
 }
 
-// TestSysFileCapsLinux_TypedBridge_RoundTrip exercises bridge.FileCapsList
-// against the staged plugin. The container's getcap is usually
-// installed via libcap2-bin; if not, the response carries
-// `getcap_not_installed` and we treat that as expected. The point of
-// the test is to verify the proto round-trip + plugin install path,
-// not to assert specific cap'd binaries on the runner.
+// FileCapsList goes through the staged plugin. Without getcap on this machine
+// the answer is `getcap_not_installed`, which is fine here.
 func TestSysFileCapsLinux_TypedBridge_RoundTrip(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("sys-file-caps-linux is linux-only")

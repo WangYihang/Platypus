@@ -6,20 +6,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 )
 
-// downloader is one row in the registry of bootstrap one-liners we
-// hand admins on the enrollment wizard's RunStep. Each entry knows
-// its OS family (so the wizard can filter the dropdown by target_os)
-// and a `render` function that produces the full one-liner for either
-// the `script` or `bundle` install shape, with or without TLS skip.
-//
-// One entry powers FOUR cells per downloader (script / bundle ×
-// insecure / strict) — the FE used to compose the bundle shape
-// itself, which meant the per-tool insecure-flag conventions lived
-// in two places (BE registry + FE bundleOneLinerFor) and could
-// drift. We collapsed that by moving every clipboard-bound shape
-// here so adding a new downloader is one entry that powers
-// install_commands + install_commands_strict + bundle_commands +
-// bundle_commands_strict.
+// downloader makes the install one-liners of one tool on one family of
+// systems: for a script or a bundle, with or without the check of the
+// certificate. All of them are here, so that the option of a tool that skips
+// the check is in one place.
 type downloader struct {
 	name     string
 	osFamily string // "unix" | "windows"
@@ -61,10 +51,8 @@ const (
 	osFamilyWindows = "windows"
 )
 
-// installDownloaders is the v1 set we ship in the wizard. The order
-// here drives the dropdown order; defaults (curl on unix, powershell
-// on windows) come first within their family so the operator's
-// muscle-memory "just paste it" flow stays unchanged.
+// installDownloaders are the tools that the wizard offers, in this order; the
+// default of each system comes first.
 var installDownloaders = []downloader{
 	// --- unix ---
 	{name: "curl", osFamily: osFamilyUnix, render: renderCurl},
@@ -93,15 +81,10 @@ func downloaderOSFamily(targetOS string) string {
 	return osFamilyUnix
 }
 
-// renderInstallCommandsFor returns the per-downloader install
-// commands for the given target OS in BOTH flavours: insecure
-// (skip-cert-verify, default for self-signed) and strict (relies on
-// the system trust store, for prod servers with a real cert). Each
-// map is keyed by downloader name; the defaults are the family's
-// first entry in the matching flavour. Caller wires the
-// download_tls=insecure marker onto the insecure URL so the inner
-// script honours the same TLS trust mode (see renderInstallCommands
-// in handler_install_tokens_v1.go).
+// renderInstallCommandsFor returns the install commands for targetOS by
+// downloader, once without the check of the certificate and once with it, and
+// the default of each. The caller puts download_tls=insecure into the insecure
+// URL, so that the script behaves the same (renderInstallCommands).
 func renderInstallCommandsFor(url, targetOS string) (
 	insecureCommands, strictCommands map[string]string,
 	insecureDefault, strictDefault string,
@@ -148,14 +131,10 @@ func renderCommandsForURLs(insecureURL, strictURL, targetOS string, asBundle boo
 	return insecure, strict, insecureDefault, strictDefault
 }
 
-// --- per-tool render helpers ---
-//
-// Pattern for unix tools: build the bare "fetch + print to stdout"
-// command, then wrap it in `| sh` (script) or `platypus-agent "$(...)"`
-// (bundle). Pattern for PowerShell tools: build the inner Command
-// string with the SecurityProtocol force + (when insecure) the cert
-// callback, then either pipe to `| iex` or substitute into a
-// platypus-agent.exe invocation.
+// Unix tools print to stdout, and the output goes to `| sh` or into
+// `platypus-agent "$(…)"`. For PowerShell the inner command sets the protocol,
+// and when insecure the certificate callback, and ends in `| iex` or in the
+// arguments of platypus-agent.exe.
 
 // quoted keeps the shell from reading the "?" of the URL as a pattern. zsh, the
 // shell of macOS, stops at a pattern that matches no file. The URL is made of

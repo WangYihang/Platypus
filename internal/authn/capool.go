@@ -10,16 +10,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// CAPool caches parsed project-CA trust pools so an agent connect does constant parsing work regardless of how many
-// projects exist.
-//
-// Each cached entry remembers the CA's cert PEM. A read re-fetches the
-// one DB row (cheap, O(1)) and reuses the parsed *x509.CertPool when the
-// PEM is unchanged; a CA created or rotated changes the PEM, so the next
-// read reparses and refreshes the entry on its own. Explicit Invalidate
-// is available for callers that want to drop an entry eagerly on write.
-//
-// So parses are proportional to CA writes, not to connects.
+// CAPool caches the parsed CA of each project, so that a connect does not
+// parse. Each read still fetches the row and compares the PEM, so a new CA is
+// noticed at once; Invalidate only drops an entry early.
 type CAPool struct {
 	db *storage.DB
 

@@ -15,7 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// The timeline of a host (#468): what happened on it and to it, by time, from
+// The timeline of a host: what happened on it and to it, by time, from
 // the sources that have pages of their own. Each is checked with its own
 // permission, and its rows are made and masked as on its page. See
 // docs/design/host-timeline.md.

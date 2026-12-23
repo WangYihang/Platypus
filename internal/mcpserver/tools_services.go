@@ -6,7 +6,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// serviceTools are the tools for the services and timers of a host (#583).
+// serviceTools are the tools for the services and timers of a host.
 func serviceTools(ops *operations.Service) []Tool {
 	return []Tool{
 		toolFor(ops.GetHostServices,

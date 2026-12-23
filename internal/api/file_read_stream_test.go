@@ -21,7 +21,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Downloads and archives arrive whole or are seen to fail (#567).
+// Downloads and archives arrive whole or are seen to fail.
 
 const readFrame = 256 << 10
 

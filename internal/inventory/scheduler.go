@@ -53,8 +53,8 @@ const (
 	soonerConcurrency = 2
 )
 
-// Scheduler re-collects the inventory of connected hosts on a schedule
-// (#461). It runs on the leader replica only. Hosts are taken from the
+// Scheduler re-collects the inventory of connected hosts on a schedule.
+// It runs on the leader replica only. Hosts are taken from the
 // live agent links, so offline hosts are never attempted; each
 // collection has the usual Timeout. The kinds of each interval
 // and what is collected sooner have a lane each, so none waits for another.

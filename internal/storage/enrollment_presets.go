@@ -9,13 +9,8 @@ import (
 	"time"
 )
 
-// EnrollmentPreset mirrors one row in enrollment_presets. It captures
-// the choices an operator makes in the Enroll Agent wizard so the next
-// enrolment for the same shape collapses to "pick preset → Generate".
-//
-// Nothing here is authentication material — every preset use still
-// mints a fresh one-shot install token via the install-artifact flow.
-// This row is purely a saved input template.
+// EnrollmentPreset is a saved set of choices for enrolling an agent. It is no
+// credential: each use creates a new install token.
 type EnrollmentPreset struct {
 	PresetID            string
 	ProjectID           string
@@ -219,20 +214,10 @@ func (r *EnrollmentPresetRepo) Delete(ctx context.Context, presetID string) erro
 	return nil
 }
 
-// SeedSystemPresets inserts the system-default presets that don't
-// already exist in the project, filtered by what the live install
-// manifest publishes. Returns the project's preset list after the
-// inserts (ordered newest-first per ListByProject).
-//
-// Seeding is intentionally lazy and idempotent:
-//
-//   - Lazy: we don't seed at project creation time so projects that
-//     never enroll any agents stay empty.
-//   - Idempotent: ON the (project_id, name) UNIQUE index — re-runs
-//     are a no-op for already-seeded rows. A row deleted by an
-//     operator stays deleted as long as any other preset exists in
-//     the project (the handler only calls Seed when the list is
-//     empty), which preserves "I removed Windows on purpose" intent.
+// SeedSystemPresets adds the default presets that the project lacks, for the
+// systems that the install manifest has, and returns all of them, newest
+// first. The caller only does so when the project has none, so a project
+// without agents stays empty and a deleted preset stays deleted.
 func (r *EnrollmentPresetRepo) SeedSystemPresets(
 	ctx context.Context,
 	projectID string,

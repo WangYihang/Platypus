@@ -1,9 +1,6 @@
-// Package storage wraps the database connection and schema migrations used
-// by the rest of the server. SQLite (the default, single-binary backend) and
-// PostgreSQL are both supported; Open (SQLite path) and OpenURL (either
-// backend, chosen by the URL) are the entry points. Both run every pending
-// migration before returning, so callers never see a partially-migrated
-// database. See docs/database.md and docs/design/postgres.md.
+// Package storage is the database, SQLite or PostgreSQL. Open and OpenURL run
+// all pending migrations before they return. See docs/database.md and
+// docs/design/postgres.md.
 package storage
 
 import (
@@ -42,23 +39,18 @@ var postgresBaselineFS embed.FS
 // stands for.
 const pgBaselineVersion = 44
 
-// DB wraps *sql.DB so we can add lifecycle helpers later without changing
-// call-sites. It exposes the embedded *sql.DB directly via struct promotion.
-//
-// Dialect carries which backend this handle talks to (SQLite by default,
-// PostgreSQL when opened from a postgres:// URL). Repositories use it for the
-// few SQL constructs that differ between the two; see dialect.go and
-// docs/design/postgres.md.
+// DB is a *sql.DB and which backend it is. Repositories use the Dialect where
+// the SQL of the two differs, see dialect.go.
 type DB struct {
 	*sql.DB
 	Dialect Dialect
 	// ReplicaID names the server replica using this handle in a
-	// multi-replica deployment (#425); rows that only that replica can
+	// multi-replica deployment; rows that only that replica can
 	// close (open terminal recordings, agent sessions) are stamped with
 	// it. Empty on a single server. Set once at startup.
 	ReplicaID string
 	// formatGate decides when a new on-disk format may be written
-	// (#484); nil on a single server. See formats.go.
+	// nil on a single server. See formats.go.
 	formatGate FormatGate
 	// commonKeys is what SSHAudits knows of keys on many hosts.
 	commonKeys *commonSSHKeys
@@ -70,14 +62,9 @@ type DB struct {
 // isolated.
 var memDBCounter atomic.Uint64
 
-// Open opens a SQLite database at path (":memory:" is fine for tests),
-// runs every pending migration, and returns a handle. Pragmas are encoded
-// in the DSN via modernc.org/sqlite's _pragma query param so they're
-// applied to every connection the pool opens — WAL requires concurrent
-// readers, and foreign-keys/busy-timeout are per-connection in SQLite, so
-// the single-conn pinning the previous version used is no longer needed.
-// If anything fails mid-setup the partially-opened connection is closed
-// and an error is returned — callers never see half-migrated state.
+// Open opens a SQLite database at path (":memory:" for tests), runs every
+// pending migration and returns a handle. It closes the database when anything
+// fails.
 func Open(path string) (*DB, error) { return open(path, migrationsFS, FillForTest) }
 
 // openWith is Open with the migration files taken from files (tests
@@ -128,15 +115,9 @@ func createPrivate(path string) {
 	}
 }
 
-// OpenURL opens the database named by a configuration URL and runs every
-// pending migration, the one entry point that understands both backends.
-//
-// A postgres:// (or postgresql://) URL opens PostgreSQL through the pgx
-// stdlib driver, wrapped (pgdriver.go) so the SQLite-flavoured repository
-// SQL runs unchanged; anything else — a bare filesystem path, a file: URI or
-// a sqlite: URL — is treated as a SQLite path and delegates to Open, so the
-// single-binary default is byte-for-byte the historical behaviour. Both are
-// wrapped in the same otelsql options, keeping #417 tracing on both backends.
+// OpenURL opens the database of a configuration URL and runs every pending
+// migration. postgres:// and postgresql:// open PostgreSQL (see pgdriver.go),
+// anything else is a path for Open.
 func OpenURL(url string) (*DB, error) {
 	if _, isSQLite := dialectForURL(url); isSQLite {
 		return Open(sqlitePathFromURL(url))
@@ -197,36 +178,22 @@ func sqlitePathFromURL(url string) string {
 	}
 }
 
-// buildDSN turns a caller-facing path ("/var/lib/platypus.db" or
-// ":memory:") into a modernc.org/sqlite URI with the PRAGMAs the server
-// relies on baked in:
+// buildDSN returns the SQLite URI for path. The pragmas are in it because
+// SQLite sets most of them for each connection:
 //
-//   - journal_mode=WAL:   concurrent readers, single writer. Persistent
-//     across restarts (written to the DB header); setting it every
-//     connection is a no-op after the first.
-//   - foreign_keys=ON:    ON DELETE CASCADE edges in the schema require
-//     this; SQLite defaults it to off, per-connection.
-//   - busy_timeout=5000:  block up to 5s on a RESERVED write lock before
-//     returning SQLITE_BUSY.
-//   - journal_size_limit: the log file shrinks to 64 MB when it starts
-//     from its beginning again. Without it, it keeps its largest size.
-//   - synchronous=NORMAL: safe with WAL (fsync on checkpoint, not on
-//     every commit). The durability window is "power loss within the
-//     last few seconds", which is acceptable for our workload.
+//   - journal_mode=WAL: readers do not wait for the writer.
+//   - foreign_keys=ON: off by default; the schema cascades.
+//   - busy_timeout=5000: wait for another process's write lock.
+//   - journal_size_limit: shrink the log to 64 MB when it starts again,
+//     else it keeps its largest size.
+//   - synchronous=NORMAL: a power loss may cost the last few seconds.
 //
-// plus a _txlock=immediate driver option. Default BEGIN is "deferred":
-// the transaction starts as a reader and upgrades to a writer on the
-// first write. Two concurrent deferred transactions that both try to
-// upgrade race against the write lock and one gets SQLITE_BUSY_SNAPSHOT
-// (517) — even with busy_timeout. _txlock=immediate makes every BEGIN
-// acquire the write lock up front; contenders wait on the busy_timeout
-// properly and serialise cleanly.
+// _txlock=immediate takes the write lock at BEGIN. A transaction that starts
+// as a reader fails with SQLITE_BUSY_SNAPSHOT when two want to write, whatever
+// the timeout.
 //
-// ":memory:" DBs get a process-unique shared-cache name so multiple
-// connections in the pool actually point at the same in-memory DB —
-// default ":memory:" gives every new connection its own empty DB, which
-// breaks once MaxOpenConns isn't pinned to 1. Tests opening independent
-// in-memory instances still get isolation via the per-Open counter.
+// ":memory:" gets a name of its own, so that the connections of a pool share
+// one database and two calls of Open do not.
 func buildDSN(path string) string {
 	const params = "_txlock=immediate" +
 		"&_pragma=journal_mode(WAL)" +
@@ -259,39 +226,20 @@ func closeWith(db *sql.DB, orig error) error {
 	return orig
 }
 
-// runMigrations replays every pending NNNNNN_*.sql under migrations/
-// against db, in lexicographic order. The leading 6-digit prefix is the
-// migration's version; schema_migrations records the highest version
-// applied so reopening a migrated DB is a no-op.
-//
-// All pending migrations execute inside a single transaction. SQLite
-// serialises writers anyway and our migrations are pure DDL — running
-// 23 of them in 23 separate BEGIN/COMMIT pairs is pure overhead,
-// especially under -race where each transaction commit pays the full
-// fsync + WAL bookkeeping cost. Bundling them halves the wall-clock
-// time of a fresh Open() and makes the test suite tractable under the
-// race detector. Failure semantics improve too: a broken migration
-// leaves the DB at the previous version cleanly instead of in a
-// partially-applied state.
-//
-// We dropped golang-migrate/v4 here because its sqlite driver leaked
-// one io.Pipe writer goroutine per Open() call (the prefetch ring is
-// never drained on early Up() exit, and the driver's Close() helpfully
-// closes the *sql.DB the caller still owns). Under -race those leaked
-// goroutines accumulated until the suite deadlocked at 120s.
+// runMigrations runs every pending NNNNNN_*.sql in order. The number is the
+// version, and schema_migrations has the highest one applied. All of them run
+// in one transaction: that is faster, and a broken one leaves the database as
+// it was.
 func runMigrations(db *sql.DB, dialect Dialect) error {
 	return runMigrationsFrom(db, dialect, migrationsFS)
 }
 
-// runMigrationsFrom is runMigrations over the migration files in files.
+// runMigrationsFrom is runMigrations over the files in files.
 //
-// Rolling upgrades (#438): two releases share the database while one
-// replaces the other, so the database may be AHEAD of this binary. That
-// is fine while every migration ahead is additive (expand); the server
-// starts and runs on the newer schema. A migration marked
-// `-- platypus:contract` (a drop or rename) is recorded in
-// schema_contracts with the oldest schema a server must know to run on
-// it; a server older than that refuses to start (ErrSchemaTooNew).
+// During a rolling upgrade the database may be ahead of this binary.
+// That is fine for migrations that only add. One marked `-- platypus:contract`
+// (a drop or rename) records the oldest schema a server must know, and an
+// older server refuses to start (ErrSchemaTooNew).
 func runMigrationsFrom(db *sql.DB, dialect Dialect, files fs.FS) error {
 	if dialect.Name() == dialectSQLite {
 		return runSQLiteMigrations(db, dialect, files)
@@ -320,12 +268,10 @@ func runPostgresMigrations(db *sql.DB, dialect Dialect, files fs.FS) error {
 	return nil
 }
 
-// runSQLiteMigrations runs pending migrations on one pinned connection
-// with foreign_keys temporarily OFF. Table-rebuild migrations (SQLite
-// cannot drop CHECK/NOT NULL constraints in place) need to DROP the old
-// parent table while child tables still reference it; the standard
-// SQLite procedure is to disable foreign_keys outside the transaction
-// and verify integrity with PRAGMA foreign_key_check before re-enabling.
+// runSQLiteMigrations runs the migrations on one connection with foreign_keys
+// OFF: SQLite can change a constraint only by building the table anew, while
+// others refer to it. Before it is on again, PRAGMA foreign_key_check must
+// pass.
 func runSQLiteMigrations(db *sql.DB, dialect Dialect, files fs.FS) error {
 	ctx := context.Background()
 	conn, err := db.Conn(ctx)
@@ -486,16 +432,15 @@ func checkContracts(q interface {
 	return nil
 }
 
-// contractMarker starts the line that marks a migration as a contract
-// step (lint.sh enforces it on drops and renames):
+// contractMarker marks a migration that drops or renames something, which
+// lint.sh requires:
 //
 //	-- platypus:contract [requires=NNNNNN] <why this is safe now>
 //
-// requires is the oldest schema version a server must know to run on
-// the result; it defaults to the migration's own version, i.e. every
-// older server refuses to start. Under the two-release rule it names
-// the first migration of the release that stopped using what is
-// dropped, so that release keeps running during the upgrade.
+// requires is the oldest schema a server must know to run on the result, by
+// default this migration itself. Name the first migration of the release that
+// stopped using what is dropped, so that this release keeps running during the
+// upgrade.
 const contractMarker = "-- platypus:contract"
 
 func contractRequires(m migration) (int64, bool) {
@@ -554,17 +499,10 @@ type migration struct {
 	body    string
 }
 
-// loadMigrations returns every migration with version > after, ordered by
-// version ascending, for the given dialect ("sqlite" or "postgres").
-//
-// Filenames must match `NNNNNN_name.sql`; anything else is rejected loudly so
-// a typo doesn't silently get skipped. A file whose name (after the version
-// prefix) ends in `.postgres` is a Postgres-specific override for that
-// version: 000045_foo.postgres.sql replaces 000045_foo.sql on PostgreSQL.
-// The shared `.sql` file is the canonical/SQLite body and must always exist;
-// the `.postgres.sql` sibling is optional and used only when dialect is
-// "postgres". Version numbers are the same across both backends (Postgres
-// starts from the baseline, see pendingMigrations). See
+// loadMigrations returns the migrations with version > after, in order, for
+// the dialect ("sqlite" or "postgres"). A file that is not named
+// `NNNNNN_name.sql` is an error, so that a typo is not skipped. On PostgreSQL
+// 000045_foo.postgres.sql replaces 000045_foo.sql, which must exist. See
 // docs/design/postgres.md.
 func loadMigrations(after int64, dialect string) ([]migration, error) {
 	return loadMigrationsFrom(migrationsFS, after, dialect)

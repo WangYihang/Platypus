@@ -16,7 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Alerts and alert rules (#467). internal/alerts opens and resolves the
+// Alerts and alert rules. internal/alerts opens and resolves the
 // alerts; these read them, acknowledge them and turn rules on and off.
 // Every one of them covers only the kinds whose source the caller may
 // read (alerts.Kind.Reads): an alert about a login says who logged in.

@@ -6,7 +6,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// fileIntegrityTools are the tools for watched files (#466). None shows what is
+// fileIntegrityTools are the tools for watched files. None shows what is
 // in a file, and none accepts a change: that is for people.
 func fileIntegrityTools(ops *operations.Service) []Tool {
 	summary := func(r *operations.HostFileIntegrity) string {

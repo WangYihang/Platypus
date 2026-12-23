@@ -12,15 +12,11 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// ScheduledStart is the runner's way to start a firing schedule's jobs
-// (resumable.Runner.SetScheduledStart): each one runs the
-// start_resumable_job operation as the schedule's creator, so it is
-// authorized again (membership, rpc:invoke, the agent in the project),
-// rate limited only if the Service has a limiter, and audited with
-// origin "schedule". A refusal comes back wrapping
-// resumable.ErrFiringDenied; the runner then skips the firing and
-// disables the schedule. The refusal's audit row is the denied one the
-// operation writes.
+// ScheduledStart starts the jobs of a due schedule
+// (resumable.Runner.SetScheduledStart), each as start_resumable_job of the
+// schedule's creator, so that it is authorized again and audited with the
+// origin "schedule". A refusal wraps resumable.ErrFiringDenied, on which the
+// runner disables the schedule.
 func (s *Service) ScheduledStart(ctx context.Context, sc *storage.ResumableJobSchedule, req resumable.StartRequest) (*storage.ResumableJob, error) {
 	caller, err := storedCaller(ctx, s.db, sc.CreatedBy, "", OriginSchedule)
 	if err != nil {
@@ -52,13 +48,11 @@ func denied(err error) bool {
 	return false
 }
 
-// storedCaller is the caller the creator of stored work (a schedule, a
-// bulk task) would be if they called now: their current global role and,
-// when they used a personal access token, that token as it is now. A
-// creator who no longer exists is a principal without a role or
-// membership, so authorization refuses it; work without a creator is
-// unauthenticated; a token that is gone, revoked, expired or someone
-// else's is denied.
+// storedCaller is the creator of a schedule or bulk task as a caller now: with
+// the current role and, if they used a token, that token as it is now. A
+// creator who is gone has no role and is refused; work without a creator is
+// unauthenticated; a token that is gone, revoked, expired or another's is
+// denied.
 func storedCaller(ctx context.Context, db *storage.DB, userID, tokenID string, origin Origin) (*Caller, error) {
 	c := &Caller{Principal: authz.Principal{UserID: userID}, Origin: origin}
 	if userID == "" {

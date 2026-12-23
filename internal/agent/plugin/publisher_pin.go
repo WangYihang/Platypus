@@ -12,22 +12,18 @@ import (
 
 // Publisher key pinning.
 //
-// An install request carries the publisher's public key next to the
-// signed wasm, so the signature alone only proves the plugin is what
-// the server vouches for. The agent narrows that with pins:
+// The server sends the publisher's key together with the signed wasm, so the
+// signature alone only proves what the server vouches for. The agent pins
+// keys:
 //
-//   - The system plugin publisher key is compiled into the agent
-//     (SystemPublisherKey). An install, or a stored key, that claims
-//     its key id with a different key is refused.
-//   - Any other key id is trusted on first use: the key that first
-//     installs a plugin under that id is stored in publishers/ and a
-//     later install presenting a different key for the same id is
-//     refused, logged, and reported back to the server as
-//     publisher_key_conflict. Previously installed plugins therefore
-//     keep resolving the key they were verified with.
+//   - The key of the system plugins is compiled in (SystemPublisherKey).
+//     Another key with its id is refused.
+//   - Any other is trusted on first use and kept in publishers/. Later a
+//     different key with that id is refused, logged and reported as
+//     publisher_key_conflict.
 //
-// A new key id is still accepted on first use; pinning does not stop a
-// server from introducing a publisher the agent has never seen.
+// This does not stop a server from bringing in a publisher that the agent has
+// never seen.
 
 // ErrPublisherKeyConflict marks an install whose publisher key differs
 // from the key the agent already pins for that key id.

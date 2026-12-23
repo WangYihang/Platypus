@@ -444,13 +444,12 @@ func (r *AlertsRepo) DueChannels(ctx context.Context, now time.Time) ([]string, 
 	return scanStrings(rows)
 }
 
-// ClaimDelivery puts what is due for a channel into one new message and
-// returns the message to send now, "" when there is none: the least tried
-// first, so that news does not wait for what failed before. The attempt
-// counts from here on, so a server that stops while it sends does not try
-// for ever, and a second server finds nothing to do. The next message
-// follows after spacing at the earliest. With mails it counts them, and
-// claims nothing when they are too many: the error is a MailLimitError.
+// ClaimDelivery puts what is due for a channel into one message and returns
+// it, "" for none: the least tried first, so that news does not wait for what
+// failed. The attempt counts from here, so a server that stops while sending
+// does not try for ever, and a second one finds nothing. The next message
+// waits for spacing. When there are too many mails it claims nothing and
+// returns a MailLimitError.
 func (r *AlertsRepo) ClaimDelivery(ctx context.Context, channelID string, spacing time.Duration, mails *Mails, now time.Time) (string, error) {
 	id, err := uuid.NewV7()
 	if err != nil {

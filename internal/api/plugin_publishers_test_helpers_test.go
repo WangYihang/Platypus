@@ -11,7 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// testPublisher is a generated publisher key (#475): installs need a
+// testPublisher is a generated publisher key: installs need a
 // manifest whose signature.key_id names the key sent with it.
 type testPublisher struct {
 	// Pubkey is the .pub file.

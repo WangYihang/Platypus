@@ -5,22 +5,19 @@ import (
 	"slices"
 )
 
-// On-disk formats and when a server may write them (#484).
+// When a server may write a new on-disk format
 //
-// During a rolling upgrade two server versions share one database, so a
-// row written in a format the older one cannot read breaks it. The rule:
-// a new format is written only once every server sharing the database
-// reads it. Each replica advertises the formats it reads in its
-// server_replicas row (Replica.Formats); a writer asks DB.FormatReady
-// before using one and keeps writing the old format until then. Readers
-// keep accepting both. A single server (no --cluster) has no gate and
-// switches at once.
+// During a rolling upgrade two versions share a database, and the older one
+// cannot read a format it does not know. So a format is written only once
+// every server reads it: each replica advertises what it reads
+// (Replica.Formats) and a writer asks DB.FormatReady. Readers accept both. A
+// single server switches at once.
 //
-// To add a format: name it here, add it to ReadableFormats in the
-// release that learns to read it, and gate the writer on FormatReady.
+// To add a format: name it here, add it to ReadableFormats in the release that
+// learns to read it, and ask FormatReady before writing.
 
 // FormatEnvGzip: host_env_snapshots payloads of snapshotCompressMin bytes or
-// more stored gzip-compressed (#465).
+// more stored gzip-compressed.
 const FormatEnvGzip = "env-gzip"
 
 // ReadableFormats lists the gated formats this build reads.

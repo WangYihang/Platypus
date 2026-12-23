@@ -135,7 +135,7 @@ func refreshPrincipal(v *TokenVerifier) func(context.Context, *authz.Principal) 
 
 // marketplaceCache reads the marketplace index the server last fetched
 // (its database cache), for the operations that compare installed
-// plugins with it: publisher status and available updates (#475).
+// plugins with it: publisher status and available updates.
 // Refreshing the cache is the marketplace routes' job.
 func marketplaceCache(db *storage.DB) operations.MarketplaceIndex {
 	if db == nil {

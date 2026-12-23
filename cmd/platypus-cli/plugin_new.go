@@ -17,12 +17,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// parseCapabilities lifts the kong []string into typed
-// []CapabilityID, refusing unknown families before any file is
-// written. The parser is the single place a typo or removed
-// capability surfaces an error to the operator — every
-// downstream consumer (the YAML renderer, the README list, the
-// hint blocks) operates on the already-typed slice.
+// parseCapabilities checks the names of the families before any file is
+// written.
 func parseCapabilities(in []string) ([]pluginbundle.CapabilityID, error) {
 	out := make([]pluginbundle.CapabilityID, 0, len(in))
 	for _, raw := range in {
@@ -43,13 +39,8 @@ func parseCapabilities(in []string) ([]pluginbundle.CapabilityID, error) {
 	return out, nil
 }
 
-// pluginNewCmd scaffolds a fresh Rust plugin project. Two paths share
-// the same renderer:
-//
-//   - non-interactive: every required field arrives via flags. Tests
-//     and CI use this path. Skips huh entirely.
-//   - interactive: missing flags trigger a huh form. The answered
-//     struct then drives the same renderer.
+// pluginNewCmd writes the project of a new Rust plugin. What the flags do not
+// say, a form asks for.
 type pluginNewCmd struct {
 	Dir          string   `arg:"" optional:"" help:"Output directory. Default: ./<rightmost-id-segment>."`
 	ID           string   `help:"Plugin id, reverse-DNS style (com.example.my-plugin)."`

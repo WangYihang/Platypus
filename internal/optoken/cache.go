@@ -9,12 +9,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// Verified is the cache-friendly form of an authenticated token: the
-// data the verifier needs both to short-circuit a future request
-// (matching the presented secret against Hash) and to reconstruct an
-// api.Principal without re-reading storage. Pure data, no methods —
-// the api package owns Principal semantics; optoken just stores the
-// fields.
+// Verified is an authenticated token in the cache: the hash to compare the
+// secret with, and the fields of its principal.
 type Verified struct {
 	TokenID  string
 	Kind     Kind
@@ -36,14 +32,8 @@ type Verified struct {
 	IdleExpiresAt time.Time
 }
 
-// Cache is a bounded LRU + TTL store keyed by token id. The verifier
-// inserts on every successful DB Verify and Invalidates on Revoke. TTL
-// is the same for every entry — short enough (default 30s) that a
-// missed Invalidate (different process, dropped signal) limits damage
-// without making the hot path constantly hit the DB.
-//
-// All operations are safe under concurrent access. Eviction order is
-// strict LRU: a Get on a non-expired entry promotes it to most-recent.
+// Cache is a bounded LRU cache by token id, safe for concurrent use. Its TTL
+// is short, as it bounds the harm of a missed Invalidate.
 type Cache struct {
 	mu    sync.Mutex
 	cap   int

@@ -8,31 +8,18 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// StreamClaim is the per-stream-type ownership record the plugin
-// runtime exposes to the agent's stream dispatcher. A registered
-// claim displaces the agent's built-in switch for that stream type;
-// serve_link.go consults Registry.DispatchStream before falling
-// through to its own (RPC / upgrade / plugin-mgmt) handlers.
-//
-// HostHandler is a wasm-dispatch marker of the form "wasm:<method>",
-// pointing at the wasm export the plugin exposes for this stream.
-// The legacy `agent.X` host-provider markers are gone — every
-// remaining claim runs in-sandbox.
+// StreamClaim says which plugin serves a type of stream. A claim comes before
+// the agent's own handlers (serve_link.go). HostHandler is "wasm:<method>", an
+// export of the plugin.
 type StreamClaim struct {
 	PluginID    string // owner
 	HostHandler string // "wasm:<method_name>" — see wasm_handler.go
 	StreamName  string // plugin-author-facing label, for audit
 }
 
-// ClaimedStreamTypes returns the set of stream-type strings that
-// at least one enabled plugin in the registry claims. Used at
-// agent boot to log which capabilities the operator's baseline
-// allowlist actually covers — and warn about which legacy types
-// don't have a wasm replacement installed.
-//
-// Returned set is keyed by the v2pb.StreamType.String() form
-// ("STREAM_TYPE_FILE_READ", …) so callers can range over the
-// enum's known names without a separate lookup.
+// ClaimedStreamTypes returns the stream types that enabled plugins serve,
+// named as in v2pb.StreamType ("STREAM_TYPE_FILE_READ"). The agent logs at its
+// start which are missing.
 func (r *Registry) ClaimedStreamTypes() map[string]struct{} {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -75,22 +62,13 @@ func (r *Registry) StreamClaim(t v2pb.StreamType) (claim StreamClaim, ok bool) {
 	return StreamClaim{}, false
 }
 
-// DispatchStream is the one-call entry the agent dispatcher uses.
-// Looks up the claim and routes the stream into the wasm sandbox.
-// Returns:
+// DispatchStream gives a stream to the plugin that claims its type. It returns
+// false if there is none; with true, the error is that of the plugin or its
+// dispatch.
 //
-//   - (true, nil) — plugin owned + ran the stream successfully
-//   - (true, err) — plugin owned the stream but errored mid-dispatch
-//     (malformed metadata, wasm trap, missing export …)
-//   - (false, nil) — no plugin claimed this type; the agent
-//     dispatcher should fall through to its built-in switch
-//
-// STREAM_TYPE_PLUGIN_STREAM is the wasm-mediated bidirectional path:
-// it bypasses the per-type claim lookup (no manifest declares the
-// generic slot) and routes straight to DispatchPluginStream, which
-// parses the embedded PluginStreamRequest header to find the target
-// plugin + stream name. STREAM_TYPE_FILE_UPLOAD is served by the agent
-// itself (upload.go), so no manifest can claim it either.
+// STREAM_TYPE_PLUGIN_STREAM names its plugin in the request
+// (DispatchPluginStream). STREAM_TYPE_FILE_UPLOAD is served by the agent
+// itself (upload.go), so no manifest can claim it.
 func (r *Registry) DispatchStream(ctx context.Context, t v2pb.StreamType, stream io.ReadWriteCloser, metadata []byte) (handled bool, err error) {
 	if t == v2pb.StreamType_STREAM_TYPE_PLUGIN_STREAM {
 		return true, r.DispatchPluginStream(ctx, stream, metadata)

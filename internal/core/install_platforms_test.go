@@ -90,14 +90,12 @@ func writeExecutable(t *testing.T, dir, name, body string) {
 	}
 }
 
-// prepareFakeScriptEnv writes fake uname/getprop/curl commands so the
-// generated shell script can run end-to-end without touching the
-// network or executing a real agent binary. The fake curl writes a
-// tiny agent stub that prints the URL it downloaded from and the args
-// it was exec'd with.
-// installFakeMktemp wraps the real mktemp so tests can make chosen
-// candidate directories reject temp-file creation, simulating systems
-// where permission bits look writable but mktemp/noexec still fails.
+// prepareFakeScriptEnv writes fake uname, getprop and curl commands, so that
+// the script runs without the network. The fake curl writes an agent that
+// prints its URL and arguments.
+//
+// installFakeMktemp has mktemp fail in chosen directories, as where the
+// permissions look right but the file system refuses.
 func installFakeMktemp(t *testing.T, binDir string, denyPrefixes ...string) {
 	t.Helper()
 	realMktemp, err := exec.LookPath("mktemp")
@@ -303,12 +301,9 @@ func TestRenderInstallScript_PlatformMatrix(t *testing.T) {
 	}
 }
 
-// TestRenderInstallScript_TempDirFallbacks covers hosts where /tmp is
-// missing or not writable (notably Android/Termux, where $PREFIX/tmp
-// is the writable location). TMPDIR wins when usable; otherwise the
-// script falls back to $PREFIX/tmp before /tmp/$HOME/cwd. It also
-// verifies a candidate whose actual mktemp call fails is skipped even
-// when the directory permission bits look writable.
+// TMPDIR is used if it works, then $PREFIX/tmp (Termux), then /tmp, $HOME and
+// the current directory. One where mktemp fails is skipped, even if its
+// permissions look right.
 func TestRenderInstallScript_TempDirFallbacks(t *testing.T) {
 	script := renderInstallScript(testConsume(), testPinsWithCA, "distributor.example.com", false)
 	for _, want := range []string{

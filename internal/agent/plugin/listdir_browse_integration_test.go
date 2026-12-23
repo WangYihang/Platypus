@@ -34,7 +34,7 @@ func mustBrowse(t *testing.T, reg *plugin.Registry, req *v2pb.ListDirRequest) *v
 }
 
 // The bridge pages a browse snapshot end to end with the source-built
-// sys-files-read (#414): total, page jumps, filter and size sort over
+// sys-files-read: total, page jumps, filter and size sort over
 // the whole directory, all from one directory read.
 func TestListDirBridge_BrowseSnapshot(t *testing.T) {
 	if runtime.GOOS == "windows" {

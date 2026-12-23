@@ -13,13 +13,11 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Autostart operations (#443): what starts by itself on a host and what
-// sudo allows, as last collected, and collecting now.
+// What starts by itself on a host and what sudo allows, as last collected.
 //
-// inventory:read shows all of it but the commands, which may hold
-// secrets. They need inventory:secrets, like environment values, and a
-// "masked" policy masks secrets in them for everyone. A search looks into
-// commands only for a caller who sees them as they are.
+// inventory:read shows all but the commands, which may hold secrets and need
+// inventory:secrets; a "masked" policy masks secrets in them for everyone. A
+// search looks into commands only for who sees them in full.
 
 const (
 	// MaxAutostartRows cuts each list of an answer for bounded origins
