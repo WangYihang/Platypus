@@ -73,16 +73,20 @@ type topologySession struct {
 }
 
 type topologyMachine struct {
-	HostID      string            `json:"host_id"`
-	ProjectID   string            `json:"project_id"`
-	Hostname    string            `json:"hostname,omitempty"`
-	MachineID   string            `json:"machine_id,omitempty"`
-	OS          string            `json:"os,omitempty"`
-	Fingerprint string            `json:"fingerprint"`
-	FirstSeenAt string            `json:"first_seen_at"`
-	LastSeenAt  string            `json:"last_seen_at"`
-	SysInfo     *topologySysInfo  `json:"sys_info,omitempty"`
-	Sessions    []topologySession `json:"sessions"`
+	HostID    string `json:"host_id"`
+	ProjectID string `json:"project_id"`
+	Hostname  string `json:"hostname,omitempty"`
+	// PrimaryAlias, Online and ApprovalStatus are those of the host list.
+	PrimaryAlias   string            `json:"primary_alias,omitempty"`
+	Online         bool              `json:"online"`
+	ApprovalStatus string            `json:"approval_status"`
+	MachineID      string            `json:"machine_id,omitempty"`
+	OS             string            `json:"os,omitempty"`
+	Fingerprint    string            `json:"fingerprint"`
+	FirstSeenAt    string            `json:"first_seen_at"`
+	LastSeenAt     string            `json:"last_seen_at"`
+	SysInfo        *topologySysInfo  `json:"sys_info,omitempty"`
+	Sessions       []topologySession `json:"sessions"`
 }
 
 type topologyMeshNodeRef struct {
@@ -106,23 +110,13 @@ type topologyLink struct {
 
 // Get handles GET /api/v1/projects/:pid/topology.
 //
-// Snapshot strategy: the v2 mesh streamer that used to feed live
-// link telemetry isn't fully ported yet, so we build a "best
-// available" graph from the data we already have:
+// The mesh does not report its links here yet, so the graph is built from
+// what the server knows itself, whether the mesh is on or off:
 //
-//   - one "self" mesh node for the server (always present so the
-//     graph isn't empty before any agent enrolls);
-//   - one machine per host row in the project, plus an "agent" mesh
-//     node per host that is online;
-//   - each live agent gets a link from "self" to its mesh node, so
-//     the graph at least shows reachability;
-//   - sessions for each host pulled from the persistent sessions
-//     table so the compound-parent layout still has its child
-//     diamonds.
-//
-// Once mesh telemetry is back in v2 the link slice will start
-// reporting RTT / bytes / msgs from the real link_stats events; the
-// shape stays compatible.
+//   - one "self" node for the server;
+//   - one machine per host of the project, in every state of approval;
+//   - for each host that is online, an "agent" node and a link from the
+//     server to it, with the round trip of the last heartbeat.
 //
 // @Summary     Get a project's topology
 // @Description The hosts of the project and how they are connected, live and as last
@@ -170,9 +164,11 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 		return
 	}
 
-	// 2. Hosts → compound parents.
+	// 2. Hosts, also those that are offline or wait for approval.
 	for _, host := range res.Hosts {
-		snap.Machines = append(snap.Machines, topologyMachineOf(host, res.LiveSessions[host.ID]))
+		machine := topologyMachineOf(host, res.LiveSessions[host.ID])
+		machine.Online = host.AgentID != "" && res.Linked[host.AgentID]
+		snap.Machines = append(snap.Machines, machine)
 	}
 
 	// 3. Live agent mesh nodes + reachability links. Only hosts that
@@ -190,7 +186,13 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 			HostID:    host.ID,
 			ProjectID: pid,
 		})
-		snap.Links = append(snap.Links, topologyLink{A: serverNodeID, B: meshID, Up: true})
+		link := topologyLink{A: serverNodeID, B: meshID, Up: true}
+		if host.LatencyMS != nil {
+			// Under a millisecond is stored as 0, which would read as not
+			// measured.
+			link.RTTNs = max((time.Duration(*host.LatencyMS) * time.Millisecond).Nanoseconds(), 1)
+		}
+		snap.Links = append(snap.Links, link)
 	}
 
 	c.JSON(http.StatusOK, snap)
@@ -199,15 +201,17 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 // topologyMachineOf is a host and its live sessions as a graph node.
 func topologyMachineOf(host *storage.Host, live []*storage.Session) topologyMachine {
 	machine := topologyMachine{
-		HostID:      host.ID,
-		ProjectID:   host.ProjectID,
-		Hostname:    host.Hostname,
-		MachineID:   host.MachineID,
-		OS:          host.OS,
-		Fingerprint: host.Fingerprint,
-		FirstSeenAt: host.FirstSeenAt.Format(time.RFC3339Nano),
-		LastSeenAt:  host.LastSeenAt.Format(time.RFC3339Nano),
-		Sessions:    []topologySession{},
+		HostID:         host.ID,
+		ProjectID:      host.ProjectID,
+		Hostname:       host.Hostname,
+		PrimaryAlias:   host.PrimaryAlias,
+		ApprovalStatus: string(host.ApprovalStatus),
+		MachineID:      host.MachineID,
+		OS:             host.OS,
+		Fingerprint:    host.Fingerprint,
+		FirstSeenAt:    host.FirstSeenAt.Format(time.RFC3339Nano),
+		LastSeenAt:     host.LastSeenAt.Format(time.RFC3339Nano),
+		Sessions:       []topologySession{},
 	}
 	// Cache the cheap-to-derive sysinfo fields off the host row.
 	if host.PlatformVersion != "" || host.Platform != "" || host.KernelVersion != "" {

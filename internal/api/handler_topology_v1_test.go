@@ -89,6 +89,10 @@ func TestTopologyV1_LiveAgentAddsMeshNodeAndLink(t *testing.T) {
 	if err := a.DB.Hosts().Approve(context.Background(), host.ID, "", "", time.Now()); err != nil {
 		t.Fatalf("approve host: %v", err)
 	}
+	latency := int64(12)
+	if err := a.DB.Hosts().TouchLastSeen(context.Background(), a.AgentID, time.Now(), &latency); err != nil {
+		t.Fatalf("store latency: %v", err)
+	}
 	if err := a.DB.Sessions().Insert(context.Background(), &storage.Session{
 		ID:          "s-topology-live",
 		ProjectID:   a.ProjectID,
@@ -111,16 +115,19 @@ func TestTopologyV1_LiveAgentAddsMeshNodeAndLink(t *testing.T) {
 	}
 	var got struct {
 		Machines []struct {
-			HostID string `json:"host_id"`
+			HostID         string `json:"host_id"`
+			Online         bool   `json:"online"`
+			ApprovalStatus string `json:"approval_status"`
 		} `json:"machines"`
 		MeshNodes []struct {
 			NodeID string `json:"node_id"`
 			Kind   string `json:"kind"`
 		} `json:"mesh_nodes"`
 		Links []struct {
-			A  string `json:"a"`
-			B  string `json:"b"`
-			Up bool   `json:"up"`
+			A     string `json:"a"`
+			B     string `json:"b"`
+			Up    bool   `json:"up"`
+			RTTNs int64  `json:"rtt_ns"`
 		} `json:"links"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
@@ -128,6 +135,9 @@ func TestTopologyV1_LiveAgentAddsMeshNodeAndLink(t *testing.T) {
 	}
 	if len(got.Machines) != 1 {
 		t.Fatalf("machines = %+v; want 1", got.Machines)
+	}
+	if m := got.Machines[0]; !m.Online || m.ApprovalStatus != "approved" {
+		t.Errorf("machine = %+v; want it online and approved", m)
 	}
 	// mesh_nodes contains "self" plus the live agent — order is not
 	// guaranteed.
@@ -144,7 +154,37 @@ func TestTopologyV1_LiveAgentAddsMeshNodeAndLink(t *testing.T) {
 	if !hasSelf || !hasAgent {
 		t.Errorf("mesh_nodes = %+v; want both self and agent", got.MeshNodes)
 	}
-	if len(got.Links) != 1 || !got.Links[0].Up {
-		t.Errorf("links = %+v; want one up link", got.Links)
+	if len(got.Links) != 1 || !got.Links[0].Up || got.Links[0].RTTNs != 12e6 {
+		t.Errorf("links = %+v; want one up link with 12 ms", got.Links)
+	}
+}
+
+// TestTopologyV1_PendingHostHasNoLink: a host that waits for approval is in
+// the snapshot, says so, and is connected to nothing.
+func TestTopologyV1_PendingHostHasNoLink(t *testing.T) {
+	a := newAgentRouteFixture(t, "topology-pending")
+	host, err := a.DB.Hosts().GetByAgentID(context.Background(), a.AgentID)
+	if err != nil {
+		t.Fatalf("lookup host: %v", err)
+	}
+	if host.ApprovalStatus != storage.HostApprovalPending {
+		t.Fatalf("fixture host is %q; want pending", host.ApprovalStatus)
+	}
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	RegisterV1TopologyRoutes(r, NewTopologyHandler(a.DB), a.RBAC)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/"+a.ProjectID+"/topology", nil)
+	req.Header.Set("Authorization", "Bearer "+a.Token)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	var got topologySnapshot
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(got.Machines) != 1 || got.Machines[0].Online || got.Machines[0].ApprovalStatus != "pending" {
+		t.Errorf("machines = %+v; want one, pending and not online", got.Machines)
+	}
+	if len(got.Links) != 0 {
+		t.Errorf("links = %+v; want none", got.Links)
 	}
 }

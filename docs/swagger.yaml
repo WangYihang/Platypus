@@ -9864,6 +9864,8 @@ definitions:
     type: object
   internal_api.topologyMachine:
     properties:
+      approval_status:
+        type: string
       fingerprint:
         type: string
       first_seen_at:
@@ -9876,7 +9878,13 @@ definitions:
         type: string
       machine_id:
         type: string
+      online:
+        type: boolean
       os:
+        type: string
+      primary_alias:
+        description: PrimaryAlias, Online and ApprovalStatus are those of the host
+          list.
         type: string
       project_id:
         type: string

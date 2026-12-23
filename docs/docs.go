@@ -33223,6 +33223,9 @@ const docTemplate = `{
         "internal_api.topologyMachine": {
             "type": "object",
             "properties": {
+                "approval_status": {
+                    "type": "string"
+                },
                 "fingerprint": {
                     "type": "string"
                 },
@@ -33241,7 +33244,14 @@ const docTemplate = `{
                 "machine_id": {
                     "type": "string"
                 },
+                "online": {
+                    "type": "boolean"
+                },
                 "os": {
+                    "type": "string"
+                },
+                "primary_alias": {
+                    "description": "PrimaryAlias, Online and ApprovalStatus are those of the host list.",
                     "type": "string"
                 },
                 "project_id": {
