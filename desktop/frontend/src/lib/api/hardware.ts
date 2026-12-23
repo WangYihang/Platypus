@@ -23,6 +23,12 @@ export type USBDevice = api.USB;
 
 export type BlockDevice = api.Disk;
 
+/** What a disk says about itself. A counter that it does not have is left out. */
+export type DiskHealth = api.Health;
+
+/** Several disks as one. */
+export type DiskArray = api.Array;
+
 export type KernelModule = api.Module;
 
 export type HardwareType = api.Part["type"];

@@ -19,8 +19,8 @@ func TestFileSystemUsage(t *testing.T) {
 
 func TestIsRemoteFS(t *testing.T) {
 	for fs, want := range map[string]bool{"ext4": false, "NTFS": false, "fuseblk": false, "nfs4": true, "fuse.sshfs": true, "CIFS": true} {
-		if isRemoteFS(fs) != want {
-			t.Errorf("isRemoteFS(%q) = %v", fs, !want)
+		if IsRemoteFS(fs) != want {
+			t.Errorf("IsRemoteFS(%q) = %v", fs, !want)
 		}
 	}
 }
@@ -31,14 +31,14 @@ func BenchmarkFileSystemUsage(b *testing.B) {
 	}
 }
 
-func TestSkipFsType(t *testing.T) {
+func TestIsPseudoFS(t *testing.T) {
 	for _, fs := range []string{"tmpfs", "devfs", "ptyfs", "fdescfs"} {
-		if !skipFsType(fs) {
+		if !IsPseudoFS(fs) {
 			t.Errorf("%s is shown as a disk", fs)
 		}
 	}
 	for _, fs := range []string{"ext4", "ffs", "ufs", "zfs", "apfs", "overlay"} {
-		if skipFsType(fs) {
+		if IsPseudoFS(fs) {
 			t.Errorf("%s is not shown", fs)
 		}
 	}

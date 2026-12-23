@@ -2,6 +2,7 @@ package hardware
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -34,6 +35,24 @@ func TestRules(t *testing.T) {
 		"memory":             {"memory", `{"errors_counted":true,"corrected_errors":1,"uncorrected_errors":1}`, []string{"memory_uncorrected high", "memory_corrected medium"}},
 		"sound memory":       {"memory", `{"errors_counted":true}`, nil},
 		"raid":               {"disk", `{"name":"md0","kind":"raid","raid_level":"raid1","raid_missing":1}`, []string{"raid_degraded high"}},
+		"broken raid0":       {"array", `{"name":"md1","kind":"md","level":"raid0","state":"broken"}`, []string{"raid_degraded high"}},
+		"rebuilding raid":    {"array", `{"name":"md0","kind":"md","state":"clean","missing":1,"action":"recover","progress_percent":40}`, []string{"raid_rebuilding low"}},
+		"checked raid":       {"array", `{"name":"md0","kind":"md","state":"clean","action":"check","progress_percent":40}`, nil},
+		"btrfs":              {"array", `{"name":"data","kind":"btrfs","devices":2}`, nil},
+		"btrfs, one missing": {"array", `{"name":"data","kind":"btrfs","devices":2,"missing":1}`, []string{"pool_degraded high"}},
+		"zfs":                {"array", `{"name":"tank","kind":"zfs","state":"ONLINE"}`, nil},
+		"degraded zfs":       {"array", `{"name":"tank","kind":"zfs","state":"DEGRADED"}`, []string{"pool_degraded high"}},
+		"hot disk":           {"disk", `{"name":"nvme0n1","kind":"disk","health":{"temperature_c":81,"temperature_limit_c":80}}`, []string{"disk_hot low"}},
+		"warm disk":          {"disk", `{"name":"nvme0n1","kind":"disk","health":{"temperature_c":80,"temperature_limit_c":80}}`, nil},
+		"failing disk":       {"disk", `{"name":"sda","kind":"disk","health":{"passed":false}}`, []string{"disk_failing critical"}},
+		"nvme warning":       {"disk", `{"name":"nvme0n1","kind":"disk","health":{"passed":false,"critical_warning":4}}`, []string{"disk_failing critical"}},
+		"little spare":       {"disk", `{"name":"nvme0n1","kind":"disk","health":{"passed":true,"spare_percent":3,"spare_limit_percent":10}}`, []string{"disk_failing critical"}},
+		"pending sectors":    {"disk", `{"name":"sda","kind":"disk","health":{"passed":true,"pending_sectors":24}}`, []string{"disk_unreadable_sectors high"}},
+		"errors, not grown":  {"disk", `{"name":"sda","kind":"disk","health":{"passed":true,"reallocated_sectors":8,"cable_errors":3,"media_errors":1}}`, nil},
+		"worn disk":          {"disk", `{"name":"nvme0n1","kind":"disk","health":{"passed":true,"wear_percent":101}}`, []string{"disk_worn medium"}},
+		"used disk":          {"disk", `{"name":"nvme0n1","kind":"disk","health":{"passed":true,"wear_percent":100}}`, nil},
+		"too hot disk":       {"disk", `{"name":"sda","kind":"disk","health":{"passed":true,"too_hot":true}}`, []string{"disk_hot low"}},
+		"sleeping disk":      {"disk", `{"name":"sda","kind":"disk","health":{"missing":"standby"}}`, nil},
 		"offline disk":       {"disk", `{"name":"sda","kind":"disk","state":"offline"}`, []string{"disk_offline high"}},
 		"running disk":       {"disk", `{"name":"sda","kind":"disk","state":"running"}`, nil},
 		"unsigned module":    {"module", `{"name":"wl","taints":"POE"}`, []string{"module_unsigned low"}},
@@ -86,7 +105,7 @@ func TestPrivate(t *testing.T) {
 
 func TestParse(t *testing.T) {
 	for _, kind := range Types() {
-		it := parse(t, kind, `{}`)
+		it := parse(t, kind, `{"kind":"md"}`)
 		if it.Item.(*Part).PrivateValues(); len(Evaluate([]*storage.AuditItem{it})) > 0 {
 			t.Errorf("%s: an empty one has findings", kind)
 		}
@@ -110,8 +129,9 @@ func TestRulesAreComplete(t *testing.T) {
 		"boot":   `{"taint":144,"oom_kills":1,"crash_dumps":[{}],"reboot_required_unix":1}`,
 		"cpu":    `{"vulnerabilities":[{"state":"Vulnerable"}]}`,
 		"memory": `{"corrected_errors":1,"uncorrected_errors":1}`,
-		"disk":   `{"raid_missing":1,"state":"dead"}`,
+		"disk":   `{"raid_missing":1,"state":"dead","health":{"passed":false,"pending_sectors":1,"wear_percent":101,"too_hot":true,"grew":[{"counter":"media_errors"},{"counter":"reallocated_sectors"},{"counter":"cable_errors"}]}}`,
 		"module": `{"taints":"E"}`,
+		"array":  `{"kind":"zfs","state":"FAULTED","action":"resync"}`,
 	} {
 		parse(t, kind, raw).Item.(*Part).item().judge(h)
 	}
@@ -125,5 +145,72 @@ func TestRulesAreComplete(t *testing.T) {
 	}
 	if len(h) != len(ruleset.Rules) {
 		t.Errorf("%d rules hit; want all %d", len(h), len(ruleset.Rules))
+	}
+}
+
+// Each part has problems of its own, and a disk keeps its when it gets
+// another name.
+func TestProblems(t *testing.T) {
+	items := []*storage.AuditItem{
+		parse(t, "boot", `{"kernel":"6.1","taint":128}`),
+		parse(t, "disk", `{"name":"md0","kind":"raid","raid_level":"raid1","raid_missing":1}`),
+		parse(t, "disk", `{"name":"md1","kind":"raid","raid_level":"raid1","raid_missing":1}`),
+		parse(t, "disk", `{"name":"sda","kind":"disk","model":"WD","serial":"S1","state":"offline"}`),
+		parse(t, "disk", `{"name":"sdb","kind":"disk","model":"WD","serial":"S1","state":"offline"}`),
+		parse(t, "array", `{"name":"md0","kind":"md","missing":1,"action":"recover"}`),
+		parse(t, "array", `{"name":"data","kind":"btrfs","uuid":"7109","missing":1}`),
+		parse(t, "module", `{"name":"wl","taints":"E"}`),
+	}
+	var got []string
+	for _, f := range Problems(items, func(s string) string { return "<" + s + ">" }) {
+		if strings.Contains(f.Detail, "\n") || f.Title == "" || strings.Contains(f.Detail, "S1") {
+			t.Errorf("%+v", f)
+		}
+		got = append(got, strings.Join([]string{f.Problem, f.Severity, f.Item, f.Name}, "|"))
+	}
+	want := []string{
+		"kernel_oops|high|boot|",
+		"raid_degraded|high|name:md0|md0",
+		"raid_degraded|high|name:md1|md1",
+		"disk_offline|high|serial:<S1>|sda WD",
+		"raid_rebuilding|low|name:md0|md0",
+		"pool_degraded|high|uuid:7109|data",
+		"module_unsigned|low|module:wl|wl",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("findings = %q\nwant %q", got, want)
+	}
+}
+
+// A counter that grew counts for a week, and one that starts again does not.
+func TestGrowthEnds(t *testing.T) {
+	const day = 24 * 3600
+	disk := func(health string) *storage.AuditItem {
+		return parse(t, "disk", `{"name":"sda","kind":"disk","health":`+health+`}`)
+	}
+	stored := func(it *storage.AuditItem) []*storage.AuditItem {
+		raw, err := json.Marshal(it.Item)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return []*storage.AuditItem{{Type: "disk", Item: json.RawMessage(raw)}}
+	}
+	last := disk(`{"passed":true,"cable_errors":3}`)
+	for _, step := range []struct {
+		day, errors int64
+		from        int64 // -1: not growing
+	}{{1, 3, -1}, {2, 5, 3}, {8, 5, 3}, {9, 6, 3}, {16, 6, 3}, {17, 6, -1}, {18, 1, -1}, {19, 2, 1}} {
+		it := disk(fmt.Sprintf(`{"passed":true,"cable_errors":%d}`, step.errors))
+		if err := Compare([]*storage.AuditItem{it}, stored(last), 0, step.day*day); err != nil {
+			t.Fatal(err)
+		}
+		from := int64(-1)
+		if g := it.Item.(*Part).Disk.Health.grew("cable_errors"); g != nil {
+			from = g.From
+		}
+		if from != step.from || (from >= 0) != (len(it.Flags) == 1) {
+			t.Errorf("day %d: from %d, flags %v; want from %d", step.day, from, it.Flags, step.from)
+		}
+		last = it
 	}
 }

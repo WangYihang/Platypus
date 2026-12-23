@@ -192,6 +192,12 @@ containers collector may run: the plugin only reads, and does not connect
 to a stopped Docker, which could start it, but the capability would let it start a privileged container, which is root on the host when
 the agent runs as root or is in the `docker` group.
 
+The hardware collector (`sys-hardware-linux`) may run `smartctl`. The plugin
+only ever runs `smartctl --json=c -H -A -i -n standby DEVICE`, with a device
+from its own list of the host's disks, but **the permission covers the program,
+not its arguments**: `smartctl -s off` would switch SMART off in a disk, and
+others start a test or change its settings.
+
 The login collector (`sys-logins-linux`, a mandatory system plugin) may
 run `/usr/bin/journalctl` and `/bin/journalctl`, which can read the whole
 journal of a root agent, not only the entries of sshd, sudo and su that

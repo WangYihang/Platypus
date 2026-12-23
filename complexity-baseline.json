@@ -75,13 +75,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/agent/serve_link.go",
-      "func": "dispatchAgentStream",
-      "score": 21
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/agent/sysinfo_gpu.go",
       "func": "enrichNvidiaSmi",
       "score": 30

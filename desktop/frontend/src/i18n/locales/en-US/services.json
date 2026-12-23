@@ -1,0 +1,64 @@
+{
+    "title": "Failed and restarting",
+    "about": "Services and timers of the last collection",
+    "none": "No service has failed or keeps restarting.",
+    "notYet": "The services were not collected yet",
+    "notYetWhy": "They are read when the agent connects, every few minutes, and with “Collect now”.",
+    "missed": "A service that failed and ran again between two collections is not seen. Restarts are only counted from one collection to the next.",
+    "collected_one": "Collected {{count}} service or timer",
+    "collected_other": "Collected {{count}} services and timers",
+    "collect": "Collect now",
+    "all": "All services",
+    "offline": "All services are read from the host",
+    "offlineHint": "They are here again when the host is back online. What failed at the last collection is above.",
+    "problems": "Mark as expected, on the page Problems",
+    "unavailable": {
+        "not_available": "This host runs neither systemd nor OpenRC, so nothing is known of its services. That is common in containers.",
+        "plugin_too_old": "The services plugin on this host is too old to say which services failed: that needs sys-systemd-linux 1.1.0. Update it on the page Plugins. If no update is offered there, this server does not have that version yet."
+    },
+    "state": {
+        "service_failed": "Failed",
+        "service_looping": "Keeps restarting"
+    },
+    "end": {
+        "code": "Exit code {{code}}",
+        "codeMeaning": "Exit code {{code}}: {{meaning}}",
+        "signal": "Signal {{signal}}",
+        "unknown": "Not known"
+    },
+    "result": {
+        "timeout": "It did not start or stop in time",
+        "oom-kill": "Out of memory",
+        "watchdog": "It stopped answering the watchdog",
+        "start-limit-hit": "It was started too often in a short time",
+        "resources": "systemd could not prepare its start",
+        "protocol": "It did not report its start as expected",
+        "exit-code": "A command before or after the main program failed",
+        "crashed": "It ended by itself"
+    },
+    "exit": {
+        "126": "a program could not be executed",
+        "127": "a program was not found",
+        "200": "its working directory could not be opened",
+        "203": "the program could not be started",
+        "216": "its group does not exist",
+        "217": "its user does not exist",
+        "226": "its sandbox could not be set up"
+    },
+    "detail": {
+        "restarts": "Automatic restarts",
+        "recent": "{{total}}, {{recent}} of them in the last 15 minutes",
+        "lastGood": "Last good run"
+    },
+    "log": {
+        "title": "Last lines of its log",
+        "empty": "The journal has no lines of this service, or the agent may not read them: that needs root or the group systemd-journal.",
+        "needsRoot": "The agent may not read the journal: that needs root or the group systemd-journal.",
+        "openrc": "OpenRC keeps no journal, so there are no log lines here.",
+        "offline": "The log is read from the host, which is offline.",
+        "noPlugin": "The log is read by the plugin System log, which this host does not have.",
+        "all": "Open Logs"
+    },
+    "more_one": "{{count}} more is on the page Problems.",
+    "more_other": "{{count}} more are on the page Problems."
+}

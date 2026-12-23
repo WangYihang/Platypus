@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useMemo } from "react";
 
 import type { CompleteColumn } from "@/components/DataTable";
@@ -7,7 +8,9 @@ import { systemOf } from "@/lib/hostSystem";
 
 import { isDrive } from "../../files/paths";
 import { formatBytes } from "../../format";
+import { useHostContext } from "../../HostContext";
 import type { PluginUIProps } from "../registry";
+import { linkClass, useMayOpen } from "../shared/FileLink";
 import { field, without } from "@/components/tableField";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 import { type T, useT } from "@/i18n";
@@ -27,7 +30,7 @@ interface ListFilesystemsResponse extends PluginAnswer {
 }
 
 const columns = (t: T): readonly CompleteColumn<Filesystem>[] => [
-    field("mountpoint", t("system:columns.mountedOn"), { primary: true, mono: true }),
+    field("mountpoint", t("system:columns.mountedOn"), { primary: true, mono: true, cell: (f) => <SpaceLink fs={f} /> }),
     field("source", t("system:disks.filesystem"), { mono: true, phone: "below" }),
     field("fstype", t("system:columns.type"), { mono: true, filter: true }),
     field("sizeBytes", t("system:columns.size"), { search: undefined, phone: "left", cell: (f) => formatBytes(f.sizeBytes) }),
@@ -55,6 +58,18 @@ async function volumesInFolders(projectID: string, hostID: string): Promise<File
             availableBytes: size - used,
             percentUsed: size > 0 ? Math.round((used / size) * 100) : 0,
         }));
+}
+
+// Leads to what uses the space, where the caller may see it.
+function SpaceLink({ fs }: { fs: Filesystem }) {
+    const t = useT();
+    const { host } = useHostContext();
+    if (!useMayOpen() || host.os !== "linux" || !fs.source.startsWith("/dev/")) return fs.mountpoint;
+    return (
+        <Link to={`../disk-space?mount=${encodeURIComponent(fs.mountpoint)}`} relative="path" title={t("system:disks.whatUses")} className={linkClass}>
+            {fs.mountpoint}
+        </Link>
+    );
 }
 
 export function Filesystems(plugin: PluginUIProps) {

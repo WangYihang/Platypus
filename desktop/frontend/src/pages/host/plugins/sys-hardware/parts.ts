@@ -1,12 +1,24 @@
-import type { HardwarePart, HostCPU, PCIDevice, USBDevice } from "@/lib/api";
-import { t, type TextKey } from "@/i18n";
+import type { DiskArray, DiskHealth, HardwarePart, HostCPU, PCIDevice, USBDevice } from "@/lib/api";
+import { t, type TextKey, word } from "@/i18n";
 
-// The rules about kernel modules and disks in internal/hardware/rules.go: the
-// rows of their tables have these flags.
+// The rules about kernel modules, disks and arrays in internal/hardware/rules.go:
+// the rows of their tables have these flags.
 export const MODULE_FLAGS: Record<string, TextKey> = { module_unsigned: "system:hardware.flags.unsigned" };
 export const DISK_FLAGS: Record<string, TextKey> = {
     raid_degraded: "system:hardware.flags.diskMissing",
     disk_offline: "system:hardware.flags.offline",
+    disk_hot: "hardware:disk.flag.disk_hot",
+    disk_failing: "hardware:disk.flag.disk_failing",
+    disk_unreadable_sectors: "hardware:disk.flag.disk_unreadable_sectors",
+    disk_media_errors: "hardware:disk.flag.disk_media_errors",
+    disk_reallocated_sectors: "hardware:disk.flag.disk_reallocated_sectors",
+    disk_worn: "hardware:disk.flag.disk_worn",
+    disk_cable_errors: "hardware:disk.flag.disk_cable_errors",
+};
+export const ARRAY_FLAGS: Record<string, TextKey> = {
+    raid_degraded: "hardware:array.flag.raid_degraded",
+    pool_degraded: "hardware:array.flag.pool_degraded",
+    raid_rebuilding: "hardware:array.flag.raid_rebuilding",
 };
 
 /** Joins what is known. */
@@ -20,6 +32,50 @@ export const processors = (c: HostCPU) =>
     ]
         .filter(Boolean)
         .join(t("system:shared.listComma")) || undefined;
+
+const ARRAY_KIND: Record<string, string> = { md: "RAID", btrfs: "Btrfs", zfs: "ZFS" };
+export const arrayKind = (a: DiskArray) => words(ARRAY_KIND[a.kind] ?? a.kind, a.level && `(${a.level})`);
+
+export const degrees = (h?: DiskHealth) => (h?.temperature_c === undefined ? undefined : t("hardware:health.degrees", { n: h.temperature_c }));
+
+/** Why SMART says nothing about a disk, in a few words and in a sentence. */
+export const missing = ({ missing: reason }: DiskHealth) =>
+    reason
+        ? {
+              short: word("hardware:missing.short", reason, t("hardware:health.notKnown")),
+              why: word("hardware:missing.why", reason, t("hardware:missing.other", { reason })),
+          }
+        : undefined;
+
+/** The reasons that someone can do something about on the host, with the number of disks. */
+const FIXABLE = ["not_installed", "too_old", "needs_root", "old_plugin"] as const;
+export function smartGaps(disks: readonly HardwarePart[]) {
+    return FIXABLE.map((reason) => ({
+        reason,
+        disks: disks.filter((p) => p.disk?.health?.missing === reason).length,
+    })).filter((g) => g.disks > 0);
+}
+
+const INSTALL: readonly [RegExp, string][] = [
+    [/debian|ubuntu|mint|raspbian/i, "apt install smartmontools"],
+    [/fedora|red hat|rhel|centos|rocky|alma|oracle|amazon/i, "dnf install smartmontools"],
+    [/suse/i, "zypper install smartmontools"],
+    [/alpine/i, "apk add smartmontools"],
+    [/arch|manjaro/i, "pacman -S smartmontools"],
+];
+/** How to install smartctl, for a distribution that is known. */
+export const installSmartctl = (distribution = "") => INSTALL.find(([name]) => name.test(distribution))?.[1];
+
+/** The counters of a disk that have a meaning, with their growth. */
+const COUNTERS = ["pending_sectors", "uncorrectable_sectors", "reallocated_sectors", "media_errors", "cable_errors"] as const;
+export function counters(h: DiskHealth) {
+    return COUNTERS.flatMap((key) => {
+        const n = h[key];
+        if (n === undefined) return [];
+        const from = h.grew?.find((g) => g.counter === key)?.from;
+        return [{ label: t(`hardware:health.counter.${key}`), value: from === undefined ? `${n}` : t("hardware:health.grew", { n, from }) }];
+    });
+}
 
 /** The weaknesses that this processor has, those that are open first. */
 export function weaknesses(c: HostCPU) {

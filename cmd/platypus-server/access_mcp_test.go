@@ -48,6 +48,7 @@ func (s *accessServer) tools(t *testing.T) map[string]mcpTool {
 // toolObjects are the objects that tools name by id.
 var toolObjects = map[string]string{
 	"get_alert": "alerts/:id", "list_inspection_runs": "inspections/:id", "list_inspection_results": "inspection_runs/:id",
+	"list_host_backups": "backups/:cid", "list_backup_check_hosts": "backup-checks/:cid",
 }
 
 // callTool calls a tool on host in project, or on what it names of objects,
@@ -56,7 +57,7 @@ func (s *accessServer) callTool(t *testing.T, tl mcpTool, project, host string, 
 	t.Helper()
 	object := cmp.Or(objects[toolObjects[tl.Name]], "ghost")
 	known := map[string]any{
-		"project": project, "host": host, "host_ids": []string{host, s.here.host.ID}, "id": object, "inspection_id": object,
+		"project": project, "host": host, "host_ids": []string{host, s.here.host.ID}, "id": object, "inspection_id": object, "check_id": object,
 		"path": "/", "command": "id", "section": "environment",
 	}
 	if tl.Name == "read_host_lists" {

@@ -16,12 +16,13 @@ AI 客户端使用一个令牌，以令牌所有者的身份操作。它能做�
 | `list_hosts` | 一个项目或你全部项目的主机，包括标签；在线的主机还有[延迟](hosts.md#延迟)（`latency_ms`）。可以按在线状态、文本或标签筛选（`tags`：`key` 或 `key=value`，必须全部符合，见[主机](hosts.md#按标签筛选)）；分页。 | `hosts:read` |
 | `get_host` | 一台主机：操作系统、平台、架构、agent 版本、是否在线、最后联系时间。 | `hosts:read` |
 | `host_metrics` | 主机一段时间内的[用量](hosts.md#用量)：CPU、内存、swap、负载、网络和磁盘，每个时间段的平均值和最大值；Linux 上还有资源压力、最忙的服务和因内存不足被结束的进程；`since`、`until`（默认一小时），最多返回 `max` 个数据点（默认 500，最大 2000）。没有记录的时间段没有数据点。 | `hosts:read` |
+| `get_host_disk_space` | 是什么[占用了主机文件系统的空间](hosts.md#磁盘空间)：不带 `mountpoint` 时列出文件系统和每个上次查找的时间，带上时返回最近一次的结果，每次一层目录（`path`）。它从不启动查找。 | `files:read` |
 | `list_processes` | 主机上的进程，最忙的在前（最多 500 个）。 | `hosts:read` |
 | `fs_list` | 主机上的一个目录，分页（每页最多 1000 项）。 | `files:read` |
 | `fs_read` | 文件的一部分：每次从指定位置读取最多 64 KiB。文本在 `content` 里，二进制数据用 base64 放在 `content_base64` 里；`truncated` 和 `next_offset` 表示后面是否还有。 | `files:read` |
 | `exec` | 运行一条命令（不经过 shell），返回退出码和输出，stdout 和 stderr 各最多 64 KiB。超时默认 30 秒，最长 5 分钟。**只有设置了 `--mcp-allow-exec` 才有。** | `hosts:exec` |
 | `get_host_annotations` | 主机的备注和标签。备注是用户写的文字，不可信。 | `hosts:read` |
-| `get_inventory_status` | 主机的环境、命令历史、SSH 审计、登录事件、自启动项、容器、凭据文件、网络安全、更新、硬件、开发工具、Git 仓库、受监控的文件和邻居设备有没有采集：每一类的自动采集设置，最近一次尝试、成功和出错，下次运行时间，以及哪些采集器没有装到主机上。 | `inventory:read` |
+| `get_inventory_status` | 主机的环境、命令历史、SSH 审计、登录事件、自启动项、容器、凭据文件、网络安全、更新、硬件、开发工具、Git 仓库、受监控的文件、服务、备份和邻居设备有没有采集：每一类的自动采集设置，最近一次尝试、成功和出错，下次运行时间，以及哪些采集器没有装到主机上。 | `inventory:read` |
 | `get_host_environment_summary` | 主机环境快照的概要，不含任何值：采集时间、数量、采集器的错误，以及最多 `limit` 个进程（pid、用户、名称、可执行文件、最多 256 字节的命令行、变量数）和文件（路径、变量数）。列表默认 100 行，最多 200 行。 | `inventory:read` |
 | `list_host_env_variables` | 一台主机的环境变量（先是进程的，然后是文件里的），按 `name` 和 `source` 筛选；分页，每页 100 个，最多 500 个。值会脱敏（见下文），最多 256 字节（`value_truncated`）。 | `inventory:read`（值：`inventory:secrets` 和 `--mcp-allow-secret-values`） |
 | `search_environment` | 在一个项目的所有主机里按 `name` 和 `value` 搜索变量；分页，每页 100 个，最多 200 个。值的处理同上。 | `inventory:read` |
@@ -45,7 +46,13 @@ AI 客户端使用一个令牌，以令牌所有者的身份操作。它能做�
 | `get_host_package_audit` | 主机[更新和软件包信任](../host-inventory.md#updates-and-package-trust)的概要，不含各个条目：安全问题、每一类有多少条、哪些没能查看。 | `inventory:read` |
 | `list_host_package_audit` | 有多少更新还没有安装、这个结果有多旧，每个更新、软件源、信任的密钥、自动更新，以及是否需要重启；按 `types`、`flag`、`flagged` 和 `query` 筛选；分页，每页 50 条，最多 200 条。 | `inventory:read` |
 | `get_host_hardware` | 主机[硬件](../host-inventory.md#hardware)的概要，不含各个部件：健康问题、每一类有多少个、哪些没能读取。 | `inventory:read` |
-| `list_host_hardware` | 主机的各个部件：启动信息、处理器、内存、系统、PCI 和 USB 设备、磁盘和内核模块，按 `types`、`flag`、`flagged` 和 `query` 筛选；分页，每页 50 个，最多 200 个。序列号、UUID、模块参数和内核命令行会脱敏。 | `inventory:read`（脱敏的内容：`inventory:secrets` 和 `--mcp-allow-secret-values`） |
+| `list_host_hardware` | 主机的各个部件：启动信息、处理器、内存、系统、PCI 和 USB 设备、阵列、磁盘及其健康状态（SMART）和内核模块，按 `types`、`flag`、`flagged` 和 `query` 筛选；分页，每页 50 个，最多 200 个。序列号、UUID、模块参数和内核命令行会脱敏。 | `inventory:read`（脱敏的内容：`inventory:secrets` 和 `--mcp-allow-secret-values`） |
+| `get_host_services` | 主机上哪些[服务和定时任务](../host-inventory.md#services)失败或反复重启，以及总共有多少个。 | `inventory:read` |
+| `list_host_services` | 主机的服务和定时器：状态、上次运行如何结束以及何时结束、上次成功运行的时间、自动重启次数，按 `types`、`flag`、`flagged` 和 `query` 筛选；分页，每页 50 个，最多 200 个。 | `inventory:read` |
+| `get_host_backups` | 项目的[备份检查](../host-inventory.md#backups)在这台主机上的结果：正常、有故障，或者没能检查及其原因，以及最新的文件。文件存在不代表能恢复。 | `inventory:read` |
+| `list_host_backups` | 一项检查在主机上历次看到的最新文件：路径、大小和时间；分页。 | `inventory:read` |
+| `list_backup_checks` | 项目的备份检查，以及处于各种状态的主机数。 | `inventory:read` |
+| `list_backup_check_hosts` | 一项检查在各台主机上的结果，有故障的在前，按 `state` 筛选；分页。 | `inventory:read` |
 | `get_host_developer_tools` | 主机[开发工具](../host-inventory.md#developer-tools)的概要，不含各个版本：每种工具有多少个、属于谁、哪些没能读取。 | `inventory:read` |
 | `list_host_developer_tools` | 语言运行时和工具的每个版本：路径、来源、属于谁、直接输入命令名时用的是不是它，按 `types`、`user` 和 `query` 筛选；分页，每页 50 个，最多 200 个。 | `inventory:read` |
 | `get_host_git_repositories` | 主机 [Git 仓库](../host-inventory.md#git-repositories)的概要，不含各个仓库：安全问题、每一类有多少个、哪些没能查看。 | `inventory:read` |
@@ -54,6 +61,7 @@ AI 客户端使用一个令牌，以令牌所有者的身份操作。它能做�
 | `list_file_changes` | 主机上受监控文件的变化，按 `path` 和 `reviews` 筛选；分页。从不包含文件内容；有 `files:read` 时才有文件的哈希值。 | `inventory:read` |
 | `get_host_neighbours` | 主机的[邻居设备](../host-inventory.md#machines-on-the-networks)是什么时候采集的、有多少、哪些没能读取。 | `inventory:read` |
 | `list_host_neighbours` | 主机所在网络里响应过它的机器：MAC、地址、网络接口、最近一次响应的时间，以及它在项目里被识别成什么；按 `query` 筛选；分页，每页 50 个，最多 200 个。 | `inventory:read` |
+| `list_problems` | 一个项目的[主机故障](../host-inventory.md#problems)，每个出故障的对象一行，最严重的在前，以及有多少台主机情况未知；按 `kinds`、`severities`、`tag`、`host_id` 和 `query` 筛选，带 `expected` 时也包括已标记为预期内的；分页，每页 50 个，最多 200 个。 | `inventory:read` |
 | `list_network_machines` | 一个项目所有主机的[网络里的机器](../host-inventory.md#machines-on-the-networks)，不管有没有安装 agent，每台最多 10 个地址；按 `states` 和 `query` 筛选；分页，每页 50 台，最多 200 台。 | `inventory:read` |
 | `list_host_changes` | 主机的采集内容（程序、变量、端口、自启动项、容器、SSH、硬件、工具、软件源等）在两次采集之间[新增、消失或改变](../host-inventory.md#changes)了什么，包括变化前后的内容，以及从什么时候开始记录。命令和序列号会脱敏，变量只写明值变了。按 `kinds`、`changes`、`severities`、`user`、`query` 和时间筛选；分页，每页 50 条。 | `inventory:read` |
 | `list_inventory_changes` | 同上，范围是一个项目的所有主机。 | `inventory:read` |
@@ -78,6 +86,8 @@ AI 客户端使用一个令牌，以令牌所有者的身份操作。它能做�
 | `refresh_host_package_audit` | 马上采集未安装的更新、软件源和信任的密钥，不刷新软件包列表；返回数量、各严重程度的安全问题数和 `warnings`。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
 | `list_host_listeners` | 主机现在[监听的端口](../host-inventory.md#network)，TCP 和 UDP，包括每个端口的进程、用户、systemd 服务和容器，按 `port` 和 `exposure` 筛选；最多 200 个。命令按主机的策略脱敏，最多 256 字节。有频率限制。主机必须在线。**只有设置了 `--mcp-allow-actions` 才有。** | `rpc:invoke`（容器名：还需要 `inventory:read`） |
 | `refresh_host_hardware` | 马上采集硬件、内核模块和启动状况，返回部件数、各严重程度的问题数和 `warnings`。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
+| `refresh_host_services` | 马上检查服务和定时器，返回数量和各严重程度的问题数。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
+| `refresh_host_backups` | 马上检查主机的备份，返回与 `get_host_backups` 相同的内容。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
 | `refresh_host_file_integrity` | 马上检查[受监控的文件](../host-inventory.md#file-integrity)，返回文件数和各严重程度的未处理变化数。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
 | `refresh_host_developer_tools` | 马上查找开发工具，返回版本数和 `warnings`。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
 | `refresh_host_git_repositories` | 马上查找 Git 仓库，返回数量、各严重程度的安全问题数和 `warnings`。有频率限制。**只有设置了 `--mcp-allow-actions` 才有。** | `inventory:refresh` |
@@ -132,7 +142,7 @@ SSH 审计里的命令也按这个规则处理：authorized key 前面每个选�
 |---------|---------|---|
 | `--mcp-enabled` / `PLATYPUS_MCP_ENABLED` | `true` | `--mcp-enabled=false` 会关闭 `/api/v1/mcp`。 |
 | `--mcp-allow-exec` / `PLATYPUS_MCP_ALLOW_EXEC` | `false` | 提供 `exec` 工具。 |
-| `--mcp-allow-actions` / `PLATYPUS_MCP_ALLOW_ACTIONS` | `false` | 提供 `refresh_host_environment`、`refresh_command_history`、`refresh_host_ssh_audit`、`refresh_auth_events`、`refresh_host_autostart`、`refresh_host_containers`、`refresh_host_credential_files`、`refresh_host_network_security`、`refresh_host_package_audit`、`refresh_host_hardware`、`refresh_host_developer_tools`、`refresh_host_git_repositories`、`refresh_host_file_integrity`、`refresh_host_neighbours`、`list_host_listeners` 和 `read_host_lists`。 |
+| `--mcp-allow-actions` / `PLATYPUS_MCP_ALLOW_ACTIONS` | `false` | 提供 `refresh_host_environment`、`refresh_command_history`、`refresh_host_ssh_audit`、`refresh_auth_events`、`refresh_host_autostart`、`refresh_host_containers`、`refresh_host_credential_files`、`refresh_host_network_security`、`refresh_host_package_audit`、`refresh_host_hardware`、`refresh_host_services`、`refresh_host_backups`、`refresh_host_developer_tools`、`refresh_host_git_repositories`、`refresh_host_file_integrity`、`refresh_host_neighbours`、`list_host_listeners` 和 `read_host_lists`。 |
 | `--mcp-allow-secret-values` / `PLATYPUS_MCP_ALLOW_SECRET_VALUES` | `false` | 让有 `inventory:secrets` 的令牌看到环境变量的值，SSH 审计、自启动项和容器里的命令，序列号和内核参数，以及可能是密码的登录用户名（见[上文](#环境变量的值和密钥)）。 |
 
 没有设置 `--mcp-allow-exec` 时，服务端上就没有 `exec` 工具，不管令牌有什么权限。设置以后，

@@ -447,6 +447,69 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (inventory) **Problems of all hosts in one list** (#581): *Inventory →
+  Problems* has a row for each thing that is broken, such as a RAID without a
+  disk, and says on how many hosts nothing is known. A known problem can be
+  marked as expected, on one host or on all; it then opens no alert. *Needs
+  attention* of the Overview names the worst one, and *Info* of a host shows its
+  own. The API
+  has it under `/api/v1/projects/{pid}/problems`, MCP as `list_problems`. See
+  [problems](docs/host-inventory.md#problems).
+- (agent, server, ui) What uses the space of a file system (#582): *Disk
+  space* of a host, also through the API and MCP. The agent reads the names and
+  sizes of all files when somebody asks for it: largest directories and files, deleted files
+  that are still open and by which service, places known to grow, and
+  directories with the most entries. It runs at the lowest priority, can be
+  cancelled, and the last result per file system is kept. Needs `files:read`,
+  Linux and an updated agent. See [disk space](docs/hosts.md#disk-space).
+- (inventory) The *Hardware* view shows the health of disks (SMART): the
+  disk's own judgement, temperature, wear and error counters, or why they are
+  not known (#584). Six new checks, such as `disk_failing` and
+  `disk_unreadable_sectors`; the rule *Host health* opens alerts for the
+  critical and high ones. It needs `smartctl` 7.0 or newer and an agent that
+  runs as root. **The hardware plugin asks for a new permission**, to run
+  `smartctl`; it has one fixed command, which leaves sleeping disks asleep.
+  Not verified on a physical disk. See
+  [disk health](docs/host-inventory.md#disk-health).
+- (inventory) The *Hardware* view shows arrays: RAIDs of the kernel (md),
+  Btrfs with several devices and ZFS pools, with missing disks and the progress
+  of a rebuild, and the temperature of NVMe disks (#584). Three new checks:
+  a pool without a device, a rebuild, a disk above its limit. Hardware is now
+  collected every hour with the logins (`inventory.access_interval_hours`), no
+  longer once a day. Needs `sys-hardware-linux` 1.1.0; with an older one the
+  view says what is not collected. Tested with emulated disks only.
+- (inventory, alerts) **Failed and restarting services** (#583): the server
+  looks at the services and timers of connected Linux hosts every 5 minutes.
+  *Services* of a host shows those that failed or keep restarting on top, with
+  since when, why, and their last log lines, and *Inventory → Problems* lists
+  those of all hosts. The new alert rule *Failed service* is on; what has failed
+  when a host is first collected opens no alert. A service that failed and ran again between two
+  collections is not seen. The setting `inventory.services_interval_minutes`
+  changes the interval, `0` turns it off. The API has
+  `/hosts/{hid}/services`, MCP `get_host_services`, `list_host_services` and
+  `refresh_host_services`. Needs `sys-systemd-linux` 1.1.0. See
+  [services](docs/host-inventory.md#services).
+- (inventory, alerts) **Backup checks** (#585): say where the backups of your
+  hosts are, and Platypus looks every hour whether the newest is there, how old it
+  is and how large. *Inventory → Backups* has the checks of a project and how
+  they went on all hosts, *Backups* of a host its own. Paths with `*`,
+  directories, restic, Borg and systemd units can be checked; no file is opened and no
+  password is asked for. It says that a file is there, not that it can be
+  restored. The new alert rule *Backup problem* is on, and also alerts
+  at the first look of a new check. The setting
+  `inventory.backup_history_retention_days` limits how long sizes and times
+  are kept (default: for ever). The API has `/hosts/{hid}/backups` and
+  `/inventory/backup-checks`, MCP five tools such as `get_host_backups` and `list_backup_checks`.
+  Needs `sys-files-read` 1.2.0. See [backups](docs/host-inventory.md#backups).
+- (plugins) `sys-systemd-linux` 1.1.0 reports the state of every service and
+  timer: failed and why, how often it was restarted, and how and when its last
+  run ended (#583). Commands and environments of services are not read, as they
+  may hold passwords. On hosts with OpenRC it runs one more program,
+  `rc-status`.
+- (plugins) `sys-files-read` 1.2.0 finds the newest files that match a path
+  like `/backup/db/*.sql.gz`, with size and time, for checks of backups (#585).
+  It opens none of them and needs no new permission. A directory with more than
+  100,000 entries is reported as not checked.
 - (enrollment) The install dialog also offers `fetch` for FreeBSD and `ftp` for
   OpenBSD and NetBSD, which have none of the other tools at first (#489).
 - (web) The web UI is in Chinese as well as English. It starts in the language
@@ -591,6 +654,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (alerts) The rule *Host health* is on, unless somebody edited it, and opens
+  an alert for each thing: a second RAID that loses a disk is a second alert.
+  Open alerts of the rule end at the next collection; what they were about is
+  under *Inventory → Problems* and opens no new alert (#581).
 - (agents) **Agents are no longer packed with `upx`.** Those on the release
   page of v2.0.0-rc.1 were, for Linux and Windows on most processors; those in
   the server image were not. Such an agent now starts in a few milliseconds
@@ -711,8 +778,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the tokens of GitHub Apps and of old Slack tokens, X11 forwarding (it is the
   user's display that is at risk, not the host's), `kernel.kptr_restrict`, the
   age of kernel 5.10, and `mysql_config_editor`. App-level tokens of Slack
-  (`xapp-`) are found. It needs the next versions of `sys-security` and
-  `sys-config-audit`.
+  (`xapp-`) are found. Needs `sys-security` 3.1.2 and `sys-config-audit`
+  3.2.1.
+- (deps, plugins) `sha2` 0.11 in `sys-files-read`, `sys-logins-linux` 1.1.1 and
+  `sys-ssh-audit-linux` 1.0.3. Hashes and fingerprints stay the same.
 - (install, agent, ui) **Windows works again.** The agent was tried on Windows
   Server 2022 for the first time in long, and this was broken there:
   - The install command failed against a server with a certificate of its own,

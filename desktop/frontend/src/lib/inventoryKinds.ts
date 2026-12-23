@@ -29,6 +29,8 @@ export const INVENTORY_KINDS = [
     named("git_repositories"),
     named("file_integrity"),
     named("neighbours"),
+    named("services"),
+    named("backups"),
 ] as const;
 
 // POLICY_KINDS are what the inventory policy has a switch for: the kinds,

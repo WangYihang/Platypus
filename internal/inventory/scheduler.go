@@ -18,16 +18,23 @@ type ScheduleSettings interface {
 	InventoryScheduleInterval() time.Duration
 	// InventoryAccessInterval is that of the kinds with KindSpec.Access.
 	InventoryAccessInterval() time.Duration
+	// InventoryServicesInterval is that of the kinds with KindSpec.Frequent.
+	InventoryServicesInterval() time.Duration
 }
 
 // Interval is how often kind is collected. Turning the schedule off
 // turns it off for every kind.
 func Interval(s ScheduleSettings, kind string) time.Duration {
 	all := s.InventoryScheduleInterval()
-	if k := kindSpec(kind); all <= 0 || k == nil || !k.Access {
+	switch k := kindSpec(kind); {
+	case all <= 0 || k == nil:
 		return max(all, 0)
+	case k.Frequent:
+		return max(s.InventoryServicesInterval(), 0)
+	case k.Access:
+		return max(s.InventoryAccessInterval(), 0)
 	}
-	return max(s.InventoryAccessInterval(), 0)
+	return all
 }
 
 // Collections at once. An environment snapshot takes up to 16 MiB while
@@ -38,6 +45,9 @@ func Interval(s ScheduleSettings, kind string) time.Duration {
 const (
 	bulkConcurrency   = 4
 	accessConcurrency = 16
+	// frequentConcurrency is enough for 5,000 hosts every 5 minutes if each takes
+	// 2 seconds, most of which is waiting for systemctl.
+	frequentConcurrency = 40
 	// soonerConcurrency is for the hosts of Sooner. They have turns of
 	// their own, so that the others do not wait for them.
 	soonerConcurrency = 2
@@ -46,8 +56,8 @@ const (
 // Scheduler re-collects the inventory of connected hosts on a schedule
 // (#461). It runs on the leader replica only. Hosts are taken from the
 // live agent links, so offline hosts are never attempted; each
-// collection has the usual Timeout. The access kinds, the others and what
-// is collected sooner have a lane each, so none waits for another.
+// collection has the usual Timeout. The kinds of each interval
+// and what is collected sooner have a lane each, so none waits for another.
 type Scheduler struct {
 	db       *storage.DB
 	settings ScheduleSettings
@@ -70,15 +80,18 @@ type lane struct {
 }
 
 func lanes() []lane {
-	bulk, access := lane{concurrency: bulkConcurrency}, lane{concurrency: accessConcurrency}
+	bulk, access, frequent := lane{concurrency: bulkConcurrency}, lane{concurrency: accessConcurrency}, lane{concurrency: frequentConcurrency}
 	for _, k := range registry {
-		if k.Access {
+		switch {
+		case k.Frequent:
+			frequent.kinds = append(frequent.kinds, k.Kind)
+		case k.Access:
 			access.kinds = append(access.kinds, k.Kind)
-		} else {
+		default:
 			bulk.kinds = append(bulk.kinds, k.Kind)
 		}
 	}
-	return []lane{bulk, access, {kinds: SoonerKinds, concurrency: soonerConcurrency, sooner: true}}
+	return []lane{bulk, access, frequent, {kinds: SoonerKinds, concurrency: soonerConcurrency, sooner: true}}
 }
 
 // NewScheduler builds a scheduler checking for due hosts every minute.
@@ -203,6 +216,7 @@ func (s *Scheduler) dueJobs(ctx context.Context, l lane, now time.Time) ([]sched
 		}
 		for kind, every := range intervals {
 			due, _ := sooner.Next(h.Statuses[kind], h.HostID, kind, every)
+			due = fleet.dueSooner(h, kind, due)
 			if due <= now.Unix() && sooner.Collects(h.HostID, kind) == l.sooner && fleet.collects(agentID, h, kind) {
 				jobs = append(jobs, scheduledJob{agentID: agentID, kind: kind, due: due})
 			}
@@ -219,6 +233,8 @@ type fleet struct {
 	hosts    map[string]*storage.AgentInventory
 	policies storage.InventoryPolicies
 	held     map[string]bool
+	// backups is when the checks of each host that has some were changed.
+	backups map[string]int64
 }
 
 func loadFleet(ctx context.Context, db *storage.DB) (f fleet, err error) {
@@ -228,14 +244,30 @@ func loadFleet(ctx context.Context, db *storage.DB) (f fleet, err error) {
 	if f.policies, err = db.InventoryPolicies().All(ctx); err != nil {
 		return f, err
 	}
+	if f.backups, err = db.Backups().Hosts(ctx, ""); err != nil {
+		return f, err
+	}
 	f.held, err = heldBackAgents(ctx, db)
 	return f, err
+}
+
+// dueSooner is due, or 0 when somebody changed a backup check of the host after the
+// last look and waits for its result.
+func (f *fleet) dueSooner(h *storage.AgentInventory, kind string, due int64) int64 {
+	st := h.Statuses[kind]
+	if kind == storage.InventoryKindBackups && st != nil && f.backups[h.HostID] >= st.LastAttemptUnix {
+		return 0
+	}
+	return due
 }
 
 // collects reports whether kind is collected automatically on a host. A
 // collector held back from an old agent cannot run until the agent is
 // upgraded; it reconnects then and collects on connect.
 func (f *fleet) collects(agentID string, h *storage.AgentInventory, kind string) bool {
+	if _, checks := f.backups[h.HostID]; kind == storage.InventoryKindBackups && !checks {
+		return false
+	}
 	return f.policies.Effective(h.ProjectID, h.HostID).AutoCollects(kind) && canAsk(kind, h.OS) && !f.held[agentID+"/"+PluginFor(kind, h.OS)]
 }
 

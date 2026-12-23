@@ -286,6 +286,44 @@ its traffic, heartbeats and encryption included, was 3.3 KB a minute.
 An agent that does not know this keeps working and has no history until it is
 [upgraded](#upgrade-agents).
 
+### Disk space
+
+What uses the space of a file system (#582). The agent reads the names and
+sizes of all its files and opens none. It never does so by itself: only when
+somebody asks, and the last result of each file system is kept. *Disk space*
+of a host shows it, also while the host is offline; *Disks* leads there. Beside
+the button it says how long the last search took, and a search can be cancelled:
+closing the page does so too.
+
+- **What it finds:** the 20 largest entries of each directory and one line for
+  the rest, the 100 largest files, deleted files that a process still has open
+  with its service, directories known to grow (journal, logs, package caches,
+  containers, core dumps, kernels), and the directories with the most entries,
+  which use up the inodes.
+- **What it counts:** the blocks on the disk, not the length of a file; a file
+  with several names once. Small directories can lack their entries (`cut`).
+- **Where it stops:** at other mounts, but not at the subvolumes of Btrfs.
+  Network file systems are not searched: a server that is down would block the
+  search.
+- **What stays open:** `unreadable_directories` counts those it could not look
+  into, and `unexplained_bytes` is what is used but was not found: files hidden
+  below a mount, snapshots, the file system's own data. On Btrfs, snapshots
+  share blocks (`shared_blocks`), so the sizes can add up to more than is used.
+  An agent that is not root sees less (`agent_is_root`).
+- **What it costs:** the search has the lowest priority for processor and disk.
+  It ends after 10 minutes or 5 million directories, and `stopped_after` says
+  so: sizes are then at least what is shown. One search runs per host.
+
+It works on Linux, with an agent recent enough; an older one answers "upgrade
+the agent". All of it needs `files:read`, and each search is in the activity
+log.
+
+| Route under `/api/v1/projects/{pid}/hosts/{hid}` | |
+|---|---|
+| `GET disk-space` | The file systems, each with its last search: when, and how long it took (`last_search`). `unavailable` says why the host cannot be searched now |
+| `GET disk-space?mountpoint=/` | The last result; `path` picks one directory |
+| `POST disk-space/search` `{"mountpoint": "/"}` | Searches now. One line of JSON a second with `progress`, the last with `result`, or `error` and `code`. Closing the request cancels the search and keeps the result before |
+
 ### Filtering by tag
 
 The host list returns each host's `tags`

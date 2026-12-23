@@ -62,6 +62,14 @@ groups:
       - { id: hardware, title: See hardware and kernel health }
       - { id: processes, title: See processes }
       - { id: disks, title: See disk usage }
+      - id: disk-space
+        title: Find what uses the space of a disk
+        os: [linux]
+        reads: The names and sizes of all files of one file system, when somebody asks for it. The agent opens no file and searches no network file system.
+      - id: backups
+        title: Check that backups are there
+        os: [linux]
+        reads: sys-files-read looks at the name, size and time of the newest file under a path, and the state of systemd units says when a job last ended well. No backup is opened, so it does not say whether one can be restored.
       - { id: mounts, title: See mounts and volumes }
       - { id: network, title: See open ports and connections }
       - { id: users, title: See local accounts }

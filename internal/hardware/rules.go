@@ -11,16 +11,17 @@ import (
 
 // RulesVersion changes when a rule is added or judges differently. A host's
 // findings follow at its next collection.
-const RulesVersion = 1
+const RulesVersion = 2
 
 // Category is the findings' SecurityFinding.Category; with a dot it precedes
 // a rule in SecurityFinding.CheckID.
 const Category = "hardware"
 
 const (
-	high   = storage.SeverityHigh
-	medium = storage.SeverityMedium
-	low    = storage.SeverityLow
+	critical = storage.SeverityCritical
+	high     = storage.SeverityHigh
+	medium   = storage.SeverityMedium
+	low      = storage.SeverityLow
 	// The host says so itself, or it was worked out.
 	certain = hostaudit.ConfidenceHigh
 	likely  = hostaudit.ConfidenceMedium
@@ -34,14 +35,38 @@ var ruleset = hostaudit.Ruleset{Prefix: Category + ".", Category: Category, Rule
 		Remediation: "Find the memory module in the kernel log or the server's management log and replace it.",
 	},
 	{
+		ID:          "disk_failing",
+		Title:       "A disk says that it is failing",
+		Description: "By its own measurements the disk is about to fail, has few spare blocks left, or can only be read. It may stop at any time.",
+		Remediation: "Copy what matters now, then replace the disk.",
+	},
+	{
+		ID:          "disk_unreadable_sectors",
+		Title:       "A disk has sectors that cannot be read",
+		Description: "The disk could not read some of its sectors. The data in them may be lost, and more often follow.",
+		Remediation: "Copy what matters, then replace the disk.",
+	},
+	{
+		ID:          "disk_media_errors",
+		Title:       "A disk could not read or write data",
+		Description: "In the last days an NVMe disk counted new errors that it could not correct. Data may be lost.",
+		Remediation: "Copy what matters, then replace the disk.",
+	},
+	{
 		ID:          "raid_degraded",
 		Title:       "A RAID is missing a disk",
 		Description: "The RAID runs without all of its disks. Depending on its level, the next disk that fails takes the data with it.",
 		Remediation: "See `cat /proc/mdstat` and `mdadm --detail`, replace the disk and add it with `mdadm --add`. Make sure that it is the new disk: everything on it is overwritten.",
 	},
 	{
+		ID:          "pool_degraded",
+		Title:       "A Btrfs or ZFS pool is missing a device",
+		Description: "The pool does not have all of its devices, or one has too many errors. Depending on its profile, the next one that fails takes the data with it.",
+		Remediation: "See `btrfs device stats` and `btrfs filesystem show`, or `zpool status`. Replace the device with `btrfs replace` or `zpool replace`.",
+	},
+	{
 		ID:          "disk_offline",
-		Title:       "The kernel gave up on a disk",
+		Title:       "A disk is offline",
 		Description: "The disk no longer answers and the kernel took it offline. File systems on it fail or are read-only.",
 		Remediation: "Check the kernel log, cable and controller. Save the data and replace the disk if it fails again.",
 	},
@@ -82,6 +107,36 @@ var ruleset = hostaudit.Ruleset{Prefix: Category + ".", Category: Category, Rule
 		Remediation: "Look for \"Out of memory\" in the kernel log to see which program, and give it more memory or let it use less.",
 	},
 	{
+		ID:          "raid_rebuilding",
+		Title:       "A RAID is being rebuilt",
+		Description: "The disks of the RAID are brought to the same state. Until that is done it is slower, and the failure of another disk may lose data.",
+		Remediation: "Wait until it is done; `cat /proc/mdstat` says how long that takes.",
+	},
+	{
+		ID:          "disk_reallocated_sectors",
+		Title:       "A disk replaced bad sectors",
+		Description: "In the last days the disk replaced sectors that went bad with spare ones. A few over the years are normal; a number that grows announces its end.",
+		Remediation: "Make sure that there is a backup, watch the number, and replace the disk if it goes on growing.",
+	},
+	{
+		ID:          "disk_worn",
+		Title:       "A disk is worn out",
+		Description: "More was written to the disk than its manufacturer made it for. Many go on working for long, but nothing is promised any more.",
+		Remediation: "Plan its replacement, and make sure that there is a backup.",
+	},
+	{
+		ID:          "disk_cable_errors",
+		Title:       "Data was damaged on the way to a disk",
+		Description: "In the last days the disk received data with a wrong checksum and it was sent again. That is most often the cable or its plug, not the disk.",
+		Remediation: "Plug the cable of the disk in again, or replace it.",
+	},
+	{
+		ID:          "disk_hot",
+		Title:       "A disk is hotter than its limit",
+		Description: "The disk is above the temperature its manufacturer allows. It slows itself down, may switch off, and lasts less long.",
+		Remediation: "Check the fans, the air flow and the temperature of the room.",
+	},
+	{
 		ID:          "reboot_pending",
 		Title:       "The host waits for a reboot",
 		Description: "Updates were installed that only take effect after a reboot, such as a new kernel.",
@@ -94,6 +149,9 @@ var ruleset = hostaudit.Ruleset{Prefix: Category + ".", Category: Category, Rule
 		Remediation: "Check that you know where the module comes from, with `modinfo`.",
 	},
 }}
+
+// Rule returns a rule by its ID.
+func Rule(id string) hostaudit.Rule { return ruleset.Rule(id) }
 
 // Flags lists the rules.
 func Flags() []string {
@@ -167,7 +225,10 @@ func (d *Disk) judge(h hits) {
 		h.Add("raid_degraded", high, certain, "%s (%s): %d missing", d.Device, d.RAIDLevel, d.RAIDMissing)
 	}
 	if slices.Contains(deadStates, d.State) {
-		h.Add("disk_offline", high, certain, "%s: %s", strings.TrimSpace(d.Device+" "+d.Model), d.State)
+		h.Add("disk_offline", high, certain, "%s: %s", d.label(), d.State)
+	}
+	if d.Health != nil {
+		d.judgeHealth(h)
 	}
 }
 

@@ -23,9 +23,11 @@ type GCSettings interface {
 	// InventoryFileVersionsRetentionDays is about watched files (#466).
 	InventoryFileVersionsRetentionDays() int
 	InventoryNeighboursRetentionDays() int
+	// InventoryBackupHistoryRetentionDays is about backups (#585).
+	InventoryBackupHistoryRetentionDays() int
 }
 
-// GC prunes command history, login events, changes and network machines by age,
+// GC prunes command history, login events, changes, network machines and backups by age,
 // the first three also by per-host count,
 // and publishes inventory storage metrics (#465). Environment snapshots need no
 // pruning: there is one row per host, removed with the host.
@@ -109,6 +111,7 @@ func (g *GC) Sweep(ctx context.Context) GCResult {
 		},
 		{"file versions", g.settings.InventoryFileVersionsRetentionDays(), 0, g.db.FileIntegrity().DeleteBefore, nil},
 		{what: "network machines", days: g.settings.InventoryNeighboursRetentionDays(), expire: g.db.NetworkMachines().DeleteNotSeenSince},
+		{what: "backup files", days: g.settings.InventoryBackupHistoryRetentionDays(), expire: g.db.Backups().DeleteBefore},
 	} {
 		if k.days > 0 {
 			n, err := k.expire(ctx, g.now().Add(-time.Duration(k.days)*24*time.Hour).Unix(), g.batch)

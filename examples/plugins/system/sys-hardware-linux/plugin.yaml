@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-hardware-linux
 name: Hardware (linux)
-version: 1.0.0
+version: 1.1.0
 author:
   name: Platypus
   email: dev@example.com
@@ -9,10 +9,15 @@ license: Apache-2.0
 description: |
   Linux hardware collector. One read-only RPC, collect_hardware, paged by
   cursor: system, board and firmware, CPU, memory, PCI and USB devices,
-  disks, kernel modules with their parameters, and the state of the running
-  kernel: taint, memory errors, OOM kills, crash dumps, pending reboot.
+  disks and what they say about themselves (SMART), arrays (md, Btrfs, ZFS),
+  kernel modules with their parameters, and the state of the running kernel:
+  taint, memory errors, OOM kills, crash dumps, pending reboot.
 
-  It reads files of /proc and /sys and runs no command. Serial numbers are
+  It reads files of /proc and /sys. The one command it runs is
+  `smartctl --json=c -H -A -i -n standby DEVICE`, for each disk of
+  /sys/class/block that is not a virtual one. That needs root and
+  smartmontools 7.0 or newer on the host, and does not wake a sleeping disk;
+  without them the disk is returned with the reason. Serial numbers are
   returned as such; the server decides who sees them. The value of a module
   parameter with a name like that of a credential is not returned. Of crash
   dumps and installed kernels it lists the names only.
@@ -32,6 +37,12 @@ rpc:
   - name: collect_hardware
 
 capabilities:
+  exec:
+    # The permission is for the program with any arguments. The plugin has one
+    # set of them, see src/smart.rs.
+    commands:
+      - /usr/sbin/smartctl
+      - /usr/bin/smartctl
   fs.read:
     paths:
       # CPU, memory, kernel.
@@ -89,7 +100,25 @@ capabilities:
       - /sys/devices/**/queue/rotational
       - /sys/devices/virtual/block/*/dm/name
       - /sys/devices/virtual/block/*/md/level
+      - /sys/devices/**/nvme/nvme*
+      - /sys/devices/**/nvme/nvme*/hwmon*/temp1_input
+      - /sys/devices/**/nvme/nvme*/hwmon*/temp1_max
+      # Arrays.
+      - /sys/devices/virtual/block/*/md
+      - /sys/devices/virtual/block/*/md/array_state
+      - /sys/devices/virtual/block/*/md/raid_disks
       - /sys/devices/virtual/block/*/md/degraded
+      - /sys/devices/virtual/block/*/md/sync_action
+      - /sys/devices/virtual/block/*/md/sync_completed
+      - /sys/devices/virtual/block/*/md/mismatch_cnt
+      - /sys/devices/virtual/block/*/md/dev-*/state
+      - /sys/fs/btrf?
+      - /sys/fs/btrfs/*/label
+      - /sys/fs/btrfs/*/devinfo
+      - /sys/fs/btrfs/*/devinfo/*/missing
+      - /sys/fs/btrfs/*/devinfo/*/error_stats
+      - /proc/spl/kstat/zf?
+      - /proc/spl/kstat/zfs/*/state
       - /usr/share/hwdata/pci.ids
       - /usr/share/hwdata/usb.ids
       - /usr/share/misc/pci.ids
@@ -103,6 +132,9 @@ capabilities:
       - /run/reboot-required
       - /sys/fs/pstor?
       - /var/cras?
+
+requires_features:
+  - exec_max_output
 
 resources:
   max_memory_mb: 64
