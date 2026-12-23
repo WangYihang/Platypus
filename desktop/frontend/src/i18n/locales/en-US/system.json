@@ -5,7 +5,8 @@
             "cannotRun": "{{feature}} cannot run on this agent",
             "why": "The server holds <plugin>{{plugin}}</plugin> v{{version}} back from this agent: {{reason}}.",
             "upgradeTo": "Upgrade the agent to {{version}}; the plugin is installed when it reconnects.",
-            "upgrade": "Upgrade the agent; the plugin is installed when it reconnects."
+            "upgrade": "Upgrade the agent; the plugin is installed when it reconnects.",
+            "noAgent": "There is no agent {{version}} for {{platform}}."
         },
         "findings": {
             "title": "Findings",

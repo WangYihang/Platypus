@@ -154,7 +154,7 @@ for (const width of [1440, 390]) {
         await fakeTopology(page, asked);
         const code: string[] = [];
         page.on("request", (r) => {
-            const lazy = /OverviewMap|HostTopology|cytoscape/.exec(r.url())?.[0];
+            const lazy = /OverviewMap|HostTopology|xyflow/.exec(r.url())?.[0];
             if (lazy) code.push(lazy);
         });
         await loginAsAdmin(page);
@@ -179,21 +179,21 @@ for (const width of [1440, 390]) {
 
         // The topology, which is remembered and then loaded alone.
         await card(page).getByRole("tab", { name: "Topology" }).click();
-        await expect(card(page).getByRole("img", { name: "Topology of 8 hosts with 8 mesh links" })).toBeVisible();
+        await expect(card(page).getByRole("group", { name: "Topology of 8 hosts with 8 connections" })).toBeVisible();
         asked.length = code.length = 0;
         await page.reload();
-        await expect(card(page).locator("canvas").first()).toBeVisible();
+        const host = card(page).getByRole("link", { name: /^web-sjc-01, .*140 ms, connected through web-fra-01$/ });
+        await expect(host).toBeVisible();
         expect(asked).toContain("topology");
         expect(asked).not.toContain("places");
         expect(code).not.toContain("OverviewMap");
         expect((await card(page).boundingBox())!.height).toBe(size!.height);
-        const open = card(page).getByRole("button", { name: "Open a host" });
-        await open.press("Enter");
-        await page.getByRole("menuitem", { name: "web-sjc-01" }).press("Enter");
+        await expect(host).toHaveAttribute("href", "/projects/default/hosts/host-web-sjc-01/info");
+        await host.press("Enter");
         await expect(page.getByRole("dialog")).toContainText("web-sjc-01");
         await page.keyboard.press("Escape");
         await expect(page.getByRole("dialog")).toHaveCount(0);
-        await expect(open).toBeFocused();
+        await expect(host).toBeFocused();
 
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         await card(page).getByRole("link", { name: "Open full view" }).click();
@@ -229,7 +229,10 @@ test("the page scrolls over the hosts, which zoom with ctrl", async ({ page }) =
     await expect.poll(size).toBeGreaterThan(before);
 
     await card(page).getByRole("tab", { name: "Topology" }).click();
-    await scrollOver(card(page).getByRole("img", { name: /^Topology/ }));
+    const host = card(page).getByRole("link", { name: /^web-fra-01/ });
+    const width = (await host.boundingBox())!.width;
+    await scrollOver(card(page).getByRole("group", { name: /^Topology/ }));
+    await expect.poll(async () => (await host.boundingBox())!.width).toBeGreaterThan(width);
 });
 
 test("hosts at no known place are said to be, beside the topology", async ({ page }) => {
@@ -241,7 +244,7 @@ test("hosts at no known place are said to be, beside the topology", async ({ pag
     await page.goto(URL);
     await expect(card(page)).toContainText("No host has a known place");
     await card(page).getByRole("button", { name: "Show topology" }).click();
-    await expect(card(page).locator("canvas").first()).toBeVisible();
+    await expect(card(page).getByRole("link", { name: /^web-fra-01/ })).toBeVisible();
 });
 
 test.describe("with a finger", () => {
@@ -268,20 +271,14 @@ test.describe("with a finger", () => {
         };
         await swipeUp();
         await card(page).getByRole("tab", { name: "Topology" }).tap();
-        const graph = card(page).getByRole("img", { name: /^Topology/ });
-        await expect(graph.locator("canvas").first()).toBeVisible();
+        const graph = card(page).getByRole("group", { name: /^Topology/ });
+        const host = graph.getByRole("link").first();
+        await expect(host).toBeVisible();
         await swipeUp();
         // The end of a swipe is not a tap.
         await expect(page.getByRole("dialog")).toHaveCount(0);
 
-        // The hosts are in a ring around the middle, wherever the layout put them.
-        const box = (await graph.boundingBox())!;
-        await expect(async () => {
-            for (let x = 60; x < box.width - 60; x += 30) {
-                await page.touchscreen.tap(box.x + x, box.y + box.height / 2);
-                if ((await page.getByRole("dialog").count()) > 0) return;
-            }
-            throw new Error("no host opened");
-        }).toPass({ timeout: 15_000 });
+        await host.tap();
+        await expect(page.getByRole("dialog")).toHaveCount(1);
     });
 });

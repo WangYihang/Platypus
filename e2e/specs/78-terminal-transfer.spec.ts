@@ -199,7 +199,7 @@ test.describe("as an admin", () => {
         const loaded: string[] = [];
         page.on("request", (r) => loaded.push(r.url()));
         await expectUsable(page);
-        const transferCode = () => loaded.filter((u) => /\/terminal\/(transfer|TransferPanel)\./.test(u)).length;
+        const transferCode = () => loaded.filter((u) => /\/(transfer|TransferPanel)-[^/]*\.js$/.test(u)).length;
         expect(transferCode()).toBe(0);
         await run(page, "sz a.txt");
         await expect(panel(page)).toBeVisible({ timeout: 15_000 });

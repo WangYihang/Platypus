@@ -193,6 +193,7 @@ func TestProcessExec_ChildKeepsOutputOpen(t *testing.T) {
 		"timed out": {"echo hello; sleep 40 & sleep 40", false},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel() // each waits about five seconds for the child
 			start := time.Now()
 			resp := bridge.Exec(reg)(context.Background(), &v2pb.ExecRequest{
 				Command: "/bin/sh", Args: []string{"-c", tc.script}, TimeoutMs: 1000,

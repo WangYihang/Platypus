@@ -369,6 +369,35 @@ func TestReconcileSystemPlugins_AlreadyInstalledIsNoOp(t *testing.T) {
 	}
 }
 
+// A plugin under a built-in id counts as the built-in one only when the
+// system key, or the key of the bundle, signed it. An agent that names no
+// key is taken at its version.
+func TestReconcileSystemPlugins_InstalledByAnotherKey(t *testing.T) {
+	const id = "com.platypus.sys-info"
+	root := t.TempDir()
+	stagePublisherKey(t, root)
+	stageBundle(t, root, id, "2.0.0", nil)
+	for name, tc := range map[string]struct {
+		key      string
+		installs int
+	}{
+		"system key":  {agentplugin.SystemPublisherKeyID(), 0},
+		"bundle key":  {bundlePublisher(t).KeyID, 0},
+		"no key":      {"", 0},
+		"another key": {"1234567890abcdef", 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sess := &fakeSession{installedVersions: map[string]string{id: "2.0.0"}, publisherKeys: map[string]string{id: tc.key}}
+			if err := reconcileSystemPlugins(t.Context(), sess, "agent-1", nil, "linux", "amd64", os.DirFS(root), nil); err != nil {
+				t.Fatal(err)
+			}
+			if got := len(sess.calls) - 1; got != tc.installs {
+				t.Errorf("installs = %d, want %d: %+v", got, tc.installs, sess.calls)
+			}
+		})
+	}
+}
+
 func TestReconcileSystemPlugins_VersionMismatchTriggersUpgrade(t *testing.T) {
 	dataDir := t.TempDir()
 	root := filepath.Join(dataDir, "system-plugins")

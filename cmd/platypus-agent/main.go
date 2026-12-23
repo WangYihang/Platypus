@@ -657,7 +657,7 @@ func newDistributorHTTPClient(logger *slog.Logger, tlsCAPEM []byte) *http.Client
 		tlsCfg, _ = agent.OuterTLSConfig(nil)
 	}
 	return &http.Client{
-		Timeout: 10 * time.Minute, // big binaries on slow links
+		Timeout: 30 * time.Minute, // as long as the server gives a slow link
 		Transport: &http.Transport{
 			Proxy:           http.ProxyFromEnvironment,
 			TLSClientConfig: tlsCfg,

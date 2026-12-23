@@ -207,7 +207,7 @@
         "clearFilters": "清除筛选条件",
         "offlineSince": "离线，最近在线：{{time}}。",
         "offline": "离线。",
-        "dataFrom": "显示的是 {{time}}的数据。",
+        "dataFrom": "数据时间：{{time}}。",
         "lastReported": "显示的是主机最近一次上报的数据。",
         "failed": "无法加载{{what}}",
         "denied": "你无权查看{{what}}",
@@ -480,7 +480,8 @@
     },
     "agentVersion": {
         "current": "已是最新",
-        "outdated": "可升级 · 最新 {{latest}}"
+        "outdated": "可升级 · 最新 {{latest}}",
+        "missing": "{{latest}} 没有 {{platform}} 的 agent"
     },
     "notifications": "通知",
     "closeNotification": "关闭通知"

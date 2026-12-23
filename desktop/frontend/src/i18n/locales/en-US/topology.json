@@ -40,24 +40,25 @@
         "andMore_other": "{{place}} and {{count}} more places"
     },
     "graph": {
-        "server": "server",
+        "server": "Server",
         "showAll": "Show all",
-        "arranging": "Arranging {{n}} hosts…",
-        "dots": "One dot for each host, as there are more than {{n}}.",
-        "failed": "The hosts could not be arranged by their links. They are in rings around the server, those with the fewest links to it innermost.",
-        "tooMany": "More than {{n}} hosts are not arranged by their links. They are in rings around the server, those with the fewest links to it innermost.",
         "what": "the topology",
         "none": "No hosts in the topology yet",
         "noneHint": "Hosts appear here once they are enrolled.",
         "label": "Topology of {{hosts}} with {{links}}",
-        "links_one": "{{count}} mesh link",
-        "links_other": "{{count}} mesh links",
-        "openHost": "Open a host"
+        "links_one": "{{count}} connection",
+        "links_other": "{{count}} connections",
+        "through": "connected through {{host}}",
+        "allOnline": "all online",
+        "more_one": "{{n}} more host",
+        "more_other": "{{n}} more hosts",
+        "high_one": "{{n}} with high usage",
+        "high_other": "{{n}} with high usage"
     },
     "link": {
         "up": "connected",
         "down": "disconnected",
-        "rtt": "{{n}} ms RTT",
+        "rtt": "{{time}} round trip",
         "bytesIn": "Total in",
         "bytesOut": "Total out",
         "messagesIn": "Msgs in",
@@ -68,17 +69,23 @@
         "noSamples": "No samples in the window."
     },
     "machine": {
-        "connected": "Connected",
-        "notConnected": "Not connected",
-        "sessions_one": "{{count}} active session",
-        "sessions_other": "{{count}} active sessions",
+        "sessions": "Terminal sessions",
         "info": "Host Information",
         "os": "OS",
         "kernel": "Kernel",
         "lastSeen": "Last Seen",
         "memory": "Total RAM",
-        "uptime": "Uptime",
-        "hours": "{{n}} hours",
-        "hardware": "Hardware"
+        "open": "Open host",
+        "links": "Connections",
+        "noLinks": "Not connected.",
+        "toHost": "To the host",
+        "fromHost": "From the host",
+        "memoryUsed": "Memory used",
+        "disk": "Fullest disk"
+    },
+    "usage": {
+        "cpu": "CPU",
+        "memory": "Mem",
+        "disk": "Disk"
     }
 }

@@ -7,6 +7,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (agents) **There is no agent for MIPS and for 32-bit FreeBSD any more**
+  (`linux/mips`, `mipsle`, `mips64`, `mips64le` and `freebsd/386`); v2.0.0-rc.1
+  had them. One that is installed keeps running and stays connected, but gets
+  no new version: the server offers no upgrade for it, and the page of its host
+  says "no agent v2.0.0 for linux/mips". The install script says the same and
+  installs nothing.
 - (security, server) **Passwords in stored audit results are masked at the
   upgrade.** When the new server first starts, it masks the passwords in
   command lines in the stored results of the configuration audit; this cannot
@@ -426,6 +432,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   configuration reference and the multi-replica, Kubernetes and
   Compose guides say to bind `--replica-listen` to a private
   interface.
+- (security, plugins) The keys that a plugin index lists are trusted only
+  while that index is the configured one, and *Stop trusting* a publisher also
+  holds for the plugins the index lists. After you turn an index off or change
+  it, or stop trusting an author, new installs and upgrades of that author's
+  plugins need an admin to trust the key; installed ones run on. The first
+  start with this version fetches the index anew if another one was
+  configured before.
+- (security, plugins) Plugin ids under `com.platypus.` are reserved for the
+  plugins that come with Platypus. A build with such an id and another key is
+  not installed, an index entry like it is ignored, and on a host that has
+  one the built-in plugin takes its place. Give your own plugins an id of
+  their own. An override with `--system-plugins-custom-key` works as before.
 
 ### Added
 
@@ -492,6 +510,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   like `/backup/db/*.sql.gz`, with size and time, for checks of backups (#585).
   It opens none of them and needs no new permission. A directory with more than
   100,000 entries is reported as not checked.
+- (enrollment) The install dialog also offers `fetch` for FreeBSD and `ftp` for
+  OpenBSD and NetBSD, which have none of the other tools at first (#489).
 - (web) The web UI is in Chinese as well as English. It starts in the language
   of the browser, or of the system in the desktop app. It can be changed on the
   login page and under *Preferences*, and the choice is remembered. Security
@@ -638,6 +658,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   an alert for each thing: a second RAID that loses a disk is a second alert.
   Open alerts of the rule end at the next collection; what they were about is
   under *Inventory → Problems* and opens no new alert (#581).
+- (agents) **Agents are no longer packed with `upx`.** Those on the release
+  page of v2.0.0-rc.1 were, for Linux and Windows on most processors; those in
+  the server image were not. Such an agent now starts in a few milliseconds
+  instead of half a second, and uses about 20 MB less memory
+  that cannot be paged out (measured on amd64). The file has about 25 MB instead
+  of 7. The server compresses it on the way to 11 MB for an upgrade and for an
+  installation with `curl`; `wget`, PowerShell and the tools of the BSDs
+  download all of it. An upgrade may now download for 30 minutes instead of 10.
 - (web) Bookmarks and links with a filter for the kind or the state of
   scheduled tasks, the exposure of ports, the status of users or mounted file
   systems no longer match: the address now has a code in place of the English
@@ -676,9 +704,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   forms and charts load when they are needed (#562).
 - (ui) Large host lists react faster, and need much less work while many hosts
   reconnect (#562).
-- (ui) The topology of more than 50 hosts shows one dot for each and no longer
-  freezes the page. Up to 1,500 hosts are arranged by their links, more stay in
-  rings around the server (#562).
+- (ui) The topology is new: the server, and below it a card for each host in
+  even columns, always at the same place, with its state, latency, CPU and
+  memory use, and a thicker line while much is copied to or from it. When not
+  all fit, one card counts the rest; a large fleet no longer freezes the page
+  (#562).
 - (link) File transfers no longer slow down terminals on the same host, and a
   single transfer over a long distance is up to five times as fast. Both need
   the new version on the server and the agent.
@@ -716,6 +746,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (web) "1 entries" and other counts of one are singular, and the defaults
   under *Preferences* no longer say "columns: {}".
+- (enrollment) The install commands with `curl` and `wget` work in zsh, the
+  shell of macOS, for a server with a self-signed certificate. zsh stopped with
+  "no matches found" because the address was not quoted. With the command of
+  a server of v2.0.0-rc.1, put the address in single quotes yourself:
+  `curl ... -k 'https://...?download_tls=insecure' | sh`.
+- (agent) The install script refuses ARMv5 and older with a clear message. It
+  installed the agent for ARMv6, which stops there with "Illegal instruction"
+  (#489).
 - (web) In Chinese, the search on the Security page finds the Chinese titles
   too. The API takes `finding_id` with `q` for it.
 - (security) What to do about a finding now says first how not to lock

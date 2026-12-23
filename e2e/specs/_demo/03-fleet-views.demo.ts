@@ -1,6 +1,7 @@
 import { test } from "@playwright/test";
 
 import { loginAsAdmin } from "../../fixtures/auth";
+import { BASELINE_HOST_ID } from "../../fixtures/env";
 import { caption, clearOverlays, highlight, pause } from "../../fixtures/demo";
 
 // 03-fleet-views — Fleet's three views (Table / Timeline / Graph)
@@ -54,8 +55,7 @@ test.skip("walk: Table → Timeline → Graph in the Fleet view", async ({ page 
     await caption(page, "Click any host row to open its detail page.", 1200);
     await page
         .getByTestId("hosts-table")
-        .locator("table tbody tr")
-        .first()
+        .locator("table tbody tr", { has: page.locator(`a[href*="${BASELINE_HOST_ID}"]`) })
         .click();
     await pause(page, 1200);
 

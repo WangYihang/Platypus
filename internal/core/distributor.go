@@ -1,6 +1,8 @@
 package core
 
 import (
+	"bufio"
+	"compress/gzip"
 	"context"
 	"encoding/base64"
 	"encoding/hex"
@@ -18,6 +20,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core/artifact"
 	"github.com/WangYihang/Platypus/internal/enrollment"
+	"github.com/WangYihang/Platypus/internal/httpgzip"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/pkg/installbundle"
 )
@@ -266,16 +269,35 @@ func (d *Distributor) handleArtifact(c *gin.Context) {
 		contentType = "application/octet-stream"
 	}
 	c.Header("Content-Type", contentType)
-	if size >= 0 {
+	c.Header("Vary", "Accept-Encoding")
+	zip := httpgzip.Accepted(c.GetHeader("Accept-Encoding")) && startCompression()
+	if zip {
+		defer endCompression()
+		c.Header("Content-Encoding", "gzip")
+	} else if size >= 0 {
 		c.Header("Content-Length", strconv.FormatInt(size, 10))
-	} else {
-		size = art.Size
 	}
 	c.Status(http.StatusOK)
-	if err := sendArtifact(c.Writer, reader, size, defaultDownloadPace); err != nil {
+	if err := sendArtifact(c.Writer, reader, max(size, art.Size), zip, defaultDownloadPace); err != nil {
 		log.Debug("distributor: artifact %s was not sent whole: %s", art.Key, err)
 	}
 }
+
+// compressions has a place for each download that is compressed right now:
+// as many as a bulk upgrade runs at a time. The route is public and each one
+// takes CPU time, so what comes on top is sent as it is.
+var compressions = make(chan struct{}, 4)
+
+func startCompression() bool {
+	select {
+	case compressions <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+func endCompression() { <-compressions }
 
 // downloadPace is how slow a download may be.
 type downloadPace struct {
@@ -290,36 +312,57 @@ type downloadPace struct {
 // the store. An agent has some 30 MB: this gives it half an hour.
 var defaultDownloadPace = downloadPace{stall: time.Minute, start: 2 * time.Minute, bytesPerSecond: 16 << 10}
 
-// sendArtifact copies size bytes of r to w, no slower than pace. The deadline is
-// that of the connection, or of the stream with HTTP/2.
-func sendArtifact(w http.ResponseWriter, r io.Reader, size int64, pace downloadPace) error {
-	rc := http.NewResponseController(w)
-	end := time.Now().Add(pace.start + time.Duration(size/pace.bytesPerSecond)*time.Second)
-	for buf := make([]byte, 32<<10); ; {
-		n, err := r.Read(buf)
-		if n > 0 {
-			next := time.Now().Add(pace.stall)
-			if next.After(end) {
-				next = end
-			}
-			// Not every ResponseWriter has deadlines (tests).
-			_ = rc.SetWriteDeadline(next)
-			if _, err := w.Write(buf[:n]); err != nil {
-				return err
-			}
-		}
-		if errors.Is(err, io.EOF) {
-			break
-		}
+// sendArtifact copies r, which has size bytes, to w, no slower than pace, and
+// with zip compressed. The time is that of size bytes either way. If it fails,
+// the client sees a broken connection, not an end.
+func sendArtifact(w http.ResponseWriter, r io.Reader, size int64, zip bool, pace downloadPace) (err error) {
+	out := &pacedWriter{w: w, rc: http.NewResponseController(w), stall: pace.stall}
+	out.end = time.Now().Add(pace.start + time.Duration(size/pace.bytesPerSecond)*time.Second)
+	defer func() {
+		// Without a Content-Length the server would end the answer as if it
+		// were whole. The connection serves more requests otherwise.
+		next := time.Time{}
 		if err != nil {
+			next = time.Unix(1, 0)
+		}
+		_ = out.rc.SetWriteDeadline(next)
+	}()
+	r = struct{ io.Reader }{r} // in pieces, also from a reader that could write all at once
+	if zip {
+		pieces := bufio.NewWriterSize(out, 32<<10)
+		zw, _ := gzip.NewWriterLevel(pieces, gzip.BestSpeed)
+		if _, err := io.Copy(zw, r); err != nil {
 			return err
 		}
-	}
-	if err := rc.Flush(); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		if err := errors.Join(zw.Close(), pieces.Flush()); err != nil {
+			return err
+		}
+	} else if _, err := io.Copy(out, r); err != nil {
 		return err
 	}
-	_ = rc.SetWriteDeadline(time.Time{}) // the connection serves more requests
+	if err := out.rc.Flush(); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
 	return nil
+}
+
+// pacedWriter gives the client stall for each piece, and until end for all.
+// The deadline is that of the connection, or of the stream with HTTP/2.
+type pacedWriter struct {
+	w     io.Writer
+	rc    *http.ResponseController
+	stall time.Duration
+	end   time.Time
+}
+
+func (p *pacedWriter) Write(b []byte) (int, error) {
+	next := time.Now().Add(p.stall)
+	if next.After(p.end) {
+		next = p.end
+	}
+	// Not every ResponseWriter has deadlines (tests).
+	_ = p.rc.SetWriteDeadline(next)
+	return p.w.Write(b)
 }
 
 // storeError answers a failed store read. A store without any source
@@ -368,16 +411,6 @@ func (d *Distributor) LivePlatforms(ctx context.Context) Platforms {
 		}
 	}
 	return p
-}
-
-// LiveVersion is the version the live channel offers, "" if unknown.
-func (d *Distributor) LiveVersion(ctx context.Context) string {
-	m, err := loadManifest(ctx, d.Store, d.currentChannel())
-	if err != nil {
-		log.Warn("distributor: live version: %s", err)
-		return ""
-	}
-	return m.Version
 }
 
 // loadManifest fetches the channel's manifest and parses it. The
@@ -777,6 +810,9 @@ var posixDownloadFunc = []string{
 	"    _flag=\"\"",
 	"    [ \"$TLS_MODE\" = insecure ] && _flag=\"-k\"",
 	"    [ \"$TLS_MODE\" = ca ] && _flag=\"--cacert $CA_FILE\"",
+	// Less to download, where this curl can unpack it; the sha256 is that of
+	// the unpacked file.
+	"    curl -V 2>/dev/null | grep -q libz && _flag=\"$_flag --compressed\"",
 	"    if curl -fsSL --tlsv1.2 $_flag \"$_url\" -o \"$_out\" 2>/dev/null; then return 0; fi",
 	"    echo 'platypus: curl failed, trying wget...' >&2",
 	"  fi",
@@ -793,7 +829,7 @@ var posixDownloadFunc = []string{
 	"  fi",
 	"  if command -v fetch >/dev/null 2>&1; then",
 	"    _flag=\"\"",
-	"    [ \"$TLS_MODE\" = insecure ] && _flag=\"--no-verify-peer\"",
+	"    [ \"$TLS_MODE\" = insecure ] && _flag=\"--no-verify-peer --no-verify-hostname\"",
 	"    [ \"$TLS_MODE\" = ca ] && _flag=\"--ca-cert=$CA_FILE\"",
 	"    if fetch -q $_flag -o \"$_out\" \"$_url\" 2>/dev/null; then return 0; fi",
 	"  fi",

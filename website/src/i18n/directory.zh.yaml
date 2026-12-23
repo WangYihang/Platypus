@@ -2,6 +2,8 @@
 # 有没有改过；改了以后，先改这里，再运行 "pnpm zh:done"。
 #   status:             src/lib/matrix.mjs
 #   features:           data/features.yaml
+#   limits, needs:      platforms.yaml 和 data/features.yaml 里的 limits、impossible 和 needs
+#   records:            data/results.json 里测试记下的内容，数字和路径写成 #，顺序不能变
 #   plugins:            examples/plugins/system/<name>/platforms.yaml，name 来自 plugin.yaml
 # 风险等级和权限的中文取自网页界面（desktop/frontend/src/i18n/locales/zh-CN/plugins.json）。
 # 插件已经签名，不要把翻译写进 plugin.yaml。
@@ -45,6 +47,73 @@ features:
   devtools: { title: 查看开发工具及其版本 }
   git-repos: { title: 查看 Git 仓库及其远程地址 }
   home-proof: { title: 证明你能控制某台主机 }
+limits:
+  sys-command-history-darwin: [还没有在真实的 Mac 上试过。]
+  sys-command-history-windows: ['PowerShell 不记录时间，也不保存含有 "password"、"token" 等字样的命令。cmd.exe 不保存历史。']
+  sys-config-audit: [不读取 /Users 下的用户目录。, 它检查的都是 Linux 路径。]
+  sys-disk-windows: [所有磁盘的文件系统都显示为 NTFS。]
+  sys-env-darwin: [macOS 不提供受保护程序的环境变量。带空格的值只能推测，因为 ps 不标明值在哪里结束。还没有在真实的 Mac 上试过。]
+  sys-env-windows: [正在运行的进程里只能读取 agent 自己的。]
+  sys-firewall-darwin: [不读取 macOS 的应用程序防火墙。]
+  sys-hardware-linux: [磁盘健康检查需要 smartctl 7.0，而且 agent 要以 root 运行。还没有在物理磁盘上试过。]
+  sys-info: [这个插件只读取 Linux 文件。agent 注册时会自己上报基本信息。]
+  sys-net-darwin: [不显示连接属于哪个进程。]
+  sys-net-security-linux: [防火墙的状态来自 sys-firewall-linux。如果主机上的 iptables-save 是 nftables 版本，就看不到 iptables-legacy 的规则。]
+  sys-pkg-audit-linux: [待安装的更新来自 sys-pkg-linux。]
+  sys-pkg-darwin: [只包含 Homebrew 软件包，不包含从 App Store 或用安装程序安装的软件。]
+  sys-pkg-linux: [使用 dnf 5 时，只有 agent 以 root 运行才能查看可用的更新。换成其他用户，它会先复制全部软件包列表。]
+  sys-pkg-windows: [查看可用的更新需要 winget。]
+  sys-procs-darwin: [不显示线程数和启动时间。]
+  sys-procs-windows: [不显示用户、CPU 和内存占用。]
+  sys-security: [检查项是为 Linux 编写的。在 macOS 上，读取 /proc 或 /sys 的检查项查不到任何内容。, 每个检查项读取的都是 Linux 路径。]
+  sys-services-darwin: [只能控制系统域的任务，不能控制用户的任务。]
+  terminal: [使用 ConPTY，需要 Windows 10 1809 或 Server 2019。不能使用 sz 和 rz。]
+  usage: [没有平均负载。]
+  upgrade: [agent 在这里无法自己重启，因此会拒绝升级。请在主机上停止它，再运行一条新的安装命令。]
+  file-caps: [文件的 capabilities 是 Linux 的功能。]
+needs:
+  Homebrew: Homebrew
+  a container runtime: 容器运行时
+  a firewall tool: 防火墙工具
+  cron: cron
+  getcap: getcap
+  root: root 权限
+  systemd: systemd
+records:
+  "# % memory": "内存用量 # %"
+  "# commands": "# 条命令"
+  "# connections, # listeners": "# 个连接，# 个监听端口"
+  "# containers": "# 个容器"
+  "# entries": "# 条"
+  "# entries, with ten times the time limit, as the emulated CPU is slow": "# 条，时限放宽到十倍，因为模拟的 CPU 很慢"
+  "# events": "# 个事件"
+  "# file system, with ten times the time limit, as the emulated CPU is slow": "# 个文件系统，时限放宽到十倍，因为模拟的 CPU 很慢"
+  "# files, # as their package delivers them": "# 个文件，其中 # 个与软件包提供的一致"
+  "# filesystems": "# 个文件系统"
+  "# findings": "# 个安全问题"
+  "# items": "# 项"
+  "# jobs": "# 个任务"
+  "# keys": "# 个密钥"
+  "# leaks": "# 处泄露"
+  "# listeners, with ten times the time limit, as the emulated CPU is slow": "# 个监听端口，时限放宽到十倍，因为模拟的 CPU 很慢"
+  "# mount, with ten times the time limit, as the emulated CPU is slow": "# 个挂载点，时限放宽到十倍，因为模拟的 CPU 很慢"
+  "# mounts": "# 个挂载点"
+  "# packages": "# 个软件包"
+  "# process, with ten times the time limit, as the emulated CPU is slow": "# 个进程，时限放宽到十倍，因为模拟的 CPU 很慢"
+  "# processes": "# 个进程"
+  "# processes, with ten times the time limit, as the emulated CPU is slow": "# 个进程，时限放宽到十倍，因为模拟的 CPU 很慢"
+  "# rules": "# 条规则"
+  "# services, with ten times the time limit, as the emulated CPU is slow": "# 个服务，时限放宽到十倍，因为模拟的 CPU 很慢"
+  "# user, with ten times the time limit, as the emulated CPU is slow": "# 个用户，时限放宽到十倍，因为模拟的 CPU 很慢"
+  "# users": "# 个用户"
+  "Podman # does not start on the test machine, which has cgroups v#": "Podman # 无法启动，因为测试机器使用 cgroups v#"
+  a container runs no systemd: 容器里没有 systemd
+  "linked, # plugins installed": "已连接，安装了 # 个插件"
+  "listed and read": "已列出并读取"
+  "started #": "启动了 #"
+  "started powershell.exe and cmd.exe": "启动了 powershell.exe 和 cmd.exe"
+  "windows, amd#": "windows，amd#"
+  "written, renamed and deleted": "已写入、重命名和删除"
 plugins:
   sys-files-read: { name: 读取文件 }
   sys-files-write: { name: 写入文件 }

@@ -265,9 +265,11 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 		return nil, err
 	}
 	if opts.NeedsUpgrade {
-		if opts.OldBuilds, err = s.oldBuilds(ctx, projects); err != nil {
+		latest := s.upg.cache.get(ctx, s.upg.Latest)
+		if opts.OldBuilds, err = s.oldBuilds(ctx, projects, latest.Version); err != nil {
 			return nil, err
 		}
+		opts.AgentPlatforms = latest.Platforms
 	}
 	if req.Place != "" {
 		if opts.IDs, err = s.hostsAt(ctx, opts, req.Place); err != nil {
@@ -287,14 +289,13 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 	return &ListHostsResult{Hosts: hosts, NextCursor: pg.NextCursor, Total: pg.Total}, nil
 }
 
-// oldBuilds are the builds the projects' hosts run that trail the
-// current one, by the rule of UpgradeSummary.
-func (s *Service) oldBuilds(ctx context.Context, projects []string) ([]string, error) {
+// oldBuilds are the builds the projects' hosts run that trail
+// latest, by the rule of UpgradeSummary.
+func (s *Service) oldBuilds(ctx context.Context, projects []string, latest string) ([]string, error) {
 	builds, err := s.db.Hosts().Builds(ctx, projects)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list agent builds", Err: err}
 	}
-	latest := s.upg.cache.get(ctx, s.upg.LatestVersion)
 	return slices.DeleteFunc(builds, func(v string) bool { return !AgentVersionOlder(v, latest) }), nil
 }
 

@@ -215,7 +215,7 @@
     },
     "detail": {
         "collecting": "提前采集",
-        "collectingUntil": "{{kinds}}：每小时一次，到 <time/>为止；告警被确认后也会停止。",
+        "collectingUntil": "{{kinds}}：每小时一次，结束时间：<time/>；告警被确认后也会停止。",
         "firstSeen": "首次发生",
         "acknowledgedBy": "<time/>，{{who}}",
         "resolvedWhy": "<time/>。{{why}}",
@@ -331,7 +331,7 @@
         "sent": "已送达",
         "failed": "失败",
         "nextAttempt": "下次尝试：{{time}}",
-        "toBeSent": "将于 {{time}} 发送",
+        "toBeSent": "发送时间：{{time}}",
         "sentAgain": "几秒内会重新发送",
         "againFailed": "无法重新发送：{{error}}",
         "error_other": "{{error}}（已尝试 {{count}} 次）",

@@ -54,7 +54,7 @@ the gate to run before pushing. Or, for whichever part you touched:
 | Config options | `task gen -- config`, and commit `docs/configuration.md` |
 
 CI runs the same things. Nothing here needs credentials or a network
-service — the e2e suite spins up its own server and agent.
+service — the e2e suite spins up its own servers and agents.
 
 ## Types of the REST API
 
@@ -187,6 +187,26 @@ Go tests live next to the code. Frontend tests are Vitest +
 Testing Library, also next to the component. The e2e suite is for flows
 that cross the server/agent/UI boundary — it's slower and more brittle,
 so prefer a unit test when one will do.
+
+The e2e suite runs in four workers, each with its own server, data and
+agent, so tests in different files never see each other's data; the tests
+of one file run in order. With the binaries built, run one file from
+`e2e/`:
+
+```sh
+pnpm run e2e 67-navigation --workers=1             # add --headed or --trace on
+```
+
+A failed test leaves a screenshot, the page as text and a light trace in
+`e2e/test-results/`; `--trace on` records the pages too, which makes a run
+half as long again. Tests use a bundle of the web UI built at the start of
+the run; `devURL` in `e2e/fixtures/env.ts` is vite's dev server, for tests
+that need it. `loginAsAdmin` goes through the login form once per worker
+and then reuses the session; tests about signing in call `loginWithForm`.
+
+In a test binary that imports `internal/storage/storagetest`, `storage.Open`
+fills an empty database with a copy of a migrated one; only the tests of
+migrations run them all.
 
 ## Security
 

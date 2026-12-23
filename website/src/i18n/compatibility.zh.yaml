@@ -26,10 +26,6 @@ processors:
   ppc64le: IBM POWER，64 位，小端
   s390x: IBM Z
   loong64: 龙芯 LoongArch，64 位
-  mips: MIPS，32 位，大端
-  mipsle: MIPS，32 位，小端
-  mips64: MIPS，64 位，大端
-  mips64le: MIPS，64 位，小端
 systems:
   h2: 系统和处理器
   agent: Agent
@@ -99,15 +95,32 @@ limits:
   main/v2.0.0-rc.1: 服务端无法在这个 agent 上安装插件，没有插件就没有终端、文件和命令功能。请先升级服务端。
 features:
   h2: 功能
-  p: “已测试”表示在那个系统上运行过测试并且通过，有记录可查。展开一行，可以看到这项功能读取什么、需要什么、缺少什么。各项限制的说明目前只有英文。
-  hint: 点开标记可以看到这项功能从哪个版本开始有，以及最近一次测试的结果（英文）。这里的版本只表示功能从那时就有，不表示当时测试过。
+  p: “已测试”表示在那个系统上运行过测试并且通过，有记录可查。展开一行，可以看到这项功能读取什么、需要什么、缺少什么。
+  hint: 点开标记可以看到这项功能从哪个版本开始有，以及最近一次测试的结果。这里的版本只表示功能从那时就有，不表示当时测试过。
   feature: 功能
   how: 方式
   testedOn: 测试系统
   plugin: 插件
   soon: 即将提供
   soonP: 已经写好，但还没有签名，所以服务端里仍是上一个版本。
-  needs: 需要
+  needs: 需要{needs}。
+cells:
+  why: 原因
+  since: 起始版本
+  saw: 测试结果
+  version: "{tag}，{date}"
+  next: 下一版本，还没有发布
+  test: "{date}，{release}，{environment}，{arch}"
+  record: "{what}。"
+  planted: 其中有测试事先放在主机上的内容。
+  expected: 返回了预期的结果，没有记录更多内容。
+  none: 没有适用于 {name} 的实现。
+  needs: 需要{needs}，而 {name} 没有。
+  skipped: 未测试：{why}。
+  failed: "{date} 的测试失败：{why}。"
+  untested: 已经实现，但没有在 {name} 上的测试记录。
+  optional: 默认不安装，可以在主机的“插件”页面添加。
+  unsigned: 已经写好，但还没有签名，所以服务端里没有这个插件。
 groups: { Core: 基本功能, Look at a host: 查看主机, Manage a host: 管理主机, Audit a host: 检查主机, Housekeeping: 其他, Other plugins: 其他插件 }
 tests:
   h2: 测试方法

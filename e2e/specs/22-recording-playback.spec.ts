@@ -2,7 +2,7 @@ import { Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures/test";
 import { openBaselineHost } from "../fixtures/auth";
-import { ADMIN_PASSWORD, ADMIN_USERNAME, backendURL } from "../fixtures/env";
+import { ADMIN_PASSWORD, ADMIN_USERNAME, backendURL, devURL } from "../fixtures/env";
 
 // loginAsAdminAt: like fixtures/auth::loginAsAdmin but lets the caller
 // point at any origin serving the UI. Used so this spec can hit BOTH
@@ -51,7 +51,7 @@ async function loginAsAdminAt(page: Page, origin: string) {
 // the prod variant is the one that matters most — the dev variant is
 // kept as a forward-looking guard against StrictMode drift.
 const ORIGINS = [
-    { label: "dev (vite)", origin: process.env.E2E_DEV_BASE ?? "http://127.0.0.1:5173" },
+    { label: "dev (vite)", origin: process.env.E2E_DEV_BASE ?? devURL },
     { label: "prod (embedded)", origin: process.env.E2E_PROD_BASE ?? backendURL },
 ];
 

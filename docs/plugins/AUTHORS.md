@@ -40,7 +40,7 @@ when you outgrow the scaffold.
 A Platypus plugin is a single **WebAssembly module** plus a
 `plugin.yaml` manifest, signed with **minisign Ed25519**. The same
 artefact runs on every supported agent platform (linux/darwin/windows
-× amd64/arm64/arm/mips/...) — no per-target builds.
+× amd64/arm64/arm/...) — no per-target builds.
 
 Plugins are written in **Rust** against the
 [Extism PDK](https://extism.org/docs/concepts/pdk) — smallest
@@ -346,7 +346,7 @@ Every field that affects security is operator-visible at install time.
 
 ```yaml
 api_version: 1                              # only 1 is accepted today
-id: com.acme.disk-monitor                   # reverse-DNS, globally unique
+id: com.acme.disk-monitor                   # reverse-DNS, globally unique; not com.platypus.*
 name: Disk Monitor
 version: 1.4.2                              # strict semver MAJOR.MINOR.PATCH
 author:
