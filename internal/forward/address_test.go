@@ -20,11 +20,9 @@ var (
 func TestAllows_Never(t *testing.T) {
 	g := Grant{Networks: everything, Named: true, ThisHost: true}
 	for _, s := range []string{
-		"169.254.169.254", "169.254.7.7", "::ffff:169.254.169.254", "64:ff9b::169.254.169.254",
-		"64:ff9b::a9fe:a9fe%eth0", "::169.254.169.254", "::ffff:0:169.254.169.254", "64:ff9b:1::a9fe:a9fe",
+		"169.254.7.7", "169.254.169.253", "::ffff:169.254.7.7", "64:ff9b::169.254.7.7", "::169.254.169.254", "::ffff:0:169.254.169.254", "64:ff9b:1::a9fe:a9fe",
 		"2002:a9fe:a9fe::1", "2002:0a00:0007::1", "2001:0:4136:e378:8000:63bf:3fff:fdd2",
-		"100.100.100.200", "168.63.129.16", "192.0.0.192", "fd00:ec2::254", "fd20:ce::254",
-		"fe80::1", "fe80::1%eth0", "fec0::1", "ff02::1", "224.0.0.1", "239.255.255.250", "255.255.255.255",
+		"fe80::1", "fe80::1%eth0", "fe80::a9fe:a9fe", "fec0::1", "ff02::1", "224.0.0.1", "239.255.255.250", "255.255.255.255",
 		"240.0.0.1", "0.1.2.3",
 	} {
 		if g.allows(netip.MustParseAddr(s), ownAddrs) {
@@ -33,6 +31,32 @@ func TestAllows_Never(t *testing.T) {
 	}
 	if g.allows(netip.Addr{}, ownAddrs) {
 		t.Error("the zero address is allowed")
+	}
+}
+
+// Metadata needs a network that covers it, in any spelling: a name or the
+// host itself does not open it.
+func TestAllows_Metadata(t *testing.T) {
+	for _, s := range []string{
+		"169.254.169.254", "::ffff:169.254.169.254", "64:ff9b::169.254.169.254", "64:ff9b::a9fe:a9fe%eth0",
+		"169.254.170.2", "169.254.170.23", "169.254.0.23", "100.100.100.200", "168.63.129.16", "192.0.0.192", "fd00:ec2::254", "fd20:ce::254",
+	} {
+		ip := netip.MustParseAddr(s)
+		if !IsMetadata(ip) || !(Grant{Networks: everything}).allows(ip, nil) {
+			t.Errorf("%s: metadata %v, or refused to a network that covers it", s, IsMetadata(ip))
+		}
+		if (Grant{Named: true, ThisHost: true, Networks: ipranges.Parse("10.0.0.0/8")}).allows(ip, ownAddrs) {
+			t.Errorf("%s is allowed without a network", s)
+		}
+		// Some machines serve metadata from an interface of their own.
+		if (Grant{Networks: everything}).allows(ip, []netip.Addr{ip}) {
+			t.Errorf("%s: the host itself is allowed without host", s)
+		}
+	}
+	for _, s := range []string{"169.254.169.253", "10.0.0.1", "8.8.8.8", "127.0.0.1"} {
+		if IsMetadata(netip.MustParseAddr(s)) {
+			t.Errorf("%s counts as metadata", s)
+		}
 	}
 }
 

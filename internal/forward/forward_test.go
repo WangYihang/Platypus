@@ -249,7 +249,7 @@ func TestForward_Refusals(t *testing.T) {
 		{"127.0.0.1", hostGrant, CodeConnectionRefused},
 		{"127.0.0.1", Grant{Networks: everything}, CodeNotAllowed},
 		{"0.0.0.0", Grant{Networks: everything}, CodeNotAllowed},
-		{"metadata.example", Grant{Named: true, ThisHost: true}, CodeNotAllowed},
+		{"metadata.example", Grant{Named: true, ThisHost: true}, CodeNotAllowed}, // a listed name does not open it
 		{"loop.example", Grant{Named: true}, CodeNotAllowed},
 		{"none.example", Grant{Named: true}, CodeUnresolved},
 		{"127.1", hostGrant, CodeMalformed},

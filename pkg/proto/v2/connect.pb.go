@@ -31,7 +31,8 @@ type TcpConnectRequest struct {
 	Port uint32 `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
 	// Networks (CIDR) the project allows for this port.
 	Networks []string `protobuf:"bytes,3,rep,name=networks,proto3" json:"networks,omitempty"`
-	// The project allows this name, whatever network it leads to.
+	// The project allows this name, whatever network it leads to, but not
+	// to a cloud metadata service: that takes one of the networks.
 	Named bool `protobuf:"varint,4,opt,name=named,proto3" json:"named,omitempty"`
 	// The project allows the host itself for this port: loopback and the
 	// addresses of its own interfaces.

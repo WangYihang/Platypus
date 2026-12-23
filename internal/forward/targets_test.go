@@ -22,8 +22,8 @@ func TestParseTarget_Refuses(t *testing.T) {
 	for _, s := range []string{
 		"", "10.0.0.1", ":80", "10.0.0.1:", "10.0.0.1:0", "10.0.0.1:65536", "10.0.0.1:90-80", "10.0.0.1:80,", "10.0.0.1:+80",
 		"fd00::1:80", "[fd00::1:80", "[fd00::1]", "[fe80::1%eth0]:80", "[db]:80", "10.0.0.0/33:80", "010.0.0.1:80", "10.1:80", "2130706433:80",
-		"169.254.169.254:80", "169.254.0.0/20:80", "[fe80::/64]:80", "127.0.0.1:80", "[::1]:80", "[::ffff:10.0.0.1]:80",
-		"[64:ff9b::a00:1]:80", "100.100.100.200:80", "[2002:a00:1::/48]:80",
+		"169.254.1.1:80", "169.254.0.0/16:80", "169.254.169.0/24:80", "[fe80::a9fe:a9fe]:80", "[fe80::/64]:80", "127.0.0.1:80", "[::1]:80", "[::ffff:10.0.0.1]:80",
+		"[64:ff9b::a00:1]:80", "[2002:a00:1::/48]:80",
 		"*:80", "*.:80", "a.*.b:80", "a*.b:80", "a..b:80", "a b:80", "bücher.example:80", "http://a:80", strings.Repeat("a", 64) + ".b:80",
 	} {
 		if target, err := ParseTarget(s); err == nil {
@@ -69,6 +69,35 @@ func TestGrantFor(t *testing.T) {
 	}
 	if _, ok := GrantFor(nil, "10.0.3.1", 443); ok {
 		t.Error("an empty list allows something")
+	}
+}
+
+// Metadata is open to a network that covers it, however wide, and the
+// entry says so. A name does not open it.
+func TestMetadata(t *testing.T) {
+	for entry, covers := range map[string]bool{
+		"169.254.169.254:80": true, "0.0.0.0/0:443": true, "100.64.0.0/10:*": true, "168.63.129.16:80": true,
+		"[::/0]:80": true, "[fd00:ec2::254]:80": true, "[fd00::/8]:80": true,
+		"10.0.0.0/8:80": false, "[fd00:1::/64]:80": false, "host:80": false, "*.internal:80": false,
+	} {
+		if got := parseAll(t, entry)[0].CoversMetadata(); got != covers {
+			t.Errorf("%s: %v, want %v", entry, got, covers)
+		}
+	}
+	for _, entry := range []string{"169.254.169.254:80", "0.0.0.0/0:80"} {
+		list := parseAll(t, entry)
+		if _, ok := GrantFor(list, "169.254.169.254", 80); !ok {
+			t.Errorf("%s does not open the metadata service", entry)
+		}
+		if _, ok := GrantFor(list, "169.254.169.254", 81); ok {
+			t.Errorf("%s opens another port", entry)
+		}
+		if _, ok := GrantFor(list, "169.254.1.1", 80); ok {
+			t.Errorf("%s opens the rest of link-local", entry)
+		}
+	}
+	if _, ok := GrantFor(parseAll(t, "10.0.0.0/8:80", "host:80"), "169.254.169.254", 80); !ok {
+		t.Error("with a host entry the agent decides: the address may be the host's own")
 	}
 }
 

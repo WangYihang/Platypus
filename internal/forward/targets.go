@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -81,12 +82,22 @@ func parseNetwork(s string) (netip.Prefix, error) {
 	case ip.IsLoopback():
 		return p, errors.New("loopback is part of the host itself: write host:<ports>")
 	}
-	for _, n := range never {
-		if n.Bits() <= p.Bits() && n.Contains(ip) {
-			return p, errors.New("link-local, metadata and reserved addresses are never allowed")
-		}
+	if within(never, p) && !within(metadata, p) {
+		return p, errors.New("link-local and reserved addresses are never allowed; write out the address of a cloud metadata service")
 	}
 	return p, nil
+}
+
+// within reports whether one of the ranges holds all of p.
+func within(ranges []netip.Prefix, p netip.Prefix) bool {
+	return slices.ContainsFunc(ranges, func(r netip.Prefix) bool { return r.Bits() <= p.Bits() && r.Contains(p.Addr()) })
+}
+
+// CoversMetadata reports whether the entry opens a cloud metadata
+// service, which gives out the machine's own cloud credentials. Whoever
+// writes such an entry should be told.
+func (t Target) CoversMetadata() bool {
+	return t.name == "" && slices.ContainsFunc(metadata, t.network.Overlaps)
 }
 
 func parseName(s string) (string, error) {

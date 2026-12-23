@@ -9,17 +9,29 @@ import (
 	"github.com/WangYihang/Platypus/internal/ipranges"
 )
 
-// never are addresses no list can allow: link-local with the cloud
-// metadata services in it, the metadata services elsewhere (Alibaba,
-// Azure, Oracle, AWS, Google), what is no single host, and spellings of
-// IPv4 addresses that a check of IPv4 rules would miss (NAT64 for local
-// use, Teredo, 6to4, SIIT, IPv4-compatible).
+// metadata are the services from which a cloud machine gets its own
+// credentials: AWS and most others, AWS containers (two), Tencent,
+// Alibaba, Azure, Oracle, AWS and Google over IPv6. Only a network in the
+// list opens them, not a name: whoever answers for the name would choose.
+var metadata = ipranges.Parse(
+	"169.254.169.254/32", "169.254.170.2/32", "169.254.170.23/32", "169.254.0.23/32",
+	"100.100.100.200/32", "168.63.129.16/32", "192.0.0.192/32",
+	"fd00:ec2::/32", "fd20:ce::254/128",
+)
+
+// never are addresses no list can allow, except for metadata in them:
+// link-local, what is no single host, and spellings of IPv4 addresses
+// that a check of IPv4 rules would miss (NAT64 for local use, Teredo,
+// 6to4, SIIT, IPv4-compatible).
 var never = ipranges.Parse(
 	"0.0.0.0/8", "169.254.0.0/16", "224.0.0.0/4", "240.0.0.0/4",
-	"100.100.100.200/32", "168.63.129.16/32", "192.0.0.192/32",
 	"::/96", "::ffff:0:0:0/96", "64:ff9b:1::/48", "2001::/32", "2002::/16",
-	"fe80::/10", "fec0::/10", "ff00::/8", "fd00:ec2::/32", "fd20:ce::254/128",
+	"fe80::/10", "fec0::/10", "ff00::/8",
 )
+
+// IsMetadata reports whether ip, in any spelling, is a cloud metadata
+// service.
+func IsMetadata(ip netip.Addr) bool { return ipranges.Contain(metadata, ipranges.Plain(ip)) }
 
 // isOwn reports whether ip is one of own, the addresses of the machine's
 // interfaces.
@@ -36,7 +48,8 @@ func isOwn(ip netip.Addr, own []netip.Addr) bool {
 type Grant struct {
 	// Networks are the allowed networks.
 	Networks []netip.Prefix
-	// Named: the name is allowed, whatever network it leads to.
+	// Named: the name is allowed, whatever network it leads to, but not
+	// to metadata.
 	Named bool
 	// ThisHost: the host itself is allowed.
 	ThisHost bool
@@ -46,15 +59,16 @@ type Grant struct {
 // IPv4 address are judged as that address.
 func (g Grant) allows(ip netip.Addr, own []netip.Addr) bool {
 	ip = ipranges.Plain(ip)
+	isMetadata := IsMetadata(ip)
 	switch {
 	case !ip.IsValid():
 		return false
 	case ip.IsLoopback() || ip.IsUnspecified(): // some are in never
 		return g.ThisHost
-	case ipranges.Contain(never, ip):
+	case ipranges.Contain(never, ip) && !isMetadata:
 		return false
 	case isOwn(ip, own):
 		return g.ThisHost
 	}
-	return g.Named || ipranges.Contain(g.Networks, ip)
+	return g.Named && !isMetadata || ipranges.Contain(g.Networks, ip)
 }

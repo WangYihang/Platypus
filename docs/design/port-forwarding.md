@@ -1,9 +1,9 @@
 # Port forwarding and a SOCKS proxy through an agent (#491)
 
-**Status: proposed.** Only step 1 is built, the agent's side
-(`internal/forward`); nothing in the server uses it yet. Numbers are
-proposals. The owner's decisions are at the end. An operator reaches a service in a host's network
-from their own machine:
+**Status: accepted**, for a release after v2.0.0. The owner's decisions are
+at the end. Only step 1 is built, the agent's side (`internal/forward`);
+nothing in the server uses it yet. An operator reaches a service in a host's
+network from their own machine:
 
 ```
 platypus-cli forward -L 5432:db.internal:5432 --project web --host app-1
@@ -80,11 +80,15 @@ not offer the feature.
 ## Who may
 
 - New permission `tunnels:open`: open tunnels, end one's own, see targets.
-  It is seeded to the project role `admin` only. It is not part of
-  `hosts:exec`, though a shell with `ssh` or `nc` can do much the same.
+  It is seeded to the project roles `operator` and `admin`. Roles that an
+  administrator made do not get it by themselves. It is not part of
+  `hosts:exec`, so a role can have one without the other.
 - Two switches, both **off**: `tunnels.enabled` of the server
   (`admin:settings`) and one per project (`projects:settings`).
-- `projects:settings` also edits the project's targets and ends any tunnel.
+- `projects:settings`, which operators do not have, also edits the project's
+  targets and ends any tunnel. So the project's admins decide where its
+  operators can forward to. That is no limit on `hosts:exec`: who has a
+  shell on the host reaches from there whatever the host reaches.
 - A token needs `tunnels:open` written in its scopes. Older tokens whose
   scopes are empty or bind only over MCP are refused.
 - **MCP: not offered.** No tool opens, lists or ends tunnels, and a test
@@ -99,18 +103,40 @@ exact name or `*.name` (`db.internal:5432`), or `host` for the host itself.
 The agent resolves names, as only it sees the host's DNS. It then checks
 the **address** it is about to dial, so a name cannot lead past the list:
 
-1. **Always refused, whatever the list says:** link-local and cloud
-   metadata (`169.254.0.0/16`, `fe80::/10`, `fd00:ec2::/32`,
-   `fd20:ce::254`, `100.100.100.200`, `168.63.129.16`, `192.0.0.192`),
-   multicast, broadcast and reserved ranges. Metadata services hand out the
-   machine's cloud credentials.
+1. **Always refused, whatever the list says:** link-local
+   (`169.254.0.0/16`, `fe80::/10`) except for the metadata services below,
+   multicast, broadcast and reserved ranges.
 2. **The host itself** (loopback, `0.0.0.0`, `::`, and every address of its
    own interfaces) only with a `host` entry. Databases and admin pages that
    trust loopback have no other protection.
-3. Anything else needs a CIDR entry with the address, or a name entry for
+3. **Cloud metadata** only with a CIDR entry that covers the address; a
+   name entry is not enough.
+4. Anything else needs a CIDR entry with the address, or a name entry for
    the name that was asked for.
 
-It looks a name up once and dials the address it judged, never the name.
+### Cloud metadata
+
+`169.254.169.254` and its like (`169.254.170.2`, `169.254.170.23`,
+`169.254.0.23`, `100.100.100.200`, `168.63.129.16`, `192.0.0.192`,
+`fd00:ec2::/32`, `fd20:ce::254`) give a cloud machine its own credentials.
+**Whoever can forward to them can take these and act as the machine in the
+cloud account**, also after the tunnel has ended. Operators can open tunnels,
+so an entry that covers such an address gives them this. A wide one such as
+`0.0.0.0/0` covers them too. Nothing blocks it, but it is made visible:
+
+- The form of the targets says it at the entry, when it is written and
+  afterwards, whatever ports it has. So do the docs.
+- The `tunnel.target` row of such an address has the mark `metadata`.
+- A name that leads there is refused if no CIDR entry covers the address.
+  Otherwise whoever answers for the name would decide, and the form could
+  not warn: it does not know where `*.internal` leads.
+
+A machine without a role in the cloud has no credentials to give out. The hop
+limit of AWS does not protect here: the agent runs on the machine itself.
+
+### How the address is judged
+
+The agent looks a name up once and dials the address it judged, never the name.
 IPv4 written as IPv6 (mapped, or NAT64 under `64:ff9b::/96`) counts as IPv4.
 Other forms that carry an IPv4 address (6to4, Teredo, `64:ff9b:1::/48`,
 `::a.b.c.d`) are always refused. A zone (`%eth0`) is refused in a target and
@@ -120,14 +146,15 @@ whose two ends have the same address reached the host itself and is reset,
 even if no interface has that address.
 
 The server checks what it can and sends the rules with each request; the
-agent decides. The ranges are in `internal/ipranges`, together with those of
-`internal/notify/webhook.go`.
+agent decides. The rules for alert webhooks (`internal/notify/webhook.go`)
+have a list of their own and go on refusing metadata.
 
 **Not covered:** ways back to the host that it cannot see. If a router or
 load balancer in front of it forwards a public address to it, that address
 looks like any other machine; so does a NAT64 prefix of the network's own,
 and a proxy among the targets. A list with narrow entries is the protection:
-an entry such as `0.0.0.0/0:443` opens these ways too.
+an entry such as `0.0.0.0/0:443` opens these ways too. A proxy among the
+targets can also lead to metadata, without a warning or a mark.
 
 ## SOCKS
 
@@ -148,11 +175,23 @@ password; on a shared machine the same holds for it, and the docs say so.
 | Connecting to a target | 10 s |
 | A connection without a byte either way | 30 min |
 | A tunnel without a connection | 30 min |
-| A tunnel in all | 12 h |
+| A tunnel in all | no limit (`0`) |
 
-Tunnel counts and the last three times are server settings. A refusal names
-the limit. Tunnels are counted over all replicas, connections per host on
-each replica.
+Tunnel counts and the last three times are server settings; a change also
+applies to open tunnels. A refusal names the limit. Tunnels are counted over
+all replicas, connections per host on each replica.
+
+A tunnel in steady use therefore stays open for as long as its user may have
+it. A program that keeps a connection busy, such as a database pool with a
+health check, is steady use. What ends it is in "Ending at once"; the latest
+end of all is that of the credential:
+
+| Opened with | Ends at the latest |
+|---|---|
+| A code from the web UI | with the browser session: 24 h after its last use in the browser, 30 days after sign-in. The tunnel itself does not count as use |
+| An access token | when the token expires, at most a year after it was made |
+
+The form for a code says the first.
 
 ### A terminal beside busy connections
 
@@ -204,15 +243,34 @@ Each replica keeps its open tunnels in memory and ends one when:
 | A switch turned off, targets changed | new `tunnel.policy`, then check again; connections whose target is no longer allowed end, the tunnel stays |
 | Host archived, rejected, its certificate revoked | its link closes |
 
-"Check again" is the same authorizer call as at the start, with the token
-read afresh (`TokenVerifier.Refresh`). Every 10 s each replica also checks
-all of its tunnels, for a missed event, an expired token and an idle
-session. If the check itself fails for 30 s, the tunnel ends.
+"Check again" asks everything that was asked at the start, from the database
+and not from a cache: the token or session and its user
+(`TokenVerifier.Refresh`), the permission in the project, both switches, the
+targets, the host and the project it is in, and the times under "Limits".
 
-Ending closes the WebSocket and every agent stream first, then waits for
-the copying to stop; the agent resets its connection to the target. The CLI
-closes its listeners and prints the reason. Goal: within 1 s on one server,
-2 s across replicas.
+**The periodic check.** The events only make it quick. With no longest life,
+this check is the only sure end of a busy tunnel whose user has lost access,
+so it may not stop working on the tenth day either:
+
+- Each replica checks each of its tunnels every 10 s.
+- A yes is valid for 30 s. Each tunnel has a timer of its own for this, which
+  only a yes sets again. When it runs out, the tunnel ends. So it also ends
+  if the checking hangs, crashes or is late, not only if it says no.
+- Each check has 5 s. One that is slow does not hold up those of the others.
+- No access and no answer are different: the first ends the tunnel at once,
+  the second leaves it to the timer. `Refresh` says the same for both today
+  and has to tell them apart, or one failed query would end every tunnel.
+- The timer runs on the monotonic clock, so setting the clock of the server
+  does not stretch it.
+
+An access lost without an event ends the tunnel within 15 s, a database that
+does not answer within 30 s.
+
+Ending closes the WebSocket and every agent stream first, then waits for the
+copying to stop; the agent resets its connection to the target. The CLI closes
+its listeners and prints the reason. It opens a new tunnel by itself only
+after a broken connection, never after an end with a reason. Goal: within 1 s
+on one server, 2 s across replicas.
 
 ## Audit
 
@@ -221,11 +279,18 @@ closes its listeners and prints the reason. Goal: within 1 s on one server,
 - `tunnel.target`: one row per tunnel and target, written **before** the
   first connection, completed at the end with connections and bytes each
   way. If it cannot be written, the connection is refused. A tunnel has at
-  most 1000 targets.
+  most 1000 targets a day. The mark `metadata` is there from the start if the
+  target is an address. For a name, only the agent's answer tells; the row
+  gets it before the first byte is passed on, or the connection is closed.
 - A refused target is a `denied` row, once per tunnel and target, for the
   first 20 targets of a tunnel. The rest is counted in one more row, written
   at the first of them and completed when the tunnel closes: a scan leaves
   21 rows and its size.
+- **A tunnel of many days** starts afresh every 24 h: its open rows are
+  completed, the counts of targets start at 0, and a target still in use gets
+  a new row. So a day's log shows what was used on that day, a crash loses at
+  most a day of numbers, rows are not older than the retention when they are
+  completed, and neither limit is used up for good.
 - `tunnel.close`: duration, bytes, and why.
 
 No content is stored. After a crash of the server the bytes are missing,
@@ -249,8 +314,9 @@ the targets are not.
   copy, the code with its time left, the download of the CLI, and the open
   tunnels with **End**. If something is off, it says what and who can
   change it.
-- Project settings, **Port forwarding**: the switch, the list of targets and
-  all open tunnels of the project.
+- Project settings, **Port forwarding**: the switch, the list of targets with
+  the warning about metadata, and all open tunnels of the project with their
+  age.
 
 ## Steps
 
@@ -261,20 +327,24 @@ the targets are not.
 4. UI, docs (`docs/port-forwarding.md`, permissions, hardening).
 
 Tests: the target rules with names that change their address between two
-lookups; each row of the table in "Ending at once" with bytes flowing, on
-one server and on two replicas; an older agent; e2e with the real CLI,
-`curl` through SOCKS, and a tunnel ended in the browser.
+lookups; each row of the table in "Ending at once" with bytes flowing, on one
+server and on two replicas; the periodic check without any event, with a check
+that hangs and one that fails, and over days with a clock of the test; the
+start afresh after 24 h with a connection open; an older agent; e2e with the
+real CLI, `curl` through SOCKS, and a tunnel ended in the browser.
 
-## Decisions for the owner
+## The owner's decisions
 
-| | Recommendation |
+Both uses, `-L` and `-D`. Points 3, 4 and 8 differ from the proposal.
+
+| | Decision |
 |---|---|
-| 1. Listener in the CLI, on the server, or both | CLI only |
+| 1. Listener | In the CLI only |
 | 2. Loopback of the host | Allowed with an explicit `host` entry |
-| 3. Cloud metadata | Never, with no setting for it |
-| 4. Who holds `tunnels:open` at first | The project role `admin` |
-| 5. Who edits the targets | `projects:settings`. If project admins should not decide this alone, `admin:settings` instead |
+| 3. Cloud metadata | **Allowed when the project's list covers it**, also with a wide range; visible in the form, the docs and the audit log. Proposed was: never |
+| 4. Who holds `tunnels:open` at first | **The project roles `operator` and `admin`.** Proposed was: `admin` |
+| 5. Who edits the targets | `projects:settings`, the project's admins |
 | 6. SOCKS password | On; `--no-auth` only on loopback |
 | 7. Binding the CLI beyond loopback | Possible with `--allow-remote` |
-| 8. Longest life of a tunnel | 12 h |
+| 8. Longest life of a tunnel | **None by default**; a server setting can set one. Proposed was: 12 h |
 | 9. Sign-in for the CLI | Code from the UI and access tokens, both |

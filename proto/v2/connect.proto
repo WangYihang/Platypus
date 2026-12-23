@@ -24,7 +24,8 @@ message TcpConnectRequest {
   uint32 port = 2;
   // Networks (CIDR) the project allows for this port.
   repeated string networks = 3;
-  // The project allows this name, whatever network it leads to.
+  // The project allows this name, whatever network it leads to, but not
+  // to a cloud metadata service: that takes one of the networks.
   bool named = 4;
   // The project allows the host itself for this port: loopback and the
   // addresses of its own interfaces.
