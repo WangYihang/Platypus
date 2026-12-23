@@ -439,7 +439,7 @@ with no downtime: each pod leaves the Service during its preStop sleep,
 drains on SIGTERM and hands its agents to the replicas still running,
 and the next pod goes only once its successor is Ready. Migrations run
 at start, exactly once (the first new pod takes the database lock), and
-`/readyz` fails until they finish; the startup probe allows five
+`/readyz` fails until they finish; the startup probe allows 30
 minutes. The old pods keep running on the migrated schema. Agents
 reconnect on their own.
 

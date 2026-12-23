@@ -33,7 +33,7 @@
 | `rpc:invoke` | 批量读取系统信息，[按 ID 和方法调用插件](#按-id-和方法调用插件)；取消可续传的任务；读取软件包、服务和监听的端口用于对比主机，并查看对比结果；查看主机监听了哪些端口 | | ✓ | ✓ |
 | `hosts:scan` | 运行安全扫描和配置审计；启动[巡检](../inspections.md) | | ✓ | ✓ |
 | `recordings:manage` | 重命名和删除录像 | | ✓ | ✓ |
-| `inventory:secrets` | 查看环境变量的值；查看 SSH 审计、自启动项和容器里的命令；查看登录失败记录中可能是密码的用户名 | | ✓ | ✓ |
+| `inventory:secrets` | 查看环境变量的值；查看 SSH 审计、自启动项和容器里的命令，以及 SSH 密钥选项的值；查看硬件信息里的序列号、UUID、内核模块参数和内核命令行；查看主机[变更记录](../host-inventory.md#changes)里的命令、密钥选项、序列号和内核命令行；查看登录失败记录中可能是密码的用户名 | | ✓ | ✓ |
 | `inventory:history` | 查看和搜索命令历史和登录时间线；查看 SSH 密钥最近一次使用的时间 | | ✓ | ✓ |
 | `inventory:refresh` | 随时重新采集主机资产 | | ✓ | ✓ |
 | `inventory:accept` | 接受[受监视文件](../host-inventory.md#file-integrity)的改动，之后的扫描以接受后的内容为准 | | ✓ | ✓ |
