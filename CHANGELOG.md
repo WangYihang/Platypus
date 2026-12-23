@@ -421,6 +421,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (inventory) Machines on the networks of your hosts, and which of them have
+  no agent (#490). Linux hosts report whom their kernel knows on their own
+  networks; nothing is sent into the network. Off by default, because the list
+  holds devices of people too: switch it on under *Settings → Data collection*.
+  *Inventory → Network machines* shows the project's list, where a machine can
+  be marked as expected, with a note; each host has a *Neighbours* view. A host
+  of another project is shown only as known to this server.
+  `inventory.neighbours_retention_days` deletes machines not seen for that
+  long (default 0: never). Hosts need an updated agent.
+- (agent) Agents report the MACs and addresses of all network cards, not only
+  of the main one, and the server uses them to recognise its own hosts (#490).
 - (website) The first page shows the project's figures on GitHub, read during
   the build, and comments of users about version 1 (#493).
 - (website) The first page shows six screens of the web UI, one after the
