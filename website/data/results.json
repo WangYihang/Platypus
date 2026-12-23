@@ -1887,6 +1887,896 @@
       "commit": "5aa44b86a3b0",
       "by": "website/scripts/test-platforms.mjs"
     },
+    "linux/loong64": {
+      "release": "Debian GNU/Linux 13 (trixie)",
+      "image": "ghcr.io/loong64/debian@sha256:fc17ec4d333b90a55ee1ce453fedbbb0b7c026be600b610efa18201005b1a5cc",
+      "emulated": true,
+      "collection": {
+        "seconds": 83.6,
+        "peak_mb": 237
+      },
+      "results": {
+        "core.link": {
+          "result": "pass",
+          "detail": "linked, 31 plugins installed"
+        },
+        "core.exec": {
+          "result": "pass"
+        },
+        "core.files": {
+          "result": "pass"
+        },
+        "core.terminal": {
+          "result": "pass",
+          "detail": "started /bin/bash"
+        },
+        "com.platypus.sys-autostart-linux": {
+          "result": "pass",
+          "detail": "70 entries",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-command-history-linux": {
+          "result": "pass",
+          "detail": "1 entries",
+          "version": "1.1.1"
+        },
+        "com.platypus.sys-config-audit": {
+          "result": "pass",
+          "detail": "1 leaks",
+          "version": "3.1.2"
+        },
+        "com.platypus.sys-containers-linux": {
+          "result": "pass",
+          "detail": "1 containers",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-credential-files-linux": {
+          "result": "pass",
+          "detail": "2 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-cron-linux": {
+          "result": "pass",
+          "detail": "4 jobs",
+          "version": "1.0.6"
+        },
+        "com.platypus.sys-devtools-linux": {
+          "result": "pass",
+          "detail": "3 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-disk-linux": {
+          "result": "pass",
+          "detail": "1 filesystems",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-env-linux": {
+          "result": "pass",
+          "detail": "1 processes",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-file-caps-linux": {
+          "result": "pass",
+          "detail": "1 entries",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-firewall-linux": {
+          "result": "skip",
+          "detail": "the emulator has no netlink for the firewall",
+          "version": "1.0.3"
+        },
+        "com.platypus.sys-git-repos-linux": {
+          "result": "pass",
+          "detail": "1 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-hardware-linux": {
+          "result": "pass",
+          "detail": "25 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-home-proof": {
+          "result": "pass",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-info": {
+          "result": "pass",
+          "version": "2.0.4"
+        },
+        "com.platypus.sys-journald-linux": {
+          "result": "skip",
+          "detail": "a container runs no systemd",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-logins-linux": {
+          "result": "pass",
+          "detail": "1 events",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-mounts-linux": {
+          "result": "pass",
+          "detail": "3 mounts",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-net-linux": {
+          "result": "pass",
+          "detail": "2 connections, 1 listeners",
+          "version": "1.1.1"
+        },
+        "com.platypus.sys-net-security-linux": {
+          "result": "pass",
+          "detail": "7 items",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-pkg-audit-linux": {
+          "result": "pass",
+          "detail": "20 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-pkg-linux": {
+          "result": "pass",
+          "detail": "157 packages",
+          "version": "1.2.0"
+        },
+        "com.platypus.sys-procs-linux": {
+          "result": "pass",
+          "detail": "2 processes",
+          "version": "2.1.3"
+        },
+        "com.platypus.sys-security": {
+          "result": "pass",
+          "detail": "7 findings",
+          "version": "3.1.0"
+        },
+        "com.platypus.sys-ssh-audit-linux": {
+          "result": "pass",
+          "detail": "4 keys",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-systemd-linux": {
+          "result": "skip",
+          "detail": "a container runs no systemd",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-users-linux": {
+          "result": "pass",
+          "detail": "20 users",
+          "version": "1.0.4"
+        },
+        "core.usage": {
+          "result": "pass",
+          "detail": "8 % memory"
+        },
+        "core.transfer": {
+          "result": "pass",
+          "detail": "20 MiB up and down, same checksum"
+        },
+        "core.upgrade": {
+          "result": "pass",
+          "detail": "from 0.0.1 to 0.0.2"
+        },
+        "core.stop": {
+          "result": "pass"
+        }
+      },
+      "environment": "container",
+      "arch": "loong64",
+      "date": "2026-12-23",
+      "commit": "5aa44b86a3b0",
+      "by": "website/scripts/test-platforms.mjs"
+    },
+    "linux/mips": {
+      "release": "Debian GNU/Linux 13 (trixie)",
+      "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
+      "emulated": true,
+      "collection": {
+        "seconds": 84.4,
+        "peak_mb": 229
+      },
+      "results": {
+        "core.link": {
+          "result": "pass",
+          "detail": "linked, 31 plugins installed"
+        },
+        "core.exec": {
+          "result": "pass"
+        },
+        "core.files": {
+          "result": "pass"
+        },
+        "core.terminal": {
+          "result": "pass",
+          "detail": "started /bin/bash"
+        },
+        "com.platypus.sys-autostart-linux": {
+          "result": "pass",
+          "detail": "70 entries",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-command-history-linux": {
+          "result": "pass",
+          "detail": "1 entries",
+          "version": "1.1.1"
+        },
+        "com.platypus.sys-config-audit": {
+          "result": "pass",
+          "detail": "1 leaks",
+          "version": "3.1.2"
+        },
+        "com.platypus.sys-containers-linux": {
+          "result": "pass",
+          "detail": "1 containers",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-credential-files-linux": {
+          "result": "pass",
+          "detail": "2 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-cron-linux": {
+          "result": "pass",
+          "detail": "4 jobs",
+          "version": "1.0.6"
+        },
+        "com.platypus.sys-devtools-linux": {
+          "result": "pass",
+          "detail": "3 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-disk-linux": {
+          "result": "pass",
+          "detail": "1 filesystems",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-env-linux": {
+          "result": "pass",
+          "detail": "1 processes",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-file-caps-linux": {
+          "result": "pass",
+          "detail": "1 entries",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-firewall-linux": {
+          "result": "pass",
+          "detail": "1 rules",
+          "version": "1.0.3"
+        },
+        "com.platypus.sys-git-repos-linux": {
+          "result": "pass",
+          "detail": "1 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-hardware-linux": {
+          "result": "pass",
+          "detail": "25 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-home-proof": {
+          "result": "pass",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-info": {
+          "result": "pass",
+          "version": "2.0.4"
+        },
+        "com.platypus.sys-journald-linux": {
+          "result": "skip",
+          "detail": "a container runs no systemd",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-logins-linux": {
+          "result": "pass",
+          "detail": "1 events",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-mounts-linux": {
+          "result": "pass",
+          "detail": "3 mounts",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-net-linux": {
+          "result": "pass",
+          "detail": "2 connections, 1 listeners",
+          "version": "1.1.1"
+        },
+        "com.platypus.sys-net-security-linux": {
+          "result": "pass",
+          "detail": "7 items",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-pkg-audit-linux": {
+          "result": "pass",
+          "detail": "23 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-pkg-linux": {
+          "result": "pass",
+          "detail": "153 packages",
+          "version": "1.2.0"
+        },
+        "com.platypus.sys-procs-linux": {
+          "result": "pass",
+          "detail": "2 processes",
+          "version": "2.1.3"
+        },
+        "com.platypus.sys-security": {
+          "result": "pass",
+          "detail": "7 findings",
+          "version": "3.1.0"
+        },
+        "com.platypus.sys-ssh-audit-linux": {
+          "result": "pass",
+          "detail": "4 keys",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-systemd-linux": {
+          "result": "skip",
+          "detail": "a container runs no systemd",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-users-linux": {
+          "result": "pass",
+          "detail": "20 users",
+          "version": "1.0.4"
+        },
+        "core.usage": {
+          "result": "pass",
+          "detail": "7 % memory"
+        },
+        "core.transfer": {
+          "result": "pass",
+          "detail": "20 MiB up and down, same checksum"
+        },
+        "core.upgrade": {
+          "result": "pass",
+          "detail": "from 0.0.1 to 0.0.2"
+        },
+        "core.stop": {
+          "result": "pass"
+        }
+      },
+      "environment": "container",
+      "arch": "mips",
+      "date": "2026-12-23",
+      "commit": "5aa44b86a3b0",
+      "by": "website/scripts/test-platforms.mjs"
+    },
+    "linux/mips64": {
+      "release": "Debian GNU/Linux 13 (trixie)",
+      "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
+      "emulated": true,
+      "collection": {
+        "seconds": 79.9,
+        "peak_mb": 281
+      },
+      "results": {
+        "core.link": {
+          "result": "pass",
+          "detail": "linked, 31 plugins installed"
+        },
+        "core.exec": {
+          "result": "pass"
+        },
+        "core.files": {
+          "result": "pass"
+        },
+        "core.terminal": {
+          "result": "pass",
+          "detail": "started /bin/bash"
+        },
+        "com.platypus.sys-autostart-linux": {
+          "result": "pass",
+          "detail": "70 entries",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-command-history-linux": {
+          "result": "pass",
+          "detail": "1 entries",
+          "version": "1.1.1"
+        },
+        "com.platypus.sys-config-audit": {
+          "result": "pass",
+          "detail": "1 leaks",
+          "version": "3.1.2"
+        },
+        "com.platypus.sys-containers-linux": {
+          "result": "pass",
+          "detail": "1 containers",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-credential-files-linux": {
+          "result": "pass",
+          "detail": "2 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-cron-linux": {
+          "result": "pass",
+          "detail": "4 jobs",
+          "version": "1.0.6"
+        },
+        "com.platypus.sys-devtools-linux": {
+          "result": "pass",
+          "detail": "3 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-disk-linux": {
+          "result": "pass",
+          "detail": "1 filesystems",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-env-linux": {
+          "result": "pass",
+          "detail": "1 processes",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-file-caps-linux": {
+          "result": "pass",
+          "detail": "1 entries",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-firewall-linux": {
+          "result": "pass",
+          "detail": "1 rules",
+          "version": "1.0.3"
+        },
+        "com.platypus.sys-git-repos-linux": {
+          "result": "pass",
+          "detail": "1 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-hardware-linux": {
+          "result": "pass",
+          "detail": "25 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-home-proof": {
+          "result": "pass",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-info": {
+          "result": "pass",
+          "version": "2.0.4"
+        },
+        "com.platypus.sys-journald-linux": {
+          "result": "skip",
+          "detail": "a container runs no systemd",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-logins-linux": {
+          "result": "pass",
+          "detail": "1 events",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-mounts-linux": {
+          "result": "pass",
+          "detail": "3 mounts",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-net-linux": {
+          "result": "pass",
+          "detail": "2 connections, 1 listeners",
+          "version": "1.1.1"
+        },
+        "com.platypus.sys-net-security-linux": {
+          "result": "pass",
+          "detail": "7 items",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-pkg-audit-linux": {
+          "result": "pass",
+          "detail": "23 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-pkg-linux": {
+          "result": "pass",
+          "detail": "153 packages",
+          "version": "1.2.0"
+        },
+        "com.platypus.sys-procs-linux": {
+          "result": "pass",
+          "detail": "2 processes",
+          "version": "2.1.3"
+        },
+        "com.platypus.sys-security": {
+          "result": "pass",
+          "detail": "7 findings",
+          "version": "3.1.0"
+        },
+        "com.platypus.sys-ssh-audit-linux": {
+          "result": "pass",
+          "detail": "4 keys",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-systemd-linux": {
+          "result": "skip",
+          "detail": "a container runs no systemd",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-users-linux": {
+          "result": "pass",
+          "detail": "20 users",
+          "version": "1.0.4"
+        },
+        "core.usage": {
+          "result": "pass",
+          "detail": "8 % memory"
+        },
+        "core.transfer": {
+          "result": "pass",
+          "detail": "20 MiB up and down, same checksum"
+        },
+        "core.upgrade": {
+          "result": "pass",
+          "detail": "from 0.0.1 to 0.0.2"
+        },
+        "core.stop": {
+          "result": "pass"
+        }
+      },
+      "environment": "container",
+      "arch": "mips64",
+      "date": "2026-12-23",
+      "commit": "5aa44b86a3b0",
+      "by": "website/scripts/test-platforms.mjs"
+    },
+    "linux/mips64le": {
+      "release": "Debian GNU/Linux 13 (trixie)",
+      "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
+      "emulated": true,
+      "collection": {
+        "seconds": 66.5,
+        "peak_mb": 259
+      },
+      "results": {
+        "core.link": {
+          "result": "pass",
+          "detail": "linked, 31 plugins installed"
+        },
+        "core.exec": {
+          "result": "pass"
+        },
+        "core.files": {
+          "result": "pass"
+        },
+        "core.terminal": {
+          "result": "pass",
+          "detail": "started /bin/bash"
+        },
+        "com.platypus.sys-autostart-linux": {
+          "result": "pass",
+          "detail": "70 entries",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-command-history-linux": {
+          "result": "pass",
+          "detail": "1 entries",
+          "version": "1.1.1"
+        },
+        "com.platypus.sys-config-audit": {
+          "result": "pass",
+          "detail": "1 leaks",
+          "version": "3.1.2"
+        },
+        "com.platypus.sys-containers-linux": {
+          "result": "pass",
+          "detail": "1 containers",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-credential-files-linux": {
+          "result": "pass",
+          "detail": "2 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-cron-linux": {
+          "result": "pass",
+          "detail": "4 jobs",
+          "version": "1.0.6"
+        },
+        "com.platypus.sys-devtools-linux": {
+          "result": "pass",
+          "detail": "3 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-disk-linux": {
+          "result": "pass",
+          "detail": "1 filesystems",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-env-linux": {
+          "result": "pass",
+          "detail": "1 processes",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-file-caps-linux": {
+          "result": "pass",
+          "detail": "1 entries",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-firewall-linux": {
+          "result": "pass",
+          "detail": "1 rules",
+          "version": "1.0.3"
+        },
+        "com.platypus.sys-git-repos-linux": {
+          "result": "pass",
+          "detail": "1 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-hardware-linux": {
+          "result": "pass",
+          "detail": "25 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-home-proof": {
+          "result": "pass",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-info": {
+          "result": "pass",
+          "version": "2.0.4"
+        },
+        "com.platypus.sys-journald-linux": {
+          "result": "skip",
+          "detail": "a container runs no systemd",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-logins-linux": {
+          "result": "pass",
+          "detail": "1 events",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-mounts-linux": {
+          "result": "pass",
+          "detail": "3 mounts",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-net-linux": {
+          "result": "pass",
+          "detail": "2 connections, 1 listeners",
+          "version": "1.1.1"
+        },
+        "com.platypus.sys-net-security-linux": {
+          "result": "pass",
+          "detail": "7 items",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-pkg-audit-linux": {
+          "result": "pass",
+          "detail": "23 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-pkg-linux": {
+          "result": "pass",
+          "detail": "153 packages",
+          "version": "1.2.0"
+        },
+        "com.platypus.sys-procs-linux": {
+          "result": "pass",
+          "detail": "2 processes",
+          "version": "2.1.3"
+        },
+        "com.platypus.sys-security": {
+          "result": "pass",
+          "detail": "7 findings",
+          "version": "3.1.0"
+        },
+        "com.platypus.sys-ssh-audit-linux": {
+          "result": "pass",
+          "detail": "4 keys",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-systemd-linux": {
+          "result": "skip",
+          "detail": "a container runs no systemd",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-users-linux": {
+          "result": "pass",
+          "detail": "20 users",
+          "version": "1.0.4"
+        },
+        "core.usage": {
+          "result": "pass",
+          "detail": "8 % memory"
+        },
+        "core.transfer": {
+          "result": "pass",
+          "detail": "20 MiB up and down, same checksum"
+        },
+        "core.upgrade": {
+          "result": "pass",
+          "detail": "from 0.0.1 to 0.0.2"
+        },
+        "core.stop": {
+          "result": "pass"
+        }
+      },
+      "environment": "container",
+      "arch": "mips64le",
+      "date": "2026-12-23",
+      "commit": "5aa44b86a3b0",
+      "by": "website/scripts/test-platforms.mjs"
+    },
+    "linux/mipsle": {
+      "release": "Debian GNU/Linux 13 (trixie)",
+      "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
+      "emulated": true,
+      "collection": {
+        "seconds": 74.8,
+        "peak_mb": 224
+      },
+      "results": {
+        "core.link": {
+          "result": "pass",
+          "detail": "linked, 31 plugins installed"
+        },
+        "core.exec": {
+          "result": "pass"
+        },
+        "core.files": {
+          "result": "pass"
+        },
+        "core.terminal": {
+          "result": "pass",
+          "detail": "started /bin/bash"
+        },
+        "com.platypus.sys-autostart-linux": {
+          "result": "pass",
+          "detail": "70 entries",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-command-history-linux": {
+          "result": "pass",
+          "detail": "1 entries",
+          "version": "1.1.1"
+        },
+        "com.platypus.sys-config-audit": {
+          "result": "pass",
+          "detail": "1 leaks",
+          "version": "3.1.2"
+        },
+        "com.platypus.sys-containers-linux": {
+          "result": "pass",
+          "detail": "1 containers",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-credential-files-linux": {
+          "result": "pass",
+          "detail": "2 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-cron-linux": {
+          "result": "pass",
+          "detail": "4 jobs",
+          "version": "1.0.6"
+        },
+        "com.platypus.sys-devtools-linux": {
+          "result": "pass",
+          "detail": "3 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-disk-linux": {
+          "result": "pass",
+          "detail": "1 filesystems",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-env-linux": {
+          "result": "pass",
+          "detail": "1 processes",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-file-caps-linux": {
+          "result": "pass",
+          "detail": "1 entries",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-firewall-linux": {
+          "result": "pass",
+          "detail": "1 rules",
+          "version": "1.0.3"
+        },
+        "com.platypus.sys-git-repos-linux": {
+          "result": "pass",
+          "detail": "1 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-hardware-linux": {
+          "result": "pass",
+          "detail": "25 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-home-proof": {
+          "result": "pass",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-info": {
+          "result": "pass",
+          "version": "2.0.4"
+        },
+        "com.platypus.sys-journald-linux": {
+          "result": "skip",
+          "detail": "a container runs no systemd",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-logins-linux": {
+          "result": "pass",
+          "detail": "1 events",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-mounts-linux": {
+          "result": "pass",
+          "detail": "3 mounts",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-net-linux": {
+          "result": "pass",
+          "detail": "2 connections, 1 listeners",
+          "version": "1.1.1"
+        },
+        "com.platypus.sys-net-security-linux": {
+          "result": "pass",
+          "detail": "7 items",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-pkg-audit-linux": {
+          "result": "pass",
+          "detail": "23 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-pkg-linux": {
+          "result": "pass",
+          "detail": "153 packages",
+          "version": "1.2.0"
+        },
+        "com.platypus.sys-procs-linux": {
+          "result": "pass",
+          "detail": "2 processes",
+          "version": "2.1.3"
+        },
+        "com.platypus.sys-security": {
+          "result": "pass",
+          "detail": "7 findings",
+          "version": "3.1.0"
+        },
+        "com.platypus.sys-ssh-audit-linux": {
+          "result": "pass",
+          "detail": "4 keys",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-systemd-linux": {
+          "result": "skip",
+          "detail": "a container runs no systemd",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-users-linux": {
+          "result": "pass",
+          "detail": "20 users",
+          "version": "1.0.4"
+        },
+        "core.usage": {
+          "result": "pass",
+          "detail": "8 % memory"
+        },
+        "core.transfer": {
+          "result": "pass",
+          "detail": "20 MiB up and down, same checksum"
+        },
+        "core.upgrade": {
+          "result": "pass",
+          "detail": "from 0.0.1 to 0.0.2"
+        },
+        "core.stop": {
+          "result": "pass"
+        }
+      },
+      "environment": "container",
+      "arch": "mipsle",
+      "date": "2026-12-23",
+      "commit": "5aa44b86a3b0",
+      "by": "website/scripts/test-platforms.mjs"
+    },
     "linux/ppc64le": {
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
@@ -2239,6 +3129,184 @@
       },
       "environment": "container",
       "arch": "riscv64",
+      "date": "2026-12-23",
+      "commit": "5aa44b86a3b0",
+      "by": "website/scripts/test-platforms.mjs"
+    },
+    "linux/s390x": {
+      "release": "Debian GNU/Linux 13 (trixie)",
+      "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
+      "emulated": true,
+      "collection": {
+        "seconds": 80.8,
+        "peak_mb": 245
+      },
+      "results": {
+        "core.link": {
+          "result": "pass",
+          "detail": "linked, 31 plugins installed"
+        },
+        "core.exec": {
+          "result": "pass"
+        },
+        "core.files": {
+          "result": "pass"
+        },
+        "core.terminal": {
+          "result": "pass",
+          "detail": "started /bin/bash"
+        },
+        "com.platypus.sys-autostart-linux": {
+          "result": "pass",
+          "detail": "62 entries",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-command-history-linux": {
+          "result": "pass",
+          "detail": "1 entries",
+          "version": "1.1.1"
+        },
+        "com.platypus.sys-config-audit": {
+          "result": "pass",
+          "detail": "1 leaks",
+          "version": "3.1.2"
+        },
+        "com.platypus.sys-containers-linux": {
+          "result": "pass",
+          "detail": "1 containers",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-credential-files-linux": {
+          "result": "pass",
+          "detail": "2 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-cron-linux": {
+          "result": "pass",
+          "detail": "4 jobs",
+          "version": "1.0.6"
+        },
+        "com.platypus.sys-devtools-linux": {
+          "result": "pass",
+          "detail": "3 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-disk-linux": {
+          "result": "pass",
+          "detail": "1 filesystems",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-env-linux": {
+          "result": "pass",
+          "detail": "1 processes",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-file-caps-linux": {
+          "result": "pass",
+          "detail": "1 entries",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-firewall-linux": {
+          "result": "skip",
+          "detail": "the emulator has no netlink for the firewall",
+          "version": "1.0.3"
+        },
+        "com.platypus.sys-git-repos-linux": {
+          "result": "pass",
+          "detail": "1 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-hardware-linux": {
+          "result": "pass",
+          "detail": "25 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-home-proof": {
+          "result": "pass",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-info": {
+          "result": "pass",
+          "version": "2.0.4"
+        },
+        "com.platypus.sys-journald-linux": {
+          "result": "skip",
+          "detail": "a container runs no systemd",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-logins-linux": {
+          "result": "pass",
+          "detail": "1 events",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-mounts-linux": {
+          "result": "pass",
+          "detail": "3 mounts",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-net-linux": {
+          "result": "pass",
+          "detail": "2 connections, 1 listeners",
+          "version": "1.1.1"
+        },
+        "com.platypus.sys-net-security-linux": {
+          "result": "pass",
+          "detail": "7 items",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-pkg-audit-linux": {
+          "result": "pass",
+          "detail": "23 items",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-pkg-linux": {
+          "result": "pass",
+          "detail": "153 packages",
+          "version": "1.2.0"
+        },
+        "com.platypus.sys-procs-linux": {
+          "result": "pass",
+          "detail": "2 processes",
+          "version": "2.1.3"
+        },
+        "com.platypus.sys-security": {
+          "result": "pass",
+          "detail": "7 findings",
+          "version": "3.1.0"
+        },
+        "com.platypus.sys-ssh-audit-linux": {
+          "result": "pass",
+          "detail": "4 keys",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-systemd-linux": {
+          "result": "skip",
+          "detail": "a container runs no systemd",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-users-linux": {
+          "result": "pass",
+          "detail": "20 users",
+          "version": "1.0.4"
+        },
+        "core.usage": {
+          "result": "pass",
+          "detail": "8 % memory"
+        },
+        "core.transfer": {
+          "result": "pass",
+          "detail": "20 MiB up and down, same checksum"
+        },
+        "core.upgrade": {
+          "result": "pass",
+          "detail": "from 0.0.1 to 0.0.2"
+        },
+        "core.stop": {
+          "result": "pass"
+        }
+      },
+      "environment": "container",
+      "arch": "s390x",
       "date": "2026-12-23",
       "commit": "5aa44b86a3b0",
       "by": "website/scripts/test-platforms.mjs"

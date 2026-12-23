@@ -12,7 +12,7 @@ const slack = 30 * time.Millisecond
 // simulate sends pieces through b over a line of rate bytes a second for d,
 // on whose way back they wait for back, and returns the longest queueing delay in its second half and the bytes
 // that arrived.
-func simulate(t *testing.T, b *budget, rate int, delay, back, d time.Duration) (queueing time.Duration, moved int) {
+func simulate(t *testing.T, b *budget, rate int, delay, back, d time.Duration) (queueing time.Duration, moved int64) {
 	t.Helper()
 	const size = pieceSize + overhead
 	start, end := time.Now(), time.Now().Add(d)
