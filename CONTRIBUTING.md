@@ -161,6 +161,9 @@ the run; `devURL` in `e2e/fixtures/env.ts` is vite's dev server, for tests
 that need it. `loginAsAdmin` goes through the login form once per worker
 and then reuses the session; tests about signing in call `loginWithForm`.
 
+A Go test that opens an empty database gets a copy of a migrated one; only
+the tests of migrations run them all.
+
 ## Security
 
 Don't open a public issue for a vulnerability. [SECURITY.md](./SECURITY.md)

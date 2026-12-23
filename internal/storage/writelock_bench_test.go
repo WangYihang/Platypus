@@ -7,8 +7,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 )
 
 // BenchmarkPGWriteLock measures what the global write lock (pgdriver.go)
@@ -24,7 +22,7 @@ func BenchmarkPGWriteLock(b *testing.B) {
 	if !onPostgres() {
 		b.Skip("PostgreSQL only (PLATYPUS_TEST_DB=postgres)")
 	}
-	url := pgtest.NewDatabase(b, pgTemplate(b))
+	url := newPGDatabase(b)
 	for _, pools := range []int{1, 3} {
 		b.Run(fmt.Sprintf("locked/pools=%d", pools), func(b *testing.B) {
 			dbs := make([]*sql.DB, pools)

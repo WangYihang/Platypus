@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"testing"
 	"time"
 
 	"github.com/XSAM/otelsql"
@@ -77,11 +78,15 @@ var memDBCounter atomic.Uint64
 // the single-conn pinning the previous version used is no longer needed.
 // If anything fails mid-setup the partially-opened connection is closed
 // and an error is returned — callers never see half-migrated state.
-func Open(path string) (*DB, error) { return openWith(path, migrationsFS) }
+func Open(path string) (*DB, error) { return open(path, migrationsFS, testing.Testing()) }
 
 // openWith is Open with the migration files taken from files (tests
 // simulate another release with their own set).
-func openWith(path string, files fs.FS) (*DB, error) {
+func openWith(path string, files fs.FS) (*DB, error) { return open(path, files, false) }
+
+// open fills an empty database from a template instead of running every
+// migration if copyTemplate is set, which it only is in tests.
+func open(path string, files fs.FS, copyTemplate bool) (*DB, error) {
 	createPrivate(path)
 	connector, err := newSQLiteConnector(buildDSN(path))
 	if err != nil {
@@ -91,6 +96,11 @@ func openWith(path string, files fs.FS) (*DB, error) {
 	limitConns(raw, DefaultMaxConns)
 	if err := pingSQLite(raw); err != nil {
 		return nil, closeWith(raw, fmt.Errorf("ping sqlite %q: %w", path, err))
+	}
+	if copyTemplate {
+		if err := copyTestTemplate(raw, connector); err != nil {
+			return nil, closeWith(raw, err)
+		}
 	}
 	dialect := Dialect(sqliteDialect{})
 	if err := runMigrationsFrom(raw, dialect, files); err != nil {
@@ -120,7 +130,12 @@ func createPrivate(path string) {
 // a sqlite: URL — is treated as a SQLite path and delegates to Open, so the
 // single-binary default is byte-for-byte the historical behaviour. Both are
 // wrapped in the same otelsql options, keeping #417 tracing on both backends.
-func OpenURL(url string) (*DB, error) { return openURLWith(url, migrationsFS) }
+func OpenURL(url string) (*DB, error) {
+	if _, isSQLite := dialectForURL(url); isSQLite {
+		return Open(sqlitePathFromURL(url))
+	}
+	return openURLWith(url, migrationsFS)
+}
 
 // openURLWith is OpenURL with the migration files taken from files.
 func openURLWith(url string, files fs.FS) (*DB, error) {
