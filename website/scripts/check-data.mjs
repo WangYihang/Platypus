@@ -64,6 +64,12 @@ for (const entry of list) {
     else wrong.push(`${name}: in mandatorySystemPlugins, but there is no such plugin`);
 }
 for (const p of plugins) if (!p.platforms.optional && !automatic.has(p.id)) wrong.push(`${p.id.replace("com.platypus.", "")}: not in mandatorySystemPlugins, so its platforms.yaml needs "optional: true"`);
+// Every release of version 2 has a summary, in both languages.
+const headings = [...readFileSync(path.join(REPO, "CHANGELOG.md"), "utf8").matchAll(/^## (\S+)/gm)].map((m) => m[1]);
+const summaries = load(read("changelog.yaml")).versions;
+for (const h of headings.filter((x) => x.startsWith("v2."))) for (const lang of ["en", "zh"]) if (!summaries.find((s) => s.heading === h)?.[lang]?.new?.length) wrong.push(`${h}: no summary (${lang}) in data/changelog.yaml`);
+for (const s of summaries) if (!headings.includes(s.heading)) wrong.push(`data/changelog.yaml: CHANGELOG.md has no version ${s.heading}`);
+
 // since.json follows the tags. A clone without them can only look at the release.
 const known = JSON.parse(readFileSync(FILE, "utf8")), tags = localTags();
 const newer = tags.some((t) => !known.releases.some((r) => r.tag === t)), all = known.releases.every((r) => tags.includes(r.tag));

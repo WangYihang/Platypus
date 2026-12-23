@@ -9,6 +9,7 @@ on:
     paths: &paths
       - "website/**"
       - "docs/**"
+      - "CHANGELOG.md"
       # What the pages are made from.
       - "examples/plugins/system/*/platforms.yaml"
       - "internal/server/sysplugins/embedded/**"

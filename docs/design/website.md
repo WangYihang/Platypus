@@ -17,6 +17,7 @@ The address is in one place, `website/site.config.mjs`. Pages link from the root
 | --- | --- | --- |
 | `/`, `/zh/` | What Platypus is, how to install it, what it cannot do yet | The words in `src/i18n`; the globe from the web UI; the grid of squares comes from the test results; the pictures from `docs/screenshots` |
 | `/platforms/` | What works on which system | Manifests, `platforms.yaml`, `results.json`, `since.json`, `.goreleaser.yaml` |
+| `/changelog/`, `/zh/changelog/` | What changed in each version, and what to do when upgrading. Each has an Atom feed of the releases, `atom.xml` | `CHANGELOG.md`, and the summaries in `data/changelog.yaml` |
 | `/plugins/`, `/plugins/<function>/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the registry |
 | `/plugins/index.json` | The marketplace index a server reads. Written only when there are packages, so not published yet | The same packages |
 | `/docs/…`, `/docs/v2.0.0-rc.1/…` | The guides, for main and for each release | `docs/`, in the tree and at the tag. Nothing is copied into the repository |
@@ -37,13 +38,13 @@ A mark opens a box with the version that first had the feature on that system, t
 
 ## Chinese
 
-The first page and the quickstart exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). Everything else is English, and links to it from Chinese pages are marked 英文, by the middleware. Search covers the English pages only.
+The first page, the quickstart and the changelog exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). Everything else is English, and links to it from Chinese pages are marked 英文, by the middleware. Search covers the English pages only.
 
 `pnpm check` fails when an English text changed and its Chinese one did not follow: `src/i18n/zh.json` holds a hash of the English text each translation was made from. Change the Chinese, then run `pnpm zh:done`. The check also compares the commands of the quickstart. It cannot tell whether the translation is right.
 
 ## At a release
 
-Change `RELEASE` in `site.config.mjs`, and run `pnpm since` with the new tag. When the new release is fit for the open internet, take the warning away beside the install command: `warning` in both files of `src/i18n`, and the paragraph after the command in `docs/quickstart.md` and `docs/zh/quickstart.md`.
+Change `RELEASE` in `site.config.mjs`, and run `pnpm since` with the new tag. In `data/changelog.yaml`, give the summary of `Unreleased` the heading and the slug of the release; `pnpm check` fails while a release of version 2 has none. When the new release is fit for the open internet, take the warning away beside the install command: `warning` in both files of `src/i18n`, and the paragraph after the command in `docs/quickstart.md` and `docs/zh/quickstart.md`.
 
 ## Generator: Astro, not Docusaurus
 

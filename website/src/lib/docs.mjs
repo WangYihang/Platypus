@@ -32,7 +32,7 @@ function rewrite(target, file, v) {
 }
 
 // links rewrites [text](target), ![alt](target) and [name]: target, outside of code.
-const links = (text, file, v) =>
+export const links = (text, file, v) =>
     text
         .split(/(^[ \t]*(?:```|~~~)[\s\S]*?^[ \t]*(?:```|~~~)[ \t]*$|`[^`\n]+`)/m)
         .map((part, i) =>
