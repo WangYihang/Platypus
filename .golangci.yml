@@ -82,10 +82,6 @@ linters:
       - path: internal/api/(websocket|handler_events)\.go
         linters:
           - errcheck
-      # Helpers that log-and-continue on transient failures.
-      - path: internal/utils/network/network\.go
-        linters:
-          - errcheck
       - path: pkg/version/version\.go
         linters:
           - errcheck
