@@ -6,7 +6,7 @@ description: "A self-hosted hub for the hosts you own: web terminal, files, inve
 h1: Every host you own, one terminal away.
 lead: "Platypus is a server you run yourself. A small agent on each host connects to it over an encrypted link, and you work with the whole fleet in the browser: shells, files, inventory, security findings."
 install: 'Installs the server on Linux or macOS. Then follow the <a href="/docs/quickstart/">quickstart</a>, or use <a href="/docs/deploy-compose/">Docker Compose</a> or <a href="/docs/deploy-kubernetes/">Kubernetes</a>.'
-warning: "<strong>This installs {release}, a test version.</strong> Try it on a private network and do not put it on the open internet. The next release is coming."
+warning: "<strong>This installs {release}, a test version.</strong> Try it on a private network and keep it off the open internet. The next release brings security improvements."
 stage:
   alt: "An illustration of Platypus: a globe with hosts on it. One host is picked, and its terminal opens below and runs a few commands: web-01 in Frankfurt has no failed services, an old backup fills the disk of files-01 in Singapore, and pi-home in São Paulo is reached behind its router. Then the next host is picked."
   caption: Example hosts and output.
