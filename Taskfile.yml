@@ -687,10 +687,6 @@ tasks:
         msg: 'openssl not found: apt install openssl  /  brew install openssl'
     cmds:
       - task: _release:dev-key
-      - cmd: >-
-          printf >&2 '\033[33mℹ\033[0m upx not on PATH — agent binaries will ship uncompressed (~2x download size). install: apt install upx-ucl  /  brew install upx\n'
-        if: '! command -v upx >/dev/null'
-        silent: true
       - GORELEASER_CURRENT_TAG=v{{.RELEASES_VERSION}} PLATYPUS_VERSION=v0.0.0-dev+$(git rev-parse --short HEAD) RELEASE_PUBKEY_B64=$(cat {{.DEV_SIGNING_PUBKEY}}) goreleaser build --id platypus-agent --skip before --snapshot --clean
       - >-
         {{.GO}} run ./scripts/stage_releases --dist dist
@@ -813,8 +809,6 @@ tasks:
         vars: { BIN: goreleaser, HINT: 'go install github.com/goreleaser/goreleaser/v2@latest  (release:dev, release)' }
       - task: _tool
         vars: { BIN: openssl, HINT: 'apt install openssl  /  brew install openssl  (release:dev key)' }
-      - task: _tool
-        vars: { BIN: upx, HINT: 'apt install upx-ucl  /  brew install upx  (halves the agent binary size)' }
       - task: _tool
         vars: { BIN: protoc, HINT: 'apt install protobuf-compiler  /  brew install protobuf  (gen -- proto)' }
       - task: _tool

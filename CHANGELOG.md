@@ -579,6 +579,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (agents) **Agents are no longer packed with `upx`.** Those on the release
+  page of v2.0.0-rc.1 were, for Linux and Windows on most processors; those in
+  the server image were not. Such an agent now starts in a few milliseconds
+  instead of half a second, and uses about 20 MB less memory
+  that cannot be paged out (measured on amd64). The file has about 25 MB instead
+  of 7. The server compresses it on the way to 11 MB for an upgrade and for an
+  installation with `curl`; `wget`, PowerShell and the tools of the BSDs
+  download all of it. An upgrade may now download for 30 minutes instead of 10.
 - (web) Bookmarks and links with a filter for the kind or the state of
   scheduled tasks, the exposure of ports, the status of users or mounted file
   systems no longer match: the address now has a code in place of the English
