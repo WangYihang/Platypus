@@ -15,28 +15,9 @@ mod summary;
 #[cfg(target_arch = "wasm32")]
 mod entry_point {
     use crate::summary::summary;
-    use ::report::Commands;
-    use collector::host::{ExecOutput, HostError};
-    use collector::wasm::{exec, WasmHost};
+    use ::report::wasm::WasmCommands;
+    use collector::wasm::WasmHost;
     use extism_pdk::*;
-
-    // Without a home, old versions of Caddy cannot create ~/.step.
-    const ENV: [(&str, &str); 3] = [
-        ("HOME", "/dev/null"),
-        ("LC_ALL", "C"),
-        ("PATH", "/usr/sbin:/usr/bin:/sbin:/bin"),
-    ];
-    const TIMEOUT_MS: u32 = 8_000;
-    const MAX_OUTPUT: usize = 4 << 20;
-
-    struct WasmCommands;
-
-    impl Commands for WasmCommands {
-        fn exec(&self, command: &str, args: &[&str]) -> Result<ExecOutput, HostError> {
-            let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-            exec(command, &args, &ENV, TIMEOUT_MS, MAX_OUTPUT)
-        }
-    }
 
     #[plugin_fn]
     pub fn report(_: String) -> FnResult<String> {

@@ -232,12 +232,16 @@
     "hash": "ea8be7276abf7bb9",
     "date": "2026-12-23"
   },
+  "docs/zh/plugins/DATABASES.md": {
+    "hash": "01116bdade2d73f5",
+    "date": "2026-12-23"
+  },
   "docs/zh/plugins/SECURITY.md": {
-    "hash": "ed89031c77722134",
+    "hash": "d19920b26569d8fb",
     "date": "2026-12-23"
   },
   "docs/zh/plugins/USERS.md": {
-    "hash": "90f6b97d07d6381b",
+    "hash": "0970cdcf6d392c40",
     "date": "2026-12-23"
   },
   "docs/zh/plugins/WEB_SERVERS.md": {

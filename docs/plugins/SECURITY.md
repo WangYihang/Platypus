@@ -210,6 +210,10 @@ The optional plugin for [web servers](WEB_SERVERS.md) may run `nginx` and `caddy
 `/etc/nginx` and `/etc/caddy`, which can hold passwords. It returns names, addresses and paths from
 them. The permission would allow `nginx -s stop`.
 
+The optional plugin for [databases](DATABASES.md) may run `runuser`, `psql` and the client of MySQL. **That is
+as strong as a root shell** when the agent is root: `runuser` starts any program, and the clients have `\!`.
+The plugin only runs the queries in its source. Install it from a publisher you would give root.
+
 The login collector (`sys-logins-linux`, a mandatory system plugin) may
 run `/usr/bin/journalctl` and `/bin/journalctl`, which can read the whole
 journal of a root agent, not only the entries of sshd, sudo and su that

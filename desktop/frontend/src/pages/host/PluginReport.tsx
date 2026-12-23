@@ -18,6 +18,7 @@ import { formatSeconds } from "@/lib/time";
 type Row = Record<string, unknown>;
 
 const LEVELS: Record<string, Tone> = { ok: "success", warning: "warning", critical: "danger" };
+const NAMES = ["name", "names"];
 const MAX_ROWS = 1000;
 
 const isRow = (v: unknown): v is Row => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -135,7 +136,8 @@ function shown(t: T, key: string, v: unknown): ReactNode {
         return key.endsWith("_percent") ? `${v} %` : v.toLocaleString();
     }
     if (typeof v === "string") {
-        const text = word("pluginReport:value", v);
+        // A name is no code: a database may be called "missing".
+        const text = NAMES.includes(key) ? v : word("pluginReport:value", v);
         const tone = key === "level" && LEVELS[v];
         return tone ? <Badge tone={tone} dot className="text-sm font-normal">{text}</Badge> : text;
     }

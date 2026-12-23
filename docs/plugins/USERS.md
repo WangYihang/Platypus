@@ -514,7 +514,8 @@ uninstall.
 
 A plugin that does not come with Platypus has no view of its own in the sidebar. If it has a method
 `report`, its row has the button **Show report**. It needs `rpc:invoke`; the host is asked
-each time, and the call is in the audit log. [Web servers](WEB_SERVERS.md) is such a plugin.
+each time, and the call is in the audit log. [Web servers](WEB_SERVERS.md) and
+[Databases](DATABASES.md) are such plugins.
 
 ## Disable / re-enable
 

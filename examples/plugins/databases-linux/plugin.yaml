@@ -1,0 +1,64 @@
+api_version: 1
+id: io.github.wangyihang.databases
+name: Databases (PostgreSQL, MySQL, Redis)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+homepage: https://github.com/WangYihang/Platypus
+description: |
+  Connections against the limit, replication delay and size of PostgreSQL,
+  MySQL, MariaDB and Redis on this host.
+
+  It stores and asks for no password: it gets in where the database lets a
+  local system user in by itself, and says where that does not work. It
+  changes nothing. The permission to run `runuser` and the clients of the
+  databases is as strong as a root shell on the host.
+
+runtime:
+  type: wasm
+  entry: databases_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: report
+
+capabilities:
+  exec:
+    # The permission is for the programs with any arguments. The plugin has
+    # fixed ones: see the constants in src/.
+    commands:
+      # To ask PostgreSQL as the user postgres.
+      - /usr/sbin/runuser
+      - /sbin/runuser
+      - /usr/bin/psql
+      - /usr/local/bin/psql
+      - /usr/bin/mariadb
+      - /usr/bin/mysql
+      - /usr/bin/redis-cli
+      - /usr/local/bin/redis-cli
+      - /usr/bin/valkey-cli
+  fs.read:
+    paths:
+      # Which databases run, and where their sockets are.
+      - /pro?
+      - /proc/*/comm
+      - /run/postgresq?
+      - /run/mysqld/mysqld.sock
+      - /var/lib/mysql/mysql.sock
+
+requires_features:
+  - exec_max_output
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  # Not signed yet: see README.md.
+  key_id: REPLACE_WITH_YOUR_KEY_ID
+  sig_file: databases_linux.wasm.minisig

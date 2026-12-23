@@ -4,6 +4,10 @@
 use collector::host::{ExecOutput, Host, HostError};
 use collector::text::clean;
 use serde::Serialize;
+use std::collections::BTreeSet;
+
+#[cfg(target_arch = "wasm32")]
+pub mod wasm;
 
 /// Runs a program of the manifest. A trait, so that tests can answer.
 pub trait Commands {
@@ -34,6 +38,18 @@ pub fn now(host: &dyn Host) -> Option<i64> {
     let uptime = host.read_text("/proc/uptime").ok()?;
     let up: f64 = uptime.split_whitespace().next()?.parse().ok()?;
     Some(booted + up as i64)
+}
+
+/// processes are the names of all that runs, also in containers.
+pub fn processes(host: &dyn Host) -> BTreeSet<String> {
+    let entries = host.list("/proc", 100_000).map(|(entries, _)| entries);
+    entries
+        .unwrap_or_default()
+        .iter()
+        .filter(|e| e.name.bytes().all(|b| b.is_ascii_digit()))
+        .filter_map(|e| host.read_text(&format!("/proc/{}/comm", e.name)).ok())
+        .map(|name| name.trim().to_string())
+        .collect()
 }
 
 /// Something that is not known, and why. The web UI has words for the code.

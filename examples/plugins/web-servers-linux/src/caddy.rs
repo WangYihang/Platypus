@@ -2,11 +2,10 @@
 //! `caddy validate`, which creates logs and a certificate authority.
 
 use crate::logs::{Format, Log};
-use crate::nginx::running;
 use crate::summary::{words, Found, Server, Site};
 use collector::host::{read_file, stat_file, Host, HostError};
 use collector::text::clean;
-use report::{note, read_note, run, Commands};
+use report::{note, processes, read_note, run, Commands};
 use serde_json::Value;
 
 /// The manifest allows any arguments; the plugin has only those below.
@@ -31,7 +30,7 @@ pub fn find(host: &dyn Host, commands: &dyn Commands) -> Option<Found> {
             level: "ok",
             server: "caddy",
             version: clean(version, 32),
-            running: running(host, "caddy"),
+            running: processes(host).contains("caddy"),
             configuration: "not_tested",
             ..Default::default()
         },

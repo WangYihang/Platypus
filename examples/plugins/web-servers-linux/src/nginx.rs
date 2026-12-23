@@ -7,7 +7,7 @@ use crate::summary::{words, Found, Server, Site};
 use collector::host::{ExecOutput, Host, HostError};
 use collector::sockets;
 use collector::text::clean;
-use report::{note, run, Commands, Note};
+use report::{note, processes, run, Commands, Note};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The manifest allows any arguments; the plugin has only `-V` and `-t -q`.
@@ -51,7 +51,7 @@ pub fn find(host: &dyn Host, commands: &dyn Commands) -> Option<Found> {
     found.server = Server {
         server: "nginx",
         version: version(&about),
-        running: running(host, "nginx"),
+        running: processes(host).contains("nginx"),
         ..Default::default()
     };
     let obstacle = match found.server.running {
@@ -105,18 +105,6 @@ impl Built<'_> {
 fn version(about: &str) -> String {
     let version = about.split_once("nginx/").map_or("", |(_, v)| v);
     clean(version.split_whitespace().next().unwrap_or(""), 32)
-}
-
-pub fn running(host: &dyn Host, name: &str) -> bool {
-    let processes = host
-        .list("/proc", 100_000)
-        .map(|(entries, _)| entries)
-        .unwrap_or_default();
-    let numbers = processes
-        .iter()
-        .filter(|e| e.name.bytes().all(|b| b.is_ascii_digit()));
-    let mut names = numbers.filter_map(|e| host.read_text(&format!("/proc/{}/comm", e.name)).ok());
-    names.any(|n| n.trim() == name)
 }
 
 fn site(server: &Directive) -> Site {
