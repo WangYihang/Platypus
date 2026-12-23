@@ -1,6 +1,7 @@
 import { authJSON } from "../auth";
-import type { InventoryRedaction } from "./hosts";
-import { type Page, pagePath } from "./paging";
+import { type PageOf, pagePath } from "./paging";
+import type * as api from "./schema.gen";
+import type { Refine } from "./refine";
 
 // The login timeline of a host (#445): logins, failed logins, sudo and su,
 // read from its logs by an agent plugin and stored.
@@ -26,72 +27,15 @@ export type AuthEventKind = keyof typeof AUTH_EVENT_KINDS;
 
 export const AUTH_EVENT_SOURCES = ["wtmp", "btmp", "journal", "auth_log"] as const;
 
-export interface AuthEvent {
-    id: string;
-    // Microseconds, by the host's clock.
-    ts_us: number;
-    // The log has no year or zone and they were worked out.
-    ts_inferred?: boolean;
-    kind: AuthEventKind;
-    success?: boolean;
-    // Untrusted: anyone who reaches sshd can choose it.
-    user?: string;
-    // user is masked: it is no account on the host and may be a password.
-    user_hidden?: boolean;
-    target_user?: string;
-    remote_ip?: string;
-    remote_host?: string;
-    service?: string;
-    tty?: string;
-    method?: string;
-    key_fingerprint?: string;
-    command?: string;
-    cwd?: string;
-    reason?: string;
-    // How many times, when more than once.
-    count?: number;
-    sources: string[];
-    duplicate_of?: string;
-    session?: { ended_us: number; seconds: number; end: string };
-}
+export type AuthEvent = api.AuthEventView;
 
-export interface AuthCoverage {
-    // From here to complete_to_unix every event the logs had is stored.
-    complete_from_unix?: number;
-    complete_to_unix?: number;
-    sources: { source: string; path: string; available: boolean; reason?: string; covers_from_unix?: number }[];
-    // open: the next collection goes on there. Otherwise it stays.
-    gaps?: { log: string; from_unix: number; to_unix: number; reason: string; open: boolean }[];
-}
+export type AuthCoverage = api.AuthCoverageView;
 
-export interface AuthLogin {
-    user: string;
-    ts_us: number;
-    tty?: string;
-    remote_ip?: string;
-    remote_host?: string;
-}
+export type AuthLogin = api.AuthLogin;
 
-export interface AuthTally {
-    value: string;
-    failures: number;
-    last_us: number;
-}
+export type AuthTally = api.AuthTally;
 
-export interface AuthEventsSummary {
-    since_unix: number;
-    counts: Partial<Record<AuthEventKind, number>>;
-    top_failed_remotes: AuthTally[];
-    top_failed_users: AuthTally[];
-    // Failed logins whose name is hidden from the caller.
-    hidden_name_failures?: number;
-    // Who was logged in at sessions_at_unix; null when not known.
-    sessions: AuthLogin[] | null;
-    sessions_at_unix?: number;
-    last_logins: AuthLogin[];
-    coverage: AuthCoverage;
-    names_hidden: boolean;
-}
+export type AuthEventsSummary = Refine<api.AuthEventsSummary, { counts: Partial<Record<AuthEventKind, number>> }>;
 
 export interface AuthEventFilter {
     kind?: string;
@@ -104,20 +48,11 @@ export interface AuthEventFilter {
     until?: number;
 }
 
-interface AuthRedaction {
-    redaction: InventoryRedaction;
-    masked_values?: number;
-    names_hidden: boolean;
-}
+export type AuthEventsPage = PageOf<api.HostAuthEvents, "events">;
 
-export interface AuthEventsPage extends Page<AuthEvent>, AuthRedaction {}
+export type AuthEventMatch = AuthEvent;
 
-export interface AuthEventMatch extends AuthEvent {
-    host_id: string;
-    hostname: string;
-}
-
-export interface AuthEventSearchPage extends Page<AuthEventMatch>, AuthRedaction {}
+export type AuthEventSearchPage = PageOf<api.AuthEventSearchResult, "events">;
 
 export interface AuthEventSearchOpts extends AuthEventFilter {
     // Of the key someone logged in with.
@@ -139,7 +74,7 @@ export async function listHostAuthEvents(
     filter: AuthEventFilter,
     cursor?: string,
 ): Promise<AuthEventsPage> {
-    const { events, ...page } = await authJSON<Omit<AuthEventsPage, "items"> & { events: AuthEvent[] }>(
+    const { events, ...page } = await authJSON<api.HostAuthEvents>(
         pagePath(`${hostPath(pid, hid)}?${filterParams(filter)}`, { cursor }),
     );
     return { items: events, ...page };
@@ -156,7 +91,7 @@ export async function searchProjectAuthEvents(
     opts: AuthEventSearchOpts,
     cursor?: string,
 ): Promise<AuthEventSearchPage> {
-    const { events, ...page } = await authJSON<Omit<AuthEventSearchPage, "items"> & { events: AuthEventMatch[] }>(
+    const { events, ...page } = await authJSON<api.AuthEventSearchResult>(
         pagePath(`/api/v1/projects/${pid}/inventory/auth-events/search?${authEventSearchParams(opts)}`, { cursor }),
     );
     return { items: events, ...page };

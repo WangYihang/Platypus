@@ -81,7 +81,7 @@ export const REPOSITORY_COLUMNS: ServerColumn<RepositoryRow>[] = [
         cell: ({ repository: r }) => (
             <div className="wrap-anywhere">
                 {r.name}
-                <div className={`font-mono ${muted}`}>{r.urls[0] ?? "No address"}</div>
+                <div className={`font-mono ${muted}`}>{r.urls?.[0] ?? "No address"}</div>
             </div>
         ),
     },

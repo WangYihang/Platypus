@@ -1,31 +1,11 @@
 import { authFetch, authJSON } from "../auth";
 import type { LogForwardLevel } from "./hostLogs";
 import type { RoleChoice } from "./users";
+import type * as api from "./schema.gen";
 
-export interface Project {
-    id: string;
-    name: string;
-    slug: string;
-    created_at: string;
-    created_by: string;
-    /**
-     * Per-project opt-in for sending finished terminal recordings to an
-     * LLM for a one-line summary. Off unless a project admin turns it
-     * on — cast files can contain pasted secrets.
-     */
-    ai_summaries_enabled: boolean;
-    /**
-     * Lowest level of agent and plugin log lines the project's agents
-     * forward to the server. "warn" unless an admin changed it.
-     */
-    log_forward_level?: LogForwardLevel;
-}
+export type Project = api.ProjectResponse;
 
-export interface ProjectMember {
-    user_id: string;
-    username: string;
-    role: string;
-}
+export type ProjectMember = api.MemberResponse;
 
 export async function listProjects(): Promise<Project[]> {
     const j = await authJSON<{ projects: Project[] }>("/api/v1/projects");

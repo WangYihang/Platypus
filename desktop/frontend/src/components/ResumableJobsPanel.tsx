@@ -52,6 +52,7 @@ const JOB_LIMIT = 5;
 const stateTone: Record<ResumableJobState, "neutral" | "success" | "warning" | "danger" | "info"> = {
     running: "info",
     paused: "warning",
+    waiting: "warning",
     done: "success",
     failed: "danger",
     cancelled: "neutral",

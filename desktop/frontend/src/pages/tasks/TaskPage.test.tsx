@@ -51,6 +51,7 @@ import TasksPage from "./TasksPage";
 
 const exec: BulkTask = {
     id: "t1",
+    project_id: "p1",
     kind: "exec",
     title: "sh -c uptime",
     state: "finished",
@@ -126,7 +127,7 @@ describe("a finished command", () => {
     it("loads the whole output of a host when it is opened", async () => {
         vi.mocked(getBulkTaskHost).mockResolvedValue({
             ...rows[1]!,
-            result: { stdout: btoa("before"), stderr: btoa("no such file"), stderr_truncated: true, stderr_bytes: 40_960 },
+            result: { agent_id: "a1", ok: false, stdout: btoa("before"), stderr: btoa("no such file"), stderr_truncated: true, stderr_bytes: 40_960 },
         });
         const user = userEvent.setup();
         show();
@@ -198,6 +199,7 @@ it("approves one scope change and retries only the hosts that wait for it", asyn
         to_key_id: "k",
         known: true,
         widens: true,
+        scopes: [],
         widened: { "fs.read": ["/etc"] },
         granted_capabilities: ["fs.read"],
     } satisfies ScopeChange;

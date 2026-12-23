@@ -265,7 +265,7 @@ function SecurityUpdates({ updates: u }: { updates?: PendingUpdates }) {
 }
 
 function RepositoryDetails({ row: { repository: r } }: { row: RepositoryRow }) {
-    const left = r.urls_total - r.urls.length;
+    const left = r.urls_total - (r.urls?.length ?? 0);
     return (
         <DataList
             items={[
@@ -281,13 +281,13 @@ function RepositoryDetails({ row: { repository: r } }: { row: RepositoryRow }) {
                     label: "Addresses",
                     value: (
                         <span className="font-mono wrap-anywhere">
-                            {r.urls.join(", ") || "None"}
+                            {r.urls?.join(", ") || "None"}
                             {left > 0 && ` and ${left} more`}
                         </span>
                     ),
                 },
                 { label: "Signature", value: r.setting ? `${signedLabel(r)}: ${r.setting}` : signedLabel(r) },
-                { label: "Keys", value: <span className="font-mono wrap-anywhere">{r.keys.join(", ") || "Not limited to a key"}</span> },
+                { label: "Keys", value: <span className="font-mono wrap-anywhere">{r.keys?.join(", ") || "Not limited to a key"}</span> },
                 { label: "Login", value: r.login ? "Needs one, which was not collected" : "None" },
             ]}
         />

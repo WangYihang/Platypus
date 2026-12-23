@@ -87,7 +87,7 @@ export function pickedDeclared(p: MarketplacePlugin | null): DeclaredCapability[
     // the catalog doesn't currently store. The dialog renders fine
     // with just the family list; a future iteration can fetch the
     // manifest at pick-time to populate scope info.
-    return p.capabilities.map((family) => ({ family }));
+    return (p.capabilities ?? []).map((family) => ({ family }));
 }
 
 function PickerBody({

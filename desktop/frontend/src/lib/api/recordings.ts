@@ -1,40 +1,15 @@
 import { statusOf } from "../apiError";
 import { authFetch, authJSON } from "../auth";
+import type * as api from "./schema.gen";
 
 // Mirrors handler_recordings.go. Every interactive shell opened via
 // the v2 terminal endpoint is captured to an asciinema v2 cast file;
 // the row metadata flows through here so RecordingsPage can list,
 // preview, and manage them.
 
-export type RecordingStatus = "recording" | "completed" | "failed";
+export type RecordingStatus = api.RecordingView["status"];
 
-export interface TerminalRecording {
-    id: string;
-    project_id: string;
-    host_id: string;
-    host_alias?: string;
-    host_hostname?: string;
-    agent_id?: string;
-    user_id?: string;
-    username?: string;
-    cols: number;
-    rows: number;
-    shell?: string;
-    title?: string;
-    size_bytes: number;
-    duration_ms: number;
-    frame_count: number;
-    status: RecordingStatus;
-    error_message?: string;
-    started_at: string;
-    ended_at?: string;
-    /**
-     * LLM-generated one-liner. Absent when the project has not opted
-     * in, the call failed, or it has not run yet — render metadata
-     * instead rather than treating this as an error.
-     */
-    summary?: string;
-}
+export type TerminalRecording = api.RecordingView;
 
 export interface ListRecordingsOpts {
     cursor?: string;
@@ -49,15 +24,7 @@ export interface ListRecordingsOpts {
     desc?: boolean;
 }
 
-export interface ListRecordingsResponse {
-    items: TerminalRecording[];
-    total: number;
-    next_cursor?: string;
-    /** False when new terminal sessions are not recorded (#519). */
-    recording_enabled?: boolean;
-    /** Days finished recordings are kept; 0 = forever (#519). */
-    retention_days?: number;
-}
+export type ListRecordingsResponse = api.RecordingPage;
 
 export async function listRecordings(
     pid: string,

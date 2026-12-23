@@ -1,39 +1,13 @@
-import type { InventoryRedaction, Severity } from "./hosts";
+import type * as api from "./schema.gen";
 
 // What the views of the inventory kinds with findings have in common.
 
-export interface InventoryFinding {
-    check_id: string;
-    severity: Severity;
-    // high: the host itself says so; medium: worked out; low: an assumed
-    // default.
-    confidence: "high" | "medium" | "low";
-    title: string;
-    description: string;
-    // One place per line.
-    evidence: string;
-    remediation: string;
-}
+export type InventoryFinding = api.InventoryFinding;
 
 /** What the stored collection of a kind covers. */
-export interface InventoryHead {
-    // False before the first collection; the rest is then empty.
-    collected: boolean;
-    collected_at_unix?: number;
-    // Something on the host is not covered.
-    incomplete: boolean;
-    incomplete_reasons?: string[];
-}
+export type InventoryHead = Pick<api.HostAudit, "collected" | "collected_at_unix" | "incomplete" | "incomplete_reasons">;
 
-export interface ValueRedaction {
-    redaction: InventoryRedaction;
-    masked_values?: number;
-}
+export type ValueRedaction = Pick<api.HostListeners, "redaction" | "masked_values">;
 
 /** Something that could not be read or understood. */
-export interface InventoryWarning {
-    code: string;
-    path: string;
-    line?: number;
-    message: string;
-}
+export type InventoryWarning = api.HostauditWarning;

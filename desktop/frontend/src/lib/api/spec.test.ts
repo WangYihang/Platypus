@@ -1,11 +1,10 @@
 import { expect, it } from "vitest";
 
-import swagger from "../../../../../docs/swagger.json?raw";
-
-// The types of this folder are written by hand. The fields of each must
-// be together in one type of the API description, so a field that the
-// server renames or drops fails here (#546). A field the UI leaves out is
-// fine, and so is a type that only the UI has if it is listed below.
+// What the server sends and takes is described once, in its Go code, and
+// generated from there into schema.gen.ts. The files of this folder only
+// give those types the names the UI uses. A type written by hand would be a
+// second description that nothing compares with the server, so this list of
+// those that are left may only get shorter.
 
 const agentJSON = "the server passes on JSON of the agent and does not describe it";
 const exceptions: Record<string, string> = {
@@ -15,53 +14,25 @@ const exceptions: Record<string, string> = {
     SecurityCheckResult: agentJSON,
     AuditorResult: agentJSON,
     AuditCoverage: agentJSON,
-    MarketplaceRefreshStatus: "described as any: it can also be the text never_synced",
     BulkTaskRequest: "the request of a task as the server stores it: one of several",
+    MarketplaceRefreshStatus: "described as any: it can also be the text never_synced",
+    MarketplaceStatus: "holds a MarketplaceRefreshStatus",
+    ScopeApproval: "what the UI passes on from its approval dialog",
+    Page: "what the UI makes of every paged answer",
 };
 
 /** Arguments of functions and query parameters are not types of the API. */
 const argument = /(Args|Options|Opts|Query|Filter)$/;
 
-const files = import.meta.glob<string>("./**/*.ts", { query: "?raw", import: "default", eager: true });
+const files = import.meta.glob<string>(["./**/*.ts", "!./**/*.gen.ts", "!./**/*.test.ts"], {
+    query: "?raw",
+    import: "default",
+    eager: true,
+});
 
-/** The names of an interface's own fields. */
-function fieldsOf(source: string, start: number): string[] {
-    let depth = 1;
-    let own = "";
-    for (let i = start; depth > 0 && i < source.length; i++) {
-        if (source[i] === "{") depth++;
-        if (source[i] === "}") depth--;
-        if (depth === 1) own += source[i];
-    }
-    return [...own.matchAll(/^\s*(\w+)\??:/gm)].map((m) => m[1]);
-}
-
-function uiTypes(): [string, string[]][] {
-    return Object.entries(files)
-        .filter(([path]) => !path.includes(".test."))
-        .flatMap(([, text]) => {
-            const source = text.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "");
-            return [...source.matchAll(/export interface (\w+)[^{]*\{/g)].map((m): [string, string[]] => [
-                m[1],
-                fieldsOf(source, m.index + m[0].length),
-            ]);
-        })
-        .filter(([name]) => !argument.test(name));
-}
-
-/** The fields of every object in the description, named or inline. */
-function apiTypes(node: unknown, out: Set<string>[] = []): Set<string>[] {
-    if (typeof node !== "object" || node === null) return out;
-    const { properties } = node as { properties?: object };
-    if (typeof properties === "object") out.push(new Set(Object.keys(properties)));
-    for (const child of Object.values(node)) apiTypes(child, out);
-    return out;
-}
-
-it("has only fields that the API description has", () => {
-    const api = apiTypes(JSON.parse(swagger));
-    const ui = uiTypes();
-    expect(ui.length).toBeGreaterThan(150);
-    const unknown = ui.filter(([, fields]) => !api.some((type) => fields.every((f) => type.has(f)))).map(([name]) => name);
-    expect(unknown.toSorted()).toEqual(Object.keys(exceptions).toSorted());
+it("has no other type of the API written by hand", () => {
+    const written = Object.values(files).flatMap((text) =>
+        [...text.matchAll(/^(?:export )?(?:interface (\w+)|type (\w+)(?:<.*?>)? = \{)/gm)].map((m) => m[1] ?? m[2]),
+    );
+    expect(written.filter((name) => !argument.test(name)).toSorted()).toEqual(Object.keys(exceptions).toSorted());
 });
