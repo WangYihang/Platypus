@@ -21,7 +21,7 @@ function Value($path, $name) {
 # A value of another type fails here, so that it costs its part alone.
 function Number($path, $name) {
   $v = Value $path $name
-  if ($null -ne $v -and $v -isnot [int]) { throw [InvalidCastException]::new() }
+  if ($null -ne $v -and $v -isnot [int]) { throw (New-Object InvalidCastException) }
   $v
 }
 $epoch = [DateTime]'1970-01-01'

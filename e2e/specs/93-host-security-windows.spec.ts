@@ -34,3 +34,14 @@ test("the findings are in Chinese for who reads Chinese", async ({ page }) => {
     await expect(view).toContainText("几乎所有人都是管理员");
     await expect(view).toContainText("Remove-LocalGroupMember -SID S-1-5-32-544");
 });
+
+test("an older agent is asked to be upgraded, not shown as never scanned", async ({ page }) => {
+    await fakeFleet(page);
+    const error = "the agent on this host is too old for the security checks of Windows: upgrade the agent";
+    await page.route("**/hosts/host-ad/security-checks", (route) => route.fulfill({ status: 409, json: { error, code: "needs_agent_upgrade" } }));
+    await page.route("**/hosts/host-ad/security-scan", (route) => route.fulfill({ status: 404, json: { error: "host has never been scanned", code: "not_found" } }));
+    await loginAsAdmin(page);
+    await page.goto("/projects/default/hosts/host-ad/security");
+    await expect(page.getByTestId("agent-upgrade-notice-com.platypus.sys-security-windows")).toContainText("Findings needs a newer agent");
+    await expect(page.getByTestId("host-view-body-security")).not.toContainText("never been scanned");
+});

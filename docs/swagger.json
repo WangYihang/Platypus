@@ -13930,6 +13930,12 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
+                    "409": {
+                        "description": "a Windows host whose agent is too old for the checks (needs_agent_upgrade)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "502": {
                         "description": "the agent failed or lacks the plugin",
                         "schema": {
@@ -14061,6 +14067,12 @@
                     },
                     "404": {
                         "description": "no such host in the project, or its agent is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "a Windows host whose agent is too old for the checks (needs_agent_upgrade)",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }

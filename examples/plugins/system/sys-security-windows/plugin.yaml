@@ -53,6 +53,9 @@ capabilities:
     commands:
       - "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
 
+# Older agents ask sys-security for the checks, on Windows too.
+requires_features: [windows_security]
+
 resources:
   max_memory_mb: 64
   max_invocation_ms: 90000

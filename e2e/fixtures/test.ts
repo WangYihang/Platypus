@@ -90,8 +90,17 @@ function isUploadWaiting(m: Capture): boolean {
     return /status of 404/.test(m.text) && /\/fs\/uploads\/[^/]+$/.test(m.location ?? "");
 }
 
+// The checks of a Windows host whose agent is too old for them; the page then
+// says so, and that nobody has scanned the host.
+function isTooOldForChecks(m: Capture): boolean {
+    return (
+        (/status of 409/.test(m.text) && !!m.location?.endsWith("/security-checks")) ||
+        (/status of 404/.test(m.text) && !!m.location?.endsWith("/security-scan"))
+    );
+}
+
 function isIgnored(m: Capture): boolean {
-    return isUploadQuestion(m) || isGoneFile(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isTooOldForChecks(m) || isUploadQuestion(m) || isGoneFile(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 /** Lets the page read and write the clipboard, as each engine wants it. */

@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -127,5 +129,39 @@ func TestBuildStorageRows(t *testing.T) {
 	// host can't collide on the primary key.
 	if f.ID == "" || scan.ID == "" {
 		t.Fatalf("ids not generated")
+	}
+}
+
+// The agent chooses the plugin, so an older one on Windows cannot run the
+// checks. It is not asked, and the answer says what to do.
+func TestWindowsChecksNeedANewerAgent(t *testing.T) {
+	f := newFixture(t)
+	asked := 0
+	links := newLinks()
+	links.Register(f.dbA.AgentID, fakeAgentSession(t, func(*v2pb.RpcRequest) *v2pb.RpcResponse {
+		asked++
+		return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ListSecurityChecks{ListSecurityChecks: &v2pb.ListSecurityChecksResponse{}}}
+	}))
+	f.svc = New(Deps{DB: f.db, Links: links})
+	list := func() error {
+		_, err := f.svc.ListSecurityChecks.Do(t.Context(), f.callers["operator"], &GetHostRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+		return err
+	}
+	if err := list(); err != nil {
+		t.Fatalf("Linux: %v", err)
+	}
+	if _, err := f.db.ExecContext(t.Context(), "UPDATE hosts SET os = 'windows' WHERE id = ?", f.dbA.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := list(); KindOf(err) != apierror.CodeNeedsAgentUpgrade {
+		t.Errorf("list: %v", err)
+	}
+	_, err := f.svc.SecurityScan.Do(t.Context(), f.callers["operator"], &SecurityScanRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+	if KindOf(err) != apierror.CodeNeedsAgentUpgrade || asked != 1 {
+		t.Errorf("scan: %v, %d calls", err, asked)
+	}
+	diskSpaceAgent(t, f, plugincompat.FeatureWindowsSecurity)
+	if err := list(); err != nil || asked != 2 {
+		t.Errorf("new agent: %v, %d calls", err, asked)
 	}
 }

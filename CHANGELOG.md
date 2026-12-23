@@ -685,7 +685,8 @@ What to do before you upgrade, and what is new, in short:
   Administrators, the guest account, automatic logon, User Account Control, and
   BitLocker on portable devices, each finding with what it means and what to do.
   They only read. The new plugin `sys-security-windows` is installed on every
-  Windows host; the agent there has to be new too. See
+  Windows host. An older agent there cannot run the checks, and the page says
+  so. See
   [security checks on Windows](docs/hosts.md#security-checks-on-windows).
 
 ### Changed
