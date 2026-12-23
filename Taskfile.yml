@@ -661,7 +661,7 @@ tasks:
     desc: Signed local-dev agent release tree under data/releases/ (mints a dev key once)
     summary: |
       Mints a dev Ed25519 keypair under scripts/ (once), cross-compiles
-      platypus-agent with goreleaser (.goreleaser.dev.yaml) and lays out a
+      platypus-agent for every platform with goreleaser and lays out a
       signed release tree that the server's enrollment endpoint serves out of
       <data-dir>/releases/. Without it every install link 404s. Skipped while
       the key and config are unchanged; RELEASES_VERSION, RELEASES_CHANNEL and
@@ -671,7 +671,7 @@ tasks:
     sources:
       - '{{.DEV_SIGNING_KEY}}'
       - '{{.DEV_SIGNING_PUBKEY}}'
-      - .goreleaser.dev.yaml
+      - .goreleaser.yaml
     generates:
       - '{{.DATA_DIR}}/releases/manifest/{{.RELEASES_CHANNEL}}.json'
     preconditions:
@@ -685,7 +685,7 @@ tasks:
           printf >&2 '\033[33mℹ\033[0m upx not on PATH — agent binaries will ship uncompressed (~2x download size). install: apt install upx-ucl  /  brew install upx\n'
         if: '! command -v upx >/dev/null'
         silent: true
-      - GORELEASER_CURRENT_TAG=v{{.RELEASES_VERSION}} AGENT_SIGNING_PUBKEY_B64=$(cat {{.DEV_SIGNING_PUBKEY}}) goreleaser build --config .goreleaser.dev.yaml --snapshot --clean
+      - GORELEASER_CURRENT_TAG=v{{.RELEASES_VERSION}} PLATYPUS_VERSION=v0.0.0-dev+$(git rev-parse --short HEAD) RELEASE_PUBKEY_B64=$(cat {{.DEV_SIGNING_PUBKEY}}) goreleaser build --id platypus-agent --skip before --snapshot --clean
       - >-
         {{.GO}} run ./scripts/stage_releases --dist dist
         --releases-dir {{.DATA_DIR}}/releases

@@ -347,7 +347,7 @@ func TestHostFacets(t *testing.T) {
 	now := time.Now().UTC()
 	for i, f := range []storage.HostIdentity{
 		{OS: "linux", Platform: "ubuntu", MachineType: "vm", BuildVersion: "2.0"},
-		{OS: "linux", Arch: "mips", Platform: "ubuntu", MachineType: "vm", BuildVersion: "1.0"},
+		{OS: "linux", Platform: "ubuntu", MachineType: "vm", BuildVersion: "1.0"},
 		{OS: "windows", BuildVersion: "2.0"},
 		{OS: "darwin"},
 	} {

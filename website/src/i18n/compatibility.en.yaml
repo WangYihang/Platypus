@@ -26,10 +26,6 @@ processors:
   ppc64le: IBM POWER, 64-bit, little-endian
   s390x: IBM Z
   loong64: LoongArch, 64-bit
-  mips: MIPS, 32-bit, big-endian
-  mipsle: MIPS, 32-bit, little-endian
-  mips64: MIPS, 64-bit, big-endian
-  mips64le: MIPS, 64-bit, little-endian
 systems:
   h2: Systems and processors
   agent: Agent

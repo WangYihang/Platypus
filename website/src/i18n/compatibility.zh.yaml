@@ -26,10 +26,6 @@ processors:
   ppc64le: IBM POWER，64 位，小端
   s390x: IBM Z
   loong64: 龙芯 LoongArch，64 位
-  mips: MIPS，32 位，大端
-  mipsle: MIPS，32 位，小端
-  mips64: MIPS，64 位，大端
-  mips64le: MIPS，64 位，小端
 systems:
   h2: 系统和处理器
   agent: Agent

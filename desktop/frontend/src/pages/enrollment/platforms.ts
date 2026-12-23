@@ -60,10 +60,6 @@ export const ARCH_ORDER = [
     "ppc64",
     "s390x",
     "loong64",
-    "mips64le",
-    "mips64",
-    "mipsle",
-    "mips",
     "wasm",
 ];
 
@@ -106,10 +102,6 @@ export const ARCH_LABELS: Record<string, string> = {
     ppc64: "PowerPC 64",
     s390x: "IBM Z (s390x)",
     loong64: "LoongArch 64",
-    mips64le: "MIPS64 LE",
-    mips64: "MIPS64",
-    mipsle: "MIPS LE",
-    mips: "MIPS",
     wasm: "WebAssembly",
 };
 

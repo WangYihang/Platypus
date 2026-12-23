@@ -482,7 +482,7 @@ if (programs) {
     const [target] = chosen, [{ dir, manifest }] = systemPlugins();
     const release = readFileSync("/etc/os-release", "utf8").match(/^PRETTY_NAME="?([^"\n]*)/m)[1];
     await prepare(target);
-    for (const arch of builds.find((b) => b.id === "platypus-server").goarch) {
+    for (const [, arch] of builds.find((b) => b.id === "platypus-server").targets.map((t) => t.split("_")).filter(([os]) => os === "linux")) {
         const folder = mkdtempSync(path.join(tmpdir(), "platypus-programs-"));
         for (const what of ["server", "cli"]) await run("go", ["build", "-trimpath", "-o", path.join(folder, `platypus-${what}`), `./cmd/platypus-${what}`], { cwd: REPO, env: { ...process.env, CGO_ENABLED: "0", GOOS: "linux", GOARCH: arch } });
         const its = { release, emulated: emulated(arch), ...about, environment: "host", arch };
