@@ -113,6 +113,10 @@ The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder o
 
 The first page, the features, the quick start, the demo, the download page, the sponsor page, the install page, the quickstart and the changelog exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). Everything else is English, and links to it from Chinese pages are marked 英文, by the middleware. Search covers the English pages only.
 
+**Which language a visitor gets.** A small script in the head of every page that exists in both languages (`Base.astro`) reads `navigator.languages`. If Chinese stands there before English, an English address moves on to the Chinese one, before anything is painted. A Chinese address stays for everybody, as somebody chose the link to it. The language button is remembered in `localStorage` (`platypus-language`) and from then on decides instead of the browser, in both directions. A page reached with Back stays as it was, and so does one reached with the button, by its referrer, so that a click also counts without storage. Crawlers are not moved, and without a script every address shows its own page. `pnpm test:language` checks this in Chromium; it needs Playwright, which `pnpm install` does not bring.
+
+The headings of the Chinese docs pages get the ids of the English ones, so a link with a `#` leads to the same place in both.
+
 `pnpm check` fails when an English text changed and its Chinese one did not follow: `src/i18n/zh.json` holds a hash of the English text each translation was made from. Change the Chinese, then run `pnpm zh:done`. The check also compares the commands of the two docs pages. It cannot tell whether the translation is right.
 
 ## At a release

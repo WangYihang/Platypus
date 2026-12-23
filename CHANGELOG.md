@@ -432,6 +432,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   long (default 0: never). Hosts need an updated agent.
 - (agent) Agents report the MACs and addresses of all network cards, not only
   of the main one, and the server uses them to recognise its own hosts (#490).
+- (website) A browser set to Chinese gets the Chinese page of an address that
+  exists in both languages. The language button is remembered in the browser
+  and decides from then on (#493).
 - (website) "Just have a look", in English and Chinese: the server and three
   demo hosts in containers, from one file (`deploy/compose/demo/compose.yaml`),
   removed with one command. The hosts hold invented mistakes to find (#493).
