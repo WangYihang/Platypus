@@ -1,6 +1,6 @@
 ---
 name: test-suite-audit
-description: Audit a project's tests and make the suite small and fast without losing what it protects. Measures every suite, finds where the time goes, then says which tests to delete, merge, move to a cheaper level, speed up or run less often, and proves that nothing is lost. Use it whenever someone says the tests or CI are slow, asks "are these tests needed", "do we have too many tests", wants to clean up, trim or audit tests, complains about flaky tests or sleeps in tests, or asks what to run on each change, before a merge or nightly, even if they do not say "audit".
+description: Audit a project's tests and make the suite small and fast without losing what it protects. Measures every suite, finds where the time goes, then says which tests to delete, merge, move to a cheaper level, speed up or run less often, and proves that nothing is lost. Use it whenever someone says the tests or CI are slow, asks "are these tests needed", "do we have too many tests", wants to clean up, trim or audit tests, complains about flaky tests or sleeps in tests, or asks what to run on each change, before a merge or nightly, even if they do not say "audit". Use it too when writing a new test or reviewing one in a change (section 9).
 ---
 
 # Test suite audit
@@ -54,7 +54,8 @@ Ways to speed up that lose nothing:
 
 - **Clocks.** Never sleep for a fixed time: wait for the condition, with a generous limit. Where the code itself waits, use a fake clock or make the interval a setting that tests shorten. To show that something does *not* happen, wait for a later event that proves it had its chance. That is quicker and stricter than a pause.
 - **Set-up.** Build it once and share it if tests only read it; otherwise copy a finished one (a migrated database file, a template database). Log in once and reuse the session. Compile a helper binary or module once.
-- **Parallelism.** Run independent tests at the same time. Tests that change globals, environment variables or shared ports are not independent: fix that first. Tests that wait gain the most; tests that compute gain only while there are free cores. Tests that measure time or memory must run alone.
+- **Repeats.** A suite that runs once per database, browser or platform repeats every test that does not depend on it. Run those once.
+- **Parallelism.** Look at the tail first: one package or file that still runs when all others are done decides the time. Split it, or share its cases among the workers. Run independent tests at the same time. Tests that change globals, environment variables or shared ports are not independent: fix that first. Tests that wait gain the most; tests that compute gain only while there are free cores. Tests that measure time or memory must run alone.
 - **Data.** Use the smallest amount that crosses the limit under test. Lower the limit in the test rather than write 100 000 rows.
 - **Environment.** Give a test only what it uses: no simulated browser for plain functions, no database for a parser.
 - **Compiling.** Keep caches between runs. Fewer test binaries and fewer heavy imports in small packages help more than fewer tests.
@@ -116,3 +117,19 @@ Not checked          what you could not run or prove
 Give measured numbers only, and mark estimates. Report small savings honestly: deleting 200 quick tests may save a second, and is then a question of upkeep, not of time.
 
 Do not delete until the owner has seen the list. Make each kind of change a commit of its own, with the times before and after, so that one can be taken back alone.
+
+## 9. Write and review tests
+
+Most flaky tests are flaky from the day they are written, so this is the cheapest place to stop them. Ask of each new test, your own first:
+
+- **Did you see it fail?** Break the code once. A test that was never red may check nothing.
+- **What does it wait for?** A condition with a generous limit, never a fixed time. The only fixed wait that is right is one that gives something forbidden time to happen; say so beside it.
+- **Can it fail by chance?** To check that something is absent, look for a value that cannot occur by accident. A search for `ccc` in an answer with random ids is a false alarm waiting to happen: use a long, unmistakable marker, or look at the one field.
+- **Whose content does it lean on?** Not "the fifth heading" of a real guide, the order of a menu, or a count of what others add to for good reasons. Give the test content of its own, or check the rule (every entry has a title) instead of the copy of a list.
+- **What does it leave behind, and what does it find?** Data that another test made on the same server turns up in lists. Names must be harmless everywhere, and a test must pass alone and in any order.
+- **Does everything end before the clean-up?** Background work that still writes while the database is closed and the folder deleted fails once in fifty runs. Stop it and wait for its end.
+- **Is this the cheapest level?** What one function decides needs no browser and no server.
+- **What does it cost?** Time it. More than a second needs a reason, more than ten a place in a later stage.
+- **Will the failure explain itself?** Name, input, what came, what was expected.
+
+In a review, treat a new fixed wait, a retry, a raised time limit or a changed expectation without a changed behaviour as a question to the author, not as a detail.
