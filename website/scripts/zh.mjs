@@ -13,6 +13,7 @@ import { REPO } from "./plugins.mjs";
 const RECORD = path.join(REPO, "website/src/i18n/zh.json");
 const PAIRS = [
     ["website/src/i18n/landing.en.yaml", "website/src/i18n/landing.zh.yaml"],
+    ["website/src/i18n/features.en.yaml", "website/src/i18n/features.zh.yaml"],
     ["website/src/i18n/download.en.yaml", "website/src/i18n/download.zh.yaml"],
     ["website/src/i18n/quickstart.en.yaml", "website/src/i18n/quickstart.zh.yaml"],
     ["website/src/i18n/sponsor.en.yaml", "website/src/i18n/sponsor.zh.yaml"],

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The contributors and sponsors, for the first page, the sponsor page and the
-// README. The build asks GitHub and Open Collective, and writes .people.json
+// The contributors, the sponsors and who wrote the comments, for the first page,
+// the sponsor page and the README. The build asks GitHub and Open Collective, and writes .people.json
 // and the pictures in public/people/, so that a visitor's browser asks nobody
 // else. When one of the two does not answer, it takes the copy in data/.
 //
@@ -48,6 +48,12 @@ export function contributors(answer) {
     if (!people.length) throw new Error("nobody in the answer");
     return people;
 }
+
+/** Who wrote the comments on the first page. GitHub serves the picture of an account by its number. */
+export const commenters = (comments) => comments.map(({ by, user, name }) => {
+    if (!/^[\w-]{1,40}$/.test(by) || !Number.isSafeInteger(user)) throw new Error(`data/comments.yaml: ${by} needs a login and the number of the account`);
+    return { key: `github:${by}`, id: `github-${user}`, name: cleanName(name) || by, link: `https://github.com/${by}`, source: `https://avatars.githubusercontent.com/u/${user}?s=192` };
+});
 
 const text = (day) => (day instanceof Date ? day.toISOString().slice(0, 10) : String(day));
 
@@ -134,11 +140,11 @@ async function payments() {
 
 /** Asks both, writes the pictures into `dir` and gives the lists. */
 async function people(dir, mayUseSaved) {
-    const saved = existsSync(SAVED) ? JSON.parse(readFileSync(SAVED, "utf8")) : { contributors: [], sponsors: [] };
+    const saved = existsSync(SAVED) ? JSON.parse(readFileSync(SAVED, "utf8")) : { contributors: [], sponsors: [], commenters: [] };
     const { changes, sponsors } = load(readFileSync(path.join(WEB, "data/people.yaml"), "utf8"));
     mkdirSync(dir, { recursive: true });
-    const read = async (kind, ask, more, isLogo) => {
-        let all, from = "the web";
+    const read = async (kind, ask, more, isLogo, from = "the web") => {
+        let all;
         try { all = await ask(); } catch (e) {
             if (!mayUseSaved) throw e;
             // The saved sponsors by hand are in data/people.yaml as well.
@@ -174,11 +180,12 @@ async function people(dir, mayUseSaved) {
         console.log(`people: ${result.length} ${kind} from ${from}`);
         return result;
     };
-    const [c, s] = await Promise.all([
+    const [c, s, w] = await Promise.all([
         read("contributors", async () => contributors(await github("/contributors?per_page=100")), [], false),
         read("sponsors", async () => backers(await payments()), added(sponsors), true),
+        read("commenters", () => commenters(load(readFileSync(path.join(WEB, "data/comments.yaml"), "utf8"))), [], false, "data/comments.yaml"),
     ]);
-    return { contributors: c, sponsors: s };
+    return { contributors: c, sponsors: s, commenters: w };
 }
 
 /** One picture with all contributors, for the README, which can only show pictures. */
@@ -211,7 +218,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv.includes(
     const all = await people(dir, false);
     rmSync(SAVED_PICTURES, { recursive: true, force: true });
     mkdirSync(SAVED_PICTURES);
-    for (const p of [...all.contributors, ...all.sponsors]) if (p.picture) copyFileSync(path.join(dir, `${p.id}.webp`), path.join(SAVED_PICTURES, `${p.id}.webp`));
+    for (const p of [...all.contributors, ...all.sponsors, ...all.commenters]) if (p.picture) copyFileSync(path.join(dir, `${p.id}.webp`), path.join(SAVED_PICTURES, `${p.id}.webp`));
     rmSync(dir, { recursive: true });
     writeFileSync(SAVED, JSON.stringify(all, null, 2) + "\n");
     process.exit(0);

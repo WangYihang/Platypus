@@ -1,0 +1,61 @@
+# The words of /features/. features.zh.yaml has the same keys. After a change
+# here, change the Chinese too, then run "pnpm zh:done".
+#
+# `new` is what the release named in `missing_in` does not have. It is marked
+# until a newer release is out; the mark goes away with the next build. At the
+# release, move what is still worth its place into `p`.
+title: Features, Platypus
+description: What you can do with Platypus on one host and on many, how it is installed and extended, and where the docs describe it.
+crumb: Features
+h1: Features
+lead: What you can do with Platypus. Each part links to the docs.
+missing_in: v2.0.0-rc.1
+next: next release
+note: "What is marked {next} is not in the current version, {version}."
+groups:
+  - h: One host
+    items:
+      - id: terminal
+        h: Terminal and files
+        p: Open a terminal on a host, browse its files, and upload and download them. Sessions are recorded and can be replayed. The agent connects to the server, so a host behind NAT or a firewall needs no inbound rule.
+        new: A large upload continues after a lost connection. <code>sz</code> and <code>rz</code> move files between the terminal and your computer.
+        more: '<a href="/docs/terminal/">Terminal</a>, <a href="/docs/transfers/">transfers</a>, <a href="/docs/agent-link/">how the link works</a>'
+        alt: "Uploads and downloads: two wait to be continued, one failed because the disk is full, two are done"
+      - id: information
+        h: Host information
+        p: See the processes, packages, services, accounts, disks, open ports, environment variables and command history of a host.
+        new: Containers, hardware, developer tools and Git repositories are listed too. You can compare hosts and export a report about one.
+        more: '<a href="/docs/host-inventory/">Host inventory</a>, <a href="/docs/host-report/">reports</a>'
+        alt: "A host's page: CPU, memory, load, disk and uptime, a note, and facts about the system"
+      - id: security
+        h: Security checks
+        p: A scan looks for security problems on a host, such as secrets in configuration files, and lists what it finds.
+        new: The checks also cover SSH settings and keys, ports that other hosts can reach, and certificates that expire. A timeline shows logins, failed logins and the use of sudo.
+        more: '<a href="/docs/host-inventory/#ssh-audit">SSH audit</a>, <a href="/docs/host-inventory/#login-timeline">logins</a>, <a href="/docs/host-inventory/#network-security">network security</a>'
+        alt: "The logins of a host: how many there were and how many failed, the addresses with the most failures, and a timeline"
+  - h: Many hosts
+    items:
+      - id: bulk
+        h: Bulk actions
+        new: Tag hosts and filter them by tag. Run a command, upgrade the agents or install a plugin on all hosts you select. The task continues when you close the tab, and hosts that were offline can be retried.
+        more: '<a href="/docs/hosts/#notes-and-tags">Tags</a>, <a href="/docs/hosts/#bulk-actions">bulk actions</a>'
+        alt: The list of hosts, filtered to those that are online and tagged env=prod
+      - id: alerts
+        h: Usage and alerts
+        new: "Each host records its CPU, memory, disk and network usage once a minute. You can be alerted to a new SSH key, a suspicious login, a serious security problem, a full disk or a process that ran out of memory. Alerts go to Slack, Telegram, Discord, Feishu, email, a phone or a webhook."
+        more: '<a href="/docs/hosts/#usage">Usage</a>, <a href="/docs/alerts/">alerts</a>'
+        alt: "The channels alerts are sent to: Slack, a ticket system and Feishu"
+  - h: Installation and extensions
+    small:
+      - h: Installation
+        p: The server is one program with the web interface and a database in it. It also runs with Docker, Docker Compose or Helm.
+        more: '<a href="/quickstart/">Quick start</a>'
+      - h: Systems
+        p: There are agents for Linux, macOS and Windows. The tests ran on {distributions} Linux distributions.
+        more: '<a href="/platforms/">Which feature works on which system</a>'
+      - h: Plugins
+        p: Most of what the agent reads and does comes from signed WebAssembly plugins, which run in a sandbox. Each one lists the commands and paths it uses, and has no access to others.
+        more: '<a href="/plugins/">Browse the plugins</a>'
+      - h: AI clients
+        p: Claude Code and other MCP clients can look at your hosts, with the rights of the user whose token they use. They can run commands only if you allow it.
+        more: '<a href="/docs/mcp/">Connect a client</a>'

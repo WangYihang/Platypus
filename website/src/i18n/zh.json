@@ -1,8 +1,9 @@
 {
-  "website/src/i18n/landing.zh.yaml": "8371106ceef2a216",
+  "website/src/i18n/landing.zh.yaml": "abfb6618011324a5",
+  "website/src/i18n/features.zh.yaml": "7468a5d4f4fa6de8",
   "website/src/i18n/download.zh.yaml": "fd8d9d2cdbb10e36",
   "website/src/i18n/quickstart.zh.yaml": "8b90367eb7968cfd",
-  "website/src/i18n/sponsor.zh.yaml": "b6ff744334bfd61d",
+  "website/src/i18n/sponsor.zh.yaml": "2ba3eb0cee63ed9d",
   "docs/zh/install.md": "53a45124e909b051",
   "docs/zh/quickstart.md": "8e75cc370d5fd565",
   "website/data/changelog.yaml#zh": "dbb57423b59e012c"

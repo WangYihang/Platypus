@@ -3,7 +3,7 @@
 // pictures, so it also works without the script: the pictures are in a row to
 // scroll. The script moves on by itself until the visitor picks one.
 import { Image } from "astro:assets";
-const { t, pictures, pause, play } = Astro.props;
+const { t, pictures, all, pause, play } = Astro.props;
 ---
 <section class="wrap screens" aria-label={t.label}>
   <div class="names">
@@ -18,7 +18,7 @@ const { t, pictures, pause, play } = Astro.props;
       </figure>
     ))}
   </div>
-  <p class="small soft">{t.note}</p>
+  <div class="below"><a class="btn" href={all}>{t.all}</a><p class="soft">{t.note}</p></div>
 </section>
 <script>
   const root = document.querySelector<HTMLElement>(".screens")!;
@@ -102,6 +102,8 @@ const { t, pictures, pause, play } = Astro.props;
   figcaption { margin-top: 14px; color: var(--color-text-secondary); }
   /* Lazy pictures beside the first one would be fetched with it. */
   @media (scripting: enabled) { figure:not(:first-child, [data-near]) img { display: none; } }
+  .below { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+  .below p { font-size: 13px; }
   strong { font-weight: 500; color: var(--color-text-primary); }
   @media (max-width: 900px) {
     .names { align-items: start; }
