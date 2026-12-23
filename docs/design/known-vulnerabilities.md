@@ -235,6 +235,7 @@ read Ubuntu's file. Without Ubuntu the peak was 273 MB.
 | The mark in the list is for all hosts, that for one host is in the opened row | one click more |
 | The preview of the alert rule ignores marks for single hosts | it can name one that would not alert |
 | Page and view stay in the navigation while off, and say how to turn it on | one entry more for those who do not want it |
+| The metrics of stored inventory rows do not count these tables | their size is only seen in the database |
 | Links to osv.dev | on a click, that site learns the number of the vulnerability |
 
 ## For the changelog
