@@ -1,4 +1,4 @@
-package main_test
+package webui_test
 
 import (
 	"net/http"
@@ -13,11 +13,10 @@ import (
 
 // TestWebUIWiring smoke-checks that the webui package's contract used
 // by main.go (`webui.RegisterRoutes(*gin.Engine)` + a working SPA
-// fallback) still holds.  The full buildRESTEngine wiring needs a DB,
-// PKI, and settings registry; this test stays in the cmd/ package to
-// catch import-path drift but skips the heavy deps — the api-level
-// integration test in internal/api/startup_integration_test.go
-// continues to cover the rest of the pipeline.
+// fallback) still holds, from outside the package. The full
+// buildRESTEngine wiring needs a DB, PKI, and settings registry; the
+// api-level integration test in internal/api/startup_integration_test.go
+// covers the rest of the pipeline.
 func TestWebUIWiring(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	engine := gin.New()
