@@ -106,12 +106,9 @@ func (s *AgentLinkService) RegisterPeer(agentID string, sess *link.Session, peer
 	return rec.sessionID, displaced
 }
 
-// Unregister removes agentID, but only if the currently registered
-// session is `sess`. Compare-and-delete avoids a reconnect-displacement
-// race: when a second Register replaces the entry and the displaced
-// session's deferred Unregister fires later, we must not remove the
-// new live entry. Safe to call on an id that isn't in the registry.
-// Does NOT Close the session — the caller owns its lifecycle.
+// Unregister removes agentID if its session is still sess. After a reconnect
+// the old link's Unregister comes later than the new Register and must not
+// remove it. It does not close the session.
 func (s *AgentLinkService) Unregister(agentID string, sess *link.Session) {
 	s.mu.Lock()
 	var removed string
@@ -164,13 +161,8 @@ func (s *AgentLinkService) remoteLookup(agentID string) (*link.Session, string, 
 	return remote.Lookup(agentID)
 }
 
-// Get looks up the session for agentID. The bool return
-// distinguishes "no agent with that id" from "registered agent but
-// nil session" (which should never happen, but defend).
-//
-// With several replicas (#425) an agent whose link another replica
-// holds resolves to a remote session: its streams are forwarded to
-// that replica.
+// Get returns the session of agentID. If another replica holds the link, it is
+// a remote session, whose streams go through that replica.
 func (s *AgentLinkService) Get(agentID string) (*link.Session, bool) {
 	sess, _, ok := s.GetWithSessionID(agentID)
 	return sess, ok

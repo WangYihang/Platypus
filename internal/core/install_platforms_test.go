@@ -301,12 +301,9 @@ func TestRenderInstallScript_PlatformMatrix(t *testing.T) {
 	}
 }
 
-// TestRenderInstallScript_TempDirFallbacks covers hosts where /tmp is
-// missing or not writable (notably Android/Termux, where $PREFIX/tmp
-// is the writable location). TMPDIR wins when usable; otherwise the
-// script falls back to $PREFIX/tmp before /tmp/$HOME/cwd. It also
-// verifies a candidate whose actual mktemp call fails is skipped even
-// when the directory permission bits look writable.
+// TMPDIR is used if it works, then $PREFIX/tmp (Termux), then /tmp, $HOME and
+// the current directory. One where mktemp fails is skipped, even if its
+// permissions look right.
 func TestRenderInstallScript_TempDirFallbacks(t *testing.T) {
 	script := renderInstallScript(testConsume(), testPinsWithCA, "distributor.example.com", false)
 	for _, want := range []string{

@@ -91,12 +91,9 @@ func RegisterDistributorRoutes(engine *gin.Engine, cfg DistributorArgs) *Distrib
 	// agents up to v2.0.0-rc.1 ask by it.
 	engine.GET("/v1/artifacts/:os/:arch/*ref", d.handleArtifact)
 
-	// GET /api/v1/install/<dl-token> returns a runnable shell script
-	// with the minted PAT hard-coded into the agent command line.
-	// Single-use: the install token gets marked consumed atomically on
-	// first valid hit, and subsequent curls receive 404. Public (no
-	// JWT) — the bootstrap script must be reachable before the agent
-	// has any credential to authenticate with.
+	// GET /api/v1/install/<token> returns the install script with a new PAT in
+	// it and uses up the token; when it has no uses left, the answer is 404.
+	// It is public, as the host has no credential yet.
 	engine.GET("/api/v1/install/:token", d.serveInstallScript)
 
 	return d
@@ -606,13 +603,10 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		"chmod 700 \"$BIN\"",
 		// exec replaces the shell, so the EXIT trap would not run.
 		"if [ -n \"$CA_FILE\" ]; then rm -f \"$CA_FILE\"; fi",
-		// Pass bootstrap values through the agent's supported env vars
-		// instead of positional argv. This avoids CLI arg-parsing quirks
-		// on constrained shells and keeps the PAT out of `ps` output;
-		// the agent clears the token env var right after parsing.
-		// --detach backgrounds the agent (setsid, init adopts it) and
-		// --self-delete unlinks this temporary bootstrap binary once the
-		// detached child is running.
+		// Give the agent its settings in the environment and not as arguments,
+		// which keeps the PAT out of `ps`; the agent removes the variable
+		// after reading it. --detach puts it into the background,
+		// --self-delete removes this temporary file once it runs.
 		"export PLATYPUS_SERVER=\"$AGENT_HOST:$AGENT_PORT\"",
 		"export PLATYPUS_SERVER_KEY=\"$AGENT_SERVER_KEY\"",
 		"export PLATYPUS_INSTALL_TOKEN=\"$AGENT_TOKEN\"",
@@ -875,19 +869,15 @@ func ps1ChecksumLines(platforms []ManifestArtifact) []string {
 	)
 }
 
-// PS1AcceptAnyCert makes Windows PowerShell 5.1 accept any TLS
-// certificate. The callback is compiled: .NET calls it on a thread
-// without a PowerShell runspace, where a script block ({ $true }) fails
-// with "There is no Runspace available" and the request with it. It
-// holds neither `$` nor `"`, so it also fits the install command, which
-// is pasted in PowerShell as well as in cmd.exe.
+// PS1AcceptAnyCert makes Windows PowerShell 5.1 accept any certificate. The
+// callback is compiled, as .NET calls it on a thread without a runspace, where
+// a script block fails. It has neither `$` nor `"`, so that it can be pasted
+// into cmd.exe too.
 const PS1AcceptAnyCert = "Add-Type 'public class PlatypusAnyCert{public static void On(){System.Net.ServicePointManager.ServerCertificateValidationCallback=delegate{return true;};}}';[PlatypusAnyCert]::On()"
 
-// ps1TLSValidation installs the download's certificate check: accept
-// anything when the operator forced insecure mode; with the server's
-// own CA, accept a chain the system trusts or one ending at that CA,
-// for the name asked for;
-// otherwise leave the system trust store in charge. PowerShell 7 does
+// ps1TLSValidation sets how the download checks the certificate: not at all
+// when the operator chose that; with the server's own CA, by the system or
+// that CA, for the name asked for; else by the system alone. PowerShell 7 does
 // not use ServicePointManager.
 func ps1TLSValidation(pins installPins, forceInsecureDownload bool) []string {
 	switch {

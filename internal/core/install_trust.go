@@ -27,12 +27,9 @@ type InstallTrust struct {
 	// authenticate the server by it, end to end, whatever TLS
 	// terminates in between.
 	ServerKey func(ctx context.Context) (string, error)
-	// TLSCAPEM, when set, is an extra trust anchor the agent adds to
-	// the system roots for the outer HTTPS hop: set when the server
-	// terminates TLS itself with a certificate the system roots don't
-	// cover (the project-CA-issued default leaf, or a self-signed
-	// one). Empty means the agent trusts the system roots only (a
-	// public certificate on the server or on the proxy in front).
+	// TLSCAPEM is a CA that the agent trusts for HTTPS besides the system's:
+	// for a server that has a certificate of the project's CA or a self-signed
+	// one. Empty with a public certificate.
 	TLSCAPEM string
 }
 
