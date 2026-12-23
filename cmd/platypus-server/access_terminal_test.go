@@ -10,7 +10,6 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/link"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -26,8 +25,6 @@ func TestTerminalEndsWithTheAccess(t *testing.T) {
 		"deleted":  func(_, member string) string { return "/api/v1/users/" + member },
 		"keeps it": nil,
 	}
-	// One key for all: the path of its file is a global, and they run at once.
-	t.Setenv(cryptobox.EnvVar, strings.Repeat("0", 64))
 	for name, loss := range losses {
 		t.Run(name, func(t *testing.T) {
 			s := newAgentServer(t) // before Parallel: it writes package variables
