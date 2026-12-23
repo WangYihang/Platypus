@@ -14,12 +14,9 @@ import (
 // links again.
 const LinkRecheckInterval = 2 * time.Minute
 
-// RunLinkRecheck re-checks this replica's live agent links every
-// interval until ctx ends: it closes the links whose certificate has
-// expired, and is the backstop behind the revocations
-// revoke_issued_cert, reject_host and archive_host relay at once (a
-// replica that missed the event, a revocation between a link's
-// handshake and its registration).
+// RunLinkRecheck checks the live links of this replica every interval until
+// ctx ends. It closes those whose certificate has expired, and those that a
+// revocation missed, for example between the handshake and the registration.
 func RunLinkRecheck(ctx context.Context, db *storage.DB, links *core.AgentLinkService, interval time.Duration) {
 	t := time.NewTicker(interval)
 	defer t.Stop()

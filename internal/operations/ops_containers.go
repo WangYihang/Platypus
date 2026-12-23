@@ -11,12 +11,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Container operations (#446): the containers and images on a host, as
-// last collected, and collecting now.
-//
-// inventory:read shows all of it but the commands, which follow the rules
-// of the autostart entries' (ops_autostart.go). Environment variables
-// never leave the host.
+// The containers and images on a host, as last collected. inventory:read shows
+// all but the commands, for which ops_autostart.go has the rules. Environment
+// variables never leave the host.
 
 // MaxContainerRows cuts each list of a container or image for bounded
 // origins (MCP).

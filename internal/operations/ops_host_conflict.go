@@ -11,13 +11,11 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Identity conflicts. An agent that reports the machine id or
-// fingerprint of a host bound to another agent is recorded on a new
-// pending row marked as conflicting with that host (storage
-// HostRepo.Upsert); agent-reported identifiers never re-bind a host.
-// The admin's decision is approve_host (a new host; the mark goes) or
-// replace_host below (the machine of the existing host now runs the
-// new agent, e.g. it was reinstalled).
+// Identity conflicts. An agent that reports the machine id or fingerprint of a
+// host bound to another agent gets a new pending row, marked as conflicting
+// (HostRepo.Upsert): what an agent reports never takes over a host. The admin
+// decides: approve_host, it is a new host, or replace_host, the machine was
+// reinstalled.
 
 // ReplaceHostRequest names a pending host marked as conflicting with
 // another host, and that host, whose row the pending host's agent

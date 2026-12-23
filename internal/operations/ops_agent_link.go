@@ -325,12 +325,9 @@ func (l *AgentLink) recordAgentEvent(ctx context.Context, in activity.Input) {
 	activity.RecordWithContext(ctx, in)
 }
 
-// startLiveSession records the link as a session of the agent's host,
-// so the host's terminal and files tabs and the sessions list show it,
-// and stamps the host's egress address. Returns the session id, or ""
-// when the host is not recorded yet or the insert failed; the heartbeat
-// tries again, as the row also tells that the host is linked
-// (storage.Host.Unlinked).
+// startLiveSession records the link as a session of the host, for its tabs and
+// the sessions list, and the address it came from. It returns "" when the host
+// has no row yet or the insert failed; the heartbeat tries again.
 func (l *AgentLink) startLiveSession(parent context.Context, peer AgentLinkPeer) string {
 	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
@@ -530,12 +527,10 @@ func (l *AgentLink) refreshHost() *storage.Host {
 	return host
 }
 
-// admitted applies the approval gate again after the refresh. host is
-// the row it wrote, nil when it wrote none (an agent that cannot answer,
-// for one): then the stored row counts. The link closes when there is no
-// row or it is not approved, as accept_agent_link would have refused it;
-// the row can have been removed since then, and the refresh then recorded
-// the agent anew.
+// admitted checks the approval again after the refresh. host is the row that
+// the refresh wrote; nil means none, and the stored one counts. Without an
+// approved row the link closes: the host can have been removed since
+// accept_agent_link, and the refresh recorded it anew.
 func (l *AgentLink) admitted(sess *link.Session, host *storage.Host) bool {
 	if host == nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

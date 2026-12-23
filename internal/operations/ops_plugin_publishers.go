@@ -73,12 +73,10 @@ func parsePublisherKey(raw []byte) (minisign.PublicKey, string, error) {
 	return pluginbundle.LoadPublicKeyFromBytes([]byte(text))
 }
 
-// checkPublisher vets the key that signs build before anything reaches
-// an agent, and returns its status: the manifest must name the key,
-// the key must not conflict with the one stored for its id, and it
-// must be trusted unless unknown publishers are allowed. The first
-// sight of a key is recorded, untrusted. The audit row gets the key id
-// and status.
+// checkPublisher checks the key of a build before anything reaches an agent:
+// the manifest must name it, it must be the one stored for its id, and it must
+// be trusted unless unknown publishers are allowed. A new key is recorded as
+// untrusted.
 func (s *Service) checkPublisher(ctx context.Context, c *Call, b *PluginBuild) (vettedPublisher, error) {
 	keyID, status, err := s.classifyPublisher(ctx, c, b)
 	if err != nil {

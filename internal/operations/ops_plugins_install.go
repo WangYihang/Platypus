@@ -16,12 +16,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// InstallPluginRequest installs a plugin build on a host. Where the
-// build comes from (inline upload, the marketplace, the server's
-// system bundle) is the adapter's business: Resolve fetches it once
-// the call is authorized, so a caller who may not install learns
-// nothing and costs no fetch. An error from Resolve is returned
-// unchanged, for the adapter to render as it always has.
+// InstallPluginRequest installs a plugin build. Resolve fetches it, from
+// wherever, only once the call is authorized, so that a caller who may not
+// install learns nothing. Its error is returned unchanged.
 type InstallPluginRequest struct {
 	HostTarget
 	// Source names where the build came from, for the activity row

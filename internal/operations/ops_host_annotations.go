@@ -278,12 +278,9 @@ func (s *Service) listHostsByTag(ctx context.Context, _ *Call, req *HostsByTagRe
 	return &HostsByTagResult{HostIDs: ids}, nil
 }
 
-// ParseTagFilters parses list_hosts tag filters. Each is "key" (the
-// host has the tag, any value) or "key=value" (exactly that value),
-// split at the first '=' (keys cannot contain one). The key is trimmed
-// and validated as on write; the value is compared verbatim, as stored,
-// and "key=" is the same as "key". Blank entries are skipped. Several
-// filters mean all of them (AND).
+// ParseTagFilters parses the tag filters of list_hosts: "key" for any value,
+// "key=value" for that one. The key is checked as on write, the value compared
+// as it is; "key=" is "key". Blank ones are skipped. A host must match all.
 func ParseTagFilters(raw []string) ([]storage.TagFilter, error) {
 	var out []storage.TagFilter
 	for _, r := range raw {

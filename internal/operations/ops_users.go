@@ -337,12 +337,10 @@ func (s *Service) setUserRole(ctx context.Context, id string, role user.Role) er
 	return nil
 }
 
-// resetPassword sets a new password and revokes every session and
-// personal access token of the user: an admin resets a password when
-// the account may be in the wrong hands, and a token minted with the
-// old password would outlive the reset. The audit row says how many
-// were revoked. The change hook runs before the operation returns, so
-// the revoked tokens are refused at once (#439).
+// resetPassword sets a new password and revokes all sessions and tokens of the
+// user: the account may be in the wrong hands, and a token would outlive the
+// reset. The hook runs before the operation returns, so they are refused at
+// once.
 func (s *Service) resetPassword(ctx context.Context, c *Call, id, hashed string) error {
 	if err := s.db.Users().UpdatePasswordHash(ctx, id, hashed); err != nil {
 		return userLookup(err, "update password")

@@ -48,13 +48,11 @@ func denied(err error) bool {
 	return false
 }
 
-// storedCaller is the caller the creator of stored work (a schedule, a
-// bulk task) would be if they called now: their current global role and,
-// when they used a personal access token, that token as it is now. A
-// creator who no longer exists is a principal without a role or
-// membership, so authorization refuses it; work without a creator is
-// unauthenticated; a token that is gone, revoked, expired or someone
-// else's is denied.
+// storedCaller is the creator of a schedule or bulk task as a caller now: with
+// the current role and, if they used a token, that token as it is now. A
+// creator who is gone has no role and is refused; work without a creator is
+// unauthenticated; a token that is gone, revoked, expired or another's is
+// denied.
 func storedCaller(ctx context.Context, db *storage.DB, userID, tokenID string, origin Origin) (*Caller, error) {
 	c := &Caller{Principal: authz.Principal{UserID: userID}, Origin: origin}
 	if userID == "" {

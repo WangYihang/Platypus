@@ -74,13 +74,10 @@ func (s *Service) registerCertRenew() {
 	}, s.renewAgentCert)
 }
 
-// renewAgentCert issues the agent a new certificate for the key of
-// the one it holds. The link certificate proves the agent and its key;
-// the renewal extends the newest unrevoked certificate of that key
-// (the link may predate earlier renewals), once at least half of that
-// one's lifetime has passed and while it is still valid. So each
-// certificate renews once: a request while the newest one is not due
-// is too early, whatever certificate the link was let in with.
+// renewAgentCert issues a new certificate for the key of the current one. It
+// extends the newest unrevoked certificate of that key, which may be newer
+// than that of the link, once half of its lifetime has passed and while it is
+// valid. So each certificate is renewed once.
 func (s *Service) renewAgentCert(ctx context.Context, c *Call, req *RenewAgentCertRequest) (*RenewedCert, error) {
 	leaf, err := x509.ParseCertificate(req.Cert)
 	if err != nil || !leaf.SerialNumber.IsInt64() {
