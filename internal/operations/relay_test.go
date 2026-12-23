@@ -233,6 +233,18 @@ func TestRelayHosts_Error(t *testing.T) {
 	}
 }
 
+// A project that was deleted is off, and no error at each look.
+func TestRelayProject_Deleted(t *testing.T) {
+	f := newFixtureOn(t, storagetest.OpenDB(t))
+	reg := settings.New(f.db, nil)
+	if err := reg.Set(t.Context(), settings.KeyRelayEnabled, "true", "u-global-admin"); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := New(Deps{DB: f.db, Settings: reg}).relayProject(t.Context(), "deleted"); p != nil || err != nil {
+		t.Errorf("%+v, %v", p, err)
+	}
+}
+
 func TestRelayProject_WhoIsBarred(t *testing.T) {
 	f := newFixtureOn(t, storagetest.OpenDB(t))
 	ctx, now := t.Context(), time.Now()

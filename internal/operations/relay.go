@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
+	"errors"
 	"hash/fnv"
 	mathrand "math/rand/v2"
 	"net/netip"
@@ -96,7 +97,11 @@ func (s *Service) lookAtRelays(ctx context.Context, projectID string) (*storage.
 	if on, err := s.settings.Relay(ctx); err != nil || !on {
 		return nil, err
 	}
-	if on, err := s.db.Relay().Enabled(ctx, projectID); err != nil || !on {
+	on, err := s.db.Relay().Enabled(ctx, projectID)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, nil // deleted: that is an answer
+	}
+	if err != nil || !on {
 		return nil, err
 	}
 	now := time.Now()
