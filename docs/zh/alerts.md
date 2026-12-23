@@ -3,7 +3,7 @@
 告警规则检查服务端采集到的数据，出现新的、值得看一眼的情况就产生一条告警。告警在网页界面的
 *Alerts* 里，标签上的数字是未处理的条数；也可以用 REST API 和 MCP 工具读取（见[下文](#api)）。
 点开一行能看到详情，里面有一个链接，指向
-[那段时间主机上发生的事情](../host-timeline.md#on-the-host-page)。
+[那段时间主机上发生的事情](host-timeline.md#在主机页面上)。
 
 ## 规则
 
@@ -13,16 +13,16 @@
 |---|---|---|---|
 | 新的 SSH 密钥（New SSH key，`ssh_key_added`） | 某个账号开始接受一个以前不接受的 SSH 密钥 | 高 | 是 |
 | 多次失败后登录成功（Login after failed attempts，`login_after_failures`） | 某个地址登录成功，而它在之前 60 分钟内在这台主机上失败过 10 次或更多 | 严重 | 是 |
-| 新的安全问题（New security finding，`finding_new`） | 安全扫描、SSH 审计，或者对[自启动项](../host-inventory.md#autostart)、[容器](../host-inventory.md#containers)、[凭据文件](../host-inventory.md#credential-files)、[网络安全](../host-inventory.md#network-security)、[更新和软件包信任](../host-inventory.md#updates-and-package-trust)、[Git 仓库](../host-inventory.md#git-repositories)的采集，发现了以前没有的严重或高危问题，或者已有的问题升到了这个程度 | 与问题相同 | 是 |
+| 新的安全问题（New security finding，`finding_new`） | 安全扫描、SSH 审计，或者对[自启动项](host-inventory.md#自启动项)、[容器](host-inventory.md#容器)、[凭据文件](host-inventory.md#凭据文件)、[网络安全](host-inventory.md#网络安全)、[更新和软件包信任](host-inventory.md#更新和软件包信任)、[Git 仓库](host-inventory.md#git-仓库)的采集，发现了以前没有的严重或高危问题，或者已有的问题升到了这个程度 | 与问题相同 | 是 |
 | 大量登录失败（Many failed logins，`login_failures`） | 一台主机在 10 分钟内有 50 次或更多登录失败，所有来源地址合计 | 中 | 否 |
 | 主机离线（Host offline，`host_offline`） | 已批准的主机 15 分钟没有联系服务端 | 中 | 否 |
 | 用量过高（High usage，`usage_high`） | 主机的某个磁盘用量达到或超过 90 %，并持续 15 分钟 | 中 | 否 |
-| 主机健康（Host health，`host_health`） | 采集[硬件](../host-inventory.md#hardware)时发现以前没有的、严重程度为高或以上的[故障](../host-inventory.md#problems)，比如磁盘将要损坏、RAID 缺了一块盘，或者内存出错 | 与故障相同 | 是 |
-| 服务失败（Failed service，`service_failed`） | Linux 主机上的[服务或定时任务](../host-inventory.md#services)运行失败，或者在 15 分钟内自动重启 3 次或更多 | 高；反复重启为中 | 是 |
-| 备份故障（Backup problem，`backup_problem`） | [备份检查](../host-inventory.md#backups)发现备份缺失、太旧、为空，或者比之前小很多 | 高；变小为中 | 是 |
+| 主机健康（Host health，`host_health`） | 采集[硬件](host-inventory.md#硬件)时发现以前没有的、严重程度为高或以上的[故障](host-inventory.md#故障)，比如磁盘将要损坏、RAID 缺了一块盘，或者内存出错 | 与故障相同 | 是 |
+| 服务失败（Failed service，`service_failed`） | Linux 主机上的[服务或定时任务](host-inventory.md#服务)运行失败，或者在 15 分钟内自动重启 3 次或更多 | 高；反复重启为中 | 是 |
+| 备份故障（Backup problem，`backup_problem`） | [备份检查](host-inventory.md#备份)发现备份缺失、太旧、为空，或者比之前小很多 | 高；变小为中 | 是 |
 | 内存耗尽（Out of memory，`oom_kill`） | Linux 主机的内核因为内存不足[结束了一个进程](hosts.md#用量) | 中 | 是 |
-| 主机上的新内容（New on a host，`item_new`） | 采集时发现了新的[自启动项、容器或端口](../host-inventory.md#changes) | 中 | 否 |
-| 受监控的文件有变化（Watched file changed，`file_changed`） | 严重程度为高或以上的[受监控的文件](../host-inventory.md#file-integrity)变了，而且变化后的内容不是软件包自带的 | 与文件相同 | 是 |
+| 主机上的新内容（New on a host，`item_new`） | 采集时发现了新的[自启动项、容器或端口](host-inventory.md#变化) | 中 | 否 |
+| 受监控的文件有变化（Watched file changed，`file_changed`） | 严重程度为高或以上的[受监控的文件](host-inventory.md#文件完整性)变了，而且变化后的内容不是软件包自带的 | 与文件相同 | 是 |
 
 有四条默认关闭，原因是：能从互联网访问的主机整天都有登录失败；笔记本和夜里关机的机器每天都会离线；
 磁盘用到多少算满，每台主机不一样；而每次部署都会带来新的东西。
@@ -50,7 +50,7 @@
 
 `item_new` 也可以报告新的程序，不过每次更新都会带来新程序。第一次采集时主机上已有的东西不算新。
 一次采集中同一类超过 10 个，合成一条告警。告警会写明新增了什么；变化前后的内容在主机的
-[Changes](../host-inventory.md#changes) 里。这种告警不会自己结束，需要你确认。
+[Changes](host-inventory.md#变化) 里。这种告警不会自己结束，需要你确认。
 
 `file_changed` 每个文件一条告警；一次扫描中变化的文件超过 10 个时，合成一条。变化被接受或者被还原后，告警结束。
 告警里只有路径，没有文件内容。如果对 `sudoers` 或 SSH 配置的改动有危险，审计还可能再产生一条告警，说明为什么危险。
@@ -91,7 +91,7 @@
 ### 多久会收到告警
 
 数据到达服务端后，大约 10 秒内产生告警。主机离线和用量在一分钟内；内存耗尽还要等 agent 上报，最多再加一分钟。
-数据到达时有多旧，取决于[采集频率](../host-inventory.md#scheduled-collection)：
+数据到达时有多旧，取决于[采集频率](host-inventory.md#定时采集)：
 
 登录、SSH 审计、受监控的文件、网络安全和硬件，在 agent 连接时、手动触发时和每小时各采集一次
 （`inventory.access_interval_hours`），所以告警最多可能晚一小时，主机很多时再晚几分钟。
@@ -107,15 +107,15 @@
 先在一两分钟内采集一次，之后每小时一次，而不是每天一次。从最后一次这样的登录算起，24 小时后停止；有人确认了告警也会停止。
 告警里会写明采集哪些内容、到什么时候为止。
 
-- 它只读取数据，而且读的都是平时每天也会读的内容。发现的变化在 [Changes](../host-inventory.md#changes) 和
+- 它只读取数据，而且读的都是平时每天也会读的内容。发现的变化在 [Changes](host-inventory.md#变化) 和
   *Security* 里，也可能产生新的告警，但那些告警不会再触发提前采集。
 - 规则适用的每台主机都开启了提前采集。关闭规则就会停止；关闭定时采集也会停止，比如在项目、主机或某类数据的
-  [策略](../host-inventory.md#scheduled-collection)里关闭。这时告警里不会列出那一类数据。
+  [策略](host-inventory.md#定时采集)里关闭。这时告警里不会列出那一类数据。
 - 同时最多有 100 台主机提前采集，优先选登录时间最近的。两次采集至少间隔 5 分钟，所以如果登录之前刚采集过，
   下一次可能要等 5 分钟。它不占用其他主机的采集机会。
 
 除此以外，Platypus 不会因为告警自动做任何事，因为攻击者可以故意触发告警。需要更多自动处理时，
-请[使用 webhook](../alert-webhook.md)。
+请[使用 webhook](alert-webhook.md)。
 
 ## 在网页界面里
 
@@ -201,7 +201,7 @@
 | `terminal.opened` | 有人在已连接的主机上打开终端 |
 | `plugin.installed`、`plugin.upgraded` | 有人把插件发到主机，主机确认安装或升级 |
 | `enrollment_token.created` | 有人创建注册令牌或安装命令 |
-| `inspection.ended` | [巡检](../inspections.md)的一次运行完成或被放弃。可以在巡检里设置：没有新的失败就不通知 |
+| `inspection.ended` | [巡检](inspections.md)的一次运行完成或被放弃。可以在巡检里设置：没有新的失败就不通知 |
 
 - 消息里会写明是谁做的，但不会包含命令、输出、令牌、操作者的 IP 地址，以及他们填写的理由和说明。
   含有 `@` 的用户名可能是邮箱地址，所以会省略，只保留用户的 id。
@@ -319,7 +319,7 @@ expected = "sha256=" + hmac.new(key, timestamp.encode() + b"." + body, "sha256")
 ok = hmac.compare_digest(expected, signature) and abs(time.time() - int(timestamp)) < 300
 ```
 
-[用 webhook 处理告警](../alert-webhook.md)里有一个完整的程序，它接收这些消息并调用 API。
+[用 webhook 处理告警](alert-webhook.md)里有一个完整的程序，它接收这些消息并调用 API。
 
 ### Telegram
 
