@@ -4,10 +4,12 @@ import DataList from "@/components/DataList";
 import DataTable, { type ServerColumn } from "@/components/DataTable";
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
+import UsageBar from "@/components/UsageBar";
 import { Badge } from "@/components/ui/badge";
 import {
     type AuditPage,
     type BlockDevice,
+    type DiskArray,
     type HardwarePart,
     type HardwareType,
     type HostAudit,
@@ -15,6 +17,7 @@ import {
     type KernelModule,
     type MemoryModule,
 } from "@/lib/api";
+import { palette } from "@/layout/theme";
 import { formatBytes } from "@/lib/format";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
@@ -24,7 +27,7 @@ import type { PluginUIProps } from "../registry";
 import { list, text } from "../shared/details";
 import { flagQuery, flagsColumn } from "../shared/flags";
 import HiddenValue from "../shared/HiddenValue";
-import { type Device, DISK_FLAGS, MODULE_FLAGS, toDevice, words } from "./parts";
+import { ARRAY_FLAGS, arrayKind, degrees, type Device, DISK_FLAGS, MODULE_FLAGS, toDevice, words } from "./parts";
 
 type TableProps = Pick<PluginUIProps, "projectID" | "hostID" | "active"> & Pick<HostAudit, "types">;
 
@@ -122,6 +125,58 @@ export const MemoryModules = (props: TableProps) => (
     />
 );
 
+// ---------- arrays ----------
+
+const ARRAY_COLUMNS: ServerColumn<Flagged<DiskArray>>[] = [
+    { id: "name", header: "Array", primary: true, cell: (a) => mono(a.name) },
+    { id: "kind", header: "Kind", phone: "left", className: secondary, cell: arrayKind },
+    { id: "state", header: "State", phone: "beside", className: secondary, cell: (a) => a.state },
+    {
+        id: "devices",
+        header: "Disks",
+        phone: "right",
+        className: secondary,
+        cell: (a) => (a.missing ? <Badge tone="danger">{`${a.missing} of ${a.devices ?? "?"} missing`}</Badge> : a.devices),
+    },
+    {
+        id: "action",
+        header: "Now",
+        className: secondary,
+        cell: (a) =>
+            a.action && (
+                <span className="flex flex-wrap items-center gap-2">
+                    {a.action}
+                    {a.progress_percent !== undefined && <UsageBar value={a.progress_percent} color={palette.info} label={`${a.action} of ${a.name}`} />}
+                </span>
+            ),
+    },
+    { ...flagsColumn<Flagged<DiskArray>>(ARRAY_FLAGS), filter: undefined },
+];
+
+export const ArrayTable = (props: TableProps) => (
+    <PartTable<Flagged<DiskArray>>
+        {...props}
+        id="hardware-arrays"
+        title="Arrays"
+        aside="Several disks as one: RAID, Btrfs, ZFS"
+        noun="array"
+        of={["array"]}
+        row={(p) => ({ ...p.array!, flags: p.flags })}
+        rowID={(a) => `${a.kind} ${a.uuid ?? a.name}`}
+        columns={ARRAY_COLUMNS}
+        detail={(a) => (
+            <DataList
+                items={[
+                    ...list("Disks", a.members?.map((m) => words(m.name, m.state, m.errors && `${m.errors} errors`)) ?? null),
+                    ...text("Sectors that differed at the last check", a.mismatches),
+                    ...text("UUID", a.uuid && mono(a.uuid)),
+                    ...text("Disks", a.kind === "zfs" && <>Only the state of the pool is read. {mono("zpool status")} on the host shows its disks.</>),
+                ]}
+            />
+        )}
+    />
+);
+
 // ---------- disks ----------
 
 const DISK_KIND: Record<string, string> = {
@@ -134,11 +189,15 @@ const DISK_KIND: Record<string, string> = {
 
 const diskKind = (d: BlockDevice) => words(DISK_KIND[d.kind] ?? d.kind, d.raid_level && `(${d.raid_level})`);
 
+const temperature = ({ health: h }: BlockDevice) =>
+    degrees(h) && (h?.temperature_limit_c ? `${degrees(h)}, its limit is ${h.temperature_limit_c} °C` : degrees(h));
+
 const DISK_COLUMNS: ServerColumn<Flagged<BlockDevice>>[] = [
     { id: "name", header: "Device", primary: true, cell: (d) => mono(d.name) },
     { id: "model", header: "Model", phone: "left", className: secondary, cell: (d) => words(d.vendor, d.model) ?? d.mapped_name },
     { id: "kind", header: "Kind", className: secondary, cell: diskKind },
     { id: "size", header: "Size", phone: "right", className: secondary, cell: (d) => formatBytes(d.size_bytes) },
+    { id: "temperature", header: "Temperature", className: secondary, cell: (d) => degrees(d.health) },
     { ...flagsColumn<Flagged<BlockDevice>>(DISK_FLAGS), filter: undefined },
 ];
 
@@ -160,6 +219,7 @@ export const DiskTable = (props: TableProps) => (
                     ...text("Mapped as", d.mapped_name && mono(d.mapped_name)),
                     ...text("State", d.state),
                     ...text("Missing disks", d.raid_missing),
+                    ...text("Temperature", temperature(d)),
                     ...text(
                         "Properties",
                         [d.removable && "removable", d.read_only && "read-only", d.rotational && "rotates, as far as the kernel knows"]

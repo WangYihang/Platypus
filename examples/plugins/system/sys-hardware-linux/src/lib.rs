@@ -5,6 +5,7 @@
 // The entry point and the host calls only exist on wasm32.
 #![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 
+mod arrays;
 mod collect;
 mod devices;
 mod disks;

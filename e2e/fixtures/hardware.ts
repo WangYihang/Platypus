@@ -58,9 +58,16 @@ function parts(hidden: boolean): Part[] {
         dimm(1, "80CE012316045B2F1A"),
         dimm(2, "80CE012316045B2F1B"),
         dimm(3),
+        {
+            type: "array", flags: [{ flag: "raid_rebuilding", severity: "low" }],
+            array: {
+                name: "md0", kind: "md", level: "raid1", state: "clean", devices: 2, missing: 1, action: "recover", progress_percent: 40,
+                members: [{ name: "nvme0n1p2", state: "in_sync" }, { name: "nvme1n1p2", state: "spare" }],
+            },
+        },
         disk("md0", { kind: "raid", raid_level: "raid1", raid_missing: 1, size_bytes: 894 * GB }, [{ flag: "raid_degraded", severity: "high" }]),
         disk("nvme0n1", {
-            model: "SAMSUNG MZQL2960HCJR", serial: secret("S64FNE0T512345"), size_bytes: 894 * GB, state: "live",
+            model: "SAMSUNG MZQL2960HCJR", serial: secret("S64FNE0T512345"), size_bytes: 894 * GB, state: "live", health: { temperature_c: 41, temperature_limit_c: 80 },
             partitions: [{ name: "nvme0n1p1", size_bytes: 0.5 * GB }, { name: "nvme0n1p2", size_bytes: 893 * GB }],
         }),
         pci("0000:01:00.0", "Non-volatile memory controller", "Samsung Electronics Co Ltd", "NVMe SSD Controller PM9A3", "nvme"),

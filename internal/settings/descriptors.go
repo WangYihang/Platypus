@@ -197,14 +197,14 @@ var allDescriptors = []descriptorMeta{
 		Type:        typeInt,
 		Section:     "inventory",
 		Label:       "Scheduled collection interval (hours)",
-		Description: "Re-collect the environment and command history of connected hosts this often. 0 = collect nothing on a schedule, only on connect and on demand; that includes the SSH audit, login events and network security.",
+		Description: "Re-collect the environment and command history of connected hosts this often. 0 = collect nothing on a schedule, only on connect and on demand; that includes the SSH audit, login events, network security and hardware.",
 	},
 	{
 		Key:         KeyInventoryAccessIntervalHours,
 		Type:        typeInt,
 		Section:     "inventory",
-		Label:       "SSH audit, login and network collection interval (hours)",
-		Description: "Re-collect the SSH audit, login events and network security (listening ports, firewall, certificates) of connected hosts this often. Alerts on them can be this late. 0 = only on connect and on demand.",
+		Label:       "SSH audit, login, network and hardware collection interval (hours)",
+		Description: "Re-collect the SSH audit, login events and network security (listening ports, firewall, certificates) and hardware of connected hosts this often. Alerts on them can be this late. 0 = only on connect and on demand.",
 	},
 	{
 		Key:         KeyEnrollmentRequireApproval,

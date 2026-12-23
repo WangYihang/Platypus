@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-hardware-linux
 name: Hardware (linux)
-version: 1.0.0
+version: 1.1.0
 author:
   name: Platypus
   email: dev@example.com
@@ -9,8 +9,8 @@ license: Apache-2.0
 description: |
   Linux hardware collector. One read-only RPC, collect_hardware, paged by
   cursor: system, board and firmware, CPU, memory, PCI and USB devices,
-  disks, kernel modules with their parameters, and the state of the running
-  kernel: taint, memory errors, OOM kills, crash dumps, pending reboot.
+  disks with the temperature of NVMe, arrays (md, Btrfs, ZFS), kernel
+  modules with their parameters, and the state of the running kernel: taint, memory errors, OOM kills, crash dumps, pending reboot.
 
   It reads files of /proc and /sys and runs no command. Serial numbers are
   returned as such; the server decides who sees them. The value of a module
@@ -89,7 +89,25 @@ capabilities:
       - /sys/devices/**/queue/rotational
       - /sys/devices/virtual/block/*/dm/name
       - /sys/devices/virtual/block/*/md/level
+      - /sys/devices/**/nvme/nvme*
+      - /sys/devices/**/nvme/nvme*/hwmon*/temp1_input
+      - /sys/devices/**/nvme/nvme*/hwmon*/temp1_max
+      # Arrays.
+      - /sys/devices/virtual/block/*/md
+      - /sys/devices/virtual/block/*/md/array_state
+      - /sys/devices/virtual/block/*/md/raid_disks
       - /sys/devices/virtual/block/*/md/degraded
+      - /sys/devices/virtual/block/*/md/sync_action
+      - /sys/devices/virtual/block/*/md/sync_completed
+      - /sys/devices/virtual/block/*/md/mismatch_cnt
+      - /sys/devices/virtual/block/*/md/dev-*/state
+      - /sys/fs/btrf?
+      - /sys/fs/btrfs/*/label
+      - /sys/fs/btrfs/*/devinfo
+      - /sys/fs/btrfs/*/devinfo/*/missing
+      - /sys/fs/btrfs/*/devinfo/*/error_stats
+      - /proc/spl/kstat/zf?
+      - /proc/spl/kstat/zfs/*/state
       - /usr/share/hwdata/pci.ids
       - /usr/share/hwdata/usb.ids
       - /usr/share/misc/pci.ids

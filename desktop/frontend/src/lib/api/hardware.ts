@@ -110,6 +110,34 @@ export interface BlockDevice {
     raid_level?: string;
     raid_missing?: number;
     partitions?: { name: string; size_bytes?: number }[];
+    // Of kind disk only.
+    health?: DiskHealth;
+}
+
+// What a disk says about itself.
+export interface DiskHealth {
+    // Why there are no values.
+    missing?: string;
+    temperature_c?: number;
+    temperature_limit_c?: number;
+}
+
+// Several disks as one.
+export interface DiskArray {
+    name: string;
+    // md, btrfs or zfs.
+    kind: string;
+    uuid?: string;
+    level?: string;
+    state?: string;
+    // Not known for ZFS.
+    devices?: number;
+    missing?: number;
+    members?: { name: string; state?: string; errors?: number }[];
+    // resync, recover, reshape, check or repair.
+    action?: string;
+    progress_percent?: number;
+    mismatches?: number;
 }
 
 export interface KernelModule {
@@ -123,7 +151,7 @@ export interface KernelModule {
     truncated?: boolean;
 }
 
-export type HardwareType = "boot" | "cpu" | "dimm" | "memory" | "node" | "system" | "pci" | "usb" | "disk" | "module";
+export type HardwareType = "boot" | "cpu" | "dimm" | "memory" | "node" | "system" | "pci" | "usb" | "array" | "disk" | "module";
 
 /** A part of a host: the field named by its type is set. */
 export interface HardwarePart {
@@ -136,6 +164,7 @@ export interface HardwarePart {
     system?: HostSystem;
     pci?: PCIDevice;
     usb?: USBDevice;
+    array?: DiskArray;
     disk?: BlockDevice;
     module?: KernelModule;
     flags?: { flag: string; severity: Severity }[];

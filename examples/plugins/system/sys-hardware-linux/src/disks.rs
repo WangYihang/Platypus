@@ -1,6 +1,6 @@
 //! Block devices with their partitions.
 
-use crate::item::{Disk, Item, Partition};
+use crate::item::{Disk, Health, Item, Partition};
 use crate::reader::Reader;
 use collector::text::clean;
 
@@ -74,7 +74,7 @@ fn size(r: &mut Reader, dir: &str) -> u64 {
     sectors.saturating_mul(SECTOR)
 }
 
-fn kind(name: &str) -> &'static str {
+pub fn kind(name: &str) -> &'static str {
     let is = |prefix: &str| {
         let rest = name.strip_prefix(prefix);
         rest.is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()))
@@ -106,6 +106,28 @@ fn hardware(r: &mut Reader, dir: &str, disk: &mut Disk) {
     if disk.serial.is_empty() {
         disk.serial = vpd_serial(&r.bytes(&format!("{device}/vpd_pg80"), 256));
     }
+    disk.health = Some(nvme_temperature(r, &device));
+}
+
+/// nvme_temperature reads what the kernel measures of an NVMe controller.
+fn nvme_temperature(r: &mut Reader, device: &str) -> Health {
+    let mut health = Health::default();
+    if !device.contains("/nvme/") {
+        return health;
+    }
+    let names = r.names(device, 1000);
+    if let Some(hwmon) = names.iter().find(|n| n.starts_with("hwmon")) {
+        let mut degrees = |file: &str| {
+            let text = r.text(&format!("{device}/{hwmon}/{file}"));
+            let millis: i64 = text.parse().ok()?;
+            // A sensor or limit that is not there can be a number like -273.
+            let degrees = (millis + 500).div_euclid(1000);
+            (1..=200).contains(&degrees).then_some(degrees)
+        };
+        health.temperature_c = degrees("temp1_input");
+        health.temperature_limit_c = degrees("temp1_max");
+    }
+    health
 }
 
 /// vpd_serial reads the serial number page of SCSI: four bytes of header, the

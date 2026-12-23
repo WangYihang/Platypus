@@ -11535,7 +11535,7 @@ const docTemplate = `{
                             "type": "string"
                         },
                         "collectionFormat": "multi",
-                        "description": "boot | cpu | dimm | memory | node | system | pci | usb | disk | module; may be repeated",
+                        "description": "boot | cpu | dimm | memory | node | system | pci | usb | array | disk | module; may be repeated",
                         "name": "type",
                         "in": "query"
                     },
@@ -20387,6 +20387,58 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_hardware.Array": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string"
+                },
+                "devices": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "level": {
+                    "type": "string"
+                },
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "errors": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "state": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "mismatches": {
+                    "type": "integer"
+                },
+                "missing": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "progress_percent": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "uuid": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_hardware.Boot": {
             "type": "object",
             "properties": {
@@ -20497,6 +20549,9 @@ const docTemplate = `{
         "github_com_WangYihang_Platypus_internal_hardware.Disk": {
             "type": "object",
             "properties": {
+                "health": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Health"
+                },
                 "kind": {
                     "type": "string"
                 },
@@ -20541,6 +20596,21 @@ const docTemplate = `{
                 },
                 "vendor": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_hardware.Health": {
+            "type": "object",
+            "properties": {
+                "missing": {
+                    "description": "Missing is why there are no values.",
+                    "type": "string"
+                },
+                "temperature_c": {
+                    "type": "integer"
+                },
+                "temperature_limit_c": {
+                    "type": "integer"
                 }
             }
         },
@@ -20657,6 +20727,9 @@ const docTemplate = `{
         "github_com_WangYihang_Platypus_internal_hardware.Part": {
             "type": "object",
             "properties": {
+                "array": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Array"
+                },
                 "boot": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Boot"
                 },

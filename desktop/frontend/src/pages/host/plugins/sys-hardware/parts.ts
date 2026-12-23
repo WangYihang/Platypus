@@ -1,9 +1,10 @@
-import type { HardwarePart, HostCPU, PCIDevice, USBDevice } from "@/lib/api";
+import type { DiskArray, DiskHealth, HardwarePart, HostCPU, PCIDevice, USBDevice } from "@/lib/api";
 
 // The rules about kernel modules and disks in internal/hardware/rules.go: the
 // rows of their tables have these flags.
 export const MODULE_FLAGS: Record<string, string> = { module_unsigned: "No valid signature" };
-export const DISK_FLAGS: Record<string, string> = { raid_degraded: "Disk missing", disk_offline: "Offline" };
+export const DISK_FLAGS: Record<string, string> = { raid_degraded: "Disk missing", disk_offline: "Offline", disk_hot: "Too hot" };
+export const ARRAY_FLAGS: Record<string, string> = { raid_degraded: "Broken", pool_degraded: "Degraded", raid_rebuilding: "Rebuilding" };
 
 /** Joins what is known. */
 export const words = (...parts: (string | number | undefined)[]) => parts.filter(Boolean).join(" ") || undefined;
@@ -14,6 +15,11 @@ export const processors = (c: HostCPU) =>
     [count(c.sockets, "socket", "sockets"), count(c.cores, "core", "cores"), count(c.threads, "thread", "threads")]
         .filter(Boolean)
         .join(", ") || undefined;
+
+const ARRAY_KIND: Record<string, string> = { md: "RAID", btrfs: "Btrfs", zfs: "ZFS" };
+export const arrayKind = (a: DiskArray) => words(ARRAY_KIND[a.kind] ?? a.kind, a.level && `(${a.level})`);
+
+export const degrees = (h?: DiskHealth) => (h?.temperature_c === undefined ? undefined : `${h.temperature_c} °C`);
 
 /** The weaknesses that this processor has, those that are open first. */
 export function weaknesses(c: HostCPU) {

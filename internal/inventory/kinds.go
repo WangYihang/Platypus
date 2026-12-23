@@ -30,9 +30,9 @@ type KindSpec struct {
 	// Collect runs one collection on host and returns the collector's
 	// warnings, which are kept in the kind's status.
 	Collect func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error)
-	// Access marks the ways into a host, which alert rules read: who can or
-	// did log in, and what listens. It is collected at the shorter interval,
-	// many hosts at once.
+	// Access marks what most alert rules read: the ways into a host, that is
+	// who can or did log in and what listens, and the health of its hardware.
+	// It is collected at the shorter interval, many hosts at once.
 	Access bool
 }
 

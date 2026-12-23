@@ -5,6 +5,11 @@ use serde_json::{json, Value};
 
 const PCI: &str = "/sys/devices/pci0000:00";
 
+/// scope is what the manifest allows.
+fn scope(path: &str) -> bool {
+    collector::fake::allowed(include_str!("../plugin.yaml"), path)
+}
+
 /// A server with an NVMe disk, two SATA disks in a RAID and a USB stick.
 fn server() -> FakeHost {
     let disk = |h: FakeHost, name: &str, parent: &str, sectors: &str| {
@@ -13,7 +18,7 @@ fn server() -> FakeHost {
             .file(&format!("{dir}/size"), sectors)
             .file(&format!("{dir}/ro"), "0\n")
     };
-    let mut h = FakeHost::new(|_| true)
+    let mut h = FakeHost::new(scope)
         .file("/proc/cpuinfo", "processor\t: 0\nvendor_id\t: GenuineIntel\nmodel name\t: Xeon\nphysical id\t: 0\ncore id\t: 0\n\nprocessor\t: 1\nmodel name\t: Xeon\nphysical id\t: 1\ncore id\t: 0\n")
         .file("/sys/devices/system/cpu/vulnerabilities/mds", "Vulnerable: no microcode\n")
         .file("/proc/meminfo", "MemTotal:  2048 kB\nSwapTotal: 1024 kB\n")
@@ -38,10 +43,11 @@ fn server() -> FakeHost {
         .file(&format!("{PCI}/0000:00:02.0/device"), "0x1db6\n")
         .link(&format!("{PCI}/0000:00:02.0/driver"), "../../../bus/pci/drivers/nvidia")
         .file("/usr/share/misc/pci.ids", "10de  NVIDIA Corporation\n\t1db6  GV100GL [Tesla V100]\n")
-        .file("/sys/bus/usb/devices/1-1/idVendor", "0781\n")
-        .file("/sys/bus/usb/devices/1-1/idProduct", "5581\n")
-        .file("/sys/bus/usb/devices/1-1/product", "Ultra\n")
-        .file("/sys/bus/usb/devices/1-1/serial", "4C53\n")
+        .link("/sys/bus/usb/devices/1-1", &format!("{PCI}/usb1/1-1"))
+        .file(&format!("{PCI}/usb1/1-1/idVendor"), "0781\n")
+        .file(&format!("{PCI}/usb1/1-1/idProduct"), "5581\n")
+        .file(&format!("{PCI}/usb1/1-1/product"), "Ultra\n")
+        .file(&format!("{PCI}/usb1/1-1/serial"), "4C53\n")
         .file("/sys/bus/usb/devices/1-1:1.0/bInterfaceClass", "08\n")
         .file("/proc/modules", "nvidia 100 1 - Live 0x0 (POE)\nwl 50 0 - Live 0x0\n")
         .file("/sys/module/wl/parameters/debug", "0\n")
@@ -74,6 +80,21 @@ fn server() -> FakeHost {
     .bytes(&format!("{ata}/vpd_pg80"), b"\0\x80\0\x04WD-1")
     .file("/sys/devices/virtual/block/md0/md/level", "raid1\n")
     .file("/sys/devices/virtual/block/md0/md/degraded", "1\n")
+    .file("/sys/devices/virtual/block/md0/md/array_state", "clean\n")
+    .file("/sys/devices/virtual/block/md0/md/raid_disks", "2\n")
+    .file("/sys/devices/virtual/block/md0/md/sync_action", "recover\n")
+    .file(
+        "/sys/devices/virtual/block/md0/md/sync_completed",
+        "244941 / 612352\n",
+    )
+    .file("/sys/devices/virtual/block/md0/md/mismatch_cnt", "0\n")
+    .file(
+        "/sys/devices/virtual/block/md0/md/dev-sda/state",
+        "in_sync\n",
+    )
+    .file("/sys/devices/virtual/block/md0/md/dev-sdb/state", "spare\n")
+    .file(&format!("{PCI}/nvme/nvme0/hwmon1/temp1_input"), "49850\n")
+    .file(&format!("{PCI}/nvme/nvme0/hwmon1/temp1_max"), "69850\n")
 }
 
 /// all walks the pages of one size, as the server does.
@@ -152,11 +173,12 @@ fn disks_and_modules() {
             &json!({"item": "disk", "name": "md0", "kind": "raid", "size_bytes": 1_024_000, "raid_level": "raid1", "raid_missing": 1}),
             &json!({
                 "item": "disk", "name": "nvme0n1", "kind": "disk", "size_bytes": 512_000, "serial": "S4EV", "state": "live",
+                "health": {"temperature_c": 50, "temperature_limit_c": 70},
                 "partitions": [{"name": "nvme0n1p1", "size_bytes": 460_800}],
             }),
             &json!({
                 "item": "disk", "name": "sda", "kind": "disk", "size_bytes": 1_024_000, "model": "WDC WD20", "serial": "WD-1", "state": "offline",
-                "rotational": true, "partitions": [{"name": "sda1", "size_bytes": 1_018_880}],
+                "rotational": true, "partitions": [{"name": "sda1", "size_bytes": 1_018_880}], "health": {},
             }),
         ]
     );
@@ -171,6 +193,47 @@ fn disks_and_modules() {
         ]
     );
     assert!(!json!(items).to_string().contains("hunter2"));
+}
+
+const FS: &str = "/sys/fs/btrfs/7109c1f7-3c70-4f6b-9ea3-b1842714da10";
+
+/// btrfs adds a device as Linux 6.8 shows it.
+fn btrfs(host: FakeHost, fs: &str, id: u32, missing: u32) -> FakeHost {
+    let stats = "write_errs 1\nread_errs 2\nflush_errs 0\ncorruption_errs 0\ngeneration_errs 0\n";
+    host.file(&format!("{fs}/label"), "data\n")
+        .file(
+            &format!("{fs}/devinfo/{id}/missing"),
+            &format!("{missing}\n"),
+        )
+        .file(&format!("{fs}/devinfo/{id}/error_stats"), stats)
+}
+
+#[test]
+fn arrays() {
+    let mut host = btrfs(btrfs(server(), FS, 1, 0), FS, 2, 1)
+        .file("/sys/fs/btrfs/features/raid56", "0\n")
+        .file("/proc/spl/kstat/zfs/arcstats", "1 2\n")
+        .file("/proc/spl/kstat/zfs/tank/state", "DEGRADED\n");
+    host = btrfs(host, "/sys/fs/btrfs/one-disk", 1, 0);
+    let items = all(&host, 500);
+    assert_eq!(
+        of(&items, "array"),
+        [
+            &json!({
+                "item": "array", "name": "data", "kind": "btrfs", "uuid": "7109c1f7-3c70-4f6b-9ea3-b1842714da10", "devices": 2, "missing": 1,
+                "members": [{"name": "device 1", "state": "present", "errors": 3}, {"name": "device 2", "state": "missing", "errors": 3}],
+            }),
+            &json!({
+                "item": "array", "name": "md0", "kind": "md", "level": "raid1", "state": "clean", "devices": 2, "missing": 1,
+                "members": [{"name": "sda", "state": "in_sync"}, {"name": "sdb", "state": "spare"}],
+                "action": "recover", "progress_percent": 40,
+            }),
+            &json!({"item": "array", "name": "tank", "kind": "zfs", "state": "DEGRADED"}),
+        ]
+    );
+    assert!(of(&items, "warning")
+        .iter()
+        .all(|w| w["code"] != "out_of_scope"));
 }
 
 #[test]

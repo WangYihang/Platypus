@@ -11,7 +11,7 @@ import (
 
 // RulesVersion changes when a rule is added or judges differently. A host's
 // findings follow at its next collection.
-const RulesVersion = 1
+const RulesVersion = 2
 
 // Category is the findings' SecurityFinding.Category; with a dot it precedes
 // a rule in SecurityFinding.CheckID.
@@ -38,6 +38,12 @@ var ruleset = hostaudit.Ruleset{Prefix: Category + ".", Category: Category, Rule
 		Title:       "A RAID is missing a disk",
 		Description: "The RAID runs without all of its disks. Depending on its level, the next disk that fails takes the data with it.",
 		Remediation: "See `cat /proc/mdstat` and `mdadm --detail`, replace the disk and add it with `mdadm --add`.",
+	},
+	{
+		ID:          "pool_degraded",
+		Title:       "A Btrfs or ZFS pool is missing a device",
+		Description: "The pool does not have all of its devices, or one has too many errors. Depending on its profile, the next one that fails takes the data with it.",
+		Remediation: "See `btrfs device stats` and `btrfs filesystem show`, or `zpool status`. Replace the device with `btrfs replace` or `zpool replace`.",
 	},
 	{
 		ID:          "disk_offline",
@@ -80,6 +86,18 @@ var ruleset = hostaudit.Ruleset{Prefix: Category + ".", Category: Category, Rule
 		Title:       "The kernel killed programs because memory ran out",
 		Description: "Since the start, memory ran out in the host or within the limit of a service or container.",
 		Remediation: "Look for \"Out of memory\" in the kernel log to see which program, and give it more memory or let it use less.",
+	},
+	{
+		ID:          "raid_rebuilding",
+		Title:       "A RAID is being rebuilt",
+		Description: "The disks of the RAID are brought to the same state. Until that is done it is slower, and the failure of another disk may lose data.",
+		Remediation: "Wait until it is done; `cat /proc/mdstat` says how long that takes.",
+	},
+	{
+		ID:          "disk_hot",
+		Title:       "A disk is hotter than its limit",
+		Description: "The disk is above the temperature its manufacturer allows. It slows itself down, may switch off, and lasts less long.",
+		Remediation: "Check the fans, the air flow and the temperature of the room.",
 	},
 	{
 		ID:          "reboot_pending",
@@ -167,7 +185,10 @@ func (d *Disk) judge(h hits) {
 		h.Add("raid_degraded", high, certain, "%s (%s): %d missing", d.Device, d.RAIDLevel, d.RAIDMissing)
 	}
 	if slices.Contains(deadStates, d.State) {
-		h.Add("disk_offline", high, certain, "%s: %s", strings.TrimSpace(d.Device+" "+d.Model), d.State)
+		h.Add("disk_offline", high, certain, "%s: %s", d.label(), d.State)
+	}
+	if d.Health != nil {
+		d.judgeHealth(h)
 	}
 }
 

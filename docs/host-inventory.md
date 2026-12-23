@@ -910,19 +910,23 @@ reads files, most of them under `/proc` and `/sys`.
 | `memory`, `node`, `dimm` | memory and swap, errors that ECC counted; each NUMA node; each memory slot with size, kind, speed and part number |
 | `system` | vendor, model, board, firmware, serial numbers, UUID |
 | `pci`, `usb` | each device with IDs, driver, and names where the host has `pci.ids` and `usb.ids` |
-| `disk` | block devices with model, size, state, partitions, and the disks a software RAID misses |
+| `array` | RAIDs of the kernel (md), Btrfs with several devices and ZFS pools: state, missing disks, each disk of md and Btrfs, and how far a rebuild or check of md is |
+| `disk` | block devices with model, size, state, partitions, the disks a software RAID misses, and the temperature of NVMe disks with their own limit |
 | `module` | loaded kernel modules with size, users, parameters and marks |
 
 | Check (`hardware.…`) | Severity |
 |---|---|
 | `memory_uncorrected` (memory errors that ECC could not correct) | high |
-| `raid_degraded` (a software RAID misses a disk) | high |
+| `raid_degraded` (a software RAID misses a disk or is broken) | high |
+| `pool_degraded` (a Btrfs file system misses a device, or a ZFS pool is not `ONLINE`) | high |
 | `disk_offline` (the kernel gave up on a disk) | high |
 | `machine_check`, `kernel_oops` (an error of the processor or of the kernel since the start) | high |
 | `memory_corrected` | medium |
 | `crash_dump` (in `/sys/fs/pstore` or `/var/crash`) | medium |
 | `cpu_vulnerable` | medium |
 | `oom_kills` | low |
+| `raid_rebuilding` (with progress; a check that runs is none) | low |
+| `disk_hot` (hotter than the limit the disk names) | low |
 | `reboot_pending` | low |
 | `module_unsigned` | low |
 
@@ -948,8 +952,16 @@ on file systems is under *Disks*.
 crash dumps need root. A virtual machine sees what its hypervisor shows. A
 container sees the hardware of the machine it runs on; the view says so.
 
+**Not verified on physical disks.** Arrays and temperatures were tested with
+emulated disks in a virtual machine only. Please report what looks wrong on
+real ones.
+
+**An older plugin** (before 1.1.0) knows no arrays but md and no
+temperatures. The view says so instead of showing none, and what the new
+version finds the first time opens no alert.
+
 **Not covered**: what disks measure about themselves (SMART), which needs
-raw access to the device; temperatures and fans; RAID controllers with a tool
+raw access to the device; the temperature of disks other than NVMe; fans; RAID controllers with a tool
 of their own; the firmware of devices; GPUs beyond their PCI entry.
 
 | Route (`/api/v1/projects/{pid}/…`) | Permission |
@@ -1453,8 +1465,8 @@ schedule, on which the leader replica re-collects every connected host:
 
 | Setting (Admin → Settings → inventory) | Default | Collects |
 |---|---|---|
-| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, updates, hardware, developer tools, Git repositories and neighbours; `0` turns the schedule off for **every** kind |
-| `inventory.access_interval_hours` | 1 | SSH audit, login events, [watched files](#file-integrity) and network security (listening ports, firewall, certificates), which most [alerts](alerts.md) are based on; `0` turns only these off |
+| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, updates, developer tools, Git repositories and neighbours; `0` turns the schedule off for **every** kind |
+| `inventory.access_interval_hours` | 1 | SSH audit, login events, [watched files](#file-integrity) network security (listening ports, firewall, certificates) and [hardware](#hardware), which most [alerts](alerts.md) are based on; `0` turns only these off |
 
 The number of other hosts that have a key, in the findings, can be up to
 10 minutes old for a key that is on 100 hosts or more.

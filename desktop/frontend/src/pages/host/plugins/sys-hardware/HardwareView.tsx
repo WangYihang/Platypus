@@ -16,7 +16,7 @@ import AuditHead from "../shared/AuditHead";
 import { ShowFlagged } from "../shared/flags";
 import { RedactionNotice } from "../shared/InventoryNotice";
 import { BootHistory, RunningKernel } from "./Boots";
-import { DeviceTable, DiskTable, MemoryModules, MODULE_FILTERS, ModuleTable } from "./tables";
+import { ArrayTable, DeviceTable, DiskTable, MemoryModules, MODULE_FILTERS, ModuleTable } from "./tables";
 import KernelLog from "./KernelLog";
 import Machine from "./Machine";
 import { MODULE_FLAGS } from "./parts";
@@ -115,6 +115,7 @@ function Parts({
             <>
                 <Machine facts={facts} />
                 <MemoryModules {...table} />
+                <ArrayTable {...table} />
                 <DiskTable {...table} />
                 <DeviceTable {...table} />
             </>
@@ -133,9 +134,10 @@ function Parts({
 function Coverage({ audit }: { audit: HostAudit }) {
     return (
         <AuditCoverage audit={audit} counts={{}} one="part" many="parts" none="Everything that was found could be read.">
-            Not here: the health that disks measure themselves (SMART), temperatures and fans, the firmware of devices, and details
+            Not here: the health that disks measure themselves (SMART), the temperature of disks other than NVMe, fans, the firmware of devices, and details
             that only a vendor’s driver has. Serial numbers and memory modules can only be read as root, and a virtual machine
-            sees what its hypervisor shows.
+            sees what its hypervisor shows. Arrays and temperatures were tested with emulated disks only, not verified on a physical
+            disk.
         </AuditCoverage>
     );
 }

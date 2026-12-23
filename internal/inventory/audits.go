@@ -31,7 +31,7 @@ type auditKind struct {
 	items    map[string]func(json.RawMessage) (*storage.AuditItem, error)
 	evaluate func([]*storage.AuditItem) []*storage.AuditFinding
 	// complete, if not nil, turns what was collected into what is stored.
-	complete func(ctx context.Context, ask askHost, cover *hostaudit.Coverage, items []*storage.AuditItem) []*storage.AuditItem
+	complete func(ctx context.Context, ask askHost, audit *hostaudit.Audit, items []*storage.AuditItem) []*storage.AuditItem
 	// carried are the types that a collection does not collect and takes
 	// over from what is stored, which restore reads.
 	carried []string
@@ -213,7 +213,7 @@ func (k *auditKind) collect(
 			ctx, cancel, timeout := completeTimeout(ctx)
 			defer cancel()
 			return callPluginJSON(ctx, svc, host.AgentID, plugin, method, timeout, struct{}{}, out)
-		}, &s.audit.Coverage, s.list)
+		}, s.audit, s.list)
 	}
 	if k.also != nil {
 		if err := k.also(ctx, db, host, s); err != nil {

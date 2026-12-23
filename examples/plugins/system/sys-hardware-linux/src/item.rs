@@ -13,6 +13,7 @@ pub enum Item {
     Dimm(Dimm),
     Pci(Pci),
     Usb(Usb),
+    Array(Box<Array>),
     Disk(Box<Disk>),
     Module(Module),
     Boot(Box<Boot>),
@@ -138,6 +139,46 @@ item!(Disk {
     /// Disks that are missing from a RAID.
     raid_missing: u64,
     partitions: Vec<Partition>,
+    /// Always there for a disk, also without a value.
+    health: Option<Health>,
+});
+
+item!(
+    /// What a disk measures about itself.
+    Health {
+        temperature_c: Option<i64>,
+        /// Above it the disk calls itself too hot.
+        temperature_limit_c: Option<i64>,
+    }
+);
+
+item!(
+    /// Several disks as one: md, Btrfs or ZFS.
+    Array {
+        name: String,
+        kind: &'static str,
+        /// Of a Btrfs file system, whose label can be there twice.
+        uuid: String,
+        level: String,
+        /// As the kernel says it, such as clean or DEGRADED.
+        state: String,
+        /// How many it should have.
+        devices: u64,
+        missing: u64,
+        members: Vec<Member>,
+        /// What md is doing: resync, recover, reshape, check or repair.
+        action: String,
+        progress_percent: Option<u64>,
+        /// Sectors that differed at the last check.
+        mismatches: u64,
+    }
+);
+
+item!(Member {
+    name: String,
+    state: String,
+    /// Errors since they were last set to 0; only Btrfs counts them here.
+    errors: u64,
 });
 
 item!(Partition {

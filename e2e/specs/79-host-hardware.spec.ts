@@ -20,6 +20,12 @@ test("Hardware says what the host is made of and how its kernel does", async ({ 
     await expect(view.getByTestId("hardware-dimms-table").locator("tbody tr")).toHaveCount(3);
     await expect(view.getByTestId("hardware-disks-table").locator("tbody tr").first()).toContainText("Disk missing");
 
+    const array = view.getByTestId("hardware-arrays-table").locator("tbody tr");
+    await expect(array).toContainText("1 of 2 missing");
+    await expect(array.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
+    await expect(view.getByTestId("hardware-disks-table")).toContainText("41 °C");
+    await expect(view).toContainText("not verified on a physical disk");
+
     const devices = view.getByTestId("hardware-devices-table").locator("tbody tr");
     await expect(devices).toHaveCount(3);
     await view.getByRole("button", { name: "Bus", exact: true }).click();
@@ -44,7 +50,7 @@ test("Hardware says what the host is made of and how its kernel does", async ({ 
     await expect(log.first()).toContainText("Disk failure on nvme1n1p2");
 
     await view.getByRole("button", { name: "Collect now" }).click();
-    await expect(page.getByText(/Collected 16 parts, 4 findings/)).toBeVisible();
+    await expect(page.getByText(/Collected 17 parts, 4 findings/)).toBeVisible();
     expect(fleet.calls).toContain("POST /hosts/host-web/hardware/refresh");
 });
 
