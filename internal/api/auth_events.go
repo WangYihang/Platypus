@@ -220,6 +220,12 @@ func (h *HostsHandler) ExportAuthEvents(c *gin.Context) {
 	if !ok {
 		return
 	}
+	file := newExportFile(format, "events", []string{
+		"host_id", "hostname", "time", "kind", "success", "user", "user_hidden", "target_user", "target_group",
+		"remote_ip", "remote_host", "remote_port", "service", "tty", "pid", "method", "key_fingerprint", "count",
+		"session_ended", "session_end", "cwd", "command", "reason", "sources", "flags",
+	}, authEventRow)
+	req.Each = file.add
 	res, err := h.ops.ExportAuthEvents.Do(c.Request.Context(), restCaller(c), req)
 	if err != nil {
 		writeError(c, err)
@@ -230,20 +236,7 @@ func (h *HostsHandler) ExportAuthEvents(c *gin.Context) {
 		c.Header("X-Inventory-Next-Cursor", res.NextCursor)
 	}
 	attachment(c, "auth-events", format)
-	if format == "json" {
-		writeInventoryJSON(c, res)
-		return
-	}
-	rows := make([][]string, 0, len(res.Events)+1)
-	rows = append(rows, []string{
-		"host_id", "hostname", "time", "kind", "success", "user", "user_hidden", "target_user", "target_group",
-		"remote_ip", "remote_host", "remote_port", "service", "tty", "pid", "method", "key_fingerprint", "count",
-		"session_ended", "session_end", "cwd", "command", "reason", "sources", "flags",
-	})
-	for i := range res.Events {
-		rows = append(rows, authEventRow(&res.Events[i]))
-	}
-	writeCSV(c, rows)
+	file.send(c, res)
 }
 
 func authEventRow(e *operations.AuthEventView) []string {

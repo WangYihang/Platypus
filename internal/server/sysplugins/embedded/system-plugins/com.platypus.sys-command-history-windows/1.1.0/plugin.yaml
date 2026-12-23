@@ -1,0 +1,48 @@
+api_version: 1
+id: com.platypus.sys-command-history-windows
+name: Command history (windows)
+version: 1.1.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Windows user command-history collector, with the answers of
+  sys-command-history-linux. Reads what PSReadLine keeps for PowerShell, one
+  file per program with a prompt (the console, Visual Studio Code), for
+  every profile in C:\Users and for the accounts services run as. A command
+  of several lines is one entry. Entries are returned unredacted with user,
+  source path, index, line number and command.
+
+  Not there to collect: times, commands with words such as "password" or
+  "token", which PSReadLine leaves out itself, and what was typed into
+  cmd.exe, which keeps no history. Profiles outside C:\Users are not read.
+
+  A file that cannot be read is reported in the page's errors. Reading the
+  profiles of other users needs an administrator or SYSTEM.
+
+runtime:
+  type: wasm
+  entry: sys_command_history_windows.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [windows]
+
+rpc:
+  - name: collect_history
+
+capabilities:
+  fs.read:
+    paths:
+      - "C:\\Users"
+      - "C:\\Windows\\System32\\config\\systemprofile"
+      - "C:\\Windows\\ServiceProfiles"
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_command_history_windows.wasm.minisig

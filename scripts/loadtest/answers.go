@@ -230,6 +230,9 @@ func (h host) loginsPage(req pluginRequest) any {
 		})
 	}
 	events = append(events, h.loginsSince(req.Since, now)...)
+	if slices.Contains(req.Sources, storage.AuthSourceJournal) {
+		events = append(events, h.newLogins()...)
+	}
 	slices.Reverse(events)
 	// The collector's pages end at 400 kB, about 1,000 events.
 	out, next, done := page(events, req.Cursor, 1000)
@@ -258,6 +261,28 @@ func (h host) loginsSince(since map[string]int64, now int64) []*storage.AuthEven
 
 func sortByTime(events []*storage.AuthEvent) {
 	slices.SortStableFunc(events, func(a, b *storage.AuthEvent) int { return cmp.Compare(a.TsUs, b.TsUs) })
+}
+
+// newLogins are a dozen failed logins and one that succeeded, from the same
+// address, when something new came to the host.
+func (h host) newLogins() []*storage.AuthEvent {
+	at := changedAt.Load()
+	if at == 0 {
+		return nil
+	}
+	out := make([]*storage.AuthEvent, 13)
+	for i := range out {
+		last := i == len(out)-1
+		e := &storage.AuthEvent{
+			Source: storage.AuthSourceJournal, Kind: storage.AuthKindLoginFailed, User: "root", RemoteIP: fmt.Sprintf("203.0.113.%d", int(h)%250+1), Service: "sshd", Method: "password",
+			TsUs: (at - 60 + int64(i)) * 1_000_000, PID: 4000, EventKey: fmt.Sprintf("journal:new-%d-%d", h, i), UserKnown: ptr(true), Success: ptr(last),
+		}
+		if last {
+			e.Kind = storage.AuthKindLogin
+		}
+		out[i] = e
+	}
+	return out
 }
 
 func (h host) sshConfig() any {
@@ -310,6 +335,12 @@ func (h host) sshKeys() any {
 			})
 		}
 	}
+	if changedAt.Load() > 0 {
+		items = append(items, map[string]any{
+			"kind": "authorized_key", "user": admins[int(h)%len(admins)], "file": "/home/" + admins[int(h)%len(admins)] + "/.ssh/authorized_keys", "line": 9, "key_type": "ED25519",
+			"bits": 256, "fingerprint": "SHA256:" + token(h.rand("new key"), 43), "comment": "new", "options": []any{},
+		})
+	}
 	return map[string]any{"items": items, "next_cursor": "", "done": true, "users_total": 29, "errors": []string{}}
 }
 
@@ -327,7 +358,11 @@ func withFields(v any, more map[string]any) map[string]any {
 func (h host) autostart() []any {
 	r := h.rand("autostart")
 	var items []any
-	for i := range 110 {
+	units := 110
+	if changedAt.Load() > 0 {
+		units += 3
+	}
+	for i := range units {
 		name, kind, trigger := fmt.Sprintf("unit-%03d.service", i), storage.AutostartSystemd, "boot"
 		e := storage.AutostartEntry{Scope: "system", User: "root", Path: "/usr/lib/systemd/system/" + name, Enabled: i%5 != 0}
 		if i%10 == 0 {
@@ -348,7 +383,11 @@ func (h host) containers() []any {
 	}
 	r := h.rand("containers")
 	items := []any{map[string]any{"item": "runtime", "runtime": "docker", "status": "ok", "version": "27.3.1"}}
-	for i := range 12 {
+	running := 12
+	if changedAt.Load() > 0 {
+		running++
+	}
+	for i := range running {
 		image := fmt.Sprintf("registry.internal/app-%d:%s", i, token(r, 8))
 		items = append(items,
 			withFields(storage.Container{Runtime: "docker", ID: token(r, 64), Name: fmt.Sprintf("app-%d", i), Image: image, State: "running", Command: "/entrypoint.sh serve"}, map[string]any{"item": "container"}),

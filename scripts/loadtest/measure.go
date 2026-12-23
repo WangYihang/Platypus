@@ -66,6 +66,9 @@ func measureServer(ctx context.Context, c config, out string, res *result) error
 	if s.sooner > 0 {
 		return s.soonerPhase(ctx)
 	}
+	if s.more {
+		return s.morePhase(ctx)
+	}
 	return errors.Join(s.quietPhase(ctx), s.workPhase(ctx), s.database(ctx))
 }
 
@@ -347,12 +350,10 @@ func (s *scenario) workPhase(ctx context.Context) error {
 // database reports the size after a year, calculated when the data covers
 // less.
 func (s *scenario) database(context.Context) error {
-	// These grow with every day; the others hold what a host has now. The
-	// metrics of #553 belong here, in history.write (data.go) and, as one
-	// call for each host and minute, in the answers of the agents.
+	// These grow with every day; the others hold what a host has now.
 	growing := map[string]bool{
 		"host_auth_events": true, "activities": true, "terminal_recordings": true, "alerts": true, "bulk_tasks": true, "bulk_task_hosts": true,
-		"host_reports": true, "file_transfers": true,
+		"host_reports": true, "file_transfers": true, "host_metrics_hours": true,
 	}
 	var now, year float64
 	var largest []string

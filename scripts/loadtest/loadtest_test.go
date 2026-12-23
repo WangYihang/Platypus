@@ -112,7 +112,7 @@ func TestHistoryFillsTables(t *testing.T) {
 	if err := db.Projects().Create(ctx, &storage.Project{ID: "p", Name: "p", Slug: "p", CreatedAt: now, CreatedBy: "u"}); err != nil {
 		t.Fatal(err)
 	}
-	g := &history{db: db, users: []string{"u"}, now: now, days: 7, log: t.Logf}
+	g := &history{db: db, users: []string{"u"}, now: now, days: 7, minuteDays: 1, log: t.Logf}
 	for i := range 40 {
 		name := host(i).name()
 		h, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
@@ -128,7 +128,7 @@ func TestHistoryFillsTables(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, table := range []string{
-		"host_auth_events", "activities", "terminal_recordings", "file_transfers", "sessions", "alerts", "bulk_task_hosts", "host_reports", "host_security_findings",
+		"host_auth_events", "activities", "terminal_recordings", "file_transfers", "sessions", "alerts", "bulk_task_hosts", "host_reports", "host_security_findings", "host_metrics_hours", "host_metrics_minutes",
 	} {
 		var n int
 		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+table).Scan(&n); err != nil || n == 0 {

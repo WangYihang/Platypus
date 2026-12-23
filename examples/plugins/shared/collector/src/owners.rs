@@ -5,18 +5,22 @@
 //! gone is left out.
 
 use crate::accounts::parse_passwd;
-use crate::host::{read_file, stat_file, Host, HostError};
+use crate::host::{read_file, stat_file, DirEntry, Host, HostError};
 use crate::text::clean;
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 const MAX_PROCESSES: usize = 100_000;
-/// Open files of one process, and of all; one takes about 0.1 ms. The lowest
-/// FIRST_FDS of every process come first: a server opens the sockets it
-/// listens on before it accepts anything.
-const FIRST_FDS: usize = 256;
+/// Files below these numbers are looked at in every process before higher
+/// ones are in any: a server opens the sockets it listens on early, and a
+/// process it starts has them under the same numbers.
+const ROUNDS: [u32; 4] = [16, 64, 256, u32::MAX];
 const MAX_FDS: usize = 10_000;
+/// Links followed in all; one takes about 0.1 ms.
 const MAX_LINKS: usize = 50_000;
+/// A socket is always open for reading and writing, which is what the mode
+/// of its link says.
+const READ_WRITE: u32 = 0o600;
 /// Of the files read in /proc/<pid>.
 const MAX_TEXT: usize = 64 * 1024;
 const MAX_PASSWD: usize = 4 << 20;
@@ -52,66 +56,60 @@ pub struct Owners {
     by_inode: HashMap<u64, BTreeSet<u32>>,
     /// Processes whose open files the agent may not see.
     pub unreadable: u32,
-    /// Not every open file was looked at.
+    /// A socket has no process, and not every open file was looked at.
     pub limited: bool,
 }
 
 impl Owners {
+    /// find looks at the first files of every process, so that all that share
+    /// a socket are known, and at the others only until each socket has one.
     pub fn find(host: &dyn Host, wanted: &HashSet<u64>) -> Owners {
         let mut out = Owners::default();
         if wanted.is_empty() {
             return out;
         }
         let (entries, more) = host.list("/proc", MAX_PROCESSES).unwrap_or_default();
-        out.limited = more;
-        let mut left = MAX_LINKS;
-        let mut later: Vec<(u32, Vec<u32>)> = Vec::new();
-        for pid in numbers(entries.iter().map(|e| &e.name)) {
-            let (fds, more) = match host.list(&format!("/proc/{pid}/fd"), MAX_FDS) {
-                Ok(listed) => listed,
-                Err(HostError::NotFound) => continue,
-                Err(_) => {
-                    out.unreadable += 1;
-                    continue;
+        let mut limited = more;
+        let mut open: Vec<(u32, Vec<u32>)> = Vec::new();
+        for pid in numbers(entries.iter()) {
+            match host.list(&format!("/proc/{pid}/fd"), MAX_FDS) {
+                // They come by name, 10000 before 9. A process with this many
+                // has the low ones open.
+                Ok((_, true)) => {
+                    limited = true;
+                    open.push((pid, (0..MAX_FDS as u32).collect()));
                 }
-            };
-            // They come by name, 10000 before 9. A process with this many has
-            // the low ones open.
-            let mut fds = match more {
-                true => (0..MAX_FDS as u32).collect(),
-                false => numbers(fds.iter().map(|e| &e.name)),
-            };
-            out.limited |= more;
-            let rest = fds.split_off(fds.len().min(FIRST_FDS));
-            out.look(host, wanted, pid, &fds, &mut left);
-            if !rest.is_empty() {
-                later.push((pid, rest));
+                Ok((fds, false)) => open.push((pid, numbers(fds.iter().filter(may_be_socket)))),
+                Err(HostError::NotFound) => {}
+                Err(_) => out.unreadable += 1,
             }
         }
-        for (pid, fds) in later {
-            out.look(host, wanted, pid, &fds, &mut left);
+        let mut left = MAX_LINKS;
+        for (round, below) in ROUNDS.into_iter().enumerate() {
+            for (pid, fds) in &mut open {
+                if round > 0 && out.by_inode.len() == wanted.len() {
+                    return out;
+                }
+                let rest = fds.split_off(fds.partition_point(|fd| *fd < below));
+                limited |= fds.len() > left;
+                fds.truncate(left);
+                left -= fds.len();
+                out.look(host, wanted, *pid, fds);
+                *fds = rest;
+            }
         }
+        out.limited = limited && out.by_inode.len() < wanted.len();
         out
     }
 
-    /// look follows the links of some open files, as many as are left.
-    fn look(
-        &mut self,
-        host: &dyn Host,
-        wanted: &HashSet<u64>,
-        pid: u32,
-        fds: &[u32],
-        left: &mut usize,
-    ) {
-        self.limited |= fds.len() > *left;
-        for fd in fds.iter().take(*left) {
+    fn look(&mut self, host: &dyn Host, wanted: &HashSet<u64>, pid: u32, fds: &[u32]) {
+        for fd in fds {
             let link = host.readlink(&format!("/proc/{pid}/fd/{fd}"));
             let inode = link.ok().and_then(|l| socket_inode(&l));
             if let Some(inode) = inode.filter(|i| wanted.contains(i)) {
                 self.by_inode.entry(inode).or_default().insert(pid);
             }
         }
-        *left -= fds.len().min(*left);
     }
 
     /// The first process that has the socket.
@@ -126,10 +124,15 @@ impl Owners {
 }
 
 /// numbers are the names that are one, ascending.
-fn numbers<'a>(names: impl Iterator<Item = &'a String>) -> Vec<u32> {
-    let mut out: Vec<u32> = names.filter_map(|n| n.parse().ok()).collect();
+fn numbers<'a>(entries: impl Iterator<Item = &'a DirEntry>) -> Vec<u32> {
+    let mut out: Vec<u32> = entries.filter_map(|e| e.name.parse().ok()).collect();
     out.sort_unstable();
     out
+}
+
+/// may_be_socket is true too for an agent that does not tell the mode.
+fn may_be_socket(link: &&DirEntry) -> bool {
+    link.stat.mode == 0 || link.stat.mode & READ_WRITE == READ_WRITE
 }
 
 fn socket_inode(link: &str) -> Option<u64> {
@@ -376,6 +379,43 @@ mod tests {
         let found = Owners::find(&host, &HashSet::from([9, MAX_FDS as u64]));
         assert_eq!((found.first(9), found.limited), (Some(10), true));
         assert_eq!(found.first(MAX_FDS as u64), None);
+        // All found: nothing is missing.
+        assert!(!Owners::find(&host, &HashSet::from([9])).limited);
+    }
+
+    /// Of 300 files of each process, only those are looked at that can be a
+    /// socket, and high ones only until every socket is found.
+    #[test]
+    fn stops_when_all_are_found() {
+        let mut host = FakeHost::new(in_scope);
+        for pid in [10, 11, 12] {
+            for fd in 0..300 {
+                let target = match (pid, fd) {
+                    (10 | 12, 3) => "socket:[80]".to_string(),
+                    (11, 100) => "socket:[90]".to_string(),
+                    _ if fd % 2 == 0 => format!("socket:[{pid}{fd:03}]"),
+                    _ => "/var/log/x".to_string(),
+                };
+                host = host.link(&format!("/proc/{pid}/fd/{fd}"), &target);
+            }
+        }
+        let calls = |wanted: &[u64]| {
+            let before = host.calls.get();
+            let found = Owners::find(&host, &wanted.iter().copied().collect());
+            let lists = 1 + 3;
+            (found, host.calls.get() - before - lists)
+        };
+        let (found, links) = calls(&[80]);
+        assert_eq!(found.all(&[80]), BTreeSet::from([10, 12]));
+        assert_eq!(links, 3 * 8 + 2);
+        let (found, links) = calls(&[80, 90]);
+        assert_eq!(found.first(90), Some(11));
+        // Up to 63 in all, up to 255 in the first two.
+        assert_eq!(links, 3 * 32 + 2 + 2 * 96);
+        // One that no process has: every file that can be a socket.
+        let (found, links) = calls(&[80, 7]);
+        assert_eq!((found.first(7), found.limited), (None, false));
+        assert_eq!(links, 3 * 150 + 2);
     }
 
     #[test]

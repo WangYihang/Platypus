@@ -176,6 +176,30 @@ Run the command with the same server version that last ran on the SQLite file
 (or a newer one). The database URL can also come from a file:
 `--to "$(cat /run/secrets/database-url)"`.
 
+## The size of an SQLite file
+
+When old data is deleted, by a retention setting for example, the file
+`platypus.db` stays as large as it was. The space inside it is free, and new
+data uses it before the file grows again. So there is normally nothing to do.
+
+To give the space back to the disk, stop the server and run, as the user the
+server runs as:
+
+```sh
+sqlite3 /var/lib/platypus/platypus.db 'VACUUM;'
+```
+
+It writes the whole database again, so it needs free space for up to two more
+copies of the data that is left: one in the folder for temporary files, one
+beside the database. In a test with 100 hosts, login events older than 90 days
+were deleted from a file of 1.3 GB, which left 0.5 GB free inside it. `VACUUM`
+then took 4 seconds and made the file 0.7 GB. Larger files were not measured;
+expect at least as many times longer as there is more data. Make a
+[backup](deploy-compose.md#backup-and-restore) before.
+
+PostgreSQL uses freed space again in the same way, and its autovacuum looks
+after that.
+
 ## Running PostgreSQL
 
 Platypus does **not** bundle a production PostgreSQL in its Compose file or
