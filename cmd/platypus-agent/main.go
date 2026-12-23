@@ -23,6 +23,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/agent/androiddns"
+	"github.com/WangYihang/Platypus/internal/agent/neighbours"
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
 	pluginbridge "github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	"github.com/WangYihang/Platypus/internal/agent/usage"
@@ -293,12 +294,13 @@ func main() {
 				Rename:             pluginbridge.Rename(pluginRegistry),
 				Mkdir:              pluginbridge.Mkdir(pluginRegistry),
 				Chmod:              pluginbridge.Chmod(pluginRegistry),
-				SysInfo:            agent.SysInfoWithPublicIPs(pluginbridge.SysInfo(pluginRegistry)),
+				SysInfo:            agent.SysInfoOfHost(pluginbridge.SysInfo(pluginRegistry)),
 				ProcessList:        pluginbridge.ProcessList(pluginRegistry),
 				SecurityScan:       pluginbridge.SecurityScan(pluginRegistry),
 				ListSecurityChecks: pluginbridge.ListSecurityChecks(pluginRegistry),
 				ConfigAudit:        pluginbridge.ConfigAudit(pluginRegistry),
 				ListConfigAuditors: pluginbridge.ListConfigAuditors(pluginRegistry),
+				Neighbours:         neighbours.Handle,
 				PluginCall:         pluginRegistry.Invoke,
 			},
 			Upgrade:      buildUpgradeHandler(logger, opts, fmt.Sprintf("https://%s", endpoint), tlsCAPEM, installedBin),

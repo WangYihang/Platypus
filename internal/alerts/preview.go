@@ -88,20 +88,21 @@ func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, 
 		err = previewItems(ctx, db, r, now, out)
 	case storage.AlertOomKill:
 		err = previewOom(ctx, db, r, now, out)
+	case storage.AlertFileChanged:
+		err = previewFiles(ctx, db, r, out)
 	default:
 		err = previewLogins(ctx, db, r, now, out)
 	}
 	return out, err
 }
 
+// severities are those that a rule with a MinSeverity wants.
+func (r rule) severities() []string {
+	return slices.DeleteFunc(slices.Clone(Severities), func(s string) bool { return !r.wants(s) })
+}
+
 func previewFindings(ctx context.Context, db *storage.DB, r rule, out *Preview) error {
-	var wanted []string
-	for _, s := range Severities {
-		if r.wants(s) {
-			wanted = append(wanted, s)
-		}
-	}
-	found, total, hosts, err := db.SecurityScans().FindingsInScope(ctx, r.ProjectID, r.Kind == storage.AlertHostHealth, r.Scope, wanted, previewExamples)
+	found, total, hosts, err := db.SecurityScans().FindingsInScope(ctx, r.ProjectID, r.Kind == storage.AlertHostHealth, r.Scope, r.severities(), previewExamples)
 	if err != nil {
 		return err
 	}

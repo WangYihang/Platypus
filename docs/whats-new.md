@@ -38,6 +38,11 @@ steps for each deployment.
   keep running where they are, but no longer install: sign them again before
   you upgrade, also those in `<data-dir>/system-plugins/`. See
   [signatures](plugins/SECURITY.md).
+- **Stored results of the configuration audit:** the upgrade masks the
+  passwords in command lines in them, which cannot be undone. Backups made
+  before it still contain them. With several servers, do
+  not run the configuration audit while old and new ones run side by side: a
+  result that an old server receives then stays as it is.
 - **PostgreSQL:** the server opens at most 30 connections. Raise
   `--database-max-connections` if you need more. See
   [configuration](configuration.md).
@@ -95,6 +100,13 @@ All of these are for Linux hosts.
   [Repositories](host-inventory.md#git-repositories): where
   Git repositories are, their branch and remote, and which have a credential
   in their configuration. No tool is started and git is not run.
+- [File integrity](host-inventory.md#file-integrity): which important files
+  changed, line by line, until somebody accepts it. Package updates are told
+  apart, and an alert opens for the serious ones. The content of password files
+  and private keys stays on the host.
+- [Machines on the networks](host-inventory.md#machines-on-the-networks) of your
+  hosts, and which have no agent. Off until you switch it on. Nothing is sent
+  into the network.
 - The security scan notices processes and kernel modules that are missing from
   one of the kernel's lists, and mounts that cover a process.
 

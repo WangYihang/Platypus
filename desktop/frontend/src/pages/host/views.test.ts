@@ -10,14 +10,14 @@ describe("host views", () => {
             ["Info", "Timeline", "Usage", "Reports"],
             ["Files", "Processes"],
             ["Services", "Packages", "Updates & trust", "Scheduled tasks", "Users", "Disks", "Mounts", "Containers", "Hardware", "Developer tools", "Repositories", "Environment"],
-            ["Findings", "SSH", "Logins", "Autostart", "Credential files", "Network security", "Network", "Port forwarding", "Firewall", "File capabilities", "Config audit"],
+            ["Findings", "SSH", "Logins", "Autostart", "File integrity", "Credential files", "Network security", "Neighbours", "Network", "Port forwarding", "Firewall", "File capabilities", "Config audit"],
             ["Logs", "Command history", "Plugins"],
         ]);
     });
 
     it("leave out what the OS does not have", () => {
         expect(titles("linux")).toHaveLength(HOST_VIEWS.length);
-        for (const t of ["SSH", "Logins", "Autostart", "Credential files", "Network security", "Containers", "Hardware", "Developer tools", "Repositories", "File capabilities"]) {
+        for (const t of ["SSH", "Logins", "Autostart", "File integrity", "Credential files", "Network security", "Containers", "Hardware", "Developer tools", "Repositories", "File capabilities"]) {
             expect(titles("windows")).not.toContain(t);
             expect(titles("darwin")).not.toContain(t);
         }

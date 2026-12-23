@@ -164,7 +164,7 @@ describe("project settings", () => {
 
     it("offers every kind the server knows, and sends no other", async () => {
         vi.mocked(setInventoryPolicy).mockResolvedValue(basePolicy);
-        const collect = { environment: true, command_history: true, ssh_audit: false, auth_events: true, autostart: true, containers: true, credential_files: true, network_security: true, package_audit: true, hardware: true, developer_tools: true, git_repositories: true };
+        const collect = { environment: true, command_history: true, ssh_audit: false, auth_events: true, autostart: true, containers: true, credential_files: true, network_security: true, package_audit: true, hardware: true, developer_tools: true, git_repositories: true, file_integrity: true };
         renderInRouter(<CollectionSettings />, { ...basePolicy, collect });
         const ssh = () => screen.getByRole("checkbox", { name: /SSH/ });
         await waitFor(() => expect(ssh()).not.toBeDisabled());
@@ -178,6 +178,15 @@ describe("project settings", () => {
                 expect.objectContaining({ collect: { ...collect, ssh_audit: true, auth_events: false } }),
             ),
         );
+    });
+
+    it("shows neighbours as off, unless they were switched on", async () => {
+        const collect = { environment: true, file_integrity: true, neighbours: false };
+        renderInRouter(<CollectionSettings />, { ...basePolicy, collect });
+        const box = await screen.findByRole("checkbox", { name: /^Neighbours/ });
+        expect(box).not.toBeChecked();
+        expect(screen.getByRole("checkbox", { name: "File integrity" })).toBeChecked();
+        expect(screen.getByText(/also those of other people/)).toBeInTheDocument();
     });
 
     it("names the missing permission when saving is refused", async () => {

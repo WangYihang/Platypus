@@ -38,11 +38,12 @@ func TestInventoryChanges_RealCollectors(t *testing.T) {
 	engine := alerts.NewEngine(db, slog.New(slog.DiscardHandler))
 	engine.ItemKey = changes.Key("a key of the server")
 
+	kinds := slices.DeleteFunc(slices.Clone(storage.AuditItemKinds), func(kind string) bool { return !changes.Recorded(kind) })
 	// collect returns the titles of what changed since the last time.
 	collect := func() []string {
 		t.Helper()
 		since := time.Now().Unix()
-		for _, kind := range storage.AuditItemKinds {
+		for _, kind := range kinds {
 			if _, _, err := inventory.RefreshAudit(t.Context(), svc, db, host, kind, storage.InventoryTriggerManual); err != nil {
 				t.Fatalf("%s: %v", kind, err)
 			}
@@ -67,7 +68,7 @@ func TestInventoryChanges_RealCollectors(t *testing.T) {
 		t.Errorf("the first collection: %q", got)
 	}
 	since, err := db.InventoryChanges().Since(t.Context(), host.ID)
-	if err != nil || len(since) != len(storage.AuditItemKinds) {
+	if err != nil || len(since) != len(kinds) {
 		t.Errorf("since = %v, %v", since, err)
 	}
 	time.Sleep(time.Second) // the time of a collection is in seconds

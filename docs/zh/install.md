@@ -1,6 +1,7 @@
 # 安装
 
-服务端有四种运行方式。
+服务端有四种运行方式。如果只想先看看 Platypus 是什么样，可以先运行[容器里的演示](#只想先看看)，
+看完用一条命令就能全部删除。
 
 | 方式 | 适合的情况 |
 |---|---|
@@ -39,7 +40,7 @@ sudo platypus-server install --external-addr platypus.example.com:9443
 sudo cat /var/lib/platypus/bootstrap.secret
 ```
 
-**升级。** 先[备份](../upgrading.md)。重新运行上面的 `curl` 命令，再重新启动服务端；
+**升级。** 先[备份](upgrading.md)。重新运行上面的 `curl` 命令，再重新启动服务端；
 如果是系统服务，运行 `sudo systemctl restart platypus-server`。
 
 **卸载。** 停止服务端，删除程序和数据：
@@ -76,7 +77,7 @@ docker cp platypus:/app/data/bootstrap.secret - | tar -xO
 **数据和密钥。** 都在 `platypus_data` 这个卷里。拿到这个卷的副本，也就拿到了能解开服务端 CA 私钥的
 `ca.kek`。如果你在意这一点，请用 [Docker Compose](#docker-compose)，它把两者分开存放。
 
-**升级。** 先[备份](../upgrading.md)。然后删除容器（卷会保留），再用新版本号重新运行第一条命令：
+**升级。** 先[备份](upgrading.md)。然后删除容器（卷会保留），再用新版本号重新运行第一条命令：
 
 ```bash
 docker stop platypus && docker rm platypus
@@ -113,7 +114,7 @@ docker compose cp platypus-server:/app/data/bootstrap.secret - | tar -xO
 docker compose cp platypus-server:/home/nonroot/ca.kek - | tar -xO
 ```
 
-**升级。** 先[备份](../upgrading.md)。这个文件里写的总是最新版本，所以重新下载再启动即可：
+**升级。** 先[备份](upgrading.md)。这个文件里写的总是最新版本，所以重新下载再启动即可：
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/deploy/compose/quick/compose.yaml
@@ -126,8 +127,8 @@ docker compose up -d --wait
 docker compose down --volumes
 ```
 
-用于生产环境时，如果需要使用自己的密钥、自动 HTTPS 和监控，请用[完整的 Compose 配置](../deploy-compose.md)。
-它可以[接着使用这里的数据](../deploy-compose.md#from-the-quick-file)。
+用于生产环境时，如果需要使用自己的密钥、自动 HTTPS 和监控，请用[完整的 Compose 配置](deploy-compose.md)。
+它可以[接着使用这里的数据](deploy-compose.md#沿用简易-compose-文件的数据)。
 
 ## Helm
 
@@ -157,7 +158,7 @@ kubectl -n platypus debug -q -i platypus-0 --image=busybox:1.37 \
 **数据和密钥。** 数据在卷里，密钥在名为 `platypus-kek` 的 Secret 里。密钥丢了，服务端 CA 的私钥也就没了，
 所以请另外保存一份。
 
-**升级。** 先[备份](../upgrading.md)。然后使用新版本的 chart：
+**升级。** 先[备份](upgrading.md)。然后使用新版本的 chart：
 
 ```bash
 helm upgrade platypus Platypus/deploy/helm/platypus -n platypus --reset-then-reuse-values
@@ -170,10 +171,50 @@ helm uninstall platypus -n platypus
 kubectl delete namespace platypus
 ```
 
-Ingress、自己的证书、多副本和监控见 [Kubernetes 部署](../deploy-kubernetes.md)。
+Ingress、自己的证书、多副本和监控见 [Kubernetes 部署](deploy-kubernetes.md)。
+
+## 只想先看看
+
+[deploy/compose/demo/compose.yaml](../../deploy/compose/demo/compose.yaml) 会用容器启动服务端和三台演示主机，
+只能从你自己的电脑访问。需要 Docker 28 或更新版本。演示主机里放了一些编造的配置错误，供 Platypus 检查。可以看什么、
+这些容器能做什么、哪些数据会离开你的电脑，见[单独的说明](https://platypus.execve.workers.dev/zh/try/)。
+
+在一个空目录里运行（在 Windows PowerShell 里，请把 `curl` 写成 `curl.exe`）：
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/deploy/compose/demo/compose.yaml
+docker compose up -d
+```
+
+打开 `https://localhost:9443`，用下面的命令显示的用户名和密码登录：
+
+```sh
+docker compose logs password
+```
+
+**删除**，所有数据也会一起删除：
+
+```sh
+docker compose down --volumes
+```
+
+如果下载的镜像也要删除，请改用下面这条命令，其他容器正在使用的镜像不会被删除：
+
+```sh
+docker compose down --volumes --rmi all
+```
 
 ## 添加第一台主机
 
 在网页界面打开项目，点击 **Enroll agent**，会得到一条要在主机上运行的命令。
 agent 已经包含在 Docker 镜像里；使用单个文件或 Helm 时，服务端会在第一次需要时从 GitHub 下载。执行后，主机会出现在
 *Hosts* 里，等你点击 **Approve** 批准。
+
+如果手头没有合适的机器，可以在任何一台装了 Docker 的机器上用容器代替。下面的命令会打开容器里的 shell，
+把服务端给出的命令粘贴进去运行即可：
+
+```sh
+docker run --rm -it --hostname guest-1 --cap-drop ALL --security-opt no-new-privileges --memory 256m --pids-limit 200 buildpack-deps:26.04-curl
+```
+
+输入 `exit` 退出后，容器会自动删除。这台主机仍在列表里，显示为离线；打开它，点击 **Archive host** 就能移出列表。

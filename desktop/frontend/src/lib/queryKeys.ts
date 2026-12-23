@@ -88,8 +88,18 @@ export const qk = {
         ["hostDeveloperTools", projectId, hostId] as const,
     hostTimeline: (projectId: string, hostId: string) =>
         ["hostTimeline", projectId, hostId] as const,
+    hostNeighbours: (projectId: string, hostId: string) =>
+        ["hostNeighbours", projectId, hostId] as const,
+    networkMachines: (projectId: string, query?: object) =>
+        query ? (["networkMachines", projectId, query] as const) : (["networkMachines", projectId] as const),
     hostGitRepositories: (projectId: string, hostId: string) =>
         ["hostGitRepositories", projectId, hostId] as const,
+    hostFileIntegrity: (projectId: string, hostId: string) =>
+        ["hostFileIntegrity", projectId, hostId] as const,
+    // Not under the host's: accepting must not ask for the lines again.
+    fileDiff: (projectId: string, id: string, against: string) => ["fileDiff", projectId, id, against] as const,
+    fileGroups: (projectId: string) => ["fileGroups", projectId] as const,
+    fileWatch: (projectId: string) => ["fileWatch", projectId] as const,
     hostSecurityScan: (projectId: string, hostId: string, scanId?: string) =>
         ["hostSecurityScan", projectId, hostId, scanId ?? null] as const,
     hostSecurityScans: (projectId: string, hostId: string, limit: number) =>

@@ -12,11 +12,11 @@ import (
 var (
 	inventoryRows = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Namespace: namespace, Subsystem: "inventory", Name: "stored_rows",
-		Help: "Host inventory rows stored, by kind (env_snapshot, command_history, ssh_audit, ssh_key, auth_event, autostart_entry, container, container_image, credential_files, network_security, package_audit, hardware, developer_tools, git_repositories), as of the last GC sweep.",
+		Help: "Host inventory rows stored, by kind (env_snapshot, command_history, ssh_audit, ssh_key, auth_event, autostart_entry, container, container_image, credential_files, network_security, package_audit, hardware, developer_tools, git_repositories, file_version, file_content, neighbours), as of the last GC sweep.",
 	}, []string{"kind"})
 	inventoryBytes = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Namespace: namespace, Subsystem: "inventory", Name: "stored_bytes",
-		Help: "Bytes of host inventory payload stored, by kind (env_snapshot, env_snapshot_raw, command_history, ssh_audit, ssh_key, auth_event, autostart_entry, container, container_image, credential_files, network_security, package_audit, hardware, developer_tools, git_repositories), as of the last GC sweep.",
+		Help: "Bytes of host inventory payload stored, by kind (env_snapshot, env_snapshot_raw, command_history, ssh_audit, ssh_key, auth_event, autostart_entry, container, container_image, credential_files, network_security, package_audit, hardware, developer_tools, git_repositories, file_version, file_content, neighbours), as of the last GC sweep.",
 	}, []string{"kind"})
 	inventoryGCDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
 		Namespace: namespace, Subsystem: "inventory", Name: "gc_duration_seconds",
@@ -25,7 +25,7 @@ var (
 	})
 	inventoryGCDeleted = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Namespace: namespace, Subsystem: "inventory", Name: "gc_deleted_total",
-		Help: "Command history entries and login events the inventory GC deleted, by reason (retention, per_host_cap).",
+		Help: "Rows the inventory GC deleted, by reason (retention, per_host_cap, unused).",
 	}, []string{"reason"})
 )
 
@@ -34,7 +34,7 @@ func inventoryCollectors() []prometheus.Collector {
 }
 
 func init() {
-	for _, r := range []string{"retention", "per_host_cap"} {
+	for _, r := range []string{"retention", "per_host_cap", "unused"} {
 		inventoryGCDeleted.WithLabelValues(r)
 	}
 }

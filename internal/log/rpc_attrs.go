@@ -40,6 +40,7 @@ var rpcMethodNames = map[reflect.Type]string{
 	reflect.TypeFor[*v2pb.RpcRequest_ListSecurityChecks](): "list_security_checks", reflect.TypeFor[*v2pb.RpcResponse_ListSecurityChecks](): "list_security_checks",
 	reflect.TypeFor[*v2pb.RpcRequest_ConfigAudit](): "config_audit", reflect.TypeFor[*v2pb.RpcResponse_ConfigAudit](): "config_audit",
 	reflect.TypeFor[*v2pb.RpcRequest_ListConfigAuditors](): "list_config_auditors", reflect.TypeFor[*v2pb.RpcResponse_ListConfigAuditors](): "list_config_auditors",
+	reflect.TypeFor[*v2pb.RpcRequest_Neighbours](): "neighbours", reflect.TypeFor[*v2pb.RpcResponse_Neighbours](): "neighbours",
 	reflect.TypeFor[*v2pb.RpcRequest_PluginCall](): "plugin_call", reflect.TypeFor[*v2pb.RpcResponse_PluginCall](): "plugin_call",
 }
 
@@ -189,6 +190,11 @@ func RPCResponseAttr(payload any) slog.Attr {
 			"leak_count", len(c.GetLeaks()),
 			"auditor_count", len(c.GetAuditors()),
 			"elapsed_ms", c.GetElapsedMs(),
+		)
+	case *v2pb.RpcResponse_Neighbours:
+		return slog.Group("response",
+			"neighbour_count", len(r.Neighbours.GetNeighbours()),
+			"left_out", r.Neighbours.GetLeftOut(),
 		)
 	case *v2pb.RpcResponse_ListConfigAuditors:
 		c := r.ListConfigAuditors

@@ -222,6 +222,15 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	inspection := &storage.Inspection{ProjectID: p.id, Name: "own inspection", Checks: []storage.InspectionCheck{{Check: "sudo", MaxAgeHours: 48, Severity: "medium"}}}
 	must(t, s.db.Inspections().Create(ctx, inspection, 20, s.root.ID, now))
 	o["inspections/:id"] = inspection.ID
+	changed := &storage.FileVersion{
+		HostID: p.host.ID, ProjectID: p.id, Path: "/etc/hosts", Severity: "low", SeenAt: 1, Change: storage.ChangeChanged, Review: storage.FileOpen, StateHash: "s",
+		State: storage.FileState{Type: storage.FileTypeFile},
+	}
+	must(t, s.db.FileIntegrity().Scan(ctx, p.host.ID, func(*storage.FileScanTx, *storage.HostSnapshot, []*storage.WatchedFile) (*storage.FileScan, error) {
+		head := &storage.HostSnapshot{HostID: p.host.ID, ProjectID: p.id, CollectedAtUnix: 1, Payload: []byte("{}"), ContentHash: "h"}
+		return &storage.FileScan{Head: head, Versions: []*storage.FileVersion{changed}}, nil
+	}))
+	o["changes/:id"] = changed.ID
 	run, err := s.db.Inspections().StartRun(ctx, inspection, s.root.ID, now)
 	must(t, err)
 	must(t, s.db.Inspections().FinishRun(ctx, run, "", now))
@@ -260,6 +269,14 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	must(t, s.db.HostUsage().Insert(ctx, storage.UsageMinutes, []storage.UsageRow{{HostID: p.host.ID, HostUsage: used}}))
 	must(t, s.db.MeshStats().InsertLinkStats(ctx, []storage.MeshLinkStat{{At: now, ProjectID: p.id, NodeA: agent, NodeB: "server", BytesIn: 7}}))
 	o["links/:a"], o[":a/:b"] = agent, "server"
+
+	mac := "00:00:5e:00:53:01"
+	if p == s.there {
+		mac = "00:00:5e:00:53:02" // a project knows its own only
+	}
+	_, err = s.db.NetworkMachines().Record(ctx, p.id, p.host.ID, []storage.SeenMachine{{MAC: mac, SeenUnix: now.Unix()}})
+	must(t, err)
+	o["network-machines/:mac"] = mac
 
 	// Its author may delete a report, so that is nobody who calls.
 	w := s.do(http.MethodPost, "/api/v1/projects/"+p.id+"/hosts/"+p.host.ID+"/reports", s.session(t, "author-"+p.id, "admin", p.id, "admin"), "{}")

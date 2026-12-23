@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"errors"
+	"runtime"
 	"sort"
 	"sync/atomic"
 
@@ -76,6 +77,10 @@ func SupportedFeatures() []string {
 	}
 	if !noForwarding.Load() {
 		features = append(features, plugincompat.FeatureTCPConnect)
+	}
+	if runtime.GOOS == "linux" {
+		// NeighboursRequest (internal/agent/neighbours).
+		features = append(features, plugincompat.FeatureNeighbours)
 	}
 	return features
 }

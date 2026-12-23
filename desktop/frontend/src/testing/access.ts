@@ -8,6 +8,7 @@ const OPERATOR: Permission[] = [
     "files:write",
     "hosts:exec",
     "hosts:scan",
+    "inventory:accept",
     "inventory:refresh",
     "rpc:invoke",
     "tunnels:open",

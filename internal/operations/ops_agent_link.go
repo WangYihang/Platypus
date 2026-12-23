@@ -24,6 +24,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/logingest"
 	"github.com/WangYihang/Platypus/internal/metrics"
+	"github.com/WangYihang/Platypus/internal/neighbours"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -601,7 +602,7 @@ func sysInfoIdentity(agentID, projectID string, s *v2pb.SysInfoResponse) *storag
 		SeenAt: time.Now().UTC(), AgentID: agentID, Arch: s.Arch,
 		Platform: s.Platform, PlatformFamily: s.PlatformFamily, PlatformVersion: s.PlatformVersion,
 		KernelVersion: s.KernelVersion, CPUModel: s.CpuModel, NumCPU: int(s.NumCpu), MemTotalBytes: int64(s.MemTotal),
-		CurrentUser: s.CurrentUser, Timezone: s.Timezone, PrimaryIP: s.PrimaryIp, PrimaryMAC: s.PrimaryMac,
+		CurrentUser: s.CurrentUser, Timezone: s.Timezone, PrimaryIP: s.PrimaryIp, PrimaryMAC: s.PrimaryMac, Addresses: neighbours.OwnAddresses(s.Interfaces),
 		BootTimeUnix: int64(s.BootTimeUnix), PublicIP: s.PublicIp, PublicIPv4: s.PublicIpv4, PublicIPv6: s.PublicIpv6,
 		BuildVersion: s.BuildVersion, BuildCommit: s.BuildCommit, BuildDate: s.BuildDate,
 		ProtocolVersion: s.ProtocolVersion, MachineType: s.MachineType, ChassisType: s.ChassisType,

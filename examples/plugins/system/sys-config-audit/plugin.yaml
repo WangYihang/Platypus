@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-config-audit
 name: Config audit (system)
-version: 3.1.2
+version: 3.2.0
 author:
   name: Platypus
   email: dev@example.com
@@ -99,7 +99,9 @@ description: |
   Rule pack: ~50 high-signal regex patterns (AWS, GCP, Azure, GitHub,
   GitLab, Slack, Stripe, Twilio, SendGrid, OpenAI, Anthropic, npm,
   PyPI, Docker Hub, Vault, JWT, generic Bearer, RSA/OpenSSH/EC/PGP
-  private-key block markers, …). See src/rules.rs.
+  private-key block markers, …), and values given to names such as
+  PASSWORD, API_KEY or TOKEN unless they are placeholders. See
+  src/rules.rs. Secrets are masked in every finding.
 
 runtime:
   type: wasm

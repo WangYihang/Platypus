@@ -18,7 +18,7 @@ const at = (name) => `${REPOSITORY}/releases/download/${release.tag}/${name}`;
 const link = (name) => `<a href="${at(name)}">${name}</a>`;
 const t = words("download", lang, { tag: release.tag, day, repository: REPOSITORY, sums: link("checksums.txt"), sig: link("checksums.txt.sig") });
 const copy = ui(lang);
-// The same warning as beside the command on the first page.
+// The same warning as in the quick start.
 const warning = release.prerelease && words("landing", lang, { release: release.tag.slice(1) }).warning;
 
 const SYSTEMS = { linux: "Linux", darwin: "macOS", windows: "Windows", freebsd: "FreeBSD", openbsd: "OpenBSD", netbsd: "NetBSD", android: "Android" };
@@ -103,16 +103,11 @@ const VERIFY = "openssl pkeyutl -verify -pubin -inkey platypus.pem -rawin -in ch
     </section>
   </div>
   <script>
+    import { processor, system as os } from "../lib/system";
     // Shows the files for this computer first. All of them stay in the lists.
     const box = document.querySelector<HTMLElement>("#yours")!;
-    const agent = navigator.userAgent, data = (navigator as any).userAgentData;
-    const os = /Android/.test(agent) ? "android" : /iPhone|iPad/.test(agent) || (/Mac/.test(agent) && navigator.maxTouchPoints > 1) ? ""
-      : /Windows/.test(agent) ? "windows" : /Mac OS X/.test(agent) ? "darwin" : ["FreeBSD", "OpenBSD", "NetBSD", "Linux"].find((x) => agent.includes(x))?.toLowerCase();
-    // Safari and Firefox on a Mac always say Intel, so that is no answer.
-    let cpu = os === "darwin" ? "" : /aarch64|arm64/i.test(agent) ? "arm64" : /x86_64|Win64|x64|amd64/i.test(agent) ? "amd64" : /i[3-6]86/.test(agent) ? "386" : "";
     if (os) {
-      const more = await Promise.resolve(data?.getHighEntropyValues?.(["architecture", "bitness"])).catch(() => undefined);
-      if (more?.bitness === "64") cpu = { x86: "amd64", arm: "arm64" }[more.architecture as string] ?? cpu;
+      const cpu = await processor();
       const all = [...document.querySelectorAll<HTMLElement>(`tr[data-os="${os}"]`)];
       const rows = all.filter((r) => (cpu ? r.dataset.cpu === cpu : ["amd64", "arm64"].includes(r.dataset.cpu!)));
       box.querySelector("ul")!.append(...rows.map((r) => {

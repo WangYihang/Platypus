@@ -159,6 +159,13 @@ export const HOST_VIEWS = [
         explainsMissing: true,
     },
     {
+        key: "file-integrity",
+        title: "File integrity",
+        group: "Security & network",
+        plugins: { linux: sys("files-read") },
+        explainsMissing: true,
+    },
+    {
         key: "credential-files",
         title: "Credential files",
         group: "Security & network",
@@ -172,6 +179,7 @@ export const HOST_VIEWS = [
         plugins: { linux: sys("net-security-linux") },
         explainsMissing: true,
     },
+    { key: "neighbours", title: "Neighbours", group: "Security & network", plugins: { linux: [] } },
     { key: "network", title: "Network", group: "Security & network", plugins: onEachOS("net"), live: true },
     { key: "port-forwarding", title: "Port forwarding", group: "Security & network", plugins: [], needs: "tunnels:open" },
     { key: "firewall", title: "Firewall", group: "Security & network", plugins: onEachOS("firewall"), live: true },

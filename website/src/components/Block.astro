@@ -1,0 +1,15 @@
+---
+// Commands of several lines, with a button to copy them. One line: Command.astro.
+import { langOf, ui } from "../lib/i18n.mjs";
+import { BASE } from "../../site.config.mjs";
+
+const { text } = Astro.props;
+const t = ui(langOf(Astro.url.pathname.slice(BASE.length)));
+---
+<div class="box"><pre tabindex="0">{text}</pre><button class="btn" type="button" data-copy={text} data-copied={t.copied}>{t.copy}<span class="vh">{t.copyWhat}</span></button></div>
+<style>
+  .box { position: relative; min-width: 0; background: var(--color-rail); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  pre { padding: 14px 16px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .box .btn { position: absolute; right: 6px; bottom: 6px; }
+  @media (max-width: 900px) { pre { padding-bottom: 50px; } }
+</style>

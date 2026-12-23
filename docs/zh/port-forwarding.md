@@ -26,7 +26,7 @@
 
 之后，角色带有 `tunnels:open` 的每个人，都能通过本项目的任何主机访问列表中的所有目标。
 内置角色中，**操作员（operator）和管理员（admin）有这个权限**；你自己创建的角色没有，
-需要在 *Admin → Access control* 中添加。见[权限](../permissions.md#built-in-roles)（英文）。
+需要在 *Admin → Access control* 中添加。见[权限](permissions.md#内置角色)。
 
 如果某台主机无论如何都不应转发端口，启动它的 agent 时加上 `--no-forwarding`。
 
@@ -108,7 +108,7 @@ $ curl --proxy 'socks5h://platypus:<password>@127.0.0.1:1080' http://wiki.intern
 ```bash
 export PLATYPUS_TOKEN=pat_…
 platypus-cli forward -L 5432:db.internal:5432 \
-  --server https://platypus.example.com --project <项目 ID> --host app-1
+  --server https://platypus.example.com --project <project ID> --host app-1
 ```
 
 连接中断后，命令会自动重新连接。用代码打开的隧道做不到，因为代码只能用一次：请重新获取

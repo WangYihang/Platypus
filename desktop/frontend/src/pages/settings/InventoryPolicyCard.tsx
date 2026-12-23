@@ -12,7 +12,7 @@ import {
     setInventoryPolicy,
 } from "../../lib/api";
 import { humanizeError } from "../../lib/humanizeError";
-import { POLICY_KINDS, type PolicyKind } from "../../lib/inventoryKinds";
+import { OPT_IN_KIND, POLICY_KINDS, type PolicyKind } from "../../lib/inventoryKinds";
 import InlineError from "@/components/InlineError";
 import Field from "@/components/Field";
 import OptionSelect from "@/components/OptionSelect";
@@ -167,18 +167,25 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                     <fieldset className="grid gap-1">
                         <legend className="mb-1 text-xs text-text-muted">
                             Collect automatically, when an agent connects and on the server&apos;s schedule, and record usage all the time.
-                            &ldquo;Collect now&rdquo; on a host works either way.
+                            &ldquo;Collect now&rdquo; on a host works either way, except for neighbours.
                         </legend>
                         {POLICY_KINDS.filter(({ kind }) => kind in collect).map(({ kind, label }) => (
                             <CheckboxLabel
                                 key={kind}
-                                checked={collect[kind] ?? true}
+                                checked={collect[kind] ?? kind !== OPT_IN_KIND}
                                 disabled={locked}
                                 onChange={(on) => setCollect((c) => ({ ...c, [kind]: on }))}
                             >
                                 {label}
                             </CheckboxLabel>
                         ))}
+                        {OPT_IN_KIND in collect && (
+                            <p className="mt-1 text-xs text-text-muted">
+                                Neighbours are the machines that a host sees on its networks, also those of other people. They are off
+                                unless you switch them on, and while they are off &ldquo;Collect now&rdquo; does not work for them. Switching
+                                them off again keeps what is stored.
+                            </p>
+                        )}
                     </fieldset>
                 )}
             </div>

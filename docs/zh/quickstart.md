@@ -96,7 +96,7 @@ sudo platypus-server install --external-addr platypus.example.com:9443
 
 ## 用于生产环境
 
-完整的清单（包括 TLS 和网络访问控制）见[安全加固](../hardening.md)。
+完整的清单（包括 TLS 和网络访问控制）见[安全加固](hardening.md)。
 
 - 把 `--external-addr` 设为 agent 使用的域名，它会写进 TLS 证书和每一个安装链接。
 - 不要把 KEK 和数据放在一起（`install` 已经这样做了）：同时拿到数据目录和 `ca.kek` 的人，能解开
@@ -111,10 +111,10 @@ sudo platypus-server install --external-addr platypus.example.com:9443
 - **容器镜像**：`ghcr.io/wangyihang/platypus-server` 和
   `ghcr.io/wangyihang/platypus-agent`（linux/amd64、linux/arm64），标签就是版本号；`latest`
   只跟随正式版。agent 镜像和 Helm chart 要从 v2.0.0-rc.2 起才能拉取，该版本还没有发布。
-  用 [Docker Compose](../deploy-compose.md) 可以运行服务端镜像，还可以选配可观测性组件和反向代理。
+  用 [Docker Compose](deploy-compose.md) 可以运行服务端镜像，还可以选配可观测性组件和反向代理。
 - **Kubernetes**：Helm chart 是 `oci://ghcr.io/wangyihang/charts/platypus`（或源码里的
   `deploy/helm/platypus`），可以选装集群内的可观测性组件，另有 Argo CD 示例和 kustomize 基础配置，
-  见 [Kubernetes 部署](../deploy-kubernetes.md)。
+  见 [Kubernetes 部署](deploy-kubernetes.md)。
 - **完整构建**（在源码目录里运行 `scripts/task build:full`）：网页界面、agent，以及地理位置数据库
   （需要先运行 `scripts/task data -- v6`）都打包进服务端，运行时完全不需要网络。它会先构建界面和一份
   签名的开发版 agent（需要 Node、`goreleaser` 和 `openssl`），体积很大：约 650 MB，因为包含所有平台的

@@ -15,11 +15,17 @@ export const INVENTORY_KINDS = [
     { kind: "hardware", label: "Hardware" },
     { kind: "developer_tools", label: "Developer tools" },
     { kind: "git_repositories", label: "Git repositories" },
+    { kind: "file_integrity", label: "File integrity" },
+    { kind: "neighbours", label: "Neighbours" },
 ] as const;
 
 // POLICY_KINDS are what the inventory policy has a switch for: the kinds,
 // and the usage agents send.
 export const POLICY_KINDS = [...INVENTORY_KINDS, { kind: "metrics", label: "Usage (CPU, memory, disks, network)" }] as const;
+
+// OPT_IN_KIND is collected, on demand too, only where the policy switches it
+// on: it lists machines of others.
+export const OPT_IN_KIND = "neighbours";
 
 export type PolicyKind = (typeof POLICY_KINDS)[number]["kind"];
 

@@ -99,6 +99,9 @@ const (
 	// forwarding (STREAM_TYPE_TCP_CONNECT, #491). Agents without it, or
 	// started with --no-forwarding, reject the stream type.
 	FeatureTCPConnect = "tcp_connect"
+	// FeatureNeighbours: the agent answers a NeighboursRequest and says which
+	// of its network interfaces others can see (#490). Linux only.
+	FeatureNeighbours = "neighbours"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

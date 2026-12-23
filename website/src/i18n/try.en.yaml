@@ -1,0 +1,53 @@
+# The words of /try/. try.zh.yaml has the same keys. After a change here,
+# change the Chinese too, then run "pnpm zh:done". The commands come from
+# docs/install.md, the facts about the containers from
+# deploy/compose/demo/compose.yaml.
+title: Just have a look, Platypus
+description: Start the Platypus server and three demo hosts in Docker containers, look around, and remove everything with one command.
+crumb: Just have a look
+h1: Just have a look
+lead: The server and three demo hosts, all of them in containers. Nothing is installed on your computer, and one command removes it all.
+needs: 'You need Docker 28 or later with Docker Compose, about 230 MB of downloads and 500 MB of free memory. All settings are in <a href="{file}">one file</a> that you can read first.'
+start:
+  h: Start
+  p: Run this in an empty folder. In Windows PowerShell, write <code>curl.exe</code> in place of <code>curl</code>.
+  see: The last lines say “Started”. After the download it takes a few seconds.
+  port: 'If port 9443 is taken, open <code>compose.yaml</code>, change <code>127.0.0.1:9443:9443</code> to <code>127.0.0.1:9444:9443</code>, run <code>docker compose up -d</code> again and use 9444 in the address too.'
+login:
+  h: Log in
+  p: 'This shows the username and the password, which was made at random when you started it:'
+  open: 'Open <a href="https://localhost:9443" rel="nofollow">https://localhost:9443</a>. The browser warns you about the certificate, because the server made it itself. Continue to the page, click <strong>Get started</strong> and <strong>Continue</strong>, and log in.'
+  see: A project called Default. Its <strong>Hosts</strong> page lists web-1, db-1 and cache-1, all online.
+  own: CPU, memory and disk show the figures of your own computer, because containers share them. Services and logs stay empty, as there is no systemd in these containers. For the same reason as below, root cannot do everything there either.
+look:
+  h: What to look at
+  p: 'Click a host. Its files are at the top and a terminal opens below. The icons on the left lead to its other pages; point at one to see its name. web-1 plays the web server of a shop, db-1 its database and cache-1 its cache. Their mistakes, passwords, keys and names are all invented.'
+  items:
+    - '<strong>Config</strong> on web-1, after a click on <strong>Run audit</strong>: an API key in the shop’s <code>.env</code>, an SSH key that every user can read, and passwords in the shell history.'
+    - '<strong>Config</strong> on db-1, after <strong>Run audit</strong>: a PostgreSQL setting that lets other hosts in without a password.'
+    - '<strong>Security</strong> on cache-1, after <strong>Run scan</strong>: SSH accepts empty passwords, and every user can replace the programs in <code>/usr/local/bin</code>.'
+    - '<strong>Cron</strong> on web-1: a nightly backup with the database password in its command.'
+    - '<strong>Users</strong> on cache-1, tab <strong>Sudoers</strong>: the user deploy becomes root without a password.'
+    - '<strong>Security</strong> in the bar at the top: the results of <strong>Run scan</strong> on all hosts in one list.'
+  real: Two kinds of findings are not invented. Those of the check sysctl.posture describe the kernel of your computer, or of the virtual machine that Docker Desktop runs. The setgid programs on cache-1 come with the image of Ubuntu.
+end:
+  h: Remove it
+  p: 'Run this in the same folder. It removes the containers, the networks and all data:'
+  images: 'The downloaded images stay. To remove them too, use this command instead. It keeps images that other containers use:'
+  file: Then delete the folder.
+safe:
+  h: What the containers may do
+  items:
+    - Only your own computer can open the web interface. No other port is open.
+    - None of your folders is visible in a container, nor is Docker itself.
+    - 'The demo hosts reach the server and nothing else: not the internet, not your computer, not your network.'
+    - The server has no connection to the internet either. It can reach programs on your computer that accept connections from the network.
+    - No container has the special rights of root, and none can get them later. Memory, CPU and the number of processes are limited.
+  limits:
+    h: What this does not protect you from
+    p: Containers share the kernel of your computer, or of the virtual machine that Docker Desktop runs. A flaw in the kernel or in Docker could let a program out. Platypus {release} is also a test version. If that is too much for you, run this in a virtual machine.
+  leaves:
+    h: What leaves your computer
+    p: Docker downloads the images from Docker Hub and ghcr.io. After that we recorded what the containers send, and what the browser asks for while you look around, and nothing went to the internet. The agent on each demo host tries to ask ipify.org and ident.me for its public IP address, and gets no answer.
+more: 'To use Platypus with your own machines, go on with the <a href="{quickstart}">quick start</a>.'
+see: What you see

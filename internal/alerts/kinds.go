@@ -106,6 +106,11 @@ var Kinds = []Kind{
 		// Programs are new after every update.
 		Params: Params{Items: Items[:3]},
 	},
+	{
+		Name: storage.AlertFileChanged, Reads: authz.InventoryRead,
+		Title: "Watched file changed", Severity: storage.SeverityHigh, Enabled: true,
+		Params: Params{MinSeverity: storage.SeverityHigh},
+	},
 }
 
 // KindOf returns the kind called name, nil when there is none.

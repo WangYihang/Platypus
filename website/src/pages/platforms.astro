@@ -15,13 +15,14 @@ const notes = (row) => {
   for (const t of targets) for (const n of row.cells[t.id].notes) by.set(n, [...(by.get(n) ?? []), t]);
   return [...by].map(([text, on]) => ({ text, on: on.length === targets.filter((t) => t.os === "linux").length && on.every((t) => t.os === "linux") ? "Linux" : on.map((t) => t.name).join(", ") }));
 };
+const untested = targets.filter((t) => t.os !== "linux" && !runs[t.id]).map((t) => t.name);
 const tested = (row) => targets.filter((t) => row.cells[t.id].test);
 ---
 <Base title="Platforms, Platypus" description="Every feature of Platypus on Linux distributions, macOS and Windows: tested, expected, limited or not supported." crumb="Platforms">
   <div class="wrap page">
     <div class="page-head">
       <h1>Platforms</h1>
-      <p class="lead">The features of Platypus on each system. “Tested” means that a recorded test ran there and passed. Open a row to see what the feature reads, what it needs and what is missing.</p>
+      <p class="lead">The features of Platypus on each system. “Tested” means that a recorded test ran there and passed. Open a row to see what the feature reads, what it needs and what is missing.{untested.length > 0 && ` No test has been recorded on ${untested.join(" and ")} yet.`}</p>
       <p class="soft small" id="cell-hint" hidden>Point at a mark, or tap it, to see since which version it is there and what the last test saw. With the keyboard, go to a mark with Tab and to the others with the arrow keys. A version says that the feature was in it, not that it was tested then.</p>
       <ul class="legend">{Object.entries(STATUS).map(([k, v]) => <li><Mark status={k} />{v} <span class="soft">{count(k)}</span></li>)}</ul>
     </div>

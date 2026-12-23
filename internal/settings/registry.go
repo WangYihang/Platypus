@@ -253,9 +253,21 @@ func (r *Registry) InventoryChangesRetentionDays() int {
 	return r.intSetting(KeyInventoryChangesRetentionDays)
 }
 
+// InventoryNeighboursRetentionDays bounds how long machines on the networks of
+// the hosts are kept after they were last seen (#490). 0 = keep forever.
+func (r *Registry) InventoryNeighboursRetentionDays() int {
+	return r.intSetting(KeyInventoryNeighboursRetentionDays)
+}
+
 // InventoryChangesMaxPerHost caps them per host. 0 = no cap.
 func (r *Registry) InventoryChangesMaxPerHost() int {
 	return r.intSetting(KeyInventoryChangesMaxPerHost)
+}
+
+// InventoryFileVersionsRetentionDays bounds how long versions of watched
+// files are kept (#466). 0 = keep forever.
+func (r *Registry) InventoryFileVersionsRetentionDays() int {
+	return r.intSetting(KeyInventoryFileVersionsRetention)
 }
 
 // InventoryScheduleInterval is how often connected hosts' inventory

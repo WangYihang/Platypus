@@ -307,11 +307,11 @@ terminal, files and what the plugins collect.
 ## Contributors
 
 This project exists thanks to all the people who contribute.
-<a href="https://github.com/WangYihang/Platypus/graphs/contributors"><img src="https://opencollective.com/Platypus/contributors.svg?width=890&button=false" /></a>
+<a href="https://github.com/WangYihang/Platypus/graphs/contributors"><img src="https://platypus.execve.workers.dev/people/contributors.png" alt="The contributors on GitHub" /></a>
 
 ## Sponsors
 
 You can give money to the project on
 [Open Collective](https://opencollective.com/platypus), where income and
 spending are public. The [sponsor page](https://platypus.execve.workers.dev/sponsor/)
-also lists other ways to help.
+has the sponsors, the levels and other ways to help.

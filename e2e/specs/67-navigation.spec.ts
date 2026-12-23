@@ -34,7 +34,7 @@ test("tabs and sub-tabs show where you are", async ({ page }) => {
     await main(page).getByRole("link", { name: "Settings" }).click();
     await page.getByRole("link", { name: "Data collection" }).click();
     for (const kind of ["Environment", "Command history", "SSH configuration and keys", "Logins"]) {
-        await expect(page.getByRole("checkbox", { name: kind })).toBeChecked();
+        await expect(page.getByRole("checkbox", { name: kind, exact: true })).toBeChecked();
     }
 });
 
@@ -153,10 +153,15 @@ for (const role of ["viewer", "operator"] as const) {
         await page.goto(`${P}/overview`);
         await expect(main(page).getByRole("link")).toHaveText(["Overview", "Hosts", "Alerts", "Activity", "Security", "Inventory", "Settings"]);
         await main(page).getByRole("link", { name: "Settings" }).click();
-        await expect(page.getByRole("navigation", { name: "Settings pages" }).getByRole("link")).toHaveText(["General", "Members"]);
+        await expect(page.getByRole("navigation", { name: "Settings pages" }).getByRole("link")).toHaveText(["General", "Members", "Port forwarding"]);
         await page.getByRole("link", { name: "Members" }).click();
         await expect(page.getByRole("cell", { name: new RegExp(`^${role}-`) }).first()).toBeVisible();
         await expect(page.getByRole("button", { name: /Add member|Remove/ })).toHaveCount(0);
+
+        // Everyone may read what tunnels reach; only an admin changes it.
+        await page.getByRole("link", { name: "Port forwarding" }).click();
+        await expect(page.getByRole("switch")).toBeDisabled();
+        await expect(page.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);
 
         // By address, the page says what it needs.
         await page.goto(`${P}/settings/collection`);
@@ -224,6 +229,7 @@ test.describe("on a phone", () => {
             "/security/inspections/runs/r3",
             "/inventory",
             "/inventory/compare",
+            "/inventory/file-changes",
             "/inventory/compare?section=environment&host=host-web&host=host-cache&host=host-ad",
             "/settings/general",
             "/settings/members",

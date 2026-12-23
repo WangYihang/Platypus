@@ -1,6 +1,9 @@
 # Machines without an agent (#490)
 
-**Status: proposed.** The issue asks for live hosts and open ports as seen
+**Status: step 1 is built** (Linux only); step 2 is not planned, and there is no
+port scan. How to use it:
+[machines on the networks](../host-inventory.md#machines-on-the-networks). The
+issue asks for live hosts and open ports as seen
 from a host with an agent. Recommended is less: **which addresses in our own
 networks have no agent**, in two steps, and no port scan.
 
@@ -79,8 +82,8 @@ which hosts, and one of
   that each agent must report **all** its MACs and addresses. We store only the
   main one today, so a server with two network cards would be listed as a
   machine without an agent.
-- A MAC that belongs to a host in another project says "has an agent in
-  another project", without its name.
+- A MAC that belongs to a host in another project says "known to this server"
+  and nothing else.
 - A random MAC (phones, virtual machines) is marked: it may come back as
   another row.
 - No names of manufacturers: the list is large and must be kept current. No
@@ -110,13 +113,56 @@ better, with the process behind each. For one machine without an agent, nmap
 answers in seconds, with service names. A scanner in every agent is also what
 an intruder would want to find there.
 
-## Decisions for the owner
+## Decisions of the owner
 
-1. Are there networks where machines without an agent are likely? If not,
-   close #490 or let it wait.
-2. Step 1 alone first, step 2 after a look at real results? Recommended: yes.
-3. No port scan, though the issue asks for it? Recommended: yes.
-4. Only the host's own subnets, no list of further ranges, though the issue
-   allows one? Recommended: yes, see the limits above.
-5. Linux first; Windows and macOS need a command to read the table?
-   Recommended: yes.
+1. Build step 1.
+2. Step 1 alone. Step 2 is looked at again when there are real results.
+3. No port scan.
+4. Only the host's own subnets, no list of further ranges.
+5. Linux only. Windows and macOS need a command to read the table.
+
+Nothing is sent into the network.
+
+## Step 1 as built
+
+What differs from the proposal above, and why:
+
+- **The agent reads the table itself, over netlink, not a plugin from
+  `/proc/net/arp`.** That file has IPv4 only and does not say when a machine
+  last answered: without that, one that went away an hour ago looks present. A
+  plugin may not use netlink, and the kernel has no file for IPv6. No plugin,
+  capability or signature is new.
+- "Last answered" is the kernel's *confirmed* time. Its *updated* time also
+  changes when an entry goes stale, so it is not used.
+- **Only what is behind a network card counts**: an interface with a device, or
+  one that has such an interface below it, as a bond, a VLAN or a bridge with a
+  card in it. So containers and virtual machines on a bridge of the host's own
+  are not listed.
+- **Three more states**, so that `no_agent` is not said of what is known:
+  `on_server`, `router`, and `host_address` for a host's IP address behind
+  another MAC, which would be a host with an old agent or a failover. A network
+  of the same range at another site also gives that: the page says "probably".
+- The agents report the MACs and addresses of all their cards; the server
+  keeps them in `host_addresses`. The addresses of networks inside the host are
+  marked by the agent and not used for the match, since every Docker host has
+  `172.17.0.1`.
+- **`on_server` says only that**: "known to this server", without the host, the
+  project or a count of projects, whoever asks. A member of a project so learns
+  that a machine that their own host sees is managed by someone. Not saying it
+  would list it as a machine without an agent, which is wrong and has people
+  look for its owner anyway. The search does not look at the other host either.
+- **Reading does not make the kernel ask a neighbour.** The request is a dump of
+  the table (`RTM_GETNEIGH`), which looks up and uses no entry. Measured in a
+  private Docker network: 1,000 reads sent no packet, and an entry that had gone
+  stale stayed so; one ping sent three packets and renewed it.
+- An answer has at most 4,096 addresses, less than half of what a frame of the
+  agent link holds, and says how many it left out.
+- **Off means off**: unlike the other kinds, *Collect now* is refused while the
+  policy leaves neighbours out.
+- It is a kind of the host inventory, so the schedule, the retention, the
+  permissions, the activity log and the MCP tools are the same as for the others.
+  It has no findings and no history of changes: what comes and goes in an office
+  network is not a change of the host.
+- Marking a machine needs `hosts:annotate`. MCP does not offer it.
+
+Not measured: how complete the list gets in a real network.

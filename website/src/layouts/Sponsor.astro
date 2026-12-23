@@ -1,33 +1,47 @@
 ---
 // The sponsor page in both languages; its words are in src/i18n/.
+import { readFileSync } from "node:fs";
 import Base from "./Base.astro";
+import People from "../components/People.astro";
+import Sponsors from "../components/Sponsors.astro";
 import { langOf } from "../lib/i18n.mjs";
 import { words } from "../lib/words.mjs";
 import { BASE, REPOSITORY } from "../../site.config.mjs";
 
 const t = words("sponsor", langOf(Astro.url.pathname.slice(BASE.length)), { repository: REPOSITORY });
-// Written by hand from https://opencollective.com/platypus/members/all.json on
-// 2026-12-23: everybody with the role BACKER. One of them is called "Guest"
-// there, which is no name. The admin and the fiscal host are left out.
-const supporters = ["protect", t.supporters.anonymous];
+const { sponsors } = JSON.parse(readFileSync(".people.json", "utf8"));
+const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s) => s.level === null);
+const named = past.filter((s) => s.name), unnamed = past.length - named.length;
 ---
 <Base title={t.title} description={t.description} crumb={t.crumb}>
   <div class="wrap page">
     <div class="page-head">
       <h1>{t.h1}</h1>
       <p class="lead">{t.lead}</p>
-      {/* TODO (owner): what the money is for goes here, as a paragraph of its
-          own, once it is decided. Add the text to both src/i18n/sponsor.*.yaml. */}
+      <p class="use">{t.use}</p>
       <p><a class="btn primary" href="https://opencollective.com/platypus">{t.button}</a></p>
     </div>
+    {now.length > 0 && (
+      <section>
+        <h2>{t.sponsors.h}</h2>
+        <Sponsors sponsors={sponsors} t={t.sponsors} all />
+      </section>
+    )}
+    <section>
+      <h2>{t.levels.h}</h2>
+      <dl>{t.levels.items.map((x) => <div><dt>{x.h}</dt><dd>{x.p}</dd></div>)}</dl>
+      {t.levels.rules.map((rule) => <p class="soft rule" set:html={rule} />)}
+    </section>
+    {past.length > 0 && (
+      <section>
+        <h2>{t.sponsors.past}</h2>
+        {named.length > 0 && <People people={named.map((s) => ({ ...s, link: null }))} logos />}
+        {unnamed > 0 && <p class="small soft">{unnamed === 1 ? t.sponsors.one : t.sponsors.more.replace("[n]", unnamed)}</p>}
+      </section>
+    )}
     <section>
       <h2>{t.other.h}</h2>
       <dl>{t.other.items.map((x) => <div><dt>{x.h}</dt><dd set:html={x.p} /></div>)}</dl>
-    </section>
-    <section>
-      <h2>{t.supporters.h}</h2>
-      <p class="soft">{t.supporters.p}</p>
-      <ul>{supporters.map((name) => <li>{name}</li>)}</ul>
     </section>
   </div>
 </Base>
@@ -38,6 +52,7 @@ const supporters = ["protect", t.supporters.anonymous];
   dt { font-weight: 500; }
   dd { color: var(--color-text-secondary); max-width: 75ch; }
   dd :global(a) { color: var(--color-text-primary); }
-  ul { padding-left: 20px; }
+  .use, .rule { max-width: 75ch; }
+  .rule :global(a) { color: var(--color-text-primary); }
   @media (max-width: 800px) { dl > div { grid-template-columns: minmax(0, 1fr); } }
 </style>

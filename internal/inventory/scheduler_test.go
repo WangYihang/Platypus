@@ -119,7 +119,7 @@ func TestSchedulerSweep(t *testing.T) {
 			return db.InventoryStatuses().Record(ctx, h.ID, h.ProjectID, kind, trigger, now.Unix(), "", nil)
 		},
 	}
-	if n := s.Sweep(ctx); n != len(Kinds) || len(ran) != n {
+	if n := s.Sweep(ctx); n != len(defaultKinds) || len(ran) != n {
 		t.Fatalf("first sweep ran %d %v; want every kind once", n, ran)
 	}
 	if n := s.Sweep(ctx); n != 0 {
@@ -128,11 +128,11 @@ func TestSchedulerSweep(t *testing.T) {
 	now = now.Add(27 * time.Hour)
 	// History collection switched off for the project.
 	if err := db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{
-		ProjectID: host.ProjectID, Mode: storage.InventoryModeFull, UpdatedAtUnix: 1, Skip: map[string]bool{storage.InventoryKindHistory: true},
+		ProjectID: host.ProjectID, Mode: storage.InventoryModeFull, UpdatedAtUnix: 1, Skip: map[string]bool{storage.InventoryKindHistory: true, storage.InventoryKindNeighbours: true},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if n := s.Sweep(ctx); n != len(Kinds)-1 || ran[storage.InventoryKindEnv] != 2 || ran[storage.InventoryKindHistory] != 1 {
+	if n := s.Sweep(ctx); n != len(defaultKinds)-1 || ran[storage.InventoryKindEnv] != 2 || ran[storage.InventoryKindHistory] != 1 {
 		t.Fatalf("third sweep ran %d %v; want all but history", n, ran)
 	}
 	// Logins and the SSH audit have an interval of their own.
@@ -181,7 +181,7 @@ func TestSchedulerBoundsConcurrency(t *testing.T) {
 			return errors.New("plugin_not_installed")
 		},
 	}
-	if n := s.Sweep(ctx); n != 6*len(Kinds) {
+	if n := s.Sweep(ctx); n != 6*len(defaultKinds) {
 		t.Fatalf("ran %d; want every kind on 6 hosts", n)
 	}
 	if p := peak.Load(); p > 3 || p < 2 {

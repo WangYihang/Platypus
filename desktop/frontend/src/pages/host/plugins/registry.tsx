@@ -4,7 +4,6 @@ import ConfigTab from "../ConfigTab";
 import FilesTab from "../FilesTab";
 import InfoTab from "../InfoTab";
 import LogsTab from "../logs/LogsTab";
-import PortForwardingTab from "../PortForwardingTab";
 import PluginsTab from "../PluginsTab";
 import ProcessesTab from "../ProcessesTab";
 import ReportsTab from "../ReportsTab";
@@ -22,10 +21,12 @@ import DeveloperToolsView from "./sys-devtools/DeveloperToolsView";
 import RepositoriesView from "./sys-git-repos/RepositoriesView";
 import HardwareView from "./sys-hardware/HardwareView";
 import EnvActivity from "./sys-env/EnvActivity";
+import FileIntegrityView from "./sys-files-read/FileIntegrityView";
 import { FileCaps } from "./sys-file-caps-linux/FileCaps";
 import { Firewall } from "./sys-firewall/Firewall";
 import LoginsView from "./sys-logins/LoginsView";
 import { Mounts } from "./sys-mounts/Mounts";
+import NeighboursView from "./sys-neighbours/NeighboursView";
 import { Network } from "./sys-net/Network";
 import { Packages } from "./sys-pkg/Packages";
 import PackageAuditView from "./sys-pkg-audit/PackageAuditView";
@@ -37,6 +38,7 @@ import { Users } from "./sys-users/Users";
 import { lazyPart } from "@/components/lazyPart";
 
 // The only view with charts, whose library is as large as all the others.
+const PortForwardingTab = lazyPart(() => import("../PortForwardingTab"));
 const UsageTab = lazyPart(() => import("../UsageTab"));
 
 // PluginUIProps is what every host view receives. A view that needs the
@@ -77,8 +79,10 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     hardware: HardwareView,
     "developer-tools": DeveloperToolsView,
     repositories: RepositoriesView,
+    "file-integrity": FileIntegrityView,
     "credential-files": CredentialFilesView,
     "network-security": NetworkSecurityView,
+    neighbours: NeighboursView,
     "package-audit": PackageAuditView,
     network: Network,
     firewall: Firewall,

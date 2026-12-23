@@ -25,7 +25,7 @@ type KindSpec struct {
 	Kind string
 	// Plugins maps a host OS (storage.Host.OS) to the system plugin
 	// that collects the kind there; the "" entry is used for any other
-	// or unknown OS.
+	// or unknown OS. None: the agent itself collects it, on Linux.
 	Plugins map[string]string
 	// Collect runs one collection on host and returns the collector's
 	// warnings, which are kept in the kind's status.
@@ -95,6 +95,8 @@ var registry = []KindSpec{
 	hardwareAudit.spec(),
 	developerTools.spec(),
 	gitRepositories.spec(),
+	fileIntegritySpec(),
+	hostNeighbours.spec(),
 }
 
 // Kinds lists the inventory kinds in collection order.
@@ -124,6 +126,10 @@ func Collects(kind, os string) bool {
 	k := kindSpec(kind)
 	return k != nil && (os == "" || os == "linux" || k.Plugins[os] != "")
 }
+
+// canAsk is false for a host whose agent never collects kind itself. A missing
+// plugin is found out by asking: one for another OS may come.
+func canAsk(kind, os string) bool { return PluginFor(kind, os) != "" || Collects(kind, os) }
 
 // PluginFor is the system plugin that collects kind on a host running
 // os (#462); "" for an unknown kind.

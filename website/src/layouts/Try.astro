@@ -1,0 +1,78 @@
+---
+// The demo in containers, in both languages; its words are in src/i18n/, its
+// commands in docs/install.md, its settings in deploy/compose/demo/.
+import { getEntry } from "astro:content";
+import Base from "./Base.astro";
+import Block from "../components/Block.astro";
+import Command from "../components/Command.astro";
+import { inLang, langOf, ZH } from "../lib/i18n.mjs";
+import { words } from "../lib/words.mjs";
+import { BASE, RELEASE, REPOSITORY } from "../../site.config.mjs";
+
+const lang = langOf(Astro.url.pathname.slice(BASE.length));
+const t = words("try", lang, { release: RELEASE.slice(1), file: `${REPOSITORY}/blob/main/deploy/compose/demo/compose.yaml`, quickstart: inLang(lang, "/quickstart/") });
+const { start, password, remove, images } = (await getEntry("docs", `main/${lang === ZH ? "zh/" : ""}install.md`)).data.demo;
+---
+<Base title={t.title} description={t.description} crumb={t.crumb}>
+  <div class="wrap page">
+    <div class="page-head">
+      <h1>{t.h1}</h1>
+      <p class="lead">{t.lead}</p>
+      <p class="small soft" set:html={t.needs} />
+    </div>
+    <div class="parts">
+      <section>
+        <h2>{t.start.h}</h2>
+        <p set:html={t.start.p} />
+        <Block text={start} />
+        <p class="see"><b>{t.see}</b><span>{t.start.see}</span></p>
+        <p class="small soft" set:html={t.start.port} />
+      </section>
+      <section>
+        <h2>{t.login.h}</h2>
+        <p>{t.login.p}</p>
+        <Command text={password} />
+        <p set:html={t.login.open} />
+        <p class="see"><b>{t.see}</b><span set:html={t.login.see} /></p>
+        <p class="small soft">{t.login.own}</p>
+      </section>
+      <section>
+        <h2>{t.look.h}</h2>
+        <p>{t.look.p}</p>
+        <ul>{t.look.items.map((item) => <li set:html={item} />)}</ul>
+        <p class="small soft">{t.look.real}</p>
+      </section>
+      <section>
+        <h2>{t.end.h}</h2>
+        <p>{t.end.p}</p>
+        <Command text={remove} />
+        <p>{t.end.images}</p>
+        <Command text={images} />
+        <p>{t.end.file}</p>
+      </section>
+      <section>
+        <h2>{t.safe.h}</h2>
+        <ul>{t.safe.items.map((item) => <li>{item}</li>)}</ul>
+        <h3>{t.safe.limits.h}</h3>
+        <p>{t.safe.limits.p}</p>
+        <h3>{t.safe.leaves.h}</h3>
+        <p>{t.safe.leaves.p}</p>
+      </section>
+      <p set:html={t.more} />
+    </div>
+  </div>
+</Base>
+<style>
+  .parts { max-width: 900px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 56px; }
+  section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .parts p, li { max-width: 75ch; }
+  .parts :global(strong) { font-weight: 600; }
+  .parts :global(p code) { overflow-wrap: anywhere; }
+  h3 { margin-top: 10px; }
+  ul { padding-left: 20px; display: grid; gap: 8px; }
+  .see { display: flex; gap: 4px 12px; padding: 10px 14px; font-size: 15px; color: var(--color-text-secondary); background: var(--color-surface); border-radius: var(--radius-md); }
+  .see b { flex: none; font-weight: 500; color: var(--color-text-primary); }
+  @media (max-width: 700px) { .see { flex-direction: column; } .parts { gap: 44px; } }
+  /* Without a script the button would do nothing. */
+  @media (scripting: none) { .page :global(.btn[data-copy]) { display: none; } }
+</style>

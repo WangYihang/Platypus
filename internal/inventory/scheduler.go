@@ -236,7 +236,7 @@ func loadFleet(ctx context.Context, db *storage.DB) (f fleet, err error) {
 // collector held back from an old agent cannot run until the agent is
 // upgraded; it reconnects then and collects on connect.
 func (f *fleet) collects(agentID string, h *storage.AgentInventory, kind string) bool {
-	return f.policies.Effective(h.ProjectID, h.HostID).AutoCollects(kind) && !f.held[agentID+"/"+PluginFor(kind, h.OS)]
+	return f.policies.Effective(h.ProjectID, h.HostID).AutoCollects(kind) && canAsk(kind, h.OS) && !f.held[agentID+"/"+PluginFor(kind, h.OS)]
 }
 
 // intervals are those of the kinds that are collected on a schedule.

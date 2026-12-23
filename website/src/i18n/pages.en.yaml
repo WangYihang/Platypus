@@ -1,0 +1,14 @@
+# The words of the small pages: version 1, and an address that does not exist.
+v1:
+  title: Platypus version 1 has ended
+  description: Version 1 of Platypus is end of life. Where its documentation went.
+  crumb: Version 1
+  h1: Version 1 has ended
+  p: "Version 1 was a reverse shell manager. It gets no more fixes, and its documentation describes that program only. Version 2 is a different program: an agent and a server for administering your own hosts. There is no upgrade from one to the other."
+  start: Start with version 2
+  source: Version 1.5.1 on GitHub
+missing:
+  title: Page not found, Platypus
+  description: This page does not exist.
+  h1: This page does not exist
+  p: 'Links to the documentation of version 1 end here: <a href="/v1/">that version has ended</a>. For version 2, start at the <a href="/quickstart/">quick start</a> or press / to search.'

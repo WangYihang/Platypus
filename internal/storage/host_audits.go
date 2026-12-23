@@ -30,7 +30,7 @@ type HostAuditsRepo struct {
 }
 
 // AuditItemKinds are the kinds HostAudits is for.
-var AuditItemKinds = []string{InventoryKindCredentialFiles, InventoryKindNetworkSecurity, InventoryKindPackageAudit, InventoryKindHardware, InventoryKindDeveloperTools, InventoryKindGitRepositories}
+var AuditItemKinds = []string{InventoryKindCredentialFiles, InventoryKindNetworkSecurity, InventoryKindPackageAudit, InventoryKindHardware, InventoryKindDeveloperTools, InventoryKindGitRepositories, InventoryKindNeighbours}
 
 func (db *DB) HostAudits(kind string) *HostAuditsRepo { return &HostAuditsRepo{db: db.DB, kind: kind} }
 
@@ -203,6 +203,16 @@ func (db *DB) auditUsage(ctx context.Context) (map[string]StoredRows, error) {
 			return nil, fmt.Errorf("inventory usage: %s: %w", kind, err)
 		}
 		out[kind] = n
+	}
+	for name, q := range map[string]string{
+		"file_version": `SELECT COUNT(*), COALESCE(SUM(LENGTH(path) + LENGTH(state)), 0) FROM host_file_versions`,
+		"file_content": `SELECT COUNT(*), COALESCE(SUM(LENGTH(body)), 0) FROM file_contents`,
+	} {
+		var n StoredRows
+		if err := db.QueryRowContext(ctx, q).Scan(&n.Rows, &n.Bytes); err != nil {
+			return nil, fmt.Errorf("inventory usage: %s: %w", name, err)
+		}
+		out[name] = n
 	}
 	return out, nil
 }
