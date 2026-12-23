@@ -1035,6 +1035,9 @@ tasks:
     internal: true
     env:
       CARGO_TARGET_DIR: '{{.ROOT_DIR}}/{{.BUILD_DIR}}/plugin-test-target'
+      # A few tests go through megabytes. Overflow checks and debug
+      # assertions stay on.
+      CARGO_PROFILE_TEST_OPT_LEVEL: '1'
     vars:
       CRATES:
         sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml examples/plugins/shared/*/Cargo.toml
