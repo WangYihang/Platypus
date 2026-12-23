@@ -1,27 +1,13 @@
-// Package installbundle is the wire codec for the self-contained
-// install token format `pinst_<base64>`.
+// Package installbundle is the format of the token `pinst_<base64>`: what an
+// agent needs to start on a machine that cannot reach the server during the
+// install. It is JSON in base64; the prefix lets the parser tell a cut token.
 //
-// A bundle carries the three pieces an agent needs to bootstrap on a
-// machine that can't reach the server during install:
-//
-//	server      — host:port the agent should dial after enrollment
-//	pat         — single-use enrollment token (`plt_<id>.<secret>`)
-//	server_key  — the server's Noise static public key (base64url);
-//	              the agent pins it for enrollment and the agent link
-//	tls_ca_pem  — optional extra CA for the outer HTTPS layer, only
-//	              set when the server terminates TLS itself with a
-//	              certificate issued by its project CA
-//	project_id  — informational; the agent also derives this from
-//	              the issued cert's URI SAN, but having it in the
-//	              bundle lets the agent log it before enrollment
-//	              completes
-//
-// The bundle is base64(JSON) prefixed with `pinst_`. Choosing JSON
-// over a binary protobuf keeps the codec auditable in 80 lines and
-// makes the token survive accidental log-line truncation (the prefix
-// is unmistakable, so an operator pasting a partial token gets a
-// clear "looks truncated" parse error rather than a silent
-// short-cert).
+//	server      host:port to dial after enrollment
+//	pat         single-use enrollment token (`plt_<id>.<secret>`)
+//	server_key  the server's Noise static public key (base64url), pinned
+//	tls_ca_pem  extra CA for HTTPS, only when the server ends TLS itself
+//	            with a certificate of its project CA
+//	project_id  only for the agent's log; the certificate has it too
 package installbundle
 
 import (
