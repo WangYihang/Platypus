@@ -180,6 +180,15 @@ describe("project settings", () => {
         );
     });
 
+    it("shows neighbours as off, unless they were switched on", async () => {
+        const collect = { environment: true, file_integrity: true, neighbours: false };
+        renderInRouter(<CollectionSettings />, { ...basePolicy, collect });
+        const box = await screen.findByRole("checkbox", { name: /^Neighbours/ });
+        expect(box).not.toBeChecked();
+        expect(screen.getByRole("checkbox", { name: "File integrity" })).toBeChecked();
+        expect(screen.getByText(/also those of other people/)).toBeInTheDocument();
+    });
+
     it("names the missing permission when saving is refused", async () => {
         vi.mocked(setInventoryPolicy).mockRejectedValue(
             new ApiError(403, '{"error":"insufficient project role","permission":"inventory:policy"}'),

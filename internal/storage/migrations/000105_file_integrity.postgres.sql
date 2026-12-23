@@ -1,4 +1,4 @@
--- PostgreSQL body of 000106_file_integrity.sql.
+-- PostgreSQL body of 000105_file_integrity.sql.
 
 ALTER TABLE inventory_policies ADD COLUMN collect_file_integrity BIGINT NOT NULL DEFAULT 1;
 

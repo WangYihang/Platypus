@@ -37,6 +37,8 @@ const (
 	InventoryKindGitRepositories = "git_repositories"
 	// InventoryKindFileIntegrity: changes of watched files (#466).
 	InventoryKindFileIntegrity = "file_integrity"
+	// InventoryKindNeighbours: the machines on the host's networks (#490).
+	InventoryKindNeighbours = "neighbours"
 )
 
 // Collection triggers recorded in host_inventory_status.last_trigger.

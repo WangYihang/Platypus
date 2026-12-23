@@ -55,7 +55,7 @@ const (
 	InventoryRefresh Action = "inventory:refresh"
 	InventoryPolicy  Action = "inventory:policy"
 	// InventoryAccept accepts changes of watched files (#466), seeded by
-	// migration 000106.
+	// migration 000105.
 	InventoryAccept Action = "inventory:accept"
 )
 

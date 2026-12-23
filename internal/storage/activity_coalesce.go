@@ -56,6 +56,8 @@ var coalescibleActions = map[string]struct{}{
 	"inventory.file_integrity.view":    {},
 	"inventory.file_integrity.list":    {},
 	"inventory.file_integrity.changes": {},
+	"inventory.neighbours.view":        {},
+	"inventory.neighbours.list":        {},
 }
 
 // IsCoalescibleAction reports whether action is on the allow-list.

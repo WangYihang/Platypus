@@ -1,0 +1,29 @@
+syntax = "proto3";
+package platypus.v2;
+option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
+
+// NeighboursRequest asks a Linux host which machines it knows on the networks
+// of its cards (#490): the kernel's neighbour table. Reading it sends nothing.
+message NeighboursRequest {}
+
+// Neighbour is an address and the network card (MAC) that answered for it.
+message Neighbour {
+  string mac       = 1;
+  string address   = 2;
+  string interface = 3;
+  // How long ago it last answered.
+  uint32 age_seconds = 4;
+  // It passes packets on: a route of the host goes through it, or it says so
+  // itself (IPv6).
+  bool router = 5;
+}
+
+message NeighboursResponse {
+  repeated Neighbour neighbours = 1;
+  // Neighbours left out because there are too many, the longest silent ones.
+  uint32 left_out = 2;
+  // The host sees no network card, as in a container: what it could tell is
+  // only about the network inside another machine, so there are no neighbours.
+  bool   no_card = 3;
+  string error   = 4;
+}

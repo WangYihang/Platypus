@@ -26,6 +26,7 @@ import { FileCaps } from "./sys-file-caps-linux/FileCaps";
 import { Firewall } from "./sys-firewall/Firewall";
 import LoginsView from "./sys-logins/LoginsView";
 import { Mounts } from "./sys-mounts/Mounts";
+import NeighboursView from "./sys-neighbours/NeighboursView";
 import { Network } from "./sys-net/Network";
 import { Packages } from "./sys-pkg/Packages";
 import PackageAuditView from "./sys-pkg-audit/PackageAuditView";
@@ -79,6 +80,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     "file-integrity": FileIntegrityView,
     "credential-files": CredentialFilesView,
     "network-security": NetworkSecurityView,
+    neighbours: NeighboursView,
     "package-audit": PackageAuditView,
     network: Network,
     firewall: Firewall,

@@ -95,6 +95,9 @@ const (
 	// file uploads in parts that survive a lost connection (#565). No
 	// plugin needs it; the server falls back to one FILE_WRITE stream.
 	FeatureFileUploadParts = "file_upload_parts"
+	// FeatureNeighbours: the agent answers a NeighboursRequest and says which
+	// of its network interfaces others can see (#490). Linux only.
+	FeatureNeighbours = "neighbours"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

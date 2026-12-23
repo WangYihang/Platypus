@@ -14,6 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/hardware"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/neighbours"
 	"github.com/WangYihang/Platypus/internal/networksecurity"
 	"github.com/WangYihang/Platypus/internal/packageaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -91,12 +92,13 @@ type HostNetworkSecurity = AuditItems[networksecurity.Item]
 // HostPackageAudit is one page of a host's updates, repositories and keys.
 type HostPackageAudit = AuditItems[packageaudit.Item]
 
-// Those of ops_hardware.go and ops_devtools_git.go. They are here because swag
+// Those of ops_hardware.go, ops_devtools_git.go and ops_network_machines.go. They are here because swag
 // resolves T by the imports of this file.
 type (
 	HostHardwareItems   = AuditItems[hardware.Part]
 	HostDeveloperTools  = AuditItems[devtools.Tool]
 	HostGitRepositories = AuditItems[gitrepos.Repository]
+	HostNeighbours      = AuditItems[neighbours.Neighbour]
 )
 
 // AuditRefreshed sums up a collection.
@@ -276,7 +278,7 @@ func maskPrivate[T any](ctx context.Context, s *Service, c *Call, page *AuditIte
 
 func (s *Service) refreshHostAudit(kind string) func(context.Context, *Call, *RefreshRequest) (*AuditRefreshed, error) {
 	return func(ctx context.Context, c *Call, _ *RefreshRequest) (*AuditRefreshed, error) {
-		if err := s.collectTarget(ctx, c); err != nil {
+		if err := s.collectTarget(ctx, c, kind); err != nil {
 			return nil, err
 		}
 		cctx, cancel := context.WithTimeout(ctx, inventory.Timeout)

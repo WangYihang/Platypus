@@ -1105,7 +1105,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   - Versions are kept for ever unless
     `inventory.file_versions_retention_days` is set. MCP tools
     `get_host_file_integrity`, `list_file_changes` and
-    `refresh_host_file_integrity`. Migration 000106.
+    `refresh_host_file_integrity`. Migration 000105.
 - (inventory) Developer tools and Git repositories of Linux hosts (#452, #448),
   from the new plugins `sys-devtools-linux` and `sys-git-repos-linux`. Both
   are installed on every Linux host and collected with the environment, as the

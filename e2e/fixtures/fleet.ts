@@ -6,6 +6,7 @@ import { fileIntegrity } from "./file_integrity";
 import { developerTools, gitRepositories, repositoryList, toolList } from "./devtools_git";
 import { hardware, hardwareItems, kernelLog, type JournalQuery } from "./hardware";
 import { hostListeners } from "./listeners";
+import { fakeMachines } from "./neighbours";
 
 // A made-up fleet, answered in the browser: hosts in every state (online,
 // offline, waiting for approval) with complete data. The real baseline agent
@@ -814,6 +815,8 @@ export interface FleetOptions {
     role?: "viewer" | "operator" | "admin";
     // The SSH and login collectors are not on the host.
     noCollectors?: boolean;
+    // The inventory policy collects neighbours.
+    neighbours?: boolean;
     /** The package manager of host-web. */
     packages?: Packages;
     // Nothing has been collected yet.
@@ -826,10 +829,11 @@ export interface FleetOptions {
 
 // fakeFleet answers the host routes of every project on this page.
 export async function fakeFleet(page: Page, options: FleetOptions = {}) {
-    const { role = "admin", noCollectors = false, empty = false, more = 0, noHosts = false } = options;
+    const { role = "admin", noCollectors = false, empty = false, more = 0, noHosts = false, neighbours = true } = options;
     const fleet = noHosts ? [] : [...hosts(), ...moreHosts(more)];
     const calls: string[] = [];
     let filesChecked = false;
+    const machines = fakeMachines({ collecting: neighbours, role, empty: empty || !neighbours });
     const hidden = role === "viewer";
     const reply = (route: Route, body: unknown, status = 200) =>
         route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -868,6 +872,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 kind("developer_tools", sys("devtools-linux")[0], noCollectors),
                 kind("git_repositories", sys("git-repos-linux")[0], noCollectors),
                 kind("file_integrity", sys("files-read")[0], noCollectors),
+                { ...kind("neighbours", "", false), auto_collect: neighbours },
             ],
         };
     };
@@ -1001,6 +1006,12 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, repositoryList(url.searchParams));
             case "/git-repositories/refresh":
                 return reply(route, { items: 5, findings: { critical: 0, high: 1, medium: 1, low: 0, info: 0 } });
+            case "/neighbours":
+                return reply(route, { ...machines.head(), collected: neighbours && !nothing });
+            case "/neighbours/items":
+                return reply(route, machines.items(url.searchParams));
+            case "/neighbours/refresh":
+                return reply(route, { items: 6, findings: { critical: 0, high: 0, medium: 0, low: 0, info: 0 } });
             case "/autostart/refresh":
                 return reply(route, { entries: 7, findings: { critical: 1, high: 1, medium: 0, low: 0, info: 0 } });
             default: {
@@ -1075,6 +1086,14 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             (k) => (!fingerprint || k.fingerprint === fingerprint) && (!comment || ("comment" in k && String(k.comment).includes(comment))),
         );
         return reply(route, { redaction, keys: found.map((k) => ({ ...k, ...at })) });
+    });
+    await page.route(/\/api\/v1\/projects\/[^/]+\/network-machines(\/|\?|$)/, (route) => {
+        const url = new URL(route.request().url());
+        if (route.request().method() === "GET") return reply(route, machines.list(url.searchParams));
+        const mac = decodeURIComponent(url.pathname.split("/").pop()!);
+        calls.push(`PUT /network-machines/${mac}`);
+        machines.mark(mac, route.request().postDataJSON() as { expected: boolean; note: string });
+        return route.fulfill({ status: 204 });
     });
     const compare = fakeCompare();
     await page.route(/\/api\/v1\/projects\/[^/]+\/inventory\/compare(\/|\?|$)/, (route) => {

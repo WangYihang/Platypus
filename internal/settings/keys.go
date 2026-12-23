@@ -47,6 +47,7 @@ const (
 	KeyInventoryAuthEventsRetentionDays  = "inventory.auth_events_retention_days"
 	KeyInventoryAuthEventsMaxPerHost     = "inventory.auth_events_max_per_host"
 	KeyInventoryChangesRetentionDays     = "inventory.changes_retention_days"
+	KeyInventoryNeighboursRetentionDays  = "inventory.neighbours_retention_days"
 	KeyInventoryChangesMaxPerHost        = "inventory.changes_max_per_host"
 	KeyInventoryFileVersionsRetention    = "inventory.file_versions_retention_days"
 	KeyInventoryScheduleIntervalHours    = "inventory.schedule_interval_hours"
@@ -139,6 +140,9 @@ const (
 	// Versions of watched files (#466) are kept forever unless an admin
 	// sets a limit.
 	DefaultInventoryFileVersionsRetention = 0
+	// Machines on the networks of the hosts (#490) are kept forever unless an
+	// admin sets a limit.
+	DefaultInventoryNeighboursRetentionDays = 0
 	// Connected hosts are re-collected this often (#461). 0 turns
 	// scheduled collection off.
 	DefaultInventoryScheduleIntervalHours = 24

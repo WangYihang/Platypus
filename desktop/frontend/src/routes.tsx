@@ -33,6 +33,7 @@ const InspectionRunPage = page(() => import("./pages/inspections/InspectionRunPa
 const InventoryShell = page(() => import("./pages/InventoryShell"));
 const InventorySearchPage = page(() => import("./pages/InventorySearchPage"));
 const FileChangesPage = page(() => import("./pages/inventory/FileChangesPage"));
+const NetworkMachinesPage = page(() => import("./pages/inventory/NetworkMachinesPage"));
 const HostComparePage = page(() => import("./pages/inventory/HostComparePage"));
 const HostsView = page(() => import("./pages/fleet/HostsView"));
 const MapPanel = page(() => import("./pages/fleet/MapPanel"));
@@ -237,6 +238,7 @@ export const routeTree: RouteObject[] = [
                                     { index: true, ...InventorySearchPage },
                                     { path: "compare", ...HostComparePage },
                                     { path: "file-changes", ...FileChangesPage },
+                                    { path: "machines", ...NetworkMachinesPage },
                                 ],
                             },
                             {

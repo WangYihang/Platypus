@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"errors"
+	"runtime"
 	"sort"
 
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -30,7 +31,7 @@ func HostFunctionNames() []string {
 // change that is not a host function needs the server to know which
 // agents have it.
 func SupportedFeatures() []string {
-	return []string{
+	features := []string{
 		// The typed-RPC bridge round-trips ConfigAuditRequest /
 		// ConfigAuditResponse through protojson with this build's
 		// generated code, which knows their `continuation` fields.
@@ -66,6 +67,11 @@ func SupportedFeatures() []string {
 		// STREAM_TYPE_FILE_UPLOAD (internal/agent/plugin/upload.go).
 		plugincompat.FeatureFileUploadParts,
 	}
+	if runtime.GOOS == "linux" {
+		// NeighboursRequest (internal/agent/neighbours).
+		features = append(features, plugincompat.FeatureNeighbours)
+	}
+	return features
 }
 
 // Advertisement is what this agent reports to the server on enroll and

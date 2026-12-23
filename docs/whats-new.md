@@ -99,6 +99,9 @@ All of these are for Linux hosts.
   changed, line by line, until somebody accepts it. Package updates are told
   apart, and an alert opens for the serious ones. The content of password files
   and private keys stays on the host.
+- [Machines on the networks](host-inventory.md#machines-on-the-networks) of your
+  hosts, and which have no agent. Off until you switch it on. Nothing is sent
+  into the network.
 - The security scan notices processes and kernel modules that are missing from
   one of the kernel's lists, and mounts that cover a process.
 

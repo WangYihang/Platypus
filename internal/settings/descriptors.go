@@ -172,6 +172,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "Delete what changed between collections after this many days. 0 = keep forever.",
 	},
 	{
+		Key:         KeyInventoryNeighboursRetentionDays,
+		Type:        typeInt,
+		Section:     "inventory",
+		Label:       "Network machine retention (days)",
+		Description: "Delete machines on the networks of the hosts, and their addresses, that no host saw for this many days, but not a machine marked as expected. 0 = keep forever.",
+	},
+	{
 		Key:         KeyInventoryChangesMaxPerHost,
 		Type:        typeInt,
 		Section:     "inventory",
@@ -332,6 +339,7 @@ var intDefaults = map[string]int{
 	KeyInventoryAuthEventsMaxPerHost:     DefaultInventoryAuthEventsMaxPerHost,
 	KeyInventoryChangesRetentionDays:     DefaultInventoryChangesRetentionDays,
 	KeyInventoryFileVersionsRetention:    DefaultInventoryFileVersionsRetention,
+	KeyInventoryNeighboursRetentionDays:  DefaultInventoryNeighboursRetentionDays,
 	KeyInventoryChangesMaxPerHost:        DefaultInventoryChangesMaxPerHost,
 	KeyInventoryScheduleIntervalHours:    DefaultInventoryScheduleIntervalHours,
 	KeyInventoryAccessIntervalHours:      DefaultInventoryAccessIntervalHours,

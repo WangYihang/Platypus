@@ -202,7 +202,7 @@ hourly default stays.
 
 ## Tables, API, view
 
-Migration 000106: `host_files` (the accepted and the current version of each
+Migration 000105: `host_files` (the accepted and the current version of each
 file), `host_file_versions` (states and what became of each change),
 `file_contents`, `file_watch`, the policy switch and the alert kind. Routes,
 permissions and limits are in the

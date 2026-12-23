@@ -43,12 +43,13 @@ func TestPayloadAt(t *testing.T) {
 	}
 }
 
-type fakeGCSettings struct{ days, max, authDays, authMax, changeDays, changeMax, fileDays int }
+type fakeGCSettings struct{ days, max, authDays, authMax, changeDays, changeMax, fileDays, neighbourDays int }
 
 func (f fakeGCSettings) InventoryHistoryRetentionDays() int      { return f.days }
 func (f fakeGCSettings) InventoryHistoryMaxEntriesPerHost() int  { return f.max }
 func (f fakeGCSettings) InventoryAuthEventsRetentionDays() int   { return f.authDays }
 func (f fakeGCSettings) InventoryAuthEventsMaxPerHost() int      { return f.authMax }
+func (f fakeGCSettings) InventoryNeighboursRetentionDays() int   { return f.neighbourDays }
 func (f fakeGCSettings) InventoryChangesRetentionDays() int      { return f.changeDays }
 func (f fakeGCSettings) InventoryChangesMaxPerHost() int         { return f.changeMax }
 func (f fakeGCSettings) InventoryFileVersionsRetentionDays() int { return f.fileDays }
@@ -105,6 +106,18 @@ func TestGCSweep(t *testing.T) {
 	gc.settings = fakeGCSettings{changeDays: 30, changeMax: 5}
 	if res := gc.Sweep(ctx); res.Expired != 3 || res.Trimmed != 2 {
 		t.Fatalf("changes: %+v; want 3 expired, 2 trimmed", res)
+	}
+	for i, seen := range []int64{old, recent} {
+		mac := fmt.Sprintf("00:00:5e:00:53:0%d", i)
+		if _, err := db.NetworkMachines().Record(ctx, host.ProjectID, host.ID, []storage.SeenMachine{{
+			MAC: mac, SeenUnix: seen, Addresses: []storage.MachineAddress{{Address: "192.0.2.1", LastSeenUnix: seen}},
+		}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gc.settings = fakeGCSettings{neighbourDays: 30}
+	if res := gc.Sweep(ctx); res.Expired != 2 {
+		t.Fatalf("network machines: %+v; want one with its address expired", res)
 	}
 	// Disabled limits delete nothing.
 	gc.settings = fakeGCSettings{}

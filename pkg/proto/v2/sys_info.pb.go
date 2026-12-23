@@ -62,14 +62,18 @@ func (*SysInfoRequest) Descriptor() ([]byte, []int) {
 // hardware address (empty on loopback / virtual); Flags mirror the
 // Go net.Interface.Flags string ("up|broadcast|multicast").
 type NetworkInterface struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Mac           string                 `protobuf:"bytes,2,opt,name=mac,proto3" json:"mac,omitempty"`
-	Addrs         []string               `protobuf:"bytes,3,rep,name=addrs,proto3" json:"addrs,omitempty"`
-	Flags         string                 `protobuf:"bytes,4,opt,name=flags,proto3" json:"flags,omitempty"`
-	Mtu           uint64                 `protobuf:"varint,5,opt,name=mtu,proto3" json:"mtu,omitempty"`
-	IsUp          bool                   `protobuf:"varint,6,opt,name=is_up,json=isUp,proto3" json:"is_up,omitempty"`
-	IsLoopback    bool                   `protobuf:"varint,7,opt,name=is_loopback,json=isLoopback,proto3" json:"is_loopback,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Name       string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Mac        string                 `protobuf:"bytes,2,opt,name=mac,proto3" json:"mac,omitempty"`
+	Addrs      []string               `protobuf:"bytes,3,rep,name=addrs,proto3" json:"addrs,omitempty"`
+	Flags      string                 `protobuf:"bytes,4,opt,name=flags,proto3" json:"flags,omitempty"`
+	Mtu        uint64                 `protobuf:"varint,5,opt,name=mtu,proto3" json:"mtu,omitempty"`
+	IsUp       bool                   `protobuf:"varint,6,opt,name=is_up,json=isUp,proto3" json:"is_up,omitempty"`
+	IsLoopback bool                   `protobuf:"varint,7,opt,name=is_loopback,json=isLoopback,proto3" json:"is_loopback,omitempty"`
+	// Others on the network can see it: a card, something on top of one (a
+	// bridge, bond or VLAN), or what the default route goes through. Not the
+	// bridges and pairs that only connect containers inside the host.
+	Outside       bool `protobuf:"varint,8,opt,name=outside,proto3" json:"outside,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -149,6 +153,13 @@ func (x *NetworkInterface) GetIsUp() bool {
 func (x *NetworkInterface) GetIsLoopback() bool {
 	if x != nil {
 		return x.IsLoopback
+	}
+	return false
+}
+
+func (x *NetworkInterface) GetOutside() bool {
+	if x != nil {
+		return x.Outside
 	}
 	return false
 }
@@ -1007,7 +1018,7 @@ var File_sys_info_proto protoreflect.FileDescriptor
 const file_sys_info_proto_rawDesc = "" +
 	"\n" +
 	"\x0esys_info.proto\x12\vplatypus.v2\"\x10\n" +
-	"\x0eSysInfoRequest\"\xac\x01\n" +
+	"\x0eSysInfoRequest\"\xc6\x01\n" +
 	"\x10NetworkInterface\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03mac\x18\x02 \x01(\tR\x03mac\x12\x14\n" +
@@ -1016,7 +1027,8 @@ const file_sys_info_proto_rawDesc = "" +
 	"\x03mtu\x18\x05 \x01(\x04R\x03mtu\x12\x13\n" +
 	"\x05is_up\x18\x06 \x01(\bR\x04isUp\x12\x1f\n" +
 	"\vis_loopback\x18\a \x01(\bR\n" +
-	"isLoopback\"\x9f\x01\n" +
+	"isLoopback\x12\x18\n" +
+	"\aoutside\x18\b \x01(\bR\aoutside\"\x9f\x01\n" +
 	"\rDiskPartition\x12\x16\n" +
 	"\x06device\x18\x01 \x01(\tR\x06device\x12\x1e\n" +
 	"\n" +

@@ -347,5 +347,6 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	registerFileIntegrityRoutes(g, h)
 	g.GET("/hosts/:hid/timeline", h.ListHostTimeline)
 	registerGitRepositoriesRoutes(g, h)
+	registerNetworkMachinesRoutes(g, h)
 	registerAuthEventRoutes(g, h)
 }

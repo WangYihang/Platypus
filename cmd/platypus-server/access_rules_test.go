@@ -150,6 +150,7 @@ hosts:annotate
 	DELETE /api/v1/projects/:pid/hosts/:hid/tags
 	POST /api/v1/projects/:pid/hosts/:hid/tags
 	POST /api/v1/projects/:pid/hosts/bulk/tags
+	PUT /api/v1/projects/:pid/network-machines/:mac
 hosts:enroll
 	GET /api/v1/projects/:pid/enrollment-presets
 	POST /api/v1/projects/:pid/enrollment-presets
@@ -273,6 +274,8 @@ inventory:read
 	GET /api/v1/projects/:pid/hosts/:hid/file-integrity/files
 	GET /api/v1/projects/:pid/hosts/:hid/git-repositories
 	GET /api/v1/projects/:pid/hosts/:hid/git-repositories/items
+	GET /api/v1/projects/:pid/hosts/:hid/neighbours
+	GET /api/v1/projects/:pid/hosts/:hid/neighbours/items
 	GET /api/v1/projects/:pid/hosts/:hid/hardware
 	GET /api/v1/projects/:pid/hosts/:hid/hardware/items
 	GET /api/v1/projects/:pid/hosts/:hid/inventory/policy
@@ -292,6 +295,7 @@ inventory:read
 	GET /api/v1/projects/:pid/inventory/file-watch
 	GET /api/v1/projects/:pid/inventory/policy
 	GET /api/v1/projects/:pid/inventory/ssh-keys/search
+	GET /api/v1/projects/:pid/network-machines
 inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/auth-events/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/autostart/refresh
@@ -303,6 +307,7 @@ inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/file-integrity/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/git-repositories/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/hardware/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/neighbours/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/network-security/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/package-audit/check-files
 	POST /api/v1/projects/:pid/hosts/:hid/package-audit/refresh
@@ -397,6 +402,7 @@ inventory:read
 	get_host_environment_summary
 	get_host_file_integrity
 	get_host_git_repositories
+	get_host_neighbours
 	get_host_hardware
 	get_host_network_security
 	get_host_package_audit
@@ -411,6 +417,8 @@ inventory:read
 	list_host_env_variables
 	list_host_changes
 	list_host_git_repositories
+	list_host_neighbours
+	list_network_machines
 	list_inventory_changes
 	list_host_hardware
 	list_host_network_security
@@ -434,6 +442,7 @@ inventory:refresh
 	refresh_host_environment
 	refresh_host_file_integrity
 	refresh_host_git_repositories
+	refresh_host_neighbours
 	refresh_host_hardware
 	refresh_host_network_security
 	refresh_host_package_audit
