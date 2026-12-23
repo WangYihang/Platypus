@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 
 import DataList from "@/components/DataList";
 import DataTable, { type ServerColumn } from "@/components/DataTable";
@@ -22,11 +22,11 @@ import { FIXED_TABLE, type TableState, useTableState } from "@/lib/useTableState
 
 import type { PluginUIProps } from "../registry";
 import { list, text } from "../shared/details";
-import { flagQuery, flagsColumn } from "../shared/flags";
+import { flagQuery, flagsColumn, labelled } from "../shared/flags";
 import HiddenValue from "../shared/HiddenValue";
 import { type Device, DISK_FLAGS, MODULE_FLAGS, toDevice, words } from "./parts";
 import type { Noun } from "@/lib/nouns";
-import { t } from "@/i18n";
+import { t, type T, useT, word } from "@/i18n";
 
 type TableProps = Pick<PluginUIProps, "projectID" | "hostID" | "active"> & Pick<HostAudit, "types">;
 
@@ -35,6 +35,8 @@ type Flagged<T> = T & Pick<HardwarePart, "flags">;
 interface PartTable<T extends object> {
     id: string;
     title: string;
+    /** Says that there are none. */
+    none: string;
     aside?: string;
     noun: Noun;
     /** The types of parts that are rows. */
@@ -77,7 +79,7 @@ function PartTable<T extends object>({ projectID, hostID, active, types, state =
                 rowID={of.rowID}
                 search={of.search}
                 detail={of.detail}
-                empty={<StateView state="empty" title={`No ${of.title.toLowerCase()}`} />}
+                empty={<StateView state="empty" title={of.none} />}
             />
         </Section>
     );
@@ -90,134 +92,143 @@ const hidden = (label: string, v?: string) =>
 
 // ---------- memory modules ----------
 
-const DIMM_COLUMNS: ServerColumn<MemoryModule>[] = [
-    { id: "slot", header: "Slot", primary: true, cell: (d) => mono(words(d.bank, d.locator) ?? "Not named") },
+const dimmColumns = (t: T): ServerColumn<MemoryModule>[] => [
+    { id: "slot", header: t("system:hardware.dimms.slot"), primary: true, cell: (d) => mono(words(d.bank, d.locator) ?? t("system:hardware.dimms.notNamed")) },
     {
         id: "size",
-        header: "Size",
+        header: t("system:columns.size"),
         phone: "beside",
-        cell: (d) => (d.size_bytes ? formatBytes(d.size_bytes) : <span className="text-text-muted">Empty</span>),
+        cell: (d) => (d.size_bytes ? formatBytes(d.size_bytes) : <span className="text-text-muted">{t("system:shared.empty")}</span>),
     },
-    { id: "kind", header: "Kind", phone: "left", className: secondary, cell: (d) => d.kind },
-    { id: "speed", header: "Speed", phone: "right", className: secondary, cell: (d) => d.speed_mts && `${d.speed_mts} MT/s` },
-    { id: "part", header: "Part", className: secondary, cell: (d) => words(d.manufacturer, d.part_number) },
+    { id: "kind", header: t("system:columns.kind"), phone: "left", className: secondary, cell: (d) => d.kind },
+    { id: "speed", header: t("system:hardware.speed"), phone: "right", className: secondary, cell: (d) => d.speed_mts && `${d.speed_mts} MT/s` },
+    { id: "part", header: t("system:hardware.dimms.part"), className: secondary, cell: (d) => words(d.manufacturer, d.part_number) },
 ];
 
-export const MemoryModules = (props: TableProps) => (
-    <PartTable<MemoryModule>
-        {...props}
-        id="hardware-dimms"
-        title="Memory modules"
-        noun="slot"
-        of={["dimm"]}
-        row={(p) => p.dimm!}
-        rowID={(d) => `${d.bank} ${d.locator}`}
-        columns={DIMM_COLUMNS}
-        detail={(d) => (
-            <DataList
-                items={[
-                    { label: "Part", value: words(d.manufacturer, d.part_number) ?? "Not known" },
-                    ...hidden("Serial number", d.serial),
-                ]}
-            />
-        )}
-    />
-);
+export function MemoryModules(props: TableProps) {
+    const t = useT();
+    return (
+        <PartTable<MemoryModule>
+            {...props}
+            id="hardware-dimms"
+            title={t("system:hardware.dimms.title")}
+            none={t("system:hardware.dimms.none")}
+            noun="slot"
+            of={["dimm"]}
+            row={(p) => p.dimm!}
+            rowID={(d) => `${d.bank} ${d.locator}`}
+            columns={useMemo(() => dimmColumns(t), [t])}
+            detail={(d) => (
+                <DataList
+                    items={[
+                        { label: t("system:hardware.dimms.part"), value: words(d.manufacturer, d.part_number) ?? t("system:shared.notKnown") },
+                        ...hidden(t("system:hardware.serial"), d.serial),
+                    ]}
+                />
+            )}
+        />
+    );
+}
 
 // ---------- disks ----------
 
-const DISK_KIND: Record<string, string> = {
-    disk: "Disk",
-    raid: "RAID",
-    mapper: "Mapped",
-    loop: "Loop",
-    virtual: "Virtual",
-};
+const diskKind = (d: BlockDevice) => words(word("system:hardware.disks.kinds", d.kind), d.raid_level && `(${d.raid_level})`);
 
-const diskKind = (d: BlockDevice) => words(DISK_KIND[d.kind] ?? d.kind, d.raid_level && `(${d.raid_level})`);
-
-const DISK_COLUMNS: ServerColumn<Flagged<BlockDevice>>[] = [
-    { id: "name", header: "Device", primary: true, cell: (d) => mono(d.name) },
-    { id: "model", header: "Model", phone: "left", className: secondary, cell: (d) => words(d.vendor, d.model) ?? d.mapped_name },
-    { id: "kind", header: "Kind", className: secondary, cell: diskKind },
-    { id: "size", header: "Size", phone: "right", className: secondary, cell: (d) => formatBytes(d.size_bytes) },
-    { ...flagsColumn<Flagged<BlockDevice>>(DISK_FLAGS), filter: undefined },
+const diskColumns = (t: T): ServerColumn<Flagged<BlockDevice>>[] => [
+    { id: "name", header: t("system:hardware.device"), primary: true, cell: (d) => mono(d.name) },
+    { id: "model", header: t("system:hardware.machine.model"), phone: "left", className: secondary, cell: (d) => words(d.vendor, d.model) ?? d.mapped_name },
+    { id: "kind", header: t("system:columns.kind"), className: secondary, cell: diskKind },
+    { id: "size", header: t("system:columns.size"), phone: "right", className: secondary, cell: (d) => formatBytes(d.size_bytes) },
+    { ...flagsColumn<Flagged<BlockDevice>>(labelled(DISK_FLAGS)), filter: undefined },
 ];
 
-export const DiskTable = (props: TableProps) => (
-    <PartTable<Flagged<BlockDevice>>
-        {...props}
-        id="hardware-disks"
-        title="Block devices"
-        aside="Space is under Disks"
-        noun="device"
-        of={["disk"]}
-        row={(p) => ({ ...p.disk!, flags: p.flags })}
-        rowID={(d) => d.name}
-        columns={DISK_COLUMNS}
-        detail={(d) => (
-            <DataList
-                items={[
-                    { label: "Kind", value: diskKind(d) },
-                    ...text("Mapped as", d.mapped_name && mono(d.mapped_name)),
-                    ...text("State", d.state),
-                    ...text("Missing disks", d.raid_missing),
-                    ...text(
-                        "Properties",
-                        [d.removable && "removable", d.read_only && "read-only", d.rotational && "rotates, as far as the kernel knows"]
-                            .filter(Boolean)
-                            .join(", "),
-                    ),
-                    ...hidden("Serial number", d.serial),
-                    ...list("Partitions", d.partitions?.map((p) => `${p.name}  ${formatBytes(p.size_bytes)}`) ?? null),
-                ]}
-            />
-        )}
-    />
-);
+export function DiskTable(props: TableProps) {
+    const t = useT();
+    return (
+        <PartTable<Flagged<BlockDevice>>
+            {...props}
+            id="hardware-disks"
+            title={t("system:hardware.disks.title")}
+            none={t("system:hardware.disks.none")}
+            aside={t("system:hardware.disks.aside")}
+            noun="device"
+            of={["disk"]}
+            row={(p) => ({ ...p.disk!, flags: p.flags })}
+            rowID={(d) => d.name}
+            columns={useMemo(() => diskColumns(t), [t])}
+            detail={(d) => (
+                <DataList
+                    items={[
+                        { label: t("system:columns.kind"), value: diskKind(d) },
+                        ...text(t("system:hardware.disks.mappedAs"), d.mapped_name && mono(d.mapped_name)),
+                        ...text(t("system:columns.state"), d.state),
+                        ...text(t("system:hardware.disks.missing"), d.raid_missing),
+                        ...text(
+                            t("system:hardware.disks.properties"),
+                            [
+                                d.removable && t("system:hardware.disks.removable"),
+                                d.read_only && t("system:hardware.disks.readOnly"),
+                                d.rotational && t("system:hardware.disks.rotational"),
+                            ]
+                                .filter(Boolean)
+                                .join(t("common:comma")),
+                        ),
+                        ...hidden(t("system:hardware.serial"), d.serial),
+                        ...list(
+                            t("system:hardware.disks.partitions"),
+                            d.partitions?.map((p) => `${p.name}  ${formatBytes(p.size_bytes)}`) ?? null,
+                        ),
+                    ]}
+                />
+            )}
+        />
+    );
+}
 
 // ---------- devices ----------
 
 const BUSES: readonly HardwareType[] = ["pci", "usb"];
 const DEVICE_FILTERS = ["bus"] as const;
 
-const DEVICE_COLUMNS: ServerColumn<Device>[] = [
-    { id: "name", header: "Device", primary: true, className: "whitespace-normal", cell: (d) => d.name },
-    { id: "class", header: "Class", phone: "left", className: `whitespace-normal ${secondary}`, cell: (d) => d.class },
+const deviceColumns = (t: T): ServerColumn<Device>[] => [
+    { id: "name", header: t("system:hardware.device"), primary: true, className: "whitespace-normal", cell: (d) => d.name },
+    { id: "class", header: t("system:hardware.devices.class"), phone: "left", className: `whitespace-normal ${secondary}`, cell: (d) => d.class },
     {
         id: "bus",
-        header: "Bus",
+        header: t("system:hardware.devices.bus"),
         phone: "beside",
         className: secondary,
         filter: { single: true, options: BUSES.map((b) => ({ value: b, label: b.toUpperCase() })) },
         cell: (d) => d.bus,
     },
-    { id: "driver", header: "Driver", className: secondary, cell: (d) => (d.driver ? mono(d.driver) : undefined) },
-    { id: "address", header: "Address", phone: "right", className: secondary, cell: (d) => mono(d.address) },
+    { id: "driver", header: t("system:hardware.devices.driver"), className: secondary, cell: (d) => (d.driver ? mono(d.driver) : undefined) },
+    { id: "address", header: t("system:columns.address"), phone: "right", className: secondary, cell: (d) => mono(d.address) },
 ];
 
 export function DeviceTable(props: TableProps) {
+    const t = useT();
     const state = useTableState(DEVICE_FILTERS, undefined, "device");
     const bus = BUSES.filter((b) => state.filters.bus.includes(b));
     return (
         <PartTable<Device>
             {...props}
             id="hardware-devices"
-            title="Devices"
+            title={t("system:hardware.devices.title")}
+            none={t("system:hardware.devices.none")}
             noun="device"
             of={BUSES}
             row={toDevice}
             rowID={(d) => `${d.bus} ${d.address}`}
-            columns={DEVICE_COLUMNS}
+            columns={useMemo(() => deviceColumns(t), [t])}
             state={state}
             filter={bus.length > 0 ? { type: bus } : undefined}
             detail={(d) => (
                 <DataList
                     items={[
-                        { label: "IDs", value: mono(words(d.ids, d.pci?.subsystem_id && `(${d.pci.subsystem_id})`)) },
-                        ...text("Speed", d.usb?.speed_mbps && `${d.usb.speed_mbps} Mbit/s`),
-                        ...hidden("Serial number", d.usb?.serial),
-                        ...text("Driver", d.driver && mono(d.driver)),
+                        { label: t("system:hardware.devices.ids"), value: mono(words(d.ids, d.pci?.subsystem_id && `(${d.pci.subsystem_id})`)) },
+                        ...text(t("system:hardware.speed"), d.usb?.speed_mbps && `${d.usb.speed_mbps} Mbit/s`),
+                        ...hidden(t("system:hardware.serial"), d.usb?.serial),
+                        ...text(t("system:hardware.devices.driver"), d.driver && mono(d.driver)),
                     ]}
                 />
             )}
@@ -229,53 +240,46 @@ export function DeviceTable(props: TableProps) {
 
 export const MODULE_FILTERS = ["flags"] as const;
 
-const MODULE_COLUMNS: ServerColumn<Flagged<KernelModule>>[] = [
-    { id: "name", header: "Module", primary: true, cell: (m) => mono(m.name) },
-    { id: "size", header: "Size", phone: "right", className: secondary, cell: (m) => formatBytes(m.size_bytes) },
+const moduleColumns = (t: T): ServerColumn<Flagged<KernelModule>>[] => [
+    { id: "name", header: t("system:hardware.modules.module"), primary: true, cell: (m) => mono(m.name) },
+    { id: "size", header: t("system:columns.size"), phone: "right", className: secondary, cell: (m) => formatBytes(m.size_bytes) },
     {
         id: "used",
-        header: "Used by",
+        header: t("system:hardware.modules.usedBy"),
         phone: "left",
         className: `font-mono text-xs whitespace-normal ${secondary}`,
         cell: (m) => m.used_by?.join(", "),
     },
-    { id: "parameters", header: "Parameters", className: secondary, cell: (m) => m.parameters?.length },
-    flagsColumn<Flagged<KernelModule>>(MODULE_FLAGS),
+    { id: "parameters", header: t("system:hardware.modules.parameters"), className: secondary, cell: (m) => m.parameters?.length },
+    flagsColumn<Flagged<KernelModule>>(labelled(MODULE_FLAGS)),
 ];
 
-const TAINT_LETTERS: Record<string, string> = {
-    P: "Proprietary",
-    O: "Built outside the kernel",
-    E: "Without a valid signature",
-    C: "Still in staging",
-    F: "Loaded by force",
-};
-
 function ModuleDetails({ module: m }: { module: KernelModule }) {
-    const marks = (m.taints ?? "").split("").flatMap((c) => TAINT_LETTERS[c] ?? []).join(", ");
+    const t = useT();
+    const marks = (m.taints ?? "").split("").flatMap((c) => word("system:hardware.modules.marks", c, "") || []).join(t("common:comma"));
     return (
         <DataList
             items={[
-                { label: "Used by", value: m.used_by?.length ? mono(m.used_by.join(", ")) : "No other module" },
-                ...text("Marks", marks),
+                { label: t("system:hardware.modules.usedBy"), value: m.used_by?.length ? mono(m.used_by.join(", ")) : t("system:hardware.modules.notUsed") },
+                ...text(t("system:hardware.modules.marksOf"), marks),
                 {
-                    label: "Parameters",
+                    label: t("system:hardware.modules.parameters"),
                     value: m.parameters?.length ? (
                         <ul className="grid gap-1 text-xs">
                             {m.parameters.map((p) => (
                                 <li key={p.name}>
                                     {mono(`${p.name} = `)}
                                     {p.withheld ? (
-                                        <Badge title="Its name is like that of a password, so the value never left the host">Not collected</Badge>
+                                        <Badge title={t("system:hardware.modules.withheld")}>{t("system:shared.notCollected")}</Badge>
                                     ) : (
                                         <HiddenValue value={p.value ?? ""} />
                                     )}
                                 </li>
                             ))}
-                            {m.truncated && <li>and more</li>}
+                            {m.truncated && <li>{t("system:hardware.modules.andMore")}</li>}
                         </ul>
                     ) : (
-                        "None that can be read"
+                        t("system:hardware.modules.noParameters")
                     ),
                 },
             ]}
@@ -283,19 +287,23 @@ function ModuleDetails({ module: m }: { module: KernelModule }) {
     );
 }
 
-export const ModuleTable = ({ state, ...props }: TableProps & { state: TableState<(typeof MODULE_FILTERS)[number]> }) => (
-    <PartTable<Flagged<KernelModule>>
-        {...props}
-        id="hardware-modules"
-        title="Loaded modules"
-        noun="module"
-        of={["module"]}
-        row={(p) => ({ ...p.module!, flags: p.flags })}
-        rowID={(m) => m.name}
-        columns={MODULE_COLUMNS}
-        state={state}
-        search="Search module"
-        filter={flagQuery(state.filters.flags)}
-        detail={(m) => <ModuleDetails module={m} />}
-    />
-);
+export function ModuleTable({ state, ...props }: TableProps & { state: TableState<(typeof MODULE_FILTERS)[number]> }) {
+    const t = useT();
+    return (
+        <PartTable<Flagged<KernelModule>>
+            {...props}
+            id="hardware-modules"
+            title={t("system:hardware.modules.title")}
+            none={t("system:hardware.modules.none")}
+            noun="module"
+            of={["module"]}
+            row={(p) => ({ ...p.module!, flags: p.flags })}
+            rowID={(m) => m.name}
+            columns={useMemo(() => moduleColumns(t), [t])}
+            state={state}
+            search={t("system:hardware.modules.search")}
+            filter={flagQuery(state.filters.flags)}
+            detail={(m) => <ModuleDetails module={m} />}
+        />
+    );
+}

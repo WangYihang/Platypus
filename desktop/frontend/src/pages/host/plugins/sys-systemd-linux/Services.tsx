@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type { CompleteColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import type { Tone } from "@/layout/theme";
@@ -7,6 +8,7 @@ import { field } from "@/components/tableField";
 import { ToAutostart } from "../sys-autostart/ToAutostart";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 import type { RowAction } from "../shared/RowActions";
+import { type T, useT, word } from "@/i18n";
 
 interface Unit {
     name: string;
@@ -27,31 +29,40 @@ const STATE_TONE: Record<string, Tone> = {
     deactivating: "warning",
 };
 
-const COLUMNS: readonly CompleteColumn<Unit>[] = [
-    field("name", "Service", { primary: true, mono: true }),
-    field("active", "State", {
+const stateLabel = (state: string) => word("system:services.states", state);
+
+const columns = (t: T): readonly CompleteColumn<Unit>[] => [
+    field("name", t("system:columns.service"), { primary: true, mono: true }),
+    field("active", t("system:columns.state"), {
+        label: stateLabel,
         filter: true,
         phone: "left",
-        cell: (u) => <Badge tone={STATE_TONE[u.active] ?? "neutral"}>{u.active}</Badge>,
+        cell: (u) => <Badge tone={STATE_TONE[u.active] ?? "neutral"}>{stateLabel(u.active)}</Badge>,
     }),
-    field("load", "Load", { filter: true, hidden: true }),
-    field("sub", "Sub", { phone: "right" }),
-    field("description", "Description", { cut: true }),
+    field("load", t("system:services.load"), { filter: true, hidden: true }),
+    field("sub", t("system:services.sub"), { phone: "right" }),
+    field("description", t("system:columns.description"), { cut: true }),
 ];
 
 const act = (action: string) => ({ method: "unit_action", args: (u: Unit) => ({ name: u.name, action }) });
 
-const ACTIONS: readonly RowAction<Unit>[] = [
+const actions = (t: T): readonly RowAction<Unit>[] => [
     {
         id: "restart",
-        label: "Restart",
+        label: t("system:services.restart"),
         ...act("restart"),
-        confirm: (u) => `Restart ${u.name}? In-flight requests on this unit will be interrupted.`,
+        confirm: (u) => t("system:services.confirmRestartUnit", { name: u.name }),
     },
-    { id: "start", label: "Start", ...act("start") },
-    { id: "stop", label: "Stop", ...act("stop"), confirm: (u) => `Stop ${u.name}?`, danger: true },
-    { id: "enable", label: "Enable on boot", ...act("enable") },
-    { id: "disable", label: "Disable on boot", ...act("disable"), danger: true },
+    { id: "start", label: t("system:services.start"), ...act("start") },
+    {
+        id: "stop",
+        label: t("system:services.stop"),
+        ...act("stop"),
+        confirm: (u) => t("system:services.confirmStop", { name: u.name }),
+        danger: true,
+    },
+    { id: "enable", label: t("system:services.enable"), ...act("enable") },
+    { id: "disable", label: t("system:services.disable"), ...act("disable"), danger: true },
 ];
 
 const BY_NAME = { id: "name", desc: false };
@@ -59,6 +70,8 @@ const name = (u: Unit) => u.name;
 const SERVICES = () => ({ unit_type: "service" });
 
 export function SystemdServices(plugin: PluginUIProps) {
+    const t = useT();
+    const texts = useMemo(() => ({ columns: columns(t), actions: actions(t) }), [t]);
     return (
         <PluginTable<ListUnitsResponse, Unit>
             plugin={plugin}
@@ -69,13 +82,12 @@ export function SystemdServices(plugin: PluginUIProps) {
             paged
             rowsFrom={(r) => r.units}
             rowID={name}
-            columns={COLUMNS}
+            {...texts}
             defaultSort={BY_NAME}
-            search="Search name or description"
-            actions={ACTIONS}
+            search={t("system:services.search")}
             refreshMs={30_000}
             aside={<ToAutostart kind="systemd" />}
-            empty="No services"
+            empty={t("system:services.none")}
         />
     );
 }

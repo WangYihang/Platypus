@@ -3,19 +3,14 @@ import { Link } from "react-router-dom";
 
 import type { CompleteColumn } from "@/components/DataTable";
 import { field } from "@/components/tableField";
-import type { Exposure, Listener, ListenerOwner } from "@/lib/api";
-
-const EXPOSURE_LABEL: Record<Exposure, string> = {
-    loopback: "This host only",
-    any: "All addresses",
-    address: "One address",
-};
+import type { Listener, ListenerOwner } from "@/lib/api";
+import { type T, t, useT, word } from "@/i18n";
 
 const unique = (values: readonly (string | undefined)[]) => [...new Set(values.filter((v) => v !== undefined && v !== ""))] as string[];
 
 // What a login session started runs in a scope of its own.
 const SESSION = /^session-.+\.scope$/;
-export const unitLabel = (unit?: string) => (unit && SESSION.test(unit) ? "Login session" : unit);
+export const unitLabel = (unit?: string) => (unit && SESSION.test(unit) ? t("system:network.loginSession") : unit);
 export const containerLabel = (o: ListenerOwner) => o.container_name || o.container_id?.slice(0, 12);
 
 const units = (l: Listener) => unique(l.owners.map((o) => unitLabel(o.unit)));
@@ -37,30 +32,39 @@ function ToView({ view, name }: { view: string; name: string }) {
 
 const lines = (cells: ReactNode[]) => (cells.length ? <div className="grid justify-items-start gap-1">{cells}</div> : "—");
 
-const protocolLabel = (l: Listener) => l.protocol.toUpperCase() + (l.client_port ? " client" : "");
+const protocol = (l: Listener) => l.protocol.toUpperCase() + (l.client_port ? " client" : "");
 
 /** Where a host listens: all that is known without owners. */
-export const ADDRESS_COLUMNS: readonly CompleteColumn<Listener>[] = [
-    field("port", "Port", { primary: true, mono: true }),
-    field("protocol", "Protocol", { filter: true, phone: "beside", text: protocolLabel }),
-    field("address", "Address", { mono: true, phone: "left" }),
-    field("exposure", "Reachable on", { filter: true, phone: "right", text: (l) => EXPOSURE_LABEL[l.exposure] ?? l.exposure }),
+export const addressColumns = (t: T): readonly CompleteColumn<Listener>[] => [
+    field("port", t("system:columns.port"), { primary: true, mono: true }),
+    field("protocol", t("system:columns.protocol"), {
+        filter: true,
+        phone: "beside",
+        text: protocol,
+        label: (p) => word("system:network.protocols", p),
+    }),
+    field("address", t("system:columns.address"), { mono: true, phone: "left" }),
+    field("exposure", t("system:network.reachableOn"), {
+        filter: true,
+        phone: "right",
+        label: (e) => word("system:network.exposure", e),
+    }),
 ];
 
-export const LISTENER_COLUMNS: readonly CompleteColumn<Listener>[] = [
-    ...ADDRESS_COLUMNS,
+export const listenerColumns = (t: T): readonly CompleteColumn<Listener>[] => [
+    ...addressColumns(t),
     {
         id: "process",
-        header: "Process",
+        header: t("system:columns.process"),
         phone: "below",
         sort: (l) => l.owners[0]?.name,
         search: (l) => l.owners.flatMap((o) => [o.name, String(o.pid), o.exe, o.command]).join(" "),
         cell: (l) => <Process listener={l} />,
     },
-    field("user", "User", { mono: true, filter: true }),
+    field("user", t("system:columns.user"), { mono: true, filter: true }),
     {
         id: "service",
-        header: "Service",
+        header: t("system:columns.service"),
         className: "text-text-secondary",
         sort: (l) => units(l)[0],
         search: (l) => units(l).join(" "),
@@ -68,7 +72,7 @@ export const LISTENER_COLUMNS: readonly CompleteColumn<Listener>[] = [
     },
     {
         id: "container",
-        header: "Container",
+        header: t("system:columns.container"),
         className: "text-text-secondary",
         sort: (l) => containers(l)[0],
         search: (l) => containers(l).join(" "),
@@ -77,13 +81,14 @@ export const LISTENER_COLUMNS: readonly CompleteColumn<Listener>[] = [
 ];
 
 function Process({ listener: { owners } }: { listener: Listener }) {
+    const t = useT();
     const [first, ...others] = owners;
-    if (!first) return <span className="text-text-muted">Not found</span>;
+    if (!first) return <span className="text-text-muted">{t("system:network.notFound")}</span>;
     return (
         <div className="grid max-w-96 font-mono text-xs" title={first.command || first.name}>
             <span>
                 {first.name} <span className="text-text-muted">{first.pid}</span>
-                {others.length > 0 && <span className="text-text-muted"> and {others.length} more</span>}
+                {others.length > 0 && <span className="text-text-muted"> {t("system:shared.more", { n: others.length })}</span>}
             </span>
             {first.command && first.command !== first.name && <span className="truncate text-text-secondary">{first.command}</span>}
         </div>

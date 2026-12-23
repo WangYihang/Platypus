@@ -110,49 +110,712 @@
             "header": "风险标记",
             "chip": "风险标记",
             "any": "任意标记",
-            "none": "无",
             "show": "查看相关{{what}}"
         },
         "emptyFiles": "{{n}} 个空文件",
-        "asOfLast": "截至上次采集"
+        "asOfLast": "截至上次采集",
+        "onOff": {
+            "on": "启用",
+            "off": "停用"
+        },
+        "includeDisabled": "包括已停用的",
+        "yesNo": {
+            "yes": "是",
+            "no": "否"
+        },
+        "more": "（另有 {{n}} 个）",
+        "none": "无",
+        "notKnown": "未知",
+        "notReported": "未上报",
+        "empty": "空",
+        "items": "{{n}} 项",
+        "andMore": "{{items}}（另有 {{n}} 个）",
+        "firstListed": "只列出前 {{n}} 个",
+        "notCollected": "未采集",
+        "unreadable": "无法读取",
+        "noName": "没有名称",
+        "semicolon": "；"
     },
     "autostart": {
         "notListed": {
             "notStarted": "{{n}} 个软件包自带但没有启用的 systemd 单元",
             "masked": "{{n}} 个已屏蔽（masked）的 systemd 单元",
             "replaced": "{{n}} 个已被 systemd 单元取代的 init 脚本"
-        }
+        },
+        "whatOfThis": "其中哪些会自动启动",
+        "off": "未启用",
+        "runsAs": "运行身份",
+        "whoMaySudo": "可以使用 sudo 的用户",
+        "eachUser": "每个用户",
+        "starts": "启动时机",
+        "scope": "范围",
+        "ofSystem": "系统",
+        "ofUser": "用户",
+        "ownFiles": "用户自己的文件",
+        "kinds": {
+            "cron": "cron",
+            "at": "at 任务",
+            "systemd": "systemd",
+            "init": "init 脚本",
+            "preload": "预加载库",
+            "shell": "shell 启动文件",
+            "ssh": "SSH rc 文件",
+            "desktop": "桌面自启动",
+            "sudo": "sudo 规则"
+        },
+        "triggers": {
+            "schedule": "定时",
+            "boot": "开机时",
+            "login": "登录时",
+            "event": "事件触发",
+            "once": "仅一次",
+            "program_start": "每个程序启动时",
+            "ssh_login": "SSH 登录时",
+            "desktop_login": "桌面登录时",
+            "sudo": "使用 sudo 时",
+            "none": "不会被启动"
+        },
+        "flags": {
+            "reverseShell": "反弹 shell",
+            "writableByEveryone": "任何人可写",
+            "ownedByOther": "属于其他用户",
+            "downloadAndRun": "下载并执行",
+            "encodedCommand": "命令经过编码",
+            "runsFromTemp": "从临时目录运行",
+            "preload": "预加载库",
+            "sudoAllWithoutPassword": "全部命令免密",
+            "sudoEveryone": "对所有人开放",
+            "writableByGroup": "用户组可写",
+            "rootRunsFromHome": "root 从用户主目录运行",
+            "hiddenPath": "隐藏路径",
+            "sudoNoAuthentication": "从不要求密码",
+            "sudoCommandWithoutPassword": "免密",
+            "sudoNegatedCommand": "只排除个别命令"
+        },
+        "these": "自动启动项",
+        "collected": "{{n}} 条记录",
+        "notCollected": "还没有采集过自动启动项",
+        "hint": "agent 连接时和到了预定时间会自动采集，也可以点击“立即采集”。脚本和启动文件的内容只留在主机上。",
+        "entries": "自动启动项",
+        "commandsHidden": "命令已隐藏，搜索也不包括命令",
+        "searchCommands": "搜索名称、文件、用户或命令",
+        "search": "搜索名称、文件或用户",
+        "none": "没有自动启动项",
+        "liveViews": "截至上次采集。实时数据：<services>服务</services>、<tasks>计划任务</tasks>",
+        "commands": "命令",
+        "textStaysOpen": "内容只留在主机上，可以打开文件查看。",
+        "textStays": "内容只留在主机上。",
+        "cut": "已截断",
+        "cutWhy": "命令太长或太多，没有全部采集。",
+        "alsoFrom": "其他来源",
+        "owner": "所有者（uid:gid）",
+        "changed": "修改时间",
+        "live": "实时数据",
+        "lines_other": "第 {{lines}} 行",
+        "linesAndMore": "第 {{lines}} 行，另有 {{n}} 行",
+        "openInTasks": "在“计划任务”中打开",
+        "openInServices": "在“服务”中打开",
+        "coverage": "已检查：cron、at、systemd、init 脚本、shell 启动文件、SSH rc 文件、桌面自启动和 sudoers。未检查：PAM、udev 规则、内核模块、inittab、临时 systemd 单元，以及软件包管理器、网络管理器和 git 的钩子。"
     },
     "neighbours": {
-        "these": "邻居",
-        "notCollected": "还没有采集过邻居"
+        "these": "网络邻居",
+        "notCollected": "还没有采集过网络邻居",
+        "title": "网络邻居",
+        "machine": "机器",
+        "knownAs": "已知身份",
+        "interface": "网络接口",
+        "lastAnswered": "最近响应",
+        "hint": "agent 连接时和到了预定时间会自动采集，也可以点击“立即采集”。采集时不会向网络发送任何内容。",
+        "search": "搜索地址或 MAC",
+        "none": "没有网络邻居",
+        "noneWhy": "采集前不久，这台主机没有和同一网络里的机器通信。",
+        "coverage": "数据来自内核，内核只记得最近几分钟响应过这台主机的机器。没有通信的机器不在其中，容器网络等只存在于主机内部的网络也不在其中。",
+        "allMachines": "查看所有主机的网络邻居",
+        "off": {
+            "title": "不采集这台主机的网络邻居",
+            "why": "采集策略没有包括这一项。默认就是如此，因为其中也会有别人的机器。可以在项目的<settings>数据采集设置</settings>中修改。"
+        }
     },
     "netSecurity": {
         "listeners": {
-            "none": "没有监听端口"
+            "none": "没有监听端口",
+            "title": "监听端口",
+            "search": "搜索端口、地址或程序"
         },
         "certificates": {
             "aside": "每个文件只看第一张",
-            "none": "没有找到证书"
+            "none": "没有找到证书",
+            "title": "证书",
+            "search": "搜索名称或路径"
         },
         "notListed": {
             "authorities": "{{n}} 个受信任 CA 的文件",
             "binary": "{{n}} 张二进制格式的证书"
-        }
+        },
+        "flags": {
+            "dataService": "通常不需要登录",
+            "database": "数据库可被访问",
+            "cleartext": "明文传输密码",
+            "expired": "已过期",
+            "expiresSoon": "即将过期",
+            "weak": "加密强度弱"
+        },
+        "scopes": {
+            "all": "主机的所有地址",
+            "public": "公网地址",
+            "private": "内网",
+            "link_local": "本地链路",
+            "loopback": "仅本机"
+        },
+        "usually": "通常是 {{service}}",
+        "reachedThrough": "访问途径",
+        "certificate": "证书",
+        "issuedBy": "签发者",
+        "itself": "自签名",
+        "expires": "过期时间",
+        "these": "网络安全信息",
+        "notCollected": "还没有采集过网络安全信息",
+        "hint": "agent 连接时和到了预定时间会自动采集，也可以点击“立即采集”。采集时主机不做任何查询，也不建立连接。",
+        "firewallAndDNS": "防火墙和 DNS 信息",
+        "firewall": {
+            "title": "防火墙",
+            "aside": "如何处理入站连接",
+            "notKnown": "未知。",
+            "states": {
+                "default_deny": "默认拒绝，只放行规则允许的",
+                "partial": "只阻止一部分",
+                "open": "全部放行",
+                "no_tool": "没有防火墙",
+                "unknown": "未知"
+            },
+            "rules": "{{backend}}，{{rules}}"
+        },
+        "dns": {
+            "aside": "只读配置，没有发起查询",
+            "none": "常用的配置文件里没有配置 DNS 服务器。",
+            "servers": "服务器",
+            "aName": "域名",
+            "settings": {
+                "search": "搜索域",
+                "domain": "域",
+                "options": "选项"
+            },
+            "files": "文件",
+            "mode": "权限 {{mode}}",
+            "modeAndTarget": "权限 {{mode}}，链接到 {{target}}"
+        },
+        "details": {
+            "error": "错误",
+            "names": "域名",
+            "subject": "主体",
+            "issuer": "签发者",
+            "valid": "有效期",
+            "fromTo": "{{from}} 至 {{to}}",
+            "authority": "CA 证书",
+            "isCA": "是，可以签发证书",
+            "afterIt": "文件里的其他证书",
+            "more_other": "另有 {{count}} 张"
+        },
+        "coverage": "采集时没有扫描、查询或连接任何地址。看不到的内容：主机外部的防火墙；使用独立网络的容器里的套接字和规则；与 nftables 并存的 iptables-legacy 规则；以及不在 /etc/ssl、/etc/pki、/etc/letsencrypt、/etc/kubernetes 和 nginx、Apache、HAProxy 相应目录里的证书。只凭端口号不能断定运行的是什么服务。实时情况见<network>网络</network>和<firewall>防火墙</firewall>。"
     },
     "packageAudit": {
         "updates": {
             "aside": "以主机现有的软件包列表为准",
-            "none": "没有待安装的更新"
+            "none": "没有待安装的更新",
+            "title": "待安装的更新",
+            "search": "搜索软件包、版本或安全公告"
         },
         "repositories": {
             "aside": "软件包的来源",
-            "none": "没有找到软件源"
+            "none": "没有找到软件仓库",
+            "title": "软件仓库",
+            "search": "搜索名称、地址或文件"
         },
         "keys": {
             "aside": "持有其中任何一个密钥的人，都能给这台主机的软件包签名",
-            "none": "没有找到受信任的密钥"
+            "none": "没有找到受信任的密钥",
+            "title": "受信任的密钥",
+            "search": "搜索名称、指纹或文件"
         },
-        "notListed": "{{n}} 个超出数量上限的软件源"
+        "notListed": "{{n}} 个超出数量上限的软件仓库",
+        "flags": {
+            "security": "安全更新",
+            "notSigned": "没有签名",
+            "http": "明文 HTTP"
+        },
+        "signed": {
+            "yes": "必须有签名",
+            "no": "不检查",
+            "not_known": "未知"
+        },
+        "versions": "已安装和可用版本",
+        "repository": "软件仓库",
+        "fixesFlaw": "修复安全漏洞",
+        "noAddress": "没有地址",
+        "inUse": "已启用",
+        "turnedOff": "已停用",
+        "rpmDatabase": "RPM 数据库",
+        "fingerprint": "指纹",
+        "keyUnreadable": "无法读取：{{error}}",
+        "errorNotKnown": "原因未知",
+        "trustedFor": "适用的软件仓库",
+        "everyRepository": "所有软件仓库",
+        "namingRepositories": "指定了它的软件仓库",
+        "files": {
+            "title": "被修改的程序和库",
+            "check": "检查文件",
+            "checkedSome": "文件已检查，{{n}} 个有改动",
+            "checkedNone": "文件已检查，没有改动",
+            "search": "搜索路径",
+            "none": "没有发现被修改的文件",
+            "notChecked": "还没有检查过。检查时，软件包管理器会逐个核对已安装文件的校验和，可能需要一分钟以上。",
+            "changed": "{{n}} 个有改动",
+            "noneFound": "没有发现改动",
+            "checked": "{{when}}检查",
+            "notRead": "{{n}} 个无法读取"
+        },
+        "these": "更新信息",
+        "notCollected": "还没有采集过更新信息",
+        "hint": "agent 连接时和到了预定时间会自动采集，也可以点击“立即采集”。采集时不会刷新软件包列表，也不会安装任何东西。",
+        "title": "更新",
+        "summary": "摘要",
+        "restart": {
+            "label": "重启",
+            "needed": "需要重启",
+            "notNeeded": "不需要",
+            "running": "正在运行：{{kernel}}。"
+        },
+        "automatic": {
+            "label": "自动更新",
+            "on": "自动安装更新",
+            "listsOnly": "只检查，不安装",
+            "off": "未设置"
+        },
+        "securityUpdates": "安全更新",
+        "securityPatches": "安全补丁",
+        "allUpdates": "全部更新",
+        "listsRefreshed": "列表刷新时间",
+        "oldest": "最旧的软件仓库：{{repository}}",
+        "andMore": "{{items}} 等",
+        "pending": "{{n}} 个待安装",
+        "noneMarked": "没有标明的",
+        "notMarked": "另有 {{n}} 个不确定，软件仓库没有标明是否为安全更新。",
+        "details": {
+            "addresses": "地址",
+            "keys": "密钥",
+            "anyKey": "不限定密钥",
+            "login": "登录信息",
+            "needsLogin": "需要，内容没有采集"
+        },
+        "coverage": "采集时没有刷新软件包列表，所以看不到之后发布的更新。pacman 和 apk 不会说明哪些更新修复安全漏洞。看不到的内容：不通过软件包管理器安装的软件，例如 Snap、Flatpak、pip 和容器镜像；以及仍在使用旧库的服务。缺少某个更新，不代表相应的漏洞一定能被利用。当前安装的软件包见<packages>软件包</packages>。"
+    },
+    "columns": {
+        "service": "服务",
+        "status": "状态",
+        "state": "状态",
+        "description": "说明",
+        "command": "命令",
+        "user": "用户",
+        "kind": "类型",
+        "source": "来源",
+        "enabled": "是否启用",
+        "mountedOn": "挂载点",
+        "type": "类型",
+        "size": "大小",
+        "action": "动作",
+        "protocol": "协议",
+        "path": "路径",
+        "when": "时间",
+        "package": "软件包",
+        "process": "进程",
+        "program": "程序",
+        "container": "容器",
+        "port": "端口",
+        "address": "地址",
+        "name": "名称",
+        "file": "文件",
+        "mode": "权限",
+        "key": "密钥",
+        "signature": "签名"
+    },
+    "services": {
+        "displayName": "显示名称",
+        "startType": "启动类型",
+        "states": {
+            "running": "运行中",
+            "stopped": "已停止",
+            "start_pending": "正在启动",
+            "stop_pending": "正在停止",
+            "continue_pending": "正在恢复运行",
+            "pause_pending": "正在暂停",
+            "paused": "已暂停",
+            "unknown": "未知",
+            "active": "已启动",
+            "inactive": "未启动",
+            "failed": "失败",
+            "activating": "正在启动",
+            "deactivating": "正在停止",
+            "reloading": "正在重新加载",
+            "maintenance": "维护中"
+        },
+        "startTypes": {
+            "boot": "引导",
+            "system": "系统",
+            "automatic": "自动",
+            "manual": "手动",
+            "disabled": "已禁用",
+            "unknown": "未知"
+        },
+        "start": "启动",
+        "stop": "停止",
+        "restart": "重启",
+        "enable": "设为开机启动",
+        "disable": "取消开机启动",
+        "confirmStop": "停止 {{name}}？",
+        "confirmRestart": "重启 {{name}}？",
+        "confirmRestartUnit": "重启 {{name}}？它正在处理的请求会中断。",
+        "searchName": "搜索名称",
+        "search": "搜索名称或说明",
+        "none": "没有服务",
+        "load": "加载状态",
+        "sub": "子状态"
+    },
+    "cron": {
+        "schedule": "执行时间",
+        "kinds": {
+            "crontab": "用户 crontab",
+            "system_crontab": "系统 crontab",
+            "cron_d": "cron.d",
+            "run_parts": "run-parts",
+            "anacron": "anacron"
+        },
+        "includeDisabled": "包括已停用和注释掉的",
+        "search": "搜索命令、用户或文件",
+        "none": "没有 cron 任务"
+    },
+    "disks": {
+        "filesystem": "文件系统",
+        "used": "已用",
+        "available": "可用",
+        "usage": "使用率",
+        "usageOf": "{{path}} 的使用率",
+        "none": "没有文件系统"
+    },
+    "mounts": {
+        "includePseudo": "包括伪文件系统",
+        "title": "当前挂载",
+        "flags": "标志",
+        "options": "选项",
+        "mountpoint": "挂载点",
+        "mountedColumn": "是否已挂载",
+        "mounted": "已挂载",
+        "notMounted": "未挂载",
+        "includeMounted": "包括已挂载的",
+        "search": "搜索路径、来源或选项",
+        "none": "除伪文件系统外没有其他挂载",
+        "noneInFstab": "fstab 里没有未挂载的条目。只有 Linux 有这个文件"
+    },
+    "firewall": {
+        "rule": "规则",
+        "direction": "方向",
+        "destination": "目标",
+        "profile": "配置文件",
+        "any": "任意",
+        "directions": {
+            "in": "入站",
+            "out": "出站"
+        },
+        "actions": {
+            "allow": "允许",
+            "pass": "放行",
+            "deny": "拒绝",
+            "drop": "丢弃",
+            "reject": "拒绝并回复",
+            "block": "阻止",
+            "log": "记录日志",
+            "masquerade": "地址伪装"
+        },
+        "search": "搜索名称、地址或端口",
+        "none": "没有防火墙规则"
+    },
+    "tasks": {
+        "task": "任务",
+        "triggers": "触发条件",
+        "action": "操作",
+        "nextRun": "下次运行",
+        "lastRun": "上次运行",
+        "runAs": "运行身份",
+        "moreActions": "（另有 {{n}} 个）",
+        "states": {
+            "Ready": "就绪",
+            "Running": "正在运行",
+            "Queued": "排队中",
+            "Disabled": "已停用",
+            "Unknown": "未知"
+        },
+        "search": "搜索名称、路径或操作",
+        "none": "没有计划任务"
+    },
+    "log": {
+        "since": "起始时间",
+        "priorityColumn": "级别",
+        "unit": "单元",
+        "message": "内容",
+        "priority": {
+            "emergency": "紧急",
+            "alert": "警报",
+            "critical": "严重",
+            "error": "错误",
+            "warning": "警告",
+            "notice": "注意",
+            "info": "信息",
+            "debug": "调试"
+        },
+        "atLeast": {
+            "emergency": "紧急",
+            "alert": "警报及以上",
+            "critical": "严重及以上",
+            "error": "错误及以上",
+            "warning": "警告及以上",
+            "notice": "注意及以上",
+            "info": "信息及以上",
+            "debug": "调试及以上"
+        },
+        "search": "按正则表达式搜索日志内容",
+        "empty": "日志是空的",
+        "noneOfKernel": "日志里没有内核警告或错误",
+        "kernel": {
+            "title": "内核日志",
+            "aside": "从主机实时读取。不按级别筛选时只显示警告和错误"
+        }
+    },
+    "packages": {
+        "version": "版本",
+        "architecture": "架构",
+        "installedVersion": "已安装版本",
+        "availableVersion": "可用版本",
+        "installed": "已安装",
+        "upgradable": "可升级",
+        "search": "搜索名称或版本",
+        "none": "没有软件包",
+        "noUpdates": "没有可升级的软件包",
+        "listsRefreshed": "主机的软件包列表刷新于 {{when}}。",
+        "listsAgeUnknown": "不知道主机的软件包列表是何时刷新的。"
+    },
+    "views": {
+        "packageAudit": "更新与信任"
+    },
+    "users": {
+        "users": "用户",
+        "groups": "用户组",
+        "sudoers": "sudo 权限",
+        "fullName": "全名",
+        "home": "主目录",
+        "group": "用户组",
+        "members": "成员",
+        "who": "用户或用户组",
+        "how": "允许的操作",
+        "states": {
+            "locked": "已锁定",
+            "active": "正常"
+        },
+        "includeSystem": "包括系统账号",
+        "searchUsers": "搜索名称、用户组或 shell",
+        "searchGroups": "搜索名称或成员",
+        "search": "搜索",
+        "none": "除系统账号外没有其他账号",
+        "noGroups": "除系统用户组外没有其他用户组",
+        "noSudoers": "没有人可以使用 sudo",
+        "shell": "Shell"
+    },
+    "network": {
+        "noProcess": "没有找到使用这个端口的进程。",
+        "processOf": "{{name}}（{{pid}}），父进程 {{parent}}",
+        "cut": "{{command}} …（已截断）",
+        "moreProcesses_other": "另有 {{count}} 个进程也打开了这个端口。",
+        "searchListeners": "搜索端口、地址、进程、服务或容器",
+        "searchAddresses": "搜索端口或地址",
+        "part": "主机监听的端口不止这 {{n}} 个。这个列表不能搜索、排序或筛选。",
+        "noListeners": "没有监听的端口",
+        "missing": {
+            "onlyLinux": "只有在 Linux 上才能看到监听端口的进程。",
+            "updatePlugin": "更新插件 sys-net-linux 后，可以看到监听端口的进程。",
+            "unreadable": "agent 无权查看 {{n}} 个进程，所以有些端口可能没有对应的进程。以 root 运行就可以查看。",
+            "tooMany": "主机打开的文件太多，没有全部检查，所以有些端口可能没有对应的进程。"
+        },
+        "local": "本地地址",
+        "peer": "对端地址",
+        "listeners": "监听端口",
+        "connections": "连接",
+        "searchConnections": "搜索地址、端口或进程",
+        "noConnections": "没有连接",
+        "loginSession": "登录会话",
+        "reachableOn": "可访问范围",
+        "exposure": {
+            "loopback": "仅本机",
+            "any": "所有地址",
+            "address": "单个地址"
+        },
+        "protocols": {
+            "UDP client": "UDP 客户端",
+            "TCP client": "TCP 客户端"
+        },
+        "notFound": "未找到"
+    },
+    "hardware": {
+        "these": "硬件信息",
+        "parts": "部件信息",
+        "collected": "{{n}} 个部件",
+        "hidden": "序列号、模块参数和内核命令行已隐藏",
+        "notCollected": "还没有采集过硬件信息",
+        "hint": "agent 连接时和到了预定时间会自动采集，也可以点击“立即采集”。",
+        "inContainer": "这台主机是容器，下面大部分是它所在机器的信息。",
+        "coverage": "不包括：硬盘自检的健康状态（SMART）、温度和风扇、设备固件，以及只有厂商驱动才能提供的信息。序列号和内存条信息只有 root 能读取；虚拟机只能看到虚拟化平台提供的信息。",
+        "flags": {
+            "unsigned": "没有有效签名",
+            "diskMissing": "缺少磁盘",
+            "offline": "离线"
+        },
+        "cpu": {
+            "sockets_other": "{{count}} 路",
+            "cores_other": "{{count}} 核",
+            "threads_other": "{{count}} 线程"
+        },
+        "chassis": {
+            "desktop": "台式机",
+            "tower": "塔式机箱",
+            "portable": "便携式电脑",
+            "laptop": "笔记本电脑",
+            "notebook": "笔记本电脑",
+            "allInOne": "一体机",
+            "server": "服务器机箱",
+            "rack": "机架式服务器",
+            "blade": "刀片服务器",
+            "bladeEnclosure": "刀片机箱",
+            "tablet": "平板电脑",
+            "convertible": "二合一笔记本",
+            "mini": "迷你主机"
+        },
+        "taints": {
+            "proprietary": "加载了专有模块",
+            "forced": "强制加载过模块",
+            "wrongHardware": "内核运行在不受支持的硬件上",
+            "unloadedByForce": "强制卸载过模块",
+            "machineCheck": "处理器报告过硬件错误",
+            "badMemory": "发现过内存页状态异常",
+            "byProgram": "由某个程序标记",
+            "oops": "内核发生过内部错误（oops）",
+            "acpiTable": "替换过 ACPI 表",
+            "warning": "内核发出过警告",
+            "staging": "加载了 staging 驱动",
+            "firmware": "内核绕过了固件缺陷",
+            "outOfTree": "加载了内核源码树以外的模块",
+            "unsigned": "加载了没有有效签名的模块",
+            "hung": "有任务卡死过",
+            "livePatch": "应用过实时补丁",
+            "distribution": "由发行版标记"
+        },
+        "kernel": {
+            "title": "内核",
+            "when": "{{at}}（{{ago}}）",
+            "running": "当前内核",
+            "started": "启动时间",
+            "bootID": "Boot ID",
+            "commandLine": "命令行",
+            "installed": "已安装的内核",
+            "waits": "等待重启",
+            "tainted": "污染（taint）原因",
+            "oom": "因内存不足被终止",
+            "oomKills_other": "{{count}} 个程序",
+            "crashDumps": "崩溃转储"
+        },
+        "starts": {
+            "title": "启动记录",
+            "all": "在“登录记录”中查看全部",
+            "these": "启动记录",
+            "none": "读到的日志里没有这台主机的启动记录。",
+            "afterShutdown": "此前关机于 {{at}}",
+            "unexpected": "此前没有关机记录",
+            "unexpectedWhy": "日志里没有这次启动之前的关机记录：可能是崩溃、断电或硬重启"
+        },
+        "serial": "序列号",
+        "machine": {
+            "title": "机器",
+            "numa": "NUMA 节点",
+            "node": "{{id}}：{{size}}，CPU {{cpus}}",
+            "noCPUs": "无",
+            "model": "型号",
+            "form": "机型",
+            "chassisSerial": "机箱序列号",
+            "board": "主板",
+            "boardSerial": "主板序列号",
+            "firmware": "固件",
+            "processor": "处理器",
+            "cores": "核心",
+            "microcode": "微码",
+            "weaknesses": "处理器漏洞",
+            "openWeakness": "未修复",
+            "memory": "内存",
+            "swap": "交换空间",
+            "memoryErrors": "内存错误",
+            "errorCounts": "启动以来：已纠正 {{corrected}} 个，未纠正 {{uncorrected}} 个",
+            "errorsNotCounted": "没有统计：内存不支持 ECC，或者没有相应的驱动"
+        },
+        "speed": "速率",
+        "dimms": {
+            "title": "内存条",
+            "none": "没有内存条",
+            "slot": "插槽",
+            "notNamed": "未命名",
+            "part": "厂商和型号"
+        },
+        "device": "设备",
+        "disks": {
+            "title": "块设备",
+            "none": "没有块设备",
+            "aside": "空间用量见“磁盘”",
+            "kinds": {
+                "disk": "磁盘",
+                "raid": "RAID",
+                "mapper": "映射设备",
+                "loop": "回环设备",
+                "virtual": "虚拟"
+            },
+            "mappedAs": "映射名称",
+            "missing": "缺少的磁盘数",
+            "properties": "属性",
+            "removable": "可移动",
+            "readOnly": "只读",
+            "rotational": "机械硬盘（按内核的判断）",
+            "partitions": "分区"
+        },
+        "devices": {
+            "title": "设备",
+            "none": "没有设备",
+            "class": "类别",
+            "bus": "总线",
+            "driver": "驱动",
+            "ids": "ID"
+        },
+        "modules": {
+            "title": "已加载的模块",
+            "none": "没有已加载的模块",
+            "search": "搜索模块",
+            "module": "模块",
+            "usedBy": "使用者",
+            "notUsed": "没有其他模块",
+            "parameters": "参数",
+            "noParameters": "没有可读取的参数",
+            "withheld": "它的名称像是密码，所以值没有离开主机",
+            "andMore": "还有更多",
+            "marksOf": "特征",
+            "marks": {
+                "P": "专有模块",
+                "O": "不在内核源码树内",
+                "E": "没有有效签名",
+                "C": "staging 驱动",
+                "F": "强制加载"
+            }
+        }
     }
 }

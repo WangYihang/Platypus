@@ -15,7 +15,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Label } from "@/components/ui/label";
 import OptionSelect from "@/components/OptionSelect";
 import { duration } from "@/lib/time";
-import { t } from "@/i18n";
+import { t, useT } from "@/i18n";
 
 // 15s is included so Network (refreshMs=15000) lands on a fixed
 // option rather than rendering as a blank <select>; 30s/60s cover
@@ -133,6 +133,7 @@ export function MetaStrip({
     onIntervalChange,
     children,
 }: MetaStripProps) {
+    const t = useT();
     // Tick every 5s so the relative time string ("12s ago", "3m
     // ago", …) doesn't go stale between refetches.
     const [now, setNow] = useState(() => Date.now());

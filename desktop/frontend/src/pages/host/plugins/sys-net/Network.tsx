@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { CompleteColumn } from "@/components/DataTable";
 import ViewTabs from "@/components/ViewTabs";
@@ -7,6 +7,7 @@ import type { PluginUIProps } from "../registry";
 import { field } from "@/components/tableField";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 import Listeners from "./Listeners";
+import { type T, useT } from "@/i18n";
 
 interface Connection {
     proto: string;
@@ -24,12 +25,12 @@ interface ConnectionsResponse extends PluginAnswer {
     connections?: Connection[];
 }
 
-const CONNECTIONS: readonly CompleteColumn<Connection>[] = [
-    field("localPort", "Local", { primary: true, mono: true, text: (c) => `${c.localAddr}:${c.localPort}` }),
-    field("peerPort", "Peer", { mono: true, phone: "left", text: peer }),
-    field("state", "State", { filter: true, phone: "beside" }),
-    field("proto", "Protocol", { filter: true, phone: "right" }),
-    field("process", "Process", { mono: true, text: (c) => c.process && `${c.process} (${c.pid})` }),
+const connectionColumns = (t: T): readonly CompleteColumn<Connection>[] => [
+    field("localPort", t("system:network.local"), { primary: true, mono: true, text: (c) => `${c.localAddr}:${c.localPort}` }),
+    field("peerPort", t("system:network.peer"), { mono: true, phone: "left", text: peer }),
+    field("state", t("system:columns.state"), { filter: true, phone: "beside" }),
+    field("proto", t("system:columns.protocol"), { filter: true, phone: "right" }),
+    field("process", t("system:columns.process"), { mono: true, text: (c) => c.process && `${c.process} (${c.pid})` }),
 ];
 
 function peer(c: Connection) {
@@ -39,6 +40,8 @@ function peer(c: Connection) {
 type View = "listeners" | "connections";
 
 export function Network(plugin: PluginUIProps) {
+    const t = useT();
+    const connections = useMemo(() => connectionColumns(t), [t]);
     const [view, setView] = useState<View>("listeners");
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
@@ -46,8 +49,8 @@ export function Network(plugin: PluginUIProps) {
                 value={view}
                 onChange={setView}
                 options={[
-                    { value: "listeners", label: "Listeners" },
-                    { value: "connections", label: "Connections" },
+                    { value: "listeners", label: t("system:network.listeners") },
+                    { value: "connections", label: t("system:network.connections") },
                 ]}
             />
             {view === "listeners" ? (
@@ -61,10 +64,10 @@ export function Network(plugin: PluginUIProps) {
                     paged
                     rowsFrom={(r) => r.connections}
                     rowID={(c) => `${c.proto} ${c.localAddr}:${c.localPort} ${peer(c)}`}
-                    columns={CONNECTIONS}
-                    search="Search address, port or process"
+                    columns={connections}
+                    search={t("system:network.searchConnections")}
                     refreshMs={15_000}
-                    empty="No connections"
+                    empty={t("system:network.noConnections")}
                 />
             )}
         </div>

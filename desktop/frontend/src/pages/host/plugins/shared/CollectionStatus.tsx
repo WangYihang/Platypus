@@ -22,7 +22,7 @@ import { fromNow } from "../../../../lib/time";
 
 import { useHostContext } from "../../HostContext";
 import AgentUpgradeNotice from "./AgentUpgradeNotice";
-import { t, type TextKey } from "@/i18n";
+import { t, type TextKey, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 
 const COLLECTED: Record<string, TextKey> = {
@@ -89,6 +89,7 @@ export default function CollectionStatus({
     // The view says itself what could not be read.
     hideWarnings?: boolean;
 }) {
+    const t = useT();
     const { data } = useInventoryStatus(projectID, hostID, active);
     const st = data?.kinds.find((k) => k.kind === kind);
     if (!data || !st) return null;
@@ -134,6 +135,7 @@ export default function CollectionStatus({
 // CollectionWarnings lists what the last collection could not read,
 // e.g. a home it was denied, so a gap is never silent.
 function CollectionWarnings({ warnings }: { warnings: string[] }) {
+    const t = useT();
     return (
         <div aria-label={t("system:shared.status.gaps")} style={{ color: palette.warning }}>
             <span>{t("system:shared.status.gapsBelow")}</span>
@@ -149,6 +151,7 @@ function CollectionWarnings({ warnings }: { warnings: string[] }) {
 // MissingCollector says that nothing collects this kind on the host, and
 // that what is stored stays.
 function MissingCollector({ status, kind }: { status: InventoryKindStatus; kind: InventoryKind }) {
+    const t = useT();
     return (
         <Alert
             tone="warning"

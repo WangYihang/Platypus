@@ -1,10 +1,10 @@
 import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-import type { CompleteColumn } from "@/components/DataTable";
 import StateView from "@/components/StateView";
 import { Alert } from "@/components/ui/alert";
 import { type HostListeners, type Listener, listHostListeners } from "@/lib/api";
+import { written } from "@/lib/nouns";
 import { qk } from "@/lib/queryKeys";
 import { useTableState } from "@/lib/useTableState";
 
@@ -13,15 +13,17 @@ import { RedactionNotice } from "../shared/InventoryNotice";
 import LiveTable, { type LiveRows } from "../shared/LiveTable";
 import { MetaStrip, useRefreshInterval } from "../shared/MetaStrip";
 import ListenerDetails from "./ListenerDetails";
-import { ADDRESS_COLUMNS, LISTENER_COLUMNS } from "./listenerColumns";
+import { addressColumns, listenerColumns } from "./listenerColumns";
+import { useT } from "@/i18n";
 
-const FILTERS = LISTENER_COLUMNS.filter((c) => c.filter).map((c) => c.id);
+const FILTERS = ["protocol", "exposure", "user"];
 const BY_PORT = { id: "port", desc: false };
 const REFRESH_MS = 15_000;
 
 // Listeners shows what the host listens on now and the process, service
 // and container behind each port.
 export default function Listeners({ projectID, hostID, agentID, pluginID, hostOS, active }: PluginUIProps) {
+    const t = useT();
     const { effectiveMs, chooseInterval } = useRefreshInterval(pluginID, agentID, REFRESH_MS);
     const state = useTableState(FILTERS, BY_PORT);
     const query = useQuery({
@@ -40,7 +42,7 @@ export default function Listeners({ projectID, hostID, agentID, pluginID, hostOS
     );
     // Without owners there is nothing to say in the other columns.
     const owners = answer?.owners_supported !== false;
-    const columns: readonly CompleteColumn<Listener>[] = owners ? LISTENER_COLUMNS : ADDRESS_COLUMNS;
+    const columns = useMemo(() => (owners ? listenerColumns(t) : addressColumns(t)), [t, owners]);
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <MetaStrip
@@ -58,12 +60,10 @@ export default function Listeners({ projectID, hostID, agentID, pluginID, hostOS
                 data={data}
                 query={query}
                 rowID={(l) => `${l.protocol} ${l.address} ${l.port}`}
-                search={owners ? "Search port, address, process, service or container" : "Search port or address"}
-                partNote={({ rows }) =>
-                    `The host listens on more than these ${rows.length.toLocaleString("en-US")}. They cannot be searched, sorted or filtered.`
-                }
+                search={t(owners ? "system:network.searchListeners" : "system:network.searchAddresses")}
+                partNote={({ rows }) => t("system:network.part", { n: written(rows.length) })}
                 detail={owners ? (l) => <ListenerDetails listener={l} /> : undefined}
-                empty={<StateView state="empty" title="No listening sockets" />}
+                empty={<StateView state="empty" title={t("system:network.noListeners")} />}
             />
         </div>
     );
@@ -71,17 +71,18 @@ export default function Listeners({ projectID, hostID, agentID, pluginID, hostOS
 
 // Missing says why a listener may be without a process.
 function Missing({ answer, os }: { answer: HostListeners; os: string }) {
+    const t = useT();
     const why = [];
     if (!answer.owners_supported) {
         why.push(
             os === "darwin" || os === "windows"
-                ? "Which process listens is only known on Linux."
-                : "Update the plugin sys-net-linux to see which process listens.",
+                ? t("system:network.missing.onlyLinux")
+                : t("system:network.missing.updatePlugin"),
         );
     }
     if (answer.unreadable_processes > 0) {
-        why.push(`The agent may not look into ${answer.unreadable_processes} processes, so a port may lack its process. As root it can.`);
+        why.push(t("system:network.missing.unreadable", { n: answer.unreadable_processes }));
     }
-    if (answer.owners_limited) why.push("The host has too many open files to look at all, so a port may lack its process.");
-    return why.length > 0 && <Alert>{why.join(" ")}</Alert>;
+    if (answer.owners_limited) why.push(t("system:network.missing.tooMany"));
+    return why.length > 0 && <Alert>{why.join(t("common:space"))}</Alert>;
 }
