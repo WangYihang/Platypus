@@ -171,8 +171,9 @@ images that are years old).
 - **One job on one server** (`internal/vulnerabilities`), every minute: it reads
   files that changed, asks for new ones once a day, and compares the hosts whose
   packages, system or data changed. With nothing to do it takes some 20 ms.
-- **The files** are in `<data-dir>/vulnerabilities`. A copied one is read in the
-  same way as a downloaded one.
+- **The files** are in `<data-dir>/vulnerabilities`, the downloaded ones in
+  `downloaded` below it, so that a copied one is never replaced or deleted. Both are
+  read in the same way: with downloads on the downloaded one first, else the copied one.
 - **Downloads** go through the server's HTTP client for the outside, so its proxy
   and address rules hold. There are two hosts, `osv-vulnerabilities.storage.googleapis.com`
   and `security-metadata.canonical.com`, and only the distributions of
@@ -185,8 +186,8 @@ images that are years old).
   there yet, turned off by its policy, or no package list yet. Only the first can
   say "none". The page shows the others.
 - **"Expected"** uses the marks of the problems, with the same dialog.
-- **Off** deletes the data and the results from the database and ends the alerts.
-  The files and the marks stay. Turning it on again downloads again.
+- **Off** deletes the data and the results from the database and the downloaded files,
+  and ends the alerts. The copied files and the marks stay. Turning it on again downloads again.
 
 ### Alerts
 
@@ -229,7 +230,7 @@ release, so that only the data of one is in memory.
 | Ubuntu's file is unpacked in full to find a few releases | a minute of one core and 150 MB of memory, on days when it changed |
 | Module streams by the start of the version | misses repairs of modules that jump, such as `container-tools` |
 | Files are copied into a directory, no upload in the page | needs access to the server; each of several servers needs them |
-| What was downloaded stays when the feature is turned off | up to 230 MB of disk until somebody deletes it |
+| Turning off deletes the downloads of the leading server only | a server that led before keeps up to 230 MB until it leads again |
 | *Read packages now* reads them, the comparison follows | up to a minute later; the view looks again by itself |
 | The list starts without the kernel and without what has no repair | two boxes to tick for the full picture; they are always in sight |
 | No filter by severity from the start, the worst are first | |
@@ -249,6 +250,7 @@ Added after v2.0.0, so not in `CHANGELOG.md` yet:
 >   version repairs it, for Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux and Red
 >   Hat. The server compares; the lists of packages never leave it. Off by default:
 >   *Admin → Settings → Known vulnerabilities*. It downloads up to 230 MB from
->   osv.dev and Canonical, or takes copied files. New alert rule `vulnerability_new`,
+>   osv.dev and Canonical, or takes copied files; turning it off deletes the results
+>   and the downloads. New alert rule `vulnerability_new`,
 >   MCP tools `list_vulnerabilities`, `list_vulnerability_hosts` and
 >   `refresh_host_vulnerabilities`. Migration 000112.

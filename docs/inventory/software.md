@@ -215,8 +215,8 @@ compared again when its packages or the data changed.
   an older one, [*Updates & trust*](#updates-and-package-trust) says that it needs a restart.
 - **Mark as expected** what does not matter to you, on one host or on all. It
   leaves the list and opens no alert.
-- **Turning it off** deletes the results and the data from the database, and ends the
-  alerts. The marks and the files stay.
+- **Turning it off** deletes the results, the data in the database and the downloaded
+  files, and ends the alerts. The marks and the files that you copied stay.
 - A new serious one that has a repair opens an [alert](../alerts.md), what the first
   comparison finds does not.
 
@@ -258,7 +258,10 @@ rename it, so that no half of a file is read.
 
 With several servers, copy them to each. The files take up to 95 MB each. To read
 that of Ubuntu takes about a minute of one core and up to 150 MB of memory more, the
-others up to 20 seconds and 100 MB.
+others up to 20 seconds and 100 MB. A whole small server had 236 MB at most meanwhile.
+
+What the server downloads is in `vulnerabilities/downloaded`. Copy nothing into it:
+it is deleted when you turn the feature off. A download never replaces your copy.
 
 ## Developer tools
 

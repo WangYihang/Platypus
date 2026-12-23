@@ -332,7 +332,7 @@ var allDescriptors = []descriptorMeta{
 		Type:        typeBool,
 		Section:     "vulnerabilities",
 		Label:       "Known vulnerabilities",
-		Description: "Compare the installed packages of the hosts with what their distributions publish about vulnerabilities. The comparison is done on this server: the lists of packages do not leave it. Turning it off deletes the results, but not what was marked as expected.",
+		Description: "Compare the installed packages of the hosts with what their distributions publish about vulnerabilities. The comparison is done on this server: the lists of packages do not leave it. Turning it off deletes the results and what was downloaded, but not what was marked as expected.",
 	},
 	{
 		Key:         KeyVulnerabilitiesDownload,

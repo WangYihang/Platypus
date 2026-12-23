@@ -144,6 +144,10 @@ func TestUpdater(t *testing.T) {
 	check("not modified", problem(), "")
 	check("kept", found(), fmt.Sprintf("CVE-2  2 since %d, CVE-1 3.0.2-1 1 since 0", second))
 
+	if _, err := os.Stat(filepath.Join(dir, "downloaded", "debian.zip")); err != nil {
+		t.Error(err)
+	}
+
 	// Without downloads a copied file is read; a broken one changes nothing.
 	set.download = false
 	asked := web.asked
@@ -174,6 +178,9 @@ func TestUpdater(t *testing.T) {
 	check("policy", c.State, storage.VulnerabilitiesOff)
 	set.on = false
 	sweep()
+	if files, err := filepath.Glob(filepath.Join(dir, "*")); err != nil || len(files) != 1 || filepath.Base(files[0]) != "debian.zip" {
+		t.Errorf("turned off, only the copied file stays: %v, %v", files, err)
+	}
 	if all, err := repo.Sources(ctx); err != nil || len(all) != 0 {
 		t.Errorf("turned off: %v, %v", all, err)
 	}

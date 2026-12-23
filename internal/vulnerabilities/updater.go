@@ -33,6 +33,9 @@ const (
 	rulesVersion = 1
 
 	downloadFailed = "download: "
+
+	// downloaded is apart from the copied files, as it is deleted with the results.
+	downloaded = "downloaded"
 )
 
 // Settings turn the comparison on.
@@ -49,7 +52,7 @@ type Updater struct {
 	lists    *storage.HostListRepo
 	settings Settings
 	client   *http.Client
-	// dir has the files, downloaded or copied.
+	// dir has the files that somebody copied, and the directory downloaded.
 	dir    string
 	logger *slog.Logger
 	now    func() time.Time
@@ -83,17 +86,19 @@ func (u *Updater) Run(ctx context.Context) {
 }
 
 // Sweep reads the files that are new and compares every host whose packages, or
-// what is known of them, changed. When it is turned off it deletes the results.
+// what is known of them, changed. When it is turned off it deletes the results and
+// what it downloaded.
 func (u *Updater) Sweep(ctx context.Context) error {
 	sources, err := u.repo.Sources(ctx)
 	if err != nil {
 		return err
 	}
 	if !u.settings.VulnerabilitiesEnabled() {
-		if len(sources) == 0 {
-			return nil
+		if len(sources) > 0 {
+			err = u.repo.TurnOff(ctx)
 		}
-		return u.repo.TurnOff(ctx)
+		// Even without results: this server may have become the leader only now.
+		return errors.Join(err, os.RemoveAll(filepath.Join(u.dir, downloaded)))
 	}
 	hosts, err := u.repo.ComparedHosts(ctx)
 	if err != nil {
@@ -122,23 +127,38 @@ func (s *Source) File() string {
 	return s.ID + "." + ext
 }
 
+// file is the one to read: with downloads the downloaded one, else the copied one,
+// and the other when that is not there.
+func (u *Updater) file(s *Source) string {
+	first, second := filepath.Join(u.dir, s.File()), filepath.Join(u.dir, downloaded, s.File())
+	if u.settings.VulnerabilitiesDownload() {
+		first, second = second, first
+	}
+	if _, err := os.Stat(first); err != nil {
+		if _, err := os.Stat(second); err == nil {
+			return second
+		}
+	}
+	return first
+}
+
 // update downloads the file when that is due and reads one that is new. What
 // fails is stored with the source; the error is that of the database.
 func (u *Updater) update(ctx context.Context, s *Source, stored *storage.VulnerabilitySource, releases []string) error {
 	was := *stored
-	file := filepath.Join(u.dir, s.File())
 	switch {
 	case !u.settings.VulnerabilitiesDownload():
 		if strings.HasPrefix(stored.Error, downloadFailed) {
 			stored.Error = ""
 		}
 	case u.due(stored):
-		err := u.download(ctx, s, stored, file)
+		err := u.download(ctx, s, stored)
 		stored.CheckedAt, stored.Error = u.now().Unix(), ""
 		if err != nil {
 			stored.Error = downloadFailed + err.Error()
 		}
 	}
+	file := u.file(s)
 	if info, err := os.Stat(file); err != nil {
 		stored.Error = cmp.Or(stored.Error, "the file "+s.File()+" is missing")
 	} else if err := u.read(ctx, s, stored, file, fileKey(info), releases); err != nil {
@@ -178,7 +198,9 @@ func fileKey(info fs.FileInfo) string {
 }
 
 // download gets the file, unless it is still the one that is there.
-func (u *Updater) download(ctx context.Context, s *Source, stored *storage.VulnerabilitySource, file string) error {
+func (u *Updater) download(ctx context.Context, s *Source, stored *storage.VulnerabilitySource) error {
+	dir := filepath.Join(u.dir, downloaded)
+	file := filepath.Join(dir, s.File())
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.URL, nil)
 	if err != nil {
 		return err
@@ -197,10 +219,10 @@ func (u *Updater) download(ctx context.Context, s *Source, stored *storage.Vulne
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("%s answered %s", req.URL.Host, resp.Status)
 	}
-	if err := os.MkdirAll(u.dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	part, err := os.CreateTemp(u.dir, s.ID+".*.part")
+	part, err := os.CreateTemp(dir, s.ID+".*.part")
 	if err != nil {
 		return err
 	}
