@@ -9,6 +9,7 @@ import type { AgentUpgradeSummary, Host, HostFacet, HostFilterValues } from "@/l
 import { hostName } from "@/lib/hostName";
 import { publicAddress } from "@/lib/ipinfo";
 import { osName } from "@/lib/os";
+import { HOST_SORTS } from "@/lib/queries/hosts";
 import { hostOnline, hostState } from "@/lib/time";
 import { formatBytes, latencyText } from "@/pages/host/format";
 import { MACHINE_TYPES } from "@/pages/host/pills";
@@ -17,10 +18,6 @@ import AgentUpgradeBadge from "./AgentUpgradeBadge";
 import { upgradeRowsByHostID } from "./agentUpgrades";
 import SecurityBadge from "./SecurityBadge";
 import HostTagChips from "./tags/HostTagChips";
-
-// The filters of the host table: columns, and parameters of the hosts API.
-export const HOST_FILTERS = ["status", "tag", "os", "agent", "machine_type"] as const;
-export type HostFilter = (typeof HOST_FILTERS)[number];
 
 const secondary = "text-text-secondary";
 
@@ -102,8 +99,8 @@ export function hostColumns({
     onToggleTag: (tag: string) => void;
 }): ServerColumn<Host>[] {
     const upgradeByHost = upgradeRowsByHostID(upgrades);
-    return [
-        { id: "hostname", header: "Host", primary: true, sort: true, cell: hostName },
+    const columns: ServerColumn<Host>[] = [
+        { id: "hostname", header: "Host", primary: true, cell: hostName },
         {
             id: "status",
             header: "Status",
@@ -131,7 +128,6 @@ export function hostColumns({
         {
             id: "os",
             header: "OS",
-            sort: true,
             phone: "left",
             cell: (h) => <OsName host={h} more={h.arch} className="md:inline-block md:max-w-56 md:truncate md:align-bottom" />,
             filter: { options: options(values?.os, osOption) },
@@ -159,7 +155,6 @@ export function hostColumns({
         {
             id: "last_seen",
             header: "Last seen",
-            sort: true,
             phone: "right",
             className: secondary,
             cell: (h) => <RelativeTime value={h.last_seen_at} online={hostOnline(h)} className={secondary} />,
@@ -167,7 +162,6 @@ export function hostColumns({
         {
             id: "cpu",
             header: "CPU",
-            sort: true,
             hidden: true,
             className: secondary,
             cell: (h) => (h.num_cpu ? `${h.num_cpu} core${h.num_cpu === 1 ? "" : "s"}` : "—"),
@@ -175,7 +169,6 @@ export function hostColumns({
         {
             id: "memory",
             header: "Memory",
-            sort: true,
             hidden: true,
             className: secondary,
             cell: (h) => formatBytes(h.mem_total_bytes),
@@ -206,4 +199,5 @@ export function hostColumns({
                 ),
         },
     ];
+    return columns.map((c) => (HOST_SORTS.includes(c.id) ? { ...c, sort: true } : c));
 }

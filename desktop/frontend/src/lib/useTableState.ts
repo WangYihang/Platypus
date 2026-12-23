@@ -68,6 +68,21 @@ export const FIXED_TABLE: TableState = {
     key: "",
 };
 
+/** The search, filters and order that a URL asks for. */
+export function tableOf<F extends string>(
+    params: URLSearchParams,
+    filterIDs: readonly F[],
+    defaultSort?: TableSort,
+    searchParam = "q",
+): Pick<TableState<F>, "q" | "sort"> & { filters: Record<F, string[]> } {
+    const sortID = params.get("sort");
+    return {
+        q: params.get(searchParam) ?? "",
+        filters: Object.fromEntries(filterIDs.map((id) => [id, params.getAll(id)])) as Record<F, string[]>,
+        sort: sortID ? { id: sortID, desc: params.get("desc") === "true" } : defaultSort,
+    };
+}
+
 /**
  * useTableState keeps a table's search, filters and order in the URL, so
  * a view can be linked and survives a reload: ?q=, one repeatable
@@ -82,10 +97,9 @@ export function useTableState<F extends string>(
     searchParam = "q",
 ): TableState<F> {
     const [params, setParams] = useSearchParams();
-    const q = params.get(searchParam) ?? "";
-    const filters = useMemo(
-        () => Object.fromEntries(filterIDs.map((id) => [id, params.getAll(id)])) as Record<F, string[]>,
-        [params, filterIDs],
+    const { q, filters, sort } = useMemo(
+        () => tableOf(params, filterIDs, defaultSort, searchParam),
+        [params, filterIDs, defaultSort, searchParam],
     );
 
     const [text, setText] = useState(q);
@@ -106,7 +120,6 @@ export function useTableState<F extends string>(
     // Columns are built from these, so they change only with the URL.
     const inURL = useMemo(() => {
         const write = (change: (p: URLSearchParams) => void) => setParams(changed(params, change), { replace: true });
-        const sortID = params.get("sort");
         const setFilter = (id: F, values: readonly string[]) =>
             write((p) => {
                 p.delete(id);
@@ -115,7 +128,7 @@ export function useTableState<F extends string>(
         return {
             q,
             filters,
-            sort: sortID ? { id: sortID, desc: params.get("desc") === "true" } : defaultSort,
+            sort,
             active: q.trim() !== "" || filterIDs.some((id) => filters[id].length > 0),
             key: JSON.stringify([q, ...filterIDs.map((id) => filters[id])]),
             setFilter,
@@ -134,6 +147,6 @@ export function useTableState<F extends string>(
                 write((p) => [searchParam, ...filterIDs].forEach((id) => p.delete(id)));
             },
         };
-    }, [params, setParams, q, filters, filterIDs, defaultSort, searchParam]);
+    }, [params, setParams, q, filters, sort, filterIDs, defaultSort, searchParam]);
     return { ...inURL, text, setText };
 }
