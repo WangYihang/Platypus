@@ -124,6 +124,7 @@ func TestCheckRefuses(t *testing.T) {
 		"another format":  strings.Replace(good, `"format":1`, `"format":2`, 1),
 		"another range":   strings.Replace(good, `"hosts":"0"`, `"hosts":"7"`, 1),
 		"another feature": strings.Replace(good, `"features":[]`, `"features":["x"]`, 1),
+		"a word twice":    strings.Replace(good, `"features":[]`, `"features":["mcp","mcp"]`, 1),
 		"no list":         strings.Replace(good, `"features":[]`, `"features":null`, 1),
 		"no number":       strings.Replace(good, testID, ``, 1),
 	} {

@@ -106,10 +106,15 @@ func Check(raw []byte) error {
 func (f *Field) allows(raw json.RawMessage) bool {
 	if f.Some != nil {
 		var list []string
-		if json.Unmarshal(raw, &list) != nil || list == nil || len(list) > len(f.Some) {
+		if json.Unmarshal(raw, &list) != nil || list == nil {
 			return false
 		}
-		return !slices.ContainsFunc(list, func(s string) bool { return !slices.Contains(f.Some, s) })
+		for i, s := range list {
+			if !slices.Contains(f.Some, s) || slices.Contains(list[:i], s) {
+				return false
+			}
+		}
+		return true
 	}
 	if f.Value != 0 {
 		var n int
