@@ -446,6 +446,21 @@ home directory returned by `host_home_dir`. Symlinks are resolved
 before the allowlist check, and `..` components in a `~/...` entry
 are rejected at manifest validation.
 
+### A page for what your plugin finds
+
+A plugin with a method `report` gets the button **Show report** on the **Plugins** page of a host. The
+method is called with `{}`, changes nothing, and answers with a JSON object:
+
+```json
+{"size_bytes": 2048, "disks": [{"level": "warning", "name": "sda", "ends_unix": 1798479636}]}
+```
+
+- A list of objects is a table, everything else a line. Values are shown as text.
+- The end of a name says what a number is: `_unix`, `_bytes`, `_seconds`, `_percent`.
+- `level` is `ok`, `warning` or `critical`.
+
+The call may take 30 seconds. More is in [the design](../design/optional-plugin-pages.md).
+
 ## 4. Generate a publisher key
 
 If you don't already have one:

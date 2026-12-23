@@ -29741,6 +29741,13 @@
                 "install_unix": {
                     "type": "integer"
                 },
+                "methods": {
+                    "description": "Methods are those of the manifest; absent from older agents.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "name": {
                     "type": "string"
                 },

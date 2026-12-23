@@ -6186,6 +6186,11 @@ definitions:
         type: string
       install_unix:
         type: integer
+      methods:
+        description: Methods are those of the manifest; absent from older agents.
+        items:
+          type: string
+        type: array
       name:
         type: string
       publisher_key_id:

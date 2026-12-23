@@ -132,6 +132,9 @@ FIFO、套接字和设备会被拒绝，错误是 `not_regular_file`。
 设备来自它自己列出的主机磁盘。但**权限针对的是程序，不是参数**：`smartctl -s off` 会关闭磁盘的 SMART，
 另一些参数会启动检测或修改磁盘的设置。
 
+[Web 服务器](WEB_SERVERS.md)可选插件可以运行 `nginx` 和 `caddy`，并读取可能含有密码的 `/etc/nginx` 和 `/etc/caddy`。
+它只返回其中的名称、地址和路径。但这个权限也允许 `nginx -s stop`。
+
 登录的采集插件（`sys-logins-linux`，必装的系统插件）可以运行 `/usr/bin/journalctl` 和 `/bin/journalctl`。
 agent 以 root 运行时，它们能读取整个系统日志，而不只是插件要查询的 sshd、sudo 和 su 的条目。
 它返回的内容里可能有别人误当作用户名输入的密码：这样的条目标有 `user_known: false`。除了服务端，

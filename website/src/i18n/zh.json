@@ -233,11 +233,15 @@
     "date": "2026-12-23"
   },
   "docs/zh/plugins/SECURITY.md": {
-    "hash": "d93a451c29964028",
+    "hash": "ed89031c77722134",
     "date": "2026-12-23"
   },
   "docs/zh/plugins/USERS.md": {
-    "hash": "c4585f192cba0efc",
+    "hash": "90f6b97d07d6381b",
+    "date": "2026-12-23"
+  },
+  "docs/zh/plugins/WEB_SERVERS.md": {
+    "hash": "f97c412cb039a626",
     "date": "2026-12-23"
   },
   "docs/zh/port-forwarding.md": {

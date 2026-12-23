@@ -206,6 +206,10 @@ from its own list of the host's disks, but **the permission covers the program,
 not its arguments**: `smartctl -s off` would switch SMART off in a disk, and
 others start a test or change its settings.
 
+The optional plugin for [web servers](WEB_SERVERS.md) may run `nginx` and `caddy`, and reads
+`/etc/nginx` and `/etc/caddy`, which can hold passwords. It returns names, addresses and paths from
+them. The permission would allow `nginx -s stop`.
+
 The login collector (`sys-logins-linux`, a mandatory system plugin) may
 run `/usr/bin/journalctl` and `/bin/journalctl`, which can read the whole
 journal of a root agent, not only the entries of sshd, sudo and su that

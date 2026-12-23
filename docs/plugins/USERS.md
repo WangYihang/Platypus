@@ -492,7 +492,8 @@ Returns
       "granted_capabilities": ["fs.read", "net.http"],
       "install_unix": 1714737600,
       "publisher_key_id": "ABCDEF1234567890",
-      "publisher_status": "trusted"
+      "publisher_status": "trusted",
+      "methods": ["report"]
     }
   ]
 }
@@ -508,6 +509,12 @@ anything ([MCP tools](../mcp.md)).
 System plugins (those that come with Platypus) appear in the same
 list but are tagged differently in the desktop UI; they refuse to
 uninstall.
+
+### What a plugin found
+
+A plugin that does not come with Platypus has no view of its own in the sidebar. If it has a method
+`report`, its row has the button **Show report**. It needs `rpc:invoke`; the host is asked
+each time, and the call is in the audit log. [Web servers](WEB_SERVERS.md) is such a plugin.
 
 ## Disable / re-enable
 

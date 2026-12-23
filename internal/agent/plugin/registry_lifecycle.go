@@ -28,6 +28,7 @@ func (r *Registry) List() []*v2pb.PluginInfo {
 			SourceUrl:      l.entry.SourceURL,
 			PublisherKeyId: l.entry.PublisherKeyID,
 			DeclaredScopes: pluginbundle.ScopesToProto(l.manifest.CapabilityScopes()),
+			Methods:        l.manifest.Methods(),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].GetId() < out[j].GetId() })

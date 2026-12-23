@@ -5,6 +5,7 @@
         "src/components/topology/LinkRateChart.tsx": 109,
         "src/pages/fleet/HostTopology.tsx": 115,
         "src/pages/fleet/TopologyPanel.tsx": 117,
+        "src/pages/host/PluginReport.tsx": 221,
         "src/pages/host/PortForwardingTab.tsx": 227,
         "src/pages/host/ReachabilityView.tsx": 221,
         "src/pages/host/UsageTab.tsx": 344,

@@ -145,6 +145,7 @@
         "update": "Update to v{{version}}",
         "enabled": "Enabled",
         "logs": "View logs",
+        "report": "Show report",
         "changeVersion": "Change version…"
     },
     "oom": {

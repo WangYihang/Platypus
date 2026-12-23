@@ -3808,6 +3808,8 @@ export interface InstalledPlugin {
     granted_capabilities: string[];
     id: string;
     install_unix: number;
+    /** Methods are those of the manifest; absent from older agents. */
+    methods?: string[];
     name: string;
     publisher_key_id: string;
     /**

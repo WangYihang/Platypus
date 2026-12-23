@@ -244,6 +244,15 @@ type ManifestRuntime struct {
 	ArchTargets []string `yaml:"arch_targets,omitempty"`
 }
 
+// Methods are the names of the methods, without the streams.
+func (m *Manifest) Methods() []string {
+	out := make([]string, len(m.RPC))
+	for i, r := range m.RPC {
+		out[i] = r.Name
+	}
+	return out
+}
+
 type ManifestRPC struct {
 	Name            string         `yaml:"name"` // wasm export name
 	Request         ManifestSchema `yaml:"request"`

@@ -1,0 +1,58 @@
+# Web servers (Nginx, Caddy)
+
+An optional plugin for Linux hosts. It shows:
+
+- the sites of Nginx and Caddy with their addresses
+- whether the configuration is valid
+- when the certificates end
+- the share of 5xx answers in the access logs of the last 24 hours
+
+It changes nothing and stores nothing. It looks when you ask.
+
+## Install and use
+
+The plugin does not come with the server. [Install it](USERS.md#installing-on-one-agent) and grant
+`exec` and `fs.read`. Then open **Plugins** on the host and press **Show report**. You need the
+permission `rpc:invoke`, and an agent of the same release as the button.
+
+The agent has to run as root to read most logs and to test Nginx.
+
+## Is the configuration valid?
+
+| Answer | Meaning |
+|---|---|
+| Valid | `nginx -t` accepted it |
+| Syntax is right | `caddy adapt` accepted the Caddyfile. Caddy finds some mistakes only when it loads it, such as a certificate file that is missing |
+| Invalid | With file and line. A restart would fail now |
+| Not tested | The test would have changed something; the notes say what |
+
+`nginx -t` is not harmless: it creates log files and directories that are missing, and opens free ports.
+So the plugin runs it only if Nginx runs and all of them exist. After you add a site with a new
+log or port, reload Nginx, and the next report tests again.
+
+Text from the configuration can be a secret, so it is left out of the message: `unknown directive …`.
+
+## Certificates
+
+*Warning* means that less than a sixth of the time of the certificate is left, at most 14 days. Certbot and Caddy
+renew when a third is left, so a warning means that renewing fails. *Critical*: it has ended.
+
+The plugin may read certificates below `/etc` that are named `*.crt`, `*.cer`, `cert*.pem` or
+`*chain*.pem`, and those of Caddy in `/var/lib/caddy`.
+
+## 5xx answers
+
+From 1 % it is a *warning*, from 5 % and 10 answers *critical*. **Since** says from when on it counted:
+at most 8 MiB of each log and 24 MiB in all are read, so on a busy server it may be less than a day.
+Logs have to be in `/var/log` and be named `*.log`. Caddy writes an access log only if the site has `log`.
+
+## What it does not see
+
+- web servers in containers, and Apache
+- `stream` blocks of Nginx
+- a configuration of Caddy that is not in `/etc/caddy`, such as one loaded over its API
+
+## What it may do
+
+`exec` allows the programs `nginx` and `caddy` with **any** arguments. The plugin itself runs only
+`nginx -V`, `nginx -t -q`, `caddy version` and `caddy adapt`. See [the security model](SECURITY.md).

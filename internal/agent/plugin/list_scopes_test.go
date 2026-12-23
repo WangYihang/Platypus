@@ -41,6 +41,9 @@ func TestList_ReportsDeclaredScopes(t *testing.T) {
 	if scopes := pluginbundle.ScopesFromProto(got[0].GetDeclaredScopes()); !reflect.DeepEqual(scopes, want) {
 		t.Errorf("declared scopes = %+v, want %+v", scopes, want)
 	}
+	if m := got[0].GetMethods(); !reflect.DeepEqual(m, []string{"noop"}) {
+		t.Errorf("methods = %v", m)
+	}
 	if caps := got[0].GetCapabilities(); len(caps) == 0 {
 		t.Errorf("granted capabilities missing: %v", caps)
 	}
