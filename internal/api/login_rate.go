@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
@@ -54,8 +55,9 @@ const retrySoon = time.Second
 // is reserved before the password is checked and counts against every
 // limit until its outcome is known. A success gives the attempt back and clears the failures of its user.
 //
-// The state is in memory: a restart forgets it, and each replica of a
-// cluster counts on its own (docs/design/multi-replica.md).
+// The state is in memory and a restart forgets it. The replicas of a
+// cluster count failures together in shared, and go by their own count
+// when the database does not answer (docs/design/multi-replica.md).
 //
 // Concurrent access is gated by a single mutex. The maps are capped at maxKeys and
 // evict the oldest entry when one exceeds (best-effort, the cap is a
@@ -77,6 +79,9 @@ type loginThrottle struct {
 	pendingUsers map[string]int
 
 	gate *passwordGate
+
+	shared  *authn.SharedLogins // nil on a single server
+	settled uint64              // attempts ended so far
 }
 
 // userLock is one username's failure streak.
@@ -141,40 +146,78 @@ func (lt *loginThrottle) Begin(ctx context.Context, ip, username string) (func(o
 // reserve counts an attempt as under way, or says how long to wait
 // when a limit is reached.
 func (lt *loginThrottle) reserve(ip, username string) (time.Duration, bool) {
+	key := authn.LoginKey{IP: ip, Block: addressBlock(ip), Username: username}
+	if lt.shared != nil {
+		return lt.reserveShared(key)
+	}
 	lt.mu.Lock()
 	defer lt.mu.Unlock()
 	now := lt.now()
-	key := loginRateKey{ip: ip, username: username}
-	addr := addressBlock(ip)
+	return lt.admit(key, now, lt.localCounts(key, now))
+}
 
-	free := userFreeFailures + 1
-	if u := lt.liveUser(username, now); u != nil {
-		if now.Before(u.lockedUntil) {
-			return u.lockedUntil.Sub(now), false
-		}
-		free -= u.failures
+// localCounts are the failures counted here. Caller holds lt.mu.
+func (lt *loginThrottle) localCounts(key authn.LoginKey, now time.Time) authn.LoginCounts {
+	at, known := lt.known[loginRateKey{key.Block, key.Username}]
+	c := authn.LoginCounts{
+		Pair:  lt.liveFailures(lt.state[loginRateKey{key.IP, key.Username}], now),
+		Block: lt.liveFailures(lt.addrs[key.Block], now),
+		Known: known && now.Sub(at) <= knownUserFor,
 	}
-	if lt.pendingUsers[username] >= max(free, userParallel) {
-		return retrySoon, false
+	if u := lt.liveUser(key.Username, now); u != nil {
+		c.Failures, c.LockedUntil = u.failures, u.lockedUntil
 	}
-	if wait, ok := lt.underLimit(lt.state[key], lt.pending[key], lt.max, now); !ok {
-		return wait, false
-	}
-	if at, ok := lt.known[loginRateKey{addr, username}]; !ok || now.Sub(at) > knownUserFor {
-		if wait, ok := lt.underLimit(lt.addrs[addr], lt.pendingAddrs[addr], addrMaxFailures, now); !ok {
+	return c
+}
+
+// admit counts an attempt as under way if it is within the limits by all
+// counts, else says how long to wait. Caller holds lt.mu.
+func (lt *loginThrottle) admit(key authn.LoginKey, now time.Time, counts ...authn.LoginCounts) (time.Duration, bool) {
+	for _, c := range counts {
+		if wait, ok := lt.within(key, now, c); !ok {
 			return wait, false
 		}
 	}
-	lt.pending[key]++
-	lt.pendingAddrs[addr]++
-	lt.pendingUsers[username]++
+	lt.pending[loginRateKey{key.IP, key.Username}]++
+	lt.pendingAddrs[key.Block]++
+	lt.pendingUsers[key.Username]++
 	return 0, true
+}
+
+// within applies the limits to c and the attempts under way.
+func (lt *loginThrottle) within(key authn.LoginKey, now time.Time, c authn.LoginCounts) (time.Duration, bool) {
+	if now.Before(c.LockedUntil) {
+		return c.LockedUntil.Sub(now), false
+	}
+	if lt.pendingUsers[key.Username] >= max(userFreeFailures+1-c.Failures, userParallel) {
+		return retrySoon, false
+	}
+	if wait, ok := lt.underLimit(c.Pair, lt.pending[loginRateKey{key.IP, key.Username}], lt.max, now); !ok {
+		return wait, false
+	}
+	if c.Known {
+		return 0, true
+	}
+	return lt.underLimit(c.Block, lt.pendingAddrs[key.Block], addrMaxFailures, now)
 }
 
 // settle ends an attempt that reserve let through.
 func (lt *loginThrottle) settle(ip, username string, outcome operations.LoginOutcome) {
+	if lt.shared != nil {
+		// Before the attempt stops being under way, so that it always
+		// counts as one or the other.
+		key := authn.LoginKey{IP: ip, Block: addressBlock(ip), Username: username}
+		switch outcome {
+		case operations.LoginSucceeded:
+			lt.shared.Succeeded(key, lt.now())
+		case operations.LoginFailed:
+			lt.shared.Failed(key, lt.now())
+		case operations.LoginUnchecked:
+		}
+	}
 	lt.mu.Lock()
 	defer lt.mu.Unlock()
+	lt.settled++
 	now := lt.now()
 	key := loginRateKey{ip: ip, username: username}
 	addr := addressBlock(ip)
@@ -200,19 +243,23 @@ func (lt *loginThrottle) settle(ip, username string, outcome operations.LoginOut
 
 // underLimit reports whether another attempt fits under limit failures
 // in the window, counting those under way, else how long until one may.
-func (lt *loginThrottle) underLimit(e *loginRateEntry, pending, limit int, now time.Time) (time.Duration, bool) {
-	failures := 0
-	if e != nil {
-		e.failures = lt.live(e.failures, now)
-		failures = len(e.failures)
-	}
-	switch {
-	case failures >= limit:
-		return e.failures[failures-limit].Add(lt.window).Sub(now), false
-	case failures+pending >= limit:
+func (lt *loginThrottle) underLimit(failures []time.Time, pending, limit int, now time.Time) (time.Duration, bool) {
+	switch failures = lt.live(failures, now); {
+	case len(failures) >= limit:
+		return failures[len(failures)-limit].Add(lt.window).Sub(now), false
+	case len(failures)+pending >= limit:
 		return retrySoon, false
 	}
 	return 0, true
+}
+
+// liveFailures are the failures of e still in the window.
+func (lt *loginThrottle) liveFailures(e *loginRateEntry, now time.Time) []time.Time {
+	if e == nil {
+		return nil
+	}
+	e.failures = lt.live(e.failures, now)
+	return e.failures
 }
 
 // live drops the failures that left the window.
@@ -263,9 +310,18 @@ func (lt *loginThrottle) recordUserFailure(username string, now time.Time) {
 	}
 	u.failures++
 	u.lastFailure = now
-	if over := u.failures - userFreeFailures; over > 0 {
-		u.lockedUntil = now.Add(userLockFor(over))
+	if lock := lockAfter(u.failures); lock > 0 {
+		u.lockedUntil = now.Add(lock)
 	}
+}
+
+// lockAfter is the lock that a username's failures-th failure in a row
+// sets, 0 for none.
+func lockAfter(failures int) time.Duration {
+	if over := failures - userFreeFailures; over > 0 {
+		return userLockFor(over)
+	}
+	return 0
 }
 
 // userLockFor is the lock after the n-th failure past the free ones.
