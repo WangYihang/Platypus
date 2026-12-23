@@ -16,20 +16,13 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// BootstrapV2Options bundles everything BootstrapV2 might need for
-// either of its two paths. IdentityDir and ServerURL are always
-// required; the rest are only consulted on the "fresh install"
-// branch.
+// BootstrapV2Options is what BootstrapV2 needs. IdentityDir and ServerURL are
+// required; the rest is for an install.
 //
-// ServerKey is the server's Noise static public key from the install
-// command (--server-key / install bundle). On an install run it is
-// authoritative: an identity on disk that does not pin it belongs to
-// a different server, so the agent enrolls afresh. On a plain restart
-// it is empty and the keys persisted with the active identity apply.
-//
-// TLSCAPEM is an optional extra trust anchor for the outer HTTPS hop
-// (system roots are always trusted). Empty on a restart means "use
-// the one persisted at install time, if any".
+// ServerKey is the server's Noise key from the install command. An identity on
+// disk that does not pin it belongs to another server, so the agent enrolls
+// again. At a restart it is empty, and the stored key applies. TLSCAPEM is one
+// more CA for HTTPS; empty at a restart means the stored one.
 type BootstrapV2Options struct {
 	IdentityDir string // root dir; per-CA subdir resolved internally
 	ServerURL   string // wss://host:port (link endpoint path is appended)
@@ -78,21 +71,12 @@ type BootstrapV2Options struct {
 // or an identity enrolled by an agent that predates the Noise link.
 var ErrNoServerKey = errors.New("agent: no pinned server key; reinstall with a current install command (it carries --server-key)")
 
-// BootstrapV2 returns a live link.Session, running the full agent-
-// side bring-up:
+// BootstrapV2 connects the agent. It moves an identity of the old layout into
+// the directory of its CA, and enrolls with the PAT unless there is an
+// identity that pins the server's key. Then it dials ServerURL with TLS and,
+// inside, the Noise XK handshake with the agent's certificate.
 //
-//  1. Migrate any legacy flat-layout identity into the per-CA subdir
-//     scheme.
-//  2. Load the active identity. Reuse it unless the install command
-//     pins a server key it doesn't know.
-//  3. Otherwise enroll with the PAT over a Noise-sealed request to
-//     the pinned server key, and persist the identity plus the pinned
-//     key (and extra TLS CA) under the per-CA subdir of the response.
-//  4. Dial ServerURL: outer TLS against system roots (+ extra CA),
-//     then the Noise XK handshake against the pinned server key with
-//     the agent's certificate inside.
-//
-// The caller owns the returned *link.Session and must Close it.
+// The caller closes the session.
 func BootstrapV2(ctx context.Context, opts BootstrapV2Options) (*link.Session, error) {
 	if opts.IdentityDir == "" {
 		opts.IdentityDir = ResolveIdentityDir("")

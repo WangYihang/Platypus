@@ -27,16 +27,10 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// UpgradeRunner executes one STREAM_TYPE_AGENT_UPGRADE flow per call.
-// All knobs are dependency-injected so tests can drive the flow with
-// a fake distributor server, an alternate binary path, and a captured
-// "exit" function instead of os.Exit.
-//
-// Handle runs one upgrade at a time and refuses a second. It reads its
-// AgentUpgradeRequest, walks every PhaseFn in order, and emits an
-// UpgradeProgress frame at each transition. A terminal phase
-// (PHASE_EXITING on success, PHASE_FAILED on error) is always the
-// last frame written before the stream closes.
+// UpgradeRunner runs self-upgrades. Handle runs one at a time and refuses a
+// second; it goes through the phases in order and sends an UpgradeProgress at
+// each. The last is PHASE_EXITING or PHASE_FAILED. The fields let tests
+// replace the server, the binary and the exit.
 type UpgradeRunner struct {
 	// DistributorBaseURL is the https://host[:port] root the agent
 	// hits to fetch the manifest and the binary. Resolved once at

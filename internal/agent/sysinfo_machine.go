@@ -58,14 +58,8 @@ func collectMachineSnapshot(info *hostinfo.InfoStat) machineSnapshot {
 	return s
 }
 
-// detectContainer checks the well-known markers that Linux container
-// runtimes leave behind. Returns (runtime, true) when a marker is
-// found, or ("", false) otherwise. On non-Linux hosts the function
-// always returns false — Windows/macOS containers are out of scope
-// for this signal.
-//
-// `root` is injectable so tests can point at a fixture tree in
-// t.TempDir() instead of the real filesystem.
+// detectContainer returns the container runtime by the marks that it leaves on
+// Linux; elsewhere always false. root is "/" except in tests.
 func detectContainer(root string) (string, bool) {
 	if runtime.GOOS != "linux" {
 		return "", false

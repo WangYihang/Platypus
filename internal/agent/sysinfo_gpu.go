@@ -15,18 +15,11 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// collectGPUs enumerates graphics adapters and (when possible)
-// enriches each with live NVIDIA runtime stats. Static fields come
-// from ghw — pure /sys reads on Linux and WMI on Windows; on macOS
-// ghw returns nothing so we add a single synthetic Apple entry.
-//
-// This file contains the *one* shell-out in the agent's sysinfo
-// collection path (`nvidia-smi`). Existing code avoids shelling out
-// for best-effort probes (see `detectDefaultGateway`), but GPU
-// utilization and VRAM-used are not exposed via /sys/class/drm on
-// NVIDIA, and a CGO-free NVML binding isn't feasible — so we make a
-// deliberate exception, guarded by exec.LookPath and a 1-second
-// timeout so a wedged driver can't stall the snapshot.
+// collectGPUs returns the graphics adapters: from ghw on Linux and Windows,
+// one made up for Apple on macOS, as ghw has none there. The load and memory
+// of NVIDIA come from nvidia-smi, the only command that this collection runs,
+// because /sys does not have them; it gets one second, as a wedged driver can
+// hang it.
 func collectGPUs(ctx context.Context) []*v2pb.GPUInfo {
 	defer func() {
 		// ghw occasionally panics on hosts with unusual sysfs
