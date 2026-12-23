@@ -10,6 +10,35 @@ const lang = langOf(path);
 const t = ui(lang);
 const page = path.replace(/^\/zh/, ""); // its English address
 const languages = TRANSLATED.includes(page) && [["en", "English"], [ZH, "中文"]];
+// Runs before anything is painted. An English page moves on to the Chinese one
+// for a browser that prefers Chinese; a Chinese page stays, as somebody chose
+// the link to it. The language button is remembered and decides from then on, in
+// both directions. A page reached with Back or with the button always stays, the
+// latter by its referrer, so that it also works without storage.
+const chooseLanguage = `(function (base, lang) {
+  var key = "platypus-language", here = location.pathname.slice(base.length), choice, from;
+  var there = base + (lang === "en" ? "/zh" + here : here.slice(3));
+  try { choice = localStorage.getItem(key); } catch (e) {}
+  try { from = new URL(document.referrer); } catch (e) {}
+  var first = (navigator.languages || []).find(function (l) { return /^(zh|en)\\b/i.test(l); });
+  if (!choice && lang === "en" && /^zh/i.test(first)) choice = "${ZH}";
+  var back = performance.getEntriesByType("navigation")[0];
+  var stay = (back && back.type === "back_forward") || (from && from.origin === location.origin && from.pathname === there) || /bot|crawl|spider|slurp/i.test(navigator.userAgent);
+  if (choice === (lang === "en" ? "${ZH}" : "en") && !stay) {
+    document.documentElement.style.visibility = "hidden";
+    setTimeout(function () { document.documentElement.style.visibility = ""; }, 3000);
+    location.replace(there + location.search + location.hash);
+  }
+  ["click", "auxclick"].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      var a = e.target.closest("a.language");
+      if (!a || e.button === 2) return;
+      try { localStorage.setItem(key, a.hreflang); } catch (e) {}
+      a.search = location.search;
+      a.hash = location.hash;
+    });
+  });
+})(${JSON.stringify(BASE)}, ${JSON.stringify(lang)});`;
 const tabs = ["/", "/features/", "/quickstart/", "/platforms/", "/plugins/", "/docs/install/", "/download/"];
 const current = (href) => (href === "/" ? page === "/" : page.startsWith(`/${href.split("/")[1]}/`));
 ---
@@ -17,6 +46,7 @@ const current = (href) => (href === "/" ? page === "/" : page.startsWith(`/${hre
 <html lang={lang}>
   <head>
     <meta charset="utf-8" />
+    {languages && <script is:inline set:html={chooseLanguage} />}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -40,7 +70,7 @@ const current = (href) => (href === "/" ? page === "/" : page.startsWith(`/${hre
           {crumb && <span class="crumb">{crumb}</span>}
           <div class="end">
             <button class="btn" type="button" id="search-open" hidden>{t.search} <kbd>/</kbd></button>
-            {languages && languages.filter(([l]) => l !== lang).map(([l, name]) => <a class="btn" href={inLang(l, page)} lang={l} hreflang={l}>{name}</a>)}
+            {languages && languages.filter(([l]) => l !== lang).map(([l, name]) => <a class="btn language" href={inLang(l, page)} lang={l} hreflang={l}>{name}</a>)}
             <a class="btn wide" href={REPOSITORY}>GitHub</a>
           </div>
         </div>

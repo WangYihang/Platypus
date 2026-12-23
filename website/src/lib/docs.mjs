@@ -69,9 +69,24 @@ const demoOf = (text) => {
     return { start, password, remove, images, guest };
 };
 
+// The headings of a translation get the ids of the English ones, so that a link
+// to a heading leads to the same place in both languages. One with other
+// headings than the English page keeps its own.
+function sameIds(rendered, english) {
+    const mine = rendered.metadata.headings;
+    if (mine.map((h) => h.depth).join() !== english.map((h) => h.depth).join()) return;
+    const ids = new Map(mine.map((h, i) => [h.slug, english[i].slug]));
+    rendered.html = rendered.html.replace(/ (id="|href="#)([^"]+)"/g, (all, attr, id) => {
+        const same = ids.get(decodeURIComponent(id));
+        return same ? ` ${attr}${same}"` : all;
+    });
+    for (const h of mine) h.slug = ids.get(h.slug);
+}
+
 export const docsLoader = {
     name: "platypus-docs",
     async load({ store, renderMarkdown, watcher }) {
+        const headings = {}; // of the English pages of main
         // A translation is docs/zh/<file>, of the main branch only.
         const add = async (v, file, lang = "en") => {
             const source = lang === ZH ? `zh/${file}` : file;
@@ -80,6 +95,8 @@ export const docsLoader = {
             const title = text.match(/^# (.+)$/m)?.[1].replaceAll("`", "") ?? file;
             const intro = text.slice(text.indexOf("\n", text.indexOf("# "))).trim().split("\n\n")[0];
             const rendered = await renderMarkdown(links(text, source, v));
+            if (lang === ZH) sameIds(rendered, headings[file]);
+            else if (!v.tag) headings[file] = rendered.metadata.headings;
             // A box of a task list has no name of its own.
             rendered.html = rendered.html.replace(/<input type="checkbox"( checked)?/g, (box, done) => `${box} aria-label="${done ? "Done" : "Not done"}"`);
             store.set({
