@@ -105,7 +105,7 @@ function renderBrowser(file?: string) {
     );
 }
 
-const lastOpts = (): Opts => ListDirBrowse.mock.calls[ListDirBrowse.mock.calls.length - 1][3] as Opts;
+const lastOpts = (): Opts => ListDirBrowse.mock.lastCall?.[3] as Opts;
 
 beforeEach(() => {
     window.localStorage.clear();

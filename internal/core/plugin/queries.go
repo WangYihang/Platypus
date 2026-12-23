@@ -35,15 +35,9 @@ type PluginRow struct {
 
 	// ConfigSchema, ConfigDefaults, ConfigSecretFields, and
 	// ConfigSchemaVersion surface the manifest's config block so the
-	// FE can render a schema-driven editor and so server-side
-	// validation has the schema available without re-fetching the
-	// manifest. All four are absent for plugins that don't declare a
-	// config block — the FE renders no config form in that case and
-	// the validator allows empty configs only.
-	//
-	// Schema and Defaults are pass-through json.RawMessage. The
-	// catalog ingester normalises the YAML into JSON; the FE feeds
-	// these into ajv / RJSF directly.
+	// web UI can make a form of it. All four are absent for plugins
+	// without a config block. The server does not check a
+	// configuration against the schema.
 	ConfigSchema        json.RawMessage `json:"config_schema,omitempty" swaggertype:"object"`
 	ConfigDefaults      json.RawMessage `json:"config_defaults,omitempty" swaggertype:"object"`
 	ConfigSecretFields  []string        `json:"config_secret_fields,omitempty"`

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 
 import FileDropZone from "./FileDropZone";
+import { nth } from "@/lib/list";
 
 // Helper: build a synthetic DataTransfer-like object with files. The
 // real DataTransfer constructor exists in jsdom but its files property
@@ -69,10 +70,10 @@ describe("FileDropZone", () => {
         fireEvent.dragEnter(root, dragEventInit([a, b]));
         fireEvent.drop(root, dragEventInit([a, b]));
         expect(onDrop).toHaveBeenCalledTimes(1);
-        const arg = onDrop.mock.calls[0][0] as File[];
+        const arg = nth(onDrop.mock.calls, 0)[0] as File[];
         expect(arg).toHaveLength(2);
-        expect(arg[0].name).toBe("a.bin");
-        expect(arg[1].name).toBe("b.bin");
+        expect(arg[0]?.name).toBe("a.bin");
+        expect(arg[1]?.name).toBe("b.bin");
     });
 
     it("does NOT fire onDrop when the drag wasn't a file drag", () => {

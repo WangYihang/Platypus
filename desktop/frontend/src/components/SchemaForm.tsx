@@ -1,4 +1,4 @@
-import { ReactNode, useMemo } from "react";
+import { useMemo } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { leafText } from "@/lib/displayValue";
 
@@ -11,15 +11,9 @@ import { space } from "../layout/theme";
 import OptionSelect from "@/components/OptionSelect";
 import { useT } from "@/i18n";
 
-// JSON-Schema-driven form for plugin config. The renderer is small
-// on purpose: we cover the schema features the canonical
-// CONFIG_AUTHORING.md guide steers plugin authors toward —
-// top-level object, primitive leaves (string/number/integer/bool),
-// arrays of primitives, and "secret-marked" fields (rendered via a
-// caller-supplied widget). Schemas that reach for higher-order
-// composition (oneOf / $ref / conditional required) drop into a
-// raw-JSON textarea fallback so the operator can still edit; the
-// caller is expected to ajv-validate on save.
+// JSON-Schema-driven form for plugin config: a top-level object of strings,
+// numbers, booleans and arrays of them. Any other schema gets a field for raw
+// JSON. Neither the form nor the server checks the values against the schema.
 
 export type SchemaValue = unknown;
 
@@ -44,28 +38,13 @@ export interface JSONSchema {
     [key: string]: unknown;
 }
 
-export interface SecretWidgetProps {
-    /** JSON Pointer-style path of the field, e.g. "/api/token". */
-    path: string;
-    /** Current value at this path, typed as either a SecretRef
-     *  ({"$secret":"sec_..."}) or a plaintext value the operator
-     *  is mid-typing. */
-    value: SchemaValue;
-    onChange: (next: SchemaValue) => void;
-}
-
 interface Props {
     schema: JSONSchema;
     value: Record<string, SchemaValue>;
     onChange: (next: Record<string, SchemaValue>) => void;
-    /** JSON Pointer paths the manifest marked sensitive. Each
-     *  matching field renders via renderSecretWidget instead of
-     *  the standard input. */
+    /** JSON Pointer paths the manifest marked sensitive: their input is
+     *  masked, and the form says that the value is stored in clear. */
     secretFields: string[];
-    /** Optional override for secret-marked fields. Default: a
-     *  read-only display showing the current value (callers
-     *  typically pass <SecretPicker /> here). */
-    renderSecretWidget?: (props: SecretWidgetProps) => ReactNode;
 }
 
 // SchemaForm is the entry point. Decides between the structured
@@ -76,12 +55,16 @@ export default function SchemaForm({
     value,
     onChange,
     secretFields,
-    renderSecretWidget,
 }: Props) {
     const t = useT();
     const isComplex = useMemo(() => isSchemaComplex(schema), [schema]);
     if (isComplex) {
-        return <RawJSONFallback value={value} onChange={onChange} />;
+        return (
+            <div className="space-y-1">
+                <RawJSONFallback value={value} onChange={onChange} />
+                {secretFields.length > 0 && <StoredInClear />}
+            </div>
+        );
     }
     return (
         <div className="space-y-3">
@@ -100,24 +83,15 @@ export default function SchemaForm({
                                 </span>
                             )}
                         </Label>
-                        {isSecret && renderSecretWidget ? (
-                            renderSecretWidget({
-                                path,
-                                value: fieldValue,
-                                onChange: (v) =>
-                                    onChange({ ...value, [key]: v }),
-                            })
-                        ) : (
-                            <LeafField
-                                id={`schema-form-input-${key}`}
-                                schema={prop}
-                                value={fieldValue}
-                                onChange={(v) =>
-                                    onChange({ ...value, [key]: v })
-                                }
-                                fieldKey={key}
-                            />
-                        )}
+                        <LeafField
+                            id={`schema-form-input-${key}`}
+                            schema={prop}
+                            value={fieldValue}
+                            onChange={(v) => onChange({ ...value, [key]: v })}
+                            fieldKey={key}
+                            masked={isSecret}
+                        />
+                        {isSecret && <StoredInClear />}
                     </div>
                 );
             })}
@@ -125,22 +99,26 @@ export default function SchemaForm({
     );
 }
 
-// LeafField dispatches to the right primitive renderer based on
-// the schema type. Unrecognised types fall back to a plain string
-// input — operators rarely hit this, and the parent's ajv
-// validator catches type mismatches on save.
+function StoredInClear() {
+    return <p className="text-xs text-muted-foreground">{useT()("plugins:form.storedInClear")}</p>;
+}
+
+// LeafField renders the input for the schema's type, a text input for an
+// unknown one.
 function LeafField({
     id,
     schema,
     value,
     onChange,
     fieldKey,
+    masked,
 }: {
     id: string;
     schema: JSONSchema;
     value: SchemaValue;
     onChange: (v: SchemaValue) => void;
     fieldKey: string;
+    masked: boolean;
 }) {
     const typ = Array.isArray(schema.type) ? schema.type[0] : schema.type;
 
@@ -198,10 +176,15 @@ function LeafField({
             />
         );
     }
+    return <TextField id={id} schema={schema} value={value} onChange={onChange} masked={masked} />;
+}
+
+function TextField({ id, schema, value, onChange, masked }: { id: string; schema: JSONSchema; value: SchemaValue; onChange: (v: SchemaValue) => void; masked: boolean }) {
     return (
         <Input
             id={id}
-            type="text"
+            type={masked ? "password" : "text"}
+            autoComplete={masked ? "off" : undefined}
             value={typeof value === "string" ? value : ""}
             onChange={(e) => onChange(e.target.value)}
             minLength={schema.minLength}

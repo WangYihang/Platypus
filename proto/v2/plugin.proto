@@ -55,15 +55,11 @@ message PluginCallRequest {
 // capability — never on transport failures (those bubble up as the
 // outer RpcResponse.error).
 //
-// fuel_used and mem_peak_bytes are accounting fields populated by the
-// agent runtime so the server-side audit log can spot misbehaving
-// plugins (a plugin chewing through fuel on every call gets visibility
-// even if its caller doesn't notice).
+// 3 and 4 were fuel_used and mem_peak_bytes, which were always 0.
 message PluginCallResponse {
   bytes  payload         = 1;
   string error           = 2;
-  uint64 fuel_used       = 3;
-  uint64 mem_peak_bytes  = 4;
+  reserved 3, 4;
   // payload is compressed with gzip. Only when the request accepts it.
   bool   payload_gzip    = 5;
 }
@@ -182,7 +178,7 @@ message PluginInstallRequest {
   // Operator string for the audit log (e.g. "user:alice").
   string actor = 40;
 
-  // Resolved (post-secret-substitution) plugin config blob. Bytes
+  // Plugin config blob, as the operator saved it. Bytes
   // are a JSON object matching the manifest's config.schema. Empty
   // when the plugin declares no config block, or when the operator
   // installed it without overrides. The agent's plugin runtime is

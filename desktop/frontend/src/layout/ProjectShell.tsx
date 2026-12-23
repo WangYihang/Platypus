@@ -304,11 +304,10 @@ function useServerSwitchHotkeys() {
             const primary = (isMac && e.metaKey) || (!isMac && e.ctrlKey);
             const secondary = e.altKey && !e.ctrlKey && !e.metaKey;
             if (!primary && !secondary) return;
-            const idx = Number(e.key) - 1;
-            const servers = listServers();
-            if (idx < 0 || idx >= servers.length) return;
+            const server = listServers()[Number(e.key) - 1];
+            if (!server) return;
             e.preventDefault();
-            setActiveServerId(servers[idx].id);
+            setActiveServerId(server.id);
         };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);

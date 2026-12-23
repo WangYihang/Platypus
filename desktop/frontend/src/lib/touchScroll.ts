@@ -5,12 +5,13 @@ import type { Terminal } from "@xterm/xterm";
 export function touchScroll(term: Terminal, el: HTMLElement): () => void {
     let y: number | undefined;
     const start = (e: TouchEvent) => {
-        y = e.touches.length === 1 ? e.touches[0].clientY : undefined;
+        y = e.touches.length === 1 ? e.touches[0]?.clientY : undefined;
     };
     const move = (e: TouchEvent) => {
-        if (y === undefined) return;
+        const [touch] = e.touches;
+        if (y === undefined || !touch) return;
         e.preventDefault();
-        const { clientX, clientY } = e.touches[0];
+        const { clientX, clientY } = touch;
         const line = el.clientHeight / term.rows;
         const lines = Math.trunc((y - clientY) / line);
         if (lines === 0) return;

@@ -38,8 +38,7 @@ type CatalogEntry struct {
 	// would be transient at best.
 	System bool `json:"system,omitempty"`
 
-	// ConfigJSON is the operator's resolved (post-secret-substitution)
-	// plugin config blob, persisted across agent restarts so a plugin
+	// ConfigJSON is the operator's plugin config blob, persisted across agent restarts so a plugin
 	// re-instantiated on boot sees the same config it saw at install
 	// time. Stored as raw JSON bytes — encoding/json's
 	// json.RawMessage type round-trips without re-encoding, which

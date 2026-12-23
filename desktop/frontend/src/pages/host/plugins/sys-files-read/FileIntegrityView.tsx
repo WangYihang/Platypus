@@ -224,7 +224,7 @@ function Coverage({ head }: { head: HostFileIntegrity }) {
     const warnings = [...head.warnings, ...head.unread.map((u) => ({ code: "unread", path: u.path, message: u.reason }))];
     return (
         <AuditCoverage
-            audit={{ warnings, counts: {} }}
+            audit={{ warnings, counts: {}, incomplete: false }}
             counts={{}}
             of="path"
         >

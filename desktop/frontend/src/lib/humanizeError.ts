@@ -194,6 +194,5 @@ function pluginIDDisplay(id: string): string {
 function tryParsePluginNotInstalled(e: unknown): string | null {
     if (e instanceof ApiError && e.body.plugin_id && e.code === "plugin_not_installed") return pluginIDDisplay(e.body.plugin_id);
     const m = errorText(e).match(/plugin_not_installed:\s*([A-Za-z0-9._-]+)/);
-    if (!m) return null;
-    return pluginIDDisplay(m[1]);
+    return m?.[1] ? pluginIDDisplay(m[1]) : null;
 }

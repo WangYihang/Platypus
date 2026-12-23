@@ -74,9 +74,8 @@ func (f *forwarder) run(ctx context.Context) error {
 	for {
 		l, err := f.api.open(ctx)
 		if err == nil {
-			f.connected(ctx, lost.IsZero(), cancel)
 			started := time.Now()
-			err = f.serve(ctx, l)
+			err = f.serve(ctx, l, lost.IsZero(), cancel)
 			lost, last = time.Now(), ""
 			if lost.Sub(started) > maxForwardPause {
 				pause = minForwardPause
@@ -168,7 +167,7 @@ func (f *forwarder) describe(l *forwardListener) string {
 }
 
 // serve lets connections use the tunnel until it ends, and returns why.
-func (f *forwarder) serve(ctx context.Context, l *tunnelLink) error {
+func (f *forwarder) serve(ctx context.Context, l *tunnelLink, first bool, fail context.CancelCauseFunc) error {
 	sess, err := link.NewLimitedClientSession(l, forward.MaxWaiting)
 	if err != nil {
 		_ = l.Close()
@@ -177,6 +176,7 @@ func (f *forwarder) serve(ctx context.Context, l *tunnelLink) error {
 	defer context.AfterFunc(ctx, func() { _ = sess.Close() })()
 	f.tunnel.Store(sess)
 	defer f.tunnel.Store(nil)
+	f.connected(ctx, first, fail) // not before: who reads the address connects at once
 	for {
 		stream, err := sess.AcceptRaw()
 		if err != nil {

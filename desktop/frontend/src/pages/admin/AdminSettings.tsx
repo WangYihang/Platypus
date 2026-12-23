@@ -27,7 +27,7 @@ import { t, translated, useT, word } from "@/i18n";
 
 // Section order on the page. Anything outside this list appears at the
 // end under "Other".
-const SECTION_ORDER = ["auth", "distributor", "mesh", "audit"] as const;
+const SECTION_ORDER = ["auth", "distributor", "audit"] as const;
 
 const labelOf = (d: SettingDescriptor) => translated("admin:settings.label", d.key, d.label);
 
@@ -41,7 +41,7 @@ const SOURCE_TONE: Record<SettingDescriptor["source"], "danger" | "info" | "neut
 // effective typed value. We use strings throughout the form state; the
 // submit path parses them back to the right type before sending.
 // string_list values are rendered newline-separated so a <Textarea>
-// stays simple ("one peer per line").
+// stays simple ("one per line").
 function formValueFor(d: SettingDescriptor): string {
     if (d.effective === undefined || d.effective === null) return "";
     if (d.type === "string_list") {
@@ -129,8 +129,8 @@ export default function AdminSettings() {
         setDraft((typed) =>
             Object.fromEntries(
                 rows.map((d) => {
-                    const edited = d.key in typed && typed[d.key] !== was.get(d.key);
-                    return [d.key, edited ? typed[d.key] : formValueFor(d)];
+                    const now = typed[d.key];
+                    return [d.key, now !== undefined && now !== was.get(d.key) ? now : formValueFor(d)];
                 }),
             ),
         );

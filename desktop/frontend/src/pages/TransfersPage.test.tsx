@@ -30,6 +30,7 @@ vi.mock("@/lib/notify", () => ({
 }));
 
 import { authFetch, authJSON } from "@/lib/auth";
+import { nth } from "@/lib/list";
 import type { TransferItem } from "@/lib/transfers";
 import TransfersPage from "./TransfersPage";
 
@@ -62,7 +63,7 @@ async function show(rows: TransferItem[], url = "/") {
             <TransfersPage />
         </MemoryRouter>,
     );
-    if (rows.length > 0) await screen.findAllByText(rows[0].paths[0], { exact: false });
+    if (rows[0]) await screen.findAllByText(nth(rows[0].paths, 0), { exact: false });
 }
 
 const done = { status: "done", finished_at: "2025-01-01T00:01:30Z" } as const;

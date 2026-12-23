@@ -120,13 +120,14 @@ export function autostartColumns(t: T, users: readonly string[]): ServerColumn<A
 
 function Command({ entry: { commands } }: { entry: AutostartEntry }) {
     const t = useT();
-    if (commands.length === 0) return <span className="text-text-muted">{t("system:shared.notCollected")}</span>;
+    const [first, ...more] = commands;
+    if (!first) return <span className="text-text-muted">{t("system:shared.notCollected")}</span>;
     return (
         <>
-            <div className="line-clamp-3" title={commands[0].directive}>
-                <HiddenValue value={commands[0].command} />
+            <div className="line-clamp-3" title={first.directive}>
+                <HiddenValue value={first.command} />
             </div>
-            {commands.length > 1 && <span className="text-text-muted">{t("system:shared.more", { n: commands.length - 1 })}</span>}
+            {more.length > 0 && <span className="text-text-muted">{t("system:shared.more", { n: more.length })}</span>}
         </>
     );
 }

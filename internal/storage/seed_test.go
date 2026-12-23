@@ -40,7 +40,7 @@ func TestEnsureSystemUser_Idempotent(t *testing.T) {
 }
 
 // EnsureDefaultProject writes a row whose id is the literal
-// DefaultProjectID so cfg.Mesh.ProjectID = "default" resolves to it,
+// DefaultProjectID so --server-cert-project's default resolves to it,
 // and whose created_by FK points at the system user.
 func TestEnsureDefaultProject_FKAndIdempotent(t *testing.T) {
 	db := storage.OpenTestDB(t, ":memory:")

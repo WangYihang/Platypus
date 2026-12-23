@@ -97,8 +97,7 @@ That pass needs to build the program, so it takes seconds rather than
 milliseconds. Bare `pnpm exec oxlint` gives you the fast parser-only
 subset while editing; CI and pre-commit run the type-aware one.
 
-There is no warning backlog: `pnpm run lint:strict`, which treats
-warnings as errors, passes too. If you need to silence something,
+Warnings block too. If you need to silence something,
 `oxlint-disable-next-line <rule>` with a comment saying why — a bare
 suppression will be asked about in review, same as `//nolint` on the
 Go side. Note the comment has to sit on the line the rule reports,
@@ -121,14 +120,15 @@ To change
 
 - **what the server does**: the three files of one area, for hosts
   `internal/operations/ops_hosts.go` (the rule), `internal/storage/hosts.go`
-  (the data) and `internal/api/handler_hosts_v1.go` (the route). See
+  (the data) and `internal/api/handler_hosts_v1.go` (the route);
+  `internal/server/engine.go` mounts the routes. See
   [Adding an operation](docs/contributing/operations.md).
 - **a page**: `desktop/frontend/src/pages`, the web UI of the server as well
   as of the desktop app.
 - **what happens on a host**: `internal/agent`, or a plugin in
   `examples/plugins/system`. The product ships those plugins, they are not
   examples; they move to `plugins/` later.
-- **what both ends share**: `internal/link`, `internal/mesh`, `proto`.
+- **what both ends share**: `internal/link`, `proto`.
 
 At the top:
 
@@ -146,10 +146,12 @@ At the top:
 
 In `internal`, besides `agent`:
 
+- the whole server: `server` puts it together, `server/access` tests who may
+  do what on it; `cmd/platypus-server` has the flags and subcommands
 - a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
 - who may do what: `authn`, `authz`, `user`, `optoken`, `enrollment`
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
-- connections: `link`, `mesh`, `core`, `cluster`, `drain`,
+- connections: `link`, `core`, `cluster`, `drain`,
   `forward` (port forwarding), `vpn` (the network card of `platypus-cli forward --vpn`),
   `ipranges` (address lists for checks)
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
@@ -159,8 +161,8 @@ In `internal`, besides `agent`:
 - watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
 - plugins and shipped files: `pluginbundle` (manifest, signature and
-  permissions, for both sides; `internal/agent/plugin` runs it), `server`,
-  `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
+  permissions, for both sides; `internal/agent/plugin` runs it),
+  `server/sysplugins`, `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
 - the rest: `settings`, `utils`, `apierror`, `httpgzip`, `llm`,
   `ipinfo`, `geoplace`, `recording`, `zmodem`, `website` (its address)

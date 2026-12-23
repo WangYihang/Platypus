@@ -114,7 +114,7 @@ func TestCPUSampler_ConcurrentReadsAreSafe(t *testing.T) {
 }
 
 func TestCPUPercent_PackageVarDefaultsToZero(t *testing.T) {
-	// Production wires this to a sampler in cmd/platypus-server/main.go;
+	// Production wires this to a sampler in internal/server/engine.go;
 	// tests that don't bother get a no-op default so /api/v1/info
 	// still produces a valid response shape.
 	if CPUPercent == nil {

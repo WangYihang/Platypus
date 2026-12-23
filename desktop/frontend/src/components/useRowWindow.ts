@@ -2,6 +2,8 @@ import type { VirtualItem, Virtualizer, VirtualizerOptions } from "@tanstack/vir
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
+import { nth } from "@/lib/list";
+
 /** Up to this many lines a list is drawn whole. */
 export const WHOLE_UP_TO = 200;
 /** From more than this many on, the code to draw only a part is fetched:
@@ -51,15 +53,15 @@ export function useRowWindow(keys: readonly string[], lineHeight: number, listKe
     const [margin, setMargin] = useState(0);
 
     // The list was whole until now: its real heights keep what is in view
-    // where it is.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // where it is. They are read before this render replaces it.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/refs
     const known = useMemo(() => (on ? heights(bodyRef.current, keys) : []), [on]);
 
     const v = useVirtualizer(core, {
         count: keys.length,
         enabled: on,
         getScrollElement: () => scrollerOf(bodyRef.current),
-        getItemKey: (i) => keys[i],
+        getItemKey: (i) => keys[i] ?? i,
         estimateSize: () => lineHeight,
         measureElement: heightOf,
         initialMeasurementsCache: known,
@@ -148,31 +150,38 @@ type Options = Omit<
     "observeElementRect" | "observeElementOffset" | "scrollToFn" | "onChange"
 >;
 
+// framed draws while scrolling at once: the new lines have to be there with the
+// frame. A line that is measured as it is drawn is in a commit already.
+function framed(draw: () => void) {
+    let measuring = false;
+    return {
+        onChange: (_: unknown, sync: boolean) => (sync && !measuring ? flushSync(draw) : draw()),
+        measuring: (measure: (line: HTMLElement | null) => void) => (line: HTMLElement | null) => {
+            measuring = true;
+            measure(line);
+            measuring = false;
+        },
+    };
+}
+
 // useVirtualizer is the one of @tanstack/react-virtual, for a core that
 // comes later.
 function useVirtualizer(core: Core | undefined, options: Options) {
     const [, draw] = useReducer((n: number) => n + 1, 0);
-    const measuring = useRef(false);
+    const [frame] = useState(() => framed(draw));
     const all = core && {
         ...options,
         observeElementRect: core.observeElementRect,
         observeElementOffset: core.observeElementOffset,
         scrollToFn: core.elementScroll,
-        // While scrolling the new lines have to be there with the frame. A
-        // line that is measured as it is drawn is in a commit already.
-        onChange: (_: unknown, sync: boolean) => (sync && !measuring.current ? flushSync(draw) : draw()),
+        onChange: frame.onChange,
     };
     const v = useMemo(() => {
         if (!core || !all) return undefined;
         const it: Virtualizer<HTMLElement, HTMLElement> = new core.Virtualizer(all);
         // Lines have no index once all are drawn; one may still be measured.
         it.indexFromElement = (line) => Number(line.dataset.index ?? -1);
-        const measure = it.measureElement;
-        it.measureElement = (line) => {
-            measuring.current = true;
-            measure(line);
-            measuring.current = false;
-        };
+        it.measureElement = frame.measuring(it.measureElement);
         return it;
         // The options of each render are set below.
         // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -208,7 +217,7 @@ function heights(list: HTMLElement | null, keys: readonly string[]): VirtualItem
         const size = heightOf(line);
         const start = end;
         end += size;
-        return { index, key: keys[index], start, end, size, lane: 0 };
+        return { index, key: nth(keys, index), start, end, size, lane: 0 };
     });
 }
 

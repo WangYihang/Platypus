@@ -169,8 +169,10 @@ export function focus(points: readonly LonLat[], view: View, size: Size, globe: 
         const all = fit(points.map((at) => ({ at, weight: 1 })), size, false);
         return { ...all, scale: Math.max(all.scale, view.scale) };
     }
-    const [lon, lat] = points[0];
-    const widest = Math.max(...points.map((p) => distance(points[0], p)));
+    const [first] = points;
+    if (!first) return view;
+    const [lon, lat] = first;
+    const widest = Math.max(...points.map((p) => distance(first, p)));
     const apart = widest > 0 ? (Math.min(size.width, size.height) / 2 - PADDING) / widest : 0;
     const wanted = Math.max(view.scale, globe ? apart : PLACE_SCALE, minScale(size, globe));
     return keepInside({ lon, lat, scale: Math.min(wanted, MAX_SCALE), globe: Number(globe) }, size);

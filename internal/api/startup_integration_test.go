@@ -24,7 +24,7 @@ import (
 // TestStartupFlow is a cross-layer regression test for the four fixes
 // that together make `docker compose down -v && docker compose up`
 // work out of the box: KEK auto-generation, seed of the system user
-// and default project, mesh self-issue reason="admin", and the Count
+// and default project, the server's own certificate (reason="admin"), and the Count
 // filter that keeps the seeded system user from flipping the bootstrap
 // "already initialised" check.
 //
@@ -54,7 +54,7 @@ func TestStartupFlow(t *testing.T) {
 	ctx := context.Background()
 
 	// Mount the full auth router (auth endpoints + admin-gated
-	// /api/v1/users) the same way cmd/platypus-server/main.go does,
+	// /api/v1/users) the same way internal/server/engine.go does,
 	// so the bootstrap → login → users-list path we exercise is the
 	// production surface, not a test-only subset.
 	const bootstrapSecretValue = "startup-integration-secret"
@@ -100,8 +100,8 @@ func TestStartupFlow(t *testing.T) {
 		}
 		firstCACert = ca.CertPEM
 
-		// 3. Self-issue a leaf with reason="admin" — the exact call
-		// tryStartServerMesh makes (fix #3; without it the CHECK
+		// 3. Self-issue a leaf with reason="admin" — what the
+		// server's own certificate is recorded with (fix #3; without it the CHECK
 		// constraint rejects the insert).
 		pub, _, err := ed25519.GenerateKey(rand.Reader)
 		if err != nil {

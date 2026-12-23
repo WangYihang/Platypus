@@ -58,15 +58,7 @@
     "link": {
         "up": "connected",
         "down": "disconnected",
-        "rtt": "{{time}} round trip",
-        "bytesIn": "Total in",
-        "bytesOut": "Total out",
-        "messagesIn": "Msgs in",
-        "messagesOut": "Msgs out",
-        "lastHour": "Last hour",
-        "reload": "Reload",
-        "load": "Load",
-        "noSamples": "No samples in the window."
+        "rtt": "{{time}} round trip"
     },
     "machine": {
         "sessions": "Terminal sessions",

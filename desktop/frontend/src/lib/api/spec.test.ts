@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
 
+import { nth } from "@/lib/list";
+
 // What the server sends and takes is described once, in its Go code, and
 // generated from there into schema.gen.ts. The files of this folder only
 // give those types the names the UI uses. A type written by hand would be a
@@ -32,7 +34,7 @@ const files = import.meta.glob<string>(["./**/*.ts", "!./**/*.gen.ts", "!./**/*.
 
 it("has no other type of the API written by hand", () => {
     const written = Object.values(files).flatMap((text) =>
-        [...text.matchAll(/^(?:export )?(?:interface (\w+)|type (\w+)(?:<.*?>)? = \{)/gm)].map((m) => m[1] ?? m[2]),
+        [...text.matchAll(/^(?:export )?(?:interface (\w+)|type (\w+)(?:<.*?>)? = \{)/gm)].map((m) => m[1] ?? nth(m, 2)),
     );
     expect(written.filter((name) => !argument.test(name)).toSorted()).toEqual(Object.keys(exceptions).toSorted());
 });

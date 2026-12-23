@@ -1,4 +1,5 @@
 import { CA_FILE } from "@/lib/clientSetup";
+import type { NonEmpty } from "@/lib/list";
 
 // The AI clients the connect page writes a configuration for. Formats are
 // from each client's documentation (docs), read on FORMATS_READ.
@@ -100,7 +101,7 @@ function jsonFile(file: string, server: object, { shell, ownCertificate }: Conne
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
-export const CLIENTS: readonly AIClient[] = [
+export const CLIENTS: NonEmpty<AIClient> = [
     {
         id: "claude-code",
         label: "Claude Code",

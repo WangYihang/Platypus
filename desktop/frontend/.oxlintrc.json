@@ -63,10 +63,8 @@
     // required and this rule fires ~4400 times if left on.
     "react/react-in-jsx-scope": "off",
 
-    // Everything below is a pre-existing backlog, kept visible as
-    // warnings rather than silenced. Warnings do not fail the run, so
-    // `npm run lint` still gates on real violations; use
-    // `--deny-warnings` to see the whole list as failures.
+    // Everything below was a backlog once and is at zero. `pnpm run lint`
+    // passes --deny-warnings, so these fail as well.
     //
     // set-state-in-effect started at 44 and is an error now. The ones
     // that remain each carry a comment naming the external system they

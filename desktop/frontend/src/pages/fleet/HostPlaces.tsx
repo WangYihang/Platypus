@@ -14,6 +14,7 @@ import type { HostCount, HostPlaces, Project } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
 import { DECIDED, useHostPages, useHostPlaces } from "@/lib/queries/hosts";
 import { useShowMore } from "@/lib/queries/showMore";
+import { only } from "@/lib/list";
 import { hostState } from "@/lib/time";
 
 import { useFleetPollMs } from "./fleetPolling";
@@ -80,9 +81,10 @@ export function PlacesMap({
             places={places}
             selected={selected}
             pageScrolls={pageScrolls}
-            onOpen={(opened) =>
-                onShow(opened.length === 1 ? { place: opened[0].id } : { places: opened.map((p) => p.id) })
-            }
+            onOpen={(opened) => {
+                const one = only(opened);
+                onShow(one ? { place: one.id } : { places: opened.map((p) => p.id) });
+            }}
         />
     );
 }

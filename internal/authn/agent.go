@@ -69,25 +69,6 @@ func (v *AgentVerifier) Verify(ctx context.Context, cert, static []byte) (authz.
 	return ag, v.checkIssued(ctx, projectID, leaf)
 }
 
-// VerifyMeshPeer authenticates the certificate of a mesh peer of
-// project projectID: it must name that project, chain to that
-// project's CA (not any project's), and be issued here and not
-// revoked. The mesh transport has already checked the key usage for
-// its direction and that the peer holds the key.
-func (v *AgentVerifier) VerifyMeshPeer(ctx context.Context, projectID string, leaf *x509.Certificate) error {
-	_, certProject, err := ParseAgentSANs(leaf)
-	if err != nil {
-		return denyf("%v", err)
-	}
-	if certProject != projectID {
-		return denyf("certificate is for project %q, not %q", certProject, projectID)
-	}
-	if err := v.verifyChain(ctx, projectID, leaf, x509.ExtKeyUsageAny); err != nil {
-		return err
-	}
-	return v.checkIssued(ctx, projectID, leaf)
-}
-
 // verifyChain requires leaf to chain to projectID's CA for usage.
 func (v *AgentVerifier) verifyChain(ctx context.Context, projectID string, leaf *x509.Certificate, usage x509.ExtKeyUsage) error {
 	pool, err := v.projectCA(ctx, projectID)

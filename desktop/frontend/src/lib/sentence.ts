@@ -13,15 +13,22 @@ const WORDS: Record<string, (id: string) => string> = {
 };
 
 /** A text of the server in the user's language. In English, and when one of
- *  its sentences has no text, it is the one that was sent. */
+ *  its sentences has no text or lacks a value, it is the one that was sent. */
 export function sentences(sent: string, text: readonly Sentence[] = []): string {
     const out: string[] = [];
+    let whole = true;
     for (const { code, values = {} } of text) {
-        const known = code === "finding" ? findingText<{ title?: string }>(values.id, {}).title : findingTexts("findings:sentence", code)?.text;
+        const known = code === "finding" ? findingText<{ title?: string }>(values.id ?? "", {}).title : findingTexts("findings:sentence", code)?.text;
         if (!known) return sent;
-        out.push(known.replace(/\{\{(\w+)\}\}/g, (_: string, name: string) => WORDS[name]?.(values[name]) ?? values[name]));
+        out.push(
+            known.replace(/\{\{(\w+)\}\}/g, (_: string, name: string) => {
+                const value = values[name];
+                if (value === undefined) whole = false;
+                return value === undefined ? "" : (WORDS[name]?.(value) ?? value);
+            }),
+        );
     }
-    return out.join("") || sent;
+    return (whole && out.join("")) || sent;
 }
 
 /** The name of an alert rule. The one that its kind gives it is translated. */

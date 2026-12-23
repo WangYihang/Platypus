@@ -2,7 +2,7 @@ import { authFetch, authJSON } from "../auth";
 import type * as api from "./schema.gen";
 
 // Runtime-tunable policy knobs (token TTLs, release channel, presigned
-// TTL, mesh discovery) wired via GET/PUT/DELETE on
+// TTL) wired via GET/PUT/DELETE on
 // /api/v1/admin/settings/:key.
 
 export type SettingType = api.SettingDescriptor["type"];

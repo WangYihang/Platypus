@@ -12,7 +12,7 @@
 // override can't bypass the failure. ECDSA P-256 is universally
 // supported (CA/Browser Forum default, Let's Encrypt, every modern
 // TLS stack since ~2010) and the leaf already uses it. Agent
-// identities, mesh gossip keys, and the agent upgrade-manifest
+// identities and the agent upgrade-manifest
 // signing key all stay Ed25519 — none of those are TLS server cert
 // signatures parsed by browsers / curl / PowerShell.
 //
@@ -63,7 +63,7 @@ const (
 	// server accepts.
 	MinAgentCertTTL = time.Hour
 
-	// ServerCertTTL is the lifetime of the server's own ingress / mesh
+	// ServerCertTTL is the lifetime of the server's own ingress
 	// leaf (IssueServerCert), minted afresh at every start. It used to
 	// share DefaultAgentCertTTL and keeps that value.
 	ServerCertTTL = 30 * 24 * time.Hour
@@ -423,9 +423,6 @@ func (s *Service) IssueServerCert(ctx context.Context, projectID string, hosts [
 
 	notBefore := time.Now().Add(-5 * time.Minute).UTC()
 	notAfter := notBefore.Add(ServerCertTTL + 5*time.Minute)
-	// Mesh peer identity rides in the same cert via a URI SAN
-	// (platypus://server/<projectID>). Mesh peers extract NodeID
-	// from this after mTLS.
 	uris, err := serverURISANs(projectID)
 	if err != nil {
 		return nil, err
@@ -473,18 +470,10 @@ func (s *Service) IssueServerCert(ctx context.Context, projectID string, hosts [
 }
 
 // signServerLeaf stamps DNS / IP SANs for hostname verification plus
-// URI SANs that double as the server's mesh-peer identity. hosts can
-// be a mix of hostnames and numeric IPs; net.ParseIP decides the
-// bucket. Both leaf and CA are ECDSA P-256; the resulting leaf's
+// the URI SAN that names the server. hosts can be a mix of hostnames
+// and numeric IPs; net.ParseIP decides the bucket. Both leaf and CA are ECDSA P-256; the resulting leaf's
 // SignatureAlgorithm is ECDSAWithSHA256, which every Schannel /
 // Secure Transport / OpenSSL build parses fine.
-//
-// The cert advertises BOTH serverAuth and clientAuth EKUs. serverAuth
-// is for the obvious ingress role (browsers, agents dialing in);
-// clientAuth lets the server act as an mTLS client when it dials an
-// agent's mesh peer listener (the NAT-traversal case where an
-// isolated agent reaches the server through a peer relay — see the
-// /api/v1/mesh/link handler).
 func signServerLeaf(caPriv *ecdsa.PrivateKey, caPEM string, hosts []string, uris []*url.URL, pub *ecdsa.PublicKey, serial int64, notBefore, notAfter time.Time) (string, error) {
 	caCert, err := parseCAFromPEM(caPEM)
 	if err != nil {
@@ -526,12 +515,8 @@ func signServerLeaf(caPriv *ecdsa.PrivateKey, caPEM string, hosts []string, uris
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})), nil
 }
 
-// serverURISANs builds the URI SAN list for the server's
-// ingress+mesh leaf. The single SAN platypus://server/<projectID>
-// gives mesh peers a stable NodeID to bind to: when an agent's mesh
-// dialer completes mTLS against the server, it extracts this URI
-// from the verified peer cert and uses "server-<projectID>" as the
-// peer's mesh identity.
+// serverURISANs is platypus://server/<projectID>, the name of the server
+// in its certificate.
 func serverURISANs(projectID string) ([]*url.URL, error) {
 	if projectID == "" {
 		return nil, errors.New("pki: serverURISANs: empty projectID")

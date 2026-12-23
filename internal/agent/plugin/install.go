@@ -83,8 +83,7 @@ type InstallParams struct {
 	// REST.
 	System bool
 
-	// ConfigJSON is the operator's resolved (post-secret-substitution)
-	// plugin config blob. Server populates it from the host's stored
+	// ConfigJSON is the operator's plugin config blob. Server populates it from the host's stored
 	// PluginSpec.ConfigOverrides before pushing the install request;
 	// the agent persists it on the catalog row so a re-instantiation
 	// after agent restart sees the same config the plugin was

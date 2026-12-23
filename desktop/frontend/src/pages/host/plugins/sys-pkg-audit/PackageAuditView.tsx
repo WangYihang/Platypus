@@ -49,6 +49,8 @@ export default function PackageAuditView({ projectID, hostID, hostOS, active }: 
     const t = useT();
     const key = qk.hostPackageAudit(projectID, hostID);
     const query = useQuery({ queryKey: key, queryFn: () => packageAudit.get(projectID, hostID), enabled: active });
+    const summary = usePackageSummary({ projectID, hostID, active: active && !!query.data?.collected });
+    const known = summary.data?.items.some((i) => i.updates?.total !== undefined);
     const updates = useTableState(FILTERS);
     // Searches of their own: ?q= is the updates'.
     const repositories = useTableState(REPO_FILTERS, undefined, "repo");
@@ -96,7 +98,7 @@ export default function PackageAuditView({ projectID, hostID, hostOS, active }: 
                         id="updates"
                         title={t("system:packageAudit.updates.title")}
                         aside={t(packages ? "system:packageAudit.updates.aside" : "system:packageAudit.windows.aside")}
-                        none={t("system:packageAudit.updates.none")}
+                        none={t(known ? "system:packageAudit.updates.none" : "system:packageAudit.updates.notKnown")}
                         state={updates}
                         noun="update"
                         flags={updates.filters.flags}

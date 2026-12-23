@@ -176,15 +176,21 @@ func TestSplitTokenWithServer(t *testing.T) {
 	})
 }
 
-// TestParseArgs_RepeatablePeers exercises the --peers slice flag.
-func TestParseArgs_RepeatablePeers(t *testing.T) {
+// The options of the mesh that is gone are still taken, and not shown.
+func TestParseArgs_OldMeshOptions(t *testing.T) {
 	clearAgentEnv(t)
-	opts, err := parseArgs([]string{"--peers", "a:1", "--peers", "b:2", "plt_x.y"})
+	opts, err := parseArgs([]string{
+		"--mesh-listen", "h:1", "--no-mesh-discovery", "--mesh-discovery-interval", "5",
+		"--mesh-advertise", "h:1", "--peers", "a:1", "--peers", "b:2", "plt_x.y",
+	})
 	if err != nil {
 		t.Fatalf("parseArgs: %v", err)
 	}
-	if len(opts.MeshPeers) != 2 || opts.MeshPeers[0] != "a:1" || opts.MeshPeers[1] != "b:2" {
-		t.Fatalf("MeshPeers = %v", opts.MeshPeers)
+	if opts.Token != "plt_x.y" {
+		t.Fatalf("Token = %q", opts.Token)
+	}
+	if _, err := parseArgs([]string{"--mesh-discovery=false"}); err != nil {
+		t.Fatalf("parseArgs: %v", err)
 	}
 }
 
