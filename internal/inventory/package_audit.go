@@ -29,7 +29,7 @@ const packagesPluginID = "com.platypus.sys-pkg-linux"
 var packageAudit = &auditKind{
 	kind: storage.InventoryKindPackageAudit, plugins: map[string]string{"": PackageAuditPluginID, "windows": PackageAuditWindowsPluginID}, method: "collect_package_audit",
 	what: "items", view: "Updates & trust",
-	limits:       auditLimits{gatherLimits: packageAuditLimits, items: 5000},
+	limits:       auditLimits{gatherLimits: defaultGatherLimits, items: 5000},
 	rulesVersion: packageaudit.RulesVersion,
 	items:        packageaudit.Items,
 	complete:     completePackageAudit,
@@ -39,14 +39,6 @@ var packageAudit = &auditKind{
 		return append(items, stored...), packageaudit.Restore(stored)
 	},
 }
-
-// packageAuditLimits give Windows time to go through what it knows about
-// updates. The manifest of a plugin may allow it less.
-var packageAuditLimits = func() gatherLimits {
-	l := defaultGatherLimits
-	l.call = 90 * time.Second
-	return l
-}()
 
 // completePackageAudit adds what the package manager says and flags the items.
 func completePackageAudit(
