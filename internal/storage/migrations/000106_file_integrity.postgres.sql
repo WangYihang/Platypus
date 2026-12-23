@@ -3,10 +3,12 @@
 ALTER TABLE inventory_policies ADD COLUMN collect_file_integrity BIGINT NOT NULL DEFAULT 1;
 
 CREATE TABLE file_contents (
-    hash     TEXT PRIMARY KEY,
-    size     BIGINT NOT NULL,
-    encoding TEXT NOT NULL DEFAULT '',
-    body     TEXT NOT NULL
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    hash       TEXT NOT NULL,
+    size       BIGINT NOT NULL,
+    encoding   TEXT NOT NULL DEFAULT '',
+    body       TEXT NOT NULL,
+    PRIMARY KEY (project_id, hash)
 );
 
 CREATE TABLE host_file_versions (
@@ -32,7 +34,7 @@ CREATE TABLE host_file_versions (
 CREATE INDEX idx_host_file_versions_path ON host_file_versions(host_id, path, id);
 CREATE INDEX idx_host_file_versions_host ON host_file_versions(host_id, id);
 CREATE INDEX idx_host_file_versions_open ON host_file_versions(project_id, path, state_hash) WHERE review = 'open';
-CREATE INDEX idx_host_file_versions_content ON host_file_versions(content_hash);
+CREATE INDEX idx_host_file_versions_content ON host_file_versions(content_hash, project_id);
 
 CREATE TABLE host_files (
     host_id     TEXT NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,

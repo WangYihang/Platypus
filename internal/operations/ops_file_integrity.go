@@ -383,12 +383,16 @@ func (s *Service) diffFileChange(ctx context.Context, c *Call, req *FileDiffRequ
 		return out, nil
 	}
 	old, err := s.fileContent(ctx, before)
-	if err != nil {
-		return nil, err
+	var now []byte
+	if err == nil {
+		now, err = s.fileContent(ctx, after)
 	}
-	now, err := s.fileContent(ctx, after)
+	if errors.Is(err, storage.ErrNotFound) {
+		out.Reason = fileintegrity.NoContentDropped
+		return out, nil
+	}
 	if err != nil {
-		return nil, err
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load the content", Err: err}
 	}
 	if !fileintegrity.IsText(old) || !fileintegrity.IsText(now) {
 		out.Reason = "binary"
@@ -429,11 +433,7 @@ func (s *Service) fileContent(ctx context.Context, v *storage.FileVersion) ([]by
 	if noFile(v) {
 		return nil, nil
 	}
-	content, err := s.db.FileIntegrity().Content(ctx, v.ContentHash)
-	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load the content", Err: err}
-	}
-	return content, nil
+	return s.db.FileIntegrity().Content(ctx, v.ProjectID, v.ContentHash)
 }
 
 func (s *Service) refreshHostFileIntegrity(ctx context.Context, c *Call, _ *RefreshRequest) (*HostFileIntegrity, error) {

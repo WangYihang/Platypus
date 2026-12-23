@@ -55,8 +55,9 @@ func RefreshFileIntegrity(ctx context.Context, svc *core.AgentLinkService, db *s
 // fileScan is a scan that is being made.
 type fileScan struct {
 	fileintegrity.Scan
-	repo *storage.FileIntegrityRepo
-	ask  func(plugin, method string, req, out any) error
+	repo    *storage.FileIntegrityRepo
+	project string
+	ask     func(plugin, method string, req, out any) error
 	// contents are those that were read just now, by SHA-256.
 	contents map[string][]byte
 }
@@ -71,7 +72,7 @@ func collectFiles(ctx context.Context, svc *core.AgentLinkService, db *storage.D
 	}
 	s := &fileScan{
 		Scan: fileintegrity.Scan{Key: key, At: now.Unix(), Packages: map[string]fileintegrity.Delivered{}},
-		repo: db.FileIntegrity(), contents: map[string][]byte{},
+		repo: db.FileIntegrity(), project: host.ProjectID, contents: map[string][]byte{},
 		ask: func(plugin, method string, req, out any) error {
 			return CallPluginJSON(ctx, svc, host.AgentID, plugin, method, req, out)
 		},
@@ -80,7 +81,7 @@ func collectFiles(ctx context.Context, svc *core.AgentLinkService, db *storage.D
 		if c, ok := s.contents[sha]; ok {
 			return c
 		}
-		c, err := s.repo.Content(ctx, sha)
+		c, err := s.repo.Content(ctx, host.ProjectID, sha)
 		if err != nil {
 			return nil
 		}
@@ -136,7 +137,7 @@ type filePage struct {
 	Stopped    string                `json:"stopped"`
 }
 
-// readContents gets and stores the contents that the server does not have. The
+// readContents gets the contents that the server does not have. The
 // state of such a file is then that of the second look, which the content came
 // with. What it does not get, the next scan asks for again.
 func (s *fileScan) readContents(ctx context.Context) error {
@@ -153,9 +154,7 @@ func (s *fileScan) readContents(ctx context.Context) error {
 			break
 		}
 		paths = paths[len(page.Items):]
-		if err := s.keep(ctx, byPath, page.Items); err != nil {
-			return err
-		}
+		s.keep(byPath, page.Items)
 	}
 	return nil
 }
@@ -164,15 +163,12 @@ func (s *fileScan) readContents(ctx context.Context) error {
 // others and where in Files each file is.
 func (s *fileScan) withoutContent(ctx context.Context) (byPath map[string]int, paths []string, err error) {
 	byPath = map[string]int{}
-	var hashes []string
 	for i, f := range s.Files {
-		if f.Error == "" && f.Private == "" && f.SHA256 != "" && f.Size <= fileintegrity.MaxContent {
+		if hasContent(f) {
 			byPath[f.Path] = i
-			hashes = append(hashes, f.SHA256)
 		}
 	}
-	slices.Sort(hashes)
-	if s.Stored, err = s.repo.KnownContents(ctx, slices.Compact(hashes)); err != nil {
+	if s.Stored, err = s.repo.KnownContents(ctx, s.project, s.hashes()); err != nil {
 		return nil, nil, err
 	}
 	for _, f := range s.Files {
@@ -183,10 +179,25 @@ func (s *fileScan) withoutContent(ctx context.Context) (byPath map[string]int, p
 	return byPath, paths, nil
 }
 
-// keep stores the contents of a page. The agent may be wrong or lie, so what
+func hasContent(f *fileintegrity.Seen) bool {
+	return f.Error == "" && f.Private == "" && f.SHA256 != "" && f.Size <= fileintegrity.MaxContent
+}
+
+// hashes are those of the contents that may be kept, each once.
+func (s *fileScan) hashes() []string {
+	var out []string
+	for _, f := range s.Files {
+		if hasContent(f) {
+			out = append(out, f.SHA256)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// keep takes the contents of a page, which are stored with the scan. The agent may be wrong or lie, so what
 // does not fit its checksum is no content.
-func (s *fileScan) keep(ctx context.Context, byPath map[string]int, items []*fileintegrity.Seen) error {
-	fresh := map[string][]byte{}
+func (s *fileScan) keep(byPath map[string]int, items []*fileintegrity.Seen) {
 	for _, f := range items {
 		i, ok := byPath[f.Path]
 		if !ok || f.Error != "" {
@@ -201,9 +212,8 @@ func (s *fileScan) keep(ctx context.Context, byPath map[string]int, items []*fil
 		if sum := sha256.Sum256(content); err != nil || len(content) > fileintegrity.MaxContent || hex.EncodeToString(sum[:]) != f.SHA256 {
 			continue
 		}
-		fresh[f.SHA256], s.contents[f.SHA256], s.Stored[f.SHA256] = content, content, true
+		s.contents[f.SHA256] = content
 	}
-	return s.repo.SaveContents(ctx, fresh)
 }
 
 // askPackages asks the package manager about the files that are new or
@@ -250,14 +260,22 @@ func (s *fileScan) save(ctx context.Context, host *storage.Host) (*fileintegrity
 		recent := func(path string, since int64) ([]*storage.FileVersion, error) {
 			return tx.Recent(ctx, host.ID, path, since)
 		}
-		var scan *storage.FileScan
+		// What was stored before may be gone.
 		var err error
+		if s.Stored, err = tx.KnownContents(ctx, s.project, s.hashes()); err != nil {
+			return nil, err
+		}
+		for sha := range s.contents {
+			s.Stored[sha] = true
+		}
+		var scan *storage.FileScan
 		if head, scan, err = s.Compare(old, files, recent); err != nil {
 			return nil, err
 		}
 		for _, v := range scan.Versions {
 			v.HostID, v.ProjectID = host.ID, host.ProjectID
 		}
+		scan.Contents = s.contents
 		undated := *head
 		undated.CollectedAtUnix = 0
 		scan.Head, err = auditSnapshot(host, head.CollectedAtUnix, head, &undated)

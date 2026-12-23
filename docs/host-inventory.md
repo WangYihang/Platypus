@@ -1093,7 +1093,7 @@ mode.
 - **Other files can hold secrets too**, such as a password in a configuration
   file. They are then in the database and its backups. Add such a path with
   *Only owner and mode*.
-- The same content is stored once, compressed, however many hosts have it. Of a
+- The same content is stored once a project, compressed, however many hosts have it. Of a
   file with more than 20 versions in 7 days only the first content of each day
   stays, with the accepted and the current one; what changed is still listed.
 - Versions stay for ever, or as long as `inventory.file_versions_retention_days`

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/fileintegrity"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -75,5 +76,22 @@ func TestFileWatch(t *testing.T) {
 	}
 	if v, err := f.svc.GetFileWatch.Do(ctx, f.callers["viewer"], &FileWatchRequest{Project: "A"}); err != nil || len(v.Entries) != 1 {
 		t.Errorf("a viewer reads %+v, %v", v, err)
+	}
+}
+
+func TestDiffFileChange_ContentIsGone(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	changedFile(t, f, f.dbA, "new")
+	if _, err := f.db.ExecContext(ctx, `UPDATE host_file_versions SET content_hash = state_hash`); err != nil {
+		t.Fatal(err)
+	}
+	open, err := f.db.FileIntegrity().Open(ctx, f.dbA.ID)
+	if err != nil || len(open) != 1 {
+		t.Fatalf("open = %v, %v", open, err)
+	}
+	got, err := f.svc.DiffFileChange.Do(ctx, f.callers["operator"], &FileDiffRequest{HostTarget: HostTarget{Project: "A", Host: f.dbA.ID}, ID: open[0].ID})
+	if err != nil || got.Reason != fileintegrity.NoContentDropped {
+		t.Errorf("diff = %+v, %v", got, err)
 	}
 }

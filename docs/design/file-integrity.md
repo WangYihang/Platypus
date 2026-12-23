@@ -64,6 +64,12 @@ can try passwords until the hash fits. So the state of a file is compared by a
 keyed hash (HMAC, key from the server's secret), and the plain SHA-256 is
 returned only to who may read files, never of a private file.
 
+The server asks a host only for contents that it does not have. So a host that
+lies can claim the hash of a guess, and see from not being asked that the
+content is known. A content therefore belongs to a project: hosts of other
+projects learn nothing. Within one project this remains, for somebody with root
+on one of its hosts.
+
 **Who sees it.** Content and SHA-256 need `files:read`. Everybody else with
 `inventory:read` sees that a file changed, and its owner, mode and size. No
 alert, export, activity entry or MCP tool carries content.
@@ -71,8 +77,9 @@ alert, export, activity entry or MCP tool carries content.
 **Storage.**
 
 - One row per *change*, not per scan. A scan without a change writes the status.
-- A content is one row, by hash, compressed, for all hosts of the server. 1 000
-  hosts with the same 200 files have 200 contents.
+- A content is one row, by hash, compressed, for all hosts of the project. 1 000
+  hosts with the same 200 files have 200 contents. It is saved together with
+  the version that has it, so the sweep cannot delete it in between.
 - A file that changes every hour would add a version an hour, 8 760 a year. So
   of a file with more than 20 versions in 7 days only the first content of each
   UTC day is kept, with the accepted and the current one. The row of each change

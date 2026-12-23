@@ -149,6 +149,8 @@ type FileScan struct {
 	Update []*FileVersion
 	// Forget are the paths that are no longer watched.
 	Forget []string
+	// Contents are contents that may be new, by the hex of their SHA-256.
+	Contents map[string][]byte
 	// DropContent are versions whose content is no longer kept.
 	DropContent []string
 }
@@ -231,6 +233,9 @@ func (r *FileIntegrityRepo) Scan(
 			return err
 		}
 		if err := store.save(ctx, scan.Head); err != nil {
+			return err
+		}
+		if err := saveContents(ctx, tx, scan); err != nil {
 			return err
 		}
 		return saveFileScan(ctx, tx, hostID, scan)
@@ -323,26 +328,32 @@ func addFileVersions(ctx context.Context, tx *sql.Tx, hostID string, versions []
 
 // ---------- contents ----------
 
-// SaveContents stores contents by the hex of their SHA-256.
-func (r *FileIntegrityRepo) SaveContents(ctx context.Context, contents map[string][]byte) error {
-	for hash, content := range contents {
+// saveContents stores the contents that the versions refer to and the project
+// does not have. It is part of the scan: a content is never there without a
+// version, so that no clean-up deletes it before.
+func saveContents(ctx context.Context, tx *sql.Tx, scan *FileScan) error {
+	for _, v := range slices.Concat(scan.Versions, scan.Update) {
+		content, ok := scan.Contents[v.ContentHash]
+		if !ok {
+			continue
+		}
 		// Always: a column of text takes neither zeros nor broken UTF-8.
 		body, encoding, err := gzipPayload(content)
 		if err != nil {
 			return err
 		}
-		if _, err := r.db.ExecContext(ctx, `INSERT INTO file_contents (hash, size, encoding, body) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-			hash, len(content), encoding, body); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO file_contents (project_id, hash, size, encoding, body) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+			scan.Head.ProjectID, v.ContentHash, len(content), encoding, body); err != nil {
 			return fmt.Errorf("file_contents: save: %w", err)
 		}
 	}
 	return nil
 }
 
-// Content returns the content with this hash, or ErrNotFound.
-func (r *FileIntegrityRepo) Content(ctx context.Context, hash string) ([]byte, error) {
+// Content returns the project's content with this hash, or ErrNotFound.
+func (r *FileIntegrityRepo) Content(ctx context.Context, projectID, hash string) ([]byte, error) {
 	var encoding, body string
-	err := r.db.QueryRowContext(ctx, `SELECT encoding, body FROM file_contents WHERE hash = ?`, hash).Scan(&encoding, &body)
+	err := r.db.QueryRowContext(ctx, `SELECT encoding, body FROM file_contents WHERE project_id = ? AND hash = ?`, projectID, hash).Scan(&encoding, &body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -352,12 +363,22 @@ func (r *FileIntegrityRepo) Content(ctx context.Context, hash string) ([]byte, e
 	return decodeSnapshotPayload(body, encoding), nil
 }
 
-// KnownContents returns those of hashes whose content is stored.
-func (r *FileIntegrityRepo) KnownContents(ctx context.Context, hashes []string) (map[string]bool, error) {
+// KnownContents returns those of hashes whose content the project has. They
+// may be deleted before a scan refers to them, so the scan asks again.
+func (r *FileIntegrityRepo) KnownContents(ctx context.Context, projectID string, hashes []string) (map[string]bool, error) {
+	return knownContents(ctx, r.db, projectID, hashes)
+}
+
+// KnownContents returns those of hashes whose content the project has.
+func (t *FileScanTx) KnownContents(ctx context.Context, projectID string, hashes []string) (map[string]bool, error) {
+	return knownContents(ctx, t.tx, projectID, hashes)
+}
+
+func knownContents(ctx context.Context, q queryer, projectID string, hashes []string) (map[string]bool, error) {
 	out := map[string]bool{}
 	for chunk := range slices.Chunk(hashes, batchOfIDs) {
 		in, args := inList(chunk)
-		found, err := selectAll(ctx, r.db, scanString, `SELECT hash FROM file_contents WHERE hash IN (`+in+`)`, args...)
+		found, err := selectAll(ctx, q, scanString, `SELECT hash FROM file_contents WHERE project_id = ? AND hash IN (`+in+`)`, append([]any{projectID}, args...)...)
 		if err != nil {
 			return nil, fmt.Errorf("file_contents: known: %w", err)
 		}
@@ -759,7 +780,7 @@ func (r *FileIntegrityRepo) DeleteUnusedContents(ctx context.Context) (int64, er
 	// In a transaction no scan can start to use one meanwhile.
 	err := inTx(ctx, r.db, func(tx *sql.Tx) (err error) {
 		n, err = execCount(ctx, tx, `DELETE FROM file_contents WHERE NOT EXISTS (
-			SELECT 1 FROM host_file_versions v WHERE v.content_hash = file_contents.hash)`)
+			SELECT 1 FROM host_file_versions v WHERE v.content_hash = file_contents.hash AND v.project_id = file_contents.project_id)`)
 		return err
 	})
 	if err != nil {

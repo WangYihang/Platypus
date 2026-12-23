@@ -2,18 +2,20 @@
 -- files that a project watches on its hosts, and who accepted which.
 --
 -- The head of the last scan is in host_audits (000088). file_contents has each
--- content once, whatever hosts and versions have it; the only way to it is a
--- version of a host that the caller may read. Password files and private keys
+-- content of a project once, whatever hosts and versions have it; the only way
+-- to it is a version of a host that the caller may read. Password files and private keys
 -- are never in it. A version is a state that a scan found; an unchanged scan
 -- adds none.
 
 ALTER TABLE inventory_policies ADD COLUMN collect_file_integrity INTEGER NOT NULL DEFAULT 1;
 
 CREATE TABLE file_contents (
-    hash     TEXT PRIMARY KEY,
-    size     INTEGER NOT NULL,
-    encoding TEXT NOT NULL DEFAULT '',
-    body     TEXT NOT NULL
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    hash       TEXT NOT NULL,
+    size       INTEGER NOT NULL,
+    encoding   TEXT NOT NULL DEFAULT '',
+    body       TEXT NOT NULL,
+    PRIMARY KEY (project_id, hash)
 );
 
 CREATE TABLE host_file_versions (
@@ -39,7 +41,7 @@ CREATE TABLE host_file_versions (
 CREATE INDEX idx_host_file_versions_path ON host_file_versions(host_id, path, id);
 CREATE INDEX idx_host_file_versions_host ON host_file_versions(host_id, id);
 CREATE INDEX idx_host_file_versions_open ON host_file_versions(project_id, path, state_hash) WHERE review = 'open';
-CREATE INDEX idx_host_file_versions_content ON host_file_versions(content_hash);
+CREATE INDEX idx_host_file_versions_content ON host_file_versions(content_hash, project_id);
 
 CREATE TABLE host_files (
     host_id     TEXT NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,

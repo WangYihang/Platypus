@@ -29,6 +29,8 @@ type fileHost struct {
 	packages []item
 	// read counts the contents that left the host.
 	read int
+	// beforeSaving runs when the contents were read.
+	beforeSaving func()
 }
 
 func (h *fileHost) seen(path string, content bool) item {
@@ -96,6 +98,9 @@ func (h *fileHost) answer(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
 		// One a page.
 		return pluginResp(item{"items": []item{h.seen(req.Paths[0], true)}, "done": len(req.Paths) == 1})
 	case "config_checksums":
+		if h.beforeSaving != nil {
+			h.beforeSaving()
+		}
 		return pluginResp(item{"manager": "apt", "files": h.packages})
 	}
 	return &v2pb.PluginCallResponse{Error: "no such method"}
@@ -195,7 +200,7 @@ func TestFileIntegrity_FromBaselineToAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	content, err := repo.Content(ctx, base.ContentHash)
+	content, err := repo.Content(ctx, base.ProjectID, base.ContentHash)
 	if err != nil || string(content) != "root\n" {
 		t.Errorf("the accepted sudoers = %q, %v", content, err)
 	}
@@ -351,4 +356,77 @@ func TestFileIntegrity_ABusyFile(t *testing.T) {
 	if list, _, err := repo.ListVersions(ctx, storage.FileChangeFilter{HostID: w.host.ID, Path: "/etc/hosts", Baseline: true}); err != nil || len(list) != 2 {
 		t.Errorf("%d versions left, %v", len(list), err)
 	}
+}
+
+// content is the stored content of v.
+func (w *fileWorld) content(v *storage.FileVersion) (string, error) {
+	c, err := w.db.FileIntegrity().Content(context.Background(), v.ProjectID, v.ContentHash)
+	return string(c), err
+}
+
+// What one project has stored says nothing to a host of another, which could
+// claim the hash of a guess and see whether its content is asked for.
+func TestFileIntegrity_ContentsOfAnotherProject(t *testing.T) {
+	ctx := context.Background()
+	w := newFileWorld(t, map[string]string{"/etc/hosts": "password=1234\n"})
+	w.scan()
+	if err := w.db.Projects().Create(ctx, &storage.Project{ID: "p2", Name: "other", Slug: "other", CreatedAt: w.now, CreatedBy: "u-admin"}); err != nil {
+		t.Fatal(err)
+	}
+	other, err := w.db.Hosts().Upsert(ctx, &storage.HostIdentity{ProjectID: "p2", MachineID: "m-b", Fingerprint: "fp-b", Hostname: "b", OS: "linux", SeenAt: w.now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other.AgentID = w.host.AgentID
+	w.host = other
+	w.scan()
+	if w.read != 2 {
+		t.Errorf("%d contents read, want one of each project", w.read)
+	}
+	w.scan()
+	if w.read != 2 {
+		t.Errorf("%d contents read, want none again", w.read)
+	}
+}
+
+// The clean-up may run while a scan is being made.
+func TestFileIntegrity_CleanUpDuringAScan(t *testing.T) {
+	ctx := context.Background()
+	w := newFileWorld(t, map[string]string{"/etc/hosts": "1\n"})
+	clean := func() {
+		if _, err := w.db.FileIntegrity().DeleteUnusedContents(ctx); err != nil {
+			t.Error(err)
+		}
+	}
+	w.beforeSaving = clean
+	w.scan()
+	w.files["/etc/hosts"] = "2\n"
+	w.scan()
+	if got, err := w.content(w.open()[0]); err != nil || got != "2\n" {
+		t.Errorf("a content read by the scan = %q, %v", got, err)
+	}
+
+	// One that was stored when the scan began, and that nothing has.
+	w.files["/etc/hosts"] = "3\n"
+	w.scan()
+	if _, err := w.db.ExecContext(ctx, `UPDATE host_file_versions SET content_hash = '' WHERE state LIKE ?`, "%"+hashOf("2\n")+"%"); err != nil {
+		t.Fatal(err)
+	}
+	w.files["/etc/hosts"] = "2\n"
+	w.scan()
+	w.beforeSaving = nil
+	if v := w.open()[0]; v.ContentHash != "" {
+		if _, err := w.content(v); err != nil {
+			t.Errorf("a version refers to a content that is gone: %v", err)
+		}
+	}
+	w.scan()
+	if got, err := w.content(w.open()[0]); err != nil || got != "2\n" {
+		t.Errorf("after the next scan = %q, %v", got, err)
+	}
+}
+
+func hashOf(text string) string {
+	sum := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(sum[:])
 }

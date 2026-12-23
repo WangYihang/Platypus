@@ -16,6 +16,9 @@ func TestFileIntegrity(t *testing.T) {
 	ctx := context.Background()
 	hosts := storagetest.SeedFleet(t, db, 1, 3).Hosts[0]
 	repo := db.FileIntegrity()
+	// Any bytes can be stored, the same ones once, and only what a version has.
+	binary := []byte{0, 0xff, 'a', '\n'}
+	contents := map[string][]byte{"a1": binary, "a2": {}, "n0": []byte("x"), "unused": []byte("x")}
 	scan := func(h *storage.Host, closed map[string]string, versions ...*storage.FileVersion) {
 		t.Helper()
 		for _, v := range versions {
@@ -25,7 +28,7 @@ func TestFileIntegrity(t *testing.T) {
 		if err := repo.Scan(ctx, h.ID, func(*storage.FileScanTx, *storage.HostSnapshot, []*storage.WatchedFile) (*storage.FileScan, error) {
 			return &storage.FileScan{
 				Head:     &storage.HostSnapshot{HostID: h.ID, ProjectID: h.ProjectID, CollectedAtUnix: 9, Payload: []byte("{}"), ContentHash: "h"},
-				Versions: versions, Close: closed,
+				Versions: versions, Close: closed, Contents: contents,
 			}, nil
 		}); err != nil {
 			t.Fatal(err)
@@ -34,20 +37,6 @@ func TestFileIntegrity(t *testing.T) {
 	version := func(path, hash, review, severity string, at int64) *storage.FileVersion {
 		return &storage.FileVersion{Path: path, StateHash: hash, ContentHash: hash, Review: review, Severity: severity, SeenAt: at}
 	}
-	// Any bytes can be stored, the same ones once.
-	binary := []byte{0, 0xff, 'a', '\n'}
-	for range 2 {
-		if err := repo.SaveContents(ctx, map[string][]byte{"a1": binary, "a2": {}, "unused": []byte("x")}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if got, err := repo.Content(ctx, "a1"); err != nil || !slices.Equal(got, binary) {
-		t.Errorf("content = %v, %v", got, err)
-	}
-	if known, err := repo.KnownContents(ctx, []string{"a1", "nope"}); err != nil || len(known) != 1 || !known["a1"] {
-		t.Errorf("known = %v, %v", known, err)
-	}
-
 	for i, h := range hosts {
 		base := version("/etc/a_b", "a1", storage.FileBaseline, "low", 1)
 		scan(h, nil, base, version("/etc/axb", "a2", storage.FileBaseline, "low", 1))
@@ -56,6 +45,18 @@ func TestFileIntegrity(t *testing.T) {
 		scan(h, nil, changed)
 	}
 	h := hosts[0]
+	if got, err := repo.Content(ctx, h.ProjectID, "a1"); err != nil || !slices.Equal(got, binary) {
+		t.Errorf("content = %v, %v", got, err)
+	}
+	if known, err := repo.KnownContents(ctx, h.ProjectID, []string{"a1", "a2", "unused"}); err != nil || len(known) != 2 || !known["a1"] {
+		t.Errorf("known = %v, %v", known, err)
+	}
+	if known, err := repo.KnownContents(ctx, "another", []string{"a1"}); err != nil || len(known) != 0 {
+		t.Errorf("known in another project = %v, %v", known, err)
+	}
+	if _, err := repo.Content(ctx, "another", "a1"); !errors.Is(err, storage.ErrNotFound) {
+		t.Errorf("content in another project: %v", err)
+	}
 	if err := repo.PutWatch(ctx, &storage.FileWatch{ProjectID: h.ProjectID, Disabled: []string{"/etc/x"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +114,7 @@ func TestFileIntegrity(t *testing.T) {
 	if n, err := repo.DeleteUnusedContents(ctx); err != nil || n != 1 {
 		t.Errorf("%d contents deleted, %v", n, err)
 	}
-	if _, err := repo.Content(ctx, "a1"); err != nil {
+	if _, err := repo.Content(ctx, h.ProjectID, "a1"); err != nil {
 		t.Errorf("the accepted content is gone: %v", err)
 	}
 }
