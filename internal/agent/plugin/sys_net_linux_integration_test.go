@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -117,8 +118,8 @@ func TestSysNetLinux_ListListeners_RoundTrip(t *testing.T) {
 	}
 	t.Logf("listed %d listeners", len(decoded.Listeners))
 	for i, l := range decoded.Listeners {
-		if l.Proto != "tcp" && l.Proto != "tcp6" {
-			t.Errorf("listener[%d].proto = %q, want tcp|tcp6", i, l.Proto)
+		if !slices.Contains([]string{"tcp", "tcp6", "udp", "udp6"}, l.Proto) {
+			t.Errorf("listener[%d].proto = %q, want tcp|tcp6|udp|udp6", i, l.Proto)
 		}
 		if l.LocalAddr == "" {
 			t.Errorf("listener[%d] has empty local_addr", i)

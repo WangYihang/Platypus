@@ -19,9 +19,10 @@
 #   desktop  the desktop Go module (desktop/)
 #   ts       the React frontend (desktop/frontend)
 #   docs     the website (website/)
+#   python   the Python client (sdk/python)
 #
 # plus a few verb-specific ones (complexity and vulns for check,
-# proto/swagger/config for gen, server/agent/publisher for image).
+# proto/swagger/config/helm for gen, server/agent/publisher for image).
 # `task --summary <verb>` lists them.
 #
 # Builds and generated code declare sources/generates and are skipped
@@ -51,6 +52,7 @@ vars:
   GOLANGCI_LINT: '{{.GO}} run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}'
   OSV_SCANNER_VERSION: '{{.OSV_SCANNER_VERSION | default "v2.7.1"}}'
   GOVULNCHECK: golang.org/x/vuln/cmd/govulncheck@v1.11.0
+  PYTHON: '{{.PYTHON | default "python3"}}'
   # Same version as the swaggo/swag library in go.mod.
   SWAG: '{{.SWAG | default (printf "%s github.com/swaggo/swag/cmd/swag@v1.16.6" .GO_RUN_TOOL)}}'
 
@@ -74,9 +76,10 @@ vars:
 
   # One version for every binary (pkg/version): the git tag when HEAD
   # sits exactly on one, else empty and the binary reports
-  # v0.0.0-dev+<sha> from the VCS stamp. VERSION=… overrides.
+  # v0.0.0-dev+<sha> from the VCS stamp. VERSION=… overrides; a task has
+  # to look at it first, as this is evaluated before `task VERSION=…` is.
   BUILD_VERSION:
-    sh: '{{if .VERSION}}echo "{{.VERSION}}"{{else}}git describe --tags --exact-match --match "v*" 2>/dev/null || true{{end}}'
+    sh: git describe --tags --exact-match --match "v*" 2>/dev/null || true
   # Release signing public key (task release:keygen), committed once the
   # maintainer has minted it; baked into the server so it can verify
   # release downloads.
@@ -100,16 +103,18 @@ tasks:
   # ---------- Verbs ----------
 
   build:
-    desc: 'Server, agent, CLI, embedded web UI, plugins  [-- ts go rust docs]'
+    desc: 'Server, agent, CLI, embedded web UI, plugins  [-- ts go rust docs python]'
     summary: |
       Scopes, in build order:
         ts     web UI bundle, staged into internal/webui/dist/ for the server embed
         go     build/platypus-{server,agent,cli}
         rust   every plugin crate for wasm32 (same as `task plugins`)
         docs   the website (website/dist), only when asked for
+        python the wheel and sdist of the Python client (build/python), only when
+               asked for; VERSION=v2.0.0 sets their version
       Default: ts go rust. LDFLAGS=… and AGENT_SIGNING_PUBKEY=… override the link flags.
     vars:
-      ALL: ts go rust docs
+      ALL: ts go rust docs python
       SCOPES: '{{.SCOPES | default .ARGS | default "ts go rust"}}'
       BAD: '{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}'
     preconditions: &scopes
@@ -140,7 +145,7 @@ tasks:
         vars: { SCOPES: '{{.SCOPES}}' }
 
   test:
-    desc: 'Plugin cargo tests, Go (race), desktop Go, frontend  [-- rust go desktop ts]'
+    desc: 'Plugin cargo tests, Go (race), desktop Go, frontend  [-- rust go desktop ts python]'
     summary: |
       Scopes, in run order:
         rust     cargo test in every plugin crate
@@ -154,13 +159,15 @@ tasks:
                  harness starts; they fail without one unless PLATYPUS_SKIP_S3=1
         desktop  go test -race over desktop/internal
         ts       vitest over desktop/frontend
+        python   the Python client (sdk/python), with a server and an agent built
+                 from source; only when asked for (needs Python 3.11 and Java 11)
         s3       only the S3 tests (not in the default set; `go` covers
                  them): PLATYPUS_TEST_S3_URL, else a pinned MinIO container
                  (needs docker); fails when neither works
         postgres only the PostgreSQL pass of the storage suite and
                  migrate-to-postgres (not in the default set; `go` covers it)
     vars:
-      ALL: rust go desktop ts s3 postgres
+      ALL: rust go desktop ts python s3 postgres
       SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop ts"}}'
       BAD: '{{if not .FROM_CHECK}}{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}{{end}}'
     preconditions: *scopes
@@ -170,7 +177,7 @@ tasks:
         if: '{{has .ITEM (splitList " " .SCOPES)}}'
 
   lint:
-    desc: 'Plugin warnings, vet + golangci-lint, tsc + oxlint, complexity  [-- rust go desktop ts docs complexity]'
+    desc: 'Plugin warnings, vet + golangci-lint, tsc + oxlint, complexity  [-- rust go desktop ts docs python complexity]'
     summary: |
       Scopes, in run order:
         rust        build every plugin crate for wasm32 with warnings as errors
@@ -182,10 +189,12 @@ tasks:
                     without docker compose), Helm chart lint/template, its
                     Grafana copies and the kustomize base (helm parts skipped
                     without helm; see deploy/helm/check.sh)
+        python      mypy over the Python client, its examples and tests; only when
+                    asked for (needs Python 3.11 and Java 11)
         complexity  complexity ratchet for Go, TS and Rust (see complexity:check)
     vars:
-      ALL: rust go desktop ts docs complexity
-      SCOPES: '{{.SCOPES | default .ARGS | default .ALL}}'
+      ALL: rust go desktop ts docs python complexity
+      SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop ts docs complexity"}}'
       BAD: '{{if not .FROM_CHECK}}{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}{{end}}'
     preconditions: *scopes
     cmds:
@@ -211,7 +220,7 @@ tasks:
         if: '{{has .ITEM (splitList " " .SCOPES)}}'
 
   check:
-    desc: 'Everything to run before pushing: lint, test, web UI build, vulns  [-- rust go desktop ts docs complexity vulns]'
+    desc: 'Everything to run before pushing: lint, test, web UI build, vulns  [-- rust go desktop ts docs python complexity vulns]'
     summary: |
       CI does not run for this repo, so `task check` is the gate to run
       before pushing. In order:
@@ -221,11 +230,12 @@ tasks:
         task test     cargo test, go test -race, desktop Go, vitest
         web UI        production bundle (vite build), and the desktop app's
         vulns         known vulnerabilities in the dependencies (see vulns)
-      Arguments narrow every step to the same scopes. The slower build-only
+      Arguments narrow every step to the same scopes. The Python client
+      (`-- python`) is checked only when asked for. The slower build-only
       steps (docs site build, desktop package, Docker images) stay separate.
     vars:
-      ALL: rust go desktop ts docs complexity vulns
-      SCOPES: '{{.ARGS | default .ALL}}'
+      ALL: rust go desktop ts docs python complexity vulns
+      SCOPES: '{{.ARGS | default "rust go desktop ts docs complexity vulns"}}'
       BAD: '{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}'
     preconditions: *scopes
     cmds:
@@ -256,7 +266,7 @@ tasks:
         dir: desktop
 
   gen:
-    desc: 'Protobuf, swagger, config reference, Helm copies  [-- proto swagger config helm]'
+    desc: 'Protobuf, swagger, config reference, Helm copies  [-- proto swagger config helm python]'
     summary: |
       Scopes (each skipped when its inputs are unchanged):
         proto    pkg/proto/v2/*.pb.go from proto/v2 (needs protoc + protoc-gen-go)
@@ -264,10 +274,13 @@ tasks:
         config   docs/configuration.md from the option structs
         helm     deploy/grafana copied into the Helm chart, and
                  deploy/kustomize/base rendered from it (needs helm)
+        python   sdk/python/platypus_client/_generated from docs/swagger.json
+                 (needs Python 3.11 and Java 11); ignored by git, only when
+                 asked for
       Commit what changes.
     vars:
-      ALL: proto swagger config helm
-      SCOPES: '{{.SCOPES | default .ARGS | default .ALL}}'
+      ALL: proto swagger config helm python
+      SCOPES: '{{.SCOPES | default .ARGS | default "proto swagger config helm"}}'
       BAD: '{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}'
     preconditions: *scopes
     cmds:
@@ -827,6 +840,29 @@ tasks:
 
   # build
 
+  # The tools of the Python client, in a virtual environment of its own.
+  _deps:python:
+    internal: true
+    run: once
+    dir: sdk/python
+    sources: [requirements-dev.txt]
+    generates: [.venv/pyvenv.cfg]
+    preconditions:
+      - sh: '{{.PYTHON}} -c "import sys, venv; sys.exit(sys.version_info < (3, 11))" && java -version'
+        msg: 'the Python client needs Python 3.11 or newer (PYTHON=...) and Java 11 or newer'
+    cmds:
+      - '{{.PYTHON}} -m venv --clear .venv'
+      - .venv/bin/pip install --quiet --disable-pip-version-check --require-hashes -r requirements-dev.txt
+
+  _build:python:
+    internal: true
+    dir: sdk/python
+    deps: [_deps:python]
+    cmds:
+      - .venv/bin/python generate.py --version '{{.VERSION | default .BUILD_VERSION | default "0.0.0.dev0"}}'
+      - rm -rf ../../{{.BUILD_DIR}}/python
+      - .venv/bin/python -m build --no-isolation --outdir ../../{{.BUILD_DIR}}/python .
+
   _build:ts:
     internal: true
     cmds:
@@ -856,7 +892,7 @@ tasks:
       RELEASE_PUBKEY:
         sh: 'cat {{.RELEASE_PUBKEY_FILE}} 2>/dev/null || true'
       SERVER_LDFLAGS: '{{if and (eq .BIN "platypus-server") .RELEASE_PUBKEY}} -X github.com/WangYihang/Platypus/internal/releases.PublicKey={{.RELEASE_PUBKEY}}{{end}}'
-      VERSION_LDFLAGS: '{{if .BUILD_VERSION}} -X github.com/WangYihang/Platypus/pkg/version.Version={{.BUILD_VERSION}}{{end}}'
+      VERSION_LDFLAGS: '{{with .VERSION | default .BUILD_VERSION}} -X github.com/WangYihang/Platypus/pkg/version.Version={{.}}{{end}}'
     env:
       # Static, like the releases: linked to glibc, the agent does not start
       # on Alpine.
@@ -1043,6 +1079,13 @@ tasks:
     cmds:
       - pnpm test
 
+  _test:python:
+    internal: true
+    dir: sdk/python
+    deps: [_gen:python]
+    cmds:
+      - .venv/bin/python -m pytest -q
+
   # lint
 
   # Not fingerprinted by Task: cargo itself skips an unchanged crate and
@@ -1119,6 +1162,13 @@ tasks:
           fi
         done
       - rm -rf {{.OUT}}
+
+  _lint:python:
+    internal: true
+    dir: sdk/python
+    deps: [_gen:python]
+    cmds:
+      - .venv/bin/python -m mypy
 
   _lint:complexity:
     internal: true
@@ -1239,6 +1289,16 @@ tasks:
       - deploy/helm/sync-grafana.sh
       - deploy/helm/deps.sh
       - deploy/kustomize/render.sh
+
+  _gen:python:
+    internal: true
+    label: gen python
+    dir: sdk/python
+    deps: [_deps:python]
+    sources: [../../docs/swagger.json, generate.py, requirements-dev.txt]
+    generates: [platypus_client/_generated/spec_hash.py]
+    cmds:
+      - .venv/bin/python generate.py
 
   # docs/configuration.md is generated from the option structs;
   # TestReferenceDocUpToDate fails when it is stale.

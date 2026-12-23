@@ -289,9 +289,7 @@ definitions:
           type: string
         type: array
       config_defaults:
-        items:
-          type: integer
-        type: array
+        type: object
       config_schema:
         description: |-
           ConfigSchema, ConfigDefaults, ConfigSecretFields, and
@@ -305,9 +303,7 @@ definitions:
           Schema and Defaults are pass-through json.RawMessage. The
           catalog ingester normalises the YAML into JSON; the FE feeds
           these into ajv / RJSF directly.
-        items:
-          type: integer
-        type: array
+        type: object
       config_schema_version:
         type: integer
       config_secret_fields:
@@ -3004,9 +3000,7 @@ definitions:
           Redaction is "none", "policy" (the host's policy masks secrets)
           or "all" (the caller may not see values).
       snapshot:
-        items:
-          type: integer
-        type: array
+        type: object
       updated_at_unix:
         type: integer
       values_hidden_by_mcp:
@@ -6439,9 +6433,7 @@ definitions:
           a Go-typed AST: the schema is plugin-author-controlled, so the
           server passes the bytes through and validates against the schema
           elsewhere.
-        items:
-          type: integer
-        type: array
+        type: object
       granted_capabilities:
         description: |-
           GrantedCapabilities uses the typed CapabilityID so the
@@ -7042,17 +7034,15 @@ definitions:
       ok:
         type: boolean
       stderr:
-        items:
-          type: integer
-        type: array
+        format: base64
+        type: string
       stderr_bytes:
         type: integer
       stderr_truncated:
         type: boolean
       stdout:
-        items:
-          type: integer
-        type: array
+        format: base64
+        type: string
       stdout_bytes:
         type: integer
       stdout_truncated:
@@ -7069,9 +7059,8 @@ definitions:
       method:
         type: string
       payload:
-        items:
-          type: integer
-        type: array
+        format: base64
+        type: string
       plugin_id:
         type: string
       timeout_ms:
@@ -7093,9 +7082,8 @@ definitions:
       ok:
         type: boolean
       payload:
-        items:
-          type: integer
-        type: array
+        format: base64
+        type: string
     type: object
   internal_api.BulkSysInfoRequest:
     properties:
@@ -7483,7 +7471,7 @@ definitions:
           shape (id/category/status/error/elapsed_ms/leak_count/coverage,
           see configAuditorRow) matches the agent's AuditorResult proto.
         items:
-          type: integer
+          type: object
         type: array
       elapsed_ms:
         type: integer
@@ -9112,7 +9100,7 @@ definitions:
           directly. We use json.RawMessage so the server doesn't pay
           the unmarshal/remarshal cost on a payload it doesn't touch.
         items:
-          type: integer
+          type: object
         type: array
       elapsed_ms:
         type: integer
