@@ -205,8 +205,9 @@ The model in detail: [plugin security](../plugins/SECURITY.md).
 
 ## Accepted risks
 
-These are known, and v2.0.0 is to be released with them. The owner
-confirms the list before the release.
+These are known, and v2.0.0 is released with them. The owner accepted each
+of them on 2026-12-23. The index of an official marketplace (R-8) has to be
+signed before that marketplace opens (#552).
 
 | Id | Risk | What an administrator can do |
 |---|---|---|
