@@ -220,3 +220,17 @@ func writeFileMkdir(path string, data []byte) error {
 	}
 	return os.WriteFile(path, data, 0o600)
 }
+
+// fileExistsDir returns true when path is a directory. Used to gate
+// the distributor wiring on the presence of a populated
+// <data_dir>/releases tree.
+func fileExistsDir(path string) bool {
+	if path == "" {
+		return false
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	return info.IsDir()
+}
