@@ -583,7 +583,8 @@
     },
     "agentVersion": {
         "current": "up to date",
-        "outdated": "outdated · latest {{latest}}"
+        "outdated": "outdated · latest {{latest}}",
+        "missing": "no agent {{latest}} for {{platform}}"
     },
     "notifications": "Notifications",
     "closeNotification": "Close toast"

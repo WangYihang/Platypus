@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -11,6 +12,6 @@ import (
 // distributor.
 func fleetHandlerForAuthzTest(db *storage.DB, svc *core.AgentLinkService) *FleetUpgradesHandler {
 	h := NewFleetUpgradesHandler(db, svc)
-	h.upg.LatestVersion = func(context.Context) string { return "" }
+	h.upg.Latest = func(context.Context) operations.AgentRelease { return operations.AgentRelease{} }
 	return h
 }

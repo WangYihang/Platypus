@@ -37,12 +37,14 @@ export function ApprovalStatusPill({
 }
 
 // BuildVersionValue renders the host's running agent build_version
-// alongside an outdated/up-to-date indicator. Three visual states:
+// alongside an outdated/up-to-date indicator. Four visual states:
 //
 //   1. "—"        host hasn't reported a build_version yet (pre-
 //                  versioning agent or not enrolled)
 //   2. "1.6.0" + green "up to date" — host matches manifest head
 //   3. "1.5.1" + amber "outdated · latest 1.6.0" — host trails
+//   4. "1.5.1" + "no agent 1.6.0 for linux/mips" — there is none for
+//      the platform `missingFor`
 //
 // `latest` is the current channel head from /v1/install/platforms;
 // when it's empty (no manifest published, distributor disabled) we
@@ -50,9 +52,11 @@ export function ApprovalStatusPill({
 export function BuildVersionValue({
     version,
     latest,
+    missingFor,
 }: {
     version: string | undefined;
     latest: string | undefined;
+    missingFor?: string;
 }) {
     const t = useT();
     if (!version) return <Dim>—</Dim>;
@@ -61,7 +65,10 @@ export function BuildVersionValue({
         <span style={{ display: "inline-flex", alignItems: "center", gap: space[2] }}>
             <Mono size="sm">{version}</Mono>
             {cmp === "match" && <Badge tone="success">{t("common:agentVersion.current")}</Badge>}
-            {cmp === "mismatch" && (
+            {cmp === "mismatch" && missingFor && (
+                <Badge>{t("common:agentVersion.missing", { latest: latest!, platform: missingFor })}</Badge>
+            )}
+            {cmp === "mismatch" && !missingFor && (
                 <Badge tone="warning">{t("common:agentVersion.outdated", { latest: latest! })}</Badge>
             )}
         </span>

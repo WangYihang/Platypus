@@ -169,7 +169,7 @@ func TestPaging_HostFilters(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	facts := map[string]storage.HostIdentity{
-		"web-1": {OS: "linux", Platform: "ubuntu", MachineType: "vm", BuildVersion: "1.0"},
+		"web-1": {OS: "linux", Arch: "mips", Platform: "ubuntu", MachineType: "vm", BuildVersion: "1.0"},
 		"web-2": {BuildVersion: "2.0"},
 		"db-1":  {OS: "linux", Platform: "ubuntu", MachineType: "baremetal", BuildVersion: "1.0"},
 		"Web-3": {OS: "windows"},
@@ -238,6 +238,7 @@ func TestPaging_HostFilters(t *testing.T) {
 		{"machine type", storage.HostListOpts{MachineTypes: []string{"vm"}}, []string{"web-1"}},
 		{"old builds and query", storage.HostListOpts{NeedsUpgrade: true, OldBuilds: []string{"1.0", "2.0"}, Query: "web"}, []string{"web-1", "web-2"}},
 		{"too old for a plugin, with no old build", storage.HostListOpts{NeedsUpgrade: true}, []string{"db-1"}},
+		{"old build, without the hosts there is no agent for", storage.HostListOpts{NeedsUpgrade: true, OldBuilds: []string{"1.0", "2.0"}, Query: "web", AgentPlatforms: []string{"linux/amd64"}}, []string{"web-2"}},
 		{"rejected", storage.HostListOpts{States: []storage.HostState{storage.HostStateRejected}}, []string{"rejected"}},
 		{"tag", storage.HostListOpts{Tags: []storage.TagFilter{{Key: "env", Value: "prod"}}}, []string{"db-1"}},
 	} {
@@ -346,7 +347,7 @@ func TestHostFacets(t *testing.T) {
 	now := time.Now().UTC()
 	for i, f := range []storage.HostIdentity{
 		{OS: "linux", Platform: "ubuntu", MachineType: "vm", BuildVersion: "2.0"},
-		{OS: "linux", Platform: "ubuntu", MachineType: "vm", BuildVersion: "1.0"},
+		{OS: "linux", Arch: "mips", Platform: "ubuntu", MachineType: "vm", BuildVersion: "1.0"},
 		{OS: "windows", BuildVersion: "2.0"},
 		{OS: "darwin"},
 	} {
