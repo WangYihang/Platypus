@@ -28,23 +28,10 @@ const tailKeep = 2 * MaxExtractBytes
 // size at tailTrimAt.
 const tailTrimAt = 3 * MaxExtractBytes
 
-// ExtractFromCast reads an asciinema v2 .cast file and returns the
-// human-readable terminal text suitable for an LLM prompt:
-//
-//   - drops the JSON header and resize ("r") events
-//   - decodes "o" output events into their raw bytes
-//   - strips ANSI / DEC private-mode escape sequences
-//   - tail-trims to MaxExtractBytes
-//
-// Memory is bounded: the cast is streamed a line at a time, output is
-// stripped of ANSI incrementally (escape sequences split across events
-// are carried over), and only a bounded tail (about 2× the cap) of the
-// cleaned text is retained. The result is byte-for-byte identical to
-// concatenating every output event, stripping ANSI over the whole
-// string, and keeping the last MaxExtractBytes.
-//
-// Errors propagate from the reader; a malformed event line is
-// skipped silently (matches asciinema-player's tolerant parser).
+// ExtractFromCast returns the readable text of an asciinema v2 recording: its
+// output without escape sequences, the last MaxExtractBytes of it. It reads
+// line by line and keeps about twice that in memory. Malformed lines are
+// skipped, as asciinema-player does.
 func ExtractFromCast(r io.Reader) (string, error) {
 	tb := &tailBuf{keep: tailKeep, trimAt: tailTrimAt}
 	stripper := ansiStripper{sink: tb}
@@ -137,18 +124,9 @@ const (
 	stOSCEsc // inside OSC and saw ESC, awaiting '\' to complete ST
 )
 
-// ansiStripper removes the escape sequences a normal bash session
-// emits (CSI colours, cursor moves, mode toggles) one byte at a time,
-// writing the surviving text to its sink. It is the incremental form
-// of the old whole-string stripANSI and produces identical output. It
-// handles:
-//
-//   - CSI (ESC [ ... letter), including DEC private-mode (ESC [ ? ...)
-//   - OSC (ESC ] ... ESC \ or BEL)
-//   - single-char ESC sequences (ESC = / ESC > etc.)
-//
-// It also drops \r so the LLM sees clean line breaks, and applies \b
-// by removing the previously emitted byte.
+// ansiStripper removes escape sequences one byte at a time, so that one split
+// across events is found too: CSI, OSC and single-character ones. It drops \r,
+// and \b removes the byte before it.
 type ansiStripper struct {
 	state int
 	sink  ansiSink
