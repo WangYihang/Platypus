@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useOnValueChange } from "@/lib/useOnValueChange";
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -41,7 +41,7 @@ export default function Onboarding() {
     const navigate = useNavigate();
     // A link opened in a browser that knows no server yet leads here first.
     const { state } = useLocation();
-    const { t } = useTranslation("onboarding");
+    const t = useT();
     const [step, setStep] = useState<Step>("welcome");
 
     const [url, setUrl] = useState(defaultServerURL());
@@ -111,7 +111,7 @@ export default function Onboarding() {
     }
 
     async function finish(profile: ServerProfile) {
-        toast.success(t("welcomeToast", { name: profile.name }));
+        toast.success(t("onboarding:welcomeToast", { name: profile.name }));
         void navigate(returnTo(state), { replace: true });
     }
 
@@ -212,7 +212,7 @@ export default function Onboarding() {
                 }}
             >
                 <Button type="button" variant="link" size="xs" className="text-text-muted" onClick={() => navigate("/login", { state })}>
-                    {t("classicLogin")}
+                    {t("onboarding:classicLogin")}
                 </Button>
             </div>
         </CenteredPage>

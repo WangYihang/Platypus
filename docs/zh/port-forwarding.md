@@ -17,7 +17,7 @@
 
 默认是关闭的，两处都开启后才能使用：
 
-1. **服务器**：*Admin → Settings → Port forwarding*（需要 `admin:settings` 权限）。
+1. **服务端**：*Admin → Settings → Port forwarding*（需要 `admin:settings` 权限）。
    各种上限也在这里：每个用户、每台主机和总共能打开多少条隧道，以及隧道能保持多久。
 2. **项目**：项目里的 *Settings → Port forwarding*（需要 `projects:settings` 权限）。
    [允许的目标](#允许的目标)也在这里填写：一个都没有时，隧道连不到任何地方。
@@ -68,13 +68,13 @@ agent 检查的是它实际连接的地址。访问主机自己必须有 `host` 
 ## 打开隧道
 
 从[发布页](https://github.com/WangYihang/Platypus/releases)下载适合你系统的
-`platypus-cli`，版本与服务器一致。然后打开主机页面的 **Port forwarding**：
+`platypus-cli`，版本与服务端一致。然后打开主机页面的 **Port forwarding**：
 
 ![在主机页面打开隧道](../screenshots/port-forwarding-host.png)
 
 1. 选择**单个目标**，填写从主机看到的地址，例如 `db.internal:5432`；主机自己写
    `localhost:5432`。或者选择 **SOCKS 代理**，由你的程序指定目标。
-2. 复制命令，在你的电脑上运行。如果服务器使用自己生成的证书，页面会提供
+2. 复制命令，在你的电脑上运行。如果服务端使用自己生成的证书，页面会提供
    `platypus-ca.pem`，请把它保存到运行命令的文件夹。
 3. 点击**获取代码**，在命令询问时粘贴。代码只能用一次，一分钟内有效。
 
@@ -121,7 +121,7 @@ platypus-cli forward -L 5432:db.internal:5432 \
 - 失去权限：你被移出项目、角色不再有这个权限、令牌被撤销，或者端口转发被关闭。
 - 用代码打开的：获取代码的那个浏览器会话退出登录时。会话在最后一次使用网页界面 24 小时后
   结束，最迟在登录 30 天后结束；打开的隧道不算使用。用令牌打开的：令牌到期时。
-- 服务器的上限：默认情况下，隧道 30 分钟没有连接就结束，连接 30 分钟没有数据就断开。
+- 服务端的上限：默认情况下，隧道 30 分钟没有连接就结束，连接 30 分钟没有数据就断开。
   还可以设置隧道的最长时间，默认没有。
 
 隧道的所有连接随它一起结束，传输到一半也一样。对你的程序来说，断开的连接表现为连接被
@@ -133,6 +133,6 @@ platypus-cli forward -L 5432:db.internal:5432 \
 |---|---|
 | port forwarding is turned off on this server / in this project | [开启](#开启) |
 | the project does not allow … | 目标不在项目的列表中。访问主机自己时，列表里要有 `host:<端口>`，连接时写 `localhost` |
-| the agent of this host does not forward ports | agent 比服务器旧，请升级；或者它启动时用了 `--no-forwarding` |
+| the agent of this host does not forward ports | agent 比服务端旧，请升级；或者它启动时用了 `--no-forwarding` |
 | the code is wrong, too old or was used before | 重新获取代码 |
-| 证书错误 | 用 `--ca` 指定服务器的 CA，主机页面可以下载这个文件 |
+| 证书错误 | 用 `--ca` 指定服务端的 CA，主机页面可以下载这个文件 |

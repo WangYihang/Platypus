@@ -1,11 +1,11 @@
 import { ArrowRight } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 
 import { font, palette, space } from "../../layout/theme";
 import { Button } from "@/components/ui/button";
 
 export default function WelcomeStep({ onNext }: { onNext: () => void }) {
-    const { t } = useTranslation("onboarding");
+    const t = useT();
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[4] }}>
             <div>
@@ -17,7 +17,7 @@ export default function WelcomeStep({ onNext }: { onNext: () => void }) {
                         letterSpacing: -0.3,
                     }}
                 >
-                    {t("welcome.title")}
+                    {t("onboarding:welcome.title")}
                 </h1>
                 <p
                     style={{
@@ -27,11 +27,11 @@ export default function WelcomeStep({ onNext }: { onNext: () => void }) {
                         lineHeight: 1.6,
                     }}
                 >
-                    {t("welcome.subtitle")}
+                    {t("onboarding:welcome.subtitle")}
                 </p>
             </div>
             <Button onClick={onNext} size="lg" data-testid="onboarding-get-started">
-                {t("welcome.getStarted")}
+                {t("onboarding:welcome.getStarted")}
                 <ArrowRight className="size-4" />
             </Button>
         </div>

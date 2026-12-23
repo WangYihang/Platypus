@@ -12127,7 +12127,9 @@ paths:
       description: |-
         Listed as a transfer; its ID is in the header X-Transfer-Id. X-Total-Bytes
         is the size of the files, not of the archive. format is tar, tar.gz or
-        zip. Needs files:read.
+        zip. What the agent cannot read is left out: the transfer's error_message
+        then starts with "incomplete", and PLATYPUS-INCOMPLETE.txt in the archive
+        lists it. Needs files:read.
       operationId: fs_archive
       parameters:
       - description: Project ID

@@ -1,117 +1,140 @@
-// i18n bootstrap. Imported once for side effects from main.tsx so the
-// global i18next instance is initialised before any component renders.
-//
-// Two locales ship in this round: en-US (the canonical source) and
-// zh-CN. Detection precedence is localStorage → navigator language so
-// an explicit Preferences switch wins over a stale Accept-Language
-// header, and the chosen language survives reloads.
-//
-// Translations are split by namespace (one JSON file per UI surface)
-// and pre-loaded with the bundle. The current set covers the
-// high-frequency entry surfaces (onboarding, login, layout, project
-// overview, preferences); other pages still render English literals
-// and can be migrated namespace-by-namespace without touching this
-// file beyond an import.
+// The texts of the web UI, in English and Chinese. How to write them:
+// docs/contributing/translations.md.
 
+import dayjs from "dayjs";
 import i18n from "i18next";
-import LanguageDetector from "i18next-browser-languagedetector";
-import { initReactI18next } from "react-i18next";
+import { initReactI18next, useTranslation } from "react-i18next";
 
-import enActivities from "./locales/en-US/activities.json";
-import enCommon from "./locales/en-US/common.json";
-import enFiles from "./locales/en-US/files.json";
-import enLayout from "./locales/en-US/layout.json";
-import enLogin from "./locales/en-US/login.json";
-import enLogs from "./locales/en-US/logs.json";
-import enNotifications from "./locales/en-US/notifications.json";
-import enOnboarding from "./locales/en-US/onboarding.json";
-import enPreferences from "./locales/en-US/preferences.json";
-import enSecurity from "./locales/en-US/security.json";
-import enTunnels from "./locales/en-US/tunnels.json";
+import common from "./locales/en-US/common.json";
+import notifications from "./locales/en-US/notifications.json";
+import type { Namespace, TextGroup, TextKey } from "./keys";
 
-import zhActivities from "./locales/zh-CN/activities.json";
-import zhCommon from "./locales/zh-CN/common.json";
-import zhFiles from "./locales/zh-CN/files.json";
-import zhLayout from "./locales/zh-CN/layout.json";
-import zhLogin from "./locales/zh-CN/login.json";
-import zhLogs from "./locales/zh-CN/logs.json";
-import zhNotifications from "./locales/zh-CN/notifications.json";
-import zhOnboarding from "./locales/zh-CN/onboarding.json";
-import zhPreferences from "./locales/zh-CN/preferences.json";
-import zhSecurity from "./locales/zh-CN/security.json";
-import zhTunnels from "./locales/zh-CN/tunnels.json";
+export type { Namespace, TextGroup, TextKey };
 
-export const SUPPORTED_LANGUAGES = ["en-US", "zh-CN"] as const;
-export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
+// i18n-ignore: each language in its own words
+export const LANGUAGES = { "en-US": "English", "zh-CN": "简体中文" } as const;
+export type Language = keyof typeof LANGUAGES;
 
-export const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
-    "en-US": "English",
-    "zh-CN": "简体中文",
-};
+// What the frame around every page says. Its English is part of the code: no
+// request before the first page, and something to show if the other language
+// cannot be loaded. A test compares the list with the imports of main.tsx.
+const FRAME = { common, notifications } satisfies Partial<Record<Namespace, object>>;
+export const FRAME_TEXTS = Object.keys(FRAME) as Namespace[];
 
-const LS_KEY = "platypus.lang";
+type Values = Record<string, string | number>;
+/** The text of a key in the current language. In a component take it from
+ *  useT, so that the component follows a change of the language. */
+export type T = (key: TextKey, values?: Values) => string;
 
-export const i18nReady = i18n
-    .use(LanguageDetector)
-    .use(initReactI18next)
-    .init({
-        fallbackLng: "en-US",
-        // Keep this list as fully-qualified region tags. Our bundles
-        // are keyed by tag, so we don't want i18next to silently
-        // narrow "en-US" → "en" before lookup. Conversely we DON'T
-        // set `nonExplicitSupportedLngs: true` — combined with
-        // regional tags it makes the resolver short-circuit
-        // toResolveHierarchy to [], which then makes every t() call
-        // fall back to the literal key.
-        supportedLngs: [...SUPPORTED_LANGUAGES],
-        ns: [
-            "activities",
-            "common",
-            "files",
-            "layout",
-            "login",
-            "logs",
-            "notifications",
-            "onboarding",
-            "preferences",
-            "security",
-            "tunnels",
-        ],
-        defaultNS: "common",
-        detection: {
-            order: ["localStorage", "navigator"],
-            lookupLocalStorage: LS_KEY,
-            caches: ["localStorage"],
-        },
-        resources: {
-            "en-US": {
-                activities: enActivities,
-                common: enCommon,
-                files: enFiles,
-                layout: enLayout,
-                login: enLogin,
-                logs: enLogs,
-                notifications: enNotifications,
-                onboarding: enOnboarding,
-                preferences: enPreferences,
-                security: enSecurity,
-                tunnels: enTunnels,
-            },
-            "zh-CN": {
-                activities: zhActivities,
-                common: zhCommon,
-                files: zhFiles,
-                layout: zhLayout,
-                login: zhLogin,
-                logs: zhLogs,
-                notifications: zhNotifications,
-                onboarding: zhOnboarding,
-                preferences: zhPreferences,
-                security: zhSecurity,
-                tunnels: zhTunnels,
-            },
-        },
-        interpolation: { escapeValue: false },
-    });
+// Only what the user chose is kept; until then the browser decides, or in
+// the desktop app the system.
+const STORED = "platypus.lang";
 
-export default i18n;
+const isLanguage = (tag: string | null): tag is Language => tag !== null && tag in LANGUAGES;
+
+function chosen(): Language | undefined {
+    try {
+        const tag = localStorage.getItem(STORED);
+        return isLanguage(tag) ? tag : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/** The first language of the list that there are texts in. */
+export function preferred(tags: readonly string[]): Language {
+    for (const tag of tags) {
+        const same = (Object.keys(LANGUAGES) as Language[]).find((l) => l.slice(0, 2) === tag.slice(0, 2).toLowerCase());
+        if (same) return same;
+    }
+    return "en-US";
+}
+
+void i18n.use(initReactI18next).init({
+    lng: "en-US",
+    fallbackLng: "en-US",
+    resources: { "en-US": FRAME },
+    interpolation: { escapeValue: false },
+});
+
+export const t: T = (key, values) => i18n.t(key, { ...values });
+
+export function useT(): T {
+    return useTranslation().t as unknown as T;
+}
+
+export const language = () => i18n.language as Language;
+
+export function useLanguage(): Language {
+    return useTranslation().i18n.language as Language;
+}
+
+/** The locale for Intl and toLocaleString. In English that is the one given,
+ *  or else the browser's own. */
+export const locale = (english?: string) => (language() === "en-US" ? english : language());
+
+/** The words for a value the server or a plugin sent, by the value; the
+ *  fallback, or the value itself, if there are none. */
+export function word(group: TextGroup, value: string, fallback = value): string {
+    const [ns, path] = group.split(":");
+    const words: unknown = i18n.getResource(language(), ns, path);
+    const found = words && Object.hasOwn(words, value) ? (words as Record<string, unknown>)[value] : undefined;
+    return typeof found === "string" ? found : fallback;
+}
+
+const files = import.meta.glob<object>("./locales/*/*.json", { import: "default" });
+
+const used = new Set<Namespace>(FRAME_TEXTS);
+// The language that is loaded, before it is there.
+let next: Language = "en-US";
+
+async function load(lang: Language, namespaces: Iterable<Namespace>) {
+    const missing = [...namespaces].filter((ns) => !i18n.hasResourceBundle(lang, ns));
+    await Promise.all(
+        missing.map(async (ns) => i18n.addResourceBundle(lang, ns, await files[`./locales/${lang}/${ns}.json`]())),
+    );
+}
+
+/** Loads texts in the current language, and with every other one later. */
+export async function loadTexts(...namespaces: Namespace[]) {
+    for (const ns of namespaces) used.add(ns);
+    await load(next, namespaces);
+}
+
+/** Adds the texts a part of the page needs to the loading of its code. */
+export const withTexts =
+    <M>(code: () => Promise<M>, ...namespaces: Namespace[]) =>
+    async (): Promise<M> => {
+        const [module] = await Promise.all([code(), loadTexts(...namespaces)]);
+        return module;
+    };
+
+async function show(lang: Language) {
+    const before = next;
+    next = lang;
+    try {
+        await Promise.all([load(lang, used), lang === "zh-CN" && import("dayjs/locale/zh-cn")]);
+    } catch (e) {
+        next = before;
+        throw e;
+    }
+    // Another choice may have come in between.
+    if (next !== lang) return;
+    dayjs.locale(lang === "zh-CN" ? "zh-cn" : "en");
+    document.documentElement.lang = lang === "en-US" ? "en" : lang;
+    await i18n.changeLanguage(lang);
+}
+
+/** Shows the language the user chose, or else the browser's. In English if
+ *  its texts cannot be loaded. */
+export const startLanguage = () => show(chosen() ?? preferred(navigator.languages)).catch(() => undefined);
+
+/** Changes the language and remembers it. */
+export async function setLanguage(lang: Language) {
+    await show(lang);
+    try {
+        localStorage.setItem(STORED, lang);
+    } catch {
+        // Private mode: until the page is closed.
+    }
+}

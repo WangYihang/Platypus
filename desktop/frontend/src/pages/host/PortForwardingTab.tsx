@@ -1,6 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import CertificateDownload from "@/components/CertificateDownload";
@@ -13,6 +12,8 @@ import ViewTabs from "@/components/ViewTabs";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { projectHref } from "@/layout/nav";
 import {
@@ -36,7 +37,7 @@ import type { PluginUIProps } from "./plugins/registry";
 // PortForwardingTab opens tunnels through the host with platypus-cli, and
 // shows the open ones (#491).
 export default function PortForwardingTab({ projectID, hostID, active }: PluginUIProps) {
-    const { t } = useTranslation("tunnels");
+    const t = useT();
     const policy = useQuery({
         queryKey: qk.tunnelPolicy(projectID),
         queryFn: () => getTunnelPolicy(projectID),
@@ -51,7 +52,7 @@ export default function PortForwardingTab({ projectID, hostID, active }: PluginU
     }
     return (
         <div className="grid gap-8">
-            <Section title={t("open.title")}>
+            <Section title={t("tunnels:open.title")}>
                 <div className="grid max-w-180 gap-4">
                     <Off policy={policy.data} />
                     {policy.data.server_enabled && policy.data.enabled && host.forwards_ports && (
@@ -66,22 +67,22 @@ export default function PortForwardingTab({ projectID, hostID, active }: PluginU
 
 // Off says what keeps a tunnel from working, and who can change it.
 function Off({ policy }: { policy: TunnelPolicy }) {
-    const { t } = useTranslation("tunnels");
+    const t = useT();
     const project = useCurrentProject();
     const { host } = useHostContext();
-    if (!host.forwards_ports) return <Alert tone="warning">{t("open.agent")}</Alert>;
-    if (!policy.server_enabled) return <Alert tone="warning">{t("policy.serverOff")}</Alert>;
+    if (!host.forwards_ports) return <Alert tone="warning">{t("tunnels:open.agent")}</Alert>;
+    if (!policy.server_enabled) return <Alert tone="warning">{t("tunnels:policy.serverOff")}</Alert>;
     if (policy.enabled && policy.targets.length > 0) return null;
     return (
         <Alert
             tone="warning"
             action={
                 <Button asChild size="sm" variant="outline">
-                    <Link to={projectHref(project.slug, "settings/port-forwarding")}>{t("open.settings")}</Link>
+                    <Link to={projectHref(project.slug, "settings/port-forwarding")}>{t("tunnels:open.settings")}</Link>
                 </Button>
             }
         >
-            {t(policy.enabled ? "open.allowedNone" : "open.projectOff")}
+            {t(policy.enabled ? "tunnels:open.allowedNone" : "tunnels:open.projectOff")}
         </Alert>
     );
 }
@@ -94,7 +95,7 @@ interface FormProps {
 }
 
 function OpenForm({ projectID, hostID, policy, setup }: FormProps) {
-    const { t } = useTranslation("tunnels");
+    const t = useT();
     const [mode, setMode] = useState<TunnelMode>("ports");
     const [target, setTarget] = useState("");
     const [port, setPort] = useState("");
@@ -104,7 +105,7 @@ function OpenForm({ projectID, hostID, policy, setup }: FormProps) {
     const flag = forwardFlag(mode, parsed, port.trim() || usual);
     return (
         <>
-            <p className="text-sm text-text-secondary">{t("open.what")}</p>
+            <p className="text-sm text-text-secondary">{t("tunnels:open.what")}</p>
             <ViewTabs
                 value={mode}
                 onChange={(next) => {
@@ -112,16 +113,16 @@ function OpenForm({ projectID, hostID, policy, setup }: FormProps) {
                     setPort("");
                 }}
                 options={[
-                    { value: "ports", label: t("open.ports") },
-                    { value: "socks", label: t("open.socks") },
+                    { value: "ports", label: t("tunnels:open.ports") },
+                    { value: "socks", label: t("tunnels:open.socks") },
                 ]}
             />
             <div className="grid items-start gap-4 sm:grid-cols-[1fr_12rem]">
                 {mode === "ports" && (
                     <Field
-                        label={t("open.target")}
-                        hint={t("open.targetHint")}
-                        error={target.trim() && !parsed && t("open.targetError")}
+                        label={t("tunnels:open.target")}
+                        hint={t("tunnels:open.targetHint")}
+                        error={target.trim() && !parsed && t("tunnels:open.targetError")}
                     >
                         <Input
                             className="font-mono text-xs"
@@ -133,7 +134,7 @@ function OpenForm({ projectID, hostID, policy, setup }: FormProps) {
                         />
                     </Field>
                 )}
-                <Field label={t("open.port")} error={port.trim() && !isPort(port.trim()) && t("open.portError")}>
+                <Field label={t("tunnels:open.port")} error={port.trim() && !isPort(port.trim()) && t("tunnels:open.portError")}>
                     <Input
                         className="font-mono text-xs"
                         inputMode="numeric"
@@ -144,29 +145,31 @@ function OpenForm({ projectID, hostID, policy, setup }: FormProps) {
                 </Field>
             </div>
             <Allowed policy={policy} />
-            <p className="text-xs text-text-muted">{t(mode === "socks" ? "open.socksNote" : "open.portsNote")}</p>
+            <p className="text-xs text-text-muted">{t(mode === "socks" ? "tunnels:open.socksNote" : "tunnels:open.portsNote")}</p>
             {flag && (
                 <ol className="grid gap-4">
-                    <Step title={t("open.stepRun")}>
+                    <Step title={t("tunnels:open.stepRun")}>
                         <Run flag={flag} setup={setup} />
                     </Step>
-                    <Step title={t("open.stepCode")}>
+                    <Step title={t("tunnels:open.stepCode")}>
                         <Code key={mode} projectID={projectID} hostID={hostID} mode={mode} />
                     </Step>
                 </ol>
             )}
-            <p className="text-xs text-text-muted">{t("open.ends")}</p>
+            <p className="text-xs text-text-muted">{t("tunnels:open.ends")}</p>
         </>
     );
 }
 
 function Allowed({ policy }: { policy: TunnelPolicy }) {
-    const { t } = useTranslation("tunnels");
     if (policy.targets.length === 0) return null;
     return (
         <p className="text-xs text-text-muted">
-            {t("open.allowed")}{" "}
-            <span className="font-mono break-words">{policy.targets.map((entry) => entry.target).join(" · ")}</span>
+            <Trans
+                k="tunnels:open.allowed"
+                values={{ targets: policy.targets.map((entry) => entry.target).join(" · ") }}
+                parts={{ targets: <span className="font-mono break-words" /> }}
+            />
         </p>
     );
 }
@@ -181,7 +184,7 @@ function Step({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Run({ flag, setup }: { flag: string; setup: MCPInfo }) {
-    const { t } = useTranslation("tunnels");
+    const t = useT();
     const server = useQuery({ queryKey: qk.serverInfo(), queryFn: getServerInfo });
     const repo = server.data?.git_repo || "WangYihang/Platypus";
     return (
@@ -192,11 +195,11 @@ function Run({ flag, setup }: { flag: string; setup: MCPInfo }) {
                 target="_blank"
                 rel="noopener noreferrer"
             >
-                {t("open.download")}
+                {t("tunnels:open.download")}
             </a>
             {setup.ca_pem && (
                 <>
-                    <span className="text-text-secondary">{t("open.certificate")}</span>
+                    <span className="text-text-secondary">{t("tunnels:open.certificate")}</span>
                     <CertificateDownload pem={setup.ca_pem} />
                 </>
             )}
@@ -213,7 +216,7 @@ const CODE_POLL_MS = 2000;
 
 // Code gets a one-time code and follows what becomes of it.
 function Code({ projectID, hostID, mode }: { projectID: string; hostID: string; mode: TunnelMode }) {
-    const { t } = useTranslation("tunnels");
+    const t = useT();
     const [issued, setIssued] = useState<NewTunnel | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<unknown>(null);
@@ -237,7 +240,7 @@ function Code({ projectID, hostID, mode }: { projectID: string; hostID: string; 
     const waiting = !connected && left > 0;
     return (
         <>
-            {connected && <Alert tone="success">{t("open.connected")}</Alert>}
+            {connected && <Alert tone="success">{t("tunnels:open.connected")}</Alert>}
             {issued && waiting && (
                 <div data-testid="tunnel-code">
                     <CopyBlock text={`${issued.id}.${issued.code}`} />
@@ -245,13 +248,13 @@ function Code({ projectID, hostID, mode }: { projectID: string; hostID: string; 
             )}
             {issued && !connected && (
                 <span className="text-xs text-text-muted">
-                    {waiting ? t("open.codeLeft", { seconds: left }) : t("open.codeOver")}
+                    {waiting ? t("tunnels:open.codeLeft", { seconds: left }) : t("tunnels:open.codeOver")}
                 </span>
             )}
             <InlineError error={error} />
             {!waiting && (
                 <HostActionButton needs="tunnels:open" size="sm" className="w-fit" loading={busy} onClick={() => void get()}>
-                    {t(issued ? "open.again" : "open.get")}
+                    {t(issued ? "tunnels:open.again" : "tunnels:open.get")}
                 </HostActionButton>
             )}
         </>

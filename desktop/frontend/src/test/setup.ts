@@ -20,15 +20,22 @@ import { afterEach } from "vitest";
 
 // i18n: tests render real components that call useTranslation. The
 // production app initialises the i18next instance in main.tsx via a
-// side-effect import; tests never load main.tsx. Pin every spec to
-// en-US so a developer with `lang=zh-CN` already in their
-// localStorage doesn't see English-string assertions break — the
-// LanguageDetector chain reads localStorage and we want a
-// deterministic value here regardless of the host environment.
-import i18n, { i18nReady } from "../i18n";
+// side-effect import, and each page its texts; tests never load main.tsx.
+// They get every text, in English until they choose another language, and
+// fail on a key or value that is missing.
+import i18n from "i18next";
 
-await i18nReady;
-await i18n.changeLanguage("en-US");
+import { type Namespace, loadTexts } from "../i18n";
+
+const texts = Object.keys(import.meta.glob("../i18n/locales/en-US/*.json")).map((f) => /(\w+)\.json$/.exec(f)![1]);
+await loadTexts(...(texts as Namespace[]));
+i18n.options.saveMissing = true;
+i18n.options.missingKeyHandler = (_, ns, key) => {
+    throw new Error(`No text for ${ns}:${key}`);
+};
+i18n.options.missingInterpolationHandler = (text: string, match: RegExpExecArray) => {
+    throw new Error(`No value for ${match[0]} in "${text}"`);
+};
 
 // RTL's auto-cleanup hook only registers if a global `afterEach` is in
 // scope. Vitest only injects globals when `globals: true` is set in

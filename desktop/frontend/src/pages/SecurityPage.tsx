@@ -1,7 +1,5 @@
 import { useMemo } from "react";
-import type { TFunction } from "i18next";
 import { ShieldCheck } from "lucide-react";
-import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 
 import DataTable, { type FilterLook, type FilterValues, type ServerColumn } from "@/components/DataTable";
@@ -12,6 +10,7 @@ import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
 import { Goto } from "@/layout/Redirect";
+import { type T, useT, word } from "@/i18n";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { type ProjectFindingsPage, type SecurityFinding, type Severity, listProjectFindings } from "@/lib/api";
 import { useHostFilter } from "@/lib/queries/hosts";
@@ -50,7 +49,7 @@ function oneValueEach(search: string): string | null {
 }
 
 function Findings() {
-    const { t } = useTranslation("security");
+    const t = useT();
     const project = useCurrentProject();
     const state = useTableState(FILTERS);
     const { q, filters } = state;
@@ -81,13 +80,13 @@ function Findings() {
                 totalCapped={page.first?.total_capped}
                 rowID={(f) => f.id}
                 detail={(f) => <FindingDetail finding={f} />}
-                search={t("filter.search")}
+                search={t("security:filter.search")}
                 empty={
                     <StateView
                         state="empty"
                         icon={<ShieldCheck />}
-                        title={t("empty.title")}
-                        description={t("empty.subtitle")}
+                        title={t("security:empty.title")}
+                        description={t("security:empty.subtitle")}
                     />
                 }
             />
@@ -96,13 +95,13 @@ function Findings() {
 }
 
 function FindingDetail({ finding }: { finding: SecurityFinding }) {
-    const { t } = useTranslation("security");
+    const t = useT();
     return (
         <div className="grid max-w-prose gap-2">
             <FindingText finding={finding} />
             {!!finding.scanned_at_unix && (
                 <span className="text-xs text-text-muted">
-                    {t("lastScanned", { when: fromNow(new Date(finding.scanned_at_unix * 1000)) })}
+                    {t("security:lastScanned", { when: fromNow(new Date(finding.scanned_at_unix * 1000)) })}
                 </span>
             )}
         </div>
@@ -110,29 +109,29 @@ function FindingDetail({ finding }: { finding: SecurityFinding }) {
 }
 
 const findingColumns = (
-    t: TFunction<"security">,
+    t: T,
     slug: string,
     host: FilterLook & FilterValues,
 ): ServerColumn<SecurityFinding>[] => {
-    const category = (c: string) => t(`category.${c}`, { defaultValue: c });
+    const category = (c: string) => word("security:category", c);
     return [
         {
             id: "severity",
-            header: t("table.severity"),
+            header: t("security:table.severity"),
             phone: "beside",
-            cell: (f) => <Badge tone={severityTone(f.severity)}>{t(`severity.${f.severity}`)}</Badge>,
-            filter: { options: SEVERITIES.map((s) => ({ value: s, label: t(`severity.${s}`) })) },
+            cell: (f) => <Badge tone={severityTone(f.severity)}>{t(`security:severity.${f.severity}`)}</Badge>,
+            filter: { options: SEVERITIES.map((s) => ({ value: s, label: t(`security:severity.${s}`) })) },
         },
         {
             id: "title",
-            header: t("table.title"),
+            header: t("security:table.title"),
             primary: true,
             className: "whitespace-normal",
             cell: (f) => <span className="font-medium">{f.title}</span>,
         },
         {
             id: "host_id",
-            header: t("table.host"),
+            header: t("security:table.host"),
             phone: "left",
             cell: (f) =>
                 f.host_id && <HostLink project={slug} id={f.host_id} name={f.host_name} view="security" />,
@@ -140,7 +139,7 @@ const findingColumns = (
         },
         {
             id: "category",
-            header: t("table.category"),
+            header: t("security:table.category"),
             phone: "right",
             className: "text-text-secondary",
             cell: (f) => category(f.category),
@@ -148,7 +147,7 @@ const findingColumns = (
         },
         {
             id: "check",
-            header: t("table.check"),
+            header: t("security:table.check"),
             className: "text-text-secondary",
             cell: (f) => <Mono>{f.check_id || f.finding_id}</Mono>,
         },

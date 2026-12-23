@@ -3042,7 +3042,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Listed as a transfer; its ID is in the header X-Transfer-Id. X-Total-Bytes\nis the size of the files, not of the archive. format is tar, tar.gz or\nzip. Needs files:read.",
+                "description": "Listed as a transfer; its ID is in the header X-Transfer-Id. X-Total-Bytes\nis the size of the files, not of the archive. format is tar, tar.gz or\nzip. What the agent cannot read is left out: the transfer's error_message\nthen starts with \"incomplete\", and PLATYPUS-INCOMPLETE.txt in the archive\nlists it. Needs files:read.",
                 "consumes": [
                     "application/json"
                 ],

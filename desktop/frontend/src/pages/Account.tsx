@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useForm, useWatch } from "react-hook-form";
@@ -49,7 +49,7 @@ export default function Account() {
     const user = getSessionUser();
     const navigate = useNavigate();
     const { tab = "identity" } = useParams();
-    const { t: tc } = useTranslation("common");
+    const t = useT();
 
     const pwForm = useForm<PasswordFormValues>({
         resolver: zodResolver(passwordSchema),
@@ -69,7 +69,7 @@ export default function Account() {
             void navigate("/login", { replace: true });
         } catch (e) {
             if (e instanceof InvalidCredentialsError) {
-                pwForm.setError("old_password", { message: tc("errors.wrongCurrentPassword") });
+                pwForm.setError("old_password", { message: t("common:errors.wrongCurrentPassword") });
                 return;
             }
             toast.error(`change password: ${humanizeError(e)}`);

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 
 import StateView from "@/components/StateView";
 import ViewTabs from "@/components/ViewTabs";
@@ -15,7 +15,7 @@ type Source = "system" | "agent";
 // LogsTab is the host's own log, read from it live, and the log of its agent
 // and plugins, which they forward to the server (#418).
 export default function LogsTab(props: PluginUIProps) {
-    const { t } = useTranslation("logs");
+    const t = useT();
     const { live } = useHostContext();
     // Offline, only the forwarded log has something to show.
     const [source, setSource] = useState<Source>(live ? "system" : "agent");
@@ -25,8 +25,8 @@ export default function LogsTab(props: PluginUIProps) {
                 value={source}
                 onChange={setSource}
                 options={[
-                    { value: "system", label: t("source.system") },
-                    { value: "agent", label: t("source.agent") },
+                    { value: "system", label: t("logs:source.system") },
+                    { value: "agent", label: t("logs:source.agent") },
                 ]}
             />
             {source === "agent" ? (
@@ -41,9 +41,9 @@ export default function LogsTab(props: PluginUIProps) {
 // SystemLog is the log of the operating system, or what stands in its place
 // while it cannot be read.
 export function SystemLog(props: PluginUIProps & { kernel?: boolean }) {
-    const { t } = useTranslation("logs");
+    const t = useT();
     const { live, installed } = useHostContext();
-    if (!live) return <StateView state="empty" title={t("source.offline")} description={t("source.offlineHint")} />;
+    if (!live) return <StateView state="empty" title={t("logs:source.offline")} description={t("logs:source.offlineHint")} />;
     if (installed && !installed.has(props.pluginID)) {
         return <InstallGuide projectID={props.projectID} agentID={props.agentID} missingIDs={[props.pluginID]} />;
     }

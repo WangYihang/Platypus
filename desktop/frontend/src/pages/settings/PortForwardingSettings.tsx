@@ -1,6 +1,5 @@
 import { type FormEvent, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -14,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { useT } from "@/i18n";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { type TunnelPolicy, getTunnelPolicy, setTunnelPolicy } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
@@ -55,7 +55,7 @@ export default function PortForwardingSettings() {
 }
 
 function ServerOff() {
-    const { t } = useTranslation("tunnels");
+    const t = useT();
     const admin = useAccess().can("admin:settings");
     return (
         <Alert
@@ -63,12 +63,12 @@ function ServerOff() {
             action={
                 admin && (
                     <Button asChild size="sm" variant="outline">
-                        <Link to="/admin/settings">{t("policy.serverSettings")}</Link>
+                        <Link to="/admin/settings">{t("tunnels:policy.serverSettings")}</Link>
                     </Button>
                 )
             }
         >
-            {t("policy.serverOff")}
+            {t("tunnels:policy.serverOff")}
         </Alert>
     );
 }
@@ -82,7 +82,7 @@ interface CardProps {
 const names = (policy: TunnelPolicy) => policy.targets.map((entry) => entry.target);
 
 function SwitchCard({ policy, save, canChange }: CardProps) {
-    const { t } = useTranslation("tunnels");
+    const t = useT();
     const [saving, setSaving] = useState(false);
     const [turningOff, setTurningOff] = useState(false);
 
@@ -90,7 +90,7 @@ function SwitchCard({ policy, save, canChange }: CardProps) {
         setSaving(true);
         try {
             await save(true, names(policy));
-            toast.success(t("policy.on"));
+            toast.success(t("tunnels:policy.on"));
         } catch (e) {
             toast.error(humanizeError(e));
         } finally {
@@ -99,12 +99,12 @@ function SwitchCard({ policy, save, canChange }: CardProps) {
     }
     async function turnOff() {
         await save(false, names(policy));
-        toast.success(t("policy.off"));
+        toast.success(t("tunnels:policy.off"));
     }
 
     return (
-        <Card header={t("policy.title")}>
-            <SettingRow label={t("policy.switch")} description={t("policy.what")} htmlFor="port-forwarding">
+        <Card header={t("tunnels:policy.title")}>
+            <SettingRow label={t("tunnels:policy.switch")} description={t("tunnels:policy.what")} htmlFor="port-forwarding">
                 <Switch
                     id="port-forwarding"
                     checked={policy.enabled}
@@ -113,15 +113,15 @@ function SwitchCard({ policy, save, canChange }: CardProps) {
                 />
             </SettingRow>
             <div className="pt-3 text-sm">
-                <div className="font-medium">{t("policy.who")}</div>
-                <p className="mt-1 text-text-secondary">{t("policy.whoText")}</p>
+                <div className="font-medium">{t("tunnels:policy.who")}</div>
+                <p className="mt-1 text-text-secondary">{t("tunnels:policy.whoText")}</p>
             </div>
             <ConfirmDialog
                 open={turningOff}
                 onOpenChange={setTurningOff}
-                title={t("policy.turnOff")}
-                description={t("policy.turnOffText")}
-                confirmLabel={t("policy.turnOffButton")}
+                title={t("tunnels:policy.turnOff")}
+                description={t("tunnels:policy.turnOffText")}
+                confirmLabel={t("tunnels:policy.turnOffButton")}
                 destructive
                 onConfirm={turnOff}
             />
@@ -130,30 +130,30 @@ function SwitchCard({ policy, save, canChange }: CardProps) {
 }
 
 function TargetsCard({ policy, save, canChange }: CardProps) {
-    const { t } = useTranslation("tunnels");
+    const t = useT();
     const [removing, setRemoving] = useState<string | null>(null);
 
     async function remove() {
         await save(policy.enabled, names(policy).filter((target) => target !== removing));
-        toast.success(t("targets.removed", { target: removing }));
+        toast.success(t("tunnels:targets.removed", { target: removing ?? "" }));
     }
 
     return (
-        <Card header={t("targets.title")}>
+        <Card header={t("tunnels:targets.title")}>
             <div className="grid gap-4">
-                <Alert tone="warning" title={t("targets.wide")}>
-                    {t("targets.wideText")}
+                <Alert tone="warning" title={t("tunnels:targets.wide")}>
+                    {t("tunnels:targets.wideText")}
                 </Alert>
                 {canChange && <AddTarget policy={policy} save={save} />}
-                {policy.targets.length === 0 && <p className="text-sm text-text-secondary">{t("targets.none")}</p>}
-                <ul className="divide-y divide-border empty:hidden" aria-label={t("targets.title")}>
+                {policy.targets.length === 0 && <p className="text-sm text-text-secondary">{t("tunnels:targets.none")}</p>}
+                <ul className="divide-y divide-border empty:hidden" aria-label={t("tunnels:targets.title")}>
                     {policy.targets.map(({ target, metadata }) => (
                         <li key={target} className="flex items-center justify-between gap-3 py-2">
                             <div className="grid min-w-0 justify-items-start gap-1">
                                 <span className="font-mono text-xs break-all">{target}</span>
                                 {metadata && (
                                     <Badge tone="warning" className="whitespace-normal">
-                                        {t("targets.metadata")}
+                                        {t("tunnels:targets.metadata")}
                                     </Badge>
                                 )}
                             </div>
@@ -161,10 +161,10 @@ function TargetsCard({ policy, save, canChange }: CardProps) {
                                 <Button
                                     size="sm"
                                     variant="ghost"
-                                    aria-label={t("targets.removeNamed", { target })}
+                                    aria-label={t("tunnels:targets.removeNamed", { target })}
                                     onClick={() => setRemoving(target)}
                                 >
-                                    {t("targets.remove")}
+                                    {t("tunnels:targets.remove")}
                                 </Button>
                             )}
                         </li>
@@ -174,9 +174,9 @@ function TargetsCard({ policy, save, canChange }: CardProps) {
             <ConfirmDialog
                 open={removing !== null}
                 onOpenChange={(open) => !open && setRemoving(null)}
-                title={t("targets.removeTitle", { target: removing })}
-                description={t("targets.removeText")}
-                confirmLabel={t("targets.remove")}
+                title={t("tunnels:targets.removeTitle", { target: removing ?? "" })}
+                description={t("tunnels:targets.removeText")}
+                confirmLabel={t("tunnels:targets.remove")}
                 destructive
                 onConfirm={remove}
             />
@@ -186,7 +186,7 @@ function TargetsCard({ policy, save, canChange }: CardProps) {
 
 // AddTarget saves an entry at once. The server says what is wrong with it.
 function AddTarget({ policy, save }: Pick<CardProps, "policy" | "save">) {
-    const { t } = useTranslation("tunnels");
+    const t = useT();
     const [text, setText] = useState("");
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
@@ -195,7 +195,7 @@ function AddTarget({ policy, save }: Pick<CardProps, "policy" | "save">) {
     async function add(e: FormEvent) {
         e.preventDefault();
         if (names(policy).includes(target)) {
-            setError(t("targets.duplicate", { target }));
+            setError(t("tunnels:targets.duplicate", { target }));
             return;
         }
         setSaving(true);
@@ -203,8 +203,8 @@ function AddTarget({ policy, save }: Pick<CardProps, "policy" | "save">) {
         try {
             const next = await save(policy.enabled, [...names(policy), target]);
             setText("");
-            if (next.targets.at(-1)?.metadata) toast.warning(t("targets.addedMetadata", { target }));
-            else toast.success(t("targets.added", { target }));
+            if (next.targets.at(-1)?.metadata) toast.warning(t("tunnels:targets.addedMetadata", { target }));
+            else toast.success(t("tunnels:targets.added", { target }));
         } catch (err) {
             setError(humanizeError(err));
         } finally {
@@ -214,7 +214,7 @@ function AddTarget({ policy, save }: Pick<CardProps, "policy" | "save">) {
 
     return (
         <form className="grid gap-3" onSubmit={(e) => void add(e)}>
-            <Field label={t("targets.label")} hint={t("targets.hint")} error={error}>
+            <Field label={t("tunnels:targets.label")} hint={t("tunnels:targets.hint")} error={error}>
                 <Input
                     className="font-mono text-xs"
                     value={text}
@@ -228,7 +228,7 @@ function AddTarget({ policy, save }: Pick<CardProps, "policy" | "save">) {
                 />
             </Field>
             <Button type="submit" size="sm" className="w-fit" loading={saving} disabled={!target}>
-                {t("targets.add")}
+                {t("tunnels:targets.add")}
             </Button>
         </form>
     );

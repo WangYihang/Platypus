@@ -87,6 +87,10 @@ Go side. Note the comment has to sit on the line the rule reports,
 which for a hook dependency complaint is the `}, [deps]);` line rather
 than the `useEffect(` line.
 
+**Texts** — the web UI is in English and Chinese, and a test fails on text
+written in the code. How to add one, and the Chinese words to use:
+[docs/contributing/translations.md](docs/contributing/translations.md).
+
 **Complexity** — `scripts/complexity_ratchet`, usage at the top of its
 `main.go`. A function over complexity 15 may not be added, and one
 already listed in `complexity-baseline.json` may not get worse. If you
