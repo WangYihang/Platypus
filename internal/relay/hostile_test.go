@@ -503,6 +503,20 @@ func TestKnown_SearchCannotCrowdOut(t *testing.T) {
 	}
 }
 
+// A packet of the search does not make a host ask its kernel for anything.
+func TestNear_AsksNoKernel(t *testing.T) {
+	own := []*net.IPNet{{IP: net.IPv4(192, 0, 2, 7), Mask: net.CIDRMask(24, 32)}}
+	for ip, want := range map[string]bool{"192.0.2.9": true, "192.0.2.7": false, "198.51.100.1": false} {
+		if near(own, net.ParseIP(ip)) != want {
+			t.Errorf("%s: not %v", ip, want)
+		}
+	}
+	other := net.IPv4(192, 0, 2, 9)
+	if n := testing.AllocsPerRun(10, func() { near(own, other) }); n != 0 {
+		t.Errorf("%v allocations for a packet", n)
+	}
+}
+
 func FuzzRequest(f *testing.F) {
 	f.Add("CONNECT server:9443 HTTP/1.1\r\nHost: server:9443\r\nVia: a1\r\n\r\n")
 	f.Add("GET /way?wait=20s HTTP/1.1\r\nHost: x\r\n\r\n")

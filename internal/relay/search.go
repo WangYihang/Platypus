@@ -90,7 +90,8 @@ func (s *searcher) each(question bool) {
 
 func (s *searcher) answer(ctx context.Context) error {
 	b := make([]byte, 64)
-	left, second := answersASec, time.Now()
+	left, second := 0, time.Time{}
+	var own []*net.IPNet // asked for once a second and not for each packet
 	for {
 		n, _, from, err := s.p.ReadFrom(b)
 		if ctx.Err() != nil {
@@ -99,12 +100,12 @@ func (s *searcher) answer(ctx context.Context) error {
 		if errors.Is(err, net.ErrClosed) {
 			return err
 		}
-		a, ok := from.(*net.UDPAddr)
-		if err != nil || !ok || !near(a.IP) {
-			continue
-		}
 		if time.Since(second) > time.Second {
-			left, second = answersASec, time.Now()
+			left, second, own = answersASec, time.Now(), networks()
+		}
+		a, ok := from.(*net.UDPAddr)
+		if err != nil || !ok || !near(own, a.IP) {
+			continue
 		}
 		text := string(b[:n])
 		if port, said := strings.CutPrefix(text, searchSay); said {
@@ -122,20 +123,26 @@ func (s *searcher) found(ip net.IP, port string) {
 	}
 }
 
-// near tells whether ip is in a network of this host, but not this host.
-func near(ip net.IP) bool {
-	addrs, err := net.InterfaceAddrs()
-	if err != nil {
-		return false
-	}
-	in := false
+// networks returns those of this host, with its address in each.
+func networks() []*net.IPNet {
+	addrs, _ := net.InterfaceAddrs()
+	var own []*net.IPNet
 	for _, a := range addrs {
 		if n, ok := a.(*net.IPNet); ok {
-			if n.IP.Equal(ip) {
-				return false
-			}
-			in = in || n.Contains(ip)
+			own = append(own, n)
 		}
+	}
+	return own
+}
+
+// near tells whether ip is in one of the networks own, but not this host.
+func near(own []*net.IPNet, ip net.IP) bool {
+	in := false
+	for _, n := range own {
+		if n.IP.Equal(ip) {
+			return false
+		}
+		in = in || n.Contains(ip)
 	}
 	return in
 }
