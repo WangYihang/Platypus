@@ -35,7 +35,7 @@ interface Props {
     projectSlug: string;
 }
 
-type State = { kind: "waiting" | "stale" } | { kind: "arrived"; newHosts: Host[] };
+type State = { kind: "waiting" | "stale" } | { kind: "arrived"; first: Host; count: number };
 
 const NEWEST = { sort: "first_seen", desc: true };
 
@@ -63,13 +63,15 @@ export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) 
                 if (cancelled) return;
                 const seen = (h: Host) => Date.parse(h.first_seen_at);
                 if (newest === undefined) {
-                    newest = items.length > 0 ? seen(items[0]) : 0;
+                    newest = items[0] ? seen(items[0]) : 0;
                     setState({ kind: "waiting" });
                     return;
                 }
-                const newHosts = items.filter((h) => seen(h) > (newest as number));
-                if (newHosts.length > 0) {
-                    setState({ kind: "arrived", newHosts });
+                const since = newest;
+                const newHosts = items.filter((h) => seen(h) > since);
+                const [first] = newHosts;
+                if (first) {
+                    setState({ kind: "arrived", first, count: newHosts.length });
                     window.clearInterval(id);
                 } else if (Date.now() - startedAt > STALE_AFTER_MS) {
                     setState({ kind: "stale" });
@@ -95,15 +97,15 @@ export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) 
     }
 
     if (state.kind === "arrived") {
-        const first = state.newHosts[0];
+        const { first, count } = state;
         const label = hostName(first);
         return (
             <Frame
                 tone="success"
                 title={
-                    state.newHosts.length === 1
+                    count === 1
                         ? t("enrollment:wait.one", { host: label })
-                        : t("enrollment:wait.many", { n: state.newHosts.length })
+                        : t("enrollment:wait.many", { n: count })
                 }
                 action={
                     <Button asChild size="sm">

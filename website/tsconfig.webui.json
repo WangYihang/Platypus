@@ -1,5 +1,5 @@
 // What the site takes from the web UI, checked by the rules of the web UI: the
-// site's own rules are stricter, and it sees only the types. A new import there
+// site sees only the types. A new import there
 // has to be added here.
 {
   "extends": "../desktop/frontend/tsconfig.json",
@@ -20,6 +20,7 @@
   "files": [
     "../desktop/frontend/src/lib/capabilityData.ts",
     "../desktop/frontend/src/lib/cssValue.ts",
+    "../desktop/frontend/src/lib/list.ts",
     "../desktop/frontend/src/layout/theme.ts",
     "../desktop/frontend/src/components/hostmap/draw.ts",
     "../desktop/frontend/src/components/hostmap/engine.ts",

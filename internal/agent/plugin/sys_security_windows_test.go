@@ -4,15 +4,15 @@ import (
 	"context"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // TestSysSecurityWindows_ScansThisMachine runs every check against the Windows
 // of this machine, through the bridge that the server's scan takes.
 func TestSysSecurityWindows_ScansThisMachine(t *testing.T) {
-	reg := installSourceInventoryPluginCaps(t, "sys-security-windows", "com.platypus.sys-security-windows", "sys_security_windows.wasm", []plugin.CapabilityID{"exec"})
+	reg := installSourceInventoryPluginCaps(t, "sys-security-windows", "com.platypus.sys-security-windows", "sys_security_windows.wasm", []pluginbundle.CapabilityID{"exec"})
 	ctx := context.Background()
 	listed := bridge.ListSecurityChecks(reg)(ctx, &v2pb.ListSecurityChecksRequest{})
 	if listed.GetError() != "" || len(listed.GetChecks()) == 0 {

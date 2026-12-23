@@ -37,7 +37,7 @@ export default function TimeChart<P extends { at: number }>({ title, unit, serie
     const highest = Math.max(0, ...points.flatMap((p) => series.map((s) => s.max?.(p) ?? s.value(p) ?? 0)));
     const ticks = valueTicks(unit, highest);
     const long = until - since > 2 * DAY;
-    const last = series.map((s) => points.findLast((p) => s.value(p) !== undefined)).map((p, i) => p && series[i].value(p));
+    const last = series.map((s) => points.map((p) => s.value(p)).findLast((v) => v !== undefined));
     const Name = mono ? Mono : "span";
     const summary = series.map((s, i) => t("common:chart.last", { name: s.name, value: last[i] === undefined ? t("common:chart.unknown") : format(last[i]) }));
     return (
@@ -74,7 +74,7 @@ export default function TimeChart<P extends { at: number }>({ title, unit, serie
                     />
                     <YAxis
                         width={unit === "rate" ? 72 : 44}
-                        domain={[0, ticks[4]]}
+                        domain={[0, Math.max(...ticks)]}
                         ticks={ticks}
                         tickFormatter={format}
                         tick={TICK}

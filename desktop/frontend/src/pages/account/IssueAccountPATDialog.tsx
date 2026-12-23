@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { nth } from "@/lib/list";
 import { useOnValueChange, useResetOnOpen } from "@/lib/useOnValueChange";
 import {
     type IssueAccountPATResponse,
@@ -104,7 +105,7 @@ export default function IssueAccountPATDialog({ open, onOpenChange, onIssued }: 
             ) : (
                 <PermissionMatrix
                     label={t("account:tokens.scopes")}
-                    permissions={available.map((slug) => ({ slug, resource: slug.split(":")[0] }))}
+                    permissions={available.map((slug) => ({ slug, resource: nth(slug.split(":"), 0) }))}
                     selected={selected}
                     onChange={setSelected}
                 />

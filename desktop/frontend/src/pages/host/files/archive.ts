@@ -9,6 +9,7 @@
 // expectation.
 
 import { t } from "@/i18n";
+import { only } from "@/lib/list";
 
 export type ArchiveFormat = "tar" | "tar.gz";
 
@@ -55,8 +56,8 @@ export function suggestedArchiveFilename(
 ): string {
     const ext = archiveExtension(format);
     if (Array.isArray(name)) {
-        if (name.length === 1) return suggestedArchiveFilename(name[0], format);
-        return `selection${ext}`;
+        const one = only(name);
+        return one === undefined ? `selection${ext}` : suggestedArchiveFilename(one, format);
     }
     const trimmed = name.replace(/[\\/]+$/, "");
     if (!trimmed) return `archive${ext}`;

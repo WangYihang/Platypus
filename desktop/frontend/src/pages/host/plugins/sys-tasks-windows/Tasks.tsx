@@ -35,9 +35,10 @@ const state = (t: ScheduledTask) => t.state || "Unknown"; // i18n-ignore: a stat
 const at = (unix?: number) => (unix && unix > 0 ? new Date(unix * 1000).toLocaleString(locale()) : "—");
 
 function action({ actions = [] }: ScheduledTask) {
-    if (actions.length === 0) return undefined;
-    const [{ execute = "—", arguments: args }] = actions;
-    const more = actions.length > 1 && t("system:tasks.moreActions", { n: actions.length - 1 });
+    const [first, ...others] = actions;
+    if (!first) return undefined;
+    const { execute = "—", arguments: args } = first;
+    const more = others.length > 0 && t("system:tasks.moreActions", { n: others.length });
     return [execute, args, more].filter(Boolean).join(" ");
 }
 

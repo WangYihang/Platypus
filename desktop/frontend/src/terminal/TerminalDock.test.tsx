@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter } from "react-router-dom";
 
 import type { Host } from "@/lib/api";
+import { nth } from "@/lib/list";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 const host = (over: Partial<Host> = {}): Host => ({
@@ -200,7 +201,7 @@ describe("<TerminalDock>", () => {
         open();
         const labels = () => useTerminals.getState().shells.map((s) => s.label);
         expect(labels()).toEqual(["web-1", "web-1 (2)", "web-1 (3)"]);
-        act(() => useTerminals.getState().closeShell(useTerminals.getState().shells[1].id));
+        act(() => useTerminals.getState().closeShell(nth(useTerminals.getState().shells, 1).id));
         open();
         expect(labels()).toEqual(["web-1", "web-1 (3)", "web-1 (2)"]);
     });
@@ -219,7 +220,7 @@ describe("<TerminalDock>", () => {
         renderDock();
         act(() => useTerminals.getState().openShell({ projectID: "p1", host: host(), initialCommand: "cd /etc\n" }));
         await waitFor(() => expect(SendTerminalInput).toHaveBeenCalledTimes(1));
-        expect(useTerminals.getState().shells[0].initialCommand).toBeUndefined();
+        expect(nth(useTerminals.getState().shells, 0).initialCommand).toBeUndefined();
     });
 
     it("ends every shell when it goes away, so none starts again by itself", async () => {

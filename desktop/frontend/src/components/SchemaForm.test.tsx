@@ -133,7 +133,7 @@ describe("<SchemaForm>", () => {
         // Latest call carries the full merged value — important
         // for the parent's controlled pattern (it just stores
         // the latest value and re-renders).
-        const last = onChange.mock.calls[onChange.mock.calls.length - 1][0];
+        const last = onChange.mock.lastCall?.[0];
         expect(last.greeting).toBe("Howdy");
         expect(last.shout).toBe(false);
     });
@@ -211,7 +211,7 @@ describe("<SchemaForm>", () => {
         expect(screen.getByDisplayValue("alpha")).toBeInTheDocument();
         // Add a new item; onChange's last value is the appended array.
         fireEvent.click(screen.getByTestId("schema-form-add-tags"));
-        const last = onChange.mock.calls[onChange.mock.calls.length - 1][0];
+        const last = onChange.mock.lastCall?.[0];
         expect(last.tags).toEqual(["alpha", ""]);
     });
 

@@ -62,9 +62,8 @@ describe("useDragDrop onStart hook", () => {
         expect(onStart).toHaveBeenCalledTimes(1);
         // onStart fires before the upload promise — guarantee by
         // recording call orders against a shared counter.
-        const startOrder = onStart.mock.invocationCallOrder[0];
-        const uploadOrder = uploadBrowserFileMock.mock.invocationCallOrder[0];
-        expect(startOrder).toBeLessThan(uploadOrder);
+        const [started, uploaded] = [onStart, uploadBrowserFileMock].map((mock) => mock.mock.invocationCallOrder[0]);
+        expect(started).toBeLessThan(uploaded ?? NaN);
     });
 
     it("calls onStart exactly once across a multi-file drop (web)", async () => {

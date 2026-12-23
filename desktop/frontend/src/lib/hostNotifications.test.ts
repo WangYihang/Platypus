@@ -25,6 +25,7 @@ import {
 } from "./hostNotifications";
 import type { HostOnlinePayload } from "./notify";
 import { writePreference } from "./preferences";
+import { nth } from "@/lib/list";
 
 const created: FakeNotification[] = [];
 
@@ -159,13 +160,13 @@ describe("browser notification permission and display", () => {
 
         expect(showHostOnlineNotification(baseHost)).toBe(true);
         expect(created).toHaveLength(1);
-        expect(created[0].title).toBe("Host online: alpha");
-        expect(created[0].options?.body).toContain("User: root");
-        expect(created[0].options?.tag).toBe("platypus-host-online:p1:h1");
+        expect(created[0]?.title).toBe("Host online: alpha");
+        expect(created[0]?.options?.body).toContain("User: root");
+        expect(created[0]?.options?.tag).toBe("platypus-host-online:p1:h1");
 
-        created[0].onclick?.();
+        nth(created, 0).onclick?.();
         expect(window.focus).toHaveBeenCalled();
-        expect(created[0].close).toHaveBeenCalled();
+        expect(created[0]?.close).toHaveBeenCalled();
     });
 
     it("skips notifications when permission is not granted", () => {

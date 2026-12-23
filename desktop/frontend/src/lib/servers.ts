@@ -19,6 +19,7 @@ import { create } from "zustand";
 
 import { palette } from "../layout/theme";
 import { t } from "@/i18n";
+import { nth } from "./list";
 
 export interface ServerProfile {
     id: string;
@@ -265,12 +266,10 @@ export function addServer(input: AddServerInput): ServerProfile {
 
 export function renameServer(id: string, name: string): void {
     const { profiles } = useServersStore.getState();
-    const idx = profiles.findIndex((s) => s.id === id);
-    if (idx < 0) return;
-    const trimmed = name.trim() || profiles[idx].name;
-    if (trimmed === profiles[idx].name) return;
-    const next = profiles.slice();
-    next[idx] = { ...profiles[idx], name: trimmed };
+    const old = profiles.find((s) => s.id === id);
+    const trimmed = name.trim();
+    if (!old || !trimmed || trimmed === old.name) return;
+    const next = profiles.map((s) => (s === old ? { ...old, name: trimmed } : s));
     writeListToStorage(next);
     useServersStore.setState({ profiles: next });
 }
@@ -331,7 +330,7 @@ export function avatarBg(url: string): string {
     for (let i = 0; i < url.length; i++) {
         hash = ((hash << 5) + hash + url.charCodeAt(i)) | 0;
     }
-    return bgs[Math.abs(hash) % bgs.length];
+    return nth(bgs, Math.abs(hash) % bgs.length);
 }
 
 export interface Avatar {

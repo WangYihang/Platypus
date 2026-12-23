@@ -7,8 +7,12 @@
         "strict": true,
         "skipLibCheck": true,
         "resolveJsonModule": true,
-        "types": ["node"]
+        "noEmit": true,
+        "allowImportingTsExtensions": true,
+        "types": ["node"],
+        // What a test imports from vite's dev server.
+        "paths": { "/src/*": ["../desktop/frontend/src/*"], "@/*": ["../desktop/frontend/src/*"] }
     },
-    "include": ["**/*.ts"],
+    "include": ["**/*.ts", "../desktop/frontend/src/vite-env.d.ts"],
     "exclude": ["node_modules"]
 }

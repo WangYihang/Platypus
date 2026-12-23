@@ -59,7 +59,7 @@ function ConnectForm({ info }: { info: MCPInfo }) {
     const queryClient = useQueryClient();
     const server = addressForClients(info);
     const [clientID, setClientID] = useState(CLIENTS[0].id);
-    const [scopes, setScopes] = useState<readonly string[]>(() => presetChoices(info)[0].scopes);
+    const [scopes, setScopes] = useState<readonly string[]>(() => presetChoices(info)[0]?.scopes ?? []);
     const [days, setDays] = useState("90");
     const [name, setName] = useState("");
     const [busy, setBusy] = useState(false);

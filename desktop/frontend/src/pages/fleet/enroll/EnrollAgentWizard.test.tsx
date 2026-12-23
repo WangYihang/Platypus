@@ -52,6 +52,7 @@ vi.mock("../../../lib/api/marketplace", () => ({
 }));
 
 import EnrollAgentWizard from "./EnrollAgentWizard";
+import { nth } from "@/lib/list";
 
 function render(initialUrl: string) {
     return renderWithQueryClient(
@@ -154,7 +155,7 @@ describe("<EnrollAgentWizard>", () => {
         // Both target_os and target_arch are absent from the request
         // payload when the operator skipped them.
         expect(issueInstallArtifact).toHaveBeenCalledTimes(1);
-        const [, body] = issueInstallArtifact.mock.calls[0];
+        const [, body] = nth(issueInstallArtifact.mock.calls, 0);
         expect(body.target_os).toBeUndefined();
         expect(body.target_arch).toBeUndefined();
         expect(body.max_uses).toBe(5);
@@ -206,7 +207,7 @@ describe("<EnrollAgentWizard>", () => {
         // Open the picker (Radix Select renders the trigger as a
         // combobox), pick the wget option.
         const triggers = screen.getAllByTestId("downloader-picker");
-        await user.click(triggers[0]);
+        await user.click(nth(triggers, 0));
         const wgetOption = await screen.findByRole("option", { name: "wget" });
         await user.click(wgetOption);
 
@@ -259,7 +260,7 @@ describe("<EnrollAgentWizard>", () => {
 
         // Toggle off → strict command takes over.
         const toggles = screen.getAllByTestId("skip-tls-toggle");
-        await user.click(toggles[0]);
+        await user.click(nth(toggles, 0));
         await waitFor(() =>
             expect(screen.getByText("curl-strict")).toBeInTheDocument(),
         );
@@ -317,7 +318,7 @@ describe("<EnrollAgentWizard>", () => {
         );
         // Toggle off → strict bundle.
         const toggles = screen.getAllByTestId("skip-tls-toggle");
-        await user.click(toggles[0]);
+        await user.click(nth(toggles, 0));
         await waitFor(() =>
             expect(screen.getByText("curl-bundle-strict")).toBeInTheDocument(),
         );
@@ -371,7 +372,7 @@ describe("<EnrollAgentWizard>", () => {
         );
         // The issued payload should reflect the preset, not the
         // wizard's blank defaults.
-        const [, body] = issueInstallArtifact.mock.calls[0];
+        const [, body] = nth(issueInstallArtifact.mock.calls, 0);
         expect(body.target_os).toBe("linux");
         expect(body.target_arch).toBe("amd64");
         expect(body.ttl_seconds).toBe(600);
@@ -455,7 +456,7 @@ describe("<EnrollAgentWizard>", () => {
         await waitFor(() =>
             expect(createEnrollmentPreset).toHaveBeenCalledTimes(1),
         );
-        const [pid, body] = createEnrollmentPreset.mock.calls[0];
+        const [pid, body] = nth(createEnrollmentPreset.mock.calls, 0);
         expect(pid).toBe("p1");
         expect(body.name).toBe("blank-default");
         expect(body.skip_tls_verification).toBe(true);

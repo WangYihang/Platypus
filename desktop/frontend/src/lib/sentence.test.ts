@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 
 import { loadTexts, setLanguage } from "@/i18n";
+import { nth } from "@/lib/list";
 
 import { ruleName, sentences } from "./sentence";
 
@@ -22,11 +23,12 @@ it("says a text of the server in the language of the user, by its codes", async 
     expect(sentences("SSH login as root", [{ code: "finding", values: { id: "ssh.permit_root_login" } }])).toMatch(/\p{Script=Han}/u);
 });
 
-it("keeps what was sent when a code is missing or unknown", async () => {
+it("keeps what was sent when a code or a value is missing or unknown", async () => {
     await loadTexts("findings");
     await setLanguage("zh-CN");
     expect(sentences(sent)).toBe(sent);
-    expect(sentences(sent, [found[0], { code: "of_a_newer_server" }])).toBe(sent);
+    expect(sentences(sent, [nth(found, 0), { code: "of_a_newer_server" }])).toBe(sent);
+    expect(sentences(sent, [{ code: "was_severity" }])).toBe(sent);
 });
 
 it("translates the name of a rule only when its kind gave it", async () => {

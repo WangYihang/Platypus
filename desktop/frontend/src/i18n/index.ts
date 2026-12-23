@@ -86,7 +86,7 @@ export function word(group: TextGroup, value: string, fallback = value): string 
 }
 
 function entry(group: string, id: string): unknown {
-    const [ns, path] = group.split(":");
+    const [ns = "", path = ""] = group.split(":");
     const entries: unknown = i18n.getResource(language(), ns, path);
     return entries && Object.hasOwn(entries, id) ? (entries as Record<string, unknown>)[id] : undefined;
 }

@@ -22,18 +22,9 @@ type DragEvent = DragMoveEvent | DragEndEvent;
 // how far it moved.
 function pointerOf(event: DragEvent): { x: number; y: number } | null {
     const start = event.activatorEvent;
-    let x: number;
-    let y: number;
-    if (start instanceof MouseEvent) {
-        x = start.clientX;
-        y = start.clientY;
-    } else if (typeof TouchEvent !== "undefined" && start instanceof TouchEvent && start.touches.length > 0) {
-        x = start.touches[0].clientX;
-        y = start.touches[0].clientY;
-    } else {
-        return null;
-    }
-    return { x: x + event.delta.x, y: y + event.delta.y };
+    const touched = typeof TouchEvent !== "undefined" && start instanceof TouchEvent;
+    const from = start instanceof MouseEvent ? start : touched ? start.touches[0] : undefined;
+    return from ? { x: from.clientX + event.delta.x, y: from.clientY + event.delta.y } : null;
 }
 
 // dirRowAt is the directory row or tile under the pointer, if any.
