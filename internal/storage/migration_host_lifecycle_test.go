@@ -78,9 +78,7 @@ func TestMigrationHostLifecycle_KeepsAdminGate(t *testing.T) {
 	}
 	// The builtin admin still holds every permission owner holds, and
 	// the other way round: the admin gate's superset rule is unchanged.
-	// tunnels:open is the exception, for the builtin roles only (#491).
 	admin, _ := db.Roles().Get(ctx, "admin")
-	admin.Permissions = slices.DeleteFunc(admin.Permissions, func(p string) bool { return p == "tunnels:open" })
 	owner, _ := db.Roles().Get(ctx, "owner")
 	slices.Sort(admin.Permissions)
 	slices.Sort(owner.Permissions)

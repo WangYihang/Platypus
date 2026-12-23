@@ -10,7 +10,8 @@
 -- browser session or, with is_token, the personal access token it was
 -- opened with. Times are Unix milliseconds.
 --
--- tunnels:open goes to the builtin project roles operator and admin only.
+-- tunnels:open goes to the builtin roles operator and admin, and to every
+-- role that holds all other permissions of admin.
 
 ALTER TABLE projects ADD COLUMN tunnels_enabled BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE projects ADD COLUMN tunnel_targets TEXT NOT NULL DEFAULT '[]';
@@ -39,5 +40,10 @@ INSERT INTO permissions (slug, resource, description, created_at) VALUES
 ON CONFLICT DO NOTHING;
 
 INSERT INTO role_permissions (role_slug, perm_slug)
-SELECT slug, 'tunnels:open' FROM roles WHERE slug IN ('operator', 'admin')
+    SELECT r.slug, 'tunnels:open' FROM roles r
+    WHERE r.slug = 'operator' OR NOT EXISTS (
+        SELECT 1 FROM role_permissions ap
+        WHERE ap.role_slug = 'admin' AND ap.perm_slug <> 'tunnels:open' AND NOT EXISTS (
+            SELECT 1 FROM role_permissions rp
+            WHERE rp.role_slug = r.slug AND rp.perm_slug = ap.perm_slug))
 ON CONFLICT DO NOTHING;
