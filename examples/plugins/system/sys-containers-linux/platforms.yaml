@@ -13,5 +13,7 @@ probe:
     podman import /tmp/matrix.tar localhost/matrix
     podman create --name matrix-box localhost/matrix /none
   method: collect_containers
-  expect: items
+  refresh: containers/refresh
+  read: containers/list
+  expect: containers
   contains: matrix-box

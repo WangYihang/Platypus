@@ -157,15 +157,19 @@ limits:
   - { on: [suse], text: The list stays empty. }   # `on` is a target or an os
 probe:                       # how to test it; may be a list
   seed: echo something >> /etc/known   # run on the host first
-  method: list_installed
+  method: list_installed     # the call; or `refresh` and `read`, see below
   request: { max_results: 5 }
   expect: packages           # must not be empty in the answer
   contains: something        # must be in the answer
 ```
 
+For data that the server collects and keeps, such as SSH keys, the server refuses the plain call. There `refresh` is the path under `/hosts/{id}/` that collects, `read` the one that lists, and `expect` and `contains` look at that answer. `method` stays, since `since.json` needs it. A seed that prints `skip: why` marks the test as skipped.
+
 Rows are in `website/data/features.yaml`, columns in `website/data/platforms.yaml`. A plugin whose feature is not a row still appears, under "Other plugins". The table in [CROSS_PLATFORM.md](../plugins/CROSS_PLATFORM.md) is written from the same files by `pnpm docs:matrix`. `pnpm check` fails when that table is out of date, a plugin has no `platforms.yaml`, a limit names an unknown platform, a result is older than the plugin's version, the plugins marked `optional: true` are not those the server leaves out by default, or a failed test has no written reason.
 
 **Tests.** `pnpm test:platforms [target …]` starts a real server and a real agent in one container per distribution and calls every plugin that has a probe. The last run (2026-12-22, amd64, seven distributions) recorded 153 passed checks, 7 failed and 15 skipped. The skipped ones are systemd and the journal, which a container does not run, and containers on Arch, whose Podman does not start on the test machine. The failed ones are the packages of openSUSE and Alpine, and the firewall on hosts that have iptables as well. openSUSE and the firewall are fixed in the source of the plugins; the tests pass only once the new versions are signed and staged. The tests on real machines ([#489](https://github.com/WangYihang/Platypus/issues/489)) can write the same file with `"environment": "vm"`; they are what can fill macOS, Windows, services, reboots and upgrades.
+
+`pnpm test:platforms --arch [processor …]` runs the Linux agent for each of the `architectures` in `platforms.yaml`, one after another, and writes `architectures` in the same file: the same checks, a transfer with a checksum, an upgrade, the stop, and what one round of all plugins costs in time and memory. A foreign processor needs QEMU: `apt-get install qemu-user-static` and a mounted `binfmt_misc`; the result then says `"emulated": true`. Where QEMU cannot do what a plugin asks, such as netlink for the firewall, the seed says `skip`. There is no such script for the BSDs.
 
 ## The plugin directory
 

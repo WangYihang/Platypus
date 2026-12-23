@@ -3,8 +3,16 @@
 // writes website/data/results.json, the only place a "tested" comes from.
 //
 //   node scripts/test-platforms.mjs [name ...]     default: every target
+//   node scripts/test-platforms.mjs --arch [name ...]     the processors
 //
 // Build first: scripts/task build -- go
+//
+// --arch runs Linux agents built for other processors, under
+// `architectures:` in platforms.yaml. What this machine cannot run itself goes
+// through QEMU user emulation and is recorded as emulated. That needs
+//   docker run --privileged --rm tonistiigi/binfmt --install all
+// or the packages qemu-user-static and binfmt-support. These runs also move a
+// larger file, upgrade the agent and stop it.
 //
 // Nothing is simulated: a real server (build/platypus-server) installs the
 // signed plugins it embeds on a real agent in a container, and every check is
@@ -12,7 +20,8 @@
 // `probe:` in examples/plugins/system/<plugin>/platforms.yaml.
 //
 // A probe puts something known on the host (`seed`), calls the plugin and looks
-// for it in the answer (`contains`), so that an empty list does not pass. A
+// for it in the answer (`contains`), so that an empty list does not pass. What
+// the server keeps itself is collected with `refresh` and read with `read`. A
 // seed that prints "skip: <reason>" says that this machine cannot run the test.
 //
 // The host may use NET_ADMIN for nftables and SYS_ADMIN for Podman.
@@ -23,6 +32,7 @@
 // Behind a proxy, MATRIX_DOCKER_ARGS (JSON array) is added to the `docker run`
 // that installs a target's packages, and MATRIX_PRE is run in it first.
 import { execFile, execFileSync, spawn } from "node:child_process";
+import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -65,6 +75,7 @@ class Server {
         this.dir = mkdtempSync(path.join(tmpdir(), "platypus-matrix-"));
         this.host = await docker("network", "inspect", "bridge", "-f", "{{(index .IPAM.Config 0).Gateway}}");
         this.url = `https://${this.host}:${PORT}`;
+        await this.publish(); // the server looks for releases when it starts
         this.proc = spawn(path.join(REPO, "build/platypus-server"), [], {
             cwd: this.dir,
             stdio: "ignore",
@@ -84,11 +95,32 @@ class Server {
         this.project = `/projects/${projects[0].id}`;
     }
 
+    // publish makes two versions of the agents under test, signed with a key of
+    // this run: the first is installed, the server offers the second.
+    async publish() {
+        if (!archs) return;
+        const key = path.join(this.dir, "release.pem"), { publicKey, privateKey } = generateKeyPairSync("ed25519");
+        writeFileSync(key, privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 });
+        for (const [VERSION, dir] of [[INSTALLED, "installed"], [OFFERED, "releases"]]) await run(path.join(REPO, "scripts/release-publish.sh"), [], {
+            cwd: REPO, maxBuffer: 1 << 26,
+            env: {
+                ...process.env, VERSION, CHANNEL: "stable", RELEASES_DIR: path.join(this.dir, dir), AGENT_SIGNING_PRIVKEY_PEM: key,
+                AGENT_SIGNING_PUBKEY_B64: Buffer.from(publicKey.export({ format: "jwk" }).x, "base64url").toString("base64"),
+                PLATFORMS: chosen.map((t) => `linux/${t.id}`).join(" "),
+            },
+        });
+    }
+
+    agentFor(target) {
+        return archs ? path.join(this.dir, `installed/artifacts/${INSTALLED}/linux/${target.id}/platypus-agent`) : path.join(REPO, "build/platypus-agent");
+    }
+
     async raw(method, route, body) {
+        const json = typeof body === "object" && !Buffer.isBuffer(body);
         return fetch(`${this.url}/api/v1${route}`, {
             method,
-            headers: { ...(this.token && { Authorization: `Bearer ${this.token}` }), ...(typeof body === "object" && { "Content-Type": "application/json" }) },
-            body: typeof body === "object" ? JSON.stringify(body) : body,
+            headers: { ...(this.token && { Authorization: `Bearer ${this.token}` }), ...(json && { "Content-Type": "application/json" }) },
+            body: json ? JSON.stringify(body) : body,
         });
     }
 
@@ -150,38 +182,94 @@ const core = {
     },
 };
 
+// Only for a processor: they take long, or end the agent.
+const last = {
+    async transfer(s, agent, { sh }) {
+        const sum = (b) => createHash("sha256").update(b).digest("hex");
+        const file = randomBytes(20 << 20), q = "path=/tmp/platypus-transfer";
+        const up = await s.raw("PUT", `${agent}/fs/upload?${q}&total_bytes=${file.length}`, file);
+        if (!up.ok) throw new Error(`upload: ${up.status} ${(await up.text()).slice(0, 200)}`);
+        if (!(await sh("sha256sum /tmp/platypus-transfer")).startsWith(sum(file))) throw new Error("the host has another checksum after the upload");
+        const back = Buffer.from(await (await s.raw("GET", `${agent}/fs/read?${q}`)).arrayBuffer());
+        if (sum(back) !== sum(file)) throw new Error(`another checksum after the download of ${back.length} bytes`);
+        return "20 MiB up and down, same checksum";
+    },
+    async upgrade(s, agent, { sh }) {
+        const r = await s.call("POST", `${agent}/upgrade`, {});
+        if (r.status === "failed") throw new Error(`${r.error_code}: ${r.error_message}`);
+        await until("the new agent", 120, async () => (await sh("/usr/local/bin/platypus-agent --version")).includes(OFFERED) && core.exec(s, agent).then(() => true));
+        return `from ${INSTALLED} to ${OFFERED}`;
+    },
+    async stop(s, agent, { name }) {
+        await docker("stop", "-t", "30", name);
+        const code = await docker("inspect", name, "-f", "{{.State.ExitCode}}");
+        if (code !== "0") throw new Error(`exit code ${code}`);
+    },
+};
+
 class Skip extends Error {}
 
-async function plugin(s, agentID, id, probe, sh) {
-    const skip = probe.seed && (await sh(probe.seed)).match(/^skip: (.*)$/m);
+async function callPlugin(s, host, id, probe, cursor) {
+    const { results: [r] } = await s.call("POST", `${s.project}/agents/bulk/plugin_call`, {
+        agent_ids: [host.agent_id], plugin_id: id, method: probe.method, payload: btoa(JSON.stringify({ ...probe.request, ...(cursor && { cursor }) })), timeout_ms: 60000,
+    });
+    if (!r.ok) throw new Error(r.error);
+    const reply = JSON.parse(Buffer.from(r.payload ?? "", "base64").toString() || "{}");
+    if (reply.error) throw new Error(String(reply.error));
+    return reply;
+}
+
+async function plugin(s, host, id, probe, sh) {
+    const skip = sh && probe.seed && (await sh(probe.seed)).match(/^skip: (.*)$/m);
     if (skip) throw new Skip(skip[1]);
+    if (probe.refresh) await s.call("POST", `${s.project}/hosts/${host.id}/${probe.refresh}`, {});
     let got, text = "", cursor;
     // A paged answer is read to its end: a first page may well be empty.
     for (let page = 0; page < 50; page++) {
-        const request = { ...probe.request, ...(cursor && { cursor }) };
-        const { results: [r] } = await s.call("POST", `${s.project}/agents/bulk/plugin_call`, {
-            agent_ids: [agentID], plugin_id: id, method: probe.method, payload: btoa(JSON.stringify(request)), timeout_ms: 60000,
-        });
-        if (!r.ok) throw new Error(r.error);
-        text += Buffer.from(r.payload ?? "", "base64").toString();
-        const reply = JSON.parse(Buffer.from(r.payload ?? "", "base64").toString() || "{}");
-        if (reply.error) throw new Error(String(reply.error));
+        const reply = probe.read
+            ? await s.call("GET", `${s.project}/hosts/${host.id}/${probe.read}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`)
+            : await callPlugin(s, host, id, probe, cursor);
+        text += JSON.stringify(reply);
         const part = at(reply, probe.expect);
         got = Array.isArray(got) ? got.concat(part ?? []) : part;
         cursor = reply.next_cursor;
-        if (reply.done !== false || !cursor) break;
+        if ((!probe.read && reply.done !== false) || !cursor) break;
     }
     if (!filled(got)) throw new Error(`"${probe.expect}" is empty`);
     if (probe.contains && !text.includes(probe.contains)) throw new Error(`${probe.contains} is not in the answer`);
     return Array.isArray(got) ? `${got.length} ${probe.expect.split(".").at(-1).replaceAll("_", " ")}` : undefined;
 }
 
+// collect calls every plugin that passed once more, one after another: what a
+// host costs whose data the server reads in full.
+async function collect(s, host, plugins, results, sh) {
+    const start = Date.now();
+    for (const p of plugins) if (results[p.id].result === "pass") for (const probe of [p.platforms.probe].flat()) await plugin(s, host, p.id, probe);
+    const seconds = Math.round((Date.now() - start) / 100) / 10;
+    return { seconds, peak_mb: Math.round(Number((await sh("cat /proc/1/status")).match(/VmHWM:\s+(\d+)/)[1]) / 1024) };
+}
+
+const nameOf = (target) => `platypus-matrix-${target.id}`;
+const platformOf = (target) => (archs ? ["--platform", target.platform ?? `linux/${target.id}`] : []);
+
+// prepare makes the image of a target, with its packages.
+async function prepare(target) {
+    const name = nameOf(target);
+    try {
+        await docker("run", "--name", name, ...platformOf(target), ...JSON.parse(process.env.MATRIX_DOCKER_ARGS ?? "[]"), target.image,
+            "sh", "-c", `set -e\n${process.env.MATRIX_PRE ?? ""}\n${target.setup}\n${STORAGE}`);
+        await docker("commit", name, `${name}:prepared`);
+    } finally {
+        await docker("rm", "-f", name);
+    }
+}
+
 async function testTarget(s, target) {
-    const name = `platypus-matrix-${target.id}`;
+    const name = nameOf(target);
     const sh = (script) => docker("exec", name, "sh", "-ec", script);
     const { token } = await s.call("POST", `${s.project}/pat-tokens`, { description: name, ttl_seconds: 3600, max_uses: 1 });
     const trust = await s.call("GET", "/install/trust");
-    const results = {};
+    const results = {}, patience = target.emulated ? 4 : 1;
     const check = async (key, fn) => {
         try {
             const detail = await fn();
@@ -193,23 +281,20 @@ async function testTarget(s, target) {
     };
     const env = { PLATYPUS_INSTALL_TOKEN: token, PLATYPUS_SERVER_KEY: trust.server_key, PLATYPUS_TLS_CA: btoa(trust.tls_ca_pem ?? "") };
     try {
-        await docker("run", "--name", name, ...JSON.parse(process.env.MATRIX_DOCKER_ARGS ?? "[]"), target.image,
-            "sh", "-c", `set -e\n${process.env.MATRIX_PRE ?? ""}\n${target.setup}\n${STORAGE}`);
-        await docker("commit", name, `${name}:prepared`);
-        await docker("rm", name);
-        await docker("run", "-d", "--name", name, "--hostname", name, "--cap-add", "NET_ADMIN", "--cap-add", "SYS_ADMIN", ...Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]),
-            "-v", `${path.join(REPO, "build/platypus-agent")}:/usr/local/bin/platypus-agent:ro`,
+        await docker("create", "--name", name, ...platformOf(target), "--hostname", name, "--cap-add", "NET_ADMIN", "--cap-add", "SYS_ADMIN", ...Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]),
             `${name}:prepared`, "/usr/local/bin/platypus-agent", "--server", `${s.host}:${PORT}`, "--data-dir", "/var/lib/platypus");
+        await docker("cp", s.agentFor(target), `${name}:/usr/local/bin/platypus-agent`);
+        await docker("start", name);
         const release = await sh('. /etc/os-release; echo "$PRETTY_NAME"');
         const digest = await docker("image", "inspect", target.image, "-f", "{{index .RepoDigests 0}}");
 
         const plugins = systemPlugins().filter((p) => p.platforms.probe && (!p.os.length || p.os.includes("linux")));
-        const host = await until("the host", 60, async () =>
-            (await s.call("GET", `${s.project}/hosts?q=${name}`)).hosts?.find((h) => h.agent_id));
+        const host = await until("the host", 60 * patience, async () =>
+            (await s.call("GET", `${s.project}/hosts?q=${name}`)).hosts?.find((h) => h.hostname === name && h.agent_id));
         const agent = `${s.project}/agents/${host.agent_id}`;
         const all = systemPlugins().filter((p) => !p.os.length || p.os.includes("linux"));
         const want = all.filter((p) => !p.platforms.optional).map((p) => p.id);
-        await check("core.link", () => until("the plugins to be installed", 180, async () => {
+        await check("core.link", () => until("the plugins to be installed", 180 * patience, async () => {
             const list = await s.call("GET", `${agent}/plugins`);
             const have = JSON.stringify(list);
             return want.every((id) => have.includes(`"${id}"`)) && `linked, ${want.length} plugins installed`;
@@ -223,7 +308,7 @@ async function testTarget(s, target) {
                         plugin_id: p.id, version: p.version, granted_capabilities: Object.keys(p.manifest.capabilities ?? {}),
                     });
                     const details = [];
-                    for (const probe of [p.platforms.probe].flat()) details.push(await plugin(s, host.agent_id, p.id, probe, sh));
+                    for (const probe of [p.platforms.probe].flat()) details.push(await plugin(s, host, p.id, probe, sh));
                     return details.filter(Boolean).join(", ");
                 });
                 results[p.id].version = p.version;
@@ -235,35 +320,49 @@ async function testTarget(s, target) {
             const last = points.at(-1);
             return last?.cpu && last.memory && `${last.memory.avg.toFixed(0)} % memory`;
         }));
-        return { release, image: digest, results };
+        if (!archs) return { release, image: digest, results };
+        const collection = await collect(s, host, plugins, results, sh);
+        for (const [key, fn] of Object.entries(last)) await check(`core.${key}`, () => fn(s, agent, { sh, name }));
+        return { release, image: digest, emulated: target.emulated, collection, results };
     } finally {
         if (process.env.KEEP) console.log(`  kept container ${name}`);
         else try { await docker("rm", "-f", name); await docker("rmi", `${name}:prepared`); } catch { /* never started */ }
     }
 }
 
-const { targets } = load(readFileSync(path.join(REPO, "website/data/platforms.yaml"), "utf8"));
-const only = process.argv.slice(2);
-const chosen = targets.filter((t) => t.image && (!only.length || only.includes(t.id)));
-const all = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : { runs: {} };
+const { targets, architectures } = load(readFileSync(path.join(REPO, "website/data/platforms.yaml"), "utf8"));
+const archs = process.argv[2] === "--arch";
+const only = process.argv.slice(archs ? 3 : 2);
+const [INSTALLED, OFFERED] = ["0.0.1", "0.0.2"];
+const host = await docker("version", "-f", "{{.Server.Arch}}");
+const emulated = (arch) => arch !== host && !(arch === "386" && host === "amd64");
+const chosen = (archs ? architectures.map((a) => ({ ...a, emulated: emulated(a.id) })) : targets).filter((t) => t.image && (!only.length || only.includes(t.id)));
+const all = { runs: {}, architectures: {}, ...(existsSync(OUT) && JSON.parse(readFileSync(OUT, "utf8"))) };
 const server = new Server();
 process.on("exit", () => server.stop());
 await server.start();
 const about = {
     environment: "container",
-    arch: await docker("version", "-f", "{{.Server.Arch}}"),
+    arch: host,
     date: new Date().toISOString().slice(0, 10),
     commit: execFileSync("git", ["-C", REPO, "rev-parse", "--short=12", "HEAD"], { encoding: "utf8" }).trim(),
     by: "website/scripts/test-platforms.mjs",
 };
 let broken = 0;
-await Promise.all(chosen.map(async (t) => {
+const prepared = chosen.map((t) => prepare(t).then(() => null, (e) => e));
+const test = async (t) => {
     try {
-        all.runs[t.id] = { ...(await testTarget(server, t)), ...about };
+        const failed = await prepared[chosen.indexOf(t)];
+        if (failed) throw failed;
+        all[archs ? "architectures" : "runs"][t.id] = { ...(await testTarget(server, t)), ...about, ...(archs && { arch: t.id }) };
+        writeFileSync(OUT, JSON.stringify(all, null, 2) + "\n");
     } catch (e) {
         broken++;
         console.error(`${t.id}: not tested, the earlier result stays: ${e.message}`);
     }
-}));
-writeFileSync(OUT, JSON.stringify(all, null, 2) + "\n");
+};
+// One processor after another and alone, since their time is measured.
+if (archs) await Promise.all(prepared);
+if (archs) for (const t of chosen) await test(t);
+else await Promise.all(chosen.map(test));
 process.exit(broken ? 1 : 0);

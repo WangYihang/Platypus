@@ -14,9 +14,11 @@ import { load } from "js-yaml";
 import { sourcePlugins, systemPlugins } from "../../scripts/plugins.mjs";
 
 const data = (f) => path.join(process.cwd(), "data", f);
-export const { targets } = load(readFileSync(data("platforms.yaml"), "utf8"));
+export const { targets, architectures: processors } = load(readFileSync(data("platforms.yaml"), "utf8"));
 const { groups: GROUPS } = load(readFileSync(data("features.yaml"), "utf8"));
-export const runs = existsSync(data("results.json")) ? JSON.parse(readFileSync(data("results.json"), "utf8")).runs : {};
+const recorded = existsSync(data("results.json")) ? JSON.parse(readFileSync(data("results.json"), "utf8")) : {};
+export const runs = recorded.runs ?? {};
+for (const p of processors) p.run = recorded.architectures?.[p.id];
 
 export const STATUS = {
     tested: "Tested",

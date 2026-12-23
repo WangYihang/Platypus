@@ -3,7 +3,7 @@ import { pageOf } from "../lib/directory.mjs";
 import Base from "../layouts/Base.astro";
 import Mark from "../components/Mark.astro";
 import { words } from "../lib/cells.mjs";
-import { OS, STATUS, architectures, count, groups, runs, short, targets } from "../lib/matrix.mjs";
+import { OS, STATUS, architectures, count, groups, plugins, processors, runs, short, targets } from "../lib/matrix.mjs";
 import { REPOSITORY } from "../../site.config.mjs";
 
 const about = words();
@@ -16,6 +16,10 @@ const notes = (row) => {
   return [...by].map(([text, on]) => ({ text, on: on.length === targets.filter((t) => t.os === "linux").length && on.every((t) => t.os === "linux") ? "Linux" : on.map((t) => t.name).join(", ") }));
 };
 const untested = targets.filter((t) => t.os !== "linux" && !runs[t.id]).map((t) => t.name);
+const ran = processors.filter((p) => p.run);
+const plain = Object.fromEntries(plugins.map((p) => [p.id, short(p.id)]));
+const missed = (run) => Object.entries(run.results).filter(([, r]) => r.result !== "pass").map(([key, r]) => `${plain[key] ?? key.replace("core.", "")} (${r.result === "skip" ? "not tested" : "failed"}: ${r.detail})`);
+const passed = (run) => { const all = Object.values(run.results).filter((r) => r.result !== "skip"); return `${all.filter((r) => r.result === "pass").length} of ${all.length}`; };
 const tested = (row) => targets.filter((t) => row.cells[t.id].test);
 ---
 <Base title="Platforms, Platypus" description="Every feature of Platypus on Linux distributions, macOS and Windows: tested, expected, limited or not supported." crumb="Platforms">
@@ -61,22 +65,32 @@ const tested = (row) => targets.filter((t) => row.cells[t.id].test);
 
     <section>
       <h2>How the tests work</h2>
-      <p class="soft">A script starts a real server, connects a real agent in a container of each distribution, lets the server install its signed plugins, and calls each one. Before a call it puts something known on the host, such as a cron job or an SSH key, and looks for it in the answer. Containers are tested with Podman, not with Docker or containerd. A container has no systemd and does not reboot, and it shares the kernel of the machine it runs on, so services, the journal, reboots and upgrades stay untested until they run on a real machine (<a href={`${REPOSITORY}/issues/489`}>issue 489</a>).</p>
+      <p class="soft">A script starts a real server, connects a real agent in a container of each distribution, lets the server install its signed plugins, and calls each one. Before a call it puts something known on the host, such as a cron job or an SSH key, and looks for it in the answer. Containers are tested with Podman, not with Docker or containerd. A container has no systemd and does not reboot, and it shares the kernel of the machine it runs on, so services, the journal and reboots stay untested until they run on a real machine (<a href={`${REPOSITORY}/issues/489`}>issue 489</a>).</p>
       <div class="scroll" tabindex="0" role="region" aria-label="Test runs"><table class="plain">
         <thead><tr><th scope="col">System</th><th scope="col">CPU</th><th scope="col">Where</th><th scope="col">Passed</th><th scope="col">Agent</th><th scope="col">Date</th></tr></thead>
-        <tbody>{targets.filter((t) => runs[t.id]).map((t) => { const r = runs[t.id], all = Object.values(r.results); return (
-          <tr><th scope="row">{r.release}</th><td>{r.arch}</td><td>{r.environment}</td><td>{all.filter((x) => x.result === "pass").length} of {all.filter((x) => x.result !== "skip").length}</td><td class="mono">{r.commit}</td><td>{r.date}</td></tr>
+        <tbody>{targets.filter((t) => runs[t.id]).map((t) => { const r = runs[t.id]; return (
+          <tr><th scope="row">{r.release}</th><td>{r.arch}</td><td>{r.environment}</td><td>{passed(r)}</td><td class="mono">{r.commit}</td><td>{r.date}</td></tr>
         ); })}</tbody>
       </table></div>
     </section>
 
     <section>
       <h2>Processors</h2>
-      <p class="soft">The systems and processors a release has an agent for. The runs above were all on amd64; the other builds have not been tested. The server and the command line tool are built for Linux, macOS and Windows on amd64 and arm64.</p>
+      <p class="soft">The systems and processors a release has an agent for. The server and the command line tool are built for Linux, macOS and Windows on amd64 and arm64.</p>
       <div class="scroll" tabindex="0" role="region" aria-label="Agent builds by processor"><table class="plain arch">
         <thead><tr><th scope="col">Agent for</th>{arch.map((a) => <th scope="col" class="mono">{a}</th>)}</tr></thead>
         <tbody>{os.map((o) => <tr><th scope="row">{NAMES[o.goos] ?? o.goos}</th>{arch.map((a) => <td>{o.built.includes(a) ? "built" : <span aria-label="not built">–</span>}</td>)}</tr>)}</tbody>
       </table></div>
+      <h3>Tested processors</h3>
+      <p class="soft">The runs above were all on amd64. The same script also ran the Linux agent for each processor below, against a server on amd64. It connected the agent, opened a terminal, sent a file of 20 MiB to the host and back and compared the checksums, called the plugins, upgraded the agent to another version and stopped it. “Emulated” means that QEMU ran the programs on an amd64 machine. That finds mistakes in the agent, but it is not a test on the real hardware, and the times are longer than there.</p>
+      <div class="scroll" tabindex="0" role="region" aria-label="Test runs by processor"><table class="plain">
+        <thead><tr><th scope="col">Processor</th><th scope="col">How</th><th scope="col">System around it</th><th scope="col">Passed</th><th scope="col">All plugins once</th><th scope="col">Most memory</th><th scope="col">Agent</th><th scope="col">Date</th></tr></thead>
+        <tbody>{ran.map(({ id, platform, run }) => (
+          <tr><th scope="row" class="mono">{id}</th><td>{run.emulated ? "emulated" : "not emulated"}</td><td>{run.release}{run.emulated && platform === "linux/amd64" && " for amd64"}</td><td>{passed(run)}</td><td>{run.collection.seconds} s</td><td>{run.collection.peak_mb} MB</td><td class="mono">{run.commit}</td><td>{run.date}</td></tr>
+        ))}</tbody>
+      </table></div>
+      <p class="soft">“All plugins once” is the time to call every plugin that passed, one after another, and “Most memory” what the agent, with the emulator, used at its peak. On amd64 and arm64 the agent compiles the plugins; on the others it interprets them, which takes longer.</p>
+      <dl>{[...Map.groupBy(ran.flatMap(({ id, run }) => missed(run).map((text) => ({ id, text }))), (x) => x.text)].map(([text, on]) => <><dt>{on.length === ran.length ? "All" : on.map((x) => x.id).join(", ")}</dt><dd>{text}</dd></>)}</dl>
     </section>
   </div>
   <script>
