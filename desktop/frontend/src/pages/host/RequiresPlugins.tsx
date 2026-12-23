@@ -17,7 +17,7 @@ import { useHostContext } from "./HostContext";
 import Mono from "@/components/Mono";
 import StateView from "@/components/StateView";
 import PluginItem from "./PluginItem";
-import { type HostView, guidesInstall, missingPlugins, viewLimits } from "./views";
+import { type HostView, guidesInstall, missingPlugins, readLive, viewLimits } from "./views";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
 
@@ -44,7 +44,7 @@ export default function RequiresPlugins({ projectID, agentID, view, children }: 
             <StateView state="loading" error={access.error} onRetry={access.refetch} />
         );
     }
-    if (view.live && !live) {
+    if (readLive(view, host.os ?? "") && !live) {
         return (
             <StateView
                 state="empty"

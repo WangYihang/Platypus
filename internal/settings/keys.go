@@ -48,10 +48,12 @@ const (
 	KeyInventoryAuthEventsMaxPerHost     = "inventory.auth_events_max_per_host"
 	KeyInventoryChangesRetentionDays     = "inventory.changes_retention_days"
 	KeyInventoryNeighboursRetentionDays  = "inventory.neighbours_retention_days"
+	KeyInventoryBackupHistoryRetention   = "inventory.backup_history_retention_days"
 	KeyInventoryChangesMaxPerHost        = "inventory.changes_max_per_host"
 	KeyInventoryFileVersionsRetention    = "inventory.file_versions_retention_days"
 	KeyInventoryScheduleIntervalHours    = "inventory.schedule_interval_hours"
 	KeyInventoryAccessIntervalHours      = "inventory.access_interval_hours"
+	KeyInventoryServicesIntervalMinutes  = "inventory.services_interval_minutes"
 	// Plugin publisher trust (#475).
 	KeyPluginsAllowUnknownPublishers = "plugins.allow_unknown_publishers"
 	// The official plugin directory (#552).
@@ -75,6 +77,14 @@ const (
 	KeyMetricsIntervalMinutes      = "metrics.interval_minutes"
 	KeyMetricsMinutesRetentionDays = "metrics.minutes_retention_days"
 	KeyMetricsHoursRetentionDays   = "metrics.hours_retention_days"
+	// Port forwarding (#491).
+	KeyTunnelsEnabled               = "tunnels.enabled"
+	KeyTunnelsMaxPerUser            = "tunnels.max_per_user"
+	KeyTunnelsMaxPerHost            = "tunnels.max_per_host"
+	KeyTunnelsMaxPerServer          = "tunnels.max_per_server"
+	KeyTunnelsConnectionIdleMinutes = "tunnels.connection_idle_minutes"
+	KeyTunnelsIdleMinutes           = "tunnels.idle_minutes"
+	KeyTunnelsMaxHours              = "tunnels.max_hours"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -126,6 +136,15 @@ const (
 	DefaultMetricsIntervalMinutes      = 1
 	DefaultMetricsMinutesRetentionDays = 7
 	DefaultMetricsHoursRetentionDays   = 0
+	// Port forwarding is off until an admin turns it on. A tunnel in use
+	// has no longest life; 0 = no limit in each of the numbers.
+	DefaultTunnelsEnabled               = false
+	DefaultTunnelsMaxPerUser            = 5
+	DefaultTunnelsMaxPerHost            = 10
+	DefaultTunnelsMaxPerServer          = 100
+	DefaultTunnelsConnectionIdleMinutes = 30
+	DefaultTunnelsIdleMinutes           = 30
+	DefaultTunnelsMaxHours              = 0
 	// Command history entries not seen on their host for this many
 	// days are pruned by the inventory GC (#465). 0 = keep forever.
 	DefaultInventoryHistoryRetentionDays = 180
@@ -145,12 +164,17 @@ const (
 	// Machines on the networks of the hosts (#490) are kept forever unless an
 	// admin sets a limit.
 	DefaultInventoryNeighboursRetentionDays = 0
+	// The newest backups over time (#585) are kept forever unless an admin sets
+	// a limit.
+	DefaultInventoryBackupHistoryRetention = 0
 	// Connected hosts are re-collected this often (#461). 0 turns
 	// scheduled collection off.
 	DefaultInventoryScheduleIntervalHours = 24
 	// The SSH audit and the login events, which alert rules read (#467),
 	// are collected more often.
 	DefaultInventoryAccessIntervalHours = 1
+	// A failed service is noticed within this time (#583).
+	DefaultInventoryServicesIntervalMinutes = 5
 	// Strict by default — every fresh agent enrollment lands in
 	// `pending` until an admin clicks Approve. Operators can flip
 	// this off for low-trust environments where every host is known

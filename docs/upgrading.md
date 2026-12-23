@@ -306,7 +306,8 @@ the new agent. From then on it renews its certificate and upgrades itself. Try
 one host first. It fetches the agent the way the install command did, without
 a check of the certificate if you chose that. A Linux host with cron does the
 same at its next reboot. On Windows, stop the agent and run a new install
-command.
+command as administrator, which makes it
+[a service](agent-link.md#as-a-windows-service).
 
 A host whose certificate has expired must be
 [recovered](agent-link.md#recovering-an-agent-whose-certificate-expired).

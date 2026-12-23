@@ -29,6 +29,7 @@ nothing
 	POST /api/v1/auth/refresh
 	POST /api/v1/auth/token
 	GET /api/v1/install/:token
+	GET /api/v1/tunnels/:id/ws
 	GET /api/v1/version
 	GET /assets/*filepath
 	HEAD /assets/*filepath
@@ -125,6 +126,8 @@ alerts:manage
 files:delete
 	DELETE /api/v1/projects/:pid/agents/:agent_id/fs/remove
 files:read
+	GET /api/v1/projects/:pid/hosts/:hid/disk-space
+	POST /api/v1/projects/:pid/hosts/:hid/disk-space/search
 	GET /api/v1/projects/:pid/hosts/:hid/file-integrity/changes/:id/diff
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/archive
 	GET /api/v1/projects/:pid/agents/:agent_id/fs/list
@@ -243,8 +246,10 @@ hosts:upgrade
 	GET /api/v1/projects/:pid/agent_upgrades/:batch_id
 	POST /api/v1/projects/:pid/agents/:agent_id/upgrade
 inventory:accept
+	DELETE /api/v1/projects/:pid/problems/expected
 	POST /api/v1/projects/:pid/hosts/:hid/file-integrity/accept
 	POST /api/v1/projects/:pid/inventory/file-changes/accept
+	PUT /api/v1/projects/:pid/problems/expected
 inventory:history
 	GET /api/v1/projects/:pid/hosts/:hid/auth-events
 	GET /api/v1/projects/:pid/hosts/:hid/auth-events/summary
@@ -255,6 +260,9 @@ inventory:history
 	GET /api/v1/projects/:pid/inventory/command-history/search
 inventory:policy
 	PUT /api/v1/projects/:pid/hosts/:hid/inventory/policy
+	DELETE /api/v1/projects/:pid/inventory/backup-checks/:cid
+	POST /api/v1/projects/:pid/inventory/backup-checks
+	PUT /api/v1/projects/:pid/inventory/backup-checks/:cid
 	PUT /api/v1/projects/:pid/inventory/file-watch
 	PUT /api/v1/projects/:pid/inventory/policy
 inventory:read
@@ -279,6 +287,10 @@ inventory:read
 	GET /api/v1/projects/:pid/hosts/:hid/neighbours/items
 	GET /api/v1/projects/:pid/hosts/:hid/hardware
 	GET /api/v1/projects/:pid/hosts/:hid/hardware/items
+	GET /api/v1/projects/:pid/hosts/:hid/backups
+	GET /api/v1/projects/:pid/hosts/:hid/backups/:cid
+	GET /api/v1/projects/:pid/hosts/:hid/services
+	GET /api/v1/projects/:pid/hosts/:hid/services/items
 	GET /api/v1/projects/:pid/hosts/:hid/inventory/policy
 	GET /api/v1/projects/:pid/hosts/:hid/inventory/status
 	GET /api/v1/projects/:pid/hosts/:hid/network-security
@@ -293,10 +305,14 @@ inventory:read
 	GET /api/v1/projects/:pid/inventory/changes
 	GET /api/v1/projects/:pid/inventory/env/search
 	GET /api/v1/projects/:pid/inventory/file-changes
+	GET /api/v1/projects/:pid/inventory/backup-check-preview
+	GET /api/v1/projects/:pid/inventory/backup-checks
+	GET /api/v1/projects/:pid/inventory/backup-checks/:cid/hosts
 	GET /api/v1/projects/:pid/inventory/file-watch
 	GET /api/v1/projects/:pid/inventory/policy
 	GET /api/v1/projects/:pid/inventory/ssh-keys/search
 	GET /api/v1/projects/:pid/network-machines
+	GET /api/v1/projects/:pid/problems
 inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/auth-events/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/autostart/refresh
@@ -308,6 +324,8 @@ inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/file-integrity/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/git-repositories/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/hardware/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/backups/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/services/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/neighbours/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/network-security/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/package-audit/check-files
@@ -342,6 +360,10 @@ projects:read
 	GET /api/v1/projects/:pid
 	GET /api/v1/projects/:pid/members
 	GET /api/v1/projects/:pid/roles
+	GET /api/v1/projects/:pid/tunnel_policy
+	GET /api/v1/projects/:pid/tunnels
+projects:read projects:settings
+	DELETE /api/v1/projects/:pid/tunnels/:id
 projects:secrets
 	GET /api/v1/projects/:pid/secrets
 	POST /api/v1/projects/:pid/secrets
@@ -350,6 +372,7 @@ projects:settings
 	PATCH /api/v1/projects/:pid
 	POST /api/v1/projects/:pid/members
 	DELETE /api/v1/projects/:pid/members/:uid
+	PUT /api/v1/projects/:pid/tunnel_policy
 recordings:manage
 	DELETE /api/v1/projects/:pid/recordings/:id
 	PATCH /api/v1/projects/:pid/recordings/:id
@@ -367,6 +390,8 @@ rpc:invoke
 	DELETE /api/v1/projects/:pid/resumable-job-schedules/:sid
 	POST /api/v1/projects/:pid/resumable-jobs
 	POST /api/v1/projects/:pid/resumable-jobs/:jid/cancel
+tunnels:open
+	POST /api/v1/projects/:pid/tunnels
 `
 
 // toolRules is routeRules for the MCP tools.
@@ -391,6 +416,7 @@ hosts:exec
 files:read
 	fs_list
 	fs_read
+	get_host_disk_space
 plugins:read
 	list_plugins
 	plugin_updates
@@ -405,6 +431,8 @@ inventory:read
 	get_host_git_repositories
 	get_host_neighbours
 	get_host_hardware
+	get_host_backups
+	get_host_services
 	get_host_network_security
 	get_host_package_audit
 	get_host_ssh_audit
@@ -420,8 +448,13 @@ inventory:read
 	list_host_git_repositories
 	list_host_neighbours
 	list_network_machines
+	list_problems
 	list_inventory_changes
 	list_host_hardware
+	list_backup_check_hosts
+	list_backup_checks
+	list_host_backups
+	list_host_services
 	list_host_network_security
 	list_host_package_audit
 	list_host_ssh_keys
@@ -445,6 +478,8 @@ inventory:refresh
 	refresh_host_git_repositories
 	refresh_host_neighbours
 	refresh_host_hardware
+	refresh_host_backups
+	refresh_host_services
 	refresh_host_network_security
 	refresh_host_package_audit
 	refresh_host_ssh_audit
@@ -480,4 +515,5 @@ var routeBodies = map[string]string{
 	"POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade_preview": `{"version":"1.0.0"}`,
 	"POST /api/v1/projects/:pid/agents/bulk/install_plugin":                          `{"source":"marketplace","plugin_id":"p","version":"1.0.0","agent_ids":["agent-here"]}`,
 	"POST /api/v1/projects/:pid/agents/bulk/upgrade_plugin":                          `{"plugin_id":"p","version":"1.0.0","agent_ids":["agent-here"]}`,
+	"POST /api/v1/projects/:pid/tunnels":                                             `{"host":"host-here","mode":"ports"}`,
 }

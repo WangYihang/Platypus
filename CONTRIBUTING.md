@@ -149,11 +149,12 @@ In `internal`, besides `agent`:
 - a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
 - who may do what: `authn`, `authz`, `user`, `optoken`, `enrollment`
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
-- connections: `link`, `mesh`, `core`, `session`, `cluster`, `drain`
+- connections: `link`, `mesh`, `core`, `session`, `cluster`, `drain`,
+  `forward` (port forwarding), `ipranges` (address lists for checks)
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
-  `gitrepos`, `hardware`, `neighbours`, `networksecurity`, `packageaudit`,
-  `sshaudit` hold one kind each
+  `gitrepos`, `hardware`, `hostbackups`, `hostservices`, `neighbours`,
+  `networksecurity`, `packageaudit`, `sshaudit` hold one kind each
 - watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
 - plugins and shipped files: `server`, `plugincompat`, `pluginindex`,

@@ -259,6 +259,12 @@ func (r *Registry) InventoryNeighboursRetentionDays() int {
 	return r.intSetting(KeyInventoryNeighboursRetentionDays)
 }
 
+// InventoryBackupHistoryRetentionDays bounds how long the backups that a check
+// found are kept (#585). 0 = keep forever.
+func (r *Registry) InventoryBackupHistoryRetentionDays() int {
+	return r.intSetting(KeyInventoryBackupHistoryRetention)
+}
+
 // InventoryChangesMaxPerHost caps them per host. 0 = no cap.
 func (r *Registry) InventoryChangesMaxPerHost() int {
 	return r.intSetting(KeyInventoryChangesMaxPerHost)
@@ -280,6 +286,12 @@ func (r *Registry) InventoryScheduleInterval() time.Duration {
 // and the login events (#467).
 func (r *Registry) InventoryAccessInterval() time.Duration {
 	return time.Duration(max(r.intSetting(KeyInventoryAccessIntervalHours), 0)) * time.Hour
+}
+
+// InventoryServicesInterval is InventoryScheduleInterval for the services
+// (#583).
+func (r *Registry) InventoryServicesInterval() time.Duration {
+	return time.Duration(max(r.intSetting(KeyInventoryServicesIntervalMinutes), 0)) * time.Minute
 }
 
 // EnrollmentRequireApproval controls whether fresh agent enrollments

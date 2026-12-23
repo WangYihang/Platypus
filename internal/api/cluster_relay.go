@@ -6,6 +6,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/cluster"
 	"github.com/WangYihang/Platypus/internal/logfwd"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/settings"
 )
@@ -22,6 +23,7 @@ type ClusterRelay struct {
 	// LogLevel pushes a project's log-forwarding level to the agents
 	// this replica holds.
 	LogLevel func(projectID string, level logfwd.Level)
+	Tunnels  *operations.Tunnels
 }
 
 // LogLevelEvent is a project's log-forwarding level change as it
@@ -48,6 +50,11 @@ func WireClusterBus(b cluster.Bus, h ClusterRelay) {
 	if h.Runner != nil {
 		onBus(b, cluster.TopicResumableCancel, h.Runner.AbortLocal)
 		b.Subscribe(cluster.TopicResumableWake, func(json.RawMessage) { h.Runner.Nudge() })
+	}
+	if h.Tunnels != nil {
+		h.Tunnels.OnRecheck(func() { b.Publish(cluster.TopicTunnelRecheck, struct{}{}) })
+		b.Subscribe(cluster.TopicTunnelRecheck, func(json.RawMessage) { h.Tunnels.RecheckLocal() })
+		b.OnResync(h.Tunnels.RecheckLocal)
 	}
 	if h.LogLevel != nil {
 		onBus(b, cluster.TopicLogForwardLevel, func(ev LogLevelEvent) { h.LogLevel(ev.ProjectID, ev.Level) })

@@ -188,7 +188,7 @@ const tests: Record<string, () => Promise<void>> = {
         assert.equal(await page.locator("html").getAttribute("lang"), "en");
     }),
     "The button keeps the section": () => bothWays(async ({ page, open, is, zh, what }) => {
-        for (const [url, block, below] of [["/docs/alerts/", ".md h3 >> nth=6", 150], ["/docs/deploy-kubernetes/", ".md h2 >> nth=4", 300], ["/docs/hosts/", ".md h2 >> nth=6", -60], ["/docs/terminal/", ".md h2 >> nth=1", 40], ["/platforms/", "#main .features h2", 700], ["/features/", "#main h3 >> nth=4", 30]] as const) {
+        for (const [url, block, below] of [["/docs/alerts/", ".md h3 >> nth=6", 150], ["/docs/deploy-kubernetes/", ".md h2 >> nth=4", 300], ["/docs/hosts/", ".md h2 >> nth=4", -60], ["/docs/terminal/", ".md h2 >> nth=1", 40], ["/platforms/", "#main .features h2", 700], ["/features/", "#main h3 >> nth=4", 30]] as const) {
             await open(zh + url); await read(page, block, below);
             const before = await place(page);
             assert.ok(before.y > 300 && before.section > 0, `${what} ${url}: in the middle`);

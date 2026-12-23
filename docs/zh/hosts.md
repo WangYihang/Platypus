@@ -210,6 +210,30 @@ agent 会测量主机的资源用量，每分钟发送一次：CPU、内存、sw
 
 还没有这个功能的 agent 仍能正常工作，但在[升级](#升级-agent)之前没有历史记录。
 
+### 磁盘空间
+
+查看是什么占用了一个文件系统的空间（#582）。agent 读取其中所有文件的名称和大小，但不打开任何文件。它从不自己开始，
+只在有人要求时才查找，并保留每个文件系统最近一次的结果。主机的 *Disk space* 页面显示这个结果，主机离线时也能看；
+*Disks* 页面有链接指向它。按钮旁边写着上次查找用了多久。查找可以取消，关闭页面也会取消。
+
+- **能找到什么：** 每个目录里最大的 20 项，其余的合成一行；最大的 100 个文件；已删除但仍被进程打开的文件，以及进程所属的服务；
+  常见的会不断变大的目录（系统日志、日志文件、软件包缓存、容器、core dump、内核）；以及条目最多的目录，它们会用完 inode。
+- **怎样计算：** 按磁盘上占用的块，而不是文件的长度；有多个名称的文件只算一次。较小的目录可能没有列出里面的内容（`cut`）。
+- **在哪里停下：** 遇到其他挂载点就停下，但会进入 Btrfs 的子卷。不查找网络文件系统，因为它的服务器失联时会卡住查找。
+- **还有什么不清楚：** `unreadable_directories` 是无法读取的目录数。`unexplained_bytes` 是已使用、但没有找到的空间：
+  被挂载点遮住的文件、快照，以及文件系统自己的数据。在 Btrfs 上，快照会共用块（`shared_blocks`），所以各项大小加起来可能超过实际用量。
+  agent 不是以 root 运行时，看到的更少（`agent_is_root`）。
+- **开销：** 查找使用最低的处理器和磁盘优先级，最多进行 10 分钟或 500 万个目录。提前结束时，`stopped_after` 会说明，
+  这时实际大小至少是显示的值。每台主机同时只进行一次查找。
+
+它只支持 Linux，并且需要足够新的 agent；旧的 agent 会提示需要升级。所有功能都需要 `files:read`，每次查找都会记入活动日志。
+
+| `/api/v1/projects/{pid}/hosts/{hid}` 下的路由 | |
+|---|---|
+| `GET disk-space` | 各个文件系统，以及每个上次查找的时间和用时（`last_search`）。`unavailable` 说明现在为什么不能查找 |
+| `GET disk-space?mountpoint=/` | 最近一次的结果；用 `path` 选择一个目录 |
+| `POST disk-space/search` `{"mountpoint": "/"}` | 马上查找。每秒返回一行 JSON，内容是 `progress`；最后一行是 `result`，或者 `error` 和 `code`。关闭请求会取消查找，并保留之前的结果 |
+
 ### 按标签筛选
 
 主机列表会返回每台主机的 `tags`（`[{"key", "value", "created_by", "created_at_unix"}]`，按键排序），
@@ -303,12 +327,39 @@ MCP 的 `list_hosts` 工具用 `tags` 接受同样的筛选（`["env=prod", "rol
 
 ## Windows 主机
 
-*Files* 先列出 agent 能看到的所有磁盘：盘符、卷标、已用空间和总空间。点击一个磁盘就打开它，在 `C:\` 点“上一级”会回到磁盘列表，指向某个路径的链接仍然直接打开那个路径。
+*Files* 先列出 agent 能看到的所有磁盘：盘符、卷标、已用空间和总空间。点击一个磁盘就打开它，在 `C:\` 点“上一级”会回到磁盘列表，指向某个路径的链接仍然直接打开那个路径。没有盘符、挂载在文件夹里的卷列在 *Disks* 中，在 *Files* 里则位于那个文件夹下。
 可移动磁盘和网络磁盘连接着的时候会列出来，没有光盘的光驱不会列出来。
 用户映射的网络磁盘只属于那个用户的登录会话，以 SYSTEM 运行的 agent 看不到。
 
 页面上不显示 Windows 没有的内容，例如 `rwxr-xr-x` 这样的权限、UID 和 GID、sudoers、平均负载和挂载点。
 *Processes* 显示 PID、名称、命令行和工作集，占用内存最多的排在最前面。
+
+### Windows 服务
+
+在“以管理员身份运行”的 PowerShell 里执行安装命令，agent 会成为服务 `platypus-agent`（在 `services.msc` 里叫
+“Platypus agent”），随 Windows 启动，出错时由 Windows 重新启动。没有管理员权限时，agent 只在当前窗口里运行，
+重启后不会自动启动，安装命令会说明这一点；要改成服务，请以管理员身份运行一条新的安装命令。
+
+- 程序在 `C:\Program Files\Platypus`，数据在 `C:\ProgramData\Platypus\agent`，日志是数据目录里的
+  `logs\agent.log`。只有 SYSTEM 和管理员能读取或修改它们。
+- 服务以 `LocalSystem` 运行，和 Linux 上以 root 运行一样：在 Platypus 里能打开终端或运行命令的人，在这台主机上就是
+  SYSTEM。权限更低的账户不能控制服务，不能读取安全日志和所有用户的文件，看不到所有进程，也不能升级 agent 自己。
+- 原来手动启动或用计划任务启动的 agent：先停止它和它的计划任务，再以管理员身份运行一条新的安装命令。它仍然是同一台主机。
+  旧的数据目录不会被修改，里面还有这台主机的密钥，主机上线后请删除它。
+
+完全删除服务、数据和程序（以管理员身份）：
+
+```powershell
+& "$env:ProgramFiles\Platypus\platypus-agent.exe" --service remove; Remove-Item -Recurse -Force "$env:ProgramFiles\Platypus"
+```
+
+如果升级过程中断电，程序文件可能只剩下 `.bak`，服务无法启动。用这条命令恢复：
+
+```powershell
+Move-Item "$env:ProgramFiles\Platypus\platypus-agent.exe.bak" "$env:ProgramFiles\Platypus\platypus-agent.exe"; Start-Service platypus-agent
+```
+
+其他细节见 [As a Windows service](../agent-link.md#as-a-windows-service)（英文）。
 
 ## 刷新页面
 

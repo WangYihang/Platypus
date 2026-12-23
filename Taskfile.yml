@@ -405,17 +405,10 @@ tasks:
   release:
     desc: 'VERSION=vX.Y.Z[-rc.N]: signed binaries, GitHub Release, GHCR images, Helm chart'
     summary: |
-      Runs scripts/release.sh VERSION on the maintainer's machine (or CI):
-      checks a clean tree tagged VERSION and the release key
-      (scripts/.release-signing.secret against the committed
-      scripts/release-signing.pub, failing loudly if either is missing),
-      then goreleaser builds static linux/darwin/windows x amd64/arm64
-      binaries (agents for every supported platform), signs checksums.txt
-      and agent-manifest.json and creates the GitHub Release (pre-release
-      for -rc.N); docker buildx pushes ghcr.io/wangyihang/platypus-{server,agent}
-      for linux/amd64+arm64 (:latest only for final releases), and the
-      Helm chart goes to oci://ghcr.io/wangyihang/charts once
-      deploy/helm/platypus exists. See docs/releasing.md.
+      Runs scripts/release.sh VERSION on the maintainer's machine: checks,
+      signed binaries in a draft GitHub Release, images, Helm chart; the
+      release becomes public last. When a step fails, run it again. What to
+      do before and after is in docs/release-checklist.md.
     requires:
       vars: [VERSION]
     cmds:
@@ -465,7 +458,7 @@ tasks:
       checksums, signed agent manifest) signed with a throwaway key under
       build/release-snapshot/, verification of the result, images for this
       machine's platform loaded into the local docker (SKIP_IMAGES=1 skips
-      them) and the Helm chart packaged when it exists. Output in dist/.
+      them) and the Helm chart. Output in dist/ and build/release/.
     cmds:
       - scripts/release.sh --snapshot {{.VERSION}}
 

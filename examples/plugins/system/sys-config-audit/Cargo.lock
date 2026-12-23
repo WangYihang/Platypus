@@ -370,7 +370,7 @@ dependencies = [
 
 [[package]]
 name = "sys-config-audit"
-version = "3.2.0"
+version = "3.2.1"
 dependencies = [
  "extism-pdk",
  "regex",

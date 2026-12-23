@@ -36,7 +36,7 @@ type InventoryStatusResult struct {
 
 // InventoryKindStatus is the collection status of one inventory kind.
 type InventoryKindStatus struct {
-	Kind string `json:"kind" enums:"environment,command_history,ssh_audit,auth_events,autostart,containers,credential_files,network_security,package_audit,hardware,developer_tools,git_repositories,file_integrity,neighbours"`
+	Kind string `json:"kind" enums:"environment,command_history,ssh_audit,auth_events,autostart,containers,credential_files,network_security,package_audit,hardware,developer_tools,git_repositories,file_integrity,neighbours,services,backups"`
 	// AutoCollect: the policy allows connect-time and scheduled
 	// collection of this kind.
 	AutoCollect bool `json:"auto_collect"`
@@ -54,7 +54,7 @@ type InventoryKindStatus struct {
 	Warnings []string `json:"warnings,omitempty"`
 	// NextRunUnix is when the scheduler next collects this kind while
 	// the host stays online; 0 when it is not scheduled (scheduling
-	// off, kind off by policy, collector held back).
+	// off, kind off by policy, collector held back, no backup check applies).
 	NextRunUnix int64 `json:"next_run_unix"`
 	// PluginID is the system plugin that collects this kind.
 	PluginID string `json:"plugin_id"`
@@ -115,6 +115,9 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 		if b := held[ks.PluginID]; b != nil {
 			ks.HeldBack = pluginHold(b)
 			ks.NextRunUnix = 0
+		}
+		if !inventory.Wanted(ctx, s.db, c.Host.ID, kind) {
+			ks.NextRunUnix, ks.IntervalSeconds = 0, 0
 		}
 		out.Kinds = append(out.Kinds, ks)
 	}

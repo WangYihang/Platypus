@@ -6,10 +6,13 @@ interface Texts {
     activities: typeof import("./locales/en-US/activities.json");
     admin: typeof import("./locales/en-US/admin.json");
     alerts: typeof import("./locales/en-US/alerts.json");
+    backups: typeof import("./locales/en-US/backups.json");
     collected: typeof import("./locales/en-US/collected.json");
     common: typeof import("./locales/en-US/common.json");
+    diskSpace: typeof import("./locales/en-US/diskSpace.json");
     enrollment: typeof import("./locales/en-US/enrollment.json");
     files: typeof import("./locales/en-US/files.json");
+    hardware: typeof import("./locales/en-US/hardware.json");
     host: typeof import("./locales/en-US/host.json");
     hosts: typeof import("./locales/en-US/hosts.json");
     inspections: typeof import("./locales/en-US/inspections.json");
@@ -22,14 +25,17 @@ interface Texts {
     overview: typeof import("./locales/en-US/overview.json");
     plugins: typeof import("./locales/en-US/plugins.json");
     preferences: typeof import("./locales/en-US/preferences.json");
+    problems: typeof import("./locales/en-US/problems.json");
     recordings: typeof import("./locales/en-US/recordings.json");
     security: typeof import("./locales/en-US/security.json");
+    services: typeof import("./locales/en-US/services.json");
     settings: typeof import("./locales/en-US/settings.json");
     system: typeof import("./locales/en-US/system.json");
     tasks: typeof import("./locales/en-US/tasks.json");
     terminal: typeof import("./locales/en-US/terminal.json");
     topology: typeof import("./locales/en-US/topology.json");
     transfers: typeof import("./locales/en-US/transfers.json");
+    tunnels: typeof import("./locales/en-US/tunnels.json");
 }
 
 type Names<T> = keyof T & string;

@@ -1,7 +1,8 @@
 //! Block devices with their partitions.
 
-use crate::item::{Disk, Item, Partition};
+use crate::item::{Disk, Health, Item, Partition};
 use crate::reader::Reader;
+use crate::smart::{self, Commands};
 use collector::text::clean;
 
 const CLASS: &str = "/sys/class/block";
@@ -35,7 +36,7 @@ pub fn list(r: &mut Reader, max: usize) -> Vec<(String, String)> {
     all
 }
 
-pub fn disk(r: &mut Reader, name: &str, all: &[(String, String)]) {
+pub fn disk(r: &mut Reader, commands: &dyn Commands, name: &str, all: &[(String, String)]) {
     let dir = r.real(&format!("{CLASS}/{name}"));
     let size_bytes = size(r, &dir);
     let kind = kind(name);
@@ -52,7 +53,15 @@ pub fn disk(r: &mut Reader, name: &str, all: &[(String, String)]) {
         ..Default::default()
     };
     match kind {
-        "disk" => hardware(r, &dir, &mut disk),
+        "disk" => {
+            hardware(r, &dir, &mut disk);
+            let mut health = disk.health.take().unwrap_or_default();
+            health.missing = hidden(r, &dir, &disk);
+            if health.missing.is_empty() {
+                smart::ask(r.page, commands, name, &mut health);
+            }
+            disk.health = Some(health);
+        }
         "raid" => {
             disk.raid_level = r.text(&format!("{dir}/md/level"));
             disk.raid_missing = r.number(&format!("{dir}/md/degraded"));
@@ -74,11 +83,14 @@ fn size(r: &mut Reader, dir: &str) -> u64 {
     sectors.saturating_mul(SECTOR)
 }
 
-fn kind(name: &str) -> &'static str {
-    let is = |prefix: &str| {
-        let rest = name.strip_prefix(prefix);
-        rest.is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()))
-    };
+/// numbered says that a name is prefix and a number, such as md0.
+fn numbered(name: &str, prefix: &str) -> bool {
+    let rest = name.strip_prefix(prefix);
+    rest.is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+pub fn kind(name: &str) -> &'static str {
+    let is = |prefix: &str| numbered(name, prefix);
     match () {
         _ if is("loop") => "loop",
         _ if is("md") || name.starts_with("md_") => "raid",
@@ -106,6 +118,94 @@ fn hardware(r: &mut Reader, dir: &str, disk: &mut Disk) {
     if disk.serial.is_empty() {
         disk.serial = vpd_serial(&r.bytes(&format!("{device}/vpd_pg80"), 256));
     }
+    disk.health = Some(nvme_temperature(r, &device));
+}
+
+/// Drivers of RAID controllers: the disks behind them are not the ones that
+/// the kernel shows.
+const CONTROLLERS: [&str; 11] = [
+    "megaraid_sas",
+    "megaraid_mbox",
+    "hpsa",
+    "smartpqi",
+    "aacraid",
+    "arcmsr",
+    "3w-9xxx",
+    "3w-sas",
+    "3w-xxxx",
+    "cciss",
+    "ips",
+];
+
+/// hidden is why a disk is not asked: what answers would not be a disk, or
+/// it does not answer.
+fn hidden(r: &Reader, dir: &str, disk: &Disk) -> &'static str {
+    let is = |prefix: &str| numbered(&disk.name, prefix);
+    // The device of the bus that the disk is at the end of.
+    let buses = dir.match_indices('/').map(|(at, _)| &dir[..at]);
+    let mut pci = buses.filter(|d| d.rsplit('/').next().is_some_and(pci_address));
+    let driver = pci
+        .next_back()
+        .map(|d| r.link_name(&format!("{d}/driver")))
+        .unwrap_or_default();
+    match () {
+        _ if virtual_disk(disk) => "virtual",
+        _ if CONTROLLERS.contains(&driver.as_str()) => "raid_controller",
+        // Optical and floppy drives, SD cards.
+        _ if is("sr") || is("fd") || is("mmcblk") => "unsupported",
+        _ if !matches!(disk.state.as_str(), "" | "running" | "live") => "offline",
+        _ => "",
+    }
+}
+
+/// pci_address is such as 0000:00:1f.2.
+fn pci_address(name: &str) -> bool {
+    name.len() >= 12 && name.matches(':').count() == 2 && name.contains('.')
+}
+
+/// virtual_disk is one that a hypervisor or a cloud made up. Some answer that
+/// they are fine, whatever the disk below does.
+fn virtual_disk(disk: &Disk) -> bool {
+    let named = ["vd", "xvd"].iter().any(|p| {
+        let rest = disk.name.strip_prefix(p);
+        rest.is_some_and(|r| r.starts_with(|c: char| c.is_ascii_lowercase()))
+    });
+    let is = format!("{} {}", disk.vendor, disk.model).to_lowercase();
+    named
+        || [
+            "qemu",
+            "vbox",
+            "vmware",
+            "virtual disk",
+            "msft",
+            "amazon e",
+            "google",
+            "nvme_card",
+            "persistentdisk",
+        ]
+        .iter()
+        .any(|p| is.contains(p))
+}
+
+/// nvme_temperature reads what the kernel measures of an NVMe controller.
+fn nvme_temperature(r: &mut Reader, device: &str) -> Health {
+    let mut health = Health::default();
+    if !device.contains("/nvme/") {
+        return health;
+    }
+    let names = r.names(device, 1000);
+    if let Some(hwmon) = names.iter().find(|n| n.starts_with("hwmon")) {
+        let mut degrees = |file: &str| {
+            let text = r.text(&format!("{device}/{hwmon}/{file}"));
+            let millis: i64 = text.parse().ok()?;
+            // A sensor or limit that is not there can be a number like -273.
+            let degrees = (millis + 500).div_euclid(1000);
+            (1..=200).contains(&degrees).then_some(degrees)
+        };
+        health.temperature_c = degrees("temp1_input");
+        health.temperature_limit_c = degrees("temp1_max");
+    }
+    health
 }
 
 /// vpd_serial reads the serial number page of SCSI: four bytes of header, the

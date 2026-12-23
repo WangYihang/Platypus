@@ -106,7 +106,7 @@ the tests.
 
 | Id | What must hold | Protected by |
 |---|---|---|
-| SRV-1 | Without a valid token, only sign-in, enrollment, install links, release files and health checks answer. | `api/rbac.go:87-118`; an operation cannot be built without the permission check, `operations/registry.go:253-262`; an operation without a permission is refused, `authz/authz.go:409-411` |
+| SRV-1 | Without a valid token, only sign-in, enrollment, install links, release files and health checks answer, and the WebSocket of a tunnel, which takes a code instead (FWD-3). | `api/rbac.go:87-118`; an operation cannot be built without the permission check, `operations/registry.go:253-262`; an operation without a permission is refused, `authz/authz.go:409-411` |
 | SRV-2 | A user reaches nothing in a project they are not in, and does not learn what is there. | The project is checked before the host is looked up, `operations/interceptors.go:178-205`, `214-243`, `267-280`; ownership, `authz/authz.go:541-560` |
 | SRV-3 | Each permission allows what [permissions](../permissions.md) says and no more, over REST, WebSocket and MCP. | One permission for each operation, checked for all three, `operations/registry.go:253-262`. Tests call every route and every tool as each kind of caller, `cmd/platypus-server/access_matrix_test.go`, `cmd/platypus-server/access_mcp_test.go` |
 | SRV-4 | Nobody gives a role, token or account more than they hold. Only a server admin makes another one. | `authz/authz.go:484-533`; `operations/ops_account_tokens.go:119-132` |
@@ -161,6 +161,21 @@ The mesh is off in a new deployment, and no host needs it: agents have
 their own links and do not join it. A deployment made before the setting
 existed keeps it on until an admin turns it off. See
 [the mesh](../agent-link.md#the-mesh).
+
+### Port forwarding (A1, A2, A4)
+
+Newer than the commit above, so without line numbers. The model in detail:
+[port forwarding](port-forwarding.md).
+
+| Id | What must hold | Protected by |
+|---|---|---|
+| FWD-1 | It is off until a server admin and an admin of the project turn it on, and then takes `tunnels:open`. A token needs that scope written in it. | `settings/keys.go`; `operations/ops_tunnels.go` |
+| FWD-2 | A connection leads only where the project's list allows, whatever a name resolves to. The host itself and cloud metadata each need an entry of their own kind. | The agent checks the address that it dials, `forward/address.go`, `forward/dial.go`; the server checks each address that the agent reports against the list as it is now, `operations/tunnels.go`. A compromised agent can report a wrong one, see R-19 |
+| FWD-3 | The code for the WebSocket works once and for a minute, and gives no more than whoever asked for it may do now. | Only its hash is stored, `storage/tunnels.go`; everything is checked again when it is used, `operations/ops_tunnels.go`; attempts are limited by address, `api/handler_tunnels.go` |
+| FWD-4 | A tunnel ends with the access: at once after a change, and within 15 s without news of one. If nothing can be checked, it ends within 30 s. | `operations/tunnels.go` |
+| FWD-5 | Who connected where is in the activity log before the first byte, or there is no connection. | `operations/tunnel_audit.go` |
+| FWD-6 | One user cannot use up what a host or the server can carry, and neither a client nor an agent can make the server store or read more than a little. | Limits of tunnels, connections and of what one tunnel keeps in memory (96 MiB), a short header, and a short refusal with a known code, `operations/tunnels.go`, `forward/open.go` |
+| FWD-7 | The CLI sends its token or code only encrypted, or within its own machine. | `cmd/platypus-cli/plugin_install_client.go` |
 
 ### Plugins (A4, A5)
 
@@ -219,7 +234,7 @@ of them on 2026-12-23. The index of the official plugin directory is signed
 | R-6 | Command history is not masked unless the policy says so. | Set the [inventory policy](../host-inventory.md) to `masked` or `disabled`. |
 | R-7 | Without `--ca-kek` or `--ca-kek-file`, the KEK is beside the data it protects. | Set it, and back it up in another place. |
 | R-8 | The signed index of the official plugin directory has no end date, so whoever controls the website can keep a withdrawal from reaching servers. Whoever steals the signing key (R-10) can also offer plugins. An index of your own may be unsigned, and an agent takes a new publisher key the first time it sees it; the server decides. | Read the capabilities before installing. Leave the directory off if you do not need it. |
-| R-9 | A plugin that may run a command chooses its arguments, though not the variables that change what code runs. `docker` or `journalctl` in a root agent is worth much more than its name says. | Grant `exec` with care. |
+| R-9 | A plugin that may run a command chooses its arguments, though not the variables that change what code runs. `docker` or `journalctl` in a root agent is worth much more than its name says. So is `smartctl`, which the hardware collector may run: the plugin only reads with it, but `smartctl -s off` would switch SMART off in a disk. | Grant `exec` with care. |
 | R-10 | Whoever steals a signing key can sign for every agent that trusts it. A new key needs a new agent. | None. The keys stay off servers and CI. |
 | R-11 | The checksum in an install script comes over the same connection as the script. The commands that skip TLS verification trust the network for that one download. | Use a trusted certificate and the checked commands. |
 | R-12 | The machine id is what the agent says. A conflict is shown, not decided. | Look at the conflict before approving **Replace host**. |
@@ -228,6 +243,9 @@ of them on 2026-12-23. The index of the official plugin directory is signed
 | R-15 | Removing secrets before an LLM summary is best effort. | Leave summaries off for sensitive projects. |
 | R-16 | Alert messages name hosts, accounts and addresses to the service that receives them. A project admin chooses that service. | Limit `alerts:manage`. |
 | R-17 | An operator can overload their own server or hosts. | None. |
+| R-18 | An entry in a project's list of forwarding targets that covers a cloud metadata address, such as `0.0.0.0/0`, gives every operator of the project the cloud credentials of its machines. Accepted with the design (#491): the settings and the activity log show it, nothing prevents it. | List only the addresses you need. Give cloud machines no role they do not need. Start the agent with `--no-forwarding` where nobody needs it. |
+| R-19 | A compromised agent can connect a tunnel elsewhere than it reports, and so can answer in place of the target. Its host is lost anyway (A4). | Use services that prove who they are, with TLS or SSH, also through a tunnel. |
+| R-20 | The local port of a tunnel (`-L`) asks for no password: other users of the computer reach it, and web pages in a browser there can send requests to it and, by DNS rebinding, read answers. As with `ssh -L`. | End a tunnel that is not needed. Take care with services that ask for no password. |
 
 ## What the review tested
 
@@ -241,6 +259,7 @@ other tests or were only read. No outside party took part.
 | Hostile and oversized input to the routes (SRV-8, SRV-10) | `cmd/platypus-server/access_input_test.go`, `access_body_test.go`, `body_limit_test.go` |
 | Secrets stay out of answers, logs, traces and plain columns of the database (SRV-9, DATA-1) | `cmd/platypus-server/access_secrets_test.go` |
 | Live events need a ticket; a terminal ends with the access (WEB-2, WEB-4) | `cmd/platypus-server/access_open_test.go`, `access_terminal_test.go` |
+| A tunnel ends with the access, on one server and on several replicas; a name that changes its address; the limits (FWD-1 to FWD-6) | `cmd/platypus-server/access_tunnel_test.go`, `internal/operations/tunnels_test.go`, `internal/forward/address_test.go`, `forward_test.go` |
 | Parallel guesses of a password (SRV-6) | `cmd/platypus-server/access_open_test.go` |
 | Frames and handshakes of the link and of enrollment (LINK-1, LINK-3, AGT-2) | `internal/link/fuzz_test.go` |
 | Manifest, signature and imports of a plugin (PLG-1) | `internal/agent/plugin/fuzz_test.go`, `internal/plugincompat/fuzz_test.go` |

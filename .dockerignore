@@ -1,6 +1,5 @@
 Dockerfile
 .github/
-LICENSE
 README.md
 node_modules/
 web/frontend/node_modules/
@@ -14,6 +13,7 @@ scripts/.agent-signing.*
 data/
 dist/
 build/
+!build/release/THIRD_PARTY_NOTICES.md
 .claude/
 **/node_modules/
 **/target/

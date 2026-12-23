@@ -1,16 +1,17 @@
 [package]
 name = "sys-files-read"
-version = "1.1.1"
+version = "1.2.0"
 edition = "2021"
 publish = false
 
-# Single wasm exporting five #[plugin_fn] entries:
+# Single wasm exporting these #[plugin_fn] entries:
 #   list_dir, stat        ← was sys-listdir
 #   read                  ← was sys-file-read
 #   scan                  ← was sys-file-scan
 #   archive               ← was sys-file-archive
+#   hash_files, file_contents, newest_files
 #
-# All four share the same fs.read capability surface, so consolidating
+# All share the same fs.read capability surface, so consolidating
 # them collapses the operator's enroll-time selection from 4 plugins
 # to 1 without changing the wire / capability boundary.
 
@@ -29,7 +30,7 @@ extism-pdk = "1.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.23"
-sha2 = { version = "0.10", default-features = false }
+sha2 = { version = "0.11", default-features = false }
 # Pure-Rust DEFLATE (no C deps), small wasm footprint. Used for the
 # gzip wrapping in archive's TAR_GZ. flate2 selects miniz_oxide when
 # no system zlib backend is requested.

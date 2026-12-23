@@ -28,7 +28,7 @@ var (
 	ErrNeedsAgentUpgrade = errors.New("the agent is too old to collect this; upgrade the agent")
 )
 
-func fetchNeighbours(ctx context.Context, svc *core.AgentLinkService, host *storage.Host, s *auditState) error {
+func fetchNeighbours(ctx context.Context, svc *core.AgentLinkService, _ *storage.DB, host *storage.Host, s *auditState) error {
 	if host.OS != "" && host.OS != "linux" {
 		return ErrLinuxOnly
 	}

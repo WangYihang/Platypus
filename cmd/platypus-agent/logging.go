@@ -2,8 +2,9 @@ package main
 
 import (
 	"context"
+	"io"
 	"log/slog"
-	"os"
+	"sync/atomic"
 
 	"github.com/WangYihang/Platypus/internal/agent/logship"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -11,14 +12,14 @@ import (
 )
 
 // setupLogging installs the agent logger: JSON (or text, per
-// --log-format) on stderr, with every line also offered to the log
+// --log-format) on w, with every line also offered to the log
 // shipper, which forwards what the server's level asks for. It
 // returns the logger and the shipper.
-func setupLogging(format, hostname string) (*slog.Logger, *logship.Shipper) {
+func setupLogging(w io.Writer, format, hostname string) (*slog.Logger, *logship.Shipper) {
 	shipper := logship.New(logship.Options{})
-	log.SetHandler(shipper.Handler(log.NewHandler(os.Stderr, format)))
+	log.SetHandler(shipper.Handler(agentIDHandler{log.NewHandler(w, format)}))
 	// log.L (used by all internal/agent library code) gets stable
-	// per-process fields up-front. agent_id is filled in once we've
+	// per-process fields up-front. agentIDHandler adds agent_id once we've
 	// loaded / enrolled an Identity — until then logs render without
 	// it but at least carry service+hostname so cross-host log
 	// aggregation can still bucket lines.
@@ -30,6 +31,30 @@ func setupLogging(format, hostname string) (*slog.Logger, *logship.Shipper) {
 	)
 	slog.SetDefault(log.L)
 	return log.L, shipper
+}
+
+// logAgentID is the ID of the enrolled agent for the log, nil before there
+// is one. A new enrollment while the agent runs changes it.
+var logAgentID atomic.Pointer[string]
+
+// agentIDHandler adds logAgentID to every line. The lines for the server go
+// without it: the server knows whose they are.
+type agentIDHandler struct{ slog.Handler }
+
+func (h agentIDHandler) Handle(ctx context.Context, r slog.Record) error {
+	if id := logAgentID.Load(); id != nil {
+		r = r.Clone()
+		r.AddAttrs(slog.String("agent_id", *id))
+	}
+	return h.Handler.Handle(ctx, r)
+}
+
+func (h agentIDHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return agentIDHandler{h.Handler.WithAttrs(attrs)}
+}
+
+func (h agentIDHandler) WithGroup(name string) slog.Handler {
+	return agentIDHandler{h.Handler.WithGroup(name)}
 }
 
 // startLogShipping forwards the shipper's buffer over link until the

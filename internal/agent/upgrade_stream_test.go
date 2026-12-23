@@ -588,3 +588,30 @@ func TestUpgradeRunner_KeepsTheOldAgent(t *testing.T) {
 		})
 	}
 }
+
+// On Windows the running binary is moved away, not replaced.
+func TestSwapRunning(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "agent.exe")
+	tmp, bak := bin+".new", bin+".bak"
+	is := func(path, want string) {
+		t.Helper()
+		if got, _ := os.ReadFile(path); string(got) != want { //nolint:gosec // G304: the test's file
+			t.Errorf("%s is %q, want %q", path, got, want)
+		}
+	}
+	for path, body := range map[string]string{bin: "old", tmp: "new", bak: "older"} {
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := swapRunning(tmp, bin, bak); err != nil {
+		t.Fatal(err)
+	}
+	is(bin, "new")
+	is(bak, "old")
+	// Without a new one the current goes back to its place.
+	if err := swapRunning(tmp, bin, bak); err == nil {
+		t.Error("no error without a new binary")
+	}
+	is(bin, "new")
+}

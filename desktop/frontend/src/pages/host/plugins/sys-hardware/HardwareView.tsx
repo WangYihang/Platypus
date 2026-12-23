@@ -5,6 +5,7 @@ import { Cpu } from "lucide-react";
 import StateView from "@/components/StateView";
 import { Alert } from "@/components/ui/alert";
 import ViewTabs from "@/components/ViewTabs";
+import { useT } from "@/i18n";
 import { type HardwarePart, type HardwareType, type HostAudit, hostHardware } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 import { useTableState } from "@/lib/useTableState";
@@ -16,11 +17,11 @@ import AuditHead from "../shared/AuditHead";
 import { ShowFlagged, labelled } from "../shared/flags";
 import { RedactionNotice } from "../shared/InventoryNotice";
 import { BootHistory, RunningKernel } from "./Boots";
-import { DeviceTable, DiskTable, MemoryModules, MODULE_FILTERS, ModuleTable } from "./tables";
+import { ArrayTable, DeviceTable, DiskTable, MemoryModules, MODULE_FILTERS, ModuleTable } from "./tables";
 import KernelLog from "./KernelLog";
 import Machine from "./Machine";
 import { MODULE_FLAGS } from "./parts";
-import { useT } from "@/i18n";
+import { SmartNotice } from "./Smart";
 
 type Tab = "machine" | "kernel";
 
@@ -120,6 +121,8 @@ function Parts({
             <>
                 <Machine facts={facts} />
                 <MemoryModules {...table} />
+                <ArrayTable {...table} />
+                <SmartNotice {...table} />
                 <DiskTable {...table} />
                 <DeviceTable {...table} />
             </>

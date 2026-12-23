@@ -14,11 +14,14 @@ async function openHosts(page: Page, loaded = HOSTS) {
     await loadAll(page, loaded);
 }
 
+// By keyboard: below a long list the button moves while rows get their real
+// height, and a click of a busy machine can miss it.
 async function loadAll(page: Page, loaded: number) {
     for (let n = 100; n < loaded; n += 100) {
-        const next = page.waitForResponse((r) => /\/hosts\?/.test(r.url()) && r.url().includes("cursor"));
-        await page.getByRole("button", { name: /^Load more/ }).click();
+        const next = page.waitForResponse((r) => r.url().includes("/hosts?") && r.url().includes(`cursor=${n}`));
+        await page.getByRole("button", { name: /^Load more/ }).press("Enter");
         await next;
+        await expect(page.locator("[data-testid=load-more][aria-busy=true]")).toHaveCount(0);
     }
 }
 

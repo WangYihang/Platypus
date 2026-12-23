@@ -1,5 +1,5 @@
-import { useCallback, useMemo } from "react";
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { hashKey, keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import type { Page } from "@/lib/api";
@@ -63,16 +63,37 @@ export function usePagedList<T, P extends Page<T> = Page<T>>(
         [query.data],
     );
     const { hasNextPage, fetchNextPage } = query;
-    const loadMore = useCallback(() => {
+    const loaded = query.data?.pages.length ?? 0;
+    const key = hashKey(queryKey);
+    const shown = useRef(key);
+    useEffect(() => {
+        shown.current = key;
+    }, [key]);
+    const [asked, setAsked] = useState<string | null>(null);
+    // A query has one fetch at a time, and a refresh (by a live event, say)
+    // ends the one for the next page. So ask goes on until the page is
+    // there, and lets a refresh that runs already end first.
+    const ask = useCallback(async () => {
         if (!hasNextPage) return;
-        fetchNextPage().catch((e) => toast.error(t("common:loadMoreFailed", { error: humanizeError(e) })));
-    }, [hasNextPage, fetchNextPage]);
+        setAsked(key);
+        try {
+            for (let more = true; more && shown.current === key; ) {
+                const now = await fetchNextPage({ cancelRefetch: false });
+                more = !now.isError && now.hasNextPage && now.data!.pages.length <= loaded;
+            }
+        } catch (e) {
+            toast.error(t("common:loadMoreFailed", { error: humanizeError(e) }));
+        } finally {
+            setAsked((was) => (was === key ? null : was));
+        }
+    }, [hasNextPage, fetchNextPage, key, loaded]);
+    const loadMore = useCallback((): void => void ask(), [ask]);
     return {
         ...query,
         items,
         first: query.data?.pages[0],
         hasMore: !!hasNextPage,
-        loadingMore: query.isFetchingNextPage,
+        loadingMore: query.isFetchingNextPage || asked === key,
         loadMore,
     };
 }

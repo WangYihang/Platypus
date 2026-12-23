@@ -195,7 +195,8 @@
             "reports": "reports",
             "inspections": "inspections",
             "uploads": "uploads",
-            "metrics": "metrics"
+            "metrics": "metrics",
+            "tunnels": "Port forwarding"
         },
         "what": "settings",
         "label": {
@@ -219,10 +220,12 @@
             "inventory.auth_events_max_per_host": "Login event cap per host",
             "inventory.changes_retention_days": "Change retention (days)",
             "inventory.neighbours_retention_days": "Network machine retention (days)",
+            "inventory.backup_history_retention_days": "Backup history retention (days)",
             "inventory.changes_max_per_host": "Change cap per host",
             "inventory.file_versions_retention_days": "Watched file version retention (days)",
             "inventory.schedule_interval_hours": "Scheduled collection interval (hours)",
-            "inventory.access_interval_hours": "SSH audit, login and network collection interval (hours)",
+            "inventory.access_interval_hours": "SSH audit, login, network and hardware collection interval (hours)",
+            "inventory.services_interval_minutes": "Service collection interval (minutes)",
             "enrollment.require_approval": "Require admin approval",
             "plugins.allow_unknown_publishers": "Allow unknown plugin publishers",
             "plugins.official_index": "Official plugin directory",
@@ -234,7 +237,14 @@
             "uploads.max_size_mb": "Largest upload (MB)",
             "metrics.interval_minutes": "Interval (minutes)",
             "metrics.minutes_retention_days": "Detailed usage retention (days)",
-            "metrics.hours_retention_days": "Hourly usage retention (days)"
+            "metrics.hours_retention_days": "Hourly usage retention (days)",
+            "tunnels.enabled": "Port forwarding",
+            "tunnels.max_per_user": "Tunnels per user",
+            "tunnels.max_per_host": "Tunnels per host",
+            "tunnels.max_per_server": "Tunnels in all",
+            "tunnels.connection_idle_minutes": "Idle connection ends after (minutes)",
+            "tunnels.idle_minutes": "Unused tunnel ends after (minutes)",
+            "tunnels.max_hours": "Longest life of a tunnel (hours)"
         },
         "description": {
             "auth.access_token_ttl": "Lifetime of an issued access JWT, in seconds.",
@@ -257,10 +267,12 @@
             "inventory.auth_events_max_per_host": "Keep at most this many login events per host; the oldest are deleted first. 0 = no cap.",
             "inventory.changes_retention_days": "Delete what changed between collections after this many days. 0 = keep forever.",
             "inventory.neighbours_retention_days": "Delete machines on the networks of the hosts, and their addresses, that no host saw for this many days, but not a machine marked as expected. 0 = keep forever.",
+            "inventory.backup_history_retention_days": "Delete what the backup checks found (path, size, time) after this many days, but not the newest of each check on a host. No backup is touched. 0 = keep forever.",
             "inventory.changes_max_per_host": "Keep at most this many changes per host; the oldest are deleted first. 0 = no cap.",
             "inventory.file_versions_retention_days": "Delete versions of watched files and their contents after this many days. The current and the accepted version always stay. 0 = keep forever.",
-            "inventory.schedule_interval_hours": "Re-collect the environment and command history of connected hosts this often. 0 = collect nothing on a schedule, only on connect and on demand; that includes the SSH audit, login events and network security.",
-            "inventory.access_interval_hours": "Re-collect the SSH audit, login events and network security (listening ports, firewall, certificates) of connected hosts this often. Alerts on them can be this late. 0 = only on connect and on demand.",
+            "inventory.schedule_interval_hours": "Re-collect the environment and command history of connected hosts this often. 0 = collect nothing on a schedule, only on connect and on demand; that includes the SSH audit, login events, network security and hardware.",
+            "inventory.access_interval_hours": "Re-collect the SSH audit, login events and network security (listening ports, firewall, certificates) and hardware of connected hosts this often. Alerts on them can be this late. 0 = only on connect and on demand.",
+            "inventory.services_interval_minutes": "Look for failed and restarting services of connected Linux hosts this often. Alerts on them can be this late. 0 = only on connect and on demand.",
             "enrollment.require_approval": "When on, fresh agent enrollments land in `pending` and can't open a link until an admin approves them. PATs minted with auto_approve=true bypass this regardless of the global setting.",
             "plugins.allow_unknown_publishers": "When off, installing a plugin signed by a publisher key that is not trusted (Plugin publishers; the system key and keys the marketplace lists are trusted implicitly) is refused. Off on fresh deployments; deployments upgraded from before it was added start with it on.",
             "plugins.official_index": "When on, the Marketplace page lists the plugins of the official directory, and the server asks the Platypus website for the list once a day. The website then sees the address of this server. A plugin index set with PLATYPUS_PLUGIN_INDEX is used instead.",
@@ -272,7 +284,14 @@
             "uploads.max_size_mb": "Refuse to upload larger files to a host. 0 (the default) = only the host's free space limits them.",
             "metrics.interval_minutes": "Record the CPU, memory, disk and network usage of each host this often, 60 at most. 0 = record nothing.",
             "metrics.minutes_retention_days": "After this many days only one average and maximum an hour is kept. 0 = keep everything forever.",
-            "metrics.hours_retention_days": "Delete hourly usage older than this many days. 0 = keep forever."
+            "metrics.hours_retention_days": "Delete hourly usage older than this many days. 0 = keep forever.",
+            "tunnels.enabled": "Lets projects that turn it on forward ports through their hosts, to the targets each project allows. Turning it off ends every open tunnel.",
+            "tunnels.max_per_user": "How many tunnels a user may have open. 0 = no limit.",
+            "tunnels.max_per_host": "How many tunnels may be open through one host. 0 = no limit.",
+            "tunnels.max_per_server": "How many tunnels may be open on the server. 0 = no limit.",
+            "tunnels.connection_idle_minutes": "A forwarded connection without a byte in either direction for this long ends. 0 = never.",
+            "tunnels.idle_minutes": "A tunnel without a connection for this long ends. 0 = never.",
+            "tunnels.max_hours": "A tunnel ends after this time, also in use. 0 = no limit."
         }
     }
 }

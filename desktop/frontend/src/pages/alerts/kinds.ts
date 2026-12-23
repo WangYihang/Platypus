@@ -94,6 +94,18 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         params: { min_severity: "high" },
         severity: "high",
     },
+    service_failed: {
+        view: "services",
+        when: (p) => t("alerts:when.service_failed", orWorse(p)),
+        params: { min_severity: "medium" },
+        severity: "high",
+    },
+    backup_problem: {
+        view: "backups",
+        when: (p) => t("alerts:when.backup_problem", orWorse(p)),
+        params: { min_severity: "medium" },
+        severity: "high",
+    },
     file_changed: {
         view: "file-integrity",
         when: (p) => t("alerts:when.file_changed", orWorse(p)),

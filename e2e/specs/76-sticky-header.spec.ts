@@ -66,7 +66,10 @@ test("in a table wider than the page, which scrolls by itself", async ({ page })
     await fakeServices(page, 200);
     await loginAsAdmin(page);
     await page.goto(`${P}/hosts/host-web/services`);
-    await expect(page.locator("[data-slot=table-container].overflow-auto")).toBeVisible();
+    const table = page.locator("[data-slot=table-container].overflow-auto");
+    await expect(table).toBeVisible();
+    // The failed services are above it.
+    await table.evaluate((el) => el.scrollIntoView());
     await expectFlush(page);
 });
 
