@@ -163,6 +163,9 @@ COPY --from=builder --chown=nonroot:nonroot /out/data /app/data
 # The agents of this version: <exec dir>/../share/platypus/releases
 # (cmd/platypus-server/agent_releases.go). Empty without the release key.
 COPY --from=builder /out/share/ /usr/local/share/
+# A release build has the licence texts of the libraries in the second file
+# (scripts/licenses); it takes the place of the one in the repository.
+COPY LICENSE THIRD_PARTY_NOTICES.md build/release/THIRD_PARTY_NOTICES.m[d] /licenses/
 # JSON logs (including lines forwarded by agents) go to stdout only,
 # for the container runtime's log collector; no log file in the image.
 ENV PLATYPUS_LOG_FILE=
@@ -175,6 +178,7 @@ FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c86
 LABEL org.opencontainers.image.source="https://github.com/WangYihang/Platypus"
 WORKDIR /app
 COPY --from=builder /out/platypus-agent /usr/local/bin/platypus-agent
+COPY LICENSE THIRD_PARTY_NOTICES.md build/release/THIRD_PARTY_NOTICES.m[d] /licenses/
 USER nonroot:nonroot
 ENTRYPOINT ["/usr/local/bin/platypus-agent"]
 

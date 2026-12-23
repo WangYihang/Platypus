@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { useOnValueChange } from "./useOnValueChange";
@@ -102,29 +102,36 @@ export function useTableState<F extends string>(
         [params, filterIDs, defaultSort, searchParam],
     );
 
+    // The address as last written: the one drawn (params) can be older, and
+    // written from that, a cleared filter came back.
+    const address = useRef(params);
+    useEffect(() => {
+        address.current = params;
+    }, [params]);
+    const write = useCallback(
+        (change: (p: URLSearchParams) => void) => {
+            address.current = changed(address.current, change);
+            setParams(address.current, { replace: true });
+        },
+        [setParams],
+    );
+
     const [text, setText] = useState(q);
     // The last text this box put in the URL. When it comes back, the user
     // may have typed on; only another change of ?q= replaces the text.
     const [sent, setSent] = useState(q);
-    useOnValueChange(q, (next) => {
-        if (next === sent) return;
-        setText(next);
-        setSent(next);
-    });
+    useOnValueChange(q, (next) => next !== sent && setText(next));
     useEffect(() => {
-        // Sent, but not in params yet: these still have what clear() removed.
-        if (text === q || text === sent) return;
+        if (text === q) return;
         const id = window.setTimeout(() => {
             setSent(text);
-            const next = changed(params, (p) => (text ? p.set(searchParam, text) : p.delete(searchParam)));
-            setParams(next, { replace: true });
+            write((p) => (text ? p.set(searchParam, text) : p.delete(searchParam)));
         }, text ? SEARCH_PAUSE_MS : 0);
         return () => window.clearTimeout(id);
-    }, [text, q, sent, params, setParams, searchParam]);
+    }, [text, q, write, searchParam]);
 
     // Columns are built from these, so they change only with the URL.
     const inURL = useMemo(() => {
-        const write = (change: (p: URLSearchParams) => void) => setParams(changed(params, change), { replace: true });
         const setFilter = (id: F, values: readonly string[]) =>
             write((p) => {
                 p.delete(id);
@@ -152,6 +159,6 @@ export function useTableState<F extends string>(
                 write((p) => [searchParam, ...filterIDs].forEach((id) => p.delete(id)));
             },
         };
-    }, [params, setParams, q, filters, sort, filterIDs, defaultSort, searchParam]);
+    }, [write, q, filters, sort, filterIDs, defaultSort, searchParam]);
     return { ...inURL, text, setText };
 }

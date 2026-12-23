@@ -44,10 +44,10 @@ export const links = (text: string, file: string, v: Version) =>
 
 // A line break in Markdown shows as a space, which Chinese does not have
 // between its characters or beside its punctuation.
-const joined = (text: string) =>
+export const joined = (text: string) =>
     text
         .replace(/(\p{Script=Han})\n *(?=\p{Script=Han})/gu, "$1")
-        .replace(/([\u3000-\u303f\uff00-\uffef])\n *(?![\s#>|-]|```)/g, "$1")
+        .replace(/([\u3000-\u303f\uff00-\uffef])\n *(?![\s#>|-]|\* |\d+\. |```)/g, "$1")
         .replace(/(\S)\n *(?=[\u3000-\u303f\uff00-\uffef])/g, "$1");
 
 /** A page of docs/, of one version and in one language. */

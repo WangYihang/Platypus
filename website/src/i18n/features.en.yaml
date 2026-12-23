@@ -33,6 +33,11 @@ groups:
         new: The checks also cover SSH settings and keys, ports that other hosts can reach, and certificates that expire. A timeline shows logins, failed logins and the use of sudo.
         more: '<a href="/docs/host-inventory/#ssh-audit">SSH audit</a>, <a href="/docs/host-inventory/#login-timeline">logins</a>, <a href="/docs/host-inventory/#network-security">network security</a>'
         alt: "The logins of a host: how many there were and how many failed, the addresses with the most failures, and a timeline"
+      - id: forwarding
+        h: Port forwarding
+        new: "Reach a service in a host's network from your own computer. For example, connect port 5432 of your computer to the database <code>db.internal:5432</code>, and open it with <code>psql -h 127.0.0.1</code>. You need the program platypus-cli. Port forwarding is off until an administrator turns it on, and each project lists what can be reached."
+        more: '<a href="/docs/port-forwarding/">Port forwarding</a>'
+        alt: "The form that opens a tunnel on a host's page, with db.internal:5432 as the target"
   - h: Many hosts
     items:
       - id: bulk

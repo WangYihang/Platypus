@@ -80,6 +80,10 @@ groups:
       - { id: services, title: See and control services }
       - { id: scheduled, title: See scheduled jobs }
       - { id: firewall, title: See firewall rules }
+      - id: port-forwarding
+        title: Reach a service in the host's network
+        os: [linux, darwin, windows]
+        reads: The agent connects to the addresses and ports that the project lists, and passes on what is sent. Off until it is turned on for the server and the project.
   - title: Audit a host
     features:
       - { id: security, title: Scan for security problems }

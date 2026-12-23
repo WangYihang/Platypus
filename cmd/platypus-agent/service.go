@@ -6,12 +6,30 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"slices"
 
 	"github.com/WangYihang/Platypus/internal/agent"
 )
 
 // serviceLogDir, in the data directory, has the logs of the Windows service.
 const serviceLogDir = "logs"
+
+// noForwardingFlag is the one option that whatever starts the agent again has
+// to repeat: the data directory has what else the agent needs to run.
+const noForwardingFlag = "--no-forwarding"
+
+// keepForwardingOff is the command line had of a service, with
+// noForwardingFlag if off. The flag of a service that has it stays without
+// off too, which kept reports: installing again must not lift it.
+func keepForwardingOff(had []string, off bool) (args []string, kept bool) {
+	if slices.Contains(had, noForwardingFlag) {
+		return had, !off
+	}
+	if off {
+		return append(slices.Clone(had), noForwardingFlag), false
+	}
+	return had, false
+}
 
 // takeOverIdentity makes the agent of the data directory from the one of
 // the data directory to, unless to has an identity already. It changes

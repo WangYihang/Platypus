@@ -9,7 +9,7 @@
         "e2e:ui": "playwright test --ui",
         "screenshots": "playwright test --config playwright.screenshots.config.ts",
         "perf": "playwright test --config playwright.perf.config.ts",
-        "demos": "playwright test --project=demo && tsx scripts/build-demos.ts"
+        "demos": "playwright test --config playwright.demos.config.ts && tsx scripts/build-demos.ts"
     },
     "devDependencies": {
         "@axe-core/playwright": "^4.14.1",

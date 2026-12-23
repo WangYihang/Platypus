@@ -12,7 +12,7 @@ sidebar:
     pages: [deploy-compose.md, deploy-kubernetes.md, database.md, object-storage.md, observability.md, performance.md]
   - title: Use
     zh: 使用
-    pages: [hosts.md, terminal.md, transfers.md, host-inventory.md, host-report.md, host-timeline.md, alerts.md, alert-webhook.md, inspections.md, notifications.md, mcp.md, api.md]
+    pages: [hosts.md, terminal.md, transfers.md, port-forwarding.md, host-inventory.md, host-report.md, host-timeline.md, alerts.md, alert-webhook.md, inspections.md, notifications.md, mcp.md, api.md]
   - title: Security
     zh: 安全
     pages: [hardening.md, agent-link.md, permissions.md]

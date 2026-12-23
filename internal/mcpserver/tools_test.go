@@ -85,6 +85,7 @@ func TestToolTable(t *testing.T) {
 		"acknowledge_alerts", "update_alert_rule", "create_alert_rule", "delete_alert_rule", "preview_alert_rule",
 		"list_alert_channels", "create_alert_channel", "update_alert_channel", "delete_alert_channel", "test_alert_channel", "retry_alert_delivery",
 		"create_inspection", "update_inspection", "delete_inspection", "run_inspection", "export_inspection_results",
+		"open_tunnel", "connect_tunnel", "list_tunnels", "end_tunnel", "get_tunnel_policy", "set_tunnel_policy",
 	} {
 		if seen[never] {
 			t.Errorf("tool %s must not be exposed", never)

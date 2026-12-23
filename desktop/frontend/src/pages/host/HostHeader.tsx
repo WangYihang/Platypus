@@ -45,6 +45,7 @@ const CHANGES: readonly Permission[] = [
     "inventory:refresh",
     "plugins:manage",
     "rpc:invoke",
+    "tunnels:open",
 ];
 
 interface Props {
