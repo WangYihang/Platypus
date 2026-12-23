@@ -150,7 +150,8 @@ In `internal`, besides `agent`:
 - who may do what: `authn`, `authz`, `user`, `optoken`, `enrollment`
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
 - connections: `link`, `mesh`, `core`, `cluster`, `drain`,
-  `forward` (port forwarding), `ipranges` (address lists for checks)
+  `forward` (port forwarding), `vpn` (the network card of `platypus-cli forward --vpn`),
+  `ipranges` (address lists for checks)
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
   `gitrepos`, `hardware`, `hostbackups`, `hostservices`, `neighbours`,

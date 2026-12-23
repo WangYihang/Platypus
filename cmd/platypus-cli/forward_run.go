@@ -18,6 +18,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/forward"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/vpn"
 )
 
 const (
@@ -37,7 +38,8 @@ const (
 type forwarder struct {
 	api         *tunnelAPI
 	listeners   []*forwardListener
-	password    string // of the SOCKS proxy; "" asks for none
+	card        *vpn.Card // nil without --vpn
+	password    string    // of the SOCKS proxy; "" asks for none
 	out, errOut io.Writer
 
 	tunnel atomic.Pointer[link.Session] // nil while there is none
@@ -61,10 +63,10 @@ func (f *forwarder) close() {
 // run keeps a tunnel open until ctx ends, which is no error, or until a new
 // one would not help.
 func (f *forwarder) run(ctx context.Context) error {
-	ctx, cancel := context.WithCancel(ctx)
+	ctx, cancel := context.WithCancelCause(ctx)
 	defer func() {
 		f.close()
-		cancel()
+		cancel(nil)
 		f.conns.Wait() // so that they end as cut, not as finished
 	}()
 	var lost time.Time // when the last tunnel ended
@@ -72,7 +74,7 @@ func (f *forwarder) run(ctx context.Context) error {
 	for {
 		l, err := f.api.open(ctx)
 		if err == nil {
-			f.connected(ctx, lost.IsZero())
+			f.connected(ctx, lost.IsZero(), cancel)
 			started := time.Now()
 			err = f.serve(ctx, l)
 			lost, last = time.Now(), ""
@@ -82,7 +84,7 @@ func (f *forwarder) run(ctx context.Context) error {
 		}
 		switch {
 		case ctx.Err() != nil:
-			return nil
+			return cardError(ctx)
 		case !worthRetry(err, lost):
 			return err
 		case f.api.host == "":
@@ -94,7 +96,7 @@ func (f *forwarder) run(ctx context.Context) error {
 		}
 		select {
 		case <-ctx.Done():
-			return nil
+			return cardError(ctx)
 		case <-time.After(pause):
 		}
 		pause = min(2*pause, maxForwardPause)
@@ -105,6 +107,9 @@ func (f *forwarder) run(ctx context.Context) error {
 // is tried once: whoever started the command is there to read why.
 func worthRetry(err error, lost time.Time) bool {
 	if lost.IsZero() {
+		return false
+	}
+	if conflict := (*vpn.Conflict)(nil); errors.As(err, &conflict) {
 		return false
 	}
 	var ended *tunnelEnded
@@ -129,7 +134,7 @@ func worthRetry(err error, lost time.Time) bool {
 }
 
 // connected says where to connect to. The first time it starts to accept.
-func (f *forwarder) connected(ctx context.Context, first bool) {
+func (f *forwarder) connected(ctx context.Context, first bool, fail context.CancelCauseFunc) {
 	if !first {
 		f.say("Connected again.")
 		return
@@ -142,6 +147,12 @@ func (f *forwarder) connected(ctx context.Context, first bool) {
 	}
 	for _, l := range f.listeners {
 		f.conns.Go(func() { f.accept(ctx, l) })
+	}
+	if f.card != nil {
+		for _, n := range f.card.Networks() {
+			_, _ = fmt.Fprintf(f.out, "Forwarding TCP connections to %s, through the network card %s\n", n, f.card.Name())
+		}
+		f.conns.Go(func() { f.acceptCard(ctx, fail) })
 	}
 }
 
