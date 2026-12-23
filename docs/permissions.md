@@ -51,6 +51,7 @@ role lost [reading files](#reading-files).
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
 | `inventory:accept` | Accept changes of [watched files](host-inventory.md#file-integrity), so that later scans compare with them; mark [problems](host-inventory.md#problems) as expected | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
+| `tunnels:open` | [Forward ports](port-forwarding.md) through any host of the project to the targets it allows; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it | | ✓ | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
 | `hosts:annotate` | **Edit host notes and tags**; mark machines on the networks as expected | | | ✓ |
 | `hosts:manage` | Approve, reject, archive, restore and replace hosts | | | ✓ |
@@ -60,7 +61,7 @@ role lost [reading files](#reading-files).
 | `plugins:read` | List a host's plugins, their logs, its plugin compatibility | | | ✓ |
 | `plugins:manage` | **Install** (one host, from files, or in bulk), upgrade, remove, enable and disable plugins; read every bulk install and upgrade of the project, whoever started it, cancel and retry it; refresh the marketplace index | | | ✓ |
 | `inventory:policy` | Change the inventory policy and [which files are watched](host-inventory.md#file-integrity), and the [backup checks](host-inventory.md#backups) | | | ✓ |
-| `projects:settings` | Change the project's settings and members (every member may see them) | | | ✓ |
+| `projects:settings` | Change the project's settings and members, also the switch and the targets of port forwarding (every member may see them); see and end the tunnels of others | | | ✓ |
 | `projects:secrets` | The project's secrets | | | ✓ |
 | `projects:pki` | The project CA, issued certificates (revoke), the CRL | | | ✓ |
 | `projects:create` | Create projects (server permission) | | | ✓ |

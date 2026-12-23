@@ -95,6 +95,10 @@ const (
 	// file uploads in parts that survive a lost connection (#565). No
 	// plugin needs it; the server falls back to one FILE_WRITE stream.
 	FeatureFileUploadParts = "file_upload_parts"
+	// FeatureTCPConnect: the agent opens TCP connections for port
+	// forwarding (STREAM_TYPE_TCP_CONNECT, #491). Agents without it, or
+	// started with --no-forwarding, reject the stream type.
+	FeatureTCPConnect = "tcp_connect"
 	// FeatureNeighbours: the agent answers a NeighboursRequest and says which
 	// of its network interfaces others can see (#490). Linux only.
 	FeatureNeighbours = "neighbours"

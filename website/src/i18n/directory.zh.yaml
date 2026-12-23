@@ -32,6 +32,7 @@ features:
   services: { title: 查看和控制服务 }
   scheduled: { title: 查看定时任务 }
   firewall: { title: 查看防火墙规则 }
+  port-forwarding: { title: 访问主机所在网络里的服务, reads: agent 连接项目列出的地址和端口，并转发收发的数据。需要在服务端和项目里都开启。 }
   security: { title: 扫描安全问题 }
   config-audit: { title: 查找配置文件里的密码和密钥 }
   ssh-audit: { title: 检查 SSH 配置和密钥 }

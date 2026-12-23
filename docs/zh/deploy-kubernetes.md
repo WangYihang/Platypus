@@ -67,8 +67,7 @@ Helm chart `deploy/helm/platypus` 以 StatefulSet 运行 `platypus-server`，数
      existingSecret: platypus-kek
    ```
 
-3. 安装，并等到就绪。从 2.0.0-rc.2 起才能直接拉取 chart，该版本还没有发布。在那之前，请在源码目录里运行
-   `deploy/helm/deps.sh`，并用 `deploy/helm/platypus` 代替 `oci://` 地址和 `--version`：
+3. 安装，并等到就绪：
 
    ```bash
    helm install platypus oci://ghcr.io/wangyihang/charts/platypus \

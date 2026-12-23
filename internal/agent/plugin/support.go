@@ -4,6 +4,7 @@ import (
 	"errors"
 	"runtime"
 	"sort"
+	"sync/atomic"
 
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -25,6 +26,13 @@ func HostFunctionNames() []string {
 	sort.Strings(out)
 	return out
 }
+
+// noForwarding: the agent runs with --no-forwarding.
+var noForwarding atomic.Bool
+
+// SetForwarding says whether FeatureTCPConnect is announced. Call it
+// before the agent connects.
+func SetForwarding(on bool) { noForwarding.Store(!on) }
 
 // SupportedFeatures returns the protocol feature flags this agent
 // build implements (see plugincompat.Feature*). Add a flag here when a
@@ -68,6 +76,9 @@ func SupportedFeatures() []string {
 		plugincompat.FeatureFileUploadParts,
 		// STREAM_TYPE_DISK_SPACE (internal/agent/diskspace).
 		plugincompat.FeatureDiskSpace,
+	}
+	if !noForwarding.Load() {
+		features = append(features, plugincompat.FeatureTCPConnect)
 	}
 	if runtime.GOOS == "linux" {
 		// NeighboursRequest (internal/agent/neighbours).

@@ -173,6 +173,7 @@ const TABLE = [
     },
     { key: "neighbours", group: "security", plugins: { linux: [] } },
     { key: "network", group: "security", plugins: onEachOS("net"), live: true },
+    { key: "port-forwarding", group: "security", plugins: [], needs: "tunnels:open" },
     { key: "firewall", group: "security", plugins: onEachOS("firewall"), live: true },
     {
         key: "file-caps",

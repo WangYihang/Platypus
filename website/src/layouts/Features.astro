@@ -12,10 +12,11 @@ import { BASE } from "../../site.config.ts";
 import terminal from "../../../docs/screenshots/transfers.png";
 import information from "../../../docs/screenshots/host-info.png";
 import security from "../../../docs/screenshots/host-logins.png";
+import forwarding from "../../../docs/screenshots/port-forwarding-host.png";
 import bulk from "../../../docs/screenshots/hosts-list.png";
 import alerts from "../../../docs/screenshots/alert-channels.png";
 
-const pictures = { terminal, information, security, bulk, alerts };
+const pictures = { terminal, information, security, forwarding, bulk, alerts };
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const { tag } = readRelease();
 const { next, missing_in } = words("features", lang);

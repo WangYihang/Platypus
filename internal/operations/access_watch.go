@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,15 +12,15 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// A terminal or a file transfer runs for minutes to days after the
-// operation that authorized it. Its handle therefore checks again, while
-// it is in use, that the caller may still do this on the host, and ends
-// the context its agent streams are bound to once they may not.
+// A terminal, a file transfer or a tunnel runs for minutes to days after
+// the operation that authorized it. Its handle therefore checks again,
+// while it is in use, that the caller may still do this on the host, and
+// ends the context its agent streams are bound to once they may not.
 const (
 	accessRecheckInterval = 15 * time.Second
 	accessRecheckTimeout  = 10 * time.Second
-	// accessUnknownFor is how long the check may fail to give an answer
-	// (the database is down) before that counts as a no.
+	// accessUnknownFor is how long the check may give no answer (the
+	// database is down, the check hangs) before that counts as a no.
 	accessUnknownFor = 5 * time.Minute
 )
 
@@ -30,8 +31,15 @@ var ErrAccessEnded = errors.New("access ended: signed out, or the permission was
 // hostAccess is one caller's access to one host, for as long as a handle
 // uses it.
 type hostAccess struct {
+	// check says no with an *authz.Denied or an error that is an
+	// ErrAccessEnded, which is then the cause. Another error is no answer.
 	check func(context.Context) error
 	every time.Duration
+	// timeout and unknownFor are accessRecheckTimeout and
+	// accessUnknownFor unless set.
+	timeout, unknownFor time.Duration
+	// now, if set, asks for a check before the next is due.
+	now <-chan struct{}
 }
 
 // newHostAccess is the access call c was just granted on its host.
@@ -74,37 +82,42 @@ func (s *Service) mayStillUse(ctx context.Context, caller *Caller, action authz.
 	})
 }
 
-// WatchAccess returns a context that also ends, with the cause
+// WatchAccess returns a context that also ends, with a cause that is an
 // ErrAccessEnded, when the access is over. The handle's streams are
 // opened with it, so they end then too. The caller calls stop when it is
 // done with them.
 func (a *hostAccess) WatchAccess(parent context.Context) (ctx context.Context, stop func()) {
 	ctx, cancel := context.WithCancelCause(parent)
+	unknownFor := cmp.Or(a.unknownFor, accessUnknownFor)
+	// Only a yes sets it again. So the access also ends if the check
+	// never returns.
+	expiry := time.AfterFunc(unknownFor, func() { cancel(ErrAccessEnded) })
 	go func() {
+		defer expiry.Stop()
 		t := time.NewTicker(a.every)
 		defer t.Stop()
-		lastYes := time.Now()
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-t.C:
+			case <-a.now:
 			}
+			asked := time.Now()
 			err := a.checkOnce(ctx)
-			if ctx.Err() != nil {
-				return
-			}
 			var no *authz.Denied
 			switch {
+			case ctx.Err() != nil:
+				return
 			case err == nil:
-				lastYes = time.Now()
-				continue
-			case !errors.As(err, &no) && time.Since(lastYes) < accessUnknownFor:
+				expiry.Reset(unknownFor - time.Since(asked))
+			case errors.Is(err, ErrAccessEnded):
+				cancel(err)
+			case errors.As(err, &no):
+				cancel(ErrAccessEnded)
+			default:
 				log.L.WarnContext(ctx, "access.recheck_failed", "error", err.Error())
-				continue
 			}
-			cancel(ErrAccessEnded)
-			return
 		}
 	}()
 	return ctx, func() { cancel(nil) }
@@ -117,7 +130,7 @@ func AccessEnded(ctx context.Context) bool {
 }
 
 func (a *hostAccess) checkOnce(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, accessRecheckTimeout)
+	ctx, cancel := context.WithTimeout(ctx, cmp.Or(a.timeout, accessRecheckTimeout))
 	defer cancel()
 	return a.check(ctx)
 }
