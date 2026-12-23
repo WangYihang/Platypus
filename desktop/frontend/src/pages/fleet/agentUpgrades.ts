@@ -30,7 +30,3 @@ export function upgradeRowsByHostID(
     for (const h of summary?.hosts ?? []) out.set(h.host_id, h);
     return out;
 }
-
-export function plural(n: number, one: string, many = `${one}s`): string {
-    return `${n} ${n === 1 ? one : many}`;
-}
