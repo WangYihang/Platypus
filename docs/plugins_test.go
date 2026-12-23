@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // The guide of the security model lists every capability, in both languages.
 func TestPluginSecurity_ListsEveryCapability(t *testing.T) {
 	var want []string
-	for _, c := range plugin.AllCapabilityIDs {
+	for _, c := range pluginbundle.AllCapabilityIDs {
 		want = append(want, string(c))
 	}
 	block := regexp.MustCompile("(?s)```\n(log .+?)```")
