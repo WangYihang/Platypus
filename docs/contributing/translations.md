@@ -176,7 +176,7 @@ the English for what it means and write that; do not follow its sentences.
 | report | 报告 | |
 | enable, disable | 启用, 停用 | |
 | retry, refresh, cancel, close | 重试, 刷新, 取消, 关闭 | |
-| capability (of a plugin) | 能力 | permission of a user: 权限; the Linux ones stay capabilities |
+| capability (of a plugin) | 权限 | as a permission of a user; the Linux ones stay capabilities |
 | manifest | 清单 | |
 | roll back | 回滚 | |
 | channel (of releases) | 发布渠道 | |

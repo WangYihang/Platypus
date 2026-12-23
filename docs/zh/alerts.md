@@ -20,7 +20,7 @@
 | 主机健康（Host health，`host_health`） | 采集[硬件](../host-inventory.md#hardware)时发现以前没有的高危问题，比如 RAID 缺了一块盘，或者内存出现故障 | 与问题相同 | 否 |
 | 内存耗尽（Out of memory，`oom_kill`） | Linux 主机的内核因为内存不足[结束了一个进程](hosts.md#用量) | 中 | 是 |
 | 主机上的新内容（New on a host，`item_new`） | 采集时发现了新的[自启动项、容器或端口](../host-inventory.md#changes) | 中 | 否 |
-| 受监控的文件有变化（Watched file changed，`file_changed`） | 严重程度为高或以上的[受监控文件](../host-inventory.md#file-integrity)变了，而且变化后的内容不是软件包自带的 | 与文件相同 | 是 |
+| 受监控的文件有变化（Watched file changed，`file_changed`） | 严重程度为高或以上的[受监控的文件](../host-inventory.md#file-integrity)变了，而且变化后的内容不是软件包自带的 | 与文件相同 | 是 |
 
 有五条默认关闭，原因是：能从互联网访问的主机整天都有登录失败；笔记本和夜里关机的机器每天都会离线；
 磁盘用到多少算满，每台主机不一样；`host_health` 针对的是硬件，不是安全；而每次部署都会带来新的东西。
