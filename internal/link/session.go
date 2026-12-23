@@ -161,6 +161,16 @@ func NewClientSession(conn net.Conn) (*Session, error) {
 	return newSession(conn, yamux.Client)
 }
 
+// NewLimitedClientSession is NewClientSession for a peer with a
+// NewLimitedServerSession: with waiting streams not accepted yet, the next one
+// waits here. The peer would reset it.
+func NewLimitedClientSession(conn net.Conn, waiting int) (*Session, error) {
+	return newSession(conn, func(conn io.ReadWriteCloser, cfg *yamux.Config) (*yamux.Session, error) {
+		cfg.AcceptBacklog = waiting
+		return yamux.Client(conn, cfg)
+	})
+}
+
 // NewServerSession is the counterpart used on the server side of
 // the connection.
 func NewServerSession(conn net.Conn) (*Session, error) {

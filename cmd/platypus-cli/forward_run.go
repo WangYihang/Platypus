@@ -157,7 +157,7 @@ func (f *forwarder) describe(l *forwardListener) string {
 
 // serve lets connections use the tunnel until it ends, and returns why.
 func (f *forwarder) serve(ctx context.Context, l *tunnelLink, first bool) error {
-	sess, err := link.NewClientSession(l)
+	sess, err := link.NewLimitedClientSession(l, forward.MaxWaiting)
 	if err != nil {
 		_ = l.Close()
 		return err
