@@ -106,16 +106,21 @@ export function useTableState<F extends string>(
     // The last text this box put in the URL. When it comes back, the user
     // may have typed on; only another change of ?q= replaces the text.
     const [sent, setSent] = useState(q);
-    useOnValueChange(q, (next) => next !== sent && setText(next));
+    useOnValueChange(q, (next) => {
+        if (next === sent) return;
+        setText(next);
+        setSent(next);
+    });
     useEffect(() => {
-        if (text === q) return;
+        // Sent, but not in params yet: these still have what clear() removed.
+        if (text === q || text === sent) return;
         const id = window.setTimeout(() => {
             setSent(text);
             const next = changed(params, (p) => (text ? p.set(searchParam, text) : p.delete(searchParam)));
             setParams(next, { replace: true });
         }, text ? SEARCH_PAUSE_MS : 0);
         return () => window.clearTimeout(id);
-    }, [text, q, params, setParams, searchParam]);
+    }, [text, q, sent, params, setParams, searchParam]);
 
     // Columns are built from these, so they change only with the URL.
     const inURL = useMemo(() => {
