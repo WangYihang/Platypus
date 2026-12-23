@@ -28,7 +28,7 @@ Four are off, because on many hosts they would alert every day.
 
 **High usage** (`usage_high`) can also watch the memory, the CPU, or how much of the time programs
 waited for memory. Add a rule for each. The last one tells best whether a host has too little memory;
-10 % for 5 minutes is a good start. An alert opens when every record of that time is at the limit, and
+10 % for 5 minutes is a good start. An alert opens, one for each disk, when every record of that time is at the limit, and
 ends when usage is more than 2 points below it. It opens none when more than one record in five is missing.
 
 **Out of memory** (`oom_kill`) opens one alert for each service of a host, or for each program in containers. It
@@ -45,7 +45,7 @@ its content.
 **Host health, failed services and backups** open one alert for each thing. It ends when the thing is well again, or when
 somebody marks the problem as expected under *Inventory → Problems*.
 
-More than 10 new things of one kind at once are one alert.
+When one collection finds more than 10 new problems, new things of a kind or changed files, they are one alert.
 
 ### Change and add rules
 
@@ -286,7 +286,7 @@ With a proxy, the server only sends to:
 | An address in `--allow-internal-address` | directly |
 
 So **name a JSON receiver on the internet in `--allow-internal-address`**, or it is refused. If the proxy fails, the server tries
-again later and never sends directly.
+again later and never sends directly. Without a proxy, a host name in that setting does nothing: allow the address.
 
 **A proxy that opens TLS, with a certificate authority that the server trusts, sees the messages and the secrets in the URLs.**
 
