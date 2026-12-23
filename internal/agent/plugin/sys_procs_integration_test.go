@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -18,19 +19,19 @@ func installSysProcs(t *testing.T) *plugin.Registry {
 
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
-	sk, pk, err := plugin.GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(paths.PublishersDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(paths.PublisherKeyFile(plugin.HumanKeyID(pk)),
-		[]byte(plugin.EncodePublicKey(pk, "")), 0o600); err != nil {
+	if err := os.WriteFile(paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk)),
+		[]byte(pluginbundle.EncodePublicKey(pk, "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	manifestStr := rewriteManifestKeyID(string(manifestBytes), plugin.HumanKeyID(pk))
-	sig, err := plugin.SignPackage(sk, []byte(manifestStr), wasm)
+	manifestStr := rewriteManifestKeyID(string(manifestBytes), pluginbundle.HumanKeyID(pk))
+	sig, err := pluginbundle.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,12 +44,12 @@ func installSysProcs(t *testing.T) *plugin.Registry {
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            "com.platypus.sys-procs-linux",
 		Version:             stagedVersion(t, "com.platypus.sys-procs-linux"),
-		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
+		PublisherPubkey:     []byte(pluginbundle.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
 		Signature:           sig,
 		Actor:               "test",
-		GrantedCapabilities: []plugin.CapabilityID{"fs.read"},
+		GrantedCapabilities: []pluginbundle.CapabilityID{"fs.read"},
 	}, nil); err != nil {
 		t.Fatal(err)
 	}

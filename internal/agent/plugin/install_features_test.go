@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -13,15 +14,15 @@ import (
 // and the install error.
 func installWithFeatures(t *testing.T, id string, features ...string) (*v2pb.PluginInstallProgress, error) {
 	t.Helper()
-	sk, pk, _ := GenerateKeyPair()
-	manifest := installManifestFor(id, "1.2.3", HumanKeyID(pk))
+	sk, pk, _ := pluginbundle.GenerateKeyPair()
+	manifest := installManifestFor(id, "1.2.3", pluginbundle.HumanKeyID(pk))
 	if len(features) > 0 {
 		manifest += "requires_features:\n"
 		for _, f := range features {
 			manifest += "  - " + f + "\n"
 		}
 	}
-	sig, _ := SignPackage(sk, []byte(manifest), edgeNoopWasm)
+	sig, _ := pluginbundle.SignPackage(sk, []byte(manifest), edgeNoopWasm)
 	reg, err := New(Options{Paths: NewPaths(t.TempDir())})
 	if err != nil {
 		t.Fatalf("registry: %v", err)
@@ -32,7 +33,7 @@ func installWithFeatures(t *testing.T, id string, features ...string) (*v2pb.Plu
 	err = reg.InstallFromBytes(context.Background(), InstallParams{
 		PluginID:        id,
 		Version:         "1.2.3",
-		PublisherPubkey: []byte(EncodePublicKey(pk, "")),
+		PublisherPubkey: []byte(pluginbundle.EncodePublicKey(pk, "")),
 		Manifest:        []byte(manifest),
 		Wasm:            edgeNoopWasm,
 		Signature:       sig,

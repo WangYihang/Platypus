@@ -19,6 +19,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -50,10 +51,10 @@ func (h *uploadHost) restart(paths Paths, allowed string) {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	m := &Manifest{Capabilities: ManifestCapabilities{FSWrite: &CapFSWriteSpec{Paths: []string{allowed}}}}
+	m := &pluginbundle.Manifest{Capabilities: pluginbundle.ManifestCapabilities{FSWrite: &pluginbundle.CapFSWriteSpec{Paths: []string{allowed}}}}
 	reg.plugins[uploadPluginID] = &loaded{
 		id: uploadPluginID, manifest: m, entry: CatalogEntry{ID: uploadPluginID, Enabled: true},
-		pctx: &pluginCtx{id: uploadPluginID, manifest: m, granted: map[CapabilityID]bool{CapFSWrite: true}},
+		pctx: &pluginCtx{id: uploadPluginID, manifest: m, granted: map[pluginbundle.CapabilityID]bool{pluginbundle.CapFSWrite: true}},
 	}
 	h.reg = reg
 }
@@ -501,9 +502,9 @@ func TestUpload_NeedsThePluginAndItsPaths(t *testing.T) {
 	l.entry.Enabled = false
 	h.refused(h.part("u1", 0, data), "denied")
 	l.entry.Enabled = true
-	l.pctx.granted[CapFSWrite] = false
+	l.pctx.granted[pluginbundle.CapFSWrite] = false
 	h.refused(h.part("u1", 0, data), "denied")
-	l.pctx.granted[CapFSWrite] = true
+	l.pctx.granted[pluginbundle.CapFSWrite] = true
 	h.ok(h.part("u1", 0, data))
 	delete(h.reg.plugins, uploadPluginID)
 	h.refused(h.finish("u1", data, false), "denied")

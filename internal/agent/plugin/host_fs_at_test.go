@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // fsAtFixture is allowed/ (granted for reading and writing) next to
@@ -25,10 +27,10 @@ func newFSAtFixture(t *testing.T) fsAtFixture {
 
 func rwCtx(paths ...string) *pluginCtx {
 	return &pluginCtx{
-		granted: map[CapabilityID]bool{CapFSRead: true, CapFSWrite: true},
-		manifest: &Manifest{Capabilities: ManifestCapabilities{
-			FSRead:  &CapFSReadSpec{Paths: paths},
-			FSWrite: &CapFSWriteSpec{Paths: paths},
+		granted: map[pluginbundle.CapabilityID]bool{pluginbundle.CapFSRead: true, pluginbundle.CapFSWrite: true},
+		manifest: &pluginbundle.Manifest{Capabilities: pluginbundle.ManifestCapabilities{
+			FSRead:  &pluginbundle.CapFSReadSpec{Paths: paths},
+			FSWrite: &pluginbundle.CapFSWriteSpec{Paths: paths},
 		}},
 	}
 }

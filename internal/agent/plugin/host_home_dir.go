@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 
 	extism "github.com/extism/go-sdk"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // host_home_dir returns the home directory of the user running the
@@ -51,7 +53,7 @@ func pluginHomeDir() (string, error) {
 }
 
 func (pctx *pluginCtx) hostHomeDir(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapSysInfo] {
+	if !pctx.granted[pluginbundle.CapSysInfo] {
 		returnEnvelope(p, stack, denied("sysinfo"))
 		return
 	}

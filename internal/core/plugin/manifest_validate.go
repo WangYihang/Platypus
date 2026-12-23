@@ -9,7 +9,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v5"
 	"gopkg.in/yaml.v3"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // ValidateConfig checks an operator-supplied config blob against a
@@ -40,7 +40,7 @@ import (
 // feature, and silently applying a v1 config against a v2 schema
 // risks security regressions (a removed required field, a tightened
 // allowlist).
-func ValidateConfig(manifest *agentplugin.Manifest, configJSON []byte, schemaVersion int) error {
+func ValidateConfig(manifest *pluginbundle.Manifest, configJSON []byte, schemaVersion int) error {
 	if manifest == nil {
 		return errors.New("plugin: manifest is nil")
 	}

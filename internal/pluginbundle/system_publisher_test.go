@@ -1,4 +1,4 @@
-package plugin
+package pluginbundle
 
 import (
 	"os"
@@ -9,7 +9,7 @@ import (
 // The compiled-in system publisher key must be the key the server
 // ships its system plugins with.
 func TestSystemPublisherKeyMatchesEmbedded(t *testing.T) {
-	disk, err := os.ReadFile(filepath.Join("..", "..", "server", "sysplugins", "embedded", "system-plugins", "publisher.pub"))
+	disk, err := os.ReadFile(filepath.Join("..", "server", "sysplugins", "embedded", "system-plugins", "publisher.pub"))
 	if err != nil {
 		t.Fatalf("read embedded publisher.pub: %v", err)
 	}

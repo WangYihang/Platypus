@@ -25,7 +25,7 @@ export const safe = (text, ascii) => String(text)
     .replace(ascii ? /[^ -~]/gu : /[\p{C}\p{Zl}\p{Zp}]/gu, (c) => `\\u{${c.codePointAt(0).toString(16)}}`)
     .replaceAll("##[", "## [");
 
-// What an agent takes, internal/agent/plugin/install_receive.go.
+// What an agent takes, internal/pluginbundle/package.go.
 const LIMITS = { manifest: 1 << 20, wasm: 64 << 20, signature: 8 << 10 };
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");

@@ -21,9 +21,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/networksecurity"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -34,11 +34,11 @@ func TestSysNetSecurityLinux_Scope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := plugin.ParseManifest(raw)
+	m, err := pluginbundle.ParseManifest(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := m.DeclaredCapabilities(); !slices.Equal(got, []plugin.CapabilityID{"log", "fs.read"}) {
+	if got := m.DeclaredCapabilities(); !slices.Equal(got, []pluginbundle.CapabilityID{"log", "fs.read"}) {
 		t.Errorf("capabilities = %v; want fs.read, and log, which all have", got)
 	}
 	for _, p := range m.Capabilities.FSRead.Paths {
@@ -91,8 +91,8 @@ func expiredCertificate(t *testing.T) (path, key string) {
 // certificate of its own.
 func TestSysNetSecurityLinux_CollectedByServer(t *testing.T) {
 	reg, paths := newInventoryRegistry(t)
-	addSourceInventoryPlugin(t, reg, paths, "sys-net-security-linux", inventory.NetworkSecurityPluginID, "sys_net_security_linux.wasm", []plugin.CapabilityID{"fs.read"})
-	addSourceInventoryPlugin(t, reg, paths, "sys-firewall-linux", "com.platypus.sys-firewall-linux", "sys_firewall_linux.wasm", []plugin.CapabilityID{"exec"})
+	addSourceInventoryPlugin(t, reg, paths, "sys-net-security-linux", inventory.NetworkSecurityPluginID, "sys_net_security_linux.wasm", []pluginbundle.CapabilityID{"fs.read"})
+	addSourceInventoryPlugin(t, reg, paths, "sys-firewall-linux", "com.platypus.sys-firewall-linux", "sys_firewall_linux.wasm", []pluginbundle.CapabilityID{"exec"})
 	path, key := expiredCertificate(t)
 	tcp, err := net.Listen("tcp4", "0.0.0.0:0")
 	if err != nil {

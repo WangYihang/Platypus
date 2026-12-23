@@ -1,4 +1,4 @@
-package plugin
+package pluginbundle
 
 import (
 	"strings"
@@ -216,5 +216,16 @@ func TestIsAbsCrossPlatform(t *testing.T) {
 				t.Errorf("isAbsCrossPlatform(%q) = %v, want %v", tc.p, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestManifestValidate_MaxInstancesCeiling(t *testing.T) {
+	r := ManifestResources{MaxMemoryMB: 16, MaxInvocationMS: 1000, MaxInstances: maxManifestInstances + 1}
+	if errs := r.validate(); len(errs) != 1 {
+		t.Errorf("validate() = %v; want the max_instances error", errs)
+	}
+	r.MaxInstances = 1
+	if errs := r.validate(); len(errs) != 0 {
+		t.Errorf("validate() = %v; want none", errs)
 	}
 }

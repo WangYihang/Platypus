@@ -10,10 +10,10 @@ import (
 
 	"github.com/jedisct1/go-minisign"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -72,7 +72,7 @@ func parsePublisherKey(raw []byte) (minisign.PublicKey, string, error) {
 	if !strings.Contains(text, "\n") {
 		text = "untrusted comment: \n" + text
 	}
-	return plugin.LoadPublicKeyFromBytes([]byte(text))
+	return pluginbundle.LoadPublicKeyFromBytes([]byte(text))
 }
 
 // checkPublisher vets the key that signs build before anything reaches
@@ -116,11 +116,11 @@ func (s *Service) classifyPublisher(ctx context.Context, c *Call, b *PluginBuild
 	if err != nil {
 		return "", "", Errorf(apierror.CodeInvalidArgument, "publisher_pubkey: %v", err)
 	}
-	m, err := plugin.ParseManifest(b.Manifest)
+	m, err := pluginbundle.ParseManifest(b.Manifest)
 	if err != nil {
 		return "", "", Errorf(apierror.CodeInvalidArgument, "manifest: %v", err)
 	}
-	if !plugin.KeyIDMatches(m.Signature.KeyID, pk) {
+	if !pluginbundle.KeyIDMatches(m.Signature.KeyID, pk) {
 		return "", "", Errorf(apierror.CodeInvalidArgument, "manifest signature.key_id %q does not name the publisher key %s", m.Signature.KeyID, keyID)
 	}
 	c.setMeta("publisher_key_id", keyID)
@@ -134,7 +134,7 @@ func (s *Service) classifyPublisher(ctx context.Context, c *Call, b *PluginBuild
 
 // verifyPackage is a variable for the tests of system builds, which
 // cannot be signed here.
-var verifyPackage = plugin.VerifyPackage
+var verifyPackage = pluginbundle.VerifyPackage
 
 // verifyBuild refuses a build whose signature does not cover its files,
 // or that is not the version it is offered as. The agent checks again;
@@ -145,7 +145,7 @@ func verifyBuild(b *PluginBuild, pk minisign.PublicKey) error {
 	}
 	m, err := verifyPackage(pk, b.Manifest, b.Wasm, b.Signature)
 	switch {
-	case errors.Is(err, plugin.ErrManifestNotSigned):
+	case errors.Is(err, pluginbundle.ErrManifestNotSigned):
 		return Errorf(apierror.CodeManifestNotSigned, "%s@%s: the signature does not cover plugin.yaml; the publisher has to sign it again", b.PluginID, b.Version)
 	case err != nil:
 		return Errorf(apierror.CodeInvalidArgument, "%s@%s: %v", b.PluginID, b.Version, err)
@@ -160,14 +160,14 @@ func verifyBuild(b *PluginBuild, pk minisign.PublicKey) error {
 // publisherStatus classifies pk, refusing a key that conflicts with the
 // one known for its id, and records a key seen for the first time.
 func (s *Service) publisherStatus(ctx context.Context, c *Call, b *PluginBuild, pk minisign.PublicKey, keyID string) (string, error) {
-	if keyID == plugin.SystemPublisherKeyID() {
-		if plugin.IsSystemPublisherKey(pk) {
+	if keyID == pluginbundle.SystemPublisherKeyID() {
+		if pluginbundle.IsSystemPublisherKey(pk) {
 			return PublisherSystem, nil
 		}
 		return "", publisherRefused(b, CodePublisherKeyConflict, keyID,
 			"key id "+keyID+" is the system publisher's, but the key differs")
 	}
-	line := plugin.PublicKeyLine(pk)
+	line := pluginbundle.PublicKeyLine(pk)
 	repo := s.db.PluginPublishers()
 	row, err := repo.Get(ctx, keyID)
 	switch {
@@ -201,15 +201,15 @@ func (s *Service) PublisherKeyStatus(ctx context.Context, pubkey []byte, pluginI
 	switch {
 	case err != nil:
 		return PublisherUnknown
-	case keyID == plugin.SystemPublisherKeyID():
-		if plugin.IsSystemPublisherKey(pk) {
+	case keyID == pluginbundle.SystemPublisherKeyID():
+		if pluginbundle.IsSystemPublisherKey(pk) {
 			return PublisherSystem
 		}
 		return PublisherUnknown
 	}
 	row, err := s.db.PluginPublishers().Get(ctx, keyID)
 	switch {
-	case err == nil && row.Pubkey != "" && row.Pubkey != plugin.PublicKeyLine(pk):
+	case err == nil && row.Pubkey != "" && row.Pubkey != pluginbundle.PublicKeyLine(pk):
 		return PublisherUnknown
 	case err == nil && row.Trusted:
 		return PublisherTrusted
@@ -228,7 +228,7 @@ func listedKey(listed []byte, line string) bool {
 		return false
 	}
 	pk, _, err := parsePublisherKey(listed)
-	return err == nil && plugin.PublicKeyLine(pk) == line
+	return err == nil && pluginbundle.PublicKeyLine(pk) == line
 }
 
 // RecordSeenPublishers records the publisher keys of plugins agentID
@@ -244,7 +244,7 @@ func (b *PluginBlocks) RecordSeenPublishers(ctx context.Context, agentID string,
 }
 
 func recordSeenPublishers(ctx context.Context, db *storage.DB, by string, keyIDs []string) {
-	sys := plugin.SystemPublisherKeyID()
+	sys := pluginbundle.SystemPublisherKeyID()
 	done := map[string]bool{sys: true, "": true}
 	now := time.Now().Unix()
 	for _, id := range keyIDs {
@@ -336,8 +336,8 @@ func (s *Service) listPluginPublishers(ctx context.Context, _ *Call, req *Plugin
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list marketplace keys", Err: err}
 	}
-	sysPK, sysID, _ := plugin.LoadPublicKeyFromBytes([]byte(plugin.SystemPublisherKey))
-	out := []PluginPublisherView{{KeyID: sysID, Name: "Platypus system", Pubkey: plugin.PublicKeyLine(sysPK), Status: PublisherSystem}}
+	sysPK, sysID, _ := pluginbundle.LoadPublicKeyFromBytes([]byte(pluginbundle.SystemPublisherKey))
+	out := []PluginPublisherView{{KeyID: sysID, Name: "Platypus system", Pubkey: pluginbundle.PublicKeyLine(sysPK), Status: PublisherSystem}}
 	byID := map[string]int{}
 	for _, r := range rows {
 		byID[r.KeyID] = len(out)
@@ -402,7 +402,7 @@ func mergeMarketplaceKeys(out []PluginPublisherView, byID map[string]int, listin
 		if !ok {
 			i = len(out)
 			byID[keyID] = i
-			out = append(out, PluginPublisherView{KeyID: keyID, Pubkey: plugin.PublicKeyLine(pk), Status: PublisherMarketplace})
+			out = append(out, PluginPublisherView{KeyID: keyID, Pubkey: pluginbundle.PublicKeyLine(pk), Status: PublisherMarketplace})
 		}
 		v := &out[i]
 		if v.Status == PublisherUnknown {
@@ -425,7 +425,7 @@ func (s *Service) trustPluginPublisher(ctx context.Context, c *Call, req *TrustP
 	if gotID != keyID {
 		return nil, Errorf(apierror.CodeInvalidArgument, "pubkey has key id %s, not %s", gotID, keyID)
 	}
-	if plugin.IsSystemPublisherKey(pk) || keyID == plugin.SystemPublisherKeyID() {
+	if pluginbundle.IsSystemPublisherKey(pk) || keyID == pluginbundle.SystemPublisherKeyID() {
 		return nil, Errorf(apierror.CodeInvalidArgument, "the system publisher key is always trusted")
 	}
 	name := strings.TrimSpace(req.Name)
@@ -433,7 +433,7 @@ func (s *Service) trustPluginPublisher(ctx context.Context, c *Call, req *TrustP
 		return nil, Errorf(apierror.CodeInvalidArgument, "name: at most 200 bytes")
 	}
 	c.setMeta("name", name)
-	line := plugin.PublicKeyLine(pk)
+	line := pluginbundle.PublicKeyLine(pk)
 	repo := s.db.PluginPublishers()
 	row, err := repo.Get(ctx, keyID)
 	switch {

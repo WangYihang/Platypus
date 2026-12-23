@@ -10,6 +10,8 @@ import (
 	"sync"
 
 	extism "github.com/extism/go-sdk"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // host_kv_get / host_kv_put give plugins a tiny per-plugin scratch
@@ -24,7 +26,7 @@ import (
 // "../../etc/passwd".
 
 func (pctx *pluginCtx) hostKVGet(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapKV] {
+	if !pctx.granted[pluginbundle.CapKV] {
 		returnEnvelope(p, stack, denied("kv"))
 		return
 	}
@@ -50,7 +52,7 @@ func (pctx *pluginCtx) hostKVGet(_ context.Context, p *extism.CurrentPlugin, sta
 }
 
 func (pctx *pluginCtx) hostKVPut(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapKV] {
+	if !pctx.granted[pluginbundle.CapKV] {
 		returnEnvelope(p, stack, denied("kv"))
 		return
 	}

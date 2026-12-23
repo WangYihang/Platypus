@@ -14,6 +14,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/hardware"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -152,11 +153,11 @@ func TestSysHardwareLinux_Scope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := plugin.ParseManifest(raw)
+	m, err := pluginbundle.ParseManifest(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := m.DeclaredCapabilities(); !slices.Equal(got, []plugin.CapabilityID{"log", "fs.read"}) {
+	if got := m.DeclaredCapabilities(); !slices.Equal(got, []pluginbundle.CapabilityID{"log", "fs.read"}) {
 		t.Errorf("capabilities = %v; want fs.read, and log, which all have", got)
 	}
 	for _, p := range m.Capabilities.FSRead.Paths {

@@ -15,17 +15,18 @@ import (
 	"path/filepath"
 
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 )
 
 type answer struct {
-	Error        string                        `json:"error,omitempty"`
-	ID           string                        `json:"id"`
-	Version      string                        `json:"version"`
-	Name         string                        `json:"name"`
-	Author       string                        `json:"author"`
-	OS           []string                      `json:"os"`
-	Capabilities []agentplugin.CapabilityScope `json:"capabilities"`
+	Error        string                         `json:"error,omitempty"`
+	ID           string                         `json:"id"`
+	Version      string                         `json:"version"`
+	Name         string                         `json:"name"`
+	Author       string                         `json:"author"`
+	OS           []string                       `json:"os"`
+	Capabilities []pluginbundle.CapabilityScope `json:"capabilities"`
 }
 
 func inspect(pubFile, dir string) (answer, error) {
@@ -34,12 +35,12 @@ func inspect(pubFile, dir string) (answer, error) {
 	if err != nil {
 		return a, err
 	}
-	m, err := agentplugin.ParseManifest(raw)
+	m, err := pluginbundle.ParseManifest(raw)
 	if err != nil {
 		return a, err
 	}
 	a = answer{ID: m.ID, Version: m.Version, Name: m.Name, Author: m.Author.Name, OS: m.Runtime.OSTargets, Capabilities: m.CapabilityScopes()}
-	pk, _, err := agentplugin.LoadPublicKey(pubFile)
+	pk, _, err := pluginbundle.LoadPublicKey(pubFile)
 	if err != nil {
 		return a, err
 	}
@@ -52,7 +53,7 @@ func inspect(pubFile, dir string) (answer, error) {
 	if err != nil {
 		return a, err
 	}
-	if _, err := agentplugin.VerifyPackage(pk, raw, wasm, sig); err != nil {
+	if _, err := pluginbundle.VerifyPackage(pk, raw, wasm, sig); err != nil {
 		return a, err
 	}
 	imports, err := plugincompat.ParseImports(wasm)

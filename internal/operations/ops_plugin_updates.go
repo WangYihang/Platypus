@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/pkg/version"
 )
@@ -180,7 +180,7 @@ type publisherStatuses struct {
 // the plugin with it.
 func (p publisherStatuses) status(keyID string, listed bool) string {
 	switch {
-	case keyID != "" && keyID == plugin.SystemPublisherKeyID():
+	case keyID != "" && keyID == pluginbundle.SystemPublisherKeyID():
 		return PublisherSystem
 	case keyID == "":
 		return PublisherUnknown

@@ -6,6 +6,8 @@ import (
 	"os"
 
 	"github.com/jedisct1/go-minisign"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // Publisher key pinning.
@@ -34,19 +36,19 @@ var ErrPublisherKeyConflict = errors.New("plugin: publisher key conflicts with t
 // checkPublisherPin refuses pk when its key id is pinned to another
 // key: the compiled-in system key, or the key stored on first use.
 func (r *Registry) checkPublisherPin(keyID string, pk minisign.PublicKey) error {
-	if keyID == SystemPublisherKeyID() {
-		if !IsSystemPublisherKey(pk) {
+	if keyID == pluginbundle.SystemPublisherKeyID() {
+		if !pluginbundle.IsSystemPublisherKey(pk) {
 			return fmt.Errorf("%w: key id %s is the system publisher's, but the key differs from the one compiled into this agent", ErrPublisherKeyConflict, keyID)
 		}
 		return nil
 	}
-	stored, _, err := LoadPublicKey(r.paths.PublisherKeyFile(keyID))
+	stored, _, err := pluginbundle.LoadPublicKey(r.paths.PublisherKeyFile(keyID))
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		return nil // first use
 	case err != nil:
 		return fmt.Errorf("%w: key id %s: stored key unreadable: %v", ErrPublisherKeyConflict, keyID, err)
-	case PublicKeyLine(stored) != PublicKeyLine(pk):
+	case pluginbundle.PublicKeyLine(stored) != pluginbundle.PublicKeyLine(pk):
 		return fmt.Errorf("%w: key id %s is already pinned to a different key; refusing to replace it", ErrPublisherKeyConflict, keyID)
 	}
 	return nil

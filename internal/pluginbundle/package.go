@@ -1,4 +1,4 @@
-package plugin
+package pluginbundle
 
 import (
 	"crypto/ed25519"

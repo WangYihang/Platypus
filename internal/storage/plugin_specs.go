@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // PluginSpec is the atomic deployment unit for a plugin: which plugin,
@@ -41,7 +41,7 @@ type PluginSpec struct {
 	//
 	// Described as strings: callers pass on what a manifest declares,
 	// which may be a family this server does not know.
-	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities,omitempty" swaggertype:"array,string"`
+	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty" swaggertype:"array,string"`
 	// ConfigOverrides holds the operator's deltas over the manifest's
 	// schema defaults. json.RawMessage so we never round-trip through
 	// a Go-typed AST: the schema is plugin-author-controlled, so the

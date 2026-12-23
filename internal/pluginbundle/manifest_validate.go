@@ -1,4 +1,4 @@
-package plugin
+package pluginbundle
 
 import (
 	"errors"
@@ -220,6 +220,9 @@ func IsHomeRelativePath(p string) bool {
 	return true
 }
 
+// maxManifestInstances is the most that resources.max_instances may ask for.
+const maxManifestInstances = 16
+
 // validate checks the resources block: memory and invocation limits
 // are required, and max_instances (optional) is capped so a manifest
 // cannot ask for an unbounded instance pool.
@@ -234,9 +237,9 @@ func (r ManifestResources) validate() []error {
 	if r.MaxInvocationMS == 0 {
 		errs = append(errs, errors.New("resources.max_invocation_ms is required (must be > 0)"))
 	}
-	if r.MaxInstances > MaxManifestInstances {
+	if r.MaxInstances > maxManifestInstances {
 		errs = append(errs, fmt.Errorf("resources.max_instances=%d exceeds the ceiling of %d",
-			r.MaxInstances, MaxManifestInstances))
+			r.MaxInstances, maxManifestInstances))
 	}
 	return errs
 }

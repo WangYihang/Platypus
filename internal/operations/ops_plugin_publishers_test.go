@@ -13,9 +13,9 @@ import (
 	"github.com/jedisct1/go-minisign"
 
 	"github.com/WangYihang/Platypus/internal/activity"
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -23,14 +23,14 @@ import (
 
 // testPublisher is a publisher key for the trust tests (#475).
 type testPublisher struct {
-	sk   plugin.SecretKey
+	sk   pluginbundle.SecretKey
 	pk   minisign.PublicKey
 	file string // the .pub file
 	id   string
 }
 
 func newTestPublisher() testPublisher {
-	sk, pk, err := plugin.GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		panic(err)
 	}
@@ -40,7 +40,7 @@ func newTestPublisher() testPublisher {
 }
 
 func publisherOf(pk minisign.PublicKey) testPublisher {
-	return testPublisher{pk: pk, file: plugin.EncodePublicKey(pk, ""), id: plugin.HumanKeyID(pk)}
+	return testPublisher{pk: pk, file: pluginbundle.EncodePublicKey(pk, ""), id: pluginbundle.HumanKeyID(pk)}
 }
 
 // bulkTestPublisher signs testBuild.
@@ -50,14 +50,14 @@ var bulkTestPublisher = newTestPublisher()
 // not here, so while the test runs its builds pass without a signature.
 func systemTestPublisher(t *testing.T) testPublisher {
 	t.Helper()
-	pk, _, err := plugin.LoadPublicKeyFromBytes([]byte(plugin.SystemPublisherKey))
+	pk, _, err := pluginbundle.LoadPublicKeyFromBytes([]byte(pluginbundle.SystemPublisherKey))
 	if err != nil {
 		t.Fatal(err)
 	}
 	verify := verifyPackage
-	verifyPackage = func(by minisign.PublicKey, manifest, wasm, sig []byte) (*plugin.Manifest, error) {
-		if plugin.IsSystemPublisherKey(by) {
-			return plugin.ParseManifest(manifest)
+	verifyPackage = func(by minisign.PublicKey, manifest, wasm, sig []byte) (*pluginbundle.Manifest, error) {
+		if pluginbundle.IsSystemPublisherKey(by) {
+			return pluginbundle.ParseManifest(manifest)
 		}
 		return verify(by, manifest, wasm, sig)
 	}
@@ -109,7 +109,7 @@ func (p testPublisher) sign(id, version string, manifest, wasm []byte) *PluginBu
 	sig := []byte("s")
 	if p.sk.Ed25519 != nil {
 		var err error
-		if sig, err = plugin.SignPackage(p.sk, manifest, wasm); err != nil {
+		if sig, err = pluginbundle.SignPackage(p.sk, manifest, wasm); err != nil {
 			panic(err)
 		}
 	}
@@ -118,7 +118,7 @@ func (p testPublisher) sign(id, version string, manifest, wasm []byte) *PluginBu
 
 func (p testPublisher) trust(t *testing.T, db *storage.DB) {
 	t.Helper()
-	if err := db.PluginPublishers().SetTrust(context.Background(), p.id, plugin.PublicKeyLine(p.pk), "", true, "user:test", 1); err != nil {
+	if err := db.PluginPublishers().SetTrust(context.Background(), p.id, pluginbundle.PublicKeyLine(p.pk), "", true, "user:test", 1); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -271,13 +271,13 @@ func TestInstallPluginRecordsFirstSight(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	row, err := f.db.PluginPublishers().Get(context.Background(), p.id)
-	if err != nil || row.Trusted || row.FirstSeenBy != "user:"+f.callers["admin"].UserID || row.Pubkey != plugin.PublicKeyLine(p.pk) {
+	if err != nil || row.Trusted || row.FirstSeenBy != "user:"+f.callers["admin"].UserID || row.Pubkey != pluginbundle.PublicKeyLine(p.pk) {
 		t.Fatalf("first sight = %+v, %v", row, err)
 	}
 	if _, err := installBuild(f, systemTestPublisher(t).build(), "system"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.PluginPublishers().Get(context.Background(), plugin.SystemPublisherKeyID()); !errors.Is(err, storage.ErrNotFound) {
+	if _, err := f.db.PluginPublishers().Get(context.Background(), pluginbundle.SystemPublisherKeyID()); !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("system key stored: %v", err)
 	}
 }
@@ -318,7 +318,7 @@ func TestListPluginsRecordsInstalledKeys(t *testing.T) {
 				{Id: "a", PublisherKeyId: "aaaaaaaaaaaaaaaa"},
 				{Id: "b", PublisherKeyId: "aaaaaaaaaaaaaaaa"},
 				{Id: "c", PublisherKeyId: known.id},
-				{Id: "sys", PublisherKeyId: plugin.SystemPublisherKeyID()},
+				{Id: "sys", PublisherKeyId: pluginbundle.SystemPublisherKeyID()},
 			},
 		}}})
 	}, f.hostA.AgentID)
@@ -368,14 +368,14 @@ func TestPluginPublisherOperations(t *testing.T) {
 	for name, req := range map[string]*TrustPluginPublisherRequest{
 		"not a key":  {KeyID: p.id, Pubkey: "nope"},
 		"wrong id":   {KeyID: mkt.id, Pubkey: p.file},
-		"system key": {KeyID: plugin.SystemPublisherKeyID(), Pubkey: plugin.SystemPublisherKey},
+		"system key": {KeyID: pluginbundle.SystemPublisherKeyID(), Pubkey: pluginbundle.SystemPublisherKey},
 	} {
 		if _, err := f.svc.TrustPluginPublisher.Do(ctx, admin, req); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("%s: %v, want invalid argument", name, err)
 		}
 	}
 	// The key line alone is accepted; the id is matched case-insensitively.
-	line := plugin.PublicKeyLine(p.pk)
+	line := pluginbundle.PublicKeyLine(p.pk)
 	v, err := f.svc.TrustPluginPublisher.Do(ctx, admin, &TrustPluginPublisherRequest{KeyID: strings.ToUpper(p.id), Pubkey: line, Name: "Acme"})
 	if err != nil || v.Status != PublisherTrusted || v.Name != "Acme" || v.Pubkey != line || v.DecidedBy != "user:"+admin.UserID {
 		t.Fatalf("trust: %+v, %v", v, err)
@@ -402,7 +402,7 @@ func TestPluginPublisherOperations(t *testing.T) {
 	for _, v := range list.Publishers {
 		got[v.KeyID] = v
 	}
-	if len(list.Publishers) != 4 || list.Publishers[0].Status != PublisherSystem || list.Publishers[0].KeyID != plugin.SystemPublisherKeyID() {
+	if len(list.Publishers) != 4 || list.Publishers[0].Status != PublisherSystem || list.Publishers[0].KeyID != pluginbundle.SystemPublisherKeyID() {
 		t.Fatalf("list = %+v", list.Publishers)
 	}
 	if got[p.id].Status != PublisherTrusted || got[mkt.id].Status != PublisherMarketplace ||
@@ -486,11 +486,11 @@ func TestInstallVerifiesPackage(t *testing.T) {
 			b.Signature = []byte(strings.Join(lines, "\n"))
 		}, "does not match the wasm"},
 		"signed the old way": {func(b *PluginBuild) {
-			sig, err := plugin.Sign(p.sk, b.Wasm, id+"@1.0.0")
+			sig, err := pluginbundle.Sign(p.sk, b.Wasm, id+"@1.0.0")
 			if err != nil {
 				t.Fatal(err)
 			}
-			b.Signature = []byte(plugin.EncodeSignature(sig))
+			b.Signature = []byte(pluginbundle.EncodeSignature(sig))
 		}, "does not cover plugin.yaml"},
 	}
 	for name, tc := range cases {

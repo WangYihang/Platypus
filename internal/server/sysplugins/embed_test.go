@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // TestPrebuiltFSContainsExpectedShape asserts the staged tree
@@ -144,7 +144,7 @@ func TestPrebuiltPackagesVerify(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pk, _, err := plugin.LoadPublicKeyFromBytes(pub)
+	pk, _, err := pluginbundle.LoadPublicKeyFromBytes(pub)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestPrebuiltPackagesVerify(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		m, err := plugin.ParseManifest(raw)
+		m, err := pluginbundle.ParseManifest(raw)
 		if err != nil {
 			t.Errorf("%s: %v", dir, err)
 			continue
@@ -171,7 +171,7 @@ func TestPrebuiltPackagesVerify(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := plugin.VerifyPackage(pk, raw, wasm, sig); err != nil {
+		if _, err := pluginbundle.VerifyPackage(pk, raw, wasm, sig); err != nil {
 			t.Errorf("%s: %v (run `task plugins:stage`)", dir, err)
 		}
 	}

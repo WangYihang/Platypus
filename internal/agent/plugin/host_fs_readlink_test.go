@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // readlinkFixture builds:
@@ -53,9 +55,9 @@ func newReadlinkFixture(t *testing.T) readlinkFixture {
 		allowed: allowed,
 		other:   other,
 		pctx: &pluginCtx{
-			granted: map[CapabilityID]bool{CapFSRead: true},
-			manifest: &Manifest{Capabilities: ManifestCapabilities{
-				FSRead: &CapFSReadSpec{Paths: []string{allowed}},
+			granted: map[pluginbundle.CapabilityID]bool{pluginbundle.CapFSRead: true},
+			manifest: &pluginbundle.Manifest{Capabilities: pluginbundle.ManifestCapabilities{
+				FSRead: &pluginbundle.CapFSReadSpec{Paths: []string{allowed}},
 			}},
 		},
 	}
@@ -157,19 +159,19 @@ func TestFSReadlink_CapabilityNotGranted(t *testing.T) {
 	f := newReadlinkFixture(t)
 	link := filepath.Join(f.allowed, "in")
 
-	notGranted := &pluginCtx{granted: map[CapabilityID]bool{}, manifest: f.pctx.manifest}
+	notGranted := &pluginCtx{granted: map[pluginbundle.CapabilityID]bool{}, manifest: f.pctx.manifest}
 	readlinkError(t, notGranted.fsReadlink(link), "capability_denied: fs.read")
 
 	// Granted but the manifest declares no fs.read paths.
-	noSpec := &pluginCtx{granted: f.pctx.granted, manifest: &Manifest{}}
+	noSpec := &pluginCtx{granted: f.pctx.granted, manifest: &pluginbundle.Manifest{}}
 	readlinkError(t, noSpec.fsReadlink(link), "capability_denied")
 }
 
 // Glob allowlist entries match the unresolved link path.
 func TestFSReadlink_GlobAllowlist(t *testing.T) {
 	f := newReadlinkFixture(t)
-	pctx := &pluginCtx{granted: f.pctx.granted, manifest: &Manifest{Capabilities: ManifestCapabilities{
-		FSRead: &CapFSReadSpec{Paths: []string{f.allowed + "/o*"}},
+	pctx := &pluginCtx{granted: f.pctx.granted, manifest: &pluginbundle.Manifest{Capabilities: pluginbundle.ManifestCapabilities{
+		FSRead: &pluginbundle.CapFSReadSpec{Paths: []string{f.allowed + "/o*"}},
 	}}}
 	if got := readlinkTarget(t, pctx.fsReadlink(filepath.Join(f.allowed, "out"))); got != filepath.Join(f.other, "secret.txt") {
 		t.Fatalf("target = %q", got)
@@ -184,8 +186,8 @@ func TestFSReadlink_ProcSelf(t *testing.T) {
 		t.Skip("no /proc")
 	}
 	pctx := &pluginCtx{
-		granted:  map[CapabilityID]bool{CapFSRead: true},
-		manifest: &Manifest{Capabilities: ManifestCapabilities{FSRead: &CapFSReadSpec{Paths: []string{"/proc"}}}},
+		granted:  map[pluginbundle.CapabilityID]bool{pluginbundle.CapFSRead: true},
+		manifest: &pluginbundle.Manifest{Capabilities: pluginbundle.ManifestCapabilities{FSRead: &pluginbundle.CapFSReadSpec{Paths: []string{"/proc"}}}},
 	}
 	wd, err := os.Getwd()
 	if err != nil {

@@ -9,31 +9,33 @@ import (
 	"testing"
 
 	"github.com/jedisct1/go-minisign"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 const signedID = "com.example.signed"
 
 // scopedManifest is a manifest that asks to read /etc/hosts.
 func scopedManifest(pk minisign.PublicKey, version string) []byte {
-	return []byte(strings.Replace(installManifestFor(signedID, version, HumanKeyID(pk)),
+	return []byte(strings.Replace(installManifestFor(signedID, version, pluginbundle.HumanKeyID(pk)),
 		"resources:", "capabilities:\n  fs.read: { paths: [/etc/hosts] }\nresources:", 1))
 }
 
 func packageInstall(pk minisign.PublicKey, version string, manifest, sig []byte) InstallParams {
 	return InstallParams{
-		PluginID: signedID, Version: version, PublisherPubkey: []byte(EncodePublicKey(pk, "")),
-		Manifest: manifest, Wasm: edgeNoopWasm, Signature: sig, GrantedCapabilities: []CapabilityID{CapFSRead},
+		PluginID: signedID, Version: version, PublisherPubkey: []byte(pluginbundle.EncodePublicKey(pk, "")),
+		Manifest: manifest, Wasm: edgeNoopWasm, Signature: sig, GrantedCapabilities: []pluginbundle.CapabilityID{pluginbundle.CapFSRead},
 	}
 }
 
 // signedOldWay signs the wasm only, as before #568.
-func signedOldWay(t *testing.T, sk SecretKey) []byte {
+func signedOldWay(t *testing.T, sk pluginbundle.SecretKey) []byte {
 	t.Helper()
-	sig, err := Sign(sk, edgeNoopWasm, signedID+"@1.0.0")
+	sig, err := pluginbundle.Sign(sk, edgeNoopWasm, signedID+"@1.0.0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return []byte(EncodeSignature(sig))
+	return []byte(pluginbundle.EncodeSignature(sig))
 }
 
 // The agent refuses a changed manifest at install and at every load, and
@@ -46,12 +48,12 @@ func TestAgentRefusesChangedManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reg.Close(ctx)
-	sk, pk, err := GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	manifest := scopedManifest(pk, "1.0.0")
-	sig, err := SignPackage(sk, manifest, edgeNoopWasm)
+	sig, err := pluginbundle.SignPackage(sk, manifest, edgeNoopWasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +62,7 @@ func TestAgentRefusesChangedManifest(t *testing.T) {
 	}
 
 	next := scopedManifest(pk, "1.1.0")
-	nextSig, err := SignPackage(sk, next, edgeNoopWasm)
+	nextSig, err := pluginbundle.SignPackage(sk, next, edgeNoopWasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,20 +104,20 @@ func TestAgentRefusesChangedManifest(t *testing.T) {
 func TestAgentKeepsPluginsSignedTheOldWay(t *testing.T) {
 	ctx := context.Background()
 	paths := NewPaths(t.TempDir())
-	sk, pk, err := GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, otherPK, err := GenerateKeyPair()
+	_, otherPK, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	dir := paths.VersionDir(signedID, "1.0.0")
 	for file, data := range map[string][]byte{
-		filepath.Join(dir, "plugin.yaml"):       scopedManifest(otherPK, "1.0.0"),
-		filepath.Join(dir, "noop.wasm"):         edgeNoopWasm,
-		filepath.Join(dir, "noop.wasm.minisig"): signedOldWay(t, sk),
-		paths.PublisherKeyFile(HumanKeyID(pk)):  []byte(EncodePublicKey(pk, "")),
+		filepath.Join(dir, "plugin.yaml"):                   scopedManifest(otherPK, "1.0.0"),
+		filepath.Join(dir, "noop.wasm"):                     edgeNoopWasm,
+		filepath.Join(dir, "noop.wasm.minisig"):             signedOldWay(t, sk),
+		paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk)): []byte(pluginbundle.EncodePublicKey(pk, "")),
 	} {
 		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 			t.Fatal(err)
@@ -128,7 +130,7 @@ func TestAgentKeepsPluginsSignedTheOldWay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cat.Upsert(CatalogEntry{ID: signedID, Version: "1.0.0", Enabled: true, PublisherKeyID: HumanKeyID(pk)}); err != nil {
+	if err := cat.Upsert(CatalogEntry{ID: signedID, Version: "1.0.0", Enabled: true, PublisherKeyID: pluginbundle.HumanKeyID(pk)}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -149,7 +151,7 @@ func TestAgentKeepsPluginsSignedTheOldWay(t *testing.T) {
 	l.pool.release(inst, false)
 
 	next := scopedManifest(pk, "1.1.0")
-	sig, err := SignPackage(sk, next, edgeNoopWasm)
+	sig, err := pluginbundle.SignPackage(sk, next, edgeNoopWasm)
 	if err != nil {
 		t.Fatal(err)
 	}

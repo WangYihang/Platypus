@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 func TestPathHasPrefix(t *testing.T) {
@@ -55,8 +57,8 @@ func TestCheckFSReadPath(t *testing.T) {
 		t.Skipf("symlink unsupported on this platform: %v", err)
 	}
 
-	pctx := &pluginCtx{manifest: &Manifest{
-		Capabilities: ManifestCapabilities{FSRead: &CapFSReadSpec{Paths: []string{allowed}}},
+	pctx := &pluginCtx{manifest: &pluginbundle.Manifest{
+		Capabilities: pluginbundle.ManifestCapabilities{FSRead: &pluginbundle.CapFSReadSpec{Paths: []string{allowed}}},
 	}}
 
 	cases := []struct {
@@ -85,7 +87,7 @@ func TestCheckFSReadPath(t *testing.T) {
 	}
 
 	// Capability completely missing → denied even for in-tree paths.
-	pctx2 := &pluginCtx{manifest: &Manifest{}}
+	pctx2 := &pluginCtx{manifest: &pluginbundle.Manifest{}}
 	if _, err := pctx2.checkFSReadPath(fInside); err == nil ||
 		!strings.Contains(err.Error(), "capability_denied") {
 		t.Errorf("expected capability_denied, got %v", err)
@@ -107,8 +109,8 @@ func TestCheckFSReadPath_HomeRelative(t *testing.T) {
 	if err := os.WriteFile(outside, []byte("no"), 0o600); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	pctx := &pluginCtx{manifest: &Manifest{
-		Capabilities: ManifestCapabilities{FSRead: &CapFSReadSpec{Paths: []string{"~/.platypus"}}},
+	pctx := &pluginCtx{manifest: &pluginbundle.Manifest{
+		Capabilities: pluginbundle.ManifestCapabilities{FSRead: &pluginbundle.CapFSReadSpec{Paths: []string{"~/.platypus"}}},
 	}}
 	if got, err := pctx.checkFSReadPath(inside); err != nil || got != inside {
 		t.Errorf("inside = (%q, %v), want (%q, nil)", got, err, inside)
@@ -156,8 +158,8 @@ func TestCheckFSReadPath_Glob(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			pctx := &pluginCtx{manifest: &Manifest{
-				Capabilities: ManifestCapabilities{FSRead: &CapFSReadSpec{Paths: c.patterns}},
+			pctx := &pluginCtx{manifest: &pluginbundle.Manifest{
+				Capabilities: pluginbundle.ManifestCapabilities{FSRead: &pluginbundle.CapFSReadSpec{Paths: c.patterns}},
 			}}
 			_, err := pctx.checkFSReadPath(c.path)
 			if c.ok {
@@ -187,8 +189,8 @@ func TestCheckFSWritePath(t *testing.T) {
 		t.Skipf("symlink unsupported on this platform: %v", err)
 	}
 
-	pctx := &pluginCtx{manifest: &Manifest{
-		Capabilities: ManifestCapabilities{FSWrite: &CapFSWriteSpec{Paths: []string{allowed}}},
+	pctx := &pluginCtx{manifest: &pluginbundle.Manifest{
+		Capabilities: pluginbundle.ManifestCapabilities{FSWrite: &pluginbundle.CapFSWriteSpec{Paths: []string{allowed}}},
 	}}
 
 	cases := []struct {
@@ -244,8 +246,8 @@ func TestCheckFSWritePathNoEscapeOnDisk(t *testing.T) {
 		t.Skipf("symlink unsupported on this platform: %v", err)
 	}
 
-	pctx := &pluginCtx{manifest: &Manifest{
-		Capabilities: ManifestCapabilities{FSWrite: &CapFSWriteSpec{Paths: []string{allowed}}},
+	pctx := &pluginCtx{manifest: &pluginbundle.Manifest{
+		Capabilities: pluginbundle.ManifestCapabilities{FSWrite: &pluginbundle.CapFSWriteSpec{Paths: []string{allowed}}},
 	}}
 
 	clean, err := pctx.checkFSWritePath(filepath.Join(allowed, "leak", "a", "b"))
@@ -304,7 +306,7 @@ func TestCheckFSReadPath_HistoryCollectorScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := ParseManifest(raw)
+	m, err := pluginbundle.ParseManifest(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -365,7 +367,7 @@ func TestCheckFSReadPath_ContainersScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := ParseManifest(raw)
+	m, err := pluginbundle.ParseManifest(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -399,7 +401,7 @@ func TestCheckFSReadPath_AutostartScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := ParseManifest(raw)
+	m, err := pluginbundle.ParseManifest(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -463,7 +465,7 @@ func TestCheckFSReadPath_SSHAuditScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := ParseManifest(raw)
+	m, err := pluginbundle.ParseManifest(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -550,7 +552,7 @@ func TestCheckFSReadPath_LoginsScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := ParseManifest(raw)
+	m, err := pluginbundle.ParseManifest(raw)
 	if err != nil {
 		t.Fatal(err)
 	}

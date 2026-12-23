@@ -8,9 +8,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // installSystemRequest is the POST body for the
@@ -35,9 +35,9 @@ import (
 // so granting their declared caps wholesale matches the trust
 // boundary the operator already accepted at enroll time.
 type installSystemRequest struct {
-	PluginID            string                `json:"plugin_id" binding:"required"`
-	Version             string                `json:"version" binding:"required"`
-	GrantedCapabilities []plugin.CapabilityID `json:"granted_capabilities,omitempty"`
+	PluginID            string                      `json:"plugin_id" binding:"required"`
+	Version             string                      `json:"version" binding:"required"`
+	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty"`
 }
 
 // WithSystemBundle decorates the handler with the active system-plugins
@@ -113,7 +113,7 @@ func (h *AgentPluginsHandler) systemBuild(c *gin.Context) (*operations.PluginBui
 	return &operations.PluginBuild{
 		PluginID: body.PluginID, Version: body.Version, PublisherPubkey: pubkeyBytes,
 		Manifest: manifestBytes, Wasm: wasmBytes, Signature: sigBytes,
-		GrantedCapabilities: plugin.CapabilityIDsToStrings(body.GrantedCapabilities),
+		GrantedCapabilities: pluginbundle.CapabilityIDsToStrings(body.GrantedCapabilities),
 		Requirements:        req, RequirementsErr: reqErr,
 	}, nil
 }
@@ -130,7 +130,7 @@ func readSystemBundle(fsys fs.FS, pluginID, version string) (manifest, wasm, sig
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("read manifest: %w", err)
 	}
-	m, err := plugin.ParseManifest(manifest)
+	m, err := pluginbundle.ParseManifest(manifest)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("parse manifest: %w", err)
 	}

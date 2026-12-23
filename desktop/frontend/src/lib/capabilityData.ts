@@ -1,5 +1,5 @@
 // Capability family metadata. Mirrors the agent-side
-// CapabilityID enum in internal/agent/plugin/manifest.go but adds
+// CapabilityID enum in internal/pluginbundle/manifest.go but adds
 // a coarse risk tier the UI uses to colour badges and order the
 // checklist. Its texts are in lib/capabilities.
 //

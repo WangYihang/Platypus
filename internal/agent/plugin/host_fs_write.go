@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 
 	extism "github.com/extism/go-sdk"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // host_fs_write / mkdir / chmod / rename / delete give plugins
@@ -81,7 +83,7 @@ type fsWriteRangeRequest struct {
 // Per-call overhead is a few syscalls — fine for the 256-KiB-chunk
 // pattern these plugins use, and avoids per-plugin file-handle state.
 func (pctx *pluginCtx) hostFSWriteRange(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapFSWrite] {
+	if !pctx.granted[pluginbundle.CapFSWrite] {
 		returnEnvelope(p, stack, denied("fs.write"))
 		return
 	}
@@ -191,7 +193,7 @@ func (pctx *pluginCtx) hostFSDelete(_ context.Context, p *extism.CurrentPlugin, 
 // `/etc/foo` → `/tmp/bar` is a way to exfiltrate a file out of the
 // allowlist's reach if we only checked one side.
 func (pctx *pluginCtx) hostFSRename(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapFSWrite] {
+	if !pctx.granted[pluginbundle.CapFSWrite] {
 		returnEnvelope(p, stack, denied("fs.write"))
 		return
 	}
@@ -228,7 +230,7 @@ func (pctx *pluginCtx) hostFSRename(_ context.Context, p *extism.CurrentPlugin, 
 // stays focused on the actual filesystem call.
 func (pctx *pluginCtx) runFSWriteCall(p *extism.CurrentPlugin, stack []uint64, op string,
 	apply func(req fsWriteRequest, resolvedPath string) envelope) {
-	if !pctx.granted[CapFSWrite] {
+	if !pctx.granted[pluginbundle.CapFSWrite] {
 		returnEnvelope(p, stack, denied("fs.write"))
 		return
 	}
@@ -296,7 +298,7 @@ func (pctx *pluginCtx) fsWriteAllowed(resolved string) bool {
 // every existing ancestor (including a not-yet-created allowed dir
 // below a symlinked home or /var) with resolveForCreate.
 func (pctx *pluginCtx) fsWriteAllowedEntry(resolved, allowed string) bool {
-	if IsHomeRelativePath(allowed) || allowed == "~" {
+	if pluginbundle.IsHomeRelativePath(allowed) || allowed == "~" {
 		home, err := pluginHomeDir()
 		if err != nil {
 			return false

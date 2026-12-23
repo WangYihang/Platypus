@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -66,11 +66,11 @@ func (b *PluginBlocks) DeleteMany(ctx context.Context, agentID string, pluginIDs
 // SystemScopeChange is how upgrading installed to the system build
 // with manifest, granted granted, changes what it may do (#475).
 func SystemScopeChange(installed *v2pb.PluginInfo, manifest []byte, granted []string) (*ScopeChange, error) {
-	m, err := plugin.ParseManifest(manifest)
+	m, err := pluginbundle.ParseManifest(manifest)
 	if err != nil {
 		return nil, err
 	}
-	return computeScopeChange(installed, m, plugin.SystemPublisherKeyID(), granted), nil
+	return computeScopeChange(installed, m, pluginbundle.SystemPublisherKeyID(), granted), nil
 }
 
 // RecordSystemScopeWidened logs that the reconcile upgraded a system

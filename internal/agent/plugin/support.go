@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"sort"
 
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -100,7 +101,7 @@ const CodeNeedsAgentUpgrade = "needs_agent_upgrade"
 // is the agent's own copy of that gate, for installs that bypass it.
 // The message reads "<id>@<version>: needs agent upgrade: missing
 // feature X".
-func checkRequiredFeatures(m *Manifest) error {
+func checkRequiredFeatures(m *pluginbundle.Manifest) error {
 	features := plugincompat.NormalizeFeatures(m.RequiresFeatures)
 	support := plugincompat.Resolve(&plugincompat.Advertisement{Features: SupportedFeatures()})
 	v := plugincompat.Check(plugincompat.Requirements{Features: features}, support)

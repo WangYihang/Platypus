@@ -5,25 +5,27 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // The agent reports the installed manifest's declared scopes in List
 // (#475), so the server can diff an upgrade against them.
 func TestList_ReportsDeclaredScopes(t *testing.T) {
-	sk, pk, _ := GenerateKeyPair()
-	manifest := strings.Replace(installManifestFor("com.example.scopes", "1.0.0", HumanKeyID(pk)),
+	sk, pk, _ := pluginbundle.GenerateKeyPair()
+	manifest := strings.Replace(installManifestFor("com.example.scopes", "1.0.0", pluginbundle.HumanKeyID(pk)),
 		"resources:", "capabilities:\n  kv: true\n  fs.read: { paths: [/etc, /var/log] }\n  exec: { commands: [/usr/bin/id] }\nresources:", 1)
 	reg, err := New(Options{Paths: NewPaths(t.TempDir())})
 	if err != nil {
 		t.Fatalf("registry: %v", err)
 	}
 	defer reg.Close(context.Background())
-	sig, _ := SignPackage(sk, []byte(manifest), edgeNoopWasm)
+	sig, _ := pluginbundle.SignPackage(sk, []byte(manifest), edgeNoopWasm)
 	if err := reg.InstallFromBytes(context.Background(), InstallParams{
 		PluginID: "com.example.scopes", Version: "1.0.0",
-		PublisherPubkey: []byte(EncodePublicKey(pk, "")), Manifest: []byte(manifest),
+		PublisherPubkey: []byte(pluginbundle.EncodePublicKey(pk, "")), Manifest: []byte(manifest),
 		Wasm: edgeNoopWasm, Signature: sig,
-		GrantedCapabilities: []CapabilityID{CapFSRead},
+		GrantedCapabilities: []pluginbundle.CapabilityID{pluginbundle.CapFSRead},
 	}, nil); err != nil {
 		t.Fatalf("install: %v", err)
 	}
@@ -31,12 +33,12 @@ func TestList_ReportsDeclaredScopes(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("List = %d entries", len(got))
 	}
-	want := []CapabilityScope{
+	want := []pluginbundle.CapabilityScope{
 		{Family: "log"}, {Family: "kv"},
 		{Family: "exec", Commands: []string{"/usr/bin/id"}},
 		{Family: "fs.read", Paths: []string{"/etc", "/var/log"}},
 	}
-	if scopes := ScopesFromProto(got[0].GetDeclaredScopes()); !reflect.DeepEqual(scopes, want) {
+	if scopes := pluginbundle.ScopesFromProto(got[0].GetDeclaredScopes()); !reflect.DeepEqual(scopes, want) {
 		t.Errorf("declared scopes = %+v, want %+v", scopes, want)
 	}
 	if caps := got[0].GetCapabilities(); len(caps) == 0 {

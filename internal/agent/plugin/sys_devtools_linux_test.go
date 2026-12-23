@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // TestSysDevtoolsLinux_Scope: of all programs the plugin may only start rpm,
@@ -32,7 +32,7 @@ func TestSysDevtoolsLinux_Scope(t *testing.T) {
 // this machine say themselves.
 func TestSysDevtoolsLinux_Collects(t *testing.T) {
 	const id = "com.platypus.sys-devtools-linux"
-	reg := installSourceInventoryPluginCaps(t, "sys-devtools-linux", id, "sys_devtools_linux.wasm", []plugin.CapabilityID{"exec", "fs.read"})
+	reg := installSourceInventoryPluginCaps(t, "sys-devtools-linux", id, "sys_devtools_linux.wasm", []pluginbundle.CapabilityID{"exec", "fs.read"})
 	home, err := os.MkdirTemp("/home", "platypus-devtools-test-")
 	if err != nil {
 		t.Skipf("cannot create a home in /home: %v", err)

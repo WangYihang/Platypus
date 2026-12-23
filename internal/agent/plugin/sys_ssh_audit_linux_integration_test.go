@@ -18,6 +18,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -26,7 +27,7 @@ const sshAuditID = "com.platypus.sys-ssh-audit-linux"
 func installSSHAudit(t *testing.T) *plugin.Registry {
 	t.Helper()
 	return installSourceInventoryPluginCaps(t, "sys-ssh-audit-linux", sshAuditID,
-		"sys_ssh_audit_linux.wasm", []plugin.CapabilityID{"fs.read", "exec"})
+		"sys_ssh_audit_linux.wasm", []pluginbundle.CapabilityID{"fs.read", "exec"})
 }
 
 type sshAuditEffective struct {

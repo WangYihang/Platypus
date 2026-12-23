@@ -10,11 +10,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 func streamCtxFor(paths ...string) *pluginCtx {
-	return &pluginCtx{manifest: &Manifest{
-		Capabilities: ManifestCapabilities{FSRead: &CapFSReadSpec{Paths: paths}},
+	return &pluginCtx{manifest: &pluginbundle.Manifest{
+		Capabilities: pluginbundle.ManifestCapabilities{FSRead: &pluginbundle.CapFSReadSpec{Paths: paths}},
 	}}
 }
 
@@ -345,7 +347,7 @@ func TestListdirStream_PermissionChecks(t *testing.T) {
 			t.Errorf("%s: err = %v, want %q", path, err, want)
 		}
 	}
-	none := &pluginCtx{manifest: &Manifest{}}
+	none := &pluginCtx{manifest: &pluginbundle.Manifest{}}
 	defer none.beginCall()()
 	if _, err := none.listdirPage(fsReq(allowed, "", 10)); err == nil || !strings.Contains(err.Error(), "capability_denied") {
 		t.Errorf("no fs.read spec: err = %v", err)
