@@ -1,7 +1,7 @@
 # Hosts that find their own way to the server (#595)
 
-**Status: for the owner to decide**, see [Decisions](#decisions). Nothing here is
-built.
+**Status: decided on 2026-12-23**, see [Decisions](#decisions). It comes after v2.0.0,
+off by default, and only after a security review by somebody else.
 
 Some hosts cannot reach the server, others can. So hosts carry each other's connection
 to it, over several hops, find the way by themselves and find another when it breaks.
@@ -86,12 +86,11 @@ hops, hundreds of hosts, hours of running, wireless lines, Windows and BSD.
 | Yggdrasil | Finds ways by itself, proven. A connection survives a change of way, so a terminal would only stop for some seconds. Notices a silent host in 3 s | It connects every machine with every machine, not only with the server; a network device and root, or a second TCP/IP in the agent; its own keys, which know nothing of our projects and revocation. 10,000 lines |
 | libp2p | Finding hosts and one relay | Its relay is one hop. The part we need would still be ours |
 | WireGuard; Babel, B.A.T.M.A.N. | Proven | The first finds no ways, the others change the machine's routes and are mostly for Linux |
-| Today's `internal/mesh` | Exists | Every host tells all about all, and trusts it; 4,560 lines, no agent joins it |
+| The mesh Platypus had until v2.0.0 | Existed | Every host told all about all; 4,560 lines, and no agent joined it |
 
 The self-organising part is small because there is one destination. A library would
-replace about 400 lines and bring a network that then has to be locked again.
-Recommended: our own. The price is that terminals end when a way breaks; if they must
-not, that is the reason to take Yggdrasil.
+replace about 400 lines and bring a network that then has to be locked again. So it is
+our own. The price: terminals and downloads end when a way breaks.
 
 ## The hard questions
 
@@ -105,7 +104,8 @@ connected, the list from the server decides.
 `https_proxy`, with the certificate check that cannot be turned off. The neighbour
 sees only encrypted bytes and cannot tell enrolling from anything else, so "enrolling
 and nowhere else" is not possible; "the server's port and nowhere else" is. Such
-strangers get 8 places in all and 10 minutes ([decision 3](#decisions)).
+strangers get 8 places in all and 10 minutes, and only within an hour after an install
+command was made in the project.
 
 **A taken-over host** can carry badly, and is left. It sees who talks to the server,
 when and how much. It can reach the server's port and other hosts' relay port, nothing
@@ -130,20 +130,20 @@ behind it. **Measured:** changes of way, strikes, hosts carried, refusals, bytes
 
 ## The boundary, and the steps
 
-`internal/uplink` replaces `internal/mesh`. It knows neither database nor UI:
+`internal/relay` knows neither database nor UI:
 
 ```go
-func New(Config) *Uplink                                     // identity, server, state file, limits
-func (u *Uplink) Dial(ctx context.Context) (net.Conn, error) // to the server, by the best way; for all three HTTP clients
-func (u *Uplink) Up(rtt time.Duration)                       // the agent's link is up: others may be carried
-func (u *Uplink) Down()                                      // it is not: what is carried ends
-func (u *Uplink) Learn(List)                                 // from the server: hosts, revoked, may I carry
+func New(Config) *Relay                                     // identity, server, state file, limits
+func (r *Relay) Dial(ctx context.Context) (net.Conn, error) // to the server, by the best way; for all three HTTP clients
+func (r *Relay) Up(rtt time.Duration)                       // the agent's link is up: others may be carried
+func (r *Relay) Down()                                      // it is not: what is carried ends
+func (r *Relay) Learn(List)                                 // from the server: hosts, revoked, may I carry
 ```
 
 About 1,000 lines and as many of tests; the prototype has 790. Server: a switch for
 the deployment, one for the project, a mark on the host, and the list as one new field
-in `Welcome` and one stream type. The old mesh goes (package, `mesh.proto`, route,
-four settings, `mesh_link_stats`, `zeroconf`, docs); when is still to be decided.
+in `Welcome` and one stream type. The mesh Platypus had goes before v2.0.0, all but
+the table `mesh_link_stats`, which a later release drops.
 
 1. The agent notices a dead link in about 11 s, not 37. Useful for every host.
 2. The agent keeps an address given at install and uses it as next hop: one hop, named
@@ -160,25 +160,11 @@ them. By hand before a release: 24 hours of random failures, Windows and FreeBSD
 
 ## Decisions
 
-**1. Which hosts carry others, once it is on for a project?** Example: a project has
-40 servers and a small till computer in a shop.
-- **All, except those you mark (recommended).** Any host left can become the way, so
-  it repairs itself best. Every host opens a port in its network, and you have to
-  remember to mark the till.
-- Only those you mark. Few open ports, but if the two you marked fail, the others stay
-  offline, though a third could have carried them.
-
-**2. May a host that knows no address any more search its local network?** Example:
-the router in a branch is replaced, all addresses change, and only one machine there
-reaches the server.
-- **Yes (recommended).** They find each other in seconds. A monitoring system in that
-  network may report the unknown packets.
-- No. Nothing unusual in the network, but somebody has to go to each machine and run
-  the install command again.
-
-**3. When may a new machine without a certificate connect through a host?** It gets to
-the server's port only. Example: a visitor's laptop in the same network.
-- **Only for an hour after you create an install command for it (recommended).**
-  Otherwise the laptop is refused. Who is late creates a new command.
-- Always. Nobody is ever late, but the laptop can reach the server's sign-in page at
-  any time.
+| Question | Decided |
+|---|---|
+| Our own code or Yggdrasil | Our own. A change of way may end terminals and downloads |
+| Which hosts carry others, once it is on for a project | All, except those that are marked. Any host left can become the way; every host opens a port in its network |
+| May a host that knows no address any more search its local network | Yes. A monitoring system there may report the unknown packets |
+| When may a new machine without a certificate connect through a host | Within an hour after an install command was made in the project. Who is late makes a new one |
+| Who switches it on | An administrator of the server once, then each project for itself |
+| When the old mesh goes | Before v2.0.0 |
