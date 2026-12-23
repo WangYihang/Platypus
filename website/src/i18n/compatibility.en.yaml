@@ -107,7 +107,24 @@ features:
   plugin: Plugin
   soon: To come
   soonP: "written, but not signed yet, so the server still has the version before it."
-  needs: Needs
+  needs: Needs {needs}.
+cells:
+  why: Why
+  since: Since
+  saw: Test saw
+  version: "{tag}, {date}"
+  next: Next version, not released yet
+  test: "{date}, {release}, {environment} on {arch}"
+  record: "{what}."
+  planted: What the test had put on the host was among them.
+  expected: The answer that was expected. No more was recorded.
+  none: It is not written for {name}.
+  needs: Needs {needs}, which {name} does not have.
+  skipped: "Not tested: {why}."
+  failed: "The test of {date} failed: {why}."
+  untested: It is written, but no test on {name} is recorded.
+  optional: Not installed by default. Add it in the host's Plugins view.
+  unsigned: "Written, but the server does not ship the plugin yet: it is not signed."
 groups: { Core: Core, Look at a host: Look at a host, Manage a host: Manage a host, Audit a host: Audit a host, Housekeeping: Housekeeping, Other plugins: Other plugins }
 tests:
   h2: How the tests work

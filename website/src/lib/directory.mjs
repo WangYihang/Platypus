@@ -10,7 +10,7 @@ import path from "node:path";
 import { load } from "js-yaml";
 import { readTree } from "../../scripts/plugins.mjs";
 import { FETCHED, readEntries } from "../../scripts/registry.mjs";
-import { OS, STATUS, plugins as builtin, rows, short, targets } from "./matrix.mjs";
+import { OS, STATUS, limits, needs, plugins as builtin, records, rows, short, targets } from "./matrix.mjs";
 import { ZH } from "./i18n.mjs";
 import { RISK_LABELS, capabilityMeta, permissions } from "./permissions.mjs";
 import { COLLECTIONS, sortCapabilities } from "../../../desktop/frontend/src/lib/capabilityData.ts";
@@ -39,19 +39,17 @@ export const english = {
     risks: RISK_LABELS, status: STATUS,
     permissions: Object.fromEntries(every.map((c) => [c.family, { label: c.label, summary: c.summary }])),
     features: Object.fromEntries(rows.map((r) => [r.id, some({ title: r.title, reads: r.reads })])),
+    limits, needs, records,
     plugins: {}, // filled below
 };
 const chinese = load(readFileSync(path.join(process.cwd(), "src/i18n/directory.zh.yaml"), "utf8"));
-const textsIn = (lang) => (lang === ZH ? chinese : english);
+export const textsIn = (lang) => (lang === ZH ? chinese : english);
 
 // What each level means: every permission there is, by its risk.
 export const levelsIn = (lang) => {
     const { risks, permissions: words } = textsIn(lang);
     return ["high", "medium", "low"].map((level) => ({ level, label: risks[level], permissions: every.filter((c) => c.risk === level).map((c) => words[c.family].label) }));
 };
-export const featuresIn = (lang) => textsIn(lang).features;
-export const pluginsIn = (lang) => textsIn(lang).plugins;
-export const statusIn = (lang) => textsIn(lang).status;
 
 // A package of a function, for one or more operating systems.
 // What has no Chinese yet, such as a plugin by somebody else, stays English.

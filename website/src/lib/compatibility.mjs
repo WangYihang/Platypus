@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { load } from "js-yaml";
 import { recorded, short } from "./matrix.mjs";
+import { fill } from "./words.mjs";
 
 const read = (f) => load(readFileSync(path.resolve(process.cwd(), "..", f), "utf8"));
 const release = JSON.parse(readFileSync(path.join(process.cwd(), ".release.json"), "utf8"));
@@ -30,8 +31,6 @@ export const parts = { os: unique(built.agent.map((t) => t.split("/")[0])), arch
 /** The versions of the version table: the releases, newest first, after "main". */
 export const versions = unique((recorded.versions ?? []).flatMap((v) => [v.agent, v.server])).sort((a, b) => (b === "main") - (a === "main") || b.localeCompare(a, "en", { numeric: true }));
 
-// Between a Latin and a Chinese word there is a space.
-const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k]).replace(/(\w)(?=[\u4e00-\u9fff])|([\u4e00-\u9fff])(?=\w)/g, "$& ");
 const isPlugin = (key) => key.startsWith("com.platypus.");
 const nameOf = (key, t) => (isPlugin(key) ? short(key) : (t.checks[key.replace("core.", "")] ?? key));
 
