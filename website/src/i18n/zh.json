@@ -128,8 +128,28 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-linux": "660ed2d6764a0c8c",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-darwin": "e5c3fae8a1f11ee5",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
+  "docs/zh/agent-link.md": {
+    "hash": "727915e2a75423a9",
+    "date": "2026-12-23"
+  },
+  "docs/zh/alert-webhook.md": {
+    "hash": "53135dc6e0553ecb",
+    "date": "2026-12-23"
+  },
   "docs/zh/alerts.md": {
     "hash": "d2acd402f177e92a",
+    "date": "2026-12-23"
+  },
+  "docs/zh/api.md": {
+    "hash": "7a573b243cdce26b",
+    "date": "2026-12-23"
+  },
+  "docs/zh/configuration.md": {
+    "hash": "13acbeda62d53fe9",
+    "date": "2026-12-23"
+  },
+  "docs/zh/database.md": {
+    "hash": "aa4ec78478a5dd14",
     "date": "2026-12-23"
   },
   "docs/zh/deploy-compose.md": {
@@ -137,19 +157,31 @@
     "date": "2026-12-23"
   },
   "docs/zh/deploy-kubernetes.md": {
-    "hash": "5960b86f4972372d",
+    "hash": "cc5ebc376cdb2eb2",
     "date": "2026-12-23"
   },
   "docs/zh/hardening.md": {
     "hash": "f4850262b8fcf0e3",
     "date": "2026-12-23"
   },
+  "docs/zh/host-inventory.md": {
+    "hash": "1c00f538b88d884b",
+    "date": "2026-12-23"
+  },
   "docs/zh/host-report.md": {
     "hash": "048992b64c6fd16d",
     "date": "2026-12-23"
   },
+  "docs/zh/host-timeline.md": {
+    "hash": "ddb47e97e4793011",
+    "date": "2026-12-23"
+  },
   "docs/zh/hosts.md": {
-    "hash": "fdcf9b33b45cc294",
+    "hash": "eb335bdf444db7b3",
+    "date": "2026-12-23"
+  },
+  "docs/zh/inspections.md": {
+    "hash": "323d16675ea41a33",
     "date": "2026-12-23"
   },
   "docs/zh/mcp.md": {
@@ -160,8 +192,56 @@
     "hash": "e6178a19bfc12fe0",
     "date": "2026-12-23"
   },
+  "docs/zh/object-storage.md": {
+    "hash": "9c2ae04a3f46d74a",
+    "date": "2026-12-23"
+  },
+  "docs/zh/observability.md": {
+    "hash": "de88b1d18ad81632",
+    "date": "2026-12-23"
+  },
+  "docs/zh/performance.md": {
+    "hash": "f8e1aab264fd31e6",
+    "date": "2026-12-23"
+  },
   "docs/zh/permissions.md": {
     "hash": "b31a8e4afd4ff967",
+    "date": "2026-12-23"
+  },
+  "docs/zh/plugins/AUTHORS.md": {
+    "hash": "278271c996a4394d",
+    "date": "2026-12-23"
+  },
+  "docs/zh/plugins/COLLECTORS.md": {
+    "hash": "97ab0cdd2cc089d6",
+    "date": "2026-12-23"
+  },
+  "docs/zh/plugins/CONFIG_AUTHORING.md": {
+    "hash": "505d739e60efe06d",
+    "date": "2026-12-23"
+  },
+  "docs/zh/plugins/PUBLISHING.md": {
+    "hash": "7d5d0d4eed3d1405",
+    "date": "2026-12-23"
+  },
+  "docs/zh/plugins/RESUMABLE_JOBS.md": {
+    "hash": "6f66eabc67e856f9",
+    "date": "2026-12-23"
+  },
+  "docs/zh/plugins/SECURITY.md": {
+    "hash": "e85fd41ec84f9a79",
+    "date": "2026-12-23"
+  },
+  "docs/zh/plugins/SIGNING.md": {
+    "hash": "33d7698623a34a6d",
+    "date": "2026-12-23"
+  },
+  "docs/zh/plugins/STREAMING_ABI.md": {
+    "hash": "3d1db2e41aadbb82",
+    "date": "2026-12-23"
+  },
+  "docs/zh/plugins/USERS.md": {
+    "hash": "54e60b78dfe6750a",
     "date": "2026-12-23"
   },
   "docs/zh/port-forwarding.md": {
@@ -177,7 +257,11 @@
     "date": "2026-12-23"
   },
   "docs/zh/upgrading.md": {
-    "hash": "77aae58cd51fc3a2",
+    "hash": "f2863ee4ddf3f83d",
+    "date": "2026-12-23"
+  },
+  "docs/zh/whats-new.md": {
+    "hash": "d7c10c1eaf2b399d",
     "date": "2026-12-23"
   }
 }
