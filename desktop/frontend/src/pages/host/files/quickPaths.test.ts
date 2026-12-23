@@ -68,6 +68,8 @@ describe("quickPathsForHost", () => {
         expect(m["/etc"]).toBeUndefined();
         // Home expands under C:\Users\<user>.
         expect(m["~"]).toBe("C:\\Users\\Alice");
+        const asSystem = host({ os: "windows", current_user: "WORKGROUP\\WIN-VM$" });
+        expect(pathsByLabel(quickPathsForHost(asSystem))["~"]).toBeUndefined();
     });
 
     it("falls back to the Unix set when the host has no platform info at all", () => {
