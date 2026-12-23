@@ -8,6 +8,7 @@ import Stage from "../components/Stage.astro";
 import { inLang, landing, langOf, ZH } from "../lib/i18n.mjs";
 import { OS, runs, targets } from "../lib/matrix.mjs";
 import { BASE, RELEASE, REPOSITORY } from "../../site.config.mjs";
+import Figures from "../components/Figures.astro";
 import Voices from "../components/Voices.astro";
 import Screens from "../components/Screens.astro";
 import overview from "../../../docs/screenshots/project-overview.png";
@@ -46,6 +47,7 @@ const pictures = [transfers, info, hosts, channels];
         <Ways ways={install.ways} url={install.url} label={t.ways} guide={t.guide} name={t.install} start={{ href: inLang(lang, "/quickstart/"), text: t.start }} />
         <p class="small test" set:html={t.warning} />
       </div>
+      <Figures t={t.figures} lang={lang === ZH ? "zh" : "en"} />
     </div>
     <Stage t={t.stage} />
   </div>

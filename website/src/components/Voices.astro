@@ -1,24 +1,11 @@
 ---
-// Figures from GitHub, and what users wrote about version 1. Both are read
-// during the build; the visitor's browser asks nobody.
+// What users wrote about version 1.
 import { readFileSync } from "node:fs";
 import { load } from "js-yaml";
 import { REPOSITORY } from "../../site.config.mjs";
 const { t, lang } = Astro.props;
-const f = JSON.parse(readFileSync(".figures.json", "utf8"));
 const comments = load(readFileSync("data/comments.yaml", "utf8"));
-const locale = lang === "en" ? "en-GB" : lang;
-const n = (x) => x.toLocaleString("en-US");
-const day = new Date(f.day).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const fill = (s) => s.replace(/\[(\w+)\]/g, (_, k) => (k === "day" ? day : typeof f[k] === "number" ? n(f[k]) : f[k]));
 ---
-<section class="wrap figures" aria-labelledby="figures">
-  <h2 id="figures">{t.figures.h}</h2>
-  <div>
-    <dl>{["stars", "forks", "contributors", "downloads"].map((k) => <div><dt>{fill(t.figures[k])}</dt><dd>{n(f[k])}</dd></div>)}</dl>
-    <p class="small soft">{fill(t.figures.note)}</p>
-  </div>
-</section>
 <section class="wrap comments" aria-labelledby="comments">
   <h2 id="comments">{t.comments.h}</h2>
   <p class="soft">{t.comments.p}</p>
@@ -33,11 +20,6 @@ const fill = (s) => s.replace(/\[(\w+)\]/g, (_, k) => (k === "day" ? day : typeo
   </ul>
 </section>
 <style>
-  .figures { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 32px 64px; margin-top: 96px; }
-  dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin-bottom: 20px; }
-  dl div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 4px; }
-  dt { font-size: 14px; line-height: 1.45; color: var(--color-text-secondary); }
-  dd { margin: 0; font-size: 32px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
   .comments { display: grid; gap: 14px; margin-top: 96px; }
   .comments > p { max-width: 75ch; }
   ul { list-style: none; padding: 0; margin-top: 14px; display: flex; flex-wrap: wrap; gap: 16px; }
@@ -46,9 +28,7 @@ const fill = (s) => s.replace(/\[(\w+)\]/g, (_, k) => (k === "day" ? day : typeo
   blockquote { margin: 0; }
   b { font-weight: 500; color: var(--color-text-primary); }
   @media (max-width: 900px) {
-    .figures { grid-template-columns: minmax(0, 1fr); }
-    .figures, .comments { margin-top: 64px; }
-    dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .comments { margin-top: 64px; }
     li { flex-basis: 100%; }
   }
 </style>

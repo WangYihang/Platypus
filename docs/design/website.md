@@ -48,7 +48,7 @@ A mark opens a box with the version that first had the feature on that system, t
 
 ## Figures and comments
 
-The figures on the first page come from the GitHub API during the build (`scripts/figures.mjs`), or from `data/figures.json` when GitHub refuses; the page names the day. The comments are in `data/comments.yaml`, word for word, with a link to the original, and all of them are about version 1. To remove one, delete its entry. `pnpm figures:save` saves the present figures and compares the comments with the originals.
+The figures on the first page are in the first screen, below the command (`Figures.astro`); the line under them says how many downloads each version has. They come from the GitHub API during the build (`scripts/figures.mjs`), or from `data/figures.json` when GitHub refuses; the page names the day. The comments, further down, are in `data/comments.yaml`, word for word, with a link to the original, and all of them are about version 1. To remove one, delete its entry. `pnpm figures:save` saves the present figures and compares the comments with the originals.
 
 ## Install
 

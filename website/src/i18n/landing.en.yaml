@@ -71,14 +71,14 @@ evidence:
   p: "On {day}, a server was tested with an agent in a container of each of these {distributions} distributions. Of {all} checks, {passed} passed, {failed} failed and {open} were not run."
   legend: One square is one check. Green passed, amber failed, hollow was not run.
   more: '<a href="/platforms/">Platforms and features</a>'
-# The names in square brackets are filled in by Voices.astro.
+# The names in square brackets are filled in by Figures.astro.
 figures:
   h: The project on GitHub
-  stars: Stars
-  forks: Forks
-  contributors: Contributors, without bots
-  downloads: Downloads of release files since [since], all versions
-  note: "As of [day]. Of the downloads, [downloads2] are of version 2, which is new; the others are of version 1."
+  stars: stars
+  forks: forks
+  contributors: contributors
+  downloads: downloads since [since]
+  note: "As of [day]. Downloads: [downloads1] of version 1, [downloads2] of version 2."
 comments:
   h: Comments about version 1
   p: These comments from GitHub are about version 1, which was a reverse shell manager. Version 2 is a new program.
