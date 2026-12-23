@@ -20,7 +20,6 @@ import {
 } from "@/components/ui/table";
 import { type Host, type HostSysInfo, type RemoteIpInfo } from "@/lib/api";
 import { systemOf } from "@/lib/hostSystem";
-import { qk } from "@/lib/queryKeys";
 import { clockTime, fromNow, fromNowPrecise, hostPending } from "@/lib/time";
 
 import ControlProof from "./ControlProof";
