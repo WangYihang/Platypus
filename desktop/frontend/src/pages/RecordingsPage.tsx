@@ -31,12 +31,14 @@ import PreviewOverlay from "./recordings/PreviewOverlay";
 import { RECORDING_FILTERS, recordingColumns } from "./recordings/recordingColumns";
 import RecordingDetail from "./recordings/RecordingDetail";
 import RecordingPolicyNotice, { emptyRecordingsDescription } from "./recordings/RecordingPolicyNotice";
+import { useT } from "@/i18n";
 
 const NEWEST = { id: "started_at", desc: true };
 
 // RecordingsPage is the project's recorded terminal sessions. A recording
 // opens a still of it beneath its row, and plays in PreviewOverlay.
 export default function RecordingsPage() {
+    const t = useT();
     const project = useCurrentProject();
     const queryClient = useQueryClient();
     const [previewing, setPreviewing] = useState<TerminalRecording | null>(null);
@@ -54,14 +56,14 @@ export default function RecordingsPage() {
             try {
                 await saveRecording(project.id, rec);
             } catch (e) {
-                toast.error(`download: ${humanizeError(e)}`);
+                toast.error(t("recordings:downloadFailed", { error: humanizeError(e) }));
             }
         },
-        [project.id],
+        [t, project.id],
     );
     const columns = useMemo(
         () =>
-            recordingColumns({
+            recordingColumns(t, {
                 host,
                 onPreview: setPreviewing,
                 onDownload: (rec) => void download(rec),
@@ -71,7 +73,7 @@ export default function RecordingsPage() {
                 },
                 onDelete: setDeleting,
             }),
-        [host, download],
+        [t, host, download],
     );
     const sort = sortOf(state, columns, NEWEST);
     const query = {
@@ -90,14 +92,14 @@ export default function RecordingsPage() {
 
     const handleDelete = async (rec: TerminalRecording) => {
         await deleteRecording(project.id, rec.id);
-        toast.success("Recording deleted");
+        toast.success(t("recordings:deleted"));
         void refresh();
     };
 
     const handleRename = async () => {
         if (!renaming) return;
         await updateRecording(project.id, renaming.id, { title: renameDraft });
-        toast.success("Recording renamed");
+        toast.success(t("recordings:renamed"));
         setRenaming(null);
         void refresh();
     };
@@ -116,12 +118,12 @@ export default function RecordingsPage() {
                 total={page.first?.total}
                 rowID={(rec) => rec.id}
                 detail={(rec) => <RecordingDetail rec={rec} onPreview={() => setPreviewing(rec)} />}
-                search="Search title, shell, host or operator"
+                search={t("recordings:search")}
                 empty={
                     <StateView
                         state="empty"
                         icon={<Terminal />}
-                        title="No recordings yet"
+                        title={t("recordings:empty.title")}
                         description={emptyRecordingsDescription(page.first)}
                     />
                 }
@@ -139,14 +141,14 @@ export default function RecordingsPage() {
             <FormDialog
                 open={renaming !== null}
                 onOpenChange={(o) => !o && setRenaming(null)}
-                title="Rename recording"
-                description="Give this session a memorable label so you can find it later."
-                submitLabel="Save"
+                title={t("recordings:rename.title")}
+                description={t("recordings:rename.description")}
+                submitLabel={t("common:actions.save")}
                 onSubmit={handleRename}
             >
-                <Field label="Title">
+                <Field label={t("recordings:rename.name")}>
                     <Input
-                        placeholder="rotating wp creds on web-04"
+                        placeholder={t("recordings:rename.example")}
                         value={renameDraft}
                         onChange={(e) => setRenameDraft(e.target.value)}
                         autoFocus
@@ -157,9 +159,9 @@ export default function RecordingsPage() {
             <ConfirmDialog
                 open={deleting !== null}
                 onOpenChange={(o) => !o && setDeleting(null)}
-                title="Delete recording?"
-                description="This removes the .cast file from disk and the audit row. This action can't be undone."
-                confirmLabel="Delete"
+                title={t("recordings:delete.title")}
+                description={t("recordings:delete.description")}
+                confirmLabel={t("common:actions.delete")}
                 destructive
                 onConfirm={() => deleting && handleDelete(deleting)}
             />

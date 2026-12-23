@@ -11,6 +11,7 @@ import { formatBytes } from "@/lib/format";
 import { hostName } from "@/lib/hostName";
 
 import { STATUS_TONE, formatDuration } from "./format";
+import { type T } from "@/i18n";
 
 export const RECORDING_FILTERS = ["status", "host_id"] as const;
 
@@ -19,7 +20,7 @@ const secondary = "text-text-secondary";
 type Act = (rec: TerminalRecording) => void;
 
 /** The columns of the recording table, with what its buttons do. */
-export const recordingColumns = ({
+export const recordingColumns = (t: T, {
     host,
     onPreview,
     onDownload,
@@ -34,32 +35,32 @@ export const recordingColumns = ({
 }): ServerColumn<TerminalRecording>[] => [
     {
         id: "title",
-        header: "Recording",
+        header: t("recordings:column.recording"),
         primary: true,
         cell: (rec) => (
             <span className="block max-w-80 truncate font-medium text-text-primary">
-                {rec.title || rec.shell || "Terminal session"}
+                {rec.title || rec.shell || t("recordings:session")}
             </span>
         ),
     },
     {
         id: "status",
-        header: "Status",
+        header: t("common:column.status"),
         phone: "beside",
-        cell: (rec) => <Badge tone={STATUS_TONE[rec.status] ?? "neutral"}>{rec.status}</Badge>,
-        filter: { single: true, options: ["completed", "recording", "failed"].map((value) => ({ value })) },
+        cell: (rec) => <Badge tone={STATUS_TONE[rec.status] ?? "neutral"}>{t(`recordings:status.${rec.status}`)}</Badge>,
+        filter: { single: true, options: (["completed", "recording", "failed"] as const).map((value) => ({ value, label: t(`recordings:status.${value}`) })) },
     },
     {
         id: "host_id",
-        header: "Host",
+        header: t("common:column.host"),
         phone: "left",
         cell: (rec) => hostName({ primary_alias: rec.host_alias, hostname: rec.host_hostname, id: rec.host_id }),
         filter: host,
     },
-    { id: "operator", header: "Operator", className: secondary, cell: (rec) => rec.username || "—" },
+    { id: "operator", header: t("recordings:column.operator"), className: secondary, cell: (rec) => rec.username || "—" },
     {
         id: "started_at",
-        header: "Started",
+        header: t("common:column.started"),
         sort: true,
         phone: "right",
         className: secondary,
@@ -67,16 +68,16 @@ export const recordingColumns = ({
     },
     {
         id: "duration",
-        header: "Duration",
+        header: t("recordings:column.duration"),
         sort: true,
         className: secondary,
         cell: (rec) => formatDuration(rec.duration_ms),
     },
-    { id: "size", header: "Size", sort: true, className: secondary, cell: (rec) => formatBytes(rec.size_bytes) },
-    { id: "shell", header: "Shell", hidden: true, className: secondary, cell: (rec) => <Mono>{rec.shell || "—"}</Mono> },
+    { id: "size", header: t("common:column.size"), sort: true, className: secondary, cell: (rec) => formatBytes(rec.size_bytes) },
+    { id: "shell", header: t("recordings:column.shell"), hidden: true, className: secondary, cell: (rec) => <Mono>{rec.shell || "—"}</Mono> },
     {
         id: "actions",
-        header: "Actions",
+        header: t("common:column.actions"),
         actions: true,
         phone: "below",
         cell: (rec) => {
@@ -84,11 +85,11 @@ export const recordingColumns = ({
             return (
                 <span className="flex items-center gap-1 md:justify-end">
                     <Button size="sm" variant="outline" disabled={live} onClick={() => onPreview(rec)}>
-                        <Play /> Preview
+                        <Play /> {t("recordings:play")}
                     </Button>
-                    <IconButton label="Rename" icon={<Pencil />} onClick={() => onRename(rec)} />
-                    <IconButton label="Download" icon={<Download />} disabled={live} onClick={() => onDownload(rec)} />
-                    <IconButton label="Delete" icon={<Trash2 />} onClick={() => onDelete(rec)} />
+                    <IconButton label={t("common:actions.rename")} icon={<Pencil />} onClick={() => onRename(rec)} />
+                    <IconButton label={t("common:actions.download")} icon={<Download />} disabled={live} onClick={() => onDownload(rec)} />
+                    <IconButton label={t("common:actions.delete")} icon={<Trash2 />} onClick={() => onDelete(rec)} />
                 </span>
             );
         },

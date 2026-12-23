@@ -1,1 +1,48 @@
-{}
+{
+    "downloadFailed": "download: {{error}}",
+    "deleted": "Recording deleted",
+    "renamed": "Recording renamed",
+    "search": "Search title, shell, host or operator",
+    "empty": {
+        "title": "No recordings yet",
+        "off": "Terminal recording is turned off, so new shells are not recorded.",
+        "description": "Every interactive shell opened from this project will appear here as an asciinema-compatible recording."
+    },
+    "rename": {
+        "title": "Rename recording",
+        "description": "Give this session a memorable label so you can find it later.",
+        "name": "Title",
+        "example": "rotating wp creds on web-04"
+    },
+    "delete": {
+        "title": "Delete recording?",
+        "description": "This removes the .cast file from disk and the audit row. This action can't be undone."
+    },
+    "userOnHost": "{{user}} on <host>{{host}}</host>",
+    "downloadCast": "Download .cast",
+    "summary": "Summary",
+    "terminal": "Terminal",
+    "column": {
+        "shell": "Shell",
+        "recording": "Recording",
+        "operator": "Operator",
+        "duration": "Duration"
+    },
+    "recording": "the recording",
+    "preview": "Preview recording",
+    "noPreview": "preview unavailable",
+    "policy": {
+        "off": "Terminal recording is turned off",
+        "limited": "Recordings are kept for a limited time",
+        "offWhy": "New terminal sessions are not recorded. Existing recordings stay viewable.",
+        "retention_one": "Recordings that started more than {{count}} day ago are deleted automatically.",
+        "retention_other": "Recordings that started more than {{count}} days ago are deleted automatically."
+    },
+    "session": "Terminal session",
+    "status": {
+        "completed": "completed",
+        "recording": "recording",
+        "failed": "failed"
+    },
+    "play": "Preview"
+}

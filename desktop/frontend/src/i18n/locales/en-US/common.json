@@ -10,7 +10,9 @@
         "close": "Close",
         "copy": "Copy",
         "rename": "Rename",
-        "remove": "Remove"
+        "remove": "Remove",
+        "delete": "Delete",
+        "download": "Download"
     },
     "labels": {
         "username": "Username",
@@ -305,7 +307,8 @@
         "failed": "Could not load {{what}}",
         "denied": "You cannot see {{what}}",
         "deniedWhy": "Your role does not give access to {{what}}. An admin can change it.",
-        "failedShort": "Could not load"
+        "failedShort": "Could not load",
+        "loadingShort": "Loading…"
     },
     "table": {
         "noneFits": "None of the {{all}} fits all of the search and filters.",
@@ -472,7 +475,8 @@
         "forbidden": "Your role does not allow this. Ask an admin for access.",
         "notLoggedIn": "not logged in",
         "notConnected": "not connected — log in first",
-        "noServerUrl": "no server URL set"
+        "noServerUrl": "no server URL set",
+        "noTerminal": "terminal ws failed to open"
     },
     "copy": {
         "done": "Copied to clipboard",
@@ -519,5 +523,19 @@
         "medium": "{{n}} medium",
         "low": "{{n}} low",
         "info": "{{n}} info"
-    }
+    },
+    "column": {
+        "host": "Host",
+        "status": "Status",
+        "actions": "Actions",
+        "started": "Started",
+        "ended": "Ended",
+        "took": "Took",
+        "size": "Size",
+        "kind": "Kind",
+        "progress": "Progress",
+        "exitCode": "Exit code",
+        "error": "Error"
+    },
+    "openHost": "Open host"
 }

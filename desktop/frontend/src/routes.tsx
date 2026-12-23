@@ -47,9 +47,9 @@ const AlertChannelsPage = page(() => import("./pages/alerts/AlertChannelsPage"))
 const ActivityShell = page(() => import("./pages/ActivityShell"));
 const SessionsPanel = page(() => import("./pages/fleet/SessionsPanel"));
 const ActivitiesPage = page(() => import("./pages/ActivitiesPage"), "activities");
-const RecordingsPage = page(() => import("./pages/RecordingsPage"));
-const TasksPage = page(() => import("./pages/tasks/TasksPage"));
-const TaskPage = page(() => import("./pages/tasks/TaskPage"));
+const RecordingsPage = page(() => import("./pages/RecordingsPage"), "recordings");
+const TasksPage = page(() => import("./pages/tasks/TasksPage"), "tasks");
+const TaskPage = page(() => import("./pages/tasks/TaskPage"), "tasks");
 const TransfersPage = page(() => import("./pages/TransfersPage"));
 const EnrollmentPage = page(() => import("./pages/enrollment/EnrollmentPage"));
 const ApprovalsPage = page(() => import("./pages/ApprovalsPage"));

@@ -12,15 +12,17 @@ import { useTableState } from "@/lib/useTableState";
 import TransferDetail from "./transfers/TransferDetail";
 import { TRANSFER_FILTERS, transferColumns } from "./transfers/transferColumns";
 import { useTransferPages } from "./transfers/useTransferPages";
+import { useT } from "@/i18n";
 
 // TransfersPage is every file moved to or from the project's hosts: the
 // record, where the transfers drawer shows what is moving now.
 export default function TransfersPage() {
+    const t = useT();
     const project = useCurrentProject();
     const state = useTableState(TRANSFER_FILTERS);
     const { q, filters } = state;
     const host = useHostFilter(project.id, filters.host_id);
-    const columns = useMemo(() => transferColumns(host), [host]);
+    const columns = useMemo(() => transferColumns(t, host), [t, host]);
     const query = useMemo(
         () => ({
             q: q.trim(),
@@ -43,13 +45,13 @@ export default function TransfersPage() {
                 page={page}
                 rowID={(it) => it.id}
                 detail={(it) => <TransferDetail it={it} />}
-                search="Search paths"
+                search={t("transfers:search")}
                 empty={
                     <StateView
                         state="empty"
                         icon={<ArrowDownUp />}
-                        title="No transfers yet"
-                        description="Downloads and uploads from the file browser appear here."
+                        title={t("transfers:empty.title")}
+                        description={t("transfers:empty.description")}
                     />
                 }
             />

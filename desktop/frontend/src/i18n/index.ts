@@ -8,6 +8,7 @@ import { initReactI18next, useTranslation } from "react-i18next";
 import common from "./locales/en-US/common.json";
 import layout from "./locales/en-US/layout.json";
 import notifications from "./locales/en-US/notifications.json";
+import terminal from "./locales/en-US/terminal.json";
 import transfers from "./locales/en-US/transfers.json";
 import type { Namespace, TextGroup, TextKey } from "./keys";
 
@@ -20,7 +21,7 @@ export type Language = keyof typeof LANGUAGES;
 // What the frame around every page says. Its English is part of the code: no
 // request before the first page, and something to show if the other language
 // cannot be loaded. A test compares the list with the imports of main.tsx.
-const FRAME = { common, layout, notifications, transfers } satisfies Partial<Record<Namespace, object>>;
+const FRAME = { common, layout, notifications, terminal, transfers } satisfies Partial<Record<Namespace, object>>;
 export const FRAME_TEXTS = Object.keys(FRAME) as Namespace[];
 
 type Values = Record<string, string | number>;

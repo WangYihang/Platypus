@@ -21,6 +21,7 @@ import { useAccess } from "@/lib/useAccess";
 
 import { CustomShellDialog, ShellMenuItems } from "./ShellMenu";
 import { type ShellEntry, useTerminals, whyNoTerminal } from "./terminals";
+import { useT } from "@/i18n";
 
 // The palette finds the rest.
 const MAX_HOSTS = 20;
@@ -30,6 +31,7 @@ const ONLINE = { status: ["online"], sort: "hostname" };
 // else on the host whose page is open. The arrow beside it picks the shell
 // or another host. `labelled` is its form in the empty dock.
 export default function NewTerminalButton({ active, labelled = false }: { active?: ShellEntry; labelled?: boolean }) {
+    const t = useT();
     const openShell = useTerminals((s) => s.openShell);
     const { project } = useShell();
     const target = useTarget(active);
@@ -42,7 +44,7 @@ export default function NewTerminalButton({ active, labelled = false }: { active
             {labelled && target && (
                 <Button size="sm" onClick={() => open()}>
                     <TerminalSquare />
-                    Open terminal on {name}
+                    {t("terminal:openOn", { host: name! })}
                 </Button>
             )}
             {!labelled && (
@@ -51,8 +53,8 @@ export default function NewTerminalButton({ active, labelled = false }: { active
                     size="icon-xs"
                     className="size-7 text-text-secondary"
                     disabled={!target}
-                    aria-label="New terminal"
-                    title={name && `New terminal on ${name}`}
+                    aria-label={t("terminal:new")}
+                    title={name && t("terminal:newOn", { host: name })}
                     onClick={() => open()}
                 >
                     <Plus className="size-4!" />
@@ -62,7 +64,7 @@ export default function NewTerminalButton({ active, labelled = false }: { active
                 <DropdownMenuTrigger asChild disabled={!project}>
                     {labelled ? (
                         <Button variant="outline" size="sm" className="ml-2">
-                            Choose a host
+                            {t("terminal:chooseHost")}
                             <ChevronDown />
                         </Button>
                     ) : (
@@ -70,8 +72,8 @@ export default function NewTerminalButton({ active, labelled = false }: { active
                             variant="ghost"
                             size="icon-xs"
                             className="text-text-secondary"
-                            aria-label="Choose a shell or host"
-                            title="Choose a shell or host"
+                            aria-label={t("terminal:choose")}
+                            title={t("terminal:choose")}
                         >
                             <ChevronDown />
                         </Button>
@@ -80,7 +82,7 @@ export default function NewTerminalButton({ active, labelled = false }: { active
                 <DropdownMenuContent align="end" side="top" className="min-w-55">
                     {target && (
                         <>
-                            <DropdownMenuLabel>New terminal on {name} with</DropdownMenuLabel>
+                            <DropdownMenuLabel>{t("terminal:newOnWith", { host: name! })}</DropdownMenuLabel>
                             <ShellMenuItems
                                 os={target.host.os}
                                 current={rememberedShell(target.host.id)}
@@ -111,12 +113,13 @@ function useTarget(active: ShellEntry | undefined): Pick<ShellEntry, "host" | "p
 }
 
 function GoToHost({ host, projectID }: Pick<ShellEntry, "host" | "projectID">) {
+    const t = useT();
     const slug = useShell().projects.find((p) => p.id === projectID)?.slug;
     const navigate = useNavigate();
     if (!slug) return null;
     return (
         <DropdownMenuItem onSelect={() => void navigate(hostHref(slug, host.id))} className="pl-8">
-            Go to {hostName(host)}
+            {t("terminal:goTo", { host: hostName(host) })}
         </DropdownMenuItem>
     );
 }
@@ -124,6 +127,7 @@ function GoToHost({ host, projectID }: Pick<ShellEntry, "host" | "projectID">) {
 // OtherHosts lists the project's hosts that take a terminal. It asks for
 // them once the menu is open.
 function OtherHosts({ besides }: { besides: string | undefined }) {
+    const t = useT();
     const openShell = useTerminals((s) => s.openShell);
     const { project } = useShell();
     const access = useAccess(project?.id);
@@ -131,9 +135,9 @@ function OtherHosts({ besides }: { besides: string | undefined }) {
     const hosts = (online.items ?? []).filter((h) => h.id !== besides && !whyNoTerminal(h, access));
     return (
         <>
-            <DropdownMenuLabel>Open a terminal on</DropdownMenuLabel>
+            <DropdownMenuLabel>{t("terminal:openOnOther")}</DropdownMenuLabel>
             {hosts.length === 0 && (
-                <DropdownMenuItem disabled>{online.items ? "No other host is online" : "Loading…"}</DropdownMenuItem>
+                <DropdownMenuItem disabled>{online.items ? t("terminal:noOther") : t("common:state.loadingShort")}</DropdownMenuItem>
             )}
             {hosts.slice(0, MAX_HOSTS).map((h) => (
                 <DropdownMenuItem key={h.id} onSelect={() => project && openShell({ projectID: project.id, host: h })}>
@@ -141,7 +145,7 @@ function OtherHosts({ besides }: { besides: string | undefined }) {
                 </DropdownMenuItem>
             ))}
             {(hosts.length > MAX_HOSTS || online.hasMore) && (
-                <DropdownMenuItem disabled>There are more: use the search</DropdownMenuItem>
+                <DropdownMenuItem disabled>{t("terminal:more")}</DropdownMenuItem>
             )}
         </>
     );

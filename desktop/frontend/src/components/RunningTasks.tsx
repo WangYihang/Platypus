@@ -6,9 +6,8 @@ import { useShell } from "@/layout/ProjectShell";
 import { TASKS, projectHref, taskHref } from "@/layout/nav";
 import type { Project } from "@/lib/api";
 import { counted } from "@/lib/nouns";
-import { useBulkTaskPages } from "@/lib/queries/bulkTasks";
+import { hostsDone, useBulkTaskPages } from "@/lib/queries/bulkTasks";
 import { useAccess } from "@/lib/useAccess";
-import { hostsDone } from "@/pages/tasks/tasks";
 import { useT } from "@/i18n";
 
 // RunningTasks is the bulk tasks of the project that have not finished, in

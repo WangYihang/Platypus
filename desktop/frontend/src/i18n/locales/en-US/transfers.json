@@ -58,5 +58,37 @@
         "incomplete": "the host confirmed {{written}} of {{sent}} bytes; the file there may be incomplete",
         "listingStopped": "{{path}}: listing stopped after {{n}} entries and this agent cannot list the rest; upgrade the agent",
         "listingChanged": "{{path}}: the directory listing kept changing under the walk; try again"
-    }
+    },
+    "search": "Search paths",
+    "empty": {
+        "title": "No transfers yet",
+        "description": "Downloads and uploads from the file browser appear here."
+    },
+    "kind": {
+        "archive": "archive",
+        "file": "file",
+        "folder": "folder"
+    },
+    "detail": {
+        "hostID": "Host ID",
+        "finished": "Finished",
+        "averageSpeed": "Average speed",
+        "speed": "Speed",
+        "sourceBytes": "Source bytes",
+        "wireBytes": "Wire bytes",
+        "totalBytes": "Total bytes",
+        "unknown": "unknown",
+        "paths": "Paths"
+    },
+    "column": {
+        "path": "Path",
+        "direction": "Direction"
+    },
+    "direction": {
+        "download": "download",
+        "upload": "upload"
+    },
+    "downloads": "Downloads",
+    "uploads": "Uploads",
+    "more": " (+{{n}} more)"
 }

@@ -10,7 +10,9 @@
         "close": "关闭",
         "copy": "复制",
         "rename": "重命名",
-        "remove": "移除"
+        "remove": "移除",
+        "delete": "删除",
+        "download": "下载"
     },
     "labels": {
         "username": "用户名",
@@ -185,7 +187,8 @@
         "failed": "无法加载{{what}}",
         "denied": "你无权查看{{what}}",
         "deniedWhy": "你的角色没有查看{{what}}的权限，管理员可以调整。",
-        "failedShort": "无法加载"
+        "failedShort": "无法加载",
+        "loadingShort": "正在加载…"
     },
     "table": {
         "noneFits": "共 {{all}}，没有一个符合当前的搜索和筛选条件。",
@@ -351,7 +354,8 @@
         "forbidden": "你的角色不允许此操作，可以找管理员开通。",
         "notLoggedIn": "未登录",
         "notConnected": "未连接，先登录",
-        "noServerUrl": "没有设置服务端地址"
+        "noServerUrl": "没有设置服务端地址",
+        "noTerminal": "终端的 WebSocket 连接不上"
     },
     "copy": {
         "done": "已复制到剪贴板",
@@ -398,5 +402,19 @@
         "medium": "{{n}} 个中危",
         "low": "{{n}} 个低危",
         "info": "{{n}} 个提示"
-    }
+    },
+    "column": {
+        "host": "主机",
+        "status": "状态",
+        "actions": "操作",
+        "started": "开始时间",
+        "ended": "结束时间",
+        "took": "用时",
+        "size": "大小",
+        "kind": "类型",
+        "progress": "进度",
+        "exitCode": "退出码",
+        "error": "错误"
+    },
+    "openHost": "打开主机"
 }

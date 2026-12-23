@@ -2,9 +2,11 @@ import { Badge } from "@/components/ui/badge";
 import { palette, tones } from "@/layout/theme";
 import type { BulkTask } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { plural } from "@/pages/fleet/agentUpgrades";
+import { counted } from "@/lib/nouns";
+import { hostsDone } from "@/lib/queries/bulkTasks";
 
-import { hostsDone, outcomeCounts } from "./tasks";
+import { outcomeCounts } from "./tasks";
+import { t } from "@/i18n";
 
 // TaskProgress is a bar with a part for every outcome; what is empty has not
 // started yet.
@@ -13,7 +15,7 @@ export default function TaskProgress({ task, className }: { task: BulkTask; clas
     return (
         <span
             role="progressbar"
-            aria-label="Hosts done"
+            aria-label={t("tasks:hostsDone")}
             aria-valuemin={0}
             aria-valuemax={task.hosts}
             aria-valuenow={done}
@@ -36,8 +38,10 @@ export default function TaskProgress({ task, className }: { task: BulkTask; clas
 }
 
 /** How far the task is, in words. */
-export function progressText(t: BulkTask): string {
-    return t.state === "running" ? `${hostsDone(t)} of ${plural(t.hosts, "host")}` : plural(t.hosts, "host");
+export function progressText(task: BulkTask): string {
+    return task.state === "running"
+        ? t("tasks:progress", { done: hostsDone(task), count: task.hosts })
+        : counted(t, "host", task.hosts, task.hosts);
 }
 
 /** The hosts per outcome, with words, so that colour is not all there is. */
@@ -46,7 +50,7 @@ export function TaskCounts({ task }: { task: BulkTask }) {
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="task-counts">
             {outcomeCounts(task).map((c) => (
                 <Badge key={c.outcome} tone={c.tone} dot className="font-normal tabular-nums">
-                    {c.count} {((c.count > 1 && c.many) || c.label).toLowerCase()}
+                    {t(`tasks:counted.${c.outcome}`, { count: c.count })}
                 </Badge>
             ))}
         </span>

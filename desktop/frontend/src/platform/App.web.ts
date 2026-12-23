@@ -252,6 +252,7 @@ export async function UploadFile(
     localPath: string,
 ): Promise<boolean> {
     const f = pendingUploads.get(localPath);
+    // i18n-ignore: a mistake in the code
     if (!f) throw new Error(`no pending upload for ${localPath} — did PickFileToUpload run?`);
     pendingUploads.delete(localPath);
     return UploadBrowserFile(projectID, sessionHash, remotePath, f);
@@ -778,7 +779,7 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
     // OpenTerminal's Promise resolves when the session is ready.
     await new Promise<void>((resolve, reject) => {
         ws.addEventListener("open", () => resolve(), { once: true });
-        ws.addEventListener("error", () => reject(new Error(foreignPage(session.serverURL) ?? "terminal ws failed to open")), {
+        ws.addEventListener("error", () => reject(new Error(foreignPage(session.serverURL) ?? t("common:error.noTerminal"))), {
             once: true,
         });
     });

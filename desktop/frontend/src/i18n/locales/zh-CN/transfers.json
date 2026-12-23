@@ -58,5 +58,37 @@
         "incomplete": "主机只确认了 {{written}} / {{sent}} 字节，那里的文件可能不完整",
         "listingStopped": "{{path}}：列出 {{n}} 项后中断，这个版本的 agent 无法列出其余内容，请升级 agent",
         "listingChanged": "{{path}}：读取期间目录一直在变化，请重试"
-    }
+    },
+    "search": "搜索路径",
+    "empty": {
+        "title": "还没有传输",
+        "description": "在文件浏览器里的下载和上传会显示在这里。"
+    },
+    "kind": {
+        "archive": "归档",
+        "file": "文件",
+        "folder": "文件夹"
+    },
+    "detail": {
+        "hostID": "主机 ID",
+        "finished": "结束时间",
+        "averageSpeed": "平均速度",
+        "speed": "速度",
+        "sourceBytes": "源字节数",
+        "wireBytes": "传输字节数",
+        "totalBytes": "总字节数",
+        "unknown": "未知",
+        "paths": "路径"
+    },
+    "column": {
+        "path": "路径",
+        "direction": "方向"
+    },
+    "direction": {
+        "download": "下载",
+        "upload": "上传"
+    },
+    "downloads": "下载",
+    "uploads": "上传",
+    "more": "（另有 {{n}} 个）"
 }
