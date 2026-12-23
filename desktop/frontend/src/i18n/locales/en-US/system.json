@@ -1,1 +1,164 @@
-{}
+{
+    "shared": {
+        "heldBack": {
+            "needsNewer": "{{feature}} needs a newer agent",
+            "cannotRun": "{{feature}} cannot run on this agent",
+            "why": "The server holds <plugin>{{plugin}}</plugin> v{{version}} back from this agent: {{reason}}.",
+            "upgradeTo": "Upgrade the agent to {{version}}; the plugin is installed when it reconnects.",
+            "upgrade": "Upgrade the agent; the plugin is installed when it reconnects."
+        },
+        "findings": {
+            "title": "Findings",
+            "from": "From {{when}}",
+            "none": "The checks found nothing.",
+            "noneInRead": "The checks found nothing in what could be read."
+        },
+        "severity": {
+            "critical": "critical",
+            "high": "high",
+            "medium": "medium",
+            "low": "low",
+            "info": "info"
+        },
+        "confidence": {
+            "medium": "medium confidence",
+            "low": "low confidence"
+        },
+        "confidenceWhy": {
+            "medium": "Worked out from what was read; the host did not confirm it",
+            "low": "The value is an assumed default"
+        },
+        "notAllRead": "Not everything was read",
+        "coverage": "Coverage",
+        "notListed": "Not listed: {{items}}.",
+        "listComma": ", ",
+        "unread": {
+            "container_one": "{{count}} container or image could not be read or understood",
+            "container_other": "{{count}} containers and images could not be read or understood",
+            "file_one": "{{count}} file or line could not be read or understood",
+            "file_other": "{{count}} files and lines could not be read or understood",
+            "part_one": "{{count}} part could not be read or understood",
+            "part_other": "{{count}} parts could not be read or understood",
+            "path_one": "{{count}} path could not be read or understood",
+            "path_other": "{{count}} paths could not be read or understood",
+            "place_one": "{{count}} place could not be read or understood",
+            "place_other": "{{count}} places could not be read or understood",
+            "thing_one": "{{count}} thing could not be read or understood",
+            "thing_other": "{{count}} things could not be read or understood"
+        },
+        "allRead": {
+            "container": "Every container and image that was found could be read.",
+            "file": "Every file that was looked at could be read.",
+            "part": "Everything that was found could be read.",
+            "path": "Every watched path could be read.",
+            "place": "Every place that was looked at could be read.",
+            "thing": "Everything that was looked at could be read."
+        },
+        "collected": "Collected {{items}}",
+        "collectedWithFindings": "Collected {{items}}, {{findings}}",
+        "ownersMissing": "The agent is too old to say who owns a file, so files of another user are not found. Upgrade it.",
+        "collectNow": "Collect now",
+        "status": {
+            "label": "Collection status",
+            "collected": "Last collected {{when}}",
+            "collectedOnConnect": "Last collected {{when}} on connect",
+            "collectedOnDemand": "Last collected {{when}} on demand",
+            "collectedOnSchedule": "Last collected {{when}} on schedule",
+            "collectedAfterAlert": "Last collected {{when}} after an alert",
+            "never": "Not collected yet",
+            "off": "automatic collection is off for this host",
+            "noSchedule": "scheduled collection is off",
+            "whenOnline": "next collection when the host is online",
+            "due": "next collection due now",
+            "next": "next {{when}}",
+            "failed": "Last attempt {{when}} failed: {{error}}",
+            "failedInARow": "Last attempt {{when}} failed ({{n}} times in a row): {{error}}",
+            "gaps": "Not collected",
+            "gapsBelow": "Not collected:"
+        },
+        "noCollector": {
+            "title": "{{kind}}: nothing collects this here",
+            "open": "Open Plugins",
+            "why": "The host does not have the plugin <plugin>{{plugin}}</plugin>, or it is disabled.",
+            "stays": "What is shown was collected {{when}}."
+        },
+        "openInFiles": "Open in Files",
+        "hidden": {
+            "label": "Hidden",
+            "maybeSecret": "This may hold a secret. Seeing it needs inventory:secrets",
+            "needs": "Seeing it needs inventory:secrets"
+        },
+        "redaction": {
+            "values": "Values are hidden, only the variable names are shown",
+            "all": "{{hidden}}: your project role lacks inventory:secrets. Ask a project admin for access.",
+            "policy": "This host's inventory policy masks secrets. Masked values read [redacted].",
+            "policyCount": "This host's inventory policy masks secrets ({{n}} masked). Masked values read [redacted].",
+            "disabled": "Collection is disabled by this host's inventory policy; the data shown is from the last collection."
+        },
+        "refresh": {
+            "off": "Off",
+            "updated": "Updated {{when}}",
+            "auto": "Auto refresh",
+            "interval": "Auto refresh interval"
+        },
+        "actions": {
+            "header": "Actions",
+            "for": "Actions for {{name}}",
+            "done": "{{action}} {{name}}: ok"
+        },
+        "part": {
+            "found": "The host found {{n}}. Its list is too long to read whole, so it cannot be sorted or filtered here.",
+            "cut": "The host has {{all}}; the first {{n}} are listed, and cannot be sorted or filtered.",
+            "cutUnknown": "The host has more than {{n}}; the first {{n}} are listed, and cannot be sorted or filtered.",
+            "searchesAll": "The search looks at all of them."
+        },
+        "flags": {
+            "header": "Flags",
+            "chip": "Flag",
+            "any": "Any flag",
+            "none": "None",
+            "show": "Show the {{what}}"
+        },
+        "emptyFiles": "{{n}} empty files",
+        "asOfLast": "As of the last collection"
+    },
+    "autostart": {
+        "notListed": {
+            "notStarted": "{{n}} systemd units from packages that nothing starts",
+            "masked": "{{n}} masked systemd units",
+            "replaced": "{{n}} init scripts that a systemd unit replaces"
+        }
+    },
+    "neighbours": {
+        "these": "the neighbours",
+        "notCollected": "The neighbours were not collected yet"
+    },
+    "netSecurity": {
+        "listeners": {
+            "none": "No listeners found"
+        },
+        "certificates": {
+            "aside": "The first in each file",
+            "none": "No certificates found"
+        },
+        "notListed": {
+            "authorities": "{{n}} files of trusted authorities",
+            "binary": "{{n}} certificates in binary form"
+        }
+    },
+    "packageAudit": {
+        "updates": {
+            "aside": "From the package lists the host has",
+            "none": "No pending updates found"
+        },
+        "repositories": {
+            "aside": "Where packages come from",
+            "none": "No repositories found"
+        },
+        "keys": {
+            "aside": "Whoever has one can sign packages for this host",
+            "none": "No trusted keys found"
+        },
+        "notListed": "{{n}} repositories over the limit"
+    }
+}

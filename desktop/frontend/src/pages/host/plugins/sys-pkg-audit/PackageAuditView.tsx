@@ -31,6 +31,7 @@ import {
     signedLabel,
 } from "./packageAuditColumns";
 import { usePackageSummary } from "./usePackageSummary";
+import { type TextKey, useT } from "@/i18n";
 
 const FILTERS = ["flags"] as const;
 const REPO_FILTERS = ["repo_flags"] as const;
@@ -41,6 +42,7 @@ type HostProps = Pick<PluginUIProps, "projectID" | "hostID" | "active">;
 // packages are, how old that answer is, and whom its package manager trusts
 // (#451).
 export default function PackageAuditView({ projectID, hostID, active }: PluginUIProps) {
+    const t = useT();
     const key = qk.hostPackageAudit(projectID, hostID);
     const query = useQuery({ queryKey: key, queryFn: () => packageAudit.get(projectID, hostID), enabled: active });
     const updates = useTableState(FILTERS);
@@ -55,11 +57,11 @@ export default function PackageAuditView({ projectID, hostID, active }: PluginUI
     const items = { ...host, audit, api: packageAudit, queryKey: key };
     const more = (finding: InventoryFinding) => (
         <>
-            <ShowFlagged finding={finding} labels={UPDATE_FLAGS} what="updates" show={(flag) => showIn("updates", () => updates.setFilter("flags", [flag]))} />
+            <ShowFlagged finding={finding} labels={UPDATE_FLAGS} noun="update" show={(flag) => showIn("updates", () => updates.setFilter("flags", [flag]))} />
             <ShowFlagged
                 finding={finding}
                 labels={REPOSITORY_FLAGS}
-                what="repositories"
+                noun="repository"
                 show={(flag) => showIn("repositories", () => repositories.setFilter("repo_flags", [flag]))}
             />
         </>
@@ -84,7 +86,8 @@ export default function PackageAuditView({ projectID, hostID, active }: PluginUI
                         type="update"
                         id="updates"
                         title="Pending updates"
-                        aside="From the package lists the host has"
+                        aside={t("system:packageAudit.updates.aside")}
+                        none={t("system:packageAudit.updates.none")}
                         state={updates}
                         noun="update"
                         flags={updates.filters.flags}
@@ -97,7 +100,8 @@ export default function PackageAuditView({ projectID, hostID, active }: PluginUI
                         type="repository"
                         id="repositories"
                         title="Repositories"
-                        aside="Where packages come from"
+                        aside={t("system:packageAudit.repositories.aside")}
+                        none={t("system:packageAudit.repositories.none")}
                         state={repositories}
                         noun="repository"
                         flags={repositories.filters.repo_flags}
@@ -111,7 +115,8 @@ export default function PackageAuditView({ projectID, hostID, active }: PluginUI
                         type="key"
                         id="keys"
                         title="Trusted keys"
-                        aside="Whoever has one can sign packages for this host"
+                        aside={t("system:packageAudit.keys.aside")}
+                        none={t("system:packageAudit.keys.none")}
                         state={keys}
                         noun="key"
                         columns={KEY_COLUMNS}
@@ -294,16 +299,14 @@ function RepositoryDetails({ row: { repository: r } }: { row: RepositoryRow }) {
     );
 }
 
-const COUNTS: Record<string, string> = { repositories_not_listed: "repositories over the limit" };
+const COUNTS: Record<string, TextKey> = { repositories_not_listed: "system:packageAudit.notListed" };
 
 function Coverage({ audit }: { audit: HostAudit }) {
     return (
         <AuditCoverage
             audit={audit}
             counts={COUNTS}
-            one="thing"
-            many="things"
-            none="Everything that was looked at could be read."
+            of="thing"
         >
             The package lists were not refreshed, so newer updates are not seen. pacman and apk never say what fixes a
             security flaw. Not seen: software installed without the package manager, such as Snap, Flatpak, pip and

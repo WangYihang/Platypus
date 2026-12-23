@@ -20,6 +20,7 @@ import HiddenValue from "../plugins/shared/HiddenValue";
 import { NAME_HIDDEN, loginFrom } from "../plugins/sys-logins/authEventColumns";
 import AroundLink from "./AroundLink";
 import { type Entry, eventTime, titleOf, userOf } from "./timeline";
+import { t } from "@/i18n";
 
 interface Props {
     entry: Entry;
@@ -65,7 +66,7 @@ function Several({ entry }: { entry: Entry }) {
 
 /** The user of an event; of one that failed the name may be a password. */
 export const User = ({ event: e }: { event: TimelineEvent }) => (
-    <HiddenValue value={userOf(e) ?? ""} why={e.login ? NAME_HIDDEN : undefined} />
+    <HiddenValue value={userOf(e) ?? ""} why={e.login ? t(NAME_HIDDEN) : undefined} />
 );
 
 function One({ event: e, slug }: { event: TimelineEvent; slug: string }) {

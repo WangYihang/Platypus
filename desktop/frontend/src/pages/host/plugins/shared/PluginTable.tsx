@@ -12,7 +12,8 @@ import type { PluginUIProps } from "../registry";
 import LiveTable, { type LiveRows } from "./LiveTable";
 import { MetaStrip, useRefreshInterval } from "./MetaStrip";
 import RowActions, { type RowAction } from "./RowActions";
-import type { Noun } from "@/lib/nouns";
+import { type Noun, written } from "@/lib/nouns";
+import { type T, useT } from "@/i18n";
 
 /** What every list RPC of a system plugin may say beside its rows. */
 export interface PluginAnswer {
@@ -65,6 +66,7 @@ export const MAX_ROWS = 5000;
  * with buttons that act on a row through the same plugin.
  */
 export default function PluginTable<Resp extends PluginAnswer, Row extends object>(props: Props<Resp, Row>) {
+    const t = useT();
     const { plugin, toggles, refreshMs = 0 } = props;
     const { effectiveMs, chooseInterval } = useRefreshInterval(plugin.pluginID, plugin.agentID, refreshMs);
     const [on, setOn] = useState<readonly string[]>([]);
@@ -79,9 +81,9 @@ export default function PluginTable<Resp extends PluginAnswer, Row extends objec
                 intervalMs={effectiveMs}
                 onIntervalChange={chooseInterval}
             >
-                {toggles?.map((t) => (
-                    <CheckboxLabel key={t.id} checked={on.includes(t.id)} onChange={() => setOn(toggled(on, t.id))}>
-                        {t.label}
+                {toggles?.map(({ id, label }) => (
+                    <CheckboxLabel key={id} checked={on.includes(id)} onChange={() => setOn(toggled(on, id))}>
+                        {label}
                     </CheckboxLabel>
                 ))}
                 {props.aside}
@@ -95,7 +97,7 @@ export default function PluginTable<Resp extends PluginAnswer, Row extends objec
                 query={query}
                 rowID={props.rowID}
                 search={searches === "nowhere" ? undefined : props.search}
-                partNote={({ rows, of }) => partNote(rows.length, of, searches === "host", state.q.trim() !== "")}
+                partNote={({ rows, of }) => partNote(t, rows.length, of, searches === "host", state.q.trim() !== "")}
                 empty={<StateView state="empty" title={props.empty} />}
             />
         </div>
@@ -104,6 +106,7 @@ export default function PluginTable<Resp extends PluginAnswer, Row extends objec
 
 // useColumns are the columns, with the actions of a row as the last one.
 function useColumns<Resp extends PluginAnswer, Row extends object>(props: Props<Resp, Row>) {
+    const t = useT();
     const { plugin, method, columns, actions, rowID } = props;
     const { projectID, agentID, pluginID, active } = plugin;
     const queryClient = useQueryClient();
@@ -120,23 +123,20 @@ function useColumns<Resp extends PluginAnswer, Row extends object>(props: Props<
             ...columns,
             {
                 id: "actions",
-                header: "Actions",
+                header: t("system:shared.actions.header"),
                 actions: true,
                 phone: "beside",
                 cell: (row) => <RowActions row={row} name={rowID(row)} actions={actions} why={why} run={run} />,
             },
         ];
-    }, [columns, actions, why, rowID, method, projectID, agentID, pluginID, active, queryClient]);
+    }, [t, columns, actions, why, rowID, method, projectID, agentID, pluginID, active, queryClient]);
 }
 
-function partNote(rows: number, of: LiveRows<unknown>["of"], onHost: boolean, searching: boolean) {
-    const n = (v: number) => v.toLocaleString("en-US");
-    if (searching && of === rows) return `The host found ${n(rows)}. Its list is too long to read whole, so it cannot be sorted or filtered here.`;
-    return (
-        `The host has ${typeof of === "number" ? n(of) : `more than ${n(rows)}`}; ` +
-        `the first ${n(rows)} are listed, and cannot be sorted or filtered. ` +
-        (onHost ? "The search looks at all of them." : "")
-    );
+function partNote(t: T, rows: number, of: LiveRows<unknown>["of"], onHost: boolean, searching: boolean) {
+    const n = written(rows);
+    if (searching && of === rows) return t("system:shared.part.found", { n });
+    const cut = typeof of === "number" ? t("system:shared.part.cut", { n, all: written(of) }) : t("system:shared.part.cutUnknown", { n });
+    return cut + (onHost ? t("common:space") + t("system:shared.part.searchesAll") : "");
 }
 
 /**

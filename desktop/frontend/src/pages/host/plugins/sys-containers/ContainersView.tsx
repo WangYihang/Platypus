@@ -30,7 +30,8 @@ import AuditHead from "../shared/AuditHead";
 import { RedactionNotice } from "../shared/InventoryNotice";
 import { ShowFlagged, flagQuery } from "../shared/flags";
 import ContainerDetails, { ImageDetails } from "./ContainerDetails";
-import { FLAG_LABEL, IMAGE_COLUMNS, RUNTIME_LABEL, containerColumns } from "./containerColumns";
+import { RUNTIME_LABEL, containerColumns, flagLabels, imageColumns } from "./containerColumns";
+import { useT, word } from "@/i18n";
 
 const FILTERS = ["state", "flags", "runtime"] as const;
 const IMAGE_FILTERS = ["use"] as const;
@@ -40,11 +41,12 @@ type ViewProps = Pick<PluginUIProps, "projectID" | "hostID" | "active">;
 // ContainersView is the stored inventory of the host's containers and
 // images (#446).
 export default function ContainersView({ projectID, hostID, active }: PluginUIProps) {
+    const t = useT();
     const key = qk.hostContainers(projectID, hostID);
     const query = useQuery({ queryKey: key, queryFn: () => getHostContainers(projectID, hostID), enabled: active });
     const state = useTableState(FILTERS);
     const audit = query.data;
-    if (!audit) return <StateView state="loading" what="the containers" error={query.error} onRetry={query.refetch} />;
+    if (!audit) return <StateView state="loading" what={t("collected:containers.what")} error={query.error} onRetry={query.refetch} />;
     const host = { projectID, hostID, active };
     const none = audit.runtimes.every((r) => r.status === "missing");
     return (
@@ -56,21 +58,21 @@ export default function ContainersView({ projectID, hostID, active }: PluginUIPr
                 query={query}
                 queryKey={key}
                 collect={() => refreshHostContainers(projectID, hostID)}
-                collected={(res) => `${res.containers} containers, ${res.images} images`}
+                collected={(res) => t("collected:containers.collected", { containers: res.containers, images: res.images })}
             />
             {!audit.collected ? (
                 <StateView
                     state="empty"
                     icon={<ContainerIcon />}
-                    title="The containers were not collected yet"
-                    description="They are read when the agent connects, on a schedule, and with “Collect now”. Environment variables stay on the host."
+                    title={t("collected:containers.notYet")}
+                    description={t("collected:containers.notYetWhy")}
                 />
             ) : none ? (
                 <StateView
                     state="empty"
                     icon={<ContainerIcon />}
-                    title="No container runtime on this host"
-                    description="Docker, Podman and crictl were looked for in /usr/bin, /usr/local/bin and /snap/bin."
+                    title={t("collected:containers.noRuntime")}
+                    description={t("collected:containers.noRuntimeWhy")}
                 />
             ) : (
                 <>
@@ -79,8 +81,8 @@ export default function ContainersView({ projectID, hostID, active }: PluginUIPr
                         more={(finding) => (
                             <ShowFlagged
                                 finding={finding}
-                                labels={FLAG_LABEL}
-                                what="containers"
+                                labels={flagLabels(t)}
+                                noun="container"
                                 show={(flag) => {
                                     state.setFilter("flags", [flag]);
                                     document.getElementById("containers-list")?.scrollIntoView({ block: "start" });
@@ -91,19 +93,10 @@ export default function ContainersView({ projectID, hostID, active }: PluginUIPr
                     <Runtimes runtimes={audit.runtimes} />
                     <Containers {...host} audit={audit} state={state} />
                     <Images {...host} audit={audit} />
-                    <Section title="Coverage">
+                    <Section title={t("system:shared.coverage")}>
                         <div className="grid gap-3">
-                            <p className="text-text-secondary">
-                                Not listed: containers that other users run without root, those of containerd outside
-                                Kubernetes, and LXC. Environment variables, health checks and the values of most labels
-                                stay on the host, as they may hold secrets.
-                            </p>
-                            <Unread
-                                warnings={audit.warnings}
-                                one="container or image"
-                                many="containers and images"
-                                none="Every container and image that was found could be read."
-                            />
+                            <p className="text-text-secondary">{t("collected:containers.coverage")}</p>
+                            <Unread warnings={audit.warnings} of="container" />
                         </div>
                     </Section>
                 </>
@@ -112,28 +105,28 @@ export default function ContainersView({ projectID, hostID, active }: PluginUIPr
     );
 }
 
-const STATUS: Record<RuntimeStatus["status"], { label: string; tone: Tone }> = {
-    ok: { label: "Read", tone: "success" },
-    missing: { label: "Not here", tone: "neutral" },
-    stopped: { label: "Stopped", tone: "warning" },
-    denied: { label: "No access", tone: "warning" },
-    error: { label: "Failed", tone: "danger" },
+const STATUS_TONE: Record<RuntimeStatus["status"], Tone> = {
+    ok: "success",
+    missing: "neutral",
+    stopped: "warning",
+    denied: "warning",
+    error: "danger",
 };
 
 // Runtimes says why the lists may lack some, so that a runtime that could
 // not be asked is not taken for one without containers.
 function Runtimes({ runtimes }: { runtimes: RuntimeStatus[] }) {
+    const t = useT();
     return (
-        <Section title="Runtimes">
+        <Section title={t("collected:containers.runtimes")}>
             <DataList
                 items={runtimes.map((r) => {
-                    const { label, tone } = STATUS[r.status] ?? { label: r.status, tone: "neutral" };
                     return {
                         label: RUNTIME_LABEL[r.runtime] ?? r.runtime,
                         value: (
                             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                                <Badge dot tone={tone}>
-                                    {label}
+                                <Badge dot tone={STATUS_TONE[r.status] ?? "neutral"}>
+                                    {word("collected:containers.runtimeStatus", r.status)}
                                 </Badge>
                                 {r.version && <span>{r.version}</span>}
                                 {r.message && (
@@ -149,6 +142,7 @@ function Runtimes({ runtimes }: { runtimes: RuntimeStatus[] }) {
 }
 
 function Containers({ projectID, hostID, active, audit, state }: ViewProps & { audit: HostContainers; state: Filters }) {
+    const t = useT();
     const { state: states, flags, runtime } = state.filters;
     const filter = { q: state.q.trim(), state: states[0], runtime: runtime[0], ...flagQuery(flags) };
     const containers = usePagedList<Container, ContainersPage>(
@@ -157,16 +151,16 @@ function Containers({ projectID, hostID, active, audit, state }: ViewProps & { a
         (cursor) => listHostContainers(projectID, hostID, filter, cursor),
         { enabled: active, keepPrevious: true },
     );
-    const columns = useMemo(() => containerColumns(Object.keys(audit.states).sort()), [audit.states]);
+    const columns = useMemo(() => containerColumns(t, Object.keys(audit.states).sort()), [t, audit.states]);
     const first = containers.first;
     return (
         <div id="containers-list">
-            <Section title="Containers" aside="As of the last collection">
+            <Section title={t("collected:containers.title")} aside={t("collected:containers.asOf")}>
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
                     <RedactionNotice
                         redaction={first?.redaction}
                         masked={first?.masked_values}
-                        hidden="Commands are hidden, and the search does not look into them"
+                        hidden={t("collected:containers.hidden")}
                     />
                     <DataTable<Container>
                         mode="server"
@@ -178,12 +172,12 @@ function Containers({ projectID, hostID, active, audit, state }: ViewProps & { a
                         total={first?.total}
                         totalUnfiltered={audit.containers_total}
                         rowID={(c) => String(c.seq)}
-                        search={first?.commands_searched ? "Search name, image, ID or command" : "Search name, image or ID"}
+                        search={t(first?.commands_searched ? "collected:containers.searchCommands" : "collected:containers.search")}
                         detail={(c) => <ContainerDetails container={c} />}
                         empty={
                             <StateView
                                 state="empty"
-                                title={audit.incomplete ? "No containers in what could be read" : "No containers"}
+                                title={t(audit.incomplete ? "collected:containers.noneRead" : "collected:containers.none")}
                             />
                         }
                     />
@@ -194,6 +188,8 @@ function Containers({ projectID, hostID, active, audit, state }: ViewProps & { a
 }
 
 function Images({ projectID, hostID, active, audit }: ViewProps & { audit: HostContainers }) {
+    const t = useT();
+    const columns = useMemo(() => imageColumns(t), [t]);
     // A search of its own: ?q= is the containers'.
     const state = useTableState(IMAGE_FILTERS, undefined, "image");
     const filter = { q: state.q.trim(), use: state.filters.use[0] };
@@ -203,21 +199,21 @@ function Images({ projectID, hostID, active, audit }: ViewProps & { audit: HostC
         { enabled: active, keepPrevious: true },
     );
     return (
-        <Section title="Images">
+        <Section title={t("collected:containers.images")}>
             <DataTable<ContainerImage>
                 mode="server"
                 id="container-images"
                 noun="image"
                 state={state}
-                columns={IMAGE_COLUMNS}
+                columns={columns}
                 page={images}
                 total={images.first?.total}
                 totalUnfiltered={audit.images_total}
                 rowID={(i) => String(i.seq)}
-                search="Search tag or ID"
+                search={t("collected:containers.searchImages")}
                 detail={(i) => <ImageDetails image={i} />}
                 empty={
-                    <StateView state="empty" title={audit.incomplete ? "No images in what could be read" : "No images"} />
+                    <StateView state="empty" title={t(audit.incomplete ? "collected:containers.noImagesRead" : "collected:containers.noImages")} />
                 }
             />
         </Section>

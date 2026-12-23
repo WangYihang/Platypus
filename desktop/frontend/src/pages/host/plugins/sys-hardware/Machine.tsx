@@ -7,8 +7,9 @@ import { formatBytes } from "@/lib/format";
 import { list, text } from "../shared/details";
 import HiddenValue from "../shared/HiddenValue";
 import { chassis, processors, weaknesses, words } from "./parts";
+import { t } from "@/i18n";
 
-const value = (label: string, v?: string) => text(label, v && <HiddenValue value={v} why="Seeing it needs inventory:secrets" />);
+const value = (label: string, v?: string) => text(label, v && <HiddenValue value={v} why={t("system:shared.hidden.needs")} />);
 
 // Machine is what the host is made of, in short.
 export default function Machine({ facts }: { facts: HardwarePart[] }) {
