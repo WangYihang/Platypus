@@ -40,14 +40,9 @@ type FanOutResult struct {
 	Err     error
 }
 
-// FanOutRPC dispatches the same RpcRequest to N agents in parallel,
-// gating concurrency to opts.MaxConcurrency. The returned slice has
-// one entry per input agent in input order; pending agents whose
-// slot never opened (because the parent ctx fired) surface the
-// ctx error so callers don't see silent gaps.
-//
-// Each goroutine's dispatcher inherits the parent ctx; cancellation
-// propagates to in-flight dispatcher calls naturally.
+// FanOutRPC sends req to every agent, opts.MaxConcurrency at a time. The
+// answer has one entry per agent in the order of the input; one whose turn
+// never came has the error of ctx.
 func FanOutRPC(
 	ctx context.Context,
 	agentIDs []string,

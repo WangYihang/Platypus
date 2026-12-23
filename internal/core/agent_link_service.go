@@ -9,21 +9,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/link"
 )
 
-// AgentLinkService is the process-wide registry of live v2 agent
-// links, keyed by agent_id. Handlers that need to open a yamux
-// stream against a specific agent (terminal WS, file API, exec RPC,
-// etc.) look up the Session here instead of hunting through some
-// global map.
-//
-// Each registered link also carries a server-generated session_id
-// that stays stable for the lifetime of the underlying yamux session.
-// HTTP handlers and RPC plumbing thread this id through into the
-// StreamHeader so every log line on both sides of the wire can be
-// grouped by `link_session_id`.
-//
-// All mutations are serialised by a single RWMutex; reads go
-// through RLock so a busy "list agents" handler doesn't starve
-// links being registered.
+// AgentLinkService holds the live agent links by agent id. Each has a session
+// id of the server, which goes into every StreamHeader so that the logs of
+// both sides can be grouped by it.
 type AgentLinkService struct {
 	mu    sync.RWMutex
 	links map[string]*linkRecord
@@ -270,14 +258,7 @@ func (s *AgentLinkService) Count() int {
 	return len(s.links)
 }
 
-// IDs returns a snapshot of every agent_id with a live link. Cheap
-// alternative to All() when callers only need the set of identifiers
-// — typically to build a `map[string]bool` for SQL-result intersection
-// (the "is this row's agent actually live right now?" check the
-// sessions handler uses to filter audit-tail rows out of the live
-// view).
-//
-// With several replicas (#425) it covers every live replica.
+// IDs returns the agents with a live link, on every live replica.
 func (s *AgentLinkService) IDs() []string {
 	s.mu.RLock()
 	out := make([]string, 0, len(s.links))
