@@ -18,7 +18,7 @@ Every project has ten built-in rules:
 | Many failed logins (`login_failures`) | 50 logins or more fail on a host within 10 minutes, over all addresses | medium | no |
 | Host offline (`host_offline`) | an approved host has not been seen for 15 minutes | medium | no |
 | High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | no |
-| Host health (`host_health`) | the collection of [hardware](host-inventory.md#hardware) finds a high [problem](host-inventory.md#problems) that was not there before, such as a RAID without a disk or failing memory | the problem's | yes |
+| Host health (`host_health`) | the collection of [hardware](host-inventory.md#hardware) finds a high [problem](host-inventory.md#problems) that was not there before, such as a failing disk, a RAID without a disk or failing memory | the problem's | yes |
 | Out of memory (`oom_kill`) | the kernel of a Linux host [ends a process](hosts.md#usage) for lack of memory | medium | yes |
 | New on a host (`item_new`) | a collection finds an [autostart entry, container or port](host-inventory.md#changes) that is new there | medium | no |
 | Watched file changed (`file_changed`) | a [watched file](host-inventory.md#file-integrity) of high severity or worse changes and no package delivers it like that | the file's | yes |
@@ -133,10 +133,10 @@ then stay, until it answers again.
 An alert opens within about 10 seconds of the data reaching the server
 (a minute for an offline host or for usage, and up to a minute more until the agent reports memory that ran out). How old the data is by then depends on
 its [collection](host-inventory.md#scheduled-collection): logins, the
-SSH audit, watched files and network security are collected when an agent connects, on demand and every hour
+SSH audit, watched files, network security and hardware are collected when an agent connects, on demand and every hour
 (`inventory.access_interval_hours`), so an alert on them can be an hour
 late, and a few minutes more on a large fleet. Autostart, containers,
-credential files, updates, hardware and Git repositories are collected with the environment, once a day
+credential files, updates and Git repositories are collected with the environment, once a day
 (`inventory.schedule_interval_hours`), so an alert on them can be a day
 late. A full security scan runs only when someone starts it.
 

@@ -44,7 +44,7 @@ test("a rule turned off asks first, one turned on does not", async ({ page }) =>
     const { calls } = await fakeAlerts(page);
     await loginAsAdmin(page);
     await page.goto(`${URL}/rules`);
-    await expect(page.getByText("Logins, the SSH audit and network security are collected every hour")).toBeVisible();
+    await expect(page.getByText("Logins, the SSH audit, network security and hardware are collected every hour")).toBeVisible();
     await expect(page.getByText(/only a baseline/)).toBeVisible();
     await page.getByRole("switch", { name: "Host offline" }).click();
     await expect(page.getByRole("switch", { name: "Host offline" })).toBeChecked();

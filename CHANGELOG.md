@@ -434,6 +434,22 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   directories with the most entries. It runs at the lowest priority, can be
   cancelled, and the last result per file system is kept. Needs `files:read`,
   Linux and an updated agent. See [disk space](docs/hosts.md#disk-space).
+- (inventory) The *Hardware* view shows the health of disks (SMART): the
+  disk's own judgement, temperature, wear and error counters, or why they are
+  not known (#584). Six new checks, such as `disk_failing` and
+  `disk_unreadable_sectors`; the rule *Host health* opens alerts for the
+  critical and high ones. It needs `smartctl` 7.0 or newer and an agent that
+  runs as root. **The hardware plugin asks for a new permission**, to run
+  `smartctl`; it has one fixed command, which leaves sleeping disks asleep.
+  Not verified on a physical disk. See
+  [disk health](docs/host-inventory.md#disk-health).
+- (inventory) The *Hardware* view shows arrays: RAIDs of the kernel (md),
+  Btrfs with several devices and ZFS pools, with missing disks and the progress
+  of a rebuild, and the temperature of NVMe disks (#584). Three new checks:
+  a pool without a device, a rebuild, a disk above its limit. Hardware is now
+  collected every hour with the logins (`inventory.access_interval_hours`), no
+  longer once a day. Needs `sys-hardware-linux` 1.1.0; with an older one the
+  view says what is not collected. Tested with emulated disks only.
 - (inventory) Machines on the networks of your hosts, and which of them have
   no agent (#490). Linux hosts report whom their kernel knows on their own
   networks; nothing is sent into the network. Off by default, because the list

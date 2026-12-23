@@ -51,7 +51,7 @@ func (h *HostsHandler) GetHostHardware(c *gin.Context) {
 // @Produce     json
 // @Param       pid     path  string true  "Project ID"
 // @Param       hid     path  string true  "Host ID"
-// @Param       type    query []string false "boot | cpu | dimm | memory | node | system | pci | usb | disk | module; may be repeated" collectionFormat(multi)
+// @Param       type    query []string false "boot | cpu | dimm | memory | node | system | pci | usb | array | disk | module; may be repeated" collectionFormat(multi)
 // @Param       flag    query string false "Only parts with this flag, e.g. raid_degraded"
 // @Param       flagged query bool   false "Only parts with any flag"
 // @Param       q       query string false "Substring of the name: a model, address, disk or module"

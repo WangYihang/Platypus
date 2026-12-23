@@ -900,8 +900,9 @@ without `userland-proxy`, Kubernetes NodePort); Unix and raw sockets.
 
 `com.platypus.sys-hardware-linux` (#449) collects what the host is made of,
 its kernel modules, and whether hardware and kernel are in order, as the kind
-`hardware`. It is installed on every Linux host and starts no program: it
-reads files, most of them under `/proc` and `/sys`.
+`hardware`. It is installed on every Linux host. It reads files, most of them
+under `/proc` and `/sys`, and asks disks how they are with one command, see
+[disk health](#disk-health).
 
 | Type | What |
 |---|---|
@@ -910,19 +911,29 @@ reads files, most of them under `/proc` and `/sys`.
 | `memory`, `node`, `dimm` | memory and swap, errors that ECC counted; each NUMA node; each memory slot with size, kind, speed and part number |
 | `system` | vendor, model, board, firmware, serial numbers, UUID |
 | `pci`, `usb` | each device with IDs, driver, and names where the host has `pci.ids` and `usb.ids` |
-| `disk` | block devices with model, size, state, partitions, and the disks a software RAID misses |
+| `array` | RAIDs of the kernel (md), Btrfs with several devices and ZFS pools: state, missing disks, each disk of md and Btrfs, and how far a rebuild or check of md is |
+| `disk` | block devices with model, size, state, partitions, the disks a software RAID misses, and [what the disk says about itself](#disk-health) |
 | `module` | loaded kernel modules with size, users, parameters and marks |
 
 | Check (`hardware.…`) | Severity |
 |---|---|
+| `disk_failing` (the disk says that it fails, an NVMe disk warns, or its spare blocks are below their limit) | critical |
+| `disk_unreadable_sectors` (sectors that cannot be read, or wait to be read again; attributes 197 and 198) | high |
+| `disk_media_errors` (errors of an NVMe disk that it could not correct, when they grew) | high |
 | `memory_uncorrected` (memory errors that ECC could not correct) | high |
-| `raid_degraded` (a software RAID misses a disk) | high |
+| `raid_degraded` (a software RAID misses a disk or is broken) | high |
+| `pool_degraded` (a Btrfs file system misses a device, or a ZFS pool is not `ONLINE`) | high |
 | `disk_offline` (the kernel gave up on a disk) | high |
 | `machine_check`, `kernel_oops` (an error of the processor or of the kernel since the start) | high |
 | `memory_corrected` | medium |
 | `crash_dump` (in `/sys/fs/pstore` or `/var/crash`) | medium |
 | `cpu_vulnerable` | medium |
+| `disk_reallocated_sectors` (sectors replaced, attribute 5, when they grew) | medium |
+| `disk_worn` (more than 100 % of the writes it is made for) | medium |
 | `oom_kills` | low |
+| `raid_rebuilding` (with progress; a check that runs is none) | low |
+| `disk_cable_errors` (attribute 199, when they grew) | low |
+| `disk_hot` (hotter than the limit the disk names) | low |
 | `reboot_pending` | low |
 | `module_unsigned` | low |
 
@@ -946,11 +957,47 @@ where the logs record shutdowns: a crash, a power cut or a hard reset. Space
 on file systems is under *Disks*.
 
 **What the agent's user can read.** Serial numbers, memory modules and
-crash dumps need root. A virtual machine sees what its hypervisor shows. A
+crash dumps need root, and so does the health of disks. A virtual machine sees what its hypervisor shows. A
 container sees the hardware of the machine it runs on; the view says so.
 
-**Not covered**: what disks measure about themselves (SMART), which needs
-raw access to the device; temperatures and fans; RAID controllers with a tool
+### Disk health
+
+The plugin runs `smartctl --json=c -H -A -i -n standby DEVICE` for each disk,
+and no other command. Install **smartmontools 7.0 or newer** on the host and run
+the agent as root; membership in the group `disk` is not enough. Without it
+everything else is still collected, NVMe temperature too.
+
+A disk whose health is not known is never shown as healthy. The view says why:
+
+| Reason | What to do |
+|---|---|
+| `not_installed`, `too_old` | install smartmontools, such as `apt install smartmontools`; the view has the command for the host's distribution |
+| `needs_root` | run the agent as root |
+| `old_plugin` | update the plugin to 1.1.0 |
+| `virtual` | ask the machine that the virtual disk is on; such a disk may answer that it is fine whatever is below |
+| `raid_controller` | the disks behind a RAID controller are not visible; use the tool of its maker |
+| `standby` | nothing: a sleeping disk is not woken |
+| `disabled`, `unsupported`, `offline`, `no_answer` | SMART is off in the disk; the disk or its adapter has none; the kernel gave up on it; it did not answer within 8 seconds or said something unexpected |
+
+**A disk without new values keeps the last ones**, with their age, and what
+they say still counts: a failing disk does not become healthy by falling
+asleep. Its temperature is not kept.
+
+**Growth.** A counter is compared with the last collection that had it, by the
+serial number of the disk. One that grew counts for 7 days after it last did.
+The first collection has nothing to compare with. There is no history of the
+values. Only counters that mean the same with every maker are judged; the
+others are in the details of the disk.
+
+**Not verified on a physical disk.** Arrays and the health of disks were
+tested with emulated disks in a virtual machine and with outputs of smartctl
+made by hand from its format. Please report what looks wrong on real ones.
+
+**An older plugin** (before 1.1.0) knows no arrays but md and no
+health of disks. The view says so instead of showing none, and what the new
+version finds the first time opens no alert.
+
+**Not covered**: fans; RAID controllers with a tool
 of their own; the firmware of devices; GPUs beyond their PCI entry.
 
 | Route (`/api/v1/projects/{pid}/…`) | Permission |
@@ -1479,8 +1526,8 @@ schedule, on which the leader replica re-collects every connected host:
 
 | Setting (Admin → Settings → inventory) | Default | Collects |
 |---|---|---|
-| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, updates, hardware, developer tools, Git repositories and neighbours; `0` turns the schedule off for **every** kind |
-| `inventory.access_interval_hours` | 1 | SSH audit, login events, [watched files](#file-integrity) and network security (listening ports, firewall, certificates), which most [alerts](alerts.md) are based on; `0` turns only these off |
+| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, updates, developer tools, Git repositories and neighbours; `0` turns the schedule off for **every** kind |
+| `inventory.access_interval_hours` | 1 | SSH audit, login events, [watched files](#file-integrity) network security (listening ports, firewall, certificates) and [hardware](#hardware), which most [alerts](alerts.md) are based on; `0` turns only these off |
 
 The number of other hosts that have a key, in the findings, can be up to
 10 minutes old for a key that is on 100 hosts or more.

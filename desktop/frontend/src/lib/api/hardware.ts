@@ -110,6 +110,54 @@ export interface BlockDevice {
     raid_level?: string;
     raid_missing?: number;
     partitions?: { name: string; size_bytes?: number }[];
+    // Of kind disk only.
+    health?: DiskHealth;
+}
+
+// What a disk says about itself. A counter that it does not have is left out.
+export interface DiskHealth {
+    // Why it was not asked or did not answer, such as standby.
+    missing?: string;
+    // The words of smartctl for no_answer.
+    detail?: string;
+    // Set for values of an earlier collection.
+    read_at_unix?: number;
+    // Its own judgement.
+    passed?: boolean;
+    temperature_c?: number;
+    temperature_limit_c?: number;
+    too_hot?: boolean;
+    power_on_hours?: number;
+    wear_percent?: number;
+    spare_percent?: number;
+    spare_limit_percent?: number;
+    critical_warning?: number;
+    media_errors?: number;
+    reallocated_sectors?: number;
+    pending_sectors?: number;
+    uncorrectable_sectors?: number;
+    cable_errors?: number;
+    attributes?: { id?: number; name: string; value: string }[];
+    // Counters that grew in the last 7 days.
+    grew?: { counter: string; from: number; at_unix: number }[];
+}
+
+// Several disks as one.
+export interface DiskArray {
+    name: string;
+    // md, btrfs or zfs.
+    kind: string;
+    uuid?: string;
+    level?: string;
+    state?: string;
+    // Not known for ZFS.
+    devices?: number;
+    missing?: number;
+    members?: { name: string; state?: string; errors?: number }[];
+    // resync, recover, reshape, check or repair.
+    action?: string;
+    progress_percent?: number;
+    mismatches?: number;
 }
 
 export interface KernelModule {
@@ -123,7 +171,7 @@ export interface KernelModule {
     truncated?: boolean;
 }
 
-export type HardwareType = "boot" | "cpu" | "dimm" | "memory" | "node" | "system" | "pci" | "usb" | "disk" | "module";
+export type HardwareType = "boot" | "cpu" | "dimm" | "memory" | "node" | "system" | "pci" | "usb" | "array" | "disk" | "module";
 
 /** A part of a host: the field named by its type is set. */
 export interface HardwarePart {
@@ -136,6 +184,7 @@ export interface HardwarePart {
     system?: HostSystem;
     pci?: PCIDevice;
     usb?: USBDevice;
+    array?: DiskArray;
     disk?: BlockDevice;
     module?: KernelModule;
     flags?: { flag: string; severity: Severity }[];
