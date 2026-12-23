@@ -75,7 +75,7 @@ plugin-index: https://plugins.example.com/index.json
 | `--feishu-webhook-file` | `PLATYPUS_FEISHU_WEBHOOK_FILE` |  | 从这个文件读取 --feishu-webhook（去掉末尾的换行），例如 Docker 或 Kubernetes 的 secret。不能和 --feishu-webhook 同时设置。 |
 | `--feishu-webhook-secret` | `PLATYPUS_FEISHU_WEBHOOK_SECRET` |  | **机密信息** 可选，飞书自定义机器人的签名密钥（“签名校验”下面显示的密钥）。机器人开启了签名校验时必须填写。 |
 | `--feishu-webhook-secret-file` | `PLATYPUS_FEISHU_WEBHOOK_SECRET_FILE` |  | 从这个文件读取 --feishu-webhook-secret（去掉末尾的换行）。不能和 --feishu-webhook-secret 同时设置。 |
-| `--web-url` | `PLATYPUS_WEB_URL` |  | 网页界面对外的地址，用来生成外部通知里的主机链接，例如 https://platypus.example.com。留空：https://&lt;external-addr&gt;。如果前面有终止 TLS 的代理，或者浏览器访问的地址和 --external-addr 不同，请明确设置。 |
+| `--web-url` | `PLATYPUS_WEB_URL` |  | 网页界面对外的地址，用来生成外部通知里的主机链接，例如 `https://platypus.example.com`。留空：`https://<external-addr>`。如果前面有终止 TLS 的代理，或者浏览器访问的地址和 --external-addr 不同，请明确设置。 |
 | `--alert-channel-proxy` | `PLATYPUS_ALERT_CHANNEL_PROXY` |  | **机密信息** 项目的告警渠道通过哪个代理发送：http://、https:// 或 socks5://[user:password@]host:port 用于所有渠道，写成 kind=URL 则只用于一种渠道。多个之间用逗号分隔。只有已知服务的主机名和 --allow-internal-address 里的主机名会通过代理访问；允许的内网地址直接连接；代理出故障时，不会改成直接发送。留空则直接连接，不使用 HTTPS_PROXY。见 docs/alerts.md。 |
 | `--alert-channel-proxy-file` | `PLATYPUS_ALERT_CHANNEL_PROXY_FILE` |  | 从这个文件读取 --alert-channel-proxy（去掉末尾的换行），例如 Docker 或 Kubernetes 的 secret。不能和 --alert-channel-proxy 同时设置。 |
 | `--telegram-api-url` | `PLATYPUS_TELEGRAM_API_URL` |  | Telegram 告警渠道使用的、自己搭建的 Telegram Bot API 服务器，例如 http://telegram-bot-api:8081。服务端总是直接连接它，它在内网或者设置了 --alert-channel-proxy 时也一样。它会收到所有项目的机器人令牌。留空则使用 https://api.telegram.org。 |
