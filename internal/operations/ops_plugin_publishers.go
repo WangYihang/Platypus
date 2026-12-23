@@ -18,7 +18,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Trust in publishers of plugins (#475). The agent checks a plugin with the
+// Trust in publishers of plugins. The agent checks a plugin with the
 // key that the server sends, so the server decides whose plugins it installs:
 // a key is trusted when it is the server's own for system plugins, when an
 // admin trusted it, or when the marketplace lists it for this version and no
@@ -237,7 +237,7 @@ func listedKey(listed []byte, line string) bool {
 
 // RecordSeenPublishers records the publisher keys of plugins agentID
 // reports installed, by id, untrusted, when the server has not seen
-// them yet (#475): keys installed before the server kept a trust list
+// them yet: keys installed before the server kept a trust list
 // show up there for an admin to decide on. The system key is skipped.
 // Failures are logged only.
 func (b *PluginBlocks) RecordSeenPublishers(ctx context.Context, agentID string, keyIDs []string) {

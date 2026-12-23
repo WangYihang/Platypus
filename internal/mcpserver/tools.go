@@ -94,7 +94,7 @@ func tools(ops *operations.Service) []Tool {
 	}, slices.Concat(inventoryTools(ops), devtoolsGitTools(ops), networkMachineTools(ops), serviceTools(ops), backupTools(ops), problemTools(ops), inventoryChangesTools(ops), fileIntegrityTools(ops), timelineTools(ops), diskSpaceTools(ops), pluginTools(ops), alertTools(ops), inspectionTools(ops))...)
 }
 
-// pluginTools are the read-only plugin tools (#475): what a host has
+// pluginTools are the read-only plugin tools: what a host has
 // installed and which updates a project's hosts wait for. Installs and
 // upgrades are not exposed.
 func pluginTools(ops *operations.Service) []Tool {
@@ -132,7 +132,7 @@ func pluginTools(ops *operations.Service) []Tool {
 	}
 }
 
-// alertTools are the read-only alert tools (#467). Acknowledging alerts
+// alertTools are the read-only alert tools. Acknowledging alerts
 // and changing rules is for people. The texts by code are for the web UI and
 // say nothing more.
 func alertTools(ops *operations.Service) []Tool {
@@ -172,7 +172,7 @@ func alertTools(ops *operations.Service) []Tool {
 	}
 }
 
-// inspectionTools read inspections and what their runs found (#470).
+// inspectionTools read inspections and what their runs found.
 // Changing and running them is for people.
 func inspectionTools(ops *operations.Service) []Tool {
 	return []Tool{
@@ -203,7 +203,7 @@ func inspectionTools(ops *operations.Service) []Tool {
 	}
 }
 
-// inventoryTools are the host inventory tools (#472): read-only views
+// inventoryTools are the host inventory tools: read-only views
 // of what the collectors stored, bounded for a model's context, and
 // the refreshes behind --mcp-allow-actions.
 func inventoryTools(ops *operations.Service) []Tool {

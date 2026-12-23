@@ -19,7 +19,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Port forwarding (#491): the operations decide, and serve the WebSocket.
+// Port forwarding: the operations decide, and serve the WebSocket.
 
 type openTunnelRequest struct {
 	Host string `json:"host" binding:"required"` // its id, or its name if no other host has it

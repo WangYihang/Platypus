@@ -23,7 +23,7 @@ import (
 
 // System plugins that collect host environment variables and user
 // command history. The Linux ids are the historical default and the
-// mandatory-list entries; the darwin and windows variants (#462) are
+// mandatory-list entries; the darwin and windows variants are
 // picked per host by EnvPluginFor / HistoryPluginFor. All of them
 // expose the same RPC methods and JSON shapes.
 const (
@@ -78,7 +78,7 @@ const (
 	envMaxFiles       = 2048
 	envMaxPayloadByte = 16 << 20 // 16 MiB snapshot cap
 	// envMaxErrors bounds Snapshot.Errors, the collectors' notes on
-	// processes they cut or skipped (#511).
+	// processes they cut or skipped.
 	envMaxErrors = 50
 
 	historyPageMaxEntries = 500
@@ -104,11 +104,10 @@ type envProcessPage struct {
 	Done         bool         `json:"done"`
 	Truncated    bool         `json:"truncated"`
 	AgentPID     int          `json:"agent_pid"`
-	// Errors notes the processes the page skipped or could not finish
-	// (#511).
+	// Errors notes the processes the page skipped or could not finish.
 	Errors []string `json:"errors,omitempty"`
-	// Continuation is set when the page ends inside its last process
-	// (#521): the next request sends it back and the next page starts
+	// Continuation is set when the page ends inside its last process:
+	// the next request sends it back and the next page starts
 	// with the rest of that process.
 	Continuation *envContinuation `json:"continuation,omitempty"`
 }
@@ -160,7 +159,7 @@ type EnvProcess struct {
 	Name    string   `json:"name"`
 	Cmdline []string `json:"cmdline"`
 	// CmdlineTruncated: the command line was not collected in full.
-	// A process larger than a page arrives in chunks (#521); this is set
+	// A process larger than a page arrives in chunks; this is set
 	// when the sequence broke off inside the command line (the process
 	// exited or changed, or a page or snapshot cap was reached), and
 	// EnvironmentTruncated with it, as the environment comes after.
@@ -173,7 +172,7 @@ type EnvProcess struct {
 	EnvironmentTruncated bool              `json:"environment_truncated"`
 	OmittedVariables     int               `json:"omitted_variables"`
 	// Continued marks a later chunk of the process the previous page
-	// ended inside (#521). Only on the wire: chunks are joined before
+	// ended inside. Only on the wire: chunks are joined before
 	// the snapshot is stored.
 	Continued bool `json:"continued,omitempty"`
 }
@@ -649,7 +648,7 @@ func CollectEnvironment(
 
 // ContentHash identifies a snapshot's content regardless of when it
 // was collected, so an unchanged environment is not rewritten on
-// every reconnect (#465). JSON encoding is deterministic here: map
+// every reconnect. JSON encoding is deterministic here: map
 // keys are sorted and the plugin pages processes in pid order.
 func ContentHash(snap *Snapshot) string {
 	c := *snap
@@ -727,7 +726,7 @@ type HistoryCollection struct {
 	// Recorded is the number of entries written.
 	Recorded int
 	// Warnings are the collector's notes on what it could not read,
-	// e.g. a home it was denied (#512); at most historyMaxWarnings.
+	// e.g. a home it was denied; at most historyMaxWarnings.
 	Warnings []string
 }
 

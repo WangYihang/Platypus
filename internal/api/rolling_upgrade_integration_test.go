@@ -32,7 +32,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Rolling upgrade (#438): three replicas behind a load balancer, agents and a
+// Rolling upgrade: three replicas behind a load balancer, agents and a
 // steady stream of requests, while each replica is drained, stopped and
 // replaced by a new version; the first one runs a migration that the others do
 // not know. No request may fail, every agent must come back and every
@@ -599,7 +599,7 @@ func TestRollingUpgrade(t *testing.T) {
 		itEventually(t, 10*time.Second, "every agent back online", allOnline)
 		if i == len(ids)-1 {
 			// Mid-rollout: a snapshot the new replica writes is one the
-			// old replicas read (#484).
+			// old replicas read.
 			if !ruEnvSnapshot(t, lb.get(ids[i]), lb.get(ids[0]), hostIDs[agents[0].id], proj.ID, "") {
 				t.Fatal("the new replica wrote a compressed snapshot while old replicas run")
 			}

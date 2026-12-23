@@ -9,8 +9,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// devtoolsGitTools are the tools for developer tools (#452) and Git
-// repositories (#448).
+// devtoolsGitTools are the tools for developer tools and Git
+// repositories.
 func devtoolsGitTools(ops *operations.Service) []Tool {
 	return []Tool{
 		toolFor(ops.GetHostDeveloperTools,

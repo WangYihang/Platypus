@@ -44,7 +44,7 @@ func installSourceInventoryPlugin(t *testing.T, crate, pluginID, entry string) *
 
 // installSourceInventoryPluginCaps is installSourceInventoryPlugin
 // granting caps, e.g. fs.read and exec for a collector that runs a
-// command (#444).
+// command.
 func installSourceInventoryPluginCaps(
 	t *testing.T, crate, pluginID, entry string, caps []pluginbundle.CapabilityID,
 ) *plugin.Registry {
@@ -281,7 +281,7 @@ func TestSysCommandHistoryLinux_CollectsAndPaginates(t *testing.T) {
 	}
 }
 
-// TestSysEnvLinux_OversizedCmdlineDoesNotStopCollection (#511, #521):
+// TestSysEnvLinux_OversizedCmdlineDoesNotStopCollection:
 // a process whose command line and environment take ~2 MB, five pages,
 // is split across pages and joined back in full, byte for byte, and the
 // processes after it are still collected.

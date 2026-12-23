@@ -93,8 +93,7 @@ type NotifyHub struct {
 	checked  map[string]notifyCheck   // by token id
 
 	// onPublish hears every event Publish sends, so the cluster bus
-	// can deliver it to browsers connected to the other replicas
-	// (#425).
+	// can deliver it to browsers connected to the other replicas.
 	onPublish []func(RelayedEvent)
 }
 
@@ -176,7 +175,7 @@ func (h *NotifyHub) handle(c *gin.Context) {
 }
 
 // CloseMoved closes every /notify socket with the drain close reason
-// (#438) when the server stops; the Web UI reconnects through the load
+// when the server stops; the Web UI reconnects through the load
 // balancer to another replica.
 func (h *NotifyHub) CloseMoved() {
 	_ = h.ws.CloseWithMsg(melody.FormatCloseMessage(drain.CloseCode, drain.CloseReason))

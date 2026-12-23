@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// UsageKind is one of the values measured on a host over time (#553).
+// UsageKind is one of the values measured on a host over time.
 type UsageKind int
 
 // The kinds, in the order of their columns.

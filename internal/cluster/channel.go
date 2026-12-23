@@ -23,7 +23,7 @@ import (
 // frame, a response frame (u32 length and JSON), then raw bytes.
 //
 // The hellos agree on the highest common protocol version, so that a rolling
-// upgrade works (#438): add fields, never reuse one; an unknown op is refused
+// upgrade works: add fields, never reuse one; an unknown op is refused
 // with unsupported_op.
 
 // Protocol versions this build speaks.

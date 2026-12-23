@@ -258,11 +258,8 @@ func (h *processHandle) kill() {
 	}
 }
 
-// relayProcess runs the bidirectional pump on the wire ↔ child. Same
-// semantics as the legacy process_stream.go's pumpPTY / pumpPipes,
-// hoisted here so the wasm bridge owns the byte-pumping
-// infrastructure while the wasm plugin owns spawn policy. Blocks
-// until the child exits.
+// relayProcess copies between the stream and the child until that exits. The
+// plugin decides what is started, this moves the bytes.
 func relayProcess(ctx context.Context, wire io.ReadWriter, h *processHandle) processHandleRelayResponse {
 	// Without it a child that outlives ctx would hold the relay.
 	exited := context.AfterFunc(ctx, h.kill)
@@ -479,9 +476,8 @@ func readUint32Arg(p *extism.CurrentPlugin, ptr uint64) (uint32, error) {
 	return v, nil
 }
 
-// reaperOnClose iterates any orphaned handles and kills them. Called
-// by Registry.Close (or per-plugin teardown) so a plugin that crashed
-// mid-relay doesn't leak a child.
+// reapProcessHandles kills the processes that are left, so that a plugin that
+// crashed during a relay leaves none.
 func (pctx *pluginCtx) reapProcessHandles() {
 	pctx.processMu.Lock()
 	handles := pctx.processHandles

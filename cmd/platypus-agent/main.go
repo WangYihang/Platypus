@@ -145,7 +145,7 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 	// plugin_not_installed.
 
 	// Reconnect delays: exponential with full jitter, and a random
-	// delay within the bound a draining server sends (#438), so the
+	// delay within the bound a draining server sends, so the
 	// agents of a stopping replica do not stampede the others.
 	reconnect := agent.NewBackoff()
 

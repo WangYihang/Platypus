@@ -23,7 +23,7 @@ import (
 )
 
 // What /fs/write and /fs/upload refuse, and that neither reports a
-// write that did not arrive whole (#567).
+// write that did not arrive whole.
 
 var writeRoutes = []string{"/fs/write?path=/dst", "/fs/upload?path=/dst"}
 

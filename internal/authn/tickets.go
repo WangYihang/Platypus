@@ -32,8 +32,8 @@ const TicketTTL = 60 * time.Second
 
 // MemoryTickets issues tickets for WebSockets, as browsers cannot set a header
 // there: 32 random bytes in hex, valid once and for TicketTTL, on this server
-// only (dbTicketStore shares them between replicas). Use NewMemoryTickets, not
-// the zero value.
+// only (dbTickets shares them between replicas). Use NewMemoryTickets, not the
+// zero value.
 type MemoryTickets struct {
 	mu      sync.Mutex
 	tickets map[string]wsTicket
@@ -136,8 +136,8 @@ func (s *MemoryTickets) ExpireForTest(t string) {
 	}
 }
 
-// dbTickets keeps tickets in the ws_tickets table, by SHA-256, so
-// every replica can redeem them (#425). Same rules as wsTicketStore.
+// dbTickets keeps tickets in the ws_tickets table, by SHA-256, so that every
+// replica can redeem them. The rules are those of MemoryTickets.
 type dbTickets struct {
 	db  *storage.DB
 	now func() time.Time

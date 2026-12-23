@@ -92,7 +92,7 @@ func TestREST_SSHAudit(t *testing.T) {
 		t.Fatalf("admin: %s", raw)
 	}
 
-	// Paging (#518) of both key lists: 50 a page, 60 authorized and one
+	// Paging of both key lists: 50 a page, 60 authorized and one
 	// host key in all.
 	for path, total := range map[string]int{hostPath + "/ssh-keys?": 61, "/inventory/ssh-keys/search?comment=laptop": 60, "/inventory/ssh-keys/search?": 61} {
 		var page operations.SSHKeySearchResult

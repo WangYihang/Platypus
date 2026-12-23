@@ -221,7 +221,7 @@ func (s *Service) inventorySecurity(ctx context.Context, hostID string) (*storag
 
 // withInventory puts the findings of the host's SSH audit into its
 // current result, in place of the ssh.config check unless the audit is
-// stale (#444). Only the answer changes, not the stored scan.
+// stale. Only the answer changes, not the stored scan.
 func (s *Service) withInventory(ctx context.Context, hostID string, res *SecurityScanResult) (*SecurityScanResult, error) {
 	inv, replaced, err := s.inventorySecurity(ctx, hostID)
 	if err != nil {

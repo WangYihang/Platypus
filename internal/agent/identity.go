@@ -49,8 +49,6 @@ func (id *Identity) PinsServerKey(key string) bool {
 // the enrollment flow.
 var ErrIdentityNotFound = errors.New("agent: identity not found on disk")
 
-// identityFileNames maps the on-disk basenames to their purpose;
-// keeping them in one place so tests and production agree.
 const (
 	keyFileName = "client.key"
 	crtFileName = "client.crt"

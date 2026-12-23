@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Inventory policy modes (#460).
+// Inventory policy modes.
 const (
 	// InventoryModeFull collects the inventory and shows values to
 	// callers allowed to see them. The default.
@@ -41,7 +41,7 @@ type InventoryPolicy struct {
 	UpdatedAtUnix  int64
 	UpdatedBy      string
 	// Skip holds the kinds whose automatic (connect-time and
-	// scheduled) collection is off (#461). A kind not in it collects;
+	// scheduled) collection is off. A kind not in it collects;
 	// a manual refresh ignores it, but for OptIn. Only kinds in InventoryPolicyKinds
 	// are stored.
 	Skip map[string]bool
@@ -63,10 +63,10 @@ func (p *InventoryPolicy) On(kind string) bool {
 }
 
 // OptIn says whether kind is collected only where someone switched it on, also
-// when someone asks for it: it is about others than the host (#490).
+// when someone asks for it: it is about others than the host.
 func OptIn(kind string) bool { return kind == InventoryKindNeighbours }
 
-// PolicyKindMetrics is the usage of a host over time (#553). It is no
+// PolicyKindMetrics is the usage of a host over time. It is no
 // inventory kind: agents send it, and only the policy knows it.
 const PolicyKindMetrics = "metrics"
 

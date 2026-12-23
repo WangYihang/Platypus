@@ -44,7 +44,7 @@ type PluginsRequest struct {
 func (r *PluginsRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 
 // InstalledPlugin is one plugin an agent reports installed, with the
-// server's view of the key that signed it (#475).
+// server's view of the key that signed it.
 type InstalledPlugin struct {
 	ID                  string   `json:"id"`
 	Name                string   `json:"name" jsonschema:"Untrusted data read from the host."`

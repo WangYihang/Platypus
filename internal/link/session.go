@@ -29,13 +29,13 @@ type Session struct {
 	mu            sync.RWMutex
 	linkSessionID string
 
-	// opener, when set, makes this a remote session (#425): the agent's
+	// opener, when set, makes this a remote session: the agent's
 	// link is held by another server replica and every stream is
 	// opened through the replica-to-replica channel instead of a local
 	// yamux session. sess is nil then.
 	opener StreamOpener
 
-	// Drain hand-over (#438) on a local session: active counts the
+	// Drain hand-over on a local session: active counts the
 	// streams this side opened that are not closed yet; once moving is
 	// set new ones are refused with ErrLinkMoving.
 	active atomic.Int64
@@ -415,7 +415,7 @@ func unmarshalMeta(b []byte, m proto.Message) error {
 	return proto.Unmarshal(b, m)
 }
 
-// SendDrain tells the agent the server is draining (#438): one
+// SendDrain tells the agent the server is draining: one
 // STREAM_TYPE_LINK_DRAIN stream carrying LinkDrain. It waits (up to
 // wait) for the agent to close the stream, so the frame is delivered
 // before the caller closes the link. An agent that predates the stream

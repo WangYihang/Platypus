@@ -6,7 +6,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Package audit routes (#451): thin adapters over the operations of
+// Package audit routes: thin adapters over the operations of
 // ops_audits.go.
 
 func registerPackageAuditRoutes(g *gin.RouterGroup, h *HostsHandler) {

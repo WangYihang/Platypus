@@ -9,11 +9,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// TokenVerifier turns a raw opaque token off the wire into an
-// authenticated *Principal. It owns the cache + DB lookup decision and
-// the prefix-to-kind dispatch — the HTTP adapter's RequireAuth
-// delegates here once it has stripped the Bearer scheme. JWT verification stays in
-// TokenIssuer; this verifier is exclusively for opaque kinds.
+// TokenVerifier returns the Principal of a raw token, from the cache or the
+// database.
 type TokenVerifier struct {
 	db    *storage.DB
 	cache *optoken.Cache

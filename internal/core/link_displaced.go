@@ -38,7 +38,7 @@ type LinkDisplaced struct {
 	Young bool `json:"young,omitempty"`
 }
 
-// displacedRelay tells the other replicas about a displaced link (#425),
+// displacedRelay tells the other replicas about a displaced link,
 // so each of them can say why a terminal ended and whether two agents
 // compete. The cluster node implements it next to LinkPresence.
 type displacedRelay interface {

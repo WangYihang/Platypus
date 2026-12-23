@@ -57,10 +57,8 @@ type EnrollOptions struct {
 	SysInfo *v2pb.SysInfoResponse
 }
 
-// EnrollResult is what Enroll returns on success: the freshly-
-// minted identity material ready to hand to SaveIdentity, plus the
-// server-reported agent/project identifiers and cert expiry.
-// Distinct from the v1 in-band EnrollmentResult in enrollment.go.
+// EnrollResult is what Enroll returns: the identity for SaveIdentity, the ids
+// that the server assigned, and when the certificate expires.
 type EnrollResult struct {
 	Identity  Identity
 	AgentID   string

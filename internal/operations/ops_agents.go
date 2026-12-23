@@ -16,7 +16,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// What agents do (#441 batch 5b). The caller is the agent itself
+// What agents do. The caller is the agent itself
 // (authz.Agent), authenticated by internal/authn: by the enrollment
 // token it redeemed (enroll_agent) or the certificate it proved in the
 // link handshake (accept_agent_link). Each acts on its own project and
@@ -105,7 +105,7 @@ func (s *Service) initialApproval(red *enrollment.RedeemResult) storage.HostAppr
 }
 
 // AgentSupportFromProto converts the wire advertisement of what an
-// agent can run (#406). nil (an agent built before it) stays nil,
+// agent can run. nil (an agent built before it) stays nil,
 // which plugincompat treats as legacy.
 func AgentSupportFromProto(p *v2pb.AgentSupport) *plugincompat.Advertisement {
 	if p == nil {

@@ -232,7 +232,7 @@ func TestTokenVerifier_CacheHitWrongSecret(t *testing.T) {
 // guarantee that a PAT issued at admin time loses write access the
 // moment the holder is demoted, even though the on-row scope set
 // still claims it: the verifier refreshes the live role at every
-// Verify, and authz intersects the scopes with it (#441).
+// Verify, and authz intersects the scopes with it.
 func TestTokenVerifier_PAT_RoleDowngradeShrinksScopes(t *testing.T) {
 	t.Parallel()
 
@@ -263,7 +263,7 @@ func TestTokenVerifier_PAT_RoleDowngradeShrinksScopes(t *testing.T) {
 		Scopes:     optoken.ScopesFromRole(user.RoleAdmin),
 		CreatedAt:  now,
 		ExpiresAt:  now.Add(24 * time.Hour),
-		// Issued since scopes bind on REST too (#441).
+		// Issued since scopes bind on REST too.
 		ScopesEnforced: true,
 	}
 	if err := db.AuthTokens().CreatePAT(context.Background(), pat); err != nil {

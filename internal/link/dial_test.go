@@ -13,11 +13,6 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Dial wraps: HTTP(S) dial, WS Upgrade, websocket.NetConn, and
-// NewClientSession into a single agent-side constructor. The
-// counterpart on the server side (ServeWS in II.9) accepts the
-// upgraded connection and builds NewServerSession.
-
 // fakeLinkServer serves the streams of a yamux session until the client hangs
 // up, as the real handler does.
 func fakeLinkServer(t *testing.T, tl *testLink, onStream func(hdr *v2pb.StreamHeader, stream interface{ Write(p []byte) (int, error) })) *httptest.Server {

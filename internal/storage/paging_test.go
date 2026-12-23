@@ -15,8 +15,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// The lists that grow with data page in SQL with keyset cursors
-// (#518). Each one is checked the same way: the default and maximum
+// The lists that grow with data page in SQL with keyset cursors.
+// Each one is checked the same way: the default and maximum
 // page sizes, a walk that reaches the end with every row exactly once
 // and in order, rows added between pages neither repeating nor hiding
 // the rows that were there, and a cursor that does not decode.

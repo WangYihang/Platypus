@@ -262,7 +262,7 @@ func (h *RecordingsHandler) Delete(c *gin.Context) {
 // RegisterV1RecordingRoutes mounts the per-project recording routes.
 // They carry authentication only: reads need recordings:read in :pid,
 // renaming and deleting recordings:manage, and the recording must
-// belong to :pid, which the operations check (#441).
+// belong to :pid, which the operations check.
 func RegisterV1RecordingRoutes(engine *gin.Engine, h *RecordingsHandler, rbac *RBAC) {
 	h.ops = operations.New(operations.Deps{
 		DB: rbac.storage, Limiter: rbac.RPCThrottle(), Recordings: h.recMgr, PresignTTL: h.presignTTL,

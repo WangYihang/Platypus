@@ -115,12 +115,12 @@ func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rba
 		admin.POST("/:agent_id/plugins/:plugin_id/upgrade_preview", h.UpgradePreview)
 		admin.POST("/:agent_id/plugins/:plugin_id/upgrade", h.Upgrade)
 		admin.GET("/:agent_id/plugin_compat", h.Compat)
-		// One build on many agents (#508); beside the other
+		// One build on many agents; beside the other
 		// /agents/bulk routes, but it needs this handler's sources.
 		admin.POST("/bulk/install_plugin", h.BulkInstall)
 		admin.POST("/bulk/upgrade_plugin", h.BulkUpgrade)
 	}
 	// Reading a manifest the caller uploads touches no project or
-	// agent, so it needs authentication only (#509).
+	// agent, so it needs authentication only.
 	engine.POST("/api/v1/plugins/inspect", rbac.RequireAuth(), h.Inspect)
 }

@@ -180,7 +180,7 @@ func warnNotBundled(id string) {
 // os_targets or arch_targets exclude the agent's is skipped too; an empty
 // agentOS or agentArch excludes nothing.
 //
-// gate has what the agent can run (#406). A version that needs more is not
+// gate has what the agent can run. A version that needs more is not
 // sent: the agent keeps the one it has, and the refusal is recorded for the
 // web UI until a later agent can take it. A nil gate is an agent that does not
 // say; refusals are only logged.
@@ -199,7 +199,7 @@ func reconcileSystemPlugins(
 	if gate == nil {
 		gate = &pluginGate{support: plugincompat.Resolve(nil), now: time.Now, warnf: log.Warn, reqs: pluginRequirements}
 	}
-	// Batched block deletions (#436): clear() queues, flush() issues
+	// Batched block deletions: clear() queues, flush() issues
 	// one DELETE at the end.
 	defer gate.flush(ctx, agentID)
 
@@ -225,11 +225,8 @@ func reconcileSystemPlugins(
 	if err != nil {
 		return fmt.Errorf("list installed: %w", err)
 	}
-	// Track installed version per id so the reconciler upgrades in
-	// place when the staged version is newer than what the agent
-	// has. Same id, different version → re-run install: the agent's
-	// catalog hot-swap handles the in-place replace (see
-	// edge_cases_test.go: UpgradePathReplacesEarlierVersion).
+	// What is installed, by plugin id, to see what is missing or in another
+	// version.
 	haveInfo := make(map[string]*v2pb.PluginInfo, len(installed))
 	keyIDs := make([]string, 0, len(installed))
 	for _, p := range installed {
@@ -237,13 +234,13 @@ func reconcileSystemPlugins(
 		keyIDs = append(keyIDs, p.GetPublisherKeyId())
 	}
 	// Keys of plugins installed before the server kept a trust list
-	// (#475) show up there, untrusted, for an admin to decide on.
+	// show up there, untrusted, for an admin to decide on.
 	gate.blocks.RecordSeenPublishers(ctx, agentID, keyIDs)
-	// The installed-plugin snapshot (#475), refreshed again below
+	// The installed-plugin snapshot, refreshed again below
 	// when the reconcile changed anything.
 	gate.blocks.SnapshotInstalled(ctx, agentID, installed)
 
-	// Enumerate-once (#436): the agent link primes gate.catalog with
+	// Enumerate-once: the agent link primes gate.catalog with
 	// the boot-time snapshot; a nil catalog (tests / legacy) enumerates
 	// the bundle lazily here.
 	cat := gate.catalog
@@ -344,7 +341,7 @@ func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginI
 		return false
 	}
 	if widened != nil {
-		// System plugins need no approval (#475); the widening
+		// System plugins need no approval; the widening
 		// is logged and recorded for operators to see.
 		gate.blocks.RecordSystemScopeWidened(ctx, agentID, widened)
 	}

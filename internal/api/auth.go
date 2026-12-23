@@ -133,7 +133,7 @@ func (a *Auth) GetSecret() string {
 }
 
 // UseSharedWSTickets keeps WebSocket tickets in the database, so a
-// ticket minted on one replica opens a socket on another (#425). Call
+// ticket minted on one replica opens a socket on another. Call
 // at startup, before SetOpaqueVerifier.
 func (a *Auth) UseSharedWSTickets(db *storage.DB) {
 	a.wsTickets = authn.NewDBTickets(db)

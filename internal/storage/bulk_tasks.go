@@ -12,7 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 )
 
-// States of a host in a bulk task (#533). A host leaves BulkQueued
+// States of a host in a bulk task. A host leaves BulkQueued
 // through one claim and never goes back.
 const (
 	BulkQueued    = "queued"

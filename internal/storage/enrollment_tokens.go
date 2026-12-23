@@ -154,7 +154,7 @@ func (r *EnrollmentTokenRepo) Get(ctx context.Context, tokenID string) (*Enrollm
 // newest first (then by id), and the cursor of the next page ("" on
 // the last). includeInactive=false hides revoked rows (expired and
 // used-up ones stay; callers filter by status in-app). Expired rows
-// are kept, so the list is paged in SQL (#518).
+// are kept, so the list is paged in SQL.
 func (r *EnrollmentTokenRepo) ListByProject(ctx context.Context, projectID string, includeInactive bool, page PageOpts) ([]*EnrollmentToken, string, error) {
 	q := `
 		SELECT token_id, secret_hash, project_id, issued_by_user, issued_at,

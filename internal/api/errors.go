@@ -14,7 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Every error of this package goes through writeError (#547); the test
+// Every error of this package goes through writeError; the test
 // TestErrorsHaveOneWriter holds that.
 
 // errorJSON is the body of every error, unless its code adds fields.

@@ -130,7 +130,7 @@ func (s *Service) registerProjectAdmin() {
 }
 
 // createProject creates the project together with its CA, so agents can
-// enroll into it straight away (#523); without the PKI key nothing is
+// enroll into it straight away; without the PKI key nothing is
 // created.
 func (s *Service) createProject(ctx context.Context, c *Call, req *CreateProjectRequest) (*ProjectRow, error) {
 	if !SlugPattern.MatchString(req.Slug) {

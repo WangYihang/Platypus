@@ -16,7 +16,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// The publisher trust list over REST (#475): admin:settings lists,
+// The publisher trust list over REST: admin:settings lists,
 // trusts and untrusts keys; anyone else is refused.
 func TestPluginPublishersRoutes(t *testing.T) {
 	f := newAgentRouteFixture(t, "agent-publishers")

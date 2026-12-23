@@ -6,7 +6,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Credential file routes (#478): thin adapters over the operations of
+// Credential file routes: thin adapters over the operations of
 // ops_audits.go.
 
 func registerCredentialFilesRoutes(g *gin.RouterGroup, h *HostsHandler) {

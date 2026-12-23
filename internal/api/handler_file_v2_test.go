@@ -221,10 +221,7 @@ func TestFileV2_UploadHappy(t *testing.T) {
 	}
 }
 
-// UnknownAgent404 covers the case where the agent_id is in the project
-// (host row exists) but no live link.Session is registered. The
-// project + agent middleware lets the request through, then lookupAgent
-// 404s on the missing presence entry.
+// The host is in the project, but its agent is not connected: 404.
 func TestFileV2_UnknownAgent404(t *testing.T) {
 	fixture := newAgentRouteFixture(t, "ghost")
 	gin.SetMode(gin.TestMode)

@@ -1,5 +1,5 @@
 // Package gitrepos holds the Git repositories of a host as the server keeps
-// them (#448), and the rules that turn them into findings. The collector
+// them, and the rules that turn them into findings. The collector
 // reads files of the repositories and does not run git. Collecting is
 // internal/inventory's job.
 package gitrepos

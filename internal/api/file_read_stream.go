@@ -19,7 +19,7 @@ import (
 const (
 	// readPiece is how much of a file one agent stream sends. Agents
 	// without plugincompat.FeatureStreamResultsFreed end a longer one
-	// early, after 60 to 95 MiB (#567).
+	// early, after 60 to 95 MiB.
 	readPiece = 32 << 20
 	// An unfinished stream is read to its end up to these limits.
 	drainBytes = 128 << 20

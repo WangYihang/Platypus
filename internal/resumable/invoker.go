@@ -176,7 +176,7 @@ func parsePluginCallResponse(resp *v2pb.RpcResponse) (*SegmentResult, error) {
 // --- ConfigAudit typed adapter ---
 
 // ConfigAuditPluginID / ConfigAuditMethod identify the sys-config-audit
-// plugin's audit entry point, the first consumer of the protocol (#405).
+// plugin's audit entry point, the first consumer of the protocol.
 const (
 	ConfigAuditPluginID = "com.platypus.sys-config-audit"
 	ConfigAuditMethod   = "config_audit"

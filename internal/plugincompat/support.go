@@ -27,7 +27,7 @@ const (
 // not host functions.
 const (
 	// FeatureContinuation: the agent's typed-RPC bridge knows the
-	// `continuation` field resumable jobs (#404) put on typed requests
+	// `continuation` field resumable jobs put on typed requests
 	// (ConfigAuditRequest.continuation). An agent without it rejects
 	// that field, so a resumable job on it would fail mid-way.
 	FeatureContinuation = "plugin_continuation"
@@ -48,7 +48,7 @@ const (
 	FeatureListdirSnapshot = "listdir_snapshot"
 	// FeatureLogForward: the agent forwards its own and its plugins'
 	// log lines over STREAM_TYPE_LOG_FORWARD and applies the
-	// forwarding level the server pushes on that stream (#418). An
+	// forwarding level the server pushes on that stream. An
 	// agent without it forwards nothing; the server shows its logs
 	// view as unavailable for that host.
 	FeatureLogForward = "log_forward"
@@ -58,30 +58,30 @@ const (
 	// needs the limit or reads the flags.
 	FeatureExecMaxOutput = "exec_max_output"
 	// FeatureFSStatOwner: host_fs_stat and the host_fs_listdir(_page)
-	// entries carry the owner's numeric "uid" and "gid" on unix agents
-	// (#444). An agent without it, or on Windows, omits both fields,
+	// entries carry the owner's numeric "uid" and "gid" on unix agents.
+	// An agent without it, or on Windows, omits both fields,
 	// so a plugin reports the owner as unknown rather than requiring
 	// this flag.
 	FeatureFSStatOwner = "fs_stat_owner"
 	// FeatureHostMetrics: the agent measures CPU, memory, disk and
-	// network usage and sends it over STREAM_TYPE_HOST_METRICS (#553).
+	// network usage and sends it over STREAM_TYPE_HOST_METRICS.
 	// An agent without it leaves no usage history.
 	FeatureHostMetrics = "host_metrics"
 	// FeatureStreamResultsFreed: in a typed stream the agent frees each
-	// host function result once the plugin makes its next call (#567).
+	// host function result once the plugin makes its next call.
 	// On an agent without it a plugin that does not free them itself
 	// (sys-files-write before 1.0.2) runs out of memory: see
 	// operations.HostFiles.CheckWrite.
 	FeatureStreamResultsFreed = "stream_results_freed"
 	// FeatureFileWriteAppend: a FILE_WRITE with append set adds to the
-	// end of the file (#567). An agent without it writes from the start.
+	// end of the file. An agent without it writes from the start.
 	FeatureFileWriteAppend = "file_write_append"
 	// FeatureFileReadStops: a FILE_READ or FILE_ARCHIVE ends as soon as
 	// the server closes its side. Other agents wait minutes for the
-	// server to read on, and hold a plugin instance meanwhile (#567).
+	// server to read on, and hold a plugin instance meanwhile.
 	FeatureFileReadStops = "file_read_stops"
 	// FeatureFileUploadParts: the agent serves STREAM_TYPE_FILE_UPLOAD,
-	// file uploads in parts that survive a lost connection (#565). No
+	// file uploads in parts that survive a lost connection. No
 	// plugin needs it; the server falls back to one FILE_WRITE stream.
 	FeatureFileUploadParts = "file_upload_parts"
 	// FeatureTCPConnect: the agent opens TCP connections for port
@@ -89,14 +89,14 @@ const (
 	// started with --no-forwarding, reject the stream type.
 	FeatureTCPConnect = "tcp_connect"
 	// FeatureNeighbours: the agent answers a NeighboursRequest and says which
-	// of its network interfaces others can see (#490). Linux only.
+	// of its network interfaces others can see. Linux only.
 	FeatureNeighbours = "neighbours"
 	// FeatureDiskSpace: the agent serves STREAM_TYPE_DISK_SPACE, the search
-	// for what uses the space of a file system (#582). On a system where it
+	// for what uses the space of a file system. On a system where it
 	// cannot search, it says so.
 	FeatureDiskSpace = "disk_space"
 	// FeatureWindowsSecurity: on Windows the agent runs the security checks of
-	// sys-security-windows (#591). Older ones ask sys-security, which is for
+	// sys-security-windows. Older ones ask sys-security, which is for
 	// Linux only.
 	FeatureWindowsSecurity = "windows_security"
 )

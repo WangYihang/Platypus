@@ -45,12 +45,12 @@ type DB struct {
 	*sql.DB
 	Dialect Dialect
 	// ReplicaID names the server replica using this handle in a
-	// multi-replica deployment (#425); rows that only that replica can
+	// multi-replica deployment; rows that only that replica can
 	// close (open terminal recordings, agent sessions) are stamped with
 	// it. Empty on a single server. Set once at startup.
 	ReplicaID string
 	// formatGate decides when a new on-disk format may be written
-	// (#484); nil on a single server. See formats.go.
+	// nil on a single server. See formats.go.
 	formatGate FormatGate
 	// commonKeys is what SSHAudits knows of keys on many hosts.
 	commonKeys *commonSSHKeys
@@ -236,7 +236,7 @@ func runMigrations(db *sql.DB, dialect Dialect) error {
 
 // runMigrationsFrom is runMigrations over the files in files.
 //
-// During a rolling upgrade the database may be ahead of this binary (#438).
+// During a rolling upgrade the database may be ahead of this binary.
 // That is fine for migrations that only add. One marked `-- platypus:contract`
 // (a drop or rename) records the oldest schema a server must know, and an
 // older server refuses to start (ErrSchemaTooNew).

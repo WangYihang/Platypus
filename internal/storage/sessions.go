@@ -157,7 +157,7 @@ func (r *SessionRepo) listPaged(ctx context.Context, where []string, args []any,
 // DeleteClosedOlderThan removes closed (disconnected_at set) session
 // rows whose disconnect is older than cutoff, returning how many it
 // deleted. Live rows (disconnected_at NULL) are never touched. Backs
-// closed-session retention (#431).
+// closed-session retention.
 func (r *SessionRepo) DeleteClosedOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
 	res, err := r.db.ExecContext(ctx,
 		`DELETE FROM sessions WHERE disconnected_at IS NOT NULL AND disconnected_at < ?`,
@@ -193,7 +193,7 @@ func (r *SessionRepo) StampOpenAuditRowsClosed(ctx context.Context) (int64, erro
 }
 
 // StampReclaimableAuditRowsClosed is StampOpenAuditRowsClosed for a
-// multi-replica deployment (#425): it closes only the rows of this
+// multi-replica deployment: it closes only the rows of this
 // replica (replicaID) or of a dead one (no heartbeat after liveSince),
 // never a link another live replica still holds.
 func (r *SessionRepo) StampReclaimableAuditRowsClosed(ctx context.Context, replicaID string, liveSince time.Time) (int64, error) {
@@ -207,7 +207,7 @@ func (r *SessionRepo) StampReclaimableAuditRowsClosed(ctx context.Context, repli
 }
 
 // StampDeadReplicaRowsClosed closes the open rows of replicas without a
-// heartbeat after liveSince (#425).
+// heartbeat after liveSince.
 func (r *SessionRepo) StampDeadReplicaRowsClosed(ctx context.Context, liveSince time.Time) (int64, error) {
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE sessions SET disconnected_at = ? WHERE disconnected_at IS NULL AND `+deadOwnerClause,

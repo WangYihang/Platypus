@@ -6,7 +6,7 @@ import (
 )
 
 // Lists of a host that are read from its agent on request and kept for
-// comparing hosts (#473).
+// comparing hosts.
 const (
 	HostListPackages  = "packages"
 	HostListServices  = "services"

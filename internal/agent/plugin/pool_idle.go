@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Unloading (#562). A plugin holds about 1 MB of machine code and at least 2
+// Unloading. A plugin holds about 1 MB of machine code and at least 2
 // MB for each instance, whose memory never shrinks. After idleInstancesAfter
 // without use it gives up its instances, which take less than 1 ms to make,
 // and after idleUnloadAfter the code too, which takes about 0.1 s to compile.

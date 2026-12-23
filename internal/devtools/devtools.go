@@ -1,5 +1,5 @@
 // Package devtools holds the developer tools of a host as the server keeps
-// them (#452). The collector reads versions from files and starts no tool.
+// them. The collector reads versions from files and starts no tool.
 // There are no findings. Collecting is internal/inventory's job.
 package devtools
 

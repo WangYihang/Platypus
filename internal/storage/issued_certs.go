@@ -65,7 +65,7 @@ func (r *IssuedCertRepo) InsertTx(ctx context.Context, tx *sql.Tx, c *IssuedCert
 // (highest serial) first, and the cursor of the next page ("" on the
 // last). Set activeOnly=true to filter out revoked + expired rows (hot
 // path for the admin "active certs" view). Every issue and renewal
-// adds a row, so the list is paged in SQL (#518).
+// adds a row, so the list is paged in SQL.
 func (r *IssuedCertRepo) ListByProject(ctx context.Context, projectID string, activeOnly bool, now time.Time, page PageOpts) ([]*IssuedCert, string, error) {
 	q := `
 		SELECT serial, project_id, agent_id, cert_pem, pubkey_pem,

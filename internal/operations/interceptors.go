@@ -278,7 +278,7 @@ func (s *Service) scopeObject(ctx context.Context, c *Call, sc Scope) error {
 
 // authorizeBulkTask resolves a request naming a bulk task into c.Object
 // and authorizes it for what the task does: whoever may run commands
-// here may read, cancel and retry them, whoever started them (#533). A
+// here may read, cancel and retry them, whoever started them. A
 // task that is not in the project, or of a kind this server does not
 // know, is not found for a caller with the operation's own permission.
 func (s *Service) authorizeBulkTask(ctx context.Context, c *Call, sc Scope) error {

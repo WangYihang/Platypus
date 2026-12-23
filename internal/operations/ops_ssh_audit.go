@@ -15,7 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// SSH audit (#444): what the collector stored for a host, its public keys, and
+// SSH audit: what the collector stored for a host, its public keys, and
 // a search for a key in a project.
 //
 // inventory:read shows all but what may be a secret: commands in the

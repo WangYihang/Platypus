@@ -41,7 +41,7 @@ func BenchmarkInventoryMigrations(b *testing.B) {
 		}
 	})
 	// From schema 52 every inventory migration runs over the seeded
-	// tables; from 64, only 000065 (#480).
+	// tables; from 64, only 000065.
 	const hosts, rows = 1000, 200
 	for _, from := range []string{"000053", "000065"} {
 		b.Run(fmt.Sprintf("%s/seeded/hosts=%d/history=%d/from=%s", engine, hosts, hosts*rows, from), func(b *testing.B) {

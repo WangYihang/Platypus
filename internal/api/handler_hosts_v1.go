@@ -276,7 +276,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 // List handles GET /projects/:pid/hosts. The list_hosts operation
 // refuses non-members (403) before anything is read.
 //
-// The list is filtered, ordered and paged in SQL (#518, #530), so a page
+// The list is filtered, ordered and paged in SQL, so a page
 // costs the same however large the fleet is; one extra query merges the
 // page's security-scan summaries. Hosts without a scan keep nil counts,
 // so the UI stays honest about "never scanned" vs "scanned and clean".
@@ -702,7 +702,7 @@ func (h *HostsHandler) Summary(c *gin.Context) {
 }
 
 // ListArchived handles GET /projects/:pid/hosts/archived — the view an
-// operator opens to find something to restore. Paged (#518): ?limit=
+// operator opens to find something to restore. Paged: ?limit=
 // (default 50, at most 200) hosts, most recently archived first, and
 // next_cursor, passed back as ?cursor=, for the next page.
 //
@@ -896,9 +896,8 @@ func (h *HostsHandler) Restore(c *gin.Context) {
 	hostDecision(c, h.ops.RestoreHost, "restored")
 }
 
-// RegisterV1HostsRoutes mounts the hosts of a project. Routes of an operation
-// only authenticate, the operation decides; those of the inventory and the
-// security scans still check the project role here.
+// RegisterV1HostsRoutes mounts the hosts of a project. The routes only
+// authenticate, their operations decide.
 func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	hosts := engine.Group("/api/v1/projects/:pid/hosts")
 	hosts.Use(rbac.RequireAuth())

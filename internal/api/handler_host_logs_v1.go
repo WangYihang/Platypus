@@ -11,12 +11,12 @@ import (
 )
 
 // HostLogsHandler serves the recent log lines a host's agent
-// forwarded (#418) out of the server's in-memory window: the Web UI's
+// forwarded out of the server's in-memory window: the Web UI's
 // logs view reads here instead of asking the agent.
 type HostLogsHandler struct {
 	ops *operations.Service
 	// fwd sends the request to the replica holding the agent's link,
-	// whose window has its lines (#425). Nil on a single server.
+	// whose window has its lines. Nil on a single server.
 	fwd AgentRequestForwarder
 }
 

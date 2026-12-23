@@ -168,7 +168,7 @@ func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (
 		TokenID: id, SecretHash: hash, UserID: c.Caller.UserID,
 		Name: req.Name, Description: req.Description, Scopes: scopes,
 		CreatedAt: now, ExpiresAt: now.Add(ttl),
-		// Its scopes bind on REST as well as MCP (#441).
+		// Its scopes bind on REST as well as MCP.
 		ScopesEnforced: true,
 	}
 	if req.MCP {

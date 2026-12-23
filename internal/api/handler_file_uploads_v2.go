@@ -19,7 +19,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Uploads in parts (#565, docs/design/resumable-upload.md): the HTTP
+// Uploads in parts (docs/design/resumable-upload.md): the HTTP
 // side of operations.FileUploads.
 
 // uploadIdle ends a request that sends nothing for this long; tests

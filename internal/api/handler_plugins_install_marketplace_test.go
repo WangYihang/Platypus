@@ -33,8 +33,8 @@ func (s stubFetcher) Fetch(_ context.Context, url string) ([]byte, error) {
 
 func TestInstallFromMarketplace_HappyPath(t *testing.T) {
 	wasm := []byte("FAKE-WASM-BYTES")
-	// The key the index lists for the row is trusted implicitly
-	// (#475): nothing stored, unknown publishers not allowed.
+	// The key the index lists for the row is trusted implicitly:
+	// nothing stored, unknown publishers not allowed.
 	pub := newTestPublisher(t)
 	manifest := pub.manifest("com.example.x", "1.0.0")
 	sig := pub.sign(t, manifest, wasm)

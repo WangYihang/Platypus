@@ -26,7 +26,7 @@ type installRequest struct {
 }
 
 // scopeApprovalJSON approves the scope change of an install over a
-// plugin the agent already has, which is an upgrade (#475): without it
+// plugin the agent already has, which is an upgrade: without it
 // a build that widens what the plugin may do is refused with 409
 // scope_change_needs_approval, carrying the change and its digest.
 type scopeApprovalJSON struct {
@@ -97,7 +97,7 @@ func (h *AgentPluginsHandler) Install(c *gin.Context) {
 
 // withListedKey sets the key the marketplace index lists for b's
 // plugin version, if it lists the version, so a build signed with it
-// is trusted as from the marketplace (#475).
+// is trusted as from the marketplace.
 func (h *AgentPluginsHandler) withListedKey(ctx context.Context, b *operations.PluginBuild) {
 	b.ListedPubkey = h.listedKey(ctx, b.PluginID, b.Version)
 }

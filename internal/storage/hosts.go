@@ -202,9 +202,7 @@ type HostRepo struct {
 	db *sql.DB
 }
 
-// hostAllCols is the canonical ordered projection used by every
-// scanHost* helper. Change it in one place and every query that
-// feeds into scanHostRow keeps working.
+// hostAllCols are the columns that scanHostRow reads, in its order.
 var hostAllCols = `id, project_id, machine_id, fingerprint, fingerprint_fallback,
        hostname, primary_alias, os, first_seen_at, last_seen_at,
        agent_id, arch, platform, platform_family, platform_version,

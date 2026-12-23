@@ -15,7 +15,7 @@ import (
 )
 
 // sys-config-audit finds the directory of a running app from /proc/<pid>/cwd
-// (#410), not from the PWD it was started with: the child runs in root/app
+// not from the PWD it was started with: the child runs in root/app
 // with PWD at root/stale. Only derived directories are walked, so a leak found
 // in root/app and none in root/stale prove it.
 //

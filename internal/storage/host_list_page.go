@@ -178,7 +178,7 @@ func (r *HostRepo) ListPage(ctx context.Context, o HostListOpts) (*HostPage, err
 	}
 	q := `SELECT ` + hostAllCols + ` FROM (SELECT hosts.*, ` + by.expr + ` AS sort_key FROM hosts WHERE ` + where + `) AS hosts` //nolint:gosec // G202: constant fragments, values bound via args
 	if from != nil {
-		// The leading comparison is implied by the rest; an index can seek to it (#518).
+		// The leading comparison is implied by the rest; an index can seek to it.
 		q += ` WHERE sort_key ` + after + `= ? AND (sort_key ` + after + ` ? OR (sort_key = ? AND (` +
 			hostnameExpr + ` > ? OR (` + hostnameExpr + ` = ? AND id > ?))))`
 	}

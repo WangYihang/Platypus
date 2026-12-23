@@ -13,7 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// Instance pool (#429). A plugin is compiled once and served by several
+// Instance pool. A plugin is compiled once and served by several
 // instances, so that a long call or stream does not hold up short ones. An
 // instance is not safe for concurrent use: each call or stream has its own.
 //

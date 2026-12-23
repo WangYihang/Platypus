@@ -24,10 +24,7 @@ func CollectOnConnect(db *storage.DB, svc *core.AgentLinkService, agentID, proje
 }
 
 // collectOnConnect reads the policy only at its turn, as it can change during
-// the wait.
-//
-// It does not go by host.OS, which can be out of date: elsewhere than on Linux
-// the plugin is missing, and the status says so.
+// the wait. A missing plugin is not an error here, the status says so.
 func collectOnConnect(db *storage.DB, svc *core.AgentLinkService, agentID, projectID, kind string) {
 	host, pol := connectTarget(db, agentID, projectID)
 	if host == nil || !pol.AutoCollects(kind) || !canAsk(kind, host.OS) {

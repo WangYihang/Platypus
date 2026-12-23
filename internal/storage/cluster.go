@@ -24,7 +24,7 @@ type Replica struct {
 	Draining     bool
 	StartedAt    time.Time
 	HeartbeatAt  time.Time
-	// Formats lists the on-disk formats the replica reads (#484). Read
+	// Formats lists the on-disk formats the replica reads. Read
 	// back only when the replica's current boot wrote it: a row last
 	// refreshed by an older server reads as none.
 	Formats []string

@@ -13,7 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Host reports (#471): what the server has stored about one host, in one
+// Host reports: what the server has stored about one host, in one
 // document, stored and never changed. A report leaves the product, so it
 // has less than the views: commands and environment values only when asked
 // for, and secrets in them masked whatever the host's policy. Nothing is

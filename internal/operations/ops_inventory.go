@@ -15,7 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Host inventory (#460): the environment, the command history, and the policy
+// Host inventory: the environment, the command history, and the policy
 // for what is collected and shown.
 //
 // inventory:read shows a snapshot with masked values, inventory:secrets the
@@ -310,7 +310,7 @@ func collectErr(err error) error {
 }
 
 // collectFailure is collectErr, except that a missing collector the
-// server holds back from an old agent says so and what to do (#463).
+// server holds back from an old agent says so and what to do.
 func (s *Service) collectFailure(ctx context.Context, c *Call, kind string, err error) error {
 	if !inventory.PluginUnavailable(err) {
 		return collectErr(err)

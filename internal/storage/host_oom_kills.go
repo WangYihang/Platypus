@@ -10,8 +10,7 @@ import (
 // maxOomKills is how many kills of a host are kept, the newest ones.
 const maxOomKills = 500
 
-// OomKill is a process the kernel of a host ended because memory ran out
-// (#450).
+// OomKill is a process the kernel of a host ended because memory ran out.
 type OomKill struct {
 	HostID string
 	// ID is unique on the host.

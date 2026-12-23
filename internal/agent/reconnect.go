@@ -13,7 +13,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Reconnect delays (#438). When a replica of the server ends, all its agents
+// Reconnect delays. When a replica of the server ends, all its agents
 // lose their link at once. A random delay keeps them from landing on the
 // others in one burst:
 //

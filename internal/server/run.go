@@ -56,7 +56,7 @@ func Run(cfg *config.Options) {
 		"external_addr", cfg.ExternalAddr,
 	)
 
-	// SIGTERM starts the drain (#438); ctx, the lifetime of the
+	// SIGTERM starts the drain; ctx, the lifetime of the
 	// server's background work (cluster heartbeat and bus, /notify, the
 	// ops listener serving /readyz), ends only once the drain is done.
 	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -169,7 +169,7 @@ func Run(cfg *config.Options) {
 	// behind the revocations relayed at once.
 	go operations.RunLinkRecheck(ctx, db, agentLinkSvc, operations.LinkRecheckInterval)
 
-	// Singleton work runs on the elected replica only (#425); on a
+	// Singleton work runs on the elected replica only; on a
 	// single server the elector always leads.
 	cl.elector.Add("activity-reaper", activity.NewReaper(db, settingsReg, log.L).Run)
 	cl.elector.Add("inventory-gc", inventory.NewGC(db, settingsReg, log.L).Run)
@@ -215,7 +215,7 @@ func Run(cfg *config.Options) {
 		"reason":  "signal",
 	})
 
-	// The drain (#438): not ready at once, no new agent links, agent
+	// The drain: not ready at once, no new agent links, agent
 	// links handed over (to the other replicas with --cluster), and
 	// in-flight requests, terminals and transfers get --shutdown-grace
 	// before what is left is closed with a "connection moved" reason.

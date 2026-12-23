@@ -252,7 +252,7 @@ func itemsByAgent(b upgradeBatchJSON) map[string]upgradeBatchItemJSON {
 const needsUpgrade = plugincompat.NeedsUpgradePrefix + "missing host_fs_listdir_page"
 
 // Polled summaries reuse the manifest version for latestVersionTTL
-// instead of reading the release manifest on every request (#435).
+// instead of reading the release manifest on every request.
 func TestFleetUpgradeSummary_CachesLatestVersion(t *testing.T) {
 	e := newFleetTestEnv(t, "")
 	reads := 0

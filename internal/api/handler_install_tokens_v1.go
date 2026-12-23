@@ -260,9 +260,7 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 	})
 }
 
-// distributorBase resolves the base URL the install endpoints sit
-// under. Same precedence chain as renderInstallCommand uses; pulled
-// out here so the bundle command renderer can share it.
+// distributorBase returns the base URL of the install links.
 func (h *InstallTokensHandler) distributorBase(req *http.Request) string {
 	base := h.defaultDistributorBase
 	if base != "" {
@@ -320,7 +318,7 @@ func (h *InstallTokensHandler) renderBundleCommands(
 }
 
 // List handles GET /projects/:pid/install-artifacts.
-// ?include_inactive=true to also show revoked rows. Paged (#518),
+// ?include_inactive=true to also show revoked rows. Paged,
 // newest first: ?limit= (default 50, at most 200) and ?cursor=
 // (next_cursor of the previous page).
 //

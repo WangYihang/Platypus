@@ -23,7 +23,7 @@ type AgentHandlerDeps struct {
 	PluginMgmt PluginMgmtHandler
 	DiskSpace  DiskSpaceHandler
 
-	// TCPConnect serves STREAM_TYPE_TCP_CONNECT, port forwarding (#491):
+	// TCPConnect serves STREAM_TYPE_TCP_CONNECT, port forwarding:
 	// (*forward.Connector).Serve. Its ctx also ends with the link. Nil
 	// (--no-forwarding) rejects the stream type.
 	TCPConnect func(ctx context.Context, stream io.ReadWriteCloser, metadata []byte) error
@@ -104,11 +104,8 @@ func ServeLink(ctx context.Context, sess *link.Session, deps AgentHandlerDeps) e
 			if ctx.Err() != nil {
 				return nil
 			}
-			// Anything else (server hangup → io.EOF, yamux session
-			// teardown, network blip) is an unintended drop. Return a
-			// non-nil error so the BackoffRetry loop in main.go
-			// reconnects with exponential backoff + jitter rather
-			// than treating it as success and exiting the process.
+			// Anything else is a lost link. With an error main.go connects
+			// again; nil would end the process.
 			return fmt.Errorf("agent: ServeLink accept: %w", err)
 		}
 		wg.Add(1)

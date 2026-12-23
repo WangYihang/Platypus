@@ -83,7 +83,7 @@ func TestSwagger_DocumentsRoutes(t *testing.T) {
 	}
 }
 
-// Activity rows carry the coalescing fields (#427).
+// Activity rows carry the coalescing fields.
 func TestSwagger_ActivityItemFields(t *testing.T) {
 	props := loadSpec(t).Definitions["github_com_WangYihang_Platypus_internal_operations.ActivityView"].Properties
 	for _, f := range []string{"count", "first_at", "last_at"} {
@@ -94,7 +94,7 @@ func TestSwagger_ActivityItemFields(t *testing.T) {
 }
 
 // Host inventory endpoints and their fleet-wide search/export are
-// documented, with the error responses clients branch on (#482). The
+// documented, with the error responses clients branch on. The
 // policy routes are mounted at both project and host scope.
 func TestSwagger_InventoryRoutes(t *testing.T) {
 	spec := loadSpec(t)
@@ -130,8 +130,8 @@ func TestSwagger_InventoryRoutes(t *testing.T) {
 	}
 }
 
-// Host note and tag endpoints are documented (#487), and the host list
-// with its tag filter (#503).
+// Host note and tag endpoints are documented, and the host list
+// with its tag filter.
 func TestSwagger_HostAnnotationRoutes(t *testing.T) {
 	spec := loadSpec(t)
 	want := []struct {
@@ -160,7 +160,7 @@ func TestSwagger_HostAnnotationRoutes(t *testing.T) {
 }
 
 // The inventory result schemas carry the redaction fields that tell a
-// client how much a value was masked (#482).
+// client how much a value was masked.
 func TestSwagger_InventoryRedactionFields(t *testing.T) {
 	defs := loadSpec(t).Definitions
 	for _, c := range []struct {
@@ -178,7 +178,7 @@ func TestSwagger_InventoryRedactionFields(t *testing.T) {
 	}
 }
 
-// The host list's rows carry their tags (#503).
+// The host list's rows carry their tags.
 func TestSwagger_HostListTags(t *testing.T) {
 	if _, ok := loadSpec(t).Definitions["internal_api.hostResponse"].Properties["tags"]; !ok {
 		t.Error("hostResponse lacks tags")
@@ -186,7 +186,7 @@ func TestSwagger_HostListTags(t *testing.T) {
 }
 
 // Every error a client may get has the one shape, {error, code}, with
-// the list of codes (#547).
+// the list of codes.
 func TestSwagger_ErrorsHaveOneShape(t *testing.T) {
 	spec := loadSpec(t)
 	const codes = "github_com_WangYihang_Platypus_internal_apierror.Code"

@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// Browse snapshots (#414): sorted pages, a total, jumps and a search over a
+// Browse snapshots: sorted pages, a total, jumps and a search over a
 // whole directory for the file browser, with one read of the directory instead
 // of one for each page.
 //

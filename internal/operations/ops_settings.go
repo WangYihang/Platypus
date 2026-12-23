@@ -10,7 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Server-wide admin settings (#441 batch 5b): the server permission
+// Server-wide admin settings: the server permission
 // admin:settings. Changes are audited here; the registry stamps who
 // made them on the setting.
 

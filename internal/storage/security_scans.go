@@ -480,7 +480,7 @@ func (r *SecurityScansRepo) countCategories(ctx context.Context, out *FindingsSu
 	return rows.Err()
 }
 
-// SSHConfigCheckID is the check the SSH audit replaces (#444), see
+// SSHConfigCheckID is the check the SSH audit replaces, see
 // sshAuditReplaces: the audit's ssh_audit.* findings cover it with more
 // detail.
 const SSHConfigCheckID = "ssh.config"

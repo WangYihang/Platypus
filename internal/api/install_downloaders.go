@@ -51,10 +51,8 @@ const (
 	osFamilyWindows = "windows"
 )
 
-// installDownloaders is the v1 set we ship in the wizard. The order
-// here drives the dropdown order; defaults (curl on unix, powershell
-// on windows) come first within their family so the operator's
-// muscle-memory "just paste it" flow stays unchanged.
+// installDownloaders are the tools that the wizard offers, in this order; the
+// default of each system comes first.
 var installDownloaders = []downloader{
 	// --- unix ---
 	{name: "curl", osFamily: osFamilyUnix, render: renderCurl},
@@ -135,7 +133,7 @@ func renderCommandsForURLs(insecureURL, strictURL, targetOS string, asBundle boo
 
 // Unix tools print to stdout, and the output goes to `| sh` or into
 // `platypus-agent "$(…)"`. For PowerShell the inner command sets the protocol,
-// and with --insecure the certificate callback, and ends in `| iex` or in the
+// and when insecure the certificate callback, and ends in `| iex` or in the
 // arguments of platypus-agent.exe.
 
 // quoted keeps the shell from reading the "?" of the URL as a pattern. zsh, the

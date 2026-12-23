@@ -280,7 +280,7 @@ func TestHostRepo_PluginSpecs_RoundtripPreservesRichFields(t *testing.T) {
 
 // A reconnect whose sys-info snapshot has no hostname (the sys-info
 // plugin not ready yet) keeps the last known one instead of blanking
-// it: the UI and the labels of forwarded logs (#418) read it.
+// it: the UI and the labels of forwarded logs read it.
 func TestHostRepo_Upsert_EmptyHostnameKeepsLastKnown(t *testing.T) {
 	db := newTestDB(t)
 	ctx := context.Background()

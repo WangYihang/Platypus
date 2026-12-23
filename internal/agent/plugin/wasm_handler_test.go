@@ -15,8 +15,7 @@ func TestParseWasmHandler(t *testing.T) {
 		{"wasm:file_read", "file_read", true},
 		{"wasm:process_open", "process_open", true},
 		{"wasm:a", "a", true},
-		// Legacy claim-only markers — host fn names registered via
-		// SetStreamProvider. Must NOT be misclassified as wasm.
+		// Markers of handlers that are not wasm.
 		{"agent.file_read", "", false},
 		{"agent.process", "", false},
 		// Edge cases the parser must reject as "not wasm" so the

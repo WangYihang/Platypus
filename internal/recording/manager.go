@@ -45,7 +45,7 @@ type Manager struct {
 	prefix   string // object key prefix, e.g. "recordings/"
 	spool    string // local directory live casts are written to
 	disabled bool
-	// policy is the admin switch and retention window (#519); nil
+	// policy is the admin switch and retention window; nil
 	// records always and keeps recordings forever.
 	policy Policy
 
@@ -97,7 +97,7 @@ func (m *Manager) WithLLM(c *llm.Client) *Manager {
 	return m
 }
 
-// Policy supplies the admin settings recordings follow (#519). The
+// Policy supplies the admin settings recordings follow. The
 // settings registry implements it; it is consulted on every use, so an
 // edit applies without a restart.
 type Policy interface {

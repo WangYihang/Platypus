@@ -131,7 +131,7 @@ func TestHostAnnotations_HostIDsByTag(t *testing.T) {
 		t.Fatalf("unknown key = %v, %v", ids, err)
 	}
 
-	// An archived host keeps its tags but is no longer listed (#502).
+	// An archived host keeps its tags but is no longer listed.
 	if err := db.Hosts().Archive(ctx, b.ID, admin.ID, "decommissioned", time.Now()); err != nil {
 		t.Fatalf("Archive: %v", err)
 	}
@@ -244,7 +244,7 @@ func TestHostAnnotations_CascadeOnHostDelete(t *testing.T) {
 }
 
 // A host that takes over a conflicting one keeps its id, so its notes
-// and tags survive the replacement (#487).
+// and tags survive the replacement.
 func TestHostAnnotations_KeptOnReplace(t *testing.T) {
 	f := newConflictFixture(t)
 	repo := f.db.HostAnnotations()

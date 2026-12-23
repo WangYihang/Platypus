@@ -26,7 +26,7 @@ type trackedLink struct {
 }
 
 // RevocationRelay tells the other replicas about a revocation, so
-// they close the links they hold (#425). The cluster node implements
+// they close the links they hold. The cluster node implements
 // it next to LinkPresence; nil on a single server.
 type RevocationRelay interface {
 	AgentRevoked(agentID string)

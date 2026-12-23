@@ -168,7 +168,7 @@ func NewHostListNotifier(db *storage.DB, hub *NotifyHub) *HostListNotifier {
 		listeners: hub.Len,
 		publish: func(pid string) {
 			// Every replica runs this notifier against the shared
-			// database, so its events stay on this replica (#425).
+			// database, so its events stay on this replica.
 			hub.PublishLocal(ProjectScope(pid), HostListNotifyEvent, map[string]string{"project_id": pid})
 		},
 		publishOnline: func(pid string, host *storage.Host, at time.Time) {

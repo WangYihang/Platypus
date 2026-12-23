@@ -45,7 +45,7 @@ type PluginBuild struct {
 	GrantedCapabilities []string
 	// ListedPubkey is the publisher key file the marketplace index
 	// lists for this plugin version, if it lists the version: a build
-	// signed with that key is trusted implicitly (#475).
+	// signed with that key is trusted implicitly.
 	ListedPubkey []byte
 	// Requirements is what the build imports; RequirementsErr is set
 	// when they could not be read, and the check is then left to
@@ -101,7 +101,7 @@ func (s *Service) installPlugin(ctx context.Context, c *Call, req *InstallPlugin
 		return nil, err
 	}
 	// Over an installed plugin an install is an upgrade: the same
-	// scope check applies (#475).
+	// scope check applies.
 	plan, err := s.planHost(ctx, c.Host, &pushPlan{build: build, pub: pub, approval: req.ScopeApproval})
 	if err != nil {
 		return nil, err

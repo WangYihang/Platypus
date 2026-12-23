@@ -271,7 +271,7 @@ type fsListdirPageRequest struct {
 	// Close, with Order "fs" and a stream cursor, releases that stream.
 	Close bool `json:"close,omitempty"`
 
-	// Browse-snapshot fields, used with Order "snapshot" (#414); see
+	// Browse-snapshot fields, used with Order "snapshot"; see
 	// host_fs_listdir_snapshot.go.
 	Snapshot   string `json:"snapshot,omitempty"`
 	Offset     int    `json:"offset,omitempty"`

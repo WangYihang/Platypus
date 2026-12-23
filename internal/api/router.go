@@ -4,8 +4,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// RegisterV1Routes mounts the server's info and the exchange of a token for a
-// WebSocket ticket.
+// RegisterV1Routes mounts the exchange of the bootstrap secret, the version,
+// the server's info and the WebSocket tickets.
 func RegisterV1Routes(engine *gin.Engine, auth *Auth) {
 	// Public: token endpoint + build trio. /version is the strict
 	// subset of /info that's safe to leak to unauthenticated callers

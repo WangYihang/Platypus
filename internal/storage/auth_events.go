@@ -110,7 +110,7 @@ type AuthSession struct {
 	End   string
 }
 
-// AuthEventRepo stores host_auth_events and host_auth_sources (#445).
+// AuthEventRepo stores host_auth_events and host_auth_sources.
 type AuthEventRepo struct {
 	db *sql.DB
 }

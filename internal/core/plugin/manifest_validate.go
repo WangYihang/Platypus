@@ -21,11 +21,8 @@ func ValidateConfig(manifest *pluginbundle.Manifest, configJSON []byte, schemaVe
 	if manifest == nil {
 		return errors.New("plugin: manifest is nil")
 	}
-	// The config block is optional. A plugin that doesn't declare a
-	// schema accepts any (or no) config. PR 1 lands the validator
-	// API; later PRs add stricter "no schema means no config
-	// allowed" enforcement once the install path can carry rich
-	// PluginSpecs end-to-end.
+	// The config block is optional; without a schema only an empty config is
+	// accepted.
 	if manifest.Config.Schema.IsZero() {
 		if len(configJSON) > 0 && string(configJSON) != "null" && string(configJSON) != "{}" {
 			return fmt.Errorf("plugin %q declares no config schema but a non-empty config was supplied", manifest.ID)

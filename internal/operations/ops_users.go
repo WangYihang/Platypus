@@ -328,7 +328,7 @@ func (s *Service) parseUserChange(ctx context.Context, req *UpdateUserRequest) (
 }
 
 // setUserRole applies a role change, then runs the change hook: the
-// user's cached tokens must not keep the old role (#439).
+// user's cached tokens must not keep the old role.
 func (s *Service) setUserRole(ctx context.Context, id string, role user.Role) error {
 	if err := s.db.Users().UpdateRole(ctx, id, role); err != nil {
 		return userLookup(err, "update role")

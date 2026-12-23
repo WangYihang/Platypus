@@ -1,12 +1,12 @@
 package link
 
-// The channel between replicas (#425) over a direct TCP connection in the
+// The channel between replicas over a direct TCP connection in the
 // cluster: Noise_NNpsk0 with the shared replica secret, which both ends prove
 // to know. The first two messages carry the hellos of internal/cluster.
 //
 // Bump ReplicaWireVersion, which is bound into the prologue, with an
 // incompatible change of this handshake. Versions above it are negotiated in
-// the hellos, so that a rolling upgrade can run N and N-1 (#438).
+// the hellos, so that a rolling upgrade can run N and N-1.
 
 import (
 	"crypto/sha256"

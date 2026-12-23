@@ -98,11 +98,9 @@ func (l *loaded) compile(ctx context.Context, runtime wazero.RuntimeConfig) (com
 		return nil, fmt.Errorf("plugin: re-verify on load: %w", err)
 	}
 
-	// Build the manifest as extism understands it. We deliberately do
-	// NOT pass AllowedHosts / AllowedPaths — every IO goes through our
-	// host functions so the capability check is centralised in
-	// host_funcs.go rather than split across two enforcement layers.
-	// The memory limit applies to each instance.
+	// AllowedHosts and AllowedPaths stay unset: all IO goes through our host
+	// functions, which check the capabilities. The memory limit is per
+	// instance.
 	emanifest := extism.Manifest{
 		Wasm: []extism.Wasm{extism.WasmData{Data: wasm, Name: l.id}},
 		Memory: &extism.ManifestMemory{
@@ -212,7 +210,7 @@ func LoadAll(ctx context.Context, paths Paths, cat *Catalog, pubResolver Publish
 	}
 	if len(unsigned) > 0 {
 		// Once per start, not per plugin: after an upgrade it is most of
-		// them, until each gets its next version (#568).
+		// them, until each gets its next version.
 		log.L.Warn("plugin.load.manifest_not_signed", "count", len(unsigned), "plugin_ids", unsigned)
 	}
 	return out

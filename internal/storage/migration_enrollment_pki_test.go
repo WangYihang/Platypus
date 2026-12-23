@@ -10,7 +10,7 @@ import (
 )
 
 // enrollmentPKIMigration is the version of the migration that adds
-// hosts:enroll, projects:pki and auth_tokens.scopes_enforced (#441).
+// hosts:enroll, projects:pki and auth_tokens.scopes_enforced.
 const enrollmentPKIMigration = "000061"
 
 // TestMigrationEnrollmentPKI_KeepsRoleGateAndTokens: hosts:enroll and

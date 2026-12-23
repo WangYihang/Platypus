@@ -65,11 +65,7 @@ type openCall struct {
 	correlationID string
 	pluginID      string
 	op            string // "list" / "install"
-	// installConfigJSON / installCaps / installSchemaVersion capture
-	// the rich-shape fields that PR 3.5 introduced on the
-	// PluginInstallRequest. They're only populated for "install"
-	// ops; tests that don't care about config leave them at the
-	// zero value.
+	// What an "install" was sent for the plugin; zero for other calls.
 	installConfigJSON    []byte
 	installCaps          []string
 	installSchemaVersion int32
@@ -182,7 +178,7 @@ signature:
 	if err := os.WriteFile(filepath.Join(dir, "plugin.yaml"), []byte(manifest), 0o644); err != nil {
 		t.Fatalf("write manifest: %v", err)
 	}
-	// A valid, import-free module: the reconciler parses imports (#406).
+	// A valid, import-free module: the reconciler parses imports.
 	stageWasm(t, root, pluginID, version, wasmtest.Module())
 }
 
@@ -229,7 +225,7 @@ signature:
 	if err := os.WriteFile(filepath.Join(dir, "plugin.yaml"), []byte(manifest), 0o644); err != nil {
 		t.Fatalf("write manifest: %v", err)
 	}
-	// A valid, import-free module: the reconciler parses imports (#406).
+	// A valid, import-free module: the reconciler parses imports.
 	stageWasm(t, root, pluginID, version, wasmtest.Module())
 }
 
@@ -438,7 +434,7 @@ func TestReconcileSystemPlugins_MissingFromBundleIsLoggedNotFatal(t *testing.T) 
 // TestReconcileSystemPlugins_PrebuiltEmbed installs the plugins embedded in
 // the binary, as a new server does: every mandatory one for the agent's
 // system. An agent that does not say what it supports gets nothing, as
-// sys-info needs newer host functions (#406).
+// sys-info needs newer host functions.
 func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	bundle := sysplugins.PrebuiltFS()
 	gate := func(adv *plugincompat.Advertisement) *pluginGate {
@@ -795,7 +791,7 @@ func TestPlatformMatches(t *testing.T) {
 
 // The reconciler records the publisher keys of the plugins an agent
 // already runs, by id and untrusted, so keys installed before the
-// server kept a trust list show up there (#475). The system key is
+// server kept a trust list show up there. The system key is
 // not stored.
 func TestReconcileSystemPlugins_RecordsInstalledPublisherKeys(t *testing.T) {
 	ctx := context.Background()
@@ -823,7 +819,7 @@ func TestReconcileSystemPlugins_RecordsInstalledPublisherKeys(t *testing.T) {
 // A system plugin upgrade that widens its scope goes through without
 // approval and is logged and recorded as plugin.system.scope_widened;
 // one that does not widen records nothing. The snapshot follows the
-// agent's list (#475).
+// agent's list.
 func TestReconcileSystemPlugins_RecordsScopeWidening(t *testing.T) {
 	ctx := context.Background()
 	db, err := storage.Open(":memory:")
@@ -896,7 +892,7 @@ func TestReconcileSystemPlugins_RecordsScopeWidening(t *testing.T) {
 
 // A system plugin whose files are not what its signature covers is left
 // out of the catalog, and the version before it is used; so is one signed
-// the old way, over the wasm only (#568).
+// the old way, over the wasm only.
 func TestSystemCatalogVerifiesPackages(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "system-plugins")
 	stagePublisherKey(t, root)

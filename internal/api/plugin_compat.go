@@ -13,7 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// pluginRequirements memoises what each plugin build imports (#406).
+// pluginRequirements memoises what each plugin build imports.
 // Process-wide: a build's imports never change, and every install path
 // shares it.
 var pluginRequirements = plugincompat.NewCache()
@@ -38,14 +38,14 @@ type pluginGate struct {
 
 	// catalog, when set, is the enumerate-once system-plugin snapshot
 	// the agent link primes so reconcile reparses no manifests per
-	// connect (#436). Nil enumerates the bundle lazily.
+	// connect. Nil enumerates the bundle lazily.
 	catalog *systemPluginCatalog
 
 	// existing is the set of plugin ids that already have a block row
 	// for this agent, loaded with ONE SELECT at construction. clear
 	// consults it so a connect issues a DELETE only for blocks that
 	// actually exist, instead of one speculative DELETE per installed
-	// plugin (#436).
+	// plugin.
 	existing map[string]bool
 	// toClear accumulates plugin ids whose blocks should be dropped;
 	// flush deletes them in a single statement at the end of a
@@ -109,7 +109,7 @@ func (g *pluginGate) refuse(ctx context.Context, agentID, pluginID, version, ins
 // clear marks a recorded refusal for (agent, plugin) to be dropped,
 // but only when such a block actually exists (per the one SELECT done
 // at gate construction). The deletion itself is batched into flush, so
-// a reconcile where nothing was blocked issues zero DELETEs (#436).
+// a reconcile where nothing was blocked issues zero DELETEs.
 func (g *pluginGate) clear(ctx context.Context, agentID, pluginID string) {
 	_ = ctx
 	_ = agentID

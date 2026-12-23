@@ -60,7 +60,7 @@ func (m *Manager) DeleteFinishedBefore(ctx context.Context, cutoff time.Time) (E
 	}
 }
 
-// Reaper deletes recordings older than the retention window (#519),
+// Reaper deletes recordings older than the retention window,
 // hourly. Run it on one replica only (the cluster leader); running it
 // on several at once is still safe, see DeleteFinishedBefore.
 type Reaper struct {

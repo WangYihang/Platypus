@@ -119,7 +119,7 @@ func (h *EnrollmentTokensHandler) Issue(c *gin.Context) {
 
 // List handles GET /projects/:pid/pat-tokens.
 // Query: ?include_inactive=true to include revoked / consumed / expired.
-// Paged (#518), newest first: ?limit= (default 50, at most 200) and
+// Paged, newest first: ?limit= (default 50, at most 200) and
 // ?cursor= (next_cursor of the previous page).
 //
 // @Summary     List enrollment tokens

@@ -11,7 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// bulkInstallRequest is the POST body of a bulk plugin install (#508):
+// bulkInstallRequest is the POST body of a bulk plugin install:
 // the agents, and one build, either inline (the fields of
 // installRequest) or from the marketplace (plugin_id and version).
 type bulkInstallRequest struct {

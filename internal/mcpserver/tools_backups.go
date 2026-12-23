@@ -9,7 +9,7 @@ import (
 // notRestored is what no check can say.
 const notRestored = " It says that a file is there, not that it can be restored."
 
-// backupTools are the tools for backups (#585). None changes a check: that is for
+// backupTools are the tools for backups. None changes a check: that is for
 // people.
 func backupTools(ops *operations.Service) []Tool {
 	summary := func(r *operations.HostBackups) string {

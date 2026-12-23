@@ -58,7 +58,7 @@ type BootstrapV2Options struct {
 	// its MinSupportedProtocolVersion at enroll time.
 	ProtocolVersion uint32
 
-	// AgentSupport is the plugin-runtime advertisement (#406) sent
+	// AgentSupport is the plugin-runtime advertisement sent
 	// with the enroll request. Set by main from
 	// internal/agent/plugin.AdvertisementProto (this package cannot
 	// import that one). nil sends nothing, which the server reads as

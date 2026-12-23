@@ -14,7 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Enrolling hosts into a project (#441 batch 5b): its enrollment
+// Enrolling hosts into a project: its enrollment
 // tokens (the /pat-tokens routes), install links and enrollment
 // presets. All of it is hosts:enroll in the project. Tokens, links and
 // presets named by id must belong to the project in the request:

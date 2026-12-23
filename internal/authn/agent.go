@@ -15,10 +15,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Agents authenticate in two ways (#441 batch 5b): enrolling, with an
+// Agents authenticate in two ways: enrolling, with an
 // enrollment token that assigns their agent id, and on every link,
 // with the certificate enrollment issued them, proved inside the Noise
-// handshake (#426). Either way the result is an authz.Agent: a caller
+// handshake. Either way the result is an authz.Agent: a caller
 // of its own kind, never a user.
 
 // ErrAgentDenied marks a certificate that is the agent's fault (the

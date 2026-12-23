@@ -13,7 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Inspections (#470). internal/inspections does the runs; these keep the
+// Inspections. internal/inspections does the runs; these keep the
 // inspections, start runs and read what they found. Results are shown only
 // for the checks whose source the caller may read (inspections.Check.Reads).
 

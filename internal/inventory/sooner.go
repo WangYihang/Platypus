@@ -9,8 +9,8 @@ import (
 )
 
 // After a login that follows many failed ones, what an intruder leaves
-// behind is collected at once and then every hour, in place of once a day
-// (#469). This is a rule of the schedule: it reads what the schedule reads,
+// behind is collected at once and then every hour, in place of once a day.
+// This is a rule of the schedule: it reads what the schedule reads,
 // and what turns that off turns this off. An attacker can cause such an
 // alert, so it must never start anything else.
 const (

@@ -73,7 +73,7 @@ type FileArchiveDeps struct {
 	// that don't exercise the preview-token route, but production
 	// must wire one or the browser-direct preview path stays disabled.
 	PreviewSigner *PreviewSigner
-	// Drain is the server's drain state (#438): a transfer cut when its
+	// Drain is the server's drain state: a transfer cut when its
 	// grace ended is recorded as failed with drain.MovedMessage. Nil
 	// in tests.
 	Drain *drain.State
@@ -84,7 +84,7 @@ type FileArchiveDeps struct {
 }
 
 // movedOutcome turns the outcome of a transfer cut by the end of the
-// drain grace into a failure that says why (#438).
+// drain grace into a failure that says why.
 func movedOutcome(deps FileArchiveDeps, status, errMsg string) (string, string) {
 	if status != storage.TransferStatusDone && deps.Drain.IsExpired() {
 		return storage.TransferStatusFailed, drain.MovedMessage
@@ -694,10 +694,7 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		}
 		defer file.close()
 
-		// Total bytes is only meaningful for full downloads —
-		// offset/length slices have a smaller effective size we
-		// don't pre-compute. Mirrors the un-tracked v2FileDownload's
-		// Content-Length behaviour.
+		// The total is known only for a whole file, not for a part of it.
 		var totalBytes int64
 		if length == 0 && offset == 0 {
 			totalBytes = file.size

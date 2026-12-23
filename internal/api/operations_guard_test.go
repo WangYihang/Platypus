@@ -12,7 +12,7 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// Handlers go through operations (#441): a handler authenticates, parses,
+// Handlers go through operations: a handler authenticates, parses,
 // calls an operation and maps its error. TestHandlersGoThroughOperations fails
 // when a file of this package calls the storage or an agent's link itself, or
 // writes the activity log. There is no list of exceptions.

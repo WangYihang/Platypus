@@ -12,7 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Host notes and tags (#487). Reading uses hosts:read; editing needs
+// Host notes and tags. Reading uses hosts:read; editing needs
 // hosts:annotate. Notes and tags are user content stored verbatim and
 // never interpreted as markup here — clients render them safely.
 

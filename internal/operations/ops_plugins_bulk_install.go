@@ -37,7 +37,7 @@ const (
 	BulkInstallOffline = "offline"
 	// BulkInstallNeedsApproval: the agent has the plugin and the build
 	// widens what it may do; the request did not approve this change
-	// (ScopeChange says what changes). Nothing was sent (#475).
+	// (ScopeChange says what changes). Nothing was sent.
 	BulkInstallNeedsApproval = "needs_approval"
 	// BulkInstallUpToDate: an upgrade found the agent already running
 	// the version; nothing was sent.

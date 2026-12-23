@@ -9,7 +9,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Plugin upgrade and rollback (#475): REST adapters over the
+// Plugin upgrade and rollback: REST adapters over the
 // plugin_updates, plugin_upgrade_preview, upgrade_plugin and
 // bulk_upgrade_plugin operations. Upgrades fetch the target version
 // from the marketplace; a rollback is an upgrade to an older version.

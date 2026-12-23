@@ -13,7 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// The login event collector (#445). There is one for Linux; on any other
+// The login event collector. There is one for Linux; on any other
 // OS it is not installed and the status says so.
 const (
 	AuthEventsPluginID = "com.platypus.sys-logins-linux"

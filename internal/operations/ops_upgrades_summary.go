@@ -12,7 +12,7 @@ import (
 )
 
 // summary aggregates the plugin versions held back from each host
-// because its agent is too old (#406) with each host's build against
+// because its agent is too old with each host's build against
 // latest. Only affected hosts are listed, and none that latest has no
 // agent for: there is nothing to upgrade it to.
 func (u *AgentUpgrades) summary(ctx context.Context, projectID string, latest AgentRelease) (UpgradeSummary, error) {

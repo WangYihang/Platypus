@@ -7,7 +7,7 @@ import (
 )
 
 // ScopeDiff is how a new manifest's capability scopes differ from the
-// installed one's (#475), over the families either the operator
+// installed one's, over the families either the operator
 // granted or the new manifest requests.
 type ScopeDiff struct {
 	// AddedFamilies are families the new manifest requests that the

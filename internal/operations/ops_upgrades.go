@@ -24,8 +24,8 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// Agent self-upgrade (#408): one agent, or a batch of them, which is a
-// stored bulk task of kind "agent_upgrade" (#533). Whether the caller may
+// Agent self-upgrade: one agent, or a batch of them, which is a
+// stored bulk task of kind "agent_upgrade". Whether the caller may
 // upgrade a project's agents is authz's (hosts:upgrade).
 
 // bulkKindAgentUpgrade is the kind of an agent upgrade batch's task. Its
@@ -150,7 +150,7 @@ type UpgradeSummaryHost struct {
 }
 
 // PluginInstallBlock is a plugin version the reconcile holds back
-// from a host (#406).
+// from a host.
 type PluginInstallBlock struct {
 	PluginID    string   `json:"plugin_id"`
 	Version     string   `json:"version"`
@@ -424,7 +424,7 @@ const DefaultUpgradeConcurrency = 4
 const upgradeStreamTimeout = 5 * time.Minute
 
 // latestVersionTTL is how long the upgrade summary reuses the agent
-// version read from the release manifest (#435). The summary is polled
+// version read from the release manifest. The summary is polled
 // by every open Fleet page; a manifest read can be an object-store or
 // network round trip. A newly published release shows within this.
 const latestVersionTTL = 30 * time.Second

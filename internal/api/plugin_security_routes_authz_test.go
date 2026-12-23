@@ -100,7 +100,7 @@ func TestPluginSecurityRoutes_DenialsMatchMiddleware(t *testing.T) {
 			want: `{"error":"system plugin bundle not configured on this server"}`},
 	)
 
-	// Upgrades (#475): project admin; they fetch from the marketplace.
+	// Upgrades: project admin; they fetch from the marketplace.
 	noMarket := `{"error":"marketplace catalog not configured on this server"}`
 	bulkUpgrade := "/api/v1/projects/" + pid + "/agents/bulk/upgrade_plugin"
 	bulkBody := `{"agent_ids":[` + jsonString(e.fixture.AgentID) + `],"plugin_id":"p","version":"2"}`

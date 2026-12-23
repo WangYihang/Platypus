@@ -112,7 +112,7 @@ func testRecordingDownloads(t *testing.T, store objstore.Store) {
 		t.Fatalf("cast = %d %q", resp.StatusCode, body)
 	}
 	// The list says whether new sessions are recorded and for how
-	// long recordings are kept (#519).
+	// long recordings are kept.
 	if resp, body := fetch(t, http.MethodGet, srv.URL+"/api/v1/projects/p1/recordings", auth); resp.StatusCode != http.StatusOK ||
 		!strings.Contains(body, `"recording_enabled":true`) || !strings.Contains(body, `"retention_days":0`) {
 		t.Errorf("list = %d %s", resp.StatusCode, body)

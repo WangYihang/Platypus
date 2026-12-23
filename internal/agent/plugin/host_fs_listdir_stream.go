@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 )
 
-// Listing a directory in the order of the file system (#413), for a plugin
+// Listing a directory in the order of the file system, for a plugin
 // that needs every entry once: O(n), where pages in the order of names read
 // the whole directory each time (readDirPage).
 //

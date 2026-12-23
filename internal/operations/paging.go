@@ -13,7 +13,7 @@ import (
 // gives it: Limit a non-negative integer (0 or empty: the default
 // page), Cursor an opaque next_cursor of a previous page. Every caller,
 // REST included, gets storage.DefaultPageLimit rows by default and at
-// most storage.MaxPageLimit (#518).
+// most storage.MaxPageLimit.
 type ListPage struct {
 	Limit  string `json:"limit,omitempty" jsonschema:"Page size, a non-negative integer (default 50, max 200)."`
 	Cursor string `json:"cursor,omitempty" jsonschema:"next_cursor of the previous page."`

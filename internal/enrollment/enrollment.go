@@ -335,10 +335,8 @@ type RedeemContext struct {
 	MachineID string
 	Hostname  string
 
-	// AgentPubKey is the Ed25519 public key the agent advertised in
-	// AgentEnrollRequest.pubkey. When non-empty and a PKI issuer is
-	// attached, enrollment mints a leaf cert binding this key and
-	// returns it in CertPEM. Empty → no cert.
+	// AgentPubKey is the agent's Ed25519 key. With it, and with a PKI, the
+	// result has a certificate for that key; without it none.
 	AgentPubKey []byte
 }
 

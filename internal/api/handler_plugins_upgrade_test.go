@@ -20,7 +20,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// The upgrade routes (#475) over one agent that runs com.example.x
+// The upgrade routes over one agent that runs com.example.x
 // 1.0.0 (reads /etc) and a marketplace whose 2.0.0 reads /home too.
 
 const upgradeTestPlugin = "com.example.x"

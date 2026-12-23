@@ -6,7 +6,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// Routes of developer tools (#452) and Git repositories (#448): thin adapters
+// Routes of developer tools and Git repositories: thin adapters
 // over the operations of ops_devtools_git.go.
 
 func registerDeveloperToolsRoutes(g *gin.RouterGroup, h *HostsHandler) {

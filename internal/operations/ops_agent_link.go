@@ -38,7 +38,7 @@ type AgentLinkDeps struct {
 	// Logs serves the agents' log forwarding streams. Nil refuses
 	// them, and agents stop forwarding on that link.
 	Logs *logingest.Hub
-	// Metrics takes in the agents' usage samples (#553). Nil refuses
+	// Metrics takes in the agents' usage samples. Nil refuses
 	// them, and agents measure nothing on that link.
 	Metrics *hostmetrics.Hub
 	// OnConnect runs with the agent id once its link is registered
@@ -106,7 +106,7 @@ func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer
 	log.L.Info("link.connected", "agent_id", agentID, "project_id", projectID, "link_session_id", linkSessionID,
 		"remote_addr", peer.RemoteAddr, "client_ip", peer.ClientIP)
 
-	// The agent reads as online now: wake jobs waiting for it (#432).
+	// The agent reads as online now: wake jobs waiting for it.
 	if fn := l.s.agentLinks.OnConnect; fn != nil {
 		fn(agentID)
 	}
@@ -519,7 +519,7 @@ func (l *AgentLink) refreshHost() *storage.Host {
 	logConflict("agent link", projectID, host)
 	l.relabelLogs(host)
 	l.storeMetrics(ctx, host, s)
-	// The agent's own advertisement (#406), sent even when the
+	// The agent's own advertisement, sent even when the
 	// sys-info plugin failed; absent on older agents (NULL = legacy).
 	if err := l.s.db.Hosts().SetAgentSupport(ctx, agentID, AgentSupportFromProto(s.GetAgentSupport())); err != nil {
 		log.Warn("agent link: store agent support failed: agent=%s err=%v", agentID, err)

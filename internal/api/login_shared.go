@@ -24,7 +24,7 @@ func sharedLoginRules() authn.LoginRules {
 
 // ShareLoginThrottle counts wrong passwords, at sign-in and when changing
 // the password, together with the other replicas, which hold the same
-// clusterSecret (#505). Call at startup.
+// clusterSecret. Call at startup.
 func (h *AuthHandler) ShareLoginThrottle(db *storage.DB, clusterSecret []byte) *AuthHandler {
 	login := newLoginThrottle()
 	login.shared = authn.NewSharedLogins(db, clusterSecret, "login", sharedLoginRules())

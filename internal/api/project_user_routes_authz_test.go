@@ -11,7 +11,7 @@ import (
 )
 
 // The project, project-secret, user and admin-role routes carry
-// authentication only; their operations decide (#441). These tests pin
+// authentication only; their operations decide. These tests pin
 // that builtin roles get the decisions and denial bodies the removed
 // middleware (RequireGlobalRole, RequireProjectRole) gave; they pass
 // against the code from before the migration too.

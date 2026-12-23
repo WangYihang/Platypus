@@ -1,4 +1,4 @@
-// Package hostreport turns a host report (#471) into one HTML file without
+// Package hostreport turns a host report into one HTML file without
 // scripts, fonts or images, which prints well.
 //
 // Nearly all of its text comes from the host and is untrusted. html/template

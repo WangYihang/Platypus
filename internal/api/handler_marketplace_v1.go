@@ -142,7 +142,7 @@ func RegisterV1MarketplaceRoutes(engine *gin.Engine, h *MarketplaceHandler, rbac
 		g.GET("/status", h.Status)
 		g.POST("/refresh", h.Refresh)
 	}
-	// A project's available plugin updates (#475) compare its
+	// A project's available plugin updates compare its
 	// installed plugins with the index.
 	engine.GET("/api/v1/projects/:pid/plugins/updates", rbac.RequireAuth(), h.Updates)
 }

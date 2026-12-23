@@ -10,7 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/inventory"
 )
 
-// Views of the inventory that fit the context of a model (#472), for every
+// Views of the inventory that fit the context of a model, for every
 // origin but REST: a summary without values (get_host_environment_summary) and
 // the variables in pages (list_host_env_variables). Permissions and masking
 // are those of the full snapshot; over MCP the values are hidden unless the
@@ -210,7 +210,7 @@ func processSummary(p inventory.EnvProcess, bounded bool) EnvProcessSummary {
 	if bounded {
 		ps.Cmdline, ps.CmdlineTruncated = clipText(ps.Cmdline, MaxSummaryCmdlineBytes)
 	}
-	// The collector could not collect it in full (#511, #521).
+	// The collector could not collect it in full.
 	ps.CmdlineTruncated = ps.CmdlineTruncated || p.CmdlineTruncated
 	return ps
 }

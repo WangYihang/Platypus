@@ -84,7 +84,7 @@ func TestCatalog_RefreshPopulatesAndSearchFinds(t *testing.T) {
 	if len(rows[0].Tags) != 2 {
 		t.Errorf("tags decode = %+v", rows[0].Tags)
 	}
-	// The query also matches the id and the description (#475).
+	// The query also matches the id and the description.
 	for q, want := range map[string]string{"example.alpha": "com.example.alpha", "DISK usage": "com.example.alpha"} {
 		if rows, _ := cat.Search(context.Background(), q); len(rows) != 1 || rows[0].PluginID != want {
 			t.Errorf("search %q = %+v, want %s", q, rows, want)

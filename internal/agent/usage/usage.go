@@ -1,6 +1,5 @@
 // Package usage measures processor, memory, swap, load, file systems and
-// network, and sends the average and maximum of each interval to the server
-// (#553).
+// network, and sends the average and maximum of each interval to the server.
 //
 // The server sets the interval; nothing is measured before, nor when it is 0.
 // While the link is down, samples are kept for maxAge, so that a restart of

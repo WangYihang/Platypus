@@ -180,7 +180,7 @@ func (r *FileTransfersRepo) Finish(ctx context.Context, id, status string, bytes
 // List returns one page of rows newest first (started_at, then id),
 // optionally filtered, and the cursor of the next page ("" on the
 // last). The keyset order keeps a page boundary in place while new
-// transfers start (#518).
+// transfers start.
 func (r *FileTransfersRepo) List(ctx context.Context, f FileTransferFilter) ([]*FileTransfer, string, error) {
 	conds, args := buildTransferWhere(f)
 	after, afterArgs, err := afterTimeID(f.Cursor, "started_at", "id")

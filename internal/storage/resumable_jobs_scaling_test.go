@@ -45,7 +45,7 @@ func insertJob(t *testing.T, repo *storage.ResumableJobsRepo, projectID, id, met
 }
 
 // TestListDue_ReadsOnlyDueRows proves a tick with thousands of parked
-// `waiting` jobs reads only the handful that are actually due (#432):
+// `waiting` jobs reads only the handful that are actually due:
 // the due scan is bounded by the limit and seeks the partial index
 // rather than scanning the whole table.
 func TestListDue_ReadsOnlyDueRows(t *testing.T) {
@@ -109,7 +109,7 @@ func TestListDue_ReadsOnlyDueRows(t *testing.T) {
 }
 
 // TestPanelQuery_UsesAgentPluginMethodIndex proves the per-host/plugin/
-// method panel query seeks its dedicated index (#432).
+// method panel query seeks its dedicated index.
 func TestPanelQuery_UsesAgentPluginMethodIndex(t *testing.T) {
 	storage.SkipOnPostgres(t, "EXPLAIN QUERY PLAN is SQLite's")
 	db := newTestDB(t)
@@ -157,7 +157,7 @@ func TestDeleteFinishedOlderThan(t *testing.T) {
 }
 
 // TestMarkWaitingAndWake covers the offline→waiting park and the
-// connect wake that makes jobs due again (#432).
+// connect wake that makes jobs due again.
 func TestMarkWaitingAndWake(t *testing.T) {
 	db := newTestDB(t)
 	ctx := context.Background()

@@ -8,8 +8,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// RequiredFeature is the agent feature flag every resumable job needs
-// (#406). Typed requests carry the continuation as a proto field that
+// RequiredFeature is the agent feature flag every resumable job needs.
+// Typed requests carry the continuation as a proto field that
 // an agent built before #404 rejects, so a job on such an agent would
 // fail mid-way; refusing it up front gives the operator the reason.
 const RequiredFeature = plugincompat.FeatureContinuation

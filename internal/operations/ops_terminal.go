@@ -73,7 +73,7 @@ func (t *Terminal) OpenShell(ctx context.Context, req *v2pb.ProcessOpenRequest) 
 }
 
 // Moving reports whether the host's agent link is being handed over
-// by a draining server (#438), so a terminal it cut is told the
+// by a draining server, so a terminal it cut is told the
 // connection moved.
 func (t *Terminal) Moving() bool { return t.links.Moving(t.Host.AgentID) }
 

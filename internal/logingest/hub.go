@@ -1,4 +1,4 @@
-// Package logingest takes the log lines that agents forward (#418). The Hub
+// Package logingest takes the log lines that agents forward. The Hub
 // limits each agent, writes the lines to the server's own log with bounded
 // labels, keeps the last ones of each host for the web UI and tells agents the
 // level of their project.

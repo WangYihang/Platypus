@@ -16,7 +16,7 @@ type AgentLinkService struct {
 	mu    sync.RWMutex
 	links map[string]*linkRecord
 
-	// Multi-replica hooks (#425), nil on a single server. presence
+	// Multi-replica hooks, nil on a single server. presence
 	// hears every register / unregister so the shared presence table
 	// knows which replica holds each agent; remote resolves agents
 	// whose link another replica holds.
@@ -32,13 +32,13 @@ type AgentLinkService struct {
 	rates          linkRates      // link_traffic.go
 }
 
-// LinkPresence hears this replica's link registrations (#425).
+// LinkPresence hears this replica's link registrations.
 type LinkPresence interface {
 	Registered(agentID, sessionID string, peer LinkPeer)
 	Unregistered(agentID, sessionID string)
 }
 
-// RemoteLinks resolves agents whose link another replica holds (#425).
+// RemoteLinks resolves agents whose link another replica holds.
 type RemoteLinks interface {
 	// Lookup returns a remote session for agentID (streams forwarded
 	// to the owning replica) and that link's session id.
@@ -174,7 +174,7 @@ func (s *AgentLinkService) Get(agentID string) (*link.Session, bool) {
 // without a second lock acquisition.
 func (s *AgentLinkService) GetWithSessionID(agentID string) (sess *link.Session, sessionID string, ok bool) {
 	if sess, sessionID, ok = s.GetLocal(agentID); ok {
-		// A link being handed over (#438) refuses new streams; with
+		// A link being handed over refuses new streams; with
 		// several replicas the agent is reached where it reconnects.
 		if !sess.Moving() {
 			return sess, sessionID, true
@@ -188,13 +188,13 @@ func (s *AgentLinkService) GetWithSessionID(agentID string) (sess *link.Session,
 }
 
 // mover is optionally implemented by RemoteLinks: whether a draining
-// replica is handing agentID's link over (#438).
+// replica is handing agentID's link over.
 type mover interface {
 	MovingAgent(agentID string) bool
 }
 
 // Moving reports whether agentID's link is being handed over by a
-// draining server (#438), here or, with several replicas, on another
+// draining server, here or, with several replicas, on another
 // replica: a stream to it that just broke was cut by the move.
 func (s *AgentLinkService) Moving(agentID string) bool {
 	if sess, _, ok := s.GetLocal(agentID); ok && sess.Moving() {

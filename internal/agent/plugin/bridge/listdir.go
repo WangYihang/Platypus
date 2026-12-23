@@ -17,7 +17,7 @@ import (
 const listDirPluginID = "com.platypus.sys-files-read"
 
 // listDirPagingSince is the first sys-files-read whose list_dir takes
-// cursor/limit and returns next_cursor (#403). Older builds ignore the
+// cursor/limit and returns next_cursor. Older builds ignore the
 // paging fields and return one page, which may be cut at the host's
 // 10,000-entry maximum with nothing saying so.
 const listDirPagingSince = "v1.0.3"
@@ -29,7 +29,7 @@ const listDirPagingSince = "v1.0.3"
 const ErrListDirCannotPage = "list_dir_cannot_page: the installed sys-files-read predates directory paging; upgrade it to continue this listing"
 
 // listDirBrowseSince is the first sys-files-read whose list_dir takes
-// `browse` and pages the agent's browse snapshots (#414). Older builds
+// `browse` and pages the agent's browse snapshots. Older builds
 // ignore the browse fields and answer as for a plain request.
 const listDirBrowseSince = "v1.0.4"
 
@@ -75,10 +75,10 @@ func browseNeedsSnapshot(req *v2pb.ListDirRequest) bool {
 // ListDirResponse.error.
 //
 // paged says whether the plugin could page at all, so that the caller can tell
-// a whole directory from a page (#409).
+// a whole directory from a page.
 //
 // With req.browse the answer has the snapshot, total, taken_at and too_large,
-// and browse = true (#414). An older plugin answers the first page as a plain
+// and browse = true. An older plugin answers the first page as a plain
 // listing (browse = false); a request that needs a snapshot is refused with
 // ErrListDirCannotBrowse.
 func ListDir(reg *plugin.Registry) func(ctx context.Context, req *v2pb.ListDirRequest) *v2pb.ListDirResponse {
@@ -176,7 +176,7 @@ type listDirJSONRequest struct {
 	Cursor string `json:"cursor,omitempty"`
 	Limit  uint32 `json:"limit,omitempty"`
 
-	// Browse-snapshot fields (#414); only sent to sys-files-read >=
+	// Browse-snapshot fields; only sent to sys-files-read >=
 	// listDirBrowseSince.
 	Browse     bool   `json:"browse,omitempty"`
 	Snapshot   string `json:"snapshot,omitempty"`

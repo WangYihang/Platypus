@@ -276,7 +276,7 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 			return nil, err
 		}
 	}
-	// Filters, order and paging run in SQL, for every origin (#518): a
+	// Filters, order and paging run in SQL, for every origin: a
 	// page reads its own rows, not the fleet.
 	pg, err := s.db.Hosts().ListPage(ctx, opts)
 	if err != nil {

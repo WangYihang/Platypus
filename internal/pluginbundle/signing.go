@@ -132,7 +132,7 @@ func EncodePublicKey(pk minisign.PublicKey, comment string) string {
 
 // PublicKeyLine is the key line of pk's minisign .pub file (base64 of
 // algorithm, key id and key): the key without its comment, the form
-// the server stores and compares (#475).
+// the server stores and compares.
 func PublicKeyLine(pk minisign.PublicKey) string {
 	body := append([]byte{}, pk.SignatureAlgorithm[:]...)
 	body = append(body, pk.KeyId[:]...)

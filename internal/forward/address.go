@@ -1,4 +1,4 @@
-// Package forward is port forwarding through an agent (#491): which
+// Package forward is port forwarding through an agent: which
 // targets a project allows, the agent's connection to one, and the
 // stream that carries it over the link. docs/design/port-forwarding.md.
 package forward

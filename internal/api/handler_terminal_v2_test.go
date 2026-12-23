@@ -37,10 +37,8 @@ type terminalTestEnv struct {
 	pings   atomic.Int32 // that the browser of dialTerminalV2 got
 }
 
-// setupTerminalV2Test stands up an httptest.Server running the v2
-// terminal handler against a fake agent that implements
-// HandleProcessStream. Returns the env + a paired-to-registered-
-// agent teardown.
+// setupTerminalV2Test serves the terminal route with a fake agent that answers
+// process streams.
 func setupTerminalV2Test(t *testing.T, agentID string) *terminalTestEnv {
 	t.Helper()
 	return setupTerminalV2TestAck(t, agentID, "")
@@ -401,7 +399,7 @@ func dialTerminalV2(t *testing.T, ctx context.Context, env *terminalTestEnv, que
 }
 
 // The browser learns which shell started (opcode '4') before any
-// output, so the UI can show a fallback (#500).
+// output, so the UI can show a fallback.
 func TestTerminalV2_AnnouncesStartedShell(t *testing.T) {
 	env := setupTerminalV2Test(t, "agent-term-shell")
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -418,7 +416,7 @@ func TestTerminalV2_AnnouncesStartedShell(t *testing.T) {
 }
 
 // A shell the agent cannot start closes the WS with shell_failed and
-// the agent's reason instead of dropping the connection (#500).
+// the agent's reason instead of dropping the connection.
 func TestTerminalV2_ShellFailedCloseReason(t *testing.T) {
 	env := setupTerminalV2TestAck(t, "agent-term-noshell", `spawn_pty: fork/exec /bin/fish: no such file or directory`)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -520,7 +518,7 @@ func (l *terminalOnLink) wantClose(t *testing.T, code websocket.StatusCode, reas
 
 // The agent's link is cut while its server drains, before the grace is
 // seen to end: the browser still gets connection_moved, not a dropped
-// connection (#532).
+// connection.
 func TestTerminalV2_LinkCutByDrainSaysMoved(t *testing.T) {
 	l := newTerminalOnLink(t, "agent-term-moved")
 	l.dr.Begin()

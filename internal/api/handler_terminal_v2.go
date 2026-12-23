@@ -32,11 +32,11 @@ const (
 	termOpcodeFileData byte = '3'
 	// termOpcodeShell is server→browser: the shell that started (its
 	// path, UTF-8), sent once before any output so the UI can show
-	// which shell of the fallback chain is running (#500).
+	// which shell of the fallback chain is running.
 	termOpcodeShell byte = '4'
 )
 
-// Close of a terminal whose shell could not start (#500): a private
+// Close of a terminal whose shell could not start: a private
 // WebSocket close code and a reason prefix the Web UI recognises, so
 // an explicitly chosen shell the host lacks says so instead of the
 // connection just dropping. The agent's error text follows the prefix.
@@ -108,7 +108,7 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 
 		ctx, cancel := context.WithCancel(c.Request.Context())
 		defer cancel()
-		// A draining server (#438) lets the terminal run until its
+		// A draining server lets the terminal run until its
 		// grace ends, then closes it with a reason the UI shows as
 		// "connection moved, reopen".
 		dr := drain.FromContext(c.Request.Context())
@@ -176,7 +176,7 @@ func closeAccessEnded(ws *websocket.Conn) {
 }
 
 // closeIfShellFailed closes a terminal whose shell did not start with
-// the agent's reason, so the Web UI can show it (#500).
+// the agent's reason, so the Web UI can show it.
 func closeIfShellFailed(ws *websocket.Conn, runErr error) {
 	var se *shellOpenError
 	if errors.As(runErr, &se) {
@@ -236,7 +236,7 @@ func openTerminalShell(ctx context.Context, term *operations.Terminal, cols, row
 // reason when the drain grace ends. Closing (rather than cancelling the
 // context, which makes the WebSocket library drop the connection
 // without a close frame) lets the browser see the reason; the read
-// loop then ends and the agent stream with it (#438).
+// loop then ends and the agent stream with it.
 func closeOnDrainExpiry(ctx context.Context, ws *websocket.Conn, dr *drain.State) {
 	select {
 	case <-dr.Expired():
@@ -260,7 +260,7 @@ func closeIfMoved(ws *websocket.Conn, dr *drain.State, term *operations.Terminal
 //
 // It returns with the WebSocket open and its input still read, so that the
 // caller can close it with a reason: cancelling a read drops the connection
-// without a close frame (#532). That reading ends when the caller closes ws or
+// without a close frame. That reading ends when the caller closes ws or
 // ctx ends. The shell's stream, and a file transfer, end with shellCtx.
 func runV2Terminal(ctx, shellCtx context.Context, ws *websocket.Conn, term *operations.Terminal, recMgr *recording.Manager, recMeta recording.BeginInput, caller *operations.Caller, transfers *FileArchiveDeps) error {
 	agentID := term.Host.AgentID

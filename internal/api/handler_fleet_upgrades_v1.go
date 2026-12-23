@@ -12,7 +12,7 @@ import (
 )
 
 // FleetUpgradesHandler shows the agents of a project that are too old for the
-// current plugins (#408) and upgrades them.
+// current plugins and upgrades them.
 //
 // The summary joins plugin_install_blocks, the versions the reconciler holds
 // back, with the build of each host. An upgraded agent reconnects and says

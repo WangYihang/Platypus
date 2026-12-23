@@ -132,8 +132,8 @@ func newAlertChannels(cfg *config.Options, db *storage.DB) *alerts.Channels {
 	return channels
 }
 
-// registerMCP mounts /api/v1/mcp unless --mcp-enabled=false (#440), and
-// what the page that connects AI agents asks for (#550).
+// registerMCP mounts /api/v1/mcp unless --mcp-enabled=false, and
+// what the page that connects AI agents asks for.
 func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, reg *settings.Registry, rbac *api.RBAC) {
 	opts := mcpserver.Options{
 		AllowExec: cfg.MCPAllowExec, AllowActions: cfg.MCPAllowActions, AllowSecretValues: cfg.MCPAllowSecretValues,
@@ -151,7 +151,7 @@ func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkSer
 	}
 }
 
-// changesKey is the key for what is known of the inventory (#453); without
+// changesKey is the key for what is known of the inventory; without
 // one no changes are recorded.
 func changesKey() changes.Key {
 	key, err := changes.NewKey()
@@ -170,11 +170,8 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 
 	auth := api.NewAuth()
 
-	// optoken cache + verifier: the hot-path reader for every opaque
-	// bearer the server accepts (pst_ user sessions, aat_ AI agent
-	// tokens). 4096 entries × 30s TTL bounds memory and keeps the
-	// missed-revoke damage window short. The verifier is the SOLE
-	// authenticator after the JWT pair was retired in Phase 2.
+	// The cache in front of the token lookup of every request. 30 s also limit
+	// how long a revoked token works if its invalidation was missed.
 	authTokenCache := optoken.NewCache(4096, 30*time.Second)
 	tokenVerifier := api.NewTokenVerifier(db, authTokenCache)
 	cl.sharedTickets(auth, db)
@@ -186,9 +183,9 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	cl.sharedLogins(authH, db)
 	// Every user-level revocation (admin password reset, role change,
 	// user delete) clears that user's cached tokens before the
-	// response goes out (#439).
+	// response goes out.
 	usersH := api.NewUsersHandler(db).WithUserChangeHook(tokenVerifier.InvalidateUser)
-	// Agent log forwarding (#418): agents' and plugins' lines land in
+	// Agent log forwarding: agents' and plugins' lines land in
 	// the server's own log stream and a per-host recent window; a
 	// project's forwarding level is pushed to its agents on change.
 	logHub := logingest.New(logingest.Options{}, nil)
@@ -262,7 +259,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 
 	// /notify: every event is delivered only to connections allowed
 	// to see it, and a socket follows its session (closed on logout
-	// or revocation, current role on each event) (#437).
+	// or revocation, current role on each event).
 	notifyHub := api.NewNotifyHub(api.NotifyVisibility(db), tokenVerifier.Refresh)
 	tokenVerifier.OnInvalidate(notifyHub.ForgetToken)
 	tokenVerifier.OnInvalidateUser(notifyHub.ForgetUser)
@@ -281,7 +278,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1HostLogsRoutes(rest, hostLogsH, rbac)
 	api.RegisterV1ConfigAuditRoutes(rest, hostsH, rbac)
 
-	// Resumable plugin jobs (#404): the runner drives segmented plugin
+	// Resumable plugin jobs: the runner drives segmented plugin
 	// work in the background and fires schedules; ConfigAudit results
 	// land in host_config_audits when a job completes.
 	resumableInv := resumable.NewRPCInvoker(agentLinkSvc)
@@ -292,11 +289,11 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	resumableRunner.RegisterCompletionHook(resumable.ConfigAuditPluginID, resumable.ConfigAuditMethod,
 		operations.ConfigAuditCompletionHook(db))
 	hostsH.WithHostJobs(resumableRunner)
-	// Wake an agent's waiting jobs the moment its link reconnects (#432).
+	// Wake an agent's waiting jobs the moment its link reconnects.
 	agentLinkH.WithAgentConnectHook(resumableRunner.WakeAgent)
 	// Each firing of a schedule starts its jobs through the start
-	// operation as the schedule's creator, so it is authorized again
-	// (#441): a creator who lost access gets the schedule disabled.
+	// operation as the schedule's creator, so it is authorized again:
+	// a creator who lost access gets the schedule disabled.
 	resumableRunner.SetScheduledStart(operations.New(operations.Deps{DB: db, Resumable: resumableRunner}).ScheduledStart)
 	cl.elector.Add("resumable-runner", resumableRunner.Run)
 	startHostPresenceNotifications(cfg, db, cl)
@@ -329,7 +326,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV2AgentLinkRoute(rest, agentLinkH)
 	api.RegisterV1AgentUpgradeRoutes(rest, api.NewAgentUpgradeHandler(agentLinkSvc), rbac)
 	// Bulk commands, agent upgrades and bulk plugin installs share one
-	// runner (#533).
+	// runner.
 	bulkTasks := cl.wireBulkTasks(api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac, dist), notifyHub, objects)
 	api.RegisterV1FleetUpgradeRoutes(rest, api.NewFleetUpgradesHandler(db, agentLinkSvc).WithBulkTasks(bulkTasks), rbac)
 
@@ -411,7 +408,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	transferCancels := api.NewTransferCancelRegistry()
 	transferRecorder := api.NewDBTransferRecorder(db)
 	// Fleet cards refetch (by ETag) when their project's host list
-	// changes instead of polling fast (#435).
+	// changes instead of polling fast.
 	go api.NewHostListNotifier(db, notifyHub).Run(ctx)
 	previewSigner, err := cl.previewSigner()
 	if err != nil {

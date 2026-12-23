@@ -31,7 +31,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// pagingWasm imports host_fs_listdir_page (#403), which agents built
+// pagingWasm imports host_fs_listdir_page, which agents built
 // before #403 lack.
 func pagingWasm() []byte {
 	return wasmtest.Module(wasmtest.Funcs("platypus", "host_log", "host_fs_listdir_page")...)
@@ -137,7 +137,7 @@ func TestReconcile_HoldsBackIncompatibleVersionUntilAgentAdvertises(t *testing.T
 	if err := reconcileSystemPlugins(ctx, sess, agentID, specs, "linux", "amd64", bundle, gateFor()); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
-	// The last list refreshes the installed-plugin snapshot (#475).
+	// The last list refreshes the installed-plugin snapshot.
 	if len(sess.calls) != 3 || sess.calls[1].op != "install" || sess.calls[1].pluginID != pluginID || sess.calls[2].op != "list" {
 		t.Fatalf("calls = %+v; want list + install + list", sess.calls)
 	}

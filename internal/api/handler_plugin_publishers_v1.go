@@ -9,7 +9,7 @@ import (
 )
 
 // PluginPublishersHandler serves the server's plugin publisher trust
-// list (#475): thin adapters over the publisher operations, which
+// list: thin adapters over the publisher operations, which
 // need the server permission admin:settings.
 type PluginPublishersHandler struct {
 	ops *operations.Service

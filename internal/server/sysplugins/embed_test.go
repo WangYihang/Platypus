@@ -132,7 +132,7 @@ func TestResolveRefusesCustomKeyWithoutFlag(t *testing.T) {
 }
 
 // Every plugin that ships is signed together with its plugin.yaml, by
-// the system key; the server leaves out any other (#568).
+// the system key; the server leaves out any other.
 func TestPrebuiltPackagesVerify(t *testing.T) {
 	fsys := PrebuiltFS()
 	pub, err := fs.ReadFile(fsys, "publisher.pub")

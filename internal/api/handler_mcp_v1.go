@@ -89,7 +89,7 @@ type mcpInfoHandler struct {
 }
 
 // RegisterMCPInfoRoute mounts what the page that connects AI agents asks
-// for (#550). It is there with MCP off too, to say so.
+// for. It is there with MCP off too, to say so.
 func RegisterMCPInfoRoute(engine *gin.Engine, rbac *RBAC, offer MCPOffer) {
 	h := &mcpInfoHandler{ops: operations.New(operations.Deps{DB: rbac.storage}), offer: offer}
 	engine.GET("/api/v1/account/mcp", rbac.RequireAuth(), h.get)

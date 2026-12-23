@@ -76,7 +76,7 @@ func registerFakeDispatchAgent(t *testing.T, svc *core.AgentLinkService, agentID
 
 // TestSessionsV2_Dispatch_FanOutParallel proves group dispatch fans out
 // concurrently: with many fake agents each taking `delay`, the whole
-// batch finishes in roughly one `delay`, not N*delay (#431).
+// batch finishes in roughly one `delay`, not N*delay.
 func TestSessionsV2_Dispatch_FanOutParallel(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db, err := storage.Open(":memory:")
@@ -143,7 +143,7 @@ func TestSessionsV2_Dispatch_FanOutParallel(t *testing.T) {
 // TestSessionsV2_Dispatch_OneHostQuery is a lightweight guard that the
 // dispatch path still returns correct per-session results when some
 // sessions are not group-dispatch and some agents are offline, using
-// the single-host-query resolution (#431).
+// the single-host-query resolution.
 func TestSessionsV2_Dispatch_MixedEligibility(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db, err := storage.Open(":memory:")

@@ -20,7 +20,7 @@ type pluginBundle struct {
 	Info                     *pluginbundle.BundleInfo
 }
 
-// bundleSlot maps a file to the bundle field it fills, by extension.
+// slot returns the field of the bundle that a file fills, by its extension.
 func (b *pluginBundle) slot(path string) (*string, error) {
 	name := strings.ToLower(filepath.Base(path))
 	switch {

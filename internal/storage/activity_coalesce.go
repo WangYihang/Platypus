@@ -21,7 +21,7 @@ var coalescibleActions = map[string]struct{}{
 	"file.list":     {}, // GET /fs/list: one directory page
 	"file.stat":     {}, // GET /fs/stat: metadata of one path
 	"agent.sysinfo": {}, // GET /sys: host info snapshot
-	// Inventory views (#460): repeats of the same view (same caller,
+	// Inventory views: repeats of the same view (same caller,
 	// host and filters) share a row with a count; every refresh and
 	// policy change keeps its own.
 	"inventory.env.view":              {},

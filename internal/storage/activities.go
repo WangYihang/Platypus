@@ -61,8 +61,7 @@ const (
 	OutcomeError   = "error"
 )
 
-// ActivityCategory enumerates the common categories; free-form strings
-// are accepted at write time, but clients should prefer these values.
+// The categories in use. Others are accepted, but clients should prefer these.
 const (
 	CategoryAuth     = "auth"
 	CategorySession  = "session"

@@ -33,11 +33,8 @@ type netDialSpawnResponse struct {
 	ResolvedAddr string `json:"resolved_addr"`
 }
 
-// netHandle is the per-dial / per-accepted-conn state. Holds the
-// live net.Conn until host_net_relay drains both directions and
-// closes; closed handles are removed from the table. The same table
-// also stores listener handles via netListener (kind="listener");
-// host_net_close handles either kind.
+// netHandle is a connection that a plugin dialed or accepted, or a listener.
+// host_net_close closes either; a connection ends with its relay too.
 type netHandle struct {
 	id      uint32
 	conn    net.Conn

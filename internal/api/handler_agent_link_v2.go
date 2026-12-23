@@ -56,21 +56,21 @@ type AgentLinkHandler struct {
 	// logs, when set, serves the agents' log forwarding streams.
 	// Nil refuses them, and agents stop forwarding on that link.
 	logs *logingest.Hub
-	// metrics, when set, takes in the agents' usage samples (#553).
+	// metrics, when set, takes in the agents' usage samples.
 	metrics *hostmetrics.Hub
 	// pki, when set, renews agent certificates over the link
 	// (STREAM_TYPE_CERT_RENEW). Nil answers renewals unavailable.
 	pki *pki.Service
 
 	// sysCatalog is the enumerate-once snapshot of systemBundle, built
-	// lazily on the first connect and reused thereafter (#436).
+	// lazily on the first connect and reused thereafter.
 	sysCatalogOnce sync.Once
 	sysCatalog     *systemPluginCatalog
 	sysCatalogErr  error
 
 	// onAgentConnect, when set, is called with the agent id after a
 	// successful link registration. Wires the resumable runner's
-	// agent-connect wake (#432); nil disables it.
+	// agent-connect wake; nil disables it.
 	onAgentConnect func(agentID string)
 
 	// draining, when set and true, refuses new links before the
@@ -149,7 +149,7 @@ func (h *AgentLinkHandler) WithPKI(svc *pki.Service) *AgentLinkHandler {
 // WithAgentConnectHook registers fn to run on each successful agent
 // connect, after the link is registered (so the agent reads as online).
 // The resumable runner uses it to wake jobs that were waiting on the
-// agent (#432). Repeated calls replace the hook.
+// agent. Repeated calls replace the hook.
 func (h *AgentLinkHandler) WithAgentConnectHook(fn func(agentID string)) *AgentLinkHandler {
 	h.onAgentConnect = fn
 	return h
@@ -295,7 +295,7 @@ func (h *AgentLinkHandler) reconcilePlugins(ctx context.Context, sess *link.Sess
 }
 
 // systemCatalog returns the system-bundle snapshot, enumerating it at
-// most once per handler (#436). The bundle is fixed at boot, so every
+// most once per handler. The bundle is fixed at boot, so every
 // connect reuses this instead of re-walking + reparsing manifests.
 func (h *AgentLinkHandler) systemCatalog() (*systemPluginCatalog, error) {
 	h.sysCatalogOnce.Do(func() {

@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// When a server may write a new on-disk format (#484)
+// When a server may write a new on-disk format
 //
 // During a rolling upgrade two versions share a database, and the older one
 // cannot read a format it does not know. So a format is written only once
@@ -17,7 +17,7 @@ import (
 // learns to read it, and ask FormatReady before writing.
 
 // FormatEnvGzip: host_env_snapshots payloads of snapshotCompressMin bytes or
-// more stored gzip-compressed (#465).
+// more stored gzip-compressed.
 const FormatEnvGzip = "env-gzip"
 
 // ReadableFormats lists the gated formats this build reads.
