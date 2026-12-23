@@ -513,7 +513,7 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 	}
 	for _, k := range res.Kinds {
 		want := int64(86400)
-		if slices.Contains([]string{storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindNetworkSecurity, storage.InventoryKindFileIntegrity}, k.Kind) {
+		if slices.Contains([]string{storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindNetworkSecurity, storage.InventoryKindFileIntegrity, storage.InventoryKindHardware}, k.Kind) {
 			want = 3600
 		}
 		if k.IntervalSeconds != want {
