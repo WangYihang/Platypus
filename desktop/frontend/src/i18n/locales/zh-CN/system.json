@@ -327,8 +327,8 @@
         },
         "repositories": {
             "aside": "软件包的来源",
-            "none": "没有找到软件仓库",
-            "title": "软件仓库",
+            "none": "没有找到软件源",
+            "title": "软件源",
             "search": "搜索名称、地址或文件"
         },
         "keys": {
@@ -337,7 +337,7 @@
             "title": "受信任的密钥",
             "search": "搜索名称、指纹或文件"
         },
-        "notListed": "{{n}} 个超出数量上限的软件仓库",
+        "notListed": "{{n}} 个超出数量上限的软件源",
         "flags": {
             "security": "安全更新",
             "notSigned": "没有签名",
@@ -349,7 +349,7 @@
             "not_known": "未知"
         },
         "versions": "已安装和可用版本",
-        "repository": "软件仓库",
+        "repository": "软件源",
         "fixesFlaw": "修复安全漏洞",
         "noAddress": "没有地址",
         "inUse": "已启用",
@@ -358,9 +358,9 @@
         "fingerprint": "指纹",
         "keyUnreadable": "无法读取：{{error}}",
         "errorNotKnown": "原因未知",
-        "trustedFor": "适用的软件仓库",
-        "everyRepository": "所有软件仓库",
-        "namingRepositories": "指定了它的软件仓库",
+        "trustedFor": "适用的软件源",
+        "everyRepository": "所有软件源",
+        "namingRepositories": "指定了它的软件源",
         "files": {
             "title": "被修改的程序和库",
             "check": "检查文件",
@@ -395,11 +395,11 @@
         "securityPatches": "安全补丁",
         "allUpdates": "全部更新",
         "listsRefreshed": "列表刷新时间",
-        "oldest": "最旧的软件仓库：{{repository}}",
+        "oldest": "最旧的软件源：{{repository}}",
         "andMore": "{{items}} 等",
         "pending": "{{n}} 个待安装",
         "noneMarked": "没有标明的",
-        "notMarked": "另有 {{n}} 个不确定，软件仓库没有标明是否为安全更新。",
+        "notMarked": "另有 {{n}} 个不确定，软件源没有标明是否为安全更新。",
         "details": {
             "addresses": "地址",
             "keys": "密钥",

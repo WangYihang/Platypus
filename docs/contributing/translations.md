@@ -138,13 +138,11 @@ the English for what it means and write that; do not follow its sentences.
 | command history | 命令历史 | |
 | compare | 对比 | |
 | login (record) | 登录记录 | |
-| command history | 命令历史 | |
 | online, offline, last seen | 在线, 离线, 最近在线 | |
 | upgrade | 升级 | |
-| archive (a host) | 归档 | |
 | settings, preferences | 设置, 偏好设置 | |
 | marketplace, publisher | 插件市场, 发布者 | |
-| expires, revoke | 过期时间, 吊销 | |
+| expires | 过期时间 | |
 | mesh | mesh 网络 | |
 | report | 报告 | |
 | enable, disable | 启用, 停用 | |
