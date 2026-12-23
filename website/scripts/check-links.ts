@@ -4,6 +4,7 @@
 // sites are not requested, so that a build does not depend on them.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { BLOG, readPosts } from "../src/lib/blog.ts";
 import { REPO, WEB } from "../src/lib/data.ts";
 import { guides, outdatedSince, slugOf, versions } from "../src/lib/guides.ts";
 import { BASE, REPOSITORY, SITE } from "../site.config.ts";
@@ -65,6 +66,13 @@ for (const page of pages) {
     }
 }
 for (const f of files.filter((f) => f.endsWith(".css"))) for (const [, u] of read(f).matchAll(/url\(["']?(https?:[^)"']+|\/\/[^)"']+)/g)) wrong.add(`${f}: loads ${u}`);
+
+// The blog is the list, the feed and the published posts, or nothing at all.
+const posts = readPosts(BLOG, false).map((p) => `${p.data.url.slice(1)}index.html`);
+const blog = posts.length ? ["", "zh/"].flatMap((l) => [`${l}blog/index.html`, `${l}blog/atom.xml`]).concat(posts) : [];
+const built = files.filter((f) => /^(zh\/)?blog\/.*\.\w+$/.test(f));
+for (const f of blog) if (!built.includes(f)) wrong.add(`${f}: is not built`);
+for (const f of built) if (!blog.includes(f)) wrong.add(`${f}: belongs to no published post`);
 
 if (wrong.size) { console.error([...wrong].join("\n")); process.exit(1); }
 console.log(`links: ${pages.length} pages, ${links} internal links, none broken, nothing from other domains`);

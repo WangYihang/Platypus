@@ -34,6 +34,7 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 | `/try/`, `/zh/try/` | Look at Platypus in containers, without installing anything | The words in `src/i18n`; the commands from `docs/install.md` |
 | `/platforms/`, `/zh/platforms/` (Compatibility) | Does it run on my system, which versions work together, what does each feature do there | `.goreleaser.yaml`, `desktop.yaml`, `.release.json`, manifests, `platforms.yaml`, `results.json`, `since.json`; the words in `src/i18n` |
 | `/changelog/`, `/zh/changelog/` | What changed in each version, and what to do when upgrading. Each has an Atom feed of the releases, `atom.xml` | `CHANGELOG.md`, and the summaries in `data/changelog.yaml` |
+| `/blog/`, `/blog/<slug>/`, and both below `/zh/` | News, such as a release. Each language has an Atom feed, `atom.xml`. Not there, and not linked, while no post is published | `website/blog/`, see [writing a post](#writing-a-post) |
 | `/plugins/`, `/plugins/<function>/`, and both below `/zh/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the registry; the words in `src/i18n` |
 | `/plugins/index.json` | The marketplace index a server reads. Written only when there are packages, so not published yet | The same packages |
 | `/download/`, `/zh/download/` | The newest release: every program with size and sha256, and how to check a download | GitHub's release API, asked by the build. `data/release.json` when it does not answer; the words in `src/i18n` |
@@ -141,6 +142,13 @@ The headings of the Chinese docs pages get the ids of the English ones, so a lin
 3. Nothing else: the page, the menu, the language button and the links to it follow from the file.
 
 When the English changes later, `pnpm check` passes and lists the guide as older. Its page says at the top that the English version is newer, with a link and the day of the version it was translated from. After bringing it up to date, run step 2 again; `pnpm zh:done` without a name does not touch guides. A link to a heading that moved is listed too, and does not fail, as long as the guide at one end of it is older.
+
+## Writing a post
+
+1. Write `website/blog/<slug>.md` in English and `website/blog/zh/<slug>.md` in Chinese, with the same headings in the same order. The slug is the address: small letters, digits and hyphens. The front matter is `title`, `description`, `date`, `draft` and, if you like, `author`. The title is not repeated in the text.
+2. Links to docs and pictures are written as on GitHub, and in both languages to the English file: `../../docs/alerts.md#rules`, from `zh/` with one more `../`. The Chinese page leads to the Chinese guide. Pages of the site are `/features/`. In Chinese, bold text that ends in "…" needs a punctuation mark after it, or the asterisks stay.
+3. With `draft: true` only `pnpm dev` shows the post, marked as a draft. A build leaves it out everywhere.
+4. To publish it, set the `date` (`2026-12-31`) and `draft: false` in both files, and merge to main. The build fails when a language, the date or the description is missing. The link in the footer comes with the first post. The tabs have none, as it would take a third row on a phone.
 
 ## At a release
 

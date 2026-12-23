@@ -83,7 +83,7 @@ const demoOf = (text: string): Page["demo"] => {
 // GitHub makes from the Chinese headings; `ids` has the English ones for them,
 // by the address of the page.
 const ids = new Map<string, Map<string, string>>();
-function sameIds(html: string, mine: MarkdownHeading[], english: MarkdownHeading[], url: string) {
+export function sameIds(html: string, mine: MarkdownHeading[], english: MarkdownHeading[], url: string) {
     const same = mine.map((h) => h.depth).join() === english.map((h) => h.depth).join();
     const here = new Map(same ? mine.map((h, i) => [h.slug, english[i]?.slug ?? h.slug]) : []);
     ids.set(url, here);

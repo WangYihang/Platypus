@@ -4,12 +4,12 @@ import path from "node:path";
 import type { CollectionEntry } from "astro:content";
 import type { Loader } from "astro/loaders";
 import { z } from "astro/zod";
-import { REPOSITORY } from "../../site.config.ts";
 import { CHANGELOG, PARTS, type Part, REPO, read, readSummaries } from "./data.ts";
 import { must } from "./util.ts";
 import { links, versions as docs } from "./docs.ts";
 import { main } from "./guides.ts";
-import { type Lang, ZH } from "./i18n.ts";
+import { feed } from "./feed.ts";
+import { type Lang, ZH, inLang } from "./i18n.ts";
 
 const LOG = path.join(REPO, "CHANGELOG.md"), SUMMARIES = path.join(REPO, CHANGELOG);
 
@@ -63,30 +63,15 @@ export const changelogLoader = {
 } satisfies Loader;
 
 /** An Atom feed of the released versions, with their summaries. */
-export function feed(entries: CollectionEntry<"changelog">[], lang: Lang, site: string) {
-    const zh = lang === ZH, page = `${site}${zh ? "/zh" : ""}/changelog/`;
-    const esc = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
-    const released = entries.map((e) => e.data).filter((v) => v.date);
+export function changelogFeed(entries: CollectionEntry<"changelog">[], lang: Lang) {
+    const zh = lang === ZH, page = inLang(lang, "/changelog/");
     const names: Partial<Record<Part, string>> = zh ? { upgrade: "升级时要做的事", breaking: "不兼容的改动" } : { upgrade: "When you upgrade", breaking: "Breaking changes" };
     const text = ({ summary }: Version) => {
         const own = summary[zh ? "zh" : "en"] ?? {};
-        return PARTS.map((part) => (own[part] && names[part] ? `<h2>${names[part]}</h2>` : "") + (own[part] ?? "")).join("").replace(/href="\/(?!\/)/g, `href="${site}/`);
+        return PARTS.map((part) => (own[part] && names[part] ? `<h2>${names[part]}</h2>` : "") + (own[part] ?? "")).join("");
     };
-    return `<?xml version="1.0" encoding="utf-8"?>
-<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="${lang}">
-  <title>${zh ? "Platypus 更新日志" : "Platypus changelog"}</title>
-  <id>${page}</id>
-  <link href="${page}" />
-  <link rel="self" href="${page}atom.xml" />
-  <updated>${must(released[0], "a released version").date}T00:00:00Z</updated>
-  <author><name>Platypus</name><uri>${REPOSITORY}</uri></author>
-${released.map((v) => `  <entry>
-    <title>${esc(v.heading)}</title>
-    <id>${page}#${v.slug}</id>
-    <link href="${page}#${v.slug}" />
-    <updated>${v.date}T00:00:00Z</updated>
-    <content type="html">${esc(text(v))}</content>
-  </entry>`).join("\n")}
-</feed>
-`;
+    return feed({
+        title: zh ? "Platypus 更新日志" : "Platypus changelog", page, lang,
+        entries: entries.flatMap(({ data: v }) => (v.date ? [{ title: v.heading, url: `${page}#${v.slug}`, date: v.date, html: text(v) }] : [])),
+    });
 }
