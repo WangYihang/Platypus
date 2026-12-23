@@ -3,7 +3,13 @@ feature: firewall
 reads: nft, iptables-save, ufw or firewall-cmd, the first one there is.
 needs: [root, a firewall tool]
 probe:
-  seed: nft 'add table inet matrix; add chain inet matrix input { type filter hook input priority 0; }; add rule inet matrix input tcp dport 4242 drop'
+  # The emulator for foreign processors has no netlink for the firewall.
+  seed: |
+    out=$(nft 'add table inet matrix; add chain inet matrix input { type filter hook input priority 0; }; add rule inet matrix input tcp dport 4242 drop' 2>&1) && exit
+    case $out in
+      *"Protocol not supported"*) echo "skip: the emulator has no netlink for the firewall" ;;
+      *) echo "$out" >&2; exit 1 ;;
+    esac
   method: list_firewall_rules
   expect: rules
   contains: "4242"

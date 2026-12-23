@@ -38,7 +38,7 @@ const some = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v));
 export const english = {
     risks: RISK_LABELS, status: STATUS,
     permissions: Object.fromEntries(every.map((c) => [c.family, { label: c.label, summary: c.summary }])),
-    features: Object.fromEntries(rows.filter((r) => r.plugins.length).map((r) => [r.id, some({ title: r.title, reads: r.reads })])),
+    features: Object.fromEntries(rows.map((r) => [r.id, some({ title: r.title, reads: r.reads })])),
     plugins: {}, // filled below
 };
 const chinese = load(readFileSync(path.join(process.cwd(), "src/i18n/directory.zh.yaml"), "utf8"));
@@ -49,6 +49,8 @@ export const levelsIn = (lang) => {
     const { risks, permissions: words } = textsIn(lang);
     return ["high", "medium", "low"].map((level) => ({ level, label: risks[level], permissions: every.filter((c) => c.risk === level).map((c) => words[c.family].label) }));
 };
+export const featuresIn = (lang) => textsIn(lang).features;
+export const pluginsIn = (lang) => textsIn(lang).plugins;
 export const statusIn = (lang) => textsIn(lang).status;
 
 // A package of a function, for one or more operating systems.

@@ -5,5 +5,7 @@ probe:
   # A version of a version manager: nothing has to be installed.
   seed: mkdir -p /root/.pyenv/versions/3.12.1/bin
   method: collect_devtools
+  refresh: developer-tools/refresh
+  read: developer-tools/items
   expect: items
   contains: /root/.pyenv/versions/3.12.1

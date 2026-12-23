@@ -4,5 +4,7 @@ reads: The history files of shells, databases and language prompts in each home.
 probe:
   seed: echo 'echo matrix-history' >> /root/.bash_history
   method: collect_history
+  refresh: command-history/refresh
+  read: command-history
   expect: entries
   contains: matrix-history

@@ -689,7 +689,9 @@ func posixTLSMode(pins installPins, forceInsecureDownload bool) []string {
 	case pins.TLSCAPEM != "":
 		return []string{
 			"CA_FILE=$(mktemp \"$TMP_DIR/platypus-ca-XXXXXX\")",
-			"printf '%s' \"$PLATYPUS_TLS_CA\" | base64 -d > \"$CA_FILE\"",
+			// OpenBSD has no base64.
+			"_d='base64 -d'; command -v base64 >/dev/null 2>&1 || _d='openssl base64 -d -A'",
+			"printf '%s' \"$PLATYPUS_TLS_CA\" | $_d > \"$CA_FILE\"",
 			"TLS_MODE=ca",
 		}
 	default:
@@ -754,7 +756,8 @@ var posixVerifyFunc = []string{
 }
 
 // posixDownloadFunc fetches $1 → $2 by trying curl, then wget, then
-// python3, then fetch (BSD), in that order. Each branch honours
+// python3, then fetch (FreeBSD), then the ftp of OpenBSD and NetBSD,
+// the only one those two have on a new system, in that order. Each branch honours
 // $TLS_MODE. Returns 0 on first success, 1 if every tool either is
 // missing or failed. Keeping the cascade inline (instead of a helper
 // script) preserves the "auditable in one screen" property of the
@@ -794,7 +797,18 @@ var posixDownloadFunc = []string{
 	"    [ \"$TLS_MODE\" = ca ] && _flag=\"--ca-cert=$CA_FILE\"",
 	"    if fetch -q $_flag -o \"$_out\" \"$_url\" 2>/dev/null; then return 0; fi",
 	"  fi",
-	"  echo 'platypus: no working downloader (curl/wget/python3/fetch all missing or failed)' >&2",
+	"  if [ \"$OS\" = openbsd ]; then",
+	"    _flag=\"\"",
+	"    [ \"$TLS_MODE\" = insecure ] && _flag=\"-S dont\"",
+	"    [ \"$TLS_MODE\" = ca ] && _flag=\"-S cafile=$CA_FILE\"",
+	"    if ftp -VM $_flag -o \"$_out\" \"$_url\" 2>/dev/null; then return 0; fi",
+	"  elif [ \"$OS\" = netbsd ]; then",
+	"    _env=\"\"",
+	"    [ \"$TLS_MODE\" = insecure ] && _env=\"FTPSSLNOVERIFY=1\"",
+	"    [ \"$TLS_MODE\" = ca ] && _env=\"SSL_CERT_FILE=$CA_FILE\"",
+	"    if env $_env ftp -V -o \"$_out\" \"$_url\" 2>/dev/null; then return 0; fi",
+	"  fi",
+	"  echo 'platypus: no working downloader (curl/wget/python3/fetch/ftp all missing or failed)' >&2",
 	"  return 1",
 	"}",
 }
