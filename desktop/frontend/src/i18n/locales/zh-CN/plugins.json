@@ -324,5 +324,10 @@
         "upToDate": "agent 上已经是这个版本。",
         "failedWhy": "安装失败：{{error}}",
         "failed": "安装失败。"
+    },
+    "withdrawn": {
+        "title": "已撤回",
+        "installed": "请从这台主机上卸载这个版本。插件索引撤回了它：{{reason}}",
+        "files": "请不要安装这个版本。插件索引撤回了它：{{reason}}"
     }
 }

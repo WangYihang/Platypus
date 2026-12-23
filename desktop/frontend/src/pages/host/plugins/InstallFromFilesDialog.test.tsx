@@ -118,6 +118,13 @@ describe("<InstallFromFilesDialog>", () => {
         expect(screen.getByRole("button", { name: /review capabilities/i })).toBeEnabled();
     });
 
+    it("warns about a withdrawn version", async () => {
+        mocked.inspect.mockResolvedValue({ ...info, withdrawn_reason: "sends data away" });
+        renderOpen();
+        pickAll();
+        expect(await screen.findByText(/^Do not install this version\..*sends data away$/)).toBeInTheDocument();
+    });
+
     it("waits for the public key before it can install", async () => {
         mocked.inspect.mockResolvedValue({ ...info, publisher_key_id: undefined });
         renderOpen();

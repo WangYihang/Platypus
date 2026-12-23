@@ -327,5 +327,10 @@
         "upToDate": "The agent already runs this version.",
         "failedWhy": "Install failed: {{error}}",
         "failed": "Install failed."
+    },
+    "withdrawn": {
+        "title": "Withdrawn",
+        "installed": "Remove this version from the host. The plugin index withdrew it: {{reason}}",
+        "files": "Do not install this version. The plugin index withdrew it: {{reason}}"
     }
 }

@@ -218,6 +218,11 @@ function ManifestSummary({ info }: { info: PluginBundleInfo }) {
                     },
                 ]}
             />
+            {info.withdrawn_reason && (
+                <Alert tone="danger" title={t("plugins:withdrawn.title")}>
+                    {t("plugins:withdrawn.files", { reason: info.withdrawn_reason })}
+                </Alert>
+            )}
             {info.key_id_error && (
                 <Alert tone="danger">
                     {t("plugins:files.wrongKey", { error: info.key_id_error })}

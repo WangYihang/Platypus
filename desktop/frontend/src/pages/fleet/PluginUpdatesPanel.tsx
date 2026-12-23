@@ -1,10 +1,14 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUpCircle } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
 import LoadMoreButton from "@/components/LoadMoreButton";
+import Mono from "@/components/Mono";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { hostHref } from "@/layout/nav";
 import { font, palette, radius, space } from "@/layout/theme";
 import { type Host, listHosts } from "@/lib/api";
 import { type PluginUpdate, listPluginUpdates } from "@/lib/api/agents/plugins";
@@ -22,16 +26,18 @@ type Open = { update: PluginUpdate; hosts: Host[]; key: number };
 // marketplace version from the same publisher (#475), above the host
 // list: per plugin the versions hosts run, the latest and how many
 // hosts are behind, and Upgrade all, which opens the bulk upgrade on
-// those hosts. Paged by plugin id like the server; hidden when no
-// plugin is behind.
-export default function PluginUpdatesPanel({ projectID }: { projectID: string }) {
+// those hosts. It also names the hosts with a version that the plugin index
+// withdrew. Paged by plugin id like the server; hidden when no plugin is
+// behind or withdrawn.
+export default function PluginUpdatesPanel({ projectID, slug }: { projectID: string; slug: string }) {
     const t = useT();
     const list = usePagedList([...qk.pluginUpdates(projectID), "pages"], (cursor) => listPluginUpdates(projectID, cursor));
     const behind = useMemo(() => (list.items ?? []).filter((u) => u.hosts_behind > 0 && u.latest_version), [list.items]);
+    const withdrawn = useMemo(() => (list.items ?? []).filter((u) => u.withdrawn_hosts?.length), [list.items]);
     const qc = useQueryClient();
     const [open, setOpen] = useState<Open | null>(null);
 
-    if (behind.length === 0 && !list.hasMore && !open) return null;
+    if (behind.length === 0 && withdrawn.length === 0 && !list.hasMore && !open) return null;
 
     // The upgrade needs every host that is behind, which may be all of them.
     const start = async (update: PluginUpdate) => {
@@ -58,6 +64,9 @@ export default function PluginUpdatesPanel({ projectID }: { projectID: string })
                 <ArrowUpCircle className="size-4" style={{ color: palette.info }} />
                 {t("hosts:plugins.title")}
             </div>
+            {withdrawn.map((u) => (
+                <WithdrawnRow key={`${u.plugin_id}|${u.publisher_key_id}`} update={u} slug={slug} />
+            ))}
             {behind.map((u) => (
                 <UpdateRow key={`${u.plugin_id}|${u.publisher_key_id}`} update={u} onUpgrade={() => void start(u).catch((e) => toast.error(humanizeError(e)))} />
             ))}
@@ -73,6 +82,29 @@ export default function PluginUpdatesPanel({ projectID }: { projectID: string })
                 />
             )}
         </div>
+    );
+}
+
+function WithdrawnRow({ update, slug }: { update: PluginUpdate; slug: string }) {
+    const t = useT();
+    const bad = update.installed.filter((v) => v.withdrawn_reason);
+    const hosts = update.withdrawn_hosts ?? [];
+    const more = bad.reduce((n, v) => n + v.hosts, 0) - hosts.length;
+    return (
+        <Alert tone="danger" title={<><Mono>{update.plugin_id}</Mono> {t("plugins:withdrawn.title")}</>}>
+            {bad.map((v) => (
+                <p key={v.version}>{t("hosts:plugins.withdrawn", { version: v.version, reason: v.withdrawn_reason! })}</p>
+            ))}
+            <p className="flex flex-wrap gap-x-3">
+                {t("hosts:plugins.removeFrom")}
+                {hosts.map((h) => (
+                    <Link key={h.id} className="underline" to={hostHref(slug, h.id, "plugins")}>
+                        {h.name || h.id}
+                    </Link>
+                ))}
+                {more > 0 && <span>{t("hosts:plugins.more", { n: more })}</span>}
+            </p>
+        </Alert>
     );
 }
 

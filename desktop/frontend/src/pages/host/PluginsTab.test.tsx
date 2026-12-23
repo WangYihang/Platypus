@@ -223,6 +223,28 @@ describe("<PluginsTab>", () => {
         expect(screen.queryByText(/held back/i)).not.toBeInTheDocument();
     });
 
+    it("says why a version was withdrawn and offers to remove it", async () => {
+        mocked.listPlugins.mockResolvedValueOnce([
+            {
+                id: "io.github.anna.disk",
+                name: "Disk health",
+                version: "1.0.0",
+                author: "Anna",
+                enabled: true,
+                granted_capabilities: [],
+                install_unix: 1_700_000_000,
+                publisher_key_id: "abcd",
+                publisher_status: "marketplace",
+                withdrawn_reason: "sends data away",
+            },
+        ]);
+        renderTab();
+        expect(await screen.findByText(/withdrew it: sends data away$/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Uninstall" }));
+        expect(await screen.findByText("Uninstall Disk health?")).toBeInTheDocument();
+        expect(mocked.uninstallPlugin).not.toHaveBeenCalled();
+    });
+
     it("renders the empty state when the agent has no plugins", async () => {
         mocked.listPlugins.mockResolvedValueOnce([]);
         renderTab();

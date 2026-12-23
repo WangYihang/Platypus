@@ -287,6 +287,28 @@ harmless. It is not open yet, and servers do not offer it until it is. Then:
   server keeps the list it had.
 - An index set with `PLATYPUS_PLUGIN_INDEX` is used instead.
 
+### Withdrawn versions
+
+An index can withdraw a version, for example because it does harm. A server
+that uses the index then stops offering the version and says why it was
+withdrawn:
+
+- on the **Overview**, for those who may manage plugins;
+- above the list of **Hosts**, with links to the hosts that run it;
+- on the host's **Plugins** tab, with a button to remove it;
+- before you install it from files.
+
+Nothing is removed by itself, and the plugin runs until you remove it. The
+marks go away when the index is turned off. In an index of your own, add:
+
+```json
+"withdrawn": [{"plugin_id": "com.example.hello", "version": "1.0.0", "reason": "sends data away"}]
+```
+
+Plugins that come with Platypus cannot be withdrawn this way.
+
+### A copy without internet
+
 A server without internet can use a copy: put `index.json`,
 `index.json.minisig` and the directories of the packages beside each other, on
 a host inside or in a directory of the server, and set `PLATYPUS_PLUGIN_INDEX`
@@ -442,7 +464,7 @@ scope change, widening lines first (unknown previous scope, publisher
 change, newly granted families, entries a family reaches more). A
 widening change needs the **I reviewed this change…** box ticked before
 the upgrade is sent, with the change's digest. The fleet **Hosts** view
-shows a **Plugin updates** panel (from `GET .../plugins/updates`) with
+shows a **Plugins** panel (from `GET .../plugins/updates`) with
 **Upgrade all** per plugin: it opens the bulk dialog with the hosts
 behind, asks for confirmation and leads to the page of the
 [bulk task](../hosts.md#bulk-tasks). Hosts whose change needs approval

@@ -187,6 +187,22 @@ describe("attention", () => {
         expect(only({ plugins: ok([plugin("x", 3, 1)]) })).toBe("1 plugin has an update | 1.4.0, 3 hosts behind, 2 of them offline.");
     });
 
+    it("names a withdrawn plugin and leads to its hosts", () => {
+        const withdrawn = (id: string, hosts: number): PluginUpdate => ({
+            ...plugin(id, 0),
+            installed: [
+                { version: "1.1.0", hosts: 5 },
+                { version: "1.0.0", hosts, withdrawn_reason: "sends data away" },
+            ],
+            withdrawn_hosts: Array.from({ length: hosts }, (_, i) => ({ id: `h${i}` })),
+        });
+        const row = (...updates: PluginUpdate[]) => attention("shop", { ...quiet, plugins: ok(updates) }).rows[0];
+        expect(only({ plugins: ok([withdrawn("x", 2)]) })).toBe("1 plugin was withdrawn | 1.0.0 is on 2 hosts: sends data away");
+        expect(only({ plugins: ok([withdrawn("x", 1), withdrawn("y", 1)]) })).toBe("2 plugins were withdrawn | x and y.");
+        expect(row(withdrawn("x", 1))?.action).toEqual({ label: "Show host", to: "/projects/shop/hosts/h0/plugins" });
+        expect(row(withdrawn("x", 2))?.action).toMatchObject({ label: "Show hosts" });
+    });
+
     it("words one, many and mixed", () => {
         expect(only({ alerts: ok({ open: 1, by_severity: { medium: 1 }, failing_channels: 0 }) })).toBe("1 open alert | 1 medium.");
         const hosts = (over: object) => ok({ ...HOSTS, ...over });

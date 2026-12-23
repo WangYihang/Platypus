@@ -455,6 +455,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   nothing is offered in this version. Your own plugin index may be signed as
   well, and the Marketplace page says whether it is. The addresses in it may
   be relative.
+- (plugins) An index can withdraw a version of a plugin (#552). The overview,
+  the list of hosts and the host's Plugins tab show who runs it and why it was
+  withdrawn, with a button to remove it. Nothing is removed by itself.
 - (enrollment) The install dialog also offers `fetch` for FreeBSD and `ftp` for
   OpenBSD and NetBSD, which have none of the other tools at first (#489).
 - (web) The web UI is in Chinese as well as English. It starts in the language
