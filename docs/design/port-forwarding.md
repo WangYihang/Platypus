@@ -16,9 +16,9 @@ platypus-cli forward -D 1080 --project web --host app-1
 ## What is there today
 
 - Tunnels of v1 are gone. Left is the activity category `tunnel`.
-- `docs/plugins/STREAMING_ABI.md` describes a plugin `sys-tunnel-pull` and
-  its stream type. Neither is in the tree; the host functions
-  `host_net_dial` and `host_net_relay` are, and no system plugin uses them.
+- The host functions `host_net_dial` and `host_net_relay` let a plugin
+  forward a connection ([streaming-abi.md](streaming-abi.md)). No system
+  plugin uses them.
 - The link carries many streams at once, also across replicas.
 - In v1 a deleted tunnel kept working (#108). Here a test ends one with
   traffic flowing.

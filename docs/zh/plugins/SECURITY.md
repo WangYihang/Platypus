@@ -1,6 +1,6 @@
 # 插件的安全模型
 
-本文说明 Platypus 插件系统每一层的安全思路，以及在代码里由什么来保证。请先读 [AUTHORS.md](AUTHORS.md)（开发）和
+本文说明 Platypus 插件系统每一层的安全思路，以及在代码里由什么来保证。请先读 [AUTHORS.md](../../plugins/AUTHORS.md)（开发，英文）和
 [USERS.md](USERS.md)（使用）；这里是从安全架构的角度来看。
 
 ## 威胁模型
@@ -45,16 +45,19 @@
 权限（capability）是一组固定的、数量不多的项目，定义在 `internal/agent/plugin/manifest.go`：
 
 ```
-log     kv     sysinfo     exec     fs.read     net.http
+log         kv          sysinfo     exec        fs.read
+fs.write    net.http    process     net.dial    net.listen
 ```
 
-除了这六项，代码里现在还有 `fs.write`、`process`、`net.dial` 和 `net.listen`。
+有了 `fs.write`、`process`、`net.dial` 和 `net.listen`，插件可以修改文件、运行接在终端上的命令、主动连接其他地址、接受别人的连接。
+`net.http` 可以声明，也可以授予，但还不能用：所有请求都会被拒绝。
 
 插件**不能自己发明新的权限**。要增加一项，必须发布新的 agent，里面有对应的主机函数和检查代码。
 
 一项权限要经过三步：
 
-1. **声明。** 清单列出插件需要的每项权限和它的参数（`exec.commands`、`fs.read.paths`、`net.http.hosts`）。
+1. **声明。** 清单列出插件需要的每项权限和它的参数（`exec.commands`、`fs.read.paths`、`fs.write.paths`、
+   `process.commands`、`net.dial.targets`、`net.listen.binds`、`net.http.hosts`）。
 2. **授予。** 安装时，管理员确认其中的一部分（在网页界面的对话框里，或用 REST 接口的 `granted_capabilities`）。
    真正**起作用**的是授予的这一部分，清单里请求的只是上限。
 3. **检查。** 每个主机函数在每次调用时都检查已授予的权限，不在其中就返回 `capability_denied`。在其中的，还要符合这项权限的参数：
@@ -301,6 +304,6 @@ MCP 没有安装或升级的工具。
 
 ## 相关文档
 
-- [AUTHORS.md](AUTHORS.md)：构建插件
+- [AUTHORS.md](../../plugins/AUTHORS.md)：构建插件（英文）
 - [USERS.md](USERS.md)：安装和管理插件
 - `internal/agent/plugin/host_*.go`：实际进行检查的代码
