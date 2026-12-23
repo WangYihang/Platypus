@@ -88,6 +88,12 @@ describe("texts", () => {
         expect(locale("en-GB")).toBe("zh-CN");
     });
 
+    it("may be empty in one language only", async () => {
+        expect(t("common:space")).toBe(" ");
+        await setLanguage("zh-CN");
+        expect(t("common:space")).toBe("");
+    });
+
     it("fail in a test when a value is missing", () => {
         expect(() => t("common:time.ago")).toThrow(/No value/);
     });

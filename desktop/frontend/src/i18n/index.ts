@@ -58,6 +58,8 @@ void i18n.use(initReactI18next).init({
     fallbackLng: "en-US",
     resources: { "en-US": FRAME },
     interpolation: { escapeValue: false },
+    // What English puts between two sentences is nothing in Chinese.
+    returnEmptyString: true,
 });
 
 export const t: T = (key, values) => i18n.t(key, { ...values });
