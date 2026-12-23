@@ -165,6 +165,11 @@ itself. The updates are *Not known*, with the reason, when it has never
 searched, no longer has the result, has the update service turned off, or does
 not answer within 80 seconds.
 
+After 80 seconds the reason is *PowerShell took too long*, and nothing of this
+collection is known, the restart included. That is no sign that the host is up
+to date. Press **Collect now** when the host is less busy. If it happens every
+time, look in Windows Update on the host itself.
+
 **Not covered**: hidden and optional updates, drivers, and the daily
 definitions of the antivirus.
 
