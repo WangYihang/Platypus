@@ -89,13 +89,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/agent/sysinfo_collect.go",
-      "func": "CollectSysInfo",
-      "score": 26
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/agent/sysinfo_gpu.go",
       "func": "enrichNvidiaSmi",
       "score": 30
@@ -357,7 +350,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/components/topology/MeshGraph.tsx",
       "func": "elementsFor",
-      "score": 24
+      "score": 20
     },
     {
       "lang": "ts",
