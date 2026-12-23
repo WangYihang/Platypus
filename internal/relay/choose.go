@@ -55,21 +55,40 @@ func (r *Relay) open(ctx context.Context, w Way) (net.Conn, Way, error) {
 func (r *Relay) Wait(ctx context.Context) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	for _, addr := range r.known() {
-		go func() {
-			for ctx.Err() == nil {
-				if o, err := r.ask(ctx, addr, holdTime); err == nil && r.usable(o) {
-					cancel()
-					return
-				}
-				select { // it may start only now
-				case <-time.After(time.Second/2 + rand.N(time.Second)): //nolint:gosec // G404: spreads load
-				case <-ctx.Done():
-				}
+	asked := map[string]bool{}
+	again := time.NewTicker(time.Second / 4)
+	defer again.Stop()
+	for {
+		for _, addr := range r.known() { // a search may find more meanwhile
+			if !asked[addr] && len(asked) < 2*mostAsked {
+				asked[addr] = true
+				go func() {
+					if r.waitFor(ctx, addr) {
+						cancel()
+					}
+				}()
 			}
-		}()
+		}
+		select {
+		case <-again.C:
+		case <-ctx.Done():
+			return
+		}
 	}
-	<-ctx.Done()
+}
+
+// waitFor returns true when the neighbour at addr has a way for this host.
+func (r *Relay) waitFor(ctx context.Context, addr string) bool {
+	for ctx.Err() == nil {
+		if o, err := r.ask(ctx, addr, holdTime); err == nil && r.usable(o) {
+			return true
+		}
+		select { // it may start only now
+		case <-time.After(time.Second/2 + rand.N(time.Second)): //nolint:gosec // G404: spreads load
+		case <-ctx.Done():
+		}
+	}
+	return false
 }
 
 // late is when a round trip that was promised to take rtt is a lie.

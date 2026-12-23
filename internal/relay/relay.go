@@ -49,8 +49,7 @@ type Config struct {
 
 	State string // file for the hosts known; "" keeps none
 	Log   *slog.Logger
-
-	dial func(ctx context.Context, addr string) (net.Conn, error) // in tests
+	Dial  func(ctx context.Context, addr string) (net.Conn, error) // nil is TCP
 }
 
 // Way is a way to the server.
@@ -97,7 +96,7 @@ type Relay struct {
 // New returns a Relay that knows the hosts of its state file.
 func New(cfg Config) *Relay {
 	r := &Relay{
-		cfg: cfg, log: cfg.Log, dial: cfg.dial,
+		cfg: cfg, log: cfg.Log, dial: cfg.Dial,
 		news: make(chan struct{}), peers: map[string]*peer{}, strikes: map[string]*mark{},
 		pipes: map[io.Closer]pipe{}, load: map[string]int{}, waiting: map[string]int{},
 	}

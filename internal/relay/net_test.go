@@ -396,7 +396,7 @@ func (h *host) startWith(cert tls.Certificate, l List) {
 		Name: h.name, Server: serverAddr, Roots: w.ca.pool, NameOf: commonName, Probe: simProbe,
 		Certificate: func() (*tls.Certificate, error) { return &cert, nil },
 		Log:         slog.New(slog.NewTextHandler(w.t.Output(), nil)).With("on", h.name),
-		dial:        w.dialFrom(h),
+		Dial:        w.dialFrom(h),
 	})
 	h.relay.Learn(l)
 	listen := &simListener{conns: make(chan net.Conn), done: make(chan struct{})}

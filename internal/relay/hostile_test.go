@@ -23,7 +23,7 @@ func (h *host) lie(how string) {
 	w := h.w
 	cert := w.ca.cert(h.name)
 	r := New(Config{Name: h.name, Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
-		Certificate: func() (*tls.Certificate, error) { return &cert, nil }, dial: w.dialFrom(h)})
+		Certificate: func() (*tls.Certificate, error) { return &cert, nil }, Dial: w.dialFrom(h)})
 	h.relay = r
 	l := &simListener{conns: make(chan net.Conn), done: make(chan struct{})}
 	w.set(func() { h.listen = l })
@@ -302,7 +302,7 @@ func TestLimits(t *testing.T) {
 		g.start()
 		w.settle(time.Minute, "a1")
 		a.relay = New(Config{Name: "a1", Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
-			Certificate: func() (*tls.Certificate, error) { return &cert, nil }, dial: w.dialFrom(a)})
+			Certificate: func() (*tls.Certificate, error) { return &cert, nil }, Dial: w.dialFrom(a)})
 		var open []net.Conn
 		for {
 			c, _, err := a.relay.pipe(context.Background(), "g1:7420", nil)
@@ -360,10 +360,10 @@ func TestAnswersOfLiars(t *testing.T) {
 				a, bad := w.add("a1", "a"), w.add("bad", "a")
 				cert, own := w.ca.cert("bad"), w.ca.cert("a1")
 				a.relay = New(Config{Name: "a1", Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
-					Certificate: func() (*tls.Certificate, error) { return &own, nil }, dial: w.dialFrom(a)})
+					Certificate: func() (*tls.Certificate, error) { return &own, nil }, Dial: w.dialFrom(a)})
 				a.relay.Learn(w.list())
 				bad.relay = New(Config{Name: "bad", Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
-					Certificate: func() (*tls.Certificate, error) { return &cert, nil }, dial: w.dialFrom(bad)})
+					Certificate: func() (*tls.Certificate, error) { return &cert, nil }, Dial: w.dialFrom(bad)})
 				bad.listen = &simListener{conns: make(chan net.Conn), done: make(chan struct{})}
 				go func() {
 					c, err := bad.listen.Accept()
@@ -392,7 +392,7 @@ func FuzzRequest(f *testing.F) {
 		if err != nil {
 			return
 		}
-		r := New(Config{Name: "g1", Server: serverAddr, dial: func(context.Context, string) (net.Conn, error) {
+		r := New(Config{Name: "g1", Server: serverAddr, Dial: func(context.Context, string) (net.Conn, error) {
 			return nil, errors.New("nothing here")
 		}})
 		r.up(Way{})
