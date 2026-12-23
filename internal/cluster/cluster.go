@@ -1,13 +1,8 @@
-// Package cluster runs one server as a replica of a multi-replica
-// deployment (#425): replica identity and heartbeats, the shared agent
-// presence table, the authenticated replica-to-replica channel that
-// forwards agent streams and HTTP requests to the replica holding an
-// agent's link, the cross-replica event bus and leader election for
-// singleton work. See docs/design/multi-replica.md.
-//
-// Multi-replica mode needs PostgreSQL and S3 object storage; a single
-// server (the default) runs none of this and keeps its historical
-// behaviour.
+// Package cluster runs the server as one of several replicas: heartbeats, the
+// shared table of connected agents, the channel to the replica that holds an
+// agent's link, the event bus and the election of a leader. It needs
+// PostgreSQL and S3; a single server runs none of it. See
+// docs/design/multi-replica.md.
 package cluster
 
 import (
