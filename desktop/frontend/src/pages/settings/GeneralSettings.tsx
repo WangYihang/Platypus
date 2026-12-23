@@ -12,10 +12,13 @@ import { Button } from "@/components/ui/button";
 import { useCurrentProject, useShell } from "@/layout/ProjectShell";
 import { deleteProject } from "@/lib/api";
 import { useAccess } from "@/lib/useAccess";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 // GeneralSettings is the project's identity and, for who may delete it, its
 // deletion.
 export default function GeneralSettings() {
+    const t = useT();
     const project = useCurrentProject();
     const { refresh } = useShell();
     const navigate = useNavigate();
@@ -24,32 +27,32 @@ export default function GeneralSettings() {
 
     async function handleDelete() {
         await deleteProject(project.id);
-        toast.success(`Deleted project ${project.slug}`);
+        toast.success(t("settings:general.deleted", { project: project.slug }));
         await refresh();
         void navigate("/projects", { replace: true });
     }
 
     return (
         <div className="grid max-w-180 gap-4">
-            <Card header="Identity">
+            <Card header={t("settings:general.identity")}>
                 <DataList
                     items={[
-                        { label: "Name", value: project.name },
-                        { label: "Slug", value: <Mono>{project.slug}</Mono> },
+                        { label: t("common:labels.name"), value: project.name },
+                        { label: t("common:labels.slug"), value: <Mono>{project.slug}</Mono> },
                         { label: "ID", value: <Mono>{project.id}</Mono> },
                     ]}
                 />
             </Card>
             {can("projects:delete") && (
-                <Card header={<span className="text-danger">Danger zone</span>}>
+                <Card header={<span className="text-danger">{t("settings:general.danger")}</span>}>
                     <SettingRow
-                        label="Delete project"
-                        description="Removes its hosts, sessions, tokens and install artifacts. This cannot be undone."
+                        label={t("settings:general.delete.do")}
+                        description={t("settings:general.delete.note")}
                         borderless
                     >
                         <Button variant="destructive" size="sm" onClick={() => setConfirmOpen(true)}>
                             <Trash2 />
-                            Delete project
+                            {t("settings:general.delete.do")}
                         </Button>
                     </SettingRow>
                 </Card>
@@ -57,14 +60,15 @@ export default function GeneralSettings() {
             <ConfirmDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                title="Delete this project?"
+                title={t("settings:general.delete.title")}
                 description={
-                    <>
-                        Deleting <Mono>{project.slug}</Mono> permanently removes every host, session, token,
-                        and install artifact inside it. This cannot be undone.
-                    </>
+                    <Trans
+                        k="settings:general.delete.description"
+                        values={{ project: project.slug }}
+                        parts={{ mono: <Mono /> }}
+                    />
                 }
-                confirmLabel="Delete"
+                confirmLabel={t("common:actions.delete")}
                 destructive
                 onConfirm={handleDelete}
             />

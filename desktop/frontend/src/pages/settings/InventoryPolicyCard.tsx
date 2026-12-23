@@ -19,24 +19,9 @@ import OptionSelect from "@/components/OptionSelect";
 import CheckboxLabel from "@/components/CheckboxLabel";
 import SettingRow from "@/components/SettingRow";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/i18n";
 
-const MODES: Array<{ value: InventoryPolicyMode; label: string; note: string }> = [
-    {
-        value: "full",
-        label: "Full",
-        note: "Collect and show values to members whose role holds inventory:secrets.",
-    },
-    {
-        value: "masked",
-        label: "Masked",
-        note: "Collect, but mask values whose names match the patterns below or that look like secrets (keys, tokens, URL passwords), for everyone.",
-    },
-    {
-        value: "disabled",
-        label: "Disabled",
-        note: "Stop collecting. Data already stored stays readable.",
-    },
-];
+const MODES: readonly InventoryPolicyMode[] = ["full", "masked", "disabled"];
 
 type CollectSwitches = Partial<Record<PolicyKind, boolean>>;
 
@@ -62,6 +47,7 @@ function parsePatterns(text: string): string[] {
 // InventoryPolicyCard edits the project's host inventory policy
 // (#460): what is collected and how values are masked. Hosts inherit it unless they set their own.
 export default function InventoryPolicyCard({ projectID }: { projectID: string }) {
+    const t = useT();
     const policyQuery = useQuery({
         queryKey: ["inventoryPolicy", projectID],
         queryFn: () => getInventoryPolicy(projectID),
@@ -69,7 +55,7 @@ export default function InventoryPolicyCard({ projectID }: { projectID: string }
     const policy = policyQuery.data;
     if (policyQuery.error) {
         return (
-            <Card header="Host inventory">
+            <Card header={t("settings:inventory.title")}>
                 <InlineError error={policyQuery.error} onRetry={policyQuery.refetch} />
             </Card>
         );
@@ -94,6 +80,7 @@ function initialForm(policy?: InventoryPolicy) {
 }
 
 function PolicyForm({ projectID, policy }: { projectID: string; policy?: InventoryPolicy }) {
+    const t = useT();
     const queryClient = useQueryClient();
     const initial = initialForm(policy);
     const [mode, setMode] = useState<InventoryPolicyMode>(initial.mode);
@@ -112,46 +99,45 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                 collect_history: collect.command_history,
             });
             queryClient.setQueryData(["inventoryPolicy", projectID], next);
-            toast.success("Inventory policy saved");
+            toast.success(t("settings:inventory.saved"));
         } catch (e) {
-            toast.error(`Inventory policy: ${humanizeError(e)}`);
+            toast.error(t("settings:inventory.error", { error: humanizeError(e) }));
         } finally {
             setSaving(false);
         }
     };
 
-    const current = MODES.find((m) => m.value === mode);
     const locked = saving || !policy;
     return (
         <Card
-            header="Host inventory"
+            header={t("settings:inventory.title")}
             actions={
                 <Button type="button" size="sm" onClick={() => void save()} loading={saving} disabled={!policy}>
-                    Save
+                    {t("common:actions.save")}
                 </Button>
             }
-            footer="Viewing values needs inventory:secrets, the command history and logins inventory:history, and collecting on demand inventory:refresh. Every view, collection and policy change is recorded in the activity log. A change does not reach host reports that are stored."
+            footer={t("settings:inventory.footer")}
         >
             <SettingRow
-                label="Collection and redaction"
-                description={current?.note}
+                label={t("settings:inventory.label")}
+                description={t(`settings:inventory.modeNote.${mode}`)}
                 borderless={mode === "disabled"}
             >
                 <OptionSelect
                     size="sm"
                     className="min-w-32"
-                    aria-label="Inventory policy mode"
+                    aria-label={t("settings:inventory.modeLabel")}
                     value={mode}
                     disabled={locked}
-                    options={MODES}
+                    options={MODES.map((m) => ({ value: m, label: t(`settings:inventory.mode.${m}`) }))}
                     onChange={(v) => setMode(v as InventoryPolicyMode)}
                 />
             </SettingRow>
             <div className="grid gap-4 [&:not(:empty)]:pt-3">
                 {mode === "masked" && (
                     <Field
-                        label="Redact patterns"
-                        hint="Variable name patterns to mask, one per line (* and ? wildcards, case-insensitive). Leave empty for the defaults."
+                        label={t("settings:inventory.patterns")}
+                        hint={t("settings:inventory.patternsHint")}
                     >
                         <Textarea
                             className="font-mono text-xs"
@@ -166,8 +152,7 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                 {mode !== "disabled" && (
                     <fieldset className="grid gap-1">
                         <legend className="mb-1 text-xs text-text-muted">
-                            Collect automatically, when an agent connects and on the server&apos;s schedule, and record usage all the time.
-                            &ldquo;Collect now&rdquo; on a host works either way, except for neighbours.
+                            {t("settings:inventory.collect")}
                         </legend>
                         {POLICY_KINDS.filter(({ kind }) => kind in collect).map(({ kind, label }) => (
                             <CheckboxLabel
@@ -181,9 +166,7 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                         ))}
                         {OPT_IN_KIND in collect && (
                             <p className="mt-1 text-xs text-text-muted">
-                                Neighbours are the machines that a host sees on its networks, also those of other people. They are off
-                                unless you switch them on, and while they are off &ldquo;Collect now&rdquo; does not work for them. Switching
-                                them off again keeps what is stored.
+                                {t("settings:inventory.neighbours")}
                             </p>
                         )}
                     </fieldset>

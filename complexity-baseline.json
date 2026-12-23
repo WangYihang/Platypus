@@ -425,13 +425,6 @@
     {
       "lang": "ts",
       "metric": "cyclomatic",
-      "file": "desktop/frontend/src/components/ResumableJobsPanel.tsx",
-      "func": "JobRow",
-      "score": 16
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
       "file": "desktop/frontend/src/components/SchemaForm.tsx",
       "func": "LeafField",
       "score": 16
@@ -477,13 +470,6 @@
       "file": "desktop/frontend/src/pages/host/files/FileBrowser.tsx",
       "func": "FileBrowser",
       "score": 19
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/host/files/FileBrowser.tsx",
-      "func": "handleDelete",
-      "score": 16
     },
     {
       "lang": "ts",

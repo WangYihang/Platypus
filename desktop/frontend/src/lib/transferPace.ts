@@ -6,6 +6,7 @@
 
 import { formatUptimeSeconds } from "./format";
 import { TERMINAL_STATUSES, type TransferItem, transferAverageSpeed } from "./transfers";
+import { t } from "@/i18n";
 
 interface Sample {
     at: number;
@@ -88,5 +89,5 @@ export function totalPace(rows: TransferItem[], samples: TransferSamples, now?: 
 /** "1m 40s left", in steps that suit an estimate. */
 export function formatTimeLeft(seconds: number): string {
     const step = seconds < 10 ? 1 : seconds < 600 ? 5 : 60;
-    return `${formatUptimeSeconds(Math.max(1, Math.ceil(seconds / step)) * step)} left`;
+    return t("transfers:timeLeft", { time: formatUptimeSeconds(Math.max(1, Math.ceil(seconds / step)) * step) });
 }

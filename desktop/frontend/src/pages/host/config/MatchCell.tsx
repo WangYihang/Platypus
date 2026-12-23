@@ -1,6 +1,7 @@
 import Mono from "../../../components/Mono";
 import { INVENTORY_MASK } from "../../../lib/inventoryKinds";
 import { font, palette, radius } from "../../../layout/theme";
+import { useT } from "@/i18n";
 
 // MatchCell is the **last line of defence** against accidentally
 // rendering a plaintext credential. The plugin masks a secret on the
@@ -20,7 +21,9 @@ import { font, palette, radius } from "../../../layout/theme";
 // suspect.
 const SAFE_PREFIXES = [
     "mode=",
+    // i18n-ignore: Redis settings
     "no requirepass",
+    // i18n-ignore: Redis settings
     "protected-mode no",
     "missing security.authorization",
     "PEM PRIVATE KEY",
@@ -41,13 +44,14 @@ interface Props {
 }
 
 export function MatchCell({ value }: Props) {
+    const t = useT();
     const safe = looksRedacted(value);
     return (
         <span
             title={
                 safe
                     ? value
-                    : "value did not arrive redacted; rendering as <redacted>"
+                    : t("host:config.notRedacted")
             }
             style={{ display: "inline-block" }}
         >

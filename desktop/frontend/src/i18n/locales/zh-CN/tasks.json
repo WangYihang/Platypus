@@ -1,0 +1,159 @@
+{
+    "outcome": {
+        "succeeded": "成功",
+        "failed": "失败",
+        "needs_approval": "需要审批",
+        "unknown": "结果未知",
+        "offline": "离线",
+        "cancelled": "已取消",
+        "running": "运行中",
+        "queued": "等待中"
+    },
+    "counted": {
+        "succeeded_other": "{{count}} 台成功",
+        "failed_other": "{{count}} 台失败",
+        "needs_approval_other": "{{count}} 台需要审批",
+        "unknown_other": "{{count}} 台结果未知",
+        "offline_other": "{{count}} 台离线",
+        "cancelled_other": "{{count}} 台已取消",
+        "running_other": "{{count}} 台运行中",
+        "queued_other": "{{count}} 台等待中"
+    },
+    "state": {
+        "stopping": "正在停止",
+        "running": "运行中",
+        "cancelled": "已取消",
+        "finished": "已结束"
+    },
+    "kind": {
+        "exec": "命令",
+        "agent_upgrade": "agent 升级",
+        "plugin_install": "插件安装",
+        "plugin_upgrade": "插件升级"
+    },
+    "title": {
+        "unreadable": "服务端无法读取的命令",
+        "agentUpgrade": "把 agent 升级到 {{version}}",
+        "pluginInstall": "安装 {{plugin}}",
+        "pluginUpgrade": "升级到 {{plugin}}"
+    },
+    "unknown": {
+        "command": "不知道命令有没有运行。",
+        "other": "操作可能已经生效，也可能稍后才完成。",
+        "serverStopped": "服务端中途停止了。",
+        "connectionBroke": "还没收到结果，连接就断了。",
+        "title_other": "{{count}} 台主机的结果未知",
+        "lostTouch": "请求可能已经发出，但随后和主机断开了连接。",
+        "check": "重试前先检查一下。"
+    },
+    "code": {
+        "not_sent": "请求没能发出，什么都没有运行。",
+        "request_unreadable": "服务端已无法读取当时的请求内容。什么都没有发出，重新发起一次。",
+        "busy": "另一个任务正在升级这个 agent。",
+        "forbidden": "没有开始：发起任务的人已没有这台主机的相应权限。",
+        "cancelled": "开始前已取消。",
+        "caller_disconnected": "没有开始：发起它的 API 调用已断开。",
+        "host_not_in_project": "没有开始：主机已不在这个项目里。",
+        "host_archived": "没有开始：主机已归档。",
+        "host_rejected": "没有开始：主机已被拒绝。",
+        "plugin_not_installed": "这台主机没有安装该插件。"
+    },
+    "offline": "agent 没有连接，什么都没有发出。",
+    "installedVersion": "已安装 {{version}}，agent 会重启并使用新版本。",
+    "installedBuild": "已安装新版本，agent 会重启并使用它。",
+    "exitCode": "已结束，退出码 {{code}}。",
+    "installedOver": "已安装，替换了 {{version}}。",
+    "phase": {
+        "fetch manifest": "获取清单",
+        "verify sig": "验证签名",
+        "download": "下载",
+        "verify sha256": "校验 SHA-256",
+        "install": "安装",
+        "exiting": "重启"
+    },
+    "phaseDone": "{{phase}}，{{percent}}%",
+    "retry": {
+        "failed": "失败的",
+        "offline": "离线的",
+        "cancelled": "已取消的",
+        "unknown": "结果未知的",
+        "unknownCommand": "命令可能已经在这些主机上运行过，重试可能会再运行一次。",
+        "unknownOther": "操作可能已经在这些主机上生效，也可能还在进行。",
+        "environment": "这条命令带有环境变量（{{names}}），它们的值没有保存。要重复执行，重新发送一次命令。",
+        "title": "重试这个任务",
+        "description": "会用相同的请求新建一个任务，在以下主机上执行：",
+        "submit_other": "在 {{count}} 台主机上重试",
+        "choice": "{{hosts}}（{{n}} 台）",
+        "open": "重试…"
+    },
+    "hostsDone": "已完成的主机",
+    "progress_other": "{{done}} / {{count}} 台主机",
+    "approval": {
+        "notLoaded": "无法加载待审批的变更",
+        "title_other": "{{count}} 项变更需要你批准",
+        "hosts_other": "{{count}} 台主机：{{names}}",
+        "install_other": "批准并在 {{count}} 台主机上安装",
+        "upgrade_other": "批准并升级 {{count}} 台主机",
+        "later_other": "{{count}} 台主机等待批准，任务结束后可以批准。"
+    },
+    "result": "结果",
+    "reported": "原始信息",
+    "underSecond": "不到 1 秒",
+    "printedNothing": "没有输出。",
+    "cut": "，只有前 16 KiB，共 {{size}}",
+    "copyStream": "复制 {{stream}}",
+    "task": "任务",
+    "theTask": "任务",
+    "startedBy": "{{user}}，<time/>发起",
+    "aDeletedUser": "已删除的用户",
+    "took": "用时 {{time}}",
+    "retryOf": "重试自之前的任务",
+    "cancel": {
+        "open": "取消任务…",
+        "title": "取消这个任务？",
+        "descriptionRunning_other": "还没开始的主机（目前 {{waiting}} 台）不再执行。正在运行的 {{count}} 台无法停止，会继续到结束。",
+        "description": "还没开始的主机（目前 {{waiting}} 台）不再执行。正在运行的无法停止。",
+        "confirm": "停止等待中的主机",
+        "stillRunning_other": "已取消。有 {{count}} 台主机已经开始，无法停止。"
+    },
+    "request": {
+        "title": "请求内容",
+        "command": "命令",
+        "through": "执行方式",
+        "directory": "目录",
+        "timeout": "时间限制",
+        "perHost": "每台主机 {{time}}",
+        "environment": "环境变量",
+        "version": "版本",
+        "latest": "最新发布的版本",
+        "channel": "发布渠道",
+        "plugin": "插件",
+        "publisherKey": "发布者公钥",
+        "newlyGranted": "新授予的能力",
+        "granted": "授予的能力",
+        "selector": "主机选择条件",
+        "concurrency": "并发数",
+        "upTo_other": "最多 {{count}} 台主机"
+    },
+    "column": {
+        "output": "输出",
+        "result": "结果",
+        "by": "发起人",
+        "outcome": "执行情况"
+    },
+    "noHosts": "没有主机",
+    "copy": {
+        "done_other": "已复制 {{count}} 个主机名",
+        "filtered": "复制这些主机名",
+        "failed": "复制失败的主机名",
+        "notLoaded": "无法加载主机"
+    },
+    "deletedUser": "已删除的用户",
+    "empty": {
+        "command": "运行命令",
+        "upgrade": "升级 agent",
+        "plugin": "安装插件",
+        "title": "还没有任务",
+        "description": "在“主机”页选中主机后，可以{{ways}}。每台主机的结果会保留在这里。"
+    }
+}

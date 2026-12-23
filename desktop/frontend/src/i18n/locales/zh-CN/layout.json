@@ -1,12 +1,199 @@
 {
     "addServer": {
         "title": "添加服务端",
-        "description": "保存一个 Platypus 服务端，方便从侧栏一键切换。",
+        "description": "保存一个 Platypus 服务端，之后一次点击就能切换过去。",
         "submitProbe": "继续",
         "submitLogin": "登录",
         "submitBootstrap": "创建管理员",
-        "connectedHint": "已连接到 {{url}} — {{state}}",
+        "connectedHint": "已连接到 {{url}}，{{state}}",
         "stateLogin": "可以登录",
-        "stateBootstrap": "首次配置"
+        "stateBootstrap": "需要首次设置",
+        "connected": "已连接到 {{name}}"
+    },
+    "nav": {
+        "overview": "概览",
+        "hosts": "主机",
+        "topology": "拓扑",
+        "map": "地图",
+        "enrollment": "注册",
+        "approvals": "待批准",
+        "installCommands": "安装命令",
+        "enrollmentTokens": "注册令牌",
+        "archived": "已归档",
+        "alerts": "告警",
+        "rules": "规则",
+        "channels": "渠道",
+        "activity": "活动",
+        "sessions": "会话",
+        "events": "事件",
+        "tasks": "任务",
+        "recordings": "录像",
+        "transfers": "传输",
+        "security": "安全",
+        "findings": "安全问题",
+        "inspections": "巡检",
+        "inventory": "主机资产",
+        "search": "搜索",
+        "compare": "对比",
+        "fileChanges": "文件变化",
+        "networkMachines": "网络中的机器",
+        "settings": "设置",
+        "general": "通用",
+        "members": "成员",
+        "dataCollection": "数据采集",
+        "projects": "项目",
+        "servers": "服务端",
+        "marketplace": "插件市场",
+        "admin": "管理",
+        "users": "用户",
+        "accessControl": "访问控制",
+        "serverSettings": "服务端设置",
+        "pluginPublishers": "插件发布者",
+        "serverStatus": "服务端状态"
+    },
+    "pendingHosts_other": "{{count}} 台主机待批准",
+    "openAlerts_other": "{{count}} 条未处理的告警",
+    "pagesOf": "{{page}}的子页面",
+    "main": "主导航",
+    "page": "“{{page}}”页面",
+    "switch": {
+        "current": {
+            "project": "切换项目，当前是 {{current}}",
+            "host": "切换主机，当前是 {{current}}"
+        },
+        "do": {
+            "project": "切换项目",
+            "host": "切换主机"
+        },
+        "find": {
+            "project": "查找项目…",
+            "host": "查找主机…"
+        }
+    },
+    "palette": {
+        "noMatches": "没有匹配项。",
+        "current": "当前",
+        "more": "还有更多，输入文字查找。",
+        "moreCounted": "还有 {{n}} 个，输入文字查找。",
+        "title": "命令面板",
+        "pages": "页面",
+        "actions": "操作",
+        "server": "服务端",
+        "project": "项目",
+        "enroll": "添加主机",
+        "terminal": "打开 {{host}} 的终端",
+        "goInProject": "查找页面、主机、项目，或执行操作…",
+        "go": "查找页面或项目…",
+        "suggestions": "匹配项"
+    },
+    "servers": {
+        "switchTo": "切换到 {{name}}",
+        "add": "添加服务端…",
+        "manage": "管理服务端…",
+        "current": "切换服务端，当前是 {{name}}",
+        "select": "选择服务端",
+        "none": "没有服务端",
+        "manageAll": "管理全部…",
+        "drag": "拖动排序",
+        "unread": "{{n}} 条未读",
+        "signOut": "退出登录",
+        "rename": {
+            "title": "重命名服务端",
+            "description": "显示名称会出现在切换菜单和“服务端”页面。",
+            "name": "显示名称"
+        },
+        "remove": {
+            "title": "移除 {{name}}？",
+            "description": "会从本机删除保存的地址、显示名称和刷新令牌。服务端本身不受影响，之后可以再添加。"
+        },
+        "subtitle": "管理保存在本机的 Platypus 服务端",
+        "addShort": "添加服务端",
+        "empty": "还没有保存服务端",
+        "emptyHint": "先添加一个 Platypus 服务端的地址。它们保存在本机，可以在顶栏切换。"
+    },
+    "user": {
+        "account": "账号",
+        "agents": "AI 客户端",
+        "preferences": "偏好设置",
+        "logOut": "退出登录",
+        "menu": "用户菜单，已登录为 {{user}}"
+    },
+    "location": "当前位置",
+    "home": "Platypus，所有项目",
+    "allProjects": "所有项目",
+    "newProject": "新建项目",
+    "host": "主机",
+    "search": "搜索或执行操作",
+    "searchPrompt": "搜索或执行操作…",
+    "project": {
+        "this": "项目",
+        "yours": "你的项目",
+        "notFound": "找不到项目",
+        "notFoundWhy": "没有标识为“{{slug}}”的项目。它可能已被删除，或者你不再有权访问。"
+    },
+    "skip": "跳到正文",
+    "createProject": {
+        "nameRequired": "填写项目名称",
+        "slugRequired": "填写标识",
+        "slugForm": "只能用 a-z、0-9、_ 和 -，以字母或数字开头",
+        "created": "已创建项目 {{slug}}",
+        "description": "主机、会话和令牌都属于某个项目。",
+        "submit": "创建",
+        "name": "项目名称",
+        "nameHint": "显示在顶栏的名称。",
+        "nameExample": "生产环境",
+        "slug": "标识",
+        "slugHint": "用在网址里，不能和其他项目重复。"
+    },
+    "viewGroups": {
+        "overview": "概览",
+        "files": "文件和进程",
+        "system": "系统",
+        "security": "安全和网络",
+        "logs": "日志和插件"
+    },
+    "views": {
+        "info": "基本信息",
+        "timeline": "时间线",
+        "usage": "用量",
+        "reports": "报告",
+        "files": "文件",
+        "processes": "进程",
+        "services": "服务",
+        "packages": "软件包",
+        "package-audit": "更新和软件源",
+        "tasks": "计划任务",
+        "users": "用户",
+        "disks": "磁盘",
+        "mounts": "挂载点",
+        "containers": "容器",
+        "hardware": "硬件",
+        "developer-tools": "开发工具",
+        "repositories": "代码仓库",
+        "environment": "环境变量",
+        "security": "安全问题",
+        "ssh": "SSH",
+        "logins": "登录记录",
+        "autostart": "自启动项",
+        "file-integrity": "文件完整性",
+        "credential-files": "凭据文件",
+        "network-security": "网络安全",
+        "neighbours": "网络邻居",
+        "network": "网络",
+        "firewall": "防火墙",
+        "file-caps": "文件 capabilities",
+        "config": "配置审计",
+        "logs": "日志",
+        "history": "命令历史",
+        "plugins": "插件"
+    },
+    "viewLimits": {
+        "environment": {
+            "darwin": "macOS 不公开受保护程序的环境变量，而且值里有空格时，无法确定它在哪里结束。",
+            "windows": "在 Windows 上只能看到系统、已登录用户和 agent 的环境变量，看不到其他进程的。"
+        },
+        "history": {
+            "windows": "只有 PowerShell 会保存历史，而且没有时间。含有 password、token 等词的命令不会保存。"
+        }
     }
 }

@@ -25,6 +25,7 @@ import { explainInstallError, scopeChangeOf } from "@/pages/host/plugins/install
 import type { MarketplacePlugin } from "../../../lib/api/marketplace";
 import { MarketplacePicker, pickedDeclared } from "./MarketplacePicker";
 import { Alert } from "@/components/ui/alert";
+import { useT } from "@/i18n";
 
 interface InstallVars {
     pluginID: string;
@@ -63,6 +64,7 @@ export default function InstallFromMarketplaceDialog({
     onClose,
     onInstalled,
 }: Props) {
+    const t = useT();
     const [picked, setPicked] = useState<MarketplacePlugin | null>(null);
     const [installResult, setInstallResult] = useState<InstallResult | null>(null);
     // An install over the installed plugin that widens its scope
@@ -86,7 +88,7 @@ export default function InstallFromMarketplaceDialog({
             // parent refetches its list.
             setPicked(null);
             if (res.status === "installed") {
-                toast.success(`Installed ${res.plugin_id}`);
+                toast.success(t("plugins:install.done", { plugin: res.plugin_id }));
                 onInstalled(res.plugin_id);
             }
         },
@@ -117,10 +119,9 @@ export default function InstallFromMarketplaceDialog({
             >
                 <DialogContent className="max-w-2xl">
                     <DialogHeader>
-                        <DialogTitle>Install from Marketplace</DialogTitle>
+                        <DialogTitle>{t("plugins:install.market.title")}</DialogTitle>
                         <DialogDescription>
-                            Pick a plugin to install on this agent. The next
-                            step asks you to authorise its capabilities.
+                            {t("plugins:install.market.description")}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -131,13 +132,13 @@ export default function InstallFromMarketplaceDialog({
                             onReset={() => setInstallResult(null)}
                         />
                     ) : install.isPending ? (
-                        <InstallingView>Installing — verifying signature, extracting, loading…</InstallingView>
+                        <InstallingView>{t("plugins:install.running")}</InstallingView>
                     ) : pending ? (
                         <ApproveScopeChange
                             key={pending.change.digest}
                             change={pending.change}
                             needsApproval
-                            action="Approve and install"
+                            action={t("plugins:install.approve")}
                             onGo={(approve) => install.mutate({ ...pending.vars, approve })}
                         />
                     ) : (

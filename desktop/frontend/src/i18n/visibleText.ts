@@ -7,12 +7,12 @@ import { type Node, type Source, stringParts, walk } from "./sources";
 
 // Attributes, and properties of an object, that hold text for the user.
 const TEXT_NAMES =
-    /^(title|label|placeholder|alt|aria-(label|description|roledescription|valuetext)|description|subtitle|header|heading|message|hint|help|tooltip|note|noun|empty|caption|summary|text|search|reason|(confirm|submit|cancel|action)Label)$/;
+    /^(title|label|placeholder|alt|aria-(label|description|roledescription|valuetext)|description|subtitle|header|heading|message|hint|help|tooltip|note|empty|caption|summary|text|search|reason|(confirm|submit|cancel|action)Label)$/;
 // Those of an element, which in an object are often a colour.
 const TEXT_ATTRIBUTES = /^(error|warning)$/;
 // Those that never do.
 const CODE_NAMES =
-    /^(className|class|style|id|key|href|src|to|path|type|role|d|viewBox|name|value|htmlFor|data-.+|aria-(labelledby|describedby|controls)|queryKey|accessorKey|gridTemplateColumns|gridTemplate.*|transition|animation|font.*|boxShadow|background.*|border.*|k)$/i;
+    /^(className|class|style|id|key|href|src|to|path|type|role|d|viewBox|name|value|htmlFor|data-.+|aria-(labelledby|describedby|controls)|queryKey|accessorKey|gridTemplateColumns|gridTemplate.*|transition|animation|noun|font.*|boxShadow|background.*|border.*|k)$/i;
 const CODE_CALLS = /^(cn|cva|clsx|page|withTexts|word|t|querySelector(All)?|closest|matches|addEventListener|removeEventListener|getItem|setItem|removeItem|createElement|matchMedia|RegExp|includes|startsWith|endsWith|indexOf|split|replace|replaceAll|join|get|set|has|append|test|format)$/;
 
 const LETTERS = /\p{L}{2,}/u;
@@ -22,8 +22,8 @@ const PROSE = /^\W*[A-Z][a-z]+(\W*$|[ ,.:;!?…'’-])|\b[a-z]+ (?:the|a|an|of|t
 
 const NAMES = new RegExp(`(?<![\\p{L}\\d])(?:${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\p{L}\\d])`, "gu");
 
-// https://…, var(--color), /etc/passwd, hosts:exec, SSH, sys-info, 5m
-const CODE = /\w+:\/\/\S*|\bvar\(\S+|(?<![\p{L}\d])[~.]?\/[\w.*-]+[\w./*-]*|\b[a-z_]+:[a-z_]+\b|\b[A-Z][A-Z\d]+s?\b|\b[a-z\d]+(?:[-_.][a-z\d]+)+\b|\d\w*/gu;
+// https://…, var(--color), /etc/passwd, hosts:exec, common:actions.save, SSH, sys-info, 5m
+const CODE = /\w+:\/\/\S*|\bvar\(\S+|(?<![\p{L}\d])[~.]?\/[\w.*-]+[\w./*-]*|\b[a-z_]+:[a-z][\w.]*|\b[A-Z][A-Z\d]+s?\b|\b[a-z\d]+(?:[-_.][a-z\d]+)+\b|\d\w*/gu;
 
 /** Whether a text has words to translate, apart from names and code. */
 export const hasWords = (text: string) => LETTERS.test(text.replace(CODE, " ").replace(NAMES, " "));

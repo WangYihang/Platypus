@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { approveHost, rejectHost } from "../../lib/api";
 import { humanizeError } from "../../lib/humanizeError";
 import { qk } from "../../lib/queryKeys";
+import { t } from "@/i18n";
 
 // useApprovalMutations approves and rejects pending hosts, and reloads
 // everything that shows them. RejectButton's dialog shows why a rejection
@@ -22,7 +23,7 @@ export function useApprovalMutations(projectID: string) {
         mutationFn: ({ hid, reason }: { hid: string; reason: string }) =>
             approveHost(projectID, hid, reason),
         onSuccess: () => {
-            toast.success("Host approved");
+            toast.success(t("hosts:approve.done"));
             invalidate();
         },
         onError: (e) => toast.error(humanizeError(e)),
@@ -32,7 +33,7 @@ export function useApprovalMutations(projectID: string) {
         mutationFn: ({ hid, reason }: { hid: string; reason: string }) =>
             rejectHost(projectID, hid, reason),
         onSuccess: () => {
-            toast.success("Host rejected");
+            toast.success(t("hosts:reject.done"));
             invalidate();
         },
     });

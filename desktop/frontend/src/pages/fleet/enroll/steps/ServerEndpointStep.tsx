@@ -1,5 +1,6 @@
 import { font, palette } from "../../../../layout/theme";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n";
 
 interface Props {
     serverEndpoint: string;
@@ -7,10 +8,11 @@ interface Props {
 }
 
 export default function ServerEndpointStep({ serverEndpoint, onChange }: Props) {
+    const t = useT();
     return (
         <div className="space-y-3" data-testid="enroll-wizard-server">
             <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
-                Set the host:port the agent should dial after install.
+                {t("enrollment:server.hint")}
             </div>
             <Input
                 autoFocus
@@ -19,7 +21,7 @@ export default function ServerEndpointStep({ serverEndpoint, onChange }: Props) 
                 onChange={(e) => onChange(e.target.value)}
             />
             <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                Defaults to this server's unified ingress address.
+                {t("enrollment:server.default")}
             </div>
         </div>
     );

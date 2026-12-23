@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { setLanguage } from "@/i18n";
 import {
     absoluteTimestamp,
+    formatSeconds,
     fromNowPrecise,
     hostCounts,
     hostState,
@@ -33,6 +35,24 @@ describe("fromNowPrecise", () => {
         expect(fromNowPrecise(ago(24 * MIN + 12 * S), now)).toBe("24m 12s ago");
         expect(fromNowPrecise(ago(3 * H + 5 * MIN), now)).toBe("3h 5m ago");
         expect(fromNowPrecise(ago(1 * D + 23 * H), now)).toBe("1d 23h ago");
+    });
+
+    it("leaves out a second unit that is not the next smaller one", () => {
+        expect(fromNowPrecise(ago(3 * H + 7 * S), now)).toBe("3h ago");
+        expect(fromNowPrecise(ago(2 * D + 6 * S), now)).toBe("2d ago");
+        expect(fromNowPrecise(ago(2 * D + 5 * MIN), now)).toBe("2d ago");
+        expect(formatSeconds(3605)).toBe("1h 5s");
+    });
+
+    it("does the same in Chinese", async () => {
+        await setLanguage("zh-CN");
+        try {
+            expect(fromNowPrecise(ago(24 * MIN + 12 * S), now)).toBe("24 分钟 12 秒前");
+            expect(fromNowPrecise(ago(3 * H + 5 * MIN), now)).toBe("3 小时 5 分钟前");
+            expect(fromNowPrecise(ago(3 * H + 7 * S), now)).toBe("3 小时前");
+        } finally {
+            await setLanguage("en-US");
+        }
     });
 
     it("renders future times with an 'in' prefix", () => {

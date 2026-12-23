@@ -12,30 +12,32 @@ import { usePreference } from "@/lib/preferences";
 
 import type { Source } from "./attention";
 import { lazyPart } from "@/components/lazyPart";
+import { useT, withTexts } from "@/i18n";
 
 // Each brings its library and its data, and only when it is shown.
-const OverviewMap = lazyPart(() => import("./OverviewMap"));
-const HostTopology = lazyPart(() => import("@/pages/fleet/HostTopology"));
+const OverviewMap = lazyPart(withTexts(() => import("./OverviewMap"), "overview", "topology"));
+const HostTopology = lazyPart(withTexts(() => import("@/pages/fleet/HostTopology"), "topology"));
 
 const VIEWS = [
-    { value: "map", label: "Map" },
-    { value: "topology", label: "Topology" },
+    { value: "map", label: "layout:nav.map" },
+    { value: "topology", label: "layout:nav.topology" },
 ] as const;
 
 // HostsCard is the hosts on the map or as a graph, as the Hosts page has
 // them, in a box of a fixed height. A project without hosts has none.
 export default function HostsCard({ project, hosts }: { project: Project; hosts: Source<HostSummary> }) {
+    const t = useT();
     const [view, setView] = usePreference("ui.overview.hosts");
     if (hosts.data?.approved === 0) return null;
     const asking = !hosts.data && !hosts.error;
     return (
         <Section
-            title="Hosts"
+            title={t("layout:nav.hosts")}
             aside={
                 <div className="flex items-center gap-3">
-                    <ViewTabs value={view} onChange={setView} options={VIEWS} data-testid="overview-hosts-switch" />
+                    <ViewTabs value={view} onChange={setView} options={VIEWS.map((v) => ({ value: v.value, label: t(v.label) }))} data-testid="overview-hosts-switch" />
                     <Link to={projectHref(project.slug, `hosts/${view}`)} className="hover:underline">
-                        Open full view
+                        {t("overview:openFull")}
                     </Link>
                 </div>
             }
@@ -53,7 +55,7 @@ export default function HostsCard({ project, hosts }: { project: Project; hosts:
                                 project={project}
                                 instead={
                                     <Button size="sm" variant="outline" onClick={() => setView("topology")}>
-                                        Show topology
+                                        {t("overview:showTopology")}
                                     </Button>
                                 }
                             />

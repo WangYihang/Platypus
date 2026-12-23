@@ -14,6 +14,7 @@ import { type Host, listHosts } from "@/lib/api";
 import type { PluginUpdate } from "@/lib/api/agents/plugins";
 import { qk } from "@/lib/queryKeys";
 import BulkPluginUpgradeDialog from "@/pages/fleet/bulk/BulkPluginUpgradeDialog";
+import { useT } from "@/i18n";
 
 // PluginUpgradeButton opens the bulk upgrade of a plugin on the hosts that
 // are behind; with several plugins a menu asks which. The host list is
@@ -27,6 +28,7 @@ export default function PluginUpgradeButton({
     label: string;
     updates: PluginUpdate[];
 }) {
+    const t = useT();
     const qc = useQueryClient();
     const [open, setOpen] = useState<{ update: PluginUpdate; hosts: Host[] } | null>(null);
     const start = useMutation({
@@ -66,7 +68,7 @@ export default function PluginUpgradeButton({
                     </DropdownMenuContent>
                 </DropdownMenu>
             )}
-            <InlineError error={start.error} what="Could not load the hosts" />
+            <InlineError error={start.error} what={t("overview:hostsFailed")} />
             {open && (
                 <BulkPluginUpgradeDialog
                     projectID={projectID}

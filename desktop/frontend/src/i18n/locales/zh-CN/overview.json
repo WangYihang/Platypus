@@ -1,0 +1,117 @@
+{
+    "projects": {
+        "subtitle": "选择一个项目，查看它的主机和活动",
+        "none": "还没有项目",
+        "noneOfYours": "你还没有加入任何项目",
+        "howToCreate": "在顶部的项目菜单里选“新建项目”。每个项目有自己的主机、会话和权限。",
+        "askAdmin": "找项目管理员或服务端管理员把你加进去，并告诉他们你的用户名：<strong>{{user}}</strong>",
+        "created": "创建于 {{time}}"
+    },
+    "enroll": "添加主机",
+    "sessions": {
+        "title": "最近 24 小时的会话",
+        "new": "新建 {{n}} 个，按小时",
+        "these": "会话",
+        "none": "最近 24 小时没有会话。",
+        "chart_other": "最近 {{hours}} 小时每小时新建会话数的柱状图。{{time}} 最多，有 {{count}} 个，共 {{total}} 个。",
+        "chartEmpty": "最近 {{hours}} 小时每小时新建会话数的柱状图。没有新建会话。"
+    },
+    "fleet": {
+        "title": "主机概况",
+        "online_other": "{{online}} / {{count}} 台主机",
+        "offlineFor": "离线超过 {{n}} 天",
+        "live": "进行中的会话",
+        "ingress": "接入地址"
+    },
+    "top": {
+        "title": "会话最多的主机",
+        "aside": "24 小时会话数",
+        "these": "主机排行"
+    },
+    "recent": {
+        "title": "最近活动",
+        "all": "所有活动",
+        "these": "最近活动",
+        "closed": "会话已关闭",
+        "opened": "会话已打开"
+    },
+    "openFull": "打开完整视图",
+    "showTopology": "显示拓扑",
+    "map": {
+        "none": "没有位置已知的主机",
+        "noAddress_other": "服务端看不到 {{count}} 台主机的公网地址。",
+        "unknown_other": "位置库里没有 {{count}} 台主机的地址。",
+        "source": "按 IP 地址估计的大致位置。数据：GeoNames、Natural Earth。",
+        "places_other": "{{count}} 个地点",
+        "nowhere_other": "，{{count}} 台主机不在地图上"
+    },
+    "hostsFailed": "无法加载主机",
+    "attention": {
+        "title": "需要处理",
+        "checking": "正在检查哪些需要处理",
+        "nothingElse": "其他没有需要处理的。",
+        "nothing": "没有需要处理的",
+        "what": {
+            "access": "你的权限",
+            "hosts": "主机",
+            "findings": "安全问题",
+            "alerts": "告警",
+            "agents": "agent 升级",
+            "plugins": "插件更新"
+        },
+        "sentence": "{{what}}。",
+        "viewAlerts_other": "查看告警",
+        "findings_other": "{{counts}}安全问题",
+        "onHosts_other": "涉及 {{count}} 台主机。",
+        "onHostsFrom_other": "涉及 {{count}} 台主机，都来自{{checks}}检查。",
+        "onHostsMostly_other": "涉及 {{count}} 台主机，主要是{{checks}}检查。",
+        "openFindings": "查看安全问题",
+        "pending_other": "{{count}} 台主机待批准",
+        "pendingWhy_other": "{{hosts}} 批准后才能连接。",
+        "review_other": "去审批",
+        "offline_other": "{{count}} 台主机离线",
+        "offlineFor_other": "{{hosts}}，最长已离线 {{time}}。",
+        "viewHosts_other": "查看主机",
+        "pluginUpdates_other": "{{count}} 个插件更新",
+        "agentsRun_other": "{{hosts}} 的版本是 {{version}}。",
+        "agentsTooOld_other": "{{count}} 个 agent 版本太旧，装不了 {{updates}}",
+        "agentUpdates_other": "{{count}} 个 agent 可以升级",
+        "someTooOld_other": "其中 {{count}} 个版本太旧，装不了 {{updates}}。",
+        "showHosts_other": "查看主机",
+        "pluginsBehind_other": "{{count}} 个插件有更新",
+        "behind_other": "{{version}}，{{count}} 台主机待升级。",
+        "behindSomeOffline_other": "{{version}}，{{count}} 台主机待升级，其中 {{offline}} 台离线。",
+        "reviewUpgrades": "查看升级…",
+        "more": "另外 {{n}} 个"
+    },
+    "noHosts": {
+        "title": "还没有主机",
+        "enroll": "在机器上安装并注册 agent，就可以在这里管理它。",
+        "pending": "第一台主机正在等管理员批准。",
+        "askAdmin": "管理员可以添加第一台。"
+    },
+    "clear": {
+        "approval": "主机审批",
+        "agentUpgrade": "agent 升级",
+        "pluginUpdate": "插件更新",
+        "noAlert": "没有未处理的告警。",
+        "allOnline": "所有主机都在线。",
+        "someAway_other": "{{count}} 台主机离线超过 {{days}} 天，其余都在线。",
+        "allAway": "所有主机都已离线超过 {{days}} 天。",
+        "noneWaiting": "没有待处理的{{what}}。",
+        "noFinding": "安全扫描没有发现严重或高危问题。",
+        "unscanned_other": "有 {{count}} 台主机没有扫描过。",
+        "neverScanned": "还没有主机做过安全扫描。"
+    },
+    "category": {
+        "ssh": "SSH",
+        "kernel": "内核",
+        "sysctl": "sysctl",
+        "filesystem": "文件系统",
+        "accounts": "账号",
+        "cron": "cron",
+        "network": "网络",
+        "audit": "审计",
+        "system": "系统"
+    }
+}

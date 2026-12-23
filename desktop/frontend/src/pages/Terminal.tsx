@@ -18,6 +18,7 @@ import { terminalClosedMessage } from "../lib/terminalClose";
 import { tellPaneSize } from "@/terminal/paneSize";
 import { useTerminals } from "../terminal/terminals";
 import { useTransfers } from "../terminal/useTransfers";
+import { t } from "@/i18n";
 
 interface Props {
     projectID: string;
@@ -233,7 +234,7 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
                 if (cmd) void SendTerminalInput(id, Array.from(encoder.encode(cmd)));
             })
             .catch((err: unknown) => {
-                xterm.write(`\r\n[failed to open: ${String(err)}]\r\n`);
+                xterm.write(`\r\n[${t("terminal:notOpened", { error: String(err) })}]\r\n`);
             });
 
         return () => {

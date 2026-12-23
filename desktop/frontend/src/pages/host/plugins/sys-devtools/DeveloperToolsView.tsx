@@ -19,21 +19,25 @@ import AuditView, { type HostProps } from "../shared/AuditView";
 import { text } from "../shared/details";
 import FileLink from "../shared/FileLink";
 import { sourceLabel, toolColumns, toolLines } from "./tools";
+import { useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 const FILTERS = ["tool", "user"] as const;
 
 // DeveloperToolsView is the stored inventory of language runtimes and
 // developer tools, with every version of them (#452).
 export default function DeveloperToolsView({ projectID, hostID, active }: PluginUIProps) {
+    const t = useT();
     const host = { projectID, hostID, active };
     return (
         <AuditView
             {...host}
             kind="developer_tools"
-            what="developer tools"
-            noun={["version", "versions"]}
+            what={t("collected:tools.what")}
+            none={t("collected:tools.notYet")}
+            noun="version"
             icon={<Wrench />}
-            hint="They are looked for when the agent connects, on a schedule, and with “Collect now”. No tool is started."
+            hint={t("collected:tools.hint")}
             queryKey={qk.hostDeveloperTools(projectID, hostID)}
             api={developerTools}
             findings={null}
@@ -41,10 +45,12 @@ export default function DeveloperToolsView({ projectID, hostID, active }: Plugin
             {(audit) => (
                 <>
                     <Tools {...host} audit={audit} />
-                    <AuditCoverage audit={audit} counts={{}} one="place" many="places" none="Every place that was looked at could be read.">
-                        Versions come from packages, the files of each tool and the directories of version managers; none was started,
-                        so a program copied to the host has no known version. <em>Default</em> is what the plain name leads to, unless a
-                        shell changes PATH. Not looked at: tools in projects, containers and other places.
+                    <AuditCoverage
+                        audit={audit}
+                        counts={{}}
+                        of="place"
+                    >
+                        <Trans k="collected:tools.coverage" parts={{ em: <em /> }} />
                     </AuditCoverage>
                 </>
             )}
@@ -53,11 +59,12 @@ export default function DeveloperToolsView({ projectID, hostID, active }: Plugin
 }
 
 function Tools({ audit, ...host }: HostProps & { audit: HostAudit }) {
+    const t = useT();
     const state = useTableState(FILTERS);
     const { tool, user } = state.filters;
-    const columns = useMemo(() => toolColumns(audit.types, audit.users), [audit.types, audit.users]);
+    const columns = useMemo(() => toolColumns(t, audit.types, audit.users), [t, audit.types, audit.users]);
     return (
-        <Section title="Tools" aside={audit.items_total > 0 && <CopyList {...host} />}>
+        <Section title={t("collected:tools.title")} aside={audit.items_total > 0 && <CopyList {...host} />}>
             <AuditTable<DeveloperTool>
                 {...host}
                 id="developer-tools"
@@ -68,19 +75,19 @@ function Tools({ audit, ...host }: HostProps & { audit: HostAudit }) {
                 filter={{ type: tool, user: user[0] }}
                 state={state}
                 columns={columns}
-                rowID={(t) => `${t.user} ${t.source} ${t.tool} ${t.path}`}
-                search="Search tool, version or path"
-                detail={(t) => (
+                rowID={(d) => `${d.user} ${d.source} ${d.tool} ${d.path}`}
+                search={t("collected:tools.search")}
+                detail={(d) => (
                     <DataList
                         items={[
-                            { label: "Path", value: <FileLink path={t.path} /> },
-                            { label: "From", value: sourceLabel(t) },
-                            ...text("Package", t.package && `${t.package} ${t.package_version ?? ""}`),
-                            ...text("Architecture", t.arch),
+                            { label: t("collected:facts.path"), value: <FileLink path={d.path} /> },
+                            { label: t("collected:tools.from"), value: sourceLabel(d) },
+                            ...text(t("collected:facts.package"), d.package && `${d.package} ${d.package_version ?? ""}`),
+                            ...text(t("collected:tools.arch"), d.arch),
                         ]}
                     />
                 )}
-                empty={<StateView state="empty" title="No developer tools found" />}
+                empty={<StateView state="empty" title={t("collected:tools.none")} />}
             />
         </Section>
     );
@@ -88,6 +95,7 @@ function Tools({ audit, ...host }: HostProps & { audit: HostAudit }) {
 
 // CopyList copies every version as text, for a ticket or a chat.
 function CopyList({ projectID, hostID }: HostProps) {
+    const t = useT();
     const copy = useMutation({
         mutationFn: async () => {
             const tools: DeveloperTool[] = [];
@@ -97,7 +105,7 @@ function CopyList({ projectID, hostID }: HostProps) {
                 tools.push(...page.items);
                 cursor = page.next_cursor;
             } while (cursor);
-            await copyText(toolLines(tools), "Copied the list");
+            await copyText(toolLines(tools), t("collected:tools.copied"));
         },
     });
     return (
@@ -105,7 +113,7 @@ function CopyList({ projectID, hostID }: HostProps) {
             <InlineError error={copy.error} />
             <Button size="sm" variant="outline" disabled={copy.isPending} onClick={() => copy.mutate()}>
                 <Copy />
-                Copy list
+                {t("collected:tools.copy")}
             </Button>
         </div>
     );

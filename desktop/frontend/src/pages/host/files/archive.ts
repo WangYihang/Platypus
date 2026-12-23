@@ -8,6 +8,8 @@
 // `tar.gz` is first because it's the most common Linux operator
 // expectation; zip exists for cross-OS / Windows operators.
 
+import { t } from "@/i18n";
+
 export type ArchiveFormat = "tar" | "tar.gz" | "zip";
 
 export const ARCHIVE_FORMATS: readonly ArchiveFormat[] = [
@@ -41,11 +43,11 @@ export function archiveMimeType(format: ArchiveFormat): string {
 export function archiveLabel(format: ArchiveFormat): string {
     switch (format) {
         case "tar":
-            return "tar (uncompressed)";
+            return t("files:archive.tar");
         case "tar.gz":
-            return "tar.gz (gzip-compressed tarball)";
+            return t("files:archive.targz");
         case "zip":
-            return "zip (cross-platform)";
+            return t("files:archive.zip");
     }
 }
 

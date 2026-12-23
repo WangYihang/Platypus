@@ -2,6 +2,8 @@
 // unit-tested without touching the React tree. The dialog renders the
 // returned string (when non-null) above the standard description.
 
+import { t } from "@/i18n";
+
 interface RemovalContext {
     memberCount: number;
     isProjectAdmin: boolean;
@@ -16,10 +18,10 @@ export function memberRemovalWarning({
     isProjectAdmin,
 }: RemovalContext): string | null {
     if (memberCount <= 1) {
-        return "This is the last member of the project — the project will have no explicit members after removal. Global admins can still access it.";
+        return t("settings:members.remove.last");
     }
     if (isProjectAdmin) {
-        return "This member is a project admin. Removing them may leave the project without a project-level admin.";
+        return t("settings:members.remove.admin");
     }
     return null;
 }

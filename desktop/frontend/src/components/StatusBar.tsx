@@ -10,6 +10,8 @@ import { NOT_OF_PAGE } from "@/lib/refreshPage";
 
 import RunningTasks from "./RunningTasks";
 import { TransfersButton } from "./TransfersDrawer";
+import { useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 const PING_MS = 5_000;
 
@@ -28,6 +30,7 @@ function useServerURL(): string {
 // tasks and transfers. The server's own metrics are on the
 // Admin page.
 export default function StatusBar() {
+    const t = useT();
     const url = useServerURL();
     const ping = useQuery({
         queryKey: ["serverPing", url],
@@ -44,7 +47,7 @@ export default function StatusBar() {
     const lost = ping.isError;
     return (
         <footer
-            aria-label="Status"
+            aria-label={t("common:status.label")}
             data-testid="status-bar"
             className="flex h-8 shrink-0 items-center gap-6 overflow-hidden border-t border-border bg-rail px-4 text-xs whitespace-nowrap text-text-secondary md:px-8"
         >
@@ -55,14 +58,17 @@ export default function StatusBar() {
             >
                 <StatusDot size={6} tone={lost ? "danger" : ping.data === undefined ? "neutral" : "success"} />
                 <span className="truncate">
-                    {lost ? "Cannot reach" : ping.data === undefined ? "Connecting to" : "Connected"}
-                    <span className={lost || ping.data === undefined ? undefined : "max-md:hidden"}>
-                        {lost || ping.data === undefined ? ` ${server}` : ` to ${server}`}
-                    </span>
+                    {lost ? (
+                        t("common:status.lost", { server })
+                    ) : ping.data === undefined ? (
+                        t("common:status.connecting", { server })
+                    ) : (
+                        <Trans k="common:status.connected" values={{ server }} parts={{ to: <span className="max-md:hidden" /> }} />
+                    )}
                 </span>
             </span>
             {!lost && ping.data !== undefined && (
-                <span className="tabular-nums" title="The server's answer time">
+                <span className="tabular-nums" title={t("common:status.answerTime")}>
                     {ping.data} ms
                 </span>
             )}

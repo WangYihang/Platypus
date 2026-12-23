@@ -16,53 +16,55 @@ import { projectHref } from "@/layout/nav";
 import type { AccountPAT, MCPInfo, Project } from "@/lib/api";
 
 import { accessOf } from "./access";
+import { type T, useT } from "@/i18n";
 
 interface Context {
+    t: T;
     info?: MCPInfo;
     projects: readonly Project[];
     revoke: (token: AccountPAT) => void;
 }
 
-const live = (t: AccountPAT) => !t.revoked && new Date(t.expires_at) > new Date();
+const live = (pat: AccountPAT) => !pat.revoked && new Date(pat.expires_at) > new Date();
 
-function state(t: AccountPAT) {
-    if (t.revoked) return <Badge>Revoked</Badge>;
-    if (!live(t)) return <Badge tone="warning">Expired</Badge>;
-    return t.mcp_client ? (
+function state(t: T, pat: AccountPAT) {
+    if (pat.revoked) return <Badge>{t("account:agents.state.revoked")}</Badge>;
+    if (!live(pat)) return <Badge tone="warning">{t("account:agents.state.expired")}</Badge>;
+    return pat.mcp_client ? (
         <Badge tone="success" dot>
-            Active
+            {t("account:agents.state.active")}
         </Badge>
     ) : (
-        <Badge dot>Not connected yet</Badge>
+        <Badge dot>{t("account:agents.state.new")}</Badge>
     );
 }
 
-export const agentColumns = ({ info, projects, revoke }: Context): CompleteColumn<AccountPAT>[] => [
+export const agentColumns = ({ t, info, projects, revoke }: Context): CompleteColumn<AccountPAT>[] => [
     {
         id: "name",
-        header: "Name",
+        header: t("common:labels.name"),
         primary: true,
-        cell: (t) => (
+        cell: (pat) => (
             <>
-                {t.name}
-                {t.mcp_client && (
-                    <div className="text-xs font-normal text-text-secondary">{t.mcp_client.replace("/", " ")}</div>
+                {pat.name}
+                {pat.mcp_client && (
+                    <div className="text-xs font-normal text-text-secondary">{pat.mcp_client.replace("/", " ")}</div>
                 )}
             </>
         ),
     },
-    { id: "state", header: "State", phone: "right", cell: state },
+    { id: "state", header: t("account:agents.state.title"), phone: "right", cell: (pat) => state(t, pat) },
     {
         id: "access",
-        header: "Access",
+        header: t("account:agents.access"),
         phone: "below",
         className: "whitespace-normal",
-        cell: (t) => (
-            <span title={t.scopes.join("\n")}>
-                {accessOf(t, info)}
-                {t.scopes.includes("hosts:exec") && (
+        cell: (pat) => (
+            <span title={pat.scopes.join("\n")}>
+                {accessOf(pat, info)}
+                {pat.scopes.includes("hosts:exec") && (
                     <Badge tone="warning" className="ml-2">
-                        Commands
+                        {t("account:agents.commands")}
                     </Badge>
                 )}
             </span>
@@ -70,32 +72,32 @@ export const agentColumns = ({ info, projects, revoke }: Context): CompleteColum
     },
     {
         id: "last_used",
-        header: "Last used",
+        header: t("account:tokens.lastUsed"),
         phone: "left",
         className: "text-text-secondary",
-        cell: (t) => (t.last_used_at ? <RelativeTime value={t.last_used_at} /> : "Never"),
+        cell: (pat) => (pat.last_used_at ? <RelativeTime value={pat.last_used_at} /> : t("account:tokens.never")),
     },
     {
         id: "expires",
-        header: "Expires",
+        header: t("account:tokens.expires"),
         className: "text-text-secondary",
-        cell: (t) => <RelativeTime value={t.expires_at} />,
+        cell: (pat) => <RelativeTime value={pat.expires_at} />,
     },
     {
         id: "actions",
-        header: "Actions",
+        header: t("common:column.actions"),
         actions: true,
         phone: "beside",
-        cell: (t) => (
+        cell: (pat) => (
             <span className="flex justify-end gap-1">
-                {t.mcp_client && <ActivityLink token={t} projects={projects} />}
-                {!t.revoked && (
+                {pat.mcp_client && <ActivityLink token={pat} projects={projects} />}
+                {!pat.revoked && (
                     <Button
                         variant="ghost"
                         size="icon-sm"
                         className="text-danger hover:text-danger"
-                        onClick={() => revoke(t)}
-                        aria-label={`Revoke ${t.name}`}
+                        onClick={() => revoke(pat)}
+                        aria-label={t("account:tokens.revoke.one", { name: pat.name })}
                     >
                         <Trash2 />
                     </Button>
@@ -109,7 +111,8 @@ export const agentColumns = ({ info, projects, revoke }: Context): CompleteColum
 // project's, so with several projects it asks which.
 // scope=all adds the calls that name no project, such as list_projects.
 function ActivityLink({ token, projects }: { token: AccountPAT; projects: readonly Project[] }) {
-    const label = `Activity of ${token.name}`;
+    const t = useT();
+    const label = t("account:agents.activityOf", { name: token.name });
     const to = (p: Project) => projectHref(p.slug, `activity/events?token=${token.token_id}&scope=all`);
     if (projects.length === 0) return null;
     if (projects.length === 1) {
@@ -129,7 +132,7 @@ function ActivityLink({ token, projects }: { token: AccountPAT; projects: readon
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-                <DropdownMenuLabel>What it did in</DropdownMenuLabel>
+                <DropdownMenuLabel>{t("account:agents.activityIn")}</DropdownMenuLabel>
                 {projects.map((p) => (
                     <DropdownMenuItem key={p.id} asChild>
                         <Link to={to(p)}>{p.name}</Link>

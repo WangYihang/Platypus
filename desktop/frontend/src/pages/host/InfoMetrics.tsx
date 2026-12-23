@@ -6,6 +6,8 @@ import { cn } from "@/lib/cn";
 
 import { formatBytes, renderUptime } from "./format";
 import { reported } from "./reported";
+import { locale, t } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 interface Metric {
     label: string;
@@ -57,20 +59,20 @@ type Known = ReturnType<typeof reported>;
 
 function cpu({ cpu_percent, num_cpu }: Known) {
     if (cpu_percent === undefined) return undefined;
-    return gauge("CPU", cpu_percent, num_cpu && `${num_cpu} logical core${num_cpu === 1 ? "" : "s"}`);
+    return gauge(t("host:usage.cpu"), cpu_percent, num_cpu && t("host:info.cores", { count: num_cpu }));
 }
 
 function memory({ mem_used, mem_total_bytes, mem_total = mem_total_bytes }: Known) {
     if (mem_used === undefined || !mem_total) return undefined;
-    return gauge("Memory", (mem_used / mem_total) * 100, `${formatBytes(mem_used)} / ${formatBytes(mem_total)}`);
+    return gauge(t("host:usage.memory"), (mem_used / mem_total) * 100, `${formatBytes(mem_used)} / ${formatBytes(mem_total)}`);
 }
 
 function load({ load1, load5, load15, num_cpu }: Known): Metric | undefined {
     if (load1 === undefined) return undefined;
     return {
-        label: "Load, 1 min",
+        label: t("host:info.load1"),
         value: load1.toFixed(2),
-        hint: `5 min ${load5?.toFixed(2) ?? "—"}, 15 min ${load15?.toFixed(2) ?? "—"}`,
+        hint: t("host:info.load", { five: load5?.toFixed(2) ?? "—", fifteen: load15?.toFixed(2) ?? "—" }),
         // More work than cores.
         high: load1 > (num_cpu || 1),
     };
@@ -83,11 +85,9 @@ function disk({ disks = [] }: Known) {
         .sort((a, b) => b.percent - a.percent);
     if (!fullest) return undefined;
     return gauge(
-        "Disk",
+        t("host:usage.disk"),
         fullest.percent,
-        <>
-            <span className="font-mono">{fullest.at}</span> is the fullest mount
-        </>,
+        <Trans k="host:info.fullest" parts={{ mount: <span className="font-mono">{fullest.at}</span> }} />,
     );
 }
 
@@ -95,8 +95,8 @@ function uptime({ uptime_seconds, boot_time_unix }: Known): Metric | undefined {
     const value = renderUptime(uptime_seconds, boot_time_unix);
     if (value === "—") return undefined;
     const booted =
-        boot_time_unix && new Date(boot_time_unix * 1000).toLocaleDateString(undefined, { day: "numeric", month: "long" });
-    return { label: "Uptime", value, hint: booted ? `Booted ${booted}` : undefined };
+        boot_time_unix && new Date(boot_time_unix * 1000).toLocaleDateString(locale(), { day: "numeric", month: "long" });
+    return { label: t("host:info.uptime"), value, hint: booted ? t("host:info.booted", { day: booted }) : undefined };
 }
 
 function collect(host: Host, info: HostSysInfo | null): Metric[] {

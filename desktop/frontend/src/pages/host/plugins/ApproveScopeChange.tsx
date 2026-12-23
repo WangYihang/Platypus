@@ -5,6 +5,7 @@ import type { ScopeApproval, ScopeChange } from "@/lib/api/agents/plugins";
 
 import ScopeChangeView from "./ScopeChangeView";
 import CheckboxLabel from "@/components/CheckboxLabel";
+import { useT } from "@/i18n";
 
 // ApproveScopeChange shows a scope change and the button that goes
 // ahead with it (#475). When the change needs approval the button
@@ -27,14 +28,14 @@ export default function ApproveScopeChange({
     disabled?: boolean;
     onGo: (approve?: ScopeApproval) => void;
 }) {
+    const t = useT();
     const [approved, setApproved] = useState(false);
     return (
         <div data-testid="scope-approval" className="flex flex-col gap-3">
             <ScopeChangeView change={change} />
             {needsApproval && (
                 <CheckboxLabel checked={approved} onChange={setApproved} data-testid="scope-approval-check">
-                    I reviewed this change and approve that {change.plugin_id} {change.to_version} may do more than the
-                    version installed now.
+                    {t("plugins:scope.approve", { plugin: change.plugin_id, version: change.to_version })}
                 </CheckboxLabel>
             )}
             <div className="flex justify-end">

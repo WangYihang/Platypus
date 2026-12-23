@@ -1,6 +1,7 @@
 import type { ServerColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import type { DeveloperTool } from "@/lib/api";
+import { type T, t, word } from "@/i18n";
 
 const TOOL_LABEL: Record<string, string> = {
     python: "Python",
@@ -19,58 +20,58 @@ const TOOL_LABEL: Record<string, string> = {
     terraform: "Terraform",
     gcc: "GCC",
     clang: "Clang",
-    make: "Make",
+    make: "Make", // i18n-ignore: the name of the program
     cmake: "CMake",
     ninja: "Ninja",
 };
 const toolLabel = (tool: string) => TOOL_LABEL[tool] ?? tool;
 
-const SOURCE_LABEL: Record<string, string> = {
-    package: "Package",
-    directory: "Own directory",
-    program: "Program without a package",
-};
+
 /** What installed it: a version manager goes by its own name. */
-export const sourceLabel = (t: DeveloperTool) => SOURCE_LABEL[t.source] ?? t.source;
+export const sourceLabel = (d: DeveloperTool) => word("collected:tools.sources", d.source);
 
 const secondary = "text-text-secondary";
 
-export function toolColumns(types: Record<string, number>, users: readonly string[]): ServerColumn<DeveloperTool>[] {
+export function toolColumns(t: T, types: Record<string, number>, users: readonly string[]): ServerColumn<DeveloperTool>[] {
     return [
         {
             id: "tool",
-            header: "Tool",
+            header: t("collected:tools.tool"),
             primary: true,
             filter: { options: Object.keys(types).sort().map((value) => ({ value, label: toolLabel(value), count: types[value] })) },
-            cell: (t) => (
+            cell: (d) => (
                 <span className="inline-flex flex-wrap items-center gap-2">
-                    {toolLabel(t.tool)}
-                    {t.default && <Badge>Default</Badge>}
+                    {toolLabel(d.tool)}
+                    {d.default && <Badge>{t("collected:tools.default")}</Badge>}
                 </span>
             ),
         },
         {
             id: "version",
-            header: "Version",
+            header: t("collected:tools.version"),
             phone: "beside",
-            cell: (t) =>
-                t.version ? <span className="font-mono wrap-anywhere">{t.version}</span> : <span className="text-text-muted">Unknown</span>,
+            cell: (d) =>
+                d.version ? (
+                    <span className="font-mono wrap-anywhere">{d.version}</span>
+                ) : (
+                    <span className="text-text-muted">{t("collected:facts.unknown")}</span>
+                ),
         },
-        { id: "source", header: "From", phone: "left", className: secondary, cell: sourceLabel },
+        { id: "source", header: t("collected:tools.from"), phone: "left", className: secondary, cell: sourceLabel },
         {
             id: "user",
-            header: "Home of",
+            header: t("collected:facts.homeOf"),
             phone: "right",
             className: secondary,
-            filter: { chip: "User", single: true, mono: true, options: users.map((value) => ({ value })) },
-            cell: (t) => (t.user ? <span className="font-mono wrap-anywhere">{t.user}</span> : "System"),
+            filter: { chip: t("collected:facts.user"), single: true, mono: true, options: users.map((value) => ({ value })) },
+            cell: (d) => (d.user ? <span className="font-mono wrap-anywhere">{d.user}</span> : t("collected:facts.system")),
         },
         {
             id: "path",
-            header: "Path",
+            header: t("collected:facts.path"),
             phone: "below",
             className: secondary,
-            cell: (t) => <span className="font-mono text-xs wrap-anywhere">{t.path}</span>,
+            cell: (d) => <span className="font-mono text-xs wrap-anywhere">{d.path}</span>,
         },
     ];
 }
@@ -78,5 +79,9 @@ export function toolColumns(types: Record<string, number>, users: readonly strin
 /** One line per version: name, version, path, whose, default. */
 export const toolLines = (tools: readonly DeveloperTool[]): string =>
     tools
-        .map((t) => [toolLabel(t.tool), t.version || "unknown", t.path, t.user && `(${t.user})`, t.default && "default"].filter(Boolean).join(" "))
+        .map((d) =>
+            [toolLabel(d.tool), d.version || t("collected:tools.copyUnknown"), d.path, d.user && `(${d.user})`, d.default && t("collected:tools.copyDefault")]
+                .filter(Boolean)
+                .join(" "),
+        )
         .join("\n");

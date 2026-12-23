@@ -4,12 +4,13 @@
 
 import type { InventoryPolicyMode, InventoryRedaction } from "../../../../lib/api";
 import { Alert } from "@/components/ui/alert";
+import { useT } from "@/i18n";
 
 export function RedactionNotice({
     redaction,
     policyMode,
     masked,
-    hidden = "Values are hidden, only the variable names are shown",
+    hidden,
 }: {
     redaction?: InventoryRedaction;
     policyMode?: InventoryPolicyMode;
@@ -17,11 +18,12 @@ export function RedactionNotice({
     // What the caller does not see without inventory:secrets.
     hidden?: string;
 }) {
+    const t = useT();
     let text: string | null = null;
     if (redaction === "all") {
-        text = `${hidden}: your project role lacks inventory:secrets. Ask a project admin for access.`;
+        text = t("system:shared.redaction.all", { hidden: hidden ?? t("system:shared.redaction.values") });
     } else if (redaction === "policy") {
-        text = `This host's inventory policy masks secrets${masked ? ` (${masked} masked)` : ""}. Masked values read [redacted].`;
+        text = masked ? t("system:shared.redaction.policyCount", { n: masked }) : t("system:shared.redaction.policy");
     }
     const disabled = policyMode === "disabled";
     if (!text && !disabled) return null;
@@ -29,10 +31,7 @@ export function RedactionNotice({
         <Alert>
             {text}
             {disabled && (
-                <div>
-                    Collection is disabled by this host&apos;s inventory policy; the data shown is from the
-                    last collection.
-                </div>
+                <div>{t("system:shared.redaction.disabled")}</div>
             )}
         </Alert>
     );

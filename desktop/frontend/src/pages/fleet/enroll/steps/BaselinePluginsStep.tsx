@@ -30,6 +30,7 @@ import { MarketplacePlugin } from "../../../../lib/api";
 import Mono from "@/components/Mono";
 import StateView from "@/components/StateView";
 import ChoiceCard from "@/components/ChoiceCard";
+import { useT } from "@/i18n";
 
 interface Props {
     /** PluginSpec drafts the operator has selected so far. The
@@ -57,6 +58,7 @@ interface Props {
 //     carries them forward and the agent's allowlist filter applies
 //     at first boot.
 export default function BaselinePluginsStep({ value, onChange }: Props) {
+    const t = useT();
     const project = useCurrentProject();
     const plugins = useQuery({
         queryKey: ["enroll", "system-plugins-pool"],
@@ -105,7 +107,7 @@ export default function BaselinePluginsStep({ value, onChange }: Props) {
             <div data-testid="enroll-wizard-baseline-plugins">
                 <StateView
                     state="loading"
-                    what="system plugins"
+                    what={t("enrollment:plugins.what")}
                     error={plugins.error}
                     onRetry={plugins.refetch}
                 />
@@ -118,8 +120,8 @@ export default function BaselinePluginsStep({ value, onChange }: Props) {
         return (
             <div data-testid="enroll-wizard-baseline-plugins">
                 <StateView state="empty"
-                    title="No system plugins available"
-                    description="The server hasn't been seeded with system plugins yet. In dev, the agent-publisher sidecar populates this on the first `docker compose up`. In production, your operator needs to stage signed bundles under <data-dir>/system-plugins/."
+                    title={t("enrollment:plugins.none")}
+                    description={t("enrollment:plugins.noneWhy")}
                 />
             </div>
         );
@@ -141,10 +143,7 @@ export default function BaselinePluginsStep({ value, onChange }: Props) {
                     color: palette.textMuted,
                 }}
             >
-                Plugins to auto-install on first boot. Pick a preset that
-                matches the host's role, or fine-tune the individual plugins
-                below. Anything you skip can still be added later from the
-                host's Plugins tab.
+                {t("enrollment:plugins.hint")}
             </p>
             <PresetGrid
                 catalogIDs={new Set(list.map((p) => p.id))}
@@ -211,8 +210,8 @@ export default function BaselinePluginsStep({ value, onChange }: Props) {
             </ScrollArea>
             <p style={{ fontSize: font.size.xs, color: palette.textMuted, margin: 0 }}>
                 {selected.length === 0
-                    ? "No extra baseline plugins selected — mandatory system plugins are still installed."
-                    : `${selected.length} plugin${selected.length === 1 ? "" : "s"} selected.`}
+                    ? t("enrollment:plugins.noneSelected")
+                    : t("enrollment:plugins.selected", { count: selected.length })}
             </p>
         </div>
     );
@@ -234,6 +233,7 @@ function PresetGrid({
     selected: string[];
     onPick: (p: BaselinePreset) => void;
 }) {
+    const t = useT();
     const active = useMemo(
         () => matchingPreset(selected, catalogIDs),
         [selected, catalogIDs],
@@ -241,7 +241,7 @@ function PresetGrid({
     return (
         <div
             role="group"
-            aria-label="baseline plugin presets"
+            aria-label={t("enrollment:plugins.presets")}
             style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
@@ -258,10 +258,10 @@ function PresetGrid({
                         <span>{p.summary}</span>
                         <span className="text-text-muted">
                             {totalCount === 0
-                                ? "Empty selection"
+                                ? t("enrollment:plugins.empty")
                                 : missing > 0
-                                  ? `${declaredCount} of ${totalCount} plugins available`
-                                  : `${declaredCount} plugin${declaredCount === 1 ? "" : "s"}`}
+                                  ? t("enrollment:plugins.available", { n: declaredCount, all: totalCount })
+                                  : t("enrollment:plugins.count", { count: declaredCount })}
                         </span>
                     </ChoiceCard>
                 );
@@ -309,6 +309,7 @@ function PluginRow({
         import("../../../../lib/api/project_secrets").ProjectSecretRedacted
     >;
 }) {
+    const t = useT();
     const caps = sortCapabilities(
         plugin.capabilities.map((f) => ({ family: f })),
     );
@@ -453,7 +454,7 @@ function PluginRow({
                             <ChevronRight className="size-3.5" />
                         )}
                         <Settings2 className="size-3.5" />
-                        Configure
+                        {t("enrollment:plugins.configure")}
                     </Button>
                 )}
             </div>

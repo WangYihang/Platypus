@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 
 import { saveBlob } from "@/lib/saveBlob";
+import { t } from "@/i18n";
 
 // The browser's part of a file transfer with sz or rz (#488). The server
 // speaks ZMODEM with the host; here arrive questions and plain bytes. Only
@@ -79,7 +80,7 @@ export class Transfer {
                 this.sending = this.sending.then(() => this.sendPart(message.file ?? 0, message.offset ?? 0, message.size));
                 break;
             case "end":
-                this.stop(message.error || "File transfer complete");
+                this.stop(message.error || t("terminal:transfer.complete"));
                 break;
         }
     }
@@ -93,7 +94,7 @@ export class Transfer {
     choose(id: number, files: File[]) {
         if (files.length === 0) return;
         if (files.length > MAX_FILES) {
-            toast.error(`Choose at most ${MAX_FILES} files`);
+            toast.error(t("terminal:transfer.tooMany", { n: MAX_FILES }));
             return;
         }
         this.files = files;
@@ -147,7 +148,7 @@ export class Transfer {
             this.send(new Uint8Array(part));
         } catch {
             // Deleted, changed or a folder.
-            toast.error(`${file.name} cannot be read`);
+            toast.error(t("terminal:transfer.unreadable", { file: file.name }));
             this.cancel();
             return;
         }

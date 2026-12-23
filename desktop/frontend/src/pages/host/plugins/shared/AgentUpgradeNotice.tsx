@@ -9,6 +9,8 @@ import { listInstallPlatforms, type PluginHold } from "../../../../lib/api";
 import { qk } from "../../../../lib/queryKeys";
 import { UpgradeAgentButton } from "../../UpgradeAgentButton";
 import { Alert } from "@/components/ui/alert";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 export default function AgentUpgradeNotice({
     feature,
@@ -28,6 +30,7 @@ export default function AgentUpgradeNotice({
     agentID?: string;
     agentVersion?: string;
 }) {
+    const t = useT();
     const platforms = useQuery({
         queryKey: qk.installPlatforms(),
         queryFn: () => listInstallPlatforms(),
@@ -41,9 +44,7 @@ export default function AgentUpgradeNotice({
             tone="warning"
             data-testid={`agent-upgrade-notice-${pluginID}`}
             title={
-                hold.needs_agent_upgrade
-                    ? `${feature} needs a newer agent`
-                    : `${feature} cannot run on this agent`
+                t(hold.needs_agent_upgrade ? "system:shared.heldBack.needsNewer" : "system:shared.heldBack.cannotRun", { feature })
             }
             action={
                 hold.needs_agent_upgrade && (
@@ -57,9 +58,14 @@ export default function AgentUpgradeNotice({
                 )
             }
         >
-            The server holds <Mono>{pluginID}</Mono> v{hold.version} back from this agent: {hold.reason}.{" "}
+            <Trans
+                k="system:shared.heldBack.why"
+                values={{ plugin: pluginID, version: hold.version, reason: hold.reason }}
+                parts={{ plugin: <Mono>{pluginID}</Mono> }}
+            />
+            {t("common:space")}
             {hold.needs_agent_upgrade &&
-                `Upgrade the agent${latest ? ` to ${latest}` : ""}; the plugin is installed when it reconnects.`}
+                (latest ? t("system:shared.heldBack.upgradeTo", { version: latest }) : t("system:shared.heldBack.upgrade"))}
         </Alert>
     );
 }

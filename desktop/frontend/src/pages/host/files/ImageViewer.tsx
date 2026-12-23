@@ -2,6 +2,7 @@
 import { humanize } from "../../../lib/format";
 import { useRemoteObjectURL } from "./remoteFile";
 import StateView from "@/components/StateView";
+import { useT } from "@/i18n";
 
 // 16 MiB caps the bytes the viewer is willing to base64 through React
 // state. The blob path is fine for typical screenshots / icons; a
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export default function ImageViewer({ projectID, sessionHash, path, size, mime }: Props) {
+    const t = useT();
     const tooLarge = size > MAX_INLINE_IMAGE_BYTES;
 
     const {
@@ -40,25 +42,24 @@ export default function ImageViewer({ projectID, sessionHash, path, size, mime }
                 <div className="flex items-center justify-between border-b px-3 py-2 text-sm">
                     <div className="truncate font-mono">{path}</div>
                     <div className="text-xs text-muted-foreground">
-                        {mime || "image"} · {humanize(size)}
+                        {mime || t("files:media.image")} · {humanize(size)}
                     </div>
                 </div>
                 <div className="flex flex-1 items-center justify-center px-4 text-center text-sm text-muted-foreground">
-                    Image is {humanize(size)} — too large to preview inline.
-                    Use the toolbar's Download action to save it locally.
+                    {t("files:media.imageTooLarge", { size: humanize(size) })}
                 </div>
             </div>
         );
     }
 
-    if (!url) return <StateView state="loading" what="the file" error={loadError} />;
+    if (!url) return <StateView state="loading" what={t("files:theFile")} error={loadError} />;
 
     return (
         <div className="flex h-full flex-col">
             <div className="flex items-center justify-between border-b px-3 py-2 text-sm">
                 <div className="truncate font-mono">{path}</div>
                 <div className="text-xs text-muted-foreground">
-                    {mime || "image"} · {humanize(size)}
+                    {mime || t("files:media.image")} · {humanize(size)}
                 </div>
             </div>
             <div className="flex flex-1 items-center justify-center overflow-auto bg-muted p-4">

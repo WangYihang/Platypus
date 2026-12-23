@@ -11,6 +11,7 @@ import { openFindings } from "@/lib/severity";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 
 import { type HostView, VIEW_GROUPS, hostViews, missingPlugins } from "./views";
+import { useT } from "@/i18n";
 
 interface Props {
     os: string;
@@ -26,15 +27,16 @@ interface Props {
 
 // HostSidebar lists the views of one host in groups that fold.
 export default function HostSidebar({ os, access, active, ...item }: Props) {
+    const t = useT();
     const [folded, setFolded] = useState<readonly string[]>([]);
     // A view reached some other way (a link, the palette) shows where it is.
     useOnValueChange(active?.key, () => setFolded((f) => f.filter((g) => g !== active?.group)));
     const views = hostViews(os, access);
     return (
-        <nav aria-label="Host views" className="flex flex-col gap-4">
+        <nav aria-label={t("host:sidebar.label")} className="flex flex-col gap-4">
             {VIEW_GROUPS.map((group) => {
                 const open = !folded.includes(group);
-                const id = `host-views-${group.replace(/\W+/g, "-").toLowerCase()}`;
+                const id = `host-views-${group}`;
                 return (
                     <div key={group}>
                         <Button
@@ -45,7 +47,7 @@ export default function HostSidebar({ os, access, active, ...item }: Props) {
                             onClick={() => setFolded((f) => (open ? [...f, group] : f.filter((g) => g !== group)))}
                             className="h-7 w-full justify-between px-2 text-text-muted has-[>svg]:px-2"
                         >
-                            {group}
+                            {t(`layout:viewGroups.${group}`)}
                             <ChevronDown className={cn("size-3.5!", !open && "-rotate-90")} />
                         </Button>
                         <ul id={id} hidden={!open}>
@@ -73,10 +75,11 @@ function Entry({
     liveSessions,
     ...marks
 }: Omit<Props, "access" | "active"> & { view: HostView; current: boolean }) {
+    const t = useT();
     const look = "flex h-8 items-center justify-between gap-2 rounded-md px-2 whitespace-nowrap";
     if (pending && view.key !== "info") {
         return (
-            <span aria-disabled className={cn(look, "text-text-muted")} title="Approve the host first">
+            <span aria-disabled className={cn(look, "text-text-muted")} title={t("host:sidebar.approveFirst")}>
                 {view.title}
             </span>
         );
@@ -97,7 +100,7 @@ function Entry({
     );
     if (view.key !== "timeline" || liveSessions === 0) return link;
     // The count leads to the connections: which are live, and from where.
-    const label = `${liveSessions} live ${liveSessions === 1 ? "session" : "sessions"}`;
+    const label = t("host:sidebar.liveSessions", { count: liveSessions });
     return (
         <div className="flex items-center">
             {link}
@@ -119,12 +122,13 @@ function Mark({
     installed,
     findings,
 }: Pick<Props, "os" | "installed" | "findings"> & { view: HostView }) {
+    const t = useT();
     if (missingPlugins(view, os, installed).length > 0) {
-        return <span className="text-xs font-normal text-text-muted">Needs plugin</span>;
+        return <span className="text-xs font-normal text-text-muted">{t("host:sidebar.needsPlugin")}</span>;
     }
     if (view.key === "security") {
         const { count, tone } = openFindings(findings);
-        return <CountBadge count={count} tone={tone} label={`${count} open findings`} />;
+        return <CountBadge count={count} tone={tone} label={t("host:sidebar.openFindings", { n: count })} />;
     }
     return null;
 }

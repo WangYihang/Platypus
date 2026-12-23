@@ -1,6 +1,6 @@
 import dayjs from "dayjs";
 import { Activity, Bell, GitCompareArrows, History, LogIn, type LucideIcon, Plug, ShieldX, SquareTerminal } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 import { Link } from "react-router-dom";
 
 import CheckboxLabel from "@/components/CheckboxLabel";
@@ -27,9 +27,9 @@ import { clockTime } from "@/lib/time";
 import { type TableState, useTableState } from "@/lib/useTableState";
 
 import { useHostContext } from "./HostContext";
-import { CHANGE_LABEL, KIND_LABEL } from "./changes/changes";
+import { CHANGE_KINDS, CHANGE_TYPES, changeLabel, kindLabel } from "./changes/changes";
 import type { PluginUIProps } from "./plugins/registry";
-import { filterOptions } from "./plugins/shared/flags";
+
 import HiddenValue from "./plugins/shared/HiddenValue";
 import { RedactionNotice } from "./plugins/shared/InventoryNotice";
 import { NAME_HIDDEN } from "./plugins/sys-logins/authEventColumns";
@@ -46,7 +46,9 @@ import {
     isLive,
     missingSources,
     reach,
+    sourceLabel,
 } from "./timeline/timeline";
+import { type T, useT, word } from "@/i18n";
 
 const ICONS: Record<TimelineSourceName, LucideIcon> = {
     changes: GitCompareArrows,
@@ -58,8 +60,9 @@ const ICONS: Record<TimelineSourceName, LucideIcon> = {
     platypus: Activity,
 };
 
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 const NAMES = Object.keys(SOURCES) as TimelineSourceName[];
+const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
 const severityOf = (e: TimelineEvent) => e.alert?.severity ?? e.change?.severity;
 
 // The names of these are also in the links to this page: failed adds the
@@ -67,33 +70,33 @@ const severityOf = (e: TimelineEvent) => e.alert?.severity ?? e.change?.severity
 const FILTERS = ["source", "user", "severity", "kind", "change", "since", "until", "failed", "around", "ahead"] as const;
 type State = TableState<(typeof FILTERS)[number]>;
 
-const COLUMNS: ServerColumn<Entry>[] = [
+const columnsOf = (t: T): ServerColumn<Entry>[] => [
     {
         id: "time",
-        header: "Time",
+        header: t("host:timeline.column.time"),
         phone: "left",
         className: "text-text-secondary tabular-nums",
         cell: (row) => <span title={eventTime(row.events[0])}>{entryTime(row)}</span>,
     },
     {
         id: "source",
-        header: "Source",
+        header: t("host:timeline.column.source"),
         phone: "right",
         className: "text-text-secondary",
-        filter: { options: NAMES.map((value) => ({ value, label: SOURCES[value].label })) },
+        filter: { options: NAMES.map((value) => ({ value, label: sourceLabel(value) })) },
         cell: ({ events: [e] }) => {
             const Icon = ICONS[e.source];
             return (
                 <span className="inline-flex items-center gap-2 align-middle">
                     <Icon className="size-4 shrink-0" />
-                    {SOURCES[e.source].label}
+                    {sourceLabel(e.source)}
                 </span>
             );
         },
     },
     {
         id: "what",
-        header: "What",
+        header: t("host:timeline.column.what"),
         primary: true,
         className: "min-w-60 md:whitespace-normal",
         cell: (row) => (
@@ -101,7 +104,7 @@ const COLUMNS: ServerColumn<Entry>[] = [
                 {entryTitle(row)}
                 {isLive(row) && (
                     <Badge tone="success" className="ml-2">
-                        live
+                        {t("host:timeline.live")}
                     </Badge>
                 )}
             </span>
@@ -109,46 +112,47 @@ const COLUMNS: ServerColumn<Entry>[] = [
     },
     {
         id: "user",
-        header: "User",
+        header: t("host:timeline.column.user"),
         phone: "below",
-        filter: { single: true, mono: true, text: "User name" },
+        filter: { single: true, mono: true, text: t("host:timeline.userName") },
         cell: (row) => <Users row={row} />,
     },
     {
         id: "severity",
-        header: "Severity",
+        header: t("host:timeline.column.severity"),
         phone: "beside",
-        filter: { more: true, options: ["critical", "high", "medium", "low", "info"].map((value) => ({ value, label: capital(value) })) },
+        filter: { more: true, options: SEVERITIES.map((value) => ({ value, label: t(`security:severity.${value}`) })) },
         cell: ({ events: [e] }) => {
             const severity = severityOf(e);
-            return severity && severity !== "info" ? <Badge tone={severityTone(severity)}>{capital(severity)}</Badge> : null;
+            return severity && severity !== "info" ? <Badge tone={severityTone(severity)}>{word("security:severity", severity)}</Badge> : null;
         },
     },
     {
         id: "kind",
-        header: "Area",
+        header: t("host:timeline.column.area"),
         hidden: true,
         className: "text-text-secondary",
-        filter: { more: true, options: filterOptions(KIND_LABEL) },
-        cell: ({ events: [{ change }] }) => change && KIND_LABEL[change.kind],
+        filter: { more: true, options: CHANGE_KINDS.map((value) => ({ value, label: kindLabel(value) })) },
+        cell: ({ events: [{ change }] }) => change && kindLabel(change.kind),
     },
     {
         id: "change",
-        header: "Change",
+        header: t("host:timeline.column.change"),
         hidden: true,
         className: "text-text-secondary",
-        filter: { more: true, options: filterOptions(CHANGE_LABEL) },
-        cell: ({ events: [{ change }] }) => change && CHANGE_LABEL[change.change],
+        filter: { more: true, options: CHANGE_TYPES.map((value) => ({ value, label: changeLabel(value) })) },
+        cell: ({ events: [{ change }] }) => change && changeLabel(change.change),
     },
 ];
 
 function Users({ row }: { row: Entry }) {
+    const t = useT();
     const users = entryUsers(row);
     if (!users[0]) return null;
     return (
         <span className="text-text-secondary">
-            <HiddenValue value={users[0]} why={row.events[0].login && NAME_HIDDEN} />
-            {users.length > 1 && ` and ${users.length - 1} more`}
+            <HiddenValue value={users[0]} why={row.events[0].login && t(NAME_HIDDEN)} />
+            {users.length > 1 && t("host:timeline.moreUsers", { n: users.length - 1 })}
         </span>
     );
 }
@@ -163,7 +167,7 @@ function filterOf({ q, filters }: State, can: Access["can"]): TimelineFilter {
     const day = (value?: string) => (value && dayjs(value).isValid() ? dayjs(value) : undefined);
     const hours = hoursAround(around[0]);
     // All that may be read, and the failed logins, has to be asked for by name.
-    const all = failed.length > 0 && source.length === 0 && can("inventory:history") ? NAMES.filter((s) => can(SOURCES[s].needs)) : source;
+    const all = failed.length > 0 && source.length === 0 && can("inventory:history") ? NAMES.filter((s) => can(SOURCES[s])) : source;
     return {
         source: all,
         severity,
@@ -179,8 +183,10 @@ function filterOf({ q, filters }: State, can: Access["can"]): TimelineFilter {
 // TimelineTab is what happened on the host and to it, by day, the newest
 // first (#468).
 export default function TimelineTab({ projectID, hostID, active }: Pick<PluginUIProps, "projectID" | "hostID" | "active">) {
+    const t = useT();
     const project = useCurrentProject();
     const { access } = useHostContext();
+    const columns = useMemo(() => columnsOf(t), [t]);
     const state = useTableState(FILTERS);
     const { filters } = state;
     const filter = filterOf(state, access.can);
@@ -200,28 +206,28 @@ export default function TimelineTab({ projectID, hostID, active }: Pick<PluginUI
             <RedactionNotice
                 redaction={page.first?.redaction}
                 masked={page.first?.masked_values}
-                hidden="Commands, serial numbers and names that may be passwords are hidden"
+                hidden={t("host:timeline.hidden")}
             />
             <DataTable<Entry>
                 mode="server"
                 id="host-timeline"
                 noun="event"
                 state={state}
-                columns={COLUMNS}
+                columns={columns}
                 page={{ ...page, items: rows }}
                 // A row can stand for several.
                 total={page.hasMore ? undefined : page.items?.length}
                 rowID={(row) => row.id}
                 group={(row) => row.day}
                 detail={(row) => <TimelineDetails entry={row} slug={project.slug} hostID={hostID} />}
-                search="Search events"
+                search={t("host:timeline.search")}
                 toolbar={
                     <>
-                        {!hours && day("since", "Since")}
-                        {!hours && day("until", "Until")}
+                        {!hours && day("since", t("host:timeline.since"))}
+                        {!hours && day("until", t("host:timeline.until"))}
                         {access.can("inventory:history") && filters.source.length === 0 && (
                             <CheckboxLabel checked={filters.failed.length > 0} onChange={(on) => state.setFilter("failed", on ? ["1"] : [])}>
-                                Failed logins
+                                {sourceLabel("failed_logins")}
                             </CheckboxLabel>
                         )}
                     </>
@@ -231,8 +237,8 @@ export default function TimelineTab({ projectID, hostID, active }: Pick<PluginUI
                     <StateView
                         state="empty"
                         icon={<History />}
-                        title="Nothing happened yet"
-                        description="Logins, commands, changes and alerts of this host appear here once they are collected."
+                        title={t("host:timeline.empty")}
+                        description={t("host:timeline.emptyHint")}
                     />
                 }
             />
@@ -242,6 +248,7 @@ export default function TimelineTab({ projectID, hostID, active }: Pick<PluginUI
 }
 
 function Notices({ page, state, at }: { page?: TimelinePage; state: State; at?: number }) {
+    const t = useT();
     const action = (label: string, onClick: () => void) => (
         <Button size="sm" variant="outline" onClick={onClick}>
             {label}
@@ -251,14 +258,13 @@ function Notices({ page, state, at }: { page?: TimelinePage; state: State; at?: 
     return (
         <>
             {at && (
-                <Alert action={action("Show all times", () => state.setFilter("around", []))}>
-                    One hour before to one hour after {clockTime(at * 1000)}.
+                <Alert action={action(t("host:timeline.allTimes"), () => state.setFilter("around", []))}>
+                    {t("host:timeline.aroundTime", { time: clockTime(at * 1000)! })}
                 </Alert>
             )}
             {ahead > 0 && (
-                <Alert tone="warning" action={action("Show them", () => state.setFilter("ahead", ["1"]))}>
-                    {ahead >= 1000 ? "1,000 events or more are" : ahead === 1 ? "1 event is" : `${ahead} events are`} dated in the
-                    future and not listed: the clock of the host is or was ahead.
+                <Alert tone="warning" action={action(t("host:timeline.showAhead"), () => state.setFilter("ahead", ["1"]))}>
+                    {ahead >= 1000 ? t("host:timeline.aheadMany") : t("host:timeline.ahead", { count: ahead })}
                 </Alert>
             )}
         </>
@@ -268,19 +274,21 @@ function Notices({ page, state, at }: { page?: TimelinePage; state: State; at?: 
 // Footer says what the list does not have, so that nothing there is not taken
 // for nothing happened.
 function Footer({ page, filter, state, history }: { page: TimelinePage; filter: TimelineFilter; state: State; history: string }) {
+    const t = useT();
     const lines: ReactNode[] = missingSources(page.sources);
     if (filter.q && !filter.since && page.since_unix) {
         const from = dayjs(page.since_unix * 1000);
         lines.unshift(
             <>
-                Searched back to {from.format("D MMM YYYY")}.{" "}
+                {t("host:timeline.searchedTo", { day: from.format(t("host:timeline.format.day")) })}
+                {t("common:space")}
                 <Button
                     size="xs"
                     variant="link"
                     className="h-auto p-0"
                     onClick={() => state.setFilter("since", [from.subtract(30, "day").format("YYYY-MM-DD")])}
                 >
-                    Search 30 days more
+                    {t("host:timeline.searchMore")}
                 </Button>
             </>,
         );
@@ -288,16 +296,17 @@ function Footer({ page, filter, state, history }: { page: TimelinePage; filter: 
     if (page.undated_until_unix) {
         lines.push(
             <>
-                Commands without a time that were first seen until {clockTime(page.undated_until_unix * 1000)} are not listed.{" "}
+                {t("host:timeline.undated", { time: clockTime(page.undated_until_unix * 1000)! })}
+                {t("common:space")}
                 <Link className="text-info hover:underline" to={history}>
-                    Open Command history
+                    {t("host:timeline.open.history")}
                 </Link>
             </>,
         );
     }
     lines.push(reach(page.sources));
     if (page.sources.some((s) => s.shown && s.source === "changes")) {
-        lines.push("Who made a change is not known, and what came and went between two collections is not seen.");
+        lines.push(t("host:timeline.changesNote"));
     }
     return (
         <ul className="grid gap-1 text-xs text-text-secondary">

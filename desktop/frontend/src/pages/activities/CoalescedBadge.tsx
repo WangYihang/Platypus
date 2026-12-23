@@ -1,4 +1,4 @@
-import { useT } from "@/i18n";
+import { locale, useT } from "@/i18n";
 
 import { ActivityItem } from "../../lib/api";
 
@@ -10,7 +10,7 @@ export default function CoalescedBadge({ item }: { item: ActivityItem }) {
     const t = useT();
     const r = coalescedRange(item);
     if (!r) return null;
-    const vars = { n: r.count.toLocaleString(), from: r.from, to: r.to };
+    const vars = { n: r.count.toLocaleString(locale()), from: r.from, to: r.to };
     return (
         <span
             data-testid="activity-coalesced"
@@ -31,10 +31,10 @@ export function useCoalescedDetailRows(
     const r = coalescedRange(item);
     if (!r) return [];
     return [
-        { label: t("activities:coalesced.count"), value: r.count.toLocaleString() },
+        { label: t("activities:coalesced.count"), value: r.count.toLocaleString(locale()) },
         {
             label: t("activities:coalesced.range"),
-            value: `${new Date(item.first_at ?? item.at).toLocaleString()} – ${new Date(item.last_at ?? item.at).toLocaleString()}`,
+            value: `${new Date(item.first_at ?? item.at).toLocaleString(locale())} – ${new Date(item.last_at ?? item.at).toLocaleString(locale())}`,
         },
     ];
 }

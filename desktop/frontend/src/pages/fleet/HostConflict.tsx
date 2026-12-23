@@ -19,6 +19,8 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import InlineError from "@/components/InlineError";
 import { Badge } from "@/components/ui/badge";
 import { hostName } from "@/lib/hostName";
+import { type T, useT, word } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 // An identity conflict: the agent of a pending host reported the
 // machine id or fingerprint of another host that is bound to a
@@ -27,10 +29,8 @@ import { hostName } from "@/lib/hostName";
 // admin decides, approving the pending host as a new host or letting it
 // replace the existing one (the machine reinstalled its agent).
 
-const fieldLabel: Record<string, string> = {
-    machine_id: "machine id",
-    fingerprint: "fingerprint",
-};
+const fieldLabel = (t: T, host: Host) =>
+    word("hosts:conflict.field", host.conflict_field ?? "", t("hosts:conflict.identity"));
 
 // useConflictTarget loads the host a pending host conflicts with, for
 // its name. Disabled (and so harmless) for hosts without a conflict.
@@ -47,18 +47,19 @@ function useConflictTarget(host: Host) {
 // ConflictBadge is the "machine id matches host X" marker on a pending
 // host. Renders nothing for a host without a conflict.
 export function ConflictBadge({ host }: { host: Host }) {
+    const t = useT();
     const target = useConflictTarget(host);
     if (!host.conflict_host_id) return null;
     const name = target.data ? hostName(target.data) : host.conflict_host_id.slice(0, 8);
-    const field = fieldLabel[host.conflict_field ?? ""] ?? "identity";
+    const field = fieldLabel(t, host);
     return (
         <Badge
             tone="warning"
             data-testid="host-conflict-badge"
-            title={`This agent reported the ${field} of host ${name}, which belongs to another agent. Approve it as a new host, or let it replace ${name} if that machine reinstalled its agent.`}
+            title={t("hosts:conflict.badgeWhy", { field, host: name })}
         >
             <AlertTriangle />
-            {field} matches host <Mono>{name}</Mono>
+            <Trans k="hosts:conflict.badge" values={{ field, host: name }} parts={{ name: <Mono /> }} />
         </Badge>
     );
 }
@@ -76,15 +77,16 @@ interface DecisionProps {
 // host: approve it as a new host, or replace the host it conflicts
 // with. A choice of two, so it is not a ConfirmDialog.
 export function ConflictDecisionDialog({ host, open, onOpenChange, onApproveNew, reason = "" }: DecisionProps) {
+    const t = useT();
     const qc = useQueryClient();
     const target = useConflictTarget(host);
     const targetID = host.conflict_host_id ?? "";
     const name = target.data ? hostName(target.data) : targetID.slice(0, 8);
-    const field = fieldLabel[host.conflict_field ?? ""] ?? "identity";
+    const field = fieldLabel(t, host);
     const replaceMu = useMutation({
         mutationFn: () => replaceHost(host.project_id, host.id, targetID, reason),
         onSuccess: () => {
-            toast.success(`Host ${name} now runs the new agent`);
+            toast.success(t("hosts:conflict.replaced", { host: name }));
             void qc.invalidateQueries({ queryKey: qk.hosts(host.project_id) });
             void qc.invalidateQueries({ queryKey: qk.pendingHosts(host.project_id) });
             void qc.invalidateQueries({ queryKey: qk.pendingHostsCount(host.project_id) });
@@ -98,22 +100,18 @@ export function ConflictDecisionDialog({ host, open, onOpenChange, onApproveNew,
             <DialogContent data-testid="host-conflict-dialog">
                 <DialogHeader>
                     <DialogTitle>
-                        {host.hostname || "This host"} reports the {field} of {name}
+                        {host.hostname
+                            ? t("hosts:conflict.title", { host: host.hostname, field, other: name })
+                            : t("hosts:conflict.titleUnnamed", { field, other: name })}
                     </DialogTitle>
                     <DialogDescription>
-                        Host <Mono>{name}</Mono> belongs to another agent. If this is a
-                        different machine, approve it as a new host. If it is{" "}
-                        <Mono>{name}</Mono> with a reinstalled agent, replace{" "}
-                        <Mono>{name}</Mono>: the new agent takes over its history, the old
-                        agent's certificate is revoked and its link closed. Anyone holding an
-                        enrollment token can claim any {field}, so replace only a machine you
-                        know was reinstalled.
+                        <Trans k="hosts:conflict.why" values={{ host: name, field }} parts={{ name: <Mono /> }} />
                     </DialogDescription>
                 </DialogHeader>
                 <InlineError error={replaceMu.error} />
                 <DialogFooter>
                     <Button variant="outline" onClick={() => onOpenChange(false)}>
-                        Cancel
+                        {t("common:actions.cancel")}
                     </Button>
                     <Button
                         data-testid="host-conflict-approve-new"
@@ -123,7 +121,7 @@ export function ConflictDecisionDialog({ host, open, onOpenChange, onApproveNew,
                             onApproveNew();
                         }}
                     >
-                        Approve as a new host
+                        {t("hosts:conflict.approveNew")}
                     </Button>
                     <Button
                         variant="destructive"
@@ -131,7 +129,7 @@ export function ConflictDecisionDialog({ host, open, onOpenChange, onApproveNew,
                         loading={replaceMu.isPending}
                         onClick={() => replaceMu.mutate()}
                     >
-                        Replace {name}
+                        {t("hosts:conflict.replace", { host: name })}
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -166,6 +164,7 @@ interface ApproveButtonProps {
 // conflict it opens ConflictDecisionDialog instead, so the admin
 // chooses between a new host and replacing the existing one.
 export function ApproveButton({ host, disabled, approving, onApprove, reason, variant, ...rest }: ApproveButtonProps) {
+    const t = useT();
     const [choosing, setChoosing] = useState(false);
     const conflicting = Boolean(host.conflict_host_id);
     return (
@@ -178,12 +177,12 @@ export function ApproveButton({ host, disabled, approving, onApprove, reason, va
                 onClick={() => (conflicting ? setChoosing(true) : onApprove())}
                 title={
                     conflicting
-                        ? "Approve as a new host, or let it replace the host it conflicts with"
-                        : "Allow this host to open a link and run RPCs"
+                        ? t("hosts:approve.conflictHint")
+                        : t("hosts:approve.hint")
                 }
                 data-testid={rest["data-testid"]}
             >
-                {conflicting ? "Approve…" : "Approve"}
+                {conflicting ? t("hosts:approve.choose") : t("hosts:approve.do")}
             </Button>
             {conflicting && (
                 <ConflictDecisionDialog
@@ -209,6 +208,7 @@ interface RejectButtonProps {
 
 // RejectButton refuses a pending host, after asking.
 export function RejectButton({ host, disabled, rejecting, onReject, reason, ...rest }: RejectButtonProps) {
+    const t = useT();
     const [asking, setAsking] = useState(false);
     return (
         <>
@@ -220,30 +220,29 @@ export function RejectButton({ host, disabled, rejecting, onReject, reason, ...r
                 disabled={disabled}
                 loading={rejecting}
                 onClick={() => setAsking(true)}
-                title="Refuse this enrollment; the host must re-enroll with a fresh install token to try again"
+                title={t("hosts:reject.hint")}
                 data-testid={rest["data-testid"]}
             >
-                Reject
+                {t("hosts:reject.do")}
             </Button>
             <ConfirmDialog
                 open={asking}
                 onOpenChange={setAsking}
-                title={`Reject ${host.hostname || "this host"}?`}
+                title={host.hostname ? t("hosts:reject.title", { host: host.hostname }) : t("hosts:reject.titleUnnamed")}
                 description={
-                    <>
-                        The agent's cert chain stays valid, but the link gate will refuse the next reconnect.
-                        To retry, the operator of{" "}
-                        <Mono>{host.hostname || host.fingerprint.slice(0, 16)}</Mono> must re-enroll with a
-                        fresh install token.
-                    </>
+                    <Trans
+                        k="hosts:reject.why"
+                        values={{ host: host.hostname || host.fingerprint.slice(0, 16) }}
+                        parts={{ name: <Mono /> }}
+                    />
                 }
-                confirmLabel="Reject host"
+                confirmLabel={t("hosts:reject.confirm")}
                 destructive
                 onConfirm={onReject}
             >
                 {reason && (
                     <p className="text-sm text-text-secondary">
-                        Recorded reason: <em>{reason}</em>
+                        <Trans k="hosts:reject.reason" values={{ reason }} parts={{ em: <em /> }} />
                     </p>
                 )}
             </ConfirmDialog>

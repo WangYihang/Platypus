@@ -6,7 +6,8 @@ import type { FileEntryDTO } from "../../../platform/App.web";
 import { humanize } from "../../../lib/format";
 import { fromNow } from "../../../lib/time";
 import { formatModeDetail } from "./paths";
-import { extKeyOf } from "./fileIcons";
+import { entryKind } from "./entryTitle";
+import { useT } from "@/i18n";
 
 interface Props {
     entry: FileEntryDTO;
@@ -28,14 +29,8 @@ interface Props {
 // the tooltip while an operator is sweep-clicking through a
 // directory, only when they pause on a target.
 export default function EntryTooltip({ entry, fullPath, children, side = "right" }: Props) {
-    const ext = extKeyOf(entry.name);
-    const kind = entry.isDir
-        ? "Folder"
-        : entry.isSymlink
-            ? "Symbolic link"
-            : ext
-                ? `${ext.toUpperCase()} file`
-                : "File";
+    const t = useT();
+    const kind = entryKind(entry);
     const mtime = entry.modTimeUnix
         ? dayjs(entry.modTimeUnix / 1_000_000)
         : null;
@@ -51,17 +46,17 @@ export default function EntryTooltip({ entry, fullPath, children, side = "right"
                 <div className="text-xs opacity-80">{kind}</div>
                 {!entry.isDir && (
                     <div>
-                        <span className="opacity-60">Size:</span>{" "}
+                        <span className="opacity-60">{t("files:entry.size")}</span>{t("common:space")}
                         {humanize(entry.size)}
                     </div>
                 )}
                 <div>
-                    <span className="opacity-60">Mode:</span>{" "}
+                    <span className="opacity-60">{t("files:entry.mode")}</span>{t("common:space")}
                     <span className="font-mono">{formatModeDetail(entry)}</span>
                 </div>
                 {mtime && (
                     <div>
-                        <span className="opacity-60">Modified:</span>{" "}
+                        <span className="opacity-60">{t("files:entry.modified")}</span>{t("common:space")}
                         {mtime.format("YYYY-MM-DD HH:mm:ss")}{" "}
                         <span className="opacity-60">({fromNow(mtime.toDate())})</span>
                     </div>

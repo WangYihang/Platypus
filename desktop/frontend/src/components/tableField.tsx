@@ -10,6 +10,8 @@ type Look<T> = Partial<Omit<CompleteColumn<T>, "id" | "header" | "filter">> & {
     filter?: boolean;
     /** What to show and search, where it is not the field as it is. */
     text?: (row: T) => string | undefined;
+    /** The word for a value that is a code. Filters keep the code. */
+    label?: (value: string) => string;
 };
 
 /** field is a column that shows a field of the row, sorts by it and lets
@@ -17,19 +19,25 @@ type Look<T> = Partial<Omit<CompleteColumn<T>, "id" | "header" | "filter">> & {
 export function field<T>(
     id: keyof T & string,
     header: string,
-    { mono, cut, filter, text, className, ...column }: Look<T> = {},
+    { mono, cut, filter, text, label, className, ...column }: Look<T> = {},
 ): CompleteColumn<T> {
     const value = (row: T) => {
         const v = row[id];
         return typeof v === "number" || typeof v === "string" ? v : undefined;
     };
-    const shown = text ?? ((row: T) => value(row)?.toString());
+    const code = text ?? ((row: T) => value(row)?.toString());
+    const shown = label
+        ? (row: T) => {
+              const v = code(row);
+              return v && label(v);
+          }
+        : code;
     return {
         id,
         header,
-        sort: text ?? value,
+        sort: text || label ? shown : value,
         search: shown,
-        filter: filter ? { values: (row) => [shown(row)].filter((v) => v !== undefined && v !== "") as string[] } : undefined,
+        filter: filter ? { values: (row) => [code(row)].filter((v) => v !== undefined && v !== "") as string[], label } : undefined,
         className: cn(!column.primary && "text-text-secondary", mono && "font-mono text-xs", className),
         cell: (row) => {
             const t = shown(row) || "—";

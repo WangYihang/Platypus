@@ -8,6 +8,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import DataTable, { type CompleteColumn, type DataTableProps, type ServerColumn } from "@/components/DataTable";
 import type { PagedList, PartialRows } from "@/lib/queries/paged";
 import { FIXED_TABLE, useTableState } from "@/lib/useTableState";
+import type { Noun } from "@/lib/nouns";
 
 interface Pet {
     id: string;
@@ -61,7 +62,7 @@ function Pets({ mode, bar }: { mode: Mode; bar?: (rows: Pet[]) => void }) {
     const state = useTableState(FILTERS);
     const common = {
         id: "pets",
-        noun: "pet",
+        noun: "pet" as Noun,
         state,
         rowID: petID,
         rowHref: (p: Pet) => `/pets/${p.id}`,
@@ -107,7 +108,7 @@ beforeEach(() => {
 describe("the modes", () => {
     it("are told apart by the types", () => {
         const partial = page().items;
-        const common = { id: "p", noun: "pet", state: {} as never, rowID: petID, empty: null };
+        const common = { id: "p", noun: "pet" as Noun, state: {} as never, rowID: petID, empty: null };
         const elements = [
             // @ts-expect-error a table must say what the browser has
             <DataTable<Pet> key="1" {...common} columns={completeColumns} rows={PETS} />,
@@ -451,7 +452,7 @@ it.each([false, true])("puts a heading where a group of rows starts (phone: %s)"
             <DataTable<Pet>
                 mode="server"
                 id="pets"
-                noun="pet"
+                noun={"pet" as Noun}
                 state={FIXED_TABLE}
                 columns={nameColumn}
                 page={page()}
@@ -473,7 +474,7 @@ it("offers no columns to choose on a fixed table", () => {
             <DataTable<Pet>
                 mode="complete"
                 id="pets"
-                noun="pet"
+                noun={"pet" as Noun}
                 state={FIXED_TABLE}
                 columns={nameOnly}
                 rows={PETS}

@@ -7,15 +7,17 @@ import { cn } from "@/lib/cn";
 import type { Cluster } from "./cluster";
 import type { MapEngine } from "./engine";
 import { LABEL_GAP } from "./labels";
-import { hostCount, placeName, placePrecision } from "./placeName";
+import { hostCount, listed, placeName, placePrecision } from "./placeName";
+import { t, useT } from "@/i18n";
 
 /** Pixels across, by the number of hosts. */
 const sizeOf = (hosts: number) => (hosts === 1 ? 14 : Math.min(26 + 4 * Math.log2(hosts), 52));
 
 export function clusterName(c: Cluster): string {
     const others = c.places.length - 1;
-    const where = others > 0 ? `${placeName(c.main)} and ${others} more ${others === 1 ? "place" : "places"}` : placeName(c.main);
-    return [where, others === 0 && placePrecision(c.main), hostCount(c)].filter(Boolean).join(", ");
+    const place = placeName(c.main);
+    if (others > 0) return listed(t, t("topology:places.andMore", { count: others, place }), hostCount(c));
+    return listed(t, place, placePrecision(c.main), hostCount(c));
 }
 
 /**
@@ -34,6 +36,8 @@ export default function PlaceMarker({
     selected: boolean;
     onOpen: (cluster: Cluster) => void;
 }) {
+    // clusterName gives its words in the current language.
+    useT();
     const element = useRef<HTMLDivElement>(null);
     const label = useRef<HTMLSpanElement>(null);
     const { main, hosts, online } = cluster;

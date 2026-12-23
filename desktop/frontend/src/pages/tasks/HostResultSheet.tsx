@@ -14,7 +14,8 @@ import { formatBytes } from "@/lib/format";
 import { qk } from "@/lib/queryKeys";
 import { clockTime, formatSeconds } from "@/lib/time";
 
-import { HOST_OUTCOMES, decodeOutput, hostOutcome, hostSentence } from "./tasks";
+import { HOST_OUTCOMES, decodeOutput, hostOutcome, hostSentence, outcomeLabel } from "./tasks";
+import { t } from "@/i18n";
 
 // HostResultSheet is all that is known of one host of a task. A command's
 // output, which can be long, is only loaded here.
@@ -44,10 +45,10 @@ export default function HostResultSheet({
             <SheetContent className="w-full overflow-y-auto sm:max-w-2xl" data-testid="host-result">
                 <SheetHeader className="pr-12">
                     <SheetTitle className="flex flex-wrap items-center gap-3 text-lg">
-                        <span className="min-w-0 break-words">{host?.hostname || "Host"}</span>
+                        <span className="min-w-0 break-words">{host?.hostname || t("common:column.host")}</span>
                         {host && (
                             <Badge tone={HOST_OUTCOMES[hostOutcome(host)].tone} dot className="text-sm font-normal">
-                                {HOST_OUTCOMES[hostOutcome(host)].label}
+                                {outcomeLabel(hostOutcome(host))}
                             </Badge>
                         )}
                     </SheetTitle>
@@ -63,12 +64,12 @@ export default function HostResultSheet({
                         </div>
                         <SheetFooter>
                             <Button asChild variant="outline" size="sm" className="w-fit">
-                                <Link to={hostHref(project.slug, host.host_id)}>Open host</Link>
+                                <Link to={hostHref(project.slug, host.host_id)}>{t("common:openHost")}</Link>
                             </Button>
                         </SheetFooter>
                     </>
                 ) : (
-                    <StateView state="loading" what="the result" error={error} onRetry={refetch} />
+                    <StateView state="loading" what={t("tasks:result")} error={error} onRetry={refetch} />
                 )}
             </SheetContent>
         </Sheet>
@@ -77,15 +78,15 @@ export default function HostResultSheet({
 
 function facts(kind: BulkTaskKind, h: BulkTaskHost): DataListItem[] {
     const out: DataListItem[] = [];
-    if (h.exit_code !== undefined) out.push({ label: "Exit code", value: h.exit_code });
-    if (h.started_at_ms) out.push({ label: "Started", value: clockTime(h.started_at_ms) });
-    if (h.finished_at_ms) out.push({ label: "Ended", value: clockTime(h.finished_at_ms) });
+    if (h.exit_code !== undefined) out.push({ label: t("common:column.exitCode"), value: h.exit_code });
+    if (h.started_at_ms) out.push({ label: t("common:column.started"), value: clockTime(h.started_at_ms) });
+    if (h.finished_at_ms) out.push({ label: t("common:column.ended"), value: clockTime(h.finished_at_ms) });
     const took = hostTook(h);
-    if (took) out.push({ label: "Took", value: took });
+    if (took) out.push({ label: t("common:column.took"), value: took });
     // The sentence is for people; the server's own words help to look
     // further.
     if (h.error && h.exit_code === undefined && !hostSentence(kind, h).includes(h.error)) {
-        out.push({ label: "Reported", value: <span className="font-mono text-xs break-all">{h.error}</span> });
+        out.push({ label: t("tasks:reported"), value: <span className="font-mono text-xs break-all">{h.error}</span> });
     }
     return out;
 }
@@ -94,11 +95,11 @@ function facts(kind: BulkTaskKind, h: BulkTaskHost): DataListItem[] {
 export function hostTook(h: BulkTaskHost): string | undefined {
     if (!h.started_at_ms || !h.finished_at_ms) return undefined;
     const ms = h.finished_at_ms - h.started_at_ms;
-    return ms < 1000 ? "under 1s" : formatSeconds(ms / 1000);
+    return ms < 1000 ? t("tasks:underSecond") : formatSeconds(ms / 1000);
 }
 
 function Output({ result, errorsFirst }: { result: BulkExecOutput; errorsFirst: boolean }) {
-    if (!result.stdout && !result.stderr) return <p className="text-sm text-text-secondary">It printed nothing.</p>;
+    if (!result.stdout && !result.stderr) return <p className="text-sm text-text-secondary">{t("tasks:printedNothing")}</p>;
     const streams = [
         <Stream key="out" name="stdout" b64={result.stdout} cut={result.stdout_truncated} bytes={result.stdout_bytes} />,
         <Stream key="err" name="stderr" b64={result.stderr} cut={result.stderr_truncated} bytes={result.stderr_bytes} />,
@@ -114,9 +115,9 @@ function Stream({ name, b64, cut, bytes }: { name: string; b64?: string; cut?: b
             <div className="mb-1 flex items-center justify-between gap-2 text-sm text-text-secondary">
                 <h3>
                     <span className="font-mono">{name}</span>
-                    {cut && `, the first 16 KiB of ${formatBytes(bytes)}`}
+                    {cut && t("tasks:cut", { size: formatBytes(bytes) })}
                 </h3>
-                <CopyButton iconOnly text={text} label={`Copy ${name}`} />
+                <CopyButton iconOnly text={text} label={t("tasks:copyStream", { stream: name })} />
             </div>
             <pre className="max-h-[60dvh] overflow-auto rounded-md border border-border bg-surface p-3 font-mono text-xs break-all whitespace-pre-wrap">
                 {text}

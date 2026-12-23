@@ -16,16 +16,16 @@ import { humanizeError } from "@/lib/humanizeError";
 import type { Permission } from "@/lib/permissions";
 import { useAccess } from "@/lib/useAccess";
 
-import { plural } from "../agentUpgrades";
 import BulkExecDialog from "./BulkExecDialog";
 import BulkInstallPluginDialog from "./BulkInstallPluginDialog";
 import BulkTagDialog from "./BulkTagDialog";
 import BulkUpgradeDialog from "./BulkUpgradeDialog";
 import { type BulkDialogProps } from "./BulkStartDialog";
 import { selectorLabel } from "./bulkTargets";
+import { type TextKey, useT } from "@/i18n";
 
 export interface BulkAction {
-    label: string;
+    label: TextKey;
     Icon: ComponentType;
     Dialog: ComponentType<BulkDialogProps>;
     /** The least role the server lets do it. */
@@ -35,10 +35,10 @@ export interface BulkAction {
 // What can be done to many hosts at once, in the selection bar and in
 // the menu for a tag filter.
 const BULK_ACTIONS: readonly BulkAction[] = [
-    { label: "Run command…", Icon: Terminal, Dialog: BulkExecDialog, needs: "hosts:exec" },
-    { label: "Tag…", Icon: Tag, Dialog: BulkTagDialog, needs: "hosts:annotate" },
-    { label: "Upgrade…", Icon: ArrowUpCircle, Dialog: BulkUpgradeDialog, needs: "hosts:upgrade" },
-    { label: "Install plugin…", Icon: Puzzle, Dialog: BulkInstallPluginDialog, needs: "plugins:manage" },
+    { label: "hosts:bulk.exec.menu", Icon: Terminal, Dialog: BulkExecDialog, needs: "hosts:exec" },
+    { label: "hosts:bulk.tag.menu", Icon: Tag, Dialog: BulkTagDialog, needs: "hosts:annotate" },
+    { label: "hosts:bulk.upgrade.menu", Icon: ArrowUpCircle, Dialog: BulkUpgradeDialog, needs: "hosts:upgrade" },
+    { label: "hosts:bulk.install.menu", Icon: Puzzle, Dialog: BulkInstallPluginDialog, needs: "plugins:manage" },
 ];
 
 /** Opens an action on hosts; selector says how they were chosen. */
@@ -75,10 +75,11 @@ export function useBulkActions(projectID: string): BulkActions {
 
 /** The actions as buttons, for the selection bar. */
 export function BulkActionButtons({ hosts, actions, start }: { hosts: Host[] } & Pick<BulkActions, "actions" | "start">) {
+    const t = useT();
     return actions.map((a) => (
         <Button key={a.label} size="sm" variant="outline" onClick={() => start(a, hosts)}>
             <a.Icon />
-            {a.label}
+            {t(a.label)}
         </Button>
     ));
 }
@@ -97,9 +98,10 @@ export function TagBulkMenu({
     total: number;
     loadAll: () => Promise<Host[]>;
 } & Pick<BulkActions, "actions" | "start">) {
+    const t = useT();
     const load = useMutation({
         mutationFn: async (action: BulkAction) => start(action, await loadAll(), selectorLabel(tags)),
-        onError: (e) => toast.error(`Could not load the matching hosts: ${humanizeError(e)}`),
+        onError: (e) => toast.error(t("hosts:bulk.loadFailed", { error: humanizeError(e) })),
     });
     if (tags.length === 0 || total === 0 || actions.length === 0) return null;
     return (
@@ -107,17 +109,17 @@ export function TagBulkMenu({
             <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm" data-testid="bulk-actions" loading={load.isPending}>
                     <Layers />
-                    Bulk actions ({total})
+                    {t("hosts:bulk.menu", { n: total })}
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
                 <DropdownMenuLabel className="text-xs">
-                    {plural(total, "host")} matching {tags.join(", ")}
+                    {t("hosts:bulk.matching", { count: total, tags: tags.join(", ") })}
                 </DropdownMenuLabel>
                 {actions.map((a) => (
                     <DropdownMenuItem key={a.label} onSelect={() => load.mutate(a)}>
                         <a.Icon />
-                        {a.label}
+                        {t(a.label)}
                     </DropdownMenuItem>
                 ))}
             </DropdownMenuContent>

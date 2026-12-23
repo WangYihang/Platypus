@@ -10,6 +10,7 @@ import { humanize } from "../../../lib/format";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 import { useRemoteFileRangeText } from "./remoteFile";
 import StateView from "@/components/StateView";
+import { useT } from "@/i18n";
 
 // Read-only paged viewer for files that are too big to load into a
 // CodeMirror editor in full. Each page is 64 KiB — small enough to
@@ -27,6 +28,7 @@ interface Props {
 }
 
 export default function FileViewerPaged({ projectID, sessionHash, path, size, onDownload }: Props) {
+    const t = useT();
     // The offset is the input to the read, not a result of it. This
     // used to be a loadPage() callback that fetched and then set the
     // offset it had just used, so an effect had to call it once on
@@ -71,12 +73,12 @@ export default function FileViewerPaged({ projectID, sessionHash, path, size, on
             <div className="flex items-center justify-between border-b px-3 py-2 text-sm">
                 <div className="truncate font-mono">{path}</div>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    read-only — {humanize(size)} is too large to edit inline; download to edit
+                    {t("files:paged.readOnly", { size: humanize(size) })}
                 </div>
                 {onDownload && (
                     <Button type="button" size="sm" variant="outline" onClick={onDownload}>
                         <Download className="size-3.5" />
-                        Download
+                        {t("common:actions.download")}
                     </Button>
                 )}
             </div>
@@ -89,7 +91,7 @@ export default function FileViewerPaged({ projectID, sessionHash, path, size, on
                     onClick={() => loadPage(offset - PAGE_SIZE)}
                 >
                     <ChevronLeft className="size-3.5" />
-                    Prev
+                    {t("files:paged.prev")}
                 </Button>
                 <Button
                     type="button"
@@ -98,11 +100,11 @@ export default function FileViewerPaged({ projectID, sessionHash, path, size, on
                     disabled={offset + PAGE_SIZE >= size || loading}
                     onClick={() => loadPage(offset + PAGE_SIZE)}
                 >
-                    Next
+                    {t("files:paged.next")}
                     <ChevronRight className="size-3.5" />
                 </Button>
                 <span className="text-muted-foreground">
-                    page {page} / {totalPages} (offset {offset})
+                    {t("files:paged.at", { page, pages: totalPages, offset })}
                 </span>
                 <form
                     className="ml-auto flex items-center gap-2"
@@ -112,7 +114,7 @@ export default function FileViewerPaged({ projectID, sessionHash, path, size, on
                         if (Number.isFinite(n)) loadPage(n);
                     }}
                 >
-                    <span className="text-muted-foreground">go to offset:</span>
+                    <span className="text-muted-foreground">{t("files:paged.goTo")}</span>
                     <Input
                         value={gotoInput}
                         onChange={(e) => setGotoInput(e.target.value)}
@@ -124,7 +126,7 @@ export default function FileViewerPaged({ projectID, sessionHash, path, size, on
                 {loading || loadError ? (
                     <StateView
                         state="loading"
-                        what="this page"
+                        what={t("files:paged.page")}
                         error={loading ? null : loadError}
                         onRetry={refetch}
                     />
