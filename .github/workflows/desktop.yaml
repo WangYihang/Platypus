@@ -3,8 +3,6 @@ name: Desktop
 on:
   push:
     branches: [main, master]
-    tags:
-      - 'v*'
     paths:
       - "desktop/**"
       - ".github/workflows/desktop.yaml"
@@ -14,6 +12,10 @@ on:
       - "desktop/**"
       - ".github/workflows/desktop.yaml"
       - "Taskfile.yml"
+  # Not on the tag: scripts/release.sh publishes the release when all of it is
+  # there, and the packages are added to that.
+  release:
+    types: [published]
   workflow_dispatch:
 
 # Only the release job, on a tag, may write.
@@ -192,12 +194,12 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Adds the packages to the GitHub Release of the tag, which
-  # scripts/release.sh also writes to, whichever comes first.
+  # Adds the packages to the GitHub Release of the tag. To try again, run the
+  # failed jobs again, or the workflow by hand from the tag.
   release:
     name: Upload to the release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [test, frontend, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -215,7 +217,4 @@ jobs:
         run: |
           shopt -s nullglob
           files=(artifacts/*/*.{zip,tar.gz,exe,dmg})
-          pre=(); case "$TAG" in *-*) pre=(--prerelease) ;; esac
-          gh release view "$TAG" >/dev/null 2>&1 ||
-            gh release create "$TAG" --verify-tag --title "$TAG" --notes "" "${pre[@]}"
           gh release upload "$TAG" "${files[@]}" --clobber
