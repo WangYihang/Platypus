@@ -162,6 +162,7 @@ Go 自己的 GOGC 变量对 agent 也有效。没有设置时，agent 用的是 
 | `--tls-ca` | `PLATYPUS_TLS_CA` |  | 到服务端的 HTTPS 连接额外信任的 CA 证书，可以有多个，格式是 base64 编码的 PEM；系统自带的根证书仍然信任。只有服务端（或它前面的代理）使用私有 CA 时才需要。注册时会保存下来。 |
 | `--tls-ca-file` | `PLATYPUS_TLS_CA_FILE` |  | 与 --tls-ca 相同，但从这个文件读取 PEM。 |
 | `--data-dir` | `PLATYPUS_DATA_DIR` |  | 保存数据的根目录。默认是 ~/.platypus/agent（以 root 运行时是 /var/lib/platypus）。 |
+| `--enroll-through` | `PLATYPUS_ENROLL_THROUGH` |  | 本机无法直接连接服务器时，经一台已管理的主机注册：`https://join:TICKET@HOST:PORT`，取自安装命令。注册后忽略。 |
 | `--detach` |  |  | 启动后转到后台运行（setsid，父进程变为 init）。安装脚本会自动加上它；默认在前台运行。 |
 | `--self-delete` |  |  | 转到后台后，删除安装时使用的临时程序文件。只对名为 platypus-agent-* 的临时文件有效。 |
 | `--no-forwarding` | `PLATYPUS_AGENT_NO_FORWARDING` |  | 不管服务端怎样设置，都不通过这台主机转发端口。 |

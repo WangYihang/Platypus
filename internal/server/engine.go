@@ -223,7 +223,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// admin-minted install links copy straight into `curl -k ... | sh`.
 	distributorBase := "https://" + api.PublicAddr
 	allowAgentHost := agentHostAllowlist(cfg)
-	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase, dist).WithAllowedHosts(allowAgentHost)
+	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase, dist).WithAllowedHosts(allowAgentHost).WithSettings(settingsReg)
 	enrollV2H := api.NewEnrollV2Handler(enrollSvc, pkiSvc, linkKeys.Resolve).
 		WithAllowedHosts(allowAgentHost).
 		WithDB(db).

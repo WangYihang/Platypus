@@ -12,8 +12,10 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/pki"
+	"github.com/WangYihang/Platypus/internal/relay"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
@@ -131,6 +133,65 @@ func TestRelayHosts(t *testing.T) {
 	awaitList(t, web, "that it is off again", func(h *v2pb.RelayHosts) bool { return !h.GetOn() })
 }
 
+func TestEnrollThrough(t *testing.T) {
+	f := newFixtureOn(t, storagetest.OpenDB(t))
+	ctx := t.Context()
+	reg := settings.New(f.db, nil)
+	f.svc = New(Deps{DB: f.db, Links: newLinks(), Settings: reg})
+	f.svc.relays.every = time.Hour // it does not wait for the next look
+	// As in the server, where each group of routes has a service of its own.
+	rest := New(Deps{DB: f.db, Settings: reg, Enrollment: enrollment.New(f.db)})
+	issue := func() *enrollment.InstallArtifact {
+		t.Helper()
+		a, err := rest.IssueInstallArtifact.Do(ctx, f.callers["admin"], &IssueInstallArtifactRequest{Project: "A", ServerEndpoint: "server:9443"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	web := linkedAs(t, f.svc, "ag-web-a", &link.HelloRelay{Addrs: []string{"10.0.0.1:7420"}})
+	awaitList(t, web, "that it is off", func(h *v2pb.RelayHosts) bool { return !h.GetOn() })
+	if a := issue(); a.Through != nil {
+		t.Errorf("a ticket although it is off: %+v", a.Through)
+	}
+
+	if err := reg.Set(ctx, settings.KeyRelayEnabled, "true", "u-global-admin"); err != nil {
+		t.Fatal(err)
+	}
+	yes := true
+	if _, err := rest.SetRelayPolicy.Do(ctx, f.callers["admin"], &SetRelayPolicyRequest{Project: "A", Enabled: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	awaitList(t, web, "that it is on", func(h *v2pb.RelayHosts) bool { return h.GetOn() && len(h.GetTickets()) == 0 })
+
+	a := issue()
+	if a.Through == nil || len(a.Through.Gateways) != 1 || a.Through.Gateways[0].HostID != f.hostA.ID || time.Until(a.Through.ExpiresAt) > time.Hour {
+		t.Fatalf("%+v", a.Through)
+	}
+	awaitList(t, web, "of the ticket", func(h *v2pb.RelayHosts) bool {
+		return len(h.GetTickets()) == 1 && h.GetTickets()[0].GetHash() == relay.TicketHash(a.Through.Ticket) && h.GetTickets()[0].GetSecondsLeft() <= 3600
+	})
+	if _, err := rest.RevokeInstallArtifact.Do(ctx, f.callers["admin"], &InstallArtifactRequest{Project: "A", DownloadID: a.DownloadID}); err != nil {
+		t.Fatal(err)
+	}
+	awaitList(t, web, "that the ticket is gone", func(h *v2pb.RelayHosts) bool { return h.GetOn() && len(h.GetTickets()) == 0 })
+
+	issue()
+	if p, err := f.db.Relay().Project(ctx, "A", time.Now(), time.Now().Add(61*time.Minute)); err != nil || len(p.Tickets) != 0 {
+		t.Errorf("after an hour: %+v, %v", p, err)
+	}
+	if p, err := f.db.Relay().Project(ctx, "B", time.Now(), time.Now()); err != nil || len(p.Tickets) != 0 {
+		t.Errorf("in another project: %+v, %v", p, err)
+	}
+	if _, err := rest.SetHostRelay.Do(ctx, f.callers["admin"], &SetHostRelayRequest{HostTarget: HostTarget{HostID: f.hostA.ID}, Never: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	if a := issue(); a.Through != nil {
+		t.Errorf("through a host that carries nobody: %+v", a.Through)
+	}
+	awaitList(t, web, "that it carries nobody", func(h *v2pb.RelayHosts) bool { return h.GetOn() && !h.GetCarry() && len(h.GetTickets()) == 0 })
+}
+
 // A database that does not answer switches nothing off.
 func TestRelayHosts_Error(t *testing.T) {
 	f := newFixtureOn(t, storagetest.OpenDB(t))
@@ -168,6 +229,12 @@ func TestRelayProject_WhoIsBarred(t *testing.T) {
 	if err := f.db.Hosts().Archive(ctx, f.dbA.ID, "u-global-admin", "", now); err != nil {
 		t.Fatal(err)
 	}
+	if p, err := f.db.Relay().Project(ctx, "A", now, now); err != nil || len(p.Barred) != 0 {
+		t.Errorf("an archived host may come back, but: %+v, %v", p, err)
+	}
+	if _, err := f.db.ExecContext(ctx, `UPDATE hosts SET approval_status = 'rejected' WHERE id = ?`, f.dbA.ID); err != nil {
+		t.Fatal(err)
+	}
 	for _, id := range []string{"ag-web-a", "ag-db-a"} {
 		if err := f.db.Relay().SetReported(ctx, id, []string{"10.0.0.1:7420"}, ""); err != nil {
 			t.Fatal(err)
@@ -187,12 +254,34 @@ func TestRelayProject_WhoIsBarred(t *testing.T) {
 }
 
 func TestRelayReported(t *testing.T) {
-	addrs, _ := relayReported(&link.HelloRelay{Addrs: []string{
-		"10.0.0.1:7420", "10.0.0.1:7420", "[::ffff:10.0.0.1]:7420", "[2001:db8::1]:7420", // two of them
-		"10.0.0.1:22", "127.0.0.1:7420", "0.0.0.0:7420", "224.0.0.1:7420", "169.254.1.1:7420", "[fe80::1%eth0]:7420", "host:7420", "",
-	}})
-	if want := []string{"10.0.0.1:7420", "[2001:db8::1]:7420"}; !slices.Equal(addrs, want) {
-		t.Errorf("%q", addrs)
+	bad := []string{
+		"10.0.0.1:22", "127.0.0.1:7420", "[::1]:7420", "0.0.0.0:7420", "0.1.2.3:7420", "224.0.0.1:7420", "[ff02::1]:7420",
+		"255.255.255.255:7420", "250.0.0.1:7420", "169.254.169.254:7420", "[::ffff:169.254.169.254]:7420", "[fe80::1%eth0]:7420",
+		"100.100.100.200:7420", "168.63.129.16:7420", "192.0.0.192:7420", "[fd00:ec2::254]:7420", "[fd20:ce::254]:7420", "host:7420", "",
+	}
+	if addrs, _ := relayReported(&link.HelloRelay{Addrs: bad}, ""); len(addrs) != 0 {
+		t.Errorf("believed %q", addrs)
+	}
+	good := []string{"10.0.0.1:7420", "10.0.0.1:7420", "[::ffff:10.0.0.1]:7420", "[2001:db8::1]:7420", "192.168.1.9:7420"}
+	for _, c := range []struct {
+		seen, next string
+		want       []string
+	}{
+		{"192.168.1.9", "", []string{"192.168.1.9:7420", "10.0.0.1:7420", "[2001:db8::1]:7420"}},
+		{"::ffff:192.168.1.9", "", []string{"192.168.1.9:7420", "10.0.0.1:7420", "[2001:db8::1]:7420"}},
+		{"192.168.1.9", "a gateway", []string{"10.0.0.1:7420", "[2001:db8::1]:7420", "192.168.1.9:7420"}}, // its address, not this host's
+		{"203.0.113.1", "", []string{"10.0.0.1:7420", "[2001:db8::1]:7420", "192.168.1.9:7420"}},          // of a router, say
+	} {
+		if addrs, next := relayReported(&link.HelloRelay{Addrs: good, Next: c.next}, c.seen); !slices.Equal(addrs, c.want) || next != c.next {
+			t.Errorf("%+v: %q", c, addrs)
+		}
+	}
+	many := make([]string, 0, 3000)
+	for i := range cap(many) {
+		many = append(many, fmt.Sprintf("10.1.%d.%d:7420", i/200, i%200+1))
+	}
+	if addrs, _ := relayReported(&link.HelloRelay{Addrs: many}, "10.1.0.8"); len(addrs) != relayAddrs || addrs[0] != "10.1.0.8:7420" {
+		t.Errorf("of many: %q", addrs)
 	}
 }
 

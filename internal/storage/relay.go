@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"sync"
 	"time"
 )
 
@@ -20,15 +21,59 @@ type RelayHost struct {
 type RelayProject struct {
 	Hosts []RelayHost // by agent id
 	// Barred are agent ids that the server refuses, RevokedCerts serials:
-	// both only while there is a certificate that has not expired.
+	// both only while there is a certificate that has not expired. An archived
+	// host is not among them: it comes back when its agent does.
 	Barred       []string
 	RevokedCerts []int64
+	Tickets      []RelayTicket // good ones, the newest first
+}
+
+// RelayTicket lets the new hosts of one install command through others.
+type RelayTicket struct {
+	Hash      string
+	ExpiresAt time.Time
+}
+
+// RelayGateway is a host that a new one can enroll through.
+type RelayGateway struct {
+	HostID, Hostname string
+	Addrs            []string
 }
 
 // RelayRepo stores who carries others.
-type RelayRepo struct{ db *sql.DB }
+type RelayRepo struct {
+	db   *sql.DB
+	news *relayNews
+}
 
-func (db *DB) Relay() *RelayRepo { return &RelayRepo{db: db.DB} }
+func (db *DB) Relay() *RelayRepo { return &RelayRepo{db: db.DB, news: db.relayNews} }
+
+// relayNews tells the links of this server at once what it wrote itself.
+// Those of other replicas find it at their next look.
+type relayNews struct {
+	mu sync.Mutex
+	ch chan struct{}
+}
+
+// Changed returns a channel that is closed at the next change a person makes.
+func (r *RelayRepo) Changed() <-chan struct{} {
+	r.news.mu.Lock()
+	defer r.news.mu.Unlock()
+	if r.news.ch == nil {
+		r.news.ch = make(chan struct{})
+	}
+	return r.news.ch
+}
+
+// Notify is for changes that are not made here, as of an install link.
+func (r *RelayRepo) Notify() {
+	r.news.mu.Lock()
+	defer r.news.mu.Unlock()
+	if r.news.ch != nil {
+		close(r.news.ch)
+		r.news.ch = nil
+	}
+}
 
 // Enabled returns the project's switch; ErrNotFound without the project.
 func (r *RelayRepo) Enabled(ctx context.Context, projectID string) (bool, error) {
@@ -46,6 +91,7 @@ func (r *RelayRepo) SetEnabled(ctx context.Context, projectID string, on bool) e
 	if err != nil {
 		return err
 	}
+	defer r.Notify()
 	return expectOneRow(res)
 }
 
@@ -57,6 +103,7 @@ func (r *RelayRepo) SetNever(ctx context.Context, hostID string, never bool) err
 	if err != nil {
 		return err
 	}
+	defer r.Notify()
 	return expectOneRow(res)
 }
 
@@ -91,43 +138,78 @@ func (r *RelayRepo) Project(ctx context.Context, projectID string, since, now ti
 	if p.Barred, err = relayColumn[string](ctx, r.db, `
 		SELECT DISTINCT h.agent_id FROM hosts h
 		  JOIN issued_certs c ON c.project_id = h.project_id AND c.agent_id = h.agent_id
-		 WHERE h.project_id = ? AND (h.archived_at IS NOT NULL OR h.approval_status = 'rejected')
+		 WHERE h.project_id = ? AND h.approval_status = 'rejected'
 		   AND c.not_after > ? ORDER BY h.agent_id`, projectID, now.UTC()); err != nil {
 		return nil, err
 	}
 	p.RevokedCerts, err = relayColumn[int64](ctx, r.db, `
 		SELECT serial FROM issued_certs
 		 WHERE project_id = ? AND revoked_at IS NOT NULL AND not_after > ? ORDER BY serial`, projectID, now.UTC())
-	return p, err
-}
-
-func (r *RelayRepo) hosts(ctx context.Context, projectID string, since time.Time) ([]RelayHost, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT h.agent_id, r.addrs, r.next_agent_id, r.never FROM hosts h JOIN host_relay r ON r.host_id = h.id
-		 WHERE h.project_id = ? AND h.archived_at IS NULL AND h.approval_status = 'approved'
-		   AND h.agent_id IS NOT NULL AND h.agent_id <> '' AND h.last_seen_at > ? ORDER BY h.agent_id`, projectID, since.UTC())
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	var out []RelayHost
-	for rows.Next() {
-		var h RelayHost
+	p.Tickets, err = r.tickets(ctx, projectID, now)
+	return p, err
+}
+
+// AddTicket stores the ticket of an install command, and removes old ones.
+func (r *RelayRepo) AddTicket(ctx context.Context, downloadID string, t RelayTicket, now time.Time) error {
+	if _, err := r.db.ExecContext(ctx, `DELETE FROM relay_ticket WHERE expires_unix <= ?`, now.Unix()); err != nil {
+		return err
+	}
+	_, err := r.db.ExecContext(ctx, `INSERT INTO relay_ticket (download_id, hash, expires_unix) VALUES (?, ?, ?)`,
+		downloadID, t.Hash, t.ExpiresAt.Unix())
+	r.Notify()
+	return err
+}
+
+func (r *RelayRepo) tickets(ctx context.Context, projectID string, now time.Time) ([]RelayTicket, error) {
+	return relayRows(ctx, r.db, func(rows *sql.Rows) (t RelayTicket, err error) {
+		var at int64
+		err = rows.Scan(&t.Hash, &at)
+		t.ExpiresAt = time.Unix(at, 0)
+		return t, err
+	}, `
+		SELECT t.hash, t.expires_unix FROM relay_ticket t JOIN install_download_tokens d ON d.download_id = t.download_id
+		 WHERE d.project_id = ? AND d.revoked = 0 AND t.expires_unix > ? ORDER BY t.expires_unix DESC, t.hash LIMIT 64`, projectID, now.Unix())
+}
+
+// Gateways returns hosts seen since then that carry others, those first that
+// reach the server directly.
+func (r *RelayRepo) Gateways(ctx context.Context, projectID string, since time.Time, most int) ([]RelayGateway, error) {
+	return relayRows(ctx, r.db, func(rows *sql.Rows) (g RelayGateway, err error) {
+		var addrs string
+		if err = rows.Scan(&g.HostID, &g.Hostname, &addrs); err == nil {
+			err = json.Unmarshal([]byte(addrs), &g.Addrs)
+		}
+		return g, err
+	}, `
+		SELECT h.id, h.hostname, r.addrs FROM hosts h JOIN host_relay r ON r.host_id = h.id
+		 WHERE h.project_id = ? AND h.archived_at IS NULL AND h.approval_status = 'approved'
+		   AND r.never = 0 AND r.addrs <> '[]' AND h.last_seen_at > ?
+		 ORDER BY CASE r.next_agent_id WHEN '' THEN 0 ELSE 1 END, h.hostname, h.id LIMIT ?`, projectID, since.UTC(), most)
+}
+
+func (r *RelayRepo) hosts(ctx context.Context, projectID string, since time.Time) ([]RelayHost, error) {
+	return relayRows(ctx, r.db, func(rows *sql.Rows) (h RelayHost, err error) {
 		var addrs string
 		var never int
-		if err := rows.Scan(&h.AgentID, &addrs, &h.Next, &never); err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal([]byte(addrs), &h.Addrs); err != nil {
-			return nil, err
+		if err = rows.Scan(&h.AgentID, &addrs, &h.Next, &never); err == nil {
+			err = json.Unmarshal([]byte(addrs), &h.Addrs)
 		}
 		h.Never = never != 0
-		out = append(out, h)
-	}
-	return out, rows.Err()
+		return h, err
+	}, `
+		SELECT h.agent_id, r.addrs, r.next_agent_id, r.never FROM hosts h JOIN host_relay r ON r.host_id = h.id
+		 WHERE h.project_id = ? AND h.archived_at IS NULL AND h.approval_status = 'approved'
+		   AND h.agent_id IS NOT NULL AND h.agent_id <> '' AND h.last_seen_at > ? ORDER BY h.agent_id`, projectID, since.UTC())
 }
 
 func relayColumn[T any](ctx context.Context, db *sql.DB, q string, args ...any) ([]T, error) {
+	return relayRows(ctx, db, func(rows *sql.Rows) (v T, err error) { return v, rows.Scan(&v) }, q, args...)
+}
+
+func relayRows[T any](ctx context.Context, db *sql.DB, scan func(*sql.Rows) (T, error), q string, args ...any) ([]T, error) {
 	rows, err := db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
@@ -135,8 +217,8 @@ func relayColumn[T any](ctx context.Context, db *sql.DB, q string, args ...any) 
 	defer func() { _ = rows.Close() }()
 	var out []T
 	for rows.Next() {
-		var v T
-		if err := rows.Scan(&v); err != nil {
+		v, err := scan(rows)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, v)

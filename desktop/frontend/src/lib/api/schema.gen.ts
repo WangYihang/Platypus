@@ -3732,6 +3732,14 @@ export interface InstallSystemRequest {
     version: string;
 }
 
+export interface InstallThroughHost {
+    /** host:port, to be reached from the new host */
+    address: string;
+    command: string;
+    host_id: string;
+    hostname: string;
+}
+
 export interface InstallTrustResponse {
     server_key: string;
     tls_ca_pem?: string;
@@ -4042,6 +4050,17 @@ export interface IssueInstallResponse {
     server_endpoint: string;
     target_arch?: string;
     target_os?: string;
+    /**
+     * ThroughExpiresAt is an hour after the link was made, also if the link
+     * itself is good for longer.
+     */
+    through_expires_at?: string;
+    /**
+     * ThroughHosts are for a host that does not reach the server itself:
+     * one command for each address of a host that carries others. Empty
+     * where that is off, and for Windows.
+     */
+    through_hosts?: InstallThroughHost[];
     uses: number;
 }
 

@@ -42,6 +42,8 @@ type Options struct {
 	TLSCAPEM []byte
 	Port     int
 	Log      *slog.Logger
+	// Through is the relay.ProxyURL of a host by which a new one enrolls.
+	Through string
 	// Dial replaces the network, in tests.
 	Dial func(ctx context.Context, addr string) (net.Conn, error)
 	// OffAfter replaces offAfter, in tests.
@@ -53,8 +55,9 @@ type Ways struct {
 	o Options
 
 	mu   sync.Mutex
-	on   *running // nil while it is off
-	link *linked  // nil without a link
+	join *relay.Guest // for enrolling, nil when that is done
+	on   *running     // nil while it is off
+	link *linked      // nil without a link
 	way  relay.Way
 	soon bool // the link ended for a better way
 	end  *time.Timer
@@ -74,7 +77,7 @@ type linked struct {
 }
 
 // New returns the ways of an agent, with the hosts it knew before.
-func New(o Options) *Ways {
+func New(o Options) (*Ways, error) {
 	if o.Dial == nil {
 		o.Dial = func(ctx context.Context, addr string) (net.Conn, error) {
 			var d net.Dialer
@@ -85,12 +88,18 @@ func New(o Options) *Ways {
 		o.OffAfter = offAfter
 	}
 	w := &Ways{o: o}
+	if o.Through != "" {
+		var err error
+		if w.join, err = relay.ParseProxyURL(o.Through); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := os.Stat(w.state()); err == nil && !w.proxied() {
 		w.mu.Lock()
 		w.start()
 		w.mu.Unlock()
 	}
-	return w
+	return w, nil
 }
 
 func (w *Ways) state() string { return filepath.Join(w.o.Root, stateFile) }
@@ -106,9 +115,20 @@ func (w *Ways) proxied() bool {
 	return err != nil || p != nil
 }
 
-// Transport implements agent.Reach.
+// Transport implements agent.Reach. Without a link it is for enrolling.
 func (w *Ways) Transport(cfg *tls.Config) *http.Transport {
-	return w.transport(cfg, func(relay.Way) {})
+	w.mu.Lock()
+	join := w.join
+	if w.link != nil {
+		join = nil
+	}
+	w.mu.Unlock()
+	t := w.transport(cfg, func(relay.Way) {})
+	if join != nil {
+		t.Proxy = nil // who is told of a host means that one
+		t.DialContext = func(ctx context.Context, _, addr string) (net.Conn, error) { return join.Dial(ctx, addr, w.o.Dial) }
+	}
+	return t
 }
 
 // LinkTransport implements agent.Reach.
@@ -238,15 +258,22 @@ func (w *Ways) Take(h *v2pb.RelayHosts) {
 	for _, x := range h.GetHosts() {
 		l.Hosts = append(l.Hosts, relay.Host{Name: x.GetAgentId(), Addrs: x.GetAddrs()})
 	}
+	for _, x := range h.GetTickets() {
+		l.Tickets = append(l.Tickets, relay.Ticket{Hash: x.GetHash(), Left: time.Duration(x.GetSecondsLeft()) * time.Second})
+	}
 	w.on.relay.Learn(l)
 }
 
-// Forget is for an agent that enrolled anew: what it knew was of another
-// project, perhaps.
-func (w *Ways) Forget() {
+// Enrolled is for an agent that has a new identity: what it knew was of
+// another project, perhaps. The host it enrolled through is the first it asks.
+func (w *Ways) Enrolled() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.off()
+	join := w.join
+	if w.join = nil; join != nil && w.start() {
+		w.on.relay.Learn(relay.List{Hosts: []relay.Host{{Addrs: []string{join.Addr}}}})
+	}
 }
 
 // offLater is off after a while, unless the server says otherwise until then.

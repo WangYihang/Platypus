@@ -12386,6 +12386,23 @@ definitions:
     - plugin_id
     - version
     type: object
+  internal_api.installThroughHost:
+    properties:
+      address:
+        description: host:port, to be reached from the new host
+        type: string
+      command:
+        type: string
+      host_id:
+        type: string
+      hostname:
+        type: string
+    required:
+    - address
+    - command
+    - host_id
+    - hostname
+    type: object
   internal_api.installTrustResponse:
     properties:
       server_key:
@@ -12574,6 +12591,19 @@ definitions:
         type: string
       target_os:
         type: string
+      through_expires_at:
+        description: |-
+          ThroughExpiresAt is an hour after the link was made, also if the link
+          itself is good for longer.
+        type: string
+      through_hosts:
+        description: |-
+          ThroughHosts are for a host that does not reach the server itself:
+          one command for each address of a host that carries others. Empty
+          where that is off, and for Windows.
+        items:
+          $ref: '#/definitions/internal_api.installThroughHost'
+        type: array
       uses:
         type: integer
     required:

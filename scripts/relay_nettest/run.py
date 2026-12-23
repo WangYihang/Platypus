@@ -6,12 +6,16 @@
 
 One server, and hosts that all enroll where they reach it. Then a and b are
 taken from its network, and c from theirs too, so that c needs two others.
-The times are from the change until the host answers a question. Needs Docker;
-everything it starts has the prefix prelay- and is removed at the end.
+The times are from the change until the host answers a question. Last n, which
+never reached the server, enrolls through g2 by its install command, and is
+upgraded and removed. Needs Docker, Go and openssl; everything it starts has the
+prefix prelay- and is removed at the end.
 """
 import base64
 import json
+import os
 import pathlib
+import platform
 import ssl
 import subprocess
 import sys
@@ -22,6 +26,7 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 IMAGE = "python:3.13-slim"
+CURL_IMAGE = "curlimages/curl:8.17.0"
 FRONT, INNER, DEEP = NETS = ("prelay-front", "prelay-inner", "prelay-deep")
 HOSTS = {"g1": [FRONT, INNER], "g2": [FRONT, INNER], "a": [FRONT, INNER], "b": [FRONT, INNER, DEEP], "c": [FRONT, DEEP]}
 
@@ -34,7 +39,7 @@ def docker(*args, check=True):
 
 
 def cleanup():
-    docker("rm", "-f", "-v", "prelay-server", *("prelay-" + h for h in HOSTS), check=False)
+    docker("rm", "-f", "-v", "prelay-server", "prelay-n", *("prelay-" + h for h in HOSTS), check=False)
     docker("network", "rm", *NETS, check=False)
 
 
@@ -49,6 +54,21 @@ def wait(what, f, seconds=90):
             pass
         time.sleep(0.1)
     raise TimeoutError(what)
+
+
+class Releases:
+    """What the server offers as agents, signed with a key of its own."""
+
+    def __init__(self, data, keys):
+        self.key = pathlib.Path(keys) / "key.pem"
+        subprocess.run(["openssl", "genpkey", "-algorithm", "ed25519", "-out", self.key], check=True)
+        public = subprocess.run(["openssl", "pkey", "-in", self.key, "-pubout", "-outform", "DER"], check=True, capture_output=True).stdout
+        self.env = {**os.environ, "CHANNEL": "stable", "RELEASES_DIR": f"{data}/releases", "AGENT_SIGNING_PRIVKEY_PEM": str(self.key),
+                    "AGENT_SIGNING_PUBKEY_B64": base64.b64encode(public[-32:]).decode(),
+                    "PLATFORMS": "linux/" + {"x86_64": "amd64", "aarch64": "arm64"}[platform.machine()]}
+
+    def publish(self, version):
+        subprocess.run(["bash", "scripts/release-publish.sh"], cwd=ROOT, env={**self.env, "VERSION": version}, check=True, capture_output=True)
 
 
 class Platypus:
@@ -153,11 +173,58 @@ def check(p):
     assert p.works("g2") and not any(p.works(h) for h in "abc"), "off: the wrong hosts are there"
 
 
+def newcomer(p, releases):
+    """A host that has only the inner network enrolls through g2."""
+    p.switch(True)
+    wait("ports", lambda: carries("g2"))
+    time.sleep(1)
+    docker("run", "-d", "--name", "prelay-n", "--hostname", "n", "--network", INNER, "--user", "root", "--entrypoint", "sleep", CURL_IMAGE, "infinity")
+    link = p.call("POST", f"{p.project}/install-artifacts", {"server_endpoint": "server:9443"})
+    inner = docker("inspect", "-f", f'{{{{(index .NetworkSettings.Networks "{INNER}").IPAddress}}}}', "prelay-g2")
+    command = next(h["command"] for h in link["through_hosts"] if h["address"].startswith(inner + ":"))
+    assert "server" not in docker("exec", "prelay-n", "cat", "/etc/hosts"), "n knows the server"
+    begin = time.time()
+    r = subprocess.run(["docker", "exec", "prelay-n", "sh", "-c", command], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    n = {}
+
+    def there():
+        n.update(next((h for h in p.hosts() if h["hostname"] == "n"), {}))
+        return n
+    wait("n enrolled", there)
+    print(f"  n enrolled through g2: {time.time() - begin:.1f} s", flush=True)
+    p.agents["n"] = n["agent_id"]
+    time.sleep(2)
+    assert not p.works("n"), "n works before it was approved"
+    p.call("POST", f"{p.project}/hosts/{n['id']}/approve")
+    print(f"  n after it was approved: {wait('n', lambda: p.works('n')):.1f} s", flush=True)
+
+    releases.publish("0.2.0")
+    begin = time.time()
+    r = p.call("POST", f"{p.project}/agents/{n['agent_id']}/upgrade", {}, timeout=200)
+    assert r["status"] == "exited", r
+    wait("n upgraded", lambda: there()["build_version"] == "v0.2.0" and p.works("n"))
+    print(f"  n upgraded: {time.time() - begin:.1f} s", flush=True)
+
+    # An archived host is back as soon as its agent is, a rejected one never.
+    p.call("DELETE", f"{p.project}/hosts/{n['id']}")
+    print(f"  n archived, and back: {wait('n back', lambda: p.works('n') and there()):.1f} s", flush=True)
+    p.call("POST", f"{p.project}/hosts/{n['id']}/reject")
+    for _ in range(15):
+        assert not p.works("n"), "n is still there after it was rejected"
+        time.sleep(1)
+    print("  n rejected, and gone", flush=True)
+
+
 def main():
     cleanup()
-    with tempfile.TemporaryDirectory() as data:
+    with tempfile.TemporaryDirectory() as data, tempfile.TemporaryDirectory() as keys:
         try:
-            check(Platypus(data))
+            releases = Releases(data, keys)
+            releases.publish("0.1.0")
+            p = Platypus(data)
+            check(p)
+            newcomer(p, releases)
             print("ok")
         except Exception:
             for h in ("server", *HOSTS):

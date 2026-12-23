@@ -3,8 +3,9 @@ package operations
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"hash/fnv"
-	"math/rand/v2"
+	mathrand "math/rand/v2"
 	"net/netip"
 	"reflect"
 	"slices"
@@ -14,6 +15,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/relay"
@@ -31,6 +33,9 @@ const (
 	relayNear   = relayMost * 3 / 4
 	relayAddrs  = 8 // of one host
 	relaySendIn = 10 * time.Second
+	relayTicket = time.Hour       // the owner's rule: no new host later than that
+	relayNow    = 5 * time.Minute // seen since then, a host is there
+	relayDoors  = 32              // hosts named for enrolling
 )
 
 // relayProjects keeps the last look at each project.
@@ -45,25 +50,32 @@ type relayLook struct {
 	mu sync.Mutex
 	at time.Time
 	p  *storage.RelayProject // nil: off. Not changed; a new one if it differs.
+	// news is of the time before the look: closed by now, the look is old.
+	news <-chan struct{}
+}
+
+func (p *relayProjects) look(projectID string) *relayLook {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.of == nil {
+		p.of = map[string]*relayLook{}
+	}
+	l := p.of[projectID]
+	if l == nil {
+		l = &relayLook{}
+		p.of[projectID] = l
+	}
+	return l
 }
 
 // relayProject returns what the hosts of a project are to know, nil if they
 // carry nobody. An error is not an answer: nothing is to be switched off by it.
 func (s *Service) relayProject(ctx context.Context, projectID string) (*storage.RelayProject, error) {
-	s.relays.mu.Lock()
-	if s.relays.of == nil {
-		s.relays.of = map[string]*relayLook{}
-	}
-	l := s.relays.of[projectID]
-	if l == nil {
-		l = &relayLook{}
-		s.relays.of[projectID] = l
-	}
-	s.relays.mu.Unlock()
-
+	l := s.relays.look(projectID)
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if time.Since(l.at) < cmp.Or(s.relays.fresh, relayFresh) {
+	news := s.db.Relay().Changed()
+	if time.Since(l.at) < cmp.Or(s.relays.fresh, relayFresh) && news == l.news {
 		return l.p, nil
 	}
 	p, err := s.lookAtRelays(ctx, projectID)
@@ -73,7 +85,7 @@ func (s *Service) relayProject(ctx context.Context, projectID string) (*storage.
 	if !reflect.DeepEqual(p, l.p) {
 		l.p = p
 	}
-	l.at = time.Now()
+	l.at, l.news = time.Now(), news
 	return l.p, nil
 }
 
@@ -93,11 +105,11 @@ func (s *Service) lookAtRelays(ctx context.Context, projectID string) (*storage.
 
 // tellRelayHosts sends the agent the hosts that carry others until ctx, the
 // link's, ends. An agent that does not take them said nothing about itself.
-func (l *AgentLink) tellRelayHosts(ctx context.Context, sess *link.Session) {
+func (l *AgentLink) tellRelayHosts(ctx context.Context, sess *link.Session, seen string) {
 	var addrs []string
 	var next string
 	if l.relay != nil {
-		addrs, next = relayReported(l.relay)
+		addrs, next = relayReported(l.relay, seen)
 	}
 	if err := l.s.db.Relay().SetReported(ctx, l.agent.AgentID, addrs, next); err != nil && ctx.Err() == nil {
 		log.L.Warn("relay: what the agent said is not stored", "agent_id", l.agent.AgentID, "error", err.Error())
@@ -108,14 +120,17 @@ func (l *AgentLink) tellRelayHosts(ctx context.Context, sess *link.Session) {
 	every := cmp.Or(l.s.relays.every, relayEvery)
 	told := &relayTold{l: l, sess: sess, addrs: addrs}
 	for {
+		news := l.s.db.Relay().Changed() // before the look, so that no change is missed
 		if err := told.tell(ctx); err != nil && ctx.Err() == nil {
 			log.L.Warn("relay: agent not told of hosts", "agent_id", l.agent.AgentID, "error", err.Error())
 		}
-		t := time.NewTimer(every*3/4 + rand.N(every/2)) //nolint:gosec // G404: only spreads the reads
+		t := time.NewTimer(every*3/4 + mathrand.N(every/2)) //nolint:gosec // G404: only spreads the reads
 		select {
 		case <-ctx.Done():
 			t.Stop()
 			return
+		case <-news:
+			t.Stop()
 		case <-t.C:
 		}
 	}
@@ -156,22 +171,65 @@ func sendRelayHosts(sess *link.Session, hosts *v2pb.RelayHosts) error {
 	return link.WriteFrame(st, hosts)
 }
 
-// relayReported returns what is to be believed of an agent's word. Others
-// connect to the addresses, so that only the relay's own port is taken.
-func relayReported(h *link.HelloRelay) (addrs []string, next string) {
-	for _, a := range h.Addrs {
-		ap, err := netip.ParseAddrPort(a)
-		if err != nil || ap.Port() != relay.Port || !ap.Addr().IsGlobalUnicast() || ap.Addr().Zone() != "" {
-			continue
-		}
-		if s := netip.AddrPortFrom(ap.Addr().Unmap(), relay.Port).String(); !slices.Contains(addrs, s) && len(addrs) < relayAddrs {
-			addrs = append(addrs, s)
-		}
+// enrollThrough gives an install command a ticket for the hosts that carry
+// others, nil if there are none.
+func (s *Service) enrollThrough(ctx context.Context, projectID, downloadID string) (*enrollment.InstallThrough, error) {
+	if p, err := s.relayProject(ctx, projectID); err != nil || p == nil {
+		return nil, err
 	}
+	now := time.Now()
+	gateways, err := s.db.Relay().Gateways(ctx, projectID, now.Add(-relayNow), relayDoors)
+	if err != nil || len(gateways) == 0 {
+		return nil, err
+	}
+	t := &enrollment.InstallThrough{Ticket: rand.Text(), ExpiresAt: now.Add(relayTicket), Gateways: gateways}
+	if err := s.db.Relay().AddTicket(ctx, downloadID, storage.RelayTicket{Hash: relay.TicketHash(t.Ticket), ExpiresAt: t.ExpiresAt}, now); err != nil {
+		return nil, err
+	}
+	return t, nil
+}
+
+// relayReported returns what is to be believed of an agent's word, as others
+// connect there. The address that a direct link came from is the first: only
+// that one is more than its word.
+func relayReported(h *link.HelloRelay, seen string) (addrs []string, next string) {
 	if len(h.Next) <= 128 {
 		next = h.Next
 	}
-	return addrs, next
+	from, _ := netip.ParseAddr(seen)
+	from = from.Unmap()
+	for _, a := range h.Addrs[:min(len(h.Addrs), 4*relayAddrs)] {
+		ap, err := netip.ParseAddrPort(a)
+		if err != nil || ap.Port() != relay.Port || !relayAddress(ap.Addr().Unmap()) {
+			continue
+		}
+		s := netip.AddrPortFrom(ap.Addr().Unmap(), relay.Port).String()
+		switch {
+		case slices.Contains(addrs, s):
+		case next == "" && ap.Addr().Unmap() == from:
+			addrs = slices.Insert(addrs, 0, s)
+		default:
+			addrs = append(addrs, s)
+		}
+	}
+	return addrs[:min(len(addrs), relayAddrs)], next
+}
+
+// relayNever are addresses that are no host of anybody: "this network",
+// reserved ones, and where clouds answer their own machines with secrets, as
+// far as those are not link-local.
+var relayNever = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"), netip.MustParsePrefix("240.0.0.0/4"),
+	netip.MustParsePrefix("100.100.100.200/32"), // Alibaba
+	netip.MustParsePrefix("168.63.129.16/32"),   // Azure
+	netip.MustParsePrefix("192.0.0.0/24"),       // Oracle
+	netip.MustParsePrefix("fd00:ec2::/32"),      // AWS
+	netip.MustParsePrefix("fd20:ce::254/128"),   // Google
+}
+
+func relayAddress(a netip.Addr) bool {
+	return a.IsGlobalUnicast() && a.Zone() == "" &&
+		!slices.ContainsFunc(relayNever, func(p netip.Prefix) bool { return p.Contains(a) })
 }
 
 // relayHostsFor returns what one agent is told.
@@ -182,6 +240,13 @@ func relayHostsFor(p *storage.RelayProject, agentID string, addrs []string) *v2p
 	out := &v2pb.RelayHosts{On: true, Carry: true, Revoked: p.Barred, RevokedCerts: p.RevokedCerts}
 	if i := slices.IndexFunc(p.Hosts, func(h storage.RelayHost) bool { return h.AgentID == agentID }); i >= 0 {
 		out.Carry = !p.Hosts[i].Never
+	}
+	if out.Carry {
+		for _, t := range p.Tickets {
+			if left := time.Until(t.ExpiresAt); left > 0 {
+				out.Tickets = append(out.Tickets, &v2pb.RelayTicket{Hash: t.Hash, SecondsLeft: uint32(left / time.Second)}) //nolint:gosec // G115: an hour at most
+			}
+		}
 	}
 	for _, h := range pickRelayHosts(p.Hosts, agentID, relayNets(addrs)) {
 		out.Hosts = append(out.Hosts, &v2pb.RelayHost{AgentId: h.AgentID, Addrs: h.Addrs})

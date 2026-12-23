@@ -56,10 +56,9 @@ each of them alone.
 ## What can be reached through a host
 
 **B connects to the server's address and to relays it knows, never to an address
-from a request.** `serve` compares the host of `CONNECT` with B's own `Config.Server`
-and answers 403 to all else; `pipe` dials `Config.Server`, or the address of B's own next
-hop. The request has no part in it. `TestRefusals` tries
-another host and another port.
+from a request.** The host of a `CONNECT` is not even looked at, as hosts may know the
+server by different names: `pipe` dials B's own `Config.Server`, or the address of B's
+own next hop. Who asked for something else notices, as in "pretend".
 
 Four things that this does not say:
 
@@ -74,11 +73,37 @@ Four things that this does not say:
   *that has no way* open a TCP connection to any port of a sender in the same network
   and send the start of a TLS handshake. Nothing more, as no certificate follows.
 - **The addresses in the server's list come from the hosts themselves.** The server takes
-  only the relay's port, 7420, and no loopback or link-local address. So a host that was
-  taken over can make others of its project open a TCP connection to that port of any
-  machine they reach, and start a TLS handshake that fails there.
+  8 for a host, only with the relay's port, 7420, and none that is loopback, link-local,
+  multicast or reserved, or where a cloud answers its machines. It does not know whether
+  the others are the host's; the one it saw a direct link come from it puts first. So
+  whoever has taken over a host can name 8 addresses of others. What happens there: hosts
+  of the project that have no way connect to port 7420 of it, each about once a second as
+  long as it has none, and send the start of a TLS handshake, some 1.5 KB, with nothing of
+  the sender's choice in it. A host asks 32 addresses at once at most, those first
+  that answered before. With thousands of hosts cut off at the same time that is thousands
+  of connections a second for a machine that has nothing to do with this. A project's
+  hosts seen in the last 7 days are named, so it ends with the host's rejection, or 7 days
+  after it is gone.
 - **B itself, taken over, reaches what its network lets it reach**, with or without
   this. New is that the relay ports of other hosts must be open for it.
+
+## A new host
+
+It shows a ticket instead of a certificate: 130 random bits, made with an install
+command, good for an hour at most and gone when the command is revoked. The server
+stores and sends only the SHA-256. All connections of a ticket end with it.
+
+| | |
+|---|---|
+| Who has the ticket | Reaches the server's port through the hosts of the project that carry others, as with a certificate, and nothing else: it cannot ask for ways or carry. It says nothing about who may enroll |
+| The new host cannot tell who the neighbour is | So anybody at that address sees the ticket, and can use it for its hour. The ticket is not the token |
+| Can the neighbour read the token? | No. The link that is fetched and the script with the token are in TLS to the server. This command never skips the check of its certificate, unlike the usual one: it has the server's CA with it, and else uses the system's. The enrolling itself is sealed to the server's key again |
+| Can it take the new host's place? | No, it learns neither token nor key. It can refuse, or be slow |
+| Which switch | Without a ticket that is good, a relay ends a connection without a certificate in the TLS handshake, before it reads anything |
+| On the new host | The ticket and the link are in the arguments of `curl` for as long as that runs, so its other users can see them. The link works once by default |
+
+A host that waits for approval has a certificate, so neighbours carry it. The server
+refuses its link, as it does without this.
 
 ## What it can use up
 
@@ -86,19 +111,22 @@ Four things that this does not say:
 |---|---|
 | Without a certificate | 256 connections in all, 32 for one address, 10 s. A machine with 8 addresses, easy with IPv6, can take all places; what is carried goes on |
 | With one | 128 connections and 8 questions at each host, 4 KiB for a request, 8 hops |
+| With a ticket | 16 connections for a ticket and 64 for all at each host. They never take the place of a host's |
 | By way of several others | A host that is full ends a connection of the branch that takes most, for one that takes less than half as many. Each names who passed it on (`Via`), the last name is checked against the certificate, and names count only within the share of the neighbour that gave them. So naming others hurts only oneself |
 | By saying nothing | What is carried ends after 5 silent minutes; a link asks every 2 s |
 
 ## Changed at the server
 
 All hosts behind G come from **G's address**. What the server decides or shows by address
-then means G: limits for wrong tokens, the address of a host, the activity log. The
-agent id is proven as before.
+then means G: the address of a host, the activity log, and the limits for wrong
+passwords and for opening forwarded ports. The link and enrolling have no limit by
+address, so many hosts behind G do not lock each other out. Who signs in wrongly from
+behind G makes G's address wait, for sign-ins only. The agent id is proven as before.
 
 ## Revoked and rejected
 
-The list names the hosts that the server refuses (archived, rejected) and the serials of
-revoked certificates. Neighbours refuse both, and end what they carry for such a host. For
+The list names the hosts that the server refuses (rejected; an archived one may come
+back) and the serials of revoked certificates. Neighbours refuse both, and end what they carry for such a host. For
 a revoked certificate of a host that has a newer one, they end nothing: the server ends
 that link itself. A host hears of a change after 13 s at most, if it has a link.
 
@@ -106,5 +134,4 @@ that link itself. A host hears of a change after 13 s at most, if it has a link.
 
 1. Whether the server's port should have a way to accept only the agent's requests from
    gateways. It would need a port or a name of its own.
-2. Limits by address at the server, with many hosts behind one gateway.
-3. Revocation while the server is away: see [mesh.md](mesh.md#the-hard-questions).
+2. Revocation while the server is away: see [mesh.md](mesh.md#the-hard-questions).

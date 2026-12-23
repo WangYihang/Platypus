@@ -84,15 +84,16 @@ type Relay struct {
 	dial func(ctx context.Context, addr string) (net.Conn, error)
 
 	mu         sync.Mutex
-	now        *Way             // nil while the link is down
-	doubt      bool             // the link is silent: offer nothing
-	news       chan struct{}    // closed when a way can be offered again
-	chosen     *Way             // proven, for the next Dial
-	directDown time.Time        // when the server was last not reached directly
-	peers      map[string]*peer // by address
-	strikes    map[string]*mark // by name
-	revoked    map[string]bool  // names
-	certs      map[int64]bool   // revoked too
+	now        *Way                 // nil while the link is down
+	doubt      bool                 // the link is silent: offer nothing
+	news       chan struct{}        // closed when a way can be offered again
+	chosen     *Way                 // proven, for the next Dial
+	directDown time.Time            // when the server was last not reached directly
+	peers      map[string]*peer     // by address
+	strikes    map[string]*mark     // by name
+	revoked    map[string]bool      // names
+	certs      map[int64]bool       // revoked too
+	tickets    map[string]time.Time // of new hosts, by hash: good until then
 	carry      bool
 	pipes      map[io.Closer]pipe // carried
 	load       map[string]int     // carried, by neighbour

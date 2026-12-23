@@ -9,6 +9,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
+	"io"
 	"log/slog"
 	"math/big"
 	"net"
@@ -18,13 +19,17 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/relay"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -72,6 +77,10 @@ func newLab(t *testing.T) *lab {
 // issue returns a certificate of the project, for its server without a name.
 func (l *lab) issue(name string) ([]byte, ed25519.PrivateKey) {
 	pub, key, _ := ed25519.GenerateKey(rand.Reader)
+	return l.sign(name, pub), key
+}
+
+func (l *lab) sign(name string, pub any) []byte {
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: name}, NotAfter: time.Now().Add(time.Hour),
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth, x509.ExtKeyUsageServerAuth}}
 	if name == "" {
@@ -81,12 +90,37 @@ func (l *lab) issue(name string) ([]byte, ed25519.PrivateKey) {
 	}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, l.ca, pub, l.caKey)
 	if err != nil {
-		l.t.Fatal(err)
+		l.t.Error(err)
 	}
-	return der, key
+	return der
+}
+
+// enroll gives anybody a certificate, with the name it asks for.
+func (l *lab) enroll(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	b, sealer, err := link.OpenEnrollRequest(body, link.ServerConfig{Keys: link.StaticKeys(l.key)})
+	req := &v2pb.EnrollRequest{}
+	if err != nil || proto.Unmarshal(b, req) != nil {
+		http.Error(w, "no", http.StatusBadRequest)
+		return
+	}
+	block, _ := pem.Decode(req.GetCsrPem())
+	csr, err := x509.ParseCertificateRequest(block.Bytes)
+	if err != nil {
+		http.Error(w, "no", http.StatusBadRequest)
+		return
+	}
+	der := l.sign(req.GetHostname(), csr.PublicKey)
+	b, _ = proto.Marshal(&v2pb.EnrollResponse{AgentId: req.GetHostname(), CertPem: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), CaPem: l.caPEM})
+	b, _ = sealer.Seal(b)
+	_, _ = w.Write(b)
 }
 
 func (l *lab) serve(w http.ResponseWriter, r *http.Request) {
+	if strings.HasSuffix(r.URL.Path, "/enroll") {
+		l.enroll(w, r)
+		return
+	}
 	peer, err := link.Accept(w, r, link.ServerConfig{Keys: link.StaticKeys(l.key)})
 	if err != nil {
 		return
@@ -160,12 +194,13 @@ func (l *lab) start(name string, port int, direct *atomic.Bool) *host {
 	if err != nil {
 		l.t.Fatal(err)
 	}
-	return l.startIn(root, name, port, direct)
+	return l.startIn(root, name, port, direct, "")
 }
 
-func (l *lab) startIn(root, name string, port int, direct *atomic.Bool) *host {
+func (l *lab) startIn(root, name string, port int, direct *atomic.Bool, through string) *host {
 	h := &host{root: root}
-	h.Ways = New(Options{Root: root, Server: l.addr, TLSCAPEM: l.caPEM, Port: port, OffAfter: time.Second, Log: slog.Default().With("on", name),
+	var err error
+	h.Ways, err = New(Options{Through: through, Root: root, Server: l.addr, TLSCAPEM: l.caPEM, Port: port, OffAfter: time.Second, Log: slog.Default().With("on", name),
 		Dial: func(ctx context.Context, addr string) (net.Conn, error) {
 			if addr == l.addr && !direct.Load() {
 				return nil, errors.New("not reached")
@@ -173,13 +208,19 @@ func (l *lab) startIn(root, name string, port int, direct *atomic.Bool) *host {
 			var d net.Dialer
 			return d.DialContext(ctx, "tcp", addr)
 		}})
+	if err != nil {
+		l.t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	b := &agent.Backoff{Base: 100 * time.Millisecond, Cap: time.Second, Wait: h.Wait}
 	go func() {
 		defer close(done)
 		_ = agent.ReconnectLoop(ctx, b, func() (time.Duration, error) {
-			sess, err := agent.BootstrapV2(ctx, agent.BootstrapV2Options{IdentityDir: root, ServerURL: "wss://" + l.addr + "/api/v1/agent/link", Reach: h.Ways})
+			sess, err := agent.BootstrapV2(ctx, agent.BootstrapV2Options{
+				IdentityDir: root, ServerURL: "wss://" + l.addr + "/api/v1/agent/link", Reach: h.Ways, Hostname: name,
+				EnrollURL: "https://" + l.addr, PAT: "a token", ServerKey: link.EncodeServerKey(l.key.Public), TLSCAPEM: l.caPEM, OnEnrolled: h.Enrolled,
+			})
 			if err != nil {
 				return 0, err
 			}
@@ -260,8 +301,18 @@ func TestWays(t *testing.T) {
 	// The line of a to the server is cut, and it starts again without it.
 	lineOfA.Store(false)
 	a.stop()
-	l.startIn(a.root, "a", portA, lineOfA)
+	l.startIn(a.root, "a", portA, lineOfA, "")
 	until(t, "a goes through g", func() bool { by, ok := l.next("a"); return ok && by == "g" })
+
+	// A new host enrolls through a, so over two hosts, and stays connected.
+	ticket := &v2pb.RelayTicket{Hash: relay.TicketHash("t"), SecondsLeft: 3600}
+	l.tell(&v2pb.RelayHosts{On: true, Carry: true, Hosts: list.GetHosts(), Tickets: []*v2pb.RelayTicket{ticket}})
+	b := l.startIn(t.TempDir(), "b", freePort(t), new(atomic.Bool), relay.ProxyURL(at(portA), "t"))
+	until(t, "b goes through another", func() bool { by, ok := l.next("b"); return ok && by != "" })
+	if s, err := New(Options{Root: t.TempDir(), Through: "a"}); err == nil {
+		t.Errorf("took a host that is none: %+v", s)
+	}
+	b.stop()
 
 	// Off: a cannot get through any more, and nothing is left.
 	l.tell(&v2pb.RelayHosts{})

@@ -7,6 +7,10 @@
 -- carries others, and next_agent_id, the host its link goes through, '' if it
 -- goes to the server directly. A table of its own, as a change of it does not
 -- change the list of hosts.
+--
+-- relay_ticket: a new host that does not reach the server gets there through
+-- another one with the ticket of its install command. The hosts and this table
+-- know its SHA-256 only. Good for an hour, or until the command is revoked.
 
 ALTER TABLE projects ADD COLUMN relay_enabled BIGINT NOT NULL DEFAULT 0;
 
@@ -15,4 +19,10 @@ CREATE TABLE host_relay (
     never         BIGINT NOT NULL DEFAULT 0,
     addrs         TEXT NOT NULL DEFAULT '[]',
     next_agent_id TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE relay_ticket (
+    download_id  TEXT PRIMARY KEY REFERENCES install_download_tokens(download_id) ON DELETE CASCADE,
+    hash         TEXT NOT NULL,
+    expires_unix BIGINT NOT NULL
 );

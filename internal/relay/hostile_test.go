@@ -220,11 +220,19 @@ func TestNoFalseAlarm(t *testing.T) {
 
 // speak sends text to the relay of h as the host who, and returns the status.
 func (w *world) speak(h *host, cert tls.Certificate, from *host, text string) (string, error) {
+	return w.speakTLS(h, from, text, cert)
+}
+
+func (w *world) speakAsNobody(h *host, text string) (string, error) {
+	return w.speakTLS(h, &host{w: w, name: "nobody", nets: h.nets}, text)
+}
+
+func (w *world) speakTLS(h, from *host, text string, certs ...tls.Certificate) (string, error) {
 	c, err := w.dialFrom(from)(context.Background(), h.name+":7420")
 	if err != nil {
 		return "", err
 	}
-	tc := tls.Client(c, &tls.Config{InsecureSkipVerify: true, Certificates: []tls.Certificate{cert}}) //nolint:gosec // G402: a test
+	tc := tls.Client(c, &tls.Config{InsecureSkipVerify: true, Certificates: certs}) //nolint:gosec // G402: a test
 	defer func() { _ = tc.Close() }()
 	if _, err := io.WriteString(tc, text); err != nil {
 		return "", err
@@ -248,10 +256,9 @@ func TestRefusals(t *testing.T) {
 		}
 		for _, c := range []struct{ name, text, want string }{
 			{"the server", connect(serverAddr, "a1"), "200"},
-			{"another address", connect("a1:22", "a1"), "403"},
+			{"the server by another name", connect("10.0.0.1:443", "a1"), "200"},
 			{"for somebody it does not name", connect(serverAddr, "a2"), "403"},
 			{"for nobody", connect(serverAddr), "403"},
-			{"another port of the server", connect("server:22", "a1"), "403"},
 			{"a circle", connect(serverAddr, "g1", "a1"), "508"},
 			{"too many hops", connect(serverAddr, slices.Repeat([]string{"a1"}, mostHops)...), "508"},
 			{"more than a request", connect(serverAddr, "a1") + "hello", "403"},

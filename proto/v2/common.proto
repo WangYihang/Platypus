@@ -179,6 +179,17 @@ message RelayHosts {
   repeated string revoked = 4;
   // Serials of revoked certificates that have not expired.
   repeated int64 revoked_certs = 5;
+  // New hosts, which have no certificate yet, that this host lets through to
+  // the server.
+  repeated RelayTicket tickets = 6;
+}
+
+// RelayTicket is in an install command.
+message RelayTicket {
+  // SHA-256 of the ticket, in lower case hex.
+  string hash = 1;
+  // From now on. Not a time, as clocks of hosts are wrong.
+  uint32 seconds_left = 2;
 }
 
 message RelayHost {

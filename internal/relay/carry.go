@@ -78,8 +78,9 @@ func (r *Relay) serve(in *tls.Conn, leave func()) {
 	if in.Handshake() != nil {
 		return
 	}
-	who, err := r.verify(in.ConnectionState(), x509.ExtKeyUsageClientAuth)
-	if err != nil {
+	state := in.ConnectionState()
+	who, err := r.verify(state, x509.ExtKeyUsageClientAuth)
+	if err != nil && len(state.PeerCertificates) > 0 {
 		return
 	}
 	buf := bufio.NewReader(&io.LimitedReader{R: in, N: requestMost})
@@ -87,11 +88,19 @@ func (r *Relay) serve(in *tls.Conn, leave func()) {
 	if err != nil {
 		return
 	}
+	connect := req.Method == http.MethodConnect && buf.Buffered() == 0
 	switch {
-	case req.Method == http.MethodGet && req.URL.Path == "/way":
-		r.answer(in, who, req)
-	case req.Method == http.MethodConnect && req.Host == r.cfg.Server && buf.Buffered() == 0:
+	case connect && who == "":
+		if guest, until, ok := r.guest(req); ok {
+			defer time.AfterFunc(time.Until(until), func() { _ = in.Close() }).Stop()
+			r.carryFor(in, guest, nil, leave)
+			return
+		}
+		refuse(in, http.StatusForbidden)
+	case connect:
 		r.carryFor(in, who, req.Header.Values("Via"), leave)
+	case req.Method == http.MethodGet && req.URL.Path == "/way" && who != "":
+		r.answer(in, who, req)
 	default:
 		refuse(in, http.StatusForbidden)
 	}
@@ -147,13 +156,15 @@ func (r *Relay) leave(who string) {
 	}
 }
 
-// carryFor connects in to the server, by the way of this host.
+// carryFor connects in to the server, by the way of this host. The address
+// that was asked for is not looked at: hosts may know the server by other
+// names, and nothing leads anywhere else.
 func (r *Relay) carryFor(in net.Conn, who string, before []string, leave func()) {
 	if slices.Contains(before, r.cfg.Name) || len(before) >= mostHops {
 		refuse(in, http.StatusLoopDetected)
 		return
 	}
-	if len(before) == 0 || before[len(before)-1] != who {
+	if !isGuest(who) && (len(before) == 0 || before[len(before)-1] != who) {
 		refuse(in, http.StatusForbidden)
 		return
 	}
@@ -199,6 +210,9 @@ func (r *Relay) place(in net.Conn, p pipe) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.now == nil || r.now.next() != p.next {
+		return false
+	}
+	if isGuest(p.who) && !r.guestPlace(p.who) {
 		return false
 	}
 	if one := r.load[p.who] >= mostOfOne; one || len(r.pipes) >= mostCarried {

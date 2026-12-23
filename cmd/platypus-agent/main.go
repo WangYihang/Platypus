@@ -68,6 +68,7 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 	// plugins cannot inherit it. The parsed opts.Token remains usable
 	// for enrollment/retry.
 	_ = os.Unsetenv(options.EnvInstallToken)
+	_ = os.Unsetenv(options.EnvEnrollThrough)
 	hostname, _ := os.Hostname()
 	logger, logShipper := setupLogging(logTo, opts.LogFormat, hostname)
 	for _, name := range opts.WithoutEffect {
@@ -167,7 +168,13 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 	// always trusted; server identity rests on the pinned link key.
 	tlsCAPEM := agent.ResolveTLSCA(identityDir, opts.TLSCAPEM)
 
-	reach := ways.New(ways.Options{Root: identityDir, Server: endpoint, TLSCAPEM: tlsCAPEM, Port: ways.Port, Log: logger})
+	reach, err := ways.New(ways.Options{
+		Root: identityDir, Server: endpoint, TLSCAPEM: tlsCAPEM, Port: ways.Port, Log: logger, Through: opts.EnrollThrough,
+	})
+	if err != nil {
+		printUsage(fmt.Errorf("--enroll-through: %w", err))
+		os.Exit(1)
+	}
 	reconnect.Wait = reach.Wait
 
 	var connectAttempt int
@@ -187,7 +194,7 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 		bootstrap.ReenrollExpired, bootstrap.Reach = expiry.reenroll, reach
 		bootstrap.OnEnrolled = func() {
 			expiry.enrolled()
-			reach.Forget()
+			reach.Enrolled()
 		}
 		sess, err := agent.BootstrapV2(ctx, bootstrap)
 		expiry.attempted(err)

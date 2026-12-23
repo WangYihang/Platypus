@@ -23,6 +23,8 @@ type List struct {
 	Carry   bool     `json:"carry"`   // this host carries others
 	// Certs are serials of revoked certificates of hosts that have another one.
 	Certs []int64 `json:"certs"`
+	// Tickets let new hosts in. They are not kept: the link tells them again.
+	Tickets []Ticket `json:"-"`
 }
 
 type peer struct {
@@ -84,6 +86,7 @@ func (r *Relay) take(l List) {
 	for _, c := range l.Certs {
 		r.certs[c] = true
 	}
+	r.takeTickets(l.Tickets)
 	// The list is the truth: who is not on it any more is forgotten.
 	old := r.peers
 	r.peers = map[string]*peer{}

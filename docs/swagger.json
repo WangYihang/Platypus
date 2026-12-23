@@ -37988,6 +37988,30 @@
                 }
             }
         },
+        "internal_api.installThroughHost": {
+            "type": "object",
+            "required": [
+                "address",
+                "command",
+                "host_id",
+                "hostname"
+            ],
+            "properties": {
+                "address": {
+                    "description": "host:port, to be reached from the new host",
+                    "type": "string"
+                },
+                "command": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.installTrustResponse": {
             "type": "object",
             "required": [
@@ -38216,6 +38240,17 @@
                 },
                 "target_os": {
                     "type": "string"
+                },
+                "through_expires_at": {
+                    "description": "ThroughExpiresAt is an hour after the link was made, also if the link\nitself is good for longer.",
+                    "type": "string"
+                },
+                "through_hosts": {
+                    "description": "ThroughHosts are for a host that does not reach the server itself:\none command for each address of a host that carries others. Empty\nwhere that is off, and for Windows.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.installThroughHost"
+                    }
                 },
                 "uses": {
                     "type": "integer"

@@ -162,7 +162,7 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 	}()
 	go func() {
 		_ = log.Guard("the hosts that carry others", func() error {
-			l.tellRelayHosts(linkCtx, sess)
+			l.tellRelayHosts(linkCtx, sess, peer.ClientIP)
 			return nil
 		})
 	}()

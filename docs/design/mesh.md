@@ -27,7 +27,7 @@ Between two hosts there is TLS, checked by both with the project certificate eve
 agent already has. Inside is the host's own connection to the server, as today.
 
 **Finding each other:** the list of the project's hosts, which the server sends while
-connected and the host keeps on disk; an address in the install command; and, only
+connected and the host keeps on disk; the host it enrolled through; and, only
 while a host has no way, a question to the local network (one small packet a second, after
 ten of them at most every 20 s), which says nothing about the project.
 
@@ -117,12 +117,15 @@ hop, for at most the life of that certificate (90 days). That one can slow or cu
 connection, not read it, and the server still refuses the revoked host itself. Once
 connected, the list from the server decides.
 
-**A new host** has no certificate. The install command goes through a neighbour, by
-`https_proxy`, with the certificate check that cannot be turned off. The neighbour
-sees only encrypted bytes and cannot tell enrolling from anything else, so "enrolling
-and nowhere else" is not possible; "the server's port and nowhere else" is. Such
-strangers get 8 places in all and 10 minutes, and only within an hour after an install
-command was made in the project.
+**A new host** has no certificate. Making an install command also makes a **ticket**,
+if the switches are on. It is good for an hour, or until the command is revoked. The
+hosts that carry others hear its SHA-256 from the server, at once or after 13 s at most,
+and take it instead of a certificate. The answer has one more command for each address of
+such a host. It names that host as a proxy, which is what a relay is to `curl`, and
+always checks the server's certificate. Then all is as usual: the script with the token,
+the download checked by its SHA-256, enrolling sealed to the server's key, approval. The
+agent keeps the host it came through as the first next hop. Not for Windows yet, whose
+own tools cannot use such a proxy, and the new host needs `curl`.
 
 **A taken-over host** can carry badly, and is left; [more](mesh-security.md). It sees who talks to the server,
 when and how much. It can reach the server's port and other hosts' relay port, nothing
@@ -175,7 +178,7 @@ the table `mesh_link_stats`, which a later release drops.
 
 0. `internal/relay`, without an agent that uses it. Done.
    Then the agent (`internal/agent/ways`) and the server, with the switches in the API
-   only: steps 1 and 3, and of step 4 the search. Done.
+   only: steps 1, 3 and 4. Done.
 1. The agent notices a dead link in about 10 s, not 37. Useful for every host.
 2. The agent keeps an address given at install and uses it as next hop: one hop, named
    by hand.

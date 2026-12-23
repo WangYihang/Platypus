@@ -140,6 +140,25 @@ func (r *Relay) client(name *string) *tls.Config {
 }
 
 func (r *Relay) server() *tls.Config {
+	host := r.hostsOnly()
+	guests := host.Clone()
+	guests.ClientAuth = tls.RequestClientCert
+	guests.VerifyConnection = func(s tls.ConnectionState) error {
+		if len(s.PeerCertificates) == 0 {
+			return nil // it has to show a ticket
+		}
+		return host.VerifyConnection(s)
+	}
+	host.GetConfigForClient = func(*tls.ClientHelloInfo) (*tls.Config, error) {
+		if r.invites() {
+			return guests, nil
+		}
+		return nil, nil
+	}
+	return host
+}
+
+func (r *Relay) hostsOnly() *tls.Config {
 	return &tls.Config{
 		MinVersion:             tls.VersionTLS13,
 		ClientAuth:             tls.RequireAnyClientCert,
