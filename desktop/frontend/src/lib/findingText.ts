@@ -4,6 +4,7 @@ interface Sent {
     title?: string;
     description?: string;
     remediation?: string;
+    location?: string;
 }
 
 /** A finding with its texts in the user's language, by its id. What has no
@@ -20,6 +21,10 @@ export function findingText<F extends Sent>(id: string, sent: F): F {
     };
     const out = { ...sent, ...texts };
     out.title = out.title?.replace("{{name}}", name);
+    // A leak in a file is at "path" or "path:line".
+    if (texts.remediation) {
+        out.remediation = texts.remediation.replace("{{path}}", () => sent.location?.replace(/:\d+$/, "") ?? "");
+    }
     if (texts.description) out.description = texts.description + noteOf(kind, sent.description);
     return out;
 }

@@ -11,7 +11,7 @@ import {
     Shield,
     XCircle,
 } from "lucide-react";
-import { useT, word } from "@/i18n";
+import { translated, useT, word } from "@/i18n";
 import { checkText, findingText } from "@/lib/findingText";
 
 import Mono from "../../components/Mono";
@@ -493,7 +493,7 @@ function ChecklistRow({
                 <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                     <span style={{ display: "inline-flex", gap: space[2], alignItems: "center" }}>
                         <Mono size="sm">{row.id}</Mono>
-                        <Badge>{row.category}</Badge>
+                        <Badge>{translated("security:category", row.category, row.category)}</Badge>
                         {!row.applicable && (
                             <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                                 {t("security:checklist.notApplicable")}

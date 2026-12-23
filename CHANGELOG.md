@@ -428,8 +428,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (web) The web UI is in Chinese as well as English. It starts in the language
   of the browser, or of the system in the desktop app. It can be changed on the
-  login page and under *Preferences*, and the choice is remembered. What the
-  server and plugins send as a sentence stays in English.
+  login page and under *Preferences*, and the choice is remembered. Security
+  findings are explained in Chinese as well, with what to do about them; other
+  sentences of the server and plugins, such as errors, stay in English.
 - (inventory) Machines on the networks of your hosts, and which of them have
   no agent (#490). Linux hosts report whom their kernel knows on their own
   networks; nothing is sent into the network. Off by default, because the list

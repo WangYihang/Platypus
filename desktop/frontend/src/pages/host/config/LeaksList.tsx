@@ -9,7 +9,7 @@ import { findingText } from "@/lib/findingText";
 import { severityTone } from "@/lib/severity";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { useT } from "@/i18n";
+import { translated, useT } from "@/i18n";
 
 interface Props {
     leaks: ConfigLeak[];
@@ -125,7 +125,7 @@ function CategoryGroup({
                         letterSpacing: 0.5,
                     }}
                 >
-                    {category}
+                    {translated("security:category", category, category)}
                 </span>
                 <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                     {items.length}

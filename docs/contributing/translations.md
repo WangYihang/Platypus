@@ -100,6 +100,10 @@ few other cases a comment on the line or above it says why:
 - `src/i18n/visibleText.test.ts` fails on text written in the code.
 - All other tests run in English and fail on a key or value that is missing.
 
+Not tested: the language that the web view of the desktop app reports on
+macOS, where it may depend on what `Info.plist` declares. The language can
+also be chosen on the login page.
+
 ## Chinese
 
 Write as an administrator would say it to a colleague: short and plain. Read

@@ -35,7 +35,12 @@
         "git_repositories": "Git 仓库",
         "hardware": "硬件",
         "network_security": "网络安全",
-        "package_audit": "更新和软件源"
+        "package_audit": "更新和软件源",
+        "cloud": "云凭据",
+        "database": "数据库",
+        "env": "环境变量",
+        "shell": "shell",
+        "webapp": "Web 应用"
     },
     "table": {
         "severity": "严重程度",

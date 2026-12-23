@@ -632,7 +632,7 @@
         },
         "shell.history.gitleaks.*": {
             "description": "在 shell 历史里发现了这种凭据。历史文件里的明文凭据，会通过 .bash_history 的备份、屏幕共享，以及任何能读取该用户主目录的人泄露。",
-            "remediation": "更换这个凭据。从这个历史文件中清除相关的行（或清除整个文件）。设置 HISTCONTROL=ignorespace，并在敏感命令前加一个空格。"
+            "remediation": "更换这个凭据。从 {{path}} 中清除相关的行（或清除整个文件）。设置 HISTCONTROL=ignorespace，并在敏感命令前加一个空格。"
         },
         "shell.history.behavior.mysql-inline-password": {
             "title": "命令行里直接写了 MySQL 密码",
@@ -656,17 +656,17 @@
         "cloud.aws.world_readable": {
             "title": "任何用户都能读取凭据文件",
             "description": "这个凭据文件的权限允许任何本地用户读取。AWS / gcloud / kube 的命令行工具默认用 600，放宽后，主机上的每个进程都能读到这些凭据。",
-            "remediation": "恢复严格的权限：对这个文件执行 chmod 600。"
+            "remediation": "恢复严格的权限：执行 `chmod 600 {{path}}`。"
         },
         "ssh.private_keys.unencrypted_private": {
             "title": "磁盘上有未加密的 SSH 私钥",
             "description": "这个文件里有 PEM 格式的 SSH 私钥，没有密码短语。任何能读取它的人，都能用它以所有者的身份通过认证。",
-            "remediation": "加上密码短语：对这个文件执行 `ssh-keygen -p -f`。更好的办法是把密钥放在 ssh-agent 里（`ssh-add`），并更换可能已经泄露的密钥。"
+            "remediation": "加上密码短语：执行 `ssh-keygen -p -f {{path}}`。更好的办法是把密钥放在 ssh-agent 里（`ssh-add`），并更换可能已经泄露的密钥。"
         },
         "ssh.private_keys.private_world_readable": {
             "title": "任何用户都能读取 SSH 私钥",
             "description": "如果私钥的权限允许所有者以外的人读取，OpenSSH 会拒绝使用它；主机上的其他进程也都能读到这个文件，造成泄露。",
-            "remediation": "恢复严格的权限：对这个文件执行 chmod 600。"
+            "remediation": "恢复严格的权限：执行 `chmod 600 {{path}}`。"
         },
         "ssh.private_keys.authorized_no_options": {
             "title": "authorized_keys 中有一条没有任何限制",
@@ -713,7 +713,7 @@
         "webapp.config.world_readable": {
             "title": "任何用户都能读取 Web 应用的配置文件",
             "description": "这个配置文件的权限允许任何本地用户读取。如果里面有机密信息，影响范围就是整台主机，而不只是 Web 应用自己的 UID。",
-            "remediation": "对这个文件执行 `chmod 640`（或 600），并确保它的所有者是运行 Web 应用的用户。"
+            "remediation": "执行 `chmod 640 {{path}}`（或 600），并确保它的所有者是运行 Web 应用的用户。"
         },
         "*.aws-access-token": {
             "title": "AWS 访问密钥 ID"

@@ -38,6 +38,13 @@ describe("the texts of a finding", () => {
         expect(findingText("cloud.aws.gitleaks.new", sent)).toMatchObject({ title: "A title", description: leak.description });
     });
 
+    it("name the file in what to do about a leak", async () => {
+        await setLanguage("zh-CN");
+        const remediation = (id: string, location: string) => findingText(id, { ...sent, location }).remediation;
+        expect(remediation("cloud.aws.world_readable", "/home/a/$&.txt")).toContain("`chmod 600 /home/a/$&.txt`");
+        expect(remediation("shell.history.gitleaks.jwt", "/root/.bash_history:12")).toContain("从 /root/.bash_history 中");
+    });
+
     it("keep the note on the confidence, in English if it is unknown", async () => {
         await setLanguage("zh-CN");
         const description = (id: string, note: string) => findingText(id, { ...sent, description: `Wrong.\n\n${note}` }).description;
