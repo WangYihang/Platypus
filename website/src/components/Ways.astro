@@ -26,14 +26,14 @@ const t = ui(langOf(Astro.url.pathname.slice(BASE.length)));
   label:has(:checked) { border-color: var(--color-text-primary); }
   label:has(:focus-visible) { outline: 2px solid var(--color-info); outline-offset: -2px; border-radius: var(--radius-sm); }
   input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-  /* All in one cell, so that nothing jumps when another way is chosen. */
-  .panels { display: grid; flex-basis: 100%; min-width: 0; }
-  .panels > div { grid-area: 1 / 1; min-width: 0; visibility: hidden; display: grid; grid-template-rows: 1fr auto; gap: 8px; }
+  .panels { flex-basis: 100%; min-width: 0; }
+  .panels > div { display: none; gap: 8px; }
   .ways:has(label:nth-of-type(1) :checked) .panels > :nth-child(1),
   .ways:has(label:nth-of-type(2) :checked) .panels > :nth-child(2),
   .ways:has(label:nth-of-type(3) :checked) .panels > :nth-child(3),
-  .ways:has(label:nth-of-type(4) :checked) .panels > :nth-child(4) { visibility: visible; }
+  .ways:has(label:nth-of-type(4) :checked) .panels > :nth-child(4) { display: grid; }
   .box { position: relative; min-width: 0; background: var(--color-rail); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   pre { padding: 14px 16px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
   .box .btn { position: absolute; right: 6px; bottom: 6px; }
+  @media (max-width: 900px) { pre { padding-bottom: 50px; } }
 </style>
