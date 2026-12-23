@@ -33,9 +33,10 @@ alerts. #583 to #585 are such kinds. Four things are missing, and are built once
    ends when the problem becomes more severe. `network_machines` and accepted
    files keep their own marks: they mean something else.
 3. **A project page *Problems*** under *Inventory*: flagged items of all hosts,
-   filter by kind, severity, tag. Each row opens the place on the host. With 1.2
-   million items of 5,000 hosts on SQLite, the query took 136 ms, and 0.2 ms with a
-   partial index on flagged rows.
+   filter by kind, severity, tag. Each row opens the place on the host. As built, it
+   has the kinds about health only (hardware, services, backups): flags about
+   security stay on the *Security* page. The rows are in a small table of their own,
+   `host_problems`, which also keeps since when a problem is there.
 4. **Two rule kinds**, `service_failed` and `backup_problem`.
 
 **Unknown is not good.** Every kind says per host: checked and when, not checked
@@ -47,7 +48,7 @@ and why, or not available and why. A host that was not read keeps its alerts ope
   `list_host_services`, `get_host_backups`, `list_host_backups`,
   `get_host_disk_space`; hardware has its tools. Refreshes need
   `--mcp-allow-actions`, as today. Marking is for people.
-- **Migration:** one for the shared part (marks, index, switches per kind,
+- **Migration:** one for the shared part (problems, marks, switches per kind,
   triggers and rules of both kinds), one for #585. Numbers are asked for when it
   is time.
 - **Retention:** the last collection replaces the one before. Alerts and marks

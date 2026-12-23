@@ -1,6 +1,7 @@
 package alerts
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -20,6 +21,8 @@ type severities map[string]string
 // currentFinding is a finding the source has now.
 type currentFinding struct {
 	severity, title string
+	// detail is where it was found, for a problem.
+	detail string
 	// known: it joins the baseline without an alert.
 	known bool
 	// unsure: the last result was incomplete and may have left it out.
@@ -34,17 +37,8 @@ func (in *input) diffFindings(kind string, old severities, now map[string]curren
 		return
 	}
 	for _, r := range in.of(kind) {
-		for id, f := range now {
-			if f.known || !r.wants(f.severity) || storage.CompareSeverity(f.severity, old[id]) <= 0 {
-				continue
-			}
-			detail := "Found by " + from + "."
-			if old[id] != "" {
-				detail += fmt.Sprintf(" It was %s before.", old[id])
-			} else if f.unsure {
-				detail += " The last result was incomplete, so the finding may be older."
-			}
-			out.Raise = append(out.Raise, in.raise(r, id, f.severity, f.title, detail))
+		for _, n := range in.newFindings(r, old, now, from) {
+			out.Raise = append(out.Raise, n.alert)
 		}
 	}
 	// A rule that no longer covers the host still ends its alerts.
@@ -53,6 +47,28 @@ func (in *input) diffFindings(kind string, old severities, now map[string]curren
 			out.Resolve = append(out.Resolve, in.endedFindings(r, old, now)...)
 		}
 	}
+}
+
+// newFindings are the alerts of r about what is new or got worse, the worst
+// first.
+func (in *input) newFindings(r rule, old severities, now map[string]currentFinding, from string) []newAlert {
+	var out []newAlert
+	for id, f := range now {
+		if f.known || !r.wants(f.severity) || storage.CompareSeverity(f.severity, old[id]) <= 0 {
+			continue
+		}
+		detail := strings.TrimSpace(f.detail + " Found by " + from + ".")
+		if old[id] != "" {
+			detail += fmt.Sprintf(" It was %s before.", old[id])
+		} else if f.unsure {
+			detail += " The last result was incomplete, so the finding may be older."
+		}
+		out = append(out, newAlert{id, f.title, in.raise(r, id, f.severity, f.title, detail)})
+	}
+	slices.SortFunc(out, func(a, b newAlert) int {
+		return cmp.Or(storage.CompareSeverity(b.alert.Severity, a.alert.Severity), strings.Compare(a.key, b.key))
+	})
+	return out
 }
 
 // wants reports whether a rule on findings is about this severity.
@@ -303,12 +319,9 @@ func lacks(all, names []string) bool {
 	return slices.ContainsFunc(names, func(n string) bool { return !slices.Contains(all, n) })
 }
 
-// kindRule is the kind of the rules on the findings of an inventory kind.
-func kindRule(kind string) string {
-	if storage.IsHealthKind(kind) {
-		return storage.AlertHostHealth
-	}
-	return storage.AlertFindingNew
+// collectionOf names what found something in a text.
+func collectionOf(kind string) string {
+	return "the collection of " + strings.ReplaceAll(kind, "_", " ")
 }
 
 // kindFindings evaluates the findings of an inventory kind.
@@ -330,8 +343,8 @@ func (e *Engine) kindFindings(kind string) func(context.Context, *input, *kindBa
 		was, wasOther := base.silent()
 		silent, other := head.silent()
 		next := in.auditFindings(base.Findings, findings, auditDiff{
-			rule:       kindRule(kind),
-			from:       "the collection of " + strings.ReplaceAll(kind, "_", " "),
+			rule:       storage.AlertFindingNew,
+			from:       collectionOf(kind),
 			otherRules: head.RulesVersion != base.RulesVersion || base.OwnersMissing && !head.OwnersMissing,
 			unsure:     wasOther || lacks(silent, was),
 			hidden:     func(id string) bool { return other || lacks(base.Silent[id], silent) },

@@ -3,18 +3,9 @@ package alerts
 import (
 	"context"
 	"fmt"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
-)
-
-// maxChangedFiles is how many changed files one scan opens an alert each for.
-// More are one alert, about manyFiles.
-const (
-	maxChangedFiles = 10
-	manyFiles       = "many"
 )
 
 // filesBaseline is the baseline of the watched files.
@@ -22,7 +13,7 @@ type filesBaseline struct {
 	// Open are the changes that nobody has reviewed, by path; the value is the
 	// id of the last one.
 	Open map[string]string `json:"open"`
-	// Many are the paths of the last alert about manyFiles.
+	// Many are the paths of the last alert about many.
 	Many []string `json:"many,omitempty"`
 }
 
@@ -44,9 +35,7 @@ func (e *Engine) changedFiles(ctx context.Context, in *input, base *filesBaselin
 	for _, r := range in.of(storage.AlertFileChanged) {
 		raise, many := in.changedOf(r, fresh)
 		out.Raise = append(out.Raise, raise...)
-		if len(many) > 0 {
-			base.Many = many
-		}
+		base.Many = lastMany(base.Many, many)
 	}
 	in.endChanged(base, now, out)
 	base.Open = now
@@ -62,9 +51,8 @@ func (in *input) endChanged(base *filesBaseline, now map[string]string, out *sto
 			reasons[path] = "The change was accepted or undone."
 		}
 	}
-	if len(base.Many) > 0 && !slices.ContainsFunc(base.Many, func(p string) bool { return now[p] != "" }) {
-		reasons[manyFiles] = "The changes were accepted or undone."
-		base.Many = nil
+	if manyEnded(&base.Many, func(path string) bool { return now[path] != "" }) {
+		reasons[manyKey] = "The changes were accepted or undone."
 	}
 	for _, r := range in.all {
 		if r.Kind != storage.AlertFileChanged {
@@ -79,31 +67,14 @@ func (in *input) endChanged(base *filesBaseline, now map[string]string, out *sto
 // changedOf are the alerts of r about changes, and the paths of those that are
 // one alert together.
 func (in *input) changedOf(r rule, changes []*storage.FileVersion) (out []storage.AlertRaise, many []string) {
-	worst := ""
-	var wanted []*storage.FileVersion
+	var wanted []newAlert
 	for _, v := range changes {
-		if !r.wants(v.Severity) || v.SeenAt*1000 < r.ActiveFrom {
-			continue
-		}
-		wanted = append(wanted, v)
-		if worst == "" || storage.CompareSeverity(v.Severity, worst) > 0 {
-			worst = v.Severity
-		}
-	}
-	if len(wanted) <= maxChangedFiles {
-		for _, v := range wanted {
+		if r.wants(v.Severity) && v.SeenAt*1000 >= r.ActiveFrom {
 			title, detail := fileText(v)
-			out = append(out, in.raise(r, v.Path, v.Severity, title, detail))
+			wanted = append(wanted, newAlert{v.Path, v.Path, in.raise(r, v.Path, v.Severity, title, detail)})
 		}
-		return out, nil
 	}
-	for _, v := range wanted {
-		many = append(many, v.Path)
-	}
-	a := in.raise(r, manyFiles, worst, fmt.Sprintf("%d watched files changed", len(wanted)),
-		fmt.Sprintf("%s and %d more.", strings.Join(many[:3], ", "), len(many)-3))
-	a.Count = int64(len(wanted))
-	return []storage.AlertRaise{a}, many
+	return in.together(r, wanted, "watched files changed")
 }
 
 // fileVerbs are the changes of a file in a title.

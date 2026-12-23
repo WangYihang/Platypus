@@ -35,6 +35,7 @@ var inventoryOps = []string{
 	"get_host_file_integrity", "list_watched_files", "list_file_changes", "list_file_groups", "get_file_watch",
 	"refresh_host_file_integrity", "put_file_watch",
 	"get_host_neighbours", "list_host_neighbours", "refresh_host_neighbours", "list_network_machines", "mark_network_machine",
+	"list_problems", "expect_problem", "unexpect_problem",
 	"list_host_changes", "list_inventory_changes",
 	"compare_hosts", "export_host_comparison", "read_host_lists",
 }
@@ -149,6 +150,16 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.RefreshHostNeighbours.Do(ctx, c, &RefreshRequest{HostTarget: target})
 	case "list_network_machines":
 		_, err = f.svc.ListNetworkMachines.Do(ctx, c, &NetworkMachinesRequest{Project: h.ProjectID})
+	case "list_problems":
+		_, err = f.svc.ListProblems.Do(ctx, c, &ProblemsRequest{Project: h.ProjectID})
+	case "expect_problem":
+		_, _ = f.db.ExecContext(ctx, `INSERT INTO host_problems (id, host_id, project_id, kind, item, problem, severity, severity_rank, name, title, first_seen_unix, seen_at_unix)
+			VALUES ('p', ?, ?, 'hardware', 'disk md0', 'raid_degraded', 'high', 1, 'md0', '', 1, 1) ON CONFLICT DO NOTHING`, h.ID, h.ProjectID)
+		_, err = f.svc.ExpectProblem.Do(ctx, c, &ExpectProblemRequest{Project: h.ProjectID, ProblemKey: ProblemKey{Kind: "hardware", Item: "disk md0", Problem: "raid_degraded"}})
+	case "unexpect_problem":
+		_, _ = f.db.ExecContext(ctx, `INSERT INTO expected_problems (project_id, kind, item, problem, severity_rank, marked_at_unix)
+			VALUES (?, 'hardware', 'disk md0', 'raid_degraded', 1, 1) ON CONFLICT DO NOTHING`, h.ProjectID)
+		_, err = f.svc.UnexpectProblem.Do(ctx, c, &UnexpectProblemRequest{Project: h.ProjectID, ProblemKey: ProblemKey{Kind: "hardware", Item: "disk md0", Problem: "raid_degraded"}})
 	case "mark_network_machine":
 		if _, err := f.db.NetworkMachines().Record(ctx, h.ProjectID, h.ID, []storage.SeenMachine{{MAC: "52:54:00:00:00:01", SeenUnix: 1}}); err != nil {
 			return err
@@ -199,7 +210,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_developer_tools", "list_host_developer_tools",
 			"get_host_git_repositories", "list_host_git_repositories",
 			"get_host_file_integrity", "list_watched_files", "list_file_changes", "list_file_groups", "get_file_watch",
-			"get_host_neighbours", "list_host_neighbours", "list_network_machines",
+			"get_host_neighbours", "list_host_neighbours", "list_network_machines", "list_problems",
 			"list_host_changes", "list_inventory_changes",
 			"compare_hosts", "export_host_comparison",
 		},
@@ -219,7 +230,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_git_repositories", "list_host_git_repositories", "refresh_host_git_repositories",
 			"get_host_file_integrity", "list_watched_files", "list_file_changes", "list_file_groups", "get_file_watch",
 			"refresh_host_file_integrity",
-			"get_host_neighbours", "list_host_neighbours", "refresh_host_neighbours", "list_network_machines",
+			"get_host_neighbours", "list_host_neighbours", "refresh_host_neighbours", "list_network_machines", "list_problems", "expect_problem", "unexpect_problem",
 			"list_host_changes", "list_inventory_changes",
 			"compare_hosts", "export_host_comparison", "read_host_lists",
 		},

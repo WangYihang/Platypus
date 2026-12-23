@@ -18,6 +18,7 @@ var hardwareAudit = &auditKind{
 	rulesVersion: hardware.RulesVersion,
 	items:        hardwareItems(),
 	evaluate:     hardware.Evaluate,
+	problems:     hardware.Problems,
 }
 
 func hardwareItems() map[string]func(json.RawMessage) (*storage.AuditItem, error) {

@@ -927,8 +927,9 @@ reads files, most of them under `/proc` and `/sys`.
 | `module_unsigned` | low |
 
 **These are about health, not security.** They are in the *Hardware* view
-only: not in the *Security* findings, their counts or their badge. The rule
-[Host health](alerts.md#rules) opens alerts for them; it is off by default.
+and among the [problems](#problems) of the project: not in the *Security*
+findings, their counts or their badge. The rule
+[Host health](alerts.md#rules) opens an alert for each part.
 
 **Who sees serial numbers.** The serial numbers of system, board, chassis,
 memory modules, disks and USB devices, the UUID, the values of module
@@ -959,6 +960,31 @@ of their own; the firmware of devices; GPUs beyond their PCI entry.
 | `POST hosts/{hid}/hardware/refresh` | `inventory:refresh` |
 
 Pages hold 50 rows by default, at most 200.
+
+## Problems
+
+*Inventory → Problems* lists what is broken on the hosts of a project, one row
+for each thing: two RAIDs without a disk on a host are two rows. It has what the
+[hardware](#hardware) collection finds, the worst first, with what it means,
+what to do, since when, and a link to the view of the host. Filter by severity,
+host or tag, or search. Security findings are on the *Security* page.
+
+**Unknown is not good.** The page says on how many hosts a check never ran, and
+on how many it failed last time, where the list may be old.
+
+**Expected problems.** Somebody who knows of a problem can mark it as expected,
+with a note, on one host or on all hosts of the project that have it. It opens
+no alert then, an open one ends, and it is listed only with *Show expected*.
+When it becomes more severe than it was, the mark no longer covers it. When it
+goes and comes back, the mark is still there.
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET problems` (`host_id`, `kind`, `severity`, `tag`, `q`, `expected=true`, `sort`, `desc`, `limit`, `cursor`) | `inventory:read` |
+| `PUT problems/expected` (`kind`, `item`, `problem`, `note`, `host_id` or none for all hosts) | `inventory:accept` |
+| `DELETE problems/expected` (`kind`, `item`, `problem`, `host_id`) | `inventory:accept` |
+
+After the upgrade the list fills as the hosts are collected again.
 
 ## Developer tools
 
@@ -1297,11 +1323,11 @@ Both take `kind`, `change` (`added`, `removed`, `changed`, `many`) and
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security, Updates & trust, Developer tools, Repositories, Neighbours and Hardware views, serial numbers masked; the [machines on the networks](#machines-on-the-networks); open the [changes](#changes), commands masked | viewer, operator, admin |
+| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security, Updates & trust, Developer tools, Repositories, Neighbours and Hardware views, serial numbers masked; the [machines on the networks](#machines-on-the-networks) and the [problems](#problems); open the [changes](#changes), commands masked | viewer, operator, admin |
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, serial numbers, module parameters and the kernel command line, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
 | `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools, Git repositories, watched files and neighbours on demand | operator, admin |
-| `inventory:accept` | Accept [changes of watched files](#file-integrity) | operator, admin |
+| `inventory:accept` | Accept [changes of watched files](#file-integrity); mark [problems](#problems) as expected | operator, admin |
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
@@ -1549,11 +1575,11 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 
 Those of the [SSH audit](#ssh-audit), the
 [login timeline](#login-timeline), [autostart](#autostart),
-[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools), [Git repositories](#git-repositories), [file integrity](#file-integrity), [machines on the networks](#machines-on-the-networks), [changes](#changes) and the [network](#network) are in their sections. All
+[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [problems](#problems), [developer tools](#developer-tools), [Git repositories](#git-repositories), [file integrity](#file-integrity), [machines on the networks](#machines-on-the-networks), [changes](#changes) and the [network](#network) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host), `host_audits`
-(one row per host and kind) with `host_audit_items`, `network_machines` with
+(one row per host and kind) with `host_audit_items`, `host_problems`, `expected_problems`, `network_machines` with
 `network_machine_addresses`, `host_addresses`,
 `host_command_history`, `host_ssh_keys`, `host_ssh_findings`,
 `host_autostart_entries`, `host_container_items`, `host_container_images`, `host_inventory_findings` and

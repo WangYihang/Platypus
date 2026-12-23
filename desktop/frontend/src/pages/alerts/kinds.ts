@@ -102,7 +102,7 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         label: "Host health",
         view: "hardware",
         when: (p) =>
-            `The collection of hardware finds a new problem on a host, of ${orWorse(p.min_severity)}, such as a RAID without a disk or failing memory.`,
+            `The collection of hardware finds a new problem on a host, of ${orWorse(p.min_severity)}, such as a RAID without a disk. Each thing has its own alert, which ends when the thing is well again or somebody marks it as expected.`,
         params: { min_severity: "high" },
         severity: "high",
     },

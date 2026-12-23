@@ -6,6 +6,7 @@ import { fileIntegrity } from "./file_integrity";
 import { developerTools, gitRepositories, repositoryList, toolList } from "./devtools_git";
 import { hardware, hardwareItems, kernelLog, type JournalQuery } from "./hardware";
 import { hostListeners } from "./listeners";
+import { fakeProblems } from "./problems";
 import { fakeMachines } from "./neighbours";
 
 // A made-up fleet, answered in the browser: hosts in every state (online,
@@ -833,6 +834,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
     const fleet = noHosts ? [] : [...hosts(), ...moreHosts(more)];
     const calls: string[] = [];
     let filesChecked = false;
+    const problems = fakeProblems({ role, empty });
     const machines = fakeMachines({ collecting: neighbours, role, empty: empty || !neighbours });
     const hidden = role === "viewer";
     const reply = (route: Route, body: unknown, status = 200) =>
@@ -1093,6 +1095,15 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         const mac = decodeURIComponent(url.pathname.split("/").pop()!);
         calls.push(`PUT /network-machines/${mac}`);
         machines.mark(mac, route.request().postDataJSON() as { expected: boolean; note: string });
+        return route.fulfill({ status: 204 });
+    });
+    await page.route(/\/api\/v1\/projects\/[^/]+\/problems(\/|\?|$)/, (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        const method = route.request().method();
+        if (method === "GET") return reply(route, problems.list(params));
+        calls.push(`${method} /problems/expected`);
+        if (method === "PUT") problems.expect(route.request().postDataJSON() as Parameters<typeof problems.expect>[0]);
+        else problems.unexpect(params);
         return route.fulfill({ status: 204 });
     });
     const compare = fakeCompare();

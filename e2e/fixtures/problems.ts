@@ -1,0 +1,88 @@
+// What is broken on the hosts of the fake fleet (#581).
+
+const HOUR = 3600;
+const DAY = 24 * HOUR;
+const now = () => Math.floor(Date.now() / 1000);
+
+interface Mark {
+    host_id?: string;
+    item: string;
+    problem: string;
+    note: string;
+}
+
+const RULES = {
+    raid_degraded: {
+        title: "A RAID is missing a disk",
+        explanation: "The RAID runs without all of its disks. Depending on its level, the next disk that fails takes the data with it.",
+        remediation: "See `cat /proc/mdstat` and `mdadm --detail`, replace the disk and add it with `mdadm --add`.",
+    },
+    disk_offline: {
+        title: "The kernel gave up on a disk",
+        explanation: "The disk no longer answers and the kernel took it offline. File systems on it fail or are read-only.",
+        remediation: "Check the kernel log, cable and controller. Save the data and replace the disk if it fails again.",
+    },
+    memory_corrected: {
+        title: "Memory had errors that were corrected",
+        explanation: "The memory controller corrected errors since the start. A few are normal; a growing number announces a failing module.",
+        remediation: "Watch the number, and replace the module if it grows.",
+    },
+    reboot_pending: { title: "The host waits for a reboot", explanation: "Updates were installed that only take effect after a reboot, such as a new kernel.", remediation: "Plan a reboot." },
+} as const;
+
+const problem = (host: [string, string], severity: string, rule: keyof typeof RULES, item: string, detail: string, ago: number) => ({
+    host_id: host[0], hostname: host[1], kind: "hardware", item, name: item.split(" ")[1], problem: rule, severity, detail, ...RULES[rule],
+    first_seen_unix: now() - ago, checked_at_unix: now() - 2 * HOUR,
+    expected: undefined as undefined | { everywhere: boolean; note: string; marked_by: string; marked_at_unix: number },
+});
+type Row = ReturnType<typeof problem>;
+
+const web: [string, string] = ["host-web", "web-fra-01"];
+const cache: [string, string] = ["host-cache", "cache-fra-01"];
+
+const RANK = ["critical", "high", "medium", "low", "info"];
+
+/** The list and the marks of a project; a mark is kept. */
+export function fakeProblems({ role = "admin", empty = false }: { role?: string; empty?: boolean }) {
+    const rows: Row[] = empty
+        ? []
+        : [
+              problem(web, "high", "raid_degraded", "disk md0", "md0 (raid1): 1 missing", 3 * HOUR),
+              problem(cache, "high", "disk_offline", "disk sdc", "sdc: offline", 2 * DAY),
+              problem(cache, "medium", "memory_corrected", "memory", "12 corrected errors", 9 * DAY),
+              problem(web, "low", "reboot_pending", "boot", "running 6.8.0-49-generic, installed 6.8.0-51-generic", 12 * DAY),
+          ];
+    const same = (r: Row, { host_id, item, problem }: Omit<Mark, "note">) => r.item === item && r.problem === problem && (!host_id || r.host_id === host_id);
+    return {
+        list(params: URLSearchParams) {
+            const [severity, q, host] = [params.getAll("severity"), (params.get("q") ?? "").toLowerCase(), params.get("host_id")];
+            const matching = rows.filter(
+                (r) =>
+                    (severity.length === 0 || severity.includes(r.severity)) &&
+                    (!host || r.host_id === host) &&
+                    [r.title, r.detail, r.hostname].some((t) => t.toLowerCase().includes(q)),
+            );
+            const open = matching.filter((r) => !r.expected);
+            const by = (r: Row) => (params.get("sort") === "since" ? r.first_seen_unix : RANK.indexOf(r.severity));
+            const sign = params.get("desc") === "true" ? -1 : 1;
+            return {
+                problems: [...(params.get("expected") === "true" ? matching : open)].sort((a, b) => sign * (by(a) - by(b))),
+                counts: Object.fromEntries(RANK.map((s) => [s, open.filter((r) => r.severity === s).length])),
+                kinds: { hardware: open.length },
+                hosts: new Set(open.map((r) => r.host_id)).size,
+                expected: matching.length - open.length,
+                coverage: [{ kind: "hardware", checked: empty ? 0 : 2, failed: empty ? 0 : 1, never: empty ? 0 : 3 }],
+                can_mark: role !== "viewer",
+                all_kinds: ["hardware"],
+            };
+        },
+        expect(mark: Mark) {
+            for (const r of rows.filter((r) => same(r, mark)))
+                r.expected = { everywhere: !mark.host_id, note: mark.note, marked_by: "ada", marked_at_unix: now() };
+        },
+        unexpect(params: URLSearchParams) {
+            const key = { host_id: params.get("host_id") ?? undefined, item: params.get("item") ?? "", problem: params.get("problem") ?? "" };
+            for (const r of rows.filter((r) => same(r, key))) r.expected = undefined;
+        },
+    };
+}

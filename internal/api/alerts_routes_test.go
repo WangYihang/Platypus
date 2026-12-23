@@ -69,7 +69,7 @@ func TestAlertRoutes(t *testing.T) {
 	e.check(t, append(cases,
 		routeCase{role: "viewer", method: "GET", path: base + "/alerts/" + login, status: 404},
 		routeCase{role: "operator", method: "GET", path: base + "/alerts/" + login, status: 200},
-		routeCase{role: "viewer", method: "GET", path: base + "/alerts/summary", status: 200, want: `{"open":3,"by_severity":{"high":2,"medium":1},"failing_channels":0}`},
+		routeCase{role: "viewer", method: "GET", path: base + "/alerts/summary", status: 200, want: `{"open":4,"by_severity":{"high":3,"medium":1},"failing_channels":0}`},
 		routeCase{role: "operator", method: "GET", path: base + "/alerts?state=closed", status: 400},
 		routeCase{role: "operator", method: "GET", path: base + "/alerts?seen_from_ms=x", status: 400},
 		routeCase{role: "operator", method: "GET", path: base + "/alerts?limit=x", status: 400},

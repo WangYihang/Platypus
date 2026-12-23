@@ -67,14 +67,14 @@ are.
 | `login_failures` | At least N logins fail on a host within W minutes, over all addresses | N (50), W (10) | medium | no |
 | `host_offline` | An approved host has not been seen for T minutes | T (15) | medium | no |
 | `usage_high` (#553, later) | A disk, the memory or the CPU of a host is at P % or more for T minutes | metric (disk), P (90), T (15) | medium | no |
-| `host_health` | `finding_new` for the findings about health (kind `hardware`), which that rule leaves out | S (high) | the finding's | no |
+| `host_health` | A thing on a host gets a problem of at least severity S that the collection of `hardware` finds, one alert for each thing (#581) | S (high) | the problem's | **yes** |
 | `oom_kill` (#450, later) | The kernel of a host ends a process for lack of memory | none | medium | **yes** |
 | `item_new` (#453, later) | A collection finds an autostart entry, a container, a port or a program that is new on a host. More than 10 of a kind in one collection are one alert | items (all but program) | medium | no |
 
-- **Why three are off.** A host with SSH open to the internet sees failed
+- **Why some are off.** A host with SSH open to the internet sees failed
   logins all day, so `login_failures` would always be open there. Laptops
   and nightly shutdowns do the same to `host_offline`, and the Overview
-  already lists offline hosts. `host_health` is not about security.
+  already lists offline hosts.
 - **One alert per host for a failure burst**, naming the five busiest
   addresses. One per address would let a botnet open thousands.
 - **Built-in rules** are one row per kind and project. They can be edited
@@ -546,7 +546,7 @@ examples.
 |---|---|
 | Login kinds | The last 7 days. It reads at most 200,000 events and says so when it stops there |
 | `host_offline` | Hosts that are offline that long now |
-| `finding_new`, `host_health` | Findings of that severity now. It says that only later ones would alert |
+| `finding_new`, `host_health` | Findings or problems of that severity now. It says that only later ones would alert |
 | `ssh_key_added` | The number of keys and hosts in scope. Older states are not stored, so the past cannot be replayed, and it says so |
 
 For 5,000 hosts with more login records than it reads, a preview takes

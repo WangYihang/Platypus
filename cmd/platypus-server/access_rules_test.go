@@ -242,8 +242,10 @@ hosts:upgrade
 	GET /api/v1/projects/:pid/agent_upgrades/:batch_id
 	POST /api/v1/projects/:pid/agents/:agent_id/upgrade
 inventory:accept
+	DELETE /api/v1/projects/:pid/problems/expected
 	POST /api/v1/projects/:pid/hosts/:hid/file-integrity/accept
 	POST /api/v1/projects/:pid/inventory/file-changes/accept
+	PUT /api/v1/projects/:pid/problems/expected
 inventory:history
 	GET /api/v1/projects/:pid/hosts/:hid/auth-events
 	GET /api/v1/projects/:pid/hosts/:hid/auth-events/summary
@@ -296,6 +298,7 @@ inventory:read
 	GET /api/v1/projects/:pid/inventory/policy
 	GET /api/v1/projects/:pid/inventory/ssh-keys/search
 	GET /api/v1/projects/:pid/network-machines
+	GET /api/v1/projects/:pid/problems
 inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/auth-events/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/autostart/refresh
@@ -419,6 +422,7 @@ inventory:read
 	list_host_git_repositories
 	list_host_neighbours
 	list_network_machines
+	list_problems
 	list_inventory_changes
 	list_host_hardware
 	list_host_network_security

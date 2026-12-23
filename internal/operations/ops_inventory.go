@@ -152,6 +152,7 @@ func (s *Service) registerInventory() {
 	s.registerGitRepositories()
 	s.registerFileIntegrity()
 	s.registerNeighbours()
+	s.registerProblems()
 	s.registerInventoryCompare()
 	s.registerHostReport()
 	s.registerTimeline()

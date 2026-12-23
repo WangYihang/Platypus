@@ -17638,6 +17638,258 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/problems": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One page of the problems that the last collections found, one for each thing and what\nis wrong with it, the worst first: a RAID without a disk, for example. coverage says\nof how many hosts nothing is known, which does not mean that they are well. Security\nfindings are not here. Needs inventory:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "What is broken on a project's hosts",
+                "operationId": "list_problems",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only those of this host",
+                        "name": "host_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "hardware; may be repeated",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "critical | high | medium | low | info; may be repeated",
+                        "name": "severity",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only hosts with this tag: a key, or key=value",
+                        "name": "tag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Part of the thing, the title, the detail or the host's name",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Also those that somebody marked as expected",
+                        "name": "expected",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "severity (default) | since",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Largest first, with sort",
+                        "name": "desc",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Problems per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.Problems"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid kind, severity, sort, limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/problems/expected": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Says that somebody knows of a problem that is there now, on one host or, without\nhost_id, on every host of the project. It opens no alert then, ends an open one, and\nis listed only on request. When the problem gets more severe the mark no longer\ncovers it. Needs inventory:accept.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Mark a problem as expected",
+                "operationId": "expect_problem",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Problem and why it is expected",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ExpectProblemRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:accept",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "there is no such problem now",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Removes a mark. If the problem is still there, it opens an alert. host_id is that of\nthe mark: without it, the mark for every host of the project. Needs\ninventory:accept.",
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Take back that a problem is expected",
+                "operationId": "unexpect_problem",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host of the mark",
+                        "name": "host_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Kind of the problem",
+                        "name": "kind",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Thing it is about",
+                        "name": "item",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "What is wrong with it",
+                        "name": "problem",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:accept",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "it is not marked",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/recordings": {
             "get": {
                 "security": [
@@ -23382,6 +23634,28 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.ExpectProblemRequest": {
+            "type": "object",
+            "properties": {
+                "host_id": {
+                    "description": "HostID is empty for the problem on every host of the project.",
+                    "type": "string"
+                },
+                "item": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "note": {
+                    "description": "Note says why, at most 500 bytes.",
+                    "type": "string"
+                },
+                "problem": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.FileChanges": {
             "type": "object",
             "properties": {
@@ -26261,6 +26535,143 @@
                 },
                 "to_version": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.Problem": {
+            "type": "object",
+            "properties": {
+                "checked_at_unix": {
+                    "description": "CheckedAtUnix is when it was last seen.",
+                    "type": "integer"
+                },
+                "detail": {
+                    "type": "string"
+                },
+                "expected": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ProblemExpected"
+                },
+                "explanation": {
+                    "description": "Explanation and Remediation are those of the rule.",
+                    "type": "string"
+                },
+                "first_seen_unix": {
+                    "type": "integer"
+                },
+                "host_id": {
+                    "description": "HostID is empty for the problem on every host of the project.",
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "item": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name is what people call Item; empty when a host has only one.",
+                    "type": "string"
+                },
+                "problem": {
+                    "type": "string"
+                },
+                "remediation": {
+                    "type": "string"
+                },
+                "severity": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ProblemCoverage": {
+            "type": "object",
+            "properties": {
+                "checked": {
+                    "type": "integer"
+                },
+                "failed": {
+                    "description": "Failed: the last attempt did not work, what is listed is of the one before.",
+                    "type": "integer"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "never": {
+                    "description": "Never: nothing is known of these hosts, which is not the same as good.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ProblemExpected": {
+            "type": "object",
+            "properties": {
+                "everywhere": {
+                    "type": "boolean"
+                },
+                "marked_at_unix": {
+                    "type": "integer"
+                },
+                "marked_by": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.Problems": {
+            "type": "object",
+            "properties": {
+                "all_kinds": {
+                    "description": "AllKinds are those there are.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "can_mark": {
+                    "type": "boolean"
+                },
+                "counts": {
+                    "description": "Counts, Kinds and Hosts are over all pages and without what is expected.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
+                        }
+                    ]
+                },
+                "coverage": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ProblemCoverage"
+                    }
+                },
+                "expected": {
+                    "type": "integer"
+                },
+                "hosts": {
+                    "type": "integer"
+                },
+                "kinds": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "problems": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.Problem"
+                    }
                 }
             }
         },

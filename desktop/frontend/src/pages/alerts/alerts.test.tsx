@@ -153,7 +153,7 @@ describe("<AlertRulePreview>", () => {
         ["host_offline", {}, "1 host offline that long now"],
         ["usage_high", {}, "1 alert now on 1 host"],
         ["finding_new", { found: 4, hosts: 2 }, "4 findings of that severity now on 2 hosts"],
-        ["host_health", {}, "1 finding of that severity now on 1 host"],
+        ["host_health", {}, "1 problem of that severity now on 1 host"],
         ["file_changed", { found: 3 }, "3 open changes of that severity now on 1 host"],
         ["ssh_key_added", { found: 0, hosts: 0 }, "0 SSH keys known now"],
         ["login_failures", {}, "1 alert in the last 7 days on 1 host"],

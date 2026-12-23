@@ -37,6 +37,7 @@ export * from "./audits";
 export * from "./hardware";
 export * from "./devtools_git";
 export * from "./network_machines";
+export * from "./problems";
 export * from "./containers";
 export * from "./auth_events";
 export * from "./listeners";

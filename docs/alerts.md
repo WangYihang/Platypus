@@ -18,15 +18,22 @@ Every project has ten built-in rules:
 | Many failed logins (`login_failures`) | 50 logins or more fail on a host within 10 minutes, over all addresses | medium | no |
 | Host offline (`host_offline`) | an approved host has not been seen for 15 minutes | medium | no |
 | High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | no |
-| Host health (`host_health`) | the collection of [hardware](host-inventory.md#hardware) finds a high problem that was not there before, such as a RAID without a disk or failing memory | the finding's | no |
+| Host health (`host_health`) | the collection of [hardware](host-inventory.md#hardware) finds a high [problem](host-inventory.md#problems) that was not there before, such as a RAID without a disk or failing memory | the problem's | yes |
 | Out of memory (`oom_kill`) | the kernel of a Linux host [ends a process](hosts.md#usage) for lack of memory | medium | yes |
 | New on a host (`item_new`) | a collection finds an [autostart entry, container or port](host-inventory.md#changes) that is new there | medium | no |
 | Watched file changed (`file_changed`) | a [watched file](host-inventory.md#file-integrity) of high severity or worse changes and no package delivers it like that | the file's | yes |
 
-Five are off because hosts reachable from the internet see failed
+Four are off because hosts reachable from the internet see failed
 logins all day, laptops and nightly shutdowns go offline every day, how
-full a disk may be differs between hosts, `host_health` is about hardware,
-not security, and every deployment brings something new.
+full a disk may be differs between hosts, and every deployment brings
+something new.
+
+`host_health` opens one alert for each thing: two RAIDs without a disk are two
+alerts, and more than 10 new problems in one collection are one. An alert ends
+when the thing is well again, or when somebody marks the problem as expected
+under *Inventory → Problems*. What was broken when the rule was turned on, or
+when the host was first collected, opens none. A host that cannot be read keeps
+its alerts.
 
 The titles of `item_new` carry names and paths as they are on the host. So a
 secret in the name of a file or container reaches the channels of that rule.

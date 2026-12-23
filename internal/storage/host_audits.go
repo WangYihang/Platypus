@@ -62,6 +62,8 @@ type AuditSave struct {
 	Snapshot *HostSnapshot
 	Items    []*AuditItem
 	Findings []*AuditFinding
+	// Problems are for a kind that IsHealthKind.
+	Problems []*Problem
 }
 
 // Rebuild saves what build makes of what is stored: the host's snapshot, nil
@@ -118,7 +120,7 @@ func (r *HostAuditsRepo) stored(ctx context.Context, tx *sql.Tx, hostID string, 
 
 func (r *HostAuditsRepo) save(ctx context.Context, tx *sql.Tx, save *AuditSave) error {
 	snap, items := save.Snapshot, save.Items
-	return saveAuditTx(ctx, tx, r.store(), r.kind, snap, save.Findings, func(tx *sql.Tx) error {
+	if err := saveAuditTx(ctx, tx, r.store(), r.kind, snap, save.Findings, func(tx *sql.Tx) error {
 		rows, err := r.rows(snap.HostID, items)
 		if err != nil {
 			return err
@@ -128,7 +130,10 @@ func (r *HostAuditsRepo) save(ctx context.Context, tx *sql.Tx, save *AuditSave) 
 		}
 		_, err = insertRows(ctx, tx, "host_audit_items", "host_id, kind, seq, type, username, name, flags, details", "", rows)
 		return err
-	})
+	}); err != nil || !IsHealthKind(r.kind) {
+		return err
+	}
+	return replaceProblems(ctx, tx, r.kind, snap, save.Problems)
 }
 
 func (r *HostAuditsRepo) rows(hostID string, items []*AuditItem) ([][]any, error) {

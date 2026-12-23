@@ -91,6 +91,7 @@ export const PROJECT_NAV: readonly NavPage[] = [
         keywords: "environment command history search",
         children: [
             { path: "inventory", label: "Search" },
+            { path: "inventory/problems", label: "Problems", keywords: "health broken failed raid disk memory hardware" },
             { path: "inventory/compare", label: "Compare", keywords: "hosts diff difference drift packages services" },
             { path: "inventory/file-changes", label: "File changes", keywords: "integrity tamper modified passwd sudoers" },
             { path: "inventory/machines", label: "Network machines", keywords: "neighbours arp mac discovery without agent unknown" },

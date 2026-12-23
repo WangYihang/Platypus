@@ -338,6 +338,9 @@ type Service struct {
 	RefreshHostNeighbours *Op[RefreshRequest, AuditRefreshed]
 	ListNetworkMachines   *Op[NetworkMachinesRequest, NetworkMachines]
 	MarkNetworkMachine    *Op[MarkNetworkMachineRequest, Done]
+	ListProblems          *Op[ProblemsRequest, Problems]
+	ExpectProblem         *Op[ExpectProblemRequest, Done]
+	UnexpectProblem       *Op[UnexpectProblemRequest, Done]
 
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]

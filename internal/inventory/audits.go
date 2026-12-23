@@ -30,6 +30,8 @@ type auditKind struct {
 	// items reads an item by its "item", for each that the kind has.
 	items    map[string]func(json.RawMessage) (*storage.AuditItem, error)
 	evaluate func([]*storage.AuditItem) []*storage.AuditFinding
+	// problems, if not nil, says what is broken, for a kind about health.
+	problems func([]*storage.AuditItem) []*storage.Problem
 	// complete, if not nil, turns what was collected into what is stored.
 	complete func(ctx context.Context, ask askHost, cover *hostaudit.Coverage, items []*storage.AuditItem) []*storage.AuditItem
 	// carried are the types that a collection does not collect and takes
@@ -247,5 +249,9 @@ func (k *auditKind) head(host *storage.Host, audit *hostaudit.Audit, list []*sto
 	if err != nil {
 		return nil, err
 	}
-	return &storage.AuditSave{Snapshot: snap, Items: list, Findings: k.evaluate(list)}, nil
+	save := &storage.AuditSave{Snapshot: snap, Items: list, Findings: k.evaluate(list)}
+	if k.problems != nil {
+		save.Problems = k.problems(list)
+	}
+	return save, nil
 }

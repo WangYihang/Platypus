@@ -92,7 +92,7 @@ var Kinds = []Kind{
 	},
 	{
 		Name: storage.AlertHostHealth, Reads: authz.InventoryRead,
-		Title: "Host health", Severity: storage.SeverityHigh,
+		Title: "Host health", Severity: storage.SeverityHigh, Enabled: true,
 		Params: Params{MinSeverity: storage.SeverityHigh},
 	},
 	{

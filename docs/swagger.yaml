@@ -2710,6 +2710,21 @@ definitions:
         description: 'ValuesHiddenByMCP: see HostEnvironmentResult.'
         type: boolean
     type: object
+  github_com_WangYihang_Platypus_internal_operations.ExpectProblemRequest:
+    properties:
+      host_id:
+        description: HostID is empty for the problem on every host of the project.
+        type: string
+      item:
+        type: string
+      kind:
+        type: string
+      note:
+        description: Note says why, at most 500 bytes.
+        type: string
+      problem:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.FileChanges:
     properties:
       changes:
@@ -4815,6 +4830,100 @@ definitions:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScopeChange'
       to_version:
         type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.Problem:
+    properties:
+      checked_at_unix:
+        description: CheckedAtUnix is when it was last seen.
+        type: integer
+      detail:
+        type: string
+      expected:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ProblemExpected'
+      explanation:
+        description: Explanation and Remediation are those of the rule.
+        type: string
+      first_seen_unix:
+        type: integer
+      host_id:
+        description: HostID is empty for the problem on every host of the project.
+        type: string
+      hostname:
+        type: string
+      item:
+        type: string
+      kind:
+        type: string
+      name:
+        description: Name is what people call Item; empty when a host has only one.
+        type: string
+      problem:
+        type: string
+      remediation:
+        type: string
+      severity:
+        type: string
+      title:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ProblemCoverage:
+    properties:
+      checked:
+        type: integer
+      failed:
+        description: 'Failed: the last attempt did not work, what is listed is of
+          the one before.'
+        type: integer
+      kind:
+        type: string
+      never:
+        description: 'Never: nothing is known of these hosts, which is not the same
+          as good.'
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ProblemExpected:
+    properties:
+      everywhere:
+        type: boolean
+      marked_at_unix:
+        type: integer
+      marked_by:
+        type: string
+      note:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.Problems:
+    properties:
+      all_kinds:
+        description: AllKinds are those there are.
+        items:
+          type: string
+        type: array
+      can_mark:
+        type: boolean
+      counts:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts'
+        description: Counts, Kinds and Hosts are over all pages and without what is
+          expected.
+      coverage:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ProblemCoverage'
+        type: array
+      expected:
+        type: integer
+      hosts:
+        type: integer
+      kinds:
+        additionalProperties:
+          type: integer
+        type: object
+      next_cursor:
+        type: string
+      problems:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.Problem'
+        type: array
     type: object
   github_com_WangYihang_Platypus_internal_operations.PublisherVerdict:
     properties:
@@ -22471,6 +22580,183 @@ paths:
       summary: List available plugin updates
       tags:
       - plugins
+  /api/v1/projects/{pid}/problems:
+    get:
+      description: |-
+        One page of the problems that the last collections found, one for each thing and what
+        is wrong with it, the worst first: a RAID without a disk, for example. coverage says
+        of how many hosts nothing is known, which does not mean that they are well. Security
+        findings are not here. Needs inventory:read.
+      operationId: list_problems
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Only those of this host
+        in: query
+        name: host_id
+        type: string
+      - collectionFormat: multi
+        description: hardware; may be repeated
+        in: query
+        items:
+          type: string
+        name: kind
+        type: array
+      - collectionFormat: multi
+        description: critical | high | medium | low | info; may be repeated
+        in: query
+        items:
+          type: string
+        name: severity
+        type: array
+      - description: 'Only hosts with this tag: a key, or key=value'
+        in: query
+        name: tag
+        type: string
+      - description: Part of the thing, the title, the detail or the host's name
+        in: query
+        name: q
+        type: string
+      - description: Also those that somebody marked as expected
+        in: query
+        name: expected
+        type: boolean
+      - description: severity (default) | since
+        in: query
+        name: sort
+        type: string
+      - description: Largest first, with sort
+        in: query
+        name: desc
+        type: boolean
+      - description: Problems per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.Problems'
+        "400":
+          description: invalid kind, severity, sort, limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: What is broken on a project's hosts
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/problems/expected:
+    delete:
+      description: |-
+        Removes a mark. If the problem is still there, it opens an alert. host_id is that of
+        the mark: without it, the mark for every host of the project. Needs
+        inventory:accept.
+      operationId: unexpect_problem
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host of the mark
+        in: query
+        name: host_id
+        type: string
+      - description: Kind of the problem
+        in: query
+        name: kind
+        required: true
+        type: string
+      - description: Thing it is about
+        in: query
+        name: item
+        required: true
+        type: string
+      - description: What is wrong with it
+        in: query
+        name: problem
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:accept
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: it is not marked
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Take back that a problem is expected
+      tags:
+      - inventory
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Says that somebody knows of a problem that is there now, on one host or, without
+        host_id, on every host of the project. It opens no alert then, ends an open one, and
+        is listed only on request. When the problem gets more severe the mark no longer
+        covers it. Needs inventory:accept.
+      operationId: expect_problem
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Problem and why it is expected
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ExpectProblemRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:accept
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: there is no such problem now
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Mark a problem as expected
+      tags:
+      - inventory
   /api/v1/projects/{pid}/recordings:
     get:
       description: |-

@@ -421,6 +421,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (inventory) **Problems of all hosts in one list** (#581): *Inventory →
+  Problems* has a row for each thing that is broken, such as a RAID without a
+  disk, and says on how many hosts nothing is known. A known problem can be
+  marked as expected, on one host or on all; it then opens no alert. The API
+  has it under `/api/v1/projects/{pid}/problems`, MCP as `list_problems`. See
+  [problems](docs/host-inventory.md#problems).
 - (inventory) Machines on the networks of your hosts, and which of them have
   no agent (#490). Linux hosts report whom their kernel knows on their own
   networks; nothing is sent into the network. Off by default, because the list
@@ -544,6 +550,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (alerts) The rule *Host health* is on, unless somebody edited it, and opens
+  an alert for each thing: a second RAID that loses a disk is a second alert.
+  Open alerts of the rule end at the next collection; what they were about is
+  under *Inventory → Problems* and opens no new alert (#581).
 - (ui) On a slow line, a first visit shows its page before the fonts are
   there, and the host list is asked for earlier: it is there after 4.7 s in
   place of 5.5 (#562).

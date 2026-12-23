@@ -76,8 +76,10 @@ func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, 
 	switch r.Kind {
 	case storage.AlertSSHKeyAdded:
 		out.Found, out.Hosts, err = db.Alerts().CountScopeKeys(ctx, r.ProjectID, r.Scope)
-	case storage.AlertFindingNew, storage.AlertHostHealth:
+	case storage.AlertFindingNew:
 		err = previewFindings(ctx, db, r, out)
+	case storage.AlertHostHealth:
+		err = previewProblems(ctx, db, r, out)
 	case storage.AlertHostOffline:
 		err = previewOffline(ctx, db, r, now, out)
 	case storage.AlertUsageHigh:
@@ -102,7 +104,7 @@ func (r rule) severities() []string {
 }
 
 func previewFindings(ctx context.Context, db *storage.DB, r rule, out *Preview) error {
-	found, total, hosts, err := db.SecurityScans().FindingsInScope(ctx, r.ProjectID, r.Kind == storage.AlertHostHealth, r.Scope, r.severities(), previewExamples)
+	found, total, hosts, err := db.SecurityScans().FindingsInScope(ctx, r.ProjectID, r.Scope, r.severities(), previewExamples)
 	if err != nil {
 		return err
 	}

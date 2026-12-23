@@ -11,7 +11,7 @@ import (
 
 // RulesVersion changes when a rule is added or judges differently. A host's
 // findings follow at its next collection.
-const RulesVersion = 1
+const RulesVersion = 2
 
 // Category is the findings' SecurityFinding.Category; with a dot it precedes
 // a rule in SecurityFinding.CheckID.
@@ -95,6 +95,9 @@ var ruleset = hostaudit.Ruleset{Prefix: Category + ".", Category: Category, Rule
 	},
 }}
 
+// Rule returns a rule by its ID.
+func Rule(id string) hostaudit.Rule { return ruleset.Rule(id) }
+
 // Flags lists the rules.
 func Flags() []string {
 	out := make([]string, len(ruleset.Rules))
@@ -120,6 +123,23 @@ func Evaluate(items []*storage.AuditItem) []*storage.AuditFinding {
 		it.Item.(*Part).item().judge(h)
 	}
 	return ruleset.Findings(h)
+}
+
+// Problems returns what is wrong with each item.
+func Problems(items []*storage.AuditItem) []*storage.Problem {
+	var out []*storage.Problem
+	for _, a := range items {
+		p := a.Item.(*Part)
+		h, it := hits{}, p.item()
+		it.judge(h)
+		name := it.name()
+		// There is one of each on a host.
+		if p.Type == "boot" || p.Type == "memory" {
+			name = ""
+		}
+		out = append(out, ruleset.Problems(strings.TrimSpace(p.Type+" "+name), name, h)...)
+	}
+	return out
 }
 
 // flags are the rules that apply to one item, the most severe first.
