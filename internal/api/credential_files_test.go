@@ -25,7 +25,7 @@ func credentialFilesAgent(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
 
 // auditHost has a host whose agent answers with agent, and two users.
 func auditHost(t *testing.T, agent func(*v2pb.PluginCallRequest) *v2pb.PluginCallResponse) (
-	admin, viewer *user.User, do func(who *user.User, method, path string, want int, out any) string,
+	admin, viewer *user.User, do func(who *user.User, method, path string, want int, out any, body ...any) string,
 ) {
 	t.Helper()
 	_, db := hostsTestSetup(t)
@@ -42,9 +42,13 @@ func auditHost(t *testing.T, agent func(*v2pb.PluginCallRequest) *v2pb.PluginCal
 	}
 	r := hostsRouterWithHandler(t, db, NewHostsHandler(db).WithAgentLinks(fakePluginAgent(t, "agent-a", agent)))
 	base := "/api/v1/projects/" + proj.ID + "/hosts/" + host.ID
-	do = func(who *user.User, method, path string, want int, out any) string {
+	do = func(who *user.User, method, path string, want int, out any, body ...any) string {
 		t.Helper()
-		w := probeReqWithPath(r, method, base+path, mintSessionForTest(t, db, who), nil)
+		var send any
+		if len(body) > 0 {
+			send = body[0]
+		}
+		w := probeReqWithPath(r, method, base+path, mintSessionForTest(t, db, who), send)
 		if w.Code != want {
 			t.Fatalf("%s %s: %d %s; want %d", method, path, w.Code, w.Body, want)
 		}

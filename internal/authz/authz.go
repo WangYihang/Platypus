@@ -54,6 +54,9 @@ const (
 	InventoryHistory Action = "inventory:history"
 	InventoryRefresh Action = "inventory:refresh"
 	InventoryPolicy  Action = "inventory:policy"
+	// InventoryAccept accepts changes of watched files (#466), seeded by
+	// migration 000106.
+	InventoryAccept Action = "inventory:accept"
 )
 
 // Host lifecycle and agent RPC actions (#441 batch 2). HostsManage and

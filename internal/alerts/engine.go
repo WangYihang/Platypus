@@ -256,6 +256,8 @@ func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.logins)
 	case src.Source == storage.AlertSourceOomKills:
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.oomKills)
+	case src.Source == storage.AlertSourceFiles:
+		updated, err = evaluateWith(ctx, e, in, old, &changes, e.changedFiles)
 	case storage.HasFindings(src.Source):
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.kindFindings(src.Source))
 	case itemsOnly(src.Source):

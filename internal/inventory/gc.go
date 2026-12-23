@@ -19,6 +19,8 @@ type GCSettings interface {
 	InventoryAuthEventsMaxPerHost() int
 	InventoryChangesRetentionDays() int
 	InventoryChangesMaxPerHost() int
+	// InventoryFileVersionsRetentionDays is about watched files (#466).
+	InventoryFileVersionsRetentionDays() int
 }
 
 // GC prunes command history, login events and changes by age and per-host count
@@ -102,6 +104,7 @@ func (g *GC) Sweep(ctx context.Context) GCResult {
 			"changes", g.settings.InventoryChangesRetentionDays(), g.settings.InventoryChangesMaxPerHost(),
 			g.db.InventoryChanges().DeleteBefore, g.db.InventoryChanges().TrimPerHost,
 		},
+		{"file versions", g.settings.InventoryFileVersionsRetentionDays(), 0, g.db.FileIntegrity().DeleteBefore, nil},
 	} {
 		if k.days > 0 {
 			n, err := k.expire(ctx, g.now().Add(-time.Duration(k.days)*24*time.Hour).Unix(), g.batch)
@@ -114,6 +117,8 @@ func (g *GC) Sweep(ctx context.Context) GCResult {
 			g.report(k.what, "per_host_cap", n, err)
 		}
 	}
+	n, err := g.db.FileIntegrity().DeleteUnusedContents(ctx)
+	g.report("file contents", "unused", n, err)
 	g.publishUsage(ctx)
 	return res
 }

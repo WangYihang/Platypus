@@ -26,6 +26,7 @@ const (
 	AlertHostHealth         = "host_health"
 	AlertOomKill            = "oom_kill"
 	AlertItemNew            = "item_new"
+	AlertFileChanged        = "file_changed"
 )
 
 // alertEventKinds is the SQL list of the kinds whose alerts are about
@@ -49,6 +50,7 @@ const (
 	AlertSourceAuthEvents   = InventoryKindAuthEvents
 	AlertSourceSecurityScan = "security_scan"
 	AlertSourceOomKills     = "oom_kills"
+	AlertSourceFiles        = InventoryKindFileIntegrity
 )
 
 // ErrAlertSourceMoved: another server has evaluated the source since it

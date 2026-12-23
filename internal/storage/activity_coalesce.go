@@ -52,6 +52,10 @@ var coalescibleActions = map[string]struct{}{
 	"inventory.developer_tools.list":  {},
 	"inventory.git_repositories.view": {},
 	"inventory.git_repositories.list": {},
+	// Not the diff, which shows what is in a file.
+	"inventory.file_integrity.view":    {},
+	"inventory.file_integrity.list":    {},
+	"inventory.file_integrity.changes": {},
 }
 
 // IsCoalescibleAction reports whether action is on the allow-list.
