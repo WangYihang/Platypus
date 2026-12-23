@@ -79,7 +79,7 @@ export default function NetworkSecurityView({ projectID, hostID, active }: Plugi
                 query={query}
                 queryKey={key}
                 collect={() => networkSecurity.refresh(projectID, hostID)}
-                collected={(res) => t("system:shared.items", { n: res.items })}
+                collected={(res) => t("system:shared.items", { count: res.items })}
             />
             {audit.collected ? (
                 <>

@@ -119,7 +119,7 @@ export function AuditCoverage({
                     <p className="text-text-secondary">
                         {t("system:shared.notListed", {
                             items: left
-                                .map(([k, n]) => (counts[k] ? t(counts[k], { n }) : `${n} ${k.replaceAll("_", " ")}`))
+                                .map(([k, n]) => (counts[k] ? t(counts[k], { n, count: n }) : `${n} ${k.replaceAll("_", " ")}`))
                                 .join(t("system:shared.listComma")),
                         })}
                     </p>

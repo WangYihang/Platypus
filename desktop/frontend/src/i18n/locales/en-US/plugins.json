@@ -136,7 +136,8 @@
         "failed": "create failed"
     },
     "market": {
-        "synced": "Marketplace synced: {{n}} plugin versions",
+        "synced_one": "Marketplace synced: {{count}} plugin version",
+        "synced_other": "Marketplace synced: {{count}} plugin versions",
         "subtitle": "Community plugins from the plugin index. Install them from a host's Plugins view.",
         "sync": "Sync index",
         "what": "the marketplace",
@@ -156,7 +157,8 @@
             "hint": "The plugin index lists none. Last synced {{time}}."
         },
         "lastSync": "Last sync: {{time}}",
-        "versions": "{{n}} plugin versions",
+        "versions_one": "{{count}} plugin version",
+        "versions_other": "{{count}} plugin versions",
         "error": "error: {{error}}",
         "noAuthor": "unknown"
     },

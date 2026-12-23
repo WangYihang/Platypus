@@ -120,7 +120,7 @@ export function entryTitle(entry: Entry): string {
     if (n === 1) return titleOf(e);
     if (e.source === "failed_logins") {
         const from = e.login && loginFrom(e.login);
-        return from ? t("host:timeline.what.failedFrom", { n: written(n), from }) : t("host:timeline.what.failed", { n: written(n) });
+        return from ? t("host:timeline.what.failedFrom", { count: n, n: written(n), from }) : t("host:timeline.what.failed", { count: n, n: written(n) });
     }
     if (e.source === "connections") {
         const on = entry.events.filter((x) => x.connection?.online).length;

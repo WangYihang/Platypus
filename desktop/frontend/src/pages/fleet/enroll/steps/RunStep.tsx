@@ -90,7 +90,7 @@ export default function RunStep({ result, initialSkipTLS = true }: Props) {
             <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
                 {t("enrollment:run.hint")}
                 {(result.max_uses ?? 1) > 1 &&
-                    t("common:space") + t("enrollment:issued.times", { n: result.max_uses ?? 1 })}
+                    t("common:space") + t("enrollment:issued.times", { count: result.max_uses ?? 1 })}
             </div>
             <Tabs value={tab} onValueChange={(v) => setTab(v as "script" | "bundle")}>
                 <TabsList>

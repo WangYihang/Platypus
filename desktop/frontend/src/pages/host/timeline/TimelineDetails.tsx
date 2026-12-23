@@ -57,7 +57,7 @@ function Several({ entry }: { entry: Entry }) {
                         </span>
                         <span className="min-w-0 wrap-anywhere">{titleOf(e)}</span>
                         {userOf(e) && <User event={e} />}
-                        {!!e.login?.count && <span className="text-text-muted">{t("host:timeline.nTimes", { n: e.login.count })}</span>}
+                        {!!e.login?.count && <span className="text-text-muted">{t("host:timeline.nTimes", { count: e.login.count })}</span>}
                     </li>
                 ))}
             </ul>

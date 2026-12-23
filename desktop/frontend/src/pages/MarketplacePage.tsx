@@ -53,7 +53,7 @@ export default function MarketplacePage() {
 
     const refresh = useMutation({
         mutationFn: refreshCatalog,
-        onSuccess: (count) => toast.success(t("plugins:market.synced", { n: count })),
+        onSuccess: (count) => toast.success(t("plugins:market.synced", { count })),
         onError: (err) => toast.error(humanizeError(err)),
         // A failed sync is recorded too.
         onSettled: () => queryClient.invalidateQueries({ queryKey: ["marketplace"] }),
@@ -176,7 +176,7 @@ function RefreshStatusLine({ status }: Pick<MarketplaceStatus, "status">) {
         >
             <span>{t("plugins:market.lastSync", { time: syncedAt(status) })}</span>
             <span>•</span>
-            <span>{t("plugins:market.versions", { n: status.plugin_count })}</span>
+            <span>{t("plugins:market.versions", { count: status.plugin_count })}</span>
             {!ok && (
                 <>
                     <span>•</span>

@@ -91,8 +91,8 @@ function UpdateRow({ update, onUpgrade }: { update: PluginUpdate; onUpgrade: () 
             }}
         >
             <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: space[2] }}>
-                    <span style={{ fontFamily: font.mono }}>{update.plugin_id}</span>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: space[2] }}>
+                    <span style={{ fontFamily: font.mono, overflowWrap: "anywhere" }}>{update.plugin_id}</span>
                     <PublisherBadge status={update.publisher_status} keyID={update.publisher_key_id} />
                 </div>
                 <div style={{ color: palette.textSecondary, fontSize: font.size.xs, marginTop: 2 }}>

@@ -135,7 +135,7 @@
         "failed": "无法创建"
     },
     "market": {
-        "synced": "插件市场已同步，共 {{n}} 个插件版本",
+        "synced_other": "插件市场已同步，共 {{count}} 个插件版本",
         "subtitle": "插件索引里的社区插件。安装在主机的“插件”页进行。",
         "sync": "同步索引",
         "what": "插件市场",
@@ -155,7 +155,7 @@
             "hint": "插件索引是空的。最近一次同步：{{time}}。"
         },
         "lastSync": "最近同步：{{time}}",
-        "versions": "{{n}} 个插件版本",
+        "versions_other": "{{count}} 个插件版本",
         "error": "出错：{{error}}",
         "noAuthor": "作者未知"
     },

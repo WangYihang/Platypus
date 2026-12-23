@@ -53,7 +53,7 @@ export default function MachineDetailPanel({
                                     {machine.host_id.slice(0, 8)}
                                 </Badge>
                                 <span>•</span>
-                                <span>{t("topology:machine.sessions", { n: liveSessions.length })}</span>
+                                <span>{t("topology:machine.sessions", { count: liveSessions.length })}</span>
                             </SheetDescription>
                         </SheetHeader>
 
