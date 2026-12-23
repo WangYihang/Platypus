@@ -5,6 +5,7 @@ import type { ConfigLeak, Risk } from "../../../lib/api";
 
 import LeakRow from "./LeakRow";
 import { compareRisk, RISKS, riskTone } from "./riskTone";
+import { findingText } from "@/lib/findingText";
 import { severityTone } from "@/lib/severity";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -19,8 +20,11 @@ interface Props {
 // lets the operator narrow by risk and free-text search across title
 // and location — categories are shown as group headers so a category
 // filter would be redundant.
-export function LeaksList({ leaks }: Props) {
+export function LeaksList({ leaks: sent }: Props) {
     const t = useT();
+    // The texts follow the language, and t changes with it.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    const leaks = useMemo(() => sent.map((l) => findingText(l.leak_id, l)), [sent, t]);
     const [riskFilter, setRiskFilter] = useState<Set<Risk>>(new Set());
     const [q, setQ] = useState("");
 

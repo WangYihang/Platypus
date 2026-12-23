@@ -69,6 +69,19 @@ server, such as the descriptions of the permissions, go through
 `translated(group, id, sent)`: English always shows what was sent. Never
 compare or translate by the English text.
 
+Security findings have their Chinese in `findings.json`, by their id; there is
+no such file in English. `lib/findingText` reads it, and keeps the text of the
+server for an id it does not know. In an id `*` stands for a part that differs:
+`kernel.mitigations.*` is for each vulnerability, `*.jwt` is the title of that
+kind of secret wherever it was found. After a change of a rule in Go or of a
+finding in the plugins `sys-security` and `sys-config-audit`:
+
+1. `go test ./scripts/finding_texts` names the texts that changed. Correct
+   their Chinese, with the same commands, paths, values and conditions: a wrong
+   remedy does harm.
+2. `go test ./scripts/finding_texts -update` keeps the English it was written
+   from, in `scripts/finding_texts/english.json`.
+
 ## What stays as it is
 
 Names of products and programs, commands and their output, code, paths,
@@ -82,6 +95,8 @@ few other cases a comment on the line or above it says why:
 - `tsc` fails on a key that does not exist.
 - `src/i18n/texts.test.ts`: both languages have the same keys, values, tags and
   plural forms, every key is used, and every page loads its namespaces.
+- `scripts/finding_texts` fails if the English of a finding changed and its
+  Chinese did not follow.
 - `src/i18n/visibleText.test.ts` fails on text written in the code.
 - All other tests run in English and fail on a key or value that is missing.
 
@@ -121,6 +136,8 @@ the English for what it means and write that; do not follow its sentences.
 | finding | 安全问题 | |
 | scan, check | 扫描, 检查项 | |
 | severity: critical, high, medium, low, info | 严重, 高, 中, 低, 提示 | in a sentence: 3 个高危 |
+| secret (of any kind), passphrase | 机密信息, 密码短语 | |
+| mitigation | 缓解措施 | |
 | evidence, remediation | 证据, 处理方法 | |
 | inspection, run | 巡检, 运行 | |
 | collect, collection | 采集 | |

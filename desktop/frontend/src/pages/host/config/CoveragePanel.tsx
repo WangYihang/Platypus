@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import Disclosure from "@/components/Disclosure";
 import { HostActionButton } from "../HostContext";
 import { type T, useT } from "@/i18n";
+import { checkText } from "@/lib/findingText";
 
 interface Props {
     auditors: AvailableAuditor[];
@@ -131,7 +132,7 @@ function CategorySection({
 }
 
 function AuditorRow({
-    auditor,
+    auditor: sent,
     last,
     running,
     isAnyRunning,
@@ -144,6 +145,7 @@ function AuditorRow({
     onRerun: () => void;
 }) {
     const t = useT();
+    const auditor = checkText(sent.id, sent);
     const dim = !auditor.applicable;
     return (
         <div
