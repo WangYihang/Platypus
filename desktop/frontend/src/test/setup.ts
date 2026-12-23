@@ -1,18 +1,6 @@
-// Vitest global test setup. Loaded once per test worker via the
-// `setupFiles` entry in vitest.config.ts.
-//
-// What lives here:
-//   · @testing-library/jest-dom — registers the toBeInTheDocument /
-//     toHaveTextContent matchers on vitest's expect, so component tests
-//     can assert against the rendered DOM in the same vocabulary the
-//     rest of the React ecosystem uses.
-//   · matchMedia stub — Radix primitives (Dialog, Popover, Tooltip)
-//     read window.matchMedia synchronously in jsdom, which doesn't
-//     ship with one. Returning an "always false" media query is fine
-//     for tests; specs that need a specific breakpoint can override it.
-//   · ResizeObserver stub — recharts and Radix size their containers
-//     via ResizeObserver. jsdom doesn't implement it, and a missing
-//     constructor throws at module-load time.
+// Before all tests: the matchers of jest-dom, and matchMedia and ResizeObserver, which
+// jsdom lacks and Radix and recharts need. matchMedia always says no; a test that needs a
+// breakpoint replaces it.
 
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";

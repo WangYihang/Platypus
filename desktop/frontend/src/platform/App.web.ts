@@ -1,11 +1,5 @@
-// What the pages do with a host's files and terminals, over REST and
-// WebSocket, in the browser and in the window of the desktop app. The
-// server's CORS config is `*` (see internal/api/rest.go).
-//
-// Auth comes from lib/auth — the JWT session set up by Login.tsx. The
-// in-memory access token there is the source of truth; this shim does
-// NOT manage its own token store any more (it used to, back when the
-// server only spoke the legacy single-secret /auth/token flow).
+// What the pages do with a host's files and terminals, over REST and WebSocket, in the
+// browser and in the desktop app. The session is that of lib/auth.
 
 import { whileDownloading } from "@/lib/staleCode";
 import { authFetch, authJSON, getSession } from "../lib/auth";
@@ -188,19 +182,8 @@ export async function DownloadFolder(
     }
 }
 
-// DownloadArchive packages remote paths into a single archive and
-// hands it off as a browser download. 
-//
-// As of the agent-side archive rollout this is a thin wrapper around
-// lib/archive-download which POSTs once to /fs/archive and streams the
-// (real, gzip-compressed) response straight to disk via the File
-// System Access API — no per-chunk HTTP roundtrips, no in-memory tar
-// build, no fake .tar.gz extension on a plain tar payload. The
-// previous chunked path is preserved in git history if anyone needs
-// to revert the wire shape.
-//
-// Resolves with the ID of the transfer, which says whether files are
-// missing in the archive.
+// Downloads paths as an archive, see lib/archive-download. It resolves with the id of the
+// transfer, which says whether files are missing in it.
 import {
     downloadArchive as streamingDownloadArchive,
     type ArchiveFormat,
@@ -303,16 +286,8 @@ export interface V2FileEntry {
 const GO_MODE_DIR = 1 << 31;
 const GO_MODE_SYMLINK = 1 << 27;
 
-// POSIX S_IFMT bits — wasm system plugins (sys-files-read, sys-info)
-// emit raw POSIX mode bits where the file type sits in 0o170000:
-//   S_IFDIR  = 0o040000
-//   S_IFLNK  = 0o120000
-//
-// We accept both encodings because the legacy Go file_list_stream
-// emitted Go's os.FileMode (bit 31), while every wasm replacement
-// post-Phase-B emits POSIX. Without both checks, a wasm-served
-// listdir renders every entry as a regular file (folder icons gone,
-// double-click opens the editor instead of navigating).
+// The file type in a POSIX mode, as the plugins send it. Old agents send Go's os.FileMode,
+// so both are understood; else folders would look like files.
 const POSIX_S_IFMT = 0o170000;
 const POSIX_S_IFDIR = 0o040000;
 const POSIX_S_IFLNK = 0o120000;
@@ -561,17 +536,11 @@ async function listDirSnapshotWalk(
     return out;
 }
 
-// ListDirAll pages through a whole directory. Use it for walks that
-// must see every entry (folder download); interactive listings use
-// ListDirBrowse so a huge directory renders one page right away.
+// ListDirAll returns every entry of a folder, for what must see them all. A listing on
+// screen uses ListDirBrowse.
 //
-// It walks a browse snapshot when the agent has them (#414): one
-// directory read, one consistent view. A directory too large to
-// snapshot, or an agent without snapshots, is walked with name-order
-// cursors instead, which see every entry too. Never truncates: throws
-// when the agent cannot page and its listing may be cut, or when the
-// snapshot keeps being rebuilt mid-walk, rather than silently working
-// from part of the directory.
+// It walks a snapshot where the agent has them, else by name. It throws when the listing
+// may be incomplete, rather than return a part.
 export async function ListDirAll(
     projectID: string,
     sessionHash: string,
@@ -666,29 +635,21 @@ export async function UploadBrowserFile(
     return uploadFile({ projectId: projectID, agentId: sessionHash, path: remotePath, file, confirmReplace: askReplace });
 }
 
-// ---------- Terminal (project-scoped /api/v1/projects/:pid/agents/:id/terminal/ws)
-// The v2 browser terminal endpoint (internal/api/handler_terminal_v2.go)
-// uses subprotocol "tty" and binary frames shaped [opcode byte][payload...]:
-//   '0' = INPUT (c→s) / OUTPUT & STDERR (s→c)
-//   '1' = RESIZE {columns,rows}  (c→s; also required as the FIRST frame)
-//   '2' = TRANSFER: JSON about an rz or sz (see terminal/transfer.ts)
-//   '3' = FILE DATA of such a transfer
-//   '4' = SHELL (s→c): the shell that started, sent once before output
+// The terminal's WebSocket (internal/api/handler_terminal_v2.go), subprotocol "tty", with
+// binary frames of an opcode and a payload:
 //
-// An optional ?shell=<command> picks the shell (#485/#500); without it
-// the server starts the host's per-OS default. A shell the agent cannot
-// start closes the socket with a "shell_failed: …" reason.
+//   '0' input, or output
+//   '1' {columns,rows}, which must be the first frame: the server waits for it
+//       before it starts the shell
+//   '2' JSON about an rz or sz (terminal/transfer.ts)
+//   '3' data of such a transfer
+//   '4' the shell that started, once, before any output
 //
-// The server blocks on the first WS read and uses that resize frame to
-// learn cols/rows before opening the agent-side PROCESS_OPEN stream —
-// Terminal.tsx sends a ResizeTerminal() call synchronously after
-// OpenTerminal resolves, which naturally satisfies that invariant.
+// ?shell= picks the shell, else the server does. If it does not start, the socket closes
+// with "shell_failed: …".
 //
-// Auth: the route is gated by RequireAuthWS + project-RBAC, but
-// browsers can't set Authorization on a WebSocket upgrade. We pass the
-// JWT as a "Bearer.<jwt>" Sec-WebSocket-Protocol entry alongside "tty";
-// the server picks it out for auth and only echoes "tty" back, so the
-// auth sentinel is dropped before the live connection starts.
+// A browser cannot set Authorization here, so the token goes as a second subprotocol,
+// "Bearer.<token>". The server answers only "tty".
 
 const OP_INPUT = 0x30; // '0'
 const OP_RESIZE = 0x31; // '1'
