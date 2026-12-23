@@ -1,19 +1,11 @@
-// Package authz is the server's authorization layer: one decision,
-// "may this principal perform this action on this resource?", taken
-// in one place for every transport (HTTP, MCP, later CLI).
+// Package authz answers one question for every transport: may this principal
+// do this action on this resource? internal/authn checks the credential
+// before, and internal/operations declares the Action of each operation and
+// finds its Resource.
 //
-// Authentication is not done here: adapters verify the credential and
-// hand over a Principal. Business logic is not done here either: the
-// operation layer (internal/operations) declares which Action each
-// operation needs and resolves the Resource from its request; this
-// package only decides.
-//
-// The model is the one already in the database: an Action is a
-// permission slug (role_permissions.perm_slug, e.g. hosts:read), a
-// global admin passes every project check, any other principal needs
-// a project_members row whose role holds the permission. A personal
-// access token is additionally limited to the scopes stored on it,
-// which are permission slugs as well.
+// An Action is a permission slug such as hosts:read. A global admin passes
+// every check of a project; anybody else needs a role in the project that has
+// the permission. A personal access token is also limited to its own scopes.
 package authz
 
 import (
