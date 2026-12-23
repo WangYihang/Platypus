@@ -474,13 +474,11 @@ var publicIPCache struct {
 	ttl       time.Duration
 }
 
-// SysInfoOfHost decorates a SysInfo RPC handler with what the wasm
-// sys-info plugin cannot tell: it runs sandboxed and has no network
-// capability. These are the agent's cached public egress addresses, which
-// the server persists on the host row and uses for geo attribution, and
-// the network interfaces, by which it knows the host among the neighbours
-// of others (#490). Off Linux it is nearly everything: the plugin reads
-// /proc and /etc.
+// SysInfoOfHost adds what the sys-info plugin cannot tell from its sandbox:
+// the public addresses, which the server uses for the location, and the
+// network interfaces, by which it knows the host among the neighbours of
+// others. Off Linux that is nearly everything, as the plugin reads /proc and
+// /etc.
 func SysInfoOfHost(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse) func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
 	return func(ctx context.Context, req *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
 		resp := next(ctx, req)
@@ -576,13 +574,9 @@ func sampleCPUPercent(ctx context.Context) float64 {
 	return percents[0]
 }
 
-// fetchPublicIP issues a single GET against url and returns the body
-// parsed as an IP literal of the requested family. The dialer is
-// pinned to the matching network ("tcp4" / "tcp6") so a v4-only
-// hostname accidentally resolved over a happy-eyeballs preferred v6
-// path can't ever come back as a v6 address (and vice versa). Empty
-// return means "this provider didn't give us a usable answer" — the
-// caller falls through to the next provider in the chain.
+// fetchPublicIP asks one provider and returns the address, or "" when it gave
+// none of that family. The dialer is pinned to the family, so that a name with
+// both cannot answer for the other.
 func fetchPublicIP(ctx context.Context, url, family string) string {
 	network := "tcp4"
 	if family == "v6" {

@@ -178,12 +178,10 @@ func SaveServerTrust(dir string, keys []string, tlsCAPEM []byte) error {
 	return nil
 }
 
-// SaveCertificate replaces the client certificate in dir with certPEM
-// (a renewal: the key and the project CA stay). The swap is one atomic
-// rename, so the agent always finds either the old certificate or the
-// new one. certPEM must be for the key on disk: when the host was
-// enrolled again meanwhile (another key), nothing is written and the
-// error is ErrIdentityReplaced.
+// SaveCertificate replaces the certificate in dir after a renewal, by one
+// rename, so a reader finds the old or the new one. If the key on disk is
+// another, because the host was enrolled again meanwhile, it writes nothing
+// and returns ErrIdentityReplaced.
 func SaveCertificate(dir string, certPEM []byte) error {
 	leaf, err := parseCertPEM(certPEM)
 	if err != nil {

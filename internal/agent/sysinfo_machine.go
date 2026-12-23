@@ -157,12 +157,9 @@ func readChassisInto(s *machineSnapshot) {
 	}
 }
 
-// applyAppleModelHeuristic maps a macOS `hw.model` identifier to a
-// DMTF chassis type and fills ProductName / ProductVendor when
-// empty. The heuristic (macbook* → notebook; iMac / Mac mini / Mac
-// Pro / Mac Studio → desktop) is plenty good enough for fleet
-// overview. Extracted out of applyDarwinChassisFallback so the
-// unit test can exercise it on any host.
+// applyAppleModelHeuristic derives the chassis type from macOS's `hw.model`
+// (macbook* is a notebook; iMac, Mac mini, Mac Pro and Mac Studio are
+// desktops) and fills the product's name and vendor when empty.
 func applyAppleModelHeuristic(s *machineSnapshot, model string) {
 	if model == "" {
 		return

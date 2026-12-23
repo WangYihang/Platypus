@@ -81,12 +81,9 @@ func LinkSessionIDFromContext(ctx context.Context) string {
 	return l
 }
 
-// ServeRPCStream is the agent-side entrypoint for a single accepted
-// STREAM_TYPE_RPC stream: read one RpcRequest, dispatch to the
-// matching field of handlers, write one RpcResponse, close.
-// Returns any wire-level error so the outer stream dispatcher can
-// log it; service-level errors are carried inside RpcResponse.Error
-// (distinguishable from wire failures).
+// ServeRPCStream reads one RpcRequest, calls the handler for it, writes one
+// RpcResponse and closes the stream. It returns only errors of the wire; those
+// of the handler are in RpcResponse.Error.
 func ServeRPCStream(ctx context.Context, stream io.ReadWriteCloser, handlers AgentRPCHandlers) error {
 	defer func() { _ = stream.Close() }()
 

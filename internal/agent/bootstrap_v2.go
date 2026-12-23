@@ -196,12 +196,10 @@ func rememberServerKeys(id *Identity, announced []string) {
 	log.L.Info("agent: updated pinned server keys", "count", len(keys))
 }
 
-// loadOrEnroll returns the identity to dial with: the active one on
-// disk when it pins opts.ServerKey (or no key was given, i.e. a plain
-// restart), otherwise a fresh enrollment. An install token given over
-// an identity whose certificate has expired enrolls afresh too, with
-// opts.ReenrollExpired: that is how an agent offline for longer than
-// its certificate's lifetime recovers (re-running the install command).
+// loadOrEnroll returns the identity on disk when it pins opts.ServerKey, or no
+// key was given (a restart), and otherwise enrolls. With opts.ReenrollExpired
+// it also enrolls when the certificate has expired, which is how the install
+// command recovers an agent that was offline for too long.
 func loadOrEnroll(ctx context.Context, root string, opts BootstrapV2Options) (*Identity, error) {
 	id, err := LoadActiveIdentity(root)
 	if err == nil && (opts.ServerKey == "" || id.PinsServerKey(opts.ServerKey)) {

@@ -76,12 +76,8 @@ func ServeLink(ctx context.Context, sess *link.Session, deps AgentHandlerDeps) e
 		}
 	}()
 
-	// Join in-flight per-stream handlers before returning so the
-	// reconnect loop in cmd/platypus-agent doesn't race a fresh
-	// Bootstrap/Serve cycle against goroutines from the previous
-	// session that are still in synchronous cleanup (fsync on a
-	// file write, kill+wait on a process). Without this, repeated
-	// reconnects on a flapping link compound goroutines over time.
+	// Wait for the handlers in flight, which may still sync a file or kill a
+	// process. Otherwise they would pile up with each reconnect.
 	var wg sync.WaitGroup
 	defer wg.Wait()
 
