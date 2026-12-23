@@ -44,15 +44,10 @@ var rpcMethodNames = map[reflect.Type]string{
 	reflect.TypeFor[*v2pb.RpcRequest_PluginCall](): "plugin_call", reflect.TypeFor[*v2pb.RpcResponse_PluginCall](): "plugin_call",
 }
 
-// RPCRequestAttr returns a `request` slog.Group describing the
-// notable fields of an RpcRequest payload — what an operator
-// reaching for the logs wants to see (paths, modes, top_n, command).
-// Bulk content (exec.args, exec.env, file bodies) is summarised by
-// count rather than logged verbatim so secrets in env or argv don't
-// leak into the audit stream. nil / unknown payloads return an empty
-// group, which slog elides from the rendered output — error-path log
-// lines therefore omit the `request` field entirely rather than
-// producing `request: {}`. Same pattern applies to RPCResponseAttr.
+// RPCRequestAttr returns the fields of a request that matter in a log: paths,
+// modes, the command. Arguments, environment and contents are only counted, as
+// they may hold secrets. For nil or an unknown request the group is empty, and
+// slog leaves it out.
 func RPCRequestAttr(payload any) slog.Attr {
 	switch r := payload.(type) {
 	case *v2pb.RpcRequest_Exec:
