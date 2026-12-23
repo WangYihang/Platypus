@@ -9,14 +9,8 @@ import (
 	"time"
 )
 
-// InstallTokenOutcome is the typed classification TryConsume
-// returns. Distinct from EnrollmentTokenOutcome because the
-// surface area differs slightly (install tokens have an
-// "already_consumed" path the enrollment token doesn't, since
-// install tokens are mint-once-consume-once whereas enrollment
-// tokens can have max_uses > 1). The naming convention matches
-// EnrollmentTokenOutcome — pre-typed return saves callers from
-// switch-on-string mistakes.
+// InstallTokenOutcome is the answer of TryConsume. Unlike an enrollment token,
+// an install token can be "already_consumed".
 type InstallTokenOutcome string
 
 const (
@@ -178,18 +172,11 @@ func (r *InstallDownloadTokenRepo) Get(ctx context.Context, id string) (*Install
 	return scanInstallDownloadSingle(row)
 }
 
-// GetByConsumedPATID looks up the install token that was consumed to
-// mint a given PAT id. Used at enroll time to recover the operator's
-// baseline plugin allowlist (which is stored on the install token row,
-// not the PAT) and copy it onto the freshly-created hosts row.
-//
-// A reusable install link mints a fresh PAT on every fetch, so the
-// mapping lives in install_download_pats; the legacy consumed_pat_id
-// fallback keeps older rows (and tests that insert directly) working.
-//
-// Returns ErrNotFound when no install token claims that PAT — either
-// the PAT was minted directly via /api/v1/pat-tokens (no install
-// flow) or the join is broken.
+// GetByConsumedPATID returns the install token that minted the enrollment
+// token patID, to give a new host the plugins chosen for it. A reusable link
+// mints one at every fetch, so install_download_pats has them; older rows have
+// consumed_pat_id. ErrNotFound also when patID was minted without an install
+// token.
 func (r *InstallDownloadTokenRepo) GetByConsumedPATID(ctx context.Context, patID string) (*InstallDownloadToken, error) {
 	row := r.db.QueryRowContext(ctx, installDownloadColumns+`
 		WHERE consumed_pat_id = ?
@@ -222,19 +209,8 @@ func (r *InstallDownloadTokenRepo) ListByProject(ctx context.Context, projectID 
 		func(t *InstallDownloadToken) []string { return []string{timeKey(t.IssuedAt), t.DownloadID} })
 }
 
-// TryConsume atomically burns one use of a download token if it is
-// still redeemable (Uses < MaxUses, unrevoked, unexpired). Returns a
-// status string for audit; callers must log the returned outcome
-// verbatim whether or not the token was consumed. On "success" the
-// token's uses / consumed_at / consumed_ip / consumed_ua /
-// consumed_pat_id columns are persisted and the returned struct
-// reflects that. consumed_* always describes the most recent fetch;
-// install_download_events keeps the full attempt history.
-//
-// The patID parameter is the id of the PAT that the enrollment service
-// just minted — it's passed in here so the two rows are linked inside
-// the same transaction, ensuring the mint and the consume either both
-// happen or neither does.
+// installTokenRejection says why a token cannot be used, or that it can
+// (InstallOutcomeSuccess).
 func installTokenRejection(
 	t *InstallDownloadToken, secret []byte, now time.Time,
 ) InstallTokenOutcome {
@@ -295,6 +271,10 @@ func consumeInstallDownloadTx(
 	return true, nil
 }
 
+// TryConsume counts one use of a token that can still be used, and links
+// it to patID, the token just minted for it, in one transaction. The
+// outcome goes to the logs in any case. The consumed_* columns describe the
+// latest fetch; install_download_events has them all.
 func (r *InstallDownloadTokenRepo) TryConsume(
 	ctx context.Context,
 	downloadID string,

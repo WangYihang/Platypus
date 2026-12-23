@@ -7,18 +7,8 @@ import (
 	"time"
 )
 
-// TestMigration_EnrollmentTokensRenamed locks in migration 000015:
-// after Open() runs all pending migrations, the legacy `pat_tokens`
-// table is gone and `enrollment_tokens` is present.
-//
-// The rename frees the "PAT" name for a future user-issued personal-
-// access-token surface; the "PAT" tokens this table used to hold are
-// actually one-shot agent-enrollment credentials, so the storage name
-// is being aligned with what the rows really are.
-//
-// (The companion `pat_redemption_events` table was already dropped in
-// migration 6 when the unified `activities` log absorbed audit duty,
-// so it doesn't appear in this rename.)
+// After the migrations pat_tokens is named enrollment_tokens, as its tokens
+// enroll agents.
 func TestMigration_EnrollmentTokensRenamed(t *testing.T) {
 	db, err := Open(":memory:")
 	if err != nil {

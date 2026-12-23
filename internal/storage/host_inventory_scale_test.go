@@ -11,9 +11,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
 
-// Scale tests and benchmarks of the host inventory tables (#480). The
-// tests are small and assert the caps; the benchmarks run the same
-// queries on fleet-sized data:
+// The tests assert the caps on small data, the benchmarks run the same queries
+// on a fleet; docs/host-inventory.md has the numbers.
 //
 //	scripts/task bench:inventory
 //

@@ -131,14 +131,9 @@ func (db *DB) SecurityScans() *SecurityScansRepo {
 	return &SecurityScansRepo{db: db.DB}
 }
 
-// Save inserts one scan and its findings in a single transaction.
-// The denormalised severity counters on SecurityScan are recomputed
-// from the supplied findings rather than trusted from the caller —
-// that way the scan row and the findings table can never disagree.
-//
-// As part of the same transaction, scans for HostID older than
-// SCAN_KEEP_PER_HOST are deleted. The CASCADE on host_security_findings
-// removes their findings.
+// Save stores a scan and its findings in one transaction. The counts by
+// severity come from the findings, not from the caller, so that they agree. It
+// also deletes the host's scans beyond SCAN_KEEP_PER_HOST.
 func (r *SecurityScansRepo) Save(ctx context.Context, scan *SecurityScan, findings []*SecurityFinding) error {
 	if scan == nil {
 		return fmt.Errorf("security_scans: Save with nil scan")

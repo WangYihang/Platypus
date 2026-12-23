@@ -375,14 +375,10 @@ func (r *WSTicketsRepo) DeleteExpired(ctx context.Context, now time.Time) error 
 	return err
 }
 
-// UpgradeBatch is one agent_upgrade_batches row: an agent upgrade batch
-// of a replica from before bulk tasks (#533), which mirrored its batches
-// there. State is the batch's API JSON.
-//
-// Nothing writes these rows any more. They are read for one release, so
-// that a rolling upgrade finds the batches still running on old replicas.
-// The release after it drops the table and everything that uses this
-// type (#533 step 6).
+// UpgradeBatch is a batch of agent upgrades of a replica from before bulk
+// tasks. Nothing writes these rows any more; they are read for one release, so
+// that a rolling upgrade finds the batches that still run. The release after
+// it drops the table and what uses this type (#533 step 6).
 type UpgradeBatch struct {
 	ProjectID string
 	State     string

@@ -9,14 +9,9 @@ import (
 	"time"
 )
 
-// EnrollmentToken mirrors one row in enrollment_tokens. The plaintext
-// secret exists only in memory during the minting flow; the stored
-// value is SHA-256(secret).
-//
-// The on-the-wire shape is the historical "PAT" — the row id is
-// `plt_<...>` and the admin REST surface still says /pat-tokens — but
-// these tokens are one-shot agent-enrollment credentials, not
-// long-lived user PATs. The struct name matches the lifecycle.
+// EnrollmentToken is a token to enroll agents with; SecretHash is all that
+// is kept of the secret. The prefix `plt_` and the API (/pat-tokens) call it PAT for
+// historical reasons, but it is not a user's personal access token.
 type EnrollmentToken struct {
 	TokenID      string
 	SecretHash   []byte
@@ -192,22 +187,11 @@ func (r *EnrollmentTokenRepo) ListByProject(ctx context.Context, projectID strin
 		func(t *EnrollmentToken) []string { return []string{timeKey(t.IssuedAt), t.TokenID} })
 }
 
-// TryConsume atomically verifies a token for use and increments its
-// uses counter if (and only if) the token is still redeemable. The
-// check+increment happens in a single SQL statement so two concurrent
-// redemption attempts can never both succeed.
-//
-// Semantics (returning a classification string that callers log verbatim):
-//
-//	"success"                    — token valid and consumed this call
-//	"unknown_token"              — no row with that token_id
-//	"invalid_secret"             — hash mismatch
-//	"expired"                    — expires_at <= now
-//	"revoked"                    — admin killed it
-//	"max_uses_reached"           — uses >= max_uses
-//	"binding_machine_mismatch"   — binding_machine_id set and ≠ provided
-//
-// On "success" the returned *EnrollmentToken reflects post-increment state.
+// TryConsume checks a token and counts one use, in one statement, so that two
+// attempts cannot both take the last one. The outcome goes to the logs:
+// "success", "unknown_token", "invalid_secret", "expired", "revoked",
+// "max_uses_reached" or "binding_machine_mismatch". On success the returned
+// token already has the new count.
 func (r *EnrollmentTokenRepo) TryConsume(ctx context.Context, tokenID string, secret []byte, machineID string, now time.Time) (*EnrollmentToken, EnrollmentTokenOutcome, error) {
 	// BEGIN IMMEDIATE grabs a RESERVED lock up-front in SQLite, forcing
 	// concurrent writers to queue. This is how we make the

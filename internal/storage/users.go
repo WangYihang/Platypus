@@ -167,19 +167,10 @@ func (r *UserRepo) Delete(ctx context.Context, id string) error {
 	return expectOneRow(res)
 }
 
-// DeleteKeepProjectAdmins deletes the user unless that would leave some
-// project without an admin — a project where the user holds adminPerm
-// (through their role) and no other member does. It returns
-// ErrLastProjectAdmin in that case and changes nothing.
-//
-// project_members.user_id is ON DELETE CASCADE, so deleting a user also
-// removes their memberships; without this check a user delete could
-// silently strip a project's last admin, which the project member
-// guards (SetMemberRoleKeepAdmin / RemoveMemberKeepAdmin) otherwise
-// refuse. The check and the delete share one write transaction — which
-// holds the write lock on SQLite and PostgreSQL — so a concurrent change
-// cannot slip an admin away between them. ErrNotFound when no such user
-// exists.
+// DeleteKeepProjectAdmins deletes the user, or returns ErrLastProjectAdmin
+// when some project would have nobody left with adminPerm: the memberships go
+// with the user. Check and delete are one write transaction, so that no other
+// change comes between. ErrNotFound when there is no such user.
 func (r *UserRepo) DeleteKeepProjectAdmins(ctx context.Context, id, adminPerm string) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {

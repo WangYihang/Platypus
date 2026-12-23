@@ -297,20 +297,10 @@ func (r *AuthTokenRepo) RevokeAllPATsForUser(ctx context.Context, userID, byUser
 	return ids, rows.Err()
 }
 
-// Verify is the hot-path lookup the API verifier calls on every
-// authenticated request. The (token_id, kind) WHERE pair is what
-// guarantees a kind-mismatch in the verifier dispatch can never
-// resolve to a row of the wrong kind — the SQL filter itself is the
-// safety property, not Go-side branching.
-//
-// Reason classification (caller logs verbatim):
-//
-//	"success"         — token valid, *Verified populated
-//	"unknown"         — no row with that (id, kind)
-//	"invalid_secret"  — hash mismatch
-//	"expired"         — expires_at <= now
-//	"idle_expired"    — kind=user_session AND idle_expires_at <= now
-//	"revoked"         — revoked_at IS NOT NULL
+// Verify looks a token up; the API does so on every authenticated request. The
+// query asks for id and kind together, so a token of one kind can never pass
+// as another. The reason goes to the logs: "success", "unknown",
+// "invalid_secret", "expired", "idle_expired" (sessions only) or "revoked".
 func (r *AuthTokenRepo) Verify(ctx context.Context, tokenID string, secret []byte, expectedKind optoken.Kind, now time.Time) (*optoken.Verified, string, error) {
 	row := r.db.QueryRowContext(ctx, baseSelect+` WHERE token_id = ? AND kind = ?`, tokenID, string(expectedKind))
 	rec, err := scanAuthTokenRow(row)

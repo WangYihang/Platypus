@@ -128,13 +128,11 @@ type Host struct {
 	// Written only by SetAgentSupport, never by Upsert.
 	AgentSupport *plugincompat.Advertisement
 
-	// --- Identity conflict (migration 000062). Set on a pending row
-	// created for an agent that reported the machine id or fingerprint
-	// of a host already bound to another agent: ConflictHostID is that
-	// host, ConflictField the identifier that matched ("machine_id" or
-	// "fingerprint"). The existing host is never re-bound by what an
-	// agent reports; an admin approves this row as a new host (which
-	// clears the mark) or lets it replace the existing one
+	// --- Identity conflict. Set on a pending row for an agent that reported
+	// the machine id or fingerprint ("machine_id" or "fingerprint" in
+	// ConflictField) of ConflictHostID, which is bound to another agent. What
+	// an agent reports never binds that host again: an admin approves this row
+	// as a new host or lets it replace the existing one
 	// (ReplaceWithConflicting). ---
 	ConflictHostID string
 	ConflictField  string
@@ -248,29 +246,19 @@ var hostAllCols = `id, project_id, machine_id, fingerprint, fingerprint_fallback
        conflict_host_id, conflict_field,
        latency_ms, ` + hostUnlinkedSQL("hosts")
 
-// Upsert merges the given identity into the hosts table. Matching order:
+// Upsert stores what an agent reports. It updates the row of its agent id,
+// else the one with its machine id, else the one with its fingerprint, else it
+// adds one.
 //
-//  1. If ident carries an AgentID and a row with that agent_id exists, update it.
-//  2. Else if (project_id, machine_id) exists and machine_id != "", that row matches.
-//  3. Else if (project_id, fingerprint) exists, that row matches.
-//  4. Else insert a new row.
+// A row found by machine id or fingerprint is updated only when it has the
+// same agent. These two are only claims, and any holder of an enrollment token
+// can enroll an agent, so they never bind a host to another one: the newcomer
+// gets a pending row marked as conflicting, whatever approval its token gives,
+// and an admin decides (ReplaceWithConflicting).
 //
-// A row found by 2 or 3 is updated only when it is bound to the same
-// agent (in practice: neither carries one). Machine id and fingerprint
-// are reported by the agent, and any holder of an enrollment token for
-// the project can enroll one, so they never re-bind a host to another
-// agent, approved, pending or archived: the newcomer gets a new pending
-// row marked as conflicting with the matched host instead (ConflictHostID,
-// ConflictField), whatever approval its token would have given it. An
-// admin then approves it as a new host or lets it replace the existing
-// one (ReplaceWithConflicting).
-//
-// Updating its own row, an agent refreshes its identity fields, unless
-// the machine id or fingerprint it now reports belongs to another row:
-// those two then keep their stored values.
-//
-// Returns the resulting Host, always with FirstSeenAt preserved across
-// updates and LastSeenAt set to SeenAt.
+// An agent keeps the stored machine id or fingerprint when the one it reports
+// now belongs to another row. FirstSeenAt never changes; LastSeenAt becomes
+// SeenAt.
 func (r *HostRepo) Upsert(ctx context.Context, ident *HostIdentity) (*Host, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -735,14 +723,9 @@ func (r *HostRepo) GetByAgentID(ctx context.Context, agentID string) (*Host, err
 	return h, nil
 }
 
-// TouchLastSeen bumps last_seen_at for the host identified by
-// agent_id. Cheap one-row UPDATE; the agent-link handler runs this on
-// a heartbeat tick so the Web UI's online window (60s lookback over
-// last_seen_at) reflects long-lived links accurately. Returns
-// ErrNotFound when no row claims the agent_id yet — callers should
-// treat that as transient (the enroll-time Upsert may still be in
-// flight) and let the next tick try again. latencyMS is the round trip
-// measured on the link; nil keeps the last one.
+// TouchLastSeen sets last_seen_at of the agent's host, on every heartbeat.
+// ErrNotFound may only mean that enrollment is not finished: try again at the
+// next one. latencyMS is the round trip of the link; nil keeps the last.
 func (r *HostRepo) TouchLastSeen(ctx context.Context, agentID string, at time.Time, latencyMS *int64) error {
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE hosts SET last_seen_at = ?, latency_ms = COALESCE(?, latency_ms) WHERE agent_id = ?`,
@@ -1202,14 +1185,10 @@ func (r *HostRepo) SetPluginSpecs(ctx context.Context, hostID string, specs []Pl
 	return nil
 }
 
-// Archive soft-deletes a host: it drops out of ListByProject and the
-// approval queue, but the row and everything referencing it — terminal
-// recordings, security scans, config audits, transfers — stay exactly
-// where they were.
-//
-// This is the only "delete" a host has. A cascade would take the
-// evidence with it, and an operator clearing a stale row off a list is
-// not making a retention decision. Reversible via Restore.
+// Archive hides a host from the lists and keeps its row and everything that
+// belongs to it, such as recordings and scans. It is the only "delete" of a
+// host: whoever clears a list does not decide to destroy evidence. Restore
+// undoes it.
 func (r *HostRepo) Archive(ctx context.Context, id, byUser, reason string, at time.Time) error {
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE hosts
