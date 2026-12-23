@@ -282,7 +282,13 @@ func TestForward_Carries(t *testing.T) {
 	}
 
 	// A refusal is seen as an error, and said without control characters.
-	if _, err := io.ReadAll(dial(t, r.out.find(t, `Forwarding (\S+) to refused`))); err == nil {
+	// It may come before the connection is known to be made.
+	refused, err := net.Dial("tcp", r.out.find(t, `Forwarding (\S+) to refused`))
+	if err == nil {
+		_, err = io.ReadAll(refused)
+		_ = refused.Close()
+	}
+	if err == nil {
 		t.Error("a refused connection ended like a finished one")
 	}
 	r.errOut.find(t, `refused.internal:80: not \?\[31mallowed`)
