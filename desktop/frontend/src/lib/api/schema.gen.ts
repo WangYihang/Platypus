@@ -5700,6 +5700,11 @@ export interface TopologyMachine {
     project_id: string;
     sessions: TopologySession[];
     sys_info?: TopologySysInfo;
+    /**
+     * Usage is what the host uses now. Absent while it is offline and when
+     * its usage is not recorded.
+     */
+    usage?: HostUsageNow;
 }
 
 export interface TopologyMeshNodeRef {

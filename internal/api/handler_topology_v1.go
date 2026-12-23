@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -37,10 +38,11 @@ func NewTopologyHandler(db *storage.DB) *TopologyHandler {
 	return h
 }
 
-// WithAgentLinks lets the handler tell the traffic of the agents' links.
-func (h *TopologyHandler) WithAgentLinks(links *core.AgentLinkService) *TopologyHandler {
+// WithAgentLinks lets the handler tell the traffic of the agents' links. The
+// settings say how often usage is recorded; without them it is each minute.
+func (h *TopologyHandler) WithAgentLinks(links *core.AgentLinkService, reg *settings.Registry) *TopologyHandler {
 	if h.db != nil {
-		h.ops = operations.New(operations.Deps{DB: h.db, Links: links})
+		h.ops = operations.New(operations.Deps{DB: h.db, Links: links, Settings: reg})
 	}
 	return h
 }
@@ -88,16 +90,19 @@ type topologyMachine struct {
 	ProjectID string `json:"project_id"`
 	Hostname  string `json:"hostname,omitempty"`
 	// PrimaryAlias, Online and ApprovalStatus are those of the host list.
-	PrimaryAlias   string            `json:"primary_alias,omitempty"`
-	Online         bool              `json:"online"`
-	ApprovalStatus string            `json:"approval_status" enums:"approved,pending,rejected"`
-	MachineID      string            `json:"machine_id,omitempty"`
-	OS             string            `json:"os,omitempty"`
-	Fingerprint    string            `json:"fingerprint"`
-	FirstSeenAt    string            `json:"first_seen_at"`
-	LastSeenAt     string            `json:"last_seen_at"`
-	SysInfo        *topologySysInfo  `json:"sys_info,omitempty"`
-	Sessions       []topologySession `json:"sessions"`
+	PrimaryAlias   string           `json:"primary_alias,omitempty"`
+	Online         bool             `json:"online"`
+	ApprovalStatus string           `json:"approval_status" enums:"approved,pending,rejected"`
+	MachineID      string           `json:"machine_id,omitempty"`
+	OS             string           `json:"os,omitempty"`
+	Fingerprint    string           `json:"fingerprint"`
+	FirstSeenAt    string           `json:"first_seen_at"`
+	LastSeenAt     string           `json:"last_seen_at"`
+	SysInfo        *topologySysInfo `json:"sys_info,omitempty"`
+	// Usage is what the host uses now. Absent while it is offline and when
+	// its usage is not recorded.
+	Usage    *operations.HostUsageNow `json:"usage,omitempty"`
+	Sessions []topologySession        `json:"sessions"`
 }
 
 type topologyMeshNodeRef struct {
@@ -179,6 +184,7 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 	for _, host := range res.Hosts {
 		machine := topologyMachineOf(host, res.LiveSessions[host.ID])
 		machine.Online = host.AgentID != "" && res.Linked[host.AgentID]
+		machine.Usage = res.Usage[host.ID]
 		snap.Machines = append(snap.Machines, machine)
 	}
 

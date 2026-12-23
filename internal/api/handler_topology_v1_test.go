@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 
@@ -104,6 +105,12 @@ func TestTopologyV1_LiveAgentAddsMeshNodeAndLink(t *testing.T) {
 		t.Fatalf("seed session: %v", err)
 	}
 
+	usage := storage.HostUsage{At: time.Now(), Disks: map[string]float64{"/": 40, "/data": 94}}
+	usage.Values[storage.UsageCPU] = &storage.UsageValue{Avg: 0, Max: 40}
+	if err := a.DB.HostUsage().Insert(context.Background(), storage.UsageMinutes, []storage.UsageRow{{HostID: host.ID, HostUsage: usage}}); err != nil {
+		t.Fatalf("seed usage: %v", err)
+	}
+
 	url := srv.URL + "/api/v1/projects/" + a.ProjectID + "/topology"
 	req, _ := http.NewRequest(http.MethodGet, url, nil)
 	req.Header.Set("Authorization", "Bearer "+a.Token)
@@ -120,6 +127,7 @@ func TestTopologyV1_LiveAgentAddsMeshNodeAndLink(t *testing.T) {
 			HostID         string `json:"host_id"`
 			Online         bool   `json:"online"`
 			ApprovalStatus string `json:"approval_status"`
+			Usage          map[string]any
 		} `json:"machines"`
 		MeshNodes []struct {
 			NodeID string `json:"node_id"`
@@ -140,6 +148,11 @@ func TestTopologyV1_LiveAgentAddsMeshNodeAndLink(t *testing.T) {
 	}
 	if m := got.Machines[0]; !m.Online || m.ApprovalStatus != "approved" {
 		t.Errorf("machine = %+v; want it online and approved", m)
+	}
+	// No use is a value, and what was not measured is absent.
+	delete(got.Machines[0].Usage, "at")
+	if u := got.Machines[0].Usage; !reflect.DeepEqual(u, map[string]any{"cpu": 0.0, "disk": 94.0, "disk_mount": "/data"}) {
+		t.Errorf("usage = %v", u)
 	}
 	// mesh_nodes contains "self" plus the live agent — order is not
 	// guaranteed.
@@ -197,7 +210,7 @@ func TestTopologyV1_Traffic(t *testing.T) {
 	a := newAgentRouteFixture(t, "topology-traffic")
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	RegisterV1TopologyRoutes(r, NewTopologyHandler(a.DB).WithAgentLinks(core.NewAgentLinkService()), a.RBAC)
+	RegisterV1TopologyRoutes(r, NewTopologyHandler(a.DB).WithAgentLinks(core.NewAgentLinkService(), nil), a.RBAC)
 	for i, known := range []bool{false, true} {
 		if i > 0 {
 			time.Sleep(2100 * time.Millisecond)

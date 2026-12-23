@@ -670,7 +670,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		WithPKI(pkiSvc)
 	activitiesH := api.NewActivitiesHandler(db)
 	caH := api.NewCAHandler(db, pkiSvc).WithAgentLinks(agentLinkSvc)
-	topologyH := api.NewTopologyHandler(db).WithAgentLinks(agentLinkSvc)
+	topologyH := api.NewTopologyHandler(db).WithAgentLinks(agentLinkSvc, settingsReg)
 	rbac := api.NewRBAC(db, tokenVerifier)
 
 	activityRec := activity.New(db)

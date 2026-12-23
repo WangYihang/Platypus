@@ -36320,6 +36320,14 @@
                 },
                 "sys_info": {
                     "$ref": "#/definitions/internal_api.topologySysInfo"
+                },
+                "usage": {
+                    "description": "Usage is what the host uses now. Absent while it is offline and when\nits usage is not recorded.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostUsageNow"
+                        }
+                    ]
                 }
             }
         },

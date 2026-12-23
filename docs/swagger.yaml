@@ -12435,6 +12435,12 @@ definitions:
         type: array
       sys_info:
         $ref: '#/definitions/internal_api.topologySysInfo'
+      usage:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostUsageNow'
+        description: |-
+          Usage is what the host uses now. Absent while it is offline and when
+          its usage is not recorded.
     required:
     - approval_status
     - fingerprint

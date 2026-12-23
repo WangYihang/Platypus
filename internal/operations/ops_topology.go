@@ -21,6 +21,8 @@ type TopologyResult struct {
 	LiveSessions map[string][]*storage.Session
 	// Linked holds the agent ids of the hosts that are online.
 	Linked map[string]bool
+	// Usage is what those hosts use now, by host id: see currentUsage.
+	Usage map[string]*HostUsageNow
 }
 
 // LinkHistoryRequest names a link between two mesh nodes of a project.
@@ -67,11 +69,16 @@ func (s *Service) topology(ctx context.Context, _ *Call, req *ProjectRequest) (*
 	for _, sess := range live {
 		out.LiveSessions[sess.HostID] = append(out.LiveSessions[sess.HostID], sess)
 	}
-	now := time.Now()
+	now := s.now()
+	var online []string
 	for _, h := range hosts {
 		if h.AgentID != "" && HostOnline(h, now) {
 			out.Linked[h.AgentID] = true
+			online = append(online, h.ID)
 		}
+	}
+	if out.Usage, err = s.currentUsage(ctx, online, now); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
