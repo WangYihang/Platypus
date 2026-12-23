@@ -585,5 +585,6 @@
         "current": "up to date",
         "outdated": "outdated · latest {{latest}}"
     },
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "closeNotification": "Close toast"
 }

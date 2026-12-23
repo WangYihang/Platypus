@@ -20,6 +20,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
             theme="dark"
             className="toaster group"
             containerAriaLabel={t("common:notifications")}
+            toastOptions={{ closeButtonAriaLabel: t("common:closeNotification") }}
             icons={{
                 success: <CircleCheckIcon className="size-4" />,
                 info: <InfoIcon className="size-4" />,

@@ -221,6 +221,10 @@
         "text": "文件夹不能直接保存，请选择打包格式。",
         "packaging": "要打包的内容：",
         "format": "打包格式",
-        "savedAs": "保存为 <name/>"
+        "savedAs": "保存为 <name/>",
+        "unsure": "已下载 {{name}}，但服务端没有说明内容是否完整",
+        "incomplete": "下载的 {{name}} 不完整",
+        "missing": "{{missing}}。压缩包里的 PLATYPUS-INCOMPLETE.txt 列出了缺少的全部内容。",
+        "showTransfer": "查看传输"
     }
 }

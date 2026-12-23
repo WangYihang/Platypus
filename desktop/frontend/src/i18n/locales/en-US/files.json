@@ -226,6 +226,10 @@
         "text": "Folders can't be saved through the OS file picker directly — pick how to package the selection.",
         "packaging": "Packaging:",
         "format": "Archive format",
-        "savedAs": "Saved as <name/>"
+        "savedAs": "Saved as <name/>",
+        "unsure": "Downloaded {{name}}, but the server did not say whether it is complete",
+        "incomplete": "The download {{name}} is incomplete",
+        "missing": "{{missing}}. The file PLATYPUS-INCOMPLETE.txt in it lists all that is missing.",
+        "showTransfer": "Show transfer"
     }
 }
