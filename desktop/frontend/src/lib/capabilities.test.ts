@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 // The agent decides which capabilities exist.
-import manifest from "../../../../internal/agent/plugin/manifest.go?raw";
+import manifest from "../../../../internal/pluginbundle/manifest.go?raw";
 import { CAPABILITY_COLLECTIONS, capabilityMeta } from "./capabilities";
+import { nth } from "@/lib/list";
 
-const families = [...manifest.matchAll(/CapabilityID = "([^"]+)"/g)].map((m) => m[1]);
+const families = [...manifest.matchAll(/CapabilityID = "([^"]+)"/g)].map((m) => nth(m, 1));
 
 describe("capabilities", () => {
     it("finds the agent's list", () => {

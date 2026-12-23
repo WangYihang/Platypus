@@ -8,6 +8,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // CatalogEntry is one row of the on-disk installed-plugin index. Fields
@@ -24,10 +26,10 @@ type CatalogEntry struct {
 	// raw string against the manifest's typed declaration. JSON
 	// shape stays as `["fs.read", ...]` since CapabilityID is a
 	// string-derived type.
-	GrantedCapabilities []CapabilityID `json:"granted_capabilities"`
-	InstalledAt         time.Time      `json:"installed_at"`
-	SourceURL           string         `json:"source_url,omitempty"` // empty for inline installs
-	PublisherKeyID      string         `json:"publisher_key_id"`
+	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities"`
+	InstalledAt         time.Time                   `json:"installed_at"`
+	SourceURL           string                      `json:"source_url,omitempty"` // empty for inline installs
+	PublisherKeyID      string                      `json:"publisher_key_id"`
 
 	// System marks plugins shipped inside the agent binary and
 	// auto-installed on startup by the system-plugin bootstrap. Their
@@ -36,8 +38,7 @@ type CatalogEntry struct {
 	// would be transient at best.
 	System bool `json:"system,omitempty"`
 
-	// ConfigJSON is the operator's resolved (post-secret-substitution)
-	// plugin config blob, persisted across agent restarts so a plugin
+	// ConfigJSON is the operator's plugin config blob, persisted across agent restarts so a plugin
 	// re-instantiated on boot sees the same config it saw at install
 	// time. Stored as raw JSON bytes — encoding/json's
 	// json.RawMessage type round-trips without re-encoding, which

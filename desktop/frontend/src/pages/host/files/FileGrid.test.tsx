@@ -5,6 +5,7 @@ import { DndContext } from "@dnd-kit/core";
 import FileGrid from "./FileGrid";
 import * as fileIcons from "./fileIcons";
 import type { FileEntryDTO } from "../../../platform/App.web";
+import { nth } from "@/lib/list";
 
 const dir = (name: string): FileEntryDTO => ({
     name,
@@ -74,7 +75,7 @@ describe("<FileGrid>", () => {
         const { setSelectedNames } = renderGrid({ entries });
         fireEvent.click(screen.getByRole("button", { name: /a\.txt/ }));
         expect(setSelectedNames).toHaveBeenCalled();
-        const arg = setSelectedNames.mock.calls[0][0] as Set<string>;
+        const arg = nth(setSelectedNames.mock.calls, 0)[0] as Set<string>;
         expect(arg.has("a.txt")).toBe(true);
     });
 

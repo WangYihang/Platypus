@@ -7,16 +7,12 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-
-	"github.com/WangYihang/Platypus/internal/app"
-	"github.com/WangYihang/Platypus/internal/core"
 )
 
 // setupWSRouter wires /notify, /ws/:hash and /api/v1/ws/ticket on a fresh
 // app context. Returns the engine, an Auth, and a valid Bearer token.
 func setupWSRouter(t *testing.T) (*gin.Engine, *Auth, string) {
 	t.Helper()
-	core.Ctx = app.New(nil)
 	auth := NewAuth()
 	r := gin.New()
 	RegisterV1Routes(r, auth)

@@ -279,7 +279,7 @@ func TestBulkTaskRetry(t *testing.T) {
 func TestBulkTaskRetryRateLimited(t *testing.T) {
 	f := newFixtureOn(t, storagetest.OpenDB(t))
 	links := core.NewAgentLinkService()
-	b := NewBulkTasks(f.db, links)
+	b := NewBulkTasks(f.db, links, nil)
 	svc := New(Deps{DB: f.db, Links: links, BulkTasks: b, Limiter: &countingLimiter{budget: 1}})
 	task := asyncExec(t, svc, f.callers["operator"], BulkExecRequest{BulkRequest: BulkRequest{Agents: []string{f.hostA.AgentID}}})
 	ended(t, f.db, task.ID)

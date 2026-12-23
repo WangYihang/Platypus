@@ -1,4 +1,4 @@
-import { ConsoleMessage, test as base, expect } from "@playwright/test";
+import { type BrowserContext, ConsoleMessage, test as base, expect } from "@playwright/test";
 
 // Shared test base that attaches a console watcher to every page. Any
 // browser console.error / console.warn or uncaught page error during
@@ -32,6 +32,12 @@ const IGNORE_PATTERNS: RegExp[] = [
     // resource)` patterns are scoped tightly to chromium's
     // network-stack logs, not app console output.
     /Failed to load resource: net::/i,
+    // Firefox and WebKit say more when a test leaves a page that is still
+    // loading: about its code, its requests and what it had fetched early.
+    /Loading failed for the module with source|Importing a module script failed|error loading dynamically imported module/,
+    /due to access control checks|Load request cancelled|was preloaded using link preload but not used/,
+    // Their words for net::ERR_, and advice about sticky headers.
+    /scroll-linked positioning effect|downloadable font: download failed|CORS request did not succeed|Could not connect to |Peer failed to perform TLS handshake|failed: Error receiving data|wss:\S+ was interrupted while|execution of microtasks on this page was reordered/,
 ];
 
 function formatMsg(msg: ConsoleMessage): Capture {
@@ -54,6 +60,11 @@ function isRefusedCredential(m: Capture): boolean {
 // The logins are not a viewer's to read; asking is how the page finds out.
 function isRefusedView(m: Capture): boolean {
     return /status of 403/.test(m.text) && /\/auth-events\/(summary$|search\?)/.test(m.location ?? "");
+}
+
+// WebKit says so where a page finds that a chosen file is gone.
+function isGoneFile(m: Capture): boolean {
+    return m.text === "Failed to load resource" && !!m.location?.startsWith("blob:");
 }
 
 // Adding a member by a name no user has.
@@ -79,8 +90,23 @@ function isUploadWaiting(m: Capture): boolean {
     return /status of 404/.test(m.text) && /\/fs\/uploads\/[^/]+$/.test(m.location ?? "");
 }
 
+// The checks of a Windows host whose agent is too old for them; the page then
+// says so, and that nobody has scanned the host.
+function isTooOldForChecks(m: Capture): boolean {
+    return (
+        (/status of 409/.test(m.text) && !!m.location?.endsWith("/security-checks")) ||
+        (/status of 404/.test(m.text) && !!m.location?.endsWith("/security-scan"))
+    );
+}
+
 function isIgnored(m: Capture): boolean {
-    return isUploadQuestion(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isTooOldForChecks(m) || isUploadQuestion(m) || isGoneFile(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+}
+
+/** Lets the page read and write the clipboard, as each engine wants it. */
+export async function allowClipboard(context: BrowserContext, browserName: string) {
+    if (browserName === "firefox") return;
+    await context.grantPermissions(["clipboard-read", ...(browserName === "chromium" ? ["clipboard-write"] : [])]);
 }
 
 export const test = base.extend<{ quietConsole: void }>({

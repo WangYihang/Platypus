@@ -2,6 +2,7 @@
 // upload (docs/design/resumable-upload.md, "One entry, and the UI").
 
 import { getHost } from "./api/hosts";
+import { nth } from "./list";
 import { cancelTransfer, type TransferItem } from "./transfers";
 import { continueUpload } from "./upload-parts";
 import { uploadFile } from "./file-upload";
@@ -49,7 +50,7 @@ async function contextOf(it: TransferItem) {
     if (!serverId) throw new Error(t("common:error.notLoggedIn"));
     const { agent_id } = await getHost(it.project_id, it.host_id);
     if (!agent_id) throw new Error(t("transfers:error.noAgent"));
-    return { serverId, projectId: it.project_id, agentId: agent_id, path: it.paths[0], confirmReplace: askReplace };
+    return { serverId, projectId: it.project_id, agentId: agent_id, path: nth(it.paths, 0), confirmReplace: askReplace };
 }
 
 /** Goes on with an upload that was left; without its file if all of it was

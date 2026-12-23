@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/WangYihang/Platypus/internal/agent"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/telemetry"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -98,8 +99,6 @@ func (r *Registry) audit(req *v2pb.PluginCallRequest, resp *v2pb.PluginCallRespo
 		CorrelationID: corr,
 		ElapsedMS:     time.Since(start).Milliseconds(),
 		Error:         resp.GetError(),
-		FuelUsed:      resp.GetFuelUsed(),
-		MemPeakBytes:  resp.GetMemPeakBytes(),
 	}
 	if ok {
 		rec.GrantedCapabilities = l.entry.GrantedCapabilities
@@ -112,7 +111,7 @@ func (r *Registry) audit(req *v2pb.PluginCallRequest, resp *v2pb.PluginCallRespo
 // server, even if the wasm binary technically exports more — this is
 // part of the install-time disclosure ("here are the methods this
 // plugin will respond to").
-func exportDeclared(m *Manifest, method string) bool {
+func exportDeclared(m *pluginbundle.Manifest, method string) bool {
 	for _, r := range m.RPC {
 		if r.Name == method {
 			return true

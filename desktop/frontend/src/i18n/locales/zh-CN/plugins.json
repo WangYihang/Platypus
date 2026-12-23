@@ -124,16 +124,8 @@
     },
     "form": {
         "required": "必填",
-        "removeItem": "移除第 {{n}} 项"
-    },
-    "secret": {
-        "select": "选择项目密钥",
-        "none": "这个项目还没有保存密钥。",
-        "create": "新建密钥…",
-        "clear": "清除选择",
-        "name": "名称",
-        "value": "值",
-        "failed": "无法创建"
+        "removeItem": "移除第 {{n}} 项",
+        "storedInClear": "以明文保存和显示：请不要填写密码或令牌。"
     },
     "market": {
         "synced_other": "插件市场已同步，共 {{count}} 个插件版本",
@@ -158,7 +150,20 @@
         "lastSync": "最近同步：{{time}}",
         "versions_other": "{{count}} 个插件版本",
         "error": "出错：{{error}}",
-        "noAuthor": "作者未知"
+        "noAuthor": "作者未知",
+        "official": {
+            "subtitle": "官方目录里其他人开发的插件。安装在主机的“插件”页进行。",
+            "what": "官方目录列出其他人开发的插件。每个插件能做什么，都有人看过，但没有人保证它们无害。",
+            "asks": "开启后，服务端每天向 Platypus 网站获取一次列表，安装插件时也从那里下载。网站会看到服务端的地址，以及下载的是哪个插件。可以在服务端设置里再关闭。",
+            "who": "服务端管理员可以在这里开启。",
+            "use": "使用官方目录"
+        },
+        "failure": {
+            "signature_error": "插件索引没有 Platypus 的签名，或者被改动过。服务端继续使用原来的列表。",
+            "older_index": "收到的插件索引比服务端已有的旧，继续使用较新的那份。"
+        },
+        "signed": "Platypus 签名于 {{time}}",
+        "unsigned": "没有签名"
     },
     "detail": {
         "what": "此插件",
@@ -311,5 +316,10 @@
         "upToDate": "agent 上已经是这个版本。",
         "failedWhy": "安装失败：{{error}}",
         "failed": "安装失败。"
+    },
+    "withdrawn": {
+        "title": "已撤回",
+        "installed": "请从这台主机上卸载这个版本。插件索引撤回了它：{{reason}}",
+        "files": "请不要安装这个版本。插件索引撤回了它：{{reason}}"
     }
 }

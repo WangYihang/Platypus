@@ -61,7 +61,7 @@ const withheld = (pages: readonly HistorySearchPage[]) => pages.reduce((n, p) =>
 
 // The server counts the matches on archived hosts as it reaches them, so
 // the total shrinks by those of each page loaded.
-const total = (pages: readonly HistorySearchPage[]) => pages[0].total + (pages[0].withheld ?? 0) - withheld(pages);
+const total = ([first, ...rest]: readonly HistorySearchPage[]) => (first?.total ?? 0) - withheld(rest);
 
 function note(pages: readonly HistorySearchPage[]) {
     const n = withheld(pages);

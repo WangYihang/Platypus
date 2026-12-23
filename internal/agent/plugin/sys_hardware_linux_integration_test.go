@@ -14,6 +14,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/hardware"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -113,7 +114,7 @@ func values(items []map[string]any, key string) []string {
 
 // TestSysHardwareLinux_Collects compares with what this machine has.
 func TestSysHardwareLinux_Collects(t *testing.T) {
-	reg := installSourceInventoryPluginCaps(t, "sys-hardware-linux", hardwareID, "sys_hardware_linux.wasm", []plugin.CapabilityID{"exec", "fs.read"})
+	reg := installSourceInventoryPluginCaps(t, "sys-hardware-linux", hardwareID, "sys_hardware_linux.wasm", []pluginbundle.CapabilityID{"exec", "fs.read"})
 	start := time.Now()
 	got := hardwareItems(t, reg, 500)
 	t.Logf("in %s", time.Since(start).Round(time.Millisecond))
@@ -169,11 +170,11 @@ func TestSysHardwareLinux_Scope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := plugin.ParseManifest(raw)
+	m, err := pluginbundle.ParseManifest(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := m.DeclaredCapabilities(); !slices.Equal(got, []plugin.CapabilityID{"log", "exec", "fs.read"}) {
+	if got := m.DeclaredCapabilities(); !slices.Equal(got, []pluginbundle.CapabilityID{"log", "exec", "fs.read"}) {
 		t.Errorf("capabilities = %v; want exec and fs.read, and log, which all have", got)
 	}
 	if got := m.Capabilities.Exec.Commands; !slices.Equal(got, []string{"/usr/sbin/smartctl", "/usr/bin/smartctl"}) {

@@ -7,6 +7,7 @@ vi.mock("./auth", () => ({
 
 import { authJSON } from "./auth";
 import { fsReadPreviewURL } from "./fs-preview";
+import { nth } from "@/lib/list";
 
 const authJSONMock = vi.mocked(authJSON);
 
@@ -31,7 +32,7 @@ describe("fsReadPreviewURL", () => {
 
         const url = await fsReadPreviewURL("p", "a", "/movie.mp4");
 
-        const [endpoint, init] = authJSONMock.mock.calls[0];
+        const [endpoint, init] = nth(authJSONMock.mock.calls, 0);
         expect(endpoint).toBe("/api/v1/projects/p/agents/a/fs/preview-token");
         expect((init as RequestInit).method).toBe("POST");
         expect((init as RequestInit).body).toBe(JSON.stringify({ path: "/movie.mp4" }));
@@ -59,7 +60,7 @@ describe("fsReadPreviewURL", () => {
 
         await fsReadPreviewURL("p one", "a/b", "/x");
 
-        const [endpoint] = authJSONMock.mock.calls[0];
+        const [endpoint] = nth(authJSONMock.mock.calls, 0);
         expect(endpoint).toBe("/api/v1/projects/p%20one/agents/a%2Fb/fs/preview-token");
     });
 });

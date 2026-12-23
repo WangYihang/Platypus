@@ -16,7 +16,7 @@
 // its TestMain: the tests run on SQLite while the same test binary runs
 // concurrently with PLATYPUS_TEST_DB=postgres, where each test gets its
 // own database cloned from a migrated template and dropped when it ends.
-// See docs/database.md.
+// See docs/design/postgres.md.
 package pgtest
 
 import (

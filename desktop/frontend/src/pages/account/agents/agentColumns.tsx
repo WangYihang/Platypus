@@ -114,11 +114,12 @@ function ActivityLink({ token, projects }: { token: AccountPAT; projects: readon
     const t = useT();
     const label = t("account:agents.activityOf", { name: token.name });
     const to = (p: Project) => projectHref(p.slug, `activity/events?token=${token.token_id}&scope=all`);
-    if (projects.length === 0) return null;
-    if (projects.length === 1) {
+    const [project, ...more] = projects;
+    if (!project) return null;
+    if (more.length === 0) {
         return (
             <Button asChild variant="ghost" size="icon-sm">
-                <Link to={to(projects[0])} aria-label={label} title={label}>
+                <Link to={to(project)} aria-label={label} title={label}>
                     <History />
                 </Link>
             </Button>

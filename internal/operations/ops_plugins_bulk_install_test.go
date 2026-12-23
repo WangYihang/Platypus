@@ -13,10 +13,10 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/activity"
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -84,7 +84,7 @@ func testBuild(resolved *atomic.Int32) func(context.Context) (*PluginBuild, erro
 func countVerified(t *testing.T, n *atomic.Int32) {
 	t.Helper()
 	verify := verifyPackage
-	verifyPackage = func(pk minisign.PublicKey, manifest, wasm, sig []byte) (*plugin.Manifest, error) {
+	verifyPackage = func(pk minisign.PublicKey, manifest, wasm, sig []byte) (*pluginbundle.Manifest, error) {
 		n.Add(1)
 		return verify(pk, manifest, wasm, sig)
 	}

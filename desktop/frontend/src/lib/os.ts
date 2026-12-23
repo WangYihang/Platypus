@@ -11,7 +11,7 @@ const OS_NAMES: Record<string, string> = { linux: "Linux", darwin: "macOS", wind
 // the Darwin kernel, which is kernel_version.
 export function osName(host: HostOs): string {
     const reported = host.platform || host.os || t("common:unknownOs");
-    const name = OS_NAMES[reported] ?? reported[0].toUpperCase() + reported.slice(1);
+    const name = OS_NAMES[reported] ?? reported.charAt(0).toUpperCase() + reported.slice(1);
     return [name, host.platform_version].filter(Boolean).join(" ");
 }
 

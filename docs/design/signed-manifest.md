@@ -34,7 +34,7 @@ Tried with the code of `v2.0.0-rc.1`: it accepts such a signature, and refuses i
 
 ## One check
 
-`plugin.VerifyPackage(key, manifest, wasm, signature)` in `internal/agent/plugin` replaces the separate steps. In this order:
+`VerifyPackage(key, manifest, wasm, signature)` in `internal/pluginbundle` replaces the separate steps. In this order:
 
 1. The signature is right for the wasm and the comment.
 2. The comment starts with `platypus-plugin:` and is **exactly** the one computed from this manifest. Any other text after that prefix is refused, also a later format.

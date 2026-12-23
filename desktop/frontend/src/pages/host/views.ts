@@ -75,7 +75,7 @@ const TABLE = [
     {
         key: "package-audit",
         group: "system",
-        plugins: { linux: sys("pkg-audit-linux") },
+        plugins: { linux: sys("pkg-audit-linux"), windows: sys("pkg-audit-windows") },
         explainsMissing: true,
     },
     {
@@ -133,8 +133,11 @@ const TABLE = [
         },
     },
 
-    // The checks and the places of the audit are paths of Linux, some of macOS.
-    { key: "security", group: "security", plugins: { linux: sys("security"), darwin: sys("security") } },
+    {
+        key: "security",
+        group: "security",
+        plugins: { linux: sys("security"), darwin: sys("security"), windows: sys("security-windows") },
+    },
     {
         key: "ssh",
         group: "security",
@@ -181,6 +184,7 @@ const TABLE = [
         plugins: { linux: sys("file-caps-linux") },
         live: true,
     },
+    // The places of the audit are paths of Linux, some of macOS.
     { key: "config", group: "security", plugins: { linux: sys("config-audit"), darwin: sys("config-audit") } },
 
     {

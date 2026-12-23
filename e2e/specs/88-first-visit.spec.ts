@@ -57,7 +57,7 @@ for (const [what, search, asked] of [
         // asks again. Here it hears of none.
         await page.routeWebSocket(/\/notify/, () => {});
         const release = await hold(page, /\/assets\/HostsView-[^/]*\.js$/);
-        await page.goto(HOSTS + search);
+        await page.goto(HOSTS + search, { waitUntil: "commit" });
         await expect.poll(() => lists.length).toBe(1);
         for (const [name, values] of Object.entries(asked)) expect(lists[0].getAll(name)).toEqual(values);
 
@@ -68,7 +68,8 @@ for (const [what, search, asked] of [
     });
 }
 
-test("the fonts wait for the page's data on a first visit, and come at once on the next", async ({ page }) => {
+test("the fonts wait for the page's data on a first visit, and come at once on the next", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "the cache is cleared through Chromium's protocol");
     await login(page);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Network.clearBrowserCache");

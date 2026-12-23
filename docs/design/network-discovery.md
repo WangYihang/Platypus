@@ -2,7 +2,7 @@
 
 **Status: step 1 is built** (Linux only); step 2 is not planned, and there is no
 port scan. How to use it:
-[machines on the networks](../host-inventory.md#machines-on-the-networks). The
+[machines on the networks](../inventory/network.md#machines-on-the-networks). The
 issue asks for live hosts and open ports as seen
 from a host with an agent. Recommended is less: **which addresses in our own
 networks have no agent**, in two steps, and no port scan.

@@ -1,3 +1,5 @@
+//go:build linux
+
 // relaylab holds the experiments behind docs/design/mesh.md: a host
 // without a way to the server is managed through a relay. No release builds
 // it, and nothing in it is meant to go into the agent as it is.

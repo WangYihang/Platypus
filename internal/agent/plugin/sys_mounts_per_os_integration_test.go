@@ -3,7 +3,7 @@ package plugin_test
 import (
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // Lightweight manifest sanity tests for the per-OS sys-mounts
@@ -13,7 +13,7 @@ import (
 
 func TestSysMountsDarwin_Manifest(t *testing.T) {
 	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-mounts-darwin", stagedVersion(t, "com.platypus.sys-mounts-darwin"))
-	m, err := plugin.ParseManifest(manifestBytes)
+	m, err := pluginbundle.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -32,7 +32,7 @@ func TestSysMountsDarwin_Manifest(t *testing.T) {
 
 func TestSysMountsWindows_Manifest(t *testing.T) {
 	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-mounts-windows", stagedVersion(t, "com.platypus.sys-mounts-windows"))
-	m, err := plugin.ParseManifest(manifestBytes)
+	m, err := pluginbundle.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}

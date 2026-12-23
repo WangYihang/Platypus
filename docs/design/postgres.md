@@ -155,8 +155,55 @@ The other guards: the storage suite runs on both backends in every
 `TestPostgresSchemaMatchesSQLite` is part of that run; the driver wrapper
 has unit tests (rebinding across quotes, comments and dollar quotes,
 argument conversion) and a PostgreSQL test that write transactions take
-the advisory lock and read-only ones do not. The contributor rules are in
-[docs/database.md](../database.md#writing-a-migration-that-works-on-both-databases).
+the advisory lock and read-only ones do not. 
+
+### Writing a migration that works on both databases
+
+1. **Number**: the next free one after the highest file in
+   `internal/storage/migrations/`.
+2. **Write portable SQL** in `NNNNNN_name.sql` where you can: `CREATE TABLE`,
+   `ALTER TABLE … ADD COLUMN`, `CREATE [UNIQUE] INDEX … [WHERE …]`,
+   `INSERT … ON CONFLICT DO NOTHING`, `CURRENT_TIMESTAMP`, with `TEXT`,
+   `BIGINT` (ids, counters, 0/1 flags) and `DOUBLE PRECISION` columns. The file
+   runs unchanged on PostgreSQL.
+3. **Otherwise add `NNNNNN_name.postgres.sql`** with the PostgreSQL body:
+   timestamp columns (`DATETIME` / `TIMESTAMPTZ`), binary columns (`BLOB` /
+   `BYTEA`), auto-increment ids, triggers and full-text search need it.
+4. **Stay additive**, see below.
+5. **Quote reserved words** (`"user"`, `"current_user"`). Repository SQL is
+   written once with `?` placeholders; every bare `?` is a parameter on
+   PostgreSQL, so jsonb's `?`/`?|`/`?&` operators are not available (use
+   `jsonb_exists()`).
+6. **Run both suites**: `go test ./internal/storage/`.
+
+### The expand/contract rule (#438)
+
+During a rolling upgrade two server versions share one database, so a
+migration may only add: `ADD COLUMN` (nullable or with a default),
+`CREATE TABLE`, `CREATE INDEX`, new triggers. `DROP TABLE`, `DROP COLUMN`,
+renames and table rebuilds wait for a later release (*contract*), once no
+replica of the old version runs any more. Such a migration marks itself:
+
+```sql
+-- platypus:contract the pre-v2.1 server that read this column is gone
+ALTER TABLE hosts DROP COLUMN old_thing;
+```
+
+Applying it records in `schema_contracts` the oldest server that may run on
+the result: the migration's own version, or the one given right after the
+marker (`-- platypus:contract requires=000052 why`). A server whose newest
+known migration is below that refuses to start and fails `/readyz`. Expand
+migrations record nothing, so a server one release behind keeps running.
+
+**What goes into the columns follows the same rule.** A new on-disk format is
+written only after every replica can read it. A replica lists the formats it
+reads in its `server_replicas` row (`formats`, trusted only from the boot that
+wrote it, `formats_boot_id`). A writer asks `DB.FormatReady(ctx, format)` and
+keeps the old format until every live replica lists the new one; a server
+without `--cluster` switches at once. Readers accept both for good. To add
+one: name it in `internal/storage/formats.go`, list it in `ReadableFormats` in
+the release that learns to read it, and gate the writer on `FormatReady`. The
+first was the compressed environment snapshot (#465, #484).
 
 ## 6. Migration tool
 
@@ -180,7 +227,10 @@ it starts; the wall time stays that of the slower SQLite pass. With no
 server the run fails; `PLATYPUS_SKIP_POSTGRES=1` is the explicit, loudly
 warned opt-out for machines without Docker. Each Postgres test gets its own
 database cloned from a migrated template (named by a hash of the
-migrations). `task test -- postgres` runs only the Postgres pass. Race tests run on both: concurrent coalescing, concurrent
+migrations). `PLATYPUS_TEST_POSTGRES_IMAGE` replaces the image; the role of
+`PLATYPUS_TEST_POSTGRES_URL` must be able to create databases. Tests open the
+backend of the current pass with `storage.OpenTestDB`; those of SQLite-only
+behaviour call `SkipOnPostgres`. `task test -- postgres` runs only the Postgres pass. Race tests run on both: concurrent coalescing, concurrent
 single-use token redemption, concurrent creation of one active resumable job.
 
 ## 8. Deployment

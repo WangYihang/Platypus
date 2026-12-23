@@ -64,9 +64,10 @@ func pumpInboundFrames(ctx context.Context, r io.Reader, s *streamCtx) {
 // EOF frame so the peer knows the stream is done.
 //
 // Wire-level write errors stop the pump (peer hung up; nothing more
-// we can do). Returns when s.outbound is closed AND the EOF frame
-// is written.
-func pumpOutboundFrames(ctx context.Context, w io.Writer, s *streamCtx) {
+// we can do) and are returned, so that the caller ends the method:
+// nothing takes its writes any more. Returns when s.outbound is closed
+// AND the EOF frame is written.
+func pumpOutboundFrames(ctx context.Context, w io.Writer, s *streamCtx) error {
 	for {
 		select {
 		case b, ok := <-s.outbound:
@@ -75,17 +76,17 @@ func pumpOutboundFrames(ctx context.Context, w io.Writer, s *streamCtx) {
 					Source: v2pb.PluginStreamFrame_SOURCE_OUTBOUND,
 					Kind:   v2pb.PluginStreamFrame_KIND_EOF,
 				})
-				return
+				return nil
 			}
 			if err := link.WriteFrame(w, &v2pb.PluginStreamFrame{
 				Source: v2pb.PluginStreamFrame_SOURCE_OUTBOUND,
 				Kind:   v2pb.PluginStreamFrame_KIND_DATA,
 				Data:   b,
 			}); err != nil {
-				return
+				return err
 			}
 		case <-ctx.Done():
-			return
+			return ctx.Err()
 		}
 	}
 }

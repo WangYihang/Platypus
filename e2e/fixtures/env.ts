@@ -15,6 +15,7 @@ export const REPO_ROOT = path.resolve(__dirname, "..", "..");
 export const FRONTEND_DIR = path.resolve(REPO_ROOT, "desktop", "frontend");
 export const E2E_DIR = path.resolve(REPO_ROOT, "e2e");
 export const SCREENSHOT_DIR = path.resolve(REPO_ROOT, "docs", "screenshots");
+export const ZH_SCREENSHOT_DIR = path.resolve(REPO_ROOT, "docs", "zh", "screenshots");
 export const SERVER_BINARY = path.resolve(REPO_ROOT, "build", "platypus-server");
 export const AGENT_BINARY = path.resolve(REPO_ROOT, "build", "platypus-agent");
 export const UI_BUNDLE = path.resolve(REPO_ROOT, "build", "e2e-ui");

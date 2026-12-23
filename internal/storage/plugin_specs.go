@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // PluginSpec is the atomic deployment unit for a plugin: which plugin,
@@ -16,19 +16,8 @@ import (
 // PluginInstallRequest.PluginSpec — so each layer's encode/decode goes
 // through one helper rather than its own ad-hoc translation.
 //
-// Two flavours of ConfigOverrides values exist in flight:
-//
-//   - "saved" (in storage / API request bodies): values for fields
-//     marked secret in the manifest are SecretRef objects shaped as
-//     {"$secret": "sec_<id>"}. Plaintext never lives at rest in
-//     anything outside project_secrets.
-//   - "resolved" (after secrets are substituted, before being sent to
-//     an agent and recorded in host_plugins.config_resolved): values
-//     are inline literals of the type the schema requires.
-//
-// The struct itself can't tell the two apart by type — both forms are
-// valid JSON objects — so resolution status is an out-of-band fact
-// the caller tracks.
+// ConfigOverrides goes to the agent as it is: a reference to a project
+// secret, {"$secret": "sec_<id>"}, is stored and sent, never resolved.
 type PluginSpec struct {
 	PluginID string `json:"plugin_id"`
 	Version  string `json:"version,omitempty"`
@@ -41,56 +30,15 @@ type PluginSpec struct {
 	//
 	// Described as strings: callers pass on what a manifest declares,
 	// which may be a family this server does not know.
-	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities,omitempty" swaggertype:"array,string"`
-	// ConfigOverrides holds the operator's deltas over the manifest's
-	// schema defaults. json.RawMessage so we never round-trip through
-	// a Go-typed AST: the schema is plugin-author-controlled, so the
-	// server passes the bytes through and validates against the schema
-	// elsewhere.
+	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty" swaggertype:"array,string"`
+	// ConfigOverrides is the configuration that the plugin receives, as it
+	// is: it is not checked against the plugin's schema, the defaults are
+	// not merged in, and it is stored in clear.
 	ConfigOverrides json.RawMessage `json:"config_overrides,omitempty" swaggertype:"object"`
-	// SchemaVersion pins which version of the manifest's config_schema
-	// these overrides were authored against. The agent and the server
-	// validator both refuse to apply a spec whose schema_version
-	// doesn't match the manifest currently published — without that,
-	// a manifest update that adds a required field would silently
-	// produce undefined behaviour on every previously-deployed host.
+	// SchemaVersion is the version of the plugin's config_schema that
+	// config_overrides was written for. It is stored, but not compared with
+	// that of the plugin.
 	SchemaVersion int `json:"schema_version,omitempty"`
-}
-
-// SecretRef is the canonical shape a config-override value takes when
-// the field is marked secret in the manifest. The agent never sees
-// this — secrets are resolved on the server before the wire request.
-//
-// Authored as a struct (not just a map) so misuses are caught at
-// compile time inside the server.
-type SecretRef struct {
-	SecretID string `json:"$secret"`
-}
-
-// IsSecretRef reports whether a JSON value matches the SecretRef shape.
-// Used by the resolver to pick out fields that need substitution.
-func IsSecretRef(value json.RawMessage) (string, bool) {
-	if len(value) == 0 {
-		return "", false
-	}
-	var ref SecretRef
-	if err := json.Unmarshal(value, &ref); err != nil {
-		return "", false
-	}
-	if ref.SecretID == "" {
-		return "", false
-	}
-	// Reject objects that have $secret PLUS extra keys — only
-	// {"$secret":"..."} is a valid ref. Otherwise an operator could
-	// hide a real value under a $secret key by accident.
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(value, &raw); err != nil {
-		return "", false
-	}
-	if len(raw) != 1 {
-		return "", false
-	}
-	return ref.SecretID, true
 }
 
 // EncodePluginSpecs marshals a slice of PluginSpec for storage in a

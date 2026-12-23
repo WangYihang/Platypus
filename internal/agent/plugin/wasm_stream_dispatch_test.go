@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -69,8 +70,8 @@ func TestDispatchPluginStream_DisabledPluginReturnsError(t *testing.T) {
 			ID:      "com.example.echo",
 			Enabled: false,
 		},
-		manifest: &Manifest{
-			Streams: []ManifestStream{
+		manifest: &pluginbundle.Manifest{
+			Streams: []pluginbundle.ManifestStream{
 				{Name: "echo", StreamType: "STREAM_TYPE_PLUGIN_STREAM", HostHandler: "wasm:echo"},
 			},
 		},
@@ -97,8 +98,8 @@ func TestDispatchPluginStream_StreamNotDeclaredReturnsError(t *testing.T) {
 		entry: CatalogEntry{
 			ID: "com.example.echo", Enabled: true,
 		},
-		manifest: &Manifest{
-			Streams: []ManifestStream{
+		manifest: &pluginbundle.Manifest{
+			Streams: []pluginbundle.ManifestStream{
 				{Name: "other", StreamType: "STREAM_TYPE_PLUGIN_STREAM", HostHandler: "wasm:other"},
 			},
 		},
@@ -131,8 +132,8 @@ func TestDispatchPluginStream_NonWasmHandlerReturnsError(t *testing.T) {
 	injectPlugin(reg, &loaded{
 		id:    "com.example.legacy",
 		entry: CatalogEntry{ID: "com.example.legacy", Enabled: true},
-		manifest: &Manifest{
-			Streams: []ManifestStream{
+		manifest: &pluginbundle.Manifest{
+			Streams: []pluginbundle.ManifestStream{
 				{Name: "echo", StreamType: "STREAM_TYPE_PLUGIN_STREAM", HostHandler: "agent.legacy"},
 			},
 		},

@@ -13,11 +13,29 @@ only when it is signed under a new version and in the server.
 5. `scripts/task plugins:stage` builds, signs and verifies all of them.
 6. `(cd website && pnpm install && pnpm docs:matrix)` updates the platform table.
 7. `scripts/task plugins:changes` says `0 new, 0 with a new version`.
-8. `go test ./internal/agent/plugin ./internal/api ./internal/server/...`
+8. `go test ./internal/pluginbundle ./internal/agent/plugin ./internal/api ./internal/server/...`
 9. Commit `internal/server/sysplugins` and `docs/plugins/CROSS_PLATFORM.md`,
    and push.
 10. Without the key, also later or by others: repeat `pnpm test:platforms` for
     the systems that `pnpm check` in `website/` names. It is red until then.
+
+## The index of the plugin directory
+
+The website and the servers take the plugins of other people only from a signed
+list ([design](../design/plugin-directory.md)). Sign it when the registry has
+changed, with the same key:
+
+1. Start on an up-to-date `main` with nothing uncommitted, with the key in its
+   place and `pnpm install` done in `website/`.
+2. `scripts/task plugins:index` checks and downloads every package, and shows
+   what is new since the last index: plugins, keys, permissions, withdrawals.
+   Answer `y` only if you agree.
+3. Commit `website/data/plugin-index.json` and
+   `website/data/plugin-index.json.minisig`, and push. The website publishes
+   them with its next build.
+
+`scripts/task plugins:index -- -check` verifies the index that is there, without
+the key.
 
 ## Signatures from before
 

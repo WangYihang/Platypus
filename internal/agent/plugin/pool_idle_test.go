@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 const testIdle = 20 * time.Millisecond
@@ -80,7 +82,7 @@ func TestPoolIdle_OpenHandleKeepsItLoaded(t *testing.T) {
 // max_instances: 1 is how a plugin keeps state in its memory.
 func TestPoolIdle_PluginWithOneInstanceStays(t *testing.T) {
 	for maxInstances, want := range map[uint32]bool{0: true, 1: false, 2: true} {
-		l := &loaded{manifest: &Manifest{Resources: ManifestResources{MaxMemoryMB: 16, MaxInstances: maxInstances}}}
+		l := &loaded{manifest: &pluginbundle.Manifest{Resources: pluginbundle.ManifestResources{MaxMemoryMB: 16, MaxInstances: maxInstances}}}
 		opts := LoadOptions{}
 		opts.fillDefaults()
 		l.initRuntime(nil, opts)

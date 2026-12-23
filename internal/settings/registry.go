@@ -293,6 +293,12 @@ func (r *Registry) PluginsAllowUnknownPublishers() bool {
 	})
 }
 
+// PluginsOfficialIndex reports whether the server uses the official plugin
+// directory (#552).
+func (r *Registry) PluginsOfficialIndex() bool {
+	return r.getBool(KeyPluginsOfficialIndex, func() bool { return boolDefaults[KeyPluginsOfficialIndex] })
+}
+
 // RecordingEnabled reports whether new terminal sessions are recorded
 // (#519). Existing recordings stay readable either way.
 func (r *Registry) RecordingEnabled() bool {

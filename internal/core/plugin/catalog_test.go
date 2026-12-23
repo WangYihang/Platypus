@@ -11,54 +11,13 @@ import (
 	"testing"
 	"time"
 
-	_ "modernc.org/sqlite"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
 
 func newTestDB(t *testing.T) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", ":memory:")
-	if err != nil {
-		t.Fatalf("open: %v", err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-
-	// Apply just the marketplace migration. Keeps the test
-	// self-contained; the production startup path runs every
-	// migration via internal/storage's runMigrations.
-	if _, err := db.ExecContext(context.Background(), marketplaceSchema); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-	return db
+	return storagetest.OpenDB(t).DB
 }
-
-const marketplaceSchema = `
-CREATE TABLE marketplace_plugin_versions (
-    plugin_id           TEXT NOT NULL,
-    version             TEXT NOT NULL,
-    name                TEXT NOT NULL,
-    author              TEXT NOT NULL DEFAULT '',
-    license             TEXT NOT NULL DEFAULT '',
-    homepage            TEXT NOT NULL DEFAULT '',
-    description         TEXT NOT NULL DEFAULT '',
-    latest_version      TEXT NOT NULL,
-    publisher_key_id    TEXT NOT NULL,
-    wasm_url            TEXT NOT NULL,
-    signature_url       TEXT NOT NULL,
-    manifest_url        TEXT NOT NULL DEFAULT '',
-    wasm_sha256_hex     TEXT NOT NULL,
-    capabilities_json   TEXT NOT NULL DEFAULT '[]',
-    tags_json           TEXT NOT NULL DEFAULT '[]',
-    fetched_at_unix     INTEGER NOT NULL,
-    publisher_pubkey    BLOB NOT NULL DEFAULT x'',
-    PRIMARY KEY (plugin_id, version)
-);
-CREATE TABLE marketplace_index_refreshes (
-    index_url           TEXT PRIMARY KEY,
-    last_fetched_unix   INTEGER NOT NULL,
-    last_status         TEXT NOT NULL,
-    last_error          TEXT NOT NULL DEFAULT '',
-    plugin_count        INTEGER NOT NULL DEFAULT 0
-);`
 
 func TestCatalog_RefreshPopulatesAndSearchFinds(t *testing.T) {
 	db := newTestDB(t)

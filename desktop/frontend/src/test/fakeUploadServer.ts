@@ -4,6 +4,7 @@ import { ApiError } from "../lib/apiError";
 import type { UploadStatus } from "../lib/upload-parts";
 
 type Fault = (method: string, path: string) => void;
+type OpenRequest = { path: string; size: number; replace?: boolean };
 
 const sha = async (...b: Uint8Array<ArrayBuffer>[]) => bytes(new Blob([await crypto.subtle.digest("SHA-256", await bytes(new Blob(b)))]));
 
@@ -42,7 +43,7 @@ export class FakeUploadServer {
     };
 
     private async answer(method: string, path: string, url: URL, init: RequestInit): Promise<unknown> {
-        const body = () => JSON.parse(init.body as string) as Record<string, never>;
+        const body = () => JSON.parse(init.body as string) as OpenRequest;
         if (path === "/stat") {
             const path = url.searchParams.get("path")!;
             const link_to = this.links.get(path);
@@ -67,7 +68,7 @@ export class FakeUploadServer {
         return link ?? path;
     }
 
-    private open({ path, size, replace }: Record<string, never>) {
+    private open({ path, size, replace }: OpenRequest) {
         const target = this.real(path);
         if (this.files.has(target) && !replace) {
             throw refuse(409, "already_exists", { target: { size: 1, modified_at: "2026-12-01T00:00:00Z", link_to: this.links.get(path) } });

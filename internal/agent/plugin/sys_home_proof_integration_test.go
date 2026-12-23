@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 type proofWriteResponse struct {
@@ -40,7 +40,7 @@ func TestSysHomeProof_WritesAtomicallyAndProtectsSymlinks(t *testing.T) {
 	t.Setenv("USERPROFILE", home)
 
 	reg := installStagedInventoryPlugin(t, "com.platypus.sys-home-proof",
-		"sys_home_proof.wasm", []plugin.CapabilityID{"fs.write", "sysinfo"})
+		"sys_home_proof.wasm", []pluginbundle.CapabilityID{"fs.write", "sysinfo"})
 
 	const token = "AbCdEf0123456789_-token"
 	var resp proofWriteResponse

@@ -3,7 +3,7 @@ package plugin_test
 import (
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // Per-OS sys-firewall siblings — manifest sanity only on linux CI.
@@ -12,7 +12,7 @@ import (
 
 func TestSysFirewallDarwin_Manifest(t *testing.T) {
 	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-firewall-darwin", stagedVersion(t, "com.platypus.sys-firewall-darwin"))
-	m, err := plugin.ParseManifest(manifestBytes)
+	m, err := pluginbundle.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -31,7 +31,7 @@ func TestSysFirewallDarwin_Manifest(t *testing.T) {
 
 func TestSysFirewallWindows_Manifest(t *testing.T) {
 	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-firewall-windows", stagedVersion(t, "com.platypus.sys-firewall-windows"))
-	m, err := plugin.ParseManifest(manifestBytes)
+	m, err := pluginbundle.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}

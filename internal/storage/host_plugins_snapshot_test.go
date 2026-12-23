@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -29,7 +29,7 @@ func TestHostPlugins_ReplaceReported(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	scopes := []agentplugin.CapabilityScope{{Family: "log"}, {Family: "fs.read", Paths: []string{"/etc"}}}
+	scopes := []pluginbundle.CapabilityScope{{Family: "log"}, {Family: "fs.read", Paths: []string{"/etc"}}}
 	now := time.Unix(1_700_000_000, 0)
 	if err := repo.ReplaceReported(ctx, h.ID, []storage.ReportedPlugin{
 		{PluginID: "a", Version: "1.0.0", PublisherKeyID: "ABCD", Granted: []string{"fs.read"}, Scopes: scopes, Enabled: true},
@@ -150,10 +150,10 @@ func TestHostPlugins_ProjectPluginVersions(t *testing.T) {
 	}
 }
 
-// ProjectPluginAgents names the hosts that run given versions of a
+// ProjectPluginHosts names the hosts that run given versions of a
 // plugin signed by one key, leaving out hosts without an agent,
 // archived hosts and other projects.
-func TestHostPlugins_ProjectPluginAgents(t *testing.T) {
+func TestHostPlugins_ProjectPluginHosts(t *testing.T) {
 	db := newTestDB(t)
 	ctx := context.Background()
 	admin := seedUser(t, db, "admin", user.RoleAdmin)
@@ -176,8 +176,8 @@ func TestHostPlugins_ProjectPluginAgents(t *testing.T) {
 	x := func(v, key string) storage.ReportedPlugin {
 		return storage.ReportedPlugin{PluginID: "x", Version: v, PublisherKeyID: key}
 	}
-	host(p1.ID, "m1", "agent-b", x("1.0.0", "k1"))
-	host(p1.ID, "m2", "agent-a", x("1.1.0", "k1"))
+	m1 := host(p1.ID, "m1", "agent-b", x("1.0.0", "k1"))
+	m2 := host(p1.ID, "m2", "agent-a", x("1.1.0", "k1"))
 	host(p1.ID, "m3", "agent-c", x("2.0.0", "k1"))
 	host(p1.ID, "m4", "agent-d", x("1.0.0", "k2"))
 	host(p1.ID, "m5", "", x("1.0.0", "k1"))
@@ -187,15 +187,15 @@ func TestHostPlugins_ProjectPluginAgents(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := db.HostPlugins()
-	got, err := repo.ProjectPluginAgents(ctx, p1.ID, "x", "k1", []string{"1.0.0", "1.1.0"}, 10)
-	if err != nil || !reflect.DeepEqual(got, []string{"agent-a", "agent-b"}) {
-		t.Fatalf("agents = %v, %v", got, err)
+	for limit, want := range map[int][]storage.PluginHost{
+		10: {{ID: m2.ID, AgentID: "agent-a", Name: "m2"}, {ID: m1.ID, AgentID: "agent-b", Name: "m1"}},
+		1:  {{ID: m2.ID, AgentID: "agent-a", Name: "m2"}},
+	} {
+		if got, err := repo.ProjectPluginHosts(ctx, p1.ID, "x", "k1", []string{"1.0.0", "1.1.0"}, limit); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("at most %d: %v, %v", limit, got, err)
+		}
 	}
-	got, err = repo.ProjectPluginAgents(ctx, p1.ID, "x", "k1", []string{"1.0.0", "1.1.0"}, 1)
-	if err != nil || !reflect.DeepEqual(got, []string{"agent-a"}) {
-		t.Fatalf("limited = %v, %v", got, err)
-	}
-	if got, err := repo.ProjectPluginAgents(ctx, p1.ID, "x", "k1", nil, 10); err != nil || len(got) != 0 {
+	if got, err := repo.ProjectPluginHosts(ctx, p1.ID, "x", "k1", nil, 10); err != nil || len(got) != 0 {
 		t.Fatalf("no versions = %v, %v", got, err)
 	}
 }

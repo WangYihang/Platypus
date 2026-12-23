@@ -110,6 +110,47 @@ repository_over_http low high: plain in /r:13, http://d.example`
 	}
 }
 
+// The collector for Windows has the updates itself.
+func TestWindows(t *testing.T) {
+	refreshed := fmt.Sprint(now.Add(-9 * day).Unix())
+	windows := func(updates, restart string) []*storage.AuditItem {
+		return []*storage.AuditItem{
+			item(t, rawRestart, restart),
+			item(t, rawLists, `{"manager":"windows","refreshed_unix":`+refreshed+`}`),
+			item(t, rawPending, updates),
+		}
+	}
+	items := windows(`{"manager":"windows","installed_unix":1790000000,"updates_total":2,"security_total":1,"updates":[
+		{"name":"2027-01 累积更新","security":"yes","severity":"Critical","advisory":"KB1"},{"name":"Fix","security":"no"}]}`,
+		`{"required":true,"reliable":true,"running":"Windows 20348.587"}`)
+	items = Complete(items, *Answered(items), now)
+	want := `security_updates_pending medium high: pending updates that fix a security flaw: 1 of 2, as of 2027-01-06 | 2027-01 累积更新, Critical, KB1
+lists_outdated low high: last refreshed 2027-01-06
+restart_needed medium high: The system asks for it, running Windows 20348.587`
+	if got := found(items); got != want {
+		t.Errorf("findings:\n%s\nwant:\n%s", got, want)
+	}
+	if u := only(t, items, TypeUpdates).Updates; u.InstalledUnix != 1790000000 || *u.Total != 2 {
+		t.Errorf("%+v", u)
+	}
+
+	items = windows(`{"manager":"windows","unknown":"Windows has not searched for updates yet"}`, `{"required":false,"reliable":true,"running":"Windows 20348.587"}`)
+	items = Complete(items, *Answered(items), now)
+	if u := only(t, items, TypeUpdates).Updates; u.Total != nil || u.SecurityTotal != nil || u.Unknown == "" {
+		t.Errorf("not known became a number: %+v", u)
+	}
+	if r := only(t, items, TypeRestart).Restart; r.State != NotNeeded {
+		t.Errorf("%+v", r)
+	}
+	unread := kernels{Running: "Windows 20348.587"}
+	if r := unread.restart(); r.State != NotKnown {
+		t.Errorf("%+v", r)
+	}
+	if Answered(nil) != nil {
+		t.Error("an answer without one")
+	}
+}
+
 func TestRestart(t *testing.T) {
 	for _, c := range []struct {
 		running   string
@@ -156,6 +197,11 @@ func TestAutomatic(t *testing.T) {
 		"dnf only downloads":   {Pending{Manager: "dnf"}, []Setting{timer("dnf-automatic.timer"), {Name: "apply_updates", Value: "no"}}, ListsOnly},
 		"dnf is only set up":   {Pending{Manager: "dnf"}, []Setting{{Name: "apply_updates", Value: "yes"}}, Off},
 		"zypper":               {Pending{Manager: "zypper"}, []Setting{{Name: "online_update", Value: "daily"}}, On},
+		"windows installs":     {Pending{Manager: "windows"}, []Setting{{Name: "NotificationLevel", Value: "4"}, {Name: "wuauserv.Start", Value: "3"}}, On},
+		"windows downloads":    {Pending{Manager: "windows"}, []Setting{{Name: "NotificationLevel", Value: "3"}}, ListsOnly},
+		"windows is told not":  {Pending{Manager: "windows"}, []Setting{{Name: "NotificationLevel", Value: "1"}}, Off},
+		"windows has it off":   {Pending{Manager: "windows"}, []Setting{{Name: "NotificationLevel", Value: "4"}, {Name: "wuauserv.Start", Value: "4"}}, Off},
+		"windows is not set":   {Pending{Manager: "windows"}, []Setting{{Name: "NotificationLevel", Value: "0"}}, NotKnown},
 		"nobody knows a thing": {Pending{}, nil, NotKnown},
 	} {
 		if got := automatic(c.p, c.has); got.State != c.want || got.Settings == nil {

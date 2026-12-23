@@ -9,6 +9,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -21,19 +22,19 @@ func installSysDiskLinux(t *testing.T) *plugin.Registry {
 
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
-	sk, pk, err := plugin.GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(paths.PublishersDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(paths.PublisherKeyFile(plugin.HumanKeyID(pk)),
-		[]byte(plugin.EncodePublicKey(pk, "")), 0o600); err != nil {
+	if err := os.WriteFile(paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk)),
+		[]byte(pluginbundle.EncodePublicKey(pk, "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	manifestStr := rewriteManifestKeyID(string(manifestBytes), plugin.HumanKeyID(pk))
-	sig, err := plugin.SignPackage(sk, []byte(manifestStr), wasm)
+	manifestStr := rewriteManifestKeyID(string(manifestBytes), pluginbundle.HumanKeyID(pk))
+	sig, err := pluginbundle.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,12 +47,12 @@ func installSysDiskLinux(t *testing.T) *plugin.Registry {
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            id,
 		Version:             ver,
-		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
+		PublisherPubkey:     []byte(pluginbundle.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
 		Signature:           sig,
 		Actor:               "test",
-		GrantedCapabilities: []plugin.CapabilityID{"exec"},
+		GrantedCapabilities: []pluginbundle.CapabilityID{"exec"},
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +62,7 @@ func installSysDiskLinux(t *testing.T) *plugin.Registry {
 // TestSysDiskLinux_Manifest_OSTargetsLinux: H1 plumbing sanity.
 func TestSysDiskLinux_Manifest_OSTargetsLinux(t *testing.T) {
 	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-disk-linux", stagedVersion(t, "com.platypus.sys-disk-linux"))
-	m, err := plugin.ParseManifest(manifestBytes)
+	m, err := pluginbundle.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}

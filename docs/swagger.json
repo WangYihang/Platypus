@@ -1627,7 +1627,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "status is the text never_synced before the first time. configured is false\non a server without a marketplace address.",
+                "description": "status is the text never_synced before the first time. configured is false\non a server without a marketplace address. official says that it is the official\ndirectory, official_available that the setting plugins.official_index can turn it on.",
                 "produces": [
                     "application/json"
                 ],
@@ -1643,6 +1643,12 @@
                             "type": "object",
                             "properties": {
                                 "configured": {
+                                    "type": "boolean"
+                                },
+                                "official": {
+                                    "type": "boolean"
+                                },
+                                "official_available": {
                                     "type": "boolean"
                                 },
                                 "status": {}
@@ -1665,7 +1671,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Parses and validates a plugin.yaml and returns the plugin id, version,\npublisher key id and requested capabilities, so the web UI can show\nthem before an install from files. With publisher_pubkey, also checks\nthat the manifest's signature.key_id names that key (key_id_error when\nnot) and returns publisher_status, how an install would classify the key\n(system, trusted, marketplace or unknown). Touches no agent and stores\nnothing; the agent verifies the signature at install time.",
+                "description": "Parses and validates a plugin.yaml and returns the plugin id, version,\npublisher key id and requested capabilities, so the web UI can show\nthem before an install from files. With publisher_pubkey, also checks\nthat the manifest's signature.key_id names that key (key_id_error when\nnot) and returns publisher_status, how an install would classify the key\n(system, trusted, marketplace or unknown). withdrawn_reason says why the\nplugin index withdrew this version, if it did. Touches no agent and stores\nnothing; the agent verifies the signature at install time.",
                 "consumes": [
                     "application/json"
                 ],
@@ -13930,6 +13936,12 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
+                    "409": {
+                        "description": "a Windows host whose agent is too old for the checks (needs_agent_upgrade)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "502": {
                         "description": "the agent failed or lacks the plugin",
                         "schema": {
@@ -14061,6 +14073,12 @@
                     },
                     "404": {
                         "description": "no such host in the project, or its agent is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "a Windows host whose agent is too old for the checks (needs_agent_upgrade)",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -21282,83 +21300,6 @@
         }
     },
     "definitions": {
-        "github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID": {
-            "type": "string",
-            "enum": [
-                "log",
-                "kv",
-                "sysinfo",
-                "exec",
-                "fs.read",
-                "fs.write",
-                "net.http",
-                "process",
-                "net.dial",
-                "net.listen"
-            ],
-            "x-enum-comments": {
-                "CapExec": "host_exec; requires Capabilities.Exec.Commands allowlist",
-                "CapFSRead": "host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths",
-                "CapFSWrite": "host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths",
-                "CapKV": "host_kv_get/put under plugin's own namespace",
-                "CapLog": "host_log; granted implicitly to every plugin",
-                "CapNetHTTP": "host_http; requires Capabilities.NetHTTP.Hosts",
-                "CapSysInfo": "host_uname: read-only host snapshot (os/arch)"
-            },
-            "x-enum-descriptions": [
-                "host_log; granted implicitly to every plugin",
-                "host_kv_get/put under plugin's own namespace",
-                "host_uname: read-only host snapshot (os/arch)",
-                "host_exec; requires Capabilities.Exec.Commands allowlist",
-                "host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths",
-                "host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths",
-                "host_http; requires Capabilities.NetHTTP.Hosts",
-                "",
-                "",
-                ""
-            ],
-            "x-enum-varnames": [
-                "CapLog",
-                "CapKV",
-                "CapSysInfo",
-                "CapExec",
-                "CapFSRead",
-                "CapFSWrite",
-                "CapNetHTTP",
-                "CapProcess",
-                "CapNetDial",
-                "CapNetListen"
-            ]
-        },
-        "github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope": {
-            "type": "object",
-            "required": [
-                "family"
-            ],
-            "properties": {
-                "commands": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "family": {
-                    "type": "string"
-                },
-                "hosts": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "paths": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
         "github_com_WangYihang_Platypus_internal_alerts.Params": {
             "type": "object",
             "properties": {
@@ -21709,7 +21650,7 @@
                     "type": "object"
                 },
                 "config_schema": {
-                    "description": "ConfigSchema, ConfigDefaults, ConfigSecretFields, and\nConfigSchemaVersion surface the manifest's config block so the\nFE can render a schema-driven editor and so server-side\nvalidation has the schema available without re-fetching the\nmanifest. All four are absent for plugins that don't declare a\nconfig block — the FE renders no config form in that case and\nthe validator allows empty configs only.\n\nSchema and Defaults are pass-through json.RawMessage. The\ncatalog ingester normalises the YAML into JSON; the FE feeds\nthese into ajv / RJSF directly.",
+                    "description": "ConfigSchema, ConfigDefaults, ConfigSecretFields, and\nConfigSchemaVersion surface the manifest's config block so the\nweb UI can make a form of it. All four are absent for plugins\nwithout a config block. The server does not check a\nconfiguration against the schema.",
                     "type": "object"
                 },
                 "config_schema_version": {
@@ -21734,6 +21675,10 @@
                     "type": "string"
                 },
                 "license": {
+                    "type": "string"
+                },
+                "manifest_sha256_hex": {
+                    "description": "ManifestSHA256Hex is empty when the index does not give it.",
                     "type": "string"
                 },
                 "manifest_url": {
@@ -29454,7 +29399,7 @@
                     "description": "DeclaredScopes is the installed manifest's requested families\nwith their declared scope; absent from agents built before #475,\nfor which an upgrade's scope change is unknown.",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope"
                     }
                 },
                 "enabled": {
@@ -29492,6 +29437,10 @@
                     "type": "string"
                 },
                 "version": {
+                    "type": "string"
+                },
+                "withdrawn_reason": {
+                    "description": "WithdrawnReason is set if the plugin index withdrew the version.",
                     "type": "string"
                 }
             }
@@ -30180,6 +30129,10 @@
                 },
                 "version": {
                     "type": "string"
+                },
+                "withdrawn_reason": {
+                    "description": "WithdrawnReason is set if the plugin index withdrew the version.",
+                    "type": "string"
                 }
             }
         },
@@ -30285,6 +30238,13 @@
                         "marketplace",
                         "unknown"
                     ]
+                },
+                "withdrawn_hosts": {
+                    "description": "WithdrawnHosts are the first maxSeenBy hosts with a withdrawn version.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostRef"
+                    }
                 }
             }
         },
@@ -31834,7 +31794,7 @@
                     "description": "Scopes is the new manifest's scope of the granted families.",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope"
                     }
                 },
                 "to_key_id": {
@@ -32886,6 +32846,9 @@
                 "security"
             ],
             "properties": {
+                "installed_unix": {
+                    "type": "integer"
+                },
                 "listed": {
                     "description": "Listed is lower than Total when there are too many.",
                     "type": "integer"
@@ -32922,6 +32885,83 @@
                 },
                 "unknown": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID": {
+            "type": "string",
+            "enum": [
+                "log",
+                "kv",
+                "sysinfo",
+                "exec",
+                "fs.read",
+                "fs.write",
+                "net.http",
+                "process",
+                "net.dial",
+                "net.listen"
+            ],
+            "x-enum-comments": {
+                "CapExec": "host_exec; requires Capabilities.Exec.Commands allowlist",
+                "CapFSRead": "host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths",
+                "CapFSWrite": "host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths",
+                "CapKV": "host_kv_get/put under plugin's own namespace",
+                "CapLog": "host_log; granted implicitly to every plugin",
+                "CapNetHTTP": "host_http; requires Capabilities.NetHTTP.Hosts",
+                "CapSysInfo": "host_uname: read-only host snapshot (os/arch)"
+            },
+            "x-enum-descriptions": [
+                "host_log; granted implicitly to every plugin",
+                "host_kv_get/put under plugin's own namespace",
+                "host_uname: read-only host snapshot (os/arch)",
+                "host_exec; requires Capabilities.Exec.Commands allowlist",
+                "host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths",
+                "host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths",
+                "host_http; requires Capabilities.NetHTTP.Hosts",
+                "",
+                "",
+                ""
+            ],
+            "x-enum-varnames": [
+                "CapLog",
+                "CapKV",
+                "CapSysInfo",
+                "CapExec",
+                "CapFSRead",
+                "CapFSWrite",
+                "CapNetHTTP",
+                "CapProcess",
+                "CapNetDial",
+                "CapNetListen"
+            ]
+        },
+        "github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope": {
+            "type": "object",
+            "required": [
+                "family"
+            ],
+            "properties": {
+                "commands": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "family": {
+                    "type": "string"
+                },
+                "hosts": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -34562,7 +34602,7 @@
             ],
             "properties": {
                 "config_overrides": {
-                    "description": "ConfigOverrides holds the operator's deltas over the manifest's\nschema defaults. json.RawMessage so we never round-trip through\na Go-typed AST: the schema is plugin-author-controlled, so the\nserver passes the bytes through and validates against the schema\nelsewhere.",
+                    "description": "ConfigOverrides is the configuration that the plugin receives, as it\nis: it is not checked against the plugin's schema, the defaults are\nnot merged in, and it is stored in clear.",
                     "type": "object"
                 },
                 "granted_capabilities": {
@@ -34576,7 +34616,7 @@
                     "type": "string"
                 },
                 "schema_version": {
-                    "description": "SchemaVersion pins which version of the manifest's config_schema\nthese overrides were authored against. The agent and the server\nvalidator both refuse to apply a spec whose schema_version\ndoesn't match the manifest currently published — without that,\na manifest update that adds a required field would silently\nproduce undefined behaviour on every previously-deployed host.",
+                    "description": "SchemaVersion is the version of the plugin's config_schema that\nconfig_overrides was written for. It is stored, but not compared with\nthat of the plugin.",
                     "type": "integer"
                 },
                 "version": {
@@ -36333,7 +36373,7 @@
                 "granted_capabilities": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID"
                     }
                 },
                 "manifest_b64": {
@@ -37361,7 +37401,7 @@
                 "capabilities": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope"
                     }
                 },
                 "description": {
@@ -37406,6 +37446,10 @@
                     "type": "string"
                 },
                 "version": {
+                    "type": "string"
+                },
+                "withdrawn_reason": {
+                    "description": "WithdrawnReason is set if the plugin index withdrew the version.",
                     "type": "string"
                 }
             }
@@ -37559,7 +37603,7 @@
                 "granted_capabilities": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID"
                     }
                 },
                 "plugin_id": {
@@ -37657,7 +37701,7 @@
                 "granted_capabilities": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID"
                     }
                 },
                 "manifest_b64": {
@@ -37727,7 +37771,7 @@
                 "granted_capabilities": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID"
                     }
                 },
                 "plugin_id": {
@@ -39133,7 +39177,7 @@
                     "description": "Capabilities uses the typed CapabilityID (encodes as plain\nstrings in JSON since CapabilityID is string-derived) so\nthe reconciler — the only Go-side consumer — gets compile-\ntime safety against unknown families. The TS-side\nSystemPlugin.capabilities continues to receive the same\n`[\"fs.read\", ...]` shape.",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID"
                     }
                 },
                 "description": {

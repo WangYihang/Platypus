@@ -17,11 +17,14 @@ import (
 // (hosts:enroll). Presets are operator inputs only — every preset use
 // still mints a fresh install token via the install-artifact flow.
 type EnrollmentPresetsHandler struct {
-	ops *operations.Service
+	ops  *operations.Service
+	dist *core.Distributor
 }
 
-func NewEnrollmentPresetsHandler(db *storage.DB) *EnrollmentPresetsHandler {
-	return &EnrollmentPresetsHandler{ops: operations.New(operations.Deps{DB: db})}
+// NewEnrollmentPresetsHandler binds the handler to the database. dist has
+// the platforms that Seed makes presets for, nil for none.
+func NewEnrollmentPresetsHandler(db *storage.DB, dist *core.Distributor) *EnrollmentPresetsHandler {
+	return &EnrollmentPresetsHandler{ops: operations.New(operations.Deps{DB: db}), dist: dist}
 }
 
 // --- Request / Response shapes -------------------------------------------
@@ -256,23 +259,14 @@ func (h *EnrollmentPresetsHandler) Delete(c *gin.Context) {
 // @Router      /api/v1/projects/{pid}/enrollment-presets/seed [post]
 func (h *EnrollmentPresetsHandler) Seed(c *gin.Context) {
 	res, err := h.ops.SeedPresets.Do(c.Request.Context(), restCaller(c), &operations.SeedPresetsRequest{
-		Project: c.Param("pid"), Platforms: livePlatforms,
+		Project: c.Param("pid"), Platforms: h.livePlatforms,
 	})
 	writePresets(c, res, err)
 }
 
-// livePlatforms reads the active install manifest. Mirrors the
-// install-tokens handler's Platforms() — same five-second timeout, same
-// "no distributor configured == empty list" fallback. Lifting the exact
-// shape here avoids a cross-handler dependency for this one call.
-func livePlatforms(ctx context.Context) []storage.SeedPlatform {
-	d, ok := core.Ctx.Distributor.(*core.Distributor)
-	if !ok || d == nil {
-		return nil
-	}
-	timeoutCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	artifacts := d.LivePlatforms(timeoutCtx).Artifacts
+// livePlatforms are the platforms of the active install manifest.
+func (h *EnrollmentPresetsHandler) livePlatforms(ctx context.Context) []storage.SeedPlatform {
+	artifacts := h.dist.LivePlatforms(ctx).Artifacts
 	out := make([]storage.SeedPlatform, 0, len(artifacts))
 	for _, a := range artifacts {
 		out = append(out, storage.SeedPlatform{OS: a.OS, Arch: a.Arch})

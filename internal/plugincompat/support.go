@@ -106,6 +106,10 @@ const (
 	// for what uses the space of a file system (#582). On a system where it
 	// cannot search, it says so.
 	FeatureDiskSpace = "disk_space"
+	// FeatureWindowsSecurity: on Windows the agent runs the security checks of
+	// sys-security-windows (#591). Older ones ask sys-security, which is for
+	// Linux only.
+	FeatureWindowsSecurity = "windows_security"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

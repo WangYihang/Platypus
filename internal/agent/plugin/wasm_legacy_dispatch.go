@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/agent"
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -45,6 +46,8 @@ func (r *Registry) DispatchLegacyWasmStream(
 	metadata []byte,
 ) error {
 	defer func() { _ = stream.Close() }()
+	// The host functions wait on the stream itself, not on ctx.
+	defer context.AfterFunc(ctx, func() { link.EndStream(stream) })()
 	if t == v2pb.StreamType_STREAM_TYPE_FILE_READ || t == v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE {
 		go closeWithPeer(stream)
 	}
@@ -65,11 +68,11 @@ func (r *Registry) DispatchLegacyWasmStream(
 	// channels): host_stream_read / host_stream_write consult the
 	// instance's activeStream() and operate on s.wire directly.
 	s := &streamCtx{wire: stream, appendMode: isAppend(t, metadata)}
-	callErr := l.pool.do(ctx, func(inst *instance) error {
+	callErr := l.pool.doStream(ctx, func(inst *instance) error {
 		inst.pctx.setCorrelationID(agent.CorrelationIDFromContext(ctx))
 		inst.pctx.setActiveStream(s)
 		defer inst.pctx.clearActiveStream()
-		_, err := inst.call(ctx, method, metadata)
+		_, err := inst.callStream(ctx, method, metadata)
 		return err
 	})
 	if callErr != nil {

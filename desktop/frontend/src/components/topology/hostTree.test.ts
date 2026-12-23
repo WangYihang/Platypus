@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { TopologyLink, TopologyMachine } from "@/lib/api";
+import { nth } from "@/lib/list";
 
 import { endsOf, type HostTree, hostTree, linksOf, SERVER } from "./hostTree";
 
@@ -74,9 +75,9 @@ describe("hostTree", () => {
 
     it("names the links of a host and the ends of a link", () => {
         const t = treeOf(["a", "b", "c"].map((id) => machine(id)), [link("s", "a"), link("a", "b"), link("s", "c"), link("a", "c")]);
-        expect(linksOf(t, t.hosts[0]).map((l) => l.to)).toEqual([undefined, "b", "c"]);
-        expect(endsOf(t, t.hosts[1].link!)).toEqual(["a", "b"]);
-        expect(endsOf(t, t.others[0].link)).toEqual(["a", "c"]);
-        expect(endsOf(t, t.hosts[0].link!)).toEqual([undefined, "a"]);
+        expect(linksOf(t, nth(t.hosts, 0)).map((l) => l.to)).toEqual([undefined, "b", "c"]);
+        expect(endsOf(t, nth(t.hosts, 1).link!)).toEqual(["a", "b"]);
+        expect(endsOf(t, nth(t.others, 0).link)).toEqual(["a", "c"]);
+        expect(endsOf(t, nth(t.hosts, 0).link!)).toEqual([undefined, "a"]);
     });
 });

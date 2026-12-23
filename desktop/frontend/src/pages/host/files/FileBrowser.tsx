@@ -8,6 +8,7 @@ import { humanizeError } from "../../../lib/humanizeError";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { useDragSensors } from "../../../lib/dnd";
+import { only } from "../../../lib/list";
 import { useOnValueChange } from "../../../lib/useOnValueChange";
 import FileContextMenu from "./FileContextMenu";
 
@@ -94,6 +95,8 @@ async function missingIn(projectID: string, transferID: string): Promise<string 
     const transfer = page?.items.find((t) => t.id === transferID);
     return transfer && (transfer.error_message ?? "");
 }
+
+const previewed = (open: boolean, entry: FileEntryDTO | undefined) => (open && entry && !entry.isDir ? entry : null);
 
 // DirectoryError offers the ways out of a directory that does not open.
 function DirectoryError({ dir, root }: { dir: ReturnType<typeof useDirectory>; root: QuickPath }) {
@@ -209,14 +212,9 @@ export default function FileBrowser({
         [visibleEntries, selected],
     );
 
-    const previewEntry = useMemo<FileEntryDTO | null>(() => {
-        if (!preview.open) return null;
-        if (selectedEntries.length !== 1) return null;
-        const e = selectedEntries[0];
-        // Reading a link reads the file it points to.
-        if (e.isDir) return null;
-        return e;
-    }, [preview.open, selectedEntries]);
+    const onlySelected = only(selectedEntries);
+    // Reading a link reads the file it points to.
+    const previewEntry = previewed(preview.open, onlySelected);
 
     // Reset editMode whenever the previewed entry changes.
     useOnValueChange(previewEntry?.name, () => setEditMode(false));
@@ -268,11 +266,18 @@ export default function FileBrowser({
     // menu. Right-clicking an unselected row first selects it;
     // right-clicking within a multi-selection keeps the set.
     const [menuEntry, setMenuEntry] = useState<FileEntryDTO | null>(null);
+    const entryAt = (target: EventTarget) => {
+        const name = entryNameAt(target);
+        return visibleEntries.find((e) => e.name === name) ?? null;
+    };
     function onListingContextMenu(ev: React.MouseEvent) {
-        const name = entryNameAt(ev.target);
-        const entry = visibleEntries.find((e) => e.name === name) ?? null;
+        const entry = entryAt(ev.target);
         setMenuEntry(entry);
         if (entry && !selected.has(entry.name)) setSelected(new Set([entry.name]));
+    }
+    // A long press opens the menu too, in Safari without a contextmenu event.
+    function onListingTouch(ev: React.PointerEvent) {
+        if (ev.pointerType === "touch") setMenuEntry(entryAt(ev.target));
     }
     const menuTargets = menuTargetsOf(menuEntry, selected, selectedEntries);
 
@@ -325,8 +330,8 @@ export default function FileBrowser({
             toast.error(t("files:selectFirst"));
             return;
         }
-        if (selectedEntries.length === 1 && !selectedEntries[0].isDir) {
-            const entry = selectedEntries[0];
+        const entry = only(selectedEntries);
+        if (entry && !entry.isDir) {
             const dst = await PickSaveLocation(t("files:pick.save"), entry.name);
             if (!dst) return;
             setTransfersDrawerOpen(true);
@@ -344,9 +349,7 @@ export default function FileBrowser({
     }
 
     async function handleArchiveConfirm(format: ArchiveFormat) {
-        const names = selectedEntries.map((e) => e.name);
-        const single = names.length === 1 ? names[0] : names;
-        const filename = suggestedArchiveFilename(single, format);
+        const filename = suggestedArchiveFilename(selectedEntries.map((e) => e.name), format);
         const dst = await PickSaveLocation(t("files:pick.archive"), filename);
         if (!dst) {
             setShowArchive(false);
@@ -372,7 +375,7 @@ export default function FileBrowser({
                 return;
             }
             toast.success(
-                t("files:done.archived", { count: names.length, format: archiveExtension(format).slice(1) }),
+                t("files:done.archived", { count: selectedEntries.length, format: archiveExtension(format).slice(1) }),
             );
         } catch (err) {
             toast.error(t("files:failed.archive", { error: humanizeError(err) }));
@@ -539,7 +542,7 @@ export default function FileBrowser({
             if (ev.key === "Backspace") {
                 ev.preventDefault();
                 goUp();
-            } else if (ev.key === "F2" && selectedEntries.length === 1) {
+            } else if (ev.key === "F2" && onlySelected) {
                 ev.preventDefault();
                 setShowRename(true);
             } else if (ev.key === "Delete" && selectedEntries.length > 0) {
@@ -548,16 +551,16 @@ export default function FileBrowser({
             } else if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "n") {
                 ev.preventDefault();
                 setShowNewFolder(true);
-            } else if (ev.key === " " && selectedEntries.length === 1) {
+            } else if (ev.key === " " && onlySelected) {
                 // Quick-Look style toggle: Space opens/closes the preview pane.
                 ev.preventDefault();
                 preview.toggle();
             } else if (ev.key === "Escape" && preview.open) {
                 ev.preventDefault();
                 preview.close();
-            } else if (ev.key === "Enter" && selectedEntries.length === 1) {
+            } else if (ev.key === "Enter" && onlySelected) {
                 ev.preventDefault();
-                void openEntry(selectedEntries[0]);
+                void openEntry(onlySelected);
             } else if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "l") {
                 // Cmd/Ctrl-L mirrors the browser's "focus location
                 // bar" — opens the path-input mode in the chrome.
@@ -579,7 +582,7 @@ export default function FileBrowser({
         }
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [goUp, dir, preview, openEntry, selectedEntries, canWrite, canDelete]);
+    }, [goUp, dir, preview, openEntry, selectedEntries, onlySelected, canWrite, canDelete]);
 
     const crumbs = splitCrumbs(dir.path, t("files:drives.title"));
     const statusText = listingStatusText({
@@ -630,6 +633,7 @@ export default function FileBrowser({
                     dragOver && "bg-accent/40 outline outline-2 outline-primary",
                 )}
                 onContextMenu={onListingContextMenu}
+                onPointerDown={onListingTouch}
                 {...dropHandlers}
             >
                 {dir.error ? (

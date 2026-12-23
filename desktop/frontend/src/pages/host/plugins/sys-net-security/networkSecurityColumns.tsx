@@ -113,4 +113,4 @@ function certificateName(c: HostCertificate) {
 
 // commonName is the CN of a name such as "CN=R11,O=Let's Encrypt,C=US", or
 // all of it.
-const commonName = (name = "") => /(?:^|,)CN=((?:\\.|[^,\\])+)/.exec(name)?.[1].replaceAll("\\", "") ?? name;
+const commonName = (name = "") => /(?:^|,)CN=((?:\\.|[^,\\])+)/.exec(name)?.[1]?.replaceAll("\\", "") ?? name;

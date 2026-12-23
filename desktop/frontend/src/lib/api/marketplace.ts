@@ -5,6 +5,7 @@
 // the index directly.
 
 import { authJSON } from "../auth";
+import { updateSetting } from "./settings";
 import type * as api from "./schema.gen";
 
 /**
@@ -17,14 +18,20 @@ export type MarketplacePlugin = api.PluginRow;
 export interface MarketplaceRefreshStatus {
     index_url: string;
     last_fetched_unix: number;
-    last_status: "ok" | "http_error" | "parse_error" | "fetch_error" | "db_error";
+    last_status: "ok" | "http_error" | "parse_error" | "fetch_error" | "db_error" | "signature_error" | "older_index";
     last_error?: string;
     plugin_count: number;
+    /** When the signed index was made; absent when it is not signed. */
+    signed_at_unix?: number;
 }
 
 export interface MarketplaceStatus {
     /** False: the server has no index to sync from. */
     configured: boolean;
+    /** The index is the official directory. */
+    official: boolean;
+    /** The setting plugins.official_index can turn that one on. */
+    official_available: boolean;
     status: MarketplaceRefreshStatus | "never_synced";
 }
 
@@ -54,6 +61,12 @@ export async function pluginVersions(pluginID: string): Promise<MarketplacePlugi
  */
 export function marketplaceStatus(): Promise<MarketplaceStatus> {
     return authJSON<MarketplaceStatus>("/api/v1/marketplace/status");
+}
+
+/** Turns the official directory on and fetches it. Needs admin:settings. */
+export async function turnOnOfficialDirectory(): Promise<number> {
+    await updateSetting("plugins.official_index", true);
+    return refreshCatalog();
 }
 
 /**

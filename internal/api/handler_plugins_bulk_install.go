@@ -6,9 +6,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // bulkInstallRequest is the POST body of a bulk plugin install (#508):
@@ -20,10 +20,10 @@ type bulkInstallRequest struct {
 	// Recorded in the activity log only: the install goes to agent_ids.
 	Selector string `json:"selector,omitempty"`
 	// Source is inline or marketplace.
-	Source              string                     `json:"source" binding:"required,oneof=inline marketplace"`
-	PluginID            string                     `json:"plugin_id" binding:"required"`
-	Version             string                     `json:"version" binding:"required"`
-	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities,omitempty"`
+	Source              string                      `json:"source" binding:"required,oneof=inline marketplace"`
+	PluginID            string                      `json:"plugin_id" binding:"required"`
+	Version             string                      `json:"version" binding:"required"`
+	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty"`
 	// Inline source only.
 	PublisherPubkey string `json:"publisher_pubkey,omitempty"`
 	ManifestB64     string `json:"manifest_b64,omitempty"`

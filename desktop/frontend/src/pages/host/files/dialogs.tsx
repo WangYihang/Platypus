@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { only } from "@/lib/list";
 import { useResetOnOpen } from "@/lib/useOnValueChange";
 
 import FormDialog from "../../../components/FormDialog";
@@ -208,14 +209,15 @@ interface DeleteConfirmProps extends BaseProps {
 export function DeleteConfirmDialog({ open, onOpenChange, entries, onConfirm }: DeleteConfirmProps) {
     const t = useT();
     const hasDir = entries.some((e) => e.isDir);
+    const one = only(entries);
 
     return (
         <ConfirmDialog
             open={open}
             onOpenChange={onOpenChange}
             title={
-                entries.length === 1
-                    ? t("files:dialog.delete.one", { name: entries[0].name })
+                one
+                    ? t("files:dialog.delete.one", { name: one.name })
                     : t("files:dialog.delete.many", { count: entries.length })
             }
             description={

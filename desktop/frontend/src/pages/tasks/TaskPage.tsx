@@ -60,6 +60,7 @@ import Trans from "@/i18n/Trans";
 // and what can be done about that. It follows a running task and stays
 // after it.
 export default function TaskPage() {
+    const t = useT(); // the parts below follow it
     const project = useCurrentProject();
     const { taskId = "" } = useParams();
     const { data: task, error, refetch } = useBulkTask(project.id, taskId);

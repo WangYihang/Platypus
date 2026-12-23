@@ -16,6 +16,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -23,7 +24,7 @@ import (
 // fresh registry, signing the wasm with a per-test keypair the same way
 // the other system-plugin integration tests do.
 func installStagedInventoryPlugin(
-	t *testing.T, pluginID, entry string, caps []plugin.CapabilityID,
+	t *testing.T, pluginID, entry string, caps []pluginbundle.CapabilityID,
 ) *plugin.Registry {
 	t.Helper()
 	version := stagedVersion(t, pluginID)
@@ -40,14 +41,14 @@ func installStagedInventoryPlugin(
 // fs.read only; see installSourceInventoryPluginCaps.
 func installSourceInventoryPlugin(t *testing.T, crate, pluginID, entry string) *plugin.Registry {
 	t.Helper()
-	return installSourceInventoryPluginCaps(t, crate, pluginID, entry, []plugin.CapabilityID{"fs.read"})
+	return installSourceInventoryPluginCaps(t, crate, pluginID, entry, []pluginbundle.CapabilityID{"fs.read"})
 }
 
 // installSourceInventoryPluginCaps is installSourceInventoryPlugin
 // granting caps, e.g. fs.read and exec for a collector that runs a
 // command (#444).
 func installSourceInventoryPluginCaps(
-	t *testing.T, crate, pluginID, entry string, caps []plugin.CapabilityID,
+	t *testing.T, crate, pluginID, entry string, caps []pluginbundle.CapabilityID,
 ) *plugin.Registry {
 	t.Helper()
 	reg, paths := newInventoryRegistry(t)
@@ -57,7 +58,7 @@ func installSourceInventoryPluginCaps(
 
 // addSourceInventoryPlugin installs one more, for a kind that asks two.
 func addSourceInventoryPlugin(
-	t *testing.T, reg *plugin.Registry, paths plugin.Paths, crate, pluginID, entry string, caps []plugin.CapabilityID,
+	t *testing.T, reg *plugin.Registry, paths plugin.Paths, crate, pluginID, entry string, caps []pluginbundle.CapabilityID,
 ) {
 	t.Helper()
 	src := filepath.Join("..", "..", "..", "examples", "plugins", "system", crate)
@@ -81,7 +82,7 @@ func addSourceInventoryPlugin(
 }
 
 func installInventoryPluginBytes(
-	t *testing.T, pluginID, version, entry string, wasm, manifestBytes []byte, caps []plugin.CapabilityID,
+	t *testing.T, pluginID, version, entry string, wasm, manifestBytes []byte, caps []pluginbundle.CapabilityID,
 ) *plugin.Registry {
 	t.Helper()
 	reg, paths := newInventoryRegistry(t)
@@ -101,29 +102,29 @@ func newInventoryRegistry(t *testing.T) (*plugin.Registry, plugin.Paths) {
 }
 
 func addInventoryPluginBytes(
-	t *testing.T, reg *plugin.Registry, paths plugin.Paths, pluginID, version, entry string, wasm, manifestBytes []byte, caps []plugin.CapabilityID,
+	t *testing.T, reg *plugin.Registry, paths plugin.Paths, pluginID, version, entry string, wasm, manifestBytes []byte, caps []pluginbundle.CapabilityID,
 ) {
 	t.Helper()
-	sk, pk, err := plugin.GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(paths.PublishersDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(paths.PublisherKeyFile(plugin.HumanKeyID(pk)),
-		[]byte(plugin.EncodePublicKey(pk, "")), 0o600); err != nil {
+	if err := os.WriteFile(paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk)),
+		[]byte(pluginbundle.EncodePublicKey(pk, "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	manifestStr := rewriteManifestKeyID(string(manifestBytes), plugin.HumanKeyID(pk))
-	sig, err := plugin.SignPackage(sk, []byte(manifestStr), wasm)
+	manifestStr := rewriteManifestKeyID(string(manifestBytes), pluginbundle.HumanKeyID(pk))
+	sig, err := pluginbundle.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            pluginID,
 		Version:             version,
-		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
+		PublisherPubkey:     []byte(pluginbundle.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
 		Signature:           sig,
@@ -158,7 +159,7 @@ func TestSysEnvLinux_CollectsProcessEnvironment(t *testing.T) {
 		t.Skip("sys-env-linux reads /proc; linux-only")
 	}
 	reg := installStagedInventoryPlugin(t, "com.platypus.sys-env-linux",
-		"sys_env_linux.wasm", []plugin.CapabilityID{"fs.read"})
+		"sys_env_linux.wasm", []pluginbundle.CapabilityID{"fs.read"})
 
 	type process struct {
 		PID         int               `json:"pid"`
@@ -231,7 +232,7 @@ func TestSysCommandHistoryLinux_CollectsAndPaginates(t *testing.T) {
 		t.Skip("sys-command-history-linux reads Linux homes; linux-only")
 	}
 	reg := installStagedInventoryPlugin(t, "com.platypus.sys-command-history-linux",
-		"sys_command_history_linux.wasm", []plugin.CapabilityID{"fs.read"})
+		"sys_command_history_linux.wasm", []pluginbundle.CapabilityID{"fs.read"})
 
 	type entry struct {
 		User          string `json:"user"`
@@ -486,7 +487,7 @@ func TestSysEnv_SourceFindsTheEnvironment(t *testing.T) {
 	pluginID := inventory.EnvPluginFor(runtime.GOOS)
 	crate := strings.TrimPrefix(pluginID, "com.platypus.")
 	reg := installSourceInventoryPluginCaps(t, crate, pluginID, strings.ReplaceAll(crate, "-", "_")+".wasm",
-		[]plugin.CapabilityID{"fs.read", "exec"})
+		[]pluginbundle.CapabilityID{"fs.read", "exec"})
 	afterPID, withEnv := 0, 0
 	for done := false; !done; {
 		var pg struct {

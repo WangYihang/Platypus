@@ -15,14 +15,16 @@ import {
     marketplaceStatus,
     refreshCatalog,
     searchPlugins,
+    turnOnOfficialDirectory,
 } from "../lib/api/marketplace";
 import { MARKETPLACE_DOCS_URL } from "../lib/docsLinks";
 import { humanizeError } from "../lib/humanizeError";
+import { useAccess } from "../lib/useAccess";
 import { TagChips, useTagFilter } from "./host/plugins/MarketplacePicker";
 import Mono from "@/components/Mono";
 import StateView from "@/components/StateView";
 import PageShell from "@/components/PageShell";
-import { locale, useT } from "@/i18n";
+import { locale, useT, word } from "@/i18n";
 
 // /marketplace — global page (not project-scoped) listing plugins
 // from the server's cached marketplace catalog. The cache is a
@@ -51,8 +53,9 @@ export default function MarketplacePage() {
         refetchInterval: 30_000,
     });
 
+    // Fetches the index, after turning the official one on if asked to.
     const refresh = useMutation({
-        mutationFn: refreshCatalog,
+        mutationFn: (turnOn: boolean) => (turnOn ? turnOnOfficialDirectory() : refreshCatalog()),
         onSuccess: (count) => toast.success(t("plugins:market.synced", { count })),
         onError: (err) => toast.error(humanizeError(err)),
         // A failed sync is recorded too.
@@ -63,10 +66,10 @@ export default function MarketplacePage() {
     return (
         <PageShell
             title={t("layout:nav.marketplace")}
-            subtitle={status.data?.configured && t("plugins:market.subtitle")}
+            subtitle={status.data?.configured && <Subtitle {...status.data} />}
             actions={
                 status.data?.configured && (
-                    <Button size="sm" variant="outline" onClick={() => refresh.mutate()} loading={refresh.isPending}>
+                    <Button size="sm" variant="outline" onClick={() => refresh.mutate(false)} loading={refresh.isPending}>
                         <CloudDownload />
                         {t("plugins:market.sync")}
                     </Button>
@@ -95,15 +98,45 @@ export default function MarketplacePage() {
             ) : query ? (
                 <StateView state="no-match" what={t("plugins:plugins")} onClear={() => setQuery("")} />
             ) : (
-                <NoPlugins {...status.data} />
+                <NoPlugins {...status.data} onTurnOn={() => refresh.mutate(true)} turningOn={refresh.isPending} />
             )}
         </PageShell>
     );
 }
 
-// NoPlugins says why the marketplace is empty.
-function NoPlugins({ configured, status }: MarketplaceStatus) {
+function Subtitle({ official }: MarketplaceStatus) {
     const t = useT();
+    return t(official ? "plugins:market.official.subtitle" : "plugins:market.subtitle");
+}
+
+// NoPlugins says why the marketplace is empty.
+function NoPlugins({ configured, official_available, status, onTurnOn, turningOn }: MarketplaceStatus & { onTurnOn: () => void; turningOn: boolean }) {
+    const t = useT();
+    const { can } = useAccess();
+    if (!configured && official_available) {
+        const mayTurnOn = can("admin:settings");
+        return (
+            <StateView
+                state="empty"
+                icon={<Store />}
+                title={t("plugins:market.off.title")}
+                description={
+                    <div className="grid gap-2">
+                        <p>{t("plugins:market.off.notNeeded")}</p>
+                        <p>{t("plugins:market.official.what")}</p>
+                        <p>{t(mayTurnOn ? "plugins:market.official.asks" : "plugins:market.official.who")}</p>
+                    </div>
+                }
+                action={
+                    mayTurnOn && (
+                        <Button size="sm" onClick={onTurnOn} loading={turningOn}>
+                            {t("plugins:market.official.use")}
+                        </Button>
+                    )
+                }
+            />
+        );
+    }
     if (!configured) {
         return (
             <StateView
@@ -141,12 +174,12 @@ function NoPlugins({ configured, status }: MarketplaceStatus) {
     }
     if (status.last_status !== "ok") {
         return (
-            // The server's words: which address it asked, and what was wrong.
+            // Mostly the server's words: which address it asked, and what was wrong.
             <StateView
                 state="empty"
                 icon={<CircleAlert className="text-danger" />}
                 title={t("plugins:market.failed")}
-                description={<span className="wrap-anywhere">{status.last_error || status.last_status}</span>}
+                description={<span className="wrap-anywhere">{failure(status)}</span>}
             />
         );
     }
@@ -158,6 +191,8 @@ function NoPlugins({ configured, status }: MarketplaceStatus) {
         />
     );
 }
+
+const failure = (status: MarketplaceRefreshStatus) => word("plugins:market.failure", status.last_status, status.last_error || status.last_status);
 
 const syncedAt = (status: MarketplaceRefreshStatus) => new Date(status.last_fetched_unix * 1000).toLocaleString(locale());
 
@@ -177,10 +212,16 @@ function RefreshStatusLine({ status }: Pick<MarketplaceStatus, "status">) {
             <span>{t("plugins:market.lastSync", { time: syncedAt(status) })}</span>
             <span>•</span>
             <span>{t("plugins:market.versions", { count: status.plugin_count })}</span>
+            <span>•</span>
+            <span>
+                {status.signed_at_unix
+                    ? t("plugins:market.signed", { time: new Date(status.signed_at_unix * 1000).toLocaleDateString(locale()) })
+                    : t("plugins:market.unsigned")}
+            </span>
             {!ok && (
                 <>
                     <span>•</span>
-                    <span>{t("plugins:market.error", { error: status.last_error || status.last_status })}</span>
+                    <span>{t("plugins:market.error", { error: failure(status) })}</span>
                 </>
             )}
         </div>

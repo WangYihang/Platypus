@@ -2,8 +2,6 @@ package api
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -16,10 +14,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // installMarketplaceRequest is the POST body for the
@@ -32,9 +30,9 @@ import (
 // granted_capabilities mirrors the operator-confirmed dialog: the
 // agent enforces this set on every host_fn call.
 type installMarketplaceRequest struct {
-	PluginID            string                     `json:"plugin_id" binding:"required"`
-	Version             string                     `json:"version" binding:"required"`
-	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities,omitempty"`
+	PluginID            string                      `json:"plugin_id" binding:"required"`
+	Version             string                      `json:"version" binding:"required"`
+	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty"`
 	scopeApprovalJSON
 }
 
@@ -91,15 +89,6 @@ func (h *AgentPluginsHandler) marketplaceBuildFrom(ctx context.Context, body *in
 	if err != nil {
 		return nil, operations.Errorf(apierror.CodeUpstream, "%s", err.Error())
 	}
-	// Defence-in-depth: the agent re-verifies sha256 + minisign, but
-	// failing here gives the operator a clearer error than
-	// "verify_sig failed mid-stream".
-	if row.WasmSHA256Hex != "" {
-		got := sha256.Sum256(wasmBytes)
-		if hex.EncodeToString(got[:]) != row.WasmSHA256Hex {
-			return nil, operations.Errorf(apierror.CodeUpstream, "wasm sha256 mismatch — catalog out of sync, refresh the marketplace")
-		}
-	}
 	if len(row.PublisherPubkey) == 0 {
 		// Without a signing key the agent cannot verify the wasm and
 		// would refuse the install anyway: the upstream index needs a
@@ -112,7 +101,7 @@ func (h *AgentPluginsHandler) marketplaceBuildFrom(ctx context.Context, body *in
 	return &operations.PluginBuild{
 		PluginID: body.PluginID, Version: body.Version, PublisherPubkey: row.PublisherPubkey,
 		Manifest: manifestBytes, Wasm: wasmBytes, Signature: sigBytes,
-		GrantedCapabilities: agentplugin.CapabilityIDsToStrings(body.GrantedCapabilities),
+		GrantedCapabilities: pluginbundle.CapabilityIDsToStrings(body.GrantedCapabilities),
 		ListedPubkey:        row.PublisherPubkey,
 		Requirements:        req, RequirementsErr: reqErr,
 	}, nil
@@ -209,7 +198,7 @@ type httpArtefactFetcher struct {
 // itself, and only from its directory. No artefact may be larger than
 // the wasm an agent takes.
 func NewHTTPArtefactFetcher(client *http.Client, indexURL string) ArtefactFetcher {
-	f := &httpArtefactFetcher{client: client, maxBytes: agentplugin.MaxWasmBytes}
+	f := &httpArtefactFetcher{client: client, maxBytes: pluginbundle.MaxWasmBytes}
 	if path, ok := strings.CutPrefix(indexURL, "file://"); ok {
 		f.dir = filepath.Dir(path)
 	}

@@ -5,10 +5,11 @@ import {
     useCallback,
     useContext,
     useEffect,
+    useRef,
     useState,
 } from "react";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { qk } from "../lib/queryKeys";
 import { cn } from "../lib/cn";
@@ -25,6 +26,7 @@ import { useLiveHosts } from "@/pages/fleet/fleetPolling";
 import { useEarlyHostList } from "../lib/queries/hosts";
 import { useLiveBulkTasks } from "../lib/queries/bulkTasks";
 import { listServers, setActiveServerId } from "../lib/servers";
+import { focusOr } from "@/lib/returnFocus";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
 import { useAccess } from "@/lib/useAccess";
 import { useT, withTexts } from "@/i18n";
@@ -255,6 +257,15 @@ function OnceOpened({ open, children }: { open: boolean; children: ReactNode }) 
 function MainColumn({ children }: { children: ReactNode }) {
     const { hostID } = useRouteHost();
     const maximized = useTerminals((s) => s.maximized);
+    const { pathname } = useLocation();
+    // The link that led here may be gone. After a dialog has closed.
+    const shown = useRef(pathname);
+    useEffect(() => {
+        if (shown.current === pathname) return;
+        shown.current = pathname;
+        const timer = setTimeout(() => document.activeElement === document.body && focusOr(null));
+        return () => clearTimeout(timer);
+    }, [pathname]);
     return (
         <main id="main" tabIndex={-1} className={cn("min-h-0 flex-1 overflow-auto outline-none", maximized && "hidden")}>
             <div
@@ -293,11 +304,10 @@ function useServerSwitchHotkeys() {
             const primary = (isMac && e.metaKey) || (!isMac && e.ctrlKey);
             const secondary = e.altKey && !e.ctrlKey && !e.metaKey;
             if (!primary && !secondary) return;
-            const idx = Number(e.key) - 1;
-            const servers = listServers();
-            if (idx < 0 || idx >= servers.length) return;
+            const server = listServers()[Number(e.key) - 1];
+            if (!server) return;
             e.preventDefault();
-            setActiveServerId(servers[idx].id);
+            setActiveServerId(server.id);
         };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);

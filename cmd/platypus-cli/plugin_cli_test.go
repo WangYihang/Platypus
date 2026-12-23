@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // Tests exercise each subcommand's Run() method directly. Going
@@ -106,7 +106,7 @@ func TestCLI_SignCoversTheManifest(t *testing.T) {
 	if err := (&pluginKeygenCmd{OutSecret: skPath, OutPublic: pkPath}).Run(rc); err != nil {
 		t.Fatal(err)
 	}
-	if err := (&pluginSignCmd{Key: skPath, Manifest: manifestPath, Wasm: wasmPath}).Run(rc); !errors.Is(err, plugin.ErrPublisherKeyIDMismatch) {
+	if err := (&pluginSignCmd{Key: skPath, Manifest: manifestPath, Wasm: wasmPath}).Run(rc); !errors.Is(err, pluginbundle.ErrPublisherKeyIDMismatch) {
 		t.Fatalf("other key: %v", err)
 	}
 	if err := (&pluginSignCmd{Key: skPath, Manifest: manifestPath, Wasm: otherPath, SetKeyID: true}).Run(rc); err == nil || !strings.Contains(err.Error(), "runtime.entry") {
@@ -122,12 +122,12 @@ func TestCLI_SignCoversTheManifest(t *testing.T) {
 	if err := os.WriteFile(manifestPath, []byte(strings.Replace(string(raw), "/etc", "/", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := (&pluginVerifyCmd{Pub: pkPath, Manifest: manifestPath, Wasm: wasmPath}).Run(rc); !errors.Is(err, plugin.ErrManifestChanged) {
+	if err := (&pluginVerifyCmd{Pub: pkPath, Manifest: manifestPath, Wasm: wasmPath}).Run(rc); !errors.Is(err, pluginbundle.ErrManifestChanged) {
 		t.Fatalf("changed manifest: %v", err)
 	}
 	if b, err := resolveBundle([]string{manifestPath, wasmPath, wasmPath + ".minisig"}, pkPath); err != nil {
 		t.Fatal(err)
-	} else if err := b.verifyLocally(); !errors.Is(err, plugin.ErrManifestChanged) {
+	} else if err := b.verifyLocally(); !errors.Is(err, pluginbundle.ErrManifestChanged) {
 		t.Fatalf("install of a changed manifest: %v", err)
 	}
 
@@ -136,20 +136,20 @@ func TestCLI_SignCoversTheManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sk, err := plugin.DecodeSecretKey(string(secret))
+	sk, err := pluginbundle.DecodeSecretKey(string(secret))
 	if err != nil {
 		t.Fatal(err)
 	}
-	sig, err := plugin.Sign(sk, []byte("wasm"), "hello")
+	sig, err := pluginbundle.Sign(sk, []byte("wasm"), "hello")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(wasmPath+".minisig", []byte(plugin.EncodeSignature(sig)), 0o600); err != nil {
+	if err := os.WriteFile(wasmPath+".minisig", []byte(pluginbundle.EncodeSignature(sig)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if b, err := resolveBundle([]string{manifestPath, wasmPath, wasmPath + ".minisig"}, pkPath); err != nil {
 		t.Fatal(err)
-	} else if err := b.verifyLocally(); !errors.Is(err, plugin.ErrManifestNotSigned) {
+	} else if err := b.verifyLocally(); !errors.Is(err, pluginbundle.ErrManifestNotSigned) {
 		t.Fatalf("install of an old signature: %v", err)
 	}
 }

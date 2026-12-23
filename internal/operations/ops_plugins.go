@@ -7,11 +7,11 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -58,10 +58,12 @@ type InstalledPlugin struct {
 	// PublisherStatus is system, trusted, marketplace (the index lists
 	// the plugin with this key) or unknown.
 	PublisherStatus string `json:"publisher_status" enums:"system,trusted,marketplace,unknown" jsonschema:"system, trusted, marketplace or unknown."`
+	// WithdrawnReason is set if the plugin index withdrew the version.
+	WithdrawnReason string `json:"withdrawn_reason,omitempty" jsonschema:"Why the plugin index withdrew this version: it should be removed."`
 	// DeclaredScopes is the installed manifest's requested families
 	// with their declared scope; absent from agents built before #475,
 	// for which an upgrade's scope change is unknown.
-	DeclaredScopes []plugin.CapabilityScope `json:"declared_scopes,omitempty"`
+	DeclaredScopes []pluginbundle.CapabilityScope `json:"declared_scopes,omitempty"`
 }
 
 // PluginList is one page of the agent's installed plugins, in the
@@ -235,6 +237,7 @@ func (s *Service) listPlugins(ctx context.Context, c *Call, req *PluginsRequest)
 	for _, p := range plugins {
 		v := installedPlugin(p)
 		v.PublisherStatus = keys.status(v.PublisherKeyID, len(s.listedVersions(ctx, v.ID, v.PublisherKeyID)) > 0)
+		v.WithdrawnReason = s.WithdrawnVersions(ctx, v.ID)[v.Version]
 		out.Plugins = append(out.Plugins, v)
 	}
 	return out, nil
@@ -251,7 +254,7 @@ func installedPlugin(p *v2pb.PluginInfo) InstalledPlugin {
 		out.GrantedCapabilities = []string{}
 	}
 	if ds := p.GetDeclaredScopes(); len(ds) > 0 {
-		out.DeclaredScopes = plugin.ScopesFromProto(ds)
+		out.DeclaredScopes = pluginbundle.ScopesFromProto(ds)
 	}
 	return out
 }

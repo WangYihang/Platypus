@@ -1,4 +1,5 @@
 import type { TextKey } from "@/i18n";
+import type { NonEmpty } from "@/lib/list";
 import type { Noun } from "@/lib/nouns";
 
 // The sections of a host comparison, as the server names them.
@@ -25,7 +26,7 @@ export interface CompareSection {
     none?: TextKey;
 }
 
-export const SECTIONS: readonly CompareSection[] = [
+export const SECTIONS: NonEmpty<CompareSection> = [
     {
         value: "facts",
         label: "inventory:compare.section.facts",

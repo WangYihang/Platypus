@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/apiError";
+import { nth } from "@/lib/list";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ReactNode } from "react";
@@ -21,7 +22,7 @@ vi.mock("../../../../lib/api", () => ({
 import { getInventoryStatus, getHostEnvironment } from "../../../../lib/api";
 import EnvActivity from "./EnvActivity";
 
-const openRow = async (n = 0) => fireEvent.click((await screen.findAllByRole("button", { name: "Details" }))[n]);
+const openRow = async (n = 0) => fireEvent.click(nth(await screen.findAllByRole("button", { name: "Details" }), n));
 
 function renderActivity(at = "/") {
     const client = new QueryClient({
@@ -134,7 +135,7 @@ describe("<EnvActivity>", () => {
         await openRow();
         for (const label of ["Parent PID", "User", "Command line", "Working directory", "Started"]) {
             const names = screen.getAllByText(label);
-            expect(names[names.length - 1].nextElementSibling).toHaveTextContent(/^—$/);
+            expect(names[names.length - 1]?.nextElementSibling).toHaveTextContent(/^—$/);
         }
     });
 

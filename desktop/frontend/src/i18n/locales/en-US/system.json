@@ -339,6 +339,7 @@
         "updates": {
             "aside": "From the package lists the host has",
             "none": "No pending updates found",
+            "notKnown": "Whether updates are missing is not known",
             "title": "Pending updates",
             "search": "Search package, version or advisory"
         },
@@ -425,7 +426,17 @@
             "login": "Login",
             "needsLogin": "Needs one, which was not collected"
         },
-        "coverage": "The package lists were not refreshed, so newer updates are not seen. pacman and apk never say what fixes a security flaw. Not seen: software installed without the package manager, such as Snap, Flatpak, pip and container images, and services that still use an old library. That an update is missing does not prove that the flaw can be used. See <packages>Packages</packages> for what is installed right now."
+        "coverage": "The package lists were not refreshed, so newer updates are not seen. pacman and apk never say what fixes a security flaw. Not seen: software installed without the package manager, such as Snap, Flatpak, pip and container images, and services that still use an old library. That an update is missing does not prove that the flaw can be used. See <packages>Packages</packages> for what is installed right now.",
+        "windows": {
+            "update": "Update",
+            "source": "Source",
+            "aside": "From the last search of Windows itself",
+            "search": "Search title or KB number",
+            "searched": "Last search",
+            "installed": "Last installation",
+            "hint": "They are read when the agent connects, on a schedule, and with “Collect now”. The host searches for nothing on the network and installs nothing.",
+            "coverage": "Windows was not told to search, so updates that came out after its last search are not seen. Not counted: hidden and optional updates, drivers, and the daily definitions of the antivirus. Not seen: updates of programs that Windows Update does not deliver. That an update is missing does not prove that the flaw can be used. See <packages>Packages</packages> for what is installed right now."
+        }
     },
     "columns": {
         "service": "Service",

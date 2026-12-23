@@ -1,67 +1,5 @@
 basePath: /
 definitions:
-  github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID:
-    enum:
-    - log
-    - kv
-    - sysinfo
-    - exec
-    - fs.read
-    - fs.write
-    - net.http
-    - process
-    - net.dial
-    - net.listen
-    type: string
-    x-enum-comments:
-      CapExec: host_exec; requires Capabilities.Exec.Commands allowlist
-      CapFSRead: host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
-      CapFSWrite: host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
-      CapKV: host_kv_get/put under plugin's own namespace
-      CapLog: host_log; granted implicitly to every plugin
-      CapNetHTTP: host_http; requires Capabilities.NetHTTP.Hosts
-      CapSysInfo: 'host_uname: read-only host snapshot (os/arch)'
-    x-enum-descriptions:
-    - host_log; granted implicitly to every plugin
-    - host_kv_get/put under plugin's own namespace
-    - 'host_uname: read-only host snapshot (os/arch)'
-    - host_exec; requires Capabilities.Exec.Commands allowlist
-    - host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
-    - host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
-    - host_http; requires Capabilities.NetHTTP.Hosts
-    - ""
-    - ""
-    - ""
-    x-enum-varnames:
-    - CapLog
-    - CapKV
-    - CapSysInfo
-    - CapExec
-    - CapFSRead
-    - CapFSWrite
-    - CapNetHTTP
-    - CapProcess
-    - CapNetDial
-    - CapNetListen
-  github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope:
-    properties:
-      commands:
-        items:
-          type: string
-        type: array
-      family:
-        type: string
-      hosts:
-        items:
-          type: string
-        type: array
-      paths:
-        items:
-          type: string
-        type: array
-    required:
-    - family
-    type: object
   github_com_WangYihang_Platypus_internal_alerts.Params:
     properties:
       failures:
@@ -344,15 +282,9 @@ definitions:
         description: |-
           ConfigSchema, ConfigDefaults, ConfigSecretFields, and
           ConfigSchemaVersion surface the manifest's config block so the
-          FE can render a schema-driven editor and so server-side
-          validation has the schema available without re-fetching the
-          manifest. All four are absent for plugins that don't declare a
-          config block — the FE renders no config form in that case and
-          the validator allows empty configs only.
-
-          Schema and Defaults are pass-through json.RawMessage. The
-          catalog ingester normalises the YAML into JSON; the FE feeds
-          these into ajv / RJSF directly.
+          web UI can make a form of it. All four are absent for plugins
+          without a config block. The server does not check a
+          configuration against the schema.
         type: object
       config_schema_version:
         type: integer
@@ -369,6 +301,9 @@ definitions:
       latest_version:
         type: string
       license:
+        type: string
+      manifest_sha256_hex:
+        description: ManifestSHA256Hex is empty when the index does not give it.
         type: string
       manifest_url:
         type: string
@@ -6116,7 +6051,7 @@ definitions:
           with their declared scope; absent from agents built before #475,
           for which an upgrade's scope change is unknown.
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope'
         type: array
       enabled:
         type: boolean
@@ -6145,6 +6080,9 @@ definitions:
       source_url:
         type: string
       version:
+        type: string
+      withdrawn_reason:
+        description: WithdrawnReason is set if the plugin index withdrew the version.
         type: string
     required:
     - author
@@ -6695,6 +6633,9 @@ definitions:
         type: integer
       version:
         type: string
+      withdrawn_reason:
+        description: WithdrawnReason is set if the plugin index withdrew the version.
+        type: string
     required:
     - hosts
     - version
@@ -6780,6 +6721,12 @@ definitions:
         - marketplace
         - unknown
         type: string
+      withdrawn_hosts:
+        description: WithdrawnHosts are the first maxSeenBy hosts with a withdrawn
+          version.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostRef'
+        type: array
     required:
     - hosts_behind
     - installed
@@ -7944,7 +7891,7 @@ definitions:
       scopes:
         description: Scopes is the new manifest's scope of the granted families.
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope'
         type: array
       to_key_id:
         type: string
@@ -8743,6 +8690,8 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_packageaudit.Updates:
     properties:
+      installed_unix:
+        type: integer
       listed:
         description: Listed is lower than Total when there are too many.
         type: integer
@@ -8772,6 +8721,68 @@ definitions:
     required:
     - listed
     - security
+    type: object
+  github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID:
+    enum:
+    - log
+    - kv
+    - sysinfo
+    - exec
+    - fs.read
+    - fs.write
+    - net.http
+    - process
+    - net.dial
+    - net.listen
+    type: string
+    x-enum-comments:
+      CapExec: host_exec; requires Capabilities.Exec.Commands allowlist
+      CapFSRead: host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
+      CapFSWrite: host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
+      CapKV: host_kv_get/put under plugin's own namespace
+      CapLog: host_log; granted implicitly to every plugin
+      CapNetHTTP: host_http; requires Capabilities.NetHTTP.Hosts
+      CapSysInfo: 'host_uname: read-only host snapshot (os/arch)'
+    x-enum-descriptions:
+    - host_log; granted implicitly to every plugin
+    - host_kv_get/put under plugin's own namespace
+    - 'host_uname: read-only host snapshot (os/arch)'
+    - host_exec; requires Capabilities.Exec.Commands allowlist
+    - host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
+    - host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
+    - host_http; requires Capabilities.NetHTTP.Hosts
+    - ""
+    - ""
+    - ""
+    x-enum-varnames:
+    - CapLog
+    - CapKV
+    - CapSysInfo
+    - CapExec
+    - CapFSRead
+    - CapFSWrite
+    - CapNetHTTP
+    - CapProcess
+    - CapNetDial
+    - CapNetListen
+  github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope:
+    properties:
+      commands:
+        items:
+          type: string
+        type: array
+      family:
+        type: string
+      hosts:
+        items:
+          type: string
+        type: array
+      paths:
+        items:
+          type: string
+        type: array
+    required:
+    - family
     type: object
   github_com_WangYihang_Platypus_internal_sentence.Sentence:
     properties:
@@ -9957,11 +9968,9 @@ definitions:
     properties:
       config_overrides:
         description: |-
-          ConfigOverrides holds the operator's deltas over the manifest's
-          schema defaults. json.RawMessage so we never round-trip through
-          a Go-typed AST: the schema is plugin-author-controlled, so the
-          server passes the bytes through and validates against the schema
-          elsewhere.
+          ConfigOverrides is the configuration that the plugin receives, as it
+          is: it is not checked against the plugin's schema, the defaults are
+          not merged in, and it is stored in clear.
         type: object
       granted_capabilities:
         description: |-
@@ -9981,12 +9990,9 @@ definitions:
         type: string
       schema_version:
         description: |-
-          SchemaVersion pins which version of the manifest's config_schema
-          these overrides were authored against. The agent and the server
-          validator both refuse to apply a spec whose schema_version
-          doesn't match the manifest currently published — without that,
-          a manifest update that adds a required field would silently
-          produce undefined behaviour on every previously-deployed host.
+          SchemaVersion is the version of the plugin's config_schema that
+          config_overrides was written for. It is stored, but not compared with
+          that of the plugin.
         type: integer
       version:
         type: string
@@ -11308,7 +11314,7 @@ definitions:
         type: boolean
       granted_capabilities:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID'
         type: array
       manifest_b64:
         type: string
@@ -12066,7 +12072,7 @@ definitions:
         type: string
       capabilities:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope'
         type: array
       description:
         type: string
@@ -12101,6 +12107,9 @@ definitions:
       sig_file:
         type: string
       version:
+        type: string
+      withdrawn_reason:
+        description: WithdrawnReason is set if the plugin index withdrew the version.
         type: string
     required:
     - author
@@ -12217,7 +12226,7 @@ definitions:
         type: boolean
       granted_capabilities:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID'
         type: array
       plugin_id:
         type: string
@@ -12286,7 +12295,7 @@ definitions:
         type: boolean
       granted_capabilities:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID'
         type: array
       manifest_b64:
         type: string
@@ -12342,7 +12351,7 @@ definitions:
     properties:
       granted_capabilities:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID'
         type: array
       plugin_id:
         type: string
@@ -13396,7 +13405,7 @@ definitions:
           SystemPlugin.capabilities continues to receive the same
           `["fs.read", ...]` shape.
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID'
         type: array
       description:
         type: string
@@ -15152,7 +15161,8 @@ paths:
     get:
       description: |-
         status is the text never_synced before the first time. configured is false
-        on a server without a marketplace address.
+        on a server without a marketplace address. official says that it is the official
+        directory, official_available that the setting plugins.official_index can turn it on.
       operationId: marketplace_status
       produces:
       - application/json
@@ -15162,6 +15172,10 @@ paths:
           schema:
             properties:
               configured:
+                type: boolean
+              official:
+                type: boolean
+              official_available:
                 type: boolean
               status: {}
             type: object
@@ -15184,7 +15198,8 @@ paths:
         them before an install from files. With publisher_pubkey, also checks
         that the manifest's signature.key_id names that key (key_id_error when
         not) and returns publisher_status, how an install would classify the key
-        (system, trusted, marketplace or unknown). Touches no agent and stores
+        (system, trusted, marketplace or unknown). withdrawn_reason says why the
+        plugin index withdrew this version, if it did. Touches no agent and stores
         nothing; the agent verifies the signature at install time.
       operationId: inspect_plugin
       parameters:
@@ -23399,6 +23414,10 @@ paths:
           description: no such host in the project, or its agent is offline
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a Windows host whose agent is too old for the checks (needs_agent_upgrade)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
         "502":
           description: the agent failed or lacks the plugin
           schema:
@@ -23488,6 +23507,10 @@ paths:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
           description: no such host in the project, or its agent is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a Windows host whose agent is too old for the checks (needs_agent_upgrade)
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "502":

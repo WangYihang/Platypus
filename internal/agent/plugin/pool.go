@@ -10,6 +10,7 @@ import (
 	extism "github.com/extism/go-sdk"
 
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // Instance pool (#429).
@@ -21,14 +22,19 @@ import (
 // instances are not goroutine-safe, so an instance runs one call at a
 // time; the pool hands each call or stream its own.
 //
-// Size. A plugin gets up to defaultMaxInstances instances, or its
-// manifest's resources.max_instances (1 = every call and stream on
+// Size. A plugin gets up to defaultMaxInstances instances, one with
+// streams up to MaxManifestInstances, or its manifest's
+// resources.max_instances (1 = every call and stream on
 // one instance, the behaviour before pooling, for plugins that keep
 // global state in wasm memory). Both are then capped so
 // instances × resources.max_memory_mb stays within poolMemoryBudgetMB:
 // wazero's memory limit is per instance, so a plugin's linear memory
 // never exceeds max(max_memory_mb, poolMemoryBudgetMB). Instances are
 // created lazily, and a plugin nobody uses is unloaded (pool_idle.go).
+//
+// A stream holds its instance for as long as it lasts, a terminal for
+// days. So streams together leave one instance for calls, if there are
+// two or more.
 //
 // Per-instance state. Every instance has its own pluginCtx (see
 // pluginCtx.forInstance) for the state a host function keeps for the
@@ -50,10 +56,9 @@ import (
 // still running then have their child processes and connections
 // reaped and the runtime closed under them.
 const (
-	defaultMaxInstances  = 4
-	MaxManifestInstances = 16
-	poolMemoryBudgetMB   = 512
-	poolDrainTimeout     = 30 * time.Second
+	defaultMaxInstances = 4 // of a plugin without streams
+	poolMemoryBudgetMB  = 512
+	poolDrainTimeout    = 30 * time.Second
 )
 
 // errPoolClosed is returned by acquire once the plugin is being
@@ -66,8 +71,11 @@ var PoolWaitBuckets = []float64{.0001, .001, .01, .05, .1, .5, 1, 5, 30}
 
 // poolSize is the instance cap for a manifest: max_instances (or the
 // default), lowered to fit the memory budget, never below 1.
-func poolSize(m *Manifest) int {
+func poolSize(m *pluginbundle.Manifest) int {
 	n := defaultMaxInstances
+	if len(m.Streams) > 0 {
+		n = pluginbundle.MaxManifestInstances
+	}
 	if m.Resources.MaxInstances > 0 {
 		n = int(m.Resources.MaxInstances)
 	}
@@ -81,6 +89,7 @@ func poolSize(m *Manifest) int {
 type instance struct {
 	plugin *extism.Plugin
 	pctx   *pluginCtx
+	stream bool // serves a stream: release gives back its place
 }
 
 type instanceCtxKey struct{}
@@ -110,6 +119,8 @@ type instancePool struct {
 	max   int
 	slots chan struct{} // one token per instance in use or being made
 	done  chan struct{} // closed by close: acquires stop waiting
+	// streams has one token per stream, in use or waiting for its slot.
+	streams chan struct{}
 
 	newInstance func(ctx context.Context) (*instance, error)
 	onClose     func(ctx context.Context) // frees the compiled module
@@ -136,6 +147,7 @@ func newInstancePool(size int, newInstance func(context.Context) (*instance, err
 		max:         size,
 		slots:       make(chan struct{}, size),
 		done:        make(chan struct{}),
+		streams:     make(chan struct{}, max(size-1, 1)),
 		newInstance: newInstance,
 		onClose:     onClose,
 		all:         map[*instance]struct{}{},
@@ -144,23 +156,51 @@ func newInstancePool(size int, newInstance func(context.Context) (*instance, err
 	}
 }
 
-// acquire returns an instance for one call or stream, making one when
-// none is idle and the pool is below its cap, else waiting for one to
-// be released (or ctx to end, or the pool to close). The caller must
+// acquire returns an instance for one call, making one when none is
+// idle and the pool is below its cap, else waiting for one to be
+// released (or ctx to end, or the pool to close). The caller must
 // release it.
 func (p *instancePool) acquire(ctx context.Context) (*instance, error) {
-	p.recent.use(p)
+	return p.acquireSince(ctx, time.Now())
+}
+
+// acquireStream is acquire for a stream, which first waits for its place
+// among the streams.
+func (p *instancePool) acquireStream(ctx context.Context) (*instance, error) {
 	start := time.Now()
+	if err := p.wait(ctx, p.streams); err != nil {
+		return nil, err
+	}
+	inst, err := p.acquireSince(ctx, start)
+	if err != nil {
+		<-p.streams
+		return nil, err
+	}
+	inst.stream = true
+	return inst, nil
+}
+
+// wait puts a token into places.
+func (p *instancePool) wait(ctx context.Context, places chan struct{}) error {
 	select {
-	case p.slots <- struct{}{}:
+	case places <- struct{}{}:
+		return nil
 	default:
-		select {
-		case p.slots <- struct{}{}:
-		case <-ctx.Done():
-			return nil, fmt.Errorf("wait for instance: %w", ctx.Err())
-		case <-p.done:
-			return nil, errPoolClosed
-		}
+	}
+	select {
+	case places <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("wait for instance: %w", ctx.Err())
+	case <-p.done:
+		return errPoolClosed
+	}
+}
+
+func (p *instancePool) acquireSince(ctx context.Context, start time.Time) (*instance, error) {
+	p.recent.use(p)
+	if err := p.wait(ctx, p.slots); err != nil {
+		return nil, err
 	}
 	p.mu.Lock()
 	p.observeWaitLocked(time.Since(start))
@@ -202,6 +242,10 @@ func (p *instancePool) acquire(ctx context.Context) (*instance, error) {
 // release returns inst to the pool. discard (the call failed), a closed
 // pool or worn memory (pool_worn.go) closes it instead.
 func (p *instancePool) release(inst *instance, discard bool) {
+	if inst.stream {
+		inst.stream = false
+		defer func() { <-p.streams }()
+	}
 	p.mu.Lock()
 	p.inUse--
 	keep := !discard && !p.closed && (p.idleTimer == nil || !inst.worn())
@@ -221,7 +265,16 @@ func (p *instancePool) release(inst *instance, discard bool) {
 // do runs fn on an instance and releases it, discarding the instance
 // when fn fails.
 func (p *instancePool) do(ctx context.Context, fn func(*instance) error) error {
-	inst, err := p.acquire(ctx)
+	return p.run(ctx, p.acquire, fn)
+}
+
+// doStream is do for a stream.
+func (p *instancePool) doStream(ctx context.Context, fn func(*instance) error) error {
+	return p.run(ctx, p.acquireStream, fn)
+}
+
+func (p *instancePool) run(ctx context.Context, acquire func(context.Context) (*instance, error), fn func(*instance) error) error {
+	inst, err := acquire(ctx)
 	if err != nil {
 		return fmt.Errorf("instantiate: %w", err)
 	}

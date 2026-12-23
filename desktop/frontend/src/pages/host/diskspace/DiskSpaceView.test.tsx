@@ -89,7 +89,7 @@ describe("<DiskSpaceView>", () => {
         server([{ ...root, last_search: stopped }], {}, stopped);
         await userEvent.click(press);
         expect(await screen.findByText("Stopped after 10 minutes")).toBeInTheDocument();
-        expect(vi.mocked(authFetch).mock.calls[0][1]?.body).toBe('{"mountpoint":"/"}');
+        expect(vi.mocked(authFetch).mock.calls[0]?.[1]?.body).toBe('{"mountpoint":"/"}');
         expect(await screen.findByRole("button", { name: "Search again" })).toBeEnabled();
     });
 
@@ -101,7 +101,7 @@ describe("<DiskSpaceView>", () => {
         expect(await screen.findByText(/1,234 files/)).toBeInTheDocument();
         await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
         expect(await screen.findByRole("button", { name: "Search again" })).toBeEnabled();
-        expect(vi.mocked(authFetch).mock.calls[0][1]?.signal?.aborted).toBe(true);
+        expect(vi.mocked(authFetch).mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
         expect(screen.queryByText("The search did not finish")).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Entries of var" })).toBeInTheDocument();
     });

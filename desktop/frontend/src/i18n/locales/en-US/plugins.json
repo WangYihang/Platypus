@@ -125,16 +125,8 @@
     },
     "form": {
         "required": "required",
-        "removeItem": "Remove item {{n}}"
-    },
-    "secret": {
-        "select": "Select a secret",
-        "none": "No saved secrets in this project yet.",
-        "create": "Create new secret…",
-        "clear": "Clear selection",
-        "name": "name",
-        "value": "value",
-        "failed": "create failed"
+        "removeItem": "Remove item {{n}}",
+        "storedInClear": "Stored and shown in clear: do not enter a password or token."
     },
     "market": {
         "synced_one": "Marketplace synced: {{count}} plugin version",
@@ -161,7 +153,20 @@
         "versions_one": "{{count}} plugin version",
         "versions_other": "{{count}} plugin versions",
         "error": "error: {{error}}",
-        "noAuthor": "unknown"
+        "noAuthor": "unknown",
+        "official": {
+            "subtitle": "Plugins by other people, from the official directory. Install them from a host's Plugins view.",
+            "what": "The official directory lists plugins by other people. Somebody has looked at what each of them may do, but nobody promises that they are harmless.",
+            "asks": "If you turn it on, the server asks the Platypus website for the list once a day, and for each plugin you install. The website sees the server's address and which plugin it is. You can turn this off again in the server settings.",
+            "who": "A server admin can turn it on here.",
+            "use": "Use the official directory"
+        },
+        "failure": {
+            "signature_error": "The plugin index is not signed by Platypus, or somebody changed it. The server keeps the list it had.",
+            "older_index": "The server got an older plugin index than the one it has, and keeps the newer one."
+        },
+        "signed": "signed by Platypus on {{time}}",
+        "unsigned": "not signed"
     },
     "detail": {
         "what": "this plugin",
@@ -314,5 +319,10 @@
         "upToDate": "The agent already runs this version.",
         "failedWhy": "Install failed: {{error}}",
         "failed": "Install failed."
+    },
+    "withdrawn": {
+        "title": "Withdrawn",
+        "installed": "Remove this version from the host. The plugin index withdrew it: {{reason}}",
+        "files": "Do not install this version. The plugin index withdrew it: {{reason}}"
     }
 }

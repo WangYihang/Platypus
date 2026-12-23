@@ -1,7 +1,7 @@
 import { DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
 
-import { useDragSensors } from "@/lib/dnd";
+import { useSortSensors } from "@/lib/dnd";
 import { type ServerProfile, reorderServers } from "@/lib/servers";
 
 import SortableServerRow from "./SortableServerRow";
@@ -16,7 +16,7 @@ interface Props {
 // ServerRows are the saved servers in the switcher's menu, in an order that
 // dragging changes.
 export default function ServerRows({ profiles, activeId, onActivate, onCloseMenu }: Props) {
-    const sensors = useDragSensors();
+    const sensors = useSortSensors();
 
     const handleDragEnd = (e: DragEndEvent) => {
         const { active: from, over } = e;

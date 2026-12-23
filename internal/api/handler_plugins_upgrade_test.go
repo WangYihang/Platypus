@@ -13,10 +13,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -43,7 +43,7 @@ type upgradeRouteEnv struct {
 func newUpgradeRouteEnv(t *testing.T) *upgradeRouteEnv {
 	t.Helper()
 	pub := newTestPublisher(t)
-	installed, err := agentplugin.ParseManifest(upgradeManifest(pub, "1.0.0", "/etc"))
+	installed, err := pluginbundle.ParseManifest(upgradeManifest(pub, "1.0.0", "/etc"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func newUpgradeRouteEnv(t *testing.T) *upgradeRouteEnv {
 			_ = link.WriteFrame(stream, &v2pb.PluginMgmtResponse{Result: &v2pb.PluginMgmtResponse_List{List: &v2pb.PluginListResponse{
 				Plugins: []*v2pb.PluginInfo{{
 					Id: upgradeTestPlugin, Version: "1.0.0", Enabled: true, PublisherKeyId: pub.KeyID,
-					Capabilities: []string{"log", "fs.read"}, DeclaredScopes: agentplugin.ScopesToProto(installed.CapabilityScopes()),
+					Capabilities: []string{"log", "fs.read"}, DeclaredScopes: pluginbundle.ScopesToProto(installed.CapabilityScopes()),
 				}},
 			}}})
 			return

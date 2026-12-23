@@ -13,8 +13,7 @@
     "preview:desktop": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "oxlint --type-aware",
-    "lint:strict": "oxlint --type-aware --deny-warnings",
+    "lint": "oxlint --type-aware --deny-warnings",
     "lint:fix": "oxlint --fix"
   },
   "dependencies": {

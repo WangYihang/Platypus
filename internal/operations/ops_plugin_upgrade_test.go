@@ -12,10 +12,10 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -47,13 +47,13 @@ func (p testPublisher) upBuild(version, caps string) *PluginBuild {
 // caps, granted granted; legacy agents report no declared scopes.
 func (p testPublisher) installedAs(t *testing.T, version, caps string, granted []string, legacy bool) *v2pb.PluginInfo {
 	t.Helper()
-	m, err := plugin.ParseManifest(p.capsManifest(version, caps))
+	m, err := pluginbundle.ParseManifest(p.capsManifest(version, caps))
 	if err != nil {
 		t.Fatal(err)
 	}
 	info := &v2pb.PluginInfo{Id: upPlugin, Version: version, PublisherKeyId: p.id, Capabilities: granted, Enabled: true}
 	if !legacy {
-		info.DeclaredScopes = plugin.ScopesToProto(m.CapabilityScopes())
+		info.DeclaredScopes = pluginbundle.ScopesToProto(m.CapabilityScopes())
 	}
 	return info
 }
@@ -468,7 +468,10 @@ func TestBulkInstallPluginOverInstalled(t *testing.T) {
 }
 
 // fakeMarket is a marketplace index of fixed rows.
-type fakeMarket struct{ rows []corepkg.PluginRow }
+type fakeMarket struct {
+	rows      []corepkg.PluginRow
+	withdrawn map[string]string // by version, of plugin x
+}
 
 func (m fakeMarket) Search(context.Context, string) ([]corepkg.PluginRow, error) { return m.rows, nil }
 func (m fakeMarket) Versions(_ context.Context, id string) ([]corepkg.PluginRow, error) {
@@ -483,7 +486,14 @@ func (m fakeMarket) Versions(_ context.Context, id string) ([]corepkg.PluginRow,
 func (fakeMarket) LastRefresh(context.Context) (corepkg.RefreshStatus, bool, error) {
 	return corepkg.RefreshStatus{}, false, nil
 }
+func (m fakeMarket) Withdrawn(_ context.Context, id string) (map[string]string, error) {
+	if id != "x" {
+		return nil, nil
+	}
+	return m.withdrawn, nil
+}
 func (fakeMarket) Configured() bool                     { return true }
+func (fakeMarket) Official() (available, used bool)     { return false, false }
 func (fakeMarket) Refresh(context.Context) (int, error) { return 0, nil }
 
 // Available updates compare versions by semver and offer only versions
@@ -499,7 +509,7 @@ func TestPluginUpdates(t *testing.T) {
 	}
 	f.svc = New(Deps{DB: f.db, Marketplace: fakeMarket{rows: []corepkg.PluginRow{
 		row("x", "1.9.0", p), row("x", "1.10.0", p), row("x", "2.0.0", other), row("y", "3.0.0", other),
-	}}})
+	}, withdrawn: map[string]string{"1.2.0": "sends data away"}}})
 	report := func(h *storage.Host, ps ...storage.ReportedPlugin) {
 		t.Helper()
 		if err := f.db.HostPlugins().ReplaceReported(ctx, h.ID, ps, time.Now()); err != nil {
@@ -534,8 +544,12 @@ func TestPluginUpdates(t *testing.T) {
 	if !slices.Equal(x.BehindAgentIDs, behind) {
 		t.Errorf("behind_agent_ids = %v, want %v", x.BehindAgentIDs, behind)
 	}
+	if x.Installed[2].WithdrawnReason != "sends data away" || x.Installed[0].WithdrawnReason != "" ||
+		!slices.Equal(x.WithdrawnHosts, []HostRef{{ID: h3.ID, Name: "h3"}}) {
+		t.Errorf("withdrawn: %+v, on %+v", x.Installed, x.WithdrawnHosts)
+	}
 	// y's only listed version is signed by another key: no update.
-	if y.LatestVersion != "" || y.HostsBehind != 0 || y.PublisherStatus != PublisherUnknown {
+	if y.LatestVersion != "" || y.WithdrawnHosts != nil || y.HostsBehind != 0 || y.PublisherStatus != PublisherUnknown {
 		t.Errorf("y = %+v", y)
 	}
 	page, err := f.svc.PluginUpdates.Do(ctx, f.callers["admin"], &PluginUpdatesRequest{Project: "A", ListPage: ListPage{Limit: "1"}})
@@ -579,7 +593,7 @@ func TestListPluginsPublisherStatusAndPaging(t *testing.T) {
 	f, fl, rec := upgradeFixture(t)
 	ctx := context.Background()
 	p := newTestPublisher()
-	sys := &v2pb.PluginInfo{Id: "sys", Version: "1.0.0", PublisherKeyId: plugin.SystemPublisherKeyID()}
+	sys := &v2pb.PluginInfo{Id: "sys", Version: "1.0.0", PublisherKeyId: pluginbundle.SystemPublisherKeyID()}
 	fl.set(f.hostA.AgentID, p.installedAs(t, "1.0.0", capsV1, nil, false), sys)
 	if _, err := f.db.PluginPublishers().RecordSeen(ctx, p.id, "", "test", 1); err != nil {
 		t.Fatal(err)
@@ -606,5 +620,11 @@ func TestListPluginsPublisherStatusAndPaging(t *testing.T) {
 	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"plugin.list"}})
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("plugin.list activity = %d rows, %v", len(rows), err)
+	}
+	f.svc.market = fakeMarket{withdrawn: map[string]string{"1.0.0": "sends data away"}}
+	fl.set(f.hostA.AgentID, &v2pb.PluginInfo{Id: "x", Version: "1.0.0"}, &v2pb.PluginInfo{Id: "sys", Version: "1.0.0"})
+	marked, err := f.svc.ListPlugins.Do(ctx, f.callers["admin"], &PluginsRequest{HostTarget: target})
+	if err != nil || marked.Plugins[0].WithdrawnReason != "sends data away" || marked.Plugins[1].WithdrawnReason != "" {
+		t.Errorf("withdrawn = %+v, %v", marked, err)
 	}
 }

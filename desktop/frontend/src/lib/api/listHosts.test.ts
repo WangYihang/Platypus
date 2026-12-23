@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { login } from "@/lib/auth";
+import { nth } from "@/lib/list";
 
 import { listHosts } from "./hosts";
 import { fetchRest, pagePath } from "./paging";
@@ -31,7 +32,7 @@ describe("listHosts", () => {
         vi.unstubAllGlobals();
     });
 
-    const url = (call: number) => String(fetchMock.mock.calls[call][0]);
+    const url = (call: number) => String(nth(fetchMock.mock.calls, call)[0]);
     const page = (ids: string[], next?: string, etag?: string) =>
         new Response(JSON.stringify({ hosts: ids.map((id) => ({ id })), next_cursor: next }), {
             status: 200,

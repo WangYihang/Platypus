@@ -31,7 +31,7 @@ type revocationEnv struct {
 }
 
 // newRevocationEnv wires the auth, users and PAT routes the way
-// cmd/platypus-server does.
+// internal/server does.
 func newRevocationEnv(t *testing.T) *revocationEnv {
 	t.Helper()
 	gin.SetMode(gin.TestMode)

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -36,7 +37,7 @@ func (r *Registry) handleInstall(ctx context.Context, stream io.ReadWriteCloser,
 		Manifest:            manifestBytes,
 		Wasm:                wasmBytes,
 		Signature:           sigBytes,
-		GrantedCapabilities: CapabilityIDsFromStrings(req.GetGrantedCapabilities()),
+		GrantedCapabilities: pluginbundle.CapabilityIDsFromStrings(req.GetGrantedCapabilities()),
 		Actor:               req.GetActor(),
 		ConfigJSON:          req.GetConfigJson(),
 		ConfigSchemaVersion: req.GetConfigSchemaVersion(),
@@ -65,7 +66,7 @@ type InstallParams struct {
 	Manifest            []byte
 	Wasm                []byte
 	Signature           []byte // raw .minisig file contents
-	GrantedCapabilities []CapabilityID
+	GrantedCapabilities []pluginbundle.CapabilityID
 	Actor               string
 
 	// SourceURL is recorded in the catalog for marketplace installs;
@@ -82,8 +83,7 @@ type InstallParams struct {
 	// REST.
 	System bool
 
-	// ConfigJSON is the operator's resolved (post-secret-substitution)
-	// plugin config blob. Server populates it from the host's stored
+	// ConfigJSON is the operator's plugin config blob. Server populates it from the host's stored
 	// PluginSpec.ConfigOverrides before pushing the install request;
 	// the agent persists it on the catalog row so a re-instantiation
 	// after agent restart sees the same config the plugin was
@@ -118,7 +118,7 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 		return fmt.Errorf("%s: %w", code, err)
 	}
 
-	pk, keyID, err := LoadPublicKeyFromBytes(params.PublisherPubkey)
+	pk, keyID, err := pluginbundle.LoadPublicKeyFromBytes(params.PublisherPubkey)
 	if err != nil {
 		return failBytes("publisher_key_invalid", err)
 	}
@@ -138,9 +138,9 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 	}
 
 	emit(v2pb.PluginInstallProgress_PHASE_VERIFY_SIG, "", "")
-	manifest, err := VerifyPackage(pk, params.Manifest, params.Wasm, params.Signature)
+	manifest, err := pluginbundle.VerifyPackage(pk, params.Manifest, params.Wasm, params.Signature)
 	if err != nil {
-		return failBytes(PackageErrorCode(err), err)
+		return failBytes(pluginbundle.PackageErrorCode(err), err)
 	}
 	if code, err := checkManifestForInstall(manifest, params); err != nil {
 		return failBytes(code, err)
@@ -209,7 +209,7 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 // checkManifestForInstall checks a parsed manifest against the install
 // request and this agent, returning the install error code with the
 // error.
-func checkManifestForInstall(manifest *Manifest, params InstallParams) (string, error) {
+func checkManifestForInstall(manifest *pluginbundle.Manifest, params InstallParams) (string, error) {
 	if manifest.ID != params.PluginID {
 		return "manifest_id_mismatch",
 			fmt.Errorf("manifest id=%q != install request id=%q", manifest.ID, params.PluginID)

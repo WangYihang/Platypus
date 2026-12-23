@@ -226,9 +226,10 @@ ingress:
 
 ingress-nginx closes proxied connections that are idle for 60 s. The
 chart's default `ingress.annotations` set `proxy-read-timeout` and
-`proxy-send-timeout` to an hour, for terminals and file transfers.
-They also allow request bodies of up to 256 MiB. Agent links send a
-keepalive every 30 s. WebSocket upgrades need nothing else.
+`proxy-send-timeout` to an hour, for file transfers that wait for a host.
+They also allow request bodies of up to 256 MiB. Agent links, terminals,
+forwarded ports and live updates send something at least once a minute, so
+WebSockets need no longer timeout and no other setting.
 
 ### Traefik
 

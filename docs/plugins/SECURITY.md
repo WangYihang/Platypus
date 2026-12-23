@@ -49,13 +49,14 @@ Every plugin instance is a fresh wazero runtime with:
   `manifest.resources.max_invocation_ms`. wazero's
   `WithCloseOnContextDone(true)` guarantees the runtime actually
   stops when the deadline fires (not just the goroutine that called
-  it).
+  it). A stream lasts as long as its peer; for it the deadline counts the
+  time since it last moved data, without the time it waits to do so.
 - **Memory cap** via `wazero.RuntimeConfig.WithMemoryLimitPages` set
   from `manifest.resources.max_memory_mb`. A plugin asking for more
   than 1 GiB is rejected at manifest-validation time. The cap applies
-  to each wasm instance; the agent keeps at most 4 instances per plugin
-  (`resources.max_instances` lowers or, up to 16, raises that), and
-  never more than fit in 512 MiB at the plugin's `max_memory_mb`, so
+  to each wasm instance; the agent keeps at most 4 instances per plugin,
+  or 16 for one with streams (`resources.max_instances` lowers or, up to
+  16, raises that), and never more than fit in 512 MiB at the plugin's `max_memory_mb`, so
   one plugin's linear memory stays below max(`max_memory_mb`, 512 MiB).
   An instance whose call traps, times out or fails is discarded, and a
   plugin nobody used for 5 minutes is unloaded.
@@ -67,11 +68,17 @@ Every plugin instance is a fresh wazero runtime with:
 ## Capability model
 
 Capabilities are a small, fixed set defined in
-`internal/agent/plugin/manifest.go`:
+`internal/pluginbundle/manifest.go`:
 
 ```
-log     kv     sysinfo     exec     fs.read     net.http
+log         kv          sysinfo     exec        fs.read
+fs.write    net.http    process     net.dial    net.listen
 ```
+
+`fs.write`, `process`, `net.dial` and `net.listen` let a plugin change
+files, run commands connected to a terminal, open connections and accept
+them. `net.http` can be declared and granted, but does not work yet:
+every request is refused.
 
 Plugins **cannot invent new capabilities**. Adding a new one means
 shipping a new agent build with the matching host function +
@@ -81,7 +88,8 @@ Capability lifecycle:
 
 1. **Declared.** The manifest lists each capability the plugin needs,
    with per-cap parameters (`exec.commands`, `fs.read.paths`,
-   `net.http.hosts`).
+   `fs.write.paths`, `process.commands`, `net.dial.targets`,
+   `net.listen.binds`, `net.http.hosts`).
 2. **Granted.** At install time the operator confirms a subset (via
    the desktop UI dialog or the REST endpoint's
    `granted_capabilities`). The granted set is the **enforced** set;
@@ -204,7 +212,7 @@ journal of a root agent, not only the entries of sshd, sudo and su that
 the plugin asks for. What it returns can hold a password someone typed as
 a user name: `user_known: false` marks those, and a consumer of
 `collect_auth_events` other than the server has to hide them itself
-([names that may be passwords](../host-inventory.md#names-that-may-be-passwords)).
+([names that may be passwords](../inventory/access.md#names-that-may-be-passwords)).
 
 ## Signature verification
 
@@ -224,7 +232,7 @@ trusted comment: platypus-plugin:1 com.example.disk@1.2.0 manifest-sha256:<64 he
 So the id, the version and the permissions are the publisher's: any
 change to `plugin.yaml`, also of one space, needs a new signature. The
 CLI, the server, the agent and the check of the website use the same
-function for this, `VerifyPackage` in `internal/agent/plugin/package.go`.
+function for this, `VerifyPackage` in `internal/pluginbundle/package.go`.
 
 Verification happens three times in the lifecycle:
 
@@ -256,7 +264,7 @@ signed wasm, so a signature on its own only proves the plugin is what
 the server vouches for. The agent pins keys by key id:
 
 - **System publisher key.** Compiled into the agent
-  (`SystemPublisherKey` in `internal/agent/plugin/publisher_pin.go`,
+  (`SystemPublisherKey` in `internal/pluginbundle/system_publisher.go`,
   the same key as the server's
   `internal/server/sysplugins/embedded/system-plugins/publisher.pub`;
   a test keeps them equal). An install presenting another key under
@@ -272,9 +280,24 @@ the server vouches for. The agent pins keys by key id:
 
 Pinning does not stop a server from introducing a key id the agent has
 never seen: which keys may sign what the server installs is the
-server's decision (below). The marketplace index
-(`plugin-marketplace/index.json`), which carries publisher keys, is not
-signed yet; signing it is deferred.
+server's decision (below).
+
+## The plugin index
+
+An index carries publisher keys, so whoever can change it can make a server
+trust a key. The official one is therefore signed, with the system key
+([design](../design/plugin-directory.md)). A server takes it only when
+
+- the signature `index.json.minisig` is over the whole file and says
+  `platypus-index:1`, so the signature of a plugin does not do;
+- it was made no earlier than the last one that this server accepted from the
+  address.
+
+It then compares both the wasm and `plugin.yaml` of a plugin with the sha256 in
+the index before it installs them.
+
+An index of your own may be unsigned, unless one from the same address was
+signed before. Then whoever can change the file can introduce keys.
 
 ## Server publisher trust
 
@@ -311,11 +334,10 @@ A key is trusted when it is:
   never stored; installs signed with it skip the check),
 - **listed by the marketplace index** for the plugin version being
   installed (implicit, not stored: the index URL is the admin's
-  choice, but the index itself is not signed, so whoever can change
-  the index can introduce keys for the plugins it lists), unless an
+  choice), unless an
   admin withdrew the trust in the key. Only the configured index counts:
-  without one, or with another, the server forgets at its start what the
-  previous one listed,
+  without one, or with another, the server forgets what the previous one
+  listed,
 - or **trusted by an admin** (`PUT /api/v1/plugins/publishers/:key_id`,
   audit action `plugin.publisher.trust`; `DELETE` withdraws it,
   `plugin.publisher.untrust`).
@@ -427,14 +449,14 @@ Every Invoke records into the agent's structured log:
 
 - `plugin_id`, `method`, `correlation_id`
 - `granted_capabilities` (the set the call actually ran under)
-- `fuel_used`, `mem_peak_bytes`, `elapsed_ms`
+- `elapsed_ms`
 - `error` (empty on success, `capability_denied: …` etc. otherwise)
 
 The server's activity log mirrors install / uninstall / enable
 events. Together these give a complete forensic record: which
 operator installed which plugin signed by which key, what the plugin
-was granted to do, every time it was called, and how much it
-consumed each call.
+was granted to do, every time it was called, and how long each call
+took.
 
 ## What an attacker has to do
 

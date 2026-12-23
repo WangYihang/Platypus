@@ -66,7 +66,7 @@ export function SwitchCrumb({ what, current, commands, footer, more, onQuery, on
                     <span className="truncate">{current}</span>
                 </CrumbButton>
             </PopoverTrigger>
-            <PopoverContent align="start" className="w-72 max-w-[calc(100vw-2rem)] p-0">
+            <PopoverContent align="start" aria-label={t(`layout:switch.do.${what}`)} className="w-72 p-0">
                 <Suspense fallback={null}>
                     <CommandMenu
                         label={t(`layout:switch.do.${what}`)}

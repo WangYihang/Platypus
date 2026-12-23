@@ -83,11 +83,12 @@ func (h *MarketplaceHandler) Versions(c *gin.Context) {
 //
 // @Summary     Say when the marketplace was last refreshed
 // @Description status is the text never_synced before the first time. configured is false
-// @Description on a server without a marketplace address.
+// @Description on a server without a marketplace address. official says that it is the official
+// @Description directory, official_available that the setting plugins.official_index can turn it on.
 // @ID          marketplace_status
 // @Tags        plugins
 // @Produce     json
-// @Success     200 {object} object{configured=bool,status=any}
+// @Success     200 {object} object{configured=bool,official=bool,official_available=bool,status=any}
 // @Failure     503 {object} errorJSON "no marketplace"
 // @Security    BearerAuth
 // @Router      /api/v1/marketplace/status [get]
@@ -101,7 +102,9 @@ func (h *MarketplaceHandler) Status(c *gin.Context) {
 	if res.Synced {
 		status = res.Status
 	}
-	c.JSON(http.StatusOK, gin.H{"configured": res.Configured, "status": status})
+	c.JSON(http.StatusOK, gin.H{
+		"configured": res.Configured, "official": res.Official, "official_available": res.OfficialAvailable, "status": status,
+	})
 }
 
 // Refresh handles POST /api/v1/marketplace/refresh. Synchronous, so

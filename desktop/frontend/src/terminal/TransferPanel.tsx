@@ -33,6 +33,8 @@ export default function TransferPanel({ view, transfer, onLeave }: Props) {
         const el = panel.current;
         const active = document.activeElement;
         if (active === document.body || el?.parentElement?.contains(active)) el?.focus();
+        // A new step may have taken the button with the focus away.
+        // oxlint-disable-next-line react/exhaustive-effect-dependencies
     }, [view.step]);
 
     // A layout effect ends while the panel is still in the page.
