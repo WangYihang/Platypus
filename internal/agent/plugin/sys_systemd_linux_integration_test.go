@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
@@ -95,7 +96,7 @@ func TestSysSystemd_Manifest_OSTargetsLinux(t *testing.T) {
 		}
 	}
 	if m.Capabilities.Exec == nil ||
-		len(m.Capabilities.Exec.Commands) != 2 {
+		!slices.Equal(m.Capabilities.Exec.Commands, []string{"/usr/bin/systemctl", "/bin/systemctl", "/bin/rc-status"}) {
 		t.Errorf("exec capability mis-declared: %+v", m.Capabilities.Exec)
 	}
 }
