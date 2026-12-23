@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { TopologyLink, TopologyMachine } from "@/lib/api";
 import { nth } from "@/lib/list";
 
-import { endsOf, type HostTree, hostTree, linksOf, SERVER } from "./hostTree";
+import { countBehind, endsOf, type HostTree, hostTree, linksOf, SERVER } from "./hostTree";
 
 const machine = (id: string, more: Partial<TopologyMachine> = {}) =>
     ({ host_id: id, hostname: id, online: true, approval_status: "approved", sessions: [], ...more }) as TopologyMachine;
@@ -71,6 +71,11 @@ describe("hostTree", () => {
         const t = treeOf([machine("a"), machine("b")], [link("a", "b")]);
         expect(parents(t)).toEqual({ a: SERVER, b: SERVER });
         expect(t.others).toHaveLength(1);
+    });
+
+    it("counts who is behind a host, also over others", () => {
+        const t = treeOf(["a", "b", "c", "d"].map((id) => machine(id)), [link("s", "a"), link("a", "b"), link("b", "c"), link("s", "d")]);
+        expect(["a", "b", "c", "d"].map((id) => countBehind(t, id))).toEqual([2, 1, 0, 0]);
     });
 
     it("names the links of a host and the ends of a link", () => {

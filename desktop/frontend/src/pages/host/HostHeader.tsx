@@ -1,7 +1,7 @@
-import { Archive, FileText, Info, MoreHorizontal, TerminalSquare } from "lucide-react";
+import { Archive, FileText, Info, MoreHorizontal, TerminalSquare, Waypoints } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -18,8 +18,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { projectHref } from "@/layout/nav";
-import { type Host, archiveHost } from "@/lib/api";
+import { type Host, archiveHost, getRelayPolicy, setHostRelay } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
+import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 import type { Access, Permission } from "@/lib/permissions";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -45,6 +46,7 @@ const CHANGES: readonly Permission[] = [
     "inventory:refresh",
     "plugins:manage",
     "rpc:invoke",
+    "projects:settings",
     "tunnels:open",
 ];
 
@@ -155,13 +157,13 @@ function Actions({ host, access, live }: Omit<Props, "view">) {
                     <ShellPickerButton os={host.os} hostId={host.id} onOpen={open} />
                 </span>
             )}
-            {access.can("hosts:manage") && !host.archived_at && <MoreMenu host={host} />}
+            {access.can("hosts:manage", "projects:settings") && !host.archived_at && <MoreMenu host={host} access={access} />}
         </div>
     );
 }
 
-// MoreMenu has what only those who manage the hosts may do.
-function MoreMenu({ host }: { host: Host }) {
+// MoreMenu has what only those who manage the hosts or the project may do.
+function MoreMenu({ host, access }: Pick<Props, "host" | "access">) {
     const t = useT();
     const project = useCurrentProject();
     const navigate = useNavigate();
@@ -191,10 +193,13 @@ function MoreMenu({ host }: { host: Host }) {
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-50">
-                    <DropdownMenuItem onSelect={() => setArchiving(true)}>
-                        <Archive />
-                        {t("host:archive.do")}
-                    </DropdownMenuItem>
+                    {access.can("projects:settings") && <RelayItem host={host} />}
+                    {access.can("hosts:manage") && (
+                        <DropdownMenuItem onSelect={() => setArchiving(true)}>
+                            <Archive />
+                            {t("host:archive.do")}
+                        </DropdownMenuItem>
+                    )}
                 </DropdownMenuContent>
             </DropdownMenu>
             <ConfirmDialog
@@ -206,5 +211,33 @@ function MoreMenu({ host }: { host: Host }) {
                 onConfirm={archive}
             />
         </>
+    );
+}
+
+// RelayItem says whether other hosts may be connected through this one,
+// where the project has that (#595).
+function RelayItem({ host }: { host: Host }) {
+    const t = useT();
+    const queryClient = useQueryClient();
+    const queryKey = qk.relayPolicy(host.project_id);
+    const { data: policy } = useQuery({ queryKey, queryFn: () => getRelayPolicy(host.project_id) });
+    if (!policy) return <DropdownMenuItem disabled>{t("common:state.loadingShort")}</DropdownMenuItem>;
+    const never = policy.never_hosts.includes(host.id);
+    if (!(policy.enabled && policy.server_enabled) && !never) return null;
+
+    async function change() {
+        try {
+            await setHostRelay(host.project_id, host.id, !never);
+            toast.success(t(never ? "host:relay.allowed" : "host:relay.forbidden", { host: hostName(host) }));
+        } catch (e) {
+            toast.error(humanizeError(e));
+        }
+        void queryClient.invalidateQueries({ queryKey });
+    }
+    return (
+        <DropdownMenuItem onSelect={() => void change()}>
+            <Waypoints />
+            {t(never ? "host:relay.allow" : "host:relay.forbid")}
+        </DropdownMenuItem>
     );
 }

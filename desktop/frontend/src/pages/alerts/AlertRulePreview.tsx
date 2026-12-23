@@ -6,6 +6,7 @@ import { t, useT } from "@/i18n";
 
 const COUNTS = {
     host_offline: "offline",
+    host_indirect: "indirect",
     usage_high: "usage",
     finding_new: "findings",
     host_health: "problems",

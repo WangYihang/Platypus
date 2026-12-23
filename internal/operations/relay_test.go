@@ -250,7 +250,7 @@ func TestRelayProject_WhoIsBarred(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"ag-web-a", "ag-db-a"} {
-		if err := f.db.Relay().SetReported(ctx, id, []string{"10.0.0.1:7420"}, ""); err != nil {
+		if err := f.db.Relay().SetReported(ctx, id, []string{"10.0.0.1:7420"}, "", time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}

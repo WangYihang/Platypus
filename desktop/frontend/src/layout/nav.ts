@@ -119,7 +119,7 @@ export const PROJECT_NAV = named([
         label: "layout:nav.settings",
         keywords: "project",
         children: [
-            { path: "settings/general", label: "layout:nav.general", keywords: "identity slug delete" },
+            { path: "settings/general", label: "layout:nav.general", keywords: "identity slug delete relay gateway through other hosts" },
             { path: "settings/members", label: "layout:nav.members", keywords: "team roles users" },
             { path: "settings/collection", label: "layout:nav.dataCollection", needs: ["inventory:policy", "projects:settings"], keywords: "inventory policy log forwarding" },
             { path: "settings/port-forwarding", label: "layout:nav.portForwarding", keywords: "tunnels socks proxy targets" },

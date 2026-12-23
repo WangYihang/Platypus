@@ -1187,6 +1187,9 @@
         "cpu_busy": {
             "text": "CPU is {{percent}}% busy"
         },
+        "direct_again": {
+            "text": "The host reaches the server directly again."
+        },
         "disk_full": {
             "text": "Disk {{disk}} is {{percent}}% full"
         },
@@ -1250,6 +1253,12 @@
         "incomplete_why": {
             "text": "The last collection was incomplete: {{reason}}"
         },
+        "indirect": {
+            "text": "Host does not reach the server directly"
+        },
+        "indirect_through": {
+            "text": "It is connected through {{host}}. Without a host that connects it, it goes offline."
+        },
         "item_new": {
             "text": "New: {{name}}"
         },
@@ -1312,6 +1321,9 @@
         },
         "offline": {
             "text": "Host is offline"
+        },
+        "offline_behind": {
+            "text": "Hosts that reached the server through it and are offline too: {{count}}."
         },
         "oom_container_limit": {
             "text": "It was at the memory limit of the container."

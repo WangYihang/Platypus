@@ -9,6 +9,7 @@ import DownloaderPicker, { defaultDownloader } from "../DownloaderPicker";
 import CopyBlock from "@/components/CopyBlock";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
+import ThroughHosts from "@/pages/enrollment/install/ThroughHosts";
 
 interface Props {
     result: IssueInstallResponse;
@@ -124,6 +125,7 @@ export default function RunStep({ result, initialSkipTLS = true }: Props) {
                     <CopyBlock text={bundleOneLiner} />
                 </TabsContent>
             </Tabs>
+            <ThroughHosts result={result} />
         </div>
     );
 }

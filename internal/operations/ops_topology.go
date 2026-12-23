@@ -21,6 +21,9 @@ type TopologyResult struct {
 	LiveSessions map[string][]*storage.Session
 	// Linked holds the agent ids of the hosts that are online.
 	Linked map[string]bool
+	// Through is the agent id of the host that a host's link goes through, or
+	// went when it was last online, by agent id. Without it: directly.
+	Through map[string]string
 	// Usage is what those hosts use now, by host id: see currentUsage.
 	Usage map[string]*HostUsageNow
 }
@@ -64,6 +67,16 @@ func (s *Service) topology(ctx context.Context, _ *Call, req *ProjectRequest) (*
 	}
 	if out.Usage, err = s.currentUsage(ctx, online, now); err != nil {
 		return nil, err
+	}
+	ways, err := s.db.Relay().Ways(ctx, req.Project)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read how hosts are connected", Err: err}
+	}
+	out.Through = map[string]string{}
+	for _, w := range ways {
+		if w.Next != "" {
+			out.Through[w.AgentID] = w.Next
+		}
 	}
 	return out, nil
 }

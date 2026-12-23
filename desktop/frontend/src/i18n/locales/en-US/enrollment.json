@@ -123,6 +123,12 @@
         "skipTlsWhy": "Skip TLS verification on the install endpoint. Default ON because most Platypus servers first-boot with a self-signed cert. Turn off when the server has a real, system-trusted cert.",
         "skipTls": "Skip TLS verification"
     },
+    "through": {
+        "title": "The host cannot reach the server?",
+        "what": "Run this command instead. It installs the agent through a host of this project that can, so choose one that the new host reaches. It needs curl.",
+        "until": "It works until <time></time>.",
+        "host": "Through host"
+    },
     "token": {
         "issued": "Enrollment token issued",
         "once": "The server keeps only a hash and cannot show the token again.",

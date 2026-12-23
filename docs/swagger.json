@@ -6431,7 +6431,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed",
                         "name": "kind",
                         "in": "query"
                     },
@@ -24165,6 +24165,7 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
+                        "host_indirect",
                         "usage_high",
                         "host_health",
                         "service_failed",
@@ -24309,6 +24310,7 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
+                        "host_indirect",
                         "usage_high",
                         "host_health",
                         "service_failed",
@@ -35468,6 +35470,7 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
+                        "host_indirect",
                         "usage_high",
                         "host_health",
                         "service_failed",
@@ -35518,6 +35521,7 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
+                        "host_indirect",
                         "usage_high",
                         "host_health",
                         "service_failed",
@@ -39540,6 +39544,7 @@
                     "type": "string"
                 },
                 "rtt_ns": {
+                    "description": "RTTNs is from B to the server and back, also if A is a host between.",
                     "type": "integer"
                 },
                 "up": {

@@ -135,16 +135,42 @@ func (r *RelayRepo) NeverHosts(ctx context.Context, projectID string) ([]string,
 
 // SetReported stores what an agent said when it connected. It writes nothing
 // if that is what is stored, as all agents connect at once after a restart.
-func (r *RelayRepo) SetReported(ctx context.Context, agentID string, addrs []string, next string) error {
+func (r *RelayRepo) SetReported(ctx context.Context, agentID string, addrs []string, next string, now time.Time) error {
 	b, err := json.Marshal(append([]string{}, addrs...))
 	if err != nil {
 		return err
 	}
 	_, err = r.db.ExecContext(ctx, `
-		INSERT INTO host_relay (host_id, addrs, next_agent_id) SELECT id, ?, ? FROM hosts WHERE agent_id = ?
-		ON CONFLICT (host_id) DO UPDATE SET addrs = excluded.addrs, next_agent_id = excluded.next_agent_id
-		 WHERE host_relay.addrs <> excluded.addrs OR host_relay.next_agent_id <> excluded.next_agent_id`, string(b), next, agentID)
+		INSERT INTO host_relay (host_id, addrs, next_agent_id, since_unix) SELECT id, ?, ?, ? FROM hosts WHERE agent_id = ?
+		ON CONFLICT (host_id) DO UPDATE SET addrs = excluded.addrs, next_agent_id = excluded.next_agent_id,
+		       since_unix = CASE WHEN host_relay.next_agent_id = excluded.next_agent_id THEN host_relay.since_unix ELSE excluded.since_unix END
+		 WHERE host_relay.addrs <> excluded.addrs OR host_relay.next_agent_id <> excluded.next_agent_id`, string(b), next, now.Unix(), agentID)
 	return err
+}
+
+// RelayWay is how a host that is not archived reached the server last.
+type RelayWay struct {
+	HostID, Hostname, AgentID string
+	Next                      string // agent id, "" for directly
+	Since                     time.Time
+	LastSeenAt                time.Time
+}
+
+// Ways returns the hosts of a project whose link goes, or went, through
+// another one, and those that these name, by host id.
+func (r *RelayRepo) Ways(ctx context.Context, projectID string) ([]RelayWay, error) {
+	return relayRows(ctx, r.db, func(rows *sql.Rows) (w RelayWay, err error) {
+		var since int64
+		err = rows.Scan(&w.HostID, &w.Hostname, &w.AgentID, &w.Next, &since, &w.LastSeenAt)
+		w.Since = time.Unix(since, 0)
+		return w, err
+	}, `
+		SELECT hosts.id, `+hostNameExpr+`, hosts.agent_id, r.next_agent_id, r.since_unix, hosts.last_seen_at
+		  FROM hosts JOIN host_relay r ON r.host_id = hosts.id
+		 WHERE hosts.project_id = ? AND hosts.archived_at IS NULL AND hosts.approval_status = 'approved' AND hosts.agent_id <> ''
+		   AND (r.next_agent_id <> '' OR hosts.agent_id IN (
+		       SELECT n.next_agent_id FROM host_relay n JOIN hosts b ON b.id = n.host_id WHERE b.project_id = ?))
+		 ORDER BY hosts.id`, projectID, projectID)
 }
 
 // Project returns the hosts seen since then, and who is not to be let in.

@@ -9,7 +9,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/settings"
-	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // ClusterRelay names the in-process state that has to follow events
@@ -26,7 +25,10 @@ type ClusterRelay struct {
 	LogLevel func(projectID string, level logfwd.Level)
 	Tunnels  *operations.Tunnels
 	// Hosts are those that carry others: what changed about them.
-	Hosts *storage.RelayRepo
+	Hosts interface {
+		OnNotify(others func())
+		NotifyLocal()
+	}
 }
 
 // LogLevelEvent is a project's log-forwarding level change as it

@@ -154,9 +154,12 @@ carries others last. **Replicas** tell each other of a switch, a ticket or a rej
 at once; if that fails, the others find it in the database after 13 s. **Windows:** a
 firewall rule for the port, else a host can use others but not carry them.
 
-**The UI** shows the way each host really has (each next hop adds its name), its time,
-"12 hosts go through b1", and one alert for the host that broke, not one for each
-behind it. **Measured:** changes of way, strikes, hosts carried, refusals, bytes.
+**The UI** has the switch under *Settings → General*, the mark in the menu of a host, and
+the commands for a new host below the usual one. The topology shows the way each host
+really has, and how many are behind a host; what went offline with a host stays behind
+it. **Alerts:** a host that is offline is one alert that counts those behind it, not one
+for each; `host_indirect`, off by default, is about a host that has not reached the server
+directly for 10 minutes. **Measured:** changes of way, strikes, hosts carried, refusals, bytes.
 
 ## The boundary, and the steps
 

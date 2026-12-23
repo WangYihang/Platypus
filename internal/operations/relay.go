@@ -111,7 +111,7 @@ func (l *AgentLink) tellRelayHosts(ctx context.Context, sess *link.Session, seen
 	if l.relay != nil {
 		addrs, next = relayReported(l.relay, seen)
 	}
-	if err := l.s.db.Relay().SetReported(ctx, l.agent.AgentID, addrs, next); err != nil && ctx.Err() == nil {
+	if err := l.s.db.Relay().SetReported(ctx, l.agent.AgentID, addrs, next, time.Now()); err != nil && ctx.Err() == nil {
 		log.L.Warn("relay: what the agent said is not stored", "agent_id", l.agent.AgentID, "error", err.Error())
 	}
 	if l.relay == nil {

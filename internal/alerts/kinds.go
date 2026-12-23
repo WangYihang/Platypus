@@ -86,6 +86,10 @@ var Kinds = []Kind{
 		Params: Params{OfflineMin: 15},
 	},
 	{
+		Name: storage.AlertHostIndirect, Reads: authz.HostsRead,
+		Title: "Host connected through another", Severity: storage.SeverityLow,
+	},
+	{
 		Name: storage.AlertUsageHigh, Reads: authz.HostsRead,
 		Title: "High usage", Severity: storage.SeverityMedium,
 		Params: Params{Metric: MetricDisk, LimitPercent: 90, HighMin: 15},

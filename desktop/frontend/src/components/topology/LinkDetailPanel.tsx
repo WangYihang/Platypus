@@ -9,6 +9,8 @@ interface Props {
     link: TopologyLink | null;
     /** The names of its two ends. */
     ends: readonly [string, string];
+    /** The first end is a host: the time is that of the whole way. */
+    through?: boolean;
     /** Where it is measured: between the server and a host. */
     traffic?: Traffic;
     onClose: () => void;
@@ -16,7 +18,7 @@ interface Props {
 
 // LinkDetailPanel is what the topology says about a connection, beside the
 // graph.
-export default function LinkDetailPanel({ link, ends, traffic, onClose }: Props) {
+export default function LinkDetailPanel({ link, ends, through, traffic, onClose }: Props) {
     const t = useT();
     const rtt = rttText(link?.rtt_ns);
     return (
@@ -30,7 +32,7 @@ export default function LinkDetailPanel({ link, ends, traffic, onClose }: Props)
                             </SheetTitle>
                             <SheetDescription>
                                 {link.up ? t("topology:link.up") : t("topology:link.down")}
-                                {rtt && ` · ${t("topology:link.rtt", { time: rtt })}`}
+                                {rtt && ` · ${through ? t("topology:link.rttServer", { time: rtt, host: ends[1] }) : t("topology:link.rtt", { time: rtt })}`}
                             </SheetDescription>
                         </SheetHeader>
                         {traffic && (

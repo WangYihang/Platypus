@@ -1991,6 +1991,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - host_indirect
         - usage_high
         - host_health
         - service_failed
@@ -2107,6 +2108,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - host_indirect
         - usage_high
         - host_health
         - service_failed
@@ -10524,6 +10526,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - host_indirect
         - usage_high
         - host_health
         - service_failed
@@ -10563,6 +10566,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - host_indirect
         - usage_high
         - host_health
         - service_failed
@@ -13552,6 +13556,7 @@ definitions:
       b:
         type: string
       rtt_ns:
+        description: RTTNs is from B to the server and back, also if A is a host between.
         type: integer
       up:
         type: boolean
@@ -18582,8 +18587,8 @@ paths:
         name: severity
         type: string
       - description: 'only these kinds, separated by commas: ssh_key_added, login_after_failures,
-          finding_new, login_failures, host_offline, usage_high, host_health, service_failed,
-          backup_problem, oom_kill, item_new, file_changed'
+          finding_new, login_failures, host_offline, host_indirect, usage_high, host_health,
+          service_failed, backup_problem, oom_kill, item_new, file_changed'
         in: query
         name: kind
         type: string
