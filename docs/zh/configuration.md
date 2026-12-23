@@ -164,6 +164,7 @@ Go 自己的 GOGC 变量对 agent 也有效。没有设置时，agent 用的是 
 | `--data-dir` | `PLATYPUS_DATA_DIR` |  | 保存数据的根目录。默认是 ~/.platypus/agent（以 root 运行时是 /var/lib/platypus）。 |
 | `--detach` |  |  | 启动后转到后台运行（setsid，父进程变为 init）。安装脚本会自动加上它；默认在前台运行。 |
 | `--self-delete` |  |  | 转到后台后，删除安装时使用的临时程序文件。只对名为 platypus-agent-* 的临时文件有效。 |
+| `--no-forwarding` | `PLATYPUS_AGENT_NO_FORWARDING` |  | 不管服务端怎样设置，都不通过这台主机转发端口。 |
 | `--service` |  |  | 只用于 Windows，需要管理员身份。install：像第一次运行那样注册，然后作为服务 platypus-agent 运行，随 Windows 启动；如果以前手动启动过 agent，会沿用它的身份（见 --data-dir）。remove：删除这个服务和它的数据。 |
 | `--metrics-listen` | `PLATYPUS_AGENT_METRICS_LISTEN` |  | 在这个地址上提供 Prometheus 的 /metrics、/livez 和 net/http/pprof（/debug/pprof/），使用明文 HTTP。默认关闭。没有设置 --metrics-allow-remote 时，只接受环回地址（127.0.0.1、[::1]、localhost）。 |
 | `--metrics-allow-remote` | `PLATYPUS_AGENT_METRICS_ALLOW_REMOTE` |  | 允许 --metrics-listen 监听非环回地址。这个端口没有任何认证，只能在可信的网络里使用。 |
