@@ -129,14 +129,10 @@ func record(db *storage.DB, host *storage.Host, kind, trigger, msg string, warni
 	return db.InventoryStatuses().RecordFrom(ctx, host.ID, host.ProjectID, kind, trigger, time.Now().UTC().Unix(), msg, warnings, version)
 }
 
-// NextRun is when the scheduler next collects kind on hostID given the
-// last attempt st (nil when never collected) and the schedule
-// interval: never collected is due now (0); after a failure, a
-// backoff from the last attempt; otherwise the host's next turn. Every
-// host and kind has its turn at a time of its own within the interval,
-// so the fleet is spread over it however the hosts connected. A turn
-// that comes within a tenth of the interval of the last success is
-// left out.
+// NextRun is when kind is next collected on hostID: at once if it never was,
+// after a delay when the last attempt st failed, else at the host's own time
+// within the interval, which spreads the fleet over it. A turn soon after a
+// success, within a tenth of the interval, is left out.
 func NextRun(st *storage.InventoryStatus, hostID, kind string, interval time.Duration) int64 {
 	if st == nil || st.LastAttemptUnix == 0 {
 		return 0

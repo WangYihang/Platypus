@@ -1,10 +1,6 @@
-// Package inventory collects a host's environment inventory and
-// command history through the sys-env-linux and
-// sys-command-history-linux system plugins, stores them, and applies
-// the redaction policy that decides what a caller sees (#460).
-//
-// Who may read or refresh an inventory is decided in internal/authz;
-// the operations in internal/operations combine the two.
+// Package inventory collects what is on a host through its system plugins,
+// stores it, and applies the redaction policy to what a caller sees. Who may
+// read or refresh it is decided in internal/authz.
 package inventory
 
 import (
@@ -73,12 +69,10 @@ const (
 
 	envPageMaxItems = 64
 	envPageMaxBytes = 400_000
-	// envMaxPages bounds the round trips of one listing (processes or
-	// files). 4096 processes at 64 per page take 64 pages, and since a
-	// process that does not fit a page is split across pages (#521),
-	// large ones take more: 16 MiB of them is about 42 full pages. 128
-	// leaves the process and snapshot caps as the limits that bind;
-	// memory is bounded by envMaxPayloadByte either way.
+	// envMaxPages limits the calls for one listing. 4096 processes take 64
+	// pages, and large ones more, as one that does not fit is split: 16 MiB is
+	// about 42 full pages. With 128 the caps on processes and bytes are the
+	// ones that bind.
 	envMaxPages       = 128
 	envMaxProcesses   = 4096
 	envMaxFiles       = 2048
@@ -125,12 +119,10 @@ const (
 	contFieldEnvironment = "environment"
 )
 
-// envContinuation is where the next page resumes a process that did
-// not fit the page it started on (#521). The plugin checks StartTicks
-// (the process's start time) and Digest (of its command line and
-// environment) before continuing, so a process that exited, a reused
-// pid or a rewritten command line ends the sequence instead of being
-// stitched on.
+// envContinuation is where the next page goes on with a process that was
+// split. The plugin compares its start time and the digest of its command line
+// and environment, so that a reused pid or a changed command line ends it
+// instead of being joined.
 type envContinuation struct {
 	PID        int    `json:"pid"`
 	StartTicks uint64 `json:"start_ticks"`
