@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -133,13 +134,16 @@ func (in *input) loginsAfterFailures(r rule, attempts []storage.LoginAttempt, fl
 	var out []storage.AlertRaise
 	for address, h := range hits {
 		reported[reportedKey(r, address)] = h.login.TsUs
-		user := cmp.Or(h.login.User, "Someone")
-		detail := fmt.Sprintf("%d logins from this address failed in the %d minutes before. The login was at %s by the host's clock.",
-			h.failed, r.WindowMin, utc(time.UnixMicro(h.login.TsUs)))
-		if h.logins > 1 {
-			detail += fmt.Sprintf(" It is the last of %d such logins.", h.logins)
+		title := sentence.Of("login_after_failures", "%s logged in from %s after %d failed logins", "user", h.login.User, "address", address, "count", h.failed)
+		if h.login.User == "" {
+			title = sentence.Of("someone_after_failures", "Someone logged in from %s after %d failed logins", "address", address, "count", h.failed)
 		}
-		c := in.raise(r, address, r.Severity, fmt.Sprintf("%s logged in from %s after %d failed logins", user, address, h.failed), detail)
+		detail := sentence.Of("logins_failed_before", "%d logins from this address failed in the %d minutes before.", "count", h.failed, "minutes", r.WindowMin).
+			And(sentence.Of("login_at", "The login was at %s by the host's clock.", "time", utc(time.UnixMicro(h.login.TsUs))))
+		if h.logins > 1 {
+			detail = detail.And(sentence.Of("last_of_logins", "It is the last of %d such logins.", "count", h.logins))
+		}
+		c := in.raise(r, address, r.Severity, title, detail)
 		c.Count = h.logins
 		out = append(out, c)
 	}
@@ -169,12 +173,12 @@ func (in *input) failedLogins(r rule, attempts []storage.LoginAttempt, floor int
 	}
 	reported[reportedKey(r, "")] = last
 	return []storage.AlertRaise{in.raise(r, "", r.Severity,
-		fmt.Sprintf("%d failed logins within %d minutes", most, r.WindowMin),
-		fmt.Sprintf("The last of them was at %s by the host's clock. %s", utc(time.UnixMicro(peak[len(peak)-1].TsUs)), busiest(peak)))}
+		sentence.Of("logins_failed", "%d failed logins within %d minutes", "count", most, "minutes", r.WindowMin),
+		sentence.Of("last_failed_at", "The last of them was at %s by the host's clock.", "time", utc(time.UnixMicro(peak[len(peak)-1].TsUs))).And(busiest(peak)))}
 }
 
 // busiest names the addresses most of the attempts came from.
-func busiest(attempts []storage.LoginAttempt) string {
+func busiest(attempts []storage.LoginAttempt) sentence.Text {
 	times := map[string]int64{}
 	for _, a := range attempts {
 		if a.RemoteIP != "" {
@@ -182,7 +186,7 @@ func busiest(attempts []storage.LoginAttempt) string {
 		}
 	}
 	if len(times) == 0 {
-		return "The log names no address."
+		return sentence.Of("no_address", "The log names no address.")
 	}
 	addresses := make([]string, 0, len(times))
 	for ip := range times {
@@ -193,9 +197,8 @@ func busiest(attempts []storage.LoginAttempt) string {
 	for _, ip := range addresses[:min(topAddresses, len(addresses))] {
 		named = append(named, fmt.Sprintf("%s (%d)", ip, times[ip]))
 	}
-	out := "Busiest addresses: " + strings.Join(named, ", ")
 	if more := len(addresses) - len(named); more > 0 {
-		out += fmt.Sprintf(" and %d more", more)
+		return sentence.Of("busiest_and_more", "Busiest addresses: %s and %d more.", "addresses", strings.Join(named, ", "), "more", more)
 	}
-	return out + "."
+	return sentence.Of("busiest", "Busiest addresses: %s.", "addresses", strings.Join(named, ", "))
 }

@@ -14,7 +14,8 @@
 // through QEMU user emulation and is recorded as emulated. That needs
 //   docker run --privileged --rm tonistiigi/binfmt --install all
 // or the packages qemu-user-static and binfmt-support. These runs also move a
-// larger file, upgrade the agent and stop it.
+// larger file, upgrade the agent and stop it. The agents are packed with upx
+// where those of a release are; UNPACKED=1 leaves that out, to compare the two.
 //
 // --versions runs each of two agents, that of a release and the one just built,
 // against each of the two servers. The folder has platypus-server and
@@ -121,12 +122,17 @@ class Server {
                 ...process.env, VERSION, CHANNEL: "stable", RELEASES_DIR: path.join(this.dir, dir), AGENT_SIGNING_PRIVKEY_PEM: key,
                 AGENT_SIGNING_PUBKEY_B64: Buffer.from(publicKey.export({ format: "jwk" }).x, "base64url").toString("base64"),
                 PLATFORMS: chosen.map((t) => `linux/${t.id}`).join(" "),
+                UPX_PLATFORMS: chosen.filter(packed).map((t) => `linux/${t.id}`).join(" "),
             },
         });
     }
 
+    agentFile(dir, version, target) {
+        return path.join(this.dir, `${dir}/artifacts/${version}/linux/${target.id}/platypus-agent`);
+    }
+
     agentFor(target) {
-        return archs ? path.join(this.dir, `installed/artifacts/${INSTALLED}/linux/${target.id}/platypus-agent`) : path.join(BUILD, "platypus-agent");
+        return archs ? this.agentFile("installed", INSTALLED, target) : path.join(BUILD, "platypus-agent");
     }
 
     async raw(method, route, body) {
@@ -234,10 +240,12 @@ const last = {
         if (sum(back) !== sum(file)) throw new Error(`another checksum after the download of ${back.length} bytes`);
         return "20 MiB up and down, same checksum";
     },
-    async upgrade(s, agent, { sh }) {
+    async upgrade(s, agent, { sh, target }) {
         const r = await s.call("POST", `${agent}/upgrade`, {});
         if (r.status === "failed") throw new Error(`${r.error_code}: ${r.error_message}`);
         await until("the new agent", 120, async () => (await sh("/usr/local/bin/platypus-agent --version")).includes(OFFERED) && core.exec(s, agent).then(() => true));
+        const offered = createHash("sha256").update(readFileSync(s.agentFile("releases", OFFERED, target))).digest("hex");
+        if (!(await sh("sha256sum /usr/local/bin/platypus-agent")).startsWith(offered)) throw new Error("the installed file is not the one that was offered");
         return `from ${INSTALLED} to ${OFFERED}`;
     },
     async stop(s, agent, { name }) {
@@ -286,7 +294,10 @@ async function collect(s, host, plugins, results, sh) {
     const start = Date.now();
     for (const p of plugins) if (results[p.id].result === "pass") for (const probe of [p.platforms.probe].flat()) await plugin(s, host, p.id, probe);
     const seconds = Math.round((Date.now() - start) / 100) / 10;
-    return { seconds, peak_mb: Math.round(Number((await sh("cat /proc/1/status")).match(/VmHWM:\s+(\d+)/)[1]) / 1024) };
+    const status = await sh("cat /proc/1/status");
+    const mb = (...names) => Math.round(names.reduce((n, name) => n + Number(status.match(new RegExp(`${name}:\\s+(\\d+)`))[1]), 0) / 1024);
+    // held_mb is what the system cannot drop and read from the file again.
+    return { seconds, peak_mb: mb("VmHWM"), held_mb: mb("RssAnon", "RssShmem") };
 }
 
 const nameOf = (target) => `platypus-matrix-${target.id}`;
@@ -374,8 +385,8 @@ async function testTarget(s, target) {
         }));
         if (!archs) return { release, image: digest, results };
         const collection = await collect(s, host, plugins, results, sh);
-        for (const [key, fn] of Object.entries(last)) await check(`core.${key}`, () => fn(s, agent, { sh, name }));
-        return { release, image: digest, emulated: target.emulated, collection, results };
+        for (const [key, fn] of Object.entries(last)) await check(`core.${key}`, () => fn(s, agent, { sh, name, target }));
+        return { release, image: digest, emulated: target.emulated, packed: packed(target), collection, results };
     } finally {
         if (process.env.KEEP) console.log(`  kept container ${name}`);
         else try { await docker("rm", "-f", name); await docker("rmi", `${name}:prepared`); } catch { /* never started */ }
@@ -428,6 +439,8 @@ const versions = process.argv[2] === "--versions";
 const programs = process.argv[2] === "--programs", pairs = versions || programs;
 const only = pairs ? ["debian"] : process.argv.slice(archs ? 3 : 2);
 const [INSTALLED, OFFERED] = ["0.0.1", "0.0.2"];
+const { builds, upx: [upx] } = load(readFileSync(path.join(REPO, ".goreleaser.yaml"), "utf8"));
+const packed = (target) => !process.env.UNPACKED && upx.goos.includes("linux") && upx.goarch.includes(target.id);
 const host = await docker("version", "-f", "{{.Server.Arch}}");
 const emulated = (arch) => arch !== host && !(arch === "386" && host === "amd64");
 const chosen = (archs ? architectures.map((a) => ({ ...a, emulated: emulated(a.id) })) : targets).filter((t) => t.image && (!only.length || only.includes(t.id)));
@@ -467,10 +480,9 @@ if (versions) {
 }
 if (programs) {
     const [target] = chosen, [{ dir, manifest }] = systemPlugins();
-    const { builds } = load(readFileSync(path.join(REPO, ".goreleaser.yaml"), "utf8"));
     const release = readFileSync("/etc/os-release", "utf8").match(/^PRETTY_NAME="?([^"\n]*)/m)[1];
     await prepare(target);
-    for (const arch of builds.find((b) => b.id === "platypus-server").goarch) {
+    for (const [, arch] of builds.find((b) => b.id === "platypus-server").targets.map((t) => t.split("_")).filter(([os]) => os === "linux")) {
         const folder = mkdtempSync(path.join(tmpdir(), "platypus-programs-"));
         for (const what of ["server", "cli"]) await run("go", ["build", "-trimpath", "-o", path.join(folder, `platypus-${what}`), `./cmd/platypus-${what}`], { cwd: REPO, env: { ...process.env, CGO_ENABLED: "0", GOOS: "linux", GOARCH: arch } });
         const its = { release, emulated: emulated(arch), ...about, environment: "host", arch };

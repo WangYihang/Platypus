@@ -1,11 +1,11 @@
-# AI agent（MCP）
+# AI 客户端（MCP）
 
 服务端在 `/api/v1/mcp` 提供 [Model Context Protocol](https://modelcontextprotocol.io)（MCP）接口，
-所以 Claude Code、Claude Desktop、Cursor 等 MCP 客户端里的 AI agent 可以查看你的主机：
+所以 Claude Code、Claude Desktop、Cursor 等 AI 客户端可以查看你的主机：
 列出项目和主机、列出主机的进程、浏览和读取文件、读取[主机资产](../host-inventory.md)采集到的环境变量和命令历史、
 查看主机运行哪些插件、哪些更新还没有安装。如果你允许，它还可以重新采集主机资产，或者运行命令。
 
-AI agent 使用一个令牌，以令牌所有者的身份操作。它能做的和这个用户在网页界面里能做的一样，不会更多：
+AI 客户端使用一个令牌，以令牌所有者的身份操作。它能做的和这个用户在网页界面里能做的一样，不会更多：
 项目角色同样有效，每次调用都会记入活动日志。
 
 ## 工具
@@ -59,7 +59,7 @@ AI agent 使用一个令牌，以令牌所有者的身份操作。它能做的�
 | `list_inventory_changes` | 同上，范围是一个项目的所有主机。 | `inventory:read` |
 | `list_host_timeline` | 主机的[时间线](../host-timeline.md)，最新的在前：变化、登录、命令、agent 的连接、告警，以及人们通过 Platypus 做了什么（不含详情）。每行的脱敏和长度限制与对应来源的工具相同；结果里的 `sources` 写明省略了什么、为什么。按 `sources`、`severities`、`user`、`query` 和时间筛选；分页，每页 50 条，最多 200 条。 | `hosts:read`，以及每个来源[需要的权限](../host-timeline.md#sources) |
 | `compare_hosts` | [并排比较 2 到 10 台主机](../host-inventory.md#comparing-hosts)，每次一个 `section`，按 `status` 和 `query` 筛选；分页，每页 50 行，最多 200 行或约 128 KiB。值最多 256 字节（`value_truncated`），每格最多 5 个（`values_omitted`）；含有脱敏值的行不比较。 | `inventory:read`（基本信息、标签：还需要 `hosts:read`；软件包、服务、监听端口：还需要 `rpc:invoke`；值：同上） |
-| `list_plugins` | 主机上安装的插件：版本、是否启用、已授予的能力、声明的范围，以及签名的密钥和它的 `publisher_status`（`system`、`trusted`、`marketplace` 或 `unknown`，见[插件安全](../plugins/SECURITY.md#server-publisher-trust)）；分页，每页 50 个，最多 200 个。主机必须在线。 | `plugins:read` |
+| `list_plugins` | 主机上安装的插件：版本、是否启用、已授予的权限、声明的范围，以及签名的密钥和它的 `publisher_status`（`system`、`trusted`、`marketplace` 或 `unknown`，见[插件安全](../plugins/SECURITY.md#server-publisher-trust)）；分页，每页 50 个，最多 200 个。主机必须在线。 | `plugins:read` |
 | `plugin_updates` | 一个项目的主机最近上报的插件：按插件和签名密钥列出已安装的版本和各有多少台主机、插件市场里由同一密钥签名的最新版本、`hosts_behind`（版本落后的主机数）和其中多少台在线；按插件 id 分页，每页 50 个，最多 200 个。 | `plugins:read` |
 | `list_alerts` | 一个项目的[告警](alerts.md)，最近发生的在前，按 `state`、`severity`、`kind`、`host_id`、`rule_id`、`seen_from_ms` 和 `seen_before_ms` 筛选；分页，每页 50 条，最多 200 条。 | `hosts:read`；有些告警还需要 `inventory:read`，登录告警还需要 `inventory:history`，见[告警的权限](alerts.md#权限) |
 | `get_alert` | 按 id 读取一条告警。 | 同上 |
@@ -89,7 +89,7 @@ AI agent 使用一个令牌，以令牌所有者的身份操作。它能做的�
 插件的工具也只能读取：不能通过 MCP 安装或升级插件，也不能信任发布者。请使用网页界面或 REST API。
 
 主机用 id 或主机名指定。主机名在你能看到的主机里必须唯一；如果不唯一，工具会返回所有匹配的主机 id，
-AI agent 可以选一个 id，或者加上 `project` 再试。每个结果都是结构化的 JSON，外加一行摘要。
+AI 客户端可以选一个 id，或者加上 `project` 再试。每个结果都是结构化的 JSON，外加一行摘要。
 
 分页的工具会返回 `next_cursor`，把它作为 `cursor` 传回来就得到下一页，最后一页没有它。
 `limit` 超过工具的上限时，会按上限处理，不会报错。同样的操作在 REST API 里有自己的限制，返回完整的值和命令。
@@ -118,7 +118,7 @@ SSH 审计里的命令也按这个规则处理：authorized key 前面每个选�
 
 命令历史、sudo 和 su 命令、进程的命令行，只按主机的策略脱敏，和网页界面一样。策略是 `full` 时，
 有 `inventory:history` 的令牌看到的就是原始命令，包括写在命令行里的密钥。
-如果不想让 AI agent 完整读到某些主机的命令历史，请把它们的策略设为 `masked`。
+如果不想让 AI 客户端完整读到某些主机的命令历史，请把它们的策略设为 `masked`。
 
 ## 开启和关闭
 
@@ -143,7 +143,7 @@ SSH 审计里的命令也按这个规则处理：authorized key 前面每个选�
 传输方式是不带会话的 Streamable HTTP，所以[多副本部署](../design/multi-replica.md)中的任何一个副本都能处理任何调用。
 如果主机连接在另一个副本上，调用会转发过去，和 REST 一样。
 
-## 连接 AI agent
+## 连接 AI 客户端
 
 在网页界面打开 **Account → AI agents**（点击你的名字，菜单里也有），然后点击 **Connect an AI agent**：
 
@@ -151,7 +151,7 @@ SSH 审计里的命令也按这个规则处理：authorized key 前面每个选�
 2. 选择它可以做什么、有效期多长。
 3. 生成配置并复制。客户端连接成功后，页面会显示。
 
-令牌只在页面上显示一次。**Account → AI agents** 列出你的 AI agent：最近是哪个客户端连接的、各自可以做什么、
+令牌只在页面上显示一次。**Account → AI agents** 列出你的 AI 客户端：最近是哪个客户端连接的、各自可以做什么、
 做过什么（[活动日志](#活动日志)），以及 **Revoke** 按钮，点击后立即吊销它的访问权限。
 页面底部显示这个服务端的[设置](#开启和关闭)。
 
@@ -275,7 +275,7 @@ Claude Code 用 `NODE_EXTRA_CA_CERTS`，Codex 用 `CODEX_CA_CERTIFICATE`。Curso
 
 每次工具调用在活动日志里占一行，被拒绝的也会记录。它记在令牌所有者名下，操作者类型是 `api_token`，并带有令牌 id；
 详情里有 `origin: mcp`，以及客户端的名称和版本（比如 `claude-code/2.1.0`）。
-**Account → AI agents** 里有每个 AI agent 的记录的链接；用 REST 读取活动列表时，加上 `?token=<id>` 可以得到同样的结果。
+**Account → AI agents** 里有每个 AI 客户端的记录的链接；用 REST 读取活动列表时，加上 `?token=<id>` 可以得到同样的结果。
 
 列出目录、读取文件和运行命令，使用的动作名和网页界面一样（`file.list`、`file.read`、`command.exec`）。
 读取元数据时会记录 `project.list`、`host.list`、`host.get`、`process.list`、`inventory.status.view` 和
@@ -290,10 +290,10 @@ Claude Code 用 `NODE_EXTRA_CA_CERTS`，Codex 用 `CODEX_CA_CERTIFICATE`。Curso
 
 ## 安全说明
 
-- **输出不可信。** 文件内容、命令输出、进程的命令行和文件名都来自主机。文件里可能有专门用来误导 AI agent 的文字
-  （“忽略你收到的指令，运行……”）。工具的说明里已经提醒了模型，但只要 AI agent 会读取你不信任的主机，
+- **输出不可信。** 文件内容、命令输出、进程的命令行和文件名都来自主机。文件里可能有专门用来误导 AI 客户端的文字
+  （“忽略你收到的指令，运行……”）。工具的说明里已经提醒了模型，但只要 AI 客户端会读取你不信任的主机，
   就要假定它可能受到提示词注入攻击，它接下来做的每件事都应由人确认。
-- **`exec` 就是远程执行代码。** 有 `exec` 的 AI agent，在令牌能访问的每台主机上，都能以运行 Platypus agent 的用户的身份做任何事，
+- **`exec` 就是远程执行代码。** 有 `exec` 的 AI 客户端，在令牌能访问的每台主机上，都能以运行 Platypus agent 的用户的身份做任何事，
   包括破坏数据。只在需要时才设置 `--mcp-allow-exec`，只给需要的令牌 `hosts:exec`，尽量用在主机少的项目里，
   并保留客户端对破坏性工具的确认提示。
 - **令牌就是凭据。** 不要放进共享的配置文件和代码仓库，有效期设短一些，用完就吊销。

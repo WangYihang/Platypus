@@ -16,6 +16,9 @@ const DISPLAY_LABELS: Record<string, string> = {
     python3: "python3",
     php: "php",
     ruby: "ruby",
+    fetch: "fetch (FreeBSD)",
+    "ftp-openbsd": "ftp (OpenBSD)",
+    "ftp-netbsd": "ftp (NetBSD)",
     powershell: "PowerShell (Windows PS 5.1+)",
     pwsh: "pwsh (PowerShell 7+)",
 };
@@ -23,7 +26,7 @@ const DISPLAY_LABELS: Record<string, string> = {
 // Per-OS-family ordering. The first entry is the family default —
 // matches the server's defaultCmd selection so the picker opens on
 // the same one-liner the legacy install_command field carries.
-const UNIX_ORDER = ["curl", "wget", "python3", "php", "ruby"];
+const UNIX_ORDER = ["curl", "wget", "python3", "php", "ruby", "fetch", "ftp-openbsd", "ftp-netbsd"];
 const WINDOWS_ORDER = ["powershell", "pwsh"];
 
 export function downloaderOrder(targetOS?: string): string[] {

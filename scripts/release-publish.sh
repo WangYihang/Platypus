@@ -25,9 +25,9 @@
 # Optional:
 #
 #   PLATFORMS                  space-separated list of GOOS/GOARCH pairs
-#                              (defaults to the full 25-target agent matrix
-#                              matching internal/core/install_platforms.go
-#                              and .goreleaser.yaml, including android/arm64)
+#                              (default: those of .goreleaser.yaml)
+#   UPX_PLATFORMS              those of them to compress with upx, as
+#                              .goreleaser.yaml does for a release (default: none)
 
 set -euo pipefail
 
@@ -37,16 +37,7 @@ set -euo pipefail
 : "${AGENT_SIGNING_PUBKEY_B64:?AGENT_SIGNING_PUBKEY_B64 is required}"
 : "${AGENT_SIGNING_PRIVKEY_PEM:?AGENT_SIGNING_PRIVKEY_PEM is required}"
 
-PLATFORMS="${PLATFORMS:-\
-linux/amd64 linux/arm64 linux/arm linux/386 linux/riscv64 \
-linux/ppc64le linux/s390x linux/loong64 \
-linux/mips linux/mipsle linux/mips64 linux/mips64le \
-darwin/amd64 darwin/arm64 \
-windows/amd64 windows/arm64 windows/386 \
-freebsd/amd64 freebsd/arm64 freebsd/386 \
-openbsd/amd64 openbsd/arm64 \
-netbsd/amd64 netbsd/arm64 \
-android/arm64}"
+PLATFORMS="${PLATFORMS:-$(go run -buildvcs=false ./scripts/build_targets -list)}"
 
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
@@ -60,15 +51,8 @@ for pair in $PLATFORMS; do
   mkdir -p "$(dirname "$out")"
 
   echo "→ building $GOOS/$GOARCH"
-  # Match .goreleaser.yaml's MIPS softfloat variants: one universal
-  # binary per MIPS target covers both hardfloat and FPU-less CPUs.
-  build_env=(GOOS="$GOOS" GOARCH="$GOARCH" CGO_ENABLED=0)
-  # Its goarm too: Go's own choice, 7, does not run on an ARMv6 machine.
-  case "$GOARCH" in
-    arm) build_env+=(GOARM=6) ;;
-    mips|mipsle) build_env+=(GOMIPS=softfloat) ;;
-    mips64|mips64le) build_env+=(GOMIPS64=softfloat) ;;
-  esac
+  # goreleaser's GOARM: Go's own choice, 7, does not run on an ARMv6 machine.
+  build_env=(GOOS="$GOOS" GOARCH="$GOARCH" GOARM=6 CGO_ENABLED=0)
 
   # -buildvcs=false: the dev compose sidecar bind-mounts the source
   # tree as root inside the container, but the host .git is owned by
@@ -80,6 +64,10 @@ for pair in $PLATFORMS; do
     go build -trimpath -buildvcs=false \
     -ldflags="-s -w -X github.com/WangYihang/Platypus/pkg/version.Version=v${VERSION#v} -X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey=${AGENT_SIGNING_PUBKEY_B64}" \
     -o "$out" ./cmd/platypus-agent
+
+  if [[ " ${UPX_PLATFORMS:-} " == *" $pair "* ]]; then
+    upx -qq --best --lzma "$out"
+  fi
 
   size=$(wc -c <"$out" | tr -d ' ')
   sha=$(sha256sum "$out" | awk '{print $1}')

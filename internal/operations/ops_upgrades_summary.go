@@ -13,10 +13,11 @@ import (
 
 // summary aggregates the plugin versions held back from each host
 // because its agent is too old (#406) with each host's build against
-// latest. Only affected hosts are listed.
-func (u *AgentUpgrades) summary(ctx context.Context, projectID, latest string) (UpgradeSummary, error) {
+// latest. Only affected hosts are listed, and none that latest has no
+// agent for: there is nothing to upgrade it to.
+func (u *AgentUpgrades) summary(ctx context.Context, projectID string, latest AgentRelease) (UpgradeSummary, error) {
 	out := UpgradeSummary{
-		LatestAgentVersion: latest,
+		LatestAgentVersion: latest.Version,
 		HeldBackPlugins:    []HeldBackPlugin{},
 		Hosts:              []UpgradeSummaryHost{},
 	}
@@ -34,10 +35,10 @@ func (u *AgentUpgrades) summary(ctx context.Context, projectID, latest string) (
 	}
 	agg := heldBackAggregate{plugins: map[heldBackKey]*HeldBackPlugin{}, ids: map[string]bool{}}
 	for _, host := range hosts {
-		if host.AgentID == "" {
+		if host.AgentID == "" || !latest.runsOn(host) {
 			continue
 		}
-		row := u.summaryRow(host, latest, byAgent[host.AgentID], &agg)
+		row := u.summaryRow(host, latest.Version, byAgent[host.AgentID], &agg)
 		if !row.HeldBack && !row.Outdated {
 			continue
 		}

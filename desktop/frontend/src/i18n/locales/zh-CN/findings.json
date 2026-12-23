@@ -542,8 +542,8 @@
         },
         "kernel.version.outdated": {
             "title": "内核版本低于 5.10",
-            "description": "长期支持的内核从 5.10（2021 年 3 月）开始。使用更旧内核的主机，缺少好几年的 CVE 修复。",
-            "remediation": "升级到自带 5.10 或更新内核的发行版版本，然后重启。"
+            "description": "Linux 5.10 发布于 2020 年 12 月，kernel.org 已停止支持所有更旧的版本线。发行版可能仍在为自己的旧内核提供更新：要看它是否还在支持，不要只看版本号。",
+            "remediation": "如果发行版仍在为这个内核提供更新，装上更新即可。否则先备份主机，升级到自带 5.10 或更新内核的版本，然后重启。"
         },
         "kernel.mitigations.*": {
             "title": "CPU 漏洞 {{name}} 没有缓解措施",
@@ -553,26 +553,26 @@
         "ssh.permit_root_login": {
             "title": "SSH 服务允许 root 登录",
             "description": "PermitRootLogin yes 让任何有 root 密码（或 root 的 SSH 密钥）的人直接以 root 身份登录。最佳做法：用非 root 用户登录，再使用 sudo。",
-            "remediation": "在 /etc/ssh/sshd_config 中把 PermitRootLogin 设为 \"no\"（或 \"prohibit-password\"），然后重启 sshd。"
+            "remediation": "在 /etc/ssh/sshd_config 中把 PermitRootLogin 设为 \"no\"（或 \"prohibit-password\"），然后重启 sshd。先确认有其他用户能登录并使用 sudo；如果设为 \"prohibit-password\"，先确认 root 有密钥。在新的登录成功之前，不要断开当前会话。"
         },
         "ssh.password_authentication": {
             "title": "SSH 服务允许密码认证",
             "description": "密码认证可以被暴力破解。公钥认证没有这种问题，生产主机推荐使用公钥认证。",
-            "remediation": "给用户分发 SSH 密钥，在 /etc/ssh/sshd_config 中把 PasswordAuthentication 设为 \"no\"，然后重启 sshd。"
+            "remediation": "给每个用户配置 SSH 密钥并试着登录，在 /etc/ssh/sshd_config 中把 PasswordAuthentication 设为 \"no\"，然后重启 sshd。在新的登录成功之前，不要断开当前会话。"
         },
         "ssh.permit_empty_passwords": {
             "title": "SSH 服务允许空密码",
             "description": "PermitEmptyPasswords yes 让没有设置密码的账号不经任何认证就能通过 SSH 登录。",
-            "remediation": "在 /etc/ssh/sshd_config 中把 PermitEmptyPasswords 设为 \"no\"，然后重启 sshd。"
+            "remediation": "先给没有密码的账号设置密钥或密码，否则它们无法再登录。在 /etc/ssh/sshd_config 中把 PermitEmptyPasswords 设为 \"no\"，然后重启 sshd。"
         },
         "ssh.x11_forwarding": {
             "title": "SSH X11 转发已开启",
-            "description": "X11Forwarding yes 会通过 SSH 会话暴露主机的 X 服务器。恶意的或被攻破的客户端，可以读取用户运行的任何 X11 程序的键盘输入和屏幕内容。",
+            "description": "X11Forwarding yes 让这台主机上的程序能访问连接过来的用户的 X 显示。控制了这台主机的人，就能攻击那个显示；如果用户的客户端信任它（ForwardX11Trusted），还可能读取那里的键盘输入和屏幕内容。",
             "remediation": "在 /etc/ssh/sshd_config 中把 X11Forwarding 设为 \"no\"，除非你的运维人员依赖远程 X11 程序。"
         },
         "sysctl.kernel.kptr_restrict": {
-            "title": "内核指针通过 /proc 暴露",
-            "description": "kernel.kptr_restrict<2 时，非特权进程可以读取内核的原始地址，会削弱 KASLR。",
+            "title": "内核指针没有对所有人隐藏",
+            "description": "kernel.kptr_restrict=0 时，内核不隐藏 /proc 里的地址，只做哈希。设为 1，对非特权进程隐藏，但有 CAP_SYSLOG 的进程仍能看到；设为 2，对所有人隐藏。地址被知道会削弱 KASLR。",
             "remediation": "在 /etc/sysctl.d/99-hardening.conf 中设置 kernel.kptr_restrict=2，然后运行 sysctl --system。"
         },
         "sysctl.kernel.dmesg_restrict": {
@@ -583,12 +583,12 @@
         "sysctl.kernel.unprivileged_bpf_disabled": {
             "title": "允许非特权用户使用 eBPF",
             "description": "kernel.unprivileged_bpf_disabled=0 会留下一个反复出现 CVE 的提权攻击面（CVE-2021-3490、CVE-2022-23222 等）。",
-            "remediation": "设置 kernel.unprivileged_bpf_disabled=1，除非你有以非特权方式运行的 eBPF 用户态工具，确实需要它。"
+            "remediation": "设置 kernel.unprivileged_bpf_disabled=2，除非你有以非特权方式运行的 eBPF 用户态工具，确实需要它。设为 2，管理员以后还能改；设为 1，重启前都不能改回。"
         },
         "sysctl.net.ipv4.conf.all.rp_filter": {
             "title": "反向路径过滤已关闭",
             "description": "net.ipv4.conf.all.rp_filter=0 时，在接入多个网络的主机上，伪造源地址的数据包可以到达本地服务。",
-            "remediation": "设置 net.ipv4.conf.all.rp_filter=1（严格模式）；如果预期会有非对称路由，就设为 2。"
+            "remediation": "设置 net.ipv4.conf.all.rp_filter=1（严格模式）；如果主机接入了多个网络、使用 VPN 或有非对称路由，就设为 2：这时设为 1 可能会切断连接，包括你自己的。"
         },
         "sysctl.net.ipv4.conf.all.accept_redirects": {
             "title": "接受 ICMP 重定向",
@@ -632,7 +632,7 @@
         },
         "shell.history.gitleaks.*": {
             "description": "在 shell 历史里发现了这种凭据。历史文件里的明文凭据，会通过 .bash_history 的备份、屏幕共享，以及任何能读取该用户主目录的人泄露。",
-            "remediation": "更换这个凭据。从 {{path}} 中清除相关的行（或清除整个文件）。设置 HISTCONTROL=ignorespace，并在敏感命令前加一个空格。"
+            "remediation": "更换这个凭据。从 {{path}} 中清除相关的行（或清除整个文件）。不想让命令留在历史里，就在前面加一个空格；bash 需要设置 HISTCONTROL=ignorespace，zsh 需要 `setopt HIST_IGNORE_SPACE`。"
         },
         "shell.history.behavior.mysql-inline-password": {
             "title": "命令行里直接写了 MySQL 密码",
@@ -661,7 +661,7 @@
         "ssh.private_keys.unencrypted_private": {
             "title": "磁盘上有未加密的 SSH 私钥",
             "description": "这个文件里有 PEM 格式的 SSH 私钥，没有密码短语。任何能读取它的人，都能用它以所有者的身份通过认证。",
-            "remediation": "加上密码短语：执行 `ssh-keygen -p -f {{path}}`。更好的办法是把密钥放在 ssh-agent 里（`ssh-add`），并更换可能已经泄露的密钥。"
+            "remediation": "加上密码短语：执行 `ssh-keygen -p -f {{path}}`。更好的办法是把密钥放在 ssh-agent 里（`ssh-add`），并更换可能已经泄露的密钥。自动使用密钥的程序无法输入密码短语：这样的密钥，改为在授权了它的主机上用 `from=` 和 `restrict,command=` 限制。"
         },
         "ssh.private_keys.private_world_readable": {
             "title": "任何用户都能读取 SSH 私钥",
@@ -671,7 +671,7 @@
         "ssh.private_keys.authorized_no_options": {
             "title": "authorized_keys 中有一条没有任何限制",
             "description": "authorized_keys 里的这一条允许完整的交互式登录。如果这个密钥用于自动任务，可以加上 `from=`、`command=` 或 `restrict` 选项，缩小影响范围。",
-            "remediation": "在这一条前面加上选项，例如 `from=\"10.0.0.0/8\",no-pty,no-port-forwarding,command=\"<binary>\"`。"
+            "remediation": "在这一条前面加上选项，例如 `from=\"10.0.0.0/8\",no-pty,no-port-forwarding,command=\"<binary>\"`。不要对你自己登录用的密钥这样做：加了 `command=` 就不能再打开 shell，加了 `from=` 就不能从其他地址登录。"
         },
         "env.process.gitleaks.*": {
             "description": "在这个进程的环境变量里发现了这种凭据。每个子进程，以及能以该 uid 读取 /proc 的任何人，都能看到环境变量。",
@@ -679,32 +679,32 @@
         },
         "db.config.gitleaks.*": {
             "description": "在这个数据库配置里发现了这种凭据。任何能读取这个文件的人，都能用它通过认证。",
-            "remediation": "使用凭据辅助工具（mysql-config-editor、.my.cnf 的 [client] 段并 chmod 600）、AUTH socket，或密钥管理服务。"
+            "remediation": "使用凭据辅助工具（mysql_config_editor、.my.cnf 的 [client] 段并 chmod 600）、AUTH socket，或密钥管理服务。"
         },
         "db.config.password_kv": {
             "title": "数据库密码以明文写在配置里",
             "description": "这个数据库配置里有 `password=` 一行，说明凭据以明文保存在磁盘上。",
-            "remediation": "使用凭据辅助工具或 AUTH socket，或把文件权限限制为 600，并记录威胁模型。"
+            "remediation": "使用凭据辅助工具或 AUTH socket，或把文件权限限制为 600，并记录威胁模型。文件的所有者必须是运行服务的用户，否则服务无法再读取它。"
         },
         "db.config.pg_hba_trust": {
             "title": "PostgreSQL 对网络客户端使用 trust 认证",
             "description": "pg_hba.conf 中认证方式为 `trust` 的条目，让地址匹配的任何客户端不经凭据检查就能以任意数据库用户登录。如果不是回环地址，就等于对远程开放。",
-            "remediation": "把 `trust` 换成 `md5`、`scram-sha-256` 或 `cert`，然后执行 `pg_ctl reload`。"
+            "remediation": "先设置 `password_encryption = 'scram-sha-256'`，再给每个用这种方式登录的用户设置新密码，否则他们无法再登录。把 `trust` 换成 `scram-sha-256`（或 `cert`），然后执行 `pg_ctl reload`。"
         },
         "db.config.redis_no_auth": {
             "title": "Redis 接受未认证的连接",
             "description": "Redis 没有设置 `requirepass`，也没有用 `bind` 绑定到回环地址时，任何网络可达的主机都能访问它，并能读写整个数据库。",
-            "remediation": "设置 `requirepass <strong-secret>` 和 `bind 127.0.0.1 ::1`，然后重启 redis。"
+            "remediation": "设置 `requirepass <strong-secret>`；如果只有这台主机使用它，再设置 `bind 127.0.0.1 ::1`，然后重启 redis。客户端和副本也要配置密码，否则会被拒绝。如果 redis 不保存到磁盘，重启后数据会丢失：先保存。"
         },
         "db.config.redis_protected_mode_off": {
             "title": "Redis 的 protected-mode 已关闭",
             "description": "`protected-mode no` 去掉了 redis 的最后一道防线，使它会接受来自非回环地址的未认证连接。",
-            "remediation": "设置 `protected-mode yes`，并确保 `bind` 只绑定回环地址，或设置了 `requirepass`。"
+            "remediation": "设置 `protected-mode yes`，并确保 `bind` 只绑定回环地址，或设置了 `requirepass`。其他主机上的客户端需要密码，否则会被拒绝。"
         },
         "db.config.mongo_no_auth": {
             "title": "MongoDB 没有开启访问控制",
             "description": "没有 `security.authorization: enabled` 时，mongod 接受未认证的客户端，并允许它们完全访问所有数据库。",
-            "remediation": "加上 `security:` 段并写入 `authorization: enabled`，创建一个管理员用户，然后重启 mongod。"
+            "remediation": "先创建一个管理员用户，并给每个应用创建用户、配置好登录信息。然后加上 `security:` 段并写入 `authorization: enabled`，重启 mongod：从这时起，它会拒绝其他所有人。"
         },
         "webapp.config.gitleaks.*": {
             "description": "在这个 Web 应用配置里发现了这种凭据。如果这个文件被打进容器镜像，或其他 UID 也能读取，凭据泄露就会波及整台主机。",
@@ -755,10 +755,10 @@
             "title": "GitHub OAuth 访问令牌"
         },
         "*.github-server": {
-            "title": "GitHub user-to-server 令牌"
+            "title": "GitHub App 安装令牌"
         },
         "*.github-user": {
-            "title": "GitHub user-to-user 令牌"
+            "title": "GitHub App 用户令牌"
         },
         "*.github-refresh": {
             "title": "GitHub 刷新令牌"
@@ -777,6 +777,9 @@
         },
         "*.slack-app-token": {
             "title": "Slack 应用级令牌"
+        },
+        "*.slack-legacy-workspace-token": {
+            "title": "Slack 旧版工作区令牌"
         },
         "*.slack-webhook": {
             "title": "Slack 传入 webhook 地址"
@@ -896,7 +899,7 @@
     "check": {
         "kernel.version": {
             "title": "内核版本较新",
-            "description": "内核低于 5.10 的主机缺少好几年的 CVE 修复；长期支持的内核从 5.10（2021 年 3 月）开始。这项检查解析 /proc/sys/kernel/osrelease。"
+            "description": "内核低于 5.10 的主机缺少好几年的 CVE 修复；kernel.org 已停止支持所有更旧的版本线。这项检查解析 /proc/sys/kernel/osrelease。"
         },
         "kernel.mitigations": {
             "title": "CPU 漏洞的缓解措施已生效",
@@ -973,6 +976,298 @@
         },
         "autostart.medium": {
             "text": "可信度：中。这是从命令或脚本的文本判断的，它实际做的可能和看上去不一样。"
+        }
+    },
+    "sentence": {
+        "and_more": {
+            "text": "{{names}}，以及另外 {{more}} 个。"
+        },
+        "back_online": {
+            "text": "主机重新上线了。"
+        },
+        "busiest": {
+            "text": "失败最多的地址：{{addresses}}。"
+        },
+        "busiest_and_more": {
+            "text": "失败最多的地址：{{addresses}}，以及另外 {{more}} 个。"
+        },
+        "change_settled": {
+            "text": "这个变化已被接受或撤销。"
+        },
+        "changes_settled": {
+            "text": "这些变化已被接受或撤销。"
+        },
+        "check_unknown": {
+            "text": "这个服务端不认识这项检查。"
+        },
+        "collection_off": {
+            "text": "这台主机的自动采集已关闭。"
+        },
+        "cpu_busy": {
+            "text": "CPU 占用 {{percent}}%"
+        },
+        "disk_full": {
+            "text": "磁盘 {{disk}} 已用 {{percent}}%"
+        },
+        "down_to": {
+            "text": "降到了 {{percent}}%。"
+        },
+        "error": {
+            "text": "{{error}}"
+        },
+        "file_added": {
+            "text": "新的受监控文件：{{path}}"
+        },
+        "file_changed": {
+            "text": "受监控的文件有变化：{{path}}"
+        },
+        "file_removed": {
+            "text": "受监控的文件被删除：{{path}}"
+        },
+        "file_when": {
+            "text": "发生在 {{from}} 到 {{to}} 之间，不是软件包更新造成的。"
+        },
+        "files_changed": {
+            "text": "{{count}} 个受监控的文件有变化"
+        },
+        "files_never_checked": {
+            "text": "还没有人发起过文件检查。"
+        },
+        "files_not_read": {
+            "text": "agent 无法读取的程序或库：{{count}} 个。"
+        },
+        "files_too_old": {
+            "text": "文件是 {{hours}} 小时前检查的，这项检查只接受 {{limit}} 小时以内的数据。"
+        },
+        "files_unread": {
+            "text": "无法读取已保存的文件检查结果。"
+        },
+        "finding_gone": {
+            "text": "这个问题已经不存在了。"
+        },
+        "finding_less_severe": {
+            "text": "这个问题的严重程度已降为{{severity}}。"
+        },
+        "finding_maybe_older": {
+            "text": "上次的结果不完整，所以这个问题可能早就存在。"
+        },
+        "found_by_collection": {
+            "text": "采集“{{kind}}”时发现。"
+        },
+        "found_by_scan": {
+            "text": "由安全扫描发现。"
+        },
+        "found_by_ssh_audit": {
+            "text": "由 SSH 审计发现。"
+        },
+        "host_archived": {
+            "text": "主机已归档。"
+        },
+        "incomplete": {
+            "text": "上次采集不完整"
+        },
+        "incomplete_why": {
+            "text": "上次采集不完整：{{reason}}"
+        },
+        "item_new": {
+            "text": "新增：{{name}}"
+        },
+        "item_when": {
+            "text": "出现在 {{from}} 到 {{to}} 之间。"
+        },
+        "items_new": {
+            "text": "新增 {{count}} 个{{item}}"
+        },
+        "last_attempt": {
+            "text": "最近一次尝试：{{error}}"
+        },
+        "last_failed_at": {
+            "text": "最后一次失败在 {{time}}（主机时钟）。"
+        },
+        "last_of": {
+            "text": "这是 {{count}} 次中的最后一次。"
+        },
+        "last_of_logins": {
+            "text": "这样的登录有 {{count}} 次，这是最后一次。"
+        },
+        "last_seen": {
+            "text": "最后在线：{{time}}。"
+        },
+        "login_after_failures": {
+            "text": "{{user}} 从 {{address}} 登录成功，此前失败了 {{count}} 次"
+        },
+        "login_at": {
+            "text": "登录时间是 {{time}}（主机时钟）。"
+        },
+        "logins_failed": {
+            "text": "{{minutes}} 分钟内登录失败 {{count}} 次"
+        },
+        "logins_failed_before": {
+            "text": "这个地址在登录前 {{minutes}} 分钟内失败了 {{count}} 次。"
+        },
+        "memory_used": {
+            "text": "内存已用 {{percent}}%"
+        },
+        "memory_waits": {
+            "text": "{{percent}}% 的时间在等待内存"
+        },
+        "mount_full": {
+            "text": "{{mount}} 已用 {{percent}}%"
+        },
+        "never_collected": {
+            "text": "从未采集过。"
+        },
+        "never_collected_why": {
+            "text": "从未采集过：{{error}}"
+        },
+        "no_address": {
+            "text": "日志里没有地址。"
+        },
+        "no_usage": {
+            "text": "最近 {{hours}} 小时没有用量记录。"
+        },
+        "not_reported": {
+            "text": "主机不再上报这一项。"
+        },
+        "offline": {
+            "text": "主机离线"
+        },
+        "oom_container_limit": {
+            "text": "它达到了容器的内存上限。"
+        },
+        "oom_host": {
+            "text": "主机的内存用完了。"
+        },
+        "oom_in_container": {
+            "text": "容器 {{container}} 里的 {{process}} 耗尽了内存"
+        },
+        "oom_in_service": {
+            "text": "服务 {{service}} 里的 {{process}} 耗尽了内存"
+        },
+        "oom_no_names": {
+            "text": "agent 无权读取内核日志，所以不知道是哪些进程。发现时间：{{time}}。"
+        },
+        "oom_process": {
+            "text": "{{process}} 因内存不足被终止"
+        },
+        "oom_processes": {
+            "text": "有进程因内存不足被终止"
+        },
+        "oom_quiet": {
+            "text": "24 小时内没有再发生。"
+        },
+        "oom_service_limit": {
+            "text": "它达到了服务的内存上限。"
+        },
+        "oom_when": {
+            "text": "内核在 {{time}} 终止了它，当时它占用 {{mb}} MB。"
+        },
+        "os_not_collected": {
+            "text": "这个操作系统上不采集这项数据。"
+        },
+        "rule_deleted": {
+            "text": "规则已删除。"
+        },
+        "rule_off": {
+            "text": "规则已关闭。"
+        },
+        "severity": {
+            "text": "{{severity}}"
+        },
+        "someone_after_failures": {
+            "text": "有人从 {{address}} 登录成功，此前失败了 {{count}} 次"
+        },
+        "ssh_key_accepted": {
+            "text": "这个账号接受密钥 {{fingerprint}}（{{type}}）。"
+        },
+        "ssh_key_first_seen": {
+            "text": "第一次看到 {{user}} 的 SSH 密钥"
+        },
+        "ssh_key_maybe_older": {
+            "text": "上次审计没有读全这个账号的密钥，所以这个密钥可能早就存在。"
+        },
+        "ssh_key_new": {
+            "text": "{{user}} 有新的 SSH 密钥"
+        },
+        "too_old": {
+            "text": "数据是 {{hours}} 小时前采集的，这项检查只接受 {{limit}} 小时以内的数据。"
+        },
+        "updates_kind_unknown": {
+            "text": "不知道哪些更新修复了安全漏洞"
+        },
+        "updates_kind_unknown_why": {
+            "text": "不知道哪些更新修复了安全漏洞：{{reason}}"
+        },
+        "updates_missing": {
+            "text": "缺少更新的数量。"
+        },
+        "updates_not_marked": {
+            "text": "有 {{count}} 个待安装的更新，不知道它们是否修复了安全漏洞。"
+        },
+        "updates_unread": {
+            "text": "无法读取已保存的更新数量。"
+        },
+        "updates_when_unknown": {
+            "text": "不知道主机上次什么时候检查过更新。"
+        },
+        "usage_since": {
+            "text": "连续 {{minutes}} 分钟不低于 {{limit}}%，截至 {{time}}。"
+        },
+        "was_severity": {
+            "text": "之前的严重程度是{{severity}}。"
+        }
+    },
+    "warning": {
+        "authorized_keys_file_uncertain": {
+            "text": "不能确定每个连接适用哪个 Match：列出的文件里可能有实际用不到的"
+        },
+        "config_missing": {
+            "text": "这台主机上没有 sshd_config"
+        },
+        "include_cycle": {
+            "text": "文件包含了它自己，没有再次读取"
+        },
+        "include_too_deep": {
+            "text": "Include 嵌套超过 16 层"
+        },
+        "malformed_line": {
+            "text": "引号没有闭合"
+        },
+        "missing": {
+            "text": "被包含，但没有读取"
+        },
+        "missing_value": {
+            "text": "这个关键字没有值"
+        },
+        "network": {
+            "text": "没有搜索：在网络文件系统或 FUSE 上"
+        },
+        "not_a_certificate": {
+            "text": "无法读取其中的证书"
+        },
+        "not_understood": {
+            "text": "at 任务的格式未知，没有显示它的命令"
+        },
+        "owner_unknown": {
+            "text": "这个 agent 不上报文件的所有者"
+        },
+        "path_too_long": {
+            "text": "没有读取"
+        },
+        "private_key": {
+            "text": "没有解析：里面有私钥"
+        },
+        "sshd_missing": {
+            "text": "没有安装 sshd"
+        },
+        "too_many_key_files": {
+            "text": "authorized_keys 文件超过 16 个，其余的没有读取"
+        },
+        "too_many_remotes": {
+            "text": "没有列出全部远程仓库"
+        },
+        "unknown_keyword": {
+            "text": "不是已知的 sshd_config 关键字"
         }
     }
 }

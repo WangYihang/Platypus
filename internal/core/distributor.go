@@ -370,16 +370,6 @@ func (d *Distributor) LivePlatforms(ctx context.Context) Platforms {
 	return p
 }
 
-// LiveVersion is the version the live channel offers, "" if unknown.
-func (d *Distributor) LiveVersion(ctx context.Context) string {
-	m, err := loadManifest(ctx, d.Store, d.currentChannel())
-	if err != nil {
-		log.Warn("distributor: live version: %s", err)
-		return ""
-	}
-	return m.Version
-}
-
 // loadManifest fetches the channel's manifest and parses it. The
 // signature is not verified here — the agent is the party that needs
 // to trust it, so it fetches and verifies the signature independently.
@@ -793,7 +783,7 @@ var posixDownloadFunc = []string{
 	"  fi",
 	"  if command -v fetch >/dev/null 2>&1; then",
 	"    _flag=\"\"",
-	"    [ \"$TLS_MODE\" = insecure ] && _flag=\"--no-verify-peer\"",
+	"    [ \"$TLS_MODE\" = insecure ] && _flag=\"--no-verify-peer --no-verify-hostname\"",
 	"    [ \"$TLS_MODE\" = ca ] && _flag=\"--ca-cert=$CA_FILE\"",
 	"    if fetch -q $_flag -o \"$_out\" \"$_url\" 2>/dev/null; then return 0; fi",
 	"  fi",

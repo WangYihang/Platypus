@@ -65,7 +65,7 @@
     "machine": {
         "connected": "已连接",
         "notConnected": "未连接",
-        "sessions": "{{n}} 个进行中的会话",
+        "sessions_other": "{{count}} 个进行中的会话",
         "info": "主机信息",
         "os": "操作系统",
         "kernel": "内核",

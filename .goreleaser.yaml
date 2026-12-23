@@ -21,8 +21,8 @@
 #   agent-manifest.json(.sig)           signed agent manifest the server serves
 #   release-signing.pub, install.sh
 #
-# See docs/releasing.md. `task release:dev` keeps its own config,
-# .goreleaser.dev.yaml, for the local agent tree.
+# See docs/releasing.md. `task release:dev` builds the agents of this file for
+# a local server.
 
 # yaml-language-server: $schema=https://goreleaser.com/static/schema.json
 version: 2
@@ -47,8 +47,7 @@ builds:
     main: ./cmd/platypus-server
     binary: platypus-server
     flags: [-trimpath]
-    goos: [linux, darwin, windows]
-    goarch: [amd64, arm64]
+    targets: &programs [linux_amd64, linux_arm64, darwin_amd64, darwin_arm64, windows_amd64, windows_arm64]
     ldflags:
       - -s -w
       - -X github.com/WangYihang/Platypus/pkg/version.Version={{ .Env.PLATYPUS_VERSION }}
@@ -60,102 +59,47 @@ builds:
     main: ./cmd/platypus-cli
     binary: platypus-cli
     flags: [-trimpath]
-    goos: [linux, darwin, windows]
-    goarch: [amd64, arm64]
+    targets: *programs
     ldflags:
       - -s -w
       - -X github.com/WangYihang/Platypus/pkg/version.Version={{ .Env.PLATYPUS_VERSION }}
       - -X github.com/WangYihang/Platypus/pkg/version.Commit={{ .FullCommit }}
       - -X github.com/WangYihang/Platypus/pkg/version.Date={{ .CommitDate }}
 
-  # Same platform matrix as .goreleaser.dev.yaml (see the comments
-  # there): what install links and self-upgrade can serve.
+  # The one list of the platforms there is an agent for: what install links
+  # and self-upgrade can serve. `go run ./scripts/build_targets -list` prints
+  # it; release-publish.sh, the website and `task build:targets` read it, and a
+  # test compares canonicalAgentTargets (internal/core) with it.
+  #
+  # Every platform has to compile and to be tested (docs/design/website.md).
+  # arm is for ARMv6 and newer. gopsutil's netbsd bindings compile on 64-bit
+  # processors only. Android without CGO is arm64 only; it runs on rooted
+  # Android and in Termux, and shows less without root.
   - id: platypus-agent
     main: ./cmd/platypus-agent
     binary: platypus-agent
     flags: [-trimpath]
-    goos: [linux, darwin, windows, freebsd, openbsd, netbsd, android]
-    goarch: [amd64, arm64, arm, "386", riscv64, ppc64le, s390x, loong64, mips, mipsle, mips64, mips64le]
-    # softfloat MIPS variants run unchanged on hardfloat CPUs (the
-    # hardfloat → softfloat penalty is <1 % for the agent's workload),
-    # so we ship one universal variant rather than two. This covers
-    # ancient FPU-less SoHo router SoCs (older Broadcom / Atheros)
-    # without leaving them out of the matrix.
-    gomips: [softfloat]
-    ignore:
-      # darwin: only amd64 + arm64 are valid Go targets.
-      - { goos: darwin, goarch: "386" }
-      - { goos: darwin, goarch: arm }
-      - { goos: darwin, goarch: riscv64 }
-      - { goos: darwin, goarch: ppc64le }
-      - { goos: darwin, goarch: s390x }
-      - { goos: darwin, goarch: loong64 }
-      - { goos: darwin, goarch: mips }
-      - { goos: darwin, goarch: mipsle }
-      - { goos: darwin, goarch: mips64 }
-      - { goos: darwin, goarch: mips64le }
-      # windows: amd64 + arm64 + 386 only — the others either don't
-      # exist as Go targets or fail in our pinned gopsutil.
-      - { goos: windows, goarch: arm }
-      - { goos: windows, goarch: riscv64 }
-      - { goos: windows, goarch: ppc64le }
-      - { goos: windows, goarch: s390x }
-      - { goos: windows, goarch: loong64 }
-      - { goos: windows, goarch: mips }
-      - { goos: windows, goarch: mipsle }
-      - { goos: windows, goarch: mips64 }
-      - { goos: windows, goarch: mips64le }
-      # freebsd: only the three smoke-tested combos.
-      - { goos: freebsd, goarch: arm }
-      - { goos: freebsd, goarch: riscv64 }
-      - { goos: freebsd, goarch: ppc64le }
-      - { goos: freebsd, goarch: s390x }
-      - { goos: freebsd, goarch: loong64 }
-      - { goos: freebsd, goarch: mips }
-      - { goos: freebsd, goarch: mipsle }
-      - { goos: freebsd, goarch: mips64 }
-      - { goos: freebsd, goarch: mips64le }
-      # openbsd: amd64 + arm64 only.
-      - { goos: openbsd, goarch: "386" }
-      - { goos: openbsd, goarch: arm }
-      - { goos: openbsd, goarch: riscv64 }
-      - { goos: openbsd, goarch: ppc64le }
-      - { goos: openbsd, goarch: s390x }
-      - { goos: openbsd, goarch: loong64 }
-      - { goos: openbsd, goarch: mips }
-      - { goos: openbsd, goarch: mipsle }
-      - { goos: openbsd, goarch: mips64 }
-      - { goos: openbsd, goarch: mips64le }
-      # netbsd: amd64 + arm64 only — gopsutil's netbsd Statvfs/cpuTimes
-      # bindings are amd64-specific and don't compile elsewhere.
-      - { goos: netbsd, goarch: "386" }
-      - { goos: netbsd, goarch: arm }
-      - { goos: netbsd, goarch: riscv64 }
-      - { goos: netbsd, goarch: ppc64le }
-      - { goos: netbsd, goarch: s390x }
-      - { goos: netbsd, goarch: loong64 }
-      - { goos: netbsd, goarch: mips }
-      - { goos: netbsd, goarch: mipsle }
-      - { goos: netbsd, goarch: mips64 }
-      - { goos: netbsd, goarch: mips64le }
-      # android: only arm64 builds cleanly with CGO_ENABLED=0. The
-      # other arches force external (cgo) linking and need the NDK
-      # toolchain — out of scope for the local-dev flow. arm64
-      # binaries run on stock Android (rooted) and inside Termux;
-      # without root some sysinfo bits return blank because Android's
-      # SELinux profile sandboxes /proc/<other-pid>/* — the network
-      # / cpu / memory counters still work.
-      - { goos: android, goarch: amd64 }
-      - { goos: android, goarch: arm }
-      - { goos: android, goarch: "386" }
-      - { goos: android, goarch: riscv64 }
-      - { goos: android, goarch: ppc64le }
-      - { goos: android, goarch: s390x }
-      - { goos: android, goarch: loong64 }
-      - { goos: android, goarch: mips }
-      - { goos: android, goarch: mipsle }
-      - { goos: android, goarch: mips64 }
-      - { goos: android, goarch: mips64le }
+    targets:
+      - linux_amd64
+      - linux_arm64
+      - linux_arm
+      - linux_386
+      - linux_riscv64
+      - linux_ppc64le
+      - linux_s390x
+      - linux_loong64
+      - darwin_amd64
+      - darwin_arm64
+      - windows_amd64
+      - windows_arm64
+      - windows_386
+      - freebsd_amd64
+      - freebsd_arm64
+      - openbsd_amd64
+      - openbsd_arm64
+      - netbsd_amd64
+      - netbsd_arm64
+      - android_arm64
     ldflags:
       - -s -w
       - -X github.com/WangYihang/Platypus/pkg/version.Version={{ .Env.PLATYPUS_VERSION }}
@@ -164,7 +108,7 @@ builds:
       - -X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey={{ .Env.RELEASE_PUBKEY_B64 }}
 
 # Agent binaries only (the download each install pays for); skipped
-# when upx is not installed. Same platform list as the dev config.
+# when upx is not installed.
 upx:
   - enabled: true
     ids: [platypus-agent]

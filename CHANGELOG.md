@@ -7,6 +7,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (agents) **There is no agent for MIPS and for 32-bit FreeBSD any more**
+  (`linux/mips`, `mipsle`, `mips64`, `mips64le` and `freebsd/386`); v2.0.0-rc.1
+  had them. One that is installed keeps running and stays connected, but gets
+  no new version: the server offers no upgrade for it, and the page of its host
+  says "no agent v2.0.0 for linux/mips". The install script says the same and
+  installs nothing.
 - (security, server) **Passwords in stored audit results are masked at the
   upgrade.** When the new server first starts, it masks the passwords in
   command lines in the stored results of the configuration audit; this cannot
@@ -429,11 +435,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (enrollment) The install dialog also offers `fetch` for FreeBSD and `ftp` for
+  OpenBSD and NetBSD, which have none of the other tools at first (#489).
 - (web) The web UI is in Chinese as well as English. It starts in the language
   of the browser, or of the system in the desktop app. It can be changed on the
   login page and under *Preferences*, and the choice is remembered. Security
-  findings are explained in Chinese as well, with what to do about them; other
-  sentences of the server and plugins, such as errors, stay in English.
+  findings are explained in Chinese as well, with what to do about them, and so
+  are alerts and the reasons of inspections from this version on. Errors that
+  only say what went wrong, without a code for it, stay in English, and so do
+  messages to channels.
 - (website) The Platforms page is now called Compatibility, at the same
   address, and also exists in Chinese. New tables say which systems and
   processors there are programs for and how far they were tested, and which
@@ -569,6 +579,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (web) Bookmarks and links with a filter for the kind or the state of
+  scheduled tasks, the exposure of ports, the status of users or mounted file
+  systems no longer match: the address now has a code in place of the English
+  word. Set the filter again.
+- (api) Alerts and inspection results have their texts by code as well
+  (`texts`, `reason_text`), for clients in other languages. Title, detail and
+  reason stay as they were.
 - (ui, agent) **The files of a Windows host open on its drives**: letter, name
   of the volume, and how full each is. A click opens the drive, *Up* leads back
   to them, and a link to a path still opens that path. The names of the volumes
@@ -638,6 +655,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (web) "1 entries" and other counts of one are singular, and the defaults
+  under *Preferences* no longer say "columns: {}".
+- (enrollment) The install commands with `curl` and `wget` work in zsh, the
+  shell of macOS, for a server with a self-signed certificate. zsh stopped with
+  "no matches found" because the address was not quoted. With the command of
+  a server of v2.0.0-rc.1, put the address in single quotes yourself:
+  `curl ... -k 'https://...?download_tls=insecure' | sh`.
+- (agent) The install script refuses ARMv5 and older with a clear message. It
+  installed the agent for ARMv6, which stops there with "Illegal instruction"
+  (#489).
 - (web) In Chinese, the search on the Security page finds the Chinese titles
   too. The API takes `finding_id` with `q` for it.
 - (security) What to do about a finding now says first how not to lock
@@ -652,6 +679,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   host, when you stop it and run a new install command as administrator. One
   command removes everything. See
   [as a Windows service](docs/agent-link.md#as-a-windows-service).
+- (security, plugins) Findings that were wrong are corrected: the names of
+  the tokens of GitHub Apps and of old Slack tokens, X11 forwarding (it is the
+  user's display that is at risk, not the host's), `kernel.kptr_restrict`, the
+  age of kernel 5.10, and `mysql_config_editor`. App-level tokens of Slack
+  (`xapp-`) are found. It needs the next versions of `sys-security` and
+  `sys-config-audit`.
 - (install, agent, ui) **Windows works again.** The agent was tried on Windows
   Server 2022 for the first time in long, and this was broken there:
   - The install command failed against a server with a certificate of its own,

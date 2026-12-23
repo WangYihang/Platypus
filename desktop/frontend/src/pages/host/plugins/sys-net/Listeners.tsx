@@ -82,7 +82,7 @@ function Missing({ answer, os }: { answer: HostListeners; os: string }) {
         );
     }
     if (answer.unreadable_processes > 0) {
-        why.push(t("system:network.missing.unreadable", { n: answer.unreadable_processes }));
+        why.push(t("system:network.missing.unreadable", { count: answer.unreadable_processes }));
     }
     if (answer.owners_limited) why.push(t("system:network.missing.tooMany"));
     return why.length > 0 && <Alert>{why.join(t("common:space"))}</Alert>;

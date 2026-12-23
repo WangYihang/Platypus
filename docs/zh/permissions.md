@@ -36,7 +36,7 @@
 | `inventory:secrets` | 查看环境变量的值；查看 SSH 审计、自启动项和容器里的命令，以及 SSH 密钥选项的值；查看硬件信息里的序列号、UUID、内核模块参数和内核命令行；查看主机[变更记录](../host-inventory.md#changes)里的命令、密钥选项、序列号和内核命令行；查看登录失败记录中可能是密码的用户名 | | ✓ | ✓ |
 | `inventory:history` | 查看和搜索命令历史和登录时间线；查看 SSH 密钥最近一次使用的时间 | | ✓ | ✓ |
 | `inventory:refresh` | 随时重新采集主机资产 | | ✓ | ✓ |
-| `inventory:accept` | 接受[受监视文件](../host-inventory.md#file-integrity)的改动，之后的扫描以接受后的内容为准 | | ✓ | ✓ |
+| `inventory:accept` | 接受[受监控的文件](../host-inventory.md#file-integrity)的改动，之后的扫描以接受后的内容为准 | | ✓ | ✓ |
 | `alerts:ack` | 确认告警 | | ✓ | ✓ |
 | `alerts:manage` | 修改告警规则和[巡检](../inspections.md) | | | ✓ |
 | `hosts:annotate` | **编辑主机的备注和标签**；把网络中的机器标记为预期的 | | | ✓ |
@@ -46,7 +46,7 @@
 | `hosts:logs` | 查看主机转发来的 agent 和插件日志 | | | ✓ |
 | `plugins:read` | 列出主机上的插件，查看插件的日志和兼容情况 | | | ✓ |
 | `plugins:manage` | **安装**（单台主机、从文件或批量）、升级、删除、启用和停用插件；查看项目里所有的批量安装和升级（不管是谁启动的），并取消和重试；刷新插件市场的索引 | | | ✓ |
-| `inventory:policy` | 修改主机资产的策略，以及[监视哪些文件](../host-inventory.md#file-integrity) | | | ✓ |
+| `inventory:policy` | 修改主机资产的策略，以及[监控哪些文件](../host-inventory.md#file-integrity) | | | ✓ |
 | `projects:settings` | 修改项目的设置和成员（所有成员都能查看） | | | ✓ |
 | `projects:secrets` | 项目的密钥 | | | ✓ |
 | `projects:pki` | 项目 CA、已签发的证书（可吊销）、CRL | | | ✓ |
@@ -58,7 +58,7 @@
 
 有了 `inventory:refresh`，就能让容器采集程序在主机上运行 `docker`、`podman` 和 `crictl`。参数是固定的，只会读取，
 调用者不能更改。Docker 停止时，它不会启动 Docker。agent 以 root 运行或属于 `docker` 组时，
-这个插件的能力相当于多大的权限，见[主机资产](../host-inventory.md#what-the-collector-may-run)。
+这个插件相当于拿到了多大的权限，见[主机资产](../host-inventory.md#what-the-collector-may-run)。
 
 `enrollment:issue` 和 `enrollment:revoke` 仍会创建（Operator 和 Admin 拥有），但没有任何操作检查它们；
 注册需要的是 `hosts:enroll`。

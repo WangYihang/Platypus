@@ -40,7 +40,7 @@ when you outgrow the scaffold.
 A Platypus plugin is a single **WebAssembly module** plus a
 `plugin.yaml` manifest, signed with **minisign Ed25519**. The same
 artefact runs on every supported agent platform (linux/darwin/windows
-× amd64/arm64/arm/mips/...) — no per-target builds.
+× amd64/arm64/arm/...) — no per-target builds.
 
 Plugins are written in **Rust** against the
 [Extism PDK](https://extism.org/docs/concepts/pdk) — smallest

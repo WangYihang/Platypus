@@ -82,6 +82,14 @@ finding in the plugins `sys-security` and `sys-config-audit`:
 2. `go test ./scripts/finding_texts -update` keeps the English it was written
    from, in `scripts/finding_texts/english.json`.
 
+Alerts and the reasons of inspections are sentences of the server. It makes
+them with `sentence.Of(code, format, name, value, ...)` (`internal/sentence`),
+which keeps the code and the values beside the English, and `lib/sentence`
+makes the Chinese from the group `sentence` of the same file. A code has one
+format; for another sentence take another code. The group `warning` has the
+warnings of the collectors whose code always comes with the same words; others
+are shown as they are sent. The same test covers both groups.
+
 ## What stays as it is
 
 Names of products and programs, commands and their output, code, paths,
@@ -95,8 +103,8 @@ few other cases a comment on the line or above it says why:
 - `tsc` fails on a key that does not exist.
 - `src/i18n/texts.test.ts`: both languages have the same keys, values, tags and
   plural forms, every key is used, and every page loads its namespaces.
-- `scripts/finding_texts` fails if the English of a finding changed and its
-  Chinese did not follow.
+- `scripts/finding_texts` fails if the English of a finding or a sentence of the
+  server changed and its Chinese did not follow, or has other values.
 - `src/i18n/visibleText.test.ts` fails on text written in the code.
 - All other tests run in English and fail on a key or value that is missing.
 
@@ -115,6 +123,9 @@ the English for what it means and write that; do not follow its sentences.
 - A space between Chinese and Latin letters or numbers, none next to
   punctuation: `在 3 台主机上执行`. Punctuation in sentences is Chinese（，。：？）;
   "…" stays one character. No full stop after labels, buttons and titles.
+- A relative time may start with a number or not (`3 天前`, `几秒前`), and so may
+  `今天 12:18`. Put it after "：", "，" or "（", where neither has a space:
+  `创建时间：{{time}}`, not `创建于 {{time}}`.
 - Counters: 台主机, 个插件, 条告警, 次登录, 个文件, 项.
 
 | English | Chinese | Note |
@@ -168,7 +179,7 @@ the English for what it means and write that; do not follow its sentences.
 | report | 报告 | |
 | enable, disable | 启用, 停用 | |
 | retry, refresh, cancel, close | 重试, 刷新, 取消, 关闭 | |
-| capability (of a plugin) | 能力 | permission of a user: 权限; the Linux ones stay capabilities |
+| capability (of a plugin) | 权限 | as a permission of a user; the Linux ones stay capabilities |
 | manifest | 清单 | |
 | roll back | 回滚 | |
 | channel (of releases) | 发布渠道 | |

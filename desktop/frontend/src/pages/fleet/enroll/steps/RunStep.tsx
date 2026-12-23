@@ -91,7 +91,7 @@ export default function RunStep({ result, initialSkipTLS = true }: Props) {
                 {t("enrollment:run.hint")}
                 {isWindows && t("common:space") + t("enrollment:run.windows")}
                 {(result.max_uses ?? 1) > 1 &&
-                    t("common:space") + t("enrollment:issued.times", { n: result.max_uses ?? 1 })}
+                    t("common:space") + t("enrollment:issued.times", { count: result.max_uses ?? 1 })}
             </div>
             <Tabs value={tab} onValueChange={(v) => setTab(v as "script" | "bundle")}>
                 <TabsList>

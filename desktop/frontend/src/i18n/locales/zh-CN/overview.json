@@ -5,7 +5,7 @@
         "noneOfYours": "你还没有加入任何项目",
         "howToCreate": "在顶部的项目菜单里选“新建项目”。每个项目有自己的主机、会话和权限。",
         "askAdmin": "找项目管理员或服务端管理员把你加进去，并告诉他们你的用户名：<strong>{{user}}</strong>",
-        "created": "创建于 {{time}}"
+        "created": "创建时间：{{time}}"
     },
     "enroll": "添加主机",
     "sessions": {
@@ -19,7 +19,7 @@
     "fleet": {
         "title": "主机概况",
         "online_other": "{{online}} / {{count}} 台主机",
-        "offlineFor": "离线超过 {{n}} 天",
+        "offlineFor_other": "离线超过 {{count}} 天",
         "live": "进行中的会话",
         "ingress": "接入地址"
     },
@@ -70,7 +70,7 @@
         "pendingWhy_other": "{{hosts}} 批准后才能连接。",
         "review_other": "去审批",
         "offline_other": "{{count}} 台主机离线",
-        "offlineFor_other": "{{hosts}}，最长已离线 {{time}}。",
+        "offlineFor_other": "{{hosts}}，离线最久的：{{time}}。",
         "viewHosts_other": "查看主机",
         "pluginUpdates_other": "{{count}} 个插件更新",
         "agentsRun_other": "{{hosts}} 的版本是 {{version}}。",
@@ -97,7 +97,7 @@
         "noAlert": "没有未处理的告警。",
         "allOnline": "所有主机都在线。",
         "someAway_other": "{{count}} 台主机离线超过 {{days}} 天，其余都在线。",
-        "allAway": "所有主机都已离线超过 {{days}} 天。",
+        "allAway_other": "所有主机都已离线超过 {{count}} 天。",
         "noneWaiting": "没有待处理的{{what}}。",
         "noFinding": "安全扫描没有发现严重或高危问题。",
         "unscanned_other": "有 {{count}} 台主机没有扫描过。",

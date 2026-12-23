@@ -199,7 +199,7 @@
         "clearFilters": "清除筛选条件",
         "offlineSince": "离线，最近在线：{{time}}。",
         "offline": "离线。",
-        "dataFrom": "显示的是 {{time}}的数据。",
+        "dataFrom": "数据时间：{{time}}。",
         "lastReported": "显示的是主机最近一次上报的数据。",
         "failed": "无法加载{{what}}",
         "denied": "你无权查看{{what}}",
@@ -374,6 +374,16 @@
         "noServerUrl": "没有设置服务端地址",
         "noTerminal": "终端的 WebSocket 连接不上"
     },
+    "errorByCode": {
+        "already_running": "已经有一个这样的任务在运行。",
+        "gone": "它已被永久删除。",
+        "manifest_not_signed": "插件的签名没有覆盖 plugin.yaml。",
+        "needs_agent_upgrade": "agent 版本太旧，请先升级。",
+        "no_space": "主机的磁盘空间不足。",
+        "request_timeout": "请求没有及时送达。请重试。",
+        "too_large": "请求超过了服务端接受的大小。",
+        "unsupported_plugin": "没有 agent 能运行这个插件。"
+    },
     "copy": {
         "done": "已复制到剪贴板",
         "failed": "无法复制：{{error}}"
@@ -462,7 +472,8 @@
     },
     "agentVersion": {
         "current": "已是最新",
-        "outdated": "可升级 · 最新 {{latest}}"
+        "outdated": "可升级 · 最新 {{latest}}",
+        "missing": "{{latest}} 没有 {{platform}} 的 agent"
     },
     "notifications": "通知",
     "closeNotification": "关闭通知"
