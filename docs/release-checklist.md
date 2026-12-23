@@ -92,18 +92,20 @@ gh auth status                              # "Logged in to github.com", scope r
 11. **Website.** Until this is pushed, the *Website* check is red:
 
     ```bash
-    mkdir release && for p in server agent; do
-      gh release download $VERSION -p platypus-${p}_linux_amd64 -O release/platypus-$p && chmod +x release/platypus-$p
+    mkdir -p build/from-release && for p in server agent; do
+      gh release download $VERSION -p platypus-${p}_linux_amd64 -O build/from-release/platypus-$p
+      chmod +x build/from-release/platypus-$p
     done
     scripts/task build -- go
     cd website
-    pnpm test:platforms --versions $VERSION ../release   # each version with the other, in containers
+    pnpm test:platforms --versions $VERSION ../build/from-release   # in containers
     pnpm since && pnpm release:save
-    pnpm build && pnpm check                             # ends with "every file … is in v2.0.0-rc.2"
-    cd .. && rm -r release && git commit -am "docs(website): $VERSION" && git push
+    pnpm build && pnpm check   # ends with "every file … is in v2.0.0-rc.2"
+    cd .. && git commit -am "docs(website): $VERSION" && git push
     ```
 
-    Then **Actions → Publish website → Run workflow**.
+    Then add the version to `versions` in `website/data/docs.yaml` if the
+    website should keep its docs, and **Actions → Publish website → Run workflow**.
 12. **Python client**, if you want it on PyPI: **Actions → Publish the Python
     client → Run workflow**, from the tag
     ([first time](releasing.md#the-python-client)).
