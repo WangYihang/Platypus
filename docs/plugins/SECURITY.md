@@ -211,7 +211,7 @@ journal of a root agent, not only the entries of sshd, sudo and su that
 the plugin asks for. What it returns can hold a password someone typed as
 a user name: `user_known: false` marks those, and a consumer of
 `collect_auth_events` other than the server has to hide them itself
-([names that may be passwords](../host-inventory.md#names-that-may-be-passwords)).
+([names that may be passwords](../inventory/access.md#names-that-may-be-passwords)).
 
 ## Signature verification
 

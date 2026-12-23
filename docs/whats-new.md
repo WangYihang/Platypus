@@ -78,9 +78,9 @@ steps for each deployment.
   serious finding, failing hardware, a failed service, a problem with a backup
   and memory that ran out (updated agent). Off at first: many failed logins, a
   host that is offline, and a disk, memory or CPU at its limit (updated agent).
-- [Problems](host-inventory.md#problems): what is broken on all hosts, in one
-  list. [Services](host-inventory.md#services) that failed or keep restarting,
-  [backups](host-inventory.md#backups) that are missing, too old or much smaller
+- [Problems](inventory/health.md#problems): what is broken on all hosts, in one
+  list. [Services](inventory/health.md#services) that failed or keep restarting,
+  [backups](inventory/health.md#backups) that are missing, too old or much smaller
   than before, and the hardware below. What you know of can be marked as expected.
 - [Disk space](hosts.md#disk-space) (updated agent): what uses the space of a
   file system, when you ask for it.
@@ -98,36 +98,36 @@ steps for each deployment.
 
 All of these are for Linux hosts.
 
-- [SSH](host-inventory.md#ssh-audit): keys, settings and what is wrong with
-  them. [Logins](host-inventory.md#login-timeline): who logged in, who failed
+- [SSH](inventory/access.md#ssh-audit): keys, settings and what is wrong with
+  them. [Logins](inventory/access.md#login-timeline): who logged in, who failed
   and who used sudo.
-- [Autostart](host-inventory.md#autostart): what starts by itself. Who owns a
+- [Autostart](inventory/software.md#autostart): what starts by itself. Who owns a
   file, and the checks for that, need an updated agent.
-  [Containers](host-inventory.md#containers): what runs in Docker, Podman and
+  [Containers](inventory/software.md#containers): what runs in Docker, Podman and
   containerd, and what weakens the isolation.
-- [Network](host-inventory.md#network): the process, user, service and
+- [Network](inventory/network.md#network): the process, user, service and
   container behind each open port.
-- [Network security](host-inventory.md#network-security):
+- [Network security](inventory/network.md#network-security):
   what other hosts can reach, what the firewall closes, who answers DNS
   questions, and which certificates expire. Nothing is scanned.
-- [Credential files](host-inventory.md#credential-files): who
+- [Credential files](inventory/access.md#credential-files): who
   can read or change the files that tools keep keys and tokens in. None of
   them is opened.
-- [Hardware](host-inventory.md#hardware): processor, memory,
+- [Hardware](inventory/health.md#hardware): processor, memory,
   disks and what they say about themselves, arrays, devices and kernel modules,
   and checks for a failing disk, a RAID without a disk, failing memory or a
   pending reboot. The health of disks needs `smartctl` and an agent that runs as
   root, and was not verified on a physical disk.
-- [Developer tools](host-inventory.md#developer-tools): every
+- [Developer tools](inventory/software.md#developer-tools): every
   version of Python, Node.js, Go, Java and others, and which one is used.
-  [Repositories](host-inventory.md#git-repositories): where
+  [Repositories](inventory/software.md#git-repositories): where
   Git repositories are, their branch and remote, and which have a credential
   in their configuration. No tool is started and git is not run.
-- [File integrity](host-inventory.md#file-integrity): which important files
+- [File integrity](inventory/changes.md#file-integrity): which important files
   changed, line by line, until somebody accepts it. Package updates are told
   apart, and an alert opens for the serious ones. The content of password files
   and private keys stays on the host.
-- [Machines on the networks](host-inventory.md#machines-on-the-networks) of your
+- [Machines on the networks](inventory/network.md#machines-on-the-networks) of your
   hosts, and which have no agent. Off until you switch it on. Nothing is sent
   into the network.
 - The security scan notices processes and kernel modules that are missing from
@@ -135,7 +135,7 @@ All of these are for Linux hosts.
 
 And for every host:
 
-- [Compare](host-inventory.md#comparing-hosts) up to 10 hosts, differences
+- [Compare](inventory/changes.md#comparing-hosts) up to 10 hosts, differences
   first. [Search](host-inventory.md#fleet-search-and-export) variables,
   commands, SSH keys and logins on all of them.
 - A [report](host-report.md) puts what is known about a host in one file, to

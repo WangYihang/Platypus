@@ -103,3 +103,75 @@ It stays: machine code that loops cannot be stopped from outside, so without
 the check a plugin that hangs would keep a core busy until the agent
 restarts. wazero has no setting to check only every so many turns; that needs
 a change there, and a fork is not worth keeping. Measured with wazero 1.12.0.
+
+## The host inventory (#480)
+
+Measured with `scripts/task bench:inventory` on a 4-core VM (SQLite on a
+file / PostgreSQL 17 in Docker), per call unless it says otherwise:
+
+| Operation | Data | SQLite | PostgreSQL |
+|---|---|---|---|
+| Store a history page (500 entries) | host with 50 000 | 16 ms | 20 ms |
+| One host's history, first / last page of 200 | 50 000 entries | 3.6 / 7.8 ms | 9 / 17 ms |
+| Page one host's history to the end over MCP (250 pages) | 50 000 entries | 1.7 s | 3.9 s |
+| Fleet history search, first / last page of 200 | 1000 hosts, 100 000 entries | 8 / 15 ms | 15 / 30 ms |
+| Fleet history search with a query (`needle`) | same | 42 ms | 106 ms |
+| Fleet history export (10 000 rows) | same | 29 ms | 37 ms |
+| Store / read a snapshot | 15 MiB | 43 / 16 ms | 37 / 25 ms |
+| Store an unchanged snapshot (timestamps only) | 15 MiB | 0.04 ms | 0.3 ms |
+| Environment summary, or one page of variables (MCP) | 15 MiB snapshot | 128 / 100 ms | 144 / 110 ms |
+| Environment search with no match | 1000 hosts, 30 KB snapshots | 0.36 s | 1.1 s |
+| Compare 10 hosts: a page of environment / of processes | 15 MiB snapshot each (131 000 variables) | 2.5 / 1.1 s | 2.1 / 0.9 s |
+| Collect a 16 MiB snapshot / 50 000 history entries | fake agent, SQLite | 0.6 s / 1.1 s | — |
+| Open an empty database (every migration) | — | 66 ms | 116 ms |
+| Inventory migrations over existing data (000053 on) / 000065 alone | 1000 hosts, 200 000 entries | 0.65 / 0.34 s | 0.52 / 0.29 s |
+
+Measured on a 4-core VM with 110 000 login events of one host, 100 000
+of them failed logins of a brute-force attack (SQLite in memory /
+PostgreSQL 17 in Docker, after autovacuum's `ANALYZE`):
+
+| Operation | SQLite | PostgreSQL |
+|---|---|---|
+| Store 110 000 events, 1000 a batch | 6.4 s | 6.5 s |
+| Host timeline: a page / 100 pages | 0.3 / 48 ms | 1.2 / 117 ms |
+| Host timeline by a user nobody tried, or successes only | 62 / 55 ms | 15 / 15 ms |
+| Project search: a page, one user, one address, a hidden name | 0.2 to 0.7 ms | 1.2 to 2.2 ms |
+| Export of 10 000 events | 58 ms | 91 ms |
+| Summary: counts per day + top addresses + top names + last logins | 92 + 92 + 88 + 9 ms | 49 + 36 + 41 + 6 ms |
+
+Within one host the `user`, `remote`, `result` and `source` filters read
+the host's events until a page is full, so a value that is rare costs the
+whole host. The project search has indexes for user, address and key.
+The summary reads every event of the days it covers. Until PostgreSQL has
+analysed a table that was just filled, a page of the search takes about 150 ms.
+
+What grows with the data:
+
+- A page of a comparison grows the server's memory by up to 290 MiB for
+  the environment of 10 hosts at the snapshot limit, and by 85 MiB for
+  their processes, while it is computed. Usual snapshots are far smaller.
+  At most 2 are computed at a time per server, so under 600 MiB.
+- Every environment view decodes the host's whole snapshot, about five
+  times its size in memory (a 15 MiB snapshot: 73 to 86 MB per call),
+  and every page of `list_host_env_variables` decodes it again. Paging
+  a 4 MiB snapshot to the end at 500 variables a page (64 pages) takes
+  about 2 s.
+- `search_environment` and `env/search` read each host's snapshot in
+  turn, and each page starts again from the first host: paging 1000 hosts to the end
+  (50 pages) takes 9 s on SQLite and 31 s on PostgreSQL. Narrow it with
+  `host_ids`, `name` or `source`.
+- History pages count every matching row for `total`, and a page at
+  offset N reads the N rows before it, so paging to the end grows with
+  the square of the history's length; a query (`q`) reads every row of
+  the host or project.
+- On PostgreSQL, a table loaded in bulk is planned badly until
+  autovacuum has analysed it: right after a host's first 50 000-entry
+  collection a history page can take about 80 ms instead of 9.
+
+
+How it is stored: one environment snapshot per host, gzipped from 512 bytes on
+(`payload_encoding`, with the size before in `raw_bytes`), with a hash that
+leaves out the time of the collection. When a host reports the same again,
+only the time is written. Commands, logins and changes have a row each. A login that two
+logs have is two rows, the later one marked as a duplicate of the first when it
+is stored, so paging repeats and skips nothing while others are added.

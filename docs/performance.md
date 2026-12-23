@@ -167,7 +167,7 @@ the internet, set
 
 ### File integrity
 
-[Watched files](host-inventory.md#file-integrity) of 1,000 hosts, 200 each,
+[Watched files](inventory/changes.md#file-integrity) of 1,000 hosts, 200 each,
 scanned every hour for a simulated week without a change and one with 3
 changes a day on each host. Measured apart from the results above, without
 the network, real agents or the alert rules. 170 of the 200 files are the same on all hosts;

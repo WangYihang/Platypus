@@ -148,6 +148,38 @@ The `Manifest` integration tests work everywhere (they only
 read the staged plugin.yaml + .wasm and verify parsing) — so
 each per-OS plugin still has a guaranteed-Linux-CI safety net.
 
+### Checklist for a real host
+
+The collectors of the environment and the command history were not tried on a
+real Mac or Windows host yet. Their parsers are tested on files that zsh, bash,
+fish and PowerShell wrote, and the plugins ran in the agent's runtime on Linux
+with stand-ins for `ps` and PowerShell. What is left:
+
+On a Mac, then on Windows, with an agent as root or SYSTEM:
+
+1. Open *Environment* on the host's page and install the offered plugin; the
+   same in *Command history*.
+2. In a new terminal (zsh; PowerShell on Windows) run `echo één 日本語`, then
+   type a command over several lines: `for i in 1 2; do`, `echo $i`, `done`,
+   or `1..2 | % {`, `$_`, `}`. Close the terminal.
+3. *Collect now* in *Command history*. Both commands are there once, letters
+   intact, the second one as one entry, with the right user.
+4. *Collect now* again. The number of entries has not grown.
+5. The status names nothing under *Not collected* that the agent should be
+   able to read.
+6. Set a variable: `export CHECK_TOKEN="a b"` in `~/.zshrc`, or `setx
+   CHECK_TOKEN "a b"`. *Collect now* in *Environment*: *Files* has it, with
+   the right user.
+7. macOS: start `CHECK_TOKEN=1 sleep 600` with a `sleep` that is not
+   Apple's (Homebrew's `gsleep`), collect, and look for it under
+   *Processes*. Note how many processes have variables and whether those of
+   other users do. Windows: the agent is the one process, with its `Path`.
+8. Set the project's inventory policy to `masked`: `CHECK_TOKEN` reads
+   `[redacted]`.
+9. Note how long *Collect now* takes in *Environment*, and any message in
+   the notes above the table.
+10. Remove the variable, and write down the system's version and the result.
+
 ## Adding a new cross-platform plugin
 
 1. Pick whether the plugin is OS-specific or multi-platform.
