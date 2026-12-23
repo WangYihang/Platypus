@@ -1,1 +1,87 @@
-{}
+{
+    "addMember": {
+        "userRequired": "Choose a user",
+        "roleRequired": "Choose a role",
+        "added": "Member added",
+        "title": "Add project member",
+        "description": "Give an existing user access to {{project}}.",
+        "anotherHint": "Add this member and keep the dialog open",
+        "another": "Add another",
+        "usersFailed": "Could not load users",
+        "selectUser": "Select a user",
+        "userName": "User name",
+        "userNameHint": "The exact name they sign in with. Ask them, or a server admin.",
+        "role": "Project role"
+    },
+    "watch": {
+        "title": "Watched files",
+        "saved": "Watched files saved",
+        "error": "Watched files: {{error}}",
+        "footer": "Linux hosts. Each version of a file up to 256 KB is kept on the server, and members who may read files see it. The content of password files and private keys is never kept.",
+        "paths": "Paths of this project. * and ? stand for any characters within a name.",
+        "path": "Path {{n}}",
+        "severityOf": "Severity {{n}}",
+        "remove": "Remove path {{n}}",
+        "severity": {
+            "critical": "critical",
+            "high": "high",
+            "medium": "medium",
+            "low": "low",
+            "info": "info"
+        },
+        "ownerOnly": "Only owner and mode",
+        "add": "Add path",
+        "defaults": "Always watched, unless turned off here."
+    },
+    "general": {
+        "deleted": "Deleted project {{project}}",
+        "identity": "Identity",
+        "danger": "Danger zone",
+        "delete": {
+            "do": "Delete project",
+            "note": "Removes its hosts, sessions, tokens and install artifacts. This cannot be undone.",
+            "title": "Delete this project?",
+            "description": "Deleting <mono>{{project}}</mono> permanently removes every host, session, token, and install artifact inside it. This cannot be undone."
+        }
+    },
+    "inventory": {
+        "mode": {
+            "full": "Full",
+            "masked": "Masked",
+            "disabled": "Disabled"
+        },
+        "modeNote": {
+            "full": "Collect and show values to members whose role holds inventory:secrets.",
+            "masked": "Collect, but mask values whose names match the patterns below or that look like secrets (keys, tokens, URL passwords), for everyone.",
+            "disabled": "Stop collecting. Data already stored stays readable."
+        },
+        "title": "Host inventory",
+        "saved": "Inventory policy saved",
+        "error": "Inventory policy: {{error}}",
+        "footer": "Viewing values needs inventory:secrets, the command history and logins inventory:history, and collecting on demand inventory:refresh. Every view, collection and policy change is recorded in the activity log. A change does not reach host reports that are stored.",
+        "label": "Collection and redaction",
+        "modeLabel": "Inventory policy mode",
+        "patterns": "Redact patterns",
+        "patternsHint": "Variable name patterns to mask, one per line (* and ? wildcards, case-insensitive). Leave empty for the defaults.",
+        "collect": "Collect automatically, when an agent connects and on the server's schedule, and record usage all the time. “Collect now” on a host works either way, except for neighbours.",
+        "neighbours": "Neighbours are the machines that a host sees on its networks, also those of other people. They are off unless you switch them on, and while they are off “Collect now” does not work for them. Switching them off again keeps what is stored."
+    },
+    "members": {
+        "remove": {
+            "last": "This is the last member of the project — the project will have no explicit members after removal. Global admins can still access it.",
+            "admin": "This member is a project admin. Removing them may leave the project without a project-level admin.",
+            "title": "Remove {{user}} from {{project}}?",
+            "description": "They lose access to this project. Other projects and their global account are untouched."
+        },
+        "removed": "{{user}} removed",
+        "add": "Add member",
+        "need": "{{why}}.",
+        "search": "Search members",
+        "roleError": "role: {{error}}",
+        "roleOf": "Role of {{user}}",
+        "inRole": "{{n}} {{role}}",
+        "none": "No members",
+        "noneManage": "Members give Operator or Viewer access to this project. Global admins (you included) can already see every project — they don't need to be members.",
+        "noneAsk": "No members on this project yet. Global admins still have access; ask one to add a user if other operators or viewers need it."
+    }
+}

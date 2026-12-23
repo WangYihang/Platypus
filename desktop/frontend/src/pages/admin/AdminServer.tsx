@@ -13,6 +13,7 @@ import StateView from "@/components/StateView";
 import { type ServerInfo, getServerInfo } from "@/lib/api";
 import { formatBytes, formatUptimeSeconds } from "@/lib/format";
 import { qk } from "@/lib/queryKeys";
+import { locale, useT } from "@/i18n";
 
 const POLL_MS = 1_000;
 // One minute of history.
@@ -40,17 +41,18 @@ export const versionLabel = (v: string) => `v${v.replace(/^v+/, "")}`;
 // AdminServer is /admin/server: how the server process is doing, and what
 // it runs.
 export default function AdminServer() {
+    const t = useT();
     const { query, series } = useServerMetrics();
     const info = query.data;
     return (
-        <PageShell title="Server status" subtitle="The server process that answers you, updated every second.">
+        <PageShell title={t("layout:nav.serverStatus")} subtitle={t("admin:server.subtitle")}>
             {!info ? (
-                <StateView state="loading" what="the server status" error={query.error} onRetry={query.refetch} />
+                <StateView state="loading" what={t("admin:server.what")} error={query.error} onRetry={query.refetch} />
             ) : (
                 <>
-                    <InlineError error={query.error} what="Could not refresh" onRetry={query.refetch} />
+                    <InlineError error={query.error} what={t("admin:server.refreshFailed")} onRetry={query.refetch} />
                     <Metrics info={info} at={query.dataUpdatedAt} series={series} />
-                    <Card header="Build">
+                    <Card header={t("admin:server.build")}>
                         <Build info={info} />
                     </Card>
                 </>
@@ -60,40 +62,42 @@ export default function AdminServer() {
 }
 
 function Metrics({ info, at, series }: { info: ServerInfo; at: number; series: (m: Metric) => number[] }) {
+    const t = useT();
     const chart = (m: Metric, title: string) => <Sparkline values={series(m)} title={title} width={96} height={20} />;
     const uptime = info.started_at_unix && Math.floor(at / 1000) - info.started_at_unix;
     return (
         <AutoGrid minSize={200} gap={3}>
-            <MetricCard label="Memory" value={formatBytes(info.mem_alloc_bytes)} hint={chart("mem_alloc_bytes", "Memory, last minute")} />
-            <MetricCard label="Goroutines" value={info.goroutines ?? "—"} hint={chart("goroutines", "Goroutines, last minute")} />
+            <MetricCard label={t("admin:server.memory")} value={formatBytes(info.mem_alloc_bytes)} hint={chart("mem_alloc_bytes", t("admin:server.lastMinute", { what: t("admin:server.memory") }))} />
+            <MetricCard label={t("admin:server.goroutines")} value={info.goroutines ?? "—"} hint={chart("goroutines", t("admin:server.lastMinute", { what: t("admin:server.goroutines") }))} />
             <MetricCard
                 label="CPU"
                 value={info.cpu_percent === undefined ? "—" : `${Math.round(info.cpu_percent)}%`}
                 hint={
-                    <span title="Of one core: more than 100% means several cores are busy">
-                        {chart("cpu_percent", "CPU, last minute")}
+                    <span title={t("admin:server.cpuHint")}>
+                        {chart("cpu_percent", t("admin:server.lastMinute", { what: "CPU" }))}
                     </span>
                 }
             />
-            <MetricCard label="Uptime" value={formatUptimeSeconds(uptime)} hint={`Started ${new Date(info.started_at).toLocaleString()}`} />
-            <MetricCard label="Hosts online" value={info.live_host_count ?? "—"} hint={`${info.host_count ?? "—"} in all projects`} />
+            <MetricCard label={t("admin:server.uptime")} value={formatUptimeSeconds(uptime)} hint={t("admin:server.started", { time: new Date(info.started_at).toLocaleString(locale()) })} />
+            <MetricCard label={t("admin:server.hosts")} value={info.live_host_count ?? "—"} hint={t("admin:server.hostsAll", { n: info.host_count ?? "—" })} />
             <MetricCard
-                label="Live sessions"
+                label={t("admin:server.sessions")}
                 value={info.live_session_count ?? info.session_count}
-                hint={`${info.total_session_count ?? "—"} since the server was set up`}
+                hint={t("admin:server.sessionsAll", { n: info.total_session_count ?? "—" })}
             />
         </AutoGrid>
     );
 }
 
 function Build({ info }: { info: ServerInfo }) {
+    const t = useT();
     const version = versionLabel(info.version);
     const repo = info.git_repo || "WangYihang/Platypus";
     return (
         <DataList
             items={[
                 {
-                    label: "Server version",
+                    label: t("admin:server.version"),
                     value: (
                         <a
                             href={`https://github.com/${repo}/releases/tag/${version}`}
@@ -105,10 +109,10 @@ function Build({ info }: { info: ServerInfo }) {
                         </a>
                     ),
                 },
-                { label: "Commit", value: <Mono>{info.commit}</Mono> },
-                { label: "Built", value: info.date },
-                { label: "Web UI commit", value: <Mono>{__APP_COMMIT__}</Mono> },
-                { label: "Ingress", value: info.public_addr && <Mono>{info.public_addr}</Mono> },
+                { label: t("admin:server.commit"), value: <Mono>{info.commit}</Mono> },
+                { label: t("admin:server.built"), value: info.date },
+                { label: t("admin:server.webCommit"), value: <Mono>{__APP_COMMIT__}</Mono> },
+                { label: t("admin:server.ingress"), value: info.public_addr && <Mono>{info.public_addr}</Mono> },
             ]}
         />
     );

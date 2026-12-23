@@ -12,21 +12,23 @@ import { qk } from "@/lib/queryKeys";
 import { useMemberChange, useProjectRoles } from "@/lib/useRoles";
 
 import ProjectRow, { NEW_ROW, ROW, ROW_PROJECT } from "./ProjectRow";
+import { useT } from "@/i18n";
 
 // UserProjectsDialog shows and changes the projects a user is a member of.
 // Each change is saved at once, as on a project's Members page.
 export default function UserProjectsDialog({ user, onClose }: { user: UserRow; onClose: () => void }) {
+    const t = useT();
     const { data: projects = [], error } = useQuery({ queryKey: qk.projects(), queryFn: listProjects });
     const memberChange = useMemberChange();
     const [next, setNext] = useState(NEW_ROW);
     const taken = user.projects.map((p) => p.id);
 
     async function add() {
-        const name = projects.find((p) => p.id === next.project_id)?.name;
+        const project = projects.find((p) => p.id === next.project_id)?.name ?? "";
         await memberChange(
             next.project_id,
             addProjectMember(next.project_id, { user_id: user.id }, next.role),
-            `Added ${user.username} to ${name}`,
+            t("admin:users.projects.added", { user: user.username, project }),
         );
         setNext(NEW_ROW);
     }
@@ -35,35 +37,36 @@ export default function UserProjectsDialog({ user, onClose }: { user: UserRow; o
         <FormDialog
             open
             onOpenChange={onClose}
-            title={`Projects of ${user.username}`}
+            title={t("admin:users.projects.title", { user: user.username })}
             description={
                 user.role === "admin"
-                    ? "Sees every project as a global admin. The roles below count only without that role."
-                    : "Changes are saved at once."
+                    ? t("admin:users.projects.adminNote")
+                    : t("admin:users.projects.note")
             }
-            submitLabel="Add"
-            cancelLabel="Close"
+            submitLabel={t("common:actions.add")}
+            cancelLabel={t("common:actions.close")}
             submitDisabled={!next.project_id}
             onSubmit={add}
         >
-            <InlineError error={error} what="Could not load projects" />
-            {user.projects.length === 0 && <p className="text-sm text-text-muted">No project yet.</p>}
+            <InlineError error={error} what={t("admin:users.projectsFailed")} />
+            {user.projects.length === 0 && <p className="text-sm text-text-muted">{t("admin:users.projects.none")}</p>}
             {user.projects.map((p) => (
                 <Membership key={p.id} user={user} project={p} />
             ))}
             {user.other_projects > 0 && (
-                <p className="text-sm text-text-muted">And {user.other_projects} you cannot see.</p>
+                <p className="text-sm text-text-muted">{t("admin:users.projects.hidden", { n: user.other_projects })}</p>
             )}
             {projects.length > taken.length ? (
                 <ProjectRow value={next} onChange={setNext} projects={projects} taken={taken} />
             ) : (
-                projects.length > 0 && <p className="text-sm text-text-muted">No other project to add.</p>
+                projects.length > 0 && <p className="text-sm text-text-muted">{t("admin:users.projects.noMore")}</p>
             )}
         </FormDialog>
     );
 }
 
 function Membership({ user, project }: { user: UserRow; project: UserProject }) {
+    const t = useT();
     const { data: roles } = useProjectRoles(project.id);
     const memberChange = useMemberChange();
     const [busy, setBusy] = useState(false);
@@ -84,7 +87,7 @@ function Membership({ user, project }: { user: UserRow; project: UserProject }) 
             <span className={`${ROW_PROJECT} truncate text-sm`}>{project.name}</span>
             <RoleSelect
                 held
-                aria-label={`Role in ${project.name}`}
+                aria-label={t("admin:users.projects.roleIn", { project: project.name })}
                 className="w-full"
                 disabled={busy}
                 value={project.role}
@@ -92,7 +95,7 @@ function Membership({ user, project }: { user: UserRow; project: UserProject }) 
                 onChange={(role) =>
                     void save(
                         addProjectMember(project.id, { user_id: user.id }, role),
-                        `Saved ${user.username}'s role in ${project.name}`,
+                        t("admin:users.projects.roleSaved", { user: user.username, project: project.name }),
                     )
                 }
             />
@@ -100,13 +103,13 @@ function Membership({ user, project }: { user: UserRow; project: UserProject }) 
                 type="button"
                 variant="ghost"
                 className="text-danger hover:text-danger"
-                aria-label={`Remove from ${project.name}`}
+                aria-label={t("admin:users.projects.removeFrom", { project: project.name })}
                 disabled={busy}
                 onClick={() =>
-                    void save(removeProjectMember(project.id, user.id), `Removed ${user.username} from ${project.name}`)
+                    void save(removeProjectMember(project.id, user.id), t("admin:users.projects.removed", { user: user.username, project: project.name }))
                 }
             >
-                Remove
+                {t("common:actions.remove")}
             </Button>
         </div>
     );

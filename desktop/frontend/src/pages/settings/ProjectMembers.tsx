@@ -29,6 +29,7 @@ import { useTableState } from "@/lib/useTableState";
 
 import AddMemberDialog from "./AddMemberDialog";
 import { memberRemovalWarning } from "./memberWarnings";
+import { type T, translated, useT } from "@/i18n";
 
 const FILTERS = ["role"] as const;
 const BY_NAME = { id: "username", desc: false };
@@ -36,6 +37,7 @@ const BY_NAME = { id: "username", desc: false };
 // ProjectMembers is who may use the project, and with which role. Whoever
 // may change the project's settings adds, changes and removes members.
 export default function ProjectMembers() {
+    const t = useT();
     const project = useCurrentProject();
     const memberChange = useMemberChange();
     const { data: roles } = useProjectRoles(project.id);
@@ -56,15 +58,15 @@ export default function ProjectMembers() {
         await memberChange(
             project.id,
             removeProjectMember(project.id, pendingRemove.user_id),
-            `${pendingRemove.username} removed`,
+            t("settings:members.removed", { user: pendingRemove.username }),
         );
     }
 
     const access = useAccess(project.id);
     const canManage = access.can("projects:settings");
     const columns = useMemo(
-        () => (canManage ? managedColumns(project.id, roles, setPendingRemove) : memberColumns(roles)),
-        [canManage, project.id, roles],
+        () => (canManage ? managedColumns(t, project.id, roles, setPendingRemove) : memberColumns(t, roles)),
+        [t, canManage, project.id, roles],
     );
     const state = useTableState(FILTERS, BY_NAME);
 
@@ -76,14 +78,14 @@ export default function ProjectMembers() {
                         canManage && (
                             <Button size="sm" onClick={() => setAddOpen(true)}>
                                 <Plus />
-                                Add member
+                                {t("settings:members.add")}
                             </Button>
                         )
                     }
                 >
                     {members && <RoleCounts members={members} roles={roles} />}
                 </Toolbar>
-                {members && access.known && !canManage && <Alert>{access.need("projects:settings")}.</Alert>}
+                {members && access.known && !canManage && <Alert>{t("settings:members.need", { why: access.need("projects:settings") })}</Alert>}
                 <DataTable<ProjectMember>
                     mode="complete"
                     id="members"
@@ -94,7 +96,7 @@ export default function ProjectMembers() {
                     error={error}
                     refetch={refetch}
                     rowID={(m) => m.user_id}
-                    search="Search members"
+                    search={t("settings:members.search")}
                     toolbar={<RoleHelpIcon roles={roles} />}
                     empty={<NoMembers canAdd={canManage} />}
                 />
@@ -113,31 +115,34 @@ export default function ProjectMembers() {
     );
 }
 
-const NAME_COLUMN: CompleteColumn<ProjectMember> = field("username", "User", { primary: true });
-const roleColumn = (roles: readonly RoleChoice[] | undefined): CompleteColumn<ProjectMember> =>
-    field("role", "Role", { filter: true, phone: "beside", cell: (m) => <Badge>{roleName(roles, m.role)}</Badge> });
+const nameColumn = (t: T): CompleteColumn<ProjectMember> => field("username", t("common:labels.user"), { primary: true });
+const roleColumn = (t: T, roles: readonly RoleChoice[] | undefined): CompleteColumn<ProjectMember> => ({
+    ...field("role", t("common:labels.role"), { phone: "beside", cell: (m) => <Badge>{roleName(roles, m.role)}</Badge> }),
+    filter: { values: (m) => [m.role], label: (role) => translated("common:roles", role, role) },
+});
 
-const memberColumns = (roles: readonly RoleChoice[] | undefined): readonly CompleteColumn<ProjectMember>[] => [
-    NAME_COLUMN,
-    roleColumn(roles),
+const memberColumns = (t: T, roles: readonly RoleChoice[] | undefined): readonly CompleteColumn<ProjectMember>[] => [
+    nameColumn(t),
+    roleColumn(t, roles),
 ];
 
 const managedColumns = (
+    t: T,
     projectID: string,
     roles: readonly RoleChoice[] | undefined,
     remove: (member: ProjectMember) => void,
 ): readonly CompleteColumn<ProjectMember>[] => [
-    NAME_COLUMN,
-    { ...roleColumn(roles), cell: (m) => <MemberRole projectID={projectID} member={m} roles={roles} /> },
+    nameColumn(t),
+    { ...roleColumn(t, roles), cell: (m) => <MemberRole projectID={projectID} member={m} roles={roles} /> },
     {
         id: "actions",
-        header: "Actions",
+        header: t("common:labels.actions"),
         actions: true,
         phone: "below",
         cell: (m) => (
             <Button variant="ghost" size="sm" className="text-danger hover:text-danger" onClick={() => remove(m)}>
                 <Trash2 />
-                Remove
+                {t("common:actions.remove")}
             </Button>
         ),
     },
@@ -152,6 +157,7 @@ function MemberRole({
     member: ProjectMember;
     roles: readonly RoleChoice[] | undefined;
 }) {
+    const t = useT();
     const memberChange = useMemberChange();
     const change = async (role: string) => {
         try {
@@ -161,7 +167,7 @@ function MemberRole({
                 `${member.username} → ${roleName(roles, role)}`,
             );
         } catch (e) {
-            toast.error(`role: ${humanizeError(e)}`);
+            toast.error(t("settings:members.roleError", { error: humanizeError(e) }));
         }
     };
     return (
@@ -169,7 +175,7 @@ function MemberRole({
             held
             size="sm"
             className="min-w-32"
-            aria-label={`Role of ${member.username}`}
+            aria-label={t("settings:members.roleOf", { user: member.username })}
             value={member.role}
             roles={roles}
             onChange={(v) => void change(v)}
@@ -190,14 +196,15 @@ function RemoveMemberDialog({
     onClose: () => void;
     onConfirm: () => Promise<void>;
 }) {
+    const t = useT();
     const warning = member && memberRemovalWarning({ memberCount, isProjectAdmin: member.role === "admin" });
     return (
         <ConfirmDialog
             open={member !== null}
             onOpenChange={(o) => !o && onClose()}
-            title={`Remove ${member?.username} from ${projectSlug}?`}
-            description="They lose access to this project. Other projects and their global account are untouched."
-            confirmLabel="Remove"
+            title={t("settings:members.remove.title", { user: member?.username ?? "", project: projectSlug })}
+            description={t("settings:members.remove.description")}
+            confirmLabel={t("common:actions.remove")}
             destructive
             onConfirm={onConfirm}
         >
@@ -211,27 +218,29 @@ function RemoveMemberDialog({
 }
 
 function RoleCounts({ members, roles = [] }: { members: readonly ProjectMember[]; roles?: readonly RoleChoice[] }) {
+    const t = useT();
     if (members.length === 0 || roles.length === 0) return null;
-    const counts = roles.map((r) => [members.filter((m) => m.role === r.slug).length, r.name] as const);
+    const counts = roles.map((r) => [members.filter((m) => m.role === r.slug).length, roleName(roles, r.slug)] as const);
     return (
         <Badge>
             {counts
                 .filter(([n]) => n > 0)
-                .map(([n, r]) => `${n} ${r}`)
-                .join(", ")}
+                .map(([n, role]) => t("settings:members.inRole", { n, role }))
+                .join(t("common:comma"))}
         </Badge>
     );
 }
 
 function NoMembers({ canAdd }: { canAdd: boolean }) {
+    const t = useT();
     return (
         <StateView
             state="empty"
-            title="No members"
+            title={t("settings:members.none")}
             description={
                 canAdd
-                    ? "Members give Operator or Viewer access to this project. Global admins (you included) can already see every project — they don't need to be members."
-                    : "No members on this project yet. Global admins still have access; ask one to add a user if other operators or viewers need it."
+                    ? t("settings:members.noneManage")
+                    : t("settings:members.noneAsk")
             }
         />
     );

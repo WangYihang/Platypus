@@ -10,13 +10,25 @@
         "close": "Close",
         "copy": "Copy",
         "rename": "Rename",
-        "remove": "Remove"
+        "remove": "Remove",
+        "add": "Add",
+        "delete": "Delete",
+        "create": "Create",
+        "revoke": "Revoke"
     },
     "labels": {
         "username": "Username",
         "password": "Password",
         "serverUrl": "Server URL",
-        "displayName": "Display name (optional)"
+        "displayName": "Display name (optional)",
+        "name": "Name",
+        "description": "Description",
+        "descriptionOptional": "Description (optional)",
+        "slug": "Slug",
+        "role": "Role",
+        "actions": "Actions",
+        "user": "User",
+        "permissions": "Permissions"
     },
     "errors": {
         "wrongCredentials": "Wrong username or password",
@@ -519,5 +531,9 @@
         "medium": "{{n}} medium",
         "low": "{{n}} low",
         "info": "{{n}} info"
+    },
+    "password": {
+        "min": "Min 8 chars",
+        "hint": "Min 8 characters."
     }
 }

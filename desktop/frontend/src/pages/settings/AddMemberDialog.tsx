@@ -15,10 +15,11 @@ import { type Project, type ProjectMember, type RoleChoice, addProjectMember, li
 import { qk } from "@/lib/queryKeys";
 import { useAccess } from "@/lib/useAccess";
 import { useMemberChange } from "@/lib/useRoles";
+import { t, useT } from "@/i18n";
 
 const schema = z.object({
-    user: z.string().trim().min(1, "Choose a user"),
-    role: z.string().min(1, "Choose a role"),
+    user: z.string().trim().min(1, { error: () => t("settings:addMember.userRequired") }),
+    role: z.string().min(1, { error: () => t("settings:addMember.roleRequired") }),
 });
 
 // AddMemberDialog adds a user to the project: from the list for those who
@@ -35,6 +36,7 @@ export default function AddMemberDialog({
     roles: readonly RoleChoice[] | undefined;
     onClose: () => void;
 }) {
+    const t = useT();
     const seesUsers = useAccess(project.id).can("admin:users");
     const memberChange = useMemberChange();
     // Set by "Add another" for the submit it makes: the dialog stays open.
@@ -56,7 +58,7 @@ export default function AddMemberDialog({
         await memberChange(
             project.id,
             addProjectMember(project.id, seesUsers ? { user_id: user } : { username: user }, role),
-            "Member added",
+            t("settings:addMember.added"),
         );
         if (again) form.reset({ user: "", role });
         else onClose();
@@ -68,9 +70,9 @@ export default function AddMemberDialog({
             <FormDialog
                 open
                 onOpenChange={onClose}
-                title="Add project member"
-                description={`Give an existing user access to ${project.name}.`}
-                submitLabel="Add"
+                title={t("settings:addMember.title")}
+                description={t("settings:addMember.description", { project: project.name })}
+                submitLabel={t("common:actions.add")}
                 onSubmit={submit}
                 extraActions={
                     <Button
@@ -79,18 +81,18 @@ export default function AddMemberDialog({
                         onClick={() => {
                             another.current = true;
                         }}
-                        title="Add this member and keep the dialog open"
+                        title={t("settings:addMember.anotherHint")}
                     >
-                        Add another
+                        {t("settings:addMember.another")}
                     </Button>
                 }
             >
-                <InlineError error={users.error} what="Could not load users" />
+                <InlineError error={users.error} what={t("settings:addMember.usersFailed")} />
                 {seesUsers ? (
-                    <FormRow control={form.control} name="user" label="User">
+                    <FormRow control={form.control} name="user" label={t("common:labels.user")}>
                         {(field) => (
                             <OptionSelect
-                                placeholder="Select a user"
+                                placeholder={t("settings:addMember.selectUser")}
                                 options={candidates.map((u) => ({ value: u.id, label: u.username }))}
                                 {...field}
                             />
@@ -100,8 +102,8 @@ export default function AddMemberDialog({
                     <FormRow
                         control={form.control}
                         name="user"
-                        label="User name"
-                        description="The exact name they sign in with. Ask them, or a server admin."
+                        label={t("settings:addMember.userName")}
+                        description={t("settings:addMember.userNameHint")}
                     >
                         {(field) => <Input autoFocus autoComplete="off" {...field} />}
                     </FormRow>
@@ -109,7 +111,7 @@ export default function AddMemberDialog({
                 <FormRow
                     control={form.control}
                     name="role"
-                    label="Project role"
+                    label={t("settings:addMember.role")}
                     description={roles?.find((r) => r.slug === role)?.description}
                 >
                     {(field) => <RoleSelect roles={roles} {...field} />}

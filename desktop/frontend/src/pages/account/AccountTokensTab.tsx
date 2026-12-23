@@ -24,8 +24,11 @@ import IssuedAccountPATDialog from "./IssuedAccountPATDialog";
 import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import CheckboxLabel from "@/components/CheckboxLabel";
+import { type T, useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 export default function AccountTokensTab() {
+    const t = useT();
     const [includeRevoked, setIncludeRevoked] = useState(false);
     const [issueOpen, setIssueOpen] = useState(false);
     const [lastIssued, setLastIssued] = useState<IssueAccountPATResponse | null>(null);
@@ -37,38 +40,38 @@ export default function AccountTokensTab() {
         refetchOnWindowFocus: false,
     });
     const refresh = () => void tokens.refetch();
-    const columns = useMemo(() => tokenColumns(setPendingRevoke), []);
+    const columns = useMemo(() => tokenColumns(t, setPendingRevoke), [t]);
 
     async function confirmRevoke() {
         if (!pendingRevoke) return;
         await revokeAccountPAT(pendingRevoke.token_id);
-        toast.success("Token revoked");
+        toast.success(t("account:tokens.revoked"));
         refresh();
     }
 
     return (
         <>
             <p className="text-sm text-text-secondary">
-                Personal access tokens authenticate API requests as your user.
-                Pass them as <Mono>Authorization: Bearer pat_…</Mono>. In each
-                project, a token may do what its scopes name and your role
-                there allows, over the API and MCP alike. Tokens also connect AI agents such as Claude Code to this server over
-                MCP:{" "}
-                <a href={MCP_DOCS_URL} target="_blank" rel="noopener noreferrer">
-                    MCP setup guide
-                </a>
-                .
+                <Trans
+                    k="account:tokens.intro"
+                    parts={{
+                        mono: <Mono />,
+                        // The content comes from the text.
+                        // oxlint-disable-next-line jsx-a11y/anchor-has-content
+                        guide: <a href={MCP_DOCS_URL} target="_blank" rel="noopener noreferrer" />,
+                    }}
+                />
             </p>
             <Toolbar
                 actions={
                     <Button size="sm" onClick={() => setIssueOpen(true)}>
                         <Plus className="size-3.5" />
-                        Issue token
+                        {t("account:tokens.issue")}
                     </Button>
                 }
             >
                 <CheckboxLabel checked={includeRevoked} onChange={setIncludeRevoked}>
-                    Show revoked
+                    {t("account:tokens.showRevoked")}
                 </CheckboxLabel>
             </Toolbar>
             <DataTable<AccountPAT>
@@ -80,13 +83,13 @@ export default function AccountTokensTab() {
                 rows={tokens.data}
                 error={tokens.error}
                 refetch={refresh}
-                rowID={(t) => t.token_id}
+                rowID={(pat) => pat.token_id}
                 empty={
                     <StateView
                         state="empty"
                         icon={<KeyRound />}
-                        title="No personal access tokens"
-                        description="Tokens you issue will appear here. The plaintext shows once at creation — copy it then."
+                        title={t("account:tokens.none")}
+                        description={t("account:tokens.noneHint")}
                     />
                 }
             />
@@ -111,14 +114,11 @@ export default function AccountTokensTab() {
             <ConfirmDialog
                 open={pendingRevoke !== null}
                 onOpenChange={(o) => !o && setPendingRevoke(null)}
-                title="Revoke this token?"
+                title={t("account:tokens.revoke.title")}
                 description={
-                    <>
-                        Anyone using <Mono>{pendingRevoke?.name}</Mono> will start getting 401s on the next
-                        request.
-                    </>
+                    <Trans k="account:tokens.revoke.description" parts={{ name: <Mono>{pendingRevoke?.name}</Mono> }} />
                 }
-                confirmLabel="Revoke"
+                confirmLabel={t("common:actions.revoke")}
                 destructive
                 onConfirm={confirmRevoke}
             />
@@ -126,52 +126,52 @@ export default function AccountTokensTab() {
     );
 }
 
-const tokenColumns = (revoke: (token: AccountPAT) => void): CompleteColumn<AccountPAT>[] => [
+const tokenColumns = (t: T, revoke: (token: AccountPAT) => void): CompleteColumn<AccountPAT>[] => [
     {
         id: "name",
-        header: "Name",
+        header: t("common:labels.name"),
         primary: true,
-        cell: (t) => (
+        cell: (pat) => (
             <>
-                {t.name}
-                {t.description && <div className="text-xs font-normal text-text-secondary">{t.description}</div>}
+                {pat.name}
+                {pat.description && <div className="text-xs font-normal text-text-secondary">{pat.description}</div>}
             </>
         ),
     },
     {
         id: "scopes",
-        header: "Scopes",
+        header: t("account:tokens.scopes"),
         phone: "below",
         className: "font-mono text-xs whitespace-normal text-text-secondary",
-        cell: (t) => t.scopes.join(" "),
+        cell: (pat) => pat.scopes.join(" "),
     },
     {
         id: "last_used",
-        header: "Last used",
+        header: t("account:tokens.lastUsed"),
         phone: "left",
         className: "text-text-secondary",
-        cell: (t) => (t.last_used_at ? <RelativeTime value={t.last_used_at} /> : "Never"),
+        cell: (pat) => (pat.last_used_at ? <RelativeTime value={pat.last_used_at} /> : t("account:tokens.never")),
     },
     {
         id: "expires",
-        header: "Expires",
+        header: t("account:tokens.expires"),
         phone: "right",
         className: "text-text-secondary",
-        cell: (t) => (t.revoked ? <Badge>revoked</Badge> : <RelativeTime value={t.expires_at} />),
+        cell: (pat) => (pat.revoked ? <Badge>{t("account:tokens.isRevoked")}</Badge> : <RelativeTime value={pat.expires_at} />),
     },
     {
         id: "actions",
-        header: "Actions",
+        header: t("common:labels.actions"),
         actions: true,
         phone: "beside",
-        cell: (t) =>
-            !t.revoked && (
+        cell: (pat) =>
+            !pat.revoked && (
                 <Button
                     variant="ghost"
                     size="icon-sm"
                     className="text-danger hover:text-danger"
-                    onClick={() => revoke(t)}
-                    aria-label={`Revoke ${t.name}`}
+                    onClick={() => revoke(pat)}
+                    aria-label={t("account:tokens.revoke.one", { name: pat.name })}
                 >
                     <Trash2 />
                 </Button>

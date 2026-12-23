@@ -32,12 +32,13 @@ import { useTableState } from "@/lib/useTableState";
 
 import NewUserDialog from "./users/NewUserDialog";
 import UserProjectsDialog from "./users/UserProjectsDialog";
+import { type T, t, translated, useT } from "@/i18n";
 
 const FILTERS = ["role"] as const;
 const BY_NAME = { id: "username", desc: false };
 
 const resetPasswordSchema = z.object({
-    password: z.string().min(8, "Min 8 chars"),
+    password: z.string().min(8, { error: () => t("common:password.min") }),
 });
 type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 
@@ -45,6 +46,7 @@ type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 // change-password / delete. Single-table view so admins can scan the
 // whole roster without scrolling through cards.
 export default function AdminUsers() {
+    const t = useT();
     const queryClient = useQueryClient();
     const [createOpen, setCreateOpen] = useState(false);
     // By id, so that the open dialog shows what a change made of them.
@@ -71,20 +73,20 @@ export default function AdminUsers() {
         return queryClient.invalidateQueries({ queryKey: qk.adminUsers() });
     }
 
-    const columns = useMemo(() => userColumns(roles, setProjectsOf, setPwOpen, setPendingDelete), [roles]);
+    const columns = useMemo(() => userColumns(t, roles, setProjectsOf, setPwOpen, setPendingDelete), [t, roles]);
     const state = useTableState(FILTERS, BY_NAME);
 
     async function confirmDelete() {
         if (!pendingDelete) return;
         await deleteUser(pendingDelete.id);
-        toast.success(`Deleted ${pendingDelete.username}`);
+        toast.success(t("admin:users.delete.done", { user: pendingDelete.username }));
         void invalidateUsers();
     }
 
     async function handlePasswordReset(v: ResetPasswordValues) {
         if (!pwOpen) return;
         await updateUser(pwOpen, { password: v.password });
-        toast.success("Password updated; existing sessions revoked");
+        toast.success(t("admin:users.reset.done"));
         setPwOpen(null);
         pwForm.reset();
     }
@@ -95,12 +97,16 @@ export default function AdminUsers() {
     return (
         <>
             <PageShell
-                title="Users"
-                subtitle="Manage who can log in and what they can do"
+                title={t("layout:nav.users")}
+                subtitle={t("admin:users.subtitle")}
                 status={
                     users && (
                         <Badge>
-                            {users.length} total, {countOf("admin")} admin, {countOf("operator")} operator
+                            {t("admin:users.counts", {
+                                n: users.length,
+                                admins: countOf("admin"),
+                                operators: countOf("operator"),
+                            })}
                         </Badge>
                     )
                 }
@@ -108,7 +114,7 @@ export default function AdminUsers() {
                     users && (
                         <Button size="sm" onClick={() => setCreateOpen(true)}>
                             <Plus />
-                            New user
+                            {t("admin:users.new.title")}
                         </Button>
                     )
                 }
@@ -123,10 +129,10 @@ export default function AdminUsers() {
                     error={error}
                     refetch={refetch}
                     rowID={(u) => u.id}
-                    search="Search users"
+                    search={t("admin:users.search")}
                     toolbar={<RoleHelpIcon roles={roles} />}
                     empty={
-                        <StateView state="empty" title="No users" description="Create the first user via New user." />
+                        <StateView state="empty" title={t("admin:users.none")} description={t("admin:users.noneHint")} />
                     }
                 />
             </PageShell>
@@ -138,16 +144,16 @@ export default function AdminUsers() {
                 <FormDialog
                     open={pwOpen !== null}
                     onOpenChange={(o) => !o && setPwOpen(null)}
-                    title="Reset password"
-                    description="All of the user's active sessions are invalidated."
-                    submitLabel="Reset"
+                    title={t("admin:users.reset.title")}
+                    description={t("admin:users.reset.description")}
+                    submitLabel={t("admin:users.reset.do")}
                     onSubmit={pwForm.handleSubmit(handlePasswordReset)}
                 >
                     <FormRow
                         control={pwForm.control}
                         name="password"
-                        label="New password"
-                        description="Min 8 characters."
+                        label={t("admin:users.reset.password")}
+                        description={t("common:password.hint")}
                     >
                         {(field) => <Input type="password" autoFocus {...field} />}
                     </FormRow>
@@ -157,9 +163,9 @@ export default function AdminUsers() {
             <ConfirmDialog
                 open={pendingDelete !== null}
                 onOpenChange={(o) => !o && setPendingDelete(null)}
-                title={`Delete user ${pendingDelete?.username}?`}
-                description="Their refresh tokens are revoked and they can no longer log in."
-                confirmLabel="Delete"
+                title={t("admin:users.delete.title", { user: pendingDelete?.username ?? "" })}
+                description={t("admin:users.delete.description")}
+                confirmLabel={t("common:actions.delete")}
                 destructive
                 onConfirm={confirmDelete}
             />
@@ -168,16 +174,17 @@ export default function AdminUsers() {
 }
 
 const userColumns = (
+    t: T,
     roles: readonly RoleChoice[] | undefined,
     editProjects: (userID: string) => void,
     resetPassword: (userID: string) => void,
     remove: (user: UserRow) => void,
 ): CompleteColumn<UserRow>[] => [
-    field("username", "Username", { primary: true }),
-    field("role", "Global role", { filter: true, phone: "beside", cell: (u) => <UserRole user={u} roles={roles} /> }),
+    field("username", t("common:labels.username"), { primary: true }),
+    { ...field("role", t("admin:users.globalRole"), { phone: "beside", cell: (u) => <UserRole user={u} roles={roles} /> }), filter: { values: (u) => [u.role], label: (role) => translated("common:roles", role, role) } },
     {
         id: "projects",
-        header: "Projects",
+        header: t("layout:nav.projects"),
         phone: "below",
         search: (u) => u.projects.map((p) => p.name).join(" "),
         cell: (u) => (
@@ -185,37 +192,37 @@ const userColumns = (
                 variant="link"
                 size="sm"
                 className="h-auto max-w-80 justify-start px-0 text-left whitespace-normal"
-                aria-label={`Projects of ${u.username}: ${projectsText(u)}`}
+                aria-label={t("admin:users.projects.button", { user: u.username, projects: projectsText(t, u) })}
                 onClick={() => editProjects(u.id)}
             >
-                {projectsText(u)}
+                {projectsText(t, u)}
             </Button>
         ),
     },
     {
         id: "actions",
-        header: "Actions",
+        header: t("common:labels.actions"),
         actions: true,
         phone: "below",
         cell: (u) => (
             <div className="flex justify-end gap-1 max-md:justify-start">
                 <Button variant="ghost" size="sm" onClick={() => resetPassword(u.id)}>
-                    Reset password
+                    {t("admin:users.reset.title")}
                 </Button>
                 <Button variant="ghost" size="sm" className="text-danger hover:text-danger" onClick={() => remove(u)}>
                     <Trash2 />
-                    Delete
+                    {t("common:actions.delete")}
                 </Button>
             </div>
         ),
     },
 ];
 
-function projectsText(u: UserRow): string {
-    if (u.role === "admin") return "All";
+function projectsText(t: T, u: UserRow): string {
+    if (u.role === "admin") return t("admin:users.projects.all");
     const names = u.projects.map((p) => p.name);
-    if (u.other_projects > 0) names.push(`${u.other_projects} you cannot see`);
-    return names.join(", ") || "None";
+    if (u.other_projects > 0) names.push(t("admin:users.projects.notSeen", { n: u.other_projects }));
+    return names.join(t("common:comma")) || t("admin:users.projects.noneOf");
 }
 
 function UserRole({ user, roles }: { user: UserRow; roles: readonly RoleChoice[] | undefined }) {
@@ -223,10 +230,10 @@ function UserRole({ user, roles }: { user: UserRow; roles: readonly RoleChoice[]
     const change = async (role: string) => {
         try {
             await updateUser(user.id, { role });
-            toast.success(`Updated ${user.username} role`);
+            toast.success(t("admin:users.role.saved", { user: user.username }));
             void queryClient.invalidateQueries({ queryKey: qk.adminUsers() });
         } catch (e) {
-            toast.error(`role: ${humanizeError(e)}`);
+            toast.error(t("admin:users.role.error", { error: humanizeError(e) }));
         }
     };
     return (
@@ -234,7 +241,7 @@ function UserRole({ user, roles }: { user: UserRow; roles: readonly RoleChoice[]
             held
             size="sm"
             className="min-w-32"
-            aria-label={`Role of ${user.username}`}
+            aria-label={t("admin:users.role.of", { user: user.username })}
             value={user.role}
             roles={roles}
             onChange={(v) => void change(v)}

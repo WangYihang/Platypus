@@ -10,13 +10,25 @@
         "close": "关闭",
         "copy": "复制",
         "rename": "重命名",
-        "remove": "移除"
+        "remove": "移除",
+        "add": "添加",
+        "delete": "删除",
+        "create": "创建",
+        "revoke": "吊销"
     },
     "labels": {
         "username": "用户名",
         "password": "密码",
         "serverUrl": "服务端地址",
-        "displayName": "显示名称（可选）"
+        "displayName": "显示名称（可选）",
+        "name": "名称",
+        "description": "说明",
+        "descriptionOptional": "说明（可选）",
+        "slug": "标识",
+        "role": "角色",
+        "actions": "操作",
+        "user": "用户",
+        "permissions": "权限"
     },
     "errors": {
         "wrongCredentials": "用户名或密码错误",
@@ -398,5 +410,9 @@
         "medium": "{{n}} 个中危",
         "low": "{{n}} 个低危",
         "info": "{{n}} 个提示"
+    },
+    "password": {
+        "min": "至少 8 个字符",
+        "hint": "至少 8 个字符。"
     }
 }
