@@ -1,8 +1,5 @@
-// Package pki holds the per-project certificate authority + cert
-// issuance logic used by the enrollment flow. It is deliberately
-// small: one self-signed ECDSA P-256 root per project, short-lived
-// leaf certs binding (agent_id, pubkey). No intermediate CAs, no
-// cross-signing.
+// Package pki is the certificate authority of each project: one self-signed
+// root and short-lived leaves for agents and the server, no intermediates.
 //
 // Why ECDSA P-256 (and not Ed25519, the previous choice): browsers,
 // macOS LibreSSL curl, and Windows PowerShell 5.1's Schannel all
@@ -16,11 +13,8 @@
 // signing key all stay Ed25519 — none of those are TLS server cert
 // signatures parsed by browsers / curl / PowerShell.
 //
-// The private key for each project CA is encrypted on disk using
-// AES-256-GCM with a KEK supplied by the operator via PLATYPUS_CA_KEK
-// (hex-encoded 32 bytes). Losing the DB alone can't forge certs;
-// losing both KEK and DB can. Future work: wrap the CA key with HSM /
-// cloud KMS so the KEK never sits on the server host.
+// The private keys are sealed with the operator's key (PLATYPUS_CA_KEK, see
+// internal/cryptobox): the database alone cannot forge a certificate.
 package pki
 
 import (
@@ -365,16 +359,8 @@ type ServerCertResult struct {
 	CAPem   string
 }
 
-// IssueServerCert mints a short-lived TLS server leaf signed by the
-// project CA, with DNSNames / IPAddresses populated from `hosts` so
-// the cert passes hostname verification. Returns the cert + its
-// freshly-generated private key — agents pinning the same project CA
-// will accept the cert without any further trust-store wiring.
-//
-// This is the counterpart to IssueAgentCert for the "who watches the
-// watcher" problem: without it the ingress falls back to a stand-alone
-// self-signed leaf which nothing in the agent trust graph chains to,
-// and agents would need a separately distributed TLS CA for the
+// IssueServerCert mints a TLS leaf for hosts, signed by the project CA, with a
+// new key. Agents that trust the CA accept it without a separate one for the
 // HTTPS hop.
 func (s *Service) IssueServerCert(ctx context.Context, projectID string, hosts []string, issuedByUser string) (*ServerCertResult, error) {
 	if len(hosts) == 0 {
