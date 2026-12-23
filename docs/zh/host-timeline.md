@@ -22,10 +22,10 @@
 
 | 来源 | 内容 | 时间 | 权限 |
 |---|---|---|---|
-| `changes` | 两次采集之间[出现、消失或改变](host-inventory.md#变化)的内容 | 发现变化的时间；实际发生在这之前、上一次采集之后 | `inventory:read` |
-| `logins` | 登录和退出、`sudo`、`su`、开机和关机，来自[登录时间线](host-inventory.md#登录时间线) | 主机的时钟 | `inventory:history` |
+| `changes` | 两次采集之间[出现、消失或改变](inventory/changes.md#变化)的内容 | 发现变化的时间；实际发生在这之前、上一次采集之后 | `inventory:read` |
+| `logins` | 登录和退出、`sudo`、`su`、开机和关机，来自[登录时间线](inventory/access.md#登录时间线) | 主机的时钟 | `inventory:history` |
 | `failed_logins` | 登录失败。要求显示时才有，因为能从互联网访问的主机一天就有几千次 | 主机的时钟 | `inventory:history` |
-| `commands` | [命令历史](host-inventory.md#采集哪些内容) | 运行的时间，按主机的时钟；没有记录时，是首次发现的时间 | `inventory:history` |
+| `commands` | [命令历史](inventory/environment.md#环境变量) | 运行的时间，按主机的时钟；没有记录时，是首次发现的时间 | `inventory:history` |
 | `connections` | 主机的 agent 连接和断开 | 服务端的时钟 | `hosts:read` |
 | `alerts` | [告警](alerts.md)产生的时间 | 服务端的时钟 | `hosts:read`，以及[告警所涉及的数据](alerts.md#权限)需要的权限 |
 | `platypus` | 有人通过 Platypus 对主机做的操作：终端、命令、文件、升级。不包括查看了哪些页面 | 服务端的时钟 | `activity:read` |
@@ -52,7 +52,7 @@
 |---|---|
 | `source` | 只要这些来源，多个来源就重复这个参数。填了你无权读取的来源会被拒绝 |
 | `severity` | `critical`、`high`、`medium`、`low`、`info`。只会留下变化和告警 |
-| `kind`、`change` | 和[变化](host-inventory.md#变化)里的相同。只会留下变化。在 MCP 工具里叫 `change_kinds`、`changes` |
+| `kind`、`change` | 和[变化](inventory/changes.md#变化)里的相同。只会留下变化。在 MCP 工具里叫 `change_kinds`、`changes` |
 | `user` | 完整的名称：登录或命令的账号、变化内容的所有者，或者 Platypus 用户。不包括连接和告警 |
 | `q` | 标题、路径、命令、名称或地址的一部分，不区分大小写。没有填 `since` 时只查找 30 天，因为搜索用不上索引 |
 | `since`、`until` | 从某个时间开始，到某个时间之前，Unix 秒 |
