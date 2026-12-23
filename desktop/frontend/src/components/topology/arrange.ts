@@ -32,6 +32,8 @@ export interface Arranged extends Size {
 
 /** A card, and a narrower one where there is little room, as on a phone. */
 const WIDTH = 204;
+/** With room for three percentages. */
+const USAGE_WIDTH = 216;
 export const SMALL_WIDTH = 156;
 const NARROW = 480;
 /** Of the server's card, and of all if they do not say what is used. */
@@ -59,7 +61,7 @@ const SMALL_GAP = 66;
  * room for what a host uses.
  */
 export function arrange(items: readonly Item[], room: Size, usage: boolean): Arranged {
-    const card = { width: room.width < NARROW ? SMALL_WIDTH : WIDTH, height: usage ? HIGH : LOW };
+    const card = { width: room.width < NARROW ? SMALL_WIDTH : usage ? USAGE_WIDTH : WIDTH, height: usage ? HIGH : LOW };
     const behind = new Map<string, string[]>();
     for (const { id, parent } of items) {
         const known = behind.get(parent);

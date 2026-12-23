@@ -1,4 +1,4 @@
-import { memo, type ReactNode } from "react";
+import { memo, type MouseEvent, type ReactNode } from "react";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { Link } from "react-router-dom";
 import { Layers, Server } from "lucide-react";
@@ -8,7 +8,6 @@ import StatusDot from "@/components/StatusDot";
 import UsageBar from "@/components/UsageBar";
 import { type T, useT } from "@/i18n";
 import { hostHref, projectHref } from "@/layout/nav";
-import type { TopologyMachine } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { written } from "@/lib/nouns";
 import { osName } from "@/lib/os";
@@ -45,15 +44,68 @@ function Name({ icon, children }: { icon: ReactNode; children: ReactNode }) {
     );
 }
 
-/** What a host uses, as far as it is known; a disk only if it is nearly
- *  full. */
-function usageOf(t: T, { cpu, memory, disk }: NonNullable<TopologyMachine["usage"]>) {
+interface ConnectionProps extends ReturnType<typeof hostState> {
+    /** The latency, or since when it is offline. */
+    more?: string;
+    slow: boolean;
+    rate?: string;
+}
+
+function Connection({ tone, label, more, slow, rate }: ConnectionProps) {
+    return (
+        <span className="flex items-center gap-2">
+            <span className="flex size-3.5 shrink-0 items-center justify-center">
+                <StatusDot tone={tone} />
+            </span>
+            {/* What has a latency is online: there is no room for all three. */}
+            {!(rate && more) && <span className={more && "shrink-0"}>{label}</span>}
+            <span className={cn("truncate tabular-nums", !rate && "ml-auto", slow && "text-warning")}>{more}</span>
+            {rate && <span className="ml-auto shrink-0 text-text-primary tabular-nums">{rate}</span>}
+        </span>
+    );
+}
+
+interface Used {
+    label: string;
+    percent: number;
+    text: string;
+}
+
+/** What a host that is online uses, as far as it is known; a disk only if it
+ *  is nearly full. */
+function usageOf(t: T, { state, machine }: TreeHost): Used[] {
+    if (state !== "online" || !machine.usage) return [];
+    const { cpu, memory, disk } = machine.usage;
     return [
         { label: t("topology:usage.cpu"), percent: cpu },
         { label: t("topology:usage.memory"), percent: memory },
         { label: t("topology:usage.disk"), percent: disk !== undefined && isHighUsage(disk) ? disk : undefined },
     ].flatMap(({ label, percent }) => (percent === undefined ? [] : [{ label, percent, text: `${Math.round(percent)}%` }]));
 }
+
+/** Its room stays when nothing is known. A narrow card has none for three:
+ *  the least is left out. */
+function Usage({ used, narrow }: { used: Used[]; narrow: boolean }) {
+    const least = narrow && used.length === 3 ? Math.min(...used.map((u) => u.percent)) : -1;
+    return (
+        <span aria-hidden className="mt-1 flex h-5 gap-2 leading-3.5">
+            {used
+                .filter((u) => u.percent !== least)
+                .map(({ label, percent, text }) => (
+                    <span key={label} className="flex min-w-0 flex-1 flex-col justify-between">
+                        <span className={cn("flex justify-between whitespace-nowrap tabular-nums", isHighUsage(percent) && "text-warning")}>
+                            <span>{label}</span>
+                            {text}
+                        </span>
+                        <UsageBar value={percent} width="100%" showText={false} style={{ width: "100%" }} />
+                    </span>
+                ))}
+        </span>
+    );
+}
+
+/** Not one that opens a link elsewhere. */
+const isPlain = (e: MouseEvent) => e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
 
 /** A host. It is a link to it; a plain click shows its details beside the
  *  graph instead. */
@@ -66,11 +118,8 @@ export const HostCard = memo(function HostCard({ data: { host, through, traffic,
     const more = state === "offline" ? fromNowPrecise(machine.last_seen_at) : rttText(rtt);
     const rate = trafficText(traffic);
     const roomy = height > LOW;
-    const usage = roomy && state === "online" && machine.usage ? usageOf(t, machine.usage) : [];
+    const usage = roomy ? usageOf(t, host) : [];
     const used = usage.map((u) => `${u.label} ${u.text}`);
-    // A narrow card has no room for three: the least of them is left out.
-    const least = width === SMALL_WIDTH && usage.length === 3 ? Math.min(...usage.map((u) => u.percent)) : -1;
-    const seen = usage.filter((u) => u.percent !== least);
     const spoken = [name, osName(os), label, more, rate, ...used, through && t("topology:graph.through", { host: through })];
     return (
         <>
@@ -83,7 +132,7 @@ export const HostCard = memo(function HostCard({ data: { host, through, traffic,
                 aria-haspopup="dialog"
                 className={cn(LOOK, PRESSED, state === "offline" && "border-dashed bg-main")}
                 onClick={(e) => {
-                    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                    if (!isPlain(e)) return;
                     e.preventDefault();
                     onOpen(id);
                 }}
@@ -91,29 +140,8 @@ export const HostCard = memo(function HostCard({ data: { host, through, traffic,
                 <Name icon={<OsIcon host={os} className="text-text-secondary" />}>
                     <span className={cn(state === "offline" && "text-text-secondary")}>{name}</span>
                 </Name>
-                <span className="flex items-center gap-2">
-                    <span className="flex size-3.5 shrink-0 items-center justify-center">
-                        <StatusDot tone={tone} />
-                    </span>
-                    {/* What has a latency is online: there is no room for all three. */}
-                    {!(rate && more) && <span className={more && "shrink-0"}>{label}</span>}
-                    <span className={cn("truncate tabular-nums", !rate && "ml-auto", isSlow(rtt) && "text-warning")}>{more}</span>
-                    {rate && <span className="ml-auto shrink-0 text-text-primary tabular-nums">{rate}</span>}
-                </span>
-                {/* Its room stays when nothing is known. */}
-                {roomy && (
-                    <span aria-hidden className="mt-1 flex h-5 gap-2 text-[11px] leading-3.5">
-                        {seen.map(({ label, percent, text }) => (
-                            <span key={label} className="flex min-w-0 flex-1 flex-col justify-between">
-                                <span className={cn("flex justify-between whitespace-nowrap tabular-nums", isHighUsage(percent) && "text-warning")}>
-                                    <span>{label}</span>
-                                    {text}
-                                </span>
-                                <UsageBar value={percent} width="100%" showText={false} style={{ width: "100%" }} />
-                            </span>
-                        ))}
-                    </span>
-                )}
+                <Connection tone={tone} label={label} more={more} slow={isSlow(rtt)} rate={rate} />
+                {roomy && <Usage used={usage} narrow={width === SMALL_WIDTH} />}
             </Link>
         </>
     );
