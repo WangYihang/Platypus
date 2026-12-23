@@ -447,6 +447,25 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (cli, server, agent, ui) **Port forwarding** (#491): reach a service in a
+  host's network from your own computer, for example a database, with
+  `platypus-cli forward`: `-L` for one target, `-D` for a SOCKS proxy. You sign
+  in with a one-time code from *Port forwarding* on the page of the host, or
+  with an access token that names the scope `tunnels:open`. See
+  [port forwarding](docs/port-forwarding.md).
+  - Nothing can be reached until an administrator turns it on under *Admin →
+    Settings → Port forwarding*, and a project turns it on and lists the
+    targets under *Settings → Port forwarding*. Then everyone with the new
+    permission `tunnels:open` can open tunnels to all of them: the roles
+    operator and admin, and custom roles with all other permissions of admin.
+  - A wide address range in that list can include the cloud's metadata address,
+    and with it the credentials of cloud machines.
+  - The agents have to be upgraded. One that is started with
+    `--no-forwarding` never forwards; the Windows service keeps the option.
+  - The activity log has each tunnel and its targets, not what was sent.
+  - A tunnel takes at most 96 MiB of the server's memory; one whose client
+    does not close its connections ends. The other limits are settings
+    (`tunnels.*`).
 - (inventory) **Problems of all hosts in one list** (#581): *Inventory →
   Problems* has a row for each thing that is broken, such as a RAID without a
   disk, and says on how many hosts nothing is known. A known problem can be

@@ -135,6 +135,13 @@ And for every host:
   [bulk task](hosts.md#bulk-tasks) has a page with the outcome of each host,
   goes on when you close it, and retries what failed.
 
+## Reach services behind a host
+
+- [Port forwarding](port-forwarding.md) (updated agent): connect a port of your
+  computer to a database or an admin page in a host's network, with
+  `platypus-cli`. Off until an administrator turns it on for the server, and a
+  project turns it on and lists the targets.
+
 ## Terminal and files
 
 - [`sz` and `rz`](terminal.md#sending-files-with-rz-and-sz) in the web
