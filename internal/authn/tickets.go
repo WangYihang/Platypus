@@ -30,17 +30,10 @@ type Tickets interface {
 // "click Terminal → WS opens" flows never time out.
 const TicketTTL = 60 * time.Second
 
-// MemoryTickets is a one-shot, short-lived ticket issuer for WebSocket auth.
-// Browsers cannot set arbitrary headers on WebSocket upgrade requests, so we
-// offer a ticket-in-query-string alternative to Bearer headers. Tickets are:
-//
-//   - random 32-byte hex strings (64 chars)
-//   - valid for TicketTTL
-//   - one-shot (Consume deletes on success)
-//   - stored in memory on a single server; dbTicketStore shares them
-//     between replicas (#425)
-//
-// The zero value is NOT usable — use NewMemoryTickets.
+// MemoryTickets issues tickets for WebSockets, as browsers cannot set a header
+// there: 32 random bytes in hex, valid once and for TicketTTL, on this server
+// only (dbTicketStore shares them between replicas). Use NewMemoryTickets, not
+// the zero value.
 type MemoryTickets struct {
 	mu      sync.Mutex
 	tickets map[string]wsTicket
