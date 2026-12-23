@@ -124,7 +124,7 @@ and nowhere else" is not possible; "the server's port and nowhere else" is. Such
 strangers get 8 places in all and 10 minutes, and only within an hour after an install
 command was made in the project.
 
-**A taken-over host** can carry badly, and is left. It sees who talks to the server,
+**A taken-over host** can carry badly, and is left; [more](mesh-security.md). It sees who talks to the server,
 when and how much. It can reach the server's port and other hosts' relay port, nothing
 behind them.
 
@@ -174,9 +174,10 @@ the table `mesh_link_stats`, which a later release drops.
 6. A security review by somebody else, and only then a release that has it.
 
 **Tests.** Every CI run: rules and limits in one process with a clock of its own and
-hostile neighbours, some seconds; and `relaylab heal -small`, 13 hosts in networks of
-their own and one round, 2.5 minutes. Still to come, each night: 30 hosts, all cases
-five times, the last released agent among them. By hand before a release: 24 hours of
+hostile neighbours, some seconds. Each night, and when the relay, the link or the lab
+change: `relaylab heal -small`, 13 hosts in networks of their own and one round, 2.5
+minutes. Still to come, each night: 30 hosts, all cases five times, the last released
+agent among them. By hand before a release: 24 hours of
 random failures, Windows and FreeBSD.
 
 ## Decisions
