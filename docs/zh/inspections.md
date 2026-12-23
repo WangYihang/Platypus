@@ -126,7 +126,7 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/inspections" -d '{
              {"check": "allowed_ports", "ports": ["22", "443"]}, {"check": "disk"}]}'
 ```
 
-`api` 是[使用 REST API](api.md) 里定义的函数。
+`api` 是[使用 REST API](api.md#第一次调用) 里定义的函数。
 
 巡检有修改、运行开始或结束时，`/notify` 这个 WebSocket 会发送 `inspections_changed`，其中带有 `project_id`。
 

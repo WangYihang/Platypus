@@ -46,7 +46,7 @@ SSH 密钥和登录记录可以[跨主机搜索](#跨主机搜索和导出)。
 ![一台主机的登录记录视图：统计和最近的登录、没有覆盖的日志和时间，以及登录、sudo 和失败尝试的时间线](../screenshots/host-logins.png)
 
 主机资产里经常有凭据，所以访问分成几个单独的权限，每次查看都会记录（#460）。agent 连接对每一帧的大小有限制，
-这两个采集插件怎样分页传输数据，见写给插件作者的 [plugins/COLLECTORS.md](plugins/COLLECTORS.md)。
+这两个采集插件怎样分页传输数据，见写给插件作者的 [COLLECTORS.md](../plugins/COLLECTORS.md)（英文）。
 
 ## 采集哪些内容
 
@@ -225,7 +225,7 @@ fish 的 `fish_history`（在 `.local/share/fish` 或 `.config/fish` 里）、`.
 | `utmp` | 现在谁登录着；显示在汇总里，不在时间线里 |
 
 轮转过的文件也会读取。只保存解析出来的字段，从不保存日志原文。systemd 较新的 `wtmpdb` 不读取。细节见
-[COLLECTORS.md](plugins/COLLECTORS.md)。
+[COLLECTORS.md](../plugins/COLLECTORS.md#example-logs-read-backwards)（英文）。
 
 ### 保存什么、保存多久
 
@@ -1127,7 +1127,7 @@ shell 仍然可能修改 `PATH`，而且 mise 和 uv 的设置不读取。
 - 容器的命令原样保存，包括其中的密码。容器的环境变量不采集。
 - [网络中的机器](#网络中的机器)打开后，也会记录个人的设备，以及它们出现的时间。网络里的任何人都可以伪造 MAC 和地址。
 - 在主机上，其他插件只要对 `/proc` 或主目录有 `fs.read`，就能读到同样的数据。授予这样的权限时要同样谨慎
-  （[插件的权限](plugins/SECURITY.md)）。
+  （[插件的权限](plugins/SECURITY.md#权限模型)）。
 
 ## 审计
 
@@ -1179,7 +1179,7 @@ MCP 服务为主机资产提供有大小限制、分页的工具（`get_host_env
 `list_host_changes`、`list_inventory_changes`、
 `get_inventory_status`、`compare_hosts`），权限和策略与网页界面相同。通过 MCP 时，环境变量的值、序列号，以及可能是密码的登录名对所有调用者都脱敏，
 除非服务端使用 `--mcp-allow-secret-values` 运行；refresh 工具和 `read_host_lists` 只有在使用 `--mcp-allow-actions` 时才有。
-见 [MCP](mcp.md#环境变量的值和密钥)。
+见 [MCP](mcp.md#环境变量的值和机密信息)。
 
 ## 定时采集
 
@@ -1366,7 +1366,7 @@ agent 连接时的采集，一个服务端最多同时进行 8 个，其他的�
 命令历史分页返回（`limit`，最大 1000；`offset`）。
 
 GC 提供这些指标：`platypus_inventory_stored_rows`、`platypus_inventory_stored_bytes`、`platypus_inventory_gc_duration_seconds` 和
-`platypus_inventory_gc_deleted_total`（见[指标](observability.md)）。
+`platypus_inventory_gc_deleted_total`（见[指标](observability.md#服务端指标)）。
 
 升级时：比这个版本旧的服务端读不了压缩的快照。所以滚动升级期间，新的副本仍然写普通 JSON，直到所有在线的副本都是这个版本或更新的版本，
 然后自动改用压缩的快照（见[升级](upgrading.md#新的存储格式)）。只有一个服务端时，立刻改用。以普通格式写入的行会保持原样，直到内容变化。
@@ -1379,7 +1379,7 @@ GC 提供这些指标：`platypus_inventory_stored_rows`、`platypus_inventory_s
 
 | 阶段 | 上限 | 达到上限时 |
 |---|---|---|
-| 采集 | [采集的上限](#采集哪些内容)；每一页都不超过 agent 连接里一次响应的 1 MiB（[采集程序](plugins/COLLECTORS.md)） | 快照标为不完整；命令历史到 50 000 条为止 |
+| 采集 | [采集的上限](#采集哪些内容)；每一页都不超过 agent 连接里一次响应的 1 MiB（[COLLECTORS.md](../plugins/COLLECTORS.md#the-limits-a-page-must-fit)，英文） | 快照标为不完整；命令历史到 50 000 条为止 |
 | 存储 | 每台主机一行快照，压缩保存；命令历史按每台主机清理（[存储和清理](#存储和清理)） | 删除最久没有出现的命令 |
 | REST | 命令历史每页最多 1000 条；跨主机搜索和导出最多 10 000 行 | 过大的 `limit` 会降到上限（命令历史）或被拒绝（搜索） |
 | MCP | [AI 客户端](#ai-客户端mcp)里的每页大小和截断长度 | `next_cursor`、`*_truncated` 或 `truncated` 标记 |

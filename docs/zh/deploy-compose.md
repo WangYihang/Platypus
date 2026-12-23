@@ -98,8 +98,8 @@ cd Platypus/deploy/compose
    `PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_FILE` 指定。`--bootstrap-*` 参数和其余的对应关系见
    [配置参考](configuration.md)。
 
-5. 添加主机。点击 **Enroll agent**，会得到一行要在主机上运行的命令。执行后，主机会在 *Hosts* 里等你点击
-   **Approve** 批准；如果你事先允许它跳过批准，就不用等。主机会在一分钟内上线。
+5. 添加主机。点击**添加主机**，会得到一行要在主机上运行的命令。执行后，主机会在*主机*里等你点击
+   **批准**；如果你事先允许它跳过批准，就不用等。主机会在一分钟内上线。
 
 `docker compose ps` 显示健康状态。健康检查运行的是 `platypus-server healthcheck`，它会访问运维端口上的
 `/readyz`，检查数据库、迁移和数据目录（见[可观测性](observability.md#健康检查)）。
@@ -148,7 +148,7 @@ docker compose up -d --wait
 并启用 `no-new-privileges`。容器退出后会自动重启，除非是你停止的。执行 `docker compose stop` 时，
 它有 40 秒时间处理完现有连接。
 
-其他密钥的用法和 KEK 一样：添加一个 Compose secret，再让对应设置的 `_FILE` 变量指向它。例如，在 Compose
+其他机密信息的用法和 KEK 一样：添加一个 Compose secret，再让对应设置的 `_FILE` 变量指向它。例如，在 Compose
 文件旁边新建 `docker-compose.override.yml`（Compose 会自动读取）：
 
 ```yaml
@@ -283,7 +283,7 @@ Grafana 的预置配置（`deploy/grafana/provisioning`）和仪表盘（`deploy
 `proxy` 这个 profile 会在服务端前面加上 [Caddy](https://caddyserver.com)。Caddy 从 Let's Encrypt 为
 `PLATYPUS_DOMAIN` 申请公开受信任的证书，所以该域名必须解析到这台机器，并且外部能访问它的 80 和 443 端口。
 Caddy 把所有请求转发给服务端，包括 agent 的 WebSocket。不管代理能看到什么，agent 连接始终在 Noise
-会话里端到端加密（见 [agent 连接](../agent-link.md#running-behind-a-tls-terminating-proxy)）。
+会话里端到端加密（见 [agent 连接](agent-link.md#在终止-tls-的代理后面运行)）。
 
 ```bash
 COMPOSE_PROFILES=proxy
@@ -321,4 +321,4 @@ PLATYPUS_BIND=127.0.0.1
 Caddy 在 Compose 网络内用 TLS 连接服务端，证书是服务端自己签的，Caddy 不验证它
 （`deploy/compose/config/Caddyfile`）。如果这一段不想用 TLS，在覆盖文件里给服务端设置
 `PLATYPUS_LISTEN_PLAIN: "1"`，并把 `reverse_proxy` 的目标改成 `http://platypus-server:9443`。
-这样做以后，[mesh](../agent-link.md#the-mesh)（默认关闭）就不能用了。
+这样做以后，[mesh](agent-link.md#mesh-网络)（默认关闭）就不能用了。

@@ -1,7 +1,7 @@
 # Upgrading the server
 
 > **Coming from v2.0.0-rc.1?** Its agents have certificates of 30 days and
-> cannot renew them, and **Upgrade agents** fails for those that the install
+> cannot renew them, and **Upgrade…** fails for those that the install
 > command started. After the server, and within 30 days of a host's
 > enrolment, [replace its agent with one command](#agents-of-v200-rc1).
 
@@ -285,7 +285,7 @@ agent twice.
 **These need another way, and within 30 days of their enrolment.** Their
 certificates last 30 days and they cannot renew them, and one that the
 install command started cannot upgrade itself: it deleted its own file, so
-**Upgrade agents** fails with `install_failed`. On Linux and macOS, rc.1 left
+**Upgrade…** fails with `install_failed`. On Linux and macOS, rc.1 left
 a file on every host that fetches the agent of the server and starts it. End
 the old agent and run that file, on the host as the user of the agent:
 

@@ -67,7 +67,7 @@ AI 客户端使用一个令牌，以令牌所有者的身份操作。它能做�
 | `list_inventory_changes` | 同上，范围是一个项目的所有主机。 | `inventory:read` |
 | `list_host_timeline` | 主机的[时间线](host-timeline.md)，最新的在前：变化、登录、命令、agent 的连接、告警，以及人们通过 Platypus 做了什么（不含详情）。每行的脱敏和长度限制与对应来源的工具相同；结果里的 `sources` 写明省略了什么、为什么。按 `sources`、`severities`、`user`、`query` 和时间筛选；分页，每页 50 条，最多 200 条。 | `hosts:read`，以及每个来源[需要的权限](host-timeline.md#来源) |
 | `compare_hosts` | [并排对比 2 到 10 台主机](host-inventory.md#对比主机)，每次一个 `section`，按 `status` 和 `query` 筛选；分页，每页 50 行，最多 200 行或约 128 KiB。值最多 256 字节（`value_truncated`），每格最多 5 个（`values_omitted`）；含有脱敏值的行不对比。 | `inventory:read`（基本信息、标签：还需要 `hosts:read`；软件包、服务、监听端口：还需要 `rpc:invoke`；值：同上） |
-| `list_plugins` | 主机上安装的插件：版本、是否启用、已授予的权限、声明的范围，以及签名的密钥和它的 `publisher_status`（`system`、`trusted`、`marketplace` 或 `unknown`，见[插件安全](../plugins/SECURITY.md#server-publisher-trust)）；分页，每页 50 个，最多 200 个。主机必须在线。 | `plugins:read` |
+| `list_plugins` | 主机上安装的插件：版本、是否启用、已授予的权限、声明的范围，以及签名的密钥和它的 `publisher_status`（`system`、`trusted`、`marketplace` 或 `unknown`，见[插件安全](plugins/SECURITY.md#服务端信任哪些发布者)）；分页，每页 50 个，最多 200 个。主机必须在线。 | `plugins:read` |
 | `plugin_updates` | 一个项目的主机最近上报的插件：按插件和签名密钥列出已安装的版本和各有多少台主机、插件市场里由同一密钥签名的最新版本、`hosts_behind`（版本落后的主机数）和其中多少台在线；按插件 id 分页，每页 50 个，最多 200 个。 | `plugins:read` |
 | `list_alerts` | 一个项目的[告警](alerts.md)，最近发生的在前，按 `state`、`severity`、`kind`、`host_id`、`rule_id`、`seen_from_ms` 和 `seen_before_ms` 筛选；分页，每页 50 条，最多 200 条。 | `hosts:read`；有些告警还需要 `inventory:read`，登录告警还需要 `inventory:history`，见[告警的权限](alerts.md#权限) |
 | `get_alert` | 按 id 读取一条告警。 | 同上 |
@@ -108,7 +108,7 @@ AI 客户端可以选一个 id，或者加上 `project` 再试。每个结果都
 refresh 工具和 `read_host_lists` 只增加数据，不破坏任何东西，所以两种标记都没有。
 服务端不保存会话，没有办法在调用前请你确认，所以对于不是只读的工具，**请保留客户端的确认提示**。
 
-### 环境变量的值和密钥
+### 环境变量的值和机密信息
 
 环境变量的值经常是密码和 API 密钥，而工具返回的内容都会发给模型的提供商。所以通过 MCP 时，不管令牌有什么权限，
 所有值都会脱敏（显示为 `[redacted]`），除非服务端设置了 `--mcp-allow-secret-values`。设置以后，
@@ -127,7 +127,7 @@ SSH 审计里的命令也按这个规则处理：authorized key 前面每个选�
 登录时间线里的所有用户名都不可信：任何能连上 sshd 的人都可以随意填写。
 
 命令历史、sudo 和 su 命令、进程的命令行，只按主机的策略脱敏，和网页界面一样。策略是 `full` 时，
-有 `inventory:history` 的令牌看到的就是原始命令，包括写在命令行里的密钥。
+有 `inventory:history` 的令牌看到的就是原始命令，包括写在命令行里的机密信息。
 如果不想让 AI 客户端完整读到某些主机的命令历史，请把它们的策略设为 `masked`。
 
 ## 开启和关闭
@@ -143,7 +143,7 @@ SSH 审计里的命令也按这个规则处理：authorized key 前面每个选�
 | `--mcp-enabled` / `PLATYPUS_MCP_ENABLED` | `true` | `--mcp-enabled=false` 会关闭 `/api/v1/mcp`。 |
 | `--mcp-allow-exec` / `PLATYPUS_MCP_ALLOW_EXEC` | `false` | 提供 `exec` 工具。 |
 | `--mcp-allow-actions` / `PLATYPUS_MCP_ALLOW_ACTIONS` | `false` | 提供 `refresh_host_environment`、`refresh_command_history`、`refresh_host_ssh_audit`、`refresh_auth_events`、`refresh_host_autostart`、`refresh_host_containers`、`refresh_host_credential_files`、`refresh_host_network_security`、`refresh_host_package_audit`、`refresh_host_hardware`、`refresh_host_services`、`refresh_host_backups`、`refresh_host_developer_tools`、`refresh_host_git_repositories`、`refresh_host_file_integrity`、`refresh_host_neighbours`、`list_host_listeners` 和 `read_host_lists`。 |
-| `--mcp-allow-secret-values` / `PLATYPUS_MCP_ALLOW_SECRET_VALUES` | `false` | 让有 `inventory:secrets` 的令牌看到环境变量的值，SSH 审计、自启动项和容器里的命令，序列号和内核参数，以及可能是密码的登录用户名（见[上文](#环境变量的值和密钥)）。 |
+| `--mcp-allow-secret-values` / `PLATYPUS_MCP_ALLOW_SECRET_VALUES` | `false` | 让有 `inventory:secrets` 的令牌看到环境变量的值，SSH 审计、自启动项和容器里的命令，序列号和内核参数，以及可能是密码的登录用户名（见[上文](#环境变量的值和机密信息)）。 |
 
 没有设置 `--mcp-allow-exec` 时，服务端上就没有 `exec` 工具，不管令牌有什么权限。设置以后，
 `exec` 仍然只能用于令牌所有者的角色有 `hosts:exec` 的项目（Operator 或 Admin），并且受令牌的权限范围限制。
@@ -155,24 +155,24 @@ SSH 审计里的命令也按这个规则处理：authorized key 前面每个选�
 
 ## 连接 AI 客户端
 
-在网页界面打开 **Account → AI agents**（点击你的名字，菜单里也有），然后点击 **Connect an AI agent**：
+在网页界面打开**账号 → AI 客户端**（点击你的名字，菜单里也有），然后点击**连接 AI 客户端**：
 
 1. 选择你的客户端。
 2. 选择它可以做什么、有效期多长。
 3. 生成配置并复制。客户端连接成功后，页面会显示。
 
-令牌只在页面上显示一次。**Account → AI agents** 列出你的 AI 客户端：最近是哪个客户端连接的、各自可以做什么、
-做过什么（[活动日志](#活动日志)），以及 **Revoke** 按钮，点击后立即吊销它的访问权限。
+令牌只在页面上显示一次。**账号 → AI 客户端**列出你的 AI 客户端：最近是哪个客户端连接的、各自可以做什么、
+做过什么（[活动日志](#活动日志)），以及**吊销**按钮，点击后立即吊销它的访问权限。
 页面底部显示这个服务端的[设置](#开启和关闭)。
 
 ### AI 客户端可以做什么
 
 | 选项 | 权限 | |
 |---|---|---|
-| Look at hosts（查看主机） | `hosts:read` | 默认选项。项目、主机、进程和告警。**进程的命令行里可能有密钥。** |
-| Read everything（读取全部内容） | 另加 `files:read`、`inventory:read`、`inventory:history`、`plugins:read` | 文件、命令历史和登录记录里可能有密码和密钥，它们会发给模型的提供商。 |
-| Read everything and run commands（读取全部内容并运行命令） | 另加 `hosts:exec` | 只有设置了 `--mcp-allow-exec` 才能选。 |
-| Choose each permission（逐个选择权限） | 以上任意权限，以及 `inventory:refresh`、`rpc:invoke`、`inventory:secrets` | 最后三个还需要相应的[设置](#开启和关闭)。 |
+| 查看主机 | `hosts:read` | 默认选项。项目、主机、进程和告警。**进程的命令行里可能有机密信息。** |
+| 读取全部内容 | 另加 `files:read`、`inventory:read`、`inventory:history`、`plugins:read` | 文件、命令历史和登录记录里可能有密码和密钥，它们会发给模型的提供商。 |
+| 读取全部内容并运行命令 | 另加 `hosts:exec` | 只有设置了 `--mcp-allow-exec` 才能选。 |
+| 逐个选择权限 | 以上任意权限，以及 `inventory:refresh`、`rpc:invoke`、`inventory:secrets` | 最后三个还需要相应的[设置](#开启和关闭)。 |
 
 在每个项目里，令牌能做的事必须同时满足两点：在令牌的权限范围（*scopes*）内，*并且*所有者在这个项目里的角色也允许。
 比如一个令牌有 `hosts:exec`，它的所有者在一个项目里是 Operator，在另一个项目里是 Viewer，那么它只能在第一个项目里运行命令。
@@ -185,8 +185,8 @@ MCP 没有按 id 和方法直接调用插件的工具。有 `rpc:invoke` 的令�
 
 ### 使用 API
 
-在 **Account → Tokens** 创建的令牌也可以用，登录后通过 API 创建的也可以。加上 `"mcp": true`，它会马上出现在
-**AI agents** 里，不用等到第一次连接。
+在**账号 → 令牌**创建的令牌也可以用，登录后通过 API 创建的也可以。加上 `"mcp": true`，它会马上出现在
+**AI 客户端**里，不用等到第一次连接。
 
 ```sh
 curl -s https://platypus.example.com/api/v1/account/pat \
@@ -285,7 +285,7 @@ Claude Code 用 `NODE_EXTRA_CA_CERTS`，Codex 用 `CODEX_CA_CERTIFICATE`。Curso
 
 每次工具调用在活动日志里占一行，被拒绝的也会记录。它记在令牌所有者名下，操作者类型是 `api_token`，并带有令牌 id；
 详情里有 `origin: mcp`，以及客户端的名称和版本（比如 `claude-code/2.1.0`）。
-**Account → AI agents** 里有每个 AI 客户端的记录的链接；用 REST 读取活动列表时，加上 `?token=<id>` 可以得到同样的结果。
+**账号 → AI 客户端**里有每个 AI 客户端的记录的链接；用 REST 读取活动列表时，加上 `?token=<id>` 可以得到同样的结果。
 
 列出目录、读取文件和运行命令，使用的动作名和网页界面一样（`file.list`、`file.read`、`command.exec`）。
 读取元数据时会记录 `project.list`、`host.list`、`host.get`、`process.list`、`inventory.status.view` 和

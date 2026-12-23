@@ -1,5 +1,6 @@
 # What of docs/ the website publishes, in the order of the sidebar. A file that
-# is not listed stays on GitHub, and links to it go there.
+# is not listed stays on GitHub, and links to it go there. When a file leaves the
+# list, its old addresses go into public/_redirects.
 versions:
   - { id: main, path: docs, label: main, note: These pages follow the main branch. Some of what they describe is not in a release yet. }
   - { id: v2.0.0-rc.1, path: docs/v2.0.0-rc.1, tag: v2.0.0-rc.1, label: 2.0.0-rc.1 }
@@ -18,4 +19,4 @@ sidebar:
     pages: [hardening.md, agent-link.md, permissions.md]
   - title: Plugins
     zh: 插件
-    pages: [plugins/USERS.md, plugins/SECURITY.md, plugins/AUTHORS.md, plugins/PUBLISHING.md, plugins/SIGNING.md, plugins/COLLECTORS.md, plugins/CONFIG_AUTHORING.md, plugins/STREAMING_ABI.md, plugins/RESUMABLE_JOBS.md]
+    pages: [plugins/USERS.md, plugins/SECURITY.md]

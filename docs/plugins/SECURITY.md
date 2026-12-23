@@ -70,8 +70,14 @@ Capabilities are a small, fixed set defined in
 `internal/agent/plugin/manifest.go`:
 
 ```
-log     kv     sysinfo     exec     fs.read     net.http
+log         kv          sysinfo     exec        fs.read
+fs.write    net.http    process     net.dial    net.listen
 ```
+
+`fs.write`, `process`, `net.dial` and `net.listen` let a plugin change
+files, run commands connected to a terminal, open connections and accept
+them. `net.http` can be declared and granted, but does not work yet:
+every request is refused.
 
 Plugins **cannot invent new capabilities**. Adding a new one means
 shipping a new agent build with the matching host function +
@@ -81,7 +87,8 @@ Capability lifecycle:
 
 1. **Declared.** The manifest lists each capability the plugin needs,
    with per-cap parameters (`exec.commands`, `fs.read.paths`,
-   `net.http.hosts`).
+   `fs.write.paths`, `process.commands`, `net.dial.targets`,
+   `net.listen.binds`, `net.http.hosts`).
 2. **Granted.** At install time the operator confirms a subset (via
    the desktop UI dialog or the REST endpoint's
    `granted_capabilities`). The granted set is the **enforced** set;
@@ -427,14 +434,15 @@ Every Invoke records into the agent's structured log:
 
 - `plugin_id`, `method`, `correlation_id`
 - `granted_capabilities` (the set the call actually ran under)
-- `fuel_used`, `mem_peak_bytes`, `elapsed_ms`
+- `elapsed_ms`, and `fuel_used` and `mem_peak_bytes`, which are always
+  0 because nothing measures them yet
 - `error` (empty on success, `capability_denied: …` etc. otherwise)
 
 The server's activity log mirrors install / uninstall / enable
 events. Together these give a complete forensic record: which
 operator installed which plugin signed by which key, what the plugin
-was granted to do, every time it was called, and how much it
-consumed each call.
+was granted to do, every time it was called, and how long each call
+took.
 
 ## What an attacker has to do
 

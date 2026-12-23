@@ -18,7 +18,7 @@ const { p } = Astro.props;
 const first = must(p.packages[0], "a package"), about = must(p.sources[0], "a text");
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const some = p.packages.filter((q) => q.optional).flatMap((q) => q.systems);
-const w = words("plugins", lang, { title: p.title, author: first.author, version: first.version }), t = w.page;
+const w = words("plugins", lang, { repository: REPOSITORY, title: p.title, author: first.author, version: first.version }), t = w.page;
 const on = (text: string, systems: string[]) => text.replace("{systems}", systems.join(w.and));
 const { status } = textsIn(lang);
 ---

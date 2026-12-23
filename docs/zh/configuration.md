@@ -68,7 +68,7 @@ plugin-index: https://plugins.example.com/index.json
 | `--listen-plain` | `PLATYPUS_LISTEN_PLAIN` |  | 在 --listen 上提供明文 HTTP（没有 TLS），用于前面有可信的反向代理、Ingress 或 CDN 终止 TLS 的情况。agent 连接和注册仍然是端到端加密的（Noise，固定的服务端密钥）；网页界面和 API 的 TLS 由代理负责。agent 与服务端之间的 mesh 连接需要服务端自己的 TLS，在这种方式下不能用。只有代理能连到这个地址时，才可以这样设置。 |
 | `--shutdown-grace` | `PLATYPUS_SHUTDOWN_GRACE` | `20s` | 收到 SIGTERM 后，服务端开始收尾：/readyz 立刻返回 503，不再接受新的 agent 连接，并交出已有的 agent 连接（使用 --cluster 时交给其他副本）；正在处理的请求、终端和文件传输最多还有这么长时间，到时间会以 "connection moved" 为原因关闭。它要比编排工具强制结束进程的时限（Kubernetes 的 terminationGracePeriodSeconds、Docker 的停止超时）至少短 15 秒左右。见 docs/upgrading.md。 |
 | `--trusted-proxy` | `PLATYPUS_TRUSTED_PROXIES` |  | 信任哪些反向代理（IP 或 CIDR，例如 10.0.0.0/8）用 X-Forwarded-For / X-Real-IP 请求头给出的客户端地址。登录限速、活动日志和注册记录都使用客户端地址。留空（默认）表示不信任任何代理：TCP 连接的对端地址就是客户端，忽略这些请求头。请填 Ingress 控制器或负载均衡器的地址范围，绝不要填 0.0.0.0/0。可以重复使用；在环境变量里用逗号分隔。 |
-| `--allow-internal-address` | `PLATYPUS_ALLOW_INTERNAL_ADDRESS` |  | 允许服务端连接的内网地址（IP 或 CIDR，例如 10.0.5.20 或 10.0.5.0/24），用于项目的告警渠道（对这些地址也可以用明文的 http://），以及下载插件索引里列出的构建文件。渠道的 URL 由项目管理员填写，请求却从服务端所在的网络发出，所以默认拒绝环回、私有、链路本地和其他非公网地址。请只允许接收方的地址，不要允许整个网络。设置了 --alert-channel-proxy 时，也可以填完整的主机名，例如 chat.example.com，表示可以通过代理访问它；没有代理时，主机名不起作用。可以重复使用；在环境变量里用逗号分隔。见 docs/alerts.md。 |
+| `--allow-internal-address` | `PLATYPUS_ALLOW_INTERNAL_ADDRESS` |  | 允许服务端连接的内网地址（IP 或 CIDR，例如 10.0.5.20 或 10.0.5.0/24），用于项目的告警渠道（对这些地址也可以用明文的 `http://`），以及下载插件索引里列出的构建文件。渠道的 URL 由项目管理员填写，请求却从服务端所在的网络发出，所以默认拒绝环回、私有、链路本地和其他非公网地址。请只允许接收方的地址，不要允许整个网络。设置了 --alert-channel-proxy 时，也可以填完整的主机名，例如 chat.example.com，表示可以通过代理访问它；没有代理时，主机名不起作用。可以重复使用；在环境变量里用逗号分隔。见 docs/alerts.md。 |
 | `--max-request-size` | `PLATYPUS_MAX_REQUEST_SIZE` | `1` | API 请求体的最大值，单位是 MiB，从 1 到 1024。更大的请求不会读取，直接返回 413。服务端处理请求体时，会把它放在内存里。写入主机的文件没有大小限制，因为它们是边接收边转发的；登录（16 KiB）、注册 agent 和安装插件（96 MiB）有各自的限制。 |
 | `--agent-hostname` | `PLATYPUS_AGENT_HOSTNAMES` |  | 除了 --external-addr 里的主机和环回名称，agent 还可以用哪些主机名连接这个服务端。agent 会把它连接的主机名写进握手，不在允许范围内的主机名会被服务端拒绝。可以重复使用；在环境变量里用逗号分隔。 |
 | `--feishu-webhook` | `PLATYPUS_FEISHU_WEBHOOK` |  | **机密信息** 飞书 / Lark 自定义机器人的 webhook URL。设置后，已批准的主机上线或离线时会向群里发消息。留空则不发外部通知。 |
@@ -76,9 +76,9 @@ plugin-index: https://plugins.example.com/index.json
 | `--feishu-webhook-secret` | `PLATYPUS_FEISHU_WEBHOOK_SECRET` |  | **机密信息** 可选，飞书自定义机器人的签名密钥（“签名校验”下面显示的密钥）。机器人开启了签名校验时必须填写。 |
 | `--feishu-webhook-secret-file` | `PLATYPUS_FEISHU_WEBHOOK_SECRET_FILE` |  | 从这个文件读取 --feishu-webhook-secret（去掉末尾的换行）。不能和 --feishu-webhook-secret 同时设置。 |
 | `--web-url` | `PLATYPUS_WEB_URL` |  | 网页界面对外的地址，用来生成外部通知里的主机链接，例如 `https://platypus.example.com`。留空：`https://<external-addr>`。如果前面有终止 TLS 的代理，或者浏览器访问的地址和 --external-addr 不同，请明确设置。 |
-| `--alert-channel-proxy` | `PLATYPUS_ALERT_CHANNEL_PROXY` |  | **机密信息** 项目的告警渠道通过哪个代理发送：http://、https:// 或 socks5://[user:password@]host:port 用于所有渠道，写成 kind=URL 则只用于一种渠道。多个之间用逗号分隔。只有已知服务的主机名和 --allow-internal-address 里的主机名会通过代理访问；允许的内网地址直接连接；代理出故障时，不会改成直接发送。留空则直接连接，不使用 HTTPS_PROXY。见 docs/alerts.md。 |
+| `--alert-channel-proxy` | `PLATYPUS_ALERT_CHANNEL_PROXY` |  | **机密信息** 项目的告警渠道通过哪个代理发送：`http://`、`https://` 或 socks5://[user:password@]host:port 用于所有渠道，写成 kind=URL 则只用于一种渠道。多个之间用逗号分隔。只有已知服务的主机名和 --allow-internal-address 里的主机名会通过代理访问；允许的内网地址直接连接；代理出故障时，不会改成直接发送。留空则直接连接，不使用 HTTPS_PROXY。见 docs/alerts.md。 |
 | `--alert-channel-proxy-file` | `PLATYPUS_ALERT_CHANNEL_PROXY_FILE` |  | 从这个文件读取 --alert-channel-proxy（去掉末尾的换行），例如 Docker 或 Kubernetes 的 secret。不能和 --alert-channel-proxy 同时设置。 |
-| `--telegram-api-url` | `PLATYPUS_TELEGRAM_API_URL` |  | Telegram 告警渠道使用的、自己搭建的 Telegram Bot API 服务器，例如 http://telegram-bot-api:8081。服务端总是直接连接它，它在内网或者设置了 --alert-channel-proxy 时也一样。它会收到所有项目的机器人令牌。留空则使用 https://api.telegram.org。 |
+| `--telegram-api-url` | `PLATYPUS_TELEGRAM_API_URL` |  | Telegram 告警渠道使用的、自己搭建的 Telegram Bot API 服务器，例如 `http://telegram-bot-api:8081`。服务端总是直接连接它，它在内网或者设置了 --alert-channel-proxy 时也一样。它会收到所有项目的机器人令牌。留空则使用 `https://api.telegram.org`。 |
 | `--smtp-address` | `PLATYPUS_SMTP_ADDRESS` |  | 项目的邮件渠道使用的邮件服务器，例如 mail.example.com:587。项目管理员只能填写收件人。服务端总是直接连接它，它在内网时也一样。留空：不能发邮件。见 docs/alerts.md。 |
 | `--smtp-tls` | `PLATYPUS_SMTP_TLS` | `starttls` | 怎样加密到 --smtp-address 的连接：starttls（通常是 587 端口）或 implicit（465 端口），两者都会检查证书；none 表示不加密，用于同一网络里不需要账号的中继服务器。 |
 | `--smtp-username` | `PLATYPUS_SMTP_USERNAME` |  | 邮件服务器的账号。留空则不登录，直接发送。 |
@@ -89,7 +89,7 @@ plugin-index: https://plugins.example.com/index.json
 | `--notify-title-template` | `PLATYPUS_NOTIFY_TITLE_TEMPLATE` |  | 主机上线和离线的外部通知使用的标题模板，格式是 Go text/template。留空则使用内置的中文标题。可用的字段和示例：docs/notifications.md。 |
 | `--notify-body-template` | `PLATYPUS_NOTIFY_BODY_TEMPLATE` |  | 主机上线和离线的外部通知使用的正文模板，格式是 Go text/template。留空则使用内置的中文正文，包括主机、项目、系统、用户、IP 和时间。可用的字段和示例：docs/notifications.md。 |
 | `--metrics-listen` | `PLATYPUS_METRICS_LISTEN` | `127.0.0.1:9464` | 内部的运维端口（明文 HTTP），提供 Prometheus 的 /metrics、/debug/pprof/ 下的 net/http/pprof，以及 /livez 和 /readyz 健康检查。不要让公网能访问它：默认只监听环回地址；在 Kubernetes 里监听 0.0.0.0:9464，并且只在集群内开放这个端口。留空或 off 表示关闭。--listen 上也有这两个健康检查。见 docs/observability.md。 |
-| `--pyroscope-url` | `PLATYPUS_PYROSCOPE_URL` |  | 把持续性能剖析的数据（CPU、堆、goroutine、互斥锁、阻塞）推送到这个 Pyroscope 地址，例如 http://pyroscope:4040（也可以是 Grafana Cloud Profiles 或 Alloy 的 pyroscope.receive_http）。留空则不推送；--metrics-listen 上的 pprof 不受影响。链路追踪用标准的 OTEL_* 变量配置，不在这里设置。见 docs/observability.md。 |
+| `--pyroscope-url` | `PLATYPUS_PYROSCOPE_URL` |  | 把持续性能剖析的数据（CPU、堆、goroutine、互斥锁、阻塞）推送到这个 Pyroscope 地址，例如 `http://pyroscope:4040`（也可以是 Grafana Cloud Profiles 或 Alloy 的 pyroscope.receive_http）。留空则不推送；--metrics-listen 上的 pprof 不受影响。链路追踪用标准的 OTEL_* 变量配置，不在这里设置。见 docs/observability.md。 |
 | `--pyroscope-user` | `PLATYPUS_PYROSCOPE_USER` |  | --pyroscope-url 的 HTTP basic auth 用户名（例如 Grafana Cloud 的 stack user id）。 |
 | `--pyroscope-password` | `PLATYPUS_PYROSCOPE_PASSWORD` |  | **机密信息** --pyroscope-url 的 HTTP basic auth 密码或 API 令牌。要和 --pyroscope-user 一起设置。 |
 | `--pyroscope-password-file` | `PLATYPUS_PYROSCOPE_PASSWORD_FILE` |  | 从这个文件读取 --pyroscope-password（去掉末尾的换行）。不能和 --pyroscope-password 同时设置。 |
@@ -104,7 +104,7 @@ plugin-index: https://plugins.example.com/index.json
 | `--log-file` | `PLATYPUS_LOG_FILE` |  | 把 JSON 日志也写到这个文件（权限 0600），按大小轮转。留空（默认）时只把 JSON 日志写到标准输出，日志采集工具（Promtail、Alloy、Fluent Bit、Vector）读的就是它。见 docs/observability.md。 |
 | `--log-file-max-size` | `PLATYPUS_LOG_FILE_MAX_SIZE` | `100` | --log-file 将要超过这个大小时轮转，单位是 MiB。 |
 | `--log-file-max-backups` | `PLATYPUS_LOG_FILE_MAX_BACKUPS` | `5` | 保留多少个轮转出来的 --log-file 旧文件（&lt;file&gt;.1 是最新的）。0 表示不保留。 |
-| `--plugin-index` | `PLATYPUS_PLUGIN_INDEX` |  | 插件市场索引的 URL（https://、http:// 或 file://）。留空表示没有插件市场，“插件市场”页面会说明这一点。索引可以在内网主机上；它列出的文件必须在同一台主机上、在公网地址上，或者在 --allow-internal-address 里的地址上；如果索引是 file://，文件必须在它所在的目录里。 |
+| `--plugin-index` | `PLATYPUS_PLUGIN_INDEX` |  | 插件市场索引的 URL（`https://`、`http://` 或 file://）。留空表示没有插件市场，“插件市场”页面会说明这一点。索引可以在内网主机上；它列出的文件必须在同一台主机上、在公网地址上，或者在 --allow-internal-address 里的地址上；如果索引是 file://，文件必须在它所在的目录里。 |
 | `--plugin-index-refresh-interval` | `PLATYPUS_PLUGIN_INDEX_REFRESH_INTERVAL` | `15m` | 多久重新获取一次插件市场的索引。0 表示不定期获取，仍然可以手动刷新。 |
 | `--release-url` | `PLATYPUS_RELEASE_URL` | `https://github.com` | 从哪里下载与这个服务端版本相同的正式发布文件（&lt;url&gt;/&lt;repo&gt;/releases/download/&lt;version&gt;/）：安装链接和 agent 自己升级时用的 agent 程序，以及 ip2region 地理位置数据库。使用之前，每个文件都会与发布的校验和比对，并验证校验和的 Ed25519 签名；下载的文件缓存在 &lt;data-dir&gt; 下。目录结构相同的镜像站也可以用。&lt;data-dir&gt;/releases 下的 agent 程序，或者完整构建里内置的，优先于下载的。off 表示不下载。 |
 | `--llm-base-url` | `PLATYPUS_LLM_BASE_URL` | `https://api.openai.com/v1` | 用来生成终端录像摘要的 API 地址，要与 OpenAI 的 API 兼容。 |
@@ -112,11 +112,11 @@ plugin-index: https://plugins.example.com/index.json
 | `--llm-api-key-file` | `PLATYPUS_LLM_API_KEY_FILE` |  | 从这个文件读取 --llm-api-key（去掉末尾的换行）。不能和 --llm-api-key 同时设置。 |
 | `--llm-model` | `PLATYPUS_LLM_MODEL` | `gpt-4o-mini` | 发给 --llm-base-url 的模型名称。 |
 | `--objects-backend` | `PLATYPUS_OBJECTS_BACKEND` | `local` | 大文件放在哪里，包括终端录像、缓存的 agent 程序和发布清单、运维人员自己发布的 agent 版本，以及插件市场的插件文件：local 放在 --data-dir 下；s3 放在兼容 S3 的存储桶里（AWS S3、MinIO、Cloudflare R2 等），多个服务端副本可以共用。切换之前，先用 'platypus-server objects migrate --to s3' 复制已有的文件。见 docs/object-storage.md。 |
-| `--objects-s3-endpoint` | `PLATYPUS_OBJECTS_S3_ENDPOINT` |  | S3 服务的 URL，例如 https://s3.eu-west-1.amazonaws.com、http://minio:9000 或 https://&lt;account&gt;.r2.cloudflarestorage.com。只写 host[:port] 时使用 https。留空表示 AWS S3。 |
+| `--objects-s3-endpoint` | `PLATYPUS_OBJECTS_S3_ENDPOINT` |  | S3 服务的 URL，例如 `https://s3.eu-west-1.amazonaws.com`、`http://minio:9000` 或 `https://<account>.r2.cloudflarestorage.com`。只写 host[:port] 时使用 https。留空表示 AWS S3。 |
 | `--objects-s3-region` | `PLATYPUS_OBJECTS_S3_REGION` |  | 存储桶所在的区域（例如 eu-west-1；R2 填 auto）。留空则由客户端自己查找。 |
 | `--objects-s3-bucket` | `PLATYPUS_OBJECTS_S3_BUCKET` |  | --objects-backend s3 使用的存储桶。它必须已经存在：服务端会在启动时检查，但不会创建它。 |
 | `--objects-s3-prefix` | `PLATYPUS_OBJECTS_S3_PREFIX` |  | 存储桶内的键前缀，这样一个存储桶可以给多个部署使用（例如 platypus/prod）。 |
-| `--objects-s3-path-style` | `PLATYPUS_OBJECTS_S3_PATH_STYLE` |  | 使用路径形式的请求（http://host/bucket/key）。MinIO 和大多数自己搭建的服务需要它，AWS S3 和 R2 不需要。 |
+| `--objects-s3-path-style` | `PLATYPUS_OBJECTS_S3_PATH_STYLE` |  | 使用路径形式的请求（`http://host/bucket/key`）。MinIO 和大多数自己搭建的服务需要它，AWS S3 和 R2 不需要。 |
 | `--objects-s3-access-key-id` | `PLATYPUS_OBJECTS_S3_ACCESS_KEY_ID` |  | 固定的 access key id。它和 --objects-s3-secret-access-key 都没有设置时，按 AWS 的标准顺序查找凭据：AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY、共享凭据文件，然后是实例或 pod 的身份（EC2、ECS、EKS IRSA）。 |
 | `--objects-s3-access-key-id-file` | `PLATYPUS_OBJECTS_S3_ACCESS_KEY_ID_FILE` |  | 从这个文件读取 --objects-s3-access-key-id（去掉末尾的换行）。不能和 --objects-s3-access-key-id 同时设置。 |
 | `--objects-s3-secret-access-key` | `PLATYPUS_OBJECTS_S3_SECRET_ACCESS_KEY` |  | **机密信息** 固定的 secret access key，要和 --objects-s3-access-key-id 一起设置。 |
@@ -169,7 +169,7 @@ Go 自己的 GOGC 变量对 agent 也有效。没有设置时，agent 用的是 
 | `--metrics-listen` | `PLATYPUS_AGENT_METRICS_LISTEN` |  | 在这个地址上提供 Prometheus 的 /metrics、/livez 和 net/http/pprof（/debug/pprof/），使用明文 HTTP。默认关闭。没有设置 --metrics-allow-remote 时，只接受环回地址（127.0.0.1、[::1]、localhost）。 |
 | `--metrics-allow-remote` | `PLATYPUS_AGENT_METRICS_ALLOW_REMOTE` |  | 允许 --metrics-listen 监听非环回地址。这个端口没有任何认证，只能在可信的网络里使用。 |
 | `--log-format` | `PLATYPUS_AGENT_LOG_FORMAT` | `json` | agent 自己写到标准错误的日志的格式：json（每行一个 JSON 对象）或 text。转发给服务端的日志不受影响，转发级别由服务端按项目设置。 |
-| `--pyroscope-url` | `PLATYPUS_AGENT_PYROSCOPE_URL` |  | 把持续性能剖析的数据（CPU、堆、goroutine、互斥锁、阻塞）推送到这个 Pyroscope 地址，例如 http://pyroscope:4040。默认关闭。链路追踪要用标准的 OTEL_* 变量另外开启。 |
+| `--pyroscope-url` | `PLATYPUS_AGENT_PYROSCOPE_URL` |  | 把持续性能剖析的数据（CPU、堆、goroutine、互斥锁、阻塞）推送到这个 Pyroscope 地址，例如 `http://pyroscope:4040`。默认关闭。链路追踪要用标准的 OTEL_* 变量另外开启。 |
 | `--pyroscope-user` | `PLATYPUS_AGENT_PYROSCOPE_USER` |  | --pyroscope-url 的 HTTP basic auth 用户名。 |
 | `--pyroscope-password` | `PLATYPUS_AGENT_PYROSCOPE_PASSWORD` |  | **机密信息** --pyroscope-url 的 HTTP basic auth 密码或 API 令牌。 |
 | `--pyroscope-password-file` | `PLATYPUS_AGENT_PYROSCOPE_PASSWORD_FILE` |  | 从这个文件读取 --pyroscope-password（去掉末尾的换行）。不能和 --pyroscope-password 同时设置。 |

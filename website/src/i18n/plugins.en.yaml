@@ -33,7 +33,7 @@ list:
   publish:
     h: Publish a plugin
     p:
-      - 'Submissions are not open yet. This is how it will work: you build and sign your plugin, then open a pull request that names its files and your public key. A check compares the checksums, verifies the signature and lists what the plugin asks for, and a person reviews every version. <a href="/docs/plugins/publishing/">How to publish a plugin</a> has the steps. Until then you can write one with the <a href="/docs/plugins/authors/">guide for authors</a> and install it from its files.'
+      - 'Submissions are not open yet. This is how it will work: you build and sign your plugin, then open a pull request that names its files and your public key. A check compares the checksums, verifies the signature and lists what the plugin asks for, and a person reviews every version. <a href="{repository}/blob/main/docs/plugins/PUBLISHING.md">How to publish a plugin</a> has the steps. Until then you can write one with the <a href="{repository}/blob/main/docs/plugins/AUTHORS.md">guide for authors</a> and install it from its files.'
       - There is no official marketplace yet, so a server’s marketplace is empty until its operator names an index.
 page:
   title: "{title}, a plugin for Platypus"
@@ -44,7 +44,7 @@ page:
   brings: The server brings the plugin and puts it on every host it is meant for.
   optional: On {systems} the server has it, but does not install it by itself. Add it in the host’s Plugins view.
   others: "<strong>{author} wrote this plugin, not the Platypus project.</strong> A person read what version {version} asks for before it was listed here; that is no promise about its code. Read its permissions below before you install it."
-  example: '<strong>This is an example.</strong> There is no official marketplace yet. The <a href="/docs/plugins/authors/">guide for authors</a> says how to build it, sign it with a key of your own and install it from its files.'
+  example: '<strong>This is an example.</strong> There is no official marketplace yet. The <a href="{repository}/blob/main/docs/plugins/AUTHORS.md">guide for authors</a> says how to build it, sign it with a key of your own and install it from its files.'
   may: What it may do
   may_nothing: "Nothing on the host: no files, no commands, no network. It can only answer calls."
   everything: "Everything the agent’s user can reach:"
