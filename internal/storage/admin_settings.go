@@ -53,6 +53,23 @@ func (r *AdminSettingsRepo) Upsert(ctx context.Context, key, value, updatedBy st
 	return err
 }
 
+// Swap stores value if the row still has the value old, or if there is still no
+// row and old is empty. It reports whether it did.
+func (r *AdminSettingsRepo) Swap(ctx context.Context, key, old, value, updatedBy string, at time.Time) (bool, error) {
+	query, args := `UPDATE admin_settings SET value = ?, updated_at = ?, updated_by = ? WHERE key = ? AND value = ?`,
+		[]any{value, at, updatedBy, key, old}
+	if old == "" {
+		query, args = `INSERT INTO admin_settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO NOTHING`,
+			[]any{key, value, at, updatedBy}
+	}
+	res, err := r.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
 // Delete removes the override for key. Subsequent reads fall back to
 // YAML / hardcoded default. No-op when the key is absent.
 func (r *AdminSettingsRepo) Delete(ctx context.Context, key string) error {

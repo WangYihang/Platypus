@@ -153,7 +153,7 @@ type Options struct {
 
 	// --- Usage statistics ---------------------------------------------
 
-	UsageStatistics bool `name:"usage-statistics" env:"PLATYPUS_USAGE_STATISTICS" default:"true" negatable:"" help:"Let administrators choose, in Admin, Settings, to share a few facts about this server once a week. Nothing is sent before one of them agrees. --usage-statistics=false (or --no-usage-statistics, or the environment variable DO_NOT_TRACK=1) switches it off: nobody is asked and nothing is sent."`
+	UsageStatistics bool `name:"usage-statistics" env:"PLATYPUS_USAGE_STATISTICS" default:"true" negatable:"" help:"Let administrators choose, in Admin, Settings, to share a few facts about this server once a week. Nothing is sent before one of them agrees. --usage-statistics=false (or --no-usage-statistics, or the environment variable DO_NOT_TRACK=1) switches it off: nobody is asked and nothing is sent. With --cluster, set it on every replica."`
 
 	// --- Background work ----------------------------------------------
 

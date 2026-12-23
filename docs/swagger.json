@@ -1066,7 +1066,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The answer for the whole server, now and after upgrades. share true makes\nthe random number, if there is none, and sends the first document a day\nlater. share false stops at once and deletes nothing that was sent. Needs\nadmin:settings; recorded as usage_statistics.set.",
+                "description": "The answer for the whole server, now and after upgrades, until what is\nsent changes: then nothing is sent before a new yes. share true makes\nthe random number, if there is none, and sends the first document a day\nlater. share false stops at once and deletes nothing that was sent. Needs\nadmin:settings; recorded as usage_statistics.set.",
                 "consumes": [
                     "application/json"
                 ],
@@ -35052,7 +35052,7 @@
             ],
             "properties": {
                 "ask": {
-                    "description": "Ask: nobody has answered yet, and there is a host.",
+                    "description": "Ask: nobody has answered yet, and there is a host; or somebody agreed, and\nwhat is sent has changed since. Then there is an id.",
                     "type": "boolean"
                 },
                 "available": {

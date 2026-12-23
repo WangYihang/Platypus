@@ -2,7 +2,9 @@ package usage
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -59,6 +61,26 @@ func TestDocumentHasTheListedFields(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the document has %v, fields.json %v", got, want)
+	}
+}
+
+// Whoever agreed did so to these fields and values. After a change here, count
+// up the format in fields.json, so that they are asked again.
+func TestAChangeNeedsANewFormat(t *testing.T) {
+	var all []string
+	for _, f := range Fields {
+		some := f.Some
+		if f.Name == "agent_systems" {
+			some = nil // a new system is no other kind of fact
+		}
+		if f.Name == "system" {
+			f.One = nil
+		}
+		all = append(all, f.Name+f.Pattern+strings.Join(f.One, ",")+strings.Join(some, ","))
+	}
+	sum := sha256.Sum256([]byte(strings.Join(all, "\n")))
+	if got := fmt.Sprintf("%d %x", Format, sum[:4]); got != "1 5cc3f7ee" {
+		t.Errorf("the format and its fields are now %q", got)
 	}
 }
 

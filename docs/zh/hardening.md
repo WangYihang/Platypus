@@ -26,7 +26,7 @@
 | [Mesh](agent-link.md#mesh-网络) 及其局域网发现（mDNS） | 关闭；在这个设置出现之前就有的部署里是开启的 | 保持*管理 → 服务端设置 → mesh 网络 → 运行 mesh 网络*关闭，主机不需要它。修改后要重启服务端才生效 |
 | Compose 可观测性 profile 里的 Grafana | `127.0.0.1:3000`，`admin` / `admin` | 第一次启动之前，在 `.env` 里设置 `GRAFANA_ADMIN_PASSWORD` |
 | 对外访问 | 从 github.com 下载 agent 和地理位置数据，并用发布公钥验证 | `PLATYPUS_RELEASE_URL=off`，或使用镜像站 |
-| [使用统计](https://platypus.execve.workers.dev/zh/usage-statistics/) | 管理员同意之前不发送任何内容 | 设置 `PLATYPUS_USAGE_STATISTICS=false` 或 `DO_NOT_TRACK=1`，就不会询问 |
+| [使用统计](https://platypus.execve.workers.dev/zh/usage-statistics/) | 管理员同意之前不发送任何内容 | 设置 `PLATYPUS_USAGE_STATISTICS=false` 或 `DO_NOT_TRACK=1`，就不会询问；有多个副本时，每个都要设置 |
 
 ## TLS
 

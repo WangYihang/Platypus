@@ -7,7 +7,7 @@ description: What a Platypus server sends if its administrator agrees, what the 
 crumb: Usage statistics
 h1: Usage statistics
 lead: A Platypus server can send a few facts about itself once a week, if its administrator agrees. The project uses them to decide which systems to build for, which old versions to support and what to improve.
-use: Without a yes nothing is sent. The question comes once, when the first host is connected, and the answer can be changed in the settings.
+use: Without a yes nothing is sent. The question comes once, when the first host is connected, and the answer can be changed in the settings. If a new version would send something else, it asks again first.
 unused: "Not in use yet: there is no receiver so far, so no server asks and none sends anything. This page describes how it will work."
 numbers:
   h: What the numbers show
@@ -35,7 +35,7 @@ kept:
   h: Who receives it, and for how long
   p:
     - 'The receiver belongs to the Platypus project and is run by its maintainer, <a href="{owner}">{ownerName}</a>. Its <a href="{repository}/tree/main/website/receiver">source code</a> is public. The numbers are used only for Platypus and are not sold or passed on, but the totals on this page are public.'
-    - "It runs at Cloudflare, which carries the connection and holds the database. As with every connection, Cloudflare sees the IP address it comes from. Our receiver neither reads nor stores it, and its logs are switched off."
+    - "It runs at Cloudflare, which carries the connection and holds the database. As with every connection, Cloudflare sees the IP address it comes from. Our receiver neither reads nor stores it, and its logs are switched off. But Cloudflare's statistics of our domain can show us which IP addresses contacted the receiver, for a month or longer. They do not show what was sent."
     - "A single document is deleted after {days} days at the latest. Then only totals remain: how many servers had a value in a week, without any number of a server."
 off:
   h: How to switch it off and delete what was sent
@@ -43,10 +43,10 @@ off:
     - h: Switch it off
       p: "In the web interface, under Admin → Settings → Usage statistics. From then on nothing is sent."
     - h: Delete what was sent
-      p: "Switching off offers it, and the same place has a button for it later. The server asks the receiver to delete everything with its number, and says so if that failed. The totals of past weeks stay. Cloudflare can restore the database for 7 more days."
+      p: "Switching off offers it, and the same place has a button for it later. The server asks the receiver to delete everything with its number, and says so if that failed. The totals of past weeks stay. Cloudflare can restore the database for up to 30 more days."
     - h: Get a new number
       p: "The same place has a button. First, what was sent with the old number is deleted. Do this on a copy of a server, which otherwise has the number of the original."
     - h: Never be asked
-      p: "Start the server with <code>PLATYPUS_USAGE_STATISTICS=false</code> or <code>DO_NOT_TRACK=1</code>. Then nobody is asked and nothing is sent."
+      p: "Start the server with <code>PLATYPUS_USAGE_STATISTICS=false</code> or <code>DO_NOT_TRACK=1</code>. Then nobody is asked and nothing is sent. If several servers share one database, set it on each of them."
     - h: Ask us
       p: '<a href="{repository}/issues/new/choose">Open an issue on GitHub</a>. Issues are public, so do not write the number of your server there.'

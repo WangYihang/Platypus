@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"time"
@@ -17,6 +18,10 @@ const path = "/api/usage"
 
 // look is how often Run looks whether a document is due.
 const look = 10 * time.Minute
+
+// again is when a server that was one too many tries a second time: at any time
+// of the next day, as the receiver counts by the minute and by the day.
+func again() time.Duration { return time.Hour + rand.N(23*time.Hour) }
 
 // client tries once and follows no redirect. It uses HTTPS_PROXY, and shares
 // no connection with other requests of the server.
@@ -59,7 +64,7 @@ func (s *Service) Run(ctx context.Context) {
 
 func (s *Service) sendIfDue(ctx context.Context) error {
 	a, _, err := s.answer(ctx)
-	if err != nil || !a.Share || s.Off || s.Address == "" {
+	if err != nil || !a.sharing() || s.Off || s.Address == "" {
 		return err
 	}
 	last, err := s.attempt(ctx, a.ID)
@@ -82,17 +87,24 @@ func (s *Service) sendIfDue(ctx context.Context) error {
 		return fmt.Errorf("not sent: %w", err)
 	}
 	// Noted first, so that a restart meanwhile does not send a second one.
-	if next = next.Add(every); !next.After(now) {
+	second := last != nil && !last.Then.IsZero()
+	if next = next.Add(every); second {
+		next = last.Then
+	}
+	if !next.After(now) {
 		next = now.Add(every)
 	}
 	try := attempt{Attempt: Attempt{At: now, Error: "the server stopped before there was an answer", Document: doc}, Next: next}
-	if err := s.save(ctx, keyAttempt, &try); err != nil {
+	if err := s.saveAttempt(ctx, &try); err != nil {
 		return err
 	}
 	sent := s.ask(ctx, http.MethodPost, raw)
 	try.OK, try.Error = sent == nil, ""
 	if sent != nil {
 		try.Error = sent.Error()
+	}
+	if !second && errors.Is(sent, statusError(http.StatusTooManyRequests)) {
+		try.Next, try.Then = now.Add(again()), next
 	}
 
 	if a, _, err = s.answer(ctx); err != nil {
@@ -102,7 +114,7 @@ func (s *Service) sendIfDue(ctx context.Context) error {
 		// Deleted while the document was on its way.
 		return errors.Join(sent, s.remove(ctx, doc.ID))
 	}
-	return errors.Join(sent, s.save(ctx, keyAttempt, &try))
+	return errors.Join(sent, s.saveAttempt(ctx, &try))
 }
 
 // remove deletes what the receiver has under the number. It is not in the
@@ -134,7 +146,14 @@ func (s *Service) ask(ctx context.Context, method string, body []byte) error {
 	}
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusNoContent {
-		return fmt.Errorf("the receiver answered %d %s", resp.StatusCode, http.StatusText(resp.StatusCode))
+		return statusError(resp.StatusCode)
 	}
 	return nil
+}
+
+// statusError is an answer that confirms nothing.
+type statusError int
+
+func (e statusError) Error() string {
+	return fmt.Sprintf("the receiver answered %d %s", int(e), http.StatusText(int(e)))
 }

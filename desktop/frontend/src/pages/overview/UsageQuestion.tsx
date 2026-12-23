@@ -13,7 +13,8 @@ import { qk } from "@/lib/queryKeys";
 import { useAccess } from "@/lib/useAccess";
 
 // UsageQuestion asks once whether this server may share usage statistics:
-// one who may answer for the server, when it has its first host. Both
+// one who may answer for the server, when it has its first host; and again
+// after a yes if what is sent has changed, which the number shows. Both
 // answers look alike, and nothing is sent before a yes.
 export default function UsageQuestion() {
     const t = useT();
@@ -42,7 +43,10 @@ export default function UsageQuestion() {
     return (
         <Card header={t("statistics:ask.title")} data-testid="usage-question">
             <div className="flex flex-col gap-3 text-sm">
-                <p>{t("statistics:ask.about")}</p>
+                {data.id && <p>{t("statistics:ask.changed")}</p>}
+                <p>
+                    {t("statistics:ask.about")} {!data.id && t("statistics:ask.first")}
+                </p>
                 <p>{t("statistics:number", { days: data.keep_days })}</p>
                 <UsageDocument title={t("statistics:document.now")} document={data.document} fields={data.fields ?? []} />
                 <p className="text-text-secondary">

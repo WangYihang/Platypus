@@ -44,7 +44,7 @@ func (s *Service) document(ctx context.Context, id string) (*WeeklyDocument, err
 		return nil, fmt.Errorf("usage: read replicas: %w", err)
 	}
 	d := &WeeklyDocument{
-		Format:       1,
+		Format:       Format,
 		ID:           id,
 		Version:      release(version.Version),
 		System:       system(runtime.GOOS + "/" + runtime.GOARCH),

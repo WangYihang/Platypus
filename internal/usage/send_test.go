@@ -191,7 +191,7 @@ func TestSendsOnceAWeek(t *testing.T) {
 }
 
 func TestAFailureIsShownAndNotRepeated(t *testing.T) {
-	for _, status := range []int{http.StatusTooManyRequests, http.StatusFound, http.StatusOK} {
+	for _, status := range []int{http.StatusInternalServerError, http.StatusFound, http.StatusOK} {
 		w := newWorld(t)
 		w.share(true)
 		w.r.status = status
@@ -205,6 +205,66 @@ func TestAFailureIsShownAndNotRepeated(t *testing.T) {
 		if err := w.pass(2 * day); err != nil || w.r.asked != 2 || !w.state().Last.OK {
 			t.Errorf("%d: a week later asked %d times, %v", status, w.r.asked, err)
 		}
+	}
+}
+
+// One too many at the receiver: one more try within a day, then the usual week.
+func TestTriesASecondTimeIfThereWereTooMany(t *testing.T) {
+	w := newWorld(t)
+	first := *w.share(true).Next
+	w.r.status = http.StatusTooManyRequests
+	_ = w.pass(day)
+	if next := w.state().Next; w.r.asked != 1 || next.Before(first.Add(time.Hour)) || next.After(first.Add(25*time.Hour)) {
+		t.Fatalf("asked %d times, next %v", w.r.asked, next)
+	}
+	_ = w.pass(6 * day)
+	if next := w.state().Next; w.r.asked != 2 || !next.Equal(first.Add(7*day)) {
+		t.Fatalf("asked %d times, next %v, want %v", w.r.asked, next, first.Add(7*day))
+	}
+	w.r.status = http.StatusNoContent
+	if err := w.pass(2 * day); err != nil || w.r.asked != 3 {
+		t.Errorf("asked %d times, %v", w.r.asked, err)
+	}
+}
+
+// A yes is for what was shown: after an update that sends something else,
+// nothing goes out before a new one. A no stays a no.
+func TestAsksAgainWhenTheDocumentChanges(t *testing.T) {
+	was := Format
+	defer func() { Format = was }()
+	for _, yes := range []bool{true, false} {
+		Format = was
+		w := newWorld(t)
+		id := w.share(true).ID
+		_ = w.pass(2 * day)
+		w.share(yes)
+		Format++
+		if err := w.pass(30 * day); err != nil || w.r.asked != 1 {
+			t.Errorf("yes %v: %d requests, %v", yes, w.r.asked, err)
+		}
+		if st := w.state(); st.Ask != yes || st.Sharing || st.Next != nil || st.ID != id {
+			t.Errorf("yes %v: %+v", yes, st)
+		}
+		if st := w.share(true); st.Ask || !st.Sharing || st.ID != id || !st.Next.Equal(w.time.Add(day)) {
+			t.Errorf("yes %v, agreed again: %+v", yes, st)
+		}
+	}
+}
+
+// A no that comes while somebody else's answer is stored is not overwritten.
+func TestANoMeanwhileStays(t *testing.T) {
+	w := newWorld(t)
+	w.share(true)
+	runs := 0
+	err := w.change(context.Background(), func(a *answer, _ bool) (bool, error) {
+		if runs++; runs == 1 {
+			w.share(false)
+		}
+		a.Since = w.time
+		return true, nil
+	})
+	if st := w.state(); err != nil || runs != 2 || st.Sharing {
+		t.Errorf("%d runs, %v, %+v", runs, err, st)
 	}
 }
 

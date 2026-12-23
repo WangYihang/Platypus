@@ -50,12 +50,17 @@ const (
 // answer is what an administrator chose. Without the row nobody has.
 type answer struct {
 	Share bool `json:"share"`
+	// Format is that of the document that was shown.
+	Format int `json:"format"`
 	// ID is the random number. It stays when sharing is switched off, until
 	// what was sent under it is deleted.
 	ID string `json:"id,omitempty"`
 	// Since is when sharing was switched on.
 	Since time.Time `json:"since,omitzero"`
 }
+
+// sharing reports whether there is a yes to what this version sends.
+func (a *answer) sharing() bool { return a.Share && a.Format == Format }
 
 // Attempt is the last time the server tried to send.
 type Attempt struct {
@@ -70,6 +75,8 @@ type Attempt struct {
 type attempt struct {
 	Attempt
 	Next time.Time `json:"next"`
+	// Then is there if Next is only a second try: when the one after it is.
+	Then time.Time `json:"then,omitzero"`
 }
 
 const (
@@ -84,7 +91,8 @@ type Statistics struct {
 	Available bool `json:"available"`
 	// Off: the configuration of the server switched the statistics off.
 	Off bool `json:"off"`
-	// Ask: nobody has answered yet, and there is a host.
+	// Ask: nobody has answered yet, and there is a host; or somebody agreed, and
+	// what is sent has changed since. Then there is an id.
 	Ask bool `json:"ask"`
 	// Sharing: an administrator switched it on.
 	Sharing bool `json:"sharing"`
@@ -123,7 +131,8 @@ func (s *Service) Statistics(ctx context.Context) (*Statistics, error) {
 	if err != nil {
 		return nil, err
 	}
-	st.Sharing, st.ID = a.Share, a.ID
+	st.Sharing, st.ID = a.sharing(), a.ID
+	st.Ask = a.Share && !a.sharing() && !s.Off
 	if !answered && !s.Off {
 		if st.Ask, err = s.DB.HasHost(ctx); err != nil {
 			return nil, err
@@ -136,7 +145,7 @@ func (s *Service) Statistics(ctx context.Context) (*Statistics, error) {
 	if last != nil {
 		st.Last = &last.Attempt
 	}
-	if a.Share && !s.Off {
+	if a.sharing() && !s.Off {
 		next := a.next(last)
 		st.Next = &next
 	}
@@ -161,27 +170,52 @@ func (s *Service) Share(ctx context.Context, share bool) error {
 	if share && (s.Off || s.Address == "") {
 		return ErrOff
 	}
-	a, answered, err := s.answer(ctx)
-	if err != nil || answered && a.Share == share {
-		return err
-	}
-	a.Share = share
-	if share {
-		a.Since = s.now().UTC()
-		if a.ID == "" {
-			a.ID = newID()
+	return s.change(ctx, func(a *answer, answered bool) (bool, error) {
+		if answered && a.Share == share && (!share || a.sharing()) {
+			return false, nil
 		}
-	} else if a.ID != "" {
-		last, err := s.attempt(ctx, a.ID)
+		a.Share, a.Format = share, Format
+		if share {
+			a.Since = s.now().UTC()
+			if a.ID == "" {
+				a.ID = newID()
+			}
+		} else if a.ID != "" {
+			last, err := s.attempt(ctx, a.ID)
+			if err != nil {
+				return false, err
+			}
+			if last == nil {
+				// Nothing was sent under it.
+				a.ID = ""
+			}
+		}
+		return true, nil
+	})
+}
+
+// change stores the answer as apply leaves it, unless apply returns false. If
+// somebody else answered meanwhile, apply runs again on their answer.
+func (s *Service) change(ctx context.Context, apply func(a *answer, answered bool) (bool, error)) error {
+	for range 5 {
+		var a answer
+		old, err := s.load(ctx, keyAnswer, &a)
 		if err != nil {
 			return err
 		}
-		if last == nil {
-			// Nothing was sent under it.
-			a.ID = ""
+		if write, err := apply(&a, old != ""); err != nil || !write {
+			return err
+		}
+		raw, err := json.Marshal(a)
+		if err != nil {
+			return err
+		}
+		done, err := s.DB.AdminSettings().Swap(ctx, keyAnswer, old, string(raw), storage.SystemUserID, s.now().UTC())
+		if err != nil || done {
+			return err
 		}
 	}
-	return s.save(ctx, keyAnswer, a)
+	return errors.New("several people answered at the same time")
 }
 
 // Delete has the receiver delete what was sent. A server that still shares
@@ -192,18 +226,21 @@ func (s *Service) Delete(ctx context.Context) error {
 	if err != nil || a.ID == "" {
 		return err
 	}
-	if err := s.remove(ctx, a.ID); err != nil {
+	deleted := a.ID
+	if err := s.remove(ctx, deleted); err != nil {
 		return &ReceiverError{err}
 	}
-	// Somebody may have answered meanwhile.
-	if a, _, err = s.answer(ctx); err != nil {
-		return err
-	}
-	a.ID = ""
-	if a.Share {
-		a.ID, a.Since = newID(), s.now().UTC()
-	}
-	if err := s.save(ctx, keyAnswer, a); err != nil {
+	err = s.change(ctx, func(a *answer, _ bool) (bool, error) {
+		if a.ID != deleted {
+			return false, nil
+		}
+		a.ID = ""
+		if a.sharing() {
+			a.ID, a.Since = newID(), s.now().UTC()
+		}
+		return true, nil
+	})
+	if err != nil {
 		return err
 	}
 	return s.DB.AdminSettings().Delete(ctx, keyAttempt)
@@ -218,36 +255,37 @@ func newID() string {
 
 // answer reads what was chosen, and whether anything was.
 func (s *Service) answer(ctx context.Context) (a answer, answered bool, err error) {
-	answered, err = s.load(ctx, keyAnswer, &a)
-	return a, answered, err
+	raw, err := s.load(ctx, keyAnswer, &a)
+	return a, raw != "", err
 }
 
 // attempt reads the last attempt under this number, nil if there was none.
 func (s *Service) attempt(ctx context.Context, id string) (*attempt, error) {
 	var last attempt
-	found, err := s.load(ctx, keyAttempt, &last)
-	if err != nil || !found || last.Document == nil || last.Document.ID != id {
+	raw, err := s.load(ctx, keyAttempt, &last)
+	if err != nil || raw == "" || last.Document == nil || last.Document.ID != id {
 		return nil, err
 	}
 	return &last, nil
 }
 
-func (s *Service) load(ctx context.Context, key string, into any) (bool, error) {
+// load reads a row, and returns it as it is stored: "" if there is none.
+func (s *Service) load(ctx context.Context, key string, into any) (string, error) {
 	row, err := s.DB.AdminSettings().Get(ctx, key)
 	if errors.Is(err, storage.ErrNotFound) {
-		return false, nil
+		return "", nil
 	}
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	return true, json.Unmarshal([]byte(row.Value), into)
+	return row.Value, json.Unmarshal([]byte(row.Value), into)
 }
 
-// save stores a row. The activity log has who changed the answer.
-func (s *Service) save(ctx context.Context, key string, v any) error {
-	raw, err := json.Marshal(v)
+// saveAttempt stores the attempt. The activity log has who changed the answer.
+func (s *Service) saveAttempt(ctx context.Context, a *attempt) error {
+	raw, err := json.Marshal(a)
 	if err != nil {
 		return err
 	}
-	return s.DB.AdminSettings().Upsert(ctx, key, string(raw), storage.SystemUserID, s.now().UTC())
+	return s.DB.AdminSettings().Upsert(ctx, keyAttempt, string(raw), storage.SystemUserID, s.now().UTC())
 }

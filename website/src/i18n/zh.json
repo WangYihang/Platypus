@@ -5,10 +5,11 @@
   "website/src/i18n/quickstart.zh.yaml": "37c783affddd1a52",
   "website/src/i18n/try.zh.yaml": "a276ce0108e0f142",
   "website/src/i18n/sponsor.zh.yaml": "17e24b75d34c173d",
+  "website/src/i18n/usage.zh.yaml": "d7e1af88acda0fd9",
   "website/src/i18n/plugins.zh.yaml": "0ba1810ef92d0096",
   "website/src/i18n/pages.zh.yaml": "86801716bd0faa54",
   "website/src/i18n/compatibility.zh.yaml": "ca10c74f297a44c9",
-  "docs/zh/install.md": "ea81afb28cb71568",
+  "docs/zh/install.md": "80809bf3a5537b2e",
   "docs/zh/quickstart.md": "0d03d37979b711c2",
   "website/data/changelog.yaml#zh": "8b8a9f160785249f",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
@@ -145,7 +146,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/configuration.md": {
-    "hash": "13acbeda62d53fe9",
+    "hash": "14e8a746c4a03974",
     "date": "2026-12-23"
   },
   "docs/zh/database.md": {
@@ -161,7 +162,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/hardening.md": {
-    "hash": "f4850262b8fcf0e3",
+    "hash": "f612fe2b81743e3a",
     "date": "2026-12-23"
   },
   "docs/zh/host-inventory.md": {

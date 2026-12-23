@@ -26,12 +26,13 @@ Hosts count if they were seen in the last 30 days. There is no free text: every 
 ## Asking, seeing, turning off
 
 - Nothing is sent until an administrator switches it on, also after an upgrade.
-- **Asked once:** a card for global administrators, when the first host is connected. It shows the document, says that there is a number and what for, and offers "No thanks" and "Share". There is no third way out, and both buttons look alike. One answer counts for all administrators and all later versions.
+- **Asked once:** a card for global administrators, when the first host is connected. It shows the document, says that there is a number and what for, and offers "No thanks" and "Share". There is no third way out, and both buttons look alike. One answer counts for all administrators and for later versions.
+- **Asked again** after a yes if what is sent changes: the answer is stored with the `format` of the document that was shown, and nothing goes out before a new yes. A no stays a no. A test fails if fields or values change without a new `format`.
 - **Admin → Settings** has the switch, the number, the document as it would be sent now, and the last one sent. The same code makes it for the page and for sending.
 - The first document leaves a day after switching on, so a mistake can be undone.
 - **Turning off** stops sending at once and offers "delete what was sent": the server asks the receiver by its number, which is in the body of the request: Cloudflare's analytics show addresses of pages next to IP addresses. If that fails, the page says so and keeps the number, so that one can try again. Totals of past weeks stay; they contain no number.
 - **A new number** first deletes what was sent under the old one, which nobody could find afterwards.
-- `PLATYPUS_USAGE_STATISTICS=false` or `DO_NOT_TRACK=1` turns it off for good, without a card. Answers and deletions are in the activity log.
+- `PLATYPUS_USAGE_STATISTICS=false` or `DO_NOT_TRACK=1` turns it off for good, without a card; with several replicas, on each of them. Answers and deletions are in the activity log.
 
 **The number** is 128 random bits, made when sharing is switched on, derived from nothing and used nowhere else. It is in the database:
 
@@ -40,7 +41,7 @@ Hosts count if they were seen in the last 30 days. There is no free text: every 
 
 ## Once a week
 
-One replica sends. It notes the next date before it sends, so a restart causes no second document. It tries once, for 10 seconds, and follows no redirect. Without internet that week is missing: a line in the log and "last attempt failed" in the settings, no alert, and the next try a week later.
+One replica sends. It notes the next date before it sends, so a restart causes no second document. It tries once, for 10 seconds, and follows no redirect. Only if the receiver says that there were too many (429) does it try a second time, 1 to 24 hours later: its limits are per minute and per day. Without internet that week is missing: a line in the log and "last attempt failed" in the settings, no alert, and the next try a week later.
 
 ## The receiver
 
@@ -53,9 +54,10 @@ A small Cloudflare Worker of its own, in `website/receiver`. [Free plan](https:/
 | Analytics Engine | 100,000 points a day | Cannot delete a single server's data |
 
 - **Single documents** are kept for 90 days, by number and week. Comparing a week with the one 8 weeks before needs 63; the rest is time to repair the job that counts. It runs daily, and deletes before it counts.
-- **Totals** stay for good: week, field, value, number of servers; also how many are still there after 4 and 8 weeks. A deleted document is gone at once, but Cloudflare can restore the database for 7 more days, which cannot be switched off.
+- **Totals** stay for good: week, field, value, number of servers; also how many are still there after 4 and 8 weeks. A deleted document is gone at once, but Cloudflare can restore the database for 7 more days (30 on the paid plan, which is what the texts for people say), which cannot be switched off.
 - **Cost:** none. A document writes 3 rows. At a limit, requests fail; nothing is charged. The 100,000 requests a day of the free plan are for all Workers of the account together, so a flood here stops the others too; static files are not counted.
 - **Nonsense:** 4 KB at most, known fields and values only, a limit per minute in each of Cloudflare's locations, and 1,000 documents a day, enough for 7,000 servers. Anyone can still invent documents; the website says so, and a spoilt week can be removed.
+- **Few servers, and what that costs:** the limits of 20 servers and 5 per value hide a small number from readers, not from somebody who invents documents. With 20 of their own they get the week published, subtract them, and have the totals of the real servers; if only one real server shares, that is its document. They get no number and no address, and nothing says whose it is. No limit helps, as the receiver cannot tell the two apart; random noise would, but makes small numbers useless.
 - **IP addresses:** neither read nor stored. Cloudflare's logs, on by default for new Workers, can hold them for up to 7 days, so ours are switched off. The [analytics](https://developers.cloudflare.com/analytics/graphql-api/limits/) of the domain cannot be: for at least 31 days they show its owner requests with IP address and path, though not what was sent. Cloudflare itself sees every connection, as any host does.
 
 **The address** follows from that of the website, `Address` in `internal/website`, which the plugin directory (#552) needs too. It is empty until there is a domain, and then there is no card and no switch, and nothing is sent. The receiver answers on a path of the same domain.
@@ -77,6 +79,15 @@ Different from the issues: agent systems and the oldest agent instead of numbers
 
 **Looked at:** [Home Assistant](https://www.home-assistant.io/integrations/analytics/) also asks first, has a random number and receives on Cloudflare, but sends daily. [Go](https://go.dev/doc/telemetry) asks first and sends weekly, but only to Google, for Go's own tools. [SHM](https://github.com/kolapsis/shm) is made for this, but needs a server with PostgreSQL. PostHog and Umami record what visitors do, far more than nine fields. We take the ideas; our own part is three small tables.
 
+## Before the first release
+
+For the owner:
+
+1. **A private contact address** for the website: issues are public, and whoever has lost their server cannot ask for deletion otherwise.
+2. **An account of its own at Cloudflare, or a rate-limiting rule** for `/api/usage` in front of the Worker, so that a flood does not stop the other Workers.
+3. **Where the data is:** `--jurisdiction eu` keeps the database in the EU. It can only be chosen when the database is created.
+4. **Privacy law**, to be checked by somebody who knows it: who is responsible, by name and address; the legal basis (consent); the right to complain to an authority; Cloudflare as a US company, and the contract with it. The website says none of this yet.
+
 ## Decisions
 
 1. A random number per server (owner): it shows who stays and makes deleting possible.
@@ -89,4 +100,4 @@ Different from the issues: agent systems and the oldest agent instead of numbers
 
 To move to `CHANGELOG.md`, under *Unreleased*, *Added*, when this is merged, and then to delete here:
 
-> - (server) **Usage statistics, only if an administrator agrees.** Once the first host is connected, the web UI asks once. After a yes the server sends one small document a week: versions, systems, the database, a range for the number of hosts, six features used or not, and a random number. *Admin → Settings → Usage statistics* shows the document, switches it off and deletes what was sent. After an upgrade, too, nothing is sent without a yes. `PLATYPUS_USAGE_STATISTICS=false` or `DO_NOT_TRACK=1` stops the question. [What is sent and why](https://platypus.execve.workers.dev/usage-statistics/).
+> - (server) **Usage statistics, only if an administrator agrees.** Once the first host is connected, the web UI asks once. After a yes the server sends one small document a week: versions, systems, the database, a range for the number of hosts, six features used or not, and a random number. *Admin → Settings → Usage statistics* shows the document, switches it off and deletes what was sent. After an upgrade, too, nothing is sent without a yes, and if what is sent changes, it asks again. `PLATYPUS_USAGE_STATISTICS=false` or `DO_NOT_TRACK=1` stops the question. [What is sent and why](https://platypus.execve.workers.dev/usage-statistics/).

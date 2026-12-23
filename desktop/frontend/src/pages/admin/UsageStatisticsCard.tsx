@@ -128,13 +128,14 @@ function Sharing({ state }: { state: UsageStatistics }) {
 }
 
 // About says what is sent, and when it was and will be.
-function About({ state: { off, next, last, keep_days } }: { state: UsageStatistics }) {
+function About({ state: { off, ask, id, next, last, keep_days } }: { state: UsageStatistics }) {
     const t = useT();
     return (
         <div className="flex flex-col gap-1">
             <p>{t("statistics:about")}</p>
             <p>{t("statistics:number", { days: keep_days })}</p>
             {off && <p className="text-text-primary">{t("statistics:off")}</p>}
+            {ask && id && <p className="text-text-primary">{t("statistics:ask.changed")}</p>}
             {last && (
                 <p className="text-text-primary">
                     {last.ok

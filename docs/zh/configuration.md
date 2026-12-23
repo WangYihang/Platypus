@@ -99,6 +99,7 @@ plugin-index: https://plugins.example.com/index.json
 | `--mcp-allow-exec` | `PLATYPUS_MCP_ALLOW_EXEC` |  | 在 /api/v1/mcp 上也提供 exec 工具：AI 客户端可以在令牌所有者有 hosts:exec 的主机上运行命令。默认关闭。见 docs/mcp.md。 |
 | `--mcp-allow-actions` | `PLATYPUS_MCP_ALLOW_ACTIONS` |  | 在 /api/v1/mcp 上也提供让主机马上响应的工具：令牌所有者有 inventory:refresh 时，AI 客户端可以马上采集主机资产；有 rpc:invoke 时，可以读取监听的端口、服务和软件包。默认关闭。有哪些工具，见 docs/mcp.md。 |
 | `--mcp-allow-secret-values` | `PLATYPUS_MCP_ALLOW_SECRET_VALUES` |  | 令牌所有者有 inventory:secrets 时，让他们的令牌通过 MCP 的主机资产工具看到环境变量的值、sshd 设置和 SSH 密钥选项里的命令，以及登录失败时输入的、可能是密码的用户名。默认关闭：通过 MCP 时所有值都会脱敏，所以不会发给 AI 模型的提供商。见 docs/mcp.md。 |
+| `--usage-statistics` | `PLATYPUS_USAGE_STATISTICS` | `true` | 允许管理员在“管理 → 服务端设置”中选择是否每周共享一次这个服务端的几项基本情况。管理员同意之前不发送任何内容。设置 --usage-statistics=false（或 --no-usage-statistics，或环境变量 DO_NOT_TRACK=1）会关闭它：不会询问，也不会发送。使用 --cluster 时，每个副本都要设置。 |
 | `--resumable-pause` | `PLATYPUS_RESUMABLE_PAUSE` | `5s` | 可续传的插件任务在两段之间默认暂停多久（任务和定时任务可以在各自的请求里另外设置）。 |
 | `--log-level` | `PLATYPUS_LOG_LEVEL` | `info` | 最低的日志级别：debug、info、warn 或 error（不区分大小写）。agent 转发来的日志不受它影响，由每个项目的转发级别决定。 |
 | `--log-file` | `PLATYPUS_LOG_FILE` |  | 把 JSON 日志也写到这个文件（权限 0600），按大小轮转。留空（默认）时只把 JSON 日志写到标准输出，日志采集工具（Promtail、Alloy、Fluent Bit、Vector）读的就是它。见 docs/observability.md。 |

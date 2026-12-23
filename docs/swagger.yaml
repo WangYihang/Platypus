@@ -10147,7 +10147,9 @@ definitions:
   github_com_WangYihang_Platypus_internal_usage.Statistics:
     properties:
       ask:
-        description: 'Ask: nobody has answered yet, and there is a host.'
+        description: |-
+          Ask: nobody has answered yet, and there is a host; or somebody agreed, and
+          what is sent has changed since. Then there is an id.
         type: boolean
       available:
         description: 'Available: this build knows where to send to. If not, the rest
@@ -15012,7 +15014,8 @@ paths:
       consumes:
       - application/json
       description: |-
-        The answer for the whole server, now and after upgrades. share true makes
+        The answer for the whole server, now and after upgrades, until what is
+        sent changes: then nothing is sent before a new yes. share true makes
         the random number, if there is none, and sends the first document a day
         later. share false stops at once and deletes nothing that was sent. Needs
         admin:settings; recorded as usage_statistics.set.

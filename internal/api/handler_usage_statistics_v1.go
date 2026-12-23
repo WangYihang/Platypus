@@ -64,7 +64,8 @@ type shareUsageRequest struct {
 // Set handles PUT /api/v1/admin/usage-statistics.
 //
 // @Summary     Share the usage statistics, or not
-// @Description The answer for the whole server, now and after upgrades. share true makes
+// @Description The answer for the whole server, now and after upgrades, until what is
+// @Description sent changes: then nothing is sent before a new yes. share true makes
 // @Description the random number, if there is none, and sends the first document a day
 // @Description later. share false stops at once and deletes nothing that was sent. Needs
 // @Description admin:settings; recorded as usage_statistics.set.

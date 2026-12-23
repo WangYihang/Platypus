@@ -50,6 +50,9 @@ func (w *words) UnmarshalJSON(raw []byte) error {
 var (
 	// Fields are the fields of the document, in its order.
 	Fields []Field
+	// Format is the version of the document. It changes with the fields and
+	// their values; a yes counts for one format only.
+	Format int
 	// KeepDays is how long the receiver keeps a single document.
 	KeepDays int
 
@@ -78,6 +81,7 @@ func init() {
 		}
 	}
 	Fields, KeepDays = file.Fields, file.KeepDays
+	Format = field("format").Value
 }
 
 // Check refuses a document, as JSON, that has a field or a value that
