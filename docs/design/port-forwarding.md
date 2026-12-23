@@ -85,13 +85,15 @@ not offer the feature.
 
 ## Who may
 
-- New permission `tunnels:open`: open tunnels. It is seeded to the project roles `operator` and `admin`. Roles that an
+- New permission `tunnels:open`: open tunnels. It is seeded to the project roles `operator` and `admin`, and to roles
+  that hold all other permissions of `admin`. Other roles that an
   administrator made do not get it by themselves. It is not part of
   `hosts:exec`, so a role can have one without the other.
 - Two switches, both **off**: `tunnels.enabled` of the server
   (`admin:settings`) and one per project (`projects:settings`).
 - Every member sees the project's switch and targets, as they see its other
-  settings, and may see and end their own tunnels.
+  settings, and may see and end their own tunnels. To end one, a token needs
+  `tunnels:open` or `projects:settings`.
 - `projects:settings`, which operators do not have, also edits the project's
   targets and sees and ends any tunnel. So the project's admins decide where its
   operators can forward to. That is no limit on `hosts:exec`: who has a
@@ -117,16 +119,18 @@ the **address** it is about to dial, so a name cannot lead past the list:
    own interfaces) only with a `host` entry. Databases and admin pages that
    trust loopback have no other protection.
 3. **Cloud metadata** only with a CIDR entry that covers the address; a
-   name entry is not enough.
+   name entry is not enough. If the host itself has such an address, it
+   needs both this and a `host` entry.
 4. Anything else needs a CIDR entry with the address, or a name entry for
    the name that was asked for.
 
 ### Cloud metadata
 
 `169.254.169.254` and its like (`169.254.170.2`, `169.254.170.23`,
-`169.254.0.23`, `169.254.10.10`, `100.100.100.200`, `168.63.129.16`,
-`192.0.0.192`, `fd00:ec2::/32`, `fd00:c1::a9fe:a9fe`, `fd20:ce::254`; sources
-in `internal/forward/address.go`) give a cloud machine its own credentials.
+`169.254.0.23`, `169.254.10.10`, `169.254.42.42`, `100.100.100.200`,
+`100.96.0.96`, `100.80.80.80`, `168.63.129.16`, `192.0.0.192`, `fd00:ec2::/32`,
+`fd00:c1::a9fe:a9fe`, `fd00:a9fe:a9fe::1`, `fd00:42::42`, `fd20:ce::254`; each
+with its source in `internal/forward/address.go`) give a cloud machine its own credentials.
 **Whoever can forward to them can take these and act as the machine in the
 cloud account**, also after the tunnel has ended. Operators can open tunnels,
 so an entry that covers such an address gives them this. A wide one such as
@@ -178,7 +182,8 @@ password; on a shared machine the same holds for it, and the docs say so.
 | | Default |
 |---|---|
 | Open tunnels per user / per host / per server | 5 / 10 / 100 |
-| Connections per tunnel / per host | 128 / 256 |
+| Connections of one user through one host / of all | 128 / 256 |
+| Connecting tunnels from one address | 60, then one a second |
 | New connections per tunnel | 50 a second, which also slows a port scan |
 | Connecting to a target | 10 s |
 | A connection without a byte either way | 30 min |
@@ -187,7 +192,8 @@ password; on a shared machine the same holds for it, and the docs say so.
 
 Tunnel counts and the last three times are server settings; a change also
 applies to open tunnels. A refusal names the limit. Tunnels are counted over
-all replicas, connections per host on each replica.
+all replicas, connections and the connecting of tunnels on each replica. A
+connection counts before the server reads what it is for, at most 4 KiB.
 
 A tunnel in steady use therefore stays open for as long as its user may have
 it. A program that keeps a connection busy, such as a database pool with a
@@ -321,6 +327,11 @@ time still ends at the target at once (measured: 5 to 7 ms).
   most 1000 targets a day. The mark `metadata` is there from the start if the
   target is an address. For a name, only the agent's answer tells; the row
   gets it before the first byte is passed on, or the connection is closed.
+  The row of a name has the first 5 addresses that it led to.
+- A target that never answered has the outcome `error`, from its first failure
+  on, with the number of failures and the code of the last (`timeout`,
+  `connection_refused`, `unresolved`, …). What the agent says is cut to 256
+  bytes, and a code the server does not know counts as `unreachable`.
 - A refused target is a `denied` row, once per tunnel and target, for the
   first 20 targets of a tunnel. The rest is counted in one more row, written
   at the first of them and completed when the tunnel closes: a scan leaves

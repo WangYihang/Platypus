@@ -30,8 +30,8 @@ It is off until both are on:
 
 Then everyone whose role has `tunnels:open` can open tunnels through every
 host of the project to every target in the list. The built-in roles
-**operator and admin have it**; roles you made do not until you add it under
-*Admin → Access control*. See [permissions](permissions.md#built-in-roles).
+**operator and admin have it**, and roles you made only if they hold all
+other permissions of admin; add it to others under *Admin → Access control*. See [permissions](permissions.md#built-in-roles).
 
 To keep a host out, whatever the server says, start its agent with
 `--no-forwarding`.
@@ -74,10 +74,13 @@ those addresses in the activity log. List only the addresses you need.
 open, every user of your computer can use it. The SOCKS proxy (`-D`) has a
 password; `--no-auth` takes it away. By default only your own computer can
 connect; `--allow-remote` lets you listen on an address that others reach.
+SOCKS is not encrypted, so with `-D --allow-remote` the password and the
+traffic cross your local network in clear.
 
 **Who connected where is in the activity log**: each tunnel with its user,
 host and duration, and each target it was used for, with the number of
-connections and of bytes. What was sent is not.
+connections, bytes and failures, and the addresses a name led to. What was
+sent is not.
 
 ## Open a tunnel
 
@@ -162,6 +165,7 @@ answer.
 | the project does not allow … | The target is not in the project's list. For the host itself the list needs `host:<port>`, and you connect to `localhost` |
 | the agent of this host does not forward ports | The agent is older than the server, so upgrade it, or it was started with `--no-forwarding` |
 | the code is wrong, too old or was used before | Get a new code |
+| want an https:// URL | The command sends your token or code only encrypted. Use the `https://` address of the server |
 | an error about the certificate | Pass the server's CA with `--ca`; the host's page has the file |
 
 The design, with its limits and measurements:

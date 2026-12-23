@@ -38,7 +38,7 @@
 | `inventory:refresh` | 随时重新采集主机资产 | | ✓ | ✓ |
 | `inventory:accept` | 接受[受监视文件](../host-inventory.md#file-integrity)的改动，之后的扫描以接受后的内容为准 | | ✓ | ✓ |
 | `alerts:ack` | 确认告警 | | ✓ | ✓ |
-| `tunnels:open` | 通过项目的任何主机，把[端口转发](port-forwarding.md)到项目允许的目标；升级不会把它加到你自己创建的角色，令牌必须写明这个 scope | | ✓ | ✓ |
+| `tunnels:open` | 通过项目的任何主机，把[端口转发](port-forwarding.md)到项目允许的目标；升级时，你自己创建的角色只有在拥有 admin 的其他所有权限时才会得到它；令牌必须写明这个 scope | | ✓ | ✓ |
 | `alerts:manage` | 修改告警规则和[巡检](../inspections.md) | | | ✓ |
 | `hosts:annotate` | **编辑主机的备注和标签**；把网络中的机器标记为预期的 | | | ✓ |
 | `hosts:manage` | 批准、拒绝、归档、恢复和替换主机 | | | ✓ |

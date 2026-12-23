@@ -25,8 +25,8 @@
 ![项目的端口转发设置](../screenshots/port-forwarding-settings.png)
 
 之后，角色带有 `tunnels:open` 的每个人，都能通过本项目的任何主机访问列表中的所有目标。
-内置角色中，**操作员（operator）和管理员（admin）有这个权限**；你自己创建的角色没有，
-需要在 *Admin → Access control* 中添加。见[权限](permissions.md#内置角色)。
+内置角色中，**操作员（operator）和管理员（admin）有这个权限**；你自己创建的角色只有在
+拥有 admin 的其他所有权限时才有，否则需要在 *Admin → Access control* 中添加。见[权限](permissions.md#内置角色)。
 
 如果某台主机无论如何都不应转发端口，启动它的 agent 时加上 `--no-forwarding`。
 
@@ -60,10 +60,11 @@ agent 检查的是它实际连接的地址。访问主机自己必须有 `host` 
 
 **你电脑上的端口没有密码。** 用 `-L` 打开的隧道存在期间，你电脑上的每个用户都能使用这个
 端口。SOCKS 代理（`-D`）有密码，`--no-auth` 会去掉它。默认只有你自己的电脑能连接；
-用 `--allow-remote` 可以监听其他机器能访问的地址。
+用 `--allow-remote` 可以监听其他机器能访问的地址。SOCKS 不加密，所以使用
+`-D --allow-remote` 时，密码和流量会以明文经过你的本地网络。
 
 **谁连接了哪里会记入活动日志**：每条隧道的用户、主机和时长，以及用它访问过的每个目标、
-连接次数和字节数。不记录传输的内容。
+连接次数、字节数和失败次数，以及名称指向的地址。不记录传输的内容。
 
 ## 打开隧道
 
@@ -135,4 +136,5 @@ platypus-cli forward -L 5432:db.internal:5432 \
 | the project does not allow … | 目标不在项目的列表中。访问主机自己时，列表里要有 `host:<端口>`，连接时写 `localhost` |
 | the agent of this host does not forward ports | agent 比服务端旧，请升级；或者它启动时用了 `--no-forwarding` |
 | the code is wrong, too old or was used before | 重新获取代码 |
+| want an https:// URL | 命令只通过加密连接发送你的令牌或代码。请使用服务端的 `https://` 地址 |
 | 证书错误 | 用 `--ca` 指定服务端的 CA，主机页面可以下载这个文件 |
