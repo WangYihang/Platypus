@@ -4,6 +4,7 @@
 //   public/plugins/index.json and the packages it lists (from registry/ and .packages/)
 //   public/docs-images/<version>/                       (from docs/screenshots)
 //   .versions/<tag>/docs                                (from the git tags)
+//   .release.json                                       (from GitHub, or data/release.json)
 //
 // A package that fails a check stops the build, so nothing unsigned is listed.
 import { execFileSync } from "node:child_process";
@@ -12,6 +13,7 @@ import path from "node:path";
 import { load } from "js-yaml";
 import { EMBEDDED, REPO, readTree, readBundle, systemPlugins, verify } from "./plugins.mjs";
 import { FETCHED, fetchAll, pubFile, readEntries, safe } from "./registry.mjs";
+import { prepareRelease } from "./release.mjs";
 import { SITE } from "../site.config.mjs";
 
 const WEB = path.join(REPO, "website");
@@ -52,6 +54,8 @@ for (const root of [FETCHED, PACKAGES]) for (const latest of readTree(root)) {
 // No package, no index: a server must not be pointed at an empty one.
 if (plugins.length) writeFileSync(path.join(OUT, "index.json"), JSON.stringify({ generated_at_unix: Math.floor(Date.now() / 1000), plugins }, null, 2) + "\n");
 
+await prepareRelease();
+
 // ---- the docs of each version ----
 
 const { versions } = load(readFileSync(path.join(WEB, "data/docs.yaml"), "utf8"));
@@ -72,3 +76,5 @@ for (const v of versions) {
     cpSync(path.join(docs, "screenshots"), path.join(WEB, "public/docs-images", v.id, "screenshots"), { recursive: true });
 }
 console.log(`index: ${plugins.length} packages; docs: ${versions.map((v) => v.id).join(", ")}`);
+// A request to GitHub that was given up can keep its connection, and with it this script, open.
+process.exit(0);

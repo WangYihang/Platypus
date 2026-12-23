@@ -1,0 +1,21 @@
+# The words of /sponsor/. sponsor.zh.yaml has the same keys. After a change
+# here, change the Chinese too, then run "pnpm zh:done".
+title: Support Platypus
+description: How to give money to the Platypus project, and other ways to help.
+crumb: Sponsor
+h1: Support Platypus
+lead: Platypus is free software. You can give money to the project through Open Collective, where income and spending are public.
+button: Give money on Open Collective
+supporters:
+  h: Supporters
+  p: These people have given money on Open Collective.
+  anonymous: One person who gave no name
+other:
+  h: Other ways to help
+  items:
+    - h: Report bugs
+      p: 'Write down what you did, what happened and which version you use. <a href="{repository}/issues/new/choose">Report a bug on GitHub</a>. Please report security problems <a href="{repository}/blob/main/SECURITY.md">in private</a>.'
+    - h: Test on Windows and macOS
+      p: 'There are agents for Windows and macOS, but nobody has recorded a test on either system. <a href="{repository}/issues/489">Issue 489</a> lists what has to be tried, and you can write your results there.'
+    - h: Translate
+      p: 'The web interface and part of this website exist in English and Chinese. The texts are in the repository: <a href="{repository}/tree/main/desktop/frontend/src/i18n/locales">web interface</a>, <a href="{repository}/tree/main/website/src/i18n">website</a> and <a href="{repository}/tree/main/docs/zh">guides</a>. Send corrections and new translations as a <a href="{repository}/blob/main/CONTRIBUTING.md">pull request</a>.'

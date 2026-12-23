@@ -1,0 +1,57 @@
+# The words of /download/. download.zh.yaml has the same keys. After a change
+# here, change the Chinese too, then run "pnpm zh:done".
+title: Download Platypus
+description: "The server, the agent and the command line tool of Platypus for each system and processor, with size and sha256."
+crumb: Download
+h1: Download Platypus
+lead: "The newest release is {tag}, published on {day}."
+install: 'This command installs the server on Linux and macOS. The <a href="/docs/quickstart/">quickstart</a> describes the first start and how to add hosts.'
+yours:
+  h: Files for this computer
+  p: "Your browser reports {system}."
+  unsure: It does not say which processor the computer has, so there may be more than one file for each program.
+columns: { cpu: Processor, file: File, size: Size, sha: sha256 }
+copy: "Copy the sha256 of {file}"
+programs:
+  server:
+    h: Server
+    p: The server contains the web interface and a database. It is installed once, and the agents connect to it.
+  agent:
+    h: Agent
+    p: 'The agent runs on every host you want to manage. The server gives you an install command under <strong>Enroll agent</strong>, and that command downloads the right file. The <a href="/platforms/">platforms page</a> says on which systems the agent was tested.'
+  cli:
+    h: Command line tool
+    p: 'platypus-cli is for people who write plugins. It creates, signs, checks and installs them. See the <a href="/docs/plugins/authors/">guide for plugin authors</a>.'
+cpus:
+  amd64: Intel or AMD, 64-bit
+  arm64: ARM, 64-bit
+  "386": Intel or AMD, 32-bit
+  arm: ARM, 32-bit
+  riscv64: RISC-V, 64-bit
+  ppc64le: POWER, 64-bit, little-endian
+  s390x: IBM Z
+  loong64: LoongArch, 64-bit
+  mips: MIPS, 32-bit, big-endian
+  mipsle: MIPS, 32-bit, little-endian
+  mips64: MIPS, 64-bit, big-endian
+  mips64le: MIPS, 64-bit, little-endian
+  darwin_amd64: Intel
+  darwin_arm64: Apple silicon
+check:
+  h: Check a download
+  files: 'Put the program you downloaded and {sums} in the same folder, and open a terminal there. For the signature you also need {sig}. The installation command above checks the sha256 by itself, and the signature too when OpenSSL 3 is installed.'
+  sum: sha256
+  linux: "On Linux. The answer is the name of the file, followed by OK:"
+  macos: "On macOS:"
+  windows: "On Windows, in PowerShell. Compare the answer with the sha256 on this page; capital letters make no difference:"
+  signature: Signature
+  why: "checksums.txt is signed with the release key of the project. The signature shows that the list comes from the project and was not changed. You need OpenSSL 3; the openssl that comes with macOS is LibreSSL and cannot do this."
+  key: "This command writes the public key of the project to a file."
+  verify: "This command checks the signature. The answer is “Signature Verified Successfully”:"
+  source: 'The same key is in <a href="{repository}/blob/main/scripts/release-signing.pub">the repository</a>.'
+other:
+  h: Other files and releases
+  items:
+    - '<a href="{repository}/releases/tag/{tag}">All files of {tag}</a>, with the location databases and the signatures.'
+    - '<a href="{repository}/releases">Older releases</a> on GitHub.'
+    - '<a href="{repository}/releases/tag/v1.5.1">Version 1.5.1</a> is the last release of version 1, which is no longer maintained. <a href="/v1/">About version 1</a>.'

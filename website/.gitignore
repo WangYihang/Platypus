@@ -5,6 +5,7 @@ dist/
 .packages/
 .registry/
 .versions/
+.release.json
 public/plugins/
 public/docs-images/
 

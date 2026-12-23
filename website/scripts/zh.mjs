@@ -13,6 +13,8 @@ import { REPO } from "./plugins.mjs";
 const RECORD = path.join(REPO, "website/src/i18n/zh.json");
 const PAIRS = [
     ["website/src/i18n/landing.en.yaml", "website/src/i18n/landing.zh.yaml"],
+    ["website/src/i18n/download.en.yaml", "website/src/i18n/download.zh.yaml"],
+    ["website/src/i18n/sponsor.en.yaml", "website/src/i18n/sponsor.zh.yaml"],
     ["docs/quickstart.md", "docs/zh/quickstart.md"],
     // Both languages in one file: the part after # of each version.
     ["website/data/changelog.yaml#en", "website/data/changelog.yaml#zh"],

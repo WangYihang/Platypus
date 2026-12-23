@@ -421,6 +421,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (website) A download page in English and Chinese lists every program of
+  the newest release with size and sha256, and says how to check a
+  download. A sponsor page links to Open Collective and lists other ways to
+  help (#493).
 - (website) A changelog page in English and Chinese: a summary of each
   version, what to do when upgrading, the full list and an Atom feed (#493).
 - (website) Each mark of the platform table says since which version the
