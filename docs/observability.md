@@ -118,7 +118,7 @@ address that other machines can reach, the agent also needs
 | `platypus_agent_link_attempts_total` | `result` | Attempts to connect. |
 | `platypus_agent_plugin_calls_total` | `plugin`, `method`, `result` = `ok`, `error` | Calls of plugins. |
 | `platypus_agent_plugin_call_duration_seconds` | `plugin`, `method` | How long they took. |
-| `platypus_agent_plugin_pool_max_instances`, `platypus_agent_plugin_pool_instances`, `platypus_agent_plugin_pool_in_use` | `plugin` | How often a plugin can run at once, how many copies are loaded, and how many work now. |
+| `platypus_agent_plugin_pool_max_instances`, `platypus_agent_plugin_pool_instances`, `platypus_agent_plugin_pool_in_use` | `plugin` | How often a plugin can run at once (4 times, or 16 for one with streams, such as terminals), how many copies are loaded, and how many work now. |
 | `platypus_agent_plugin_pool_wait_seconds` | `plugin` | Time that calls waited for a free copy. |
 | `platypus_agent_log_forward_sent_total`, `platypus_agent_log_forward_dropped_total`, `platypus_agent_log_forward_truncated_total` | `reason` for the dropped ones | Log lines sent, dropped and cut. |
 | `platypus_agent_log_forward_buffered_lines`, `platypus_agent_log_forward_buffered_bytes` | | Log that waits to be sent. |

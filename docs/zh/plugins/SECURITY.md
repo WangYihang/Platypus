@@ -32,9 +32,10 @@
 - **只有线性内存。** 没有系统调用，也不能通过 FFI 调用 agent 的 Go 代码，只能使用我们明确注册的主机函数。
 - **每次调用都有时限**，用 `context.WithTimeout` 实现，时长来自 `manifest.resources.max_invocation_ms`。
   wazero 的 `WithCloseOnContextDone(true)` 保证到了时限，停下的是运行时本身，而不只是调用它的 goroutine。
+  流会一直持续到对端结束；对流来说，时限只计算从上次传输数据到现在的时间，不包括等待读写的时间。
 - **内存上限**，用 `wazero.RuntimeConfig.WithMemoryLimitPages` 设置，数值来自 `manifest.resources.max_memory_mb`。
-  要求超过 1 GiB 的插件，在检查清单时就会被拒绝。这个上限针对每个 wasm 实例；agent 为每个插件最多保留 4 个实例
-  （可以用 `resources.max_instances` 调低，或调高到最多 16），并且按插件的 `max_memory_mb` 计算，总数不超过 512 MiB 能容纳的数量。
+  要求超过 1 GiB 的插件，在检查清单时就会被拒绝。这个上限针对每个 wasm 实例；agent 为每个插件最多保留 4 个实例，
+  有流的插件最多 16 个（可以用 `resources.max_instances` 调低，或调高到最多 16），并且按插件的 `max_memory_mb` 计算，总数不超过 512 MiB 能容纳的数量。
   所以一个插件的线性内存始终不超过 max(`max_memory_mb`, 512 MiB)。调用发生 trap、超时或失败的实例会被丢弃；
   5 分钟没有人使用的插件会被卸下。
 - **没有默认的 WASI 挂载。** EnableWasi=true 让插件能使用 extism 的 WASI 标准库（printf、malloc），

@@ -220,8 +220,8 @@ func IsHomeRelativePath(p string) bool {
 	return true
 }
 
-// maxManifestInstances is the most that resources.max_instances may ask for.
-const maxManifestInstances = 16
+// MaxManifestInstances is the most that resources.max_instances may ask for.
+const MaxManifestInstances = 16
 
 // validate checks the resources block: memory and invocation limits
 // are required, and max_instances (optional) is capped so a manifest
@@ -237,9 +237,9 @@ func (r ManifestResources) validate() []error {
 	if r.MaxInvocationMS == 0 {
 		errs = append(errs, errors.New("resources.max_invocation_ms is required (must be > 0)"))
 	}
-	if r.MaxInstances > maxManifestInstances {
+	if r.MaxInstances > MaxManifestInstances {
 		errs = append(errs, fmt.Errorf("resources.max_instances=%d exceeds the ceiling of %d",
-			r.MaxInstances, maxManifestInstances))
+			r.MaxInstances, MaxManifestInstances))
 	}
 	return errs
 }

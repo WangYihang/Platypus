@@ -111,7 +111,7 @@
 | `platypus_agent_link_attempts_total` | `result` | 尝试连接的次数。 |
 | `platypus_agent_plugin_calls_total` | `plugin`、`method`、`result` = `ok`、`error` | 插件的调用次数。 |
 | `platypus_agent_plugin_call_duration_seconds` | `plugin`、`method` | 这些调用用了多久。 |
-| `platypus_agent_plugin_pool_max_instances`、`platypus_agent_plugin_pool_instances`、`platypus_agent_plugin_pool_in_use` | `plugin` | 一个插件最多能同时运行几份、已经加载几份、现在有几份在工作。 |
+| `platypus_agent_plugin_pool_max_instances`、`platypus_agent_plugin_pool_instances`、`platypus_agent_plugin_pool_in_use` | `plugin` | 一个插件最多能同时运行几份（4 份；有流的插件，比如终端，16 份）、已经加载几份、现在有几份在工作。 |
 | `platypus_agent_plugin_pool_wait_seconds` | `plugin` | 调用等待空闲的一份用了多久。 |
 | `platypus_agent_log_forward_sent_total`、`platypus_agent_log_forward_dropped_total`、`platypus_agent_log_forward_truncated_total` | 丢弃的行带有 `reason` | 发送、丢弃和截短的日志行数。 |
 | `platypus_agent_log_forward_buffered_lines`、`platypus_agent_log_forward_buffered_bytes` | | 等待发送的日志。 |

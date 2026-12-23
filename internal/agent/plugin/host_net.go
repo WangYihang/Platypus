@@ -147,7 +147,7 @@ const defaultNetDialTimeout = 10 * time.Second
 
 // hostNetRelay splices the dialed conn ↔ the active stream's wire
 // raw bytes until either side closes. Pure byte splice — no framing.
-func (pctx *pluginCtx) hostNetRelay(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
+func (pctx *pluginCtx) hostNetRelay(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[pluginbundle.CapNetDial] {
 		returnEnvelope(p, stack, denied("net.dial"))
 		return
@@ -174,6 +174,10 @@ func (pctx *pluginCtx) hostNetRelay(_ context.Context, p *extism.CurrentPlugin, 
 		return
 	}
 	wire := s.wire
+	moved := true
+	s.clock.pause()
+	defer s.clock.resume(&moved)
+	defer context.AfterFunc(ctx, func() { _ = h.conn.Close() })()
 
 	// Bidirectional splice. Two goroutines, whichever side finishes
 	// first triggers the other to unwind. Wire side closes via

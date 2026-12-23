@@ -55,6 +55,40 @@ func TestPoolSize_DefaultCapAndMemoryBudget(t *testing.T) {
 	}
 }
 
+// Terminals and transfers last for hours or days. However many there are,
+// a call finds an instance.
+func TestPool_StreamsLeaveOneForCalls(t *testing.T) {
+	m := &pluginbundle.Manifest{Resources: pluginbundle.ManifestResources{MaxMemoryMB: 16}, Streams: []pluginbundle.ManifestStream{{}}}
+	if n := poolSize(m); n != pluginbundle.MaxManifestInstances {
+		t.Errorf("poolSize with streams = %d; want %d", n, pluginbundle.MaxManifestInstances)
+	}
+	p := newFakePool(3)
+	var streams []*instance
+	for range 2 {
+		inst, err := p.acquireStream(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		streams = append(streams, inst)
+	}
+	short, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	if _, err := p.acquireStream(short); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("third stream = %v; want it to wait", err)
+	}
+	if err := p.do(t.Context(), func(*instance) error { return nil }); err != nil {
+		t.Errorf("a call beside the streams: %v", err)
+	}
+	p.release(streams[0], false)
+	if err := p.doStream(t.Context(), func(*instance) error { return nil }); err != nil {
+		t.Errorf("a stream after one ended: %v", err)
+	}
+	// One instance serves both.
+	if err := newFakePool(1).doStream(t.Context(), func(*instance) error { return nil }); err != nil {
+		t.Error(err)
+	}
+}
+
 // Instances are made lazily and reused: sequential calls share one.
 func TestPool_LazyAndReused(t *testing.T) {
 	p := newFakePool(4)

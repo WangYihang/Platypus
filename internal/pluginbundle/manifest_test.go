@@ -220,7 +220,7 @@ func TestIsAbsCrossPlatform(t *testing.T) {
 }
 
 func TestManifestValidate_MaxInstancesCeiling(t *testing.T) {
-	r := ManifestResources{MaxMemoryMB: 16, MaxInvocationMS: 1000, MaxInstances: maxManifestInstances + 1}
+	r := ManifestResources{MaxMemoryMB: 16, MaxInvocationMS: 1000, MaxInstances: MaxManifestInstances + 1}
 	if errs := r.validate(); len(errs) != 1 {
 		t.Errorf("validate() = %v; want the max_instances error", errs)
 	}
