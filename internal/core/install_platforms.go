@@ -10,9 +10,9 @@ type agentTarget struct {
 }
 
 // canonicalAgentTargets mirrors the platypus-agent build matrix in
-// .goreleaser.yaml (goos × goarch minus the ignore rules). Keep this in
-// sync with .goreleaser.yaml; TestCanonicalAgentTargetsMatchGoreleaser
-// pins the two together.
+// .goreleaser.yaml, the one list to edit: a server has no repository to read
+// it from, and TestCanonicalAgentTargetsMatchGoreleaser pins the two
+// together.
 var canonicalAgentTargets = []agentTarget{
 	// linux: every goarch in the matrix.
 	{OS: "linux", Arch: "amd64"},
@@ -23,10 +23,6 @@ var canonicalAgentTargets = []agentTarget{
 	{OS: "linux", Arch: "ppc64le"},
 	{OS: "linux", Arch: "s390x"},
 	{OS: "linux", Arch: "loong64"},
-	{OS: "linux", Arch: "mips"},
-	{OS: "linux", Arch: "mipsle"},
-	{OS: "linux", Arch: "mips64"},
-	{OS: "linux", Arch: "mips64le"},
 	// darwin: Go only targets amd64 + arm64.
 	{OS: "darwin", Arch: "amd64"},
 	{OS: "darwin", Arch: "arm64"},
@@ -34,10 +30,9 @@ var canonicalAgentTargets = []agentTarget{
 	{OS: "windows", Arch: "amd64"},
 	{OS: "windows", Arch: "arm64"},
 	{OS: "windows", Arch: "386"},
-	// freebsd: the three smoke-tested combos.
+	// freebsd: amd64 + arm64 only.
 	{OS: "freebsd", Arch: "amd64"},
 	{OS: "freebsd", Arch: "arm64"},
-	{OS: "freebsd", Arch: "386"},
 	// openbsd: amd64 + arm64 only.
 	{OS: "openbsd", Arch: "amd64"},
 	{OS: "openbsd", Arch: "arm64"},
@@ -73,7 +68,6 @@ type unameArchAlias struct {
 
 // unameArchAliases is the canonical architecture detection table. The
 // generated POSIX script's case statement is emitted from this slice.
-// MIPS aliases normalize the *el spelling to Go's *le arch names.
 var unameArchAliases = []unameArchAlias{
 	{Uname: "x86_64", GOARCH: "amd64"},
 	{Uname: "amd64", GOARCH: "amd64"},
@@ -85,9 +79,6 @@ var unameArchAliases = []unameArchAlias{
 	{Uname: "armv7", GOARCH: "arm"},
 	{Uname: "armv6l", GOARCH: "arm"},
 	{Uname: "armv6", GOARCH: "arm"},
-	{Uname: "armv5tel", GOARCH: "arm"},
-	{Uname: "armv5l", GOARCH: "arm"},
-	{Uname: "armv4l", GOARCH: "arm"},
 	{Uname: "arm", GOARCH: "arm"},
 	{Uname: "i686", GOARCH: "386"},
 	{Uname: "i586", GOARCH: "386"},
@@ -100,12 +91,6 @@ var unameArchAliases = []unameArchAlias{
 	{Uname: "s390x", GOARCH: "s390x"},
 	{Uname: "loongarch64", GOARCH: "loong64"},
 	{Uname: "loong64", GOARCH: "loong64"},
-	{Uname: "mips", GOARCH: "mips"},
-	{Uname: "mipsel", GOARCH: "mipsle"},
-	{Uname: "mipsle", GOARCH: "mipsle"},
-	{Uname: "mips64", GOARCH: "mips64"},
-	{Uname: "mips64el", GOARCH: "mips64le"},
-	{Uname: "mips64le", GOARCH: "mips64le"},
 }
 
 // windowsArchAlias maps a Windows PROCESSOR_ARCHITECTURE /
@@ -163,7 +148,7 @@ func posixPlatformDetectionLines(targets []agentTarget) []string {
 	lines := []string{
 		"SUPPORTED_TARGETS=" + shellQuote(formatTargetList(targets)),
 		"unsupported_platform() {",
-		"  echo \"platypus: unsupported platform: $1\" >&2",
+		"  echo \"platypus: no agent for $1\" >&2",
 		"  echo \"platypus: supported targets: $SUPPORTED_TARGETS\" >&2",
 		"  exit 1",
 		"}",
@@ -201,6 +186,8 @@ func posixPlatformDetectionLines(targets []agentTarget) []string {
 	)
 	lines = append(lines, emitShellCases(archAliasPairs(unameArchAliases), "ARCH", "  ")...)
 	lines = append(lines,
+		// The arm build is for ARMv6: older processors stop with "Illegal instruction".
+		"  armv[2-5]*) unsupported_platform \"$OS_RAW/$ARCH_RAW (the arm agent needs ARMv6 or newer)\" ;;",
 		"  *) unsupported_platform \"$OS_RAW/$ARCH_RAW\" ;;",
 		"esac",
 		"case \" $SUPPORTED_TARGETS \" in",
@@ -261,9 +248,9 @@ func ps1PlatformDetectionLines(targets []agentTarget) []string {
 		lines = append(lines, "  '"+a.Value+"' { $Arch = '"+a.GOARCH+"' }")
 	}
 	lines = append(lines,
-		"  default { Write-Error \"unsupported platform: windows/$ProcArch; supported targets: $SupportedTargets\"; exit 1 }",
+		"  default { Write-Error \"no agent for windows/$ProcArch; supported targets: $SupportedTargets\"; exit 1 }",
 		"}",
-		"if (($SupportedTargets -split ' ') -notcontains \"windows/$Arch\") { Write-Error \"unsupported platform: windows/$Arch; supported targets: $SupportedTargets\"; exit 1 }",
+		"if (($SupportedTargets -split ' ') -notcontains \"windows/$Arch\") { Write-Error \"no agent for windows/$Arch; supported targets: $SupportedTargets\"; exit 1 }",
 	)
 	return lines
 }

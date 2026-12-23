@@ -23,6 +23,7 @@ import {
 } from "@/lib/api";
 import { useAlertChannels } from "@/lib/queries/alerts";
 import { severityOptions } from "@/lib/severity";
+import { ruleName } from "@/lib/sentence";
 
 import AlertRulePreview from "./AlertRulePreview";
 import { ALERT_KINDS, alertKindOptions, kindOf, METRICS, NEW_ITEMS, severityOfFinding } from "./kinds";
@@ -49,7 +50,9 @@ export default function AlertRuleDialog({
     onSaved: () => unknown;
 }) {
     const t = useT();
-    const [draft, setDraft] = useState<Draft>(() => rule ?? newDraft("host_offline"));
+    // As the list shows it; the rule keeps the stored name until it is changed.
+    const shown = rule && ruleName(rule.kind, rule.name, rule.default_name);
+    const [draft, setDraft] = useState<Draft>(() => (rule ? { ...rule, name: shown! } : newDraft("host_offline")));
     const set = (change: Partial<Draft>) => setDraft({ ...draft, ...change });
     const { kind, name, severity, params, scope, channels } = draft;
     const incomplete = !name.trim() || Object.keys(kindOf(kind)?.params ?? {}).some((p) => {
@@ -59,7 +62,7 @@ export default function AlertRuleDialog({
     const ownSeverity = !severityOfFinding(kind);
 
     async function save() {
-        const fields = { name: name.trim(), params, scope, channel_ids: channels.map((w) => w.id), ...(ownSeverity && { severity }) };
+        const fields = { name: name === shown ? rule!.name : name.trim(), params, scope, channel_ids: channels.map((w) => w.id), ...(ownSeverity && { severity }) };
         await (rule ? updateAlertRule(projectID, rule.id, fields) : createAlertRule(projectID, { ...fields, kind, enabled: true }));
         toast.success(t(rule ? "alerts:rule.saved" : "alerts:rule.added"));
         await onSaved();

@@ -104,6 +104,7 @@ func TestSysContainersLinux_CollectedByServer(t *testing.T) {
 	reg := installSourceInventoryPluginCaps(t, "sys-containers-linux", inventory.ContainersPluginID, "sys_containers_linux.wasm", []plugin.CapabilityID{"exec", "fs.read"})
 	ctx := context.Background()
 	db, host := serverWithHost(t, "agent-containers")
+	before, _ := dockerContainers() // without Docker the test ends below
 	audit, err := inventory.CollectContainers(ctx, serveRegistry(t, reg, "agent-containers"), db, host)
 	if err != nil {
 		t.Fatal(err)
@@ -125,11 +126,10 @@ func TestSysContainersLinux_CollectedByServer(t *testing.T) {
 	if audit.Runtimes[0].Status != "ok" {
 		t.Skipf("no Docker to compare with: %s", audit.Runtimes[0].Message)
 	}
-	out, err := exec.Command("docker", "ps", "--all", "--quiet", "--no-trunc").Output()
+	after, err := dockerContainers()
 	if err != nil {
 		t.Skipf("no docker command to compare with: %v", err)
 	}
-	want := strings.Fields(string(out))
 	var got []string
 	for cursor := ""; ; {
 		page, next, _, err := db.Containers().List(ctx, storage.ContainerFilter{HostID: host.ID, Runtime: "docker"}, storage.PageOpts{Limit: 200, Cursor: cursor})
@@ -146,9 +146,25 @@ func TestSysContainersLinux_CollectedByServer(t *testing.T) {
 			break
 		}
 	}
-	slices.Sort(want)
-	slices.Sort(got)
-	if !slices.Equal(got, want) {
-		t.Errorf("containers = %v; docker has %v", got, want)
+	// Tests of other packages start and remove containers at the same time:
+	// what was there all along is found once, and nothing that never was.
+	for _, id := range before {
+		if slices.Contains(after, id) && !slices.Contains(got, id) {
+			t.Errorf("container %s is missing in %v", id, got)
+		}
 	}
+	slices.Sort(got)
+	for i, id := range got {
+		if !slices.Contains(before, id) && !slices.Contains(after, id) {
+			t.Errorf("docker has no container %s", id)
+		}
+		if i > 0 && got[i-1] == id {
+			t.Errorf("container %s is there twice", id)
+		}
+	}
+}
+
+func dockerContainers() ([]string, error) {
+	out, err := exec.Command("docker", "ps", "--all", "--quiet", "--no-trunc").Output()
+	return strings.Fields(string(out)), err
 }

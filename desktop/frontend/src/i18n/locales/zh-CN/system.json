@@ -5,7 +5,8 @@
             "cannotRun": "{{feature}}：无法在这个 agent 上运行",
             "why": "服务端没有把 <plugin>{{plugin}}</plugin> v{{version}} 装到这个 agent 上：{{reason}}。",
             "upgradeTo": "把 agent 升级到 {{version}}，它重新连接后会自动安装这个插件。",
-            "upgrade": "升级 agent，它重新连接后会自动安装这个插件。"
+            "upgrade": "升级 agent，它重新连接后会自动安装这个插件。",
+            "noAgent": "{{version}} 没有 {{platform}} 的 agent。"
         },
         "findings": {
             "title": "安全问题",
@@ -599,7 +600,7 @@
         "search": "搜索名称或版本",
         "none": "没有软件包",
         "noUpdates": "没有可升级的软件包",
-        "listsRefreshed": "主机的软件包列表刷新于 {{when}}。",
+        "listsRefreshed": "主机上次刷新软件包列表：{{when}}。",
         "listsAgeUnknown": "不知道主机的软件包列表是何时刷新的。"
     },
     "views": {

@@ -48,9 +48,8 @@ export AGENT_SIGNING_PUBKEY_B64="$(cat "$PUBKEY_B64")"
 # from when serving /v1/manifest/<channel>.
 export RELEASES_DIR="${RELEASES_DIR:-/output/releases}"
 
-# PLATFORMS defaults to release-publish.sh's full 25-target matrix
-# (including android/arm64). Override via the PLATFORMS env var if you
-# want a leaner / different set.
+# PLATFORMS defaults to every platform of .goreleaser.yaml. Override via the
+# PLATFORMS env var if you want a leaner / different set.
 
 mkdir -p "$RELEASES_DIR"
 

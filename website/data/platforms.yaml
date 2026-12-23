@@ -14,8 +14,7 @@ targets:
 
 # The processors that `test-platforms.mjs --arch` runs the Linux agent on, by
 # the name Go has for them. `platform` is that of the image, where it is not
-# linux/<id>: there is no Debian 13 for MIPS, so that agent runs among the
-# programs of an amd64 system.
+# linux/<id>.
 architectures:
   - { id: amd64, image: "debian:13", setup: *debian }
   - { id: "386", image: "debian:13", setup: *debian }
@@ -25,7 +24,3 @@ architectures:
   - { id: ppc64le, image: "debian:13", setup: *debian }
   - { id: s390x, image: "debian:13", setup: *debian }
   - { id: loong64, image: "ghcr.io/loong64/debian:trixie", setup: *debian }
-  - { id: mips, platform: linux/amd64, image: "debian:13", setup: *debian }
-  - { id: mipsle, platform: linux/amd64, image: "debian:13", setup: *debian }
-  - { id: mips64, platform: linux/amd64, image: "debian:13", setup: *debian }
-  - { id: mips64le, platform: linux/amd64, image: "debian:13", setup: *debian }

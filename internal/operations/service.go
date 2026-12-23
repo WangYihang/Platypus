@@ -230,6 +230,7 @@ type Service struct {
 
 	Topology    *Op[ProjectRequest, TopologyResult]
 	LinkHistory *Op[LinkHistoryRequest, LinkHistoryResult]
+	LinkTraffic *Op[ProjectRequest, LinkTrafficResult]
 	HostMetrics *Op[HostMetricsRequest, HostMetrics]
 
 	UpgradeAgent      *Op[UpgradeAgentRequest, UpgradeOutcome]

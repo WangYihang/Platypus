@@ -26,6 +26,7 @@ import (
 //      to a sampler's Percent method for production wiring.
 
 func TestCPUSampler_PercentNonNegative(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	s, err := NewCPUSampler()
@@ -46,6 +47,7 @@ func TestCPUSampler_PercentNonNegative(t *testing.T) {
 }
 
 func TestCPUSampler_PercentCappedByNumCPU(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	s, err := NewCPUSampler()
@@ -65,6 +67,7 @@ func TestCPUSampler_PercentCappedByNumCPU(t *testing.T) {
 }
 
 func TestCPUSampler_StopIsIdempotent(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	s, err := NewCPUSampler()
 	if err != nil {
@@ -88,6 +91,7 @@ func TestCPUSampler_StopIsIdempotent(t *testing.T) {
 }
 
 func TestCPUSampler_ConcurrentReadsAreSafe(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	s, err := NewCPUSampler()

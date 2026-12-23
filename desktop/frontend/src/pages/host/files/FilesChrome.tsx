@@ -42,6 +42,7 @@ import Crumb from "./Crumb";
 import { DRIVES, normalizePath, type PathCrumb } from "./paths";
 import QuickPathsMenu from "./QuickPathsMenu";
 import type { Host } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { systemOf } from "@/lib/hostSystem";
 import type { FileSortId } from "./sortEntries";
 import { trashHintKey, trashRootFor } from "./trash";
@@ -207,10 +208,11 @@ export default function FilesChrome({
     }
 
     return (
-        <div data-testid="files-chrome" className="flex items-center gap-2">
+        <div data-testid="files-chrome" className="flex flex-wrap items-center gap-2 md:flex-nowrap">
             <div
                 data-testid="files-breadcrumb-row"
-                className="flex min-w-0 flex-1 items-center gap-1"
+                // On a phone the path has a row of its own.
+                className={cn("flex min-w-0 flex-1 items-center gap-1", listing && "basis-full md:basis-0")}
             >
                 <Button
                     type="button"
@@ -274,7 +276,7 @@ export default function FilesChrome({
                     </form>
                 ) : (
                     <div
-                        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+                        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap"
                     >
                         {crumbs.map((c, idx) => (
                             <div key={c.path} className="flex items-center gap-1">

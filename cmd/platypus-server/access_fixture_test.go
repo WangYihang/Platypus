@@ -23,7 +23,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/app"
 	"github.com/WangYihang/Platypus/internal/core"
-	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/mesh"
 	"github.com/WangYihang/Platypus/internal/objstore"
@@ -60,11 +59,7 @@ type accessProject struct {
 func newAccessServer(t *testing.T) *accessServer {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
-	user.SetPasswordHashCostForTest(t, 4)
 	dir := t.TempDir()
-	oldKEK := cryptobox.FilePath
-	cryptobox.FilePath = filepath.Join(dir, "ca.kek")
-	t.Cleanup(func() { cryptobox.FilePath = oldKEK })
 	db := storagetest.OpenDB(t)
 	ctx := t.Context()
 	system, err := storage.EnsureSystemUser(ctx, db)

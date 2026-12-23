@@ -1,14 +1,14 @@
 import { rmSync } from "node:fs";
 
 import { killBackend } from "./fixtures/backend";
+import { stackEnvs } from "./fixtures/env";
 
-// globalTeardown runs once after all specs. Kills the backend, then
-// removes the temp dir. Per-spec agents clean themselves up via their
+// globalTeardown runs once after all specs. Kills the servers, then
+// removes their temp dirs. Per-spec agents clean themselves up via their
 // own afterEach / fixture scopes. Frontend is managed by Playwright's
 // webServer.
 export default async function globalTeardown() {
-    const tmpdir = process.env.PLATYPUS_E2E_TMPDIR;
-    if (tmpdir) {
+    for (const { PLATYPUS_E2E_TMPDIR: tmpdir } of stackEnvs()) {
         try {
             // platypus-server prompts "Exit? [Y/N]" on SIGTERM/SIGINT
             // (interactive shell ergonomics). Stdin is closed in tests

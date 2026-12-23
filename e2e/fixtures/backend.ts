@@ -3,9 +3,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 
 import { waitForBackend } from "./api";
-import { BACKEND_HOST, BACKEND_PORT, SERVER_BINARY, backendURL } from "./env";
+import { BACKEND_HOST, SERVER_BINARY, STACK, backendPort, backendURL } from "./env";
 
-// The server of the run. global-setup starts it; a spec may kill it and
+// The server of a stack. global-setup starts it; a spec may kill it and
 // start it again on the same data. Its pid is in a file, so that whoever
 // comes next, the teardown too, finds the one that runs now.
 const pidFile = (tmpdir: string) => path.join(tmpdir, "e2e-server.pid");
@@ -19,12 +19,15 @@ const pidFile = (tmpdir: string) => path.join(tmpdir, "e2e-server.pid");
 //   PLATYPUS_LISTEN        — bind address (defaults to 0.0.0.0:port,
 //                             but we pin it to 127.0.0.1 so the e2e
 //                             box doesn't expose the port to the LAN)
+//   PLATYPUS_METRICS_LISTEN — its default is one port, and every stack
+//                             needs its own
 //   PLATYPUS_DATA_DIR      — persistent state root (db, recordings,
 //                             ca.kek, mesh.psk, bootstrap.secret …)
 //   PLATYPUS_DEV           — opts into the on-disk KEK fallback so
 //                             we don't have to mint and feed a real
 //                             one into PLATYPUS_CA_KEK
-export function spawnBackend(tmpdir: string, output: "pipe" | "ignore"): ChildProcess {
+export function spawnBackend(tmpdir: string, output: "pipe" | "ignore", stack = STACK): ChildProcess {
+    const addr = `${BACKEND_HOST}:${backendPort(stack)}`;
     const backend = spawn(SERVER_BINARY, [], {
         cwd: tmpdir,
         stdio: ["ignore", output, output],
@@ -32,8 +35,9 @@ export function spawnBackend(tmpdir: string, output: "pipe" | "ignore"): ChildPr
         detached: output === "ignore",
         env: {
             ...process.env,
-            PLATYPUS_EXTERNAL_ADDR: `${BACKEND_HOST}:${BACKEND_PORT}`,
-            PLATYPUS_LISTEN: `${BACKEND_HOST}:${BACKEND_PORT}`,
+            PLATYPUS_EXTERNAL_ADDR: addr,
+            PLATYPUS_LISTEN: addr,
+            PLATYPUS_METRICS_LISTEN: `${BACKEND_HOST}:${9464 + stack}`,
             PLATYPUS_DATA_DIR: tmpdir,
             PLATYPUS_DEV: "1",
         },

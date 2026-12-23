@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -70,7 +71,7 @@ func newFleetTestEnvWith(t *testing.T, db *storage.DB, svc *core.AgentLinkServic
 		viewerTok:   mintSessionForTest(t, db, viewer),
 	}
 	e.h = NewFleetUpgradesHandler(db, svc)
-	e.h.upg.LatestVersion = func(context.Context) string { return latest }
+	e.h.upg.Latest = func(context.Context) operations.AgentRelease { return operations.AgentRelease{Version: latest} }
 	e.h.upg.Record = func(in activity.Input) {
 		e.actMu.Lock()
 		defer e.actMu.Unlock()
@@ -255,7 +256,10 @@ const needsUpgrade = plugincompat.NeedsUpgradePrefix + "missing host_fs_listdir_
 func TestFleetUpgradeSummary_CachesLatestVersion(t *testing.T) {
 	e := newFleetTestEnv(t, "")
 	reads := 0
-	e.h.upg.LatestVersion = func(context.Context) string { reads++; return "1.6.0" }
+	e.h.upg.Latest = func(context.Context) operations.AgentRelease {
+		reads++
+		return operations.AgentRelease{Version: "1.6.0"}
+	}
 	for i := 0; i < 3; i++ {
 		if s := e.summary(t); s.LatestAgentVersion != "1.6.0" {
 			t.Fatalf("summary %d: latest = %q", i, s.LatestAgentVersion)
@@ -263,6 +267,33 @@ func TestFleetUpgradeSummary_CachesLatestVersion(t *testing.T) {
 	}
 	if reads != 1 {
 		t.Fatalf("manifest read %d times for 3 summaries; want 1", reads)
+	}
+}
+
+// A host of a platform that the release has no agent for is not offered an
+// upgrade, neither in the summary nor in a batch of all affected hosts, which reads it.
+func TestFleetUpgrades_NoAgentForThePlatform(t *testing.T) {
+	e := newFleetTestEnv(t, "")
+	e.h.upg.Latest = func(context.Context) operations.AgentRelease {
+		return operations.AgentRelease{Version: "1.6.0", Platforms: []string{"linux/amd64"}}
+	}
+	for agentID, arch := range map[string]string{"old": "amd64", "dropped": "mips", "unknown": ""} {
+		if _, err := e.db.Hosts().Upsert(context.Background(), &storage.HostIdentity{
+			ProjectID: e.projectID, MachineID: "m-" + agentID, Fingerprint: "fp-" + agentID, Hostname: agentID, OS: "linux", Arch: arch,
+			SeenAt: time.Now().UTC(), AgentID: agentID, BuildVersion: "1.5.0", InitialApproval: storage.HostApprovalApproved,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		e.block(t, agentID, "com.example.p", "1.0.0", needsUpgrade)
+	}
+	s := e.summary(t)
+	names := []string{}
+	for _, h := range s.Hosts {
+		names = append(names, h.Hostname)
+	}
+	slices.Sort(names)
+	if want := []string{"old", "unknown"}; !slices.Equal(names, want) || s.AffectedHosts != 2 || s.HeldBackPlugins[0].Hosts != 2 {
+		t.Errorf("affected: %v (%d), held back on %d; want %v", names, s.AffectedHosts, s.HeldBackPlugins[0].Hosts, want)
 	}
 }
 
@@ -331,7 +362,7 @@ func TestFleetUpgradeSummary_Aggregates(t *testing.T) {
 
 	// Without a published build nothing is "outdated"; blocks still count.
 	// (A fresh cache: the summary keeps the version for latestVersionTTL.)
-	e.h.upg.LatestVersion = func(context.Context) string { return "" }
+	e.h.upg.Latest = func(context.Context) operations.AgentRelease { return operations.AgentRelease{} }
 	e.h.upg.ResetVersionCache()
 	if s := e.summary(t); s.AffectedHosts != 2 || s.OutdatedHosts != 0 {
 		t.Fatalf("no distributor: %+v", s)

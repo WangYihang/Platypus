@@ -1,14 +1,18 @@
 package api
 
 import (
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -30,6 +34,15 @@ func NewTopologyHandler(db *storage.DB) *TopologyHandler {
 	h := &TopologyHandler{db: db}
 	if db != nil {
 		h.ops = operations.New(operations.Deps{DB: db})
+	}
+	return h
+}
+
+// WithAgentLinks lets the handler tell the traffic of the agents' links. The
+// settings say how often usage is recorded; without them it is each minute.
+func (h *TopologyHandler) WithAgentLinks(links *core.AgentLinkService, reg *settings.Registry) *TopologyHandler {
+	if h.db != nil {
+		h.ops = operations.New(operations.Deps{DB: h.db, Links: links, Settings: reg})
 	}
 	return h
 }
@@ -73,16 +86,23 @@ type topologySession struct {
 }
 
 type topologyMachine struct {
-	HostID      string            `json:"host_id"`
-	ProjectID   string            `json:"project_id"`
-	Hostname    string            `json:"hostname,omitempty"`
-	MachineID   string            `json:"machine_id,omitempty"`
-	OS          string            `json:"os,omitempty"`
-	Fingerprint string            `json:"fingerprint"`
-	FirstSeenAt string            `json:"first_seen_at"`
-	LastSeenAt  string            `json:"last_seen_at"`
-	SysInfo     *topologySysInfo  `json:"sys_info,omitempty"`
-	Sessions    []topologySession `json:"sessions"`
+	HostID    string `json:"host_id"`
+	ProjectID string `json:"project_id"`
+	Hostname  string `json:"hostname,omitempty"`
+	// PrimaryAlias, Online and ApprovalStatus are those of the host list.
+	PrimaryAlias   string           `json:"primary_alias,omitempty"`
+	Online         bool             `json:"online"`
+	ApprovalStatus string           `json:"approval_status" enums:"approved,pending,rejected"`
+	MachineID      string           `json:"machine_id,omitempty"`
+	OS             string           `json:"os,omitempty"`
+	Fingerprint    string           `json:"fingerprint"`
+	FirstSeenAt    string           `json:"first_seen_at"`
+	LastSeenAt     string           `json:"last_seen_at"`
+	SysInfo        *topologySysInfo `json:"sys_info,omitempty"`
+	// Usage is what the host uses now. Absent while it is offline and when
+	// its usage is not recorded.
+	Usage    *operations.HostUsageNow `json:"usage,omitempty"`
+	Sessions []topologySession        `json:"sessions"`
 }
 
 type topologyMeshNodeRef struct {
@@ -106,23 +126,13 @@ type topologyLink struct {
 
 // Get handles GET /api/v1/projects/:pid/topology.
 //
-// Snapshot strategy: the v2 mesh streamer that used to feed live
-// link telemetry isn't fully ported yet, so we build a "best
-// available" graph from the data we already have:
+// The mesh does not report its links here yet, so the graph is built from
+// what the server knows itself, whether the mesh is on or off:
 //
-//   - one "self" mesh node for the server (always present so the
-//     graph isn't empty before any agent enrolls);
-//   - one machine per host row in the project, plus an "agent" mesh
-//     node per host that is online;
-//   - each live agent gets a link from "self" to its mesh node, so
-//     the graph at least shows reachability;
-//   - sessions for each host pulled from the persistent sessions
-//     table so the compound-parent layout still has its child
-//     diamonds.
-//
-// Once mesh telemetry is back in v2 the link slice will start
-// reporting RTT / bytes / msgs from the real link_stats events; the
-// shape stays compatible.
+//   - one "self" node for the server;
+//   - one machine per host of the project, in every state of approval;
+//   - for each host that is online, an "agent" node and a link from the
+//     server to it, with the round trip of the last heartbeat.
 //
 // @Summary     Get a project's topology
 // @Description The hosts of the project and how they are connected, live and as last
@@ -170,9 +180,12 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 		return
 	}
 
-	// 2. Hosts → compound parents.
+	// 2. Hosts, also those that are offline or wait for approval.
 	for _, host := range res.Hosts {
-		snap.Machines = append(snap.Machines, topologyMachineOf(host, res.LiveSessions[host.ID]))
+		machine := topologyMachineOf(host, res.LiveSessions[host.ID])
+		machine.Online = host.AgentID != "" && res.Linked[host.AgentID]
+		machine.Usage = res.Usage[host.ID]
+		snap.Machines = append(snap.Machines, machine)
 	}
 
 	// 3. Live agent mesh nodes + reachability links. Only hosts that
@@ -183,14 +196,20 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 		if host.AgentID == "" || !res.Linked[host.AgentID] {
 			continue
 		}
-		meshID := "agent:" + host.AgentID
+		meshID := agentNodeID(host.AgentID)
 		snap.MeshNodes = append(snap.MeshNodes, topologyMeshNodeRef{
 			NodeID:    meshID,
 			Kind:      "agent",
 			HostID:    host.ID,
 			ProjectID: pid,
 		})
-		snap.Links = append(snap.Links, topologyLink{A: serverNodeID, B: meshID, Up: true})
+		link := topologyLink{A: serverNodeID, B: meshID, Up: true}
+		if host.LatencyMS != nil {
+			// Under a millisecond is stored as 0, which would read as not
+			// measured.
+			link.RTTNs = max((time.Duration(*host.LatencyMS) * time.Millisecond).Nanoseconds(), 1)
+		}
+		snap.Links = append(snap.Links, link)
 	}
 
 	c.JSON(http.StatusOK, snap)
@@ -199,15 +218,17 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 // topologyMachineOf is a host and its live sessions as a graph node.
 func topologyMachineOf(host *storage.Host, live []*storage.Session) topologyMachine {
 	machine := topologyMachine{
-		HostID:      host.ID,
-		ProjectID:   host.ProjectID,
-		Hostname:    host.Hostname,
-		MachineID:   host.MachineID,
-		OS:          host.OS,
-		Fingerprint: host.Fingerprint,
-		FirstSeenAt: host.FirstSeenAt.Format(time.RFC3339Nano),
-		LastSeenAt:  host.LastSeenAt.Format(time.RFC3339Nano),
-		Sessions:    []topologySession{},
+		HostID:         host.ID,
+		ProjectID:      host.ProjectID,
+		Hostname:       host.Hostname,
+		PrimaryAlias:   host.PrimaryAlias,
+		ApprovalStatus: string(host.ApprovalStatus),
+		MachineID:      host.MachineID,
+		OS:             host.OS,
+		Fingerprint:    host.Fingerprint,
+		FirstSeenAt:    host.FirstSeenAt.Format(time.RFC3339Nano),
+		LastSeenAt:     host.LastSeenAt.Format(time.RFC3339Nano),
+		Sessions:       []topologySession{},
 	}
 	// Cache the cheap-to-derive sysinfo fields off the host row.
 	if host.PlatformVersion != "" || host.Platform != "" || host.KernelVersion != "" {
@@ -316,6 +337,59 @@ func parseHistoryOpts(c *gin.Context) storage.LinkHistoryOpts {
 	return storage.LinkHistoryOpts{Since: since, Until: until, MaxPoints: maxPoints}
 }
 
+type topologyTraffic struct {
+	// Known is false while the server cannot tell: at the first question for
+	// a while, and when several server replicas hold the agents' links.
+	Known bool `json:"known"`
+	// Links are those with more than 1 KiB/s; the others are quiet.
+	Links []topologyLinkTraffic `json:"links"`
+}
+
+type topologyLinkTraffic struct {
+	// NodeID is the host's node in the topology.
+	NodeID string `json:"node_id"`
+	// Bytes per second.
+	ToHost   int64 `json:"to_host"`
+	FromHost int64 `json:"from_host"`
+}
+
+// GetTraffic handles GET /api/v1/projects/:pid/topology/traffic.
+//
+// @Summary     Get the traffic of a project's links
+// @Description How much goes over the connections of the hosts with the server just
+// @Description now, over the last seconds. Ask every few seconds: the first answer
+// @Description only begins to count. Needs hosts:read.
+// @ID          link_traffic
+// @Tags        topology
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} topologyTraffic
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/topology/traffic [get]
+func (h *TopologyHandler) GetTraffic(c *gin.Context) {
+	out := topologyTraffic{Links: []topologyLinkTraffic{}}
+	if h.ops == nil {
+		c.JSON(http.StatusOK, out)
+		return
+	}
+	res, err := h.ops.LinkTraffic.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	out.Known = res.Known
+	for _, id := range slices.Sorted(maps.Keys(res.Busy)) {
+		r := res.Busy[id]
+		out.Links = append(out.Links, topologyLinkTraffic{NodeID: agentNodeID(id), ToHost: r.ToAgent, FromHost: r.FromAgent})
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+// agentNodeID is the node of an agent in the topology.
+func agentNodeID(agentID string) string { return "agent:" + agentID }
+
 // RegisterV1TopologyRoutes mounts the per-project topology routes.
 // They carry authentication only: the operations authorize (hosts:read;
 // every endpoint is read-only).
@@ -324,6 +398,7 @@ func RegisterV1TopologyRoutes(engine *gin.Engine, h *TopologyHandler, rbac *RBAC
 	grp.Use(rbac.RequireAuth())
 	{
 		grp.GET("", h.Get)
+		grp.GET("/traffic", h.GetTraffic)
 		grp.GET("/links/:a/:b/stats", h.GetLinkHistory)
 	}
 }
