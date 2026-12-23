@@ -292,11 +292,11 @@ func closeStream(s io.Closer) error {
 // Abort is Close: without the end mark the peer sees a cut.
 func (c *Conn) Abort() { _ = c.Close() }
 
-// tcpEnd is a TCP connection as an End.
-type tcpEnd struct{ *net.TCPConn }
+// TCP is a TCP connection as an End.
+type TCP struct{ *net.TCPConn }
 
 // Abort resets the connection.
-func (t tcpEnd) Abort() {
+func (t TCP) Abort() {
 	_ = t.SetLinger(0)
 	_ = t.Close()
 }

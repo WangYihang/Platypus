@@ -179,7 +179,7 @@ func TestForward_ContextEnds(t *testing.T) {
 func TestForward_TargetResets(t *testing.T) {
 	port := target(t, func(c *net.TCPConn) {
 		_, _ = c.Read(make([]byte, 1)) // a reset during the connect is a refusal
-		tcpEnd{c}.Abort()
+		TCP{c}.Abort()
 	})
 	server, wait := newLink(t, NewConnector())
 	conn, _, err := Open(t.Context(), server, "127.0.0.1", port, hostGrant, "")

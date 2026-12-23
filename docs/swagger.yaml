@@ -5344,6 +5344,13 @@ definitions:
         - platypus
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_operations.TunnelTarget:
+    properties:
+      metadata:
+        type: boolean
+      target:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.UpgradeBatch:
     properties:
       channel:
@@ -8808,6 +8815,29 @@ definitions:
       username:
         type: string
     type: object
+  internal_api.openTunnelRequest:
+    properties:
+      host:
+        description: its id, or its name if no other host has it
+        type: string
+      mode:
+        enum:
+        - ports
+        - socks
+        type: string
+    required:
+    - host
+    - mode
+    type: object
+  internal_api.openTunnelResponse:
+    properties:
+      code:
+        type: string
+      expires_at:
+        type: string
+      id:
+        type: string
+    type: object
   internal_api.permissionAccess:
     properties:
       description:
@@ -9492,6 +9522,47 @@ definitions:
         type: string
     required:
     - pubkey
+    type: object
+  internal_api.tunnelPolicyRequest:
+    properties:
+      enabled:
+        type: boolean
+      targets:
+        items:
+          type: string
+        type: array
+    required:
+    - enabled
+    - targets
+    type: object
+  internal_api.tunnelPolicyResponse:
+    properties:
+      enabled:
+        type: boolean
+      server_enabled:
+        description: ServerEnabled is the switch of the server; both must be on.
+        type: boolean
+      targets:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.TunnelTarget'
+        type: array
+    type: object
+  internal_api.tunnelResponse:
+    properties:
+      host_id:
+        type: string
+      hostname:
+        type: string
+      id:
+        type: string
+      mode:
+        type: string
+      started_at:
+        type: string
+      user_id:
+        type: string
+      username:
+        type: string
     type: object
   internal_api.uninstallRequest:
     properties:
@@ -22324,6 +22395,189 @@ paths:
       summary: Cancel a transfer that runs
       tags:
       - transfers
+  /api/v1/projects/{pid}/tunnel_policy:
+    get:
+      description: |-
+        The switch and the targets that tunnels may reach. A target marked metadata
+        opens a cloud metadata service, and with it the machine's cloud credentials.
+      operationId: get_tunnel_policy
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.tunnelPolicyResponse'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Read the port forwarding settings of a project
+      tags:
+      - tunnels
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Replaces the switch and the targets, also for open tunnels. A target is
+        ports with an address range (10.0.3.0/24:443,8000-8100), a name
+        (db.internal:5432, *.internal:443) or host for the host itself (host:80).
+        Needs projects:settings.
+      operationId: set_tunnel_policy
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Switch and targets
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.tunnelPolicyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.tunnelPolicyResponse'
+        "400":
+          description: a target cannot be read
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Change the port forwarding settings of a project
+      tags:
+      - tunnels
+  /api/v1/projects/{pid}/tunnels:
+    get:
+      description: The caller's own; with projects:settings those of everyone in the
+        project.
+      operationId: list_tunnels
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              tunnels:
+                items:
+                  $ref: '#/definitions/internal_api.tunnelResponse'
+                type: array
+            type: object
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List open tunnels
+      tags:
+      - tunnels
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Forwards ports through a host. The answer has a code that connects the
+        tunnel once, within a minute, at /api/v1/tunnels/{id}/ws. Needs tunnels:open.
+      operationId: open_tunnel
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host and mode
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.openTunnelRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.openTunnelResponse'
+        "400":
+          description: no host, or an unknown mode
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing tunnels:open
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or host, or the host is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: port forwarding is off, or a limit is reached
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "501":
+          description: the agent is too old, or was started with --no-forwarding
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Open a tunnel
+      tags:
+      - tunnels
+  /api/v1/projects/{pid}/tunnels/{id}:
+    delete:
+      description: Cuts it and every connection in it. Somebody else's needs projects:settings.
+      operationId: end_tunnel
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Tunnel id
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: no such tunnel, or it ended before
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: End a tunnel
+      tags:
+      - tunnels
   /api/v1/system-plugins:
     get:
       operationId: list_system_plugins
@@ -22391,6 +22645,48 @@ paths:
       summary: List the file transfers of all projects
       tags:
       - transfers
+  /api/v1/tunnels/{id}/ws:
+    get:
+      description: |-
+        A WebSocket that carries the connections of a tunnel. Send the code of
+        open_tunnel as bearer token, and with bind the address that is listened on.
+      operationId: connect_tunnel
+      parameters:
+      - description: Tunnel id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Where the client listens, for the activity log
+        in: query
+        name: bind
+        type: string
+      responses:
+        "200":
+          description: 'never: it answers 101 and becomes the WebSocket'
+        "400":
+          description: no code
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "401":
+          description: the code is wrong, too old or was used before
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: whoever opened it may no longer
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: the host is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: port forwarding was turned off meanwhile
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Connect a tunnel
+      tags:
+      - tunnels
   /api/v1/users:
     get:
       description: |-

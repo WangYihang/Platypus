@@ -62,10 +62,10 @@ func (c *Connector) Serve(ctx context.Context, stream io.ReadWriteCloser, metada
 	}
 	out, err := Accept(stream, conn.RemoteAddr().String())
 	if err != nil {
-		tcpEnd{conn}.Abort()
+		TCP{conn}.Abort()
 		return err
 	}
-	_, _, err = Relay(ctx, tcpEnd{conn}, out)
+	_, _, err = Relay(ctx, TCP{conn}, out)
 	return err
 }
 
@@ -122,7 +122,7 @@ func (c *Connector) dial(ctx context.Context, host string, port uint16, g Grant)
 			continue
 		}
 		if !g.ThisHost && reachedItself(conn) {
-			tcpEnd{conn}.Abort()
+			TCP{conn}.Abort()
 			return nil, notAllowed(host, ip)
 		}
 		return conn, nil

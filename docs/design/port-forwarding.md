@@ -1,9 +1,9 @@
 # Port forwarding and a SOCKS proxy through an agent (#491)
 
 **Status: accepted**, for a release after v2.0.0. The owner's decisions are
-at the end. Steps 1 and 2 are built, the agent's side (`internal/forward`) and
-the server's (`internal/operations/tunnels.go`); there is no CLI yet and
-nothing in the web UI. An operator reaches a service in a host's
+at the end. Steps 1 to 3 are built: the agent's side (`internal/forward`), the
+server's (`internal/operations/tunnels.go`) and the CLI
+(`cmd/platypus-cli/forward*.go`). There is nothing in the web UI yet. An operator reaches a service in a host's
 network from their own machine:
 
 ```
@@ -46,7 +46,9 @@ a list of client addresses.
 - The CLI prints the address it really got. A port in use is an error,
   never another port.
 - An address that is not loopback, `0.0.0.0` included, also needs
-  `--allow-remote`.
+  `--allow-remote`. A bind address is an IP address or `localhost`; an empty
+  one (`:5432:…`), which means every address to `ssh`, is an error.
+- All of `-L` and `-D` share one tunnel; with a `-D` its mode is `socks`.
 - `-R` (a port on the host that leads back) is not offered: it would let a
   host reach into the operator's network.
 
@@ -68,9 +70,9 @@ a list of client addresses.
    the end of a file.
 
 With a personal access token (`PLATYPUS_TOKEN`) the CLI makes both calls.
-Without one, the web UI makes the first and shows the code; the CLI asks
-for it, as other users of the machine could read an argument. The tunnel
-then belongs to the browser session.
+Without `--host` it asks for a code: the web UI makes the first call and shows
+`<tunnel id>.<code>`. It is no argument, as other users of the machine could
+read that. The tunnel then belongs to the browser session.
 
 **In the agent, not in a plugin.** A plugin runs one stream per instance
 and has at most 16 instances; one browser behind SOCKS opens more
@@ -280,11 +282,27 @@ does not answer within 30 s.
 
 Ending closes the WebSocket and every agent stream first, then waits for the
 copying to stop; the agent resets its connection to the target. The CLI closes
-its listeners and prints the reason. It opens a new tunnel by itself only
-after a broken connection, never after an end with a reason. In the tests this
+its listeners, prints the reason and exits with 1. It opens a new tunnel by
+itself only after a broken connection or the codes 1012, 4002 and 4003, never
+after 4004. In the tests this
 takes less than 50 ms on one server and across three replicas. When the link of
 the agent is gone, its connections break at once and the tunnel follows after
 1 s, or 3 s if another replica had the link.
+
+**Measured at the client**, with the real server, agent and CLI in containers
+(`scripts/forward_nettest/run.py`), a download and an upload running: the time
+until both of the client's connections are reset.
+
+| What happens | Cut after | Then |
+|---|---|---|
+| Token revoked, role changed, removed from the project, user deleted, turned off, targets removed, ended by an admin | 6 to 14 ms | the CLI exits; after "targets removed" it goes on |
+| Agent restarted or killed | 35 to 40 ms | connected again 1.5 s later |
+| Server restarted | 20 s, its time to drain | connected again once the host is back |
+| Host cut off from the network, or frozen; client cut off | **37 to 39 s** | connected again 0.5 to 1.5 s after the network is back |
+
+The last row is a line that goes silent: nobody is told, and the keepalive of
+yamux (every 30 s, 10 s for the answer) finds it. Access that ends in that
+time still ends at the target at once (measured: 5 to 7 ms).
 
 ## Audit
 
@@ -324,7 +342,11 @@ the targets are not.
   says which before anyone tries.
 - When a server drains or the agent reconnects, connections break: TCP
   cannot move. With a token the CLI keeps its listeners and opens a new
-  tunnel, with growing pauses. With a code it ends and says so.
+  tunnel, with growing pauses (0.5 to 30 s), for as long as the server is
+  unreachable or the host offline. It gives up when the server refuses for
+  another reason; a limit may still count the broken tunnel, so that has 2
+  minutes. A connection made meanwhile is refused at once. With a code it ends
+  and says so.
 
 ## In the web UI
 

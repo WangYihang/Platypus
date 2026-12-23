@@ -83,13 +83,23 @@ func httpClient(caPath string) (*http.Client, error) {
 	return &http.Client{Transport: tr}, nil
 }
 
-// installURL is the per-agent install route under server.
-func installURL(server, project, agent string) (string, error) {
+// serverURL checks the value of --server and returns it without a slash at
+// the end.
+func serverURL(server string) (string, error) {
 	u, err := url.Parse(strings.TrimRight(server, "/"))
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return "", fmt.Errorf("--server %q: want a URL such as https://platypus.example.com", server)
 	}
-	return u.String() + "/api/v1/projects/" + url.PathEscape(project) +
+	return u.String(), nil
+}
+
+// installURL is the per-agent install route under server.
+func installURL(server, project, agent string) (string, error) {
+	base, err := serverURL(server)
+	if err != nil {
+		return "", err
+	}
+	return base + "/api/v1/projects/" + url.PathEscape(project) +
 		"/agents/" + url.PathEscape(agent) + "/plugins", nil
 }
 

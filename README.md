@@ -29,7 +29,7 @@ Platypus ships as three binaries plus a standalone desktop client:
 |---|---|
 | `platypus-server`  | Daemon. One TLS port for the web UI, the REST + WebSocket API, agent connections and agent binaries for distribution. |
 | `platypus-agent`   | The process that runs on each managed host. Dials back to the server over TLS + protobuf. |
-| `platypus-cli`     | Command line for plugin authors: scaffold, sign, verify and install plugins. |
+| `platypus-cli`     | Command line: forward ports through a host; scaffold, sign, verify and install plugins. |
 | `platypus-desktop` | Native (Wails v2) desktop GUI with the pages of the web UI, for one or more servers. See [`desktop/`](./desktop/). |
 
 The web UI is built into the server: open its address in a browser.

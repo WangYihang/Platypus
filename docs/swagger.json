@@ -18281,6 +18281,276 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/tunnel_policy": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The switch and the targets that tunnels may reach. A target marked metadata\nopens a cloud metadata service, and with it the machine's cloud credentials.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tunnels"
+                ],
+                "summary": "Read the port forwarding settings of a project",
+                "operationId": "get_tunnel_policy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.tunnelPolicyResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Replaces the switch and the targets, also for open tunnels. A target is\nports with an address range (10.0.3.0/24:443,8000-8100), a name\n(db.internal:5432, *.internal:443) or host for the host itself (host:80).\nNeeds projects:settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tunnels"
+                ],
+                "summary": "Change the port forwarding settings of a project",
+                "operationId": "set_tunnel_policy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Switch and targets",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.tunnelPolicyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.tunnelPolicyResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "a target cannot be read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/tunnels": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The caller's own; with projects:settings those of everyone in the project.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tunnels"
+                ],
+                "summary": "List open tunnels",
+                "operationId": "list_tunnels",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "tunnels": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.tunnelResponse"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Forwards ports through a host. The answer has a code that connects the\ntunnel once, within a minute, at /api/v1/tunnels/{id}/ws. Needs tunnels:open.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tunnels"
+                ],
+                "summary": "Open a tunnel",
+                "operationId": "open_tunnel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Host and mode",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.openTunnelRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.openTunnelResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "no host, or an unknown mode",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing tunnels:open",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host, or the host is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "port forwarding is off, or a limit is reached",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "501": {
+                        "description": "the agent is too old, or was started with --no-forwarding",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/tunnels/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Cuts it and every connection in it. Somebody else's needs projects:settings.",
+                "tags": [
+                    "tunnels"
+                ],
+                "summary": "End a tunnel",
+                "operationId": "end_tunnel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Tunnel id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "no such tunnel, or it ended before",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/system-plugins": {
             "get": {
                 "security": [
@@ -18381,6 +18651,66 @@
                         "description": "missing files:read",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/tunnels/{id}/ws": {
+            "get": {
+                "description": "A WebSocket that carries the connections of a tunnel. Send the code of\nopen_tunnel as bearer token, and with bind the address that is listened on.",
+                "tags": [
+                    "tunnels"
+                ],
+                "summary": "Connect a tunnel",
+                "operationId": "connect_tunnel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tunnel id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Where the client listens, for the activity log",
+                        "name": "bind",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "never: it answers 101 and becomes the WebSocket"
+                    },
+                    "400": {
+                        "description": "no code",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "401": {
+                        "description": "the code is wrong, too old or was used before",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "whoever opened it may no longer",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the host is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "port forwarding was turned off meanwhile",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -25931,6 +26261,17 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.TunnelTarget": {
+            "type": "object",
+            "properties": {
+                "metadata": {
+                    "type": "boolean"
+                },
+                "target": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.UpgradeBatch": {
             "type": "object",
             "properties": {
@@ -30739,6 +31080,40 @@
                 }
             }
         },
+        "internal_api.openTunnelRequest": {
+            "type": "object",
+            "required": [
+                "host",
+                "mode"
+            ],
+            "properties": {
+                "host": {
+                    "description": "its id, or its name if no other host has it",
+                    "type": "string"
+                },
+                "mode": {
+                    "type": "string",
+                    "enum": [
+                        "ports",
+                        "socks"
+                    ]
+                }
+            }
+        },
+        "internal_api.openTunnelResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.permissionAccess": {
             "type": "object",
             "properties": {
@@ -31720,6 +32095,68 @@
                     "type": "string"
                 },
                 "pubkey": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.tunnelPolicyRequest": {
+            "type": "object",
+            "required": [
+                "enabled",
+                "targets"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "targets": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_api.tunnelPolicyResponse": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "server_enabled": {
+                    "description": "ServerEnabled is the switch of the server; both must be on.",
+                    "type": "boolean"
+                },
+                "targets": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.TunnelTarget"
+                    }
+                }
+            }
+        },
+        "internal_api.tunnelResponse": {
+            "type": "object",
+            "properties": {
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "started_at": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "username": {
                     "type": "string"
                 }
             }
