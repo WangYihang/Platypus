@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"strings"
@@ -65,7 +66,7 @@ type errorReply struct {
 // PEM certificates in it (a server with a private CA).
 func httpClient(caPath string) (*http.Client, error) {
 	if caPath == "" {
-		return &http.Client{}, nil
+		return &http.Client{CheckRedirect: followRedirect}, nil
 	}
 	pem, err := os.ReadFile(caPath)
 	if err != nil {
@@ -80,15 +81,35 @@ func httpClient(caPath string) (*http.Client, error) {
 	}
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
-	return &http.Client{Transport: tr}, nil
+	return &http.Client{Transport: tr, CheckRedirect: followRedirect}, nil
+}
+
+// protected reports whether what is sent to u cannot be read on the way:
+// it is encrypted, or does not leave this machine.
+func protected(u *url.URL) bool {
+	ip, err := netip.ParseAddr(u.Hostname())
+	local := u.Hostname() == "localhost" || err == nil && ip.IsLoopback()
+	return u.Scheme == "https" || u.Scheme == "http" && local
+}
+
+// followRedirect is what http.Client does by itself, except that it does not
+// leave https.
+func followRedirect(req *http.Request, via []*http.Request) error {
+	switch {
+	case len(via) >= 10:
+		return errors.New("stopped after 10 redirects")
+	case !protected(req.URL):
+		return fmt.Errorf("the server redirects to %s, which is not encrypted", req.URL.Redacted())
+	}
+	return nil
 }
 
 // serverURL checks the value of --server and returns it without a slash at
 // the end.
 func serverURL(server string) (string, error) {
 	u, err := url.Parse(strings.TrimRight(server, "/"))
-	if err != nil || u.Scheme == "" || u.Host == "" {
-		return "", fmt.Errorf("--server %q: want a URL such as https://platypus.example.com", server)
+	if err != nil || u.Host == "" || !protected(u) {
+		return "", fmt.Errorf("--server %q: want an https:// URL such as https://platypus.example.com; http:// is not encrypted and only works for this machine itself (localhost)", server)
 	}
 	return u.String(), nil
 }
