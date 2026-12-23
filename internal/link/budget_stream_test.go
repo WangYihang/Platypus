@@ -17,7 +17,7 @@ import (
 )
 
 // budgetPair is a link whose handshake ran, so both sides have a budget.
-func budgetPair(t *testing.T) (server, agent *Session, atAgent chan net.Conn) {
+func budgetPair(t testing.TB) (server, agent *Session, atAgent chan net.Conn) {
 	t.Helper()
 	atAgent = make(chan net.Conn, 100)
 	tl := newTestLink(t)
@@ -61,7 +61,7 @@ func budgetPair(t *testing.T) (server, agent *Session, atAgent chan net.Conn) {
 	return server, agent, atAgent
 }
 
-func tcpPair(t *testing.T) (near, far net.Conn) {
+func tcpPair(t testing.TB) (near, far net.Conn) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -78,7 +78,7 @@ func tcpPair(t *testing.T) (near, far net.Conn) {
 }
 
 // openBoth is a stream from server to agent, both ends.
-func openBoth(t *testing.T, server *Session, atAgent chan net.Conn) (net.Conn, net.Conn) {
+func openBoth(t testing.TB, server *Session, atAgent chan net.Conn) (net.Conn, net.Conn) {
 	t.Helper()
 	st, err := server.Open(v2pb.StreamType_STREAM_TYPE_FILE_WRITE, nil, "")
 	if err != nil {

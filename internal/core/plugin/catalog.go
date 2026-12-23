@@ -27,9 +27,11 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
+	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/log"
 )
 
@@ -78,12 +80,12 @@ type Catalog struct {
 	indexURL   string
 	httpClient *http.Client
 	now        func() time.Time
+	// systemKey is the key file of the server's system bundle.
+	systemKey []byte
 }
 
 // New constructs a Catalog. indexURL points at the public index.json;
-// empty means "no index configured" — Refresh becomes a no-op + the
-// REST search endpoint returns whatever's already cached (possibly
-// nothing on a fresh install).
+// empty means "no index configured": Refresh then clears the cache.
 func New(db *sql.DB, indexURL string) *Catalog {
 	return &Catalog{
 		db:         db,
@@ -99,6 +101,13 @@ func (c *Catalog) WithHTTPClient(client *http.Client) *Catalog {
 	return c
 }
 
+// WithSystemKey lets the index list built-in ids signed with key, the key
+// file of the server's system bundle (plugin.MaySignID).
+func (c *Catalog) WithSystemKey(key []byte) *Catalog {
+	c.systemKey = key
+	return c
+}
+
 // Configured says whether there is an index to refresh from.
 func (c *Catalog) Configured() bool { return c.indexURL != "" }
 
@@ -109,15 +118,18 @@ func (c *Catalog) Configured() bool { return c.indexURL != "" }
 // the loop never propagates an error up that would kill the
 // goroutine. A wedged upstream index doesn't take the worker down.
 //
-// No-op + immediate return when indexURL is empty so callers can
-// `go RefreshLoop(...)` unconditionally without spinning a no-op
-// goroutine for the lifetime of the process.
+// With no indexURL, or interval 0 (no periodic refresh), it only drops
+// what another index listed and returns, so callers run it always: the
+// replica that takes over from one with the previous index cleans up.
 //
 // Spawned by main.go alongside the rest of the per-process workers;
 // the operator's manual REST POST /marketplace/refresh path keeps
 // working independently for "I just published, I want it now".
 func (c *Catalog) RefreshLoop(ctx context.Context, interval time.Duration) {
-	if c.indexURL == "" {
+	if c.indexURL == "" || interval <= 0 {
+		if err := c.DropOthers(ctx); err != nil {
+			log.L.Warn("plugin catalog", "error", err.Error())
+		}
 		return
 	}
 	// Kick-start: do one refresh immediately so a fresh server boot
@@ -152,13 +164,40 @@ func (c *Catalog) refreshAlone(ctx context.Context) {
 // status row of the catalog says no more than that.
 var ErrStore = errors.New("the server could not store the plugin catalog")
 
+// DropOthers forgets what an index other than indexURL listed, and its
+// status: every reader of the shared database, on each replica, trusts the
+// keys of the versions it finds there. The versions indexURL listed stay,
+// also while it cannot be fetched. With no indexURL nothing stays.
+func (c *Catalog) DropOthers(ctx context.Context) error {
+	tx, err := c.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("%w: begin tx: %w", ErrStore, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	// The versions do not name their index. They are of the one index
+	// with a status, as no other keeps one.
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM marketplace_plugin_versions
+		 WHERE EXISTS (SELECT 1 FROM marketplace_index_refreshes WHERE index_url <> ?)
+		    OR NOT EXISTS (SELECT 1 FROM marketplace_index_refreshes WHERE index_url = ?)`, c.indexURL, c.indexURL); err != nil {
+		return fmt.Errorf("%w: drop other versions: %w", ErrStore, err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM marketplace_index_refreshes WHERE index_url <> ?`, c.indexURL); err != nil {
+		return fmt.Errorf("%w: drop other indexes: %w", ErrStore, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("%w: commit: %w", ErrStore, err)
+	}
+	return nil
+}
+
 // Refresh fetches indexURL and replaces every cached row. The whole
 // refresh runs in a single transaction so a partial failure leaves
-// the previous catalog intact. Returns the number of plugin-version
-// rows landed.
+// the previous catalog intact, unless it was another index's
+// (DropOthers). Returns the number of plugin-version rows landed.
 func (c *Catalog) Refresh(ctx context.Context) (int, error) {
-	if c.indexURL == "" {
-		return 0, nil
+	if err := c.DropOthers(ctx); err != nil || c.indexURL == "" {
+		return 0, err
 	}
 	idx, err := c.fetchIndex(ctx)
 	status := "ok"
@@ -166,24 +205,24 @@ func (c *Catalog) Refresh(ctx context.Context) (int, error) {
 	if err != nil {
 		status = errorBucket(err)
 		errMsg = err.Error()
-		_ = c.recordRefresh(ctx, status, errMsg, 0)
+		_ = c.recordRefresh(ctx, c.db, status, errMsg, 0)
 		return 0, err
 	}
 
 	tx, err := c.db.BeginTx(ctx, nil)
 	if err != nil {
-		_ = c.recordRefresh(ctx, "db_error", ErrStore.Error(), 0)
+		_ = c.recordRefresh(ctx, c.db, "db_error", ErrStore.Error(), 0)
 		return 0, fmt.Errorf("%w: begin tx: %w", ErrStore, err)
 	}
 	defer tx.Rollback()
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM marketplace_plugin_versions`); err != nil {
-		_ = c.recordRefresh(ctx, "db_error", ErrStore.Error(), 0)
+		_ = c.recordRefresh(ctx, c.db, "db_error", ErrStore.Error(), 0)
 		return 0, fmt.Errorf("%w: clear: %w", ErrStore, err)
 	}
 	stmt, err := tx.PrepareContext(ctx, insertSQL)
 	if err != nil {
-		_ = c.recordRefresh(ctx, "db_error", ErrStore.Error(), 0)
+		_ = c.recordRefresh(ctx, c.db, "db_error", ErrStore.Error(), 0)
 		return 0, fmt.Errorf("%w: prepare: %w", ErrStore, err)
 	}
 	defer stmt.Close()
@@ -191,38 +230,54 @@ func (c *Catalog) Refresh(ctx context.Context) (int, error) {
 	for _, e := range idx.Plugins {
 		caps, _ := json.Marshal(e.Capabilities)
 		tags, _ := json.Marshal(e.Tags)
-		// Publisher pubkey is base64-encoded in the index for JSON
-		// transport; we decode here so SQLite stores raw bytes.
-		// Empty/invalid → empty BLOB (NOT nil — SQLite rejects nil
-		// against the NOT NULL column even with a DEFAULT). Legacy
-		// index files keep working: install_marketplace will surface
-		// the empty key as 424 Failed Dependency rather than fail at
-		// insert.
-		pubkey := []byte{}
-		if e.PublisherPubkeyB64 != "" {
-			if decoded, derr := base64Std.DecodeString(e.PublisherPubkeyB64); derr == nil {
-				pubkey = decoded
-			}
-		}
 		if _, err := stmt.ExecContext(ctx,
 			e.PluginID, e.Version, e.Name, e.Author, e.License, webURL(e.Homepage),
 			e.Description, e.LatestVersion, e.PublisherKeyID,
 			e.WasmURL, e.SignatureURL, e.ManifestURL, e.WasmSHA256Hex,
 			string(caps), string(tags), c.now().Unix(),
-			pubkey,
+			e.pubkey(),
 		); err != nil {
-			_ = c.recordRefresh(ctx, "db_error", ErrStore.Error(), 0)
+			_ = c.recordRefresh(ctx, c.db, "db_error", ErrStore.Error(), 0)
 			return 0, fmt.Errorf("%w: insert %s/%s: %w",
 				ErrStore, e.PluginID, e.Version, err)
 		}
 	}
+	// In the same transaction: DropOthers tells by the status whose the
+	// versions are.
+	if err := c.recordRefresh(ctx, tx, status, errMsg, len(idx.Plugins)); err != nil {
+		return 0, fmt.Errorf("%w: record refresh: %w", ErrStore, err)
+	}
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("%w: commit: %w", ErrStore, err)
 	}
-	if err := c.recordRefresh(ctx, status, errMsg, len(idx.Plugins)); err != nil {
-		return len(idx.Plugins), fmt.Errorf("%w: record refresh: %w", ErrStore, err)
-	}
 	return len(idx.Plugins), nil
+}
+
+// pubkey is the publisher's .pub file, which the index has as base64 for
+// JSON. Empty/invalid → empty BLOB (NOT nil — SQLite rejects nil against
+// the NOT NULL column even with a DEFAULT). Legacy index files keep
+// working: install_marketplace names the missing key.
+func (e *IndexEntry) pubkey() []byte {
+	key, err := base64Std.DecodeString(e.PublisherPubkeyB64)
+	if err != nil || key == nil {
+		return []byte{}
+	}
+	return key
+}
+
+// reservedID reports, and logs, that e has an id its key may not sign
+// (plugin.MaySignID).
+func (c *Catalog) reservedID(e IndexEntry) bool {
+	if !strings.HasPrefix(e.PluginID, agentplugin.ReservedIDPrefix) {
+		return false // whatever the key: an install says what is wrong with it
+	}
+	pk, _, err := agentplugin.LoadPublicKeyFromBytes(e.pubkey())
+	if err == nil && agentplugin.MaySignID(e.PluginID, pk, c.systemKey) {
+		return false
+	}
+	log.L.Warn("plugin catalog: entry ignored: its id is reserved for the plugins that come with Platypus",
+		"plugin", e.PluginID, "version", e.Version)
+	return true
 }
 
 const insertSQL = `INSERT INTO marketplace_plugin_versions
@@ -248,6 +303,7 @@ func (c *Catalog) fetchIndex(ctx context.Context) (*Index, error) {
 	if err := json.Unmarshal(body, &idx); err != nil {
 		return nil, fmt.Errorf("index parse: %w", err)
 	}
+	idx.Plugins = slices.DeleteFunc(idx.Plugins, c.reservedID)
 	return &idx, nil
 }
 
@@ -315,12 +371,13 @@ func errorBucket(err error) string {
 	}
 }
 
-// recordRefresh upserts the one-row-per-index status. Best-effort:
-// logged errors bubble up to the caller but Refresh has already
-// committed (or rolled back) the bulk catalog write before this
-// runs, so a recordRefresh failure doesn't corrupt state.
-func (c *Catalog) recordRefresh(ctx context.Context, status, errMsg string, count int) error {
-	_, err := c.db.ExecContext(ctx, `
+// recordRefresh upserts the one-row-per-index status in db: the
+// transaction that stores the versions, or, for a failed refresh, which
+// leaves them as they are, the database itself, best-effort.
+func (c *Catalog) recordRefresh(ctx context.Context, db interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}, status, errMsg string, count int) error {
+	_, err := db.ExecContext(ctx, `
 		INSERT INTO marketplace_index_refreshes
 		    (index_url, last_fetched_unix, last_status, last_error, plugin_count)
 		VALUES (?, ?, ?, ?, ?)

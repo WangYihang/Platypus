@@ -11,13 +11,11 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"golang.org/x/crypto/bcrypt"
 
 	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
-	"github.com/WangYihang/Platypus/internal/user"
 )
 
 var sharedThrottleSecret = []byte("0123456789abcdef0123456789abcdef")
@@ -371,7 +369,6 @@ func TestShareLoginThrottle_BothThrottles(t *testing.T) {
 
 // Over HTTP: failures on one replica refuse the sign-in on the other.
 func TestLogin_ThrottleSharedByReplicas(t *testing.T) {
-	user.SetPasswordHashCostForTest(t, bcrypt.MinCost)
 	gin.SetMode(gin.TestMode)
 	dbA, dbB := twoReplicaDBs(t)
 	engine := func(db *storage.DB) *gin.Engine {

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/objstore/objstoretest"
@@ -22,10 +23,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// TestMain removes the MinIO and PostgreSQL containers the S3 and
-// multi-replica tests may have started, and fails when an answer was not
-// as the API description says.
+// TestMain hashes passwords at bcrypt's minimum cost (internal/user tests
+// the real one), removes the MinIO and PostgreSQL containers the S3 and
+// multi-replica tests may have started, and fails when an answer was not as
+// the API description says.
 func TestMain(m *testing.M) {
+	user.PasswordHashCost = bcrypt.MinCost
 	answers := checkAnswers()
 	code := m.Run()
 	answers.report()

@@ -211,6 +211,7 @@ export const qk = {
     adminSettings: () => ["adminSettings"] as const,
     usageStatistics: () => ["usageStatistics"] as const,
     topology: (projectId: string) => ["topology", projectId] as const,
+    topologyTraffic: (projectId: string) => ["topology-traffic", projectId] as const,
 
     // --- Account (current user) ----------------------------------
     accountTokens: () => ["accountTokens"] as const,

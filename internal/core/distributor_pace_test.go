@@ -2,11 +2,14 @@ package core
 
 import (
 	"bytes"
+	"crypto/rand"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"testing/iotest"
 	"time"
 )
 
@@ -19,7 +22,7 @@ func paced(t *testing.T, body io.Reader, size int64, pace downloadPace) (addr st
 	t.Helper()
 	ended = make(chan error, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		ended <- sendArtifact(w, body, size, pace)
+		ended <- sendArtifact(w, body, size, false, pace)
 	}))
 	t.Cleanup(srv.Close)
 	return srv.Listener.Addr().String(), ended
@@ -67,7 +70,7 @@ func TestSteadyDownloadIsWhole(t *testing.T) {
 	want := bytes.Repeat([]byte("0123456789abcdef"), 6<<10)
 	pace := downloadPace{stall: 300 * time.Millisecond, start: time.Hour, bytesPerSecond: 1 << 20}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_ = sendArtifact(w, &slowReader{r: bytes.NewReader(want), wait: 100 * time.Millisecond}, int64(len(want)), pace)
+		_ = sendArtifact(w, &slowReader{r: bytes.NewReader(want), wait: 100 * time.Millisecond}, int64(len(want)), false, pace)
 	}))
 	defer srv.Close()
 	for range 2 {
@@ -96,4 +99,27 @@ type slowReader struct {
 func (s *slowReader) Read(p []byte) (int, error) {
 	time.Sleep(s.wait)
 	return s.r.Read(p[:min(len(p), 16<<10)])
+}
+
+// Of a download that breaks in the store, the client sees that it broke, also
+// when it is compressed and nobody knows its length.
+func TestBrokenDownloadIsAnError(t *testing.T) {
+	broken := io.MultiReader(io.LimitReader(rand.Reader, 200<<10), iotest.ErrReader(errors.New("the store is gone")))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Encoding", "gzip")
+		if err := sendArtifact(w, broken, 1<<20, true, defaultDownloadPace); err == nil {
+			t.Error("sendArtifact says it was sent")
+		}
+	}))
+	defer srv.Close()
+	req, _ := http.NewRequest(http.MethodGet, srv.URL, nil)
+	req.Header.Set("Accept-Encoding", "gzip") // so that Go does not unpack it
+	resp, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		return // broken before the first piece left
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if n, err := io.Copy(io.Discard, resp.Body); err == nil {
+		t.Errorf("the client got %d bytes and takes them for all", n)
+	}
 }

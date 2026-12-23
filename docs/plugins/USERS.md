@@ -47,7 +47,8 @@ What an admin does:
 - **Trust a key**: `PUT /api/v1/plugins/publishers/<key_id>` with
   `{"pubkey": "<contents of the .pub file>", "name": "Acme"}`.
 - **Stop trusting it**: `DELETE /api/v1/plugins/publishers/<key_id>`.
-  Plugins already installed keep running; new installs are refused.
+  Plugins already installed keep running; new installs are refused,
+  also of plugins that the marketplace index lists with the key.
 - **Allow unknown publishers** (setting
   `plugins.allow_unknown_publishers`, Admin settings, Plugins): off on
   a fresh deployment, on for a deployment upgraded from before the
@@ -68,7 +69,10 @@ lists the key); **Install from files** asks the server
 An install signed by a key the server does not trust fails with 409
 `publisher_not_trusted` and names the key id: ask a server admin to
 trust it. `publisher_key_conflict` (409) means the server already
-knows that key id with another key.
+knows that key id with another key. Ids that start with `com.platypus.`
+are reserved for the plugins that come with Platypus: a build with such an
+id and another key is a 400, whether or not its key is trusted, and an
+index entry like it is ignored (the server's log names it).
 
 ## Installing on one agent
 
@@ -253,7 +257,10 @@ addresses it can resolve and leaves other names to the proxy.
 
 The keys an index lists are trusted for its plugins
 ([publisher trust](SECURITY.md#server-publisher-trust)), so use one you
-control.
+control. That ends when the server starts with another index or none: it
+then forgets what the previous one listed. Installed plugins run on; to
+install or upgrade them, an admin trusts their key, or the new index lists
+it.
 
 ## Installing on many agents
 

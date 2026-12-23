@@ -4,7 +4,7 @@
 import Base from "./Base.astro";
 import Mark from "../components/Mark.astro";
 import Risk from "../components/Risk.astro";
-import { short, statusIn } from "../lib/directory.mjs";
+import { short, textsIn } from "../lib/directory.mjs";
 import { langOf } from "../lib/i18n.mjs";
 import { targets } from "../lib/matrix.mjs";
 import { everything } from "../lib/permissions.mjs";
@@ -16,7 +16,7 @@ const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const some = p.packages.filter((q) => q.optional).flatMap((q) => q.systems);
 const w = words("plugins", lang, { title: p.title, author: p.packages[0].author, version: p.packages[0].version }), t = w.page;
 const on = (text, systems) => text.replace("{systems}", systems.join(w.and));
-const status = statusIn(lang);
+const { status } = textsIn(lang);
 ---
 <Base title={t.title} description={p.sources[0].text} crumb={w.crumb}>
   <div class="wrap page">

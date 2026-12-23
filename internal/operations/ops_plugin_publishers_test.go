@@ -15,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
+	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -99,8 +100,33 @@ signature:
 
 func (p testPublisher) manifest(id, version string) []byte { return manifestNaming(id, version, p.id) }
 
-func (p testPublisher) build() *PluginBuild {
-	return p.sign("com.example.trust", "1.0.0", p.manifest("com.example.trust", "1.0.0"), []byte("w"))
+func (p testPublisher) build() *PluginBuild { return p.buildOf("com.example.trust") }
+
+func (p testPublisher) buildOf(id string) *PluginBuild {
+	return p.sign(id, "1.0.0", p.manifest(id, "1.0.0"), []byte("w"))
+}
+
+// listedBuild is a build that the marketplace index lists with p's key.
+func (p testPublisher) listedBuild() *PluginBuild {
+	b := p.build()
+	b.ListedPubkey = []byte(p.file)
+	return b
+}
+
+func (p testPublisher) seen(t *testing.T, db *storage.DB) {
+	t.Helper()
+	if _, err := db.PluginPublishers().RecordSeen(context.Background(), p.id, plugin.PublicKeyLine(p.pk), "user:test", 1); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// untrust records that an admin does not trust p.
+func (p testPublisher) untrust(t *testing.T, db *storage.DB) {
+	t.Helper()
+	p.seen(t, db)
+	if err := db.PluginPublishers().Untrust(context.Background(), p.id, "user:test", 2); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // sign is a build of id@version with these files, signed by p; without
@@ -207,6 +233,26 @@ func TestInstallPluginPublisherGate(t *testing.T) {
 				b.ListedPubkey = []byte(listed.file)
 				return b
 			}, code: CodePublisherNotTrusted},
+		{name: "a listed key that was only seen", setup: func(t *testing.T, f *fixture) { listed.seen(t, f.db) },
+			build: func(*testing.T) *PluginBuild { return listed.listedBuild() }, status: PublisherMarketplace},
+		{name: "a listed key an admin does not trust", setup: func(t *testing.T, f *fixture) { listed.untrust(t, f.db) },
+			build: func(*testing.T) *PluginBuild { return listed.listedBuild() }, code: CodePublisherNotTrusted},
+		{name: "a built-in id with a trusted key", setup: func(t *testing.T, f *fixture) { trusted.trust(t, f.db) },
+			build: func(*testing.T) *PluginBuild { return trusted.buildOf("com.platypus.sys-info") }, kind: apierror.CodeInvalidArgument},
+		{name: "a built-in id with a listed key", source: "marketplace",
+			build: func(*testing.T) *PluginBuild {
+				b := listed.buildOf("com.platypus.sys-info")
+				b.ListedPubkey = []byte(listed.file)
+				return b
+			}, kind: apierror.CodeInvalidArgument},
+		{name: "a built-in id with unknown publishers allowed", setup: func(t *testing.T, f *fixture) { setAllowUnknown(t, f.db, true) },
+			build: func(*testing.T) *PluginBuild { return unknown.buildOf("com.platypus.sys-info") }, kind: apierror.CodeInvalidArgument},
+		{name: "a built-in id with the key of the server's own bundle", setup: func(t *testing.T, f *fixture) {
+			trusted.trust(t, f.db)
+			f.svc.bulk.SystemKey = []byte(trusted.file)
+		}, build: func(*testing.T) *PluginBuild { return trusted.buildOf("com.platypus.sys-info") }, status: PublisherTrusted},
+		{name: "a built-in id with the system key", source: "system",
+			build: func(t *testing.T) *PluginBuild { return systemTestPublisher(t).buildOf("com.platypus.sys-info") }, status: PublisherSystem},
 		{name: "system key skips the gate", source: "system",
 			build: func(t *testing.T) *PluginBuild { return systemTestPublisher(t).build() }, status: PublisherSystem},
 		{name: "system key id with another key", source: "system",
@@ -282,6 +328,48 @@ func TestInstallPluginRecordsFirstSight(t *testing.T) {
 	}
 }
 
+// Every view of a listed key's status follows an admin's decision: the
+// inspection of files, the installed plugins and updates, and the list of
+// keys.
+func TestPublisherStatusFollowsDecision(t *testing.T) {
+	const id = "com.example.mkt"
+	for name, tc := range map[string]struct {
+		setup func(testPublisher, *testing.T, *storage.DB)
+		want  string
+	}{
+		"never seen":  {func(testPublisher, *testing.T, *storage.DB) {}, PublisherMarketplace},
+		"only seen":   {testPublisher.seen, PublisherMarketplace},
+		"trusted":     {testPublisher.trust, PublisherTrusted},
+		"not trusted": {testPublisher.untrust, PublisherUnknown},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, ctx, p := newFixture(t), context.Background(), newTestPublisher()
+			tc.setup(p, t, f.db)
+			if _, err := f.db.ExecContext(ctx, `
+				INSERT INTO marketplace_plugin_versions
+				  (plugin_id, version, name, latest_version, publisher_key_id, wasm_url, signature_url,
+				   wasm_sha256_hex, fetched_at_unix, publisher_pubkey)
+				VALUES (?, '1.0.0', 'm', '1.0.0', ?, 'w', 's', 'sha', 1, ?)`, id, p.id, []byte(p.file)); err != nil {
+				t.Fatal(err)
+			}
+			f.svc = New(Deps{DB: f.db, Marketplace: fakeMarket{rows: []corepkg.PluginRow{{PluginID: id, Version: "1.0.0", PublisherPubkey: []byte(p.file)}}}})
+			if got := f.svc.PublisherKeyStatus(ctx, []byte(p.file), id); got != tc.want {
+				t.Errorf("inspected: %s, want %s", got, tc.want)
+			}
+			if got := (publisherStatuses{svc: f.svc, ctx: ctx, known: map[string]storage.PluginPublisher{}}).status(p.id, true); got != tc.want {
+				t.Errorf("installed: %s, want %s", got, tc.want)
+			}
+			list, err := f.svc.ListPluginPublishers.Do(ctx, f.callers["global-admin"], &PluginPublishersRequest{})
+			if err != nil || len(list.Publishers) != 2 {
+				t.Fatalf("list = %+v, %v", list, err)
+			}
+			if v := list.Publishers[1]; v.Status != tc.want || !slices.Equal(v.MarketplacePlugins, []string{id}) {
+				t.Errorf("listed: %+v, want %s", v, tc.want)
+			}
+		})
+	}
+}
+
 // A bulk install signed by an untrusted key is refused once, as a
 // whole: no agent gets the build.
 func TestBulkInstallPluginUntrustedPublisher(t *testing.T) {
@@ -300,6 +388,29 @@ func TestBulkInstallPluginUntrustedPublisher(t *testing.T) {
 	}
 	if meta := auditMeta(t, f, rec, "plugin.install.bulk"); meta["publisher_key_id"] != p.id {
 		t.Errorf("audit meta %v", meta)
+	}
+}
+
+// A bulk install under a built-in id needs a key of the built-in plugins,
+// when it is accepted and at each host's turn.
+func TestBulkInstallPluginReservedID(t *testing.T) {
+	f, rec, pushed := publisherFixture(t)
+	defer rec.Close()
+	p := newTestPublisher()
+	p.trust(t, f.db)
+	install := func() (*BulkInstallResult, error) {
+		return f.svc.BulkInstallPlugin.Do(context.Background(), f.callers["admin"], &BulkInstallPluginRequest{
+			BulkRequest: BulkRequest{Project: "A", Agents: []string{f.hostA.AgentID, f.dbA.AgentID}},
+			Source:      "inline",
+			Resolve:     func(context.Context) (*PluginBuild, error) { return p.buildOf("com.platypus.sys-info"), nil },
+		})
+	}
+	if _, err := install(); KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(err.Error(), "reserved") || pushed.Load() != 0 {
+		t.Fatalf("err = %v, %d installs pushed", err, pushed.Load())
+	}
+	f.svc.bulk.SystemKey = []byte(p.file)
+	if _, err := install(); err != nil || pushed.Load() != 2 {
+		t.Fatalf("with the bundle's key: %v, %d installs pushed, want 2", err, pushed.Load())
 	}
 }
 

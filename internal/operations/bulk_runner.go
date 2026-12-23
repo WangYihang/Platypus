@@ -127,6 +127,10 @@ type BulkTasks struct {
 	// plugin version now, nil when it lists none. Without it the key
 	// listed when the task was accepted counts.
 	ListedKey func(ctx context.Context, pluginID, version string) []byte
+	// SystemKey is the publisher key file of the server's system bundle:
+	// it signs plugins under the built-in ids as the system key does
+	// (plugin.MaySignID). Nil: the system key alone.
+	SystemKey []byte
 	// Upgrades runs the agent upgrades.
 	Upgrades *AgentUpgrades
 
@@ -164,6 +168,7 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService) *BulkTasks {
 		pumps: map[string]chan struct{}{}, notices: map[string]bool{},
 		probe: func(string) error { return nil },
 	}
+	b.hosts.bulk = b
 	b.kinds = map[string]bulkKind{
 		bulkKindExec:          execBulkKind(links),
 		bulkKindAgentUpgrade:  b.Upgrades.bulkKind(),

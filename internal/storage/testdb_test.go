@@ -1,11 +1,6 @@
 package storage
 
 import (
-	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"io/fs"
-	"sync"
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
@@ -23,7 +18,7 @@ func openTestDB(tb testing.TB, sqlitePath string) *DB {
 		err error
 	)
 	if pgtest.Enabled() {
-		db, err = OpenURL(pgtest.NewDatabase(tb, pgTemplate(tb)))
+		db, err = OpenURL(newPGDatabase(tb))
 	} else {
 		db, err = Open(sqlitePath)
 	}
@@ -46,86 +41,15 @@ func skipOnPostgres(tb testing.TB, why string) {
 	}
 }
 
-var (
-	pgTemplateOnce sync.Once
-	pgTemplateName string
-	pgTemplateErr  error
-)
-
-// pgTemplate returns the name of a database migrated to the current
-// schema, creating it once per schema. The name carries a hash of every
-// embedded migration, so a changed migration gets a new template and test
-// processes running in parallel (one per package) share an up-to-date one;
-// creation is serialised across processes with an advisory lock.
-func pgTemplate(tb testing.TB) string {
+// newPGDatabase returns the URL of a migrated PostgreSQL database of the
+// test's own.
+func newPGDatabase(tb testing.TB) string {
 	tb.Helper()
-	pgTemplateOnce.Do(func() { pgTemplateName, pgTemplateErr = createPGTemplate(tb) })
-	if pgTemplateErr != nil {
-		tb.Fatalf("postgres test template: %v", pgTemplateErr)
-	}
-	return pgTemplateName
-}
-
-func createPGTemplate(tb testing.TB) (string, error) {
-	name := "platypus_tmpl_" + schemaHash(tb)
-	ctx := context.Background()
-	admin := pgtest.Admin(tb)
-	defer admin.Close()
-
-	conn, err := admin.Conn(ctx)
-	if err != nil {
-		return "", err
-	}
-	defer conn.Close()
-	if _, err := conn.ExecContext(ctx, `SELECT pg_advisory_lock(7064)`); err != nil {
-		return "", err
-	}
-	defer func() { _, _ = conn.ExecContext(ctx, `SELECT pg_advisory_unlock(7064)`) }()
-
-	exists, err := pgtest.DatabaseExists(ctx, admin, name)
-	if err != nil || exists {
-		return name, err
-	}
-	build := name + "_build"
-	if _, err := conn.ExecContext(ctx, `DROP DATABASE IF EXISTS "`+build+`" WITH (FORCE)`); err != nil {
-		return "", err
-	}
-	if _, err := conn.ExecContext(ctx, `CREATE DATABASE "`+build+`"`); err != nil {
-		return "", err
-	}
-	u, err := pgtest.WithDatabase(pgtest.AdminURL(tb), build)
-	if err != nil {
-		return "", err
-	}
-	db, err := OpenURL(u)
-	if err != nil {
-		return "", err
-	}
-	if err := db.Close(); err != nil {
-		return "", err
-	}
-	// Renaming only once migrated means a crash never leaves a
-	// half-built template under the final name.
-	_, err = conn.ExecContext(ctx, `ALTER DATABASE "`+build+`" RENAME TO "`+name+`"`)
-	return name, err
-}
-
-// schemaHash fingerprints every embedded migration.
-func schemaHash(tb testing.TB) string {
-	h := sha256.New()
-	for _, fsys := range []fs.FS{migrationsFS, postgresBaselineFS} {
-		err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return err
-			}
-			b, err := fs.ReadFile(fsys, p)
-			h.Write([]byte(p))
-			h.Write(b)
-			return err
-		})
+	return pgtest.NewMigrated(tb, func(url string) error {
+		db, err := OpenURL(url)
 		if err != nil {
-			tb.Fatal(err)
+			return err
 		}
-	}
-	return hex.EncodeToString(h.Sum(nil))[:16]
+		return db.Close()
+	})
 }

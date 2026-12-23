@@ -5762,17 +5762,34 @@ export interface TopologyLink {
     up: boolean;
 }
 
+export interface TopologyLinkTraffic {
+    from_host: number;
+    /** NodeID is the host's node in the topology. */
+    node_id: string;
+    /** Bytes per second. */
+    to_host: number;
+}
+
 export interface TopologyMachine {
+    approval_status: "approved" | "pending" | "rejected";
     fingerprint: string;
     first_seen_at: string;
     host_id: string;
     hostname?: string;
     last_seen_at: string;
     machine_id?: string;
+    online: boolean;
     os?: string;
+    /** PrimaryAlias, Online and ApprovalStatus are those of the host list. */
+    primary_alias?: string;
     project_id: string;
     sessions: TopologySession[];
     sys_info?: TopologySysInfo;
+    /**
+     * Usage is what the host uses now. Absent while it is offline and when
+     * its usage is not recorded.
+     */
+    usage?: HostUsageNow;
 }
 
 export interface TopologyMeshNodeRef {
@@ -5816,6 +5833,16 @@ export interface TopologySysInfo {
     platform_version?: string;
     sampled_at_unix?: number;
     uptime_seconds?: number;
+}
+
+export interface TopologyTraffic {
+    /**
+     * Known is false while the server cannot tell: at the first question for
+     * a while, and when several server replicas hold the agents' links.
+     */
+    known: boolean;
+    /** Links are those with more than 1 KiB/s; the others are quiet. */
+    links: TopologyLinkTraffic[];
 }
 
 export interface TransferItem {
@@ -5996,7 +6023,10 @@ export interface UpgradeResponse {
 }
 
 export interface UpgradeSummary {
-    /** AffectedHosts = hosts listed below: held back or outdated. */
+    /**
+     * AffectedHosts = hosts listed below: held back or outdated, and of
+     * a platform the build exists for.
+     */
     affected_hosts: number;
     held_back_hosts: number;
     /**

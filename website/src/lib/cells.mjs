@@ -4,7 +4,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { RELEASE } from "../../site.config.mjs";
-import { short } from "./matrix.mjs";
+import { limits as english, pattern, short, valuesOf } from "./matrix.mjs";
+import { fill } from "./words.mjs";
 
 const since = JSON.parse(readFileSync(path.join(process.cwd(), "data/since.json"), "utf8"));
 const day = Object.fromEntries(since.releases.map((r) => [r.tag, r.date]));
@@ -14,26 +15,35 @@ const ONE = { entries: "entry", processes: "process" };
 // Tests record "1 jobs"; the page says "1 job".
 const counted = (text) => text.replace(/\b1 ([a-z]+s)\b/g, (_, w) => `1 ${ONE[w] ?? w.slice(0, -1)}`);
 
-function saw({ saw: detail }, plugin) {
+/** The texts of a page in lang: t are its own words, the rest is beside the English data. */
+export function texts(t, { limits, needs, records }) {
+    // What a test recorded. What has no words yet, such as an error, stays as it is.
+    const record = (detail) => { const values = valuesOf(detail); return counted(records[pattern(detail)]?.replace(/#/g, () => values.shift()) ?? detail); };
+    const list = (names) => names.map((n) => needs[n]).join(t.comma);
+    const note = ({ limit, say, ...values }) => limit ? limits[limit[0]][limit[1]] : fill(t.cells[say], { ...values, ...(values.why && { why: record(values.why) }), ...(values.needs && { needs: list(values.needs) }) });
+    return { t, record, list, note };
+}
+
+function saw({ saw: detail }, plugin, { t, record }) {
     // The test puts something known on the host first and looks for it.
     const planted = [plugin?.platforms.probe ?? []].flat().some((p) => p.seed && p.contains);
-    return [detail && `${counted(detail).replace(/^./, (c) => c.toUpperCase())}.`, planted && "What the test had put on the host was among them."].filter(Boolean).join(" ")
-        || "The answer that was expected. No more was recorded.";
+    return [detail && fill(t.cells.record, { what: record(detail).replace(/^./, (c) => c.toUpperCase()) }), planted && t.cells.planted].filter(Boolean).join(t.gap) || t.cells.expected;
 }
 
 /** The lines about a cell, as [name, text]. */
-export function lines(row, t) {
-    const { status, notes, test, plugin } = row.cells[t.id];
-    if (status === "none") return [["Why", notes.join(" ") || `It is not written for ${t.name}.`]];
-    const tag = since.features[row.id]?.[t.id];
-    const why = [...notes];
-    if (!test && !notes.some((n) => /not tested|not tried|test of/i.test(n))) why.push(`It is written, but no test on ${t.name} is recorded.`);
+export function lines(row, x, own) {
+    const { status, notes, test, plugin } = row.cells[x.id], { t, note } = own, says = t.cells;
+    const why = notes.map(note);
+    if (status === "none") return [[says.why, why.join(t.gap) || fill(says.none, { name: x.name })]];
+    const tag = since.features[row.id]?.[x.id];
+    // Some notes say already that there was no test.
+    if (!test && !notes.some((n) => n.say === "skipped" || n.say === "failed" || (n.limit && /not tried/i.test(english[n.limit[0]][n.limit[1]])))) why.push(fill(says.untested, { name: x.name }));
     return [
-        ["Since", tag ? `${tag}, ${day[tag]}` : "Next version, not released yet"],
-        test && ["Last test", `${test.date}, ${test.release}, in a ${test.environment} on ${test.arch}`],
-        test && ["Test saw", saw(test, plugin)],
-        plugin && ["Plugin", `${short(plugin.id)} ${plugin.version}`],
-        why.length > 0 && [status === "limited" ? "Limits" : "Why", why.join(" ")],
+        [says.since, tag ? fill(says.version, { tag, date: day[tag] }) : says.next],
+        test && [t.lines.test, fill(says.test, { ...test, environment: t.environments[test.environment] })],
+        test && [says.saw, saw(test, plugin, own)],
+        plugin && [t.features.plugin, `${short(plugin.id)} ${plugin.version}`],
+        why.length > 0 && [status === "limited" ? t.lines.limits : says.why, why.join(t.gap)],
     ].filter(Boolean);
 }
 

@@ -11,7 +11,7 @@
    Tailwind reads @theme and gives every token a utility (bg-surface,
    text-danger, rounded-md, text-sm, font-mono); `static` also puts all
    of them on :root, where layout/theme.ts refers to them as var(--…)
-   for inline styles. Canvas code (xterm, cytoscape) needs the computed
+   for inline styles. Canvas code (xterm, the host map) needs the computed
    value: lib/cssValue.ts. src/__tests__/designTokens.test.ts keeps raw
    values out of the components.
    ────────────────────────────────────────────────────────────────────── */

@@ -1,5 +1,6 @@
 import { expect, test } from "../fixtures/test";
 import { loginAsAdmin } from "../fixtures/auth";
+import { BASELINE_HOST_ID } from "../fixtures/env";
 
 test.describe("terminal dock", () => {
     // The baseline agent globalSetup spawns is enrolled and link-
@@ -16,8 +17,7 @@ test.describe("terminal dock", () => {
         await page.getByRole("link", { name: /Hosts$/ }).click();
         await page
             .getByTestId("hosts-table")
-            .locator("table tbody tr")
-            .first()
+            .locator("table tbody tr", { has: page.locator(`a[href*="${BASELINE_HOST_ID}"]`) })
             .click();
         // After 9748a49 the default host tab is Files, not Info. The
         // "Open terminal" header button is mounted on every tab so we

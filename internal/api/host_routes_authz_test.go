@@ -229,6 +229,8 @@ func TestTopologyAndUpgradeRoutes_DenialsMatchMiddleware(t *testing.T) {
 	cases := []routeCase{
 		{role: "viewer", method: "GET", path: proj + "/topology", allowed: true},
 		{role: "non-member", method: "GET", path: proj + "/topology", status: 403, want: deniedProjectRole},
+		{role: "viewer", method: "GET", path: proj + "/topology/traffic", allowed: true},
+		{role: "non-member", method: "GET", path: proj + "/topology/traffic", status: 403, want: deniedProjectRole},
 		{role: "viewer", method: "GET", path: proj + "/topology/links/server/agent:x/stats", allowed: true},
 		{role: "non-member", method: "GET", path: proj + "/topology/links/server/agent:x/stats", status: 403, want: deniedProjectRole},
 		{role: "viewer", method: "GET", path: proj + "/hosts/" + e.hostID + "/metrics", allowed: true},

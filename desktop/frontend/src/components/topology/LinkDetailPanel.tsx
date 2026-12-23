@@ -22,12 +22,16 @@ import InlineError from "@/components/InlineError";
 import { lazyPart } from "@/components/lazyPart";
 import { locale, useT } from "@/i18n";
 
+import { rttText } from "./quality";
+
 // Fetched when the history is, not with the graph.
 const LinkRateChart = lazyPart(() => import("./LinkRateChart"));
 
 export interface LinkDetailPanelProps {
     projectId: string;
     link: TopologyLink | null;
+    /** The names of its two ends. */
+    ends: readonly [string, string];
     onClose: () => void;
 }
 
@@ -41,12 +45,15 @@ function formatBytes(n: number): string {
 export default function LinkDetailPanel({
     projectId,
     link,
+    ends,
     onClose,
 }: LinkDetailPanelProps) {
     const t = useT();
     const [history, setHistory] = useState<LinkHistoryPoint[] | null>(null);
     const [historyError, setHistoryError] = useState<unknown>(null);
     const [historyLoading, setHistoryLoading] = useState(false);
+
+    const rtt = rttText(link?.rtt_ns);
 
     async function loadHistory() {
         if (!link) return;
@@ -74,26 +81,31 @@ export default function LinkDetailPanel({
                 {link && (
                     <>
                         <SheetHeader>
-                            <SheetTitle className="font-mono text-sm">
-                                {link.a.slice(0, 8)} ↔ {link.b.slice(0, 8)}
+                            <SheetTitle className="wrap-anywhere">
+                                {ends[0]} ↔ {ends[1]}
                             </SheetTitle>
                             <SheetDescription>
                                 {link.up ? t("topology:link.up") : t("topology:link.down")}
-                                {link.rtt_ns ? ` · ${t("topology:link.rtt", { n: (link.rtt_ns / 1e6).toFixed(1) })}` : ""}
+                                {rtt && ` · ${t("topology:link.rtt", { time: rtt })}`}
                             </SheetDescription>
                         </SheetHeader>
 
                         <div className="px-4 pb-4 space-y-4 text-sm" style={{ color: palette.textPrimary }}>
-                            <DataList
-                                items={[
-                                    { label: t("topology:link.bytesIn"), value: formatBytes(link.bytes_in) },
-                                    { label: t("topology:link.bytesOut"), value: formatBytes(link.bytes_out) },
-                                    { label: t("topology:link.messagesIn"), value: link.msgs_in.toLocaleString(locale()) },
-                                    { label: t("topology:link.messagesOut"), value: link.msgs_out.toLocaleString(locale()) },
-                                ]}
-                            />
+                            {/* A link that nothing counts has no totals, not empty ones. */}
+                            {link.bytes_in + link.bytes_out + link.msgs_in + link.msgs_out > 0 && (
+                                <>
+                                    <DataList
+                                        items={[
+                                            { label: t("topology:link.bytesIn"), value: formatBytes(link.bytes_in) },
+                                            { label: t("topology:link.bytesOut"), value: formatBytes(link.bytes_out) },
+                                            { label: t("topology:link.messagesIn"), value: link.msgs_in.toLocaleString(locale()) },
+                                            { label: t("topology:link.messagesOut"), value: link.msgs_out.toLocaleString(locale()) },
+                                        ]}
+                                    />
 
-                            <Separator />
+                                    <Separator />
+                                </>
+                            )}
 
                             <section>
                                 <div className="flex items-center justify-between mb-2">
