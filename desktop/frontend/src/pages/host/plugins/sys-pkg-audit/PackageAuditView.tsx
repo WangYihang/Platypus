@@ -81,7 +81,7 @@ export default function PackageAuditView({ projectID, hostID, active }: PluginUI
                 query={query}
                 queryKey={key}
                 collect={() => packageAudit.refresh(projectID, hostID)}
-                collected={(res) => t("system:shared.items", { n: res.items })}
+                collected={(res) => t("system:shared.items", { count: res.items })}
             />
             {audit.collected ? (
                 <>

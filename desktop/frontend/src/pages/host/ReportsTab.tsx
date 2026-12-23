@@ -112,7 +112,7 @@ export default function ReportsTab({ projectID, hostID, active }: Pick<PluginUIP
                     />
                 }
             />
-            {!!days && <p className="mt-2 text-xs text-text-secondary">{t("host:reports.retention", { days })}</p>}
+            {!!days && <p className="mt-2 text-xs text-text-secondary">{t("host:reports.retention", { count: days })}</p>}
             <ConfirmDialog
                 open={deleting !== null}
                 onOpenChange={(open) => !open && setDeleting(null)}

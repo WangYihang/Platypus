@@ -62,7 +62,7 @@ export default function AutostartView({ projectID, hostID, active }: PluginUIPro
                 query={query}
                 queryKey={key}
                 collect={() => refreshHostAutostart(projectID, hostID)}
-                collected={(res) => t("system:autostart.collected", { n: res.entries })}
+                collected={(res) => t("system:autostart.collected", { count: res.entries })}
             />
             {audit.collected ? (
                 <>

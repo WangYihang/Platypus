@@ -353,6 +353,8 @@ export interface AlertRuleView {
      * opens the same alert again.
      */
     cooldown_sec: number;
+    /** DefaultName: Name is the one that the kind gives a rule. */
+    default_name?: boolean;
     enabled: boolean;
     id: string;
     kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "oom_kill" | "item_new" | "file_changed";
@@ -390,6 +392,12 @@ export interface AlertScope {
     tag?: string;
 }
 
+export interface AlertTexts {
+    detail?: Sentence[];
+    resolved_reason?: Sentence[];
+    title?: Sentence[];
+}
+
 export interface AlertView {
     acknowledged_at_ms?: number;
     acknowledged_by?: string;
@@ -398,6 +406,8 @@ export interface AlertView {
     collecting?: AlertCollecting;
     /** Count is how often it happened. */
     count: number;
+    /** DefaultName: the rule had the name that its kind gives it. */
+    default_name?: boolean;
     /**
      * Deliveries are what channels were told about it, or will be: the last
      * 50, the latest first. DeliveriesTotal counts all. A list of alerts
@@ -426,6 +436,11 @@ export interface AlertView {
      * about ends (resolved).
      */
     state: "open" | "acknowledged" | "resolved";
+    /**
+     * Texts are title, detail and resolved_reason by code, for the web UI in
+     * other languages; absent for an alert that an older server stored.
+     */
+    texts?: AlertTexts;
     title: string;
 }
 
@@ -3053,6 +3068,11 @@ export interface InspectionFinding {
     id: string;
     severity?: "critical" | "high" | "medium" | "low" | "info";
     title: string;
+    /**
+     * TitleText is the title by code, for a finding that the inspection made
+     * itself and whose title is a sentence.
+     */
+    title_text?: Sentence[];
 }
 
 export interface InspectionResultView {
@@ -3076,6 +3096,8 @@ export interface InspectionResultView {
     previous?: "passed" | "failed" | "warning" | "unknown" | "not_applicable";
     /** Reason says why it is not known, or why there may be more. */
     reason?: string;
+    /** ReasonText is reason by code, for the web UI in other languages. */
+    reason_text?: Sentence[];
     result: "passed" | "failed" | "warning" | "unknown" | "not_applicable";
 }
 
@@ -4426,6 +4448,8 @@ export interface PreviewExample {
     detail?: string;
     host_id: string;
     hostname: string;
+    /** Texts are title and detail by code, for the web UI. */
+    texts: AlertTexts;
     title: string;
 }
 
@@ -5186,6 +5210,11 @@ export interface ScopeChangeJSON {
     plugin_id: string;
     scope_change: ScopeChange;
     version: string;
+}
+
+export interface Sentence {
+    code: string;
+    values?: Record<string, string>;
 }
 
 export interface ServerInfoResponse {

@@ -50,8 +50,8 @@ function Whole({ cell, host }: { cell: ComparedCell | undefined; host: ComparedH
     if (!cell) return null;
     if (cell.state !== "present") return <Absent cell={cell} host={host} />;
     const notes = [
-        cell.count && t("inventory:compare.fromProcesses", { n: cell.count }),
-        cell.values_omitted && t("inventory:compare.valuesOmitted", { n: cell.values_omitted }),
+        cell.count && t("inventory:compare.fromProcesses", { count: cell.count }),
+        cell.values_omitted && t("inventory:compare.valuesOmitted", { count: cell.values_omitted }),
         cell.value_truncated && t("inventory:compare.valuesCut"),
         cell.incomplete && t("inventory:compare.mayMiss"),
     ].filter(Boolean);

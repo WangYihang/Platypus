@@ -48,7 +48,8 @@
         "liveSessions_one": "{{count}} live session",
         "liveSessions_other": "{{count}} live sessions",
         "needsPlugin": "Needs plugin",
-        "openFindings": "{{n}} open findings"
+        "openFindings_one": "{{count}} open finding",
+        "openFindings_other": "{{count}} open findings"
     },
     "upgrade": {
         "installed": "Agent installed {{version}} and is restarting",
@@ -326,7 +327,8 @@
         "open": "Open",
         "none": "No reports yet",
         "noneHint": "Use Report at the top of this page to make one. It is kept here as it was.",
-        "retention": "Reports are deleted after {{days}} days.",
+        "retention_one": "Reports are deleted after {{count}} day.",
+        "retention_other": "Reports are deleted after {{count}} days.",
         "delete": {
             "title": "Delete this report?",
             "what": "Nobody can open it afterwards. Files that were downloaded stay where they are.",
@@ -380,7 +382,8 @@
             "from": "{{what}} from {{from}}",
             "command": "{{what}}: {{command}}"
         },
-        "nTimes": "{{n}} times",
+        "nTimes_one": "{{count}} time",
+        "nTimes_other": "{{count}} times",
         "closed": "Closed",
         "live": "live",
         "alertState": {
@@ -418,8 +421,10 @@
             "disconnected": "Agent disconnected",
             "connected": "Agent connected",
             "connectedFrom": "Agent connected from {{address}}",
-            "failed": "{{n}} failed logins",
-            "failedFrom": "{{n}} failed logins from {{from}}",
+            "failed_one": "{{n}} failed login",
+            "failed_other": "{{n}} failed logins",
+            "failedFrom_one": "{{n}} failed login from {{from}}",
+            "failedFrom_other": "{{n}} failed logins from {{from}}",
             "reconnected": "Agent reconnected",
             "connectedAndGone": "Agent connected and disconnected",
             "connections": "Agent connected {{on}}, disconnected {{off}}",
@@ -596,7 +601,8 @@
             "scanned": "{{n}} scanned",
             "unreadable": "{{n}} unreadable",
             "excluded": "{{n}} excluded",
-            "gitStopped": "{{n}} git checkouts",
+            "gitStopped_one": "{{count}} git checkout",
+            "gitStopped_other": "{{count}} git checkouts",
             "truncated": "{{n}} truncated",
             "depthLimited": "{{n}} depth-limited",
             "skipped": "{{n}} skipped",

@@ -47,7 +47,7 @@
         "approveFirst": "先批准这台主机",
         "liveSessions_other": "{{count}} 个进行中的会话",
         "needsPlugin": "需要插件",
-        "openFindings": "{{n}} 个安全问题"
+        "openFindings_other": "{{count}} 个安全问题"
     },
     "upgrade": {
         "installed": "agent 已安装 {{version}}，正在重启",
@@ -322,7 +322,7 @@
         "open": "打开",
         "none": "还没有报告",
         "noneHint": "用页面顶部的“生成报告”生成一份。它会原样保存在这里。",
-        "retention": "报告保留 {{days}} 天，之后删除。",
+        "retention_other": "报告保留 {{count}} 天，之后删除。",
         "delete": {
             "title": "删除这份报告？",
             "what": "删除后谁都打不开它了。已经下载的文件不受影响。",
@@ -376,7 +376,7 @@
             "from": "{{what}}，来自 {{from}}",
             "command": "{{what}}：{{command}}"
         },
-        "nTimes": "{{n}} 次",
+        "nTimes_other": "{{count}} 次",
         "closed": "已关闭",
         "live": "进行中",
         "alertState": {
@@ -414,8 +414,8 @@
             "disconnected": "agent 断开连接",
             "connected": "agent 已连接",
             "connectedFrom": "agent 从 {{address}} 连接",
-            "failed": "登录失败 {{n}} 次",
-            "failedFrom": "登录失败 {{n}} 次，来自 {{from}}",
+            "failed_other": "登录失败 {{n}} 次",
+            "failedFrom_other": "登录失败 {{n}} 次，来自 {{from}}",
             "reconnected": "agent 重新连接",
             "connectedAndGone": "agent 连接后又断开",
             "connections": "agent 连接 {{on}}，断开 {{off}}",
@@ -588,7 +588,7 @@
             "scanned": "已扫描 {{n}}",
             "unreadable": "无法读取 {{n}}",
             "excluded": "已排除 {{n}}",
-            "gitStopped": "git 仓库 {{n}}",
+            "gitStopped_other": "git 仓库 {{count}}",
             "truncated": "未扫描完 {{n}}",
             "depthLimited": "达到深度上限 {{n}}",
             "skipped": "已跳过 {{n}}",
