@@ -160,6 +160,29 @@ enum StreamType {
   // advertise the "disk_space" feature; an older one answers StreamReject,
   // which decodes as a DiskSpaceReply carrying error "unsupported_type".
   STREAM_TYPE_DISK_SPACE = 18;
+
+  // server->agent. Hosts of the project that carry the connections of others
+  // to the server (#595, docs/design/mesh.md): one RelayHosts frame after the
+  // header. Sent when a link begins and after changes, only to an agent whose
+  // handshake says it takes them (link.Hello.Relay).
+  STREAM_TYPE_RELAY_HOSTS = 19;
+}
+
+// RelayHosts replaces what the agent knew.
+message RelayHosts {
+  // Off: the agent uses no way but its own, carries nobody and forgets all.
+  bool on = 1;
+  // This host carries others.
+  bool carry = 2;
+  repeated RelayHost hosts = 3;
+  // Agent ids whose certificates are revoked but have not expired.
+  repeated string revoked = 4;
+}
+
+message RelayHost {
+  string agent_id = 1;
+  // host:port where it carries others.
+  repeated string addrs = 2;
 }
 
 // LinkDrain is the StreamHeader.metadata of STREAM_TYPE_LINK_DRAIN.
