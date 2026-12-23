@@ -432,6 +432,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   configuration reference and the multi-replica, Kubernetes and
   Compose guides say to bind `--replica-listen` to a private
   interface.
+- (security, plugins) The keys that a plugin index lists are trusted only
+  while that index is the configured one, and *Stop trusting* a publisher also
+  holds for the plugins the index lists. After you turn an index off or change
+  it, or stop trusting an author, new installs and upgrades of that author's
+  plugins need an admin to trust the key; installed ones run on. The first
+  start with this version fetches the index anew if another one was
+  configured before.
+- (security, plugins) Plugin ids under `com.platypus.` are reserved for the
+  plugins that come with Platypus. A build with such an id and another key is
+  not installed, an index entry like it is ignored, and on a host that has
+  one the built-in plugin takes its place. Give your own plugins an id of
+  their own. An override with `--system-plugins-custom-key` works as before.
 
 ### Added
 
