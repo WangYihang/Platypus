@@ -1,25 +1,11 @@
-// Package objstore is the server's object store: the one place large
-// files live, so several server replicas can share them.
+// Package objstore keeps the large files, on the local disk (keys are paths
+// under the data directory) or in S3, which several replicas can share.
 //
-// Two backends implement Store:
+// Reads and writes stream, so no caller holds a whole object in memory.
 //
-//   - Local (the default) keeps objects as plain files under a root
-//     directory. The server roots it at --data-dir, so object keys are
-//     the paths the server always used (recordings/<id>.cast,
-//     release-cache/<version>/..., releases/...).
-//   - S3 talks to any S3-compatible service (AWS S3, MinIO, Cloudflare
-//     R2, ...) through minio-go.
-//
-// Reads and writes stream: Put consumes an io.Reader (S3 uploads it in
-// fixed-size multipart chunks), Get returns an io.ReadCloser, optionally
-// for a byte range, so callers never hold a whole object in memory.
-//
-// Keys are write-once by convention: a caller names an object either
-// with a fresh random id (recordings) or with its content hash
-// (plugin artefacts, release assets), so two replicas writing the same
-// key write the same bytes and no write needs a lock, a rename on the
-// store, or a read-modify-write. Put is atomic on both backends: a
-// reader sees the old object, no object, or the whole new one.
+// Keys are written once: they hold a random id or the hash of the content, so
+// two replicas that write one key write the same bytes, without a lock. Put is
+// atomic: a reader sees the old object, none, or the whole new one.
 package objstore
 
 import (
