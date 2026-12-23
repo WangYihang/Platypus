@@ -102,11 +102,11 @@ const Answers = {
     token: z.object({ token: z.string() }), trust: z.object({ server_key: z.string(), tls_ca_pem: z.string().optional() }),
     list: z.object({ entries: z.array(z.object({ name: z.string() })) }),
     upgrade: z.object({ status: z.string().optional(), error_code: z.string().optional(), error_message: z.string().optional() }),
-    watched: z.object({ files: z.array(z.object({ path: z.string(), package: z.unknown() })), next_cursor: z.string().nullish() }),
+    watched: z.object({ files: z.array(z.object({ path: z.string(), package: z.unknown().optional() })), next_cursor: z.string().nullish() }),
     changes: z.object({ changes: z.array(z.object({ id: z.union([z.string(), z.number()]), change: z.string(), review: z.string().optional() })) }),
-    diff: z.object({ lines: z.unknown(), reason: z.unknown() }),
+    diff: z.object({ lines: z.unknown().optional(), reason: z.unknown().optional() }),
     called: z.object({ results: z.tuple([z.object({ ok: z.boolean(), error: z.string().optional(), payload: z.string().nullish() })]) }),
-    metrics: z.object({ points: z.array(z.object({ cpu: z.unknown(), memory: z.object({ avg: z.number() }).nullish() })) }),
+    metrics: z.object({ points: z.array(z.object({ cpu: z.unknown().optional(), memory: z.object({ avg: z.number() }).nullish() })) }),
     plugins: z.object({ plugins: z.array(z.object({ plugin_id: z.string().optional(), id: z.string().optional() })).nullish() }),
 };
 

@@ -58,7 +58,7 @@ export function imageFrom(link: unknown) {
     return PICTURES.includes(host) && (host !== PICTURES[1] || /^\/[\w-]+\/[0-9a-f]{6,}\//.test(pathname)) ? url : null;
 }
 
-const Contributor = z.object({ type: z.literal("User"), login: z.string().regex(/^[\w-]{1,40}$/), id: z.int(), avatar_url: z.unknown() });
+const Contributor = z.object({ type: z.literal("User"), login: z.string().regex(/^[\w-]{1,40}$/), id: z.int(), avatar_url: z.unknown().optional() });
 /** The people in GitHub's answer, without bots, in its order. */
 export function contributors(answer: unknown): Found[] {
     const list = checked(z.array(z.unknown()), answer, "the list of contributors");
