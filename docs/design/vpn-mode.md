@@ -1,7 +1,9 @@
 # A network of a host under its own addresses, as with a VPN (#596)
 
-**Status: proposed.** For the release after v2.0.0. Tried on Linux; macOS and
-Windows are built and unit tested, but **nobody has run them there yet**.
+**Status: built**, for the release after v2.0.0: `internal/vpn` and
+`cmd/platypus-cli/forward_vpn.go`. Tried on Linux with IPv4. IPv6 is only tested
+between two of its own stacks. macOS and Windows are built and unit tested, but
+**nobody has run them there yet**.
 
 ```
 sudo --preserve-env=PLATYPUS_TOKEN platypus-cli forward --vpn 10.0.5.0/24 \
@@ -93,8 +95,8 @@ Before the card is made:
 
 **The address of the server** is checked at each connection to it, once its name
 is resolved: if it is in a `--vpn` network, the command ends and says so.
-With an HTTP proxy it is the proxy's address that counts. The first check is
-made again too: whoever moves with a laptop into a network with the same
+With an HTTP proxy it is the proxy's address that counts. The overlap is
+checked again then too: whoever moves with a laptop into a network with the same
 addresses would otherwise lose the server and that network.
 
 ## After a crash
@@ -124,6 +126,30 @@ Yes, so it stays. It is the number of connections open at the same time of one
 user through one host. A browser opens 6 to a server. The 129th gets a reset, and
 the CLI says why. A port scan reaches the limits first, and is meant to.
 
+The server resets a connection when 32 others of the tunnel wait to be accepted.
+With 100 programs that connected at once this happened now and then, with `-L`
+and `-D` it could too. The CLI now keeps to the 32 and lets the next one wait.
+
+## What was tried
+
+`scripts/forward_nettest/vpn.py` has the real server, agent and CLI on one Linux
+machine, in network namespaces, with a web server and PostgreSQL in the inner
+network. It takes a minute and needs root, so it is not part of CI:
+
+- web pages, SQL, 512 MiB each way compared by their hash, 100
+  connections at once; a closed port, a target that is not allowed, UDP, ping;
+- root is given up, and without `sudo` everything works too;
+- each kind of network that is refused, and the address of the server;
+- the end by Ctrl+C, `kill -9`, a revoked token, changed targets, a removed card,
+  and the same network joined while it runs: afterwards there is no card, address
+  or route;
+- the rows in the activity log.
+
+A download of 200 MiB ran at 61 MiB/s, and at 69 with `-L`, all on one machine.
+
+**Not tried:** macOS and Windows, IPv6 with a card (the system had none), Wi-Fi
+and sleep, and `sudo` itself: the script sets what it sets.
+
 ## Decisions taken for the owner
 
 | | Decision | Price |
@@ -135,3 +161,17 @@ the CLI says why. A port scan reaches the limits first, and is meant to.
 | 5. Overlap | refused, no option to force it | whoever has the same network at home needs `-L` or `-D` |
 | 6. `wintun.dll` | not shipped | one more step on Windows |
 | 7. Web UI | does not offer it yet; a code for the SOCKS proxy works | known only from the docs |
+
+## For the changelog
+
+To go into `CHANGELOG.md` once v2.0.0 is released:
+
+- (cli) `platypus-cli forward --vpn 10.0.5.0/24` opens a network of a host under
+  its own addresses, as with a VPN (#596). TCP only, without the names of that
+  network. It needs root or administrator rights to start. The server and the
+  agents need no upgrade; permission, switches, targets and limits are those of
+  port forwarding. Tried on Linux; on macOS and Windows not yet. See
+  [a whole network, as with a VPN](../port-forwarding.md#a-whole-network-as-with-a-vpn).
+- (cli) `platypus-cli` is 4.2 MB larger for it.
+- (cli) `forward`: many connections opened at the same moment are not reset any
+  more.

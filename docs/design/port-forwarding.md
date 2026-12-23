@@ -41,6 +41,8 @@ own: `127.0.0.1` unless set, a wildcard only if written out, ports from a
 configured range (`20000-20099`), SOCKS only with a password, `-L` only with
 a list of client addresses.
 
+`--vpn` takes the connections to a whole network instead: [vpn-mode.md](vpn-mode.md).
+
 ## Addresses and ports in the CLI
 
 - `-L [bind:]port:target:port` and `-D [bind:]port`, both repeatable. The
