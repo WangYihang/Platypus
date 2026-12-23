@@ -2,7 +2,7 @@
 // Runs before every build and writes what the pages and the servers read:
 //
 //   public/plugins/index.json and the packages it lists (from registry/ and .packages/)
-//   public/docs-images/<version>/                       (from docs/screenshots)
+//   public/docs-images/<version>/                       (from docs/screenshots and docs/zh/screenshots)
 //   .versions/<tag>/docs                                (from the git tags)
 //   .release.json, .figures.json                        (from GitHub, or the copies in data/)
 //   .people.json, public/people/                         (from GitHub and Open Collective, or the copies in data/)
@@ -75,7 +75,9 @@ for (const v of versions) {
             execFileSync("tar", ["-x", "-C", dir], { input: tar });
         }
     }
-    cpSync(path.join(docs, "screenshots"), path.join(WEB, "public/docs-images", v.id, "screenshots"), { recursive: true });
+    const images = path.join(WEB, "public/docs-images", v.id);
+    rmSync(images, { recursive: true, force: true });
+    for (const dir of ["screenshots", "zh/screenshots"]) if (existsSync(path.join(docs, dir))) cpSync(path.join(docs, dir), path.join(images, dir), { recursive: true });
 }
 console.log(`index: ${plugins.length} packages; docs: ${versions.map((v) => v.id).join(", ")}`);
 // A request to GitHub that was given up can keep its connection, and with it this script, open.

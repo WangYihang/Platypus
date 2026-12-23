@@ -6,7 +6,7 @@
 those set in system and user files. Pick a process or a file to see its
 variables. The search looks at names, values, command lines and paths.
 
-![Environment view of a host: the snapshot summary, the list of processes, and one of them open with its variables](../screenshots/host-environment.png)
+![Environment view of a host: the snapshot summary, the list of processes, and one of them open with its variables](../screenshots/host-environment.webp)
 
 These files are read as text and never run; `$NAME` in a value stays as it is:
 
@@ -25,7 +25,7 @@ keeps the last collection only; [changes](changes.md#changes) has what is differ
 *Command history* lists commands, newest first, with user, shell, time and
 file. The search looks at commands, paths and users.
 
-![Command history view of a host: commands with user, shell, time and source file](../screenshots/host-history.png)
+![Command history view of a host: commands with user, shell, time and source file](../screenshots/host-history.webp)
 
 It reads these files in the home of every account in `/etc/passwd`, service
 accounts too, in `/root` and in every directory in `/home`:

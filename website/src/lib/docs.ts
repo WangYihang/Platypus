@@ -26,7 +26,10 @@ function rewrite(target: string, file: string, v: Version): string {
     const anchor = hash ? `#${hash}` : "";
     if (has(v, inDocs)) return urlOf(v, inDocs) + anchor;
     if (inDocs.startsWith("zh/") && has(v, inDocs.slice(3))) return inLang(ZH, urlOf(v, inDocs.slice(3))) + anchor;
-    if (inDocs.startsWith("screenshots/") && /\.(png|webp|svg)$/.test(inDocs)) return `/docs-images/${v.id}/${inDocs}`;
+    // A Chinese page shows the Chinese picture, docs/zh/screenshots/<name>, if there is one.
+    const picture = inDocs.replace(/^zh\//, "");
+    if (picture.startsWith("screenshots/") && /\.(png|webp|svg)$/.test(picture))
+        return `/docs-images/${v.id}/${existsSync(path.join(rootOf(v), "docs", inDocs)) ? inDocs : picture}`;
     const abs = path.join(REPO, inRepo);
     const kind = existsSync(abs) && statSync(abs).isDirectory() ? "tree" : "blob";
     return `${REPOSITORY}/${kind}/${v.tag ?? "main"}/${inRepo}${anchor}`;

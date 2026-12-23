@@ -14,6 +14,20 @@ const webServer = {
     stderr: "pipe",
 } as const;
 
+export const devServer = (url: string, port: number) => ({
+    ...webServer,
+    command: `${vite("dev")} ${listen(port)}`,
+    url,
+    // Without this, Playwright SIGKILLs the dev server's process
+    // group and returns at once. Vite holds a per-project lock
+    // (node_modules/.vite/lock) keyed on its PID, so a run started
+    // straight after saw the dying process still alive and failed
+    // with "Found another Vite dev process" (#510). SIGTERM lets
+    // Vite shut down and drop its lock, and Playwright waits for
+    // the process to close; it falls back to SIGKILL after 10s.
+    gracefulShutdown: { signal: "SIGTERM" as const, timeout: 10_000 },
+});
+
 // E2E config. globalSetup spawns a backend and an agent for each worker
 // (see fixtures/env.ts) and seeds their DBs. The files are shared out among
 // the workers; the tests of one file run in order, in one of them.
@@ -57,18 +71,6 @@ export default defineConfig({
             url: baseURL,
             env: { NODE_ENV: "development" },
         },
-        {
-            ...webServer,
-            command: `${vite("dev")} ${listen(DEV_PORT)}`,
-            url: devURL,
-            // Without this, Playwright SIGKILLs the dev server's process
-            // group and returns at once. Vite holds a per-project lock
-            // (node_modules/.vite/lock) keyed on its PID, so a run started
-            // straight after saw the dying process still alive and failed
-            // with "Found another Vite dev process" (#510). SIGTERM lets
-            // Vite shut down and drop its lock, and Playwright waits for
-            // the process to close; it falls back to SIGKILL after 10s.
-            gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
-        },
+        devServer(devURL, DEV_PORT),
     ],
 });

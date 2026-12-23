@@ -137,7 +137,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/alerts.md": {
-    "hash": "95c2fa39897c412b",
+    "hash": "ae397b9a6463fa7a",
     "date": "2026-12-23"
   },
   "docs/zh/api.md": {
@@ -173,11 +173,11 @@
     "date": "2026-12-23"
   },
   "docs/zh/host-timeline.md": {
-    "hash": "e6cdcc1b875c920a",
+    "hash": "da2fd39e5c71e197",
     "date": "2026-12-23"
   },
   "docs/zh/hosts.md": {
-    "hash": "bfbfefd582ef0273",
+    "hash": "93d4daa2cdc65e44",
     "date": "2026-12-23"
   },
   "docs/zh/inspections.md": {
@@ -185,7 +185,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/inventory/access.md": {
-    "hash": "600e9684ebaaaa5c",
+    "hash": "e0be4e3b678da6d5",
     "date": "2026-12-23"
   },
   "docs/zh/inventory/changes.md": {
@@ -193,7 +193,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/inventory/environment.md": {
-    "hash": "6c0f9961bd6a11bd",
+    "hash": "f04f210f3314f119",
     "date": "2026-12-23"
   },
   "docs/zh/inventory/health.md": {
@@ -201,7 +201,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/inventory/network.md": {
-    "hash": "3ce073708458ee8e",
+    "hash": "0338c3b38574ac38",
     "date": "2026-12-23"
   },
   "docs/zh/inventory/software.md": {
@@ -241,7 +241,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/port-forwarding.md": {
-    "hash": "f7dba20f722f1fe0",
+    "hash": "aa5180dee7fbc03f",
     "date": "2026-12-23"
   },
   "docs/zh/terminal.md": {
@@ -249,7 +249,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/transfers.md": {
-    "hash": "22133d41362e33d3",
+    "hash": "a5447ac6e1f410a9",
     "date": "2026-12-23"
   },
   "docs/zh/upgrading.md": {

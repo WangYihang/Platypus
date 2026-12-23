@@ -4,6 +4,7 @@ import Base from "./Base.astro";
 import Stage from "../components/Stage.astro";
 import { readPeople, readRelease } from "../lib/data.ts";
 import { inLang, langOf, ui } from "../lib/i18n.ts";
+import { picture } from "../lib/pictures.ts";
 import { landing } from "../lib/words.ts";
 import { BASE, RELEASE } from "../../site.config.ts";
 import Figures from "../components/Figures.astro";
@@ -11,13 +12,8 @@ import Voices from "../components/Voices.astro";
 import People from "../components/People.astro";
 import Sponsors from "../components/Sponsors.astro";
 import Screens from "../components/Screens.astro";
-import overview from "../../../docs/screenshots/project-overview.png";
-import globe from "../../../docs/screenshots/hosts-globe.png";
-import terminal from "../../../docs/screenshots/host-terminal.png";
-import ssh from "../../../docs/screenshots/host-ssh.png";
-import usage from "../../../docs/screenshots/host-usage.png";
-import task from "../../../docs/screenshots/bulk-task.png";
 
+const screens = ["project-overview", "hosts-globe", "host-terminal", "host-ssh", "host-usage", "bulk-task"];
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const newest = readRelease();
 const { contributors, sponsors } = readPeople();
@@ -43,7 +39,7 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
     <Stage t={t.stage} />
   </div>
 
-  <Screens t={t.screens} pictures={[overview, globe, terminal, ssh, usage, task]} all={inLang(lang, "/features/")} pause={t.stage.pause} play={t.stage.play} />
+  <Screens t={t.screens} pictures={screens.map((name) => picture(name, lang))} all={inLang(lang, "/features/")} pause={t.stage.pause} play={t.stage.play} />
 
   <Voices t={t.comments} lang={lang} />
 
