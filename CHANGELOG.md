@@ -647,6 +647,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (web) *Load more* in a list always loads the next page. A live update at the
+  same moment ended the loading before, without a word, and a click during an
+  update ended that.
 - (web) "1 entries" and other counts of one are singular, and the defaults
   under *Preferences* no longer say "columns: {}".
 - (web) In Chinese, the search on the Security page finds the Chinese titles
