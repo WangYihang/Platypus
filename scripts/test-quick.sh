@@ -2,7 +2,8 @@
 # The tests for a change that is being worked on: `task test:quick`.
 # With `-- <commit>`, what changed since that commit counts, not since main.
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
+root=$(git rev-parse --show-toplevel)
+cd "$root"
 
 base=${1:-$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main)}
 base=$(git rev-parse --verify --quiet "$base^{commit}") || { echo "no such commit: $1" >&2; exit 2; }
@@ -50,7 +51,16 @@ else
 	not_run+=("the Go tests of the desktop app, which did not change: task test -- desktop")
 fi
 if touched '^desktop/frontend/'; then
-	(cd desktop/frontend && pnpm exec vitest run --changed "$base" --passWithNoTests)
+	# Every test file loads every text, so for Vitest a text reaches them all.
+	texts='^desktop/frontend/src/i18n/locales/'
+	if touched "$texts"; then
+		(cd desktop/frontend && pnpm exec vitest run src/i18n)
+		not_run+=("web tests that look for a text that changed: task test -- ts")
+	fi
+	if code=$(grep -vE "$texts" <<<"$changed"); then
+		# shellcheck disable=SC2086,SC2001
+		(cd desktop/frontend && pnpm exec vitest related --run --passWithNoTests $(sed "s|^|$root/|" <<<"$code"))
+	fi
 	not_run+=("web tests that the change does not reach: task test -- ts")
 else
 	not_run+=("the web tests, as the web UI did not change: task test -- ts")
