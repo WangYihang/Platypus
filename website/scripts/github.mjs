@@ -5,18 +5,20 @@ import { REPOSITORY } from "../site.config.mjs";
 const API = REPOSITORY.replace("https://github.com/", "https://api.github.com/repos/");
 const LIMIT = 10_000;
 
-/** GitHub's answer about the repository, or an error after ten seconds. */
-export async function github(what) {
-    const get = async () => {
-        const answer = await fetch(API + what, { headers: { accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(LIMIT) });
-        if (!answer.ok) throw new Error(`GitHub answered ${answer.status}`);
-        return answer.json();
-    };
+/** What `get` gives, or an error after ten seconds. */
+export async function inTime(who, get) {
     // The signal does not end the wait for a proxy that stays silent.
     let timer;
-    const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error("GitHub did not answer in time")), LIMIT + 500); });
-    return Promise.race([get(), late]).finally(() => clearTimeout(timer));
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error(`${who} did not answer in time`)), LIMIT + 500); });
+    return Promise.race([get(AbortSignal.timeout(LIMIT)), late]).finally(() => clearTimeout(timer));
 }
+
+/** GitHub's answer about the repository, or an error after ten seconds. */
+export const github = (what) => inTime("GitHub", async (signal) => {
+    const answer = await fetch(API + what, { headers: { accept: "application/vnd.github+json" }, signal });
+    if (!answer.ok) throw new Error(`GitHub answered ${answer.status}`);
+    return answer.json();
+});
 
 /** Writes what `ask` gives to `out`, or else the copy that was saved. */
 export async function orSaved(name, ask, saved, out) {

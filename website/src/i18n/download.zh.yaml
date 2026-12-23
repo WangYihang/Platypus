@@ -5,7 +5,7 @@ description: Platypus 服务端、agent 和命令行工具的下载，按系统�
 crumb: 下载
 h1: 下载 Platypus
 lead: 最新版本是 {tag}，发布于 {day}。
-install: '这条命令在 Linux 和 macOS 上安装服务端。第一次启动和添加主机的步骤见<a href="/zh/docs/quickstart/">快速开始</a>。Docker、Docker Compose 和 Helm 的命令见<a href="/zh/docs/install/">安装</a>。'
+install: '这条命令在 Linux 和 macOS 上安装服务端。接下来的步骤，以及 Windows、Docker、Docker Compose 和 Helm 的命令，见<a href="/zh/quickstart/">快速开始</a>。'
 yours:
   h: 适合这台电脑的文件
   p: 浏览器报告的系统是 {system}。

@@ -1,0 +1,75 @@
+---
+// /features/ in both languages; the words are in src/i18n/features.*.yaml.
+import { Image } from "astro:assets";
+import { readFileSync } from "node:fs";
+import Base from "./Base.astro";
+import { langOf } from "../lib/i18n.mjs";
+import { runs, targets } from "../lib/matrix.mjs";
+import { words } from "../lib/words.mjs";
+import { BASE } from "../../site.config.mjs";
+// The first page shows the other screens.
+import terminal from "../../../docs/screenshots/transfers.png";
+import information from "../../../docs/screenshots/host-info.png";
+import security from "../../../docs/screenshots/host-logins.png";
+import bulk from "../../../docs/screenshots/hosts-list.png";
+import alerts from "../../../docs/screenshots/alert-channels.png";
+
+const pictures = { terminal, information, security, bulk, alerts };
+const lang = langOf(Astro.url.pathname.slice(BASE.length));
+const { tag } = JSON.parse(readFileSync(".release.json", "utf8"));
+const { next, missing_in } = words("features", lang);
+const mark = `<span class="badge info">${next}</span>`;
+const t = words("features", lang, { next: mark, version: tag.slice(1), distributions: targets.filter((x) => x.os === "linux" && runs[x.id]).length });
+const waiting = tag === missing_in;
+let n = 0;
+---
+<Base title={t.title} description={t.description} crumb={t.crumb}>
+  <div class="wrap page">
+    <div class="page-head">
+      <h1>{t.h1}</h1>
+      <p class="lead">{t.lead}</p>
+      {waiting && <p class="small soft" set:html={t.note} />}
+    </div>
+    {t.groups.map((g) => (
+      <section>
+        <h2>{g.h}</h2>
+        {g.items?.map((f) => (
+          <div class:list={["split", { flip: n++ % 2 }]} id={f.id}>
+            <div class="words">
+              <h3>{f.h}</h3>
+              {f.p && <p set:html={f.p} />}
+              <p set:html={waiting ? `${mark} ${f.new}` : f.new} />
+              <p class="more" set:html={f.more} />
+            </div>
+            <div class="crop"><Image src={pictures[f.id]} alt={f.alt} widths={[700, 1200, 2200]} sizes="(max-width: 900px) 200vw, 1080px" /></div>
+          </div>
+        ))}
+        {g.small && <div class="small-ones">{g.small.map((x) => <div class="words"><h3>{x.h}</h3><p>{x.p}</p><p class="more" set:html={x.more} /></div>)}</div>}
+      </section>
+    ))}
+  </div>
+</Base>
+<style>
+  section { margin-top: 72px; display: grid; gap: 40px; }
+  h2 { padding-bottom: 14px; border-bottom: 1px solid var(--color-border); }
+  h3 { font-size: 20px; line-height: 1.3; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 56px; align-items: center; scroll-margin-top: 120px; }
+  .split.flip { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
+  .split.flip > .words { order: 2; }
+  .split + .split { margin-top: 32px; }
+  .words { display: grid; gap: 12px; align-content: start; }
+  .words p { color: var(--color-text-secondary); }
+  .words :global(a) { color: var(--color-text-primary); }
+  .words :global(.badge) { margin-right: 2px; }
+  /* Cropped to the part that matters, so that it can be read. */
+  .crop { overflow: hidden; aspect-ratio: 16 / 10; display: flex; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .crop img { width: 145%; max-width: none; height: auto; flex: none; align-self: start; }
+  .small-ones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 56px; }
+  @media (max-width: 900px) {
+    section { margin-top: 56px; gap: 32px; }
+    .split, .split.flip { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    .split.flip > .words { order: 0; }
+    .crop img { width: 200%; }
+  }
+  @media (max-width: 600px) { .small-ones { grid-template-columns: minmax(0, 1fr); } }
+</style>

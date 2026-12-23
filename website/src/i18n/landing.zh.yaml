@@ -5,9 +5,11 @@ description: Platypus 由一个服务端和装在每台主机上的 agent 组成
 h1: Platypus
 sub: 开源的主机管理工具
 lead: Platypus 由一个服务端和装在每台主机上的 agent 组成。装好以后，可以在浏览器里开终端、传文件、查看主机信息、接收告警。
-ways: 安装方式
-guide: 首次登录、升级和卸载
-install: 请把 <code>platypus.example.com</code> 换成你的服务器的域名或地址。
+start: 快速开始
+look: 只想先看看
+version: 当前版本 {version}
+test: 当前版本 {version}，测试版
+# 用在快速开始和下载页的命令旁边。
 warning: <strong>目前装到的是 {release}，还是测试版。</strong>请先在内网试用，不要放到公网上。下一个版本会带来安全方面的改进。
 stage:
   alt: 示意图：地球上分布着多台主机。选中其中一台，它的终端就在下方打开，并执行几条命令：法兰克福的 web-01 没有失败的服务；新加坡的 files-01 磁盘快满了，占空间的是一份旧备份；圣保罗的 pi-home 在路由器后面，照样能连上。然后轮到下一台。
@@ -17,77 +19,42 @@ stage:
   places: { web-01: 法兰克福, files-01: 新加坡, pi-home: 圣保罗 }
 screens:
   label: 网页界面的截图
-  note: 本页图片中的主机、用户和安全问题都是示例。图中是英文界面，Platypus 也有中文界面。
+  all: 全部功能
+  note: 图片中的主机、用户和安全问题都是示例。图中是英文界面，Platypus 也有中文界面。
   items:
     - h: 概览
-      p: "先列出项目里需要处理的事：安全问题、离线主机、可用更新。下面是主机和最近的活动。{next}"
+      p: "先列出项目里需要处理的事：安全问题、离线主机、可用更新。下面是主机和最近的活动。"
       alt: 项目概览页：最上面是安全问题、等待批准的主机和离线主机，下面是整体数据和最近的活动
     - h: 地图
-      p: "在地图上显示主机，可以选平面地图或地球仪。位置根据 IP 地址得出，只是大概位置。{next}"
+      p: "在地图上显示主机，可以选平面地图或地球仪。位置根据 IP 地址得出，只是大概位置。"
       alt: 地球仪上显示法兰克福、圣何塞和圣保罗的主机，旁边是地点列表
     - h: 终端
       p: 终端在页面下方打开，切换到别的页面时不会关闭。
       alt: 一台主机的终端，执行了几条命令，上方是这台主机监听的端口列表
     - h: SSH 检查
-      p: "SSH 服务实际生效的配置，以及其中发现的问题。{next}"
+      p: "SSH 服务实际生效的配置，以及其中发现的问题。"
       alt: 一台主机的 SSH 检查：上面是两个安全问题，下面是 sshd 实际生效的配置
     - h: 资源用量
-      p: "CPU、内存、负载、磁盘和网络，可以看最近一小时到最近 30 天。{next}"
+      p: "CPU、内存、负载、磁盘和网络，可以看最近一小时到最近 30 天。"
       alt: 一台主机 24 小时的资源用量：CPU、内存、负载和网络流量
     - h: 批量任务
-      p: "在多台主机上执行同一条命令，列出每台的输出和退出码。{next}"
+      p: "在多台主机上执行同一条命令，列出每台的输出和退出码。"
       alt: 批量任务：在七台主机上执行同一条命令，列出每台的结果和退出码
-features:
-  - h: 终端和文件
-    p: 可以打开主机的终端，浏览、上传和下载文件。会话会录下来，之后可以回放。大文件上传中途断线，恢复后会接着传。终端里可以用 <code>sz</code> 和 <code>rz</code>。连接由 agent 主动发起，所以在 NAT 或防火墙后面的主机不用开放入站端口。
-    more: '<a href="/docs/agent-link/">连接的原理</a>、<a href="/docs/terminal/">终端</a> {next}'
-    alt: 上传和下载列表：两个等待继续，一个因磁盘已满失败，两个已完成
-  - h: 主机信息
-    p: 主机页面会列出进程、软件包、服务、容器、SSH 配置和密钥、登录记录、环境变量、命令历史、硬件、开发工具和 Git 仓库，以及每个端口由哪个进程监听。其中一部分会自动检查，发现的问题会列出来。可以对比多台主机，也可以导出一台主机的报告。
-    more: '<a href="/docs/host-inventory/">主机资产清单</a>和<a href="/docs/host-report/">主机报告</a> {next}'
-    alt: 主机页面：CPU、内存、负载、磁盘和运行时间，一条备注，以及系统信息
-  - h: 批量操作
-    p: 可以给主机打标签，按标签筛选，然后在选中的主机上执行命令、升级 agent 或安装插件。关掉网页后任务会继续，当时离线的主机可以之后重试。
-    more: '<a href="/docs/hosts/">标签和批量操作</a> {next}'
-    alt: 主机列表，按在线状态和标签 env=prod 筛选
-  - h: 资源用量和告警
-    p: 每台主机每分钟记录一次 CPU、内存、磁盘和网络用量。出现新的 SSH 密钥、可疑登录、新的严重安全问题，或者进程因内存不足被杀时会告警。磁盘快满的告警需要手动开启。告警可以发到 Slack、Telegram、Discord、飞书、邮箱、手机或 webhook。
-    more: '<a href="/docs/hosts/#usage">资源用量</a>和<a href="/docs/alerts/">告警</a> {next}'
-    alt: 接收告警的渠道：Slack、工单系统和飞书
-trio:
-  - h: 插件
-    p: agent 的大部分功能来自签过名的 WebAssembly 插件，插件在沙箱里运行。每个插件都会列出自己使用的命令和路径，不能访问其他的。
-    more: '<a href="/plugins/">查看插件</a>'
-  - h: AI 客户端
-    p: Claude Code 等 MCP 客户端可以读取主机信息，权限与所用令牌的用户相同。默认不能执行命令，需要你开启。
-    more: '<a href="/docs/mcp/">接入 AI 客户端</a> {next}'
-  - h: 部署
-    p: 服务端是一个可执行文件，自带网页界面和数据库。也可以用 Docker、Docker Compose 或 Helm 运行。
-    more: '<a href="/zh/docs/install/">安装</a>'
-evidence:
-  h: 测试结果
-  p: "{day}，在这 {distributions} 个发行版的容器里各运行一个 agent，连接服务端进行测试。共 {all} 项检查，通过 {passed} 项，失败 {failed} 项，{open} 项没有运行。"
-  legend: 一个方块是一项检查：绿色为通过，黄色为失败，空心为没有运行。
-  more: '<a href="/platforms/">平台和功能</a>'
 figures:
   h: GitHub 上的数据
   stars: Star
   forks: Fork
-  contributors: 贡献者（不含机器人）
-  downloads: "[since] 年以来发布文件的下载次数（所有版本）"
-  note: "截至 [day]。下载次数中，[downloads2] 次是第 2 版（刚发布不久），其余都是第 1 版。"
+  contributors: 贡献者
+  downloads: "自 [since] 年以来的下载"
+  note: "截至 [day]。下载次数中第 1 版 [downloads1] 次，第 2 版 [downloads2] 次。"
 comments:
-  h: 关于第 1 版的评论
-  p: 以下是 GitHub 上关于第 1 版的评论。第 1 版是反弹 shell 管理工具，第 2 版是重新写的程序。
-  about: 关于第 1 版
+  h: GitHub 上的评论
+  p: 这些评论说的是第 1 版，当时是反弹 shell 管理工具。第 2 版是重新写的程序。
   contributor: 贡献者
-  original: 原文
+  original: 在 GitHub 上查看 [name] 的评论
   translation: 译文：
-limits:
-  h: 开始之前
-  items:
-    - '<strong>目前只在 Linux 上测试过。</strong>{macos} 和 {windows} 的 agent 也有，大部分功能也为它们写好了，但还没有测试记录。详情见<a href="/platforms/">平台支持表</a>。'
-    - '<strong>第 2 版还是候选版本。</strong>标有 {next} 的内容已经在 main 分支上，但不在 {release} 里。完整列表见<a href="/docs/whats-new/">更新内容</a>。'
-    - '<strong>还没有端口转发。</strong>计划见 <a href="{repository}/issues/491">issue 491</a>。'
-    - <strong>只能用于你自己的，或你有权管理的主机。</strong>agent 通常以 root 身份运行，控制了服务端就等于控制了所有主机，请注意保护服务端。
-next: 下个版本
+people:
+  contributors: 贡献者
+  sponsors: 赞助者
+  more: '<a href="/zh/sponsor/">赞助页面</a>'
+  none: '曾经的赞助者、赞助等级和其他帮助方式见<a href="/zh/sponsor/">赞助页面</a>。'

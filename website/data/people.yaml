@@ -1,0 +1,25 @@
+# Corrections to the contributors and sponsors on the website. Everybody comes
+# from GitHub and Open Collective by itself, see scripts/people.mjs; here is
+# who is left out or shown differently, for example because they asked for it,
+# and who sponsors in another way. Run "pnpm people:save" after a change.
+
+# "github:" and the login, or "opencollective:" and the last part of the
+# address of the profile. For example:
+#
+#   github:somebody: { leave_out: true }
+#   opencollective:somebody: { name: Another name }         # "" shows no name, picture or link
+#   opencollective:someone-else: { picture: false, link: false }
+#   opencollective:a-company: { logo: a-company.png, level: 100, until: 2027-06-30 }
+#
+# "level" is 100, 25, 5 or 0 and holds up to and including the day "until";
+# then the level is worked out from the payments again. "logo" is a file in
+# data/logos/ (PNG, JPEG, GIF or WebP).
+changes:
+  # GitHub lists the AI assistant as a user.
+  github:claude: { leave_out: true }
+
+# Sponsors who do not pay through Open Collective, or are not found there.
+# After "until" they are past sponsors. For example:
+#
+#   - { id: a-company, name: A Company, link: https://example.com, logo: a-company.png, level: 25, until: 2027-06-30 }
+sponsors: []

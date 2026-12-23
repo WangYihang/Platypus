@@ -51,14 +51,23 @@ const joined = (text) =>
         .replace(/(\S)\n *(?=[\u3000-\u303f\uff00-\uffef])/g, "$1");
 
 /** The ways of install.md: every section that starts the server, with its
- *  first commands. The first page shows them too. */
+ *  first commands, and the one that shows the secret for the first admin, if
+ *  it takes one. The quick start shows them too. */
 export const INSTALL = "install.md";
 const waysOf = (text, headings) =>
     text.split(/^## /m).slice(1).flatMap((section) => {
         const title = section.split("\n")[0];
         const code = section.match(/^```bash\n([\s\S]*?)\n```/m)?.[1];
-        return code ? [{ title, code, slug: headings.find((h) => h.text === title).slug }] : [];
+        const admin = section.split(/^\*\*/m)[1]?.match(/^```bash\n([\s\S]*?)\n```/m)?.[1];
+        return code ? [{ title, code, admin, slug: headings.find((h) => h.text === title).slug }] : [];
     });
+
+/** The demo of install.md, the commands in "sh" blocks. Being no "bash" ones,
+ *  they make no way of their own. /try/ shows them, the quick start the last. */
+const demoOf = (text) => {
+    const [start, password, remove, images, guest] = [...text.matchAll(/^```sh\n([\s\S]*?)\n```/gm)].map((m) => m[1]);
+    return { start, password, remove, images, guest };
+};
 
 export const docsLoader = {
     name: "platypus-docs",
@@ -78,6 +87,7 @@ export const docsLoader = {
                 data: {
                     title, file, lang, source: `docs/${source}`, version: v.id, url: inLang(lang, urlOf(v, file)),
                     ways: file === INSTALL ? waysOf(text, rendered.metadata.headings) : [],
+                    demo: file === INSTALL ? demoOf(text) : undefined,
                     description: intro.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*]/g, "").replace(/\s+/g, " ").slice(0, 160),
                 },
                 rendered,
