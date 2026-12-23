@@ -689,7 +689,9 @@ func posixTLSMode(pins installPins, forceInsecureDownload bool) []string {
 	case pins.TLSCAPEM != "":
 		return []string{
 			"CA_FILE=$(mktemp \"$TMP_DIR/platypus-ca-XXXXXX\")",
-			"printf '%s' \"$PLATYPUS_TLS_CA\" | base64 -d > \"$CA_FILE\"",
+			// OpenBSD has no base64.
+			"_d='base64 -d'; command -v base64 >/dev/null 2>&1 || _d='openssl base64 -d -A'",
+			"printf '%s' \"$PLATYPUS_TLS_CA\" | $_d > \"$CA_FILE\"",
 			"TLS_MODE=ca",
 		}
 	default:
@@ -754,7 +756,8 @@ var posixVerifyFunc = []string{
 }
 
 // posixDownloadFunc fetches $1 → $2 by trying curl, then wget, then
-// python3, then fetch (BSD), in that order. Each branch honours
+// python3, then fetch (FreeBSD), then the ftp of OpenBSD and NetBSD,
+// the only one those two have on a new system, in that order. Each branch honours
 // $TLS_MODE. Returns 0 on first success, 1 if every tool either is
 // missing or failed. Keeping the cascade inline (instead of a helper
 // script) preserves the "auditable in one screen" property of the
@@ -794,7 +797,18 @@ var posixDownloadFunc = []string{
 	"    [ \"$TLS_MODE\" = ca ] && _flag=\"--ca-cert=$CA_FILE\"",
 	"    if fetch -q $_flag -o \"$_out\" \"$_url\" 2>/dev/null; then return 0; fi",
 	"  fi",
-	"  echo 'platypus: no working downloader (curl/wget/python3/fetch all missing or failed)' >&2",
+	"  if [ \"$OS\" = openbsd ]; then",
+	"    _flag=\"\"",
+	"    [ \"$TLS_MODE\" = insecure ] && _flag=\"-S dont\"",
+	"    [ \"$TLS_MODE\" = ca ] && _flag=\"-S cafile=$CA_FILE\"",
+	"    if ftp -VM $_flag -o \"$_out\" \"$_url\" 2>/dev/null; then return 0; fi",
+	"  elif [ \"$OS\" = netbsd ]; then",
+	"    _env=\"\"",
+	"    [ \"$TLS_MODE\" = insecure ] && _env=\"FTPSSLNOVERIFY=1\"",
+	"    [ \"$TLS_MODE\" = ca ] && _env=\"SSL_CERT_FILE=$CA_FILE\"",
+	"    if env $_env ftp -V -o \"$_out\" \"$_url\" 2>/dev/null; then return 0; fi",
+	"  fi",
+	"  echo 'platypus: no working downloader (curl/wget/python3/fetch/ftp all missing or failed)' >&2",
 	"  return 1",
 	"}",
 }
@@ -825,6 +839,9 @@ func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins instal
 		"# Platypus agent bootstrap (Windows / PowerShell).",
 		"# One-shot enrollment; the download token is burnt on first hit.",
 		"$ErrorActionPreference = 'Stop'",
+		// Windows PowerShell redraws its progress bar for every chunk,
+		// which makes the download in a console many times slower.
+		"$ProgressPreference = 'SilentlyContinue'",
 		// Force TLS 1.2 on the .NET ServicePointManager — Windows
 		// PowerShell 5.1 defaults to Ssl3|Tls (TLS 1.0), which the
 		// ingress listener (MinVersion=TLS 1.2) rejects with the
@@ -867,7 +884,7 @@ func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins instal
 		// explicitly opted out of cert verification — falling
 		// through to BITS would replace one misleading error with
 		// another ("certificate authority is invalid or incorrect"
-		// from BITS even though IWR's `{ $true }` accepts the cert).
+		// from BITS even though IWR accepts the cert).
 		// Surface the IWR failure instead.
 		lines = append(lines,
 			"  Write-Error \"Invoke-WebRequest failed in force-insecure mode: $($_.Exception.Message)\"; exit 1",
@@ -914,33 +931,50 @@ func ps1ChecksumLines(platforms []ManifestArtifact) []string {
 	)
 }
 
+// PS1AcceptAnyCert makes Windows PowerShell 5.1 accept any TLS
+// certificate. The callback is compiled: .NET calls it on a thread
+// without a PowerShell runspace, where a script block ({ $true }) fails
+// with "There is no Runspace available" and the request with it. It
+// holds neither `$` nor `"`, so it also fits the install command, which
+// is pasted in PowerShell as well as in cmd.exe.
+const PS1AcceptAnyCert = "Add-Type 'public class PlatypusAnyCert{public static void On(){System.Net.ServicePointManager.ServerCertificateValidationCallback=delegate{return true;};}}';[PlatypusAnyCert]::On()"
+
 // ps1TLSValidation installs the download's certificate check: accept
 // anything when the operator forced insecure mode; with the server's
 // own CA, accept a chain the system trusts or one ending at that CA;
-// otherwise leave the system trust store in charge.
+// otherwise leave the system trust store in charge. PowerShell 7 does
+// not use ServicePointManager.
 func ps1TLSValidation(pins installPins, forceInsecureDownload bool) []string {
 	switch {
 	case forceInsecureDownload:
 		return []string{
 			"Write-Warning 'insecure download mode forced by install command selection; skipping TLS verification on agent download'",
-			"[System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }",
+			"if ($PSVersionTable.PSVersion.Major -ge 6) { $PSDefaultParameterValues['Invoke-WebRequest:SkipCertificateCheck'] = $true } else { " + PS1AcceptAnyCert + " }",
 		}
 	case pins.TLSCAPEM != "":
+		// Compiled for the same reason as PS1AcceptAnyCert.
 		return []string{
-			"$Ca = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(,[Convert]::FromBase64String($env:PLATYPUS_TLS_CA))",
-			"[System.Net.ServicePointManager]::ServerCertificateValidationCallback = {",
-			"  param($s, $cert, $chain, $err)",
-			"  if ($err -eq [System.Net.Security.SslPolicyErrors]::None) { return $true }",
-			"  $c = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($cert)",
-			"  $ch = New-Object System.Security.Cryptography.X509Certificates.X509Chain",
-			"  $ch.ChainPolicy.ExtraStore.Add($Ca) | Out-Null",
-			"  $ch.ChainPolicy.RevocationMode = 'NoCheck'",
-			"  $ch.ChainPolicy.VerificationFlags = 'AllowUnknownCertificateAuthority'",
-			"  if (-not $ch.Build($c)) { return $false }",
-			"  foreach ($e in $ch.ChainElements) {",
-			"    if ($e.Certificate.Thumbprint -eq $Ca.Thumbprint) { return $true }",
+			"if ($PSVersionTable.PSVersion.Major -lt 6) {",
+			"Add-Type @'",
+			"using System.Net; using System.Net.Security; using System.Security.Cryptography.X509Certificates;",
+			"public class PlatypusServerCA {",
+			"  public static void On(byte[] pem) {",
+			"    var ca = new X509Certificate2(pem);",
+			"    ServicePointManager.ServerCertificateValidationCallback = delegate(object s, X509Certificate cert, X509Chain chain, SslPolicyErrors err) {",
+			"      if (err == SslPolicyErrors.None) return true;",
+			"      if (cert == null) return false;",
+			"      var ch = new X509Chain();",
+			"      ch.ChainPolicy.ExtraStore.Add(ca);",
+			"      ch.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;",
+			"      ch.ChainPolicy.VerificationFlags = X509VerificationFlags.AllowUnknownCertificateAuthority;",
+			"      if (!ch.Build(new X509Certificate2(cert))) return false;",
+			"      foreach (var e in ch.ChainElements) if (e.Certificate.Thumbprint == ca.Thumbprint) return true;",
+			"      return false;",
+			"    };",
 			"  }",
-			"  return $false",
+			"}",
+			"'@",
+			"[PlatypusServerCA]::On([Convert]::FromBase64String($env:PLATYPUS_TLS_CA))",
 			"}",
 		}
 	default:

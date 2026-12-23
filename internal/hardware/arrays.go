@@ -9,21 +9,17 @@ import (
 
 // Array is several disks as one: md, Btrfs or ZFS.
 type Array struct {
-	Array   string `json:"name"`
-	Kind    string `json:"kind" jsonschema:"md, btrfs or zfs."`
-	UUID    string `json:"uuid,omitempty" jsonschema:"Of a Btrfs file system."`
-	Level   string `json:"level,omitempty"`
-	State   string `json:"state,omitempty" jsonschema:"As the kernel says it, such as clean for md or DEGRADED for ZFS."`
-	Devices int    `json:"devices,omitempty" jsonschema:"How many it should have; not known for ZFS."`
-	Missing int    `json:"missing,omitempty"`
-	Members []struct {
-		Name   string `json:"name"`
-		State  string `json:"state,omitempty"`
-		Errors int64  `json:"errors,omitempty"`
-	} `json:"members,omitempty"`
-	Action     string `json:"action,omitempty" jsonschema:"What md is doing: resync, recover, reshape, check or repair."`
-	Progress   *int   `json:"progress_percent,omitempty"`
-	Mismatches int64  `json:"mismatches,omitempty" jsonschema:"Sectors that differed at the last check of md."`
+	Array      string        `json:"name"`
+	Kind       string        `json:"kind" jsonschema:"md, btrfs or zfs."`
+	UUID       string        `json:"uuid,omitempty" jsonschema:"Of a Btrfs file system."`
+	Level      string        `json:"level,omitempty"`
+	State      string        `json:"state,omitempty" jsonschema:"As the kernel says it, such as clean for md or DEGRADED for ZFS."`
+	Devices    int           `json:"devices,omitempty" jsonschema:"How many it should have; not known for ZFS."`
+	Missing    int           `json:"missing,omitempty"`
+	Members    []ArrayMember `json:"members,omitempty"`
+	Action     string        `json:"action,omitempty" jsonschema:"What md is doing: resync, recover, reshape, check or repair."`
+	Progress   *int          `json:"progress_percent,omitempty"`
+	Mismatches int64         `json:"mismatches,omitempty" jsonschema:"Sectors that differed at the last check of md."`
 }
 
 func (a *Array) name() string                    { return a.Array }
@@ -48,4 +44,11 @@ func (a *Array) judge(h hits) {
 		}
 		h.Add("raid_rebuilding", low, certain, "%s (%s): %s%s", a.Array, a.Level, a.Action, progress)
 	}
+}
+
+// ArrayMember is a device of an array.
+type ArrayMember struct {
+	Name   string `json:"name"`
+	State  string `json:"state,omitempty"`
+	Errors int64  `json:"errors,omitempty"`
 }

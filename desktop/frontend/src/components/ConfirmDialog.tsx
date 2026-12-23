@@ -11,6 +11,7 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n";
 
 interface Props {
     open: boolean;
@@ -42,6 +43,7 @@ export default function ConfirmDialog({
     onConfirm,
     children,
 }: Props) {
+    const t = useT();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<unknown>(null);
 
@@ -78,7 +80,7 @@ export default function ConfirmDialog({
                 {children}
                 <InlineError error={error} />
                 <AlertDialogFooter>
-                    <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+                    <AlertDialogCancel disabled={busy}>{t("common:actions.cancel")}</AlertDialogCancel>
                     <Button
                         type="button"
                         variant={destructive ? "destructive" : "default"}

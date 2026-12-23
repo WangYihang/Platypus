@@ -13,6 +13,7 @@ import { useRemoteFileText } from "./remoteFile";
 import { useLanguageExtension } from "./languageExtension";
 import StateView from "@/components/StateView";
 import InlineError from "@/components/InlineError";
+import { useT } from "@/i18n";
 
 // SMALL_FILE_LIMIT is the in-memory edit threshold. Below: full load,
 // edit, save. Above: caller should route to FileViewerPaged instead.
@@ -26,6 +27,7 @@ interface Props {
 }
 
 export default function FileEditor({ projectID, sessionHash, path, onSaved }: Props) {
+    const t = useT();
     const [content, setContent] = useState("");
     const [dirty, setDirty] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -79,14 +81,14 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved }: Pr
             // its owner and mode. If it fails, the text stays here.
             await WriteFile(projectID, sessionHash, path, new TextEncoder().encode(content));
             setDirty(false);
-            toast.success(`Saved ${path}`);
+            toast.success(t("files:editor.saved", { path }));
             onSaved?.();
         } catch (err) {
             setSaveError(err);
         } finally {
             setSaving(false);
         }
-    }, [content, dirty, saving, projectID, sessionHash, path, onSaved]);
+    }, [content, dirty, saving, projectID, sessionHash, path, onSaved, t]);
 
     // Cmd/Ctrl+S keyboard shortcut inside the editor container.
     const keymapExt = useMemo<Extension>(
@@ -111,7 +113,7 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved }: Pr
     }, [langExt, keymapExt]);
 
     if (file.isFetching || file.text === null) {
-        return <StateView state="loading" what="the file" error={file.error} onRetry={file.refetch} />;
+        return <StateView state="loading" what={t("files:theFile")} error={file.error} onRetry={file.refetch} />;
     }
 
     return (
@@ -119,16 +121,16 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved }: Pr
             <div className="flex items-center justify-between border-b px-3 py-2 text-sm">
                 <div className="truncate font-mono">{path}</div>
                 <div className="flex items-center gap-2">
-                    {dirty && <span className="text-xs text-warning">unsaved</span>}
+                    {dirty && <span className="text-xs text-warning">{t("files:editor.unsaved")}</span>}
                     <Button type="button" size="sm" disabled={!dirty} loading={saving} onClick={save}>
                         <Save className="size-3.5" />
-                        Save
+                        {t("common:actions.save")}
                     </Button>
                 </div>
             </div>
             <InlineError
                 error={saveError}
-                what="Not saved. Your text is still here, but the file on the host may be incomplete until you save again."
+                what={t("files:editor.failed")}
                 className="m-3"
             />
             <div className="flex-1 overflow-hidden">

@@ -1,5 +1,6 @@
 import { Input } from "@/components/ui/input";
 import { font, palette } from "../../../../layout/theme";
+import { useT } from "@/i18n";
 
 interface Props {
     description: string;
@@ -7,14 +8,15 @@ interface Props {
 }
 
 export default function DescriptionStep({ description, onChange }: Props) {
+    const t = useT();
     return (
         <div className="space-y-3" data-testid="enroll-wizard-description">
             <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
-                Optional note shown in Audit and install artifact records.
+                {t("enrollment:note.hint")}
             </div>
             <Input
                 autoFocus
-                placeholder="Deploy for web-01"
+                placeholder={t("enrollment:form.noteExample")}
                 value={description}
                 onChange={(e) => onChange(e.target.value)}
             />

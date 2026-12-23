@@ -10,8 +10,9 @@
 #
 # Operators rsync the resulting tree onto the server's data volume
 # (or mount the same directory directly in dev / single-host setups);
-# the server picks it up on the next manifest fetch — no restart
-# required.
+# the server picks it up on the next manifest fetch. It chooses where
+# its agents come from when it starts, so the first tree needs a restart:
+# without one, a server that found no agents keeps answering 503.
 #
 # Required environment variables:
 #
@@ -62,7 +63,9 @@ for pair in $PLATFORMS; do
   # Match .goreleaser.yaml's MIPS softfloat variants: one universal
   # binary per MIPS target covers both hardfloat and FPU-less CPUs.
   build_env=(GOOS="$GOOS" GOARCH="$GOARCH" CGO_ENABLED=0)
+  # Its goarm too: Go's own choice, 7, does not run on an ARMv6 machine.
   case "$GOARCH" in
+    arm) build_env+=(GOARM=6) ;;
     mips|mipsle) build_env+=(GOMIPS=softfloat) ;;
     mips64|mips64le) build_env+=(GOMIPS64=softfloat) ;;
   esac
@@ -75,7 +78,7 @@ for pair in $PLATFORMS; do
   # signed manifest; embedded git metadata is redundant.
   env "${build_env[@]}" \
     go build -trimpath -buildvcs=false \
-    -ldflags="-s -w -X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey=${AGENT_SIGNING_PUBKEY_B64}" \
+    -ldflags="-s -w -X github.com/WangYihang/Platypus/pkg/version.Version=v${VERSION#v} -X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey=${AGENT_SIGNING_PUBKEY_B64}" \
     -o "$out" ./cmd/platypus-agent
 
   size=$(wc -c <"$out" | tr -d ' ')

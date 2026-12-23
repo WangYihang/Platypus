@@ -36,7 +36,7 @@ func NewProjectSecretsHandler(db *storage.DB) *ProjectSecretsHandler {
 
 type createProjectSecretRequest struct {
 	Name        string `json:"name" binding:"required"`
-	Description string `json:"description"`
+	Description string `json:"description,omitempty"`
 	// Value is the plaintext, supplied once at create time. Echoed
 	// back nowhere, never persisted in plaintext, and the field is
 	// pointedly NOT included in any response shape.

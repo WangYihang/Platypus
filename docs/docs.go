@@ -18664,6 +18664,16 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Only with q, at most 100: kind and problem, such as hardware.raid_degraded, that match as well as the text; may be repeated",
+                        "name": "problem",
+                        "in": "query"
+                    },
+                    {
                         "type": "boolean",
                         "description": "Also those that somebody marked as expected",
                         "name": "expected",
@@ -18702,7 +18712,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "invalid kind, severity, sort, limit or cursor",
+                        "description": "invalid kind, severity, sort, limit or cursor, or too many problems",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -19985,6 +19995,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "Only with q: finding IDs that match as well as the text, separated by commas, at most 100. A part of an ID may be *",
+                        "name": "finding_id",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "Page size (default 50, max 200)",
                         "name": "limit",
@@ -20005,7 +20021,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "invalid cursor",
+                        "description": "invalid cursor or finding_id",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -21022,6 +21038,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope": {
             "type": "object",
+            "required": [
+                "family"
+            ],
             "properties": {
                 "commands": {
                     "type": "array",
@@ -21084,7 +21103,14 @@ const docTemplate = `{
                 },
                 "min_severity": {
                     "description": "MinSeverity is the least severity of a finding.",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
                 },
                 "offline_min": {
                     "description": "OfflineMin is how many minutes a host must be offline.",
@@ -21097,6 +21123,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_alerts.Preview": {
             "type": "object",
+            "required": [
+                "examples",
+                "found",
+                "hosts",
+                "hosts_checked",
+                "hosts_in_scope"
+            ],
             "properties": {
                 "examples": {
                     "description": "Examples are up to 20 of them; none for SSH keys.",
@@ -21131,6 +21164,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_alerts.PreviewExample": {
             "type": "object",
+            "required": [
+                "host_id",
+                "hostname",
+                "title"
+            ],
             "properties": {
                 "detail": {
                     "type": "string"
@@ -21148,6 +21186,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_apierror.Body": {
             "type": "object",
+            "required": [
+                "code",
+                "error"
+            ],
             "properties": {
                 "code": {
                     "description": "Code says it for programs, and is stable.",
@@ -21292,6 +21334,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_containers.Runtime": {
             "type": "object",
+            "required": [
+                "runtime",
+                "status"
+            ],
             "properties": {
                 "message": {
                     "description": "Message says why it could not be asked, or, with StatusOK, what it\ndoes not tell.",
@@ -21305,10 +21351,22 @@ const docTemplate = `{
                     }
                 },
                 "runtime": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "docker",
+                        "podman",
+                        "cri"
+                    ]
                 },
                 "status": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "ok",
+                        "missing",
+                        "stopped",
+                        "denied",
+                        "error"
+                    ]
                 },
                 "version": {
                     "type": "string"
@@ -21317,6 +21375,22 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_core_plugin.PluginRow": {
             "type": "object",
+            "required": [
+                "author",
+                "capabilities",
+                "description",
+                "fetched_at_unix",
+                "homepage",
+                "latest_version",
+                "license",
+                "name",
+                "plugin_id",
+                "publisher_key_id",
+                "signature_url",
+                "version",
+                "wasm_sha256_hex",
+                "wasm_url"
+            ],
             "properties": {
                 "author": {
                     "type": "string"
@@ -21325,7 +21399,8 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "config_defaults": {
                     "type": "object"
@@ -21392,6 +21467,17 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_credentialfiles.File": {
             "type": "object",
+            "required": [
+                "certain",
+                "flags",
+                "kind",
+                "mode",
+                "mtime_unix",
+                "owner",
+                "path",
+                "size",
+                "user"
+            ],
             "properties": {
                 "certain": {
                     "description": "Certain: the name says it holds a credential; else it only may.",
@@ -21445,6 +21531,14 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_devtools.Tool": {
             "type": "object",
+            "required": [
+                "default",
+                "path",
+                "source",
+                "tool",
+                "user",
+                "version"
+            ],
             "properties": {
                 "arch": {
                     "type": "string"
@@ -21480,6 +21574,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_fileintegrity.Line": {
             "type": "object",
+            "required": [
+                "op",
+                "text"
+            ],
             "properties": {
                 "new": {
                     "type": "integer"
@@ -21505,6 +21603,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_fileintegrity.Unread": {
             "type": "object",
+            "required": [
+                "path",
+                "reason"
+            ],
             "properties": {
                 "path": {
                     "type": "string"
@@ -21529,6 +21631,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_gitrepos.Remote": {
             "type": "object",
+            "required": [
+                "credential",
+                "name",
+                "url"
+            ],
             "properties": {
                 "credential": {
                     "type": "boolean"
@@ -21543,6 +21650,18 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_gitrepos.Repository": {
             "type": "object",
+            "required": [
+                "branch",
+                "commit",
+                "flags",
+                "mode",
+                "owner",
+                "path",
+                "remotes",
+                "traits",
+                "type",
+                "user"
+            ],
             "properties": {
                 "branch": {
                     "type": "string"
@@ -21597,7 +21716,12 @@ const docTemplate = `{
                     }
                 },
                 "type": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "normal",
+                        "bare",
+                        "worktree"
+                    ]
                 },
                 "uid": {
                     "description": "UID is missing when the agent does not report owners.",
@@ -21614,6 +21738,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hardware.Array": {
             "type": "object",
+            "required": [
+                "kind",
+                "name"
+            ],
             "properties": {
                 "action": {
                     "type": "string"
@@ -21630,18 +21758,7 @@ const docTemplate = `{
                 "members": {
                     "type": "array",
                     "items": {
-                        "type": "object",
-                        "properties": {
-                            "errors": {
-                                "type": "integer"
-                            },
-                            "name": {
-                                "type": "string"
-                            },
-                            "state": {
-                                "type": "string"
-                            }
-                        }
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.ArrayMember"
                     }
                 },
                 "mismatches": {
@@ -21664,8 +21781,29 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_hardware.ArrayMember": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "errors": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_hardware.Attribute": {
             "type": "object",
+            "required": [
+                "name",
+                "value"
+            ],
             "properties": {
                 "id": {
                     "type": "integer"
@@ -21747,6 +21885,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hardware.CrashDump": {
             "type": "object",
+            "required": [
+                "path"
+            ],
             "properties": {
                 "mtime_unix": {
                     "type": "integer"
@@ -21758,6 +21899,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hardware.DIMM": {
             "type": "object",
+            "required": [
+                "size_bytes"
+            ],
             "properties": {
                 "bank": {
                     "type": "string"
@@ -21787,6 +21931,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hardware.Disk": {
             "type": "object",
+            "required": [
+                "kind",
+                "name"
+            ],
             "properties": {
                 "health": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Health"
@@ -21840,6 +21988,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hardware.Growth": {
             "type": "object",
+            "required": [
+                "at_unix",
+                "counter",
+                "from"
+            ],
             "properties": {
                 "at_unix": {
                     "type": "integer"
@@ -21943,11 +22096,15 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hardware.Module": {
             "type": "object",
+            "required": [
+                "name"
+            ],
             "properties": {
                 "name": {
                     "type": "string"
                 },
                 "parameters": {
+                    "description": "A withheld value never left the host.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Parameter"
@@ -21972,6 +22129,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hardware.Node": {
             "type": "object",
+            "required": [
+                "id"
+            ],
             "properties": {
                 "cpus": {
                     "type": "string"
@@ -21986,6 +22146,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hardware.PCI": {
             "type": "object",
+            "required": [
+                "address"
+            ],
             "properties": {
                 "address": {
                     "type": "string"
@@ -22018,6 +22181,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hardware.Parameter": {
             "type": "object",
+            "required": [
+                "name"
+            ],
             "properties": {
                 "name": {
                     "type": "string"
@@ -22033,6 +22199,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hardware.Part": {
             "type": "object",
+            "required": [
+                "type"
+            ],
             "properties": {
                 "array": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.Array"
@@ -22072,7 +22241,20 @@ const docTemplate = `{
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.System"
                 },
                 "type": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "boot",
+                        "cpu",
+                        "dimm",
+                        "memory",
+                        "node",
+                        "system",
+                        "pci",
+                        "usb",
+                        "array",
+                        "disk",
+                        "module"
+                    ]
                 },
                 "usb": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_hardware.USB"
@@ -22081,6 +22263,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hardware.Partition": {
             "type": "object",
+            "required": [
+                "name"
+            ],
             "properties": {
                 "name": {
                     "type": "string"
@@ -22139,6 +22324,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hardware.USB": {
             "type": "object",
+            "required": [
+                "address"
+            ],
             "properties": {
                 "address": {
                     "type": "string"
@@ -22165,6 +22353,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hardware.Vulnerability": {
             "type": "object",
+            "required": [
+                "name",
+                "state"
+            ],
             "properties": {
                 "name": {
                     "type": "string"
@@ -22176,6 +22368,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hostaudit.Warning": {
             "type": "object",
+            "required": [
+                "code",
+                "message",
+                "path"
+            ],
             "properties": {
                 "code": {
                     "type": "string"
@@ -22193,7 +22390,15 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hostbackups.Backup": {
             "type": "object",
+            "required": [
+                "since_unix",
+                "state",
+                "target"
+            ],
             "properties": {
+                "description": {
+                    "type": "string"
+                },
                 "detail": {
                     "type": "string"
                 },
@@ -22233,6 +22438,9 @@ const docTemplate = `{
                         "backup_small"
                     ]
                 },
+                "remediation": {
+                    "type": "string"
+                },
                 "since_unix": {
                     "type": "integer"
                 },
@@ -22247,6 +22455,10 @@ const docTemplate = `{
                 },
                 "target": {
                     "description": "Target is the path or unit that was looked at.",
+                    "type": "string"
+                },
+                "title": {
+                    "description": "Title, Description and Remediation are those of Problem's rule. They are not stored.",
                     "type": "string"
                 },
                 "usual_size": {
@@ -22270,6 +22482,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hostbackups.NewestFile": {
             "type": "object",
+            "required": [
+                "mtime_unix",
+                "path",
+                "size"
+            ],
             "properties": {
                 "mtime_unix": {
                     "type": "integer"
@@ -22284,6 +22501,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hostservices.Restarts": {
             "type": "object",
+            "required": [
+                "count",
+                "seen_at_unix"
+            ],
             "properties": {
                 "count": {
                     "type": "integer"
@@ -22295,6 +22516,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_hostservices.Service": {
             "type": "object",
+            "required": [
+                "active",
+                "name",
+                "type"
+            ],
             "properties": {
                 "active": {
                     "type": "string"
@@ -22356,7 +22582,11 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "type": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "service",
+                        "timer"
+                    ]
                 }
             }
         },
@@ -22392,6 +22622,15 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_inventory.Listener": {
             "type": "object",
+            "required": [
+                "address",
+                "exposure",
+                "family",
+                "owners",
+                "port",
+                "processes",
+                "protocol"
+            ],
             "properties": {
                 "address": {
                     "type": "string"
@@ -22400,10 +22639,19 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "exposure": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "loopback",
+                        "any",
+                        "address"
+                    ]
                 },
                 "family": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "ipv4",
+                        "ipv6"
+                    ]
                 },
                 "owners": {
                     "type": "array",
@@ -22419,7 +22667,11 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "protocol": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "tcp",
+                        "udp"
+                    ]
                 },
                 "user": {
                     "description": "User made the socket; known even when no process was found.",
@@ -22429,6 +22681,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_inventory.ListenerOwner": {
             "type": "object",
+            "required": [
+                "name",
+                "pid",
+                "ppid",
+                "user"
+            ],
             "properties": {
                 "command": {
                     "type": "string"
@@ -22477,6 +22735,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_ipinfo.Info": {
             "type": "object",
+            "required": [
+                "ip"
+            ],
             "properties": {
                 "city": {
                     "type": "string"
@@ -22511,6 +22772,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_logingest.Entry": {
             "type": "object",
+            "required": [
+                "level",
+                "message",
+                "source",
+                "time"
+            ],
             "properties": {
                 "attrs": {
                     "type": "object",
@@ -22528,6 +22795,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "source": {
+                    "description": "\"agent\" for the agent's own log, \"plugin\" for a plugin's.",
                     "type": "string"
                 },
                 "time": {
@@ -22537,6 +22805,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_neighbours.Address": {
             "type": "object",
+            "required": [
+                "address",
+                "last_seen_unix"
+            ],
             "properties": {
                 "address": {
                     "type": "string"
@@ -22548,6 +22820,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_neighbours.Neighbour": {
             "type": "object",
+            "required": [
+                "addresses",
+                "interface",
+                "last_seen_unix",
+                "mac"
+            ],
             "properties": {
                 "addresses": {
                     "description": "Addresses, the last answered first.",
@@ -22599,6 +22877,14 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_networksecurity.Certificate": {
             "type": "object",
+            "required": [
+                "ca",
+                "more",
+                "names",
+                "names_total",
+                "path",
+                "self_signed"
+            ],
             "properties": {
                 "ca": {
                     "type": "boolean"
@@ -22648,12 +22934,21 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_networksecurity.Firewall": {
             "type": "object",
+            "required": [
+                "family",
+                "rules",
+                "state"
+            ],
             "properties": {
                 "backend": {
                     "type": "string"
                 },
                 "family": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "ipv4",
+                        "ipv6"
+                    ]
                 },
                 "reason": {
                     "type": "string"
@@ -22663,12 +22958,23 @@ const docTemplate = `{
                 },
                 "state": {
                     "description": "State: DefaultDeny, Partial, Open, NoTool or Unknown.",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "default_deny",
+                        "partial",
+                        "open",
+                        "no_tool",
+                        "unknown"
+                    ]
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_networksecurity.Item": {
             "type": "object",
+            "required": [
+                "flags",
+                "type"
+            ],
             "properties": {
                 "certificate": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Certificate"
@@ -22695,12 +23001,27 @@ const docTemplate = `{
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Setting"
                 },
                 "type": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "firewall",
+                        "listener",
+                        "resolver",
+                        "resolver_file",
+                        "setting",
+                        "certificate"
+                    ]
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_networksecurity.Listener": {
             "type": "object",
+            "required": [
+                "address",
+                "port",
+                "programs",
+                "proto",
+                "scope"
+            ],
             "properties": {
                 "address": {
                     "type": "string"
@@ -22712,13 +23033,21 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Program"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "proto": {
                     "type": "string"
                 },
                 "scope": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "all",
+                        "public",
+                        "private",
+                        "link_local",
+                        "loopback"
+                    ]
                 },
                 "service": {
                     "description": "Service is what usually has the port.",
@@ -22728,6 +23057,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_networksecurity.Program": {
             "type": "object",
+            "required": [
+                "name",
+                "user"
+            ],
             "properties": {
                 "name": {
                     "type": "string"
@@ -22742,6 +23075,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_networksecurity.Resolver": {
             "type": "object",
+            "required": [
+                "address",
+                "line",
+                "path"
+            ],
             "properties": {
                 "address": {
                     "type": "string"
@@ -22757,12 +23095,23 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "scope": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "all",
+                        "public",
+                        "private",
+                        "link_local",
+                        "loopback"
+                    ]
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_networksecurity.ResolverFile": {
             "type": "object",
+            "required": [
+                "mode",
+                "path"
+            ],
             "properties": {
                 "mode": {
                     "type": "integer"
@@ -22780,6 +23129,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_networksecurity.Setting": {
             "type": "object",
+            "required": [
+                "line",
+                "name",
+                "path",
+                "value"
+            ],
             "properties": {
                 "line": {
                     "type": "integer"
@@ -22797,6 +23152,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AcceptFileChangesRequest": {
             "type": "object",
+            "required": [
+                "ids"
+            ],
             "properties": {
                 "ids": {
                     "type": "array",
@@ -22811,6 +23169,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AcceptFileGroupRequest": {
             "type": "object",
+            "required": [
+                "path",
+                "state_hash"
+            ],
             "properties": {
                 "note": {
                     "type": "string"
@@ -22825,6 +23187,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AcknowledgedAlerts": {
             "type": "object",
+            "required": [
+                "acknowledged"
+            ],
             "properties": {
                 "acknowledged": {
                     "type": "integer"
@@ -22833,6 +23198,19 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ActivityView": {
             "type": "object",
+            "required": [
+                "action",
+                "actor_name",
+                "actor_type",
+                "at",
+                "category",
+                "count",
+                "first_at",
+                "id",
+                "last_at",
+                "outcome",
+                "project_id"
+            ],
             "properties": {
                 "action": {
                     "type": "string"
@@ -22883,10 +23261,16 @@ const docTemplate = `{
                 },
                 "meta": {},
                 "outcome": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "success",
+                        "denied",
+                        "error"
+                    ]
                 },
                 "project_id": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "request_id": {
                     "type": "string"
@@ -22907,6 +23291,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AlertChannelDeliveriesPage": {
             "type": "object",
+            "required": [
+                "deliveries"
+            ],
             "properties": {
                 "deliveries": {
                     "type": "array",
@@ -22921,6 +23308,17 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AlertChannelDelivery": {
             "type": "object",
+            "required": [
+                "attempts",
+                "created_at_ms",
+                "events",
+                "hosts_offline",
+                "hosts_online",
+                "id",
+                "opened",
+                "resolved",
+                "state"
+            ],
             "properties": {
                 "attempts": {
                     "type": "integer"
@@ -23008,6 +23406,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AlertChannelTest": {
             "type": "object",
+            "required": [
+                "ok"
+            ],
             "properties": {
                 "error": {
                     "description": "Error is why it did not arrive.",
@@ -23020,6 +23421,19 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AlertChannelView": {
             "type": "object",
+            "required": [
+                "created_at_ms",
+                "enabled",
+                "events",
+                "host_events",
+                "id",
+                "kind",
+                "name",
+                "project_id",
+                "settings",
+                "target",
+                "updated_at_ms"
+            ],
             "properties": {
                 "created_at_ms": {
                     "type": "integer"
@@ -23107,6 +23521,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage": {
             "type": "object",
+            "required": [
+                "channels",
+                "server_bot",
+                "unavailable"
+            ],
             "properties": {
                 "channels": {
                     "type": "array",
@@ -23132,12 +23551,34 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AlertCollecting": {
             "type": "object",
+            "required": [
+                "kinds",
+                "until_ms"
+            ],
             "properties": {
                 "kinds": {
                     "description": "Kinds are inventory kinds, without those the policy turns off.",
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                            "environment",
+                            "command_history",
+                            "ssh_audit",
+                            "auth_events",
+                            "autostart",
+                            "containers",
+                            "credential_files",
+                            "network_security",
+                            "package_audit",
+                            "hardware",
+                            "developer_tools",
+                            "git_repositories",
+                            "file_integrity",
+                            "neighbours",
+                            "services",
+                            "backups"
+                        ]
                     }
                 },
                 "until_ms": {
@@ -23147,6 +23588,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView": {
             "type": "object",
+            "required": [
+                "attempts",
+                "channel_id",
+                "channel_name",
+                "event",
+                "state"
+            ],
             "properties": {
                 "attempts": {
                     "type": "integer"
@@ -23190,6 +23638,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AlertRuleChannel": {
             "type": "object",
+            "required": [
+                "id",
+                "name"
+            ],
             "properties": {
                 "id": {
                     "type": "string"
@@ -23242,6 +23694,21 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AlertRuleView": {
             "type": "object",
+            "required": [
+                "active_from_ms",
+                "builtin",
+                "channels",
+                "cooldown_sec",
+                "enabled",
+                "id",
+                "kind",
+                "name",
+                "params",
+                "project_id",
+                "scope",
+                "severity",
+                "updated_at_ms"
+            ],
             "properties": {
                 "active_from_ms": {
                     "description": "ActiveFromMs: what happened before does not open an alert.",
@@ -23325,6 +23792,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AlertRulesPage": {
             "type": "object",
+            "required": [
+                "collection_interval_sec",
+                "rules"
+            ],
             "properties": {
                 "collection_interval_sec": {
                     "description": "CollectionIntervalSec is how often logins and the SSH audit are\ncollected on a schedule; 0 when they are not.",
@@ -23343,6 +23814,21 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AlertView": {
             "type": "object",
+            "required": [
+                "count",
+                "host_id",
+                "hostname",
+                "id",
+                "kind",
+                "last_seen_at_ms",
+                "opened_at_ms",
+                "project_id",
+                "rule_id",
+                "rule_name",
+                "severity",
+                "state",
+                "title"
+            ],
             "properties": {
                 "acknowledged_at_ms": {
                     "type": "integer"
@@ -23373,6 +23859,7 @@ const docTemplate = `{
                     }
                 },
                 "deliveries_total": {
+                    "description": "Of these, deliveries has the last 50.",
                     "type": "integer"
                 },
                 "detail": {
@@ -23382,6 +23869,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "hostname": {
+                    "description": "The host's name when the alert opened.",
                     "type": "string"
                 },
                 "id": {
@@ -23452,6 +23940,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AlertsPage": {
             "type": "object",
+            "required": [
+                "alerts"
+            ],
             "properties": {
                 "alerts": {
                     "type": "array",
@@ -23466,6 +23957,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AlertsSummary": {
             "type": "object",
+            "required": [
+                "by_severity",
+                "failing_channels",
+                "open"
+            ],
             "properties": {
                 "by_severity": {
                     "description": "BySeverity has only the severities that occur.",
@@ -23485,6 +23981,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuditItems-credentialfiles_File": {
             "type": "object",
+            "required": [
+                "collected",
+                "host_id",
+                "incomplete",
+                "items",
+                "total"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -23540,6 +24043,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuditItems-devtools_Tool": {
             "type": "object",
+            "required": [
+                "collected",
+                "host_id",
+                "incomplete",
+                "items",
+                "total"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -23595,6 +24105,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuditItems-gitrepos_Repository": {
             "type": "object",
+            "required": [
+                "collected",
+                "host_id",
+                "incomplete",
+                "items",
+                "total"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -23650,6 +24167,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuditItems-hardware_Part": {
             "type": "object",
+            "required": [
+                "collected",
+                "host_id",
+                "incomplete",
+                "items",
+                "total"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -23705,6 +24229,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuditItems-hostservices_Service": {
             "type": "object",
+            "required": [
+                "collected",
+                "host_id",
+                "incomplete",
+                "items",
+                "total"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -23760,6 +24291,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuditItems-neighbours_Neighbour": {
             "type": "object",
+            "required": [
+                "collected",
+                "host_id",
+                "incomplete",
+                "items",
+                "total"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -23815,6 +24353,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuditItems-networksecurity_Item": {
             "type": "object",
+            "required": [
+                "collected",
+                "host_id",
+                "incomplete",
+                "items",
+                "total"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -23870,6 +24415,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuditItems-packageaudit_Item": {
             "type": "object",
+            "required": [
+                "collected",
+                "host_id",
+                "incomplete",
+                "items",
+                "total"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -23925,6 +24477,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuditRefreshed": {
             "type": "object",
+            "required": [
+                "collected",
+                "findings",
+                "host_id",
+                "incomplete",
+                "items"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -23963,6 +24522,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuthCoverageView": {
             "type": "object",
+            "required": [
+                "sources"
+            ],
             "properties": {
                 "complete_from_unix": {
                     "description": "CompleteFromUnix: every event from then to CompleteToUnix that a\nreadable log had is stored. Absent when not known.",
@@ -23987,6 +24549,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuthDay": {
             "type": "object",
+            "required": [
+                "counts",
+                "day"
+            ],
             "properties": {
                 "counts": {
                     "type": "object",
@@ -24002,6 +24568,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuthEventSearchResult": {
             "type": "object",
+            "required": [
+                "events",
+                "names_hidden",
+                "redaction"
+            ],
             "properties": {
                 "events": {
                     "type": "array",
@@ -24035,6 +24606,14 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuthEventView": {
             "type": "object",
+            "required": [
+                "host_id",
+                "hostname",
+                "id",
+                "kind",
+                "sources",
+                "ts_us"
+            ],
             "properties": {
                 "command": {
                     "type": "string"
@@ -24072,7 +24651,23 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "kind": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "login",
+                        "login_failed",
+                        "logout",
+                        "invalid_user",
+                        "login_denied",
+                        "max_attempts",
+                        "disconnect",
+                        "session_opened",
+                        "session_closed",
+                        "pam_auth_failed",
+                        "sudo",
+                        "su",
+                        "boot",
+                        "shutdown"
+                    ]
                 },
                 "log_host": {
                     "type": "string"
@@ -24145,6 +24740,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuthEventsRefreshed": {
             "type": "object",
+            "required": [
+                "coverage",
+                "host_id",
+                "new_events"
+            ],
             "properties": {
                 "coverage": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthCoverageView"
@@ -24166,6 +24766,18 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuthEventsSummary": {
             "type": "object",
+            "required": [
+                "counts",
+                "coverage",
+                "days",
+                "host_id",
+                "last_logins",
+                "names_hidden",
+                "sessions",
+                "since_unix",
+                "top_failed_remotes",
+                "top_failed_users"
+            ],
             "properties": {
                 "counts": {
                     "description": "Counts are the events by kind, Days the same per day in UTC. A day\nwithout events is left out; an event counts as often as its log\nsays it happened, and once if two logs have it.",
@@ -24212,7 +24824,8 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthLogin"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "sessions_at_unix": {
                     "type": "integer"
@@ -24244,6 +24857,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuthGapView": {
             "type": "object",
+            "required": [
+                "from_unix",
+                "log",
+                "open",
+                "reason",
+                "to_unix"
+            ],
             "properties": {
                 "from_unix": {
                     "type": "integer"
@@ -24265,6 +24885,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuthInfo": {
             "type": "object",
+            "required": [
+                "admin_bootstrapped",
+                "product"
+            ],
             "properties": {
                 "admin_bootstrapped": {
                     "type": "boolean"
@@ -24276,6 +24900,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuthLogin": {
             "type": "object",
+            "required": [
+                "ts_us",
+                "user"
+            ],
             "properties": {
                 "remote_host": {
                     "type": "string"
@@ -24296,6 +24924,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuthSessionView": {
             "type": "object",
+            "required": [
+                "end",
+                "ended_us",
+                "seconds"
+            ],
             "properties": {
                 "end": {
                     "description": "End is logout, session_closed, or boot or shutdown when the\nmachine went down.",
@@ -24311,6 +24944,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuthSourceView": {
             "type": "object",
+            "required": [
+                "available",
+                "path",
+                "source"
+            ],
             "properties": {
                 "available": {
                     "type": "boolean"
@@ -24339,6 +24977,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AuthTally": {
             "type": "object",
+            "required": [
+                "failures",
+                "last_us",
+                "value"
+            ],
             "properties": {
                 "failures": {
                     "type": "integer"
@@ -24353,6 +24996,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.AutostartRefreshed": {
             "type": "object",
+            "required": [
+                "collected",
+                "entries",
+                "findings",
+                "host_id",
+                "incomplete"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -24391,6 +25041,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.BackupCheckHost": {
             "type": "object",
+            "required": [
+                "host_id",
+                "hostname"
+            ],
             "properties": {
                 "checked_at_unix": {
                     "description": "CheckedAtUnix is when the host was last looked at.",
@@ -24419,6 +25073,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.BackupCheckHosts": {
             "type": "object",
+            "required": [
+                "hosts"
+            ],
             "properties": {
                 "cut": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut"
@@ -24436,6 +25093,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.BackupCheckPreview": {
             "type": "object",
+            "required": [
+                "hosts",
+                "hosts_total"
+            ],
             "properties": {
                 "hosts": {
                     "type": "array",
@@ -24450,6 +25111,14 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.BackupCheckView": {
             "type": "object",
+            "required": [
+                "hosts",
+                "id",
+                "max_age_sec",
+                "name",
+                "states",
+                "updated_at_unix"
+            ],
             "properties": {
                 "age_only": {
                     "description": "AgeOnly: the size says nothing, as with a file that only marks a run.",
@@ -24498,6 +25167,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.BackupChecks": {
             "type": "object",
+            "required": [
+                "can_edit",
+                "checks",
+                "max_checks"
+            ],
             "properties": {
                 "can_edit": {
                     "description": "CanEdit says whether the caller may change them.",
@@ -24516,6 +25190,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.BackupFiles": {
             "type": "object",
+            "required": [
+                "check",
+                "files"
+            ],
             "properties": {
                 "check": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.BackupCheck"
@@ -24536,6 +25214,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.BulkInstallReply": {
             "type": "object",
+            "required": [
+                "agent_id",
+                "status"
+            ],
             "properties": {
                 "agent_id": {
                     "type": "string"
@@ -24575,12 +25257,25 @@ const docTemplate = `{
                 },
                 "status": {
                     "description": "Status is installed, failed, in_progress (the progress stream\nended early: outcome unknown), incompatible, offline,\nneeds_approval (the agent has the plugin and the build widens\nits scope; nothing was sent) or, for an upgrade, up_to_date.",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "installed",
+                        "failed",
+                        "in_progress",
+                        "incompatible",
+                        "offline",
+                        "needs_approval",
+                        "up_to_date"
+                    ]
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_operations.BulkTagHostsResult": {
             "type": "object",
+            "required": [
+                "changed",
+                "hosts"
+            ],
             "properties": {
                 "changed": {
                     "type": "integer"
@@ -24592,6 +25287,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.BulkTaskHostView": {
             "type": "object",
+            "required": [
+                "agent_id",
+                "host_id",
+                "hostname",
+                "seq",
+                "state"
+            ],
             "properties": {
                 "agent_id": {
                     "type": "string"
@@ -24628,6 +25330,7 @@ const docTemplate = `{
                     ]
                 },
                 "seq": {
+                    "description": "Its place in the task.",
                     "type": "integer"
                 },
                 "started_at_ms": {
@@ -24657,6 +25360,18 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.BulkTaskView": {
             "type": "object",
+            "required": [
+                "counts",
+                "created_at_ms",
+                "created_by",
+                "hosts",
+                "id",
+                "kind",
+                "max_concurrency",
+                "project_id",
+                "state",
+                "title"
+            ],
             "properties": {
                 "cancelled_at_ms": {
                     "type": "integer"
@@ -24672,6 +25387,7 @@ const docTemplate = `{
                     }
                 },
                 "counts": {
+                    "description": "Hosts per state.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "integer"
@@ -24697,7 +25413,13 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "kind": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "exec",
+                        "agent_upgrade",
+                        "plugin_install",
+                        "plugin_upgrade"
+                    ]
                 },
                 "max_concurrency": {
                     "type": "integer"
@@ -24732,6 +25454,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.CommandHistoryResult": {
             "type": "object",
+            "required": [
+                "entries",
+                "limit",
+                "offset",
+                "redaction",
+                "total"
+            ],
             "properties": {
                 "entries": {
                     "type": "array",
@@ -24766,6 +25495,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ComparedCell": {
             "type": "object",
+            "required": [
+                "state"
+            ],
             "properties": {
                 "count": {
                     "description": "Count is how many processes of one name the values are from.",
@@ -24799,6 +25531,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ComparedHost": {
             "type": "object",
+            "required": [
+                "collected",
+                "host_id",
+                "hostname",
+                "incomplete"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: there is data of the section. A host without it does\nnot count in the rows' statuses.",
@@ -24834,6 +25572,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ComparedRow": {
             "type": "object",
+            "required": [
+                "cells",
+                "name",
+                "status"
+            ],
             "properties": {
                 "cells": {
                     "description": "Cells are in the order of Comparison.Hosts.",
@@ -24863,6 +25606,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.Comparison": {
             "type": "object",
+            "required": [
+                "counts",
+                "hosts",
+                "redaction",
+                "rows",
+                "section"
+            ],
             "properties": {
                 "counts": {
                     "description": "Counts are the rows of each status that match the query, on every\npage and whatever Status asks for.",
@@ -24904,6 +25654,14 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ContainersRefreshed": {
             "type": "object",
+            "required": [
+                "collected",
+                "containers",
+                "findings",
+                "host_id",
+                "images",
+                "incomplete"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -24965,6 +25723,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.DeleteHostTagResult": {
             "type": "object",
+            "required": [
+                "removed"
+            ],
             "properties": {
                 "removed": {
                     "type": "boolean"
@@ -24973,6 +25734,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.DeletedAlertChannel": {
             "type": "object",
+            "required": [
+                "deleted"
+            ],
             "properties": {
                 "deleted": {
                     "type": "boolean"
@@ -24981,6 +25745,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.DeletedAlertRule": {
             "type": "object",
+            "required": [
+                "deleted"
+            ],
             "properties": {
                 "deleted": {
                     "type": "boolean"
@@ -24989,6 +25756,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.DeletedInspection": {
             "type": "object",
+            "required": [
+                "deleted"
+            ],
             "properties": {
                 "deleted": {
                     "type": "boolean"
@@ -24997,6 +25767,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.DiskSpaceDeleted": {
             "type": "object",
+            "required": [
+                "bytes",
+                "path",
+                "pid",
+                "process",
+                "processes"
+            ],
             "properties": {
                 "bytes": {
                     "type": "integer"
@@ -25023,6 +25800,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.DiskSpaceDirectory": {
             "type": "object",
+            "required": [
+                "entries",
+                "path"
+            ],
             "properties": {
                 "entries": {
                     "type": "integer"
@@ -25034,6 +25815,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.DiskSpaceFile": {
             "type": "object",
+            "required": [
+                "bytes",
+                "path"
+            ],
             "properties": {
                 "bytes": {
                     "type": "integer"
@@ -25045,6 +25830,15 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.DiskSpaceFileSystem": {
             "type": "object",
+            "required": [
+                "device",
+                "inodes",
+                "inodes_used",
+                "mountpoint",
+                "total_bytes",
+                "type",
+                "used_bytes"
+            ],
             "properties": {
                 "device": {
                     "type": "string"
@@ -25071,6 +25865,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.DiskSpaceKnown": {
             "type": "object",
+            "required": [
+                "bytes",
+                "kind",
+                "path"
+            ],
             "properties": {
                 "bytes": {
                     "type": "integer"
@@ -25095,6 +25894,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.DiskSpaceProgress": {
             "type": "object",
+            "required": [
+                "bytes",
+                "directories",
+                "elapsed_ms",
+                "files"
+            ],
             "properties": {
                 "bytes": {
                     "type": "integer"
@@ -25112,6 +25917,25 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.DiskSpaceResult": {
             "type": "object",
+            "required": [
+                "agent_is_root",
+                "deleted",
+                "deleted_bytes",
+                "deleted_files",
+                "directories",
+                "duration_ms",
+                "file_system",
+                "files",
+                "found_bytes",
+                "known",
+                "largest_files",
+                "most_entries",
+                "searched_at_unix",
+                "shared_blocks",
+                "tree",
+                "unexplained_bytes",
+                "unreadable_directories"
+            ],
             "properties": {
                 "agent_is_root": {
                     "type": "boolean"
@@ -25195,6 +26019,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.DiskSpaceSearched": {
             "type": "object",
+            "required": [
+                "duration_ms",
+                "searched_at_unix"
+            ],
             "properties": {
                 "duration_ms": {
                     "type": "integer"
@@ -25214,6 +26042,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.DiskSpaceTree": {
             "type": "object",
+            "required": [
+                "bytes",
+                "name"
+            ],
             "properties": {
                 "bytes": {
                     "type": "integer"
@@ -25243,6 +26075,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.DispatchReply": {
             "type": "object",
+            "required": [
+                "host_id",
+                "output",
+                "session_hash"
+            ],
             "properties": {
                 "error": {
                     "type": "string"
@@ -25260,6 +26097,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.EnvFileSummary": {
             "type": "object",
+            "required": [
+                "path",
+                "var_count"
+            ],
             "properties": {
                 "kind": {
                     "type": "string"
@@ -25280,6 +26121,14 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.EnvMatch": {
             "type": "object",
+            "required": [
+                "collected_at_unix",
+                "host_id",
+                "hostname",
+                "name",
+                "source",
+                "value"
+            ],
             "properties": {
                 "collected_at_unix": {
                     "type": "integer"
@@ -25303,7 +26152,11 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "source": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "process",
+                        "file"
+                    ]
                 },
                 "user": {
                     "type": "string"
@@ -25319,6 +26172,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.EnvProcessSummary": {
             "type": "object",
+            "required": [
+                "env_var_count",
+                "name",
+                "pid",
+                "ppid"
+            ],
             "properties": {
                 "cmdline": {
                     "description": "Cmdline is masked under the host's policy like the command\nhistory.",
@@ -25355,6 +26214,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.EnvSearchResult": {
             "type": "object",
+            "required": [
+                "hosts_scanned",
+                "limit",
+                "matches",
+                "redaction",
+                "truncated"
+            ],
             "properties": {
                 "hosts_scanned": {
                     "type": "integer"
@@ -25390,6 +26256,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ExpectProblemRequest": {
             "type": "object",
+            "required": [
+                "item",
+                "kind",
+                "note",
+                "problem"
+            ],
             "properties": {
                 "host_id": {
                     "description": "HostID is empty for the problem on every host of the project.",
@@ -25399,7 +26271,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "kind": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "hardware",
+                        "services",
+                        "backups"
+                    ]
                 },
                 "note": {
                     "description": "Note says why, at most 500 bytes.",
@@ -25412,6 +26289,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.FileChanges": {
             "type": "object",
+            "required": [
+                "changes",
+                "collected",
+                "host_id",
+                "incomplete"
+            ],
             "properties": {
                 "changes": {
                     "type": "array",
@@ -25449,6 +26332,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.FileChangesAccepted": {
             "type": "object",
+            "required": [
+                "accepted"
+            ],
             "properties": {
                 "accepted": {
                     "type": "integer"
@@ -25457,6 +26343,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.FileDiff": {
             "type": "object",
+            "required": [
+                "id",
+                "lines",
+                "path"
+            ],
             "properties": {
                 "before_id": {
                     "type": "string"
@@ -25494,11 +26385,22 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.FileGroup": {
             "type": "object",
+            "required": [
+                "first_seen_unix",
+                "hosts",
+                "hosts_total",
+                "last_seen_unix",
+                "path",
+                "severity",
+                "state",
+                "state_hash"
+            ],
             "properties": {
                 "first_seen_unix": {
                     "type": "integer"
                 },
                 "hosts": {
+                    "description": "The first few.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.FileGroupHost"
@@ -25514,7 +26416,14 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "severity": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
                 },
                 "state": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.FileState"
@@ -25527,6 +26436,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.FileGroupHost": {
             "type": "object",
+            "required": [
+                "host_id",
+                "hostname"
+            ],
             "properties": {
                 "host_id": {
                     "type": "string"
@@ -25538,6 +26451,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.FileGroups": {
             "type": "object",
+            "required": [
+                "groups",
+                "total"
+            ],
             "properties": {
                 "groups": {
                     "type": "array",
@@ -25553,6 +26470,15 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.FileSystemSpace": {
             "type": "object",
+            "required": [
+                "device",
+                "inodes",
+                "inodes_used",
+                "mountpoint",
+                "total_bytes",
+                "type",
+                "used_bytes"
+            ],
             "properties": {
                 "device": {
                     "type": "string"
@@ -25582,6 +26508,16 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.FileVersionView": {
             "type": "object",
+            "required": [
+                "change",
+                "host_id",
+                "id",
+                "path",
+                "review",
+                "seen_at_unix",
+                "severity",
+                "state"
+            ],
             "properties": {
                 "accepted": {
                     "description": "Accepted is the state that was accepted before; absent: there was no file.",
@@ -25598,6 +26534,7 @@ const docTemplate = `{
                     "description": "Change is empty for a file as the first scan found it.",
                     "type": "string",
                     "enum": [
+                        "",
                         "added",
                         "removed",
                         "changed"
@@ -25657,6 +26594,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.FileWatchView": {
             "type": "object",
+            "required": [
+                "defaults",
+                "disabled",
+                "entries",
+                "max_entries"
+            ],
             "properties": {
                 "defaults": {
                     "type": "array",
@@ -25665,6 +26608,7 @@ const docTemplate = `{
                     }
                 },
                 "disabled": {
+                    "description": "The paths of the defaults that are not watched.",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -25689,6 +26633,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HeldBackPlugin": {
             "type": "object",
+            "required": [
+                "hosts",
+                "plugin_id",
+                "reasons",
+                "version"
+            ],
             "properties": {
                 "hosts": {
                     "type": "integer"
@@ -25703,12 +26653,23 @@ const docTemplate = `{
                     }
                 },
                 "version": {
+                    "description": "The version held back, not the one installed.",
                     "type": "string"
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_operations.HistoryEntry": {
             "type": "object",
+            "required": [
+                "command",
+                "entry_index",
+                "first_seen_at_unix",
+                "host_id",
+                "id",
+                "last_seen_at_unix",
+                "project_id",
+                "source_path"
+            ],
             "properties": {
                 "command": {
                     "type": "string"
@@ -25754,6 +26715,17 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HistoryMatch": {
             "type": "object",
+            "required": [
+                "command",
+                "entry_index",
+                "first_seen_at_unix",
+                "host_id",
+                "hostname",
+                "id",
+                "last_seen_at_unix",
+                "project_id",
+                "source_path"
+            ],
             "properties": {
                 "command": {
                     "type": "string"
@@ -25802,6 +26774,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HistorySearchResult": {
             "type": "object",
+            "required": [
+                "entries",
+                "limit",
+                "offset",
+                "redaction",
+                "total"
+            ],
             "properties": {
                 "entries": {
                     "type": "array",
@@ -25822,17 +26801,25 @@ const docTemplate = `{
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
                 },
                 "total": {
+                    "description": "Every match, but for those of this page that were withheld.",
                     "type": "integer"
                 },
                 "withheld": {
+                    "description": "Matches of this page on hosts that are archived.",
                     "type": "integer"
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_operations.HostAnnotationsResult": {
             "type": "object",
+            "required": [
+                "can_edit",
+                "note",
+                "tags"
+            ],
             "properties": {
                 "can_edit": {
+                    "description": "Whether the caller holds hosts:annotate on this host.",
                     "type": "boolean"
                 },
                 "note": {
@@ -25848,6 +26835,19 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostAudit": {
             "type": "object",
+            "required": [
+                "collected",
+                "counts",
+                "findings",
+                "host_id",
+                "incomplete",
+                "items_total",
+                "policy_mode",
+                "project_id",
+                "types",
+                "users",
+                "warnings"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -25894,7 +26894,12 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "policy_mode": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "full",
+                        "masked",
+                        "disabled"
+                    ]
                 },
                 "project_id": {
                     "type": "string"
@@ -25921,6 +26926,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostAuthEvents": {
             "type": "object",
+            "required": [
+                "events",
+                "host_id",
+                "names_hidden",
+                "redaction"
+            ],
             "properties": {
                 "coverage": {
                     "description": "Coverage comes with the first page only.",
@@ -25965,6 +26976,19 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostAutostart": {
             "type": "object",
+            "required": [
+                "collected",
+                "counts",
+                "entries_total",
+                "findings",
+                "host_id",
+                "incomplete",
+                "kinds",
+                "policy_mode",
+                "project_id",
+                "users",
+                "warnings"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -26017,7 +27041,12 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "policy_mode": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "full",
+                        "masked",
+                        "disabled"
+                    ]
                 },
                 "project_id": {
                     "type": "string"
@@ -26038,6 +27067,15 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostAutostartEntries": {
             "type": "object",
+            "required": [
+                "collected",
+                "commands_searched",
+                "entries",
+                "host_id",
+                "incomplete",
+                "redaction",
+                "total"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -26092,6 +27130,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostBackup": {
             "type": "object",
+            "required": [
+                "check"
+            ],
             "properties": {
                 "check": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.BackupCheck"
@@ -26119,6 +27160,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostBackups": {
             "type": "object",
+            "required": [
+                "backups",
+                "collected",
+                "host_id",
+                "incomplete",
+                "policy_mode"
+            ],
             "properties": {
                 "backups": {
                     "type": "array",
@@ -26150,12 +27198,24 @@ const docTemplate = `{
                     }
                 },
                 "policy_mode": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "full",
+                        "masked",
+                        "disabled"
+                    ]
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_operations.HostContainerImages": {
             "type": "object",
+            "required": [
+                "collected",
+                "host_id",
+                "images",
+                "incomplete",
+                "total"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -26196,6 +27256,15 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostContainerList": {
             "type": "object",
+            "required": [
+                "collected",
+                "commands_searched",
+                "containers",
+                "host_id",
+                "incomplete",
+                "redaction",
+                "total"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -26250,6 +27319,19 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostContainers": {
             "type": "object",
+            "required": [
+                "collected",
+                "containers_total",
+                "findings",
+                "host_id",
+                "images_total",
+                "incomplete",
+                "policy_mode",
+                "project_id",
+                "runtimes",
+                "states",
+                "warnings"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -26287,7 +27369,12 @@ const docTemplate = `{
                     }
                 },
                 "policy_mode": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "full",
+                        "masked",
+                        "disabled"
+                    ]
                 },
                 "project_id": {
                     "type": "string"
@@ -26314,6 +27401,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostCount": {
             "type": "object",
+            "required": [
+                "hosts",
+                "online"
+            ],
             "properties": {
                 "hosts": {
                     "type": "integer"
@@ -26325,6 +27416,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostDiskSpace": {
             "type": "object",
+            "required": [
+                "host_id"
+            ],
             "properties": {
                 "file_systems": {
                     "type": "array",
@@ -26350,6 +27444,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostEnvironmentResult": {
             "type": "object",
+            "required": [
+                "host_id",
+                "policy_mode",
+                "project_id",
+                "redaction",
+                "snapshot"
+            ],
             "properties": {
                 "collected_at_unix": {
                     "type": "integer"
@@ -26361,7 +27462,12 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "policy_mode": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "full",
+                        "masked",
+                        "disabled"
+                    ]
                 },
                 "project_id": {
                     "type": "string"
@@ -26375,7 +27481,8 @@ const docTemplate = `{
                     ]
                 },
                 "snapshot": {
-                    "type": "object"
+                    "type": "object",
+                    "x-nullable": true
                 },
                 "updated_at_unix": {
                     "type": "integer"
@@ -26388,6 +27495,21 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostEnvironmentSummary": {
             "type": "object",
+            "required": [
+                "collected",
+                "file_count",
+                "files",
+                "files_truncated",
+                "host_id",
+                "policy_mode",
+                "process_count",
+                "processes",
+                "processes_truncated",
+                "project_id",
+                "redaction",
+                "snapshot_truncated",
+                "variable_count"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: a snapshot is stored. False before the first\ncollection; the rest is then empty.",
@@ -26461,6 +27583,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostFact": {
             "type": "object",
+            "required": [
+                "name",
+                "value"
+            ],
             "properties": {
                 "name": {
                     "type": "string"
@@ -26472,6 +27598,17 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostFileIntegrity": {
             "type": "object",
+            "required": [
+                "collected",
+                "files",
+                "host_id",
+                "incomplete",
+                "not_reviewed",
+                "open",
+                "policy_mode",
+                "unread",
+                "warnings"
+            ],
             "properties": {
                 "baseline_at_unix": {
                     "description": "BaselineAtUnix is the first scan: what was there then is no change.",
@@ -26515,7 +27652,12 @@ const docTemplate = `{
                     ]
                 },
                 "policy_mode": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "full",
+                        "masked",
+                        "disabled"
+                    ]
                 },
                 "unread": {
                     "type": "array",
@@ -26533,6 +27675,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostInventoryChanges": {
             "type": "object",
+            "required": [
+                "changes",
+                "host_id",
+                "redaction",
+                "since_unix"
+            ],
             "properties": {
                 "changes": {
                     "type": "array",
@@ -26577,6 +27725,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostListRead": {
             "type": "object",
+            "required": [
+                "host_id"
+            ],
             "properties": {
                 "error": {
                     "description": "Error is empty when the list was read and stored.",
@@ -26589,6 +27740,14 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostListeners": {
             "type": "object",
+            "required": [
+                "host_id",
+                "listeners",
+                "owners_supported",
+                "redaction",
+                "total",
+                "unreadable_processes"
+            ],
             "properties": {
                 "host_id": {
                     "type": "string"
@@ -26627,6 +27786,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostListsRead": {
             "type": "object",
+            "required": [
+                "hosts"
+            ],
             "properties": {
                 "hosts": {
                     "type": "array",
@@ -26638,6 +27800,16 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostMetrics": {
             "type": "object",
+            "required": [
+                "host_id",
+                "oom_kills",
+                "points",
+                "recording",
+                "since",
+                "step_seconds",
+                "supported",
+                "until"
+            ],
             "properties": {
                 "host_id": {
                     "type": "string"
@@ -26674,6 +27846,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostMetricsPoint": {
             "type": "object",
+            "required": [
+                "at"
+            ],
             "properties": {
                 "at": {
                     "type": "integer"
@@ -26729,6 +27904,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostNoteView": {
             "type": "object",
+            "required": [
+                "note"
+            ],
             "properties": {
                 "note": {
                     "type": "string"
@@ -26743,6 +27921,16 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostPlace": {
             "type": "object",
+            "required": [
+                "country",
+                "country_code",
+                "hosts",
+                "id",
+                "lat",
+                "lon",
+                "online",
+                "precision"
+            ],
             "properties": {
                 "city": {
                     "type": "string"
@@ -26770,7 +27958,12 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "precision": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_geoplace.Precision"
+                    "description": "What is known of the place; its coordinates are of that.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_geoplace.Precision"
+                        }
+                    ]
                 },
                 "province": {
                     "type": "string"
@@ -26779,6 +27972,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostPlacesResult": {
             "type": "object",
+            "required": [
+                "database",
+                "no_address",
+                "places",
+                "unknown"
+            ],
             "properties": {
                 "database": {
                     "description": "Database is false when the server has no location database, and so\nknows no places.",
@@ -26806,6 +28005,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostRef": {
             "type": "object",
+            "required": [
+                "id"
+            ],
             "properties": {
                 "id": {
                     "type": "string"
@@ -26817,6 +28019,17 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostReport": {
             "type": "object",
+            "required": [
+                "commands",
+                "generated_at_unix",
+                "generated_by",
+                "host",
+                "masked_values",
+                "redaction",
+                "schema_version",
+                "sections",
+                "values"
+            ],
             "properties": {
                 "alerts": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_AlertView"
@@ -26898,6 +28111,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostReportContents": {
             "type": "object",
+            "required": [
+                "can_see_values",
+                "online",
+                "sections"
+            ],
             "properties": {
                 "can_see_values": {
                     "description": "CanSeeValues: the caller may put values of environment variables in.",
@@ -26916,6 +28134,18 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostReportRow": {
             "type": "object",
+            "required": [
+                "can_delete",
+                "commands",
+                "created_at_ms",
+                "created_by",
+                "created_by_name",
+                "host_id",
+                "id",
+                "sections",
+                "size_bytes",
+                "values"
+            ],
             "properties": {
                 "can_delete": {
                     "description": "CanDelete: the caller made it or may manage hosts.",
@@ -26958,6 +28188,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostReportsPage": {
             "type": "object",
+            "required": [
+                "reports",
+                "retention_days",
+                "total"
+            ],
             "properties": {
                 "next_cursor": {
                     "type": "string"
@@ -26979,6 +28214,17 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostSSHAudit": {
             "type": "object",
+            "required": [
+                "accounts",
+                "authorized_keys",
+                "collected",
+                "host_id",
+                "incomplete",
+                "policy_mode",
+                "project_id",
+                "redaction",
+                "users_total"
+            ],
             "properties": {
                 "accounts": {
                     "type": "array",
@@ -27043,7 +28289,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "policy_mode": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "full",
+                        "masked",
+                        "disabled"
+                    ]
                 },
                 "project_id": {
                     "type": "string"
@@ -27070,6 +28321,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostSSHKeys": {
             "type": "object",
+            "required": [
+                "collected",
+                "host_id",
+                "incomplete",
+                "keys",
+                "redaction"
+            ],
             "properties": {
                 "collected": {
                     "description": "Collected: something is stored. False before the first\ncollection; the rest is then empty.",
@@ -27113,6 +28371,16 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostSummary": {
             "type": "object",
+            "required": [
+                "approved",
+                "offline",
+                "online",
+                "pending",
+                "pending_hosts",
+                "recently_offline",
+                "recently_offline_days",
+                "recently_offline_hosts"
+            ],
             "properties": {
                 "approved": {
                     "description": "Approved = Online + Offline.",
@@ -27153,6 +28421,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostTagView": {
             "type": "object",
+            "required": [
+                "key"
+            ],
             "properties": {
                 "created_at_unix": {
                     "type": "integer"
@@ -27170,6 +28441,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostTimeline": {
             "type": "object",
+            "required": [
+                "events",
+                "host_id",
+                "redaction",
+                "sources"
+            ],
             "properties": {
                 "ahead": {
                     "description": "Ahead counts events later than the timeline shows, as a host writes\nthem whose clock is ahead. AheadFromUnix is where they begin.",
@@ -27223,6 +28500,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostUsageNow": {
             "type": "object",
+            "required": [
+                "at"
+            ],
             "properties": {
                 "at": {
                     "type": "integer"
@@ -27243,6 +28523,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.HostsByTagResult": {
             "type": "object",
+            "required": [
+                "host_ids"
+            ],
             "properties": {
                 "host_ids": {
                     "type": "array",
@@ -27254,6 +28537,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.IncompatibleVerdict": {
             "type": "object",
+            "required": [
+                "code",
+                "reason"
+            ],
             "properties": {
                 "code": {
                     "type": "string"
@@ -27299,6 +28586,14 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InspectionResultView": {
             "type": "object",
+            "required": [
+                "check",
+                "findings",
+                "findings_total",
+                "host_id",
+                "hostname",
+                "result"
+            ],
             "properties": {
                 "change": {
                     "type": "string",
@@ -27311,7 +28606,24 @@ const docTemplate = `{
                     ]
                 },
                 "check": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "ssh_logins",
+                        "ssh_keys",
+                        "ssh_server",
+                        "sudo",
+                        "persistence",
+                        "containers",
+                        "credential_files",
+                        "exposed_services",
+                        "certificates",
+                        "allowed_ports",
+                        "disk",
+                        "hardware",
+                        "updates",
+                        "package_sources",
+                        "changed_files"
+                    ]
                 },
                 "collected_at_ms": {
                     "description": "CollectedAtMs is when the data was collected; absent when it never\nwas.",
@@ -27336,7 +28648,14 @@ const docTemplate = `{
                 },
                 "previous": {
                     "description": "Previous is the result of the run before; absent when that had not\nthis check or host.",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "passed",
+                        "failed",
+                        "warning",
+                        "unknown",
+                        "not_applicable"
+                    ]
                 },
                 "reason": {
                     "description": "Reason says why it is not known, or why there may be more.",
@@ -27356,6 +28675,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InspectionResultsPage": {
             "type": "object",
+            "required": [
+                "hidden_checks",
+                "results"
+            ],
             "properties": {
                 "hidden_checks": {
                     "type": "integer"
@@ -27373,9 +28696,29 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InspectionRunCheck": {
             "type": "object",
+            "required": [
+                "check"
+            ],
             "properties": {
                 "check": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "ssh_logins",
+                        "ssh_keys",
+                        "ssh_server",
+                        "sudo",
+                        "persistence",
+                        "containers",
+                        "credential_files",
+                        "exposed_services",
+                        "certificates",
+                        "allowed_ports",
+                        "disk",
+                        "hardware",
+                        "updates",
+                        "package_sources",
+                        "changed_files"
+                    ]
                 },
                 "counts": {
                     "description": "Counts is absent while the run is not finished.",
@@ -27415,6 +28758,15 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InspectionRunCounts": {
             "type": "object",
+            "required": [
+                "failed",
+                "fixed",
+                "newly_failed",
+                "not_applicable",
+                "passed",
+                "unknown",
+                "warning"
+            ],
             "properties": {
                 "failed": {
                     "type": "integer"
@@ -27441,8 +28793,20 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InspectionRunDetail": {
             "type": "object",
+            "required": [
+                "checks",
+                "hidden_checks",
+                "hosts",
+                "id",
+                "inspection_id",
+                "name",
+                "scope",
+                "started_at_ms",
+                "state"
+            ],
             "properties": {
                 "checks": {
+                    "description": "Their counts are absent while it runs.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionRunCheck"
@@ -27458,7 +28822,24 @@ const docTemplate = `{
                     "description": "GoneChecks were in the run before.",
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                            "ssh_logins",
+                            "ssh_keys",
+                            "ssh_server",
+                            "sudo",
+                            "persistence",
+                            "containers",
+                            "credential_files",
+                            "exposed_services",
+                            "certificates",
+                            "allowed_ports",
+                            "disk",
+                            "hardware",
+                            "updates",
+                            "package_sources",
+                            "changed_files"
+                        ]
                     }
                 },
                 "gone_hosts": {
@@ -27526,8 +28907,20 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InspectionRunView": {
             "type": "object",
+            "required": [
+                "checks",
+                "hidden_checks",
+                "hosts",
+                "id",
+                "inspection_id",
+                "name",
+                "scope",
+                "started_at_ms",
+                "state"
+            ],
             "properties": {
                 "checks": {
+                    "description": "Their counts are absent while it runs.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionRunCheck"
@@ -27591,6 +28984,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InspectionRunsPage": {
             "type": "object",
+            "required": [
+                "runs"
+            ],
             "properties": {
                 "next_cursor": {
                     "type": "string"
@@ -27605,6 +29001,16 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InspectionView": {
             "type": "object",
+            "required": [
+                "checks",
+                "created_at_ms",
+                "id",
+                "name",
+                "only_new_failures",
+                "project_id",
+                "scope",
+                "updated_at_ms"
+            ],
             "properties": {
                 "checks": {
                     "type": "array",
@@ -27663,6 +29069,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InspectionsPage": {
             "type": "object",
+            "required": [
+                "inspections"
+            ],
             "properties": {
                 "inspections": {
                     "type": "array",
@@ -27677,6 +29086,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InstallProgress": {
             "type": "object",
+            "required": [
+                "phase"
+            ],
             "properties": {
                 "bytes_done": {
                     "type": "integer"
@@ -27697,6 +29109,17 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InstalledPlugin": {
             "type": "object",
+            "required": [
+                "author",
+                "enabled",
+                "granted_capabilities",
+                "id",
+                "install_unix",
+                "name",
+                "publisher_key_id",
+                "publisher_status",
+                "version"
+            ],
             "properties": {
                 "author": {
                     "type": "string"
@@ -27731,7 +29154,13 @@ const docTemplate = `{
                 },
                 "publisher_status": {
                     "description": "PublisherStatus is system, trusted, marketplace (the index lists\nthe plugin with this key) or unknown.",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "system",
+                        "trusted",
+                        "marketplace",
+                        "unknown"
+                    ]
                 },
                 "source_url": {
                     "type": "string"
@@ -27743,6 +29172,18 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InventoryChangeView": {
             "type": "object",
+            "required": [
+                "change",
+                "fields",
+                "host_id",
+                "hostname",
+                "id",
+                "item",
+                "kind",
+                "seen_at_unix",
+                "severity",
+                "title"
+            ],
             "properties": {
                 "after_at_unix": {
                     "description": "AfterAtUnix is the collection before: it happened between the two.\nAbsent: the item may be older, it could not be read before.",
@@ -27822,6 +29263,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InventoryChanges": {
             "type": "object",
+            "required": [
+                "changes",
+                "redaction"
+            ],
             "properties": {
                 "changes": {
                     "type": "array",
@@ -27864,12 +29309,26 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InventoryFinding": {
             "type": "object",
+            "required": [
+                "check_id",
+                "confidence",
+                "description",
+                "evidence",
+                "remediation",
+                "severity",
+                "title"
+            ],
             "properties": {
                 "check_id": {
                     "type": "string"
                 },
                 "confidence": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "high",
+                        "medium",
+                        "low"
+                    ]
                 },
                 "description": {
                     "type": "string"
@@ -27881,7 +29340,14 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "severity": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
                 },
                 "title": {
                     "type": "string"
@@ -27890,6 +29356,16 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InventoryKindStatus": {
             "type": "object",
+            "required": [
+                "auto_collect",
+                "consecutive_failures",
+                "interval_seconds",
+                "kind",
+                "last_attempt_unix",
+                "last_success_unix",
+                "next_run_unix",
+                "plugin_id"
+            ],
             "properties": {
                 "auto_collect": {
                     "description": "AutoCollect: the policy allows connect-time and scheduled\ncollection of this kind.",
@@ -27915,7 +29391,25 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "kind": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "environment",
+                        "command_history",
+                        "ssh_audit",
+                        "auth_events",
+                        "autostart",
+                        "containers",
+                        "credential_files",
+                        "network_security",
+                        "package_audit",
+                        "hardware",
+                        "developer_tools",
+                        "git_repositories",
+                        "file_integrity",
+                        "neighbours",
+                        "services",
+                        "backups"
+                    ]
                 },
                 "last_attempt_unix": {
                     "type": "integer"
@@ -27927,7 +29421,13 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "last_trigger": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "connect",
+                        "manual",
+                        "schedule",
+                        "alert"
+                    ]
                 },
                 "next_run_unix": {
                     "description": "NextRunUnix is when the scheduler next collects this kind while\nthe host stays online; 0 when it is not scheduled (scheduling\noff, kind off by policy, collector held back, no backup check applies).",
@@ -27948,6 +29448,16 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InventoryPolicyView": {
             "type": "object",
+            "required": [
+                "collect",
+                "collect_env",
+                "collect_history",
+                "default_redact_patterns",
+                "inherited",
+                "mode",
+                "project_id",
+                "redact_patterns"
+            ],
             "properties": {
                 "collect": {
                     "description": "Collect: whether each inventory kind is collected automatically\n(#461), keyed by kind.",
@@ -27973,11 +29483,17 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "inherited": {
+                    "description": "No policy of its own at this level: the project's or the default\napplies.",
                     "type": "boolean"
                 },
                 "mode": {
                     "description": "Mode and RedactPatterns are the policy in effect at this level:\nthe row's own, or (Inherited) the project's or the default.",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "full",
+                        "masked",
+                        "disabled"
+                    ]
                 },
                 "project_id": {
                     "type": "string"
@@ -27998,6 +29514,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.InventoryStatusResult": {
             "type": "object",
+            "required": [
+                "host_id",
+                "kinds",
+                "online",
+                "policy_mode",
+                "schedule_interval_seconds"
+            ],
             "properties": {
                 "host_id": {
                     "type": "string"
@@ -28012,7 +29535,12 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "policy_mode": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "full",
+                        "masked",
+                        "disabled"
+                    ]
                 },
                 "schedule_interval_seconds": {
                     "description": "ScheduleIntervalSeconds is the scheduled collection interval of\nthe environment and command history; 0 when scheduled collection\nis off. IntervalSeconds of a kind is that kind's own.",
@@ -28042,6 +29570,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.MarkNetworkMachineRequest": {
             "type": "object",
+            "required": [
+                "expected"
+            ],
             "properties": {
                 "expected": {
                     "description": "Expected: it is known what the machine is, and it needs no agent.",
@@ -28055,6 +29586,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.MetricsValue": {
             "type": "object",
+            "required": [
+                "avg",
+                "max"
+            ],
             "properties": {
                 "avg": {
                     "type": "number"
@@ -28066,6 +29601,14 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.NetworkMachine": {
             "type": "object",
+            "required": [
+                "addresses",
+                "first_seen_unix",
+                "last_seen_unix",
+                "mac",
+                "seen_by",
+                "seen_by_total"
+            ],
             "properties": {
                 "addresses": {
                     "description": "Addresses, the last seen first, at most 100 are kept.",
@@ -28132,6 +29675,14 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.NetworkMachines": {
             "type": "object",
+            "required": [
+                "can_mark",
+                "collecting",
+                "counts",
+                "kept",
+                "limit",
+                "machines"
+            ],
             "properties": {
                 "can_mark": {
                     "type": "boolean"
@@ -28170,6 +29721,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.OomKill": {
             "type": "object",
+            "required": [
+                "at",
+                "count"
+            ],
             "properties": {
                 "at": {
                     "type": "integer"
@@ -28200,6 +29755,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.PackageFileCheck": {
             "type": "object",
+            "required": [
+                "changed_total",
+                "checked_at_unix",
+                "manager",
+                "not_read"
+            ],
             "properties": {
                 "changed_total": {
                     "type": "integer"
@@ -28217,6 +29778,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.PluginHold": {
             "type": "object",
+            "required": [
+                "missing",
+                "needs_agent_upgrade",
+                "reason",
+                "version"
+            ],
             "properties": {
                 "missing": {
                     "type": "array",
@@ -28239,6 +29806,15 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.PluginInstallBlock": {
             "type": "object",
+            "required": [
+                "created_at_ms",
+                "missing",
+                "plugin_id",
+                "reason",
+                "source",
+                "updated_at_ms",
+                "version"
+            ],
             "properties": {
                 "created_at_ms": {
                     "type": "integer"
@@ -28268,6 +29844,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.PluginInstalledVersion": {
             "type": "object",
+            "required": [
+                "hosts",
+                "version"
+            ],
             "properties": {
                 "hosts": {
                     "type": "integer"
@@ -28279,6 +29859,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.PluginPublisherView": {
             "type": "object",
+            "required": [
+                "key_id",
+                "name",
+                "pubkey",
+                "status"
+            ],
             "properties": {
                 "decided_at_unix": {
                     "type": "integer"
@@ -28311,12 +29897,26 @@ const docTemplate = `{
                 },
                 "status": {
                     "description": "Status is one of the Publisher* statuses.",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "system",
+                        "trusted",
+                        "marketplace",
+                        "unknown"
+                    ]
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_operations.PluginUpdate": {
             "type": "object",
+            "required": [
+                "hosts_behind",
+                "installed",
+                "online_hosts_behind",
+                "plugin_id",
+                "publisher_key_id",
+                "publisher_status"
+            ],
             "properties": {
                 "behind_agent_ids": {
                     "description": "BehindAgentIDs are the agent ids of the hosts behind, at most\nMaxBulkAgents (one bulk upgrade), in agent id order.",
@@ -28352,12 +29952,21 @@ const docTemplate = `{
                 },
                 "publisher_status": {
                     "description": "PublisherStatus is system, trusted, marketplace or unknown.",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "system",
+                        "trusted",
+                        "marketplace",
+                        "unknown"
+                    ]
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_operations.PluginUpdates": {
             "type": "object",
+            "required": [
+                "plugins"
+            ],
             "properties": {
                 "next_cursor": {
                     "type": "string"
@@ -28372,6 +29981,16 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.PluginUpgradePreview": {
             "type": "object",
+            "required": [
+                "compatible",
+                "direction",
+                "from_version",
+                "needs_approval",
+                "plugin_id",
+                "publisher",
+                "scope_change",
+                "to_version"
+            ],
             "properties": {
                 "compatible": {
                     "description": "Compatible is false when the agent cannot run the target\nversion; Incompatible then says why.",
@@ -28379,7 +29998,12 @@ const docTemplate = `{
                 },
                 "direction": {
                     "description": "Direction is upgrade, downgrade (a rollback) or reinstall.",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "upgrade",
+                        "downgrade",
+                        "reinstall"
+                    ]
                 },
                 "from_version": {
                     "type": "string"
@@ -28412,20 +30036,30 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.Problem": {
             "type": "object",
+            "required": [
+                "checked_at_unix",
+                "first_seen_unix",
+                "hostname",
+                "item",
+                "kind",
+                "problem",
+                "severity",
+                "title"
+            ],
             "properties": {
                 "checked_at_unix": {
                     "description": "CheckedAtUnix is when it was last seen.",
                     "type": "integer"
+                },
+                "description": {
+                    "description": "Description and Remediation are those of the rule.",
+                    "type": "string"
                 },
                 "detail": {
                     "type": "string"
                 },
                 "expected": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ProblemExpected"
-                },
-                "explanation": {
-                    "description": "Explanation and Remediation are those of the rule.",
-                    "type": "string"
                 },
                 "first_seen_unix": {
                     "type": "integer"
@@ -28441,7 +30075,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "kind": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "hardware",
+                        "services",
+                        "backups"
+                    ]
                 },
                 "name": {
                     "description": "Name is what people call Item; empty when a host has only one.",
@@ -28454,7 +30093,14 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "severity": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
                 },
                 "title": {
                     "type": "string"
@@ -28463,6 +30109,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ProblemCoverage": {
             "type": "object",
+            "required": [
+                "checked",
+                "failed",
+                "kind",
+                "never"
+            ],
             "properties": {
                 "checked": {
                     "type": "integer"
@@ -28472,7 +30124,12 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "kind": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "hardware",
+                        "services",
+                        "backups"
+                    ]
                 },
                 "never": {
                     "description": "Never: nothing is known of these hosts, which is not the same as good.",
@@ -28482,6 +30139,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ProblemExpected": {
             "type": "object",
+            "required": [
+                "marked_at_unix",
+                "marked_by"
+            ],
             "properties": {
                 "everywhere": {
                     "type": "boolean"
@@ -28499,12 +30160,27 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.Problems": {
             "type": "object",
+            "required": [
+                "all_kinds",
+                "can_mark",
+                "counts",
+                "coverage",
+                "expected",
+                "hosts",
+                "kinds",
+                "problems"
+            ],
             "properties": {
                 "all_kinds": {
                     "description": "AllKinds are those there are.",
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                            "hardware",
+                            "services",
+                            "backups"
+                        ]
                     }
                 },
                 "can_mark": {
@@ -28549,6 +30225,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.PublisherVerdict": {
             "type": "object",
+            "required": [
+                "allowed",
+                "key_id",
+                "status"
+            ],
             "properties": {
                 "allowed": {
                     "description": "Allowed is false when the install would be refused; Code\n(publisher_not_trusted, publisher_key_conflict) and Reason say\nwhy.",
@@ -28564,7 +30245,13 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "status": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "system",
+                        "trusted",
+                        "marketplace",
+                        "unknown"
+                    ]
                 }
             }
         },
@@ -28588,6 +30275,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.RecordingPage": {
             "type": "object",
+            "required": [
+                "items",
+                "recording_enabled",
+                "retention_days",
+                "total"
+            ],
             "properties": {
                 "items": {
                     "type": "array",
@@ -28613,6 +30306,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.RecordingURL": {
             "type": "object",
+            "required": [
+                "expires_at",
+                "url"
+            ],
             "properties": {
                 "expires_at": {
                     "type": "string"
@@ -28624,6 +30321,18 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.RecordingView": {
             "type": "object",
+            "required": [
+                "cols",
+                "duration_ms",
+                "frame_count",
+                "host_id",
+                "id",
+                "project_id",
+                "rows",
+                "size_bytes",
+                "started_at",
+                "status"
+            ],
             "properties": {
                 "agent_id": {
                     "type": "string"
@@ -28671,7 +30380,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "status": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "recording",
+                        "completed",
+                        "failed"
+                    ]
                 },
                 "summary": {
                     "description": "Summary is the LLM-generated one-liner, absent when the project\nhas not opted in, the call failed or it has not run yet.",
@@ -28690,6 +30404,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.RefreshHistoryResult": {
             "type": "object",
+            "required": [
+                "recorded"
+            ],
             "properties": {
                 "recorded": {
                     "type": "integer"
@@ -28705,6 +30422,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportCommand": {
             "type": "object",
+            "required": [
+                "command",
+                "shell",
+                "username"
+            ],
             "properties": {
                 "at_unix": {
                     "type": "integer"
@@ -28722,6 +30444,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportContainer": {
             "type": "object",
+            "required": [
+                "image",
+                "name",
+                "privileged",
+                "runtime",
+                "state"
+            ],
             "properties": {
                 "command": {
                     "type": "string"
@@ -28764,6 +30493,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportContainers": {
             "type": "object",
+            "required": [
+                "images",
+                "items",
+                "order",
+                "total"
+            ],
             "properties": {
                 "images": {
                     "type": "integer"
@@ -28786,6 +30521,14 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportEntry": {
             "type": "object",
+            "required": [
+                "enabled",
+                "kind",
+                "name",
+                "path",
+                "trigger",
+                "user"
+            ],
             "properties": {
                 "commands": {
                     "type": "array",
@@ -28827,6 +30570,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportEnvVar": {
             "type": "object",
+            "required": [
+                "files",
+                "name",
+                "processes"
+            ],
             "properties": {
                 "files": {
                     "type": "integer"
@@ -28845,6 +30593,15 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportFinding": {
             "type": "object",
+            "required": [
+                "category",
+                "check_id",
+                "description",
+                "evidence",
+                "remediation",
+                "severity",
+                "title"
+            ],
             "properties": {
                 "category": {
                     "type": "string"
@@ -28878,6 +30635,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportFindings": {
             "type": "object",
+            "required": [
+                "counts",
+                "items",
+                "order",
+                "total"
+            ],
             "properties": {
                 "counts": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
@@ -28900,6 +30663,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportHistory": {
             "type": "object",
+            "required": [
+                "users"
+            ],
             "properties": {
                 "recent": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportCommand"
@@ -28911,6 +30677,15 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportHost": {
             "type": "object",
+            "required": [
+                "facts",
+                "hostname",
+                "id",
+                "online",
+                "project",
+                "project_id",
+                "tags"
+            ],
             "properties": {
                 "agent_id": {
                     "type": "string"
@@ -28968,6 +30743,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportItems": {
             "type": "object",
+            "required": [
+                "items",
+                "order",
+                "total"
+            ],
             "properties": {
                 "items": {
                     "type": "array",
@@ -28991,6 +30771,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportLeak": {
             "type": "object",
+            "required": [
+                "category",
+                "location",
+                "remediation",
+                "risk",
+                "title"
+            ],
             "properties": {
                 "category": {
                     "type": "string"
@@ -29017,6 +30804,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_AlertView": {
             "type": "object",
+            "required": [
+                "items",
+                "order",
+                "total"
+            ],
             "properties": {
                 "items": {
                     "type": "array",
@@ -29036,6 +30828,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportCommand": {
             "type": "object",
+            "required": [
+                "items",
+                "order",
+                "total"
+            ],
             "properties": {
                 "items": {
                     "type": "array",
@@ -29055,6 +30852,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEntry": {
             "type": "object",
+            "required": [
+                "items",
+                "order",
+                "total"
+            ],
             "properties": {
                 "items": {
                     "type": "array",
@@ -29074,6 +30876,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEnvVar": {
             "type": "object",
+            "required": [
+                "items",
+                "order",
+                "total"
+            ],
             "properties": {
                 "items": {
                     "type": "array",
@@ -29093,6 +30900,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportLeak": {
             "type": "object",
+            "required": [
+                "items",
+                "order",
+                "total"
+            ],
             "properties": {
                 "items": {
                     "type": "array",
@@ -29112,6 +30924,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportProcess": {
             "type": "object",
+            "required": [
+                "items",
+                "order",
+                "total"
+            ],
             "properties": {
                 "items": {
                     "type": "array",
@@ -29131,6 +30948,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportSSHAccount": {
             "type": "object",
+            "required": [
+                "items",
+                "order",
+                "total"
+            ],
             "properties": {
                 "items": {
                     "type": "array",
@@ -29150,6 +30972,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportSSHSetting": {
             "type": "object",
+            "required": [
+                "items",
+                "order",
+                "total"
+            ],
             "properties": {
                 "items": {
                     "type": "array",
@@ -29169,6 +30996,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_SSHKeyView": {
             "type": "object",
+            "required": [
+                "items",
+                "order",
+                "total"
+            ],
             "properties": {
                 "items": {
                     "type": "array",
@@ -29188,6 +31020,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_storage_CommandHistoryUse": {
             "type": "object",
+            "required": [
+                "items",
+                "order",
+                "total"
+            ],
             "properties": {
                 "items": {
                     "type": "array",
@@ -29207,6 +31044,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportProcess": {
             "type": "object",
+            "required": [
+                "count",
+                "name",
+                "user"
+            ],
             "properties": {
                 "command": {
                     "type": "string"
@@ -29224,6 +31066,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportSSH": {
             "type": "object",
+            "required": [
+                "accounts",
+                "keys",
+                "settings"
+            ],
             "properties": {
                 "accounts": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportSSHAccount"
@@ -29248,6 +31095,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportSSHAccount": {
             "type": "object",
+            "required": [
+                "authorized_keys",
+                "login_shell",
+                "private_keys",
+                "shell",
+                "user"
+            ],
             "properties": {
                 "authorized_keys": {
                     "type": "integer"
@@ -29271,6 +31125,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportSSHSetting": {
             "type": "object",
+            "required": [
+                "keyword",
+                "value"
+            ],
             "properties": {
                 "keyword": {
                     "type": "string"
@@ -29286,6 +31144,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ReportSection": {
             "type": "object",
+            "required": [
+                "section",
+                "state",
+                "title"
+            ],
             "properties": {
                 "collected_at_unix": {
                     "description": "CollectedAtUnix is when the data was collected.",
@@ -29333,6 +31196,7 @@ const docTemplate = `{
                     ]
                 },
                 "state": {
+                    "description": "What became of it; a section with data the caller may see is \"included\".",
                     "enum": [
                         "included",
                         "not_collected",
@@ -29370,6 +31234,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.RetriedAlertDelivery": {
             "type": "object",
+            "required": [
+                "pending"
+            ],
             "properties": {
                 "pending": {
                     "type": "boolean"
@@ -29378,6 +31245,15 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.SSHAuditRefreshed": {
             "type": "object",
+            "required": [
+                "accounts",
+                "authorized_keys",
+                "collected",
+                "findings",
+                "host_id",
+                "host_keys",
+                "incomplete"
+            ],
             "properties": {
                 "accounts": {
                     "type": "integer"
@@ -29433,6 +31309,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.SSHKeySearchResult": {
             "type": "object",
+            "required": [
+                "keys",
+                "redaction"
+            ],
             "properties": {
                 "keys": {
                     "type": "array",
@@ -29456,6 +31336,14 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.SSHKeyView": {
             "type": "object",
+            "required": [
+                "fingerprint",
+                "host_id",
+                "hostname",
+                "key_type",
+                "kind",
+                "path"
+            ],
             "properties": {
                 "bits": {
                     "type": "integer"
@@ -29476,7 +31364,11 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "kind": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "authorized",
+                        "host"
+                    ]
                 },
                 "last_login": {
                     "description": "LastLogin comes with authorized keys, for a caller who holds\ninventory:history.",
@@ -29510,6 +31402,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.SaveBackupCheckRequest": {
             "type": "object",
+            "required": [
+                "max_age_sec",
+                "name"
+            ],
             "properties": {
                 "age_only": {
                     "type": "boolean"
@@ -29537,6 +31433,17 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ScopeChange": {
             "type": "object",
+            "required": [
+                "digest",
+                "from_version",
+                "granted_capabilities",
+                "known",
+                "plugin_id",
+                "scopes",
+                "to_key_id",
+                "to_version",
+                "widens"
+            ],
             "properties": {
                 "added_families": {
                     "description": "AddedFamilies are capability families granted after the change\nthat were not granted before.",
@@ -29628,6 +31535,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.ServiceUsage": {
             "type": "object",
+            "required": [
+                "cpu",
+                "memory",
+                "name"
+            ],
             "properties": {
                 "container": {
                     "type": "boolean"
@@ -29645,6 +31557,14 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.SessionStats": {
             "type": "object",
+            "required": [
+                "hourly",
+                "live",
+                "recent",
+                "since",
+                "top_hosts",
+                "total"
+            ],
             "properties": {
                 "hourly": {
                     "description": "Hourly has one entry per hour, oldest first.",
@@ -29682,6 +31602,14 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.SessionView": {
             "type": "object",
+            "required": [
+                "connected_at",
+                "group_dispatch",
+                "host_id",
+                "id",
+                "ingress_addr",
+                "project_id"
+            ],
             "properties": {
                 "alias": {
                     "type": "string"
@@ -29699,6 +31627,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "host_name": {
+                    "description": "Absent from a host's own list.",
                     "type": "string"
                 },
                 "id": {
@@ -29746,7 +31675,12 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "mode": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "full",
+                        "masked",
+                        "disabled"
+                    ]
                 },
                 "redact_patterns": {
                     "type": "array",
@@ -29789,6 +31723,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.TimelineConnection": {
             "type": "object",
+            "required": [
+                "online",
+                "session"
+            ],
             "properties": {
                 "online": {
                     "type": "boolean"
@@ -29800,6 +31738,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.TimelineRow": {
             "type": "object",
+            "required": [
+                "at_us",
+                "clock",
+                "source",
+                "time"
+            ],
             "properties": {
                 "activity": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ActivityView"
@@ -29857,12 +31801,19 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.TimelineSource": {
             "type": "object",
+            "required": [
+                "allowed",
+                "needs",
+                "shown",
+                "source"
+            ],
             "properties": {
                 "allowed": {
                     "description": "Allowed: the caller may read it. Shown: it was asked for, too.",
                     "type": "boolean"
                 },
                 "also_needs": {
+                    "description": "Permissions for alerts the caller does not see.",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -29872,7 +31823,19 @@ const docTemplate = `{
                     "description": "Limited are those of which the host has more than is compared.",
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                            "autostart",
+                            "containers",
+                            "credential_files",
+                            "developer_tools",
+                            "environment",
+                            "git_repositories",
+                            "hardware",
+                            "network_security",
+                            "package_audit",
+                            "ssh_audit"
+                        ]
                     }
                 },
                 "needs": {
@@ -29883,7 +31846,19 @@ const docTemplate = `{
                     "description": "NotCollected are the inventory kinds of changes that nothing was\ncollected of, so that their changes are not known.",
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                            "autostart",
+                            "containers",
+                            "credential_files",
+                            "developer_tools",
+                            "environment",
+                            "git_repositories",
+                            "hardware",
+                            "network_security",
+                            "package_audit",
+                            "ssh_audit"
+                        ]
                     }
                 },
                 "shown": {
@@ -29909,6 +31884,16 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.UpgradeBatch": {
             "type": "object",
+            "required": [
+                "channel",
+                "created_at_ms",
+                "done",
+                "id",
+                "items",
+                "max_concurrency",
+                "project_id",
+                "target_version"
+            ],
             "properties": {
                 "channel": {
                     "type": "string"
@@ -29944,6 +31929,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.UpgradeBatchItem": {
             "type": "object",
+            "required": [
+                "agent_id",
+                "host_id",
+                "hostname",
+                "state"
+            ],
             "properties": {
                 "agent_id": {
                     "type": "string"
@@ -29985,6 +31976,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.UpgradeOutcome": {
             "type": "object",
+            "required": [
+                "phase",
+                "status"
+            ],
             "properties": {
                 "bytes_done": {
                     "type": "integer"
@@ -30007,12 +32002,28 @@ const docTemplate = `{
                 },
                 "status": {
                     "description": "\"exited\" | \"failed\" | \"in_progress\" | \"unknown\"",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "exited",
+                        "failed",
+                        "in_progress",
+                        "unknown"
+                    ]
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_operations.UpgradeSummary": {
             "type": "object",
+            "required": [
+                "affected_hosts",
+                "held_back_hosts",
+                "held_back_plugin_count",
+                "held_back_plugins",
+                "hosts",
+                "latest_agent_version",
+                "online_affected_hosts",
+                "outdated_hosts"
+            ],
             "properties": {
                 "affected_hosts": {
                     "description": "AffectedHosts = hosts listed below: held back or outdated.",
@@ -30032,6 +32043,7 @@ const docTemplate = `{
                     }
                 },
                 "hosts": {
+                    "description": "Affected hosts only.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UpgradeSummaryHost"
@@ -30051,6 +32063,17 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.UpgradeSummaryHost": {
             "type": "object",
+            "required": [
+                "agent_id",
+                "blocks",
+                "build_version",
+                "held_back",
+                "host_id",
+                "hostname",
+                "legacy_agent",
+                "online",
+                "outdated"
+            ],
             "properties": {
                 "agent_id": {
                     "type": "string"
@@ -30089,6 +32112,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.UploadStatus": {
             "type": "object",
+            "required": [
+                "received",
+                "size",
+                "status",
+                "transfer_id"
+            ],
             "properties": {
                 "chain": {
                     "description": "Chain is the checksum of what was received, in hex: 32 zero bytes,\nthen for each part SHA-256(chain before + SHA-256(part)).",
@@ -30129,6 +32158,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.UploadTarget": {
             "type": "object",
+            "required": [
+                "modified_at",
+                "size"
+            ],
             "properties": {
                 "link_to": {
                     "description": "LinkTo is set when the path itself is a link: the file it leads to,\nwhich is the one that is replaced.",
@@ -30144,6 +32177,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_operations.WatchedFiles": {
             "type": "object",
+            "required": [
+                "files"
+            ],
             "properties": {
                 "files": {
                     "type": "array",
@@ -30158,6 +32194,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_packageaudit.Automatic": {
             "type": "object",
+            "required": [
+                "settings",
+                "state"
+            ],
             "properties": {
                 "settings": {
                     "type": "array",
@@ -30166,12 +32206,21 @@ const docTemplate = `{
                     }
                 },
                 "state": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "on",
+                        "lists_only",
+                        "off",
+                        "not_known"
+                    ]
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_packageaudit.ChangedFile": {
             "type": "object",
+            "required": [
+                "path"
+            ],
             "properties": {
                 "path": {
                     "type": "string"
@@ -30180,6 +32229,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_packageaudit.File": {
             "type": "object",
+            "required": [
+                "is_dir",
+                "mode",
+                "path"
+            ],
             "properties": {
                 "gid": {
                     "type": "integer"
@@ -30200,6 +32254,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_packageaudit.FileCheck": {
             "type": "object",
+            "required": [
+                "changed_total",
+                "checked_at_unix",
+                "manager",
+                "not_read"
+            ],
             "properties": {
                 "changed_total": {
                     "type": "integer"
@@ -30217,6 +32277,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_packageaudit.Item": {
             "type": "object",
+            "required": [
+                "flags",
+                "type"
+            ],
             "properties": {
                 "automatic_updates": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Automatic"
@@ -30225,7 +32289,12 @@ const docTemplate = `{
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.ChangedFile"
                 },
                 "file": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.File"
+                    "description": "One that others than root can change.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.File"
+                        }
+                    ]
                 },
                 "file_check": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.FileCheck"
@@ -30249,7 +32318,19 @@ const docTemplate = `{
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Restart"
                 },
                 "type": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "updates",
+                        "automatic_updates",
+                        "restart",
+                        "patch",
+                        "update",
+                        "repository",
+                        "key",
+                        "file",
+                        "file_check",
+                        "changed_file"
+                    ]
                 },
                 "update": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Update"
@@ -30261,6 +32342,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_packageaudit.Key": {
             "type": "object",
+            "required": [
+                "all_repositories",
+                "manager"
+            ],
             "properties": {
                 "all_repositories": {
                     "type": "boolean"
@@ -30288,6 +32373,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_packageaudit.Patch": {
             "type": "object",
+            "required": [
+                "name"
+            ],
             "properties": {
                 "name": {
                     "type": "string"
@@ -30299,6 +32387,19 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_packageaudit.Repository": {
             "type": "object",
+            "required": [
+                "enabled",
+                "keys",
+                "line",
+                "login",
+                "manager",
+                "name",
+                "path",
+                "plain_http",
+                "signed",
+                "urls",
+                "urls_total"
+            ],
             "properties": {
                 "enabled": {
                     "type": "boolean"
@@ -30307,7 +32408,8 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "line": {
                     "type": "integer"
@@ -30331,13 +32433,19 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "signed": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "yes",
+                        "no",
+                        "not_known"
+                    ]
                 },
                 "urls": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "urls_total": {
                     "type": "integer"
@@ -30346,6 +32454,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_packageaudit.Restart": {
             "type": "object",
+            "required": [
+                "reason",
+                "state"
+            ],
             "properties": {
                 "guessed": {
                     "type": "boolean"
@@ -30360,12 +32472,21 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "state": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "needed",
+                        "not_needed",
+                        "not_known"
+                    ]
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_packageaudit.Setting": {
             "type": "object",
+            "required": [
+                "name",
+                "value"
+            ],
             "properties": {
                 "name": {
                     "type": "string"
@@ -30380,6 +32501,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_packageaudit.Update": {
             "type": "object",
+            "required": [
+                "available",
+                "name",
+                "security"
+            ],
             "properties": {
                 "advisory": {
                     "type": "string"
@@ -30400,7 +32526,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "security": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "yes",
+                        "no",
+                        "not_marked"
+                    ]
                 },
                 "severity": {
                     "type": "string"
@@ -30409,6 +32540,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_packageaudit.Updates": {
             "type": "object",
+            "required": [
+                "listed",
+                "security"
+            ],
             "properties": {
                 "listed": {
                     "description": "Listed is lower than Total when there are too many.",
@@ -30428,7 +32563,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "security": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "known",
+                        "partly_known",
+                        "not_known"
+                    ]
                 },
                 "security_reason": {
                     "type": "string"
@@ -30446,6 +32586,16 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_settings.SettingDescriptor": {
             "type": "object",
+            "required": [
+                "default",
+                "description",
+                "effective",
+                "key",
+                "label",
+                "section",
+                "source",
+                "type"
+            ],
             "properties": {
                 "db": {},
                 "default": {},
@@ -30464,16 +32614,38 @@ const docTemplate = `{
                 },
                 "source": {
                     "description": "\"db\" | \"yaml\" | \"default\"",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "default",
+                        "yaml",
+                        "db"
+                    ]
                 },
                 "type": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "duration_seconds",
+                        "bool",
+                        "string",
+                        "int",
+                        "string_list"
+                    ]
                 },
                 "yaml": {}
             }
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.Account": {
             "type": "object",
+            "required": [
+                "authorized_keys",
+                "home",
+                "home_dir",
+                "login_shell",
+                "shell",
+                "source",
+                "ssh_dir",
+                "user"
+            ],
             "properties": {
                 "authorized_keys": {
                     "description": "AuthorizedKeys counts the account's keys that were kept.",
@@ -30557,6 +32729,15 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.ClientFile": {
             "type": "object",
+            "required": [
+                "hosts",
+                "includes",
+                "invalid_lines",
+                "mode",
+                "other_settings",
+                "path",
+                "truncated"
+            ],
             "properties": {
                 "gid": {
                     "type": "integer"
@@ -30595,6 +32776,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.ClientHost": {
             "type": "object",
+            "required": [
+                "block",
+                "file",
+                "line",
+                "patterns"
+            ],
             "properties": {
                 "block": {
                     "type": "string"
@@ -30624,7 +32811,8 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "port": {
                     "type": "string"
@@ -30642,9 +32830,27 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.Config": {
             "type": "object",
+            "required": [
+                "effective",
+                "effective_root",
+                "external_key_sources",
+                "files",
+                "host_keys",
+                "match_blocks",
+                "private_host_keys",
+                "settings",
+                "sshd",
+                "truncated",
+                "warnings"
+            ],
             "properties": {
                 "effective": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Effective"
+                    "description": "What applies to an ordinary user, and to root.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Effective"
+                        }
+                    ]
                 },
                 "effective_root": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Effective"
@@ -30653,37 +32859,43 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.KeySource"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "files": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.File"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "host_keys": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.HostKey"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "match_blocks": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.MatchBlock"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "private_host_keys": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.File"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "settings": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Setting"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "sshd": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.SSHD"
@@ -30695,12 +32907,17 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Warning"
-                    }
+                    },
+                    "x-nullable": true
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.DirState": {
             "type": "object",
+            "required": [
+                "mode",
+                "status"
+            ],
             "properties": {
                 "gid": {
                     "type": "integer"
@@ -30718,26 +32935,47 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.Effective": {
             "type": "object",
+            "required": [
+                "settings",
+                "source"
+            ],
             "properties": {
                 "settings": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.EffectiveSetting"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "source": {
-                    "type": "string"
+                    "description": "sshd: printed by sshd -T. derived: worked out from the files, without\nthe algorithm lists. none: nothing to report.",
+                    "type": "string",
+                    "enum": [
+                        "sshd",
+                        "derived",
+                        "none"
+                    ]
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.EffectiveSetting": {
             "type": "object",
+            "required": [
+                "keyword",
+                "origin",
+                "value"
+            ],
             "properties": {
                 "keyword": {
                     "type": "string"
                 },
                 "origin": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "sshd",
+                        "config",
+                        "default"
+                    ]
                 },
                 "value": {
                     "type": "string"
@@ -30746,6 +32984,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.File": {
             "type": "object",
+            "required": [
+                "mode",
+                "path"
+            ],
             "properties": {
                 "gid": {
                     "type": "integer"
@@ -30769,9 +33011,16 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.HostKey": {
             "type": "object",
+            "required": [
+                "bits",
+                "fingerprint",
+                "path",
+                "type"
+            ],
             "properties": {
                 "bits": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "fingerprint": {
                     "type": "string"
@@ -30786,6 +33035,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.InvalidKeys": {
             "type": "object",
+            "required": [
+                "count",
+                "file",
+                "last_line",
+                "line",
+                "reason"
+            ],
             "properties": {
                 "count": {
                     "type": "integer"
@@ -30806,6 +33062,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.KeySource": {
             "type": "object",
+            "required": [
+                "keyword",
+                "match",
+                "value"
+            ],
             "properties": {
                 "keyword": {
                     "type": "string"
@@ -30814,7 +33075,8 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "value": {
                     "type": "string"
@@ -30823,6 +33085,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.KnownHosts": {
             "type": "object",
+            "required": [
+                "hashed",
+                "mode",
+                "path",
+                "total",
+                "truncated"
+            ],
             "properties": {
                 "gid": {
                     "type": "integer"
@@ -30855,6 +33124,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.MatchBlock": {
             "type": "object",
+            "required": [
+                "file",
+                "line",
+                "match"
+            ],
             "properties": {
                 "file": {
                     "type": "string"
@@ -30866,15 +33140,22 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.PrivateKey": {
             "type": "object",
+            "required": [
+                "encrypted",
+                "mode",
+                "path"
+            ],
             "properties": {
                 "encrypted": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-nullable": true
                 },
                 "gid": {
                     "type": "integer"
@@ -30892,23 +33173,39 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.SSHD": {
             "type": "object",
+            "required": [
+                "config_present",
+                "installed",
+                "path",
+                "version"
+            ],
             "properties": {
                 "config_present": {
                     "type": "boolean"
                 },
                 "installed": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-nullable": true
                 },
                 "path": {
                     "type": "string"
                 },
                 "version": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.Setting": {
             "type": "object",
+            "required": [
+                "file",
+                "keyword",
+                "line",
+                "match",
+                "shadowed",
+                "value"
+            ],
             "properties": {
                 "file": {
                     "type": "string"
@@ -30923,7 +33220,8 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "shadowed": {
                     "type": "boolean"
@@ -30935,6 +33233,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.Warning": {
             "type": "object",
+            "required": [
+                "code",
+                "message"
+            ],
             "properties": {
                 "code": {
                     "type": "string"
@@ -30963,17 +33265,32 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.AuditFlag": {
             "type": "object",
+            "required": [
+                "flag",
+                "severity"
+            ],
             "properties": {
                 "flag": {
                     "type": "string"
                 },
                 "severity": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_storage.AutostartCommand": {
             "type": "object",
+            "required": [
+                "command",
+                "directive"
+            ],
             "properties": {
                 "command": {
                     "type": "string"
@@ -30985,11 +33302,27 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.AutostartEntry": {
             "type": "object",
+            "required": [
+                "commands",
+                "enabled",
+                "kind",
+                "mode",
+                "mtime_unix",
+                "name",
+                "path",
+                "scope",
+                "seq",
+                "size",
+                "trigger",
+                "user"
+            ],
             "properties": {
                 "at_unix": {
+                    "description": "When an at job runs.",
                     "type": "integer"
                 },
                 "commands": {
+                    "description": "None for startup files and scripts: their text stays on the host.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AutostartCommand"
@@ -31008,7 +33341,18 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "kind": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "cron",
+                        "at",
+                        "systemd",
+                        "init",
+                        "preload",
+                        "shell",
+                        "ssh",
+                        "desktop",
+                        "sudo"
+                    ]
                 },
                 "line": {
                     "type": "integer"
@@ -31023,6 +33367,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "other_files": {
+                    "description": "Drop-ins, and the service of a timer.",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -31035,7 +33380,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "scope": {
-                    "type": "string"
+                    "description": "user: from the user's own files.",
+                    "type": "string",
+                    "enum": [
+                        "system",
+                        "user"
+                    ]
                 },
                 "seq": {
                     "description": "Seq orders a host's entries as collected.",
@@ -31063,6 +33413,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.AutostartFlag": {
             "type": "object",
+            "required": [
+                "flag",
+                "severity"
+            ],
             "properties": {
                 "count": {
                     "type": "integer"
@@ -31078,12 +33432,25 @@ const docTemplate = `{
                     }
                 },
                 "severity": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
                 }
             }
         },
         "github_com_WangYihang_Platypus_internal_storage.BackupCheck": {
             "type": "object",
+            "required": [
+                "id",
+                "max_age_sec",
+                "name",
+                "updated_at_unix"
+            ],
             "properties": {
                 "age_only": {
                     "description": "AgeOnly: the size says nothing, as with a file that only marks a run.",
@@ -31122,6 +33489,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.BackupFile": {
             "type": "object",
+            "required": [
+                "made_at_unix",
+                "path",
+                "size"
+            ],
             "properties": {
                 "made_at_unix": {
                     "type": "integer"
@@ -31136,6 +33508,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.ChangeDetail": {
             "type": "object",
+            "required": [
+                "field"
+            ],
             "properties": {
                 "after": {
                     "type": "string"
@@ -31161,6 +33536,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.CommandHistoryUse": {
             "type": "object",
+            "required": [
+                "commands",
+                "shell",
+                "username"
+            ],
             "properties": {
                 "commands": {
                     "type": "integer"
@@ -31179,30 +33559,61 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.Container": {
             "type": "object",
+            "required": [
+                "cap_add",
+                "cap_drop",
+                "command",
+                "created",
+                "devices",
+                "finished",
+                "flags",
+                "host_namespaces",
+                "id",
+                "image",
+                "image_id",
+                "labels",
+                "mounts",
+                "name",
+                "networks",
+                "ports",
+                "privileged",
+                "read_only_rootfs",
+                "restart",
+                "runtime",
+                "security",
+                "seq",
+                "started",
+                "state",
+                "user"
+            ],
             "properties": {
                 "cap_add": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "cap_drop": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "command": {
                     "type": "string"
                 },
                 "created": {
+                    "description": "RFC 3339, empty when it has not happened.",
                     "type": "string"
                 },
                 "devices": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "finished": {
                     "type": "string"
@@ -31217,7 +33628,8 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "id": {
                     "type": "string"
@@ -31229,16 +33641,20 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "labels": {
+                    "description": "Few come with their value: the others may hold secrets.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.ContainerLabel"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "mounts": {
+                    "description": "The source is the name of a volume, else a path on the host.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.ContainerMount"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "name": {
                     "type": "string"
@@ -31247,17 +33663,20 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "pod": {
                     "description": "Pod is namespace/name of its Kubernetes pod.",
                     "type": "string"
                 },
                 "ports": {
+                    "description": "The host port is 0 when it is not published.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.ContainerPort"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "privileged": {
                     "type": "boolean"
@@ -31269,13 +33688,19 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "runtime": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "docker",
+                        "podman",
+                        "cri"
+                    ]
                 },
                 "security": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "seq": {
                     "description": "Seq orders a host's containers: running ones first, by name.",
@@ -31299,6 +33724,16 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.ContainerImage": {
             "type": "object",
+            "required": [
+                "containers",
+                "created",
+                "digests",
+                "id",
+                "runtime",
+                "seq",
+                "size",
+                "tags"
+            ],
             "properties": {
                 "containers": {
                     "description": "Containers is how many of the host's containers use it.",
@@ -31311,13 +33746,19 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "id": {
                     "type": "string"
                 },
                 "runtime": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "docker",
+                        "podman",
+                        "cri"
+                    ]
                 },
                 "seq": {
                     "type": "integer"
@@ -31330,7 +33771,8 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "x-nullable": true
                 },
                 "truncated": {
                     "type": "boolean"
@@ -31339,6 +33781,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.ContainerLabel": {
             "type": "object",
+            "required": [
+                "name"
+            ],
             "properties": {
                 "name": {
                     "type": "string"
@@ -31350,6 +33795,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.ContainerMount": {
             "type": "object",
+            "required": [
+                "destination",
+                "kind",
+                "source",
+                "writable"
+            ],
             "properties": {
                 "destination": {
                     "type": "string"
@@ -31367,6 +33818,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.ContainerPort": {
             "type": "object",
+            "required": [
+                "container_port",
+                "host_ip",
+                "host_port",
+                "protocol"
+            ],
             "properties": {
                 "container_port": {
                     "type": "integer"
@@ -31384,6 +33841,9 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.FileState": {
             "type": "object",
+            "required": [
+                "type"
+            ],
             "properties": {
                 "gid": {
                     "type": "integer"
@@ -31423,6 +33883,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.FileWatchEntry": {
             "type": "object",
+            "required": [
+                "path",
+                "severity"
+            ],
             "properties": {
                 "exclude": {
                     "description": "Exclude are names or, with a /, whole paths to leave out.",
@@ -31453,6 +33917,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.FindingsCategory": {
             "type": "object",
+            "required": [
+                "category",
+                "count"
+            ],
             "properties": {
                 "category": {
                     "type": "string"
@@ -31464,6 +33932,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.FindingsSummary": {
             "type": "object",
+            "required": [
+                "categories",
+                "critical",
+                "high",
+                "hosts",
+                "scanned_hosts"
+            ],
             "properties": {
                 "categories": {
                     "description": "Categories splits them by category, most first.",
@@ -31490,6 +33965,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.HostFacet": {
             "type": "object",
+            "required": [
+                "count",
+                "value"
+            ],
             "properties": {
                 "count": {
                     "type": "integer"
@@ -31501,6 +33980,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.HostFacets": {
             "type": "object",
+            "required": [
+                "machine_type",
+                "os",
+                "status",
+                "tag"
+            ],
             "properties": {
                 "machine_type": {
                     "type": "array",
@@ -31530,6 +34015,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.HostRef": {
             "type": "object",
+            "required": [
+                "alias",
+                "hostname",
+                "id",
+                "last_seen_at"
+            ],
             "properties": {
                 "alias": {
                     "type": "string"
@@ -31547,9 +34038,29 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.InspectionCheck": {
             "type": "object",
+            "required": [
+                "check"
+            ],
             "properties": {
                 "check": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "ssh_logins",
+                        "ssh_keys",
+                        "ssh_server",
+                        "sudo",
+                        "persistence",
+                        "containers",
+                        "credential_files",
+                        "exposed_services",
+                        "certificates",
+                        "allowed_ports",
+                        "disk",
+                        "hardware",
+                        "updates",
+                        "package_sources",
+                        "changed_files"
+                    ]
                 },
                 "max_age_hours": {
                     "description": "MaxAgeHours: older data says nothing.",
@@ -31581,12 +34092,23 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.InspectionFinding": {
             "type": "object",
+            "required": [
+                "id",
+                "title"
+            ],
             "properties": {
                 "id": {
                     "type": "string"
                 },
                 "severity": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
                 },
                 "title": {
                     "type": "string"
@@ -31628,6 +34150,11 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.MachineAddress": {
             "type": "object",
+            "required": [
+                "address",
+                "first_seen_unix",
+                "last_seen_unix"
+            ],
             "properties": {
                 "address": {
                     "type": "string"
@@ -31642,16 +34169,19 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.PluginSpec": {
             "type": "object",
+            "required": [
+                "plugin_id"
+            ],
             "properties": {
                 "config_overrides": {
                     "description": "ConfigOverrides holds the operator's deltas over the manifest's\nschema defaults. json.RawMessage so we never round-trip through\na Go-typed AST: the schema is plugin-author-controlled, so the\nserver passes the bytes through and validates against the schema\nelsewhere.",
                     "type": "object"
                 },
                 "granted_capabilities": {
-                    "description": "GrantedCapabilities uses the typed CapabilityID so the\ncompiler catches unknown families everywhere a PluginSpec\nis constructed in Go. The on-the-wire JSON shape is the\nsame ` + "`" + `[\"fs.read\", ...]` + "`" + ` array — encoding/json marshals\nstring-derived types as plain strings, so existing\nconsumers see no diff.",
+                    "description": "GrantedCapabilities uses the typed CapabilityID so the\ncompiler catches unknown families everywhere a PluginSpec\nis constructed in Go. The on-the-wire JSON shape is the\nsame ` + "`" + `[\"fs.read\", ...]` + "`" + ` array — encoding/json marshals\nstring-derived types as plain strings, so existing\nconsumers see no diff.\n\nDescribed as strings: callers pass on what a manifest declares,\nwhich may be a family this server does not know.",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                        "type": "string"
                     }
                 },
                 "plugin_id": {
@@ -31668,6 +34198,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.RiskCounts": {
             "type": "object",
+            "required": [
+                "high",
+                "info",
+                "low",
+                "medium"
+            ],
             "properties": {
                 "high": {
                     "type": "integer"
@@ -31685,6 +34221,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.SSHKeyOption": {
             "type": "object",
+            "required": [
+                "known",
+                "name"
+            ],
             "properties": {
                 "known": {
                     "type": "boolean"
@@ -31699,6 +34239,14 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.SessionEvent": {
             "type": "object",
+            "required": [
+                "alias",
+                "at",
+                "closed",
+                "host_id",
+                "hostname",
+                "session_id"
+            ],
             "properties": {
                 "alias": {
                     "type": "string"
@@ -31722,6 +34270,12 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.SessionHost": {
             "type": "object",
+            "required": [
+                "alias",
+                "count",
+                "host_id",
+                "hostname"
+            ],
             "properties": {
                 "alias": {
                     "type": "string"
@@ -31739,6 +34293,10 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.SessionHour": {
             "type": "object",
+            "required": [
+                "count",
+                "start"
+            ],
             "properties": {
                 "count": {
                     "type": "integer"
@@ -31750,6 +34308,13 @@ const docTemplate = `{
         },
         "github_com_WangYihang_Platypus_internal_storage.SeverityCounts": {
             "type": "object",
+            "required": [
+                "critical",
+                "high",
+                "info",
+                "low",
+                "medium"
+            ],
             "properties": {
                 "critical": {
                     "type": "integer"
@@ -31767,19 +34332,6 @@ const docTemplate = `{
                     "type": "integer"
                 }
             }
-        },
-        "github_com_WangYihang_Platypus_internal_user.Role": {
-            "type": "string",
-            "enum": [
-                "admin",
-                "operator",
-                "viewer"
-            ],
-            "x-enum-varnames": [
-                "RoleAdmin",
-                "RoleOperator",
-                "RoleViewer"
-            ]
         },
         "github_com_WangYihang_Platypus_pkg_proto_v2.AgentSupport": {
             "type": "object",
@@ -32194,6 +34746,9 @@ const docTemplate = `{
         },
         "internal_api.AlertAcknowledgeRequest": {
             "type": "object",
+            "required": [
+                "ids"
+            ],
             "properties": {
                 "ids": {
                     "description": "IDs are 1 to 200 alert ids.",
@@ -32206,6 +34761,9 @@ const docTemplate = `{
         },
         "internal_api.AlertChannelCreateRequest": {
             "type": "object",
+            "required": [
+                "kind"
+            ],
             "properties": {
                 "enabled": {
                     "type": "boolean"
@@ -32261,6 +34819,9 @@ const docTemplate = `{
         },
         "internal_api.AlertRuleCreateRequest": {
             "type": "object",
+            "required": [
+                "kind"
+            ],
             "properties": {
                 "channel_ids": {
                     "description": "ChannelIDs are where the rule sends its alerts, replaced as a\nwhole.",
@@ -32319,6 +34880,9 @@ const docTemplate = `{
         },
         "internal_api.AlertRulePreviewRequest": {
             "type": "object",
+            "required": [
+                "kind"
+            ],
             "properties": {
                 "kind": {
                     "type": "string",
@@ -32347,6 +34911,10 @@ const docTemplate = `{
         },
         "internal_api.BulkExecRequest": {
             "type": "object",
+            "required": [
+                "agent_ids",
+                "command"
+            ],
             "properties": {
                 "agent_ids": {
                     "type": "array",
@@ -32391,6 +34959,9 @@ const docTemplate = `{
         },
         "internal_api.BulkExecResponse": {
             "type": "object",
+            "required": [
+                "results"
+            ],
             "properties": {
                 "results": {
                     "type": "array",
@@ -32402,6 +34973,10 @@ const docTemplate = `{
         },
         "internal_api.BulkExecResult": {
             "type": "object",
+            "required": [
+                "agent_id",
+                "ok"
+            ],
             "properties": {
                 "agent_id": {
                     "type": "string"
@@ -32426,10 +35001,12 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "stdout": {
+                    "description": "Base64, as Go encodes []byte, each cut to 16 KiB.",
                     "type": "string",
                     "format": "base64"
                 },
                 "stdout_bytes": {
+                    "description": "Size of the full output.",
                     "type": "integer"
                 },
                 "stdout_truncated": {
@@ -32439,6 +35016,11 @@ const docTemplate = `{
         },
         "internal_api.BulkPluginCallRequest": {
             "type": "object",
+            "required": [
+                "agent_ids",
+                "method",
+                "plugin_id"
+            ],
             "properties": {
                 "agent_ids": {
                     "type": "array",
@@ -32466,6 +35048,9 @@ const docTemplate = `{
         },
         "internal_api.BulkPluginCallResponse": {
             "type": "object",
+            "required": [
+                "results"
+            ],
             "properties": {
                 "results": {
                     "type": "array",
@@ -32477,6 +35062,10 @@ const docTemplate = `{
         },
         "internal_api.BulkPluginCallResult": {
             "type": "object",
+            "required": [
+                "agent_id",
+                "ok"
+            ],
             "properties": {
                 "agent_id": {
                     "type": "string"
@@ -32488,6 +35077,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "payload": {
+                    "description": "Base64.",
                     "type": "string",
                     "format": "base64"
                 }
@@ -32495,6 +35085,9 @@ const docTemplate = `{
         },
         "internal_api.BulkSysInfoRequest": {
             "type": "object",
+            "required": [
+                "agent_ids"
+            ],
             "properties": {
                 "agent_ids": {
                     "type": "array",
@@ -32512,6 +35105,9 @@ const docTemplate = `{
         },
         "internal_api.BulkSysInfoResponse": {
             "type": "object",
+            "required": [
+                "results"
+            ],
             "properties": {
                 "results": {
                     "type": "array",
@@ -32523,6 +35119,10 @@ const docTemplate = `{
         },
         "internal_api.BulkSysInfoResult": {
             "type": "object",
+            "required": [
+                "agent_id",
+                "ok"
+            ],
             "properties": {
                 "agent_id": {
                     "type": "string"
@@ -32567,6 +35167,13 @@ const docTemplate = `{
         },
         "internal_api.BulkTaskHostResponse": {
             "type": "object",
+            "required": [
+                "agent_id",
+                "host_id",
+                "hostname",
+                "seq",
+                "state"
+            ],
             "properties": {
                 "agent_id": {
                     "type": "string"
@@ -32611,6 +35218,7 @@ const docTemplate = `{
                     ]
                 },
                 "seq": {
+                    "description": "Its place in the task.",
                     "type": "integer"
                 },
                 "started_at_ms": {
@@ -32640,6 +35248,9 @@ const docTemplate = `{
         },
         "internal_api.BulkTaskHostsResponse": {
             "type": "object",
+            "required": [
+                "hosts"
+            ],
             "properties": {
                 "hosts": {
                     "type": "array",
@@ -32681,6 +35292,9 @@ const docTemplate = `{
         },
         "internal_api.BulkTasksResponse": {
             "type": "object",
+            "required": [
+                "tasks"
+            ],
             "properties": {
                 "next_cursor": {
                     "type": "string"
@@ -32695,12 +35309,24 @@ const docTemplate = `{
         },
         "internal_api.CreateResumableScheduleRequest": {
             "type": "object",
+            "required": [
+                "agent_id",
+                "every",
+                "method",
+                "plugin_id"
+            ],
             "properties": {
                 "agent_id": {
                     "type": "string"
                 },
                 "every": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "once",
+                        "hourly",
+                        "daily",
+                        "weekly"
+                    ]
                 },
                 "first_run_at_ms": {
                     "type": "integer"
@@ -32749,6 +35375,22 @@ const docTemplate = `{
         },
         "internal_api.ResumableJobResponse": {
             "type": "object",
+            "required": [
+                "agent_id",
+                "created_at_ms",
+                "host_id",
+                "id",
+                "method",
+                "next_run_at_ms",
+                "pause_ms",
+                "plugin_id",
+                "progress",
+                "project_id",
+                "request",
+                "segments",
+                "state",
+                "updated_at_ms"
+            ],
             "properties": {
                 "agent_id": {
                     "type": "string"
@@ -32793,6 +35435,7 @@ const docTemplate = `{
                     "type": "object"
                 },
                 "result": {
+                    "description": "The latest cumulative result, only when one job is asked for.",
                     "type": "object"
                 },
                 "schedule_id": {
@@ -32802,7 +35445,15 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "state": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "running",
+                        "waiting",
+                        "paused",
+                        "done",
+                        "failed",
+                        "cancelled"
+                    ]
                 },
                 "updated_at_ms": {
                     "type": "integer"
@@ -32811,6 +35462,10 @@ const docTemplate = `{
         },
         "internal_api.ResumableProgress": {
             "type": "object",
+            "required": [
+                "done",
+                "total"
+            ],
             "properties": {
                 "done": {
                     "type": "integer"
@@ -32825,8 +35480,22 @@ const docTemplate = `{
         },
         "internal_api.ResumableScheduleResponse": {
             "type": "object",
+            "required": [
+                "agent_id",
+                "created_at_ms",
+                "enabled",
+                "every",
+                "id",
+                "method",
+                "next_run_at_ms",
+                "pause_ms",
+                "plugin_id",
+                "project_id",
+                "request"
+            ],
             "properties": {
                 "agent_id": {
+                    "description": "Empty for every approved host of the project.",
                     "type": "string"
                 },
                 "created_at_ms": {
@@ -32843,7 +35512,13 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "every": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "once",
+                        "hourly",
+                        "daily",
+                        "weekly"
+                    ]
                 },
                 "id": {
                     "type": "string"
@@ -32873,6 +35548,11 @@ const docTemplate = `{
         },
         "internal_api.StartResumableJobRequest": {
             "type": "object",
+            "required": [
+                "agent_id",
+                "method",
+                "plugin_id"
+            ],
             "properties": {
                 "agent_id": {
                     "type": "string"
@@ -32893,6 +35573,14 @@ const docTemplate = `{
         },
         "internal_api.accountPATListItem": {
             "type": "object",
+            "required": [
+                "created_at",
+                "expires_at",
+                "name",
+                "revoked",
+                "scopes",
+                "token_id"
+            ],
             "properties": {
                 "created_at": {
                     "type": "string"
@@ -32935,6 +35623,10 @@ const docTemplate = `{
         },
         "internal_api.activeJobJSON": {
             "type": "object",
+            "required": [
+                "code",
+                "error"
+            ],
             "properties": {
                 "active_job_id": {
                     "type": "string"
@@ -32972,6 +35664,11 @@ const docTemplate = `{
         },
         "internal_api.agentSupportJSON": {
             "type": "object",
+            "required": [
+                "features",
+                "host_functions",
+                "legacy"
+            ],
             "properties": {
                 "features": {
                     "type": "array",
@@ -33001,6 +35698,9 @@ const docTemplate = `{
         },
         "internal_api.archiveRequestBody": {
             "type": "object",
+            "required": [
+                "paths"
+            ],
             "properties": {
                 "compression_level": {
                     "type": "integer"
@@ -33021,6 +35721,16 @@ const docTemplate = `{
         },
         "internal_api.auditResponse": {
             "type": "object",
+            "required": [
+                "auditors",
+                "elapsed_ms",
+                "host_id",
+                "id",
+                "leaks",
+                "project_id",
+                "risk_counts",
+                "started_at_unix"
+            ],
             "properties": {
                 "auditors": {
                     "description": "Auditors travels as the raw JSON the storage layer keeps; the\nshape (id/category/status/error/elapsed_ms/leak_count/coverage,\nsee configAuditorRow) matches the agent's AuditorResult proto.",
@@ -33060,6 +35770,12 @@ const docTemplate = `{
         },
         "internal_api.auditSummaryResponse": {
             "type": "object",
+            "required": [
+                "elapsed_ms",
+                "id",
+                "risk_counts",
+                "started_at_unix"
+            ],
             "properties": {
                 "elapsed_ms": {
                     "type": "integer"
@@ -33080,6 +35796,13 @@ const docTemplate = `{
         },
         "internal_api.authSessionItem": {
             "type": "object",
+            "required": [
+                "created_at",
+                "current",
+                "expires_at",
+                "idle_expires_at",
+                "token_id"
+            ],
             "properties": {
                 "created_at": {
                     "type": "string"
@@ -33109,6 +35832,11 @@ const docTemplate = `{
         },
         "internal_api.availableAuditorResponse": {
             "type": "object",
+            "required": [
+                "applicable",
+                "category",
+                "id"
+            ],
             "properties": {
                 "applicable": {
                     "type": "boolean"
@@ -33135,6 +35863,11 @@ const docTemplate = `{
         },
         "internal_api.availableCheckResponse": {
             "type": "object",
+            "required": [
+                "applicable",
+                "category",
+                "id"
+            ],
             "properties": {
                 "applicable": {
                     "type": "boolean"
@@ -33246,6 +35979,11 @@ const docTemplate = `{
         },
         "internal_api.bulkInstallResponse": {
             "type": "object",
+            "required": [
+                "plugin_id",
+                "results",
+                "version"
+            ],
             "properties": {
                 "plugin_id": {
                     "type": "string"
@@ -33307,6 +36045,10 @@ const docTemplate = `{
         },
         "internal_api.bulkTagHostsBody": {
             "type": "object",
+            "required": [
+                "host_ids",
+                "key"
+            ],
             "properties": {
                 "host_ids": {
                     "type": "array",
@@ -33327,6 +36069,13 @@ const docTemplate = `{
         },
         "internal_api.caResponse": {
             "type": "object",
+            "required": [
+                "cert_pem",
+                "created_at",
+                "created_by_user",
+                "project_id",
+                "serial_counter"
+            ],
             "properties": {
                 "cert_pem": {
                     "type": "string"
@@ -33400,6 +36149,10 @@ const docTemplate = `{
         },
         "internal_api.createRoleRequest": {
             "type": "object",
+            "required": [
+                "name",
+                "slug"
+            ],
             "properties": {
                 "description": {
                     "type": "string"
@@ -33452,6 +36205,10 @@ const docTemplate = `{
         },
         "internal_api.deniedJSON": {
             "type": "object",
+            "required": [
+                "code",
+                "error"
+            ],
             "properties": {
                 "code": {
                     "description": "Code says it for programs, and is stable.",
@@ -33516,6 +36273,9 @@ const docTemplate = `{
         },
         "internal_api.enableRequest": {
             "type": "object",
+            "required": [
+                "enabled"
+            ],
             "properties": {
                 "enabled": {
                     "type": "boolean"
@@ -33524,6 +36284,16 @@ const docTemplate = `{
         },
         "internal_api.enrollmentPresetItem": {
             "type": "object",
+            "required": [
+                "auto_approve",
+                "created_at",
+                "is_seed",
+                "name",
+                "preset_id",
+                "project_id",
+                "skip_tls_verification",
+                "updated_at"
+            ],
             "properties": {
                 "auto_approve": {
                     "type": "boolean"
@@ -33538,6 +36308,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "is_seed": {
+                    "description": "One of the presets that a new project starts with.",
                     "type": "boolean"
                 },
                 "max_uses": {
@@ -33586,6 +36357,16 @@ const docTemplate = `{
         },
         "internal_api.enrollmentTokenListItem": {
             "type": "object",
+            "required": [
+                "expires_at",
+                "issued_at",
+                "issued_by_user",
+                "max_uses",
+                "revoked",
+                "status",
+                "token_id",
+                "uses"
+            ],
             "properties": {
                 "binding_host_alias": {
                     "type": "string"
@@ -33597,7 +36378,8 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "expires_at": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "issued_at": {
                     "type": "string"
@@ -33606,7 +36388,8 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "max_uses": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "revoked": {
                     "type": "boolean"
@@ -33619,7 +36402,13 @@ const docTemplate = `{
                 },
                 "status": {
                     "description": "derived",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "consumed",
+                        "expired",
+                        "revoked"
+                    ]
                 },
                 "token_id": {
                     "type": "string"
@@ -33631,6 +36420,10 @@ const docTemplate = `{
         },
         "internal_api.errorJSON": {
             "type": "object",
+            "required": [
+                "code",
+                "error"
+            ],
             "properties": {
                 "code": {
                     "description": "Code says it for programs, and is stable.",
@@ -33648,6 +36441,12 @@ const docTemplate = `{
         },
         "internal_api.execResponse": {
             "type": "object",
+            "required": [
+                "error",
+                "exit_code",
+                "stderr",
+                "stdout"
+            ],
             "properties": {
                 "error": {
                     "description": "Error says why the command could not be started, else \"\".",
@@ -33666,6 +36465,17 @@ const docTemplate = `{
         },
         "internal_api.findingResponse": {
             "type": "object",
+            "required": [
+                "category",
+                "check_id",
+                "description",
+                "evidence",
+                "finding_id",
+                "id",
+                "remediation",
+                "severity",
+                "title"
+            ],
             "properties": {
                 "category": {
                     "type": "string"
@@ -33684,6 +36494,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "host_id": {
+                    "description": "Only in lists across hosts.",
                     "type": "string"
                 },
                 "host_name": {
@@ -33706,7 +36517,14 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "severity": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
                 },
                 "title": {
                     "type": "string"
@@ -33715,6 +36533,9 @@ const docTemplate = `{
         },
         "internal_api.findingsPageResponse": {
             "type": "object",
+            "required": [
+                "findings"
+            ],
             "properties": {
                 "findings": {
                     "type": "array",
@@ -33735,6 +36556,16 @@ const docTemplate = `{
         },
         "internal_api.hostControlProofResponse": {
             "type": "object",
+            "required": [
+                "host_id",
+                "issued_at",
+                "last_error",
+                "path",
+                "project_id",
+                "token",
+                "updated_at_unix",
+                "written_at"
+            ],
             "properties": {
                 "host_id": {
                     "type": "string"
@@ -33764,6 +36595,10 @@ const docTemplate = `{
         },
         "internal_api.hostListResponse": {
             "type": "object",
+            "required": [
+                "hosts",
+                "total"
+            ],
             "properties": {
                 "hosts": {
                     "type": "array",
@@ -33783,10 +36618,22 @@ const docTemplate = `{
         },
         "internal_api.hostLogForwarding": {
             "type": "object",
+            "required": [
+                "level",
+                "streaming",
+                "supported"
+            ],
             "properties": {
                 "level": {
                     "description": "Level is the project's forwarding level.",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "off",
+                        "error",
+                        "warn",
+                        "info",
+                        "debug"
+                    ]
                 },
                 "streaming": {
                     "description": "Streaming is true while the agent has its log stream open.",
@@ -33800,6 +36647,10 @@ const docTemplate = `{
         },
         "internal_api.hostLogsResponse": {
             "type": "object",
+            "required": [
+                "entries",
+                "forwarding"
+            ],
             "properties": {
                 "entries": {
                     "type": "array",
@@ -33814,6 +36665,16 @@ const docTemplate = `{
         },
         "internal_api.hostResponse": {
             "type": "object",
+            "required": [
+                "approval_status",
+                "fingerprint",
+                "fingerprint_fallback",
+                "first_seen_at",
+                "id",
+                "last_seen_at",
+                "online",
+                "project_id"
+            ],
             "properties": {
                 "agent_id": {
                     "type": "string"
@@ -33828,7 +36689,13 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "approval_status": {
-                    "type": "string"
+                    "description": "A new host is pending unless its enrollment token approves by itself.",
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "approved",
+                        "rejected"
+                    ]
                 },
                 "arch": {
                     "type": "string"
@@ -33865,7 +36732,11 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "conflict_field": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "machine_id",
+                        "fingerprint"
+                    ]
                 },
                 "conflict_host_id": {
                     "description": "Identity conflict: set on a pending host whose agent reported the\nmachine id or fingerprint (conflict_field) of another host\n(conflict_host_id) bound to a different agent. Approve makes it a\nnew host; POST .../replace lets it take that host over.",
@@ -33882,6 +36753,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "egress_ip": {
+                    "description": "What the server saw as the peer of the agent's connection. public_ipv4\nand public_ipv6 are what the agent found out by itself.",
                     "type": "string"
                 },
                 "egress_ip_info": {
@@ -34019,6 +36891,13 @@ const docTemplate = `{
         },
         "internal_api.incompatibleJSON": {
             "type": "object",
+            "required": [
+                "code",
+                "error",
+                "missing",
+                "plugin_id",
+                "version"
+            ],
             "properties": {
                 "code": {
                     "description": "Code says it for programs, and is stable.",
@@ -34063,6 +36942,17 @@ const docTemplate = `{
         },
         "internal_api.inspectResponse": {
             "type": "object",
+            "required": [
+                "author",
+                "capabilities",
+                "description",
+                "entry",
+                "manifest_key_id",
+                "name",
+                "plugin_id",
+                "sig_file",
+                "version"
+            ],
             "properties": {
                 "author": {
                     "type": "string"
@@ -34080,6 +36970,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "key_id_error": {
+                    "description": "Set when the manifest's key id does not name the public key.",
                     "type": "string"
                 },
                 "manifest_key_id": {
@@ -34096,7 +36987,13 @@ const docTemplate = `{
                 },
                 "publisher_status": {
                     "description": "PublisherStatus is how the server would classify the public key\nin an install of this plugin (#475): system, trusted,\nmarketplace or unknown. Absent without a usable key.",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "system",
+                        "trusted",
+                        "marketplace",
+                        "unknown"
+                    ]
                 },
                 "requires_features": {
                     "type": "array",
@@ -34114,6 +37011,16 @@ const docTemplate = `{
         },
         "internal_api.installDownloadEvent": {
             "type": "object",
+            "required": [
+                "at",
+                "client_ip",
+                "client_ua",
+                "download_id",
+                "error_detail",
+                "id",
+                "outcome",
+                "pat_token_id"
+            ],
             "properties": {
                 "at": {
                     "type": "string"
@@ -34143,6 +37050,21 @@ const docTemplate = `{
         },
         "internal_api.installListItem": {
             "type": "object",
+            "required": [
+                "auto_approve",
+                "download_id",
+                "expires_at",
+                "issued_at",
+                "issued_by_user",
+                "max_uses",
+                "pat_max_uses",
+                "pat_ttl_seconds",
+                "project_id",
+                "revoked",
+                "server_endpoint",
+                "status",
+                "uses"
+            ],
             "properties": {
                 "auto_approve": {
                     "type": "boolean"
@@ -34202,7 +37124,14 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "status": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "active",
+                        "pending",
+                        "consumed",
+                        "expired",
+                        "revoked"
+                    ]
                 },
                 "target_arch": {
                     "type": "string"
@@ -34246,6 +37175,10 @@ const docTemplate = `{
         },
         "internal_api.installPlatform": {
             "type": "object",
+            "required": [
+                "arch",
+                "os"
+            ],
             "properties": {
                 "arch": {
                     "type": "string"
@@ -34257,6 +37190,11 @@ const docTemplate = `{
         },
         "internal_api.installPlatformsResponse": {
             "type": "object",
+            "required": [
+                "channel",
+                "platforms",
+                "version"
+            ],
             "properties": {
                 "channel": {
                     "type": "string"
@@ -34272,12 +37210,16 @@ const docTemplate = `{
                     }
                 },
                 "version": {
+                    "description": "Empty when no release was published yet.",
                     "type": "string"
                 }
             }
         },
         "internal_api.installProgressJSON": {
             "type": "object",
+            "required": [
+                "phase"
+            ],
             "properties": {
                 "bytes_done": {
                     "type": "integer"
@@ -34344,6 +37286,12 @@ const docTemplate = `{
         },
         "internal_api.installResponse": {
             "type": "object",
+            "required": [
+                "plugin_id",
+                "progress",
+                "status",
+                "version"
+            ],
             "properties": {
                 "plugin_id": {
                     "type": "string"
@@ -34356,7 +37304,12 @@ const docTemplate = `{
                 },
                 "status": {
                     "description": "\"installed\" | \"failed\" | \"in_progress\"",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "installed",
+                        "failed",
+                        "in_progress"
+                    ]
                 },
                 "version": {
                     "type": "string"
@@ -34386,6 +37339,9 @@ const docTemplate = `{
         },
         "internal_api.installTrustResponse": {
             "type": "object",
+            "required": [
+                "server_key"
+            ],
             "properties": {
                 "server_key": {
                     "type": "string"
@@ -34397,6 +37353,9 @@ const docTemplate = `{
         },
         "internal_api.issueAccountPATRequest": {
             "type": "object",
+            "required": [
+                "name"
+            ],
             "properties": {
                 "description": {
                     "type": "string"
@@ -34421,6 +37380,14 @@ const docTemplate = `{
         },
         "internal_api.issueAccountPATResponse": {
             "type": "object",
+            "required": [
+                "created_at",
+                "expires_at",
+                "name",
+                "scopes",
+                "token",
+                "token_id"
+            ],
             "properties": {
                 "created_at": {
                     "type": "string"
@@ -34448,18 +37415,27 @@ const docTemplate = `{
         },
         "internal_api.issueEnrollmentTokenResponse": {
             "type": "object",
+            "required": [
+                "expires_at",
+                "issued_at",
+                "max_uses",
+                "token",
+                "token_id"
+            ],
             "properties": {
                 "description": {
                     "type": "string"
                 },
                 "expires_at": {
-                    "type": "string"
+                    "type": "string",
+                    "x-nullable": true
                 },
                 "issued_at": {
                     "type": "string"
                 },
                 "max_uses": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-nullable": true
                 },
                 "token": {
                     "description": "plt_\u003cid\u003e.\u003csecret\u003e",
@@ -34518,6 +37494,20 @@ const docTemplate = `{
         },
         "internal_api.issueInstallResponse": {
             "type": "object",
+            "required": [
+                "bundle_commands",
+                "bundle_commands_strict",
+                "bundle_url",
+                "download_id",
+                "download_token",
+                "expires_at",
+                "install_command",
+                "install_commands",
+                "install_commands_strict",
+                "max_uses",
+                "server_endpoint",
+                "uses"
+            ],
             "properties": {
                 "bundle_commands": {
                     "description": "BundleCommands and BundleCommandsStrict mirror install_commands\nbut emit the bundle shape: ` + "`" + `platypus-agent \"$(\u003cfetch\u003e)\"` + "`" + ` (unix)\nor the PowerShell equivalent. Used when the operator picks the\n\"offline bundle\" tab. Same single-use install token —\nconsuming the script form burns it just like consuming the\nbundle form does.",
@@ -34583,6 +37573,17 @@ const docTemplate = `{
         },
         "internal_api.issuedCertItem": {
             "type": "object",
+            "required": [
+                "active",
+                "cert_pem",
+                "issued_at",
+                "issued_reason",
+                "not_after",
+                "not_before",
+                "project_id",
+                "pubkey_pem",
+                "serial"
+            ],
             "properties": {
                 "active": {
                     "type": "boolean"
@@ -34627,6 +37628,19 @@ const docTemplate = `{
         },
         "internal_api.leakResponse": {
             "type": "object",
+            "required": [
+                "auditor_id",
+                "category",
+                "description",
+                "id",
+                "leak_id",
+                "location",
+                "match",
+                "pattern",
+                "remediation",
+                "risk",
+                "title"
+            ],
             "properties": {
                 "auditor_id": {
                     "type": "string"
@@ -34638,6 +37652,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "host_id": {
+                    "description": "Only in lists across hosts.",
                     "type": "string"
                 },
                 "id": {
@@ -34666,7 +37681,13 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "risk": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
                 },
                 "scanned_at_unix": {
                     "type": "integer"
@@ -34678,6 +37699,13 @@ const docTemplate = `{
         },
         "internal_api.linkHistoryPoint": {
             "type": "object",
+            "required": [
+                "at",
+                "bytes_in",
+                "bytes_out",
+                "msgs_in",
+                "msgs_out"
+            ],
             "properties": {
                 "at": {
                     "type": "string"
@@ -34701,6 +37729,9 @@ const docTemplate = `{
         },
         "internal_api.listActivitiesResponse": {
             "type": "object",
+            "required": [
+                "items"
+            ],
             "properties": {
                 "items": {
                     "type": "array",
@@ -34722,6 +37753,12 @@ const docTemplate = `{
         },
         "internal_api.listDirResponseJSON": {
             "type": "object",
+            "required": [
+                "browse",
+                "complete",
+                "entries",
+                "paged"
+            ],
             "properties": {
                 "browse": {
                     "type": "boolean"
@@ -34781,6 +37818,12 @@ const docTemplate = `{
         },
         "internal_api.loginResponse": {
             "type": "object",
+            "required": [
+                "expires_at",
+                "idle_expires_at",
+                "session_token",
+                "token_id"
+            ],
             "properties": {
                 "expires_at": {
                     "type": "string"
@@ -34801,6 +37844,12 @@ const docTemplate = `{
         },
         "internal_api.mcpInfoResponse": {
             "type": "object",
+            "required": [
+                "enabled",
+                "permissions",
+                "presets",
+                "settings"
+            ],
             "properties": {
                 "ca_pem": {
                     "description": "CAPEM is the certificate a client has to trust besides those of\nits system; absent when they are enough.",
@@ -34833,6 +37882,13 @@ const docTemplate = `{
         },
         "internal_api.mcpPermission": {
             "type": "object",
+            "required": [
+                "description",
+                "held",
+                "on",
+                "resource",
+                "slug"
+            ],
             "properties": {
                 "description": {
                     "type": "string"
@@ -34858,6 +37914,10 @@ const docTemplate = `{
         },
         "internal_api.mcpPreset": {
             "type": "object",
+            "required": [
+                "id",
+                "scopes"
+            ],
             "properties": {
                 "id": {
                     "type": "string",
@@ -34877,6 +37937,11 @@ const docTemplate = `{
         },
         "internal_api.mcpSettings": {
             "type": "object",
+            "required": [
+                "actions",
+                "exec",
+                "secret_values"
+            ],
             "properties": {
                 "actions": {
                     "type": "boolean"
@@ -34891,9 +37956,14 @@ const docTemplate = `{
         },
         "internal_api.memberResponse": {
             "type": "object",
+            "required": [
+                "role",
+                "user_id",
+                "username"
+            ],
             "properties": {
                 "role": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_user.Role"
+                    "type": "string"
                 },
                 "user_id": {
                     "type": "string"
@@ -34905,6 +37975,11 @@ const docTemplate = `{
         },
         "internal_api.permissionAccess": {
             "type": "object",
+            "required": [
+                "description",
+                "held",
+                "slug"
+            ],
             "properties": {
                 "description": {
                     "type": "string"
@@ -34919,6 +37994,11 @@ const docTemplate = `{
         },
         "internal_api.permissionDTO": {
             "type": "object",
+            "required": [
+                "description",
+                "resource",
+                "slug"
+            ],
             "properties": {
                 "description": {
                     "type": "string"
@@ -34933,6 +38013,10 @@ const docTemplate = `{
         },
         "internal_api.pluginCompatJSON": {
             "type": "object",
+            "required": [
+                "agent_support",
+                "blocks"
+            ],
             "properties": {
                 "agent_support": {
                     "$ref": "#/definitions/internal_api.agentSupportJSON"
@@ -34947,6 +38031,15 @@ const docTemplate = `{
         },
         "internal_api.pluginInstallBlockJSON": {
             "type": "object",
+            "required": [
+                "created_at_ms",
+                "missing",
+                "plugin_id",
+                "reason",
+                "source",
+                "updated_at_ms",
+                "version"
+            ],
             "properties": {
                 "created_at_ms": {
                     "type": "integer"
@@ -34961,6 +38054,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "reason": {
+                    "description": "Such as \"needs agent upgrade: missing host_fs_listdir_page\".",
                     "type": "string"
                 },
                 "source": {
@@ -34970,12 +38064,18 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "version": {
+                    "description": "The version that was not installed.",
                     "type": "string"
                 }
             }
         },
         "internal_api.pluginLogEntryJSON": {
             "type": "object",
+            "required": [
+                "level",
+                "message",
+                "unix_nano"
+            ],
             "properties": {
                 "correlation_id": {
                     "type": "string"
@@ -34993,6 +38093,9 @@ const docTemplate = `{
         },
         "internal_api.pluginPublishersJSON": {
             "type": "object",
+            "required": [
+                "publishers"
+            ],
             "properties": {
                 "next_cursor": {
                     "type": "string"
@@ -35050,6 +38153,14 @@ const docTemplate = `{
         },
         "internal_api.pluginUpgradeResponse": {
             "type": "object",
+            "required": [
+                "from_version",
+                "plugin_id",
+                "progress",
+                "scope_change",
+                "status",
+                "version"
+            ],
             "properties": {
                 "from_version": {
                     "type": "string"
@@ -35068,7 +38179,12 @@ const docTemplate = `{
                 },
                 "status": {
                     "description": "\"installed\" | \"failed\" | \"in_progress\"",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "installed",
+                        "failed",
+                        "in_progress"
+                    ]
                 },
                 "version": {
                     "type": "string"
@@ -35077,6 +38193,9 @@ const docTemplate = `{
         },
         "internal_api.previewTokenRequestBody": {
             "type": "object",
+            "required": [
+                "path"
+            ],
             "properties": {
                 "path": {
                     "type": "string"
@@ -35085,6 +38204,11 @@ const docTemplate = `{
         },
         "internal_api.previewTokenResponse": {
             "type": "object",
+            "required": [
+                "exp",
+                "token",
+                "url"
+            ],
             "properties": {
                 "exp": {
                     "type": "integer"
@@ -35099,6 +38223,15 @@ const docTemplate = `{
         },
         "internal_api.projectResponse": {
             "type": "object",
+            "required": [
+                "ai_summaries_enabled",
+                "created_at",
+                "created_by",
+                "id",
+                "log_forward_level",
+                "name",
+                "slug"
+            ],
             "properties": {
                 "ai_summaries_enabled": {
                     "description": "AISummariesEnabled mirrors the per-project opt-in for sending\nfinished terminal recordings to an LLM for a one-line summary.\nAlways present (not omitempty) so the settings UI can render the\ntoggle's real state rather than inferring off from a missing key.",
@@ -35115,7 +38248,14 @@ const docTemplate = `{
                 },
                 "log_forward_level": {
                     "description": "LogForwardLevel is the minimum level of agent and plugin log\nlines the project's agents forward: off, error, warn, info or\ndebug.",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "off",
+                        "error",
+                        "warn",
+                        "info",
+                        "debug"
+                    ]
                 },
                 "name": {
                     "type": "string"
@@ -35127,6 +38267,13 @@ const docTemplate = `{
         },
         "internal_api.projectSecretItem": {
             "type": "object",
+            "required": [
+                "created_at",
+                "name",
+                "project_id",
+                "revoked",
+                "secret_id"
+            ],
             "properties": {
                 "created_at": {
                     "type": "string"
@@ -35159,6 +38306,13 @@ const docTemplate = `{
         },
         "internal_api.publisherRefusedJSON": {
             "type": "object",
+            "required": [
+                "code",
+                "error",
+                "key_id",
+                "plugin_id",
+                "version"
+            ],
             "properties": {
                 "code": {
                     "description": "Code says it for programs, and is stable.",
@@ -35185,6 +38339,10 @@ const docTemplate = `{
         },
         "internal_api.readHostListsBody": {
             "type": "object",
+            "required": [
+                "host_ids",
+                "section"
+            ],
             "properties": {
                 "host_ids": {
                     "type": "array",
@@ -35220,6 +38378,9 @@ const docTemplate = `{
         },
         "internal_api.replaceHostRequest": {
             "type": "object",
+            "required": [
+                "replace_host_id"
+            ],
             "properties": {
                 "reason": {
                     "type": "string"
@@ -35251,6 +38412,12 @@ const docTemplate = `{
         },
         "internal_api.roleChoice": {
             "type": "object",
+            "required": [
+                "assignable",
+                "description",
+                "name",
+                "slug"
+            ],
             "properties": {
                 "assignable": {
                     "description": "Assignable says whether the caller may give the role.",
@@ -35269,6 +38436,15 @@ const docTemplate = `{
         },
         "internal_api.roleDTO": {
             "type": "object",
+            "required": [
+                "created_at",
+                "is_builtin",
+                "is_global",
+                "is_project",
+                "name",
+                "slug",
+                "updated_at"
+            ],
             "properties": {
                 "created_at": {
                     "type": "string"
@@ -35304,6 +38480,9 @@ const docTemplate = `{
         },
         "internal_api.scanRequestBody": {
             "type": "object",
+            "required": [
+                "paths"
+            ],
             "properties": {
                 "follow_symlinks": {
                     "type": "boolean"
@@ -35318,6 +38497,16 @@ const docTemplate = `{
         },
         "internal_api.scanResponse": {
             "type": "object",
+            "required": [
+                "checks",
+                "elapsed_ms",
+                "findings",
+                "host_id",
+                "id",
+                "project_id",
+                "severity_counts",
+                "started_at_unix"
+            ],
             "properties": {
                 "checks": {
                     "description": "Checks travels as the raw JSON array stored on the row — the\nshape (id/category/status/error/elapsed_ms/finding_count)\nmatches the agent's CheckResult proto and the UI consumes it\ndirectly. We use json.RawMessage so the server doesn't pay\nthe unmarshal/remarshal cost on a payload it doesn't touch.",
@@ -35357,6 +38546,12 @@ const docTemplate = `{
         },
         "internal_api.scanSummaryResponse": {
             "type": "object",
+            "required": [
+                "elapsed_ms",
+                "id",
+                "severity_counts",
+                "started_at_unix"
+            ],
             "properties": {
                 "elapsed_ms": {
                     "type": "integer"
@@ -35377,6 +38572,13 @@ const docTemplate = `{
         },
         "internal_api.scopeChangeJSON": {
             "type": "object",
+            "required": [
+                "code",
+                "error",
+                "plugin_id",
+                "scope_change",
+                "version"
+            ],
             "properties": {
                 "code": {
                     "description": "Code says it for programs, and is stable.",
@@ -35403,11 +38605,29 @@ const docTemplate = `{
         },
         "internal_api.serverInfoResponse": {
             "type": "object",
+            "required": [
+                "commit",
+                "cpu_percent",
+                "date",
+                "git_repo",
+                "goroutines",
+                "host_count",
+                "live_host_count",
+                "live_session_count",
+                "mem_alloc_bytes",
+                "public_addr",
+                "session_count",
+                "started_at",
+                "started_at_unix",
+                "total_session_count",
+                "version"
+            ],
             "properties": {
                 "commit": {
                     "type": "string"
                 },
                 "cpu_percent": {
+                    "description": "Of one core: above 100 several are busy.",
                     "type": "number"
                 },
                 "date": {
@@ -35458,6 +38678,9 @@ const docTemplate = `{
         },
         "internal_api.setHostNoteBody": {
             "type": "object",
+            "required": [
+                "note"
+            ],
             "properties": {
                 "note": {
                     "type": "string"
@@ -35466,6 +38689,9 @@ const docTemplate = `{
         },
         "internal_api.setHostTagBody": {
             "type": "object",
+            "required": [
+                "key"
+            ],
             "properties": {
                 "key": {
                     "type": "string"
@@ -35477,6 +38703,12 @@ const docTemplate = `{
         },
         "internal_api.systemPluginInfo": {
             "type": "object",
+            "required": [
+                "capabilities",
+                "id",
+                "name",
+                "version"
+            ],
             "properties": {
                 "arch_targets": {
                     "type": "array",
@@ -35527,6 +38759,9 @@ const docTemplate = `{
         },
         "internal_api.systemPluginsResponse": {
             "type": "object",
+            "required": [
+                "plugins"
+            ],
             "properties": {
                 "plugins": {
                     "type": "array",
@@ -35538,6 +38773,11 @@ const docTemplate = `{
         },
         "internal_api.targetExistsJSON": {
             "type": "object",
+            "required": [
+                "code",
+                "error",
+                "target"
+            ],
             "properties": {
                 "code": {
                     "description": "Code says it for programs, and is stable.",
@@ -35570,6 +38810,9 @@ const docTemplate = `{
         },
         "internal_api.tokenResponse": {
             "type": "object",
+            "required": [
+                "token"
+            ],
             "properties": {
                 "token": {
                     "type": "string"
@@ -35578,6 +38821,15 @@ const docTemplate = `{
         },
         "internal_api.topologyLink": {
             "type": "object",
+            "required": [
+                "a",
+                "b",
+                "bytes_in",
+                "bytes_out",
+                "msgs_in",
+                "msgs_out",
+                "up"
+            ],
             "properties": {
                 "a": {
                     "type": "string"
@@ -35610,6 +38862,14 @@ const docTemplate = `{
         },
         "internal_api.topologyMachine": {
             "type": "object",
+            "required": [
+                "fingerprint",
+                "first_seen_at",
+                "host_id",
+                "last_seen_at",
+                "project_id",
+                "sessions"
+            ],
             "properties": {
                 "fingerprint": {
                     "type": "string"
@@ -35648,13 +38908,22 @@ const docTemplate = `{
         },
         "internal_api.topologyMeshNodeRef": {
             "type": "object",
+            "required": [
+                "kind",
+                "node_id"
+            ],
             "properties": {
                 "host_id": {
                     "type": "string"
                 },
                 "kind": {
                     "description": "\"self\" | \"agent\" | \"unknown\"",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "agent",
+                        "self",
+                        "unknown"
+                    ]
                 },
                 "node_id": {
                     "type": "string"
@@ -35666,6 +38935,11 @@ const docTemplate = `{
         },
         "internal_api.topologySession": {
             "type": "object",
+            "required": [
+                "active",
+                "connected_at",
+                "id"
+            ],
             "properties": {
                 "active": {
                     "type": "boolean"
@@ -35701,6 +38975,14 @@ const docTemplate = `{
         },
         "internal_api.topologySnapshot": {
             "type": "object",
+            "required": [
+                "generated_at",
+                "links",
+                "machines",
+                "mesh_enabled",
+                "mesh_nodes",
+                "project_id"
+            ],
             "properties": {
                 "generated_at": {
                     "type": "string"
@@ -35768,6 +39050,21 @@ const docTemplate = `{
         },
         "internal_api.transferItem": {
             "type": "object",
+            "required": [
+                "bytes_transferred",
+                "direction",
+                "format",
+                "host_id",
+                "id",
+                "kind",
+                "paths",
+                "project_id",
+                "started_at",
+                "status",
+                "total_bytes",
+                "user_id",
+                "wire_bytes"
+            ],
             "properties": {
                 "bytes_transferred": {
                     "type": "integer"
@@ -35832,6 +39129,9 @@ const docTemplate = `{
         },
         "internal_api.transferListResponse": {
             "type": "object",
+            "required": [
+                "items"
+            ],
             "properties": {
                 "items": {
                     "type": "array",
@@ -35847,6 +39147,14 @@ const docTemplate = `{
         },
         "internal_api.transferUpload": {
             "type": "object",
+            "required": [
+                "expires_at",
+                "file_name",
+                "last_active_at",
+                "part_size",
+                "received",
+                "state"
+            ],
             "properties": {
                 "error": {
                     "type": "string"
@@ -35909,6 +39217,9 @@ const docTemplate = `{
         },
         "internal_api.updateRecordingRequest": {
             "type": "object",
+            "required": [
+                "title"
+            ],
             "properties": {
                 "title": {
                     "type": "string"
@@ -35957,12 +39268,17 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "target_version": {
+                    "description": "optional is for the API description. omitempty would say so too, but\nthis is also stored as the request of a bulk task, which has both.",
                     "type": "string"
                 }
             }
         },
         "internal_api.upgradeResponse": {
             "type": "object",
+            "required": [
+                "phase",
+                "status"
+            ],
             "properties": {
                 "bytes_done": {
                     "type": "integer"
@@ -35985,7 +39301,13 @@ const docTemplate = `{
                 },
                 "status": {
                     "description": "\"exited\" | \"failed\" | \"in_progress\" | \"unknown\"",
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "exited",
+                        "failed",
+                        "in_progress",
+                        "unknown"
+                    ]
                 }
             }
         },
@@ -36000,6 +39322,11 @@ const docTemplate = `{
         },
         "internal_api.uploadPositionJSON": {
             "type": "object",
+            "required": [
+                "code",
+                "error",
+                "upload"
+            ],
             "properties": {
                 "code": {
                     "description": "Code says it for programs, and is stable.",
@@ -36020,6 +39347,10 @@ const docTemplate = `{
         },
         "internal_api.uploadStartBody": {
             "type": "object",
+            "required": [
+                "path",
+                "size"
+            ],
             "properties": {
                 "file_name": {
                     "description": "Name of the file on your side, to recognise it when you go on.",
@@ -36092,12 +39423,17 @@ const docTemplate = `{
         },
         "internal_api.userBody": {
             "type": "object",
+            "required": [
+                "id",
+                "role",
+                "username"
+            ],
             "properties": {
                 "id": {
                     "type": "string"
                 },
                 "role": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_user.Role"
+                    "type": "string"
                 },
                 "username": {
                     "type": "string"
@@ -36106,6 +39442,13 @@ const docTemplate = `{
         },
         "internal_api.userListing": {
             "type": "object",
+            "required": [
+                "id",
+                "other_projects",
+                "projects",
+                "role",
+                "username"
+            ],
             "properties": {
                 "id": {
                     "type": "string"
@@ -36115,13 +39458,14 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "projects": {
+                    "description": "Those the caller can see.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/internal_api.userProject"
                     }
                 },
                 "role": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_user.Role"
+                    "type": "string"
                 },
                 "username": {
                     "type": "string"
@@ -36130,6 +39474,11 @@ const docTemplate = `{
         },
         "internal_api.userProject": {
             "type": "object",
+            "required": [
+                "id",
+                "name",
+                "role"
+            ],
             "properties": {
                 "id": {
                     "type": "string"
@@ -36138,7 +39487,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "role": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_user.Role"
+                    "type": "string"
                 }
             }
         },
@@ -36159,6 +39508,9 @@ const docTemplate = `{
         },
         "internal_api.v2RPCExecBody": {
             "type": "object",
+            "required": [
+                "command"
+            ],
             "properties": {
                 "args": {
                     "type": "array",
@@ -36185,6 +39537,11 @@ const docTemplate = `{
         },
         "internal_api.versionResponse": {
             "type": "object",
+            "required": [
+                "commit",
+                "date",
+                "version"
+            ],
             "properties": {
                 "commit": {
                     "type": "string"
@@ -36199,6 +39556,9 @@ const docTemplate = `{
         },
         "internal_api.wsTicketResponse": {
             "type": "object",
+            "required": [
+                "ticket"
+            ],
             "properties": {
                 "ticket": {
                     "type": "string"

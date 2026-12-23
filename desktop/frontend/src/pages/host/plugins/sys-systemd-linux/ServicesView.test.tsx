@@ -27,7 +27,7 @@ const API: HostService = { ...DB, name: "api.service", active: "active", looping
 function show({ items = [], error, collected = true, live = true }: { items?: HostService[]; error?: string; collected?: boolean; live?: boolean }) {
     vi.mocked(authJSON).mockImplementation((path) => {
         if (path.includes("/items")) return Promise.resolve({ items, total: items.length });
-        if (path.endsWith("/services")) return Promise.resolve({ collected, findings: items.map(() => ({})), policy_mode: "full" });
+        if (path.endsWith("/services")) return Promise.resolve({ collected, findings: items.map((i) => ({ check_id: `services.${i.flags![0].flag}`, remediation: "Read `journalctl -u NAME`." })), policy_mode: "full" });
         return Promise.resolve({ online: live, schedule_interval_seconds: 300, kinds: [{ kind: "services", auto_collect: true, last_error: error, last_attempt_unix: 1, last_success_unix: 0 }] });
     });
     const host = { host: {}, access: accessAs("viewer"), live, installed: null } as unknown as HostContextValue;

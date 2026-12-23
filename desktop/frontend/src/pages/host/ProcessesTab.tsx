@@ -13,6 +13,7 @@ import type { PluginUIProps } from "./plugins/registry";
 import { field } from "@/components/tableField";
 import LiveTable, { type LiveRows } from "./plugins/shared/LiveTable";
 import { MetaStrip, useRefreshInterval } from "./plugins/shared/MetaStrip";
+import { type T, t, useT } from "@/i18n";
 
 // Names the choice of how often to refresh, the same for every OS.
 const PROCESSES_REFRESH_KEY = "builtin-processes";
@@ -24,10 +25,10 @@ type SortKey = NonNullable<ListHostProcessesOpts["sort"]>;
 
 const percent = (n?: number) => n?.toFixed(1) ?? "—";
 
-const COLUMNS: readonly CompleteColumn<HostProcess>[] = [
+const columnsOf = (t: T): readonly CompleteColumn<HostProcess>[] => [
     field("pid", "PID", { mono: true, phone: "left" }),
-    field("user", "User", { mono: true, filter: true }),
-    field("name", "Name", {
+    field("user", t("host:processes.user"), { mono: true, filter: true }),
+    field("name", t("host:processes.name"), {
         primary: true,
         cell: (p) => (
             <div className="grid max-w-120 font-mono text-xs" title={p.cmdline || p.name}>
@@ -40,11 +41,11 @@ const COLUMNS: readonly CompleteColumn<HostProcess>[] = [
         text: (p) => [p.name, p.cmdline].filter(Boolean).join(" "),
     }),
     // The ids are how the agent calls its orders.
-    { id: "cpu", header: "CPU %", sort: (p) => p.cpu_percent, phone: "beside", cell: (p) => percent(p.cpu_percent) },
-    { id: "mem", header: "Memory %", sort: (p) => p.mem_percent, cell: (p) => percent(p.mem_percent) },
+    { id: "cpu", header: t("host:processes.cpu"), sort: (p) => p.cpu_percent, phone: "beside", cell: (p) => percent(p.cpu_percent) },
+    { id: "mem", header: t("host:processes.memory"), sort: (p) => p.mem_percent, cell: (p) => percent(p.mem_percent) },
     { id: "rss", header: "RSS", sort: (p) => p.rss_bytes, phone: "right", cell: (p) => formatBytes(p.rss_bytes) },
-    field("num_threads", "Threads", { search: undefined }),
-    field("created_at_unix", "Started", {
+    field("num_threads", t("host:processes.threads"), { search: undefined }),
+    field("created_at_unix", t("host:processes.started"), {
         search: undefined,
         cell: (p) => (p.created_at_unix ? <Ago at={new Date(p.created_at_unix * 1000)} /> : "—"),
     }),
@@ -58,10 +59,12 @@ const pid = (p: HostProcess) => String(p.pid);
 // ProcessesTab lists the processes the agent sees now; the server keeps
 // none, so there is nothing to show of a host that is offline.
 export default function ProcessesTab({ projectID, hostID, agentID, active }: Omit<PluginUIProps, "hostOS" | "pluginID">) {
+    const t = useT();
     const { effectiveMs, chooseInterval } = useRefreshInterval(PROCESSES_REFRESH_KEY, agentID, 5000);
+    const columns = useMemo(() => columnsOf(t), [t]);
     const state = useTableState(FILTERS, BUSIEST);
     const q = state.q.trim().toLowerCase();
-    const { id: sortID, desc } = sortOf(state, COLUMNS, BUSIEST);
+    const { id: sortID, desc } = sortOf(state, columns, BUSIEST);
     const sort = HOST_SORTS.find((s) => s === sortID) ?? "cpu";
 
     const fetchTop = (by: SortKey) => ({
@@ -84,9 +87,9 @@ export default function ProcessesTab({ projectID, hostID, agentID, active }: Omi
         // The agent has one direction for each order.
         const ordered = desc === (sort !== "pid") ? rows : rows.toReversed();
         if (!q) return { rows: ordered, of: total };
-        const found = ordered.filter((p) => COLUMNS.some((c) => c.search?.(p)?.toLowerCase().includes(q)));
+        const found = ordered.filter((p) => columns.some((c) => c.search?.(p)?.toLowerCase().includes(q)));
         return { rows: found, of: found.length };
-    }, [query.data, q, sort, desc]);
+    }, [query.data, q, sort, desc, columns]);
 
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
@@ -99,14 +102,14 @@ export default function ProcessesTab({ projectID, hostID, agentID, active }: Omi
                 id="processes"
                 noun="process"
                 state={state}
-                columns={COLUMNS}
+                columns={columns}
                 data={data}
                 query={query}
                 hostSorts={HOST_SORTS}
                 rowID={pid}
-                search="Search PID, name, user or command"
+                search={t("host:processes.search")}
                 partNote={() => partNote(query.data!, sort, q !== "")}
-                empty={<StateView state="empty" title="No processes" />}
+                empty={<StateView state="empty" title={t("host:processes.none")} />}
             />
         </div>
     );
@@ -114,9 +117,8 @@ export default function ProcessesTab({ projectID, hostID, agentID, active }: Omi
 
 // partNote says which processes are missing.
 function partNote({ processes = [], total_count = 0 }: HostProcessList, sort: SortKey, searching: boolean) {
-    const got = processes.length;
-    const first = `the first ${got} of ${total_count} processes, as the agent sorts them by ${sort}`;
+    const n = processes.length;
     return searching
-        ? `Searched ${first}. It returns no more, so a process among the other ${total_count - got} is not found here.`
-        : `Showing ${first}. It returns no more, so sort by what you look for.`;
+        ? t("host:processes.partSearched", { n, all: total_count, sort, others: total_count - n })
+        : t("host:processes.partShown", { n, all: total_count, sort });
 }

@@ -3,7 +3,7 @@ import { ArrowLeft, MapPinOff, X } from "lucide-react";
 
 import type { PlacedHosts } from "@/components/hostmap/cluster";
 import HostMap from "@/components/hostmap/HostMap";
-import { hostCount, placeName, placePrecision, placeRegion } from "@/components/hostmap/placeName";
+import { hostCount, listed, placeName, placePrecision, placeRegion } from "@/components/hostmap/placeName";
 import HostLink from "@/components/HostLink";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import OsName from "@/components/OsName";
@@ -17,6 +17,7 @@ import { useShowMore } from "@/lib/queries/showMore";
 import { hostState } from "@/lib/time";
 
 import { useFleetPollMs } from "./fleetPolling";
+import { useT } from "@/i18n";
 
 // The parts of the map of the hosts that its page (MapPanel) and the
 // Overview share; each lays them out itself.
@@ -27,8 +28,8 @@ export type Shown = "all" | { places: readonly string[] } | { place: string };
 
 /** Hosts that are at no place, by the id the server lists them under. */
 const ELSEWHERE = [
-    { id: "no_address", name: "No public address", hint: "The server sees no public address of these hosts." },
-    { id: "unknown", name: "Unknown place", hint: "The location database does not know where their addresses are." },
+    { id: "no_address", name: "topology:elsewhere.noAddress", hint: "topology:elsewhere.noAddressWhy" },
+    { id: "unknown", name: "topology:elsewhere.unknown", hint: "topology:elsewhere.unknownWhy" },
 ] as const;
 
 /** PlacesLoaded has the project's places, kept up to date, or says why there
@@ -42,16 +43,17 @@ export function PlacesLoaded({
     action?: ReactNode;
     children: (data: HostPlaces, pollMs: number) => ReactNode;
 }) {
+    const t = useT();
     const pollMs = useFleetPollMs();
     const { data, error, refetch } = useHostPlaces(projectID, pollMs);
-    if (!data) return <StateView state="loading" what="the map" error={error} onRetry={refetch} />;
+    if (!data) return <StateView state="loading" what={t("topology:map.what")} error={error} onRetry={refetch} />;
     if (data.database) return children(data, pollMs);
     return (
         <StateView
             state="empty"
             icon={<MapPinOff />}
-            title="The location database is not installed"
-            description="The map finds hosts by their IP addresses, with the ip2region database. The server downloads it at its first start; without internet access, put ip2region_v4.xdb and ip2region_v6.xdb into the geo folder of its data directory and restart it."
+            title={t("topology:map.noDatabase")}
+            description={t("topology:map.noDatabaseWhy")}
             action={action}
         />
     );
@@ -106,6 +108,7 @@ export function PlacesList({
     onClose?: () => void;
     className: string;
 }) {
+    const t = useT();
     // What was pressed may be gone: the focus goes on at the new heading,
     // which also brings it into sight on a phone.
     const list = useRef<HTMLElement>(null);
@@ -117,7 +120,7 @@ export function PlacesList({
     const some = shown === "all" ? null : shown;
     const back = some ? () => onShow("all") : undefined;
     return (
-        <section ref={list} aria-label="Places" className={className}>
+        <section ref={list} aria-label={t("topology:places.title")} className={className}>
             {some && "place" in some ? (
                 <PlaceHosts
                     project={project}
@@ -154,17 +157,18 @@ function PlaceList({
     onBack?: () => void;
     onClose?: () => void;
 }) {
+    const t = useT();
     const some = onBack !== undefined;
     const { visible, remaining, more } = useShowMore(places, some);
-    const count = `${places.length} ${places.length === 1 ? "place" : "places"}`;
+
     return (
         <>
             {some ? (
-                <Heading title={`${count} close together`} onBack={onBack} onClose={onClose} />
+                <Heading title={t("topology:places.close", { count: places.length })} onBack={onBack} onClose={onClose} />
             ) : (
                 <Heading
-                    title={count}
-                    note={places.length === 0 ? "No host has an address with a known place." : undefined}
+                    title={t("topology:places.count", { count: places.length })}
+                    note={places.length === 0 ? t("topology:places.none") : undefined}
                     onClose={onClose}
                 />
             )}
@@ -173,19 +177,19 @@ function PlaceList({
                     <PlaceRow
                         key={p.id}
                         name={placeName(p)}
-                        detail={[placeRegion(p), placePrecision(p)].filter(Boolean).join(", ")}
+                        detail={listed(t, placeRegion(p), placePrecision(p))}
                         count={p}
                         onOpen={() => onOpen(p.id)}
                     />
                 ))}
             </ul>
-            {remaining > 0 && <LoadMoreButton label="Show more" onClick={more} />}
+            {remaining > 0 && <LoadMoreButton label={t("topology:places.more")} onClick={more} />}
             {!some && (data.no_address.hosts > 0 || data.unknown.hosts > 0) && (
                 <>
-                    <h2 className="border-t border-border px-4 pt-3 pb-1 text-xs text-text-muted">Not on the map</h2>
+                    <h2 className="border-t border-border px-4 pt-3 pb-1 text-xs text-text-muted">{t("topology:elsewhere.title")}</h2>
                     <ul>
                         {ELSEWHERE.filter(({ id }) => data[id].hosts > 0).map(({ id, name }) => (
-                            <PlaceRow key={id} name={name} count={data[id]} onOpen={() => onOpen(id)} />
+                            <PlaceRow key={id} name={t(name)} count={data[id]} onOpen={() => onOpen(id)} />
                         ))}
                     </ul>
                 </>
@@ -205,10 +209,11 @@ function Heading({
     onBack?: () => void;
     onClose?: () => void;
 }) {
+    const t = useT();
     return (
         <div className="sticky top-0 z-10 flex items-start gap-2 border-b border-border bg-main px-4 py-3">
             {onBack && (
-                <Button variant="ghost" size="icon-xs" aria-label="All places" title="All places" onClick={onBack}>
+                <Button variant="ghost" size="icon-xs" aria-label={t("topology:places.all")} title={t("topology:places.all")} onClick={onBack}>
                     <ArrowLeft />
                 </Button>
             )}
@@ -217,7 +222,7 @@ function Heading({
                 {note && <p className="text-xs text-text-muted">{note}</p>}
             </div>
             {onClose && (
-                <Button variant="ghost" size="icon-xs" aria-label="Close places" title="Close" onClick={onClose}>
+                <Button variant="ghost" size="icon-xs" aria-label={t("topology:places.dismiss")} title={t("common:actions.close")} onClick={onClose}>
                     <X />
                 </Button>
             )}
@@ -236,11 +241,12 @@ function PlaceRow({
     count: HostCount;
     onOpen: () => void;
 }) {
+    const t = useT();
     return (
         <li>
             <Button
                 variant="ghost"
-                aria-label={[name, detail, hostCount(count)].filter(Boolean).join(", ")}
+                aria-label={listed(t, name, detail, hostCount(count))}
                 className="h-auto w-full justify-start rounded-none px-4 py-2 text-left font-normal whitespace-normal"
                 onClick={onOpen}
             >
@@ -250,9 +256,9 @@ function PlaceRow({
                     {detail && <span className="block text-xs text-text-muted">{detail}</span>}
                 </span>
                 <span className="text-xs text-text-secondary tabular-nums">
-                    {count.online < count.hosts && `${count.online} of `}
-                    {count.hosts}
-                    {count.online < count.hosts ? " online" : ""}
+                    {count.online < count.hosts
+                        ? t("topology:places.online", { online: count.online, all: count.hosts })
+                        : count.hosts}
                 </span>
             </Button>
         </li>
@@ -275,19 +281,20 @@ function PlaceHosts({
     onBack?: () => void;
     onClose?: () => void;
 }) {
+    const t = useT();
     const page = useHostPages(project.id, { place: id, status: DECIDED, sort: "hostname" }, pollMs);
     const elsewhere = ELSEWHERE.find((e) => e.id === id);
     // Its last host may have left or moved while it was open.
-    const title = place ? placeName(place) : (elsewhere?.name ?? "This place");
+    const title = place ? placeName(place) : t(elsewhere?.name ?? "topology:places.this");
     const note = place
-        ? [placeRegion(place), placePrecision(place), hostCount(place)].filter(Boolean).join(", ")
-        : elsewhere?.hint;
+        ? listed(t, placeRegion(place), placePrecision(place), hostCount(place))
+        : elsewhere && t(elsewhere.hint);
     return (
         <>
             <Heading title={title} note={note} onBack={onBack} onClose={onClose} />
-            {!page.items && <StateView state="loading" what="the hosts" error={page.error} onRetry={page.refetch} />}
-            {page.items?.length === 0 && <StateView state="empty" title="No hosts here any more" />}
-            <ul aria-label={`Hosts in ${title}`}>
+            {!page.items && <StateView state="loading" what={t("topology:places.hostsWhat")} error={page.error} onRetry={page.refetch} />}
+            {page.items?.length === 0 && <StateView state="empty" title={t("topology:places.gone")} />}
+            <ul aria-label={t("topology:places.hostsIn", { place: title })}>
                 {page.items?.map((h) => (
                     <li key={h.id} className="flex items-center gap-3 px-4 py-2 text-sm">
                         <StatusDot tone={hostState(h).tone} title={hostState(h).label} />

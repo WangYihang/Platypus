@@ -13,6 +13,7 @@ import { Goto } from "@/layout/Redirect";
 import { type T, useT, word } from "@/i18n";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { type ProjectFindingsPage, type SecurityFinding, type Severity, listProjectFindings } from "@/lib/api";
+import { findingText, findingsTitled } from "@/lib/findingText";
 import { useHostFilter } from "@/lib/queries/hosts";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
@@ -57,6 +58,7 @@ function Findings() {
     const columns = useMemo(() => findingColumns(t, project.slug, host), [t, project.slug, host]);
     const query = {
         q: q.trim(),
+        finding_id: findingsTitled(q),
         severity: filters.severity as Severity[],
         category: [...filters.category],
         host_id: filters.host_id[0],
@@ -127,7 +129,7 @@ const findingColumns = (
             header: t("security:table.title"),
             primary: true,
             className: "whitespace-normal",
-            cell: (f) => <span className="font-medium">{f.title}</span>,
+            cell: (f) => <span className="font-medium">{findingText(f.finding_id, f).title}</span>,
         },
         {
             id: "host_id",
@@ -153,7 +155,7 @@ const findingColumns = (
         },
         {
             id: "scanned",
-            header: "Scanned",
+            header: t("security:table.scanned"),
             hidden: true,
             className: "text-text-secondary",
             cell: (f) => <RelativeTime value={f.scanned_at_unix ? new Date(f.scanned_at_unix * 1000) : null} />,

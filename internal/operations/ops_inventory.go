@@ -39,12 +39,12 @@ type HostEnvironmentResult struct {
 	ProjectID       string          `json:"project_id"`
 	CollectedAtUnix int64           `json:"collected_at_unix,omitempty"`
 	UpdatedAtUnix   int64           `json:"updated_at_unix,omitempty"`
-	Snapshot        json.RawMessage `json:"snapshot" swaggertype:"object"`
+	Snapshot        json.RawMessage `json:"snapshot" swaggertype:"object" extensions:"x-nullable"`
 	// Redaction is "none", "policy" (the host's policy masks secrets)
 	// or "all" (the caller may not see values).
 	Redaction    inventory.Redaction `json:"redaction"`
 	MaskedValues int                 `json:"masked_values,omitempty"`
-	PolicyMode   string              `json:"policy_mode"`
+	PolicyMode   string              `json:"policy_mode" enums:"full,masked,disabled"`
 	// ValuesHiddenByMCP: the server hides inventory values from MCP
 	// callers (no --mcp-allow-secret-values), so Redaction is "all"
 	// whatever the caller's permissions.
@@ -457,8 +457,8 @@ func (r *InventoryPolicyRequest) scope() Scope {
 // SetInventoryPolicyRequest replaces a project's or host's policy.
 type SetInventoryPolicyRequest struct {
 	InventoryPolicyRequest
-	Mode           string   `json:"mode"`
-	RedactPatterns []string `json:"redact_patterns"`
+	Mode           string   `json:"mode,omitempty" enums:"full,masked,disabled"`
+	RedactPatterns []string `json:"redact_patterns,omitempty"`
 	// Inherit removes the row: a host falls back to its project's
 	// policy, a project to the default.
 	Inherit bool `json:"inherit,omitempty"`
@@ -509,8 +509,10 @@ type InventoryPolicyView struct {
 	HostID    string `json:"host_id,omitempty"`
 	// Mode and RedactPatterns are the policy in effect at this level:
 	// the row's own, or (Inherited) the project's or the default.
-	Mode                  string   `json:"mode"`
-	RedactPatterns        []string `json:"redact_patterns"`
+	Mode           string   `json:"mode" enums:"full,masked,disabled"`
+	RedactPatterns []string `json:"redact_patterns"`
+	// No policy of its own at this level: the project's or the default
+	// applies.
 	Inherited             bool     `json:"inherited"`
 	UpdatedAtUnix         int64    `json:"updated_at_unix,omitempty"`
 	UpdatedBy             string   `json:"updated_by,omitempty"`

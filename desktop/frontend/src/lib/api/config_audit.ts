@@ -7,47 +7,19 @@
 
 import { statusOf } from "../apiError";
 import { authJSON } from "../auth";
+import type * as api from "./schema.gen";
+import type { Refine } from "./refine";
 
-export type Risk = "high" | "medium" | "low" | "info";
+export type Risk = api.LeakResponse["risk"];
 
-export interface RiskCounts {
-    high: number;
-    medium: number;
-    low: number;
-    info: number;
-}
+export type RiskCounts = api.RiskCounts;
 
-export interface ConfigLeak {
-    id: string;
-    leak_id: string;
-    auditor_id: string;
-    category: string;
-    risk: Risk;
-    title: string;
-    location: string;
-    /**
-     * Already-redacted snippet (e.g. "AKIA****WXYZ"). Plaintext
-     * credentials are never put on the wire — the agent applies
-     * RedactSecret before transmission and the server stores only
-     * the redacted form. The UI applies one extra defensive check
-     * via the <MatchCell> renderer.
-     */
-    match: string;
-    pattern: string;
-    description: string;
-    remediation: string;
-    references?: string[];
-    // Present only on the project-level (cross-host) endpoint, not
-    // the per-host audit response — kept here so a single ConfigLeak
-    // type covers both call sites.
-    host_id?: string;
-    scanned_at_unix?: number;
-}
+export type ConfigLeak = api.LeakResponse;
 
 /** Per-auditor scan coverage (sys-config-audit 3.1.0+). Zero counters
  *  are omitted by the server; `complete` is false whenever any part of
  *  the auditor's scope was cut (budget, per-dir cap, unreadable dir). */
-export interface AuditCoverage {
+export type AuditCoverage = {
     derived_dirs_found?: number;
     derived_dirs_scanned?: number;
     derived_dirs_unreadable?: number;
@@ -67,9 +39,9 @@ export interface AuditCoverage {
     segments?: number;
     complete: boolean;
     notes?: string[];
-}
+};
 
-export interface AuditorResult {
+export type AuditorResult = {
     id: string;
     category: string;
     /** "truncated": the auditor ran but did not cover its whole scope;
@@ -79,27 +51,11 @@ export interface AuditorResult {
     elapsed_ms: number;
     leak_count: number;
     coverage?: AuditCoverage;
-}
+};
 
-export interface HostConfigAudit {
-    id: string;
-    host_id: string;
-    project_id: string;
-    started_at_unix: number;
-    elapsed_ms: number;
-    error?: string;
-    risk_counts: RiskCounts;
-    leaks: ConfigLeak[];
-    auditors: AuditorResult[];
-}
+export type HostConfigAudit = Refine<api.AuditResponse, { auditors: AuditorResult[] }>;
 
-export interface ConfigAuditSummary {
-    id: string;
-    started_at_unix: number;
-    elapsed_ms: number;
-    risk_counts: RiskCounts;
-    error?: string;
-}
+export type ConfigAuditSummary = api.AuditSummaryResponse;
 
 export interface ReauditHostOpts {
     auditor_ids?: string[];
@@ -112,14 +68,7 @@ export interface ReauditHostOpts {
 // has run, so first-time visitors see what the agent *would* inspect.
 // `applicable` reflects the agent's Applicable() decision at
 // enumeration time — non-applicable rows render dimmed.
-export interface AvailableAuditor {
-    id: string;
-    category: string;
-    applicable: boolean;
-    title?: string;
-    description?: string;
-    references?: string[];
-}
+export type AvailableAuditor = api.AvailableAuditorResponse;
 
 // listAvailableAuditors proxies the agent's ListConfigAuditors RPC.
 // Returns null when the agent is offline (404) so the UI can fall

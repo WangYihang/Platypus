@@ -15,11 +15,13 @@ import { useAccess } from "@/lib/useAccess";
 
 import EnrollAgentButton from "./fleet/enroll/EnrollAgentButton";
 import EnrollAgentWizard from "./fleet/enroll/EnrollAgentWizard";
+import { useT } from "@/i18n";
 
 // HostsShell is the frame of /hosts/*: the heading with the sub-tabs, the
 // enroll wizard (opened by ?enroll=1) and the banner that waits for an
 // agent. One host is a page of its own, with its own heading.
 export default function HostsShell() {
+    const t = useT();
     const project = useCurrentProject();
     const { can } = useAccess(project.id);
     const { hostID } = useRouteHost();
@@ -46,7 +48,7 @@ export default function HostsShell() {
 
     return (
         <PageShell
-            title="Hosts"
+            title={t("layout:nav.hosts")}
             tabs={<SubNav of="hosts" />}
             actions={
                 !first && can("hosts:enroll") && <EnrollAgentButton />
@@ -55,9 +57,9 @@ export default function HostsShell() {
                 counts && !first && (
                     <>
                         <Badge tone={counts.online > 0 ? "success" : "neutral"} dot>
-                            {counts.online} online
+                            {t("hosts:online", { n: counts.online })}
                         </Badge>
-                        {counts.offline > 0 && <Badge dot>{counts.offline} offline</Badge>}
+                        {counts.offline > 0 && <Badge dot>{t("hosts:offline", { n: counts.offline })}</Badge>}
                     </>
                 )
             }

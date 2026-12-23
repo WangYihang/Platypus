@@ -34,6 +34,7 @@ import { ALERT_KINDS, METRICS } from "./kinds";
 const send = vi.mocked(authJSON);
 const alert = (id: string, over: Partial<Alert> = {}): Alert => ({
     id,
+    project_id: "p1",
     rule_id: "r",
     rule_name: "New SSH key",
     kind: "ssh_key_added",
@@ -49,6 +50,10 @@ const alert = (id: string, over: Partial<Alert> = {}): Alert => ({
 });
 const rule = (kind: AlertRule["kind"], over: Partial<AlertRule> = {}): AlertRule => ({
     id: kind,
+    project_id: "p1",
+    active_from_ms: 1,
+    updated_at_ms: 1,
+    cooldown_sec: 0,
     kind,
     builtin: true,
     name: kind,

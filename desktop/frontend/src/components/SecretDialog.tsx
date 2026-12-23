@@ -10,6 +10,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { useT } from "@/i18n";
 
 interface Props {
     open: boolean;
@@ -24,6 +25,7 @@ interface Props {
 // click outside and a close button do nothing or do not exist: it closes
 // only when the user says the secret is saved.
 export default function SecretDialog({ open, title, description, onSaved, children }: Props) {
+    const t = useT();
     return (
         <Dialog open={open}>
             <DialogContent
@@ -38,12 +40,12 @@ export default function SecretDialog({ open, title, description, onSaved, childr
                     {description && <DialogDescription>{description}</DialogDescription>}
                 </DialogHeader>
                 <div className="grid min-w-0 gap-4">
-                    <Alert tone="warning">Save it now. It is shown only this once.</Alert>
+                    <Alert tone="warning">{t("common:secret.once")}</Alert>
                     {children}
                 </div>
                 <DialogFooter>
                     <Button type="button" onClick={onSaved}>
-                        I have saved this
+                        {t("common:secret.saved")}
                     </Button>
                 </DialogFooter>
             </DialogContent>

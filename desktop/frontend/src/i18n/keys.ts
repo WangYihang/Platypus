@@ -2,21 +2,39 @@
 // does not compile. One line per namespace.
 
 interface Texts {
+    account: typeof import("./locales/en-US/account.json");
     activities: typeof import("./locales/en-US/activities.json");
+    admin: typeof import("./locales/en-US/admin.json");
+    alerts: typeof import("./locales/en-US/alerts.json");
     backups: typeof import("./locales/en-US/backups.json");
+    collected: typeof import("./locales/en-US/collected.json");
     common: typeof import("./locales/en-US/common.json");
     diskSpace: typeof import("./locales/en-US/diskSpace.json");
+    enrollment: typeof import("./locales/en-US/enrollment.json");
     files: typeof import("./locales/en-US/files.json");
     hardware: typeof import("./locales/en-US/hardware.json");
+    host: typeof import("./locales/en-US/host.json");
+    hosts: typeof import("./locales/en-US/hosts.json");
+    inspections: typeof import("./locales/en-US/inspections.json");
+    inventory: typeof import("./locales/en-US/inventory.json");
     layout: typeof import("./locales/en-US/layout.json");
     login: typeof import("./locales/en-US/login.json");
     logs: typeof import("./locales/en-US/logs.json");
     notifications: typeof import("./locales/en-US/notifications.json");
     onboarding: typeof import("./locales/en-US/onboarding.json");
+    overview: typeof import("./locales/en-US/overview.json");
+    plugins: typeof import("./locales/en-US/plugins.json");
     preferences: typeof import("./locales/en-US/preferences.json");
     problems: typeof import("./locales/en-US/problems.json");
+    recordings: typeof import("./locales/en-US/recordings.json");
     security: typeof import("./locales/en-US/security.json");
     services: typeof import("./locales/en-US/services.json");
+    settings: typeof import("./locales/en-US/settings.json");
+    system: typeof import("./locales/en-US/system.json");
+    tasks: typeof import("./locales/en-US/tasks.json");
+    terminal: typeof import("./locales/en-US/terminal.json");
+    topology: typeof import("./locales/en-US/topology.json");
+    transfers: typeof import("./locales/en-US/transfers.json");
 }
 
 type Names<T> = keyof T & string;
@@ -25,8 +43,9 @@ type Singular<K extends string> = K extends `${infer Key}_${"one" | "other"}` ? 
 type Keys<T> = { [K in Names<T>]: T[K] extends string ? Singular<K> : `${K}.${Keys<T[K]>}` }[Names<T>];
 type Groups<T> = { [K in Names<T>]: T[K] extends string ? never : K | `${K}.${Groups<T[K]>}` }[Names<T>];
 
-export type Namespace = keyof Texts;
+/** English has no findings: it shows what the server and plugins sent. */
+export type Namespace = keyof Texts | "findings";
 /** "hosts:list.title" */
-export type TextKey = { [N in Namespace]: `${N}:${Keys<Texts[N]>}` }[Namespace];
+export type TextKey = { [N in keyof Texts]: `${N}:${Keys<Texts[N]>}` }[keyof Texts];
 /** The part of a key before its last dot: "security:severity". */
-export type TextGroup = { [N in Namespace]: `${N}:${Groups<Texts[N]>}` }[Namespace];
+export type TextGroup = { [N in keyof Texts]: `${N}:${Groups<Texts[N]>}` }[keyof Texts];

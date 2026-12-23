@@ -14,7 +14,7 @@ import HostProblems from "./HostProblems";
 const list = vi.mocked(listProblems);
 const disk = (n: number) =>
     ({
-        host_id: "h1", kind: "hardware", item: `name:sd${n}`, name: `sd${n}`, problem: "disk_offline", severity: "high", title: "x", detail: "offline",
+        host_id: "h1", kind: "hardware", item: `name:sd${n}`, name: `sd${n}`, problem: "disk_offline", severity: "high", title: "A disk is offline", detail: "offline",
         first_seen_unix: 1_700_000_000, checked_at_unix: 1_700_000_000,
     }) as Problem;
 const answer = (n: number) =>

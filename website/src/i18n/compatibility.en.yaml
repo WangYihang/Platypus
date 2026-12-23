@@ -1,0 +1,117 @@
+# The words of /platforms/, the page Compatibility. After a change here, change
+# compatibility.zh.yaml too and run "pnpm zh:done".
+title: Compatibility, Platypus
+description: The systems, processors and versions that Platypus runs on and was tested with, and what each feature does on Linux, macOS and Windows.
+crumb: Compatibility
+h1: Compatibility
+lead: The systems and processors that Platypus has programs for, which versions work together, and what each feature does on each system.
+hint: Point at a mark, or tap it, for more about it. With the keyboard, go to a mark with Tab and to the others with the arrow keys.
+gap: " "
+comma: ", "
+none: –
+marks:
+  tested: { word: Tested, legend: "It ran there in a test and every check passed." }
+  emulated: { word: In emulator, legend: "The same test passed, but in an emulator on another machine and not on real hardware." }
+  limited: { word: With limits, legend: "It ran there in a test. A part of it did not work." }
+  fails: { word: Does not work, legend: "It ran there in a test and cannot be used." }
+  expected: { word: Not tested, legend: "It is built for it. No test is recorded." }
+  none: { word: "No", legend: "There is no program for it." }
+names: { linux: Linux, darwin: macOS, windows: Windows, freebsd: FreeBSD, openbsd: OpenBSD, netbsd: NetBSD, android: Android }
+processors:
+  amd64: Intel and AMD, 64-bit
+  "386": Intel and AMD, 32-bit
+  arm64: ARM, 64-bit
+  arm: ARM, 32-bit, from ARMv6
+  riscv64: RISC-V, 64-bit
+  ppc64le: IBM POWER, 64-bit, little-endian
+  s390x: IBM Z
+  loong64: LoongArch, 64-bit
+  mips: MIPS, 32-bit, big-endian
+  mipsle: MIPS, 32-bit, little-endian
+  mips64: MIPS, 64-bit, big-endian
+  mips64le: MIPS, 64-bit, little-endian
+systems:
+  h2: Systems and processors
+  agent: Agent
+  agentP: The agent runs on each host you manage. Linux distributions are compared in the table of features below.
+  rest: No program for the other processors
+  others: Server, command line tool and desktop app
+  othersP: The system of the server and that of an agent can differ. They speak only over the network.
+  program: Program
+  system: System
+programs: { server: Server, cli: Command line tool, desktop: Desktop app }
+versions:
+  h2: Versions
+  p: Upgrade the server first, then the agents. Version 1 does not work with version 2.
+  agent: Agent {v}
+  server: Server {v}
+  next: next version
+  nextP: “Next version” is the main branch at the commit that was tested.
+lines:
+  means: Meaning
+  test: Last test
+  did: Worked
+  plugins: Plugins
+  cost: Needs
+  failed: Not working
+  skipped: Not tested
+  limits: Limits
+  file: Download
+  processor: Processor
+says:
+  tested: The {what} ran there and every check passed.
+  emulated: The {what} ran in QEMU, which imitates that processor. This finds mistakes in the program, but real hardware can still differ.
+  machine: The {what} ran in a virtual machine without hardware support, which is slow. This finds mistakes in the program, but real hardware can still differ.
+  limited: The {what} ran there, and a part of it did not work.
+  expected: The {what} is built for it, and nobody has recorded a test yet.
+  none: There is no {what} for this system and processor.
+  fails: The {what} ran there and cannot be used.
+  pairs:
+    tested: This agent and this server were connected, and every check passed.
+    limited: This agent and this server were connected. A part did not work.
+    fails: This agent and this server were connected, but they cannot be used together.
+  pairNone: No test of these two versions is recorded.
+  on: "{date}, {release}, {environment}, commit {commit}"
+  answered: "{n} of {all} that were called answered"
+  cost: "about {seconds} seconds to call every plugin once, {mb} MB of memory at most"
+  costEmulated: "about {seconds} seconds to call every plugin once and {mb} MB of memory at most, both with the emulator; less on real hardware"
+  file: "{file} in {tag}"
+  noFile: Not in {tag}; build it from the source
+whats: { agent: agent, server: server, cli: command line tool, desktop: desktop app }
+environments: { container: in a container, vm: in a virtual machine, host: without a container }
+checks:
+  approve: approval of the host
+  link: connection to the server and installation of the plugins
+  exec: commands
+  files: files
+  file-integrity: changes of important files
+  terminal: terminal
+  usage: resource usage
+  transfer: transfer of a large file with a checksum
+  upgrade: upgrade of the agent
+  stop: stop
+  plugins: plugins
+  verify: signature check of a plugin
+limits:
+  freebsd: &bsd The agent does not start by itself after a reboot; run it as a service of the system. Processes, services, packages and other data that the Linux plugins read are not there.
+  openbsd: *bsd
+  netbsd: *bsd
+  main/v2.0.0-rc.1: The server cannot install its plugins on this agent, and without them it has no terminal, files or commands. Upgrade the server first.
+features:
+  h2: Features
+  p: “Tested” means that a recorded test ran there and passed. Open a row to see what the feature reads, what it needs and what is missing.
+  hint: The box of a mark says since which version the feature is there and what the last test saw. A version says that the feature was in it, not that it was tested then.
+  feature: Feature
+  how: How
+  testedOn: Tested on
+  plugin: Plugin
+  soon: To come
+  soonP: "written, but not signed yet, so the server still has the version before it."
+  needs: Needs
+groups: { Core: Core, Look at a host: Look at a host, Manage a host: Manage a host, Audit a host: Audit a host, Housekeeping: Housekeeping, Other plugins: Other plugins }
+tests:
+  h2: How the tests work
+  p: A script starts a real server, connects a real agent in a container of each distribution, lets the server install its signed plugins, and calls each one. Before a call it puts something known on the host, such as a cron job or an SSH key, and looks for it in the answer. Containers are tested with Podman, not with Docker or containerd. A container has no systemd and does not reboot, and it shares the kernel of the machine it runs on, so services, the journal and reboots are not tested there.
+  label: Test runs
+  head: [System, CPU, Where, Passed, Agent, Date]
+  of: "{n} of {all}"

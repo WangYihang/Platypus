@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Opens the built site in Chromium as visitors with different languages, and
-// checks which language they get. Needs `playwright`, which is no dependency of
+// checks which language they get, and that the language button keeps their place
+// in the page. Needs `playwright`, which is no dependency of
 // this folder: NODE_PATH says where it is installed.
 //
 //   pnpm build && pnpm test:language
@@ -35,7 +36,7 @@ async function visit({ languages, storage = true, ...options }, steps) {
     const context = await browser.newContext({ locale: languages[0], ...options });
     await context.addInitScript(({ languages, storage }) => {
         Object.defineProperty(navigator, "languages", { get: () => languages });
-        if (!storage) Object.defineProperty(window, "localStorage", { get() { throw new DOMException("denied", "SecurityError"); } });
+        if (!storage) for (const name of ["localStorage", "sessionStorage"]) Object.defineProperty(window, name, { get() { throw new DOMException("denied", "SecurityError"); } });
     }, { languages, storage });
     const page = await context.newPage(), errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -51,6 +52,41 @@ async function visit({ languages, storage = true, ...options }, steps) {
     await steps({ context, page, is, open, button });
     assert.deepEqual(errors, []);
     await context.close();
+}
+
+// Where the reader is: the last heading above the lower edge of the
+// header, its number, and its distance from there. Or the same of the heading
+// with a number.
+const place = (page, number) => page.evaluate((number) => {
+    const edge = document.querySelector(".site-header").getBoundingClientRect().bottom, top = (e) => e.getBoundingClientRect().top - edge;
+    const all = [...document.querySelectorAll("#main :is(h1, h2, h3, h4)")].filter((h) => !h.closest("nav"));
+    const section = number ?? all.findLastIndex((h) => h.checkVisibility() && top(h) <= 1);
+    return { section, title: all[section]?.textContent, top: Math.round(top(all[section] ?? all[0])), y: Math.round(scrollY) };
+}, number);
+// Puts the reader so many pixels below the top of a block. The button is pressed
+// with the mouse alone: Playwright's click() scrolls the page before it clicks.
+const read = (page, selector, below = 0) => page.locator(selector).first().evaluate((e, below) => scrollTo({ top: scrollY + e.getBoundingClientRect().top - document.querySelector(".site-header").getBoundingClientRect().bottom + below, behavior: "instant" }), below);
+const press = async (page) => {
+    const { x, y, width, height } = await page.locator("a.language").boundingBox(), old = page.url();
+    await page.mouse.click(x + width / 2, y + height / 2);
+    await page.waitForURL((url) => url.href !== old);
+};
+// Waits for the end of a smooth scroll to a hash.
+const still = async (page) => { for (let y = -1, now; (now = await page.evaluate(() => scrollY)) !== y; y = now) await page.waitForTimeout(250); };
+// Good enough is the same section, and the text less than half a window away.
+const near = async (page, before, what) => {
+    const after = await place(page), { top } = await place(page, before.section);
+    assert.equal(after.section, before.section, `${what}: "${before.title}" became "${after.title}"`);
+    assert.ok(Math.abs(top - before.top) < page.viewportSize().height / 2, `${what}: ${before.top} became ${top}`);
+};
+const other = (url) => (url.startsWith("/zh/") ? url.slice(3) : `/zh${url}`);
+// Runs the steps from English and from Chinese, on a screen and on a phone. What
+// the button remembered is forgotten before a page is opened, so that it stays.
+async function bothWays(steps, options = {}) {
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }])
+        for (const zh of ["", "/zh"])
+            await visit({ languages: ["en-US"], viewport, ...options }, (v) => steps({ ...v, zh, what: `${zh || "/en"} ${viewport.width}`,
+                open: async (url) => { if (v.page.url() !== "about:blank") await v.page.evaluate(() => localStorage.clear()); await v.open(url); } }));
 }
 
 const tests = {
@@ -142,6 +178,111 @@ const tests = {
         await button(); await is("/nothing/here/");
         assert.equal(await page.locator("html").getAttribute("lang"), "en");
     }),
+    "The button keeps the section": () => bothWays(async ({ page, open, is, zh, what }) => {
+        for (const [url, block, below] of [["/docs/alerts/", ".md h3 >> nth=6", 150], ["/docs/deploy-kubernetes/", ".md h2 >> nth=4", 300], ["/docs/hosts/", ".md h2 >> nth=6", -60], ["/docs/terminal/", ".md h2 >> nth=1", 40], ["/platforms/", "#main .features h2", 700], ["/features/", "#main h3 >> nth=4", 30]]) {
+            await open(zh + url); await read(page, block, below);
+            const before = await place(page);
+            assert.ok(before.y > 300 && before.section > 0, `${what} ${url}: in the middle`);
+            await press(page); await is(other(zh + url));
+            await near(page, before, `${what} ${url}`);
+        }
+    }),
+    "The button keeps the row of a long list": () => bothWays(async ({ page, open, is, zh, what }) => {
+        await open(`${zh}/plugins/`); await read(page, ".list > li:nth-child(20)", -20);
+        await press(page); await is(other(`${zh}/plugins/`));
+        const top = await page.locator(".list > li:nth-child(20)").evaluate((e) => e.getBoundingClientRect().top - document.querySelector(".site-header").getBoundingClientRect().bottom);
+        assert.ok(Math.abs(top - 20) < 150, `${what}: the row is ${top} below the header`);
+    }),
+    "The button at the top of a page": () => bothWays(async ({ page, open, is, zh, what }) => {
+        await open(`${zh}/docs/alerts/`); await press(page); await is(other(`${zh}/docs/alerts/`));
+        assert.equal((await place(page)).y, 0, what);
+    }),
+    "The button on an address with a hash": () => bothWays(async ({ page, open, is, zh, what }) => {
+        // At the heading, and further down. The way to install that the hash names stays open.
+        for (const [url, id] of [["/docs/hosts/", "bulk-tasks"], ["/docs/install/", "docker-compose"]])
+            for (const below of [undefined, 260]) {
+                await open("/v1/"); await open(`${zh}${url}#${id}`); await is(`${zh}${url}#${id}`); await still(page);
+                if (below) await read(page, `#${id}`, below);
+                const before = await place(page);
+                await press(page); await is(other(`${zh}${url}#${id}`));
+                await still(page);
+                assert.equal(await page.locator(`#${id}`).isVisible(), true);
+                await near(page, before, `${what} ${url} ${below}`);
+            }
+    }),
+    "Slow pictures and a hash do not move the reader": () => bothWays(async ({ page, open, is, zh, what }) => {
+        await open(`${zh}/docs/hosts/#bulk-tasks`); await is(`${zh}/docs/hosts/#bulk-tasks`); await still(page);
+        await read(page, ".md h2 >> nth=1", -100);
+        const before = await place(page);
+        await page.route("**/*.{png,webp,woff2}", async (route) => { await new Promise((r) => setTimeout(r, 900)); await route.continue(); });
+        await press(page);
+        for (const wait of [400, 1500]) { // Before and after the pictures.
+            await page.waitForTimeout(wait);
+            await near(page, before, `${what}, ${wait} ms`);
+        }
+        await is(other(`${zh}/docs/hosts/#bulk-tasks`));
+    }),
+    "Back and a reload after the button": () => bothWays(async ({ page, open, is, zh, what }) => {
+        await open(`${zh}/docs/alerts/`); await read(page, ".md h2 >> nth=4", 100);
+        // The browser's own work, which can be some pixels off once the font is
+        // there. After a reload it now and then misses by a few hundred, with or
+        // without the script, when the pictures come late.
+        const { y } = await place(page), same = async (y, step, off = 40) => { const now = (await place(page)).y; assert.ok(Math.abs(now - y) <= off, `${what}, ${step}: ${y} became ${now}`); };
+        await press(page); await is(other(`${zh}/docs/alerts/`));
+        await read(page, ".md h2 >> nth=1", 0);
+        const there = (await place(page)).y;
+        await page.goBack(); await is(`${zh}/docs/alerts/`); await same(y, "back");
+        await page.goForward(); await is(other(`${zh}/docs/alerts/`)); await same(there, "forward");
+        await page.reload(); await is(other(`${zh}/docs/alerts/`)); await same(there, "reload", 600);
+        // The place was for one click only.
+        await open("/v1/"); await open(other(`${zh}/docs/alerts/`)); assert.equal((await place(page)).y, 0, `${what}: opened again`);
+    }),
+    "A translation with other headings opens at the top": () => bothWays(async ({ page, open, is, zh, what }) => {
+        const url = other(`${zh}/docs/alerts/`);
+        await page.route((u) => u.pathname === BASE + url, async (route) => {
+            const response = await route.fetch();
+            await route.fulfill({ response, body: (await response.text()).replace(/<h3 id.*?<\/h3>/s, "") });
+        });
+        await open(`${zh}/docs/alerts/`); await read(page, ".md h2 >> nth=5", 40); await press(page); await is(url);
+        assert.equal((await place(page)).y, 0, what);
+    }),
+    "The page is in place when it is first seen": () => bothWays(async ({ page, open, is, zh, what }) => {
+        // Reports every place that a visitor sees, while the font is slow.
+        await page.addInitScript(() => {
+            window.seen = [];
+            const look = () => { if (document.body && document.documentElement.style.visibility !== "hidden") window.seen.push(Math.round(scrollY)); requestAnimationFrame(look); };
+            requestAnimationFrame(look);
+        });
+        await open(`${zh}/docs/alerts/`); await read(page, ".md h2 >> nth=4", 100);
+        await page.route("**/*.woff2", async (route) => { await new Promise((r) => setTimeout(r, 400)); await route.continue(); });
+        await press(page); await is(other(`${zh}/docs/alerts/`)); await page.waitForTimeout(600);
+        const seen = await page.evaluate(() => window.seen);
+        assert.ok(seen.length > 5 && Math.min(...seen) > 300, `${what}: seen at ${[...new Set(seen)]}`);
+    }),
+    "A reader who scrolls on is not pulled back": () => bothWays(async ({ page, open, zh, what }) => {
+        await open(`${zh}/docs/hosts/`); await read(page, ".md h2 >> nth=4", 100);
+        // A picture holds up the end of loading.
+        await page.route("**/*.{webp,png}", async (route) => { await new Promise((r) => setTimeout(r, 1200)); await route.continue().catch(() => {}); });
+        await press(page); await page.waitForTimeout(300);
+        await page.mouse.move(200, 500); await page.mouse.wheel(0, 900); await page.waitForTimeout(500);
+        const { y } = await place(page);
+        await page.waitForLoadState("load"); await page.waitForTimeout(300);
+        assert.ok(Math.abs((await place(page)).y - y) < 200, `${what}: ${y} became ${(await place(page)).y}`);
+    }),
+    "The place without storage, and in a new tab": async () => {
+        await visit({ languages: ["en-US"] }, async ({ context, page, open, is }) => {
+            await open("/docs/alerts/"); await read(page, ".md h2 >> nth=4");
+            const { x, y } = await page.locator("a.language").boundingBox(), before = (await place(page)).y;
+            const [tab] = await Promise.all([context.waitForEvent("page"), page.mouse.click(x + 5, y + 5, { button: "middle" })]);
+            await tab.waitForLoadState(); await tab.waitForTimeout(150);
+            assert.equal(tab.url(), at("/zh/docs/alerts/")); assert.equal((await place(tab)).y, 0);
+            assert.equal((await place(page)).y, before);
+        });
+        await visit({ languages: ["en-US"], storage: false }, async ({ page, open, is }) => {
+            await open("/docs/alerts/"); await read(page, ".md h2 >> nth=4");
+            await press(page); await is("/zh/docs/alerts/"); assert.equal((await place(page)).y, 0);
+        });
+    },
     "Search on a Chinese page": () => visit({ languages: ["zh-CN"] }, async ({ open, is, page }) => {
         await open("/plugins/"); await is("/zh/plugins/");
         const search = async (words) => {

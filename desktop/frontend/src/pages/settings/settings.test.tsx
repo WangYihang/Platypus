@@ -60,6 +60,9 @@ const basePolicy = {
     redact_patterns: [],
     inherited: true,
     default_redact_patterns: ["*TOKEN*"],
+    collect: { environment: true, command_history: true },
+    collect_env: true,
+    collect_history: true,
 };
 
 function renderInRouter(ui: React.ReactElement, policy: InventoryPolicy = basePolicy) {

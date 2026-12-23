@@ -12,6 +12,10 @@ export interface Page<T> {
     next_cursor?: string;
 }
 
+/** An answer of the server as a page: its rows, which it calls Rows,
+ * become items. Everything else stays. */
+export type PageOf<T, Rows extends keyof T> = Omit<T, Rows> & Page<T[Rows] extends (infer Row)[] ? Row : never>;
+
 /** pagePath adds the page parameters to a list path (which may
  * already carry a query string). */
 export function pagePath(path: string, page: { limit?: number; cursor?: string } = {}): string {

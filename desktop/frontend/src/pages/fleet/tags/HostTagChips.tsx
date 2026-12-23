@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 import { formatTag } from "./hostTags";
+import { useT } from "@/i18n";
 
 const SHOWN = 2;
 
@@ -18,9 +19,10 @@ export default function HostTagChips({
     active: readonly string[];
     onToggle: (tag: string) => void;
 }) {
+    const t = useT();
     if (tags.length === 0) return null;
     const all = tags.map(formatTag);
-    const ordered = [...all.filter((t) => active.includes(t)), ...all.filter((t) => !active.includes(t))];
+    const ordered = [...all.filter((tag) => active.includes(tag)), ...all.filter((tag) => !active.includes(tag))];
     const rest = ordered.slice(SHOWN);
     return (
         <span data-testid="host-tag-chips" className="flex min-w-0 items-center gap-1">
@@ -32,7 +34,7 @@ export default function HostTagChips({
                         variant="ghost"
                         size="xs"
                         aria-pressed={on}
-                        title={on ? `Stop filtering by ${tag}` : `Show only hosts tagged ${tag}`}
+                        title={on ? t("hosts:tags.unfilter", { tag }) : t("hosts:tags.filter", { tag })}
                         className="min-w-0 shrink rounded-sm p-0"
                         onClick={() => onToggle(tag)}
                     >

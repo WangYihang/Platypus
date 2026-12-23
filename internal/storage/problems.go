@@ -138,6 +138,9 @@ type ProblemFilter struct {
 	// Query is a case-insensitive part of the thing, the title, the detail or
 	// the host's name.
 	Query string
+	// OrProblems are those that Query finds as well as its text, such as
+	// "hardware.raid_degraded": the UI has the titles in other languages.
+	OrProblems []string
 	SortOpts
 }
 
@@ -161,8 +164,14 @@ func (f ProblemFilter) from() (string, []any) {
 		}
 	}
 	scope, scopeArgs := f.Scope.sql()
-	where, args = anyLike(where+scope, append(args, scopeArgs...), f.Query, []string{"p.name", "p.title", "p.detail", hostNameExpr})
-	return problemsFrom + ` WHERE 1 = 1` + where, args
+	where, args = where+scope, append(args, scopeArgs...)
+	like, args := anyLike("", args, f.Query, []string{"p.name", "p.title", "p.detail", hostNameExpr})
+	if like != "" && len(f.OrProblems) > 0 {
+		list, vals := inList(f.OrProblems)
+		like = strings.TrimSuffix(like, ")") + ` OR p.kind || '.' || p.problem IN (` + list + `))`
+		args = append(args, vals...)
+	}
+	return problemsFrom + ` WHERE 1 = 1` + where + like, args
 }
 
 // List returns one page of a project's problems, the worst first and of those

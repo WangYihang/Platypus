@@ -33,13 +33,14 @@ func registerProblemsRoutes(g *gin.RouterGroup, h *HostsHandler) {
 // @Param       severity query []string false "critical | high | medium | low | info; may be repeated" collectionFormat(multi)
 // @Param       tag      query string false "Only hosts with this tag: a key, or key=value"
 // @Param       q        query string false "Part of the thing, the title, the detail or the host's name"
+// @Param       problem  query []string false "Only with q, at most 100: kind and problem, such as hardware.raid_degraded, that match as well as the text; may be repeated" collectionFormat(multi)
 // @Param       expected query bool   false "Also those that somebody marked as expected"
 // @Param       sort     query string false "severity (default) | since"
 // @Param       desc     query bool   false "Largest first, with sort"
 // @Param       limit    query int    false "Problems per page (default 50, max 200)"
 // @Param       cursor   query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.Problems
-// @Failure     400 {object} errorJSON "invalid kind, severity, sort, limit or cursor"
+// @Failure     400 {object} errorJSON "invalid kind, severity, sort, limit or cursor, or too many problems"
 // @Failure     403 {object} deniedJSON "missing inventory:read"
 // @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
@@ -47,7 +48,7 @@ func registerProblemsRoutes(g *gin.RouterGroup, h *HostsHandler) {
 func (h *HostsHandler) ListProblems(c *gin.Context) {
 	res, err := h.ops.ListProblems.Do(c.Request.Context(), restCaller(c), &operations.ProblemsRequest{
 		Project: c.Param("pid"), HostID: c.Query("host_id"), Kinds: c.QueryArray("kind"), Severities: c.QueryArray("severity"),
-		Tag: c.Query("tag"), Query: c.Query("q"), Expected: c.Query("expected") == "true", SortBy: sortBy(c), ListPage: listPage(c),
+		Tag: c.Query("tag"), Query: c.Query("q"), OrProblems: c.QueryArray("problem"), Expected: c.Query("expected") == "true", SortBy: sortBy(c), ListPage: listPage(c),
 	})
 	writeInventoryResult(c, res, err)
 }

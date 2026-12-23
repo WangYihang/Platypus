@@ -3,14 +3,15 @@ import type { Tone } from "@/layout/theme";
 import type { BulkHostState, BulkTask, BulkTaskHost, BulkTaskKind } from "@/lib/api";
 import type { ScopeChange } from "@/lib/api/agents/plugins";
 import { explainBulkInstallRow } from "@/pages/host/plugins/installErrors";
+import { t, word } from "@/i18n";
+
+export { hostsDone } from "@/lib/queries/bulkTasks";
 
 // What a bulk task and its hosts are called, and what can be done about
 // them (#533). The words follow "Bulk tasks" in docs/hosts.md.
 
 interface StateLook {
     label: string;
-    /** The label for several hosts, where it differs. */
-    many?: string;
     tone: Tone;
 }
 
@@ -22,26 +23,28 @@ export type HostOutcome = BulkHostState | "needs_approval";
 // HOST_OUTCOMES are the outcomes of a host, in the order they are shown.
 // Unknown is amber: nobody knows, so it is neither a success nor a
 // failure. So is what waits for a person. Grey is what nothing was sent to.
-export const HOST_OUTCOMES: Record<HostOutcome, StateLook> = {
-    succeeded: { label: "Succeeded", tone: "success" },
-    failed: { label: "Failed", tone: "danger" },
-    needs_approval: { label: "Needs approval", many: "Need approval", tone: "warning" },
-    unknown: { label: "Unknown", tone: "warning" },
-    offline: { label: "Offline", tone: "neutral" },
-    cancelled: { label: "Cancelled", tone: "neutral" },
-    running: { label: "Running", tone: "info" },
-    queued: { label: "Waiting", tone: "neutral" },
+export const HOST_OUTCOMES: Record<HostOutcome, { tone: Tone }> = {
+    succeeded: { tone: "success" },
+    failed: { tone: "danger" },
+    needs_approval: { tone: "warning" },
+    unknown: { tone: "warning" },
+    offline: { tone: "neutral" },
+    cancelled: { tone: "neutral" },
+    running: { tone: "info" },
+    queued: { tone: "neutral" },
 };
+
+export const outcomeLabel = (outcome: HostOutcome) => t(`tasks:outcome.${outcome}`);
 
 export function hostOutcome(h: BulkTaskHost): HostOutcome {
     return h.code === "needs_approval" ? h.code : h.state;
 }
 
 /** How many hosts have an outcome. */
-export function outcomeCount(t: BulkTask, outcome: HostOutcome): number {
-    const waiting = t.codes?.needs_approval ?? 0;
+export function outcomeCount(task: BulkTask, outcome: HostOutcome): number {
+    const waiting = task.codes?.needs_approval ?? 0;
     if (outcome === "needs_approval") return waiting;
-    return (t.counts[outcome] ?? 0) - (outcome === "failed" ? waiting : 0);
+    return (task.counts[outcome] ?? 0) - (outcome === "failed" ? waiting : 0);
 }
 
 export interface OutcomeCount extends StateLook {
@@ -50,10 +53,10 @@ export interface OutcomeCount extends StateLook {
 }
 
 /** The outcomes that have hosts, and how many. */
-export function outcomeCounts(t: BulkTask): OutcomeCount[] {
+export function outcomeCounts(task: BulkTask): OutcomeCount[] {
     return (Object.keys(HOST_OUTCOMES) as HostOutcome[]).flatMap((outcome) => {
-        const count = outcomeCount(t, outcome);
-        return count > 0 ? [{ outcome, count, ...HOST_OUTCOMES[outcome] }] : [];
+        const count = outcomeCount(task, outcome);
+        return count > 0 ? [{ outcome, count, label: outcomeLabel(outcome), ...HOST_OUTCOMES[outcome] }] : [];
     });
 }
 
@@ -63,26 +66,16 @@ export function outcomeStates(outcomes: readonly string[]): string[] {
     return outcomes.map((o) => states[o] ?? o);
 }
 
-/** How many hosts are done. */
-export function hostsDone(t: BulkTask): number {
-    return t.hosts - (t.counts.queued ?? 0) - (t.counts.running ?? 0);
-}
-
 /** How the whole task is doing. */
-export function taskState(t: BulkTask): StateLook {
-    if (t.state === "running") return { label: t.cancelled_at_ms ? "Stopping" : "Running", tone: "info" };
-    const label = t.cancelled_at_ms ? "Cancelled" : "Finished";
-    if (outcomeCount(t, "failed") > 0) return { label, tone: "danger" };
-    if (t.counts.unknown || outcomeCount(t, "needs_approval") > 0) return { label, tone: "warning" };
-    return { label, tone: t.counts.succeeded === t.hosts ? "success" : "neutral" };
+export function taskState(task: BulkTask): StateLook {
+    if (task.state === "running") return { label: task.cancelled_at_ms ? t("tasks:state.stopping") : t("tasks:state.running"), tone: "info" };
+    const label = task.cancelled_at_ms ? t("tasks:state.cancelled") : t("tasks:state.finished");
+    if (outcomeCount(task, "failed") > 0) return { label, tone: "danger" };
+    if (task.counts.unknown || outcomeCount(task, "needs_approval") > 0) return { label, tone: "warning" };
+    return { label, tone: task.counts.succeeded === task.hosts ? "success" : "neutral" };
 }
 
-export const TASK_KINDS: Record<BulkTaskKind, string> = {
-    exec: "Command",
-    agent_upgrade: "Agent upgrade",
-    plugin_install: "Plugin install",
-    plugin_upgrade: "Plugin upgrade",
-};
+export const kindLabel = (kind: BulkTaskKind) => t(`tasks:kind.${kind}`);
 
 // What it takes to start a task of a kind, and to see one.
 export const TASK_NEEDS: Record<BulkTaskKind, (typeof TASKS)[number]> = {
@@ -93,38 +86,27 @@ export const TASK_NEEDS: Record<BulkTaskKind, (typeof TASKS)[number]> = {
 };
 
 /** What the task does; for a command, the line that was typed. */
-export function taskTitle(t: BulkTask): string {
-    switch (t.kind) {
+export function taskTitle(task: BulkTask): string {
+    switch (task.kind) {
         case "exec":
-            return t.title.replace(/^sh -c /, "") || "A command this server cannot read";
+            return task.title.replace(/^sh -c /, "") || t("tasks:title.unreadable");
         case "agent_upgrade":
-            return `Upgrade agents to ${t.title}`;
+            return t("tasks:title.agentUpgrade", { version: task.title });
         case "plugin_install":
-            return `Install ${t.title}`;
+            return t("tasks:title.pluginInstall", { plugin: task.title });
         default:
-            return `Upgrade to ${t.title}`;
+            return t("tasks:title.pluginUpgrade", { plugin: task.title });
     }
 }
 
 /** Why nobody knows how it ended, and what that means. */
 export function unknownMeaning(kind: BulkTaskKind): string {
-    return kind === "exec" ? "The command may have run." : "It may have taken effect, or may still finish.";
+    return kind === "exec" ? t("tasks:unknown.command") : t("tasks:unknown.other");
 }
 
-// CODES says what a code means where the server's own text does not say
+// codeMeaning says what a code means where the server's own text does not say
 // enough to a person.
-const CODES: Record<string, string> = {
-    not_sent: "It could not be sent, so nothing ran.",
-    request_unreadable: "The server can no longer read what was asked for. Nothing was sent; start it again.",
-    busy: "Another task was already upgrading this agent.",
-    forbidden: "Not started: whoever started the task may no longer do this here.",
-    cancelled: "Cancelled before it started.",
-    caller_disconnected: "Not started: the API call that asked for it was closed.",
-    host_not_in_project: "Not started: the host had left the project.",
-    host_archived: "Not started: the host was archived.",
-    host_rejected: "Not started: the host was rejected.",
-    plugin_not_installed: "The plugin is not installed on this host.",
-};
+const codeMeaning = (code: string) => word("tasks:code", code, "");
 
 /** What became of a host, in a sentence; empty when its state says it all. */
 export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
@@ -134,11 +116,14 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
         case "running":
             return h.upgrade ? upgradePhase(h.upgrade) : "";
         case "offline":
-            return "The agent was not connected. Nothing was sent.";
+            return t("tasks:offline");
         case "unknown":
-            return `${h.code === "server_stopped" ? "The server stopped meanwhile." : "The connection broke before the answer."} ${unknownMeaning(kind)}`;
+            return [
+                h.code === "server_stopped" ? t("tasks:unknown.serverStopped") : t("tasks:unknown.connectionBroke"),
+                unknownMeaning(kind),
+            ].join(t("common:space"));
         default:
-            return (h.code && CODES[h.code]) || answer(h);
+            return (h.code && codeMeaning(h.code)) || answer(h);
     }
 }
 
@@ -146,20 +131,24 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
 function answer(h: BulkTaskHost): string {
     if (h.plugin) return explainBulkInstallRow(h.plugin) || installedFrom(h.plugin.from_version);
     if (h.state === "succeeded" && h.upgrade) {
-        return `Installed ${h.upgrade.resolved_version || "the new build"}. The agent restarts with it.`;
+        return h.upgrade.resolved_version
+            ? t("tasks:installedVersion", { version: h.upgrade.resolved_version })
+            : t("tasks:installedBuild");
     }
-    if (h.exit_code !== undefined) return h.exit_code === 0 ? "" : `It ended with exit code ${h.exit_code}.`;
+    if (h.exit_code !== undefined) return h.exit_code === 0 ? "" : t("tasks:exitCode", { code: h.exit_code });
     return h.error ?? "";
 }
 
 function installedFrom(version?: string): string {
-    return version ? `Installed over ${version}.` : "";
+    return version ? t("tasks:installedOver", { version }) : "";
 }
 
 function upgradePhase(u: NonNullable<BulkTaskHost["upgrade"]>): string {
     const phase = u.phase.replace(/^PHASE_/, "").toLowerCase().replace(/_/g, " ");
-    const words = phase.charAt(0).toUpperCase() + phase.slice(1);
-    return u.bytes_total ? `${words}, ${Math.round(((u.bytes_done ?? 0) / u.bytes_total) * 100)}%` : words;
+    const words = word("tasks:phase", phase, phase.charAt(0).toUpperCase() + phase.slice(1));
+    return u.bytes_total
+        ? t("tasks:phaseDone", { phase: words, percent: Math.round(((u.bytes_done ?? 0) / u.bytes_total) * 100) })
+        : words;
 }
 
 export interface RetryChoice {
@@ -173,8 +162,8 @@ export interface RetryChoice {
 }
 
 /** Whether hosts wait for someone to approve a scope change. */
-export function waitsForApproval(t: BulkTask): boolean {
-    return t.state === "finished" && outcomeCount(t, "needs_approval") > 0;
+export function waitsForApproval(task: BulkTask): boolean {
+    return task.state === "finished" && outcomeCount(task, "needs_approval") > 0;
 }
 
 /**
@@ -182,30 +171,30 @@ export function waitsForApproval(t: BulkTask): boolean {
  * may have run already is offered, but never ticked for the user. Hosts
  * that wait for an approval are repeated by giving it.
  */
-export function retryChoices(t: BulkTask): RetryChoice[] {
-    if (t.state !== "finished") return [];
+export function retryChoices(task: BulkTask): RetryChoice[] {
+    if (task.state !== "finished") return [];
     const all: Omit<RetryChoice, "count">[] = [
-        { outcome: "failed", label: "that failed", ticked: true },
-        { outcome: "offline", label: "that were offline", ticked: true },
-        { outcome: "cancelled", label: "that were cancelled", ticked: false },
+        { outcome: "failed", label: t("tasks:retry.failed"), ticked: true },
+        { outcome: "offline", label: t("tasks:retry.offline"), ticked: true },
+        { outcome: "cancelled", label: t("tasks:retry.cancelled"), ticked: false },
         {
             outcome: "unknown",
-            label: "with an unknown outcome",
+            label: t("tasks:retry.unknown"),
             ticked: false,
             warning:
-                t.kind === "exec"
-                    ? "The command may have run there already. A retry can run it a second time."
-                    : "It may have taken effect there already, or may still be under way.",
+                task.kind === "exec"
+                    ? t("tasks:retry.unknownCommand")
+                    : t("tasks:retry.unknownOther"),
         },
     ];
-    return all.map((c) => ({ ...c, count: outcomeCount(t, c.outcome) })).filter((c) => c.count > 0);
+    return all.map((c) => ({ ...c, count: outcomeCount(task, c.outcome) })).filter((c) => c.count > 0);
 }
 
 /** Why the task cannot be repeated although hosts are left, if so. */
-export function noRetryReason(t: BulkTask): string | undefined {
-    const names = t.request?.env_names;
+export function noRetryReason(task: BulkTask): string | undefined {
+    const names = task.request?.env_names;
     if (names?.length) {
-        return `This command had environment values (${names.join(", ")}), which are not kept. To repeat it, send it again.`;
+        return t("tasks:retry.environment", { names: names.join(", ") });
     }
     return undefined;
 }

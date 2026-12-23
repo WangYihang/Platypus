@@ -1,9 +1,4 @@
-import { locale } from "@/i18n";
-
 import { duration } from "./time";
-
-/** "1,234" */
-export const formatCount = (n: number) => n.toLocaleString(locale("en-US"));
 
 // humanize renders a byte count as "123 KiB" with binary units. Used by
 // the Files panel's size readout; extracted so later pages (host details,

@@ -6,19 +6,21 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { refreshPage, usePageLoad } from "@/lib/refreshPage";
+import { locale, useT } from "@/i18n";
 
 // RefreshButton loads the open page again. The top bar has it, so no page
 // needs its own; a button that makes a host or the server do something
 // first says what in its name.
 export default function RefreshButton() {
+    const t = useT();
     const client = useQueryClient();
     const { loading } = usePageLoad();
     const [said, setSaid] = useState("");
 
     async function refresh() {
-        setSaid("Refreshing");
+        setSaid(t("common:refresh.running"));
         await refreshPage(client);
-        setSaid("Refreshed");
+        setSaid(t("common:refresh.done"));
     }
 
     return (
@@ -32,7 +34,7 @@ export default function RefreshButton() {
                         size="sm"
                         variant="outline"
                         className="size-8 p-0! max-md:size-9"
-                        aria-label="Refresh"
+                        aria-label={t("common:refresh.do")}
                         aria-busy={loading || undefined}
                         data-testid="top-bar-refresh"
                         onClick={() => void refresh()}
@@ -58,6 +60,8 @@ export default function RefreshButton() {
 // PageAge names the oldest of what the page shows, as its parts load on
 // their own.
 function PageAge() {
+    const t = useT();
     const { since } = usePageLoad();
-    return <>Refresh this page{since && `. Loaded at ${new Date(since).toLocaleTimeString()} or later`}</>;
+    if (!since) return t("common:refresh.page");
+    return t("common:refresh.pageSince", { time: new Date(since).toLocaleTimeString(locale()) });
 }

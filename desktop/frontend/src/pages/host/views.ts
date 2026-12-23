@@ -1,3 +1,4 @@
+import { type TextKey, t } from "@/i18n";
 import type { Access, Permission } from "@/lib/permissions";
 
 // The views of one host: what the sidebar, the command palette and the URL
@@ -5,13 +6,8 @@ import type { Access, Permission } from "@/lib/permissions";
 
 export type HostOS = "linux" | "darwin" | "windows";
 
-export const VIEW_GROUPS = [
-    "Overview",
-    "Files & processes",
-    "System",
-    "Security & network",
-    "Logs & plugins",
-] as const;
+// layout:viewGroups has their names.
+export const VIEW_GROUPS = ["overview", "files", "system", "security", "logs"] as const;
 
 export interface HostView {
     // The last segment of /hosts/:hostId/:view.
@@ -34,7 +30,7 @@ export interface HostView {
     // guide comes anyway.
     optionalOn?: readonly HostOS[];
     // What is not to be expected on an OS, shown above the view.
-    limits?: Partial<Record<HostOS, string>>;
+    limits?: Partial<Record<HostOS, TextKey>>;
 }
 
 const sys = (...names: string[]) => names.map((n) => `com.platypus.sys-${n}`);
@@ -44,24 +40,22 @@ const onEachOS = (name: string) => ({
     windows: sys(`${name}-windows`),
 });
 
-export const HOST_VIEWS = [
-    { key: "info", title: "Info", group: "Overview", plugins: sys("info"), explainsMissing: true },
-    { key: "timeline", title: "Timeline", group: "Overview", plugins: [] },
-    { key: "usage", title: "Usage", group: "Overview", plugins: [] },
-    { key: "reports", title: "Reports", group: "Overview", plugins: [] },
+const TABLE = [
+    { key: "info", group: "overview", plugins: sys("info"), explainsMissing: true },
+    { key: "timeline", group: "overview", plugins: [] },
+    { key: "usage", group: "overview", plugins: [] },
+    { key: "reports", group: "overview", plugins: [] },
 
     {
         key: "files",
-        title: "Files",
-        group: "Files & processes",
+        group: "files",
         plugins: sys("files-read", "files-write"),
         live: true,
         needs: "files:read",
     },
     {
         key: "processes",
-        title: "Processes",
-        group: "Files & processes",
+        group: "files",
         plugins: {
             linux: sys("procs-linux", "process"),
             darwin: sys("procs-darwin", "process"),
@@ -72,159 +66,148 @@ export const HOST_VIEWS = [
 
     {
         key: "services",
-        title: "Services",
-        group: "System",
+        group: "system",
         plugins: { linux: sys("systemd-linux"), darwin: sys("services-darwin"), windows: sys("services-windows") },
         // On Linux the server stores which services failed.
         live: ["darwin", "windows"],
     },
-    { key: "packages", title: "Packages", group: "System", plugins: onEachOS("pkg"), live: true },
+    { key: "packages", group: "system", plugins: onEachOS("pkg"), live: true },
     {
         key: "package-audit",
-        title: "Updates & trust",
-        group: "System",
+        group: "system",
         plugins: { linux: sys("pkg-audit-linux") },
         explainsMissing: true,
     },
     {
         // On macOS launchd runs them: see Services.
         key: "tasks",
-        title: "Scheduled tasks",
-        group: "System",
+        group: "system",
         plugins: { linux: sys("cron-linux"), windows: sys("tasks-windows") },
         live: true,
     },
-    { key: "users", title: "Users", group: "System", plugins: onEachOS("users"), live: true },
-    { key: "disks", title: "Disks", group: "System", plugins: onEachOS("disk"), live: true },
-    { key: "disk-space", title: "Disk space", group: "System", plugins: { linux: [] }, needs: "files:read" },
+    { key: "users", group: "system", plugins: onEachOS("users"), live: true },
+    { key: "disks", group: "system", plugins: onEachOS("disk"), live: true },
+    { key: "disk-space", group: "system", plugins: { linux: [] }, needs: "files:read" },
     {
         key: "backups",
-        title: "Backups",
-        group: "System",
+        group: "system",
         plugins: { linux: sys("files-read") },
         // It says so for the checks that need the plugin.
         explainsMissing: true,
     },
-    { key: "mounts", title: "Mounts", group: "System", plugins: onEachOS("mounts"), live: true },
+    { key: "mounts", group: "system", plugins: onEachOS("mounts"), live: true },
     {
         key: "containers",
-        title: "Containers",
-        group: "System",
+        group: "system",
         plugins: { linux: sys("containers-linux") },
         explainsMissing: true,
     },
     {
         key: "hardware",
-        title: "Hardware",
-        group: "System",
+        group: "system",
         plugins: { linux: sys("hardware-linux") },
         explainsMissing: true,
     },
     {
         key: "developer-tools",
-        title: "Developer tools",
-        group: "System",
+        group: "system",
         plugins: { linux: sys("devtools-linux") },
         explainsMissing: true,
     },
     {
         key: "repositories",
-        title: "Repositories",
-        group: "System",
+        group: "system",
         plugins: { linux: sys("git-repos-linux") },
         explainsMissing: true,
     },
     {
         key: "environment",
-        title: "Environment",
-        group: "System",
+        group: "system",
         plugins: onEachOS("env"),
         explainsMissing: true,
         optionalOn: ["darwin", "windows"],
         limits: {
-            darwin: "macOS hides the environment of the programs it protects, and does not say where a value with spaces ends.",
-            windows: "Windows shows the environment of the machine, of users who are logged in and of the agent, not of other processes.",
+            darwin: "layout:viewLimits.environment.darwin",
+            windows: "layout:viewLimits.environment.windows",
         },
     },
 
-    { key: "security", title: "Findings", group: "Security & network", plugins: sys("security") },
+    { key: "security", group: "security", plugins: sys("security") },
     {
         key: "ssh",
-        title: "SSH",
-        group: "Security & network",
+        group: "security",
         plugins: { linux: sys("ssh-audit-linux") },
         explainsMissing: true,
     },
     {
         key: "logins",
-        title: "Logins",
-        group: "Security & network",
+        group: "security",
         plugins: { linux: sys("logins-linux") },
         explainsMissing: true,
     },
     {
         key: "autostart",
-        title: "Autostart",
-        group: "Security & network",
+        group: "security",
         plugins: { linux: sys("autostart-linux") },
         explainsMissing: true,
     },
     {
         key: "file-integrity",
-        title: "File integrity",
-        group: "Security & network",
+        group: "security",
         plugins: { linux: sys("files-read") },
         explainsMissing: true,
     },
     {
         key: "credential-files",
-        title: "Credential files",
-        group: "Security & network",
+        group: "security",
         plugins: { linux: sys("credential-files-linux") },
         explainsMissing: true,
     },
     {
         key: "network-security",
-        title: "Network security",
-        group: "Security & network",
+        group: "security",
         plugins: { linux: sys("net-security-linux") },
         explainsMissing: true,
     },
-    { key: "neighbours", title: "Neighbours", group: "Security & network", plugins: { linux: [] } },
-    { key: "network", title: "Network", group: "Security & network", plugins: onEachOS("net"), live: true },
-    { key: "firewall", title: "Firewall", group: "Security & network", plugins: onEachOS("firewall"), live: true },
+    { key: "neighbours", group: "security", plugins: { linux: [] } },
+    { key: "network", group: "security", plugins: onEachOS("net"), live: true },
+    { key: "firewall", group: "security", plugins: onEachOS("firewall"), live: true },
     {
         key: "file-caps",
-        title: "File capabilities",
-        group: "Security & network",
+        group: "security",
         plugins: { linux: sys("file-caps-linux") },
         live: true,
     },
-    { key: "config", title: "Config audit", group: "Security & network", plugins: sys("config-audit") },
+    { key: "config", group: "security", plugins: sys("config-audit") },
 
     {
         key: "logs",
-        title: "Logs",
-        group: "Logs & plugins",
+        group: "logs",
         plugins: { linux: sys("journald-linux"), darwin: sys("log-darwin"), windows: sys("log-windows") },
         // The agent's own log is there without the plugin.
         explainsMissing: true,
     },
     {
         key: "history",
-        title: "Command history",
-        group: "Logs & plugins",
+        group: "logs",
         plugins: onEachOS("command-history"),
         explainsMissing: true,
         optionalOn: ["darwin", "windows"],
         limits: {
-            windows: "Only PowerShell keeps a history, without times. It leaves out lines with words such as password or token.",
+            windows: "layout:viewLimits.history.windows",
         },
     },
-    { key: "plugins", title: "Plugins", group: "Logs & plugins", plugins: [], live: true },
-] as const satisfies readonly HostView[];
+    { key: "plugins", group: "logs", plugins: [], live: true },
+] as const satisfies readonly Omit<HostView, "title">[];
 
-export type HostViewKey = (typeof HOST_VIEWS)[number]["key"];
+export type HostViewKey = (typeof TABLE)[number]["key"];
+
+export const HOST_VIEWS = TABLE.map((view) => ({
+    ...view,
+    get title() {
+        return t(`layout:views.${view.key}`);
+    },
+}));
 
 const VIEWS: readonly HostView[] = HOST_VIEWS;
 
@@ -282,4 +265,7 @@ export const guidesInstall = (view: HostView, os: string) => !view.explainsMissi
 export const readLive = (view: HostView, os: string) =>
     typeof view.live === "object" ? view.live.includes(os as HostOS) : !!view.live;
 
-export const viewLimits = (view: HostView, os: string) => view.limits?.[os as HostOS];
+export function viewLimits(view: HostView, os: string): string | undefined {
+    const limits = view.limits?.[os as HostOS];
+    return limits && t(limits);
+}

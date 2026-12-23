@@ -9,7 +9,8 @@ import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
 import { type T, locale, useT, word } from "@/i18n";
-import { type HostAudit, type HostService, hostServices } from "@/lib/api";
+import { type HostAudit, type HostService, type InventoryFinding, hostServices } from "@/lib/api";
+import { findingText } from "@/lib/findingText";
 import { qk } from "@/lib/queryKeys";
 import { severityTone } from "@/lib/severity";
 
@@ -63,7 +64,7 @@ export default function FailedServices({ audit, ...props }: PluginUIProps & { au
                 .toSorted((a, b) => failed(a) - failed(b))
                 .map((s) => (
                     <Disclosure key={s.name} summary={<Summary service={s} />}>
-                        <Details {...props} service={s} />
+                        <Details {...props} service={s} findings={audit.findings} />
                     </Disclosure>
                 ))}
             {more > 0 && <p className="text-xs text-text-secondary">{t("services:more", { count: more })}</p>}
@@ -92,18 +93,20 @@ function Summary({ service: s }: { service: HostService }) {
     );
 }
 
-function Details({ service: s, ...props }: PluginUIProps & { service: HostService }) {
+function Details({ service: s, findings, ...props }: PluginUIProps & { service: HostService; findings: HostAudit["findings"] }) {
     const t = useT();
-    const problem = s.flags?.[0]?.flag ?? "";
+    const id = `services.${s.flags?.[0]?.flag}`;
+    const found: Partial<InventoryFinding> = findings.find((f) => f.check_id === id) ?? {};
+    const { description, remediation = "" } = findingText(id, found);
     const recent = (s.recent_restarts ?? []).reduce((n, r) => n + r.count, 0);
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <DataList
                 items={[
-                    { label: t("problems:detail.meaning"), value: word("problems:meaning", problem) },
+                    { label: t("problems:detail.meaning"), value: description },
                     {
                         label: t("problems:detail.remedy"),
-                        value: <Commands text={word("problems:remedy", problem).replaceAll("NAME", s.name)} />,
+                        value: <Commands text={remediation.replaceAll("NAME", s.name)} />,
                     },
                     ...(s.restarts
                         ? [{ label: t("services:detail.restarts"), value: t("services:detail.recent", { total: s.restarts, recent }) }]

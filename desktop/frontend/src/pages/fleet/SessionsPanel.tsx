@@ -14,17 +14,20 @@ import { useHostFilter } from "@/lib/queries/hosts";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { sortOf, useTableState } from "@/lib/useTableState";
+import { type T, useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 const FILTERS = ["state", "host_id", "user"] as const;
 const NEWEST = { id: "connected_at", desc: true };
 
 // SessionsPanel is every connection an agent of the project has made.
 export default function SessionsPanel() {
+    const t = useT();
     const project = useCurrentProject();
     const state = useTableState(FILTERS, NEWEST);
     const { q, filters } = state;
     const host = useHostFilter(project.id, filters.host_id);
-    const columns = useMemo(() => sessionColumns(project.slug, host), [project.slug, host]);
+    const columns = useMemo(() => sessionColumns(t, project.slug, host), [t, project.slug, host]);
 
     const sort = sortOf(state, columns, NEWEST);
     const query = {
@@ -52,13 +55,13 @@ export default function SessionsPanel() {
                 columns={columns}
                 page={page}
                 rowID={(s) => s.id}
-                search="Search session, host, user"
+                search={t("hosts:sessions.search")}
                 empty={
                     <StateView
                         state="empty"
                         icon={<ShieldCheck />}
-                        title="No sessions yet"
-                        description="Sessions appear here when an enrolled agent opens a connection."
+                        title={t("hosts:sessions.none")}
+                        description={t("hosts:sessions.noneHint")}
                     />
                 }
             />
@@ -68,50 +71,56 @@ export default function SessionsPanel() {
 
 const secondary = "text-text-secondary";
 
-const sessionColumns = (slug: string, host: FilterLook & FilterValues): ServerColumn<SessionRow>[] => [
+const sessionColumns = (t: T, slug: string, host: FilterLook & FilterValues): ServerColumn<SessionRow>[] => [
     {
         id: "host_id",
-        header: "Host",
+        header: t("hosts:columns.host"),
         primary: true,
         cell: (s) => <HostLink project={slug} id={s.host_id} name={s.host_name} />,
         filter: host,
     },
     {
         id: "state",
-        header: "Status",
+        header: t("common:status.label"),
         phone: "beside",
         cell: (s) =>
             s.disconnected_at ? (
                 <Badge tone="neutral">
-                    closed <RelativeTime value={s.disconnected_at} />
+                    <Trans k="hosts:sessions.closedAt" parts={{ time: <RelativeTime value={s.disconnected_at} /> }} />
                 </Badge>
             ) : (
-                <Badge tone="success">live</Badge>
+                <Badge tone="success">{t("hosts:sessions.live")}</Badge>
             ),
-        filter: { single: true, options: [{ value: "live", label: "Live" }, { value: "closed", label: "Closed" }] },
+        filter: {
+            single: true,
+            options: [
+                { value: "live", label: t("hosts:sessions.liveOption") },
+                { value: "closed", label: t("hosts:sessions.closedOption") },
+            ],
+        },
     },
     {
         id: "user",
-        header: "User",
+        header: t("hosts:sessions.user"),
         phone: "left",
         cell: (s) => (s.user === "root" ? <Badge tone="warning">root</Badge> : <Mono>{s.user || "—"}</Mono>),
-        filter: { single: true, mono: true, text: "User name" },
+        filter: { single: true, mono: true, text: t("hosts:sessions.userName") },
     },
     {
         id: "connected_at",
-        header: "Connected",
+        header: t("hosts:sessions.connected"),
         sort: true,
         phone: "right",
         className: secondary,
         cell: (s) => <RelativeTime value={s.connected_at} />,
     },
-    { id: "ingress", header: "Ingress", className: secondary, cell: (s) => <Mono>{s.ingress_addr || "—"}</Mono> },
+    { id: "ingress", header: t("hosts:sessions.ingress"), className: secondary, cell: (s) => <Mono>{s.ingress_addr || "—"}</Mono> },
     {
         id: "remote",
-        header: "Remote address",
+        header: t("hosts:sessions.remote"),
         hidden: true,
         className: secondary,
         cell: (s) => <Mono>{s.remote_addr || "—"}</Mono>,
     },
-    { id: "session", header: "Session ID", className: secondary, cell: (s) => <Mono>{s.id}</Mono> },
+    { id: "session", header: t("hosts:sessions.id"), className: secondary, cell: (s) => <Mono>{s.id}</Mono> },
 ];

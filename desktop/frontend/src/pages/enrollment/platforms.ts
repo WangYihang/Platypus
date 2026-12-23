@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { InstallPlatform, listInstallPlatforms } from "../../lib/api";
 import { humanizeError } from "../../lib/humanizeError";
 import { qk } from "../../lib/queryKeys";
+import { t } from "@/i18n";
 
 // PlatformsState tracks the install-target picker's lifecycle so the
 // UI can disable the dropdown while loading and surface the right
@@ -84,8 +85,8 @@ export const OS_LABELS: Record<string, string> = {
     solaris: "Solaris",
     illumos: "illumos",
     aix: "AIX",
-    plan9: "Plan 9",
-    js: "JS (browser)",
+    plan9: "Plan 9", // i18n-ignore: a name
+    get js() { return t("enrollment:platform.js"); },
     wasip1: "WASI",
 };
 
@@ -98,8 +99,8 @@ export const OS_LABELS: Record<string, string> = {
 export const ARCH_LABELS: Record<string, string> = {
     amd64: "x86_64 (amd64)",
     arm64: "ARM64",
-    arm: "ARM (32-bit)",
-    "386": "x86 (32-bit)",
+    get arm() { return t("enrollment:platform.arm"); },
+    get "386"() { return t("enrollment:platform.x86"); },
     riscv64: "RISC-V 64",
     ppc64le: "PowerPC 64 LE",
     ppc64: "PowerPC 64",

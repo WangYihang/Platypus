@@ -11,7 +11,7 @@ import type { Host } from "@/lib/api";
 import type { Access } from "@/lib/permissions";
 import { useUrgentProblems } from "@/lib/queries/problems";
 import { severityTone, worstSeverity } from "@/lib/severity";
-import { PROBLEM_VIEWS, problemDetail, problemTitle } from "@/pages/inventory/problemText";
+import { PROBLEM_VIEWS, problemDetail, problemText } from "@/pages/inventory/problemText";
 
 const SHOWN = 3;
 
@@ -38,7 +38,7 @@ export default function HostProblems({ host, access }: { host: Host; access: Acc
                         <Badge tone={severityTone(p.severity)}>{word("security:severity", p.severity)}</Badge>
                         <div className="min-w-0 grow wrap-anywhere">
                             <Button asChild variant="link" className="h-auto p-0 whitespace-normal">
-                                <Link to={hostHref(slug, host.id, PROBLEM_VIEWS[p.kind])}>{problemTitle(p)}</Link>
+                                <Link to={hostHref(slug, host.id, PROBLEM_VIEWS[p.kind])}>{problemText(p).title}</Link>
                             </Button>
                             <p className="text-sm text-text-secondary">{problemDetail(p)}</p>
                         </div>

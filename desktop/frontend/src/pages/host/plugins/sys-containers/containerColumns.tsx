@@ -4,8 +4,10 @@ import { Badge } from "@/components/ui/badge";
 import type { Tone } from "@/layout/theme";
 import type { Container, ContainerImage, ContainerRuntime } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
+import { counted } from "@/lib/nouns";
 
 import { filterOptions, flagsColumn } from "../shared/flags";
+import { locale, type T, translated, useT } from "@/i18n";
 
 export const RUNTIME_LABEL: Record<ContainerRuntime, string> = {
     docker: "Docker",
@@ -14,18 +16,12 @@ export const RUNTIME_LABEL: Record<ContainerRuntime, string> = {
 };
 
 // The rules about containers, in the order of internal/containers/rules.go.
-export const FLAG_LABEL: Record<string, string> = {
-    privileged: "Privileged",
-    runtime_socket: "Runtime socket",
-    sensitive_mount: "Sensitive mount",
-    dangerous_capability: "Dangerous capability",
-    host_pid: "Host processes",
-    host_network: "Host network",
-    confinement_off: "Not confined",
-    host_device: "Host device",
-    host_ipc: "Host IPC",
-    net_admin: "NET_ADMIN",
-};
+const FLAGS = [
+    "privileged", "runtime_socket", "sensitive_mount", "dangerous_capability", "host_pid",
+    "host_network", "confinement_off", "host_device", "host_ipc", "net_admin",
+] as const;
+export const flagLabels = (t: T): Record<string, string> =>
+    Object.fromEntries(FLAGS.map((f) => [f, t(`collected:containers.flags.${f}`)]));
 
 const STATE_TONE: Record<string, Tone> = { running: "success", paused: "warning", restarting: "warning", dead: "danger" };
 
@@ -38,20 +34,23 @@ export const portLabel = (p: Ports[number]) => {
 };
 
 const secondary = "text-text-secondary";
-const None = () => <span className="text-text-muted max-md:hidden">None</span>;
+const None = () => <span className="text-text-muted max-md:hidden">{useT()("collected:facts.none")}</span>;
 
-const runtime = {
+const runtimeColumn = (t: T) => ({
     id: "runtime",
-    header: "Runtime",
+    header: t("collected:containers.runtime"),
     className: secondary,
     cell: (r: { runtime: ContainerRuntime }) => RUNTIME_LABEL[r.runtime] ?? r.runtime,
-};
+});
 
-export function containerColumns(states: readonly string[]): ServerColumn<Container>[] {
+const stateWord = (state: string) => translated("collected:containers.states", state, state);
+const when = (at: string) => <span title={new Date(at).toLocaleString(locale())}><Ago at={at} /></span>;
+
+export function containerColumns(t: T, states: readonly string[]): ServerColumn<Container>[] {
     return [
         {
             id: "name",
-            header: "Name",
+            header: t("collected:containers.name"),
             primary: true,
             cell: (c) => (
                 <div className="min-w-40">
@@ -62,89 +61,90 @@ export function containerColumns(states: readonly string[]): ServerColumn<Contai
         },
         {
             id: "state",
-            header: "State",
+            header: t("collected:containers.state"),
             phone: "right",
-            filter: { single: true, options: states.map((value) => ({ value })) },
+            filter: { single: true, options: states.map((value) => ({ value, label: stateWord(value) })) },
             cell: (c) => (
                 <Badge dot tone={STATE_TONE[c.state] ?? "neutral"}>
-                    {c.state || "unknown"}
+                    {stateWord(c.state || "unknown")}
                 </Badge>
             ),
         },
         {
             id: "image",
-            header: "Image",
+            header: t("collected:containers.image"),
             phone: "below",
             className: `min-w-48 whitespace-normal ${secondary}`,
             cell: (c) => <span className="font-mono text-xs wrap-anywhere">{c.image || "—"}</span>,
         },
         {
             id: "ports",
-            header: "Published ports",
+            header: t("collected:containers.publishedPorts"),
             phone: "below",
             className: `min-w-36 whitespace-normal ${secondary}`,
             cell: (c) => <PublishedPorts ports={(c.ports ?? []).filter((p) => p.host_port)} />,
         },
-        flagsColumn<Container>(FLAG_LABEL),
+        flagsColumn<Container>(flagLabels(t)),
         {
             id: "started",
-            header: "Started",
+            header: t("collected:facts.started"),
             className: secondary,
-            cell: (c) => (c.started ? <span title={new Date(c.started).toLocaleString()}><Ago at={c.started} /></span> : "Never"),
+            cell: (c) => (c.started ? when(c.started) : t("collected:containers.neverStarted")),
         },
-        { ...runtime, phone: "left", filter: { single: true, options: filterOptions(RUNTIME_LABEL) } },
+        { ...runtimeColumn(t), phone: "left", filter: { single: true, options: filterOptions(RUNTIME_LABEL) } },
     ];
 }
 
 function PublishedPorts({ ports }: { ports: Ports }) {
+    const t = useT();
     if (ports.length === 0) return <None />;
     return (
         <div className="font-mono text-xs">
             {ports.slice(0, 3).map((p, i) => (
                 <div key={i}>{portLabel(p)}</div>
             ))}
-            {ports.length > 3 && <div className="font-sans text-text-muted">and {ports.length - 3} more</div>}
+            {ports.length > 3 && <div className="font-sans text-text-muted">{t("collected:facts.more", { n: ports.length - 3 })}</div>}
         </div>
     );
 }
 
-export const IMAGE_COLUMNS: ServerColumn<ContainerImage>[] = [
+export const imageColumns = (t: T): ServerColumn<ContainerImage>[] => [
     {
         id: "tags",
-        header: "Image",
+        header: t("collected:containers.image"),
         primary: true,
         cell: ({ tags, id }) => (
             <div className="min-w-48 font-mono text-xs wrap-anywhere">
-                {tags?.length ? tags[0] : <span className="font-sans text-text-muted">No tag</span>}
+                {tags?.length ? tags[0] : <span className="font-sans text-text-muted">{t("collected:containers.noTag")}</span>}
                 <div className="font-normal text-text-muted">
                     {id.slice(0, 12)}
-                    {tags && tags.length > 1 && ` and ${tags.length - 1} more ${tags.length === 2 ? "tag" : "tags"}`}
+                    {tags && tags.length > 1 && ` ${t("collected:containers.moreTags", { count: tags.length - 1 })}`}
                 </div>
             </div>
         ),
     },
     {
         id: "use",
-        header: "Used by",
+        header: t("collected:containers.usedBy"),
         phone: "right",
         className: secondary,
         filter: {
-            chip: "Use",
+            chip: t("collected:containers.use"),
             single: true,
             options: [
-                { value: "used", label: "In use" },
-                { value: "unused", label: "Not in use" },
-                { value: "dangling", label: "Not in use, no tag" },
+                { value: "used", label: t("collected:containers.used") },
+                { value: "unused", label: t("collected:containers.unused") },
+                { value: "dangling", label: t("collected:containers.dangling") },
             ],
         },
-        cell: ({ containers: n }) => (n ? `${n} ${n === 1 ? "container" : "containers"}` : <span className="text-text-muted">Nothing</span>),
+        cell: ({ containers: n }) => (n ? counted(t, "container", n, n) : <span className="text-text-muted">{t("collected:containers.notUsed")}</span>),
     },
-    { id: "size", header: "Size", phone: "below", className: `tabular-nums ${secondary}`, cell: (i) => formatBytes(i.size) },
+    { id: "size", header: t("collected:facts.size"), phone: "below", className: `tabular-nums ${secondary}`, cell: (i) => formatBytes(i.size) },
     {
         id: "created",
-        header: "Built",
+        header: t("collected:containers.built"),
         className: secondary,
-        cell: (i) => (i.created ? <span title={new Date(i.created).toLocaleString()}><Ago at={i.created} /></span> : "Not reported"),
+        cell: (i) => (i.created ? when(i.created) : t("collected:facts.notReported")),
     },
-    { ...runtime, phone: "left" },
+    { ...runtimeColumn(t), phone: "left" },
 ];

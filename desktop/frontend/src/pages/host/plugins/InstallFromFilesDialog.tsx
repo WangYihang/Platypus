@@ -22,6 +22,7 @@ import { PluginFilesPicker, readPluginBuild, usePluginFiles } from "./PluginFile
 import ApproveScopeChange from "./ApproveScopeChange";
 import { explainInstallError, installFailureHint, scopeChangeOf } from "./installErrors";
 import { Alert } from "@/components/ui/alert";
+import { useT } from "@/i18n";
 
 interface Props {
     open: boolean;
@@ -52,6 +53,7 @@ export default function InstallFromFilesDialog({
     onClose,
     onInstalled,
 }: Props) {
+    const t = useT();
     const picked = usePluginFiles(open);
     const { info } = picked;
     const [confirming, setConfirming] = useState(false);
@@ -80,7 +82,7 @@ export default function InstallFromFilesDialog({
             setPending(null);
             setResult(res);
             if (res.status === "installed") {
-                toast.success(`Installed ${res.plugin_id}`);
+                toast.success(t("plugins:install.done", { plugin: res.plugin_id }));
                 onInstalled(res.plugin_id);
             }
         },
@@ -104,10 +106,9 @@ export default function InstallFromFilesDialog({
             <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
                 <DialogContent className="max-w-2xl">
                     <DialogHeader>
-                        <DialogTitle>Install from files</DialogTitle>
+                        <DialogTitle>{t("plugins:install.files.title")}</DialogTitle>
                         <DialogDescription>
-                            Install a plugin you built and signed. The agent checks
-                            the signature and trusts your public key for its key id.
+                            {t("plugins:install.files.description")}
                         </DialogDescription>
                     </DialogHeader>
                     {result ? (
@@ -118,13 +119,13 @@ export default function InstallFromFilesDialog({
                             onReset={() => setResult(null)}
                         />
                     ) : install.isPending ? (
-                        <InstallingView>Installing — verifying signature, extracting, loading…</InstallingView>
+                        <InstallingView>{t("plugins:install.running")}</InstallingView>
                     ) : pending ? (
                         <ApproveScopeChange
                             key={pending.change.digest}
                             change={pending.change}
                             needsApproval
-                            action="Approve and install"
+                            action={t("plugins:install.approve")}
                             onGo={(approve) => install.mutate({ granted: pending.granted, approve })}
                         />
                     ) : (
@@ -133,10 +134,10 @@ export default function InstallFromFilesDialog({
                             {installError && <Alert tone="danger">{installError}</Alert>}
                             <DialogFooter>
                                 <Button variant="outline" onClick={onClose}>
-                                    Cancel
+                                    {t("common:actions.cancel")}
                                 </Button>
                                 <Button onClick={() => setConfirming(true)} disabled={!picked.ready}>
-                                    Review capabilities
+                                    {t("plugins:install.review")}
                                 </Button>
                             </DialogFooter>
                         </div>

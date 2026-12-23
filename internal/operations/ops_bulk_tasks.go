@@ -38,13 +38,14 @@ func (r *ListBulkTasksRequest) scope() Scope { return Scope{Project: r.Project} 
 type BulkTaskView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind"`
+	Kind      string `json:"kind" enums:"exec,agent_upgrade,plugin_install,plugin_upgrade"`
 	// Title says in one line what the task does.
 	Title string `json:"title"`
 	// State is running until every host has an outcome, then finished.
 	State string `json:"state" enums:"running,finished"`
 	// Hosts is the number of hosts, Counts how many are in each state.
-	Hosts  int            `json:"hosts"`
+	Hosts int `json:"hosts"`
+	// Hosts per state.
 	Counts map[string]int `json:"counts"`
 	// Codes is how many hosts have each code (BulkTaskHostView.code),
 	// such as needs_approval; absent when none has one.
@@ -108,6 +109,7 @@ type BulkTaskHostRequest struct {
 
 // BulkTaskHostView is one host of a bulk task.
 type BulkTaskHostView struct {
+	// Its place in the task.
 	Seq      int    `json:"seq"`
 	HostID   string `json:"host_id"`
 	AgentID  string `json:"agent_id"`

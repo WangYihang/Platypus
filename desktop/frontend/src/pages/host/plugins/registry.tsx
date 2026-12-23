@@ -37,12 +37,12 @@ import { lazyPart } from "@/components/lazyPart";
 import { withTexts } from "@/i18n";
 
 // The only view with charts, whose library is as large as all the others.
-const UsageTab = lazyPart(() => import("../UsageTab"));
+const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));
 // A large view that few open: not part of every page of a host.
-const DiskSpaceView = lazyPart(withTexts(() => import("../diskspace/DiskSpaceView"), "diskSpace"));
-const LinuxServices = lazyPart(withTexts(() => import("./sys-systemd-linux/ServicesView"), "problems", "security", "services"));
-const BackupsView = lazyPart(withTexts(() => import("./sys-files-read/BackupsView"), "backups", "problems"));
-const HardwareView = lazyPart(withTexts(() => import("./sys-hardware/HardwareView"), "hardware", "logs", "security"));
+const DiskSpaceView = lazyPart(withTexts(() => import("../diskspace/DiskSpaceView"), "diskSpace", "system"));
+const LinuxServices = lazyPart(withTexts(() => import("./sys-systemd-linux/ServicesView"), "findings", "host", "hosts", "inventory", "problems", "security", "services", "system"));
+const BackupsView = lazyPart(withTexts(() => import("./sys-files-read/BackupsView"), "backups", "findings", "host", "hosts", "inventory", "problems", "system"));
+const HardwareView = lazyPart(withTexts(() => import("./sys-hardware/HardwareView"), "findings", "hardware", "host", "hosts", "inventory", "logs", "plugins", "security", "system"));
 
 // PluginUIProps is what every host view receives. A view that needs the
 // host itself reads HostContext.

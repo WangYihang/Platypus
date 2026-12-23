@@ -29,7 +29,7 @@ const (
 // Service is a service or timer of a host, with what follows from the
 // collections before.
 type Service struct {
-	Type string `json:"type" jsonschema:"service or timer."`
+	Type string `json:"type" enums:"service,timer" jsonschema:"service or timer."`
 	State
 	// LastGoodUnix is the last LastGoodRun, also when systemd has forgotten it.
 	LastGoodUnix int64 `json:"last_good_unix,omitempty" jsonschema:"When the last run ended that ended with exit code 0. Kept when the host restarts, as long as the unit is loaded."`

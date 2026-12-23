@@ -35,6 +35,7 @@ describe("scope changes (#475)", () => {
         from_version: "1.0.0",
         to_version: "2.0.0",
         known: true,
+        scopes: [],
         to_key_id: "abcd",
         added_families: ["process"],
         widened: { "fs.read": ["/home"] },

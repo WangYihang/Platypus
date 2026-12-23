@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { useMemo } from "react";
 
 import type { CompleteColumn } from "@/components/DataTable";
 import UsageBar from "@/components/UsageBar";
@@ -9,6 +10,7 @@ import type { PluginUIProps } from "../registry";
 import { linkClass, useMayOpen } from "../shared/FileLink";
 import { field } from "@/components/tableField";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
+import { type T, useT } from "@/i18n";
 
 interface Filesystem {
     source: string;
@@ -24,48 +26,48 @@ interface ListFilesystemsResponse extends PluginAnswer {
     filesystems?: Filesystem[];
 }
 
-const COLUMNS: readonly CompleteColumn<Filesystem>[] = [
-    field("mountpoint", "Mounted on", { primary: true, mono: true, cell: (f) => <SpaceLink fs={f} /> }),
-    field("source", "Filesystem", { mono: true, phone: "below" }),
-    field("fstype", "Type", { mono: true, filter: true }),
-    field("sizeBytes", "Size", { search: undefined, phone: "left", cell: (f) => formatBytes(f.sizeBytes) }),
-    field("usedBytes", "Used", { search: undefined, cell: (f) => formatBytes(f.usedBytes) }),
-    field("availableBytes", "Available", { search: undefined, cell: (f) => formatBytes(f.availableBytes) }),
-    field("percentUsed", "Usage", {
+const columns = (t: T): readonly CompleteColumn<Filesystem>[] => [
+    field("mountpoint", t("system:columns.mountedOn"), { primary: true, mono: true, cell: (f) => <SpaceLink fs={f} /> }),
+    field("source", t("system:disks.filesystem"), { mono: true, phone: "below" }),
+    field("fstype", t("system:columns.type"), { mono: true, filter: true }),
+    field("sizeBytes", t("system:columns.size"), { search: undefined, phone: "left", cell: (f) => formatBytes(f.sizeBytes) }),
+    field("usedBytes", t("system:disks.used"), { search: undefined, cell: (f) => formatBytes(f.usedBytes) }),
+    field("availableBytes", t("system:disks.available"), { search: undefined, cell: (f) => formatBytes(f.availableBytes) }),
+    field("percentUsed", t("system:disks.usage"), {
         search: undefined,
         phone: "right",
-        cell: (f) => <UsageBar value={f.percentUsed} label={`Usage of ${f.mountpoint}`} />,
+        cell: (f) => <UsageBar value={f.percentUsed} label={t("system:disks.usageOf", { path: f.mountpoint })} />,
     }),
 ];
 
 // Leads to what uses the space, where the caller may see it.
 function SpaceLink({ fs }: { fs: Filesystem }) {
+    const t = useT();
     const { host } = useHostContext();
     if (!useMayOpen() || host.os !== "linux" || !fs.source.startsWith("/dev/")) return fs.mountpoint;
     return (
-        <Link to={`../disk-space?mount=${encodeURIComponent(fs.mountpoint)}`} relative="path" title="What uses the space" className={linkClass}>
+        <Link to={`../disk-space?mount=${encodeURIComponent(fs.mountpoint)}`} relative="path" title={t("system:disks.whatUses")} className={linkClass}>
             {fs.mountpoint}
         </Link>
     );
 }
 
-const TOGGLES = [{ id: "pseudo", label: "Include pseudo file systems" }];
-
 export function Filesystems(plugin: PluginUIProps) {
+    const t = useT();
     return (
         <PluginTable<ListFilesystemsResponse, Filesystem>
             plugin={plugin}
             method="list_filesystems"
             id="filesystems"
             noun="file system"
-            toggles={TOGGLES}
+            toggles={[{ id: "pseudo", label: t("system:mounts.includePseudo") }]}
             request={(on) => ({ skip_pseudo: !on.includes("pseudo") })}
             rowsFrom={(r) => r.filesystems}
             // One can be mounted over another at the same place.
             rowID={(f) => `${f.mountpoint} ${f.source}`}
-            columns={COLUMNS}
+            columns={useMemo(() => columns(t), [t])}
             refreshMs={60_000}
-            empty="No file systems"
+            empty={t("system:disks.none")}
         />
     );
 }

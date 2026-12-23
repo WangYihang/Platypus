@@ -6,7 +6,8 @@ import UsageBar from "@/components/UsageBar";
 import { Button } from "@/components/ui/button";
 import { palette } from "@/layout/theme";
 import type { DiskSpaceTree } from "@/lib/api";
-import { formatBytes, formatCount } from "@/lib/format";
+import { formatBytes } from "@/lib/format";
+import { written } from "@/lib/nouns";
 
 import FileLink from "../plugins/shared/FileLink";
 
@@ -24,7 +25,7 @@ export default function Tree({ dir, path, total, level = 0 }: { dir: DiskSpaceTr
             {!!dir.others && (
                 <li className={`${ROW} text-text-secondary`} style={indent}>
                     <span className="pl-6">
-                        {t("diskSpace:tree.others", { count: dir.others, n: formatCount(dir.others) })}
+                        {t("diskSpace:tree.others", { count: dir.others, n: written(dir.others) })}
                     </span>
                     <Size bytes={dir.others_bytes ?? 0} total={total} />
                 </li>

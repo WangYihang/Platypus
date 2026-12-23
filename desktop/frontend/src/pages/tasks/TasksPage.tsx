@@ -16,9 +16,10 @@ import { useAccess } from "@/lib/useAccess";
 import { useTableState } from "@/lib/useTableState";
 
 import TaskProgress, { TaskCounts, progressText } from "./TaskProgress";
-import { TASK_KINDS, TASK_NEEDS, taskState, taskTitle } from "./tasks";
+import { TASK_NEEDS, kindLabel, taskState, taskTitle } from "./tasks";
+import { type T, useT } from "@/i18n";
 
-const TASK_KIND_LIST = Object.keys(TASK_KINDS) as BulkTaskKind[];
+const TASK_KIND_LIST = Object.keys(TASK_NEEDS) as BulkTaskKind[];
 
 const FILTERS = ["kind", "state"] as const;
 
@@ -26,64 +27,64 @@ type Kinds = readonly { value: string; label: string }[];
 
 const secondary = "text-text-secondary";
 
-function taskColumns(kinds: Kinds): ServerColumn<BulkTask>[] {
+function taskColumns(t: T, kinds: Kinds): ServerColumn<BulkTask>[] {
     return [
         {
             id: "title",
-            header: "Task",
+            header: t("tasks:task"),
             primary: true,
-            cell: (t) => (
-                <span className={cn("block max-w-80 truncate", t.kind === "exec" && "font-mono")} title={taskTitle(t)}>
-                    {taskTitle(t)}
+            cell: (task) => (
+                <span className={cn("block max-w-80 truncate", task.kind === "exec" && "font-mono")} title={taskTitle(task)}>
+                    {taskTitle(task)}
                 </span>
             ),
         },
         {
             id: "state",
-            header: "Status",
+            header: t("common:column.status"),
             phone: "beside",
-            cell: (t) => {
-                const { label, tone } = taskState(t);
+            cell: (task) => {
+                const { label, tone } = taskState(task);
                 return (
                     <Badge tone={tone} dot className="text-sm font-normal">
                         {label}
                     </Badge>
                 );
             },
-            filter: { options: [{ value: "running", label: "Running" }] },
+            filter: { options: [{ value: "running", label: t("tasks:state.running") }] },
         },
         {
             id: "kind",
-            header: "Kind",
+            header: t("common:column.kind"),
             className: secondary,
-            cell: (t) => TASK_KINDS[t.kind],
+            cell: (task) => kindLabel(task.kind),
             filter: kinds.length > 1 ? { options: kinds } : undefined,
         },
         {
             id: "progress",
-            header: "Progress",
+            header: t("common:column.progress"),
             className: secondary,
-            cell: (t) => (
+            cell: (task) => (
                 <span className="flex items-center gap-3">
-                    <TaskProgress task={t} className="w-20" />
-                    <span className="tabular-nums">{progressText(t)}</span>
+                    <TaskProgress task={task} className="w-20" />
+                    <span className="tabular-nums">{progressText(task)}</span>
                 </span>
             ),
         },
-        { id: "outcome", header: "Outcome", phone: "below", cell: (t) => <TaskCounts task={t} /> },
+        { id: "outcome", header: t("tasks:column.outcome"), phone: "below", cell: (task) => <TaskCounts task={task} /> },
         {
             id: "by",
-            header: "Started by",
+            header: t("tasks:column.by"),
             phone: "left",
             className: secondary,
-            cell: (t) => t.created_by_name || "A deleted user",
+            cell: (task) => task.created_by_name || t("tasks:deletedUser"),
         },
         {
             id: "created",
-            header: "Started",
+            header: t("common:column.started"),
             phone: "right",
             className: secondary,
-            cell: (t) => <RelativeTime value={new Date(t.created_at_ms)} className={secondary} />,
+            cell: (task) => <RelativeTime value={new Date(task.created_at_ms)} className={secondary} />,
         },
     ];
 }
@@ -91,19 +92,20 @@ function taskColumns(kinds: Kinds): ServerColumn<BulkTask>[] {
 // TasksPage lists what was done to many hosts at once, newest first. The
 // server leaves out the kinds the caller may not see.
 export default function TasksPage() {
+    const t = useT();
     const project = useCurrentProject();
     const { can } = useAccess(project.id);
     const state = useTableState(FILTERS);
     const { kind, state: status } = state.filters;
     const page = useBulkTaskPages(project.id, { kinds: kind, active: status.includes("running") });
     const columns = useMemo(
-        () => taskColumns(TASK_KIND_LIST.filter((k) => can(TASK_NEEDS[k])).map((value) => ({ value, label: TASK_KINDS[value] }))),
-        [can],
+        () => taskColumns(t, TASK_KIND_LIST.filter((k) => can(TASK_NEEDS[k])).map((value) => ({ value, label: kindLabel(value) }))),
+        [t, can],
     );
     const ways = [
-        can(TASK_NEEDS.exec) && "run a command on them",
-        can(TASK_NEEDS.agent_upgrade) && "upgrade their agents",
-        can(TASK_NEEDS.plugin_install) && "install a plugin",
+        can(TASK_NEEDS.exec) && t("tasks:empty.command"),
+        can(TASK_NEEDS.agent_upgrade) && t("tasks:empty.upgrade"),
+        can(TASK_NEEDS.plugin_install) && t("tasks:empty.plugin"),
     ].filter((w) => w !== false);
     return (
         <PageBody>
@@ -116,13 +118,13 @@ export default function TasksPage() {
                 columns={columns}
                 page={page}
                 rowID={taskID}
-                rowHref={(t) => taskHref(project.slug, t.id)}
+                rowHref={(task) => taskHref(project.slug, task.id)}
                 empty={
                     <StateView
                         state="empty"
                         icon={<ListChecks />}
-                        title="No tasks yet"
-                        description={`Select hosts under Hosts to ${listWords(ways, "or")}. What becomes of it on each host is kept here.`}
+                        title={t("tasks:empty.title")}
+                        description={t("tasks:empty.description", { ways: listWords(ways, "or") })}
                     />
                 }
             />
@@ -130,4 +132,4 @@ export default function TasksPage() {
     );
 }
 
-const taskID = (t: BulkTask) => t.id;
+const taskID = (task: BulkTask) => task.id;

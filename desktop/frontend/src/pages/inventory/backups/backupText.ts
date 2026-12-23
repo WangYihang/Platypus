@@ -2,7 +2,8 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { type T, word } from "@/i18n";
 import type { Tone } from "@/layout/theme";
-import type { BackupCheckFields, BackupOnHost, BackupState } from "@/lib/api";
+import type { BackupCheckFields, BackupOnHost, BackupResult, BackupState } from "@/lib/api";
+import { findingText } from "@/lib/findingText";
 import { qk } from "@/lib/queryKeys";
 
 /** The states, what needs attention first. */
@@ -26,13 +27,16 @@ export function howLong(t: T, seconds: number): string {
 
 export const target = (c: BackupCheckFields) => c.path || c.unit || "";
 
+/** The texts of what is wrong, in the user's language. */
+export const resultText = (r: Partial<BackupResult> = {}) => findingText(`backups.${r.problem}`, r);
+
 /** What the state means here; nothing for a good one. */
 export function whatIsWrong(t: T, { state, result }: BackupOnHost): string {
     switch (state) {
         case "good":
             return "";
         case "problem":
-            return word("problems:title", result?.problem ?? "");
+            return resultText(result).title ?? "";
         case "unchecked":
             return word("backups:why", result?.why ?? "");
         case "absent":

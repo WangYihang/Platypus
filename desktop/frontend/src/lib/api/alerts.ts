@@ -1,151 +1,42 @@
-import type { InventoryKind } from "@/lib/inventoryKinds";
 import { authJSON } from "../auth";
 import { postJSON } from "./bulk";
 import { type Page, fetchRest, MAX_PAGE_LIMIT, pagePath } from "./paging";
 import type { Severity } from "./hosts";
+import type * as api from "./schema.gen";
+import type { Refine } from "./refine";
 
 // Alerts and alert rules (#467), the wire shapes of
 // internal/operations/ops_alerts.go. Times are Unix milliseconds.
 
-export type AlertKind =
-    | "ssh_key_added"
-    | "login_after_failures"
-    | "finding_new"
-    | "login_failures"
-    | "host_offline"
-    | "usage_high"
-    | "host_health"
-    | "service_failed"
-    | "backup_problem"
-    | "oom_kill"
-    | "item_new"
-    | "file_changed";
+export type AlertKind = api.AlertView["kind"];
 
-export type AlertState = "open" | "acknowledged" | "resolved";
+export type AlertState = api.AlertView["state"];
 
-export interface Alert {
-    id: string;
-    rule_id: string;
-    rule_name: string;
-    kind: AlertKind;
-    host_id: string;
-    /** The host's name when the alert opened. */
-    hostname: string;
-    state: AlertState;
-    severity: Severity;
-    title: string;
-    detail?: string;
-    /** How often it happened. */
-    count: number;
-    opened_at_ms: number;
-    last_seen_at_ms: number;
-    acknowledged_at_ms?: number;
-    acknowledged_by_name?: string;
-    resolved_at_ms?: number;
-    resolved_reason?: string;
-    /** Kinds of the inventory that are collected every hour because of it. */
-    collecting?: { kinds: InventoryKind[]; until_ms: number };
-    /** What channels were told about it, or will be. Lists leave it out. */
-    deliveries?: AlertDelivery[];
-    /** Of which deliveries has the last 50. */
-    deliveries_total?: number;
-}
+export type Alert = api.AlertView;
 
-export interface AlertDelivery {
-    /** Absent while it waits to join a message. */
-    id?: string;
-    channel_id: string;
-    channel_name: string;
-    event: "opened" | "resolved";
-    state: "pending" | "sent" | "failed";
-    attempts: number;
-    next_attempt_at_ms?: number;
-    error?: string;
-    finished_at_ms?: number;
-}
+export type AlertDelivery = api.AlertDeliveryView;
 
 /** A message to a channel, with how much it told. */
-export interface ChannelDelivery extends Pick<AlertDelivery, "state" | "attempts" | "next_attempt_at_ms" | "error" | "finished_at_ms"> {
-    id: string;
-    created_at_ms: number;
-    opened: number;
-    resolved: number;
-    hosts_online: number;
-    hosts_offline: number;
-    /** Other events. */
-    events: number;
-}
+export type ChannelDelivery = api.AlertChannelDelivery;
 
 /** What a rule about new items can tell of. */
-export type AlertItem = "entry" | "container" | "port" | "program";
+export type AlertItem = NonNullable<api.Params["items"]>[number];
 
-export interface AlertRuleParams {
-    failures?: number;
-    window_min?: number;
-    min_severity?: Severity;
-    offline_min?: number;
-    metric?: "disk" | "memory" | "cpu" | "memory_pressure";
-    limit_percent?: number;
-    high_min?: number;
-    items?: AlertItem[];
-}
+export type AlertRuleParams = api.Params;
 
 /** The hosts with tag, without those with not_tag: a key, or key=value. */
-export interface AlertRuleScope {
-    tag?: string;
-    not_tag?: string;
-}
+export type AlertRuleScope = api.AlertScope;
 
-export interface AlertRule {
-    id: string;
-    kind: AlertKind;
-    builtin: boolean;
-    name: string;
-    enabled: boolean;
-    severity: Severity;
-    params: AlertRuleParams;
-    scope: AlertRuleScope;
-    last_alert_at_ms?: number;
-    /** Where it sends its alerts. */
-    channels: { id: string; name: string }[];
-}
+export type AlertRule = api.AlertRuleView;
 
-export type ChannelKind = "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord";
+export type ChannelKind = api.AlertChannelView["kind"];
 
 /** Events beyond alerts and hosts going online or offline. */
-export type ChannelEvent =
-    | "host.pending"
-    | "host.approved"
-    | "bulk_task.ended"
-    | "terminal.opened"
-    | "plugin.installed"
-    | "plugin.upgraded"
-    | "enrollment_token.created"
-    | "inspection.ended";
+export type ChannelEvent = api.AlertChannelView["events"][number];
 
-export interface AlertChannel {
-    id: string;
-    name: string;
-    kind: ChannelKind;
-    /** Where it sends to, as it may be shown: the host of a URL, a chat id, or the recipients of mails. */
-    target: string;
-    enabled: boolean;
-    /** It is told of hosts that go online or offline. */
-    host_events: boolean;
-    events: ChannelEvent[];
-    /** The names of the settings that are stored. */
-    settings: string[];
-    last_ok_at_ms?: number;
-    /** Why the last message did not arrive; absent once one did again. */
-    last_error?: string;
-    last_error_at_ms?: number;
-}
+export type AlertChannel = api.AlertChannelView;
 
-export interface AlertsSummary {
-    open: number;
-    by_severity: Partial<Record<Severity, number>>;
-    failing_channels: number;
-}
+export type AlertsSummary = Refine<api.AlertsSummary, { by_severity: Partial<Record<Severity, number>> }>;
 
 export interface AlertQuery {
     state?: readonly string[];
@@ -182,12 +73,7 @@ export async function acknowledgeAlerts(pid: string, ids: readonly string[]): Pr
     return done;
 }
 
-export interface AlertRules {
-    rules: AlertRule[];
-    /** How often logins and the SSH audit are collected; 0 when they are
-     *  not collected on a schedule. */
-    collection_interval_sec: number;
-}
+export type AlertRules = Pick<api.AlertRulesPage, "rules" | "collection_interval_sec">;
 
 export async function listAlertRules(pid: string): Promise<AlertRules> {
     type Answer = AlertRules & { next_cursor?: string };
@@ -226,18 +112,7 @@ export function deleteAlertRule(pid: string, id: string): Promise<{ deleted: boo
 }
 
 /** What a rule finds in the data the server has now. */
-export interface AlertRulePreview {
-    /** Alerts since from_ms for the login kinds, hosts offline that long
-     *  now, current findings, or known SSH keys. */
-    found: number;
-    hosts: number;
-    hosts_in_scope: number;
-    examples: { host_id: string; hostname: string; title: string; detail?: string }[];
-    from_ms?: number;
-    /** There was too much to read: only hosts_checked were looked at. */
-    truncated?: boolean;
-    hosts_checked: number;
-}
+export type AlertRulePreview = api.Preview;
 
 export function previewAlertRule(pid: string, rule: Pick<AlertRule, "kind" | "params" | "scope">): Promise<AlertRulePreview> {
     return postJSON(`${base(pid)}/alert_rules/preview`, rule);
@@ -247,12 +122,7 @@ export function getAlert(pid: string, id: string): Promise<Alert> {
     return authJSON(`${base(pid)}/alerts/${encodeURIComponent(id)}`);
 }
 
-export interface AlertChannels {
-    channels: AlertChannel[];
-    server_bot: boolean;
-    /** The kinds this server cannot send to, with the reason. */
-    unavailable: Partial<Record<ChannelKind, string>>;
-}
+export type AlertChannels = Refine<api.AlertChannelsPage, { unavailable: Partial<Record<ChannelKind, string>> }>;
 
 /** All channels: a project has at most 20. */
 export function listAlertChannels(pid: string): Promise<AlertChannels> {
@@ -266,17 +136,7 @@ export async function listChannelDeliveries(pid: string, id: string, cursor?: st
     return { items: j.deliveries, next_cursor: j.next_cursor };
 }
 
-export interface AlertChannelFields {
-    name?: string;
-    enabled?: boolean;
-    host_events?: boolean;
-    events?: ChannelEvent[];
-    /**
-     * Such as url; they depend on the kind. They are stored encrypted and
-     * never come back; "" removes one, and those left out stay.
-     */
-    settings?: Record<string, string>;
-}
+export type AlertChannelFields = api.AlertChannelFields;
 
 export function createAlertChannel(pid: string, channel: AlertChannelFields & { kind: ChannelKind }): Promise<AlertChannel> {
     return postJSON(`${base(pid)}/alert_channels`, channel);

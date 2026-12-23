@@ -31,12 +31,11 @@ import { inventoryLabel } from "@/lib/inventoryKinds";
 import { useHostFilter, useHostFilters } from "@/lib/queries/hosts";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
-import { severityTone } from "@/lib/severity";
+import { severityOptions, severityTone } from "@/lib/severity";
 import { sortOf, useTableState } from "@/lib/useTableState";
 import { useIsPhone } from "@/lib/useMediaQuery";
-import { SEVERITIES } from "@/pages/alerts/kinds";
 
-import { PROBLEM_VIEWS, problemDetail, problemTitle } from "./problemText";
+import { PROBLEM_VIEWS, problemDetail, problemsTitled, problemText } from "./problemText";
 
 const FILTERS = ["severity", "kind", "host_id", "tag", "expected"] as const;
 // The server's order: the worst first, and of those the newest.
@@ -62,7 +61,7 @@ export default function ProblemsPage() {
     const expected = filters.expected.includes("true");
     const query = {
         kind: filters.kind, severity: filters.severity, host_id: filters.host_id[0], tag: filters.tag[0],
-        q: state.q.trim(), expected, sort: sort.id, desc: sort.desc,
+        q: state.q.trim(), problem: problemsTitled(state.q), expected, sort: sort.id, desc: sort.desc,
     };
     const page = usePagedList<Problem, Page>(
         qk.problems(project.id, query),
@@ -83,12 +82,11 @@ export default function ProblemsPage() {
                 key={project.id}
                 mode="server"
                 id="problems"
-                // i18n-ignore: the shared table makes its sentences from it
                 noun="problem"
                 state={state}
                 columns={columns}
                 page={page}
-                total={first && SEVERITIES.reduce((n, s) => n + first.counts[s], expected ? known : 0)}
+                total={first && severityOptions().reduce((n, s) => n + first.counts[s.value], expected ? known : 0)}
                 rowID={(p) => [p.host_id, p.kind, p.item, p.problem].join("\n")}
                 search={t("problems:search")}
                 detail={(p) => <Details problem={p} mark={canMark && phone ? setMarking : undefined} />}
@@ -200,7 +198,7 @@ const problemColumns = (
         sort: true,
         phone: "beside",
         cell: (p) => <Badge tone={severityTone(p.severity)}>{word("security:severity", p.severity)}</Badge>,
-        filter: { options: SEVERITIES.map((s) => ({ value: s, label: word("security:severity", s), count: page?.counts[s] ?? 0 })) },
+        filter: { options: severityOptions().map((s) => ({ ...s, count: page?.counts[s.value] ?? 0 })) },
     },
     {
         id: "problem",
@@ -209,7 +207,7 @@ const problemColumns = (
         className: "whitespace-normal",
         cell: (p) => (
             <>
-                <span className="font-medium">{problemTitle(p)}</span>
+                <span className="font-medium">{problemText(p).title}</span>
                 <div className="text-xs text-text-secondary wrap-anywhere">{problemDetail(p)}</div>
                 {p.expected && (
                     <div className="mt-1 text-xs text-text-secondary wrap-anywhere">
@@ -258,9 +256,9 @@ function MarkButton({ problem, mark }: { problem: Problem; mark: (p: Problem) =>
 
 function Details({ problem: p, mark }: { problem: Problem; mark?: (p: Problem) => void }) {
     const t = useT();
-    const meaning = word("problems:meaning", p.problem, p.explanation ?? "");
+    const { description: meaning, remediation = "" } = problemText(p);
     // The commands for a service have NAME in them.
-    const remedy = word("problems:remedy", p.problem, p.remediation ?? "").replaceAll("NAME", p.name ?? "NAME");
+    const remedy = remediation.replaceAll("NAME", p.name ?? "NAME");
     const who = p.expected?.marked_by || t("problems:detail.someone");
     return (
         <div className="grid justify-items-start gap-3">
@@ -297,7 +295,7 @@ function ExpectDialog({ problem, projectID, close, done }: { problem: Problem; p
     const [note, setNote] = useState("");
     const [everywhere, setEverywhere] = useState(false);
     const key = { kind, item, problem: id };
-    const what = problem.name ? t("problems:mark.what", { title: problemTitle(problem), name: problem.name }) : problemTitle(problem);
+    const what = problem.name ? t("problems:mark.what", { title: problemText(problem).title, name: problem.name }) : problemText(problem).title;
     const save = async () => {
         if (expected) await unexpectProblem(projectID, expected.everywhere ? key : { ...key, host_id });
         else await expectProblem(projectID, everywhere ? key : { ...key, host_id }, note.trim());

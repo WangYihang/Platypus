@@ -1,6 +1,7 @@
 {
     "arrays": {
         "title": "Arrays",
+        "none": "No arrays",
         "about": "Several disks as one: RAID, Btrfs, ZFS"
     },
     "array": {
@@ -108,9 +109,5 @@
         "reason_one": "{{why}} ({{count}} disk).",
         "reason_other": "{{why}} ({{count}} disks).",
         "install": "Install the package smartmontools on the host."
-    },
-    "coverage": {
-        "smart": "What disks say about themselves (SMART) needs smartctl and root on the host.",
-        "unverified": "Arrays and the health of disks were tested with emulated disks only, not verified on a physical disk."
     }
 }

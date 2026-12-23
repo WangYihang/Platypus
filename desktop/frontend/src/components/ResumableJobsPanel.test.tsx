@@ -133,6 +133,15 @@ describe("ResumableJobsPanel", () => {
         });
     });
 
+    it("follows a job that waits for its host, which can be cancelled", async () => {
+        mocked.list.mockResolvedValue([job({ state: "waiting", error: "agent offline" })]);
+        renderPanel();
+        expect(await screen.findByText("waiting for the host")).toBeInTheDocument();
+        expect(screen.getByRole("progressbar")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+        expect(screen.getByRole("button", { name: /Run in background/ })).toBeDisabled();
+    });
+
     it("starts and cancels jobs", async () => {
         // Empty first, then the started job once the list refetches.
         mocked.list.mockResolvedValueOnce([]).mockResolvedValue([job()]);

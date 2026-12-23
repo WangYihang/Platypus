@@ -1,6 +1,7 @@
 import { font, palette } from "../../../../layout/theme";
 import NumberInput from "@/components/NumberInput";
 import Field from "@/components/Field";
+import { useT } from "@/i18n";
 
 interface Props {
     patMaxUses: number | undefined;
@@ -8,13 +9,13 @@ interface Props {
 }
 
 export default function PATMaxUsesStep({ patMaxUses, onChange }: Props) {
+    const t = useT();
     return (
         <div className="space-y-3" data-testid="enroll-wizard-pat-max-uses">
             <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
-                Set max redemptions for each PAT minted from this install link.
-                (Use the previous step for how many times the URL itself can be fetched.)
+                {t("enrollment:uses.tokenHint")}
             </div>
-            <Field label="Token max uses" hint="Default is 1 redemption.">
+            <Field label={t("enrollment:uses.token")} hint={t("enrollment:uses.tokenDefault")}>
                 <NumberInput placeholder="1" value={patMaxUses} onChange={onChange} />
             </Field>
         </div>

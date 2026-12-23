@@ -31,7 +31,7 @@ const webRoot = "/var/www"
 
 // Repository is what the files of a repository say.
 type Repository struct {
-	Type string `json:"type" jsonschema:"normal, bare or worktree."`
+	Type string `json:"type" enums:"normal,bare,worktree" jsonschema:"normal, bare or worktree."`
 	Path string `json:"path"`
 	Main string `json:"main,omitempty" jsonschema:"The repository a worktree belongs to."`
 	User string `json:"user" jsonschema:"Whose home it is in; empty elsewhere."`

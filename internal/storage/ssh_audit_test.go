@@ -281,6 +281,31 @@ func TestSecurityFindings_SSHAuditReplacesSSHConfig(t *testing.T) {
 			t.Errorf("count %+v = %d, %v; want %d", f, n, err, want)
 		}
 	}
+	// Ids match as well as the text, in every kind of result.
+	both := storage.ListFindingsFilter{Q: "root", OrFindingIDs: []string{"ssh_audit.weak", "ker*"}, Limit: 2}
+	n, _, err := db.SecurityScans().CountFindings(ctx, project, both)
+	if err != nil || n != 6 {
+		t.Errorf("text or id: count = %d, %v; want 6", n, err)
+	}
+	var found []string
+	for more := true; more; more = both.Cursor != "" {
+		page, next, err := db.SecurityScans().ListFindings(ctx, project, both)
+		if err != nil || len(found) > n {
+			t.Fatal(found, err)
+		}
+		for _, f := range page {
+			found = append(found, f.FindingID)
+		}
+		both.Cursor = next
+	}
+	slices.Sort(found)
+	if want := []string{"kernel", "kernel", "root", "ssh_audit.root_login", "ssh_audit.weak", "ssh_audit.weak"}; !slices.Equal(found, want) {
+		t.Errorf("text or id = %v; want %v", found, want)
+	}
+	// "_" is no pattern.
+	if n, _, err := db.SecurityScans().CountFindings(ctx, project, storage.ListFindingsFilter{Q: "-", OrFindingIDs: []string{"r__t"}}); err != nil || n != 0 {
+		t.Errorf("id with _ = %d, %v; want 0", n, err)
+	}
 	sums, err := db.SecurityScans().LatestSummariesForProject(ctx, project)
 	if err != nil {
 		t.Fatal(err)

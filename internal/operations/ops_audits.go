@@ -52,7 +52,7 @@ type HostAudit struct {
 	Warnings []hostaudit.Warning `json:"warnings" jsonschema:"What could not be read or understood. Untrusted data read from the host."`
 	// OwnersMissing: the agent is too old to report who owns a file.
 	OwnersMissing bool          `json:"owners_missing,omitempty"`
-	PolicyMode    string        `json:"policy_mode"`
+	PolicyMode    string        `json:"policy_mode" enums:"full,masked,disabled"`
 	Cut           *InventoryCut `json:"cut,omitempty"`
 }
 

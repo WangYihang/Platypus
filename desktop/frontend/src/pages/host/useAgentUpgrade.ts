@@ -8,6 +8,7 @@ import {
 } from "../../lib/api";
 import { humanizeError } from "../../lib/humanizeError";
 import { qk } from "../../lib/queryKeys";
+import { t } from "@/i18n";
 
 // useAgentUpgradeMutation centralises the trigger-upgrade mutation.
 // Lifted out of HostView so the toast vocabulary + invalidation list
@@ -43,20 +44,20 @@ export function useAgentUpgradeMutation(
             if (resp.status === "exited") {
                 toast.success(
                     resp.resolved_version
-                        ? `Agent installed ${resp.resolved_version} and is restarting`
-                        : "Agent installed the new version and is restarting",
+                        ? t("host:upgrade.installed", { version: resp.resolved_version })
+                        : t("host:upgrade.installedNew"),
                 );
             } else if (resp.status === "in_progress") {
-                toast.info(
-                    "Upgrade is taking longer than expected; check the activity log for the final outcome",
-                );
+                toast.info(t("host:upgrade.slow"));
             } else if (resp.status === "failed") {
+                const code = resp.error_code || t("host:upgrade.unknownError");
                 toast.error(
-                    `Upgrade failed: ${resp.error_code || "unknown"}` +
-                        (resp.error_message ? ` — ${resp.error_message}` : ""),
+                    resp.error_message
+                        ? t("host:upgrade.failedWhy", { code, why: resp.error_message })
+                        : t("host:upgrade.failed", { code }),
                 );
             } else {
-                toast.warning(`Upgrade ended in unexpected state: ${resp.status}`);
+                toast.warning(t("host:upgrade.unexpected", { status: resp.status }));
             }
             void qc.invalidateQueries({ queryKey: qk.hosts(projectID) });
             void qc.invalidateQueries({ queryKey: qk.host(projectID, hostID) });

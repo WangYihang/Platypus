@@ -4,5 +4,7 @@ reads: cron, at, systemd units, init scripts, /etc/ld.so.preload, shell startup 
 probe:
   seed: mkdir -p /etc/cron.d && echo '@reboot root /bin/matrix-boot' > /etc/cron.d/matrix-boot
   method: collect_autostart
-  expect: items
+  refresh: autostart/refresh
+  read: autostart/entries
+  expect: entries
   contains: matrix-boot

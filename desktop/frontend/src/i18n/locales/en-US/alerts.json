@@ -1,0 +1,369 @@
+{
+    "severity": {
+        "only": "{{severity}} severity",
+        "orWorse": "{{severity}} severity or worse"
+    },
+    "kind": {
+        "ssh_key_added": "New SSH key",
+        "login_after_failures": "Login after failed attempts",
+        "finding_new": "New security finding",
+        "login_failures": "Many failed logins",
+        "host_offline": "Host offline",
+        "usage_high": "High usage",
+        "oom_kill": "Out of memory",
+        "item_new": "New on a host",
+        "host_health": "Host health",
+        "service_failed": "Failed service",
+        "backup_problem": "Backup problem",
+        "file_changed": "Watched file changed"
+    },
+    "when": {
+        "ssh_key_added": "An account accepts an SSH key it did not accept before.",
+        "login_after_failures_one": "A login succeeds from an address that failed {{failures}} times or more on that host in the minute before.",
+        "login_after_failures_other": "A login succeeds from an address that failed {{failures}} times or more on that host in the {{count}} minutes before.",
+        "finding_new": "A security scan, the SSH audit or the collection of autostart, containers, credential files, network security or Git repositories finds a new kind of problem on a host, of {{severity}}.",
+        "login_failures_one": "{{failures}} logins or more fail on a host within minute, over all addresses.",
+        "login_failures_other": "{{failures}} logins or more fail on a host within {{count}} minutes, over all addresses.",
+        "host_offline_one": "A host has not been seen for minute.",
+        "host_offline_other": "A host has not been seen for {{count}} minutes.",
+        "oom_kill": "The kernel of a Linux host ends a process for lack of memory. The alert ends after 24 hours without another.",
+        "item_new": "A collection finds a new {{items}} on a host. More than 10 of a kind at once open one alert.",
+        "host_health": "The collection of hardware finds a new problem on a host, of {{severity}}, such as a RAID without a disk. Each thing has its own alert, which ends when the thing is well again or somebody marks it as expected.",
+        "service_failed": "A service or timed job on a Linux host fails (high) or restarts by itself 3 times within 15 minutes (medium), of {{severity}}. Each has its own alert, which ends when it runs again or somebody marks it as expected.",
+        "backup_problem": "A backup check of the project finds that a backup is missing, too old or empty (high), or much smaller than before (medium), of {{severity}}. Also at the first look of a new check. Each check has one alert on a host, which ends when the backup is good again or somebody marks it as expected.",
+        "file_changed": "A watched file changes on a host, of {{severity}}, and no package delivers it like that. The alert ends when the change is accepted or undone."
+    },
+    "usageWhen": {
+        "disk_one": "A disk of a host is {{limit}}% used or more for a minute. The alert ends below {{end}}%.",
+        "disk_other": "A disk of a host is {{limit}}% used or more for {{count}} minutes. The alert ends below {{end}}%.",
+        "memory_one": "The memory of a host is {{limit}}% used or more for a minute. The alert ends below {{end}}%.",
+        "memory_other": "The memory of a host is {{limit}}% used or more for {{count}} minutes. The alert ends below {{end}}%.",
+        "cpu_one": "The CPU of a host is {{limit}}% used or more for a minute. The alert ends below {{end}}%.",
+        "cpu_other": "The CPU of a host is {{limit}}% used or more for {{count}} minutes. The alert ends below {{end}}%.",
+        "memory_pressure_one": "A Linux host waits for memory {{limit}}% of the time or more for a minute. The alert ends below {{end}}%.",
+        "memory_pressure_other": "A Linux host waits for memory {{limit}}% of the time or more for {{count}} minutes. The alert ends below {{end}}%."
+    },
+    "metric": {
+        "disk": "Each disk",
+        "memory": "Memory",
+        "cpu": "CPU",
+        "memory_pressure": "Waiting for memory"
+    },
+    "item": {
+        "entry": "Autostart entry",
+        "container": "Container",
+        "port": "Port",
+        "program": "Program"
+    },
+    "event": {
+        "host": {
+            "pending": "A host waits for approval",
+            "approved": "A host is approved"
+        },
+        "bulk_task": {
+            "ended": "A bulk task ends"
+        },
+        "terminal": {
+            "opened": "A terminal is opened"
+        },
+        "plugin": {
+            "installed": "A plugin is installed",
+            "upgraded": "A plugin is upgraded"
+        },
+        "enrollment_token": {
+            "created": "An enrollment token or install command is created"
+        },
+        "inspection": {
+            "ended": "An inspection ends"
+        }
+    },
+    "channelKind": {
+        "slack": "Slack",
+        "feishu": "Feishu / Lark",
+        "telegram": "Telegram",
+        "wecom": "WeCom",
+        "dingtalk": "DingTalk",
+        "email": "Email",
+        "discord": "Discord",
+        "ntfy": "ntfy (phone push)",
+        "gotify": "Gotify (phone push)",
+        "bark": "Bark (iPhone push)",
+        "json": "JSON"
+    },
+    "setting": {
+        "url": "URL",
+        "signingKey": "Signing key",
+        "botToken": "Bot token",
+        "chatId": "Chat id",
+        "topicId": "Topic id",
+        "recipients": "Recipients",
+        "topic": "Topic",
+        "accessToken": "Access token",
+        "applicationToken": "Application token",
+        "deviceKey": "Device key"
+    },
+    "hint": {
+        "stored": "It is stored encrypted and not shown again.",
+        "slackUrl": "The incoming webhook URL of Slack, or of a service that takes Slack messages. It is stored encrypted; later only its host is shown.",
+        "feishuUrl": "The webhook URL of a custom bot. It is stored encrypted; later only its host is shown.",
+        "feishuKey": "Only for a bot with signature verification: its secret.",
+        "chatId": "Negative for a group.",
+        "topicId": "Only for a group with topics: the number in the link to a message, before the last one.",
+        "botUrl": "The webhook URL of the bot. It is stored encrypted; later only its host is shown.",
+        "dingtalkKey": "The secret of a bot with signing. It starts with SEC.",
+        "recipients": "Up to 10 addresses, separated by commas. They see each other. Mails are at least 5 minutes apart, so an alert can come up to 5 minutes after the one before.",
+        "webhookUrl": "The webhook URL. It is stored encrypted; later only its host is shown.",
+        "ntfyUrl": "The server alone, without the topic. It is stored encrypted; later only its host is shown.",
+        "ntfyTopic": "Letters, digits, - and _. It is stored encrypted and not shown again.",
+        "ntfyToken": "Only for a server that asks for one. It starts with tk_.",
+        "gotifyUrl": "The Gotify server. It is stored encrypted; later only its host is shown.",
+        "barkUrl": "The Bark server of the app. It is stored encrypted; later only its host is shown.",
+        "jsonUrl": "Gets a POST with JSON. It is stored encrypted; later only its host is shown.",
+        "jsonKey": "Optional. Lets the receiver check that a message is from this server."
+    },
+    "help": {
+        "telegramBot": "Send /newbot to @BotFather in Telegram. It answers with the token of the new bot.",
+        "telegramGroup": "Add the bot to the group, or to the channel as an administrator. To get the messages yourself, send /start to the bot.",
+        "telegramChat": "Send a message that starts with / to the group, then open https://api.telegram.org/bot<token>/getUpdates: the chat id is the number at “chat”, “id”. For a public group or channel its @name does.",
+        "wecom": "Add a group bot (群机器人) in the settings of the WeCom group and copy its webhook URL. Keep the URL secret: whoever has it can write to the group.",
+        "dingtalkBot": "Add a custom bot (自定义) in the settings of the DingTalk group and copy its webhook URL.",
+        "dingtalkSigning": "As its security setting choose signing (加签), and enter its secret below as the signing key.",
+        "dingtalkOther": "With a keyword (自定义关键词) instead, enter Platypus there: each message starts with it, and DingTalk refuses messages without a keyword. With an IP address (IP地址), enter the public one of the server.",
+        "discord": "In the settings of the Discord channel open Integrations, Webhooks, add one and copy its URL.",
+        "ntfyTopic": "Think of a topic and subscribe to it in the ntfy app.",
+        "ntfyOpen": "On ntfy.sh and other open servers, whoever knows the name of a topic can read it. Use a long random name, or a server that asks for a token.",
+        "gotify": "Create an application on your Gotify server and copy its token. A token of a client does not work.",
+        "barkKey": "Open the Bark app and copy the key from its example URL: the part after the server.",
+        "barkCritical": "A critical alert rings also when the phone is silent or in a focus mode."
+    },
+    "column": {
+        "name": "Name",
+        "sendsTo": "Sends to",
+        "lastMessage": "Last message",
+        "on": "On",
+        "actions": "Actions",
+        "rule": "Rule",
+        "lastSeen": "Last seen",
+        "times": "Times",
+        "hosts": "Hosts",
+        "severity": "Severity",
+        "sentTo": "Sent to",
+        "lastAlert": "Last alert",
+        "alert": "Alert",
+        "host": "Host",
+        "state": "State"
+    },
+    "channel": {
+        "saved": "Channel saved",
+        "added": "Channel added. Choose it in the rules that should send alerts to it",
+        "edit": "Edit channel",
+        "add": "Add channel",
+        "trust": "Messages name hosts, accounts, IP addresses and key fingerprints. The receiver should be one you trust with these.",
+        "kind": "Kind",
+        "nameExample": "On call",
+        "unavailable": "{{kind}} is not available",
+        "unavailableWhy": "The reason: {{why}}.",
+        "setUp": "How to set it up",
+        "hostEvents": "Tell when a host goes online or offline",
+        "hostEventsHint": "Offline is told after a minute without contact. If a rule for offline hosts sends here too, an outage is told twice: at once, and as an alert after the minutes of the rule.",
+        "serverBot": "This server also has its own bot, which is told of all hosts.",
+        "otherEvents": "Tell also when",
+        "otherEventsHint": "These name who did it, but never commands, output or reasons.",
+        "keepTarget": "Leave empty to keep {{target}}.",
+        "keepStored": "Leave empty to keep the one that is stored.",
+        "removeSetting": "Remove the {{what}}"
+    },
+    "channels": {
+        "how": "How messages are sent",
+        "byRule": "A rule sends its alerts to the channels chosen in it. Without one, alerts are only shown here.",
+        "otherEvents": "A channel can also be told of other events, such as a host that goes offline or a terminal that is opened.",
+        "howOften": "A channel gets at most one message in 30 seconds, by email one in 5 minutes. It lists up to 50 alerts and 50 hosts and always gives their number.",
+        "over": "That an alert is over is sent once it has been over for 10 minutes. One that comes back sooner sends nothing.",
+        "retries": "A message that does not arrive is tried 8 times over about 12 hours.",
+        "none": "No channels",
+        "noneWhy": "Add one to have alerts and host events sent to a chat such as Slack or Telegram, by email, to a phone or to a service of your own.",
+        "isOn": "“{{name}}” is on",
+        "hostEvents": "host events",
+        "failed": "Failed <time/>: {{error}}",
+        "arrived": "Arrived <time/>",
+        "noMessage": "None yet"
+    },
+    "isOff": "“{{name}}” is off",
+    "turnOnFailed": "Could not turn it on: {{error}}",
+    "turnOff": {
+        "title": "Turn off “{{name}}”?",
+        "channel": "Messages that were not sent yet are given up, and what happens while it is off is not sent later. The alerts stay in the list.",
+        "rule": "Its open alerts are resolved. What happens while it is off opens no alert later, even if you turn it on again.",
+        "do": "Turn off"
+    },
+    "delete": {
+        "title": "Delete “{{name}}”?",
+        "channel": "Its rules stop sending to it, and the record of what was sent to it is deleted. The alerts stay in the list.",
+        "rule": "Its open alerts are resolved. The alerts it has opened stay in the list.",
+        "doChannel": "Delete channel",
+        "doRule": "Delete rule",
+        "done": "“{{name}}” is deleted",
+        "named": "Delete {{name}}"
+    },
+    "editNamed": "Edit {{name}}",
+    "test": {
+        "do": "Send test",
+        "doFor": "Send a test to {{name}}",
+        "arrived": "“{{name}}” took the test message",
+        "notArrived": "The test message did not arrive: {{error}}",
+        "notSent": "Could not send a test message: {{error}}"
+    },
+    "deliveries": {
+        "failed": "Could not load what was sent",
+        "title": "Sent to channels",
+        "opened": "Alert to {{channel}}",
+        "resolved": "End of the alert to {{channel}}",
+        "last": "The last {{n}} of {{total}}."
+    },
+    "detail": {
+        "collecting": "Collecting",
+        "collectingUntil": "{{kinds}}: every hour until <time/>, or until the alert is acknowledged.",
+        "firstSeen": "First seen",
+        "acknowledgedBy": "<time/> by {{who}}",
+        "resolvedWhy": "<time/>. {{why}}",
+        "openHost": "Open the host’s {{view}}"
+    },
+    "state": {
+        "open": "Open",
+        "acknowledged": "Acknowledged",
+        "resolved": "Resolved"
+    },
+    "rule": {
+        "saved": "Rule saved",
+        "added": "Rule added. It is on, for what happens from now on",
+        "edit": "Edit rule",
+        "add": "Add rule",
+        "editNote": "Alerts that are already open stay as they are.",
+        "addNote": "It opens alerts for what happens from now on.",
+        "watchFor": "Watch for",
+        "severity": "Severity of its alerts",
+        "exceptHint": "For hosts that should stay quiet.",
+        "usageOf": "Usage of",
+        "fromSeverity": "From this severity",
+        "newItems": "New",
+        "programs": "Updates and deployments bring new programs.",
+        "sendTo": "Send alerts to",
+        "channelsFailed": "Could not load the channels",
+        "channelOff": " (off)",
+        "noChannels": "No channels yet. Add one under Alerts → Channels to have alerts sent."
+    },
+    "param": {
+        "failures": "Failed logins, at least",
+        "window_min": "Within minutes",
+        "offline_min": "Not seen for minutes",
+        "limit_percent": "At least %",
+        "high_min": "For minutes"
+    },
+    "preview": {
+        "do": "Preview on stored data",
+        "failed": "Could not preview",
+        "onHosts": " on {{hosts}}",
+        "found": {
+            "offline_one": "{{count}} host offline that long now",
+            "offline_other": "{{count}} hosts offline that long now",
+            "usage_one": "{{count}} alert now{{where}}",
+            "usage_other": "{{count}} alerts now{{where}}",
+            "findings_one": "{{count}} finding of that severity now{{where}}",
+            "findings_other": "{{count}} findings of that severity now{{where}}",
+            "problems_one": "{{count}} problem of that severity now{{where}}",
+            "problems_other": "{{count}} problems of that severity now{{where}}",
+            "items_one": "{{count}} new in the last 7 days{{where}}",
+            "items_other": "{{count}} new in the last 7 days{{where}}",
+            "files_one": "{{count}} open change of that severity now{{where}}",
+            "files_other": "{{count}} open changes of that severity now{{where}}",
+            "keys_one": "{{count}} SSH key known now{{where}}",
+            "keys_other": "{{count}} SSH keys known now{{where}}",
+            "past_one": "{{count}} alert in the last 7 days{{where}}",
+            "past_other": "{{count}} alerts in the last 7 days{{where}}"
+        },
+        "note": {
+            "offline": "Hosts that went offline before the rule was turned on open no alert.",
+            "usage": "After the rule is turned on it takes as many minutes as it says before the first one opens.",
+            "findings": "These are the baseline and open no alerts, only later ones do.",
+            "problems": "These open no alerts, only later ones do. More than 10 in one collection open one alert.",
+            "items": "More than 10 of a kind in one collection open one alert.",
+            "files": "These open no alerts, only later ones do. More than 10 in one scan open one alert.",
+            "keys": "These are the baseline and open no alerts, only later ones do. Earlier audits are not stored, so the past cannot be replayed.",
+            "past": "What repeats while its alert is open is counted there and opens no other."
+        },
+        "covers_one": "The rule covers {{count}} host.",
+        "covers_other": "The rule covers {{count}} hosts.",
+        "truncated": "There are too many login records to read them all: only {{checked}} of {{all}} hosts were checked in full, so the real number may be higher.",
+        "more": "and {{n}} more"
+    },
+    "rules": {
+        "none": "No rules you may see",
+        "noneWhy": "Your role does not give access to the data these rules watch.",
+        "isOn": "“{{name}}” is on, for what happens from now on",
+        "severityOfFinding": "The finding’s",
+        "notSent": "Not sent",
+        "never": "Never"
+    },
+    "freshness": {
+        "title": "What to expect",
+        "hourly": "Logins, the SSH audit, network security and hardware are collected every hour, so an alert on them can be that late.",
+        "every": "Logins, the SSH audit, network security and hardware are collected every {{time}}, so an alert on them can be that late.",
+        "off": "Scheduled collection is off: logins, the SSH audit, network security and hardware are only collected when an agent connects or someone asks.",
+        "rest": "Autostart, containers, credential files and Git repositories are collected less often, once a day by default. Services are looked at every 5 minutes by default, backups once an hour. A full security scan runs only when someone starts it.",
+        "once": "A security finding is one per host and problem: a second container that runs privileged opens no further alert.",
+        "baseline": "The first result of a host is only a baseline: the keys and findings it came with open no alerts.",
+        "newChecks": "Checks that are new after an upgrade join the baseline too. What they find the first time is under Security but opens no alert."
+    },
+    "list": {
+        "row": "{{title}} on {{host}}",
+        "none": "No alerts yet",
+        "noneWhy": "Alerts open when something new happens on a host. What a host had when it was first checked is only a baseline.",
+        "noneOpen": "No open alerts",
+        "noneOpenWhy": "Nothing new needs a look. What a host had when it was first checked is only a baseline and opens no alert.",
+        "showPast": "Show past alerts",
+        "rules": "See the rules"
+    },
+    "acknowledge": {
+        "do": "Acknowledge",
+        "doOpen": "Acknowledge {{n}} open",
+        "done_one": "Acknowledged {{count}} alert",
+        "done_other": "Acknowledged {{count}} alerts",
+        "already": "Someone else had acknowledged them already",
+        "failed": "Could not acknowledge: {{error}}"
+    },
+    "subtitle": "What changed on the hosts of {{project}}",
+    "message": {
+        "opened_one": "{{count}} new alert",
+        "opened_other": "{{count}} new alerts",
+        "resolved_one": "{{count}} alert over",
+        "resolved_other": "{{count}} alerts over",
+        "offline_one": "{{count}} host offline",
+        "offline_other": "{{count}} hosts offline",
+        "online_one": "{{count}} host online",
+        "online_other": "{{count}} hosts online",
+        "events_one": "{{count}} other event",
+        "events_other": "{{count}} other events",
+        "deleted": "Alerts that have been deleted since",
+        "these": "messages",
+        "none": "No messages yet. Tests are not listed.",
+        "list": "Messages"
+    },
+    "delivery": {
+        "pending": "pending",
+        "sent": "sent",
+        "failed": "failed",
+        "nextAttempt": "next attempt {{time}}",
+        "toBeSent": "to be sent {{time}}",
+        "sentAgain": "It is sent again within seconds",
+        "againFailed": "Could not send it again: {{error}}",
+        "error_one": "{{error}} ({{count}} attempt)",
+        "error_other": "{{error}} ({{count}} attempts)",
+        "again": "Send again"
+    },
+    "failing": {
+        "title_one": "Messages to {{count}} channel do not arrive",
+        "title_other": "Messages to {{count}} channels do not arrive",
+        "open": "Open channels",
+        "stillHere": "Every alert is still listed here."
+    }
+}

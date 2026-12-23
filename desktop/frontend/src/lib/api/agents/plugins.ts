@@ -9,39 +9,15 @@
 import { authJSON } from "../../auth";
 import { type BulkTask, postJSON } from "../bulk";
 import { type Page, pagePath } from "../paging";
+import type * as api from "../schema.gen";
 
 /** How the server classifies the key that signs a plugin (#475):
  *  the system key, a key a server admin trusts, a key the configured
  *  marketplace index lists for the plugin, or none of these. */
-export type PublisherStatus = "system" | "trusted" | "marketplace" | "unknown";
+export type PublisherStatus = api.InstalledPlugin["publisher_status"];
 
 /** One installed plugin on the agent. Mirrors operations.InstalledPlugin. */
-export interface InstalledPlugin {
-    id: string;
-    name: string;
-    version: string;
-    author: string;
-    enabled: boolean;
-    granted_capabilities: string[];
-    install_unix: number;
-    source_url?: string;
-    publisher_key_id: string;
-    publisher_status: PublisherStatus;
-    /** The installed manifest's requested capabilities with their
-     *  declared scope (#475). Absent from agents built before it: an
-     *  upgrade's scope change is then unknown. */
-    declared_scopes?: CapabilityScope[];
-}
-
-interface ListResponse {
-    plugins: InstalledPlugin[];
-}
-
-interface OkResponse {
-    status: string;
-    plugin_id: string;
-    enabled?: boolean;
-}
+export type InstalledPlugin = api.InstalledPlugin;
 
 /**
  * List installed plugins on the given agent. Returns [] when the agent
@@ -51,7 +27,7 @@ export async function listPlugins(
     pid: string,
     agentID: string,
 ): Promise<InstalledPlugin[]> {
-    const r = await authJSON<ListResponse>(
+    const r = await authJSON<{ plugins: InstalledPlugin[] }>(
         `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins`,
     );
     return r.plugins ?? [];
@@ -68,7 +44,7 @@ export async function enablePlugin(
     pluginID: string,
     enabled: boolean,
 ): Promise<void> {
-    await authJSON<OkResponse>(
+    await authJSON(
         `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins/${encodeURIComponent(pluginID)}`,
         {
             method: "PATCH",
@@ -95,7 +71,7 @@ export async function uninstallPlugin(
     pluginID: string,
     opts: UninstallOptions = {},
 ): Promise<void> {
-    await authJSON<OkResponse>(
+    await authJSON(
         `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins/${encodeURIComponent(pluginID)}`,
         {
             method: "DELETE",
@@ -107,32 +83,13 @@ export async function uninstallPlugin(
 
 /** What the agent advertised it can run (#406). Mirrors
  *  agentSupportJSON in internal/api/plugin_compat.go. */
-export interface AgentSupport {
-    /** The agent advertised nothing (built before #406); the lists
-     *  are the assumed legacy defaults. */
-    legacy: boolean;
-    host_functions: string[];
-    features: string[];
-}
+export type AgentSupport = api.AgentSupportJSON;
 
 /** A plugin version the server holds back from the agent because the
  *  agent cannot run it. The agent keeps the version it has. */
-export interface PluginInstallBlock {
-    plugin_id: string;
-    /** The version that was NOT installed. */
-    version: string;
-    /** e.g. "needs agent upgrade: missing host_fs_listdir_page". */
-    reason: string;
-    missing: string[];
-    source: string;
-    created_at_ms: number;
-    updated_at_ms: number;
-}
+export type PluginInstallBlock = api.PluginInstallBlockJSON;
 
-export interface PluginCompat {
-    agent_support: AgentSupport;
-    blocks: PluginInstallBlock[];
-}
+export type PluginCompat = api.PluginCompatJSON;
 
 /**
  * Plugin compatibility of an agent: what it advertised it can run and
@@ -153,22 +110,11 @@ export async function getPluginCompat(
 }
 
 /** One progress phase emitted by the agent during install. */
-export interface InstallProgress {
-    phase: string;
-    bytes_done?: number;
-    bytes_total?: number;
-    error_code?: string;
-    error_message?: string;
-}
+export type InstallProgress = api.InstallProgressJSON;
 
 /** REST response shape from the install endpoints. Mirrors the Go
  *  installResponse struct. */
-export interface InstallResult {
-    status: "installed" | "failed" | "in_progress";
-    plugin_id: string;
-    version: string;
-    progress: InstallProgress[];
-}
+export type InstallResult = api.InstallResponse;
 
 export interface InstallFromMarketplaceArgs {
     pluginID: string;
@@ -248,34 +194,11 @@ export async function installFromSystem(
 
 /** A requested capability with the manifest's upper bound on it.
  *  Mirrors plugin.CapabilityScope (internal/agent/plugin/inspect.go). */
-export interface CapabilityScope {
-    family: string;
-    paths?: string[];
-    commands?: string[];
-    hosts?: string[];
-}
+export type CapabilityScope = api.CapabilityScope;
 
 /** A plugin.yaml as the server read it. Mirrors inspectResponse in
  *  internal/api/handler_plugins_inspect.go. */
-export interface PluginBundleInfo {
-    plugin_id: string;
-    name: string;
-    version: string;
-    author: string;
-    description: string;
-    entry: string;
-    sig_file: string;
-    /** signature.key_id as written in the manifest. */
-    manifest_key_id: string;
-    /** Id of the public key sent along, when one was. */
-    publisher_key_id?: string;
-    capabilities: CapabilityScope[];
-    requires_features?: string[];
-    /** Set when the manifest's key id does not name the public key. */
-    key_id_error?: string;
-    /** How an install would classify the public key (#475). */
-    publisher_status?: PublisherStatus;
-}
+export type PluginBundleInfo = api.InspectResponse;
 
 /**
  * Parse and validate a plugin.yaml on the server (the web UI has no
@@ -352,46 +275,11 @@ export type BulkInstallSource =
 
 /** One agent's outcome of a bulk install or upgrade. Mirrors
  *  operations.BulkInstallReply. */
-export interface BulkInstallRow {
-    agent_id: string;
-    /** needs_approval: the agent has the plugin and the build widens
-     *  its scope, so nothing was sent (#475). up_to_date: an upgrade
-     *  found the version already installed. */
-    status: "installed" | "failed" | "in_progress" | "incompatible" | "offline" | "needs_approval" | "up_to_date";
-    /** The agent's error code of a failed install,
-     *  needs_agent_upgrade / unsupported_plugin,
-     *  scope_change_needs_approval or plugin_not_installed. */
-    code?: string;
-    error?: string;
-    missing?: string[];
-    progress?: InstallProgress[];
-    /** The version the agent ran before (#475). */
-    from_version?: string;
-    scope_change?: ScopeChange;
-}
+export type BulkInstallRow = api.BulkInstallReply;
 
 /** How an install or upgrade changes what a plugin already installed
  *  on an agent may do (#475). Mirrors operations.ScopeChange. */
-export interface ScopeChange {
-    plugin_id: string;
-    from_version: string;
-    to_version: string;
-    /** false: the agent did not report the installed scopes. */
-    known: boolean;
-    publisher_changed?: boolean;
-    from_key_id?: string;
-    to_key_id: string;
-    added_families?: string[];
-    widened?: Record<string, string[]>;
-    narrowed?: Record<string, string[]>;
-    revoked?: string[];
-    newly_declared?: string[];
-    granted_capabilities: string[];
-    /** The new manifest's scope of the granted families. */
-    scopes?: CapabilityScope[];
-    widens: boolean;
-    digest: string;
-}
+export type ScopeChange = api.ScopeChange;
 
 /**
  * Install one plugin on many agents of a project (#508), as a bulk task.
@@ -436,25 +324,7 @@ export async function startBulkInstall(
 
 /** What upgrading a host's plugin to a marketplace version would do.
  *  Mirrors operations.PluginUpgradePreview. */
-export interface PluginUpgradePreview {
-    plugin_id: string;
-    from_version: string;
-    to_version: string;
-    direction: "upgrade" | "downgrade" | "reinstall";
-    publisher: {
-        key_id: string;
-        status: PublisherStatus;
-        /** false: the server would refuse the key; code and reason say why. */
-        allowed: boolean;
-        code?: string;
-        reason?: string;
-    };
-    compatible: boolean;
-    incompatible?: { code: string; reason: string; missing?: string[] };
-    scope_change: ScopeChange;
-    /** The upgrade must be sent with confirm_scope_change. */
-    needs_approval: boolean;
-}
+export type PluginUpgradePreview = api.PluginUpgradePreview;
 
 function agentPluginPath(pid: string, agentID: string, pluginID: string, op: string): string {
     return `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins/${encodeURIComponent(pluginID)}/${op}`;
@@ -480,10 +350,7 @@ export interface ScopeApproval {
 }
 
 /** The upgrade's progression and the change it applied. */
-export interface UpgradeResult extends InstallResult {
-    from_version: string;
-    scope_change?: ScopeChange;
-}
+export type UpgradeResult = api.PluginUpgradeResponse;
 
 /**
  * Upgrade (or roll back) a plugin on one agent to a marketplace
@@ -506,20 +373,7 @@ export async function upgradePlugin(
 
 /** One plugin, as signed by one key, on a project's hosts. Mirrors
  *  operations.PluginUpdate. */
-export interface PluginUpdate {
-    plugin_id: string;
-    publisher_key_id: string;
-    publisher_status: PublisherStatus;
-    /** Versions the hosts run, newest first. */
-    installed: { version: string; hosts: number }[];
-    /** Newest version the marketplace lists signed by the same key. */
-    latest_version?: string;
-    hosts_behind: number;
-    /** How many of them are online. */
-    online_hosts_behind: number;
-    /** Agent ids of the hosts behind, at most one bulk call (500). */
-    behind_agent_ids?: string[];
-}
+export type PluginUpdate = api.PluginUpdate;
 
 /** One page of a project's plugins and their available updates. */
 export async function listPluginUpdates(pid: string, cursor?: string): Promise<Page<PluginUpdate>> {
@@ -580,16 +434,7 @@ export function startBulkPluginUpgrade(
 // helper so callers see only the high-level JSON object on both
 // sides (the per-plugin RPC's request body / response body).
 
-interface BulkPluginCallResult {
-    agent_id: string;
-    ok: boolean;
-    payload?: string; // base64
-    error?: string;
-}
-
-interface BulkPluginCallResponse {
-    results: BulkPluginCallResult[];
-}
+type BulkPluginCallResponse = api.BulkPluginCallResponse;
 
 export class PluginRPCError extends Error {
     constructor(message: string) {

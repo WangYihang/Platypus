@@ -11,7 +11,7 @@ import RequireAuth from "./layout/RequireAuth";
 import ProjectShell from "./layout/ProjectShell";
 import Redirect, { Goto } from "./layout/Redirect";
 import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
-import { type Namespace, withTexts } from "@/i18n";
+import { type Namespace, useT, withTexts } from "@/i18n";
 import StateView from "@/components/StateView";
 import { lazyPart } from "@/components/lazyPart";
 import { Button } from "@/components/ui/button";
@@ -22,57 +22,57 @@ import { Button } from "@/components/ui/button";
 // page chunk streams in, which on LAN / same-origin is a 50-200ms blip.
 const LoginRoute = page(() => import("./routes/LoginRoute"), "login", "onboarding");
 const Onboarding = page(() => import("./pages/Onboarding"), "onboarding");
-const ProjectsLanding = page(() => import("./pages/ProjectsLanding"));
-const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"), "problems");
-const HostsShell = page(() => import("./pages/HostsShell"));
-const SecurityPage = page(() => import("./pages/SecurityPage"), "security");
+const ProjectsLanding = page(() => import("./pages/ProjectsLanding"), "overview");
+const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"), "findings", "hosts", "overview", "plugins", "problems");
+const HostsShell = page(() => import("./pages/HostsShell"), "enrollment", "hosts", "plugins");
+const SecurityPage = page(() => import("./pages/SecurityPage"), "findings", "security");
 const SecurityShell = page(() => import("./pages/SecurityShell"), "security");
-const InspectionsPage = page(() => import("./pages/inspections/InspectionsPage"));
-const InspectionPage = page(() => import("./pages/inspections/InspectionPage"));
-const InspectionRunPage = page(() => import("./pages/inspections/InspectionRunPage"));
-const InventoryShell = page(() => import("./pages/InventoryShell"));
-const InventorySearchPage = page(() => import("./pages/InventorySearchPage"));
-const BackupsPage = page(() => import("./pages/inventory/backups/BackupsPage"), "backups", "problems");
-const FileChangesPage = page(() => import("./pages/inventory/FileChangesPage"));
-const NetworkMachinesPage = page(() => import("./pages/inventory/NetworkMachinesPage"));
-const ProblemsPage = page(() => import("./pages/inventory/ProblemsPage"), "problems", "security");
-const HostComparePage = page(() => import("./pages/inventory/HostComparePage"));
-const HostsView = page(() => import("./pages/fleet/HostsView"), "security");
-const MapPanel = page(() => import("./pages/fleet/MapPanel"));
-const TopologyPanel = page(() => import("./pages/fleet/TopologyPanel"));
-const ArchivedHostsPage = page(() => import("./pages/fleet/ArchivedHostsPage"));
-const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "files", "logs", "problems", "security");
-const AlertsShell = page(() => import("./pages/alerts/AlertsShell"));
-const AlertsPage = page(() => import("./pages/alerts/AlertsPage"));
-const AlertRulesPage = page(() => import("./pages/alerts/AlertRulesPage"));
-const AlertChannelsPage = page(() => import("./pages/alerts/AlertChannelsPage"));
-const ActivityShell = page(() => import("./pages/ActivityShell"));
-const SessionsPanel = page(() => import("./pages/fleet/SessionsPanel"));
+const InspectionsPage = page(() => import("./pages/inspections/InspectionsPage"), "inspections");
+const InspectionPage = page(() => import("./pages/inspections/InspectionPage"), "inspections");
+const InspectionRunPage = page(() => import("./pages/inspections/InspectionRunPage"), "findings", "inspections");
+const InventoryShell = page(() => import("./pages/InventoryShell"), "inventory");
+const InventorySearchPage = page(() => import("./pages/InventorySearchPage"), "collected", "inventory", "system");
+const BackupsPage = page(() => import("./pages/inventory/backups/BackupsPage"), "backups", "findings", "problems");
+const ProblemsPage = page(() => import("./pages/inventory/ProblemsPage"), "findings", "inventory", "problems", "security");
+const FileChangesPage = page(() => import("./pages/inventory/FileChangesPage"), "collected", "inventory");
+const NetworkMachinesPage = page(() => import("./pages/inventory/NetworkMachinesPage"), "inventory");
+const HostComparePage = page(() => import("./pages/inventory/HostComparePage"), "inventory", "system");
+const HostsView = page(() => import("./pages/fleet/HostsView"), "enrollment", "hosts", "plugins", "security");
+const MapPanel = page(() => import("./pages/fleet/MapPanel"), "hosts", "topology");
+const TopologyPanel = page(() => import("./pages/fleet/TopologyPanel"), "hosts", "topology");
+const ArchivedHostsPage = page(() => import("./pages/fleet/ArchivedHostsPage"), "hosts");
+const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "alerts", "collected", "files", "findings", "host", "hosts", "inventory", "logs", "plugins", "problems", "security", "system");
+const AlertsShell = page(() => import("./pages/alerts/AlertsShell"), "alerts");
+const AlertsPage = page(() => import("./pages/alerts/AlertsPage"), "alerts", "collected", "host", "inventory", "system");
+const AlertRulesPage = page(() => import("./pages/alerts/AlertRulesPage"), "alerts");
+const AlertChannelsPage = page(() => import("./pages/alerts/AlertChannelsPage"), "alerts");
+const ActivityShell = page(() => import("./pages/ActivityShell"), "activities");
+const SessionsPanel = page(() => import("./pages/fleet/SessionsPanel"), "hosts");
 const ActivitiesPage = page(() => import("./pages/ActivitiesPage"), "activities");
-const RecordingsPage = page(() => import("./pages/RecordingsPage"));
-const TasksPage = page(() => import("./pages/tasks/TasksPage"));
-const TaskPage = page(() => import("./pages/tasks/TaskPage"));
+const RecordingsPage = page(() => import("./pages/RecordingsPage"), "recordings");
+const TasksPage = page(() => import("./pages/tasks/TasksPage"), "plugins", "tasks");
+const TaskPage = page(() => import("./pages/tasks/TaskPage"), "hosts", "plugins", "tasks");
 const TransfersPage = page(() => import("./pages/TransfersPage"));
 const EnrollmentPage = page(() => import("./pages/enrollment/EnrollmentPage"));
-const ApprovalsPage = page(() => import("./pages/ApprovalsPage"));
-const InstallPanel = page(() => import("./pages/enrollment/install/InstallPanel"));
-const PATPanel = page(() => import("./pages/enrollment/tokens/PATPanel"));
+const ApprovalsPage = page(() => import("./pages/ApprovalsPage"), "enrollment", "hosts");
+const InstallPanel = page(() => import("./pages/enrollment/install/InstallPanel"), "enrollment");
+const PATPanel = page(() => import("./pages/enrollment/tokens/PATPanel"), "enrollment");
 const SettingsShell = page(() => import("./pages/settings/SettingsShell"));
-const GeneralSettings = page(() => import("./pages/settings/GeneralSettings"));
-const ProjectMembers = page(() => import("./pages/settings/ProjectMembers"));
-const CollectionSettings = page(() => import("./pages/settings/CollectionSettings"), "logs");
+const GeneralSettings = page(() => import("./pages/settings/GeneralSettings"), "settings");
+const ProjectMembers = page(() => import("./pages/settings/ProjectMembers"), "settings");
+const CollectionSettings = page(() => import("./pages/settings/CollectionSettings"), "inventory", "logs", "settings");
 const Preferences = page(() => import("./pages/Preferences"), "preferences");
-const Account = page(() => import("./pages/Account"));
-const ConnectAgentPage = page(() => import("./pages/account/agents/ConnectAgentPage"));
-const AdminUsers = page(() => import("./pages/admin/AdminUsers"));
-const MarketplacePage = page(() => import("./pages/MarketplacePage"));
-const PluginDetailPage = page(() => import("./pages/marketplace/PluginDetailPage"));
-const AdminSettings = page(() => import("./pages/admin/AdminSettings"));
-const AdminPluginPublishers = page(() => import("./pages/admin/AdminPluginPublishers"));
-const AdminAccessControl = page(() => import("./pages/admin/AdminAccessControl"));
-const AdminServer = page(() => import("./pages/admin/AdminServer"));
+const Account = page(() => import("./pages/Account"), "account");
+const ConnectAgentPage = page(() => import("./pages/account/agents/ConnectAgentPage"), "account");
+const AdminUsers = page(() => import("./pages/admin/AdminUsers"), "admin");
+const MarketplacePage = page(() => import("./pages/MarketplacePage"), "plugins");
+const PluginDetailPage = page(() => import("./pages/marketplace/PluginDetailPage"), "plugins");
+const AdminSettings = page(() => import("./pages/admin/AdminSettings"), "admin");
+const AdminPluginPublishers = page(() => import("./pages/admin/AdminPluginPublishers"), "admin", "plugins");
+const AdminAccessControl = page(() => import("./pages/admin/AdminAccessControl"), "admin");
+const AdminServer = page(() => import("./pages/admin/AdminServer"), "admin");
 const AdminLayout = page(() => import("./pages/admin/AdminLayout"));
-const Servers = page(() => import("./pages/Servers"), "layout", "onboarding");
+const Servers = page(() => import("./pages/Servers"), "onboarding");
 
 // page is a route whose component comes in a chunk of its own, with its
 // texts, and a spinner until they are there. handle.load lets fetchPages ask for the chunk
@@ -93,6 +93,7 @@ function page(code: () => Promise<{ default: ComponentType }>, ...texts: Namespa
 // RootErrorBoundary catches rendering errors. Code that could not be loaded
 // does not get here: lazyPart says so in the part's own place.
 function RootErrorBoundary() {
+    const t = useT();
     const error = useRouteError();
     return (
         <div
@@ -110,12 +111,12 @@ function RootErrorBoundary() {
             }}
         >
             <h1 style={{ marginBottom: "1rem", fontSize: font.size.lg, fontWeight: "bold" }}>
-                Unexpected Application Error
+                {t("common:crash.title")}
             </h1>
             <p style={{ marginBottom: "2rem", color: palette.textMuted, maxWidth: "600px" }}>
-                {(error as Error | undefined)?.message || "An unknown error occurred while rendering this page."}
+                {(error as Error | undefined)?.message || t("common:crash.why")}
             </p>
-            <Button onClick={() => window.location.reload()}>Reload page</Button>
+            <Button onClick={() => window.location.reload()}>{t("common:missingPart.reload")}</Button>
         </div>
     );
 }

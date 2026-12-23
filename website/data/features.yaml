@@ -44,6 +44,10 @@ groups:
         title: Upgrade itself
         os: [linux, darwin, windows]
         reads: The agent takes a newer build only after checking the signed release manifest and the sha256 of the build.
+        limits:
+          - on: [windows]
+            status: unsupported
+            text: The agent cannot restart itself there and refuses. Stop it on the host and run a new install command.
   - title: Look at a host
     features:
       - { id: host-info, title: See system information }
@@ -88,6 +92,7 @@ groups:
       - id: file-integrity
         title: Notice changes of important files
         os: [linux]
+        check: core.file-integrity
         reads: sys-files-read reads accounts, sudo, SSH, PAM, jobs, services and the paths an admin adds. The content of password files and private keys stays on the host.
       - { id: git-repos, title: See Git repositories and their remotes }
   - title: Housekeeping

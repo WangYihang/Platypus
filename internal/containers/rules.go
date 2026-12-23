@@ -27,6 +27,9 @@ const (
 	low      = storage.SeverityLow
 )
 
+// createAgain warns that the options of a container are set when it is created.
+const createAgain = " The container has to be created again for this: data that is not in a volume is lost."
+
 var ruleset = hostaudit.Ruleset{Prefix: CheckPrefix, Category: Category, Rules: []hostaudit.Rule{
 	{
 		ID:          "docker_api_without_tls",
@@ -38,61 +41,61 @@ var ruleset = hostaudit.Ruleset{Prefix: CheckPrefix, Category: Category, Rules: 
 		ID:          "privileged",
 		Title:       "A container runs privileged",
 		Description: "A privileged container has all capabilities and all devices of the host, and no seccomp or AppArmor confinement. Root in it is root on the host.",
-		Remediation: "Start it without --privileged (privileged: true) and add only the capabilities and devices it needs.",
+		Remediation: "Start it without --privileged (privileged: true) and add only the capabilities and devices it needs." + createAgain,
 	},
 	{
 		ID:          "runtime_socket",
 		Title:       "A container can control the container runtime",
 		Description: "The socket of Docker, Podman, containerd or CRI-O is mounted in the container. Whoever may write to it can start a privileged container and become root on the host. Mounting it read-only does not prevent that.",
-		Remediation: "Remove the mount. If the container only needs to read, put a proxy in between that allows just those requests.",
+		Remediation: "Remove the mount. If the container only needs to read, put a proxy in between that allows just those requests." + createAgain,
 	},
 	{
 		ID:          "sensitive_mount",
 		Title:       "A container has a sensitive directory of the host",
 		Description: "The container can change, or read, files of the host with which it can take over the host or learn its secrets, such as /etc, /root or the whole file system.",
-		Remediation: "Mount only the files it needs, read-only, or use a volume.",
+		Remediation: "Mount only the files it needs, read-only, or use a volume." + createAgain,
 	},
 	{
 		ID:          "dangerous_capability",
 		Title:       "A container has a capability that leads out of it",
 		Description: "The added capability allows more than the container's own business: SYS_ADMIN and ALL come close to a privileged container, SYS_MODULE loads kernel modules, SYS_RAWIO reaches devices, SYS_PTRACE and DAC_READ_SEARCH reach processes and files outside in some setups.",
-		Remediation: "Remove the capability from cap_add, or replace it by a narrower one.",
+		Remediation: "Remove the capability from cap_add, or replace it by a narrower one." + createAgain,
 	},
 	{
 		ID:          "host_pid",
 		Title:       "A container sees the processes of the host",
 		Description: "It shares the PID namespace of the host: it sees every process with its command line and, as root, can signal it.",
-		Remediation: "Remove --pid=host (hostPID: true) unless the container monitors the host.",
+		Remediation: "Remove --pid=host (hostPID: true) unless the container monitors the host." + createAgain,
 	},
 	{
 		ID:          "host_network",
 		Title:       "A container uses the network of the host",
 		Description: "It shares the network namespace of the host: it reaches services that listen on localhost only, and its own ports are open on the host without being published.",
-		Remediation: "Use a network of its own and publish the ports it needs.",
+		Remediation: "Use a network of its own and publish the ports it needs." + createAgain,
 	},
 	{
 		ID:          "confinement_off",
 		Title:       "A container runs without its confinement",
 		Description: "Seccomp, AppArmor, SELinux or the masking of /proc is switched off for it. They keep a compromised container from much of the kernel's attack surface.",
-		Remediation: "Remove the option (seccomp=unconfined, apparmor=unconfined, label=disable, systempaths=unconfined), or use a profile that allows just what is missing.",
+		Remediation: "Remove the option (seccomp=unconfined, apparmor=unconfined, label=disable, systempaths=unconfined), or use a profile that allows just what is missing." + createAgain,
 	},
 	{
 		ID:          "host_device",
 		Title:       "A container has a device of the host",
 		Description: "A device of the host is passed to the container. With a disk or the memory it can read and change what is there, whatever the file permissions.",
-		Remediation: "Remove the device if the container does not need it.",
+		Remediation: "Remove the device if the container does not need it." + createAgain,
 	},
 	{
 		ID:          "host_ipc",
 		Title:       "A container shares memory with the host",
 		Description: "It shares the IPC namespace of the host, so it can reach shared memory of the host's processes.",
-		Remediation: "Remove --ipc=host (hostIPC: true) unless it is needed.",
+		Remediation: "Remove --ipc=host (hostIPC: true) unless it is needed." + createAgain,
 	},
 	{
 		ID:          "net_admin",
 		Title:       "A container may configure its network",
 		Description: "NET_ADMIN lets it change addresses, routes and firewall rules, on the host itself if it also uses the host's network. VPN and network containers need it.",
-		Remediation: "Remove NET_ADMIN from cap_add if the container does not need it.",
+		Remediation: "Remove NET_ADMIN from cap_add if the container does not need it." + createAgain,
 	},
 }}
 

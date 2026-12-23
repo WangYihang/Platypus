@@ -24,7 +24,7 @@ type PluginRow struct {
 	SignatureURL   string   `json:"signature_url"`
 	ManifestURL    string   `json:"manifest_url,omitempty"`
 	WasmSHA256Hex  string   `json:"wasm_sha256_hex"`
-	Capabilities   []string `json:"capabilities"`
+	Capabilities   []string `json:"capabilities" extensions:"x-nullable"`
 	Tags           []string `json:"tags,omitempty"`
 	FetchedAtUnix  int64    `json:"fetched_at_unix"`
 

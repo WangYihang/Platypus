@@ -1,6 +1,7 @@
 {
     "arrays": {
         "title": "磁盘阵列",
+        "none": "没有磁盘阵列",
         "about": "多块磁盘组成一个：RAID、Btrfs、ZFS"
     },
     "array": {
@@ -105,9 +106,5 @@
         "title": "部分磁盘的健康状态未知",
         "reason_other": "{{why}}（{{count}} 块磁盘）。",
         "install": "在主机上安装软件包 smartmontools。"
-    },
-    "coverage": {
-        "smart": "磁盘自己报告的健康状态（SMART）需要主机上有 smartctl 和 root 权限。",
-        "unverified": "阵列和磁盘健康状态只用模拟磁盘测试过，没有在物理磁盘上验证。"
     }
 }

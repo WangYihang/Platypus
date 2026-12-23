@@ -2,10 +2,10 @@ package api
 
 import (
 	"compress/gzip"
-	"encoding/json"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin/codec/json"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/httpgzip"
@@ -16,9 +16,10 @@ const inventoryGzipMin = 4 << 10
 
 // writeInventoryJSON writes v as a 200 JSON response, gzip-compressed
 // when the client accepts gzip and the body is large (#465). Env
-// snapshots run to several MiB and compress about tenfold.
+// snapshots run to several MiB and compress about tenfold. It encodes as
+// c.JSON does, so the tests check these answers too (spec_answers_test.go).
 func writeInventoryJSON(c *gin.Context, v any) {
-	body, err := json.Marshal(v)
+	body, err := json.API.Marshal(v)
 	if err != nil {
 		writeCode(c, apierror.CodeInternal, "encode response: %s", err)
 		return

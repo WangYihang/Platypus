@@ -9,6 +9,7 @@ import { RISKS, riskTone } from "./riskTone";
 import { severityTone } from "@/lib/severity";
 import { Badge } from "@/components/ui/badge";
 import { HostActionButton } from "../HostContext";
+import { useT } from "@/i18n";
 
 interface Props {
     audit: HostConfigAudit | null | undefined;
@@ -25,6 +26,7 @@ interface Props {
 //      full audit. Disabled while any audit (full or partial) is
 //      running — partial-row reruns are wired via the auditor list.
 export function Header({ audit, isAnyRunning, onReauditAll }: Props) {
+    const t = useT();
     const counts = audit?.risk_counts ?? { high: 0, medium: 0, low: 0, info: 0 };
     const total = counts.high + counts.medium + counts.low + counts.info;
 
@@ -40,16 +42,16 @@ export function Header({ audit, isAnyRunning, onReauditAll }: Props) {
         >
             <KeyRound className="size-4" style={{ color: palette.warning }} />
             <strong style={{ fontSize: font.size.base, color: palette.textPrimary }}>
-                Configuration audit
+                {t("host:config.title")}
             </strong>
 
             {audit ? (
                 <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                    last run {fromNow(new Date(audit.started_at_unix * 1000))}
+                    {t("host:config.lastRun", { time: fromNow(new Date(audit.started_at_unix * 1000)) })}
                 </span>
             ) : (
                 <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                    not audited yet
+                    {t("host:config.notYet")}
                 </span>
             )}
 
@@ -66,7 +68,7 @@ export function Header({ audit, isAnyRunning, onReauditAll }: Props) {
                 </div>
             )}
             {audit && total === 0 && (
-                <Badge tone="success">Clean</Badge>
+                <Badge tone="success">{t("host:config.clean")}</Badge>
             )}
 
             <span style={{ flex: 1 }} />
@@ -80,7 +82,7 @@ export function Header({ audit, isAnyRunning, onReauditAll }: Props) {
                 loading={isAnyRunning}
             >
                 <RefreshCw />
-                {isAnyRunning ? "Auditing…" : audit ? "Re-audit" : "Run audit"}
+                {t(isAnyRunning ? "host:config.running" : audit ? "host:config.again" : "host:config.run")}
             </HostActionButton>
         </div>
     );

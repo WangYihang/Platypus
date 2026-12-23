@@ -30,13 +30,13 @@ type InventoryStatusResult struct {
 	// the environment and command history; 0 when scheduled collection
 	// is off. IntervalSeconds of a kind is that kind's own.
 	ScheduleIntervalSeconds int64                 `json:"schedule_interval_seconds"`
-	PolicyMode              string                `json:"policy_mode"`
+	PolicyMode              string                `json:"policy_mode" enums:"full,masked,disabled"`
 	Kinds                   []InventoryKindStatus `json:"kinds"`
 }
 
 // InventoryKindStatus is the collection status of one inventory kind.
 type InventoryKindStatus struct {
-	Kind string `json:"kind"`
+	Kind string `json:"kind" enums:"environment,command_history,ssh_audit,auth_events,autostart,containers,credential_files,network_security,package_audit,hardware,developer_tools,git_repositories,file_integrity,neighbours,services,backups"`
 	// AutoCollect: the policy allows connect-time and scheduled
 	// collection of this kind.
 	AutoCollect bool `json:"auto_collect"`
@@ -47,7 +47,7 @@ type InventoryKindStatus struct {
 	LastAttemptUnix     int64  `json:"last_attempt_unix"`
 	LastSuccessUnix     int64  `json:"last_success_unix"`
 	LastError           string `json:"last_error,omitempty"`
-	LastTrigger         string `json:"last_trigger,omitempty"`
+	LastTrigger         string `json:"last_trigger,omitempty" enums:"connect,manual,schedule,alert"`
 	ConsecutiveFailures int    `json:"consecutive_failures"`
 	// Warnings: what the last successful collection could not cover,
 	// e.g. a home whose history it was denied (#512).

@@ -43,7 +43,7 @@ type HostBackup struct {
 type HostBackups struct {
 	InventoryHead
 	Backups    []HostBackup  `json:"backups"`
-	PolicyMode string        `json:"policy_mode"`
+	PolicyMode string        `json:"policy_mode" enums:"full,masked,disabled"`
 	Cut        *InventoryCut `json:"cut,omitempty"`
 }
 
@@ -142,12 +142,12 @@ type SaveBackupCheckRequest struct {
 	ID      string `json:"-"`
 	Name    string `json:"name"`
 	// Path or Unit is set, not both.
-	Path      string `json:"path"`
-	Unit      string `json:"unit"`
-	Tag       string `json:"tag"`
+	Path      string `json:"path,omitempty"`
+	Unit      string `json:"unit,omitempty"`
+	Tag       string `json:"tag,omitempty"`
 	MaxAgeSec int64  `json:"max_age_sec"`
-	MinSize   int64  `json:"min_size"`
-	AgeOnly   bool   `json:"age_only"`
+	MinSize   int64  `json:"min_size,omitempty"`
+	AgeOnly   bool   `json:"age_only,omitempty"`
 }
 
 func (r *SaveBackupCheckRequest) scope() Scope { return Scope{Project: r.Project} }
@@ -179,6 +179,8 @@ func backupResult(r *storage.BackupResult) (*hostbackups.Backup, error) {
 	if err := json.Unmarshal(r.Details, out); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read a result", Err: err}
 	}
+	rule := hostbackups.Rule(out.Problem)
+	out.Title, out.Description, out.Remediation = rule.Title, rule.Description, rule.Remediation
 	return out, nil
 }
 

@@ -1,28 +1,39 @@
 import { startBulkAgentUpgrade } from "@/lib/api";
 
-import { UPGRADE_STEPS, useAgentUpgradeSummary } from "../agentUpgrades";
+import { useAgentUpgradeSummary } from "../agentUpgrades";
 import RC1AgentNote from "../RC1AgentNote";
 import BulkStartDialog, { type BulkDialogProps } from "./BulkStartDialog";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 // BulkUpgradeDialog upgrades the agents of many hosts to the latest
 // published build (#502).
 export default function BulkUpgradeDialog(props: BulkDialogProps) {
+    const t = useT();
     const { data: summary } = useAgentUpgradeSummary(props.projectID);
     const latest = summary?.latest_agent_version || undefined;
     return (
         <BulkStartDialog
             {...props}
-            verb="Upgrade agents"
+            title={(count) => t("hosts:bulk.upgrade.title", { count })}
+            submit={(count) => t("hosts:bulk.upgrade.submit", { count })}
             description={
-                <>
-                    Target version: {latest ? <span className="font-mono">{latest}</span> : "the latest published build"}.
-                </>
+                latest ? (
+                    <Trans
+                        k="hosts:bulk.upgrade.target"
+                        values={{ version: latest }}
+                        parts={{ version: <span className="font-mono" /> }}
+                    />
+                ) : (
+                    t("hosts:bulk.upgrade.targetLatest")
+                )
             }
             confirm={{
-                label: "Upgrade",
+                title: (count) => t("hosts:bulk.upgrade.question", { count }),
+                label: t("hosts:upgrades.do"),
                 description: (
                     <>
-                        {UPGRADE_STEPS}
+                        {t("hosts:upgrades.steps")}
                         <RC1AgentNote builds={(summary?.hosts ?? []).map((h) => h.build_version)} />
                     </>
                 ),

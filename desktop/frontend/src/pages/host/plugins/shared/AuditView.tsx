@@ -4,10 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import StateView from "@/components/StateView";
 import type { AuditRefreshed, HostAudit, InventoryFinding } from "@/lib/api";
 import type { InventoryKind } from "@/lib/inventoryKinds";
+import { type Noun, counted } from "@/lib/nouns";
 
 import type { PluginUIProps } from "../registry";
 import AuditFindings from "./AuditFindings";
 import AuditHead from "./AuditHead";
+import { useT } from "@/i18n";
 
 export type HostProps = Pick<PluginUIProps, "projectID" | "hostID" | "active">;
 
@@ -19,6 +21,7 @@ export default function AuditView({
     active,
     kind,
     what,
+    none,
     noun,
     icon,
     hint,
@@ -29,10 +32,12 @@ export default function AuditView({
     children,
 }: HostProps & {
     kind: InventoryKind;
-    /** "credential files", for the texts. */
+    /** "the credential files", for StateView. */
     what: string;
-    /** One item and many of them. */
-    noun: readonly [one: string, many: string];
+    /** Says that they were not collected yet. */
+    none: string;
+    /** One item. */
+    noun: Noun;
     icon: ReactNode;
     /** What the view says before the first collection. */
     hint: string;
@@ -47,9 +52,10 @@ export default function AuditView({
     off?: ReactNode;
     children: (audit: HostAudit) => ReactNode;
 }) {
+    const t = useT();
     const query = useQuery({ queryKey, queryFn: () => api.get(projectID, hostID), enabled: active });
     const audit = query.data;
-    if (!audit) return <StateView state="loading" what={`the ${what}`} error={query.error} onRetry={query.refetch} />;
+    if (!audit) return <StateView state="loading" what={what} error={query.error} onRetry={query.refetch} />;
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
             <AuditHead
@@ -65,7 +71,7 @@ export default function AuditView({
                     const { items, findings: found } = await api.refresh(projectID, hostID);
                     return { items, findings: findings ? found : undefined };
                 }}
-                collected={({ items }) => `${items} ${noun[items === 1 ? 0 : 1]}`}
+                collected={({ items }) => counted(t, noun, items, items)}
             />
             {audit.collected ? (
                 <>
@@ -73,7 +79,7 @@ export default function AuditView({
                     {children(audit)}
                 </>
             ) : (
-                !off && <StateView state="empty" icon={icon} title={`The ${what} were not collected yet`} description={hint} />
+                !off && <StateView state="empty" icon={icon} title={none} description={hint} />
             )}
         </div>
     );

@@ -98,6 +98,7 @@ func TestREST_Problems(t *testing.T) {
 	for query, want := range map[string]string{
 		"?severity=critical&severity=low": "alpha/md1 beta/md2", "?kind=hardware&q=md0": "beta/md0 alpha/md0", "?q=BETA": "beta/md0 beta/md2",
 		"?tag=role%3Ddb": "beta/md0 beta/md2", "?host_id=" + alpha.ID: "alpha/md1 alpha/md0", "?sort=since": "alpha/md0 beta/md0 beta/md2 alpha/md1", "?q=100%25": "",
+		"?q=xyz&problem=hardware.nope": "", "?q=xyz&host_id=" + alpha.ID + "&problem=hardware.nope&problem=hardware.raid_degraded": "alpha/md1 alpha/md0",
 	} {
 		if got := names(do(viewer, "GET", query, nil, 200)); got != want {
 			t.Errorf("%s: %s, want %s", query, got, want)
@@ -116,7 +117,7 @@ func TestREST_Problems(t *testing.T) {
 			t.Errorf("%q: %d over all pages", sort, seen)
 		}
 	}
-	for _, bad := range []string{"?kind=nope", "?severity=nope", "?sort=nope", "?cursor=nope", "?limit=ten"} {
+	for _, bad := range []string{"?kind=nope", "?severity=nope", "?sort=nope", "?cursor=nope", "?limit=ten", "?" + strings.Repeat("&problem=x", 101)} {
 		do(viewer, "GET", bad, nil, 400)
 	}
 

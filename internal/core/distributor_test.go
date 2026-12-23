@@ -76,7 +76,7 @@ func TestRenderInstallScript_ServerCA(t *testing.T) {
 	if strings.Contains(got, "curl -fsSLk ") || strings.Contains(got, "TLS_MODE=insecure") {
 		t.Errorf("script skips TLS verification\n%s", got)
 	}
-	for _, want := range []string{"PLATYPUS_TLS_CA=", "export PLATYPUS_TLS_CA", "--cacert $CA_FILE", "base64 -d", "TLS_MODE=ca", "TLS_MODE=system"} {
+	for _, want := range []string{"PLATYPUS_TLS_CA=", "export PLATYPUS_TLS_CA", "--cacert $CA_FILE", "base64 -d", "openssl base64 -d -A", "TLS_MODE=ca", "TLS_MODE=system"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("script missing %q\n%s", want, got)
 		}
@@ -101,9 +101,11 @@ func TestRenderInstallScriptPS1_ServerCA(t *testing.T) {
 
 	for _, want := range []string{
 		"$env:PLATYPUS_TLS_CA = ",
+		"$ProgressPreference = 'SilentlyContinue'",
 		"X509Certificate2",
 		"ServerCertificateValidationCallback",
-		"SslPolicyErrors]::None",
+		"SslPolicyErrors.None",
+		"[PlatypusServerCA]::On([Convert]::FromBase64String($env:PLATYPUS_TLS_CA))",
 		"$AgentToken = '",
 		"$AgentServerKey = '" + testServerKey + "'",
 		"--server-key $AgentServerKey",
@@ -131,7 +133,7 @@ func TestRenderInstallScriptPS1_SystemTrustByDefault(t *testing.T) {
 // TestRenderInstallScript_DownloadCascade locks in the multi-tool
 // fallback that solves the macOS LibreSSL "unsupported algorithm"
 // cascade: the inner script must probe curl → wget → python3 →
-// fetch and proceed with the first one that's installed AND
+// fetch → ftp and proceed with the first one that's installed AND
 // succeeds. Without this, a single broken curl on the target host
 // blocks the whole install even though wget / python3 would work.
 func TestRenderInstallScript_DownloadCascade(t *testing.T) {
@@ -149,13 +151,15 @@ func TestRenderInstallScript_DownloadCascade(t *testing.T) {
 
 	// The cascade order matters: curl is the lowest-friction default
 	// (most hosts have it), wget is the most common fallback, python3
-	// works whenever both are missing or broken on TLS, and fetch is
-	// the BSD straggler. Verify they appear in that order.
+	// works whenever both are missing or broken on TLS, and fetch
+	// and ftp are all a new BSD has. Verify they appear in that order.
 	probes := []string{
 		"command -v curl",
 		"command -v wget",
 		"command -v python3",
 		"command -v fetch",
+		`"$OS" = openbsd`,
+		`"$OS" = netbsd`,
 	}
 	prev := -1
 	for _, p := range probes {
@@ -177,6 +181,8 @@ func TestRenderInstallScript_DownloadCascade(t *testing.T) {
 		`--ca-certificate=$CA_FILE`,
 		`ssl.create_default_context(cafile=`,
 		`--ca-cert=$CA_FILE`,
+		`-S cafile=$CA_FILE`,
+		`SSL_CERT_FILE=$CA_FILE`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("cascade missing CA-pin flag for one downloader: %q\n%s", want, got)
@@ -196,20 +202,31 @@ func TestRenderInstallScript_ForceInsecureDownload(t *testing.T) {
 
 // TestRenderInstallScriptPS1_ForceInsecureDownload covers the Windows
 // half of the same thread-through: force-insecure mode must install
-// `{ $true }` on the SPM (so IWR succeeds against any cert) and must
+// an accept-all callback (so IWR succeeds against any cert) and must
 // drop the BITS fallback. BITS uses the Windows system trust store
 // and IGNORES the SPM callback — falling through to it would replace
 // the IWR result with a misleading "certificate authority is invalid"
 // error from the BITS layer.
 func TestRenderInstallScriptPS1_ForceInsecureDownload(t *testing.T) {
 	got := renderInstallScriptPS1(testConsume(), testPinsWithCA, "distributor.example.com", true)
-	if !strings.Contains(got, "ServerCertificateValidationCallback = { $true }") {
-		t.Fatalf("PS1 script should force callback=true when download_tls=insecure\n%s", got)
+	if !strings.Contains(got, PS1AcceptAnyCert) || !strings.Contains(got, "['Invoke-WebRequest:SkipCertificateCheck'] = $true") {
+		t.Fatalf("PS1 script should accept any certificate when download_tls=insecure\n%s", got)
 	}
-	if strings.Contains(got, "$Ca = ") {
+	if strings.Contains(got, "PlatypusServerCA") {
 		t.Fatalf("PS1 script should not install CA-pinning callback in force-insecure mode\n%s", got)
 	}
 	if strings.Contains(got, "Start-BitsTransfer") {
 		t.Fatalf("PS1 script should not fall back to BITS in force-insecure mode (BITS ignores the SPM callback)\n%s", got)
+	}
+}
+
+// A script block as certificate callback fails on Windows: .NET calls it
+// on a thread without a PowerShell runspace.
+func TestRenderInstallScriptPS1_NoScriptBlockCallback(t *testing.T) {
+	for _, insecure := range []bool{true, false} {
+		got := strings.ReplaceAll(renderInstallScriptPS1(testConsume(), testPinsWithCA, "distributor.example.com", insecure), " ", "")
+		if strings.Contains(got, "ServerCertificateValidationCallback={") {
+			t.Errorf("insecure=%v: certificate callback is a script block\n%s", insecure, got)
+		}
 	}
 }

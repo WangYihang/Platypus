@@ -3,5 +3,7 @@ feature: hardware
 reads: CPU, memory, PCI and USB devices, disks with their health and arrays, kernel modules and the state of the running kernel, from /proc, /sys and the output of smartctl.
 probe:
   method: collect_hardware
+  refresh: hardware/refresh
+  read: hardware/items
   expect: items
   contains: boot_id

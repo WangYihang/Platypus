@@ -56,7 +56,7 @@ var ruleset = hostaudit.Ruleset{Prefix: Category + ".", Category: Category, Rule
 		ID:          "raid_degraded",
 		Title:       "A RAID is missing a disk",
 		Description: "The RAID runs without all of its disks. Depending on its level, the next disk that fails takes the data with it.",
-		Remediation: "See `cat /proc/mdstat` and `mdadm --detail`, replace the disk and add it with `mdadm --add`.",
+		Remediation: "See `cat /proc/mdstat` and `mdadm --detail`, replace the disk and add it with `mdadm --add`. Make sure that it is the new disk: everything on it is overwritten.",
 	},
 	{
 		ID:          "pool_degraded",

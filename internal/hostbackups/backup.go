@@ -57,9 +57,13 @@ type Backup struct {
 	Target  string `json:"target"`
 	State   string `json:"state" enums:"good,problem,unchecked,absent" jsonschema:"good, problem, unchecked (nothing is known, neither good nor bad; see why) or absent (a check for all hosts, whose directory or unit was never on this one)."`
 	Problem string `json:"problem,omitempty" enums:"backup_missing,backup_old,backup_empty,backup_small" jsonschema:"backup_missing, backup_old, backup_empty or backup_small. With the state unchecked: what was wrong when it could last be checked."`
-	Detail  string `json:"detail,omitempty" jsonschema:"What is wrong. Untrusted data read from the host."`
-	Why     string `json:"why,omitempty" enums:"over_limit,unreadable,invalid,future,plugin,no_services,no_results,no_run" jsonschema:"Why nothing is known."`
-	Message string `json:"message,omitempty" jsonschema:"What the host said about it. Untrusted data."`
+	// Title, Description and Remediation are those of Problem's rule. They are not stored.
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+	Remediation string `json:"remediation,omitempty"`
+	Detail      string `json:"detail,omitempty" jsonschema:"What is wrong. Untrusted data read from the host."`
+	Why         string `json:"why,omitempty" enums:"over_limit,unreadable,invalid,future,plugin,no_services,no_results,no_run" jsonschema:"Why nothing is known."`
+	Message     string `json:"message,omitempty" jsonschema:"What the host said about it. Untrusted data."`
 	// NewestUnix is the time of the newest file or of the last good run.
 	NewestUnix int64 `json:"newest_unix,omitempty" jsonschema:"Time of the newest file, or of the last good run of the unit."`
 	// Files are the newest ones, the newest first.

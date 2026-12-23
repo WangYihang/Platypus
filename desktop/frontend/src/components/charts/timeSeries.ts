@@ -1,3 +1,4 @@
+import { locale } from "@/i18n";
 import { formatBytes } from "@/pages/host/format";
 
 // One series of a TimeChart. With max, a shade reaches from the value up to
@@ -66,6 +67,6 @@ export function timeTicks(since: number, until: number): number[] {
 export function timeLabel(at: number, long: boolean): string {
     const d = new Date(at * 1000);
     return long
-        ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })
-        : d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+        ? d.toLocaleDateString(locale("en-GB"), { day: "numeric", month: "short" })
+        : d.toLocaleTimeString(locale("en-GB"), { hour: "2-digit", minute: "2-digit" });
 }

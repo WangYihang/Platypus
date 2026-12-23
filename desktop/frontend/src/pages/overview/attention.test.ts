@@ -72,7 +72,7 @@ const PROBLEMS: ProblemsPage = {
     coverage: [{ kind: "hardware", checked: 18, failed: 0, never: 0 }],
 };
 const worst = {
-    host_id: "h1", hostname: "db-01", kind: "hardware", item: "name:md0", problem: "raid_degraded", severity: "high", title: "Server text",
+    host_id: "h1", hostname: "db-01", kind: "hardware", item: "name:md0", problem: "raid_degraded", severity: "high", title: "A RAID is missing a disk",
     first_seen_unix: 1, checked_at_unix: 2,
 } as Problem;
 const quiet: Sources = {

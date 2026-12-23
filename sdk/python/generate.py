@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -32,14 +33,42 @@ def spec_hash() -> str:
 
 def short_names(definitions: dict[str, Any]) -> dict[str, str]:
     """internal_api.hostResponse becomes HostResponse. Where two packages
-    have the same name, both get the package in front."""
-    parts = {full: re.split(r"[./_]", full) for full in definitions}
-    camel = {full: p[-1][0].upper() + p[-1][1:] for full, p in parts.items()}
-    lower = [n.lower() for n in camel.values()]
-    return {
-        full: parts[full][-2].capitalize() + name if lower.count(name.lower()) > 1 else name
-        for full, name in camel.items()
-    }
+    have the same name, both get the package in front. A generic type,
+    operations.ReportList-operations_AlertView, becomes ReportListAlertView.
+    The web UI names them the same way (scripts/api_types)."""
+
+    def words(name: str) -> list[str]:
+        return [w[0].upper() + w[1:] for w in re.split(r"[./_]", name)]
+
+    count = Counter(words(full)[-1].lower() for full in definitions if "-" not in full)
+
+    def short(name: str) -> str:
+        package, last = words(name)[-2:]
+        return package + last if count[last.lower()] > 1 else last
+
+    names = {full: "".join(map(short, full.split("-"))) for full in definitions}
+    if len(set(names.values())) != len(names):
+        sys.exit("two types of the API have the same short name")
+    return names
+
+
+def sent_types(spec: dict[str, Any]) -> set[str]:
+    """The types that a request has in its body, with all they contain."""
+    found: set[str] = set()
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            name = str(node.get("$ref", "")).removeprefix("#/definitions/")
+            if name in spec["definitions"] and name not in found:
+                found.add(name)
+                walk(spec["definitions"][name])
+        for child in node.values() if isinstance(node, dict) else node if isinstance(node, list) else ():
+            walk(child)
+
+    for path in spec["paths"].values():
+        for operation in path.values():
+            walk(operation.get("parameters"))
+    return found
 
 
 def prepare(spec: dict[str, Any]) -> dict[str, Any]:
@@ -64,6 +93,10 @@ def prepare(spec: dict[str, Any]) -> dict[str, Any]:
                 node[key] = {"$ref": "#/definitions/AnyValue"}
         return node
 
+    # An older server does not send a field that is new here, and the generated
+    # code would refuse its whole answer.
+    for name in spec["definitions"].keys() - sent_types(spec):
+        spec["definitions"][name].pop("required", None)
     spec["paths"] = walk(spec["paths"])
     spec["definitions"] = {names[k]: walk(v) for k, v in spec["definitions"].items()}
     spec["definitions"]["AnyValue"] = {}

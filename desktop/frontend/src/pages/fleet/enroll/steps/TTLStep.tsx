@@ -2,6 +2,7 @@ import { font, palette } from "../../../../layout/theme";
 import { formatSeconds } from "../../../../lib/time";
 import NumberInput from "@/components/NumberInput";
 import Field from "@/components/Field";
+import { useT } from "@/i18n";
 
 interface Props {
     ttlSeconds: number | undefined;
@@ -16,25 +17,25 @@ export default function TTLStep({
     maxUses,
     onMaxUsesChange,
 }: Props) {
+    const t = useT();
     return (
         <div className="space-y-3" data-testid="enroll-wizard-ttl">
             <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
-                Set how long this install URL remains valid and how many times
-                it can be fetched.
+                {t("enrollment:uses.hint")}
             </div>
             <Field
-                label="Expires in (seconds)"
+                label={t("enrollment:form.ttl")}
                 hint={
                     typeof ttlSeconds === "number" && ttlSeconds > 0
-                        ? `Current: ${formatSeconds(ttlSeconds)}`
-                        : "Default 300 seconds (5 minutes). Use 2592000 for 30d or 31536000 for 1y."
+                        ? t("enrollment:uses.current", { time: formatSeconds(ttlSeconds) })
+                        : t("enrollment:uses.ttlDefault")
                 }
             >
-                <NumberInput placeholder="300 (= 5m)" value={ttlSeconds} onChange={onChange} />
+                <NumberInput placeholder={t("enrollment:form.installTtlExample")} value={ttlSeconds} onChange={onChange} />
             </Field>
             <Field
-                label="Max URL uses"
-                hint="Each fetch mints a fresh single-use enrollment token. Default 1 (one-shot); set higher for a reusable install link."
+                label={t("enrollment:uses.url")}
+                hint={t("enrollment:uses.urlHint")}
             >
                 <NumberInput
                     placeholder="1"

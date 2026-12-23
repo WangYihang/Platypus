@@ -28,7 +28,7 @@ function show(checks: BackupCheckView[], over: Partial<BackupChecks> = {}, hosts
         if (path.endsWith("/hosts")) {
             return Promise.resolve({
                 hosts: [
-                    { host_id: "h1", hostname: "db-01", state: "problem", result: { target: "x", problem: "backup_old", newest_unix: 1_700_000_000 } },
+                    { host_id: "h1", hostname: "db-01", state: "problem", result: { target: "x", problem: "backup_old", title: "Backup too old", newest_unix: 1_700_000_000 } },
                     { host_id: "h2", hostname: "db-02", state: "unchecked", result: { target: "x", why: "plugin" } },
                     { host_id: "h3", hostname: "db-03" },
                 ],

@@ -6,10 +6,12 @@ import { Button } from "@/components/ui/button";
 
 import { activePage, mayOpen } from "./nav";
 import { NavCount, useNavScope } from "./SubNav";
+import { useT } from "@/i18n";
 
 // TabRow is the second row of the header: the project's pages, or the
 // server's outside a project. On a phone it scrolls, and a chevron says so.
 export default function TabRow() {
+    const t = useT();
     const { pages, path, access, href } = useNavScope();
     const tabs = pages.filter((p) => mayOpen(access, p));
     const active = activePage(tabs, path);
@@ -35,19 +37,19 @@ export default function TabRow() {
         <div className="relative">
             <nav
                 ref={row}
-                aria-label="Main"
+                aria-label={t("layout:main")}
                 onScroll={measure}
                 className="flex overflow-x-auto px-1 [scrollbar-width:none] md:px-5"
             >
-                {tabs.map((t) => (
+                {tabs.map((tab) => (
                     <Link
-                        key={t.path}
-                        to={href(t)}
-                        aria-current={t === active ? "page" : undefined}
+                        key={tab.path}
+                        to={href(tab)}
+                        aria-current={tab === active ? "page" : undefined}
                         className="inline-flex h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium whitespace-nowrap text-text-secondary -outline-offset-2 hover:text-text-primary aria-[current=page]:border-text-primary aria-[current=page]:text-text-primary"
                     >
-                        {t.label}
-                        <NavCount of={t.count} />
+                        {tab.label}
+                        <NavCount of={tab.count} />
                     </Link>
                 ))}
             </nav>

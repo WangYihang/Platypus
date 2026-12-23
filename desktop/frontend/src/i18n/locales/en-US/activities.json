@@ -7,5 +7,79 @@
         "title": "{{n}} identical reads between {{from}} and {{to}}, recorded as one row",
         "count": "Calls",
         "range": "Time range"
+    },
+    "export": {
+        "done": "Exported events as {{format}}",
+        "failed": "export: {{error}}",
+        "do": "Export {{format}}"
+    },
+    "none": "No events yet",
+    "noneWhy": "As users, agents, and the server do things, their actions appear here.",
+    "subtitle": "What's happening across {{project}}",
+    "detail": {
+        "actorId": "Actor ID",
+        "error": "Error",
+        "targetType": "Target type",
+        "client": "Client",
+        "session": "Session",
+        "requestId": "Request ID",
+        "meta": "Meta"
+    },
+    "column": {
+        "action": "Action",
+        "when": "When",
+        "actor": "Actor",
+        "category": "Category",
+        "target": "Target",
+        "outcome": "Outcome",
+        "duration": "Duration",
+        "ip": "IP address",
+        "source": "Source",
+        "scope": "Scope",
+        "project": "Project",
+        "token": "Token"
+    },
+    "within": {
+        "24h": "Last 24 hours",
+        "7d": "Last 7 days",
+        "30d": "Last 30 days"
+    },
+    "actorText": "User name or ID",
+    "you": "{{name}} (you)",
+    "source": {
+        "human": "Users and their tokens",
+        "agent": "Agents",
+        "system": "Server"
+    },
+    "withServer": "With server-wide events",
+    "outcome": {
+        "success": "success",
+        "denied": "denied",
+        "error": "error"
+    },
+    "duration": {
+        "ms": "{{n}} ms",
+        "s": "{{n}} s"
+    },
+    "category": {
+        "auth": "auth",
+        "session": "session",
+        "command": "command",
+        "file": "file",
+        "tunnel": "tunnel",
+        "listener": "listener",
+        "agent": "agent",
+        "admin": "admin",
+        "project": "project",
+        "server": "server",
+        "user": "user",
+        "http": "http"
+    },
+    "actorType": {
+        "user": "user",
+        "api_token": "api_token",
+        "agent": "agent",
+        "system": "system",
+        "anonymous": "anonymous"
     }
 }

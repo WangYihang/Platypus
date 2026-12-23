@@ -46,14 +46,7 @@ func Flags() []string {
 }
 
 // Rule returns a rule by its ID, an empty one for an ID of a newer release.
-func Rule(id string) hostaudit.Rule {
-	for _, r := range ruleset.Rules {
-		if r.ID == id {
-			return r
-		}
-	}
-	return hostaudit.Rule{ID: id}
-}
+func Rule(id string) hostaudit.Rule { return ruleset.Rule(id) }
 
 // Evaluate returns a finding for each rule that applies, with the services as
 // evidence.

@@ -1,90 +1,26 @@
-import { ApiError, type ErrorBody } from "../apiError";
+import { ApiError } from "../apiError";
 import { authFetch, authJSON } from "../auth";
+import type * as api from "./schema.gen";
 
 // What uses the space of a host's file systems (#582), as in
 // internal/operations/ops_disk_space.go. Names and paths come from the host.
 
-export interface DiskSpaceFileSystem {
-    mountpoint: string;
-    device: string;
-    type: string;
-    total_bytes: number;
-    used_bytes: number;
-    /** 0 when there is no fixed number. */
-    inodes: number;
-    inodes_used: number;
-}
+export type DiskSpaceFileSystem = api.DiskSpaceFileSystem;
 
-export interface DiskSpaceSearched {
-    searched_at_unix: number;
-    duration_ms: number;
-    /** The limit that ended the search early: sizes are at least what is shown. */
-    stopped_after?: "time" | "directories" | "hard_links";
-}
+export type FileSystemSpace = api.FileSystemSpace;
 
-export interface FileSystemSpace extends DiskSpaceFileSystem {
-    last_search?: DiskSpaceSearched;
-}
-
-export interface HostDiskSpace {
-    file_systems?: FileSystemSpace[];
-    /** Why the host cannot be searched now. */
-    unavailable?: ErrorBody;
-    result?: DiskSpaceResult;
-}
+export type HostDiskSpace = api.HostDiskSpace;
 
 /** A file, or a directory with its largest entries. */
-export interface DiskSpaceTree {
-    name: string;
-    bytes: number;
-    directory?: boolean;
-    entries?: DiskSpaceTree[];
-    others?: number;
-    others_bytes?: number;
-    /** Its entries were not kept, as it is small. */
-    cut?: boolean;
-}
+export type DiskSpaceTree = api.DiskSpaceTree;
 
-export interface DiskSpaceDeleted {
-    path: string;
-    bytes: number;
-    pid: number;
-    process: string;
-    service?: string;
-    container?: boolean;
-    processes: number;
-}
+export type DiskSpaceDeleted = api.DiskSpaceDeleted;
 
-export interface DiskSpaceKnown {
-    kind: string;
-    path: string;
-    bytes: number;
-}
+export type DiskSpaceKnown = api.DiskSpaceKnown;
 
-export interface DiskSpaceResult extends DiskSpaceSearched {
-    file_system: DiskSpaceFileSystem;
-    files: number;
-    directories: number;
-    unreadable_directories: number;
-    agent_is_root: boolean;
-    shared_blocks: boolean;
-    found_bytes: number;
-    unexplained_bytes: number;
-    largest_files: { path: string; bytes: number }[];
-    deleted: DiskSpaceDeleted[];
-    deleted_files: number;
-    deleted_bytes: number;
-    known: DiskSpaceKnown[];
-    most_entries: { path: string; entries: number }[];
-    tree: DiskSpaceTree;
-}
+export type DiskSpaceResult = api.DiskSpaceResult;
 
-export interface DiskSpaceProgress {
-    files: number;
-    directories: number;
-    bytes: number;
-    elapsed_ms: number;
-}
+export type DiskSpaceProgress = api.DiskSpaceProgress;
 
 const base = (pid: string, hid: string) => `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/disk-space`;
 
@@ -118,7 +54,7 @@ export async function searchDiskSpace(
         const lines = (rest + value).split("\n");
         rest = lines.pop()!;
         for (const line of lines) {
-            const got = JSON.parse(line) as { progress?: DiskSpaceProgress; result?: DiskSpaceResult; error?: string };
+            const got = JSON.parse(line) as api.DiskSpaceEvent & { error?: string };
             if (got.result) return got.result;
             if (got.error) throw new ApiError(502, line);
             if (got.progress) onProgress(got.progress);

@@ -1,0 +1,345 @@
+{
+    "severity": {
+        "only": "{{severity}}",
+        "orWorse": "{{severity}}或以上"
+    },
+    "kind": {
+        "ssh_key_added": "新的 SSH 密钥",
+        "login_after_failures": "多次失败后登录成功",
+        "finding_new": "新的安全问题",
+        "login_failures": "大量登录失败",
+        "host_offline": "主机离线",
+        "usage_high": "用量过高",
+        "oom_kill": "内存耗尽",
+        "item_new": "主机上的新内容",
+        "host_health": "主机健康",
+        "service_failed": "服务失败",
+        "backup_problem": "备份故障",
+        "file_changed": "受监控的文件有变化"
+    },
+    "when": {
+        "ssh_key_added": "某个账号开始接受一个以前不接受的 SSH 密钥。",
+        "login_after_failures_other": "某个地址登录成功，而它在之前 {{count}} 分钟内在这台主机上失败过 {{failures}} 次或更多。",
+        "finding_new": "安全扫描、SSH 审计，或者对自启动项、容器、凭据文件、网络安全、Git 仓库的采集，在主机上发现了以前没有的问题，严重程度为{{severity}}。",
+        "login_failures_other": "一台主机在 {{count}} 分钟内有 {{failures}} 次或更多登录失败，所有来源地址合计。",
+        "host_offline_other": "主机 {{count}} 分钟没有联系服务端。",
+        "oom_kill": "Linux 主机的内核因为内存不足结束了一个进程。24 小时没有再发生，告警就结束。",
+        "item_new": "采集时在主机上发现了新的{{items}}。同一类一次超过 10 个时，合成一条告警。",
+        "host_health": "采集硬件时在主机上发现了新的故障，比如 RAID 缺了一块盘，严重程度为{{severity}}。每个部件有自己的告警，部件恢复正常或有人标记为预期内后结束。",
+        "service_failed": "Linux 主机上的服务或定时任务失败（高），或在 15 分钟内自动重启 3 次（中），严重程度为{{severity}}。每个服务有自己的告警，重新运行或有人标记为预期内后结束。",
+        "backup_problem": "项目的备份检查发现备份找不到、太旧或是空的（高），或者比以前小很多（中），严重程度为{{severity}}。新建的检查第一次执行时也会告警。每个检查在一台主机上只有一条告警，备份恢复正常或有人标记为预期内后结束。",
+        "file_changed": "主机上严重程度为{{severity}}的受监控文件变了，而且变化后的内容不是软件包自带的。变化被接受或还原后，告警结束。"
+    },
+    "usageWhen": {
+        "disk_other": "主机的某个磁盘用量达到或超过 {{limit}}%，并持续 {{count}} 分钟。低于 {{end}}% 时告警结束。",
+        "memory_other": "主机的内存用量达到或超过 {{limit}}%，并持续 {{count}} 分钟。低于 {{end}}% 时告警结束。",
+        "cpu_other": "主机的 CPU 用量达到或超过 {{limit}}%，并持续 {{count}} 分钟。低于 {{end}}% 时告警结束。",
+        "memory_pressure_other": "Linux 主机等待内存的时间占比达到或超过 {{limit}}%，并持续 {{count}} 分钟。低于 {{end}}% 时告警结束。"
+    },
+    "metric": {
+        "disk": "每个磁盘",
+        "memory": "内存",
+        "cpu": "CPU",
+        "memory_pressure": "等待内存的时间"
+    },
+    "item": {
+        "entry": "自启动项",
+        "container": "容器",
+        "port": "端口",
+        "program": "程序"
+    },
+    "event": {
+        "host": {
+            "pending": "有主机等待批准",
+            "approved": "主机被批准"
+        },
+        "bulk_task": {
+            "ended": "批量任务结束"
+        },
+        "terminal": {
+            "opened": "有人打开终端"
+        },
+        "plugin": {
+            "installed": "安装了插件",
+            "upgraded": "升级了插件"
+        },
+        "enrollment_token": {
+            "created": "创建了注册令牌或安装命令"
+        },
+        "inspection": {
+            "ended": "巡检结束"
+        }
+    },
+    "channelKind": {
+        "slack": "Slack",
+        "feishu": "飞书 / Lark",
+        "telegram": "Telegram",
+        "wecom": "企业微信",
+        "dingtalk": "钉钉",
+        "email": "邮件",
+        "discord": "Discord",
+        "ntfy": "ntfy（手机推送）",
+        "gotify": "Gotify（手机推送）",
+        "bark": "Bark（iPhone 推送）",
+        "json": "JSON"
+    },
+    "setting": {
+        "url": "URL",
+        "signingKey": "签名密钥",
+        "botToken": "机器人令牌",
+        "chatId": "会话 id",
+        "topicId": "话题 id",
+        "recipients": "收件人",
+        "topic": "主题",
+        "accessToken": "访问令牌",
+        "applicationToken": "应用令牌",
+        "deviceKey": "设备密钥"
+    },
+    "hint": {
+        "stored": "加密保存，以后不再显示。",
+        "slackUrl": "Slack 的 incoming webhook URL，或者兼容 Slack 消息的服务的 URL。加密保存，以后只显示其中的主机名。",
+        "feishuUrl": "自定义机器人的 webhook URL。加密保存，以后只显示其中的主机名。",
+        "feishuKey": "只有开启了签名校验的机器人才需要：填它的密钥。",
+        "chatId": "群组的 id 是负数。",
+        "topicId": "只有开启了话题的群组才需要：消息链接里倒数第二个数字。",
+        "botUrl": "机器人的 webhook URL。加密保存，以后只显示其中的主机名。",
+        "dingtalkKey": "加签机器人的密钥，以 SEC 开头。",
+        "recipients": "最多 10 个地址，用英文逗号分隔，收件人互相可见。两封邮件至少间隔 5 分钟，所以后一条告警可能晚 5 分钟才到。",
+        "webhookUrl": "webhook URL。加密保存，以后只显示其中的主机名。",
+        "ntfyUrl": "只填服务器地址，不带主题。加密保存，以后只显示其中的主机名。",
+        "ntfyTopic": "可以用字母、数字、- 和 _。加密保存，以后不再显示。",
+        "ntfyToken": "只有要求令牌的服务器才需要，以 tk_ 开头。",
+        "gotifyUrl": "Gotify 服务器的地址。加密保存，以后只显示其中的主机名。",
+        "barkUrl": "App 使用的 Bark 服务器。加密保存，以后只显示其中的主机名。",
+        "jsonUrl": "用 POST 接收 JSON。加密保存，以后只显示其中的主机名。",
+        "jsonKey": "可选。接收方可以用它验证消息来自这个服务端。"
+    },
+    "help": {
+        "telegramBot": "在 Telegram 里给 @BotFather 发送 /newbot，它会回复新机器人的令牌。",
+        "telegramGroup": "把机器人加到群组里，或者设为频道的管理员。如果想自己接收消息，给机器人发送 /start。",
+        "telegramChat": "在群组里发一条以 / 开头的消息，然后打开 https://api.telegram.org/bot<token>/getUpdates：“chat”里“id”的数字就是会话 id。公开的群组或频道可以直接用 @名称。",
+        "wecom": "在企业微信群的设置里添加群机器人，复制它的 webhook URL。这个 URL 要保密：拿到它的人都能往群里发消息。",
+        "dingtalkBot": "在钉钉群的设置里添加“自定义”机器人，复制它的 webhook URL。",
+        "dingtalkSigning": "安全设置选“加签”，把它的密钥填到下面的“签名密钥”里。",
+        "dingtalkOther": "如果改用“自定义关键词”，填 Platypus：每条消息都以它开头，不含关键词的消息会被钉钉拒收。如果用“IP地址”，填服务端的公网地址。",
+        "discord": "在 Discord 频道的设置里打开“整合”→“Webhook”，新建一个并复制它的 URL。",
+        "ntfyTopic": "想一个主题名，在 ntfy App 里订阅它。",
+        "ntfyOpen": "在 ntfy.sh 这类开放的服务器上，知道主题名的人都能看到消息。用一个很长的随机名称，或者用要求令牌的服务器。",
+        "gotify": "在 Gotify 服务器上创建一个应用（application），复制它的令牌。客户端（client）的令牌不能用。",
+        "barkKey": "打开 Bark App，从示例 URL 里复制密钥，也就是服务器地址后面的那一段。",
+        "barkCritical": "严重告警在手机静音或专注模式下也会响铃。"
+    },
+    "column": {
+        "name": "名称",
+        "sendsTo": "发到",
+        "lastMessage": "最近一条消息",
+        "on": "启用",
+        "actions": "操作",
+        "rule": "规则",
+        "lastSeen": "最近发生",
+        "times": "次数",
+        "hosts": "主机",
+        "severity": "严重程度",
+        "sentTo": "发到",
+        "lastAlert": "上次告警",
+        "alert": "告警",
+        "host": "主机",
+        "state": "状态"
+    },
+    "channel": {
+        "saved": "渠道已保存",
+        "added": "渠道已添加。在要发送告警的规则里选择它",
+        "edit": "编辑渠道",
+        "add": "添加渠道",
+        "trust": "消息里有主机名、账号、IP 地址和密钥指纹，只发给你信任的接收方。",
+        "kind": "种类",
+        "nameExample": "值班",
+        "unavailable": "{{kind}}不可用",
+        "unavailableWhy": "原因：{{why}}。",
+        "setUp": "设置步骤",
+        "hostEvents": "主机上线或离线时通知",
+        "hostEventsHint": "主机一分钟没有联系服务端，就通知离线。如果主机离线的规则也发到这里，一次离线会通知两次：先马上通知，到了规则规定的分钟数再作为告警通知。",
+        "serverBot": "这个服务端另有自己的机器人，它通知所有主机的情况。",
+        "otherEvents": "还在这些时候通知",
+        "otherEventsHint": "消息里会写明是谁做的，但不会包含命令、输出和理由。",
+        "keepTarget": "留空则保留 {{target}}。",
+        "keepStored": "留空则保留已保存的值。",
+        "removeSetting": "删除{{what}}"
+    },
+    "channels": {
+        "how": "消息怎么发送",
+        "byRule": "规则把告警发到它选择的渠道。没有选择渠道时，告警只显示在这里。",
+        "otherEvents": "渠道还可以接收其他事件的通知，比如主机离线、有人打开终端。",
+        "howOften": "每个渠道 30 秒内最多发一条消息，邮件是 5 分钟一封。一条消息最多列出 50 条告警和 50 台主机，并写明总数。",
+        "over": "告警结束满 10 分钟，才发送结束的消息。在此之前重新打开的，什么也不发。",
+        "retries": "没有送达的消息，会在大约 12 小时内尝试 8 次。",
+        "none": "没有渠道",
+        "noneWhy": "添加渠道后，告警和主机事件可以发到飞书、Slack、Telegram 等聊天软件，也可以发邮件、推送到手机，或者发给你自己的服务。",
+        "isOn": "“{{name}}”已启用",
+        "hostEvents": "主机事件",
+        "failed": "<time/>发送失败：{{error}}",
+        "arrived": "<time/>送达",
+        "noMessage": "还没有消息"
+    },
+    "isOff": "“{{name}}”已停用",
+    "turnOnFailed": "无法启用：{{error}}",
+    "turnOff": {
+        "title": "停用“{{name}}”？",
+        "channel": "还没有发出的消息会作废，停用期间发生的事以后也不会补发。告警仍保留在列表里。",
+        "rule": "它的未处理告警会结束。停用期间发生的事，以后重新启用也不会补发告警。",
+        "do": "停用"
+    },
+    "delete": {
+        "title": "删除“{{name}}”？",
+        "channel": "规则不再向它发送，它的发送记录也会删除。告警仍保留在列表里。",
+        "rule": "它的未处理告警会结束。它产生过的告警仍保留在列表里。",
+        "doChannel": "删除渠道",
+        "doRule": "删除规则",
+        "done": "“{{name}}”已删除",
+        "named": "删除“{{name}}”"
+    },
+    "editNamed": "编辑“{{name}}”",
+    "test": {
+        "do": "发送测试",
+        "doFor": "向“{{name}}”发送测试消息",
+        "arrived": "“{{name}}”收到了测试消息",
+        "notArrived": "测试消息没有送达：{{error}}",
+        "notSent": "无法发送测试消息：{{error}}"
+    },
+    "deliveries": {
+        "failed": "无法加载发送记录",
+        "title": "发送到的渠道",
+        "opened": "告警发到 {{channel}}",
+        "resolved": "告警结束的消息发到 {{channel}}",
+        "last": "共 {{total}} 条，这里是最近的 {{n}} 条。"
+    },
+    "detail": {
+        "collecting": "提前采集",
+        "collectingUntil": "{{kinds}}：每小时一次，到 <time/>为止；告警被确认后也会停止。",
+        "firstSeen": "首次发生",
+        "acknowledgedBy": "<time/>，{{who}}",
+        "resolvedWhy": "<time/>。{{why}}",
+        "openHost": "打开主机的“{{view}}”"
+    },
+    "state": {
+        "open": "未处理",
+        "acknowledged": "已确认",
+        "resolved": "已恢复"
+    },
+    "rule": {
+        "saved": "规则已保存",
+        "added": "规则已添加并启用，只对之后发生的事告警",
+        "edit": "编辑规则",
+        "add": "添加规则",
+        "editNote": "已有的告警不受影响。",
+        "addNote": "只对之后发生的事告警。",
+        "watchFor": "监控内容",
+        "severity": "告警的严重程度",
+        "exceptHint": "用于不需要告警的主机。",
+        "usageOf": "监控的用量",
+        "fromSeverity": "最低严重程度",
+        "newItems": "新增的内容",
+        "programs": "更新和部署都会带来新的程序。",
+        "sendTo": "告警发到",
+        "channelsFailed": "无法加载渠道",
+        "channelOff": "（已停用）",
+        "noChannels": "还没有渠道。要发送告警，先在“告警 → 渠道”里添加一个。"
+    },
+    "param": {
+        "failures": "登录失败次数（至少）",
+        "window_min": "时间范围（分钟）",
+        "offline_min": "离线时长（分钟）",
+        "limit_percent": "达到（%）",
+        "high_min": "持续时间（分钟）"
+    },
+    "preview": {
+        "do": "用已有数据预览",
+        "failed": "无法预览",
+        "onHosts": "，涉及 {{hosts}}",
+        "found": {
+            "offline_other": "现在有 {{count}} 台主机离线达到这个时长",
+            "usage_other": "现在有 {{count}} 条告警{{where}}",
+            "findings_other": "现在有 {{count}} 个达到这个严重程度的问题{{where}}",
+            "problems_other": "现在有 {{count}} 个达到这个严重程度的故障{{where}}",
+            "items_other": "最近 7 天新增 {{count}} 个{{where}}",
+            "files_other": "现在有 {{count}} 处达到这个严重程度的变化还没有接受{{where}}",
+            "keys_other": "现在已知 {{count}} 个 SSH 密钥{{where}}",
+            "past_other": "最近 7 天有 {{count}} 条告警{{where}}"
+        },
+        "note": {
+            "offline": "规则启用之前就离线的主机不告警。",
+            "usage": "规则启用后，要等到它规定的分钟数，才会产生第一条告警。",
+            "findings": "这些是基线，不会产生告警，之后新出现的才会。",
+            "problems": "这些不会触发告警，之后新出现的才会。一次采集发现超过 10 个时只产生一条告警。",
+            "items": "一次采集中同一类超过 10 个，合成一条告警。",
+            "files": "这些不会产生告警，之后的变化才会。一次扫描中超过 10 处，合成一条告警。",
+            "keys": "这些是基线，不会产生告警，之后新出现的才会。以前的审计结果没有保存，所以无法推算过去的告警。",
+            "past": "告警未处理期间再次发生的，只增加它的次数，不另外告警。"
+        },
+        "covers_other": "规则适用于 {{count}} 台主机。",
+        "truncated": "登录记录太多，没有全部读完：{{all}} 台主机里只有 {{checked}} 台检查完整，实际数量可能更多。",
+        "more": "另有 {{n}} 个"
+    },
+    "rules": {
+        "none": "没有你有权查看的规则",
+        "noneWhy": "你的角色不能查看这些规则所监控的数据。",
+        "isOn": "“{{name}}”已启用，只对之后发生的事告警",
+        "severityOfFinding": "与问题相同",
+        "notSent": "不发送",
+        "never": "从未"
+    },
+    "freshness": {
+        "title": "告警什么时候产生",
+        "hourly": "登录记录、SSH 审计、网络安全和硬件每小时采集一次，所以相关告警最多可能晚这么久。",
+        "every": "登录记录、SSH 审计、网络安全和硬件每 {{time}}采集一次，所以相关告警最多可能晚这么久。",
+        "off": "定时采集已关闭：登录记录、SSH 审计、网络安全和硬件只在 agent 连接或有人手动触发时采集。",
+        "rest": "自启动项、容器、凭据文件和 Git 仓库采集得少一些，默认每天一次。服务默认每 5 分钟检查一次，备份每小时一次。完整的安全扫描只在有人启动时才运行。",
+        "once": "每台主机上的同一个安全问题只记一条：又多一个以特权模式运行的容器，不会再次告警。",
+        "baseline": "主机的第一次结果只作为基线：它本来就有的密钥和安全问题不告警。",
+        "newChecks": "升级后新增的检查项也会并入基线。它们第一次发现的问题可以在“安全”里看到，但不告警。"
+    },
+    "list": {
+        "row": "{{host}} 上的“{{title}}”",
+        "none": "还没有告警",
+        "noneWhy": "主机上出现新情况时产生告警。第一次检查时主机上已有的内容只作为基线。",
+        "noneOpen": "没有未处理的告警",
+        "noneOpenWhy": "没有需要查看的新情况。第一次检查时主机上已有的内容只作为基线，不会告警。",
+        "showPast": "显示以前的告警",
+        "rules": "查看规则"
+    },
+    "acknowledge": {
+        "do": "确认",
+        "doOpen": "确认 {{n}} 条未处理的",
+        "done_other": "已确认 {{count}} 条告警",
+        "already": "别人已经确认过了",
+        "failed": "无法确认：{{error}}"
+    },
+    "subtitle": "项目 {{project}} 的主机上发生的变化",
+    "message": {
+        "opened_other": "{{count}} 条新告警",
+        "resolved_other": "{{count}} 条告警已结束",
+        "offline_other": "{{count}} 台主机离线",
+        "online_other": "{{count}} 台主机上线",
+        "events_other": "{{count}} 个其他事件",
+        "deleted": "其中的告警已被删除",
+        "these": "消息",
+        "none": "还没有消息。测试消息不会列在这里。",
+        "list": "消息"
+    },
+    "delivery": {
+        "pending": "等待发送",
+        "sent": "已送达",
+        "failed": "失败",
+        "nextAttempt": "下次尝试：{{time}}",
+        "toBeSent": "将于 {{time}} 发送",
+        "sentAgain": "几秒内会重新发送",
+        "againFailed": "无法重新发送：{{error}}",
+        "error_other": "{{error}}（已尝试 {{count}} 次）",
+        "again": "重新发送"
+    },
+    "failing": {
+        "title_other": "{{count}} 个渠道的消息发不出去",
+        "open": "查看渠道",
+        "stillHere": "所有告警仍然会列在这里。"
+    }
+}

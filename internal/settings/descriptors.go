@@ -15,7 +15,7 @@ import (
 // hardcoded default.
 type SettingDescriptor struct {
 	Key          string `json:"key"`
-	Type         string `json:"type"`
+	Type         string `json:"type" enums:"duration_seconds,bool,string,int,string_list"`
 	Section      string `json:"section"`
 	Label        string `json:"label"`
 	Description  string `json:"description"`
@@ -23,7 +23,7 @@ type SettingDescriptor struct {
 	YAMLValue    any    `json:"yaml,omitempty"`
 	DBValue      any    `json:"db,omitempty"`
 	Effective    any    `json:"effective"`
-	Source       string `json:"source"` // "db" | "yaml" | "default"
+	Source       string `json:"source" enums:"default,yaml,db"` // "db" | "yaml" | "default"
 }
 
 // descriptorMeta is the static metadata for each registered setting.

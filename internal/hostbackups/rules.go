@@ -19,7 +19,7 @@ const (
 // noRestore is what a check does not say.
 const noRestore = " This says that a file is there, not that it can be restored."
 
-var ruleset = hostaudit.Ruleset{Rules: []hostaudit.Rule{
+var ruleset = hostaudit.Ruleset{Prefix: "backups.", Rules: []hostaudit.Rule{
 	{
 		ID:          ruleMissing,
 		Title:       "Backup missing",

@@ -50,6 +50,7 @@ type AlertView struct {
 	RuleName string `json:"rule_name"`
 	Kind     string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,service_failed,backup_problem,oom_kill,item_new,file_changed"`
 	HostID   string `json:"host_id"`
+	// The host's name when the alert opened.
 	Hostname string `json:"hostname"`
 	// State is open until someone acknowledges the alert or what it is
 	// about ends (resolved).
@@ -71,15 +72,16 @@ type AlertView struct {
 	// Deliveries are what channels were told about it, or will be: the last
 	// 50, the latest first. DeliveriesTotal counts all. A list of alerts
 	// leaves them out.
-	Deliveries      []AlertDeliveryView `json:"deliveries,omitempty"`
-	DeliveriesTotal int                 `json:"deliveries_total,omitempty"`
+	Deliveries []AlertDeliveryView `json:"deliveries,omitempty"`
+	// Of these, deliveries has the last 50.
+	DeliveriesTotal int `json:"deliveries_total,omitempty"`
 }
 
 // AlertCollecting says what is collected every hour on the host of an open
 // alert login_after_failures, while the host is online.
 type AlertCollecting struct {
 	// Kinds are inventory kinds, without those the policy turns off.
-	Kinds   []string `json:"kinds"`
+	Kinds   []string `json:"kinds" enums:"environment,command_history,ssh_audit,auth_events,autostart,containers,credential_files,network_security,package_audit,hardware,developer_tools,git_repositories,file_integrity,neighbours,services,backups"`
 	UntilMs int64    `json:"until_ms"`
 }
 

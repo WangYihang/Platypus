@@ -12,6 +12,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   command lines in the stored results of the configuration audit; this cannot
   be undone. The findings, their places and times stay. Backups made before
   the upgrade still contain the passwords.
+- (cli) `platypus-cli plugin install --server` takes only `https://`, because the
+  access token goes along; `http://` still works for this machine itself. A
+  redirect away from https is not followed.
 - (plugins) `platypus-cli plugin sign` and `plugin verify` need `--manifest
   plugin.yaml`, and `--comment` is gone (#568). The server verifies the
   signature of a plugin before it sends it to an agent, and leaves out
@@ -489,10 +492,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   like `/backup/db/*.sql.gz`, with size and time, for checks of backups (#585).
   It opens none of them and needs no new permission. A directory with more than
   100,000 entries is reported as not checked.
-- (web) The web UI starts in the language of the browser, or of the system in
-  the desktop app, English or Chinese. It can be changed on the login page and
-  under *Preferences*, and the choice is remembered. Most pages are still in
-  English only; they follow.
+- (web) The web UI is in Chinese as well as English. It starts in the language
+  of the browser, or of the system in the desktop app. It can be changed on the
+  login page and under *Preferences*, and the choice is remembered. Security
+  findings are explained in Chinese as well, with what to do about them; other
+  sentences of the server and plugins, such as errors, stay in English.
+- (website) The Platforms page is now called Compatibility, at the same
+  address, and also exists in Chinese. New tables say which systems and
+  processors there are programs for and how far they were tested, and which
+  versions of the agent and the server work together (#489).
 - (inventory) Machines on the networks of your hosts, and which of them have
   no agent (#490). Linux hosts report whom their kernel knows on their own
   networks; nothing is sent into the network. Off by default, because the list
@@ -507,6 +515,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (website) A browser set to Chinese gets the Chinese page of an address that
   exists in both languages. The language button is remembered in the browser
   and decides from then on (#493).
+- (website) The language button opens the other language at the section that
+  was being read, not at the top of the page.
 - (website) The plugin directory and the pages of the plugins in Chinese, and a
   search on Chinese pages that lists Chinese pages first and marks English
   ones (#493).
@@ -687,6 +697,39 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (web) In Chinese, the search on the Security page finds the Chinese titles
+  too. The API takes `finding_id` with `q` for it.
+- (security) What to do about a finding now says first how not to lock
+  yourself out or lose data: the default of a firewall, logins and keys of
+  sshd, sudo, containers that are created again, a new disk in a RAID. For
+  Arch it names `pacman -Syu`, as `pacman -Sy` alone can break the system.
+- (install, agent, ui) **Windows works again.** The agent was tried on Windows
+  Server 2022 for the first time in long, and this was broken there:
+  - The install command failed against a server with a certificate of its own,
+    and the download of the agent took minutes behind a progress bar.
+  - The agent refused `sys-info`, `sys-files-read`, `sys-files-write`,
+    `sys-security` and `sys-config-audit`, so there was no file browser and no
+    machine ID. The file browser also could not handle paths of a drive, and
+    neither could its trash.
+  - Host details such as the boot time and the user stayed those of the
+    enrollment (on macOS too).
+  - An upload with a wrong checksum was not deleted.
+  - The scheduled tasks were empty when one of them had failed
+    (`sys-tasks-windows` 1.0.3), the firewall rules took minutes
+    (`sys-firewall-windows` 1.0.2), and files in a downloaded folder had the
+    whole path as their name (`sys-files-read` 1.1.1).
+- (agent) A command of a plugin that was stopped at its time limit says so.
+- (ui) A long-running job of a plugin that waits for its host to come back
+  online is shown as waiting, is followed and can be cancelled; it looked as if
+  it had ended.
+- (ui) The marketplace, and the network security and package audits of a host,
+  no longer break on a plugin without capabilities, a socket without a known
+  program or a repository without addresses or keys.
+- (api) The answer to creating a project has its `log_forward_level`, `warn`; it
+  was empty.
+- (sdk) Ten types of the Python client shared their name with another one,
+  which replaced them. Now a list is called after what it holds:
+  `AlertView` is one alert, `ReportListAlertView` the alerts of a report.
 - (security, plugins, server) Passwords in command lines are masked before
   they leave the host. The server masks them again when it receives a result,
   for hosts with an earlier version of the plugin, and a `masked` inventory
@@ -721,6 +764,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   386, freebsd/386, linux on arm, mips and mipsle. `task build:targets`, run
   by CI, compiles every program for every platform in `.goreleaser.yaml`;
   `task check` does it for four of them (#489).
+- (agent) Agents built by `scripts/release-publish.sh` run on ARMv6 machines
+  too, such as the first Raspberry Pi; they ended there with "illegal
+  instruction". They also report their version instead of `v0.0.0-dev` (#489).
+- (agent) The install script works on a new OpenBSD or NetBSD, which have only
+  `ftp` to download with, and OpenBSD no `base64`. On NetBSD the certificate of
+  a server with an IP address instead of a name is not accepted;
+  give the server a name, or install curl first (#489).
+- (server) When the server has no agents to offer, the error says that it has to
+  be restarted after agents were put into `<data-dir>/releases` (#489).
+- (agent) `/dev/pts` on NetBSD, and other file systems of the BSDs that take no
+  space, are no longer shown as full disks (#489).
 - (api) The API description shows the output of bulk commands and the payload
   of bulk plugin calls as base64 text, and some stored JSON as JSON, not as
   lists of numbers. The answers are the same as before (#548).

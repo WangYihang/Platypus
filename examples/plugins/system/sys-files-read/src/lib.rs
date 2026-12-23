@@ -1578,9 +1578,15 @@ fn write_tar_octal(dst: &mut [u8], n: u64, digits: usize) {
     dst[digits] = 0;
 }
 
+// path_basename also takes the paths of Windows ("C:\\Users"). Elsewhere a
+// backslash is part of a name.
 fn path_basename(p: &str) -> String {
-    p.trim_end_matches('/')
-        .rsplit('/')
+    let drive = p.as_bytes().get(1) == Some(&b':') && p.as_bytes()[0].is_ascii_alphabetic();
+    let windows = drive || p.starts_with(r"\\");
+    let sep = |c: char| c == '/' || (windows && c == '\\');
+    let p = if drive { &p[2..] } else { p };
+    p.trim_end_matches(sep)
+        .rsplit(sep)
         .next()
         .unwrap_or(p)
         .to_string()
@@ -1911,6 +1917,15 @@ mod tests {
         assert_eq!(path_basename("/var/log/"), "log");
         assert_eq!(path_basename("/var/log"), "log");
         assert_eq!(path_basename("foo"), "foo");
+    }
+
+    #[test]
+    fn basename_of_a_windows_path() {
+        assert_eq!(path_basename(r"C:\data\空 格 dir\"), "空 格 dir");
+        assert_eq!(path_basename(r"C:\data/file.txt"), "file.txt");
+        assert_eq!(path_basename(r"\\server\share"), "share");
+        assert_eq!(path_basename(r"C:\"), "");
+        assert_eq!(path_basename(r"/tmp/a\b"), r"a\b");
     }
 
     #[test]

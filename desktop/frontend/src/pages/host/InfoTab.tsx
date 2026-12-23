@@ -32,6 +32,7 @@ import InfoMetrics from "./InfoMetrics";
 import { UpgradeAgentButton } from "./UpgradeAgentButton";
 import { formatBytes } from "./format";
 import { BuildVersionValue, MACHINE_TYPES } from "./pills";
+import { t, useT, word } from "@/i18n";
 
 const mono = (v: ReactNode) => (v ? <Mono size="sm">{v}</Mono> : undefined);
 
@@ -39,9 +40,10 @@ const mono = (v: ReactNode) => (v ? <Mono size="sm">{v}</Mono> : undefined);
 // first; what it leaves out, or all of it while the host is offline, is what
 // the server stored.
 export default function InfoTab() {
+    const t = useT();
     const { host, hostID, access, live, sysInfo, sysInfoError, sysInfoAt, refreshSysInfo } = useHostContext();
     const pending = hostPending(host);
-    const fresh = live && sysInfoAt > 0 ? `Updated ${fromNowPrecise(new Date(sysInfoAt))}` : undefined;
+    const fresh = live && sysInfoAt > 0 ? t("host:info.updated", { time: fromNowPrecise(new Date(sysInfoAt)) }) : undefined;
     return (
         <div className="flex flex-col gap-7">
             {!pending && (
@@ -54,18 +56,18 @@ export default function InfoTab() {
             {live && (
                 <InlineError
                     error={sysInfoError}
-                    what="No live figures, showing what the server stored"
+                    what={t("host:info.notLive")}
                     onRetry={refreshSysInfo}
                 />
             )}
             <div className="grid gap-x-10 gap-y-7 md:grid-cols-2">
                 <Section
-                    title="System"
-                    aside={pending ? undefined : (fresh ?? (live ? undefined : `From ${clockTime(host.last_seen_at)}`))}
+                    title={t("host:info.system")}
+                    aside={pending ? undefined : (fresh ?? (live ? undefined : t("host:info.from", { time: clockTime(host.last_seen_at) ?? "" })))}
                 >
                     <Facts items={systemFacts(host, sysInfo)} />
                 </Section>
-                <Section title={pending ? "Identity" : "Identity and network"}>
+                <Section title={pending ? t("host:info.identity") : t("host:info.identityAndNetwork")}>
                     <Facts items={pending ? pendingFacts(host) : identityFacts(host, sysInfo)} />
                 </Section>
             </div>
@@ -88,28 +90,28 @@ const Facts = ({ items }: { items: DataListItem[] }) => <DataList className="bor
 
 function cpu(host: Host, info: HostSysInfo | null): string {
     const { cpu_model, num_cpu, num_cpu_physical } = reported(host, info);
-    const cores = [num_cpu && `${num_cpu} logical`, num_cpu_physical && `${num_cpu_physical} physical`];
-    return [cpu_model, cores.filter(Boolean).join(" / ")].filter(Boolean).join(", ");
+    const cores = [num_cpu && t("host:info.logical", { n: num_cpu }), num_cpu_physical && t("host:info.physical", { n: num_cpu_physical })];
+    return [cpu_model, cores.filter(Boolean).join(" / ")].filter(Boolean).join(t("common:comma"));
 }
 
 function systemFacts(host: Host, info: HostSysInfo | null): DataListItem[] {
     const known = reported(host, info);
     const facts: DataListItem[] = [
-        { label: "Platform", value: <OsName host={known} more={known.platform_family && `(${known.platform_family})`} /> },
-        { label: "Architecture", value: [known.os, known.arch].filter(Boolean).join(", ") || undefined },
-        { label: "Kernel", value: mono(known.kernel_version) },
+        { label: t("host:info.label.platform"), value: <OsName host={known} more={known.platform_family && `(${known.platform_family})`} /> },
+        { label: t("host:info.label.architecture"), value: [known.os, known.arch].filter(Boolean).join(t("common:comma")) || undefined },
+        { label: t("host:info.label.kernel"), value: mono(known.kernel_version) },
     ];
-    const version: DataListItem = { label: "Agent version", value: <AgentVersion host={host} info={info} /> };
+    const version: DataListItem = { label: t("host:info.label.agentVersion"), value: <AgentVersion host={host} info={info} /> };
     if (hostPending(host)) return [...facts, version];
     return [
         ...facts,
-        { label: "Virtualization", value: mono(known.virtualization) },
-        { label: "CPU", value: cpu(host, info) || undefined },
+        { label: t("host:info.label.virtualization"), value: mono(known.virtualization) },
+        { label: t("host:info.label.cpu"), value: cpu(host, info) || undefined },
         // Live, it is one of the metrics.
-        ...(info ? [] : [{ label: "Memory", value: host.mem_total_bytes && formatBytes(host.mem_total_bytes) }]),
-        { label: "Swap", value: info && (info.swap_total ? `${formatBytes(info.swap_used)} / ${formatBytes(info.swap_total)}` : "None") },
-        { label: "Processes", value: known.process_count },
-        { label: "Agent user", value: mono(known.current_user) },
+        ...(info ? [] : [{ label: t("host:info.label.memory"), value: host.mem_total_bytes && formatBytes(host.mem_total_bytes) }]),
+        { label: t("host:info.label.swap"), value: info && (info.swap_total ? `${formatBytes(info.swap_used)} / ${formatBytes(info.swap_total)}` : t("host:info.none")) },
+        { label: t("host:info.label.processes"), value: known.process_count },
+        { label: t("host:info.label.agentUser"), value: mono(known.current_user) },
         version,
     ];
 }
@@ -141,14 +143,14 @@ function AgentVersion({ host, info }: { host: Host; info: HostSysInfo | null }) 
     );
 }
 
-const machineID = (host: Host) => mono(host.machine_id) ?? <Badge tone="warning">Not reported</Badge>;
+const machineID = (host: Host) => mono(host.machine_id) ?? <Badge tone="warning">{t("host:info.notReported")}</Badge>;
 
 function pendingFacts(host: Host): DataListItem[] {
     return [
-        { label: "Hostname", value: host.hostname },
-        { label: "Machine ID", value: machineID(host) },
-        { label: "Fingerprint", value: mono(host.fingerprint) },
-        { label: "Egress IP", value: address(host.egress_ip, host.egress_ip_info) },
+        { label: t("host:info.label.hostname"), value: host.hostname },
+        { label: t("host:info.label.machineID"), value: machineID(host) },
+        { label: t("host:info.label.fingerprint"), value: mono(host.fingerprint) },
+        { label: t("host:info.label.egressIP"), value: address(host.egress_ip, host.egress_ip_info) },
     ];
 }
 
@@ -165,7 +167,7 @@ function publicAddress(host: Host, info: HostSysInfo | null, v6: boolean): React
     const legacy = host.public_ip && host.public_ip.includes(":") === v6 ? host.public_ip : undefined;
     const ip = v6 ? host.public_ipv6 || info?.public_ipv6 || legacy : host.public_ipv4 || info?.public_ipv4 || legacy;
     const known = [v6 ? host.public_ipv6_info : host.public_ipv4_info, host.public_ip_info].find((i) => i?.ip === ip);
-    return address(ip, known) ?? "None";
+    return address(ip, known) ?? t("host:info.none");
 }
 
 function identityFacts(host: Host, info: HostSysInfo | null): DataListItem[] {
@@ -177,40 +179,41 @@ function identityFacts(host: Host, info: HostSysInfo | null): DataListItem[] {
     );
     return [
         // The heading has the alias when there is one.
-        ...(host.primary_alias && host.hostname ? [{ label: "Hostname", value: host.hostname }] : []),
-        { label: "Machine ID", value: machineID(host) },
-        { label: "Machine type", value: [type?.label, product.join(" ")].filter(Boolean).join(", ") || undefined },
-        { label: "Time zone", value: known.timezone },
-        { label: "First seen", value: fromNow(host.first_seen_at) },
-        { label: "Primary MAC", value: mono(known.primary_mac) },
-        { label: "Gateway", value: address(known.default_gateway) },
-        { label: "Egress IP", value: address(host.egress_ip, host.egress_ip_info) },
-        { label: "Public IPv4", value: publicAddress(host, info, false) },
-        { label: "Public IPv6", value: publicAddress(host, info, true) },
+        ...(host.primary_alias && host.hostname ? [{ label: t("host:info.label.hostname"), value: host.hostname }] : []),
+        { label: t("host:info.label.machineID"), value: machineID(host) },
+        { label: t("host:info.label.machineType"), value: [type?.label, product.join(" ")].filter(Boolean).join(t("common:comma")) || undefined },
+        { label: t("host:info.label.timeZone"), value: known.timezone },
+        { label: t("host:info.label.firstSeen"), value: fromNow(host.first_seen_at) },
+        { label: t("host:info.label.primaryMAC"), value: mono(known.primary_mac) },
+        { label: t("host:info.label.gateway"), value: address(known.default_gateway) },
+        { label: t("host:info.label.egressIP"), value: address(host.egress_ip, host.egress_ip_info) },
+        { label: t("host:info.label.publicIPv4"), value: publicAddress(host, info, false) },
+        { label: t("host:info.label.publicIPv6"), value: publicAddress(host, info, true) },
     ];
 }
 
 function Interfaces({ sysInfo }: { sysInfo: HostSysInfo | null }) {
+    const t = useT();
     if (!sysInfo?.interfaces?.length) return null;
     return (
-        <Section title="Network interfaces">
+        <Section title={t("host:info.interfaces")}>
             <Card flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Interface</TableHead>
-                            <TableHead>MAC</TableHead>
-                            <TableHead>Addresses</TableHead>
-                            <TableHead>State</TableHead>
+                            <TableHead>{t("host:info.table.interface")}</TableHead>
+                            <TableHead>{t("host:info.table.mac")}</TableHead>
+                            <TableHead>{t("host:info.table.addresses")}</TableHead>
+                            <TableHead>{t("host:info.table.state")}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {sysInfo.interfaces.map((i) => (
                             <TableRow key={i.name}>
                                 <TableCell className="font-mono">{i.name}</TableCell>
-                                <TableCell className="font-mono text-text-secondary">{i.mac || "None"}</TableCell>
-                                <TableCell className="font-mono text-text-secondary">{i.addrs?.join(", ") || "None"}</TableCell>
-                                <TableCell className="text-text-secondary">{i.is_up ? "Up" : "Down"}</TableCell>
+                                <TableCell className="font-mono text-text-secondary">{i.mac || t("host:info.none")}</TableCell>
+                                <TableCell className="font-mono text-text-secondary">{i.addrs?.join(", ") || t("host:info.none")}</TableCell>
+                                <TableCell className="text-text-secondary">{i.is_up ? t("host:info.up") : t("host:info.down")}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
@@ -221,18 +224,19 @@ function Interfaces({ sysInfo }: { sysInfo: HostSysInfo | null }) {
 }
 
 function Storage({ sysInfo }: { sysInfo: HostSysInfo | null }) {
+    const t = useT();
     if (!sysInfo?.disks?.length) return null;
     return (
-        <Section title="Storage">
+        <Section title={t("host:info.storage")}>
             <Card flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Mount</TableHead>
-                            <TableHead>Device</TableHead>
-                            <TableHead>Filesystem</TableHead>
-                            <TableHead>Used</TableHead>
-                            <TableHead>Usage</TableHead>
+                            <TableHead>{t("host:info.table.mount")}</TableHead>
+                            <TableHead>{t("host:info.table.device")}</TableHead>
+                            <TableHead>{t("host:info.table.filesystem")}</TableHead>
+                            <TableHead>{t("host:info.table.used")}</TableHead>
+                            <TableHead>{t("host:info.table.usage")}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -249,7 +253,7 @@ function Storage({ sysInfo }: { sysInfo: HostSysInfo | null }) {
                                         <UsageBar
                                             value={((d.used_bytes ?? 0) / d.total_bytes) * 100}
                                             width={160}
-                                            label={`Usage of ${d.mountpoint}`}
+                                            label={t("host:info.usageOf", { mount: d.mountpoint ?? "" })}
                                         />
                                     ) : (
                                         "—"
@@ -265,17 +269,18 @@ function Storage({ sysInfo }: { sysInfo: HostSysInfo | null }) {
 }
 
 function LoggedIn({ sysInfo }: { sysInfo: HostSysInfo | null }) {
+    const t = useT();
     if (!sysInfo?.users?.length) return null;
     return (
-        <Section title="Logged-in users">
+        <Section title={t("host:info.loggedIn")}>
             <Card flush>
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>User</TableHead>
-                            <TableHead>Terminal</TableHead>
-                            <TableHead>From</TableHead>
-                            <TableHead>Since</TableHead>
+                            <TableHead>{t("host:info.table.user")}</TableHead>
+                            <TableHead>{t("host:info.table.terminal")}</TableHead>
+                            <TableHead>{t("host:info.table.from")}</TableHead>
+                            <TableHead>{t("host:info.table.since")}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -313,26 +318,27 @@ function DetailsRow({ title, about, children }: { title: string; about: string; 
 }
 
 function Hardware({ host, sysInfo }: { host: Host; sysInfo: HostSysInfo | null }) {
+    const t = useT();
     const bios = [sysInfo?.bios_vendor || host.bios_vendor, sysInfo?.bios_version || host.bios_version];
     const gpus = sysInfo?.gpus ?? [];
     return (
-        <DetailsRow title="Hardware" about="Chassis, BIOS and GPUs">
+        <DetailsRow title={t("host:info.hardware")} about={t("host:info.hardwareAbout")}>
             <DataList
                 items={[
-                    { label: "Container runtime", value: mono(sysInfo?.container_runtime) },
-                    { label: "Chassis", value: sysInfo?.chassis_type || host.chassis_type },
-                    { label: "BIOS", value: bios.filter(Boolean).join(" ") || undefined },
+                    { label: t("host:info.label.containerRuntime"), value: mono(sysInfo?.container_runtime) },
+                    { label: t("host:info.label.chassis"), value: sysInfo?.chassis_type || host.chassis_type },
+                    { label: t("host:info.label.bios"), value: bios.filter(Boolean).join(" ") || undefined },
                     ...(gpus.length === 0 ? [{ label: "GPU", value: host.gpu_summary }] : []),
                     ...gpus.map((g, i) => ({
                         label: gpus.length > 1 ? `GPU ${i + 1}` : "GPU",
                         value: [
                             [g.vendor, g.model].filter(Boolean).join(" "),
-                            g.driver && `driver ${g.driver} ${g.driver_version ?? ""}`.trim(),
+                            g.driver && t("host:info.driver", { driver: `${g.driver} ${g.driver_version ?? ""}`.trim() }),
                             g.vram_total_bytes && `${formatBytes(g.vram_used_bytes)} / ${formatBytes(g.vram_total_bytes)}`,
-                            g.utilization_pct && `${Math.round(g.utilization_pct)}% busy`,
+                            g.utilization_pct && t("host:info.busy", { n: Math.round(g.utilization_pct) }),
                         ]
                             .filter(Boolean)
-                            .join(", "),
+                            .join(t("common:comma")),
                     })),
                 ]}
             />
@@ -341,17 +347,18 @@ function Hardware({ host, sysInfo }: { host: Host; sysInfo: HostSysInfo | null }
 }
 
 function AgentDetails({ host, sysInfo }: { host: Host; sysInfo: HostSysInfo | null }) {
+    const t = useT();
     return (
-        <DetailsRow title="Agent details" about="Build, protocol and control proof">
+        <DetailsRow title={t("host:info.agent")} about={t("host:info.agentAbout")}>
             <div className="grid gap-x-10 gap-y-6 md:grid-cols-2">
                 <DataList
                     items={[
-                        { label: "Agent ID", value: mono(host.agent_id) },
-                        { label: "Fingerprint", value: mono(host.fingerprint) },
-                        { label: "Build commit", value: mono(sysInfo?.build_commit || host.build_commit) },
-                        { label: "Build date", value: mono(sysInfo?.build_date || host.build_date) },
-                        { label: "Protocol version", value: sysInfo?.protocol_version ?? host.protocol_version },
-                        { label: "Approval", value: host.approval_status },
+                        { label: t("host:info.label.agentID"), value: mono(host.agent_id) },
+                        { label: t("host:info.label.fingerprint"), value: mono(host.fingerprint) },
+                        { label: t("host:info.label.buildCommit"), value: mono(sysInfo?.build_commit || host.build_commit) },
+                        { label: t("host:info.label.buildDate"), value: mono(sysInfo?.build_date || host.build_date) },
+                        { label: t("host:info.label.protocolVersion"), value: sysInfo?.protocol_version ?? host.protocol_version },
+                        { label: t("host:info.label.approval"), value: word("common:approval", host.approval_status) },
                     ]}
                 />
                 <ControlProof projectID={host.project_id} hostID={host.id} />

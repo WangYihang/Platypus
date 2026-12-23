@@ -14,7 +14,7 @@ import { useHostContext } from "../../HostContext";
 import type { PluginUIProps } from "../registry";
 import AuditFindings, { AuditCoverage } from "../shared/AuditFindings";
 import AuditHead from "../shared/AuditHead";
-import { ShowFlagged } from "../shared/flags";
+import { ShowFlagged, labelled } from "../shared/flags";
 import { RedactionNotice } from "../shared/InventoryNotice";
 import { BootHistory, RunningKernel } from "./Boots";
 import { ArrayTable, DeviceTable, DiskTable, MemoryModules, MODULE_FILTERS, ModuleTable } from "./tables";
@@ -25,17 +25,13 @@ import { SmartNotice } from "./Smart";
 
 type Tab = "machine" | "kernel";
 
-const TABS: readonly { value: Tab; label: string }[] = [
-    { value: "machine", label: "Machine" },
-    { value: "kernel", label: "Kernel" },
-];
-
 const FACTS: readonly HardwareType[] = ["boot", "cpu", "memory", "node", "system"];
 
 // HardwareView is the stored inventory of a host's hardware and kernel, and
 // whether they are in order (#449). What happened to the kernel in the past
 // comes from the login timeline and, live, from the journal.
 export default function HardwareView(props: PluginUIProps) {
+    const t = useT();
     const { projectID, hostID, active } = props;
     const key = qk.hostHardware(projectID, hostID);
     const query = useQuery({ queryKey: key, queryFn: () => hostHardware.get(projectID, hostID), enabled: active });
@@ -47,7 +43,7 @@ export default function HardwareView(props: PluginUIProps) {
     const [tab, setTab] = useState<Tab>("machine");
     const modules = useTableState(MODULE_FILTERS, undefined, "module");
     const audit = query.data;
-    if (!audit) return <StateView state="loading" what="the hardware" error={query.error} onRetry={query.refetch} />;
+    if (!audit) return <StateView state="loading" what={t("system:hardware.these")} error={query.error} onRetry={query.refetch} />;
     const showModules = (flag: string) => {
         setTab("kernel");
         modules.setFilter("flags", [flag]);
@@ -63,26 +59,33 @@ export default function HardwareView(props: PluginUIProps) {
                 query={query}
                 queryKey={key}
                 collect={() => hostHardware.refresh(projectID, hostID)}
-                collected={(res) => `${res.items} parts`}
+                collected={(res) => t("system:hardware.collected", { n: res.items })}
             />
             {audit.collected ? (
                 <>
                     <InContainer />
                     <AuditFindings
                         audit={audit}
-                        more={(f) => <ShowFlagged finding={f} labels={MODULE_FLAGS} what="modules" show={showModules} />}
+                        more={(f) => <ShowFlagged finding={f} labels={labelled(MODULE_FLAGS)} noun="module" show={showModules} />}
                     />
                     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-                        <ViewTabs value={tab} onChange={setTab} options={TABS} />
+                        <ViewTabs
+                            value={tab}
+                            onChange={setTab}
+                            options={[
+                                { value: "machine", label: t("system:hardware.machine.title") },
+                                { value: "kernel", label: t("system:hardware.kernel.title") },
+                            ]}
+                        />
                         <RedactionNotice
                             redaction={facts.data?.redaction}
-                            hidden="Serial numbers, module parameters and the kernel command line are hidden"
+                            hidden={t("system:hardware.hidden")}
                         />
                     </div>
                     {facts.data ? (
                         <Parts {...props} tab={tab} audit={audit} facts={facts.data.items} modules={modules} />
                     ) : (
-                        <StateView state="loading" what="the parts" error={facts.error} onRetry={facts.refetch} />
+                        <StateView state="loading" what={t("system:hardware.parts")} error={facts.error} onRetry={facts.refetch} />
                     )}
                     <Coverage audit={audit} />
                 </>
@@ -90,8 +93,8 @@ export default function HardwareView(props: PluginUIProps) {
                 <StateView
                     state="empty"
                     icon={<Cpu />}
-                    title="The hardware was not collected yet"
-                    description="It is read when the agent connects, on a schedule, and with “Collect now”."
+                    title={t("system:hardware.notCollected")}
+                    description={t("system:hardware.hint")}
                 />
             )}
         </div>
@@ -99,9 +102,10 @@ export default function HardwareView(props: PluginUIProps) {
 }
 
 function InContainer() {
+    const t = useT();
     const { host } = useHostContext();
     if (host.machine_type !== "container") return null;
-    return <Alert>This host is a container: most of what is here is of the machine it runs on.</Alert>;
+    return <Alert>{t("system:hardware.inContainer")}</Alert>;
 }
 
 function Parts({
@@ -137,10 +141,8 @@ function Parts({
 function Coverage({ audit }: { audit: HostAudit }) {
     const t = useT();
     return (
-        <AuditCoverage audit={audit} counts={{}} one="part" many="parts" none="Everything that was found could be read.">
-            {t("hardware:coverage.smart")} Not here: fans, the firmware of devices, and details that only a vendor’s driver has. Serial numbers
-            and memory modules can only be read as root, and a virtual machine sees what its hypervisor shows.{" "}
-            {t("hardware:coverage.unverified")}
+        <AuditCoverage audit={audit} counts={{}} of="part">
+            {t("system:hardware.coverage")}
         </AuditCoverage>
     );
 }

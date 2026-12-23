@@ -7,9 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { useT, word } from "@/i18n";
 import Trans from "@/i18n/Trans";
 import type { BackupCheck, BackupOnHost, BackupState } from "@/lib/api";
-import { formatBytes, formatCount } from "@/lib/format";
+import { formatBytes } from "@/lib/format";
+import { written } from "@/lib/nouns";
 
-import { STATES, howLong, target, whatIsWrong } from "./backupText";
+import { STATES, howLong, resultText, target, whatIsWrong } from "./backupText";
 
 export const at = (unix: number) => <RelativeTime value={new Date(unix * 1000)} />;
 
@@ -43,23 +44,23 @@ export function BackupSummary({ backup, unit, children }: { backup: BackupOnHost
 /** What a check looks for, and with a result what it found on a host. */
 export function BackupFacts({ check, backup, scope }: { check: BackupCheck; backup?: BackupOnHost; scope?: ReactNode }) {
     const t = useT();
-    const { problem, detail, message, files = [], matched, links, usual_size: usual, is_dir: isDir } = backup?.result ?? {};
+    const { detail, message, files = [], matched, links, usual_size: usual, is_dir: isDir } = backup?.result ?? {};
     const row = (label: Parameters<typeof t>[0], value: ReactNode) => (value ? [{ label: t(label), value }] : []);
-    const remedy = problem ? word("problems:remedy", problem, "") : "";
+    const { description, remediation } = resultText(backup?.result);
     return (
         <DataList
             items={[
                 ...row("backups:fact.found", detail),
                 ...row("backups:fact.message", message),
-                ...row("problems:detail.meaning", problem && word("problems:meaning", problem, "")),
-                ...row("problems:detail.remedy", remedy && <Commands text={remedy} />),
+                ...row("problems:detail.meaning", description),
+                ...row("problems:detail.remedy", remediation && <Commands text={remediation} />),
                 ...row(check.unit ? "backups:fact.unit" : "backups:fact.path", <span className="font-mono wrap-anywhere">{target(check)}</span>),
                 ...row("backups:fact.hosts", scope),
                 ...row("backups:fact.maxAge", howLong(t, check.max_age_sec)),
                 ...row("backups:fact.minSize", !!check.min_size && formatBytes(check.min_size)),
                 ...row("backups:fact.size", check.age_only && t("backups:fact.ageOnly")),
                 ...row("backups:fact.usualSize", !!usual && formatBytes(usual)),
-                ...row("backups:fact.matched", !!matched && formatCount(matched)),
+                ...row("backups:fact.matched", !!matched && written(matched)),
                 ...row("backups:fact.links", !!links && t("backups:fact.linksLeftOut", { count: links })),
                 ...row(
                     "backups:fact.files",

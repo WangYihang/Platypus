@@ -97,15 +97,16 @@ type TimelineSource struct {
 	Shown   bool `json:"shown"`
 	// Needs is the permission it takes. AlsoNeeds are those of alerts that
 	// the caller lacks; alerts of these kinds are not shown.
-	Needs     string   `json:"needs"`
+	Needs string `json:"needs"`
+	// Permissions for alerts the caller does not see.
 	AlsoNeeds []string `json:"also_needs,omitempty"`
 	// SinceUs is how far back it goes, absent when it has nothing.
 	SinceUs int64 `json:"since_us,omitempty" jsonschema:"How far back it goes; before that nothing is known. Only on the first page."`
 	// NotCollected are the inventory kinds of changes that nothing was
 	// collected of, so that their changes are not known.
-	NotCollected []string `json:"not_collected,omitempty" jsonschema:"Of changes: the inventory kinds that were not collected yet. Only on the first page."`
+	NotCollected []string `json:"not_collected,omitempty" enums:"autostart,containers,credential_files,developer_tools,environment,git_repositories,hardware,network_security,package_audit,ssh_audit" jsonschema:"Of changes: the inventory kinds that were not collected yet. Only on the first page."`
 	// Limited are those of which the host has more than is compared.
-	Limited []string `json:"limited,omitempty" jsonschema:"Of changes: the inventory kinds of which the host has more than the 50,000 items that are compared; changes of the rest are not recorded. Only on the first page."`
+	Limited []string `json:"limited,omitempty" enums:"autostart,containers,credential_files,developer_tools,environment,git_repositories,hardware,network_security,package_audit,ssh_audit" jsonschema:"Of changes: the inventory kinds of which the host has more than the 50,000 items that are compared; changes of the rest are not recorded. Only on the first page."`
 }
 
 // HostTimeline is one page of a host's timeline, newest first.

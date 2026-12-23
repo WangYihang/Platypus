@@ -40,7 +40,7 @@ type createUserRequest struct {
 	Role     string `json:"role" binding:"required"`
 	// Projects are the user's roles in single projects. The user is
 	// created with all of them or not at all.
-	Projects []userProjectRole `json:"projects"`
+	Projects []userProjectRole `json:"projects,omitempty"`
 }
 
 type userProjectRole struct {
@@ -51,6 +51,7 @@ type userProjectRole struct {
 // userListing is a user in GET /users.
 type userListing struct {
 	userBody
+	// Those the caller can see.
 	Projects []userProject `json:"projects"`
 	// OtherProjects counts the user's projects the caller cannot see.
 	OtherProjects int `json:"other_projects"`
@@ -59,7 +60,7 @@ type userListing struct {
 type userProject struct {
 	ID   string    `json:"id"`
 	Name string    `json:"name"`
-	Role user.Role `json:"role"`
+	Role user.Role `json:"role" swaggertype:"string"`
 }
 
 type updateUserRequest struct {

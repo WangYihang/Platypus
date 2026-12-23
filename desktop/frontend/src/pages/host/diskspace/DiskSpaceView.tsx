@@ -12,7 +12,8 @@ import { t, useT } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { type DiskSpaceProgress, type FileSystemSpace, getDiskSpaceResult, getHostDiskSpace, searchDiskSpace } from "@/lib/api";
 import { ApiError } from "@/lib/apiError";
-import { formatBytes, formatCount } from "@/lib/format";
+import { formatBytes } from "@/lib/format";
+import { written } from "@/lib/nouns";
 import { qk } from "@/lib/queryKeys";
 import { clockTime, formatSeconds } from "@/lib/time";
 
@@ -132,7 +133,7 @@ function Progress({ files, bytes, elapsed_ms }: DiskSpaceProgress) {
     const t = useT();
     return (
         <span role="status" className="tabular-nums">
-            {t("diskSpace:search.progress", { count: files, n: formatCount(files), size: formatBytes(bytes), time: formatSeconds(elapsed_ms / 1000) })}
+            {t("diskSpace:search.progress", { count: files, n: written(files), size: formatBytes(bytes), time: formatSeconds(elapsed_ms / 1000) })}
         </span>
     );
 }

@@ -11,7 +11,7 @@ export const URGENT = ["critical", "high", "medium"] as const;
  *  host, and how many there are. */
 export function useUrgentProblems(projectID: string, may: boolean, hostID?: string) {
     const query: ProblemsQuery = {
-        kind: [], severity: URGENT, host_id: hostID, q: "", expected: false, sort: "severity", desc: false,
+        kind: [], severity: URGENT, host_id: hostID, q: "", problem: [], expected: false, sort: "severity", desc: false,
     };
     return useQuery({
         queryKey: qk.problems(projectID, { urgent: hostID ?? "all" }),

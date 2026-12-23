@@ -8,7 +8,8 @@ import { type T, t, useT, word } from "@/i18n";
 import Trans from "@/i18n/Trans";
 import { Alert } from "@/components/ui/alert";
 import type { DiskSpaceDeleted, DiskSpaceKnown, DiskSpaceResult } from "@/lib/api";
-import { formatBytes, formatCount } from "@/lib/format";
+import { formatBytes } from "@/lib/format";
+import { written } from "@/lib/nouns";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
 import FileLink from "../plugins/shared/FileLink";
@@ -38,7 +39,7 @@ const columns = (t: T) => ({
     ] satisfies CompleteColumn<DiskSpaceKnown>[],
     crowded: [
         field("path", t("diskSpace:crowded.directory"), { ...fixed, primary: true, cell: (d) => <span className="text-xs"><FileLink path={d.path} /></span> }),
-        field("entries", t("diskSpace:crowded.entries"), { ...size, cell: (d) => formatCount(d.entries) }),
+        field("entries", t("diskSpace:crowded.entries"), { ...size, cell: (d) => written(d.entries) }),
     ] satisfies CompleteColumn<Crowded>[],
 });
 
@@ -50,7 +51,7 @@ export default function Result({ result: r }: { result: DiskSpaceResult }) {
     return (
         <div className="flex flex-col gap-7">
             <Limits result={r} />
-            <Section title={t("diskSpace:largest.title")} aside={t("diskSpace:largest.counts", { files: formatCount(r.files), directories: formatCount(r.directories) })}>
+            <Section title={t("diskSpace:largest.title")} aside={t("diskSpace:largest.counts", { files: written(r.files), directories: written(r.directories) })}>
                 <div className="overflow-hidden rounded-lg border border-border py-1">
                     <Tree dir={r.tree} path={fs.mountpoint} total={fs.used_bytes} />
                 </div>
@@ -65,7 +66,6 @@ export default function Result({ result: r }: { result: DiskSpaceResult }) {
                     <DataTable
                         mode="complete"
                         id="disk-space-deleted"
-                        // i18n-ignore: the shared table makes its sentences from it
                         noun="file"
                         state={FIXED_TABLE}
                         rows={r.deleted}
@@ -82,7 +82,6 @@ export default function Result({ result: r }: { result: DiskSpaceResult }) {
                     <DataTable
                         mode="complete"
                         id="disk-space-known"
-                        // i18n-ignore: the shared table makes its sentences from it
                         noun="place"
                         state={FIXED_TABLE} rows={r.known} rowID={(k) => k.path} columns={known} empty={null} />
                 </Section>
@@ -92,17 +91,15 @@ export default function Result({ result: r }: { result: DiskSpaceResult }) {
                     <DataTable
                         mode="complete"
                         id="disk-space-files"
-                        // i18n-ignore: the shared table makes its sentences from it
                         noun="file"
                         state={FIXED_TABLE} rows={r.largest_files} rowID={(f) => f.path} columns={files} empty={null} />
                 </Section>
             )}
             {r.most_entries.length > 0 && (
-                <Section title={t("diskSpace:crowded.title")} aside={fs.inodes > 0 && t("diskSpace:crowded.inodes", { used: formatCount(fs.inodes_used), all: formatCount(fs.inodes) })}>
+                <Section title={t("diskSpace:crowded.title")} aside={fs.inodes > 0 && t("diskSpace:crowded.inodes", { used: written(fs.inodes_used), all: written(fs.inodes) })}>
                     <DataTable
                         mode="complete"
                         id="disk-space-crowded"
-                        // i18n-ignore: the shared table makes its sentences from it
                         noun="directory"
                         state={FIXED_TABLE} rows={r.most_entries} rowID={(d) => d.path} columns={crowded} empty={null} />
                 </Section>
@@ -112,7 +109,7 @@ export default function Result({ result: r }: { result: DiskSpaceResult }) {
 }
 
 const some = (shown: number, all: number, bytes: string) => 
-    all > shown ? t("diskSpace:deleted.someOf", { shown, all: formatCount(all), size: bytes }) : t("diskSpace:deleted.all", { size: bytes });
+    all > shown ? t("diskSpace:deleted.someOf", { shown, all: written(all), size: bytes }) : t("diskSpace:deleted.all", { size: bytes });
 
 /** What the numbers leave out. */
 function Limits({ result: r }: { result: DiskSpaceResult }) {
@@ -120,7 +117,7 @@ function Limits({ result: r }: { result: DiskSpaceResult }) {
     const notes: ReactNode[] = [];
     if (!r.agent_is_root) notes.push(t("diskSpace:notes.notRoot"));
     if (r.unreadable_directories > 0) {
-        notes.push(t("diskSpace:notes.unreadable", { count: r.unreadable_directories, n: formatCount(r.unreadable_directories) }));
+        notes.push(t("diskSpace:notes.unreadable", { count: r.unreadable_directories, n: written(r.unreadable_directories) }));
     }
     if (r.shared_blocks) notes.push(t("diskSpace:notes.shared"));
     return (

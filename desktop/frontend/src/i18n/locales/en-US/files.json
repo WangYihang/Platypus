@@ -19,5 +19,218 @@
         "cursorOnly": "This agent pages this directory forward and back only, without a total. Upgrade the agent for page jumps, a total, and search and sorting over the whole directory.",
         "cut": "Showing the first {{formatted}} entries; this directory may have more, but this agent cannot list past them. Upgrade the agent to see the rest.",
         "scope": "Search, sorting and selection cover only this page."
+    },
+    "actions": {
+        "newFile": "New file",
+        "newFolder": "New folder",
+        "upload": "Upload",
+        "clearFilter": "Clear filter",
+        "apply": "Apply"
+    },
+    "theFile": "the file",
+    "empty": {
+        "noMatch": "No matches",
+        "noMatchHint": "Your filter hid every entry in this directory.",
+        "title": "Empty directory",
+        "hint": "Drop files here, or get started below."
+    },
+    "entry": {
+        "folder": "Folder",
+        "link": "Symbolic link",
+        "fileOf": "{{type}} file",
+        "file": "File",
+        "size": "Size:",
+        "mode": "Mode:",
+        "modified": "Modified:"
+    },
+    "status": {
+        "filtered": "{{n}} filtered",
+        "hidden": "{{n}} hidden",
+        "onPage": "{{items}} on this page"
+    },
+    "quick": {
+        "root": "Filesystem root",
+        "home": "Home directory ({{home}})",
+        "etc": "System configuration",
+        "var": "Variable state (logs, caches)",
+        "tmp": "Temporary files",
+        "drive": "System drive root",
+        "windows": "Windows installation",
+        "programData": "Application data shared across users"
+    },
+    "failed": {
+        "uploadOne": "upload {{name}}: {{error}}",
+        "upload": "upload: {{error}}",
+        "download": "download: {{error}}",
+        "archive": "archive: {{error}}",
+        "mkdir": "mkdir: {{error}}",
+        "newFile": "new file: {{error}}",
+        "rename": "rename: {{error}}",
+        "chmod": "chmod: {{error}}",
+        "trash": "trash {{name}}: {{error}}",
+        "delete": "delete {{name}}: {{error}}",
+        "move": "move: {{error}}"
+    },
+    "done": {
+        "uploads": "Upload finished",
+        "uploaded": "Uploaded {{name}}",
+        "downloaded": "Downloaded {{name}}",
+        "archived_one": "Downloaded {{count}} item as {{format}}",
+        "archived_other": "Downloaded {{count}} items as {{format}}",
+        "created": "Created {{name}}",
+        "renamed": "Renamed to {{name}}",
+        "trashed_one": "Moved to Trash {{count}} item",
+        "trashed_other": "Moved to Trash {{count}} items",
+        "deleted_one": "Deleted {{count}} item",
+        "deleted_other": "Deleted {{count}} items",
+        "moved": "Moved {{name}} → {{to}}",
+        "copiedPath": "Copied path",
+        "copiedName": "Copied name"
+    },
+    "uploading": "Uploading {{name}} ({{n}}/{{total}})",
+    "trashing": "Moving to Trash {{n}} of {{total}}…",
+    "deleting": "Deleting {{n}} of {{total}}…",
+    "pick": {
+        "upload": "Choose local file",
+        "save": "Save to",
+        "archive": "Save archive as"
+    },
+    "selectFirst": "Select at least one entry to download",
+    "badName": "File name cannot contain '/' or '\\'",
+    "thisDirectory": "this directory",
+    "goToRoot": "Go to {{root}}",
+    "preview": {
+        "open": "Open preview",
+        "title": "Preview",
+        "close": "Close preview",
+        "rendered": "View rendered",
+        "source": "Edit source",
+        "viewer": "the viewer",
+        "selectOne": "Select a single file to preview."
+    },
+    "dialog": {
+        "newFile": "Create an empty file inside {{parent}}. You can edit it after it's created.",
+        "newFolder": "Create a directory inside {{parent}}.",
+        "fileName": "File name",
+        "folderName": "Folder name",
+        "rename": "Rename {{name}} (cross-filesystem moves may fail with EXDEV).",
+        "newName": "New name",
+        "chmod": {
+            "title": "Change mode",
+            "text": "Set octal permissions for {{name}} (e.g. 644 for rw-r--r--). On Windows only the owner-write bit is meaningful.",
+            "mode": "Octal mode",
+            "invalid": "Mode must be 3 or 4 octal digits (e.g. 644 or 0755)",
+            "removesSpecial": "Setuid, setgid and sticky cannot be set here. Saving removes them (now {{mode}}).",
+            "noSpecial": "Setuid, setgid and sticky cannot be set here.",
+            "link": "This changes the file the link points to. Its current permissions are not known.",
+            "unknown": "The current permissions are not known."
+        },
+        "delete": {
+            "one": "Delete {{name}}?",
+            "many_one": "Delete {{count}} item?",
+            "many_other": "Delete {{count}} items?",
+            "recursive": "Directories will be removed recursively. This cannot be undone.",
+            "final": "This cannot be undone."
+        }
+    },
+    "menu": {
+        "open": "Open",
+        "terminal": "Open in terminal here",
+        "chmod": "Chmod",
+        "copyPath": "Copy path",
+        "copyName": "Copy name",
+        "upload": "Upload here",
+        "paste": "Paste"
+    },
+    "column": {
+        "select": "Select",
+        "name": "Name",
+        "size": "Size",
+        "mode": "Mode",
+        "modified": "Modified",
+        "type": "Type",
+        "resize": "Resize column"
+    },
+    "sort": {
+        "nameAsc": "A → Z",
+        "nameDesc": "Z → A",
+        "sizeAsc": "Smallest first",
+        "sizeDesc": "Largest first",
+        "timeAsc": "Oldest first",
+        "timeDesc": "Newest first",
+        "foldersFirst": "Folders first",
+        "filesFirst": "Files first",
+        "by": "Sort by {{by}}",
+        "hint": "Sort: {{by}} ({{order}})",
+        "reverse": "Reverse order"
+    },
+    "nav": {
+        "back": "Back (Alt+←)",
+        "forward": "Forward",
+        "forwardHint": "Forward (Alt+→)",
+        "up": "Up (Backspace)",
+        "goToPath": "Go to path",
+        "editPath": "Edit path",
+        "editPathHint": "Edit path (Ctrl/Cmd+L)",
+        "common": "Go to common path",
+        "goTo": "Go to"
+    },
+    "filter": {
+        "placeholder": "Filter…",
+        "label": "Filter files"
+    },
+    "view": {
+        "hideHidden": "Hide hidden files",
+        "showHidden": "Show hidden files",
+        "list": "List view",
+        "grid": "Grid view",
+        "options": "View options",
+        "density": "Density",
+        "compact": "Compact density",
+        "compactRows": "Compact rows",
+        "comfortable": "Comfortable density",
+        "comfortableRows": "Comfortable rows",
+        "behaviour": "Behaviour",
+        "trash": "Move to Trash on delete",
+        "trashHint": "Renames into {{trash}} instead of unlinking. Cleared on host reboot.",
+        "trashHintDrive": "Renames into {{trash}} instead of unlinking."
+    },
+    "editor": {
+        "saved": "Saved {{path}}",
+        "unsaved": "unsaved",
+        "failed": "Not saved. Your text is still here, but the file on the host may be incomplete until you save again."
+    },
+    "paged": {
+        "readOnly": "read-only — {{size}} is too large to edit inline; download to edit",
+        "prev": "Prev",
+        "next": "Next",
+        "at": "page {{page}} / {{pages}} (offset {{offset}})",
+        "goTo": "go to offset:",
+        "page": "this page"
+    },
+    "pdf": {
+        "document": "the PDF",
+        "page": "the page"
+    },
+    "media": {
+        "image": "image",
+        "video": "video",
+        "audio": "audio",
+        "imageTooLarge": "Image is {{size}} — too large to preview inline. Use the toolbar's Download action to save it locally.",
+        "fileTooLarge": "File is {{size}} — too large to preview inline. Use the toolbar's Download action to view it in a real editor."
+    },
+    "archive": {
+        "tar": "tar (uncompressed)",
+        "targz": "tar.gz (gzip-compressed tarball)",
+        "zip": "zip (cross-platform)",
+        "title": "Download as archive",
+        "text": "Folders can't be saved through the OS file picker directly — pick how to package the selection.",
+        "packaging": "Packaging:",
+        "format": "Archive format",
+        "savedAs": "Saved as <name/>",
+        "unsure": "Downloaded {{name}}, but the server did not say whether it is complete",
+        "incomplete": "The download {{name}} is incomplete",
+        "missing": "{{missing}}. The file PLATYPUS-INCOMPLETE.txt in it lists all that is missing.",
+        "showTransfer": "Show transfer"
     }
 }

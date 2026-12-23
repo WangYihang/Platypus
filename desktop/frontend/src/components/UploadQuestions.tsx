@@ -7,6 +7,8 @@ import { useSenders } from "@/components/TransferControls";
 import { formatBytes } from "@/lib/format";
 import { isSending, isUploading } from "@/lib/upload-senders";
 import { firstQuestion, onQuestionsChange } from "@/lib/uploadQuestions";
+import { t } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 const HINT_KEY = "platypus.uploads.phone-hint";
 
@@ -14,7 +16,7 @@ const HINT_KEY = "platypus.uploads.phone-hint";
 function phoneHint() {
     if (!window.matchMedia("(pointer: coarse)").matches || localStorage.getItem(HINT_KEY)) return;
     localStorage.setItem(HINT_KEY, "1");
-    toast.info("An upload stops while the phone is locked or shows another app, and goes on when you come back.", {
+    toast.info(t("transfers:phoneHint"), {
         duration: 10_000,
     });
 }
@@ -38,33 +40,27 @@ export default function UploadQuestions() {
     if (!q) return null;
     const name = q.path.split("/").pop();
     const link = q.target?.link_to;
-    const about = q.target && (
-        <>
-            {" "}
-            ({formatBytes(q.target.size)}, changed <RelativeTime value={q.target.modified_at} />)
-        </>
-    );
+    const size = q.target ? formatBytes(q.target.size) : "";
+    const parts = {
+        path: <span className="font-mono break-all" />,
+        time: <RelativeTime value={q.target?.modified_at ?? ""} />,
+    };
     return (
         <ConfirmDialog
             open
             // Only the first answer counts: this also runs after onConfirm.
             onOpenChange={(open) => !open && q.answer(false)}
-            title={q.changed ? `${name} changed during the upload. Replace it?` : `Replace ${name}?`}
+            title={q.changed ? t("transfers:replace.titleChanged", { name: name! }) : t("transfers:replace.title", { name: name! })}
             description={
                 link ? (
-                    <>
-                        <span className="font-mono break-all">{q.path}</span> is a link: this replaces{" "}
-                        <span className="font-mono break-all">{link}</span>
-                        {about}.
-                    </>
+                    <Trans k="transfers:replace.link" values={{ path: q.path, link, size }} parts={parts} />
+                ) : q.target ? (
+                    <Trans k="transfers:replace.existsWith" values={{ path: q.path, size }} parts={parts} />
                 ) : (
-                    <>
-                        <span className="font-mono break-all">{q.path}</span> is on the host already
-                        {about}.
-                    </>
+                    <Trans k="transfers:replace.exists" values={{ path: q.path }} parts={parts} />
                 )
             }
-            confirmLabel="Replace"
+            confirmLabel={t("transfers:actions.replace")}
             destructive
             onConfirm={() => q.answer(true)}
         />

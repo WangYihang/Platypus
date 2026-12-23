@@ -20,32 +20,34 @@ import AccessStep from "./AccessStep";
 import { AGENTS_PATH, presetChoices } from "./access";
 import { CLIENTS, addressProblem, hostedProblem } from "./clients";
 import Configuration from "./Configuration";
+import { locale, type T, useT } from "@/i18n";
 
 const DAY = 24 * 60 * 60;
 
 // ConnectAgentPage connects an AI agent: which client, what it may do,
 // and the configuration to copy.
 export default function ConnectAgentPage() {
+    const t = useT();
     const info = useQuery({ queryKey: qk.mcpInfo(), queryFn: getMCPInfo });
     return (
         <PageShell
-            back={{ to: AGENTS_PATH, label: "AI agents" }}
-            title="Connect an AI agent"
-            subtitle="It can then look at your hosts, acting as you with the access you choose."
+            back={{ to: AGENTS_PATH, label: t("layout:user.agents") }}
+            title={t("account:agents.connect.title")}
+            subtitle={t("account:agents.connect.subtitle")}
         >
             <div className="grid max-w-180 gap-8">
                 {!info.data ? (
                     <StateView
                         state="loading"
-                        what="what the server allows"
+                        what={t("account:agents.server.what")}
                         error={info.error}
                         onRetry={info.refetch}
                     />
                 ) : info.data.enabled ? (
                     <ConnectForm info={info.data} />
                 ) : (
-                    <Alert title="AI agents cannot connect to this server">
-                        Whoever runs it has turned MCP off with --mcp-enabled=false.
+                    <Alert title={t("account:agents.connect.off")}>
+                        {t("account:agents.connect.offWhy")}
                     </Alert>
                 )}
             </div>
@@ -54,6 +56,7 @@ export default function ConnectAgentPage() {
 }
 
 function ConnectForm({ info }: { info: MCPInfo }) {
+    const t = useT();
     const queryClient = useQueryClient();
     const server = (info.url || getSession()?.serverURL || defaultServerURL()).replace(/\/+$/, "");
     const [clientID, setClientID] = useState(CLIENTS[0].id);
@@ -93,36 +96,36 @@ function ConnectForm({ info }: { info: MCPInfo }) {
     return (
         <>
             {problem && <Alert tone="warning">{problem}</Alert>}
-            <Section title="1. Your client">
+            <Section title={t("account:agents.connect.step1")}>
                 <ChoiceGroup
-                    label="Your client"
+                    label={t("account:agents.connect.client")}
                     className="sm:grid-cols-2"
                     value={clientID}
                     onChange={setClientID}
                     choices={CLIENTS.map((c) => {
                         const blocked = c.hosted ? hostedProblem(server, !!info.ca_pem) : undefined;
-                        return { value: c.id, title: c.label, disabled: !!blocked, children: blocked ?? c.hint };
+                        return { value: c.id, title: c.label, disabled: !!blocked, children: blocked ?? t(c.hint) };
                     })}
                 />
             </Section>
-            <Section title="2. What it may do">
+            <Section title={t("account:agents.connect.step2")}>
                 <AccessStep info={info} scopes={scopes} onChange={setScopes} />
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                    <Field label="Access ends after" hint="You can revoke it at any time.">
-                        <OptionSelect value={days} onChange={setDays} options={EXPIRY.map(expiryOption)} />
+                    <Field label={t("account:agents.connect.ends")} hint={t("account:agents.connect.endsHint")}>
+                        <OptionSelect value={days} onChange={setDays} options={EXPIRY.map((days) => expiryOption(t, days))} />
                     </Field>
-                    <Field label="Name" hint="To tell your agents apart, for example by computer.">
+                    <Field label={t("common:labels.name")} hint={t("account:agents.connect.nameHint")}>
                         <Input value={name} placeholder={client.label} onChange={(e) => setName(e.target.value)} />
                     </Field>
                 </div>
             </Section>
-            <Section title="3. Copy the configuration">
+            <Section title={t("account:agents.connect.step3")}>
                 <p className="mb-3 text-sm text-text-secondary">
-                    This makes an access token for the agent. It is shown once, on this page.
+                    {t("account:agents.connect.makes")}
                 </p>
                 <InlineError error={error} className="mb-3" />
                 <Button onClick={() => void create()} loading={busy} disabled={scopes.length === 0}>
-                    Create the configuration
+                    {t("account:agents.connect.create")}
                 </Button>
             </Section>
         </>
@@ -131,7 +134,8 @@ function ConnectForm({ info }: { info: MCPInfo }) {
 
 const EXPIRY = [7, 30, 90, 365];
 
-function expiryOption(days: number) {
+function expiryOption(t: T, days: number) {
     const date = new Date(Date.now() + days * DAY * 1000);
-    return { value: String(days), label: `${days} days (${date.toLocaleDateString("en", { dateStyle: "long" })})` };
+    const until = date.toLocaleDateString(locale("en"), { dateStyle: "long" });
+    return { value: String(days), label: t("account:agents.connect.days", { days, date: until }) };
 }

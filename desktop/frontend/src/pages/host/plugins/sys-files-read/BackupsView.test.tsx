@@ -21,12 +21,12 @@ const check = { max_age_sec: 48 * 3600, updated_at_unix: 1 };
 const BACKUPS: HostBackups["backups"] = [
     {
         check: { ...check, id: "c1", name: "Files", path: "/b/*" }, state: "good",
-        result: { target: "/b/*", newest_unix: 1_700_000_000, matched: 1234, files: [{ path: "/b/new", size: 5 * 1024, mtime_unix: 1_700_000_000 }] },
+        result: { target: "/b/*", state: "good", since_unix: 1, newest_unix: 1_700_000_000, matched: 1234, files: [{ path: "/b/new", size: 5 * 1024, mtime_unix: 1_700_000_000 }] },
     },
     { check: { ...check, id: "c2", name: "New", path: "/n/*" } },
     {
         check: { ...check, id: "c3", name: "Job", unit: "backup.timer" }, state: "problem",
-        result: { target: "backup.timer", problem: "backup_old", detail: "The last good run was long ago.", newest_unix: 1_600_000_000 },
+        result: { target: "backup.timer", state: "problem", since_unix: 1, problem: "backup_old", title: "Backup too old", description: "It is older than the check allows.", detail: "The last good run was long ago.", newest_unix: 1_600_000_000 },
     },
 ];
 
@@ -76,7 +76,7 @@ describe("BackupsView", () => {
     });
 
     it("is there in Chinese", async () => {
-        await loadTexts("backups", "problems");
+        await loadTexts("backups", "findings", "problems");
         await setLanguage("zh-CN");
         show(BACKUPS);
         expect(await screen.findByText("备份太旧")).toBeInTheDocument();

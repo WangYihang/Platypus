@@ -23,19 +23,13 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import StateView from "@/components/StateView";
 import SettingRow from "@/components/SettingRow";
+import { t, translated, useT, word } from "@/i18n";
 
 // Section order on the page. Anything outside this list appears at the
 // end under "Other".
 const SECTION_ORDER = ["auth", "distributor", "mesh", "audit"] as const;
 
-const SECTION_TITLES: Record<string, string> = {
-    auth: "Authentication",
-    distributor: "Agent distributor",
-    mesh: "Mesh overlay",
-    audit: "Audit log",
-    plugins: "Plugins",
-    recordings: "Terminal recordings",
-};
+const labelOf = (d: SettingDescriptor) => translated("admin:settings.label", d.key, d.label);
 
 const SOURCE_TONE: Record<SettingDescriptor["source"], "danger" | "info" | "neutral"> = {
     db: "info",
@@ -70,15 +64,15 @@ function parseFormValue(
         case "bool":
             if (raw === "true") return { ok: true, value: true };
             if (raw === "false") return { ok: true, value: false };
-            return { ok: false, error: "must be true or false" };
+            return { ok: false, error: t("admin:settings.error.bool") };
         case "duration_seconds":
         case "int": {
             const n = Number(raw);
             if (!Number.isFinite(n) || !Number.isInteger(n)) {
-                return { ok: false, error: "must be an integer" };
+                return { ok: false, error: t("admin:settings.error.int") };
             }
             if (d.type === "duration_seconds" && n <= 0) {
-                return { ok: false, error: "must be > 0 seconds" };
+                return { ok: false, error: t("admin:settings.error.seconds") };
             }
             return { ok: true, value: n };
         }
@@ -98,7 +92,7 @@ function parseFormValue(
             // keep at runtime: a newer server can send a type this
             // build has never heard of.
             const unhandled: never = d.type;
-            return { ok: false, error: `unknown type ${String(unhandled)}` };
+            return { ok: false, error: t("admin:settings.error.type", { type: String(unhandled) }) };
         }
     }
 }
@@ -109,6 +103,7 @@ function parseFormValue(
 // section's dirty rows via PUT /api/v1/admin/settings/:key, Reset
 // clears the DB override for one row via DELETE.
 export default function AdminSettings() {
+    const t = useT();
     // Per-key in-progress string values. Seeded from descs, updated
     // on each input change, diffed against descs on Save.
     const [draft, setDraft] = useState<Record<string, string>>({});
@@ -159,7 +154,6 @@ export default function AdminSettings() {
         );
         return [...ordered, ...extras].map((s) => ({
             id: s,
-            title: SECTION_TITLES[s] ?? s,
             rows: bySection.get(s) ?? [],
         }));
     }, [descs]);
@@ -174,19 +168,19 @@ export default function AdminSettings() {
                 if (after === before) continue;
                 const parsed = parseFormValue(d, after);
                 if (!parsed.ok) {
-                    errors.push(`${d.label}: ${parsed.error}`);
+                    errors.push(t("admin:settings.error.of", { setting: labelOf(d), error: parsed.error }));
                     continue;
                 }
                 try {
                     await updateSetting(d.key, parsed.value);
                 } catch (e) {
-                    errors.push(`${d.label}: ${humanizeError(e)}`);
+                    errors.push(t("admin:settings.error.of", { setting: labelOf(d), error: humanizeError(e) }));
                 }
             }
             if (errors.length > 0) {
                 toast.error(errors.join("\n"));
             } else {
-                toast.success(`Saved ${SECTION_TITLES[section] ?? section}`);
+                toast.success(t("admin:settings.saved", { section: word("admin:settings.section", section) }));
             }
             await refresh();
         } finally {
@@ -198,30 +192,30 @@ export default function AdminSettings() {
         try {
             await resetSetting(d.key);
             setDraft((prev) => ({ ...prev, [d.key]: formValueFor(d) }));
-            toast.success(`Reset ${d.label}`);
+            toast.success(t("admin:settings.wasReset", { setting: labelOf(d) }));
             await refresh();
         } catch (e) {
-            toast.error(`reset: ${humanizeError(e)}`);
+            toast.error(t("admin:settings.error.reset", { error: humanizeError(e) }));
         }
     }
 
     return (
         <PageShell
-            title="Server settings"
-            subtitle="Runtime policy knobs. Changes take effect immediately — no restart needed."
+            title={t("layout:nav.serverSettings")}
+            subtitle={t("admin:settings.subtitle")}
         >
             {!descs && (
                 <StateView
                     state="loading"
-                    what="settings"
+                    what={t("admin:settings.what")}
                     error={settingsQuery.error}
                     onRetry={refresh}
                 />
             )}
-            {sections.map(({ id, title, rows }) => (
+            {sections.map(({ id, rows }) => (
                 <Card
                     key={id}
-                    header={title}
+                    header={word("admin:settings.section", id)}
                     actions={
                         <Button
                             size="sm"
@@ -229,7 +223,7 @@ export default function AdminSettings() {
                             disabled={saving !== null}
                             onClick={() => void handleSave(id, rows)}
                         >
-                            Save
+                            {t("common:actions.save")}
                         </Button>
                     }
                 >
@@ -262,6 +256,7 @@ interface AdminSettingRowProps {
 // AdminSettingRow fills a SettingRow with what a server setting has: where
 // the value came from, its key and default, and a reset.
 function AdminSettingRow({ d, value, onChange, onReset, disabled, last }: AdminSettingRowProps) {
+    const t = useT();
     return (
         <SettingRow
             data-testid={`setting-${d.key}`}
@@ -269,15 +264,15 @@ function AdminSettingRow({ d, value, onChange, onReset, disabled, last }: AdminS
             borderless={last}
             label={
                 <span className="flex items-center gap-2">
-                    {d.label}
-                    <Badge tone={SOURCE_TONE[d.source]}>{d.source}</Badge>
+                    {labelOf(d)}
+                    <Badge tone={SOURCE_TONE[d.source]}>{word("admin:settings.source", d.source)}</Badge>
                 </span>
             }
             description={
                 <>
-                    {d.description}
+                    {translated("admin:settings.description", d.key, d.description)}
                     <span className="mt-1 block font-mono wrap-anywhere">
-                        {d.key} · default: {String(d.default)}
+                        {t("admin:settings.keyAndDefault", { key: d.key, value: String(d.default) })}
                     </span>
                 </>
             }
@@ -289,8 +284,8 @@ function AdminSettingRow({ d, value, onChange, onReset, disabled, last }: AdminS
                     size="icon-sm"
                     disabled={disabled || d.source !== "db"}
                     onClick={onReset}
-                    aria-label={`Reset ${d.label}`}
-                    title={d.source === "db" ? "Reset to default" : "No override to reset"}
+                    aria-label={t("admin:settings.reset", { setting: labelOf(d) })}
+                    title={d.source === "db" ? t("admin:settings.toDefault") : t("admin:settings.isDefault")}
                 >
                     <RotateCcw />
                 </Button>
@@ -335,7 +330,7 @@ function renderInput(
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 rows={Math.max(2, (value.match(/\n/g)?.length ?? 0) + 1)}
-                placeholder={"one per line\nhost:9443"}
+                placeholder={t("admin:settings.onePerLine")}
                 className="font-mono text-xs"
             />
         );

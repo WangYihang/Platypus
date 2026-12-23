@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
+import { loadTexts, setLanguage } from "@/i18n";
 import type { Problem, ProblemsPage as Page } from "@/lib/api";
 
 vi.mock("@/layout/ProjectShell", () => ({
@@ -24,7 +25,7 @@ const KEY = { kind: "hardware", item: "disk md0", problem: "raid_degraded" } as 
 
 const problem = (over: Partial<Problem> = {}): Problem => ({
     ...KEY, host_id: "h1", hostname: "db-01", name: "md0", severity: "high", title: "A RAID is missing a disk", detail: "1 missing",
-    remediation: "Replace the disk.", first_seen_unix: 1_690_000_000, checked_at_unix: 1_700_000_000, ...over,
+    remediation: "Replace the disk with `mdadm --add`.", first_seen_unix: 1_690_000_000, checked_at_unix: 1_700_000_000, ...over,
 });
 
 function renderPage(page: Partial<Page>, url = "/") {
@@ -53,6 +54,15 @@ describe("ProblemsPage", () => {
         fireEvent.click(screen.getByText("A RAID is missing a disk"));
         expect(await screen.findByText("mdadm --add")).toBeInTheDocument();
         expect(asked()).toMatchObject({ sort: "severity", desc: false, expected: false });
+    });
+
+    it("finds a problem by its Chinese title", async () => {
+        await loadTexts("findings", "problems", "security");
+        await setLanguage("zh-CN");
+        renderPage({ items: [problem()] }, "/?q=缺少磁盘");
+        expect(await screen.findByText("RAID 缺少磁盘")).toBeInTheDocument();
+        expect(asked()).toMatchObject({ q: "缺少磁盘", problem: ["hardware.raid_degraded"] });
+        await setLanguage("en-US");
     });
 
     it("says of how many hosts nothing is known", async () => {

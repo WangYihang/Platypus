@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { hostName } from "@/lib/hostName";
 import { ACCESS_ENDED, AGENT_RECONNECTED, LINK_LOST, shellFailure } from "@/lib/terminalClose";
 import { DEFAULT_SHELL, rememberShell, rememberedShell, shellName } from "@/lib/terminalShells";
+import { t } from "@/i18n";
 
 // Long enough to read: the terminal it explains is gone already.
 const READ_MS = 20_000;
@@ -17,20 +18,20 @@ export function reportTerminalEnd(reason: string | undefined, entry: Ended): voi
     const options = { id: `terminal-link:${entry.host.id}`, duration: READ_MS };
     const host = hostName(entry.host);
     if (reason?.includes(AGENT_RECONNECTED)) {
-        toast.error(`Terminal closed: the agent on ${host} connected again`, {
+        toast.error(t("terminal:ended.reconnected", { host }), {
             ...options,
             description:
-                "Its new connection replaced the one this terminal used. If this repeats, two agents with the same identity are running: stop one of them, or enroll a copied machine again.",
+                t("terminal:ended.reconnectedWhy"),
         });
     } else if (reason?.includes(LINK_LOST)) {
-        toast.error(`Terminal closed: the connection to ${host} was lost`, {
+        toast.error(t("terminal:ended.lost", { host }), {
             ...options,
-            description: "Open a new terminal once the host is online again.",
+            description: t("terminal:ended.lostWhy"),
         });
     } else if (reason?.includes(ACCESS_ENDED)) {
-        toast.error(`Terminal closed: your access to ${host} ended`, {
+        toast.error(t("terminal:ended.access", { host }), {
             ...options,
-            description: "You were signed out, or may no longer open a terminal there. Sign in again, or ask an admin of the project.",
+            description: t("terminal:ended.accessWhy"),
         });
     }
 }
@@ -47,7 +48,7 @@ function reportShellFailure(reason: string | undefined, entry: Ended): void {
     if (failed === null) return;
     const forget = entry.shell !== DEFAULT_SHELL && rememberedShell(entry.host.id) === entry.shell;
     if (forget) rememberShell(entry.host.id, DEFAULT_SHELL);
-    const which = entry.shell ? shellName(entry.shell) : "The default shell";
-    const description = forget ? `${failed} · next terminal will use the host's default` : failed;
-    toast.error(`${which} could not start on this host`, { description });
+    const which = entry.shell ? shellName(entry.shell) : t("terminal:ended.defaultShell");
+    const description = forget ? t("terminal:ended.shellForgotten", { error: failed }) : failed;
+    toast.error(t("terminal:ended.shell", { shell: which }), { description });
 }

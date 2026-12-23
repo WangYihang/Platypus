@@ -29,11 +29,11 @@ const (
 // Listener is an address and port that a host listens on. Sockets that
 // share them are one.
 type Listener struct {
-	Protocol string `json:"protocol" jsonschema:"tcp or udp. A UDP socket is listed when it has no peer, so those of clients are too."`
-	Family   string `json:"family" jsonschema:"ipv4 or ipv6. An ipv6 listener on :: usually takes IPv4 as well."`
+	Protocol string `json:"protocol" enums:"tcp,udp" jsonschema:"tcp or udp. A UDP socket is listed when it has no peer, so those of clients are too."`
+	Family   string `json:"family" enums:"ipv4,ipv6" jsonschema:"ipv4 or ipv6. An ipv6 listener on :: usually takes IPv4 as well."`
 	Address  string `json:"address"`
 	Port     int    `json:"port"`
-	Exposure string `json:"exposure" jsonschema:"loopback, any (all addresses) or address (one that is not loopback). The firewall is not considered."`
+	Exposure string `json:"exposure" enums:"loopback,any,address" jsonschema:"loopback, any (all addresses) or address (one that is not loopback). The firewall is not considered."`
 	// User made the socket; known even when no process was found.
 	User       string `json:"user,omitempty" jsonschema:"The user that made the socket."`
 	ClientPort bool   `json:"client_port,omitempty" jsonschema:"A UDP port from the range that the kernel gives to clients: most likely not a service."`

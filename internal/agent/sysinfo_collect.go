@@ -19,6 +19,7 @@ import (
 	loadinfo "github.com/shirou/gopsutil/v4/load"
 	meminfo "github.com/shirou/gopsutil/v4/mem"
 	procinfo "github.com/shirou/gopsutil/v4/process"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/agent/neighbours"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -45,107 +46,7 @@ func StampBuild(resp *v2pb.SysInfoResponse) {
 // both at enrollment (one-shot, warm) and via the SysInfo RPC
 // (on-demand refresh from the Web UI).
 func CollectSysInfo(ctx context.Context) *v2pb.SysInfoResponse {
-	resp := &v2pb.SysInfoResponse{
-		Os:     runtime.GOOS,
-		Arch:   runtime.GOARCH,
-		NumCpu: uint32(runtime.NumCPU()),
-		// Deprecated in favour of Interfaces, but still populated:
-		// a new agent can be talking to an older server that only
-		// reads this map. Drop it when the oldest supported server
-		// understands Interfaces.
-		NetworkInterfaces: map[string]string{}, //nolint:staticcheck // SA1019: wire compat with older servers
-		SampledAtUnix:     time.Now().Unix(),
-	}
-	StampBuild(resp)
-
-	if hn, err := os.Hostname(); err == nil {
-		resp.Hostname = hn
-	}
-	if tz, _ := time.Now().Zone(); tz != "" {
-		resp.Timezone = tz
-	}
-	if u, err := user.Current(); err == nil {
-		resp.CurrentUser = u.Username
-	}
-
-	var hostStat *hostinfo.InfoStat
-	if info, err := hostinfo.InfoWithContext(ctx); err == nil && info != nil {
-		hostStat = info
-		if info.Hostname != "" {
-			resp.Hostname = info.Hostname
-		}
-		resp.KernelVersion = info.KernelVersion
-		resp.Platform = info.Platform
-		resp.PlatformFamily = info.PlatformFamily
-		resp.PlatformVersion = info.PlatformVersion
-		resp.Virtualization = info.VirtualizationSystem
-		resp.BootTimeUnix = info.BootTime
-		resp.UptimeSeconds = info.Uptime
-		resp.ProcessCount = uint32(info.Procs)
-		if info.HostID != "" {
-			resp.MachineId = info.HostID
-		}
-	}
-
-	if cpus, err := cpuinfo.InfoWithContext(ctx); err == nil && len(cpus) > 0 {
-		resp.CpuModel = cpus[0].ModelName
-		resp.CpuMhz = cpus[0].Mhz
-	}
-	if n, err := cpuinfo.CountsWithContext(ctx, false); err == nil {
-		resp.NumCpuPhysical = uint32(n)
-	}
-	// Short sample so we don't block the caller for a full second on
-	// every snapshot; 200ms is enough to get a reasonable %.
-	if percents, err := cpuinfo.PercentWithContext(ctx, 200*time.Millisecond, false); err == nil && len(percents) > 0 {
-		resp.CpuPercent = percents[0]
-	}
-
-	if vm, err := meminfo.VirtualMemoryWithContext(ctx); err == nil && vm != nil {
-		resp.MemTotal = vm.Total
-		resp.MemUsed = vm.Used
-		resp.MemFree = vm.Free
-		resp.MemAvailable = vm.Available
-	}
-	if sw, err := meminfo.SwapMemoryWithContext(ctx); err == nil && sw != nil {
-		resp.SwapTotal = sw.Total
-		resp.SwapUsed = sw.Used
-	}
-
-	if la, err := loadinfo.AvgWithContext(ctx); err == nil && la != nil {
-		resp.Load1 = la.Load1
-		resp.Load5 = la.Load5
-		resp.Load15 = la.Load15
-	}
-
-	collectDisks(ctx, resp)
-	collectInterfaces(resp)
-
-	if procs, err := procinfo.ProcessesWithContext(ctx); err == nil {
-		// Override gopsutil host.Info Procs when we got a cleaner read.
-		resp.ProcessCount = uint32(len(procs))
-	}
-
-	if users, err := hostinfo.UsersWithContext(ctx); err == nil {
-		for _, u := range users {
-			resp.Users = append(resp.Users, &v2pb.UserSession{
-				User:      u.User,
-				Terminal:  u.Terminal,
-				Host:      u.Host,
-				StartedAt: int64(u.Started),
-			})
-		}
-	}
-
-	resp.DefaultGateway = detectDefaultGateway()
-	resp.PublicIpv4, resp.PublicIpv6 = PublicIPs(ctx)
-	// Backfill the legacy single-family field so a server running an
-	// older build still gets something. Prefer v4 (current schema's
-	// previous behaviour); fall through to v6.
-	if resp.PublicIpv4 != "" {
-		resp.PublicIp = resp.PublicIpv4
-	} else {
-		resp.PublicIp = resp.PublicIpv6
-	}
+	resp, hostStat := collectHostFacts(ctx)
 
 	// Hardware / chassis / machine classification. Pulled after the
 	// gopsutil host probe so we can reuse its VirtualizationSystem
@@ -165,6 +66,110 @@ func CollectSysInfo(ctx context.Context) *v2pb.SysInfoResponse {
 	resp.Gpus = collectGPUs(ctx)
 
 	return resp
+}
+
+// collectHostFacts is CollectSysInfo without the hardware, which takes
+// seconds to ask Windows for; the server gives a refresh five in all.
+func collectHostFacts(ctx context.Context) (*v2pb.SysInfoResponse, *hostinfo.InfoStat) {
+	resp := &v2pb.SysInfoResponse{
+		Os:     runtime.GOOS,
+		Arch:   runtime.GOARCH,
+		NumCpu: uint32(runtime.NumCPU()),
+		// Deprecated in favour of Interfaces, but still populated:
+		// a new agent can be talking to an older server that only
+		// reads this map. Drop it when the oldest supported server
+		// understands Interfaces.
+		NetworkInterfaces: map[string]string{}, //nolint:staticcheck // SA1019: wire compat with older servers
+		SampledAtUnix:     time.Now().Unix(),
+	}
+	StampBuild(resp)
+
+	hostStat := collectIdentity(ctx, resp)
+	collectCPU(ctx, resp)
+	fillMemoryUsage(ctx, resp)
+	if sw, err := meminfo.SwapMemoryWithContext(ctx); err == nil && sw != nil {
+		resp.SwapTotal = sw.Total
+		resp.SwapUsed = sw.Used
+	}
+	if la, err := loadinfo.AvgWithContext(ctx); err == nil && la != nil {
+		resp.Load1 = la.Load1
+		resp.Load5 = la.Load5
+		resp.Load15 = la.Load15
+	}
+
+	collectDisks(ctx, resp)
+	collectInterfaces(resp)
+
+	if procs, err := procinfo.ProcessesWithContext(ctx); err == nil {
+		// Override gopsutil host.Info Procs when we got a cleaner read.
+		resp.ProcessCount = uint32(len(procs))
+	}
+	collectUsers(ctx, resp)
+
+	resp.DefaultGateway = detectDefaultGateway()
+	fillPublicIPs(ctx, resp)
+
+	return resp, hostStat
+}
+
+// collectIdentity adds what names the host and its system. It returns the
+// gopsutil host probe, nil when that failed.
+func collectIdentity(ctx context.Context, resp *v2pb.SysInfoResponse) *hostinfo.InfoStat {
+	if hn, err := os.Hostname(); err == nil {
+		resp.Hostname = hn
+	}
+	if tz, _ := time.Now().Zone(); tz != "" {
+		resp.Timezone = tz
+	}
+	if u, err := user.Current(); err == nil {
+		resp.CurrentUser = u.Username
+	}
+
+	info, err := hostinfo.InfoWithContext(ctx)
+	if err != nil || info == nil {
+		return nil
+	}
+	if info.Hostname != "" {
+		resp.Hostname = info.Hostname
+	}
+	resp.KernelVersion = info.KernelVersion
+	resp.Platform = info.Platform
+	resp.PlatformFamily = info.PlatformFamily
+	resp.PlatformVersion = info.PlatformVersion
+	resp.Virtualization = info.VirtualizationSystem
+	resp.BootTimeUnix = info.BootTime
+	resp.UptimeSeconds = info.Uptime
+	resp.ProcessCount = uint32(info.Procs)
+	if info.HostID != "" {
+		resp.MachineId = info.HostID
+	}
+	return info
+}
+
+func collectCPU(ctx context.Context, resp *v2pb.SysInfoResponse) {
+	if cpus, err := cpuinfo.InfoWithContext(ctx); err == nil && len(cpus) > 0 {
+		resp.CpuModel = cpus[0].ModelName
+		resp.CpuMhz = cpus[0].Mhz
+	}
+	if n, err := cpuinfo.CountsWithContext(ctx, false); err == nil {
+		resp.NumCpuPhysical = uint32(n)
+	}
+	resp.CpuPercent = sampleCPUPercent(ctx)
+}
+
+func collectUsers(ctx context.Context, resp *v2pb.SysInfoResponse) {
+	users, err := hostinfo.UsersWithContext(ctx)
+	if err != nil {
+		return
+	}
+	for _, u := range users {
+		resp.Users = append(resp.Users, &v2pb.UserSession{
+			User:      u.User,
+			Terminal:  u.Terminal,
+			Host:      u.Host,
+			StartedAt: int64(u.Started),
+		})
+	}
 }
 
 // collectDisks fills both the aggregate (disk_total / disk_used) and
@@ -252,7 +257,9 @@ func IsPseudoFS(fs string) bool {
 		"cgroup", "cgroup2", "pstore", "bpf", "debugfs", "tracefs",
 		"fusectl", "securityfs", "autofs", "binfmt_misc", "configfs",
 		"devpts", "mqueue", "hugetlbfs", "rpc_pipefs", "ramfs",
-		"squashfs", "nsfs":
+		"squashfs", "nsfs",
+		// The BSDs and macOS; these say they are always full.
+		"devfs", "fdescfs", "procfs", "linprocfs", "linsysfs", "ptyfs", "kernfs":
 		return true
 	}
 	return false
@@ -494,33 +501,52 @@ var publicIPCache struct {
 // capability. These are the agent's cached public egress addresses, which
 // the server persists on the host row and uses for geo attribution, and
 // the network interfaces, by which it knows the host among the neighbours
-// of others (#490).
+// of others (#490). Off Linux it is nearly everything: the plugin reads
+// /proc and /etc.
 func SysInfoOfHost(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse) func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
 	return func(ctx context.Context, req *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
 		resp := next(ctx, req)
 		if resp == nil {
 			return nil
 		}
-		v4, v6 := PublicIPs(ctx)
-		if resp.PublicIpv4 == "" {
-			resp.PublicIpv4 = v4
+		if runtime.GOOS != "linux" {
+			facts, _ := collectHostFacts(ctx)
+			resp = fillGaps(resp, facts)
 		}
-		if resp.PublicIpv6 == "" {
-			resp.PublicIpv6 = v6
-		}
-		if resp.PublicIp == "" {
-			if resp.PublicIpv4 != "" {
-				resp.PublicIp = resp.PublicIpv4
-			} else {
-				resp.PublicIp = resp.PublicIpv6
-			}
-		}
+		fillPublicIPs(ctx, resp)
 		if len(resp.Interfaces) == 0 {
 			resp.Interfaces = networkInterfaces()
 		}
 		fillUsageSnapshot(ctx, resp)
 		return resp
 	}
+}
+
+// fillPublicIPs adds the public addresses that resp does not have yet.
+func fillPublicIPs(ctx context.Context, resp *v2pb.SysInfoResponse) {
+	v4, v6 := PublicIPs(ctx)
+	if resp.PublicIpv4 == "" {
+		resp.PublicIpv4 = v4
+	}
+	if resp.PublicIpv6 == "" {
+		resp.PublicIpv6 = v6
+	}
+	// Backfill the legacy single-family field so a server running an
+	// older build still gets something. Prefer v4 (current schema's
+	// previous behaviour); fall through to v6.
+	if resp.PublicIp == "" {
+		if resp.PublicIpv4 != "" {
+			resp.PublicIp = resp.PublicIpv4
+		} else {
+			resp.PublicIp = resp.PublicIpv6
+		}
+	}
+}
+
+// fillGaps returns facts with everything that resp says on top.
+func fillGaps(resp, facts *v2pb.SysInfoResponse) *v2pb.SysInfoResponse {
+	proto.Merge(facts, resp)
+	return facts
 }
 
 // fillUsageSnapshot adds a lightweight CPU/memory/disk usage sample
@@ -562,6 +588,8 @@ func fillMemoryUsage(ctx context.Context, resp *v2pb.SysInfoResponse) {
 	}
 }
 
+// sampleCPUPercent takes a short sample so we don't block the caller for a
+// full second on every snapshot; 200ms is enough to get a reasonable %.
 func sampleCPUPercent(ctx context.Context) float64 {
 	percents, err := cpuinfo.PercentWithContext(ctx, 200*time.Millisecond, false)
 	if err != nil || len(percents) == 0 {

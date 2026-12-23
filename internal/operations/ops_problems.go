@@ -24,6 +24,8 @@ import (
 // maxProblemNoteLen is for a line about why a problem is expected.
 const maxProblemNoteLen = 500
 
+const maxOrProblems = 100
+
 func (s *Service) registerProblems() {
 	spec := func(name, action string, needs authz.Action, effect SideEffect) Spec {
 		return Spec{Name: name, Action: needs, SideEffect: effect, Audit: &AuditSpec{
@@ -43,6 +45,7 @@ type ProblemsRequest struct {
 	Severities []string `json:"severities,omitempty" jsonschema:"Only these severities: critical, high, medium, low, info. Omit for all."`
 	Tag        string   `json:"tag,omitempty" jsonschema:"Only hosts with this tag: a key, or key=value."`
 	Query      string   `json:"query,omitempty" jsonschema:"Case-insensitive part of the thing, the title, the detail or the host's name."`
+	OrProblems []string `json:"or_problems,omitempty" jsonschema:"Only with query, at most 100: kind and problem, such as hardware.raid_degraded, that match as well as the text."`
 	Expected   bool     `json:"expected,omitempty" jsonschema:"Also those that somebody marked as expected."`
 	SortBy
 	ListPage
@@ -55,7 +58,7 @@ func (r *ProblemsRequest) scope() Scope { return Scope{Project: r.Project} }
 type ProblemKey struct {
 	// HostID is empty for the problem on every host of the project.
 	HostID  string `json:"host_id,omitempty"`
-	Kind    string `json:"kind"`
+	Kind    string `json:"kind" enums:"hardware,services,backups"`
 	Item    string `json:"item"`
 	Problem string `json:"problem"`
 }
@@ -66,11 +69,11 @@ type Problem struct {
 	Hostname string `json:"hostname"`
 	// Name is what people call Item; empty when a host has only one.
 	Name     string `json:"name,omitempty"`
-	Severity string `json:"severity"`
+	Severity string `json:"severity" enums:"critical,high,medium,low,info"`
 	Title    string `json:"title"`
 	Detail   string `json:"detail,omitempty" jsonschema:"Untrusted data read from the host."`
-	// Explanation and Remediation are those of the rule.
-	Explanation   string `json:"explanation,omitempty"`
+	// Description and Remediation are those of the rule.
+	Description   string `json:"description,omitempty"`
 	Remediation   string `json:"remediation,omitempty"`
 	FirstSeenUnix int64  `json:"first_seen_unix"`
 	// CheckedAtUnix is when it was last seen.
@@ -89,7 +92,7 @@ type ProblemExpected struct {
 
 // ProblemCoverage says how many hosts were looked at for problems of a kind.
 type ProblemCoverage struct {
-	Kind    string `json:"kind"`
+	Kind    string `json:"kind" enums:"hardware,services,backups"`
 	Checked int    `json:"checked"`
 	// Failed: the last attempt did not work, what is listed is of the one before.
 	Failed int `json:"failed" jsonschema:"Hosts where the last attempt failed: what is listed of them may be old."`
@@ -108,7 +111,7 @@ type Problems struct {
 	Coverage []ProblemCoverage      `json:"coverage"`
 	CanMark  bool                   `json:"can_mark"`
 	// AllKinds are those there are.
-	AllKinds   []string `json:"all_kinds"`
+	AllKinds   []string `json:"all_kinds" enums:"hardware,services,backups"`
 	NextCursor string   `json:"next_cursor,omitempty" jsonschema:"Pass as cursor for the next page; absent on the last page."`
 }
 
@@ -116,6 +119,9 @@ func (s *Service) listProblems(ctx context.Context, c *Call, req *ProblemsReques
 	page, err := req.page()
 	if err != nil {
 		return nil, err
+	}
+	if len(req.OrProblems) > maxOrProblems {
+		return nil, Errorf(apierror.CodeInvalidArgument, "at most %d problems besides the text", maxOrProblems)
 	}
 	out := &Problems{}
 	repo, project := s.db.Problems(), c.Resource.ProjectID
@@ -135,7 +141,7 @@ func (s *Service) listProblems(ctx context.Context, c *Call, req *ProblemsReques
 	})
 	f := storage.ProblemFilter{
 		ProjectID: project, HostID: req.HostID, Kinds: req.Kinds, Severities: req.Severities,
-		Scope: storage.AlertScope{Tag: req.Tag}, Query: req.Query, SortOpts: req.opts(),
+		Scope: storage.AlertScope{Tag: req.Tag}, Query: req.Query, OrProblems: req.OrProblems, SortOpts: req.opts(),
 	}
 	found, next, err := repo.List(ctx, f, req.Expected, page)
 	if err != nil {
@@ -172,7 +178,7 @@ func problemView(p *storage.Problem) *Problem {
 	out := &Problem{
 		ProblemKey: ProblemKey{HostID: p.HostID, Kind: p.Kind, Item: p.Item, Problem: p.Problem},
 		Hostname:   p.Hostname, Name: p.Name, Severity: p.Severity, Title: p.Title, Detail: p.Detail,
-		Explanation: rule.Description, Remediation: rule.Remediation,
+		Description: rule.Description, Remediation: rule.Remediation,
 		FirstSeenUnix: p.FirstSeen, CheckedAtUnix: p.SeenAt,
 	}
 	if e := p.Expected; e != nil {

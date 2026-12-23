@@ -14,28 +14,28 @@ interface Mark {
 const RULES = {
     raid_degraded: {
         title: "A RAID is missing a disk",
-        explanation: "The RAID runs without all of its disks. Depending on its level, the next disk that fails takes the data with it.",
+        description: "The RAID runs without all of its disks. Depending on its level, the next disk that fails takes the data with it.",
         remediation: "See `cat /proc/mdstat` and `mdadm --detail`, replace the disk and add it with `mdadm --add`.",
     },
     disk_offline: {
         title: "A disk is offline",
-        explanation: "The disk no longer answers and the kernel took it offline. File systems on it fail or are read-only.",
+        description: "The disk no longer answers and the kernel took it offline. File systems on it fail or are read-only.",
         remediation: "Check the kernel log, cable and controller. Save the data and replace the disk if it fails again.",
     },
     memory_corrected: {
         title: "Memory had errors that were corrected",
-        explanation: "The memory controller corrected errors since the start. A few are normal; a growing number announces a failing module.",
+        description: "The memory controller corrected errors since the start. A few are normal; a growing number announces a failing module.",
         remediation: "Watch the number, and replace the module if it grows.",
     },
-    reboot_pending: { title: "The host waits for a reboot", explanation: "Updates were installed that only take effect after a reboot, such as a new kernel.", remediation: "Plan a reboot." },
+    reboot_pending: { title: "The host waits for a reboot", description: "Updates were installed that only take effect after a reboot, such as a new kernel.", remediation: "Plan a reboot." },
     service_failed: {
         title: "Service failed",
-        explanation: "The service or timed job ended with an error and does not run.",
+        description: "The service or timed job ended with an error and does not run.",
         remediation: "Read its last log lines with `journalctl -u NAME`, remove the cause and start it again.",
     },
     backup_small: {
         title: "Backup much smaller than before",
-        explanation: "The newest file has less than half of the usual size, the median of up to 5 files before it. This says that a file is there, not that it can be restored.",
+        description: "The newest file has less than half of the usual size, the median of up to 5 files before it. This says that a file is there, not that it can be restored.",
         remediation: "See whether data is missing in it. After a cleanup it can be right: then mark it as expected.",
     },
 } as const;

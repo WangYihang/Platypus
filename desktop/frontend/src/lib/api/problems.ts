@@ -1,53 +1,20 @@
 import { authFetch, authJSON } from "../auth";
 import type { InventoryKind } from "../inventoryKinds";
-import type { Severity, SeverityCounts } from "./hosts";
-import { type Page, pagePath } from "./paging";
+import { type PageOf, pagePath } from "./paging";
+import type { Refine } from "./refine";
+import type * as api from "./schema.gen";
 
-/** A thing on a host and what is wrong with it. */
-export interface ProblemKey {
-    /** Absent for the problem on every host of the project. */
-    host_id?: string;
-    kind: InventoryKind;
-    item: string;
-    problem: string;
-}
+/** A thing on a host and what is wrong with it. Without host_id it is the
+ *  problem on every host of the project. */
+export type ProblemKey = Pick<api.Problem, "host_id" | "kind" | "item" | "problem">;
 
 /** Something on a host that is broken (#583, #584, #585). */
-export interface Problem extends ProblemKey {
-    host_id: string;
-    hostname: string;
-    /** What people call the item; absent when a host has only one. */
-    name?: string;
-    severity: Severity;
-    title: string;
-    detail?: string;
-    explanation?: string;
-    remediation?: string;
-    first_seen_unix: number;
-    checked_at_unix: number;
-    expected?: { everywhere?: boolean; note?: string; marked_by: string; marked_at_unix: number };
-}
+export type Problem = Refine<api.Problem, { host_id: string }>;
 
 /** How many hosts were looked at for problems of a kind. */
-export interface ProblemCoverage {
-    kind: InventoryKind;
-    checked: number;
-    /** The last attempt failed: what is listed is older. */
-    failed: number;
-    /** Nothing is known of these, which is not the same as good. */
-    never: number;
-}
+export type ProblemCoverage = api.ProblemCoverage;
 
-export interface ProblemsPage extends Page<Problem> {
-    // Over all pages, without what is expected.
-    counts: SeverityCounts;
-    kinds: Partial<Record<InventoryKind, number>>;
-    hosts: number;
-    expected: number;
-    coverage: ProblemCoverage[];
-    can_mark: boolean;
-    all_kinds: InventoryKind[];
-}
+export type ProblemsPage = Refine<PageOf<api.Problems, "problems">, { items: Problem[]; kinds: Partial<Record<InventoryKind, number>> }>;
 
 export interface ProblemsQuery {
     kind: readonly string[];
@@ -55,6 +22,8 @@ export interface ProblemsQuery {
     host_id?: string;
     tag?: string;
     q: string;
+    /** Found as well as what has q in its text, such as hardware.raid_degraded. */
+    problem: readonly string[];
     expected: boolean;
     sort: string;
     desc: boolean;
@@ -66,6 +35,7 @@ export async function listProblems(pid: string, query: ProblemsQuery, cursor?: s
     const params = new URLSearchParams([
         ...query.kind.map((k) => ["kind", k]),
         ...query.severity.map((s) => ["severity", s]),
+        ...query.problem.map((p) => ["problem", p]),
         ["sort", query.sort],
         ["desc", String(query.desc)],
     ]);

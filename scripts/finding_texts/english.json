@@ -1,0 +1,1053 @@
+{
+    "check": {
+        "cloud.aws": {
+            "description": "Scans AWS, GCP, Azure, k8s, Docker, npm, pip, netrc, and git credential files in every user's home. Flags credential-shaped values with the rule pack and reports world-readable permission modes.",
+            "title": "Cloud and tool credential dotfiles"
+        },
+        "db.config": {
+            "description": "Reads MySQL/MariaDB/PostgreSQL/Redis/MongoDB config files. Flags inline passwords, trust-mode pg_hba.conf rows, missing redis requirepass/protected-mode, and mongod.conf without authorization.",
+            "title": "Database server configuration"
+        },
+        "env.process": {
+            "description": "Reads /proc/<pid>/environ for every readable process and scans NAME=VALUE pairs for credential-shaped values. Per-process cap 256 KiB; 4 MiB of environment per segment. Reports processes found / scanned / skipped; a one-shot audit that hits a budget is reported as truncated.",
+            "title": "Process environment variables"
+        },
+        "fs.path_writable": {
+            "description": "Stats each PATH directory (plus the standard fallback set /usr/local/sbin, /usr/local/bin, /usr/sbin, /usr/bin, /sbin, /bin, /snap/bin) and flags any that are world-writable AND non-sticky — the textbook setup for an unprivileged user to swap out a binary that root will later invoke.",
+            "title": "World-writable directories on PATH"
+        },
+        "fs.suid_outliers": {
+            "description": "Lists /usr/bin, /usr/sbin, /usr/local/bin, /usr/local/sbin, /bin, /sbin, /opt and flags setuid/setgid binaries not on the allowlist of well-known distro helpers. Capped at 20,000 visited entries.",
+            "title": "Unexpected setuid/setgid binaries"
+        },
+        "integrity.hidden_module": {
+            "description": "Compares /proc/modules, which lsmod reads, with /sys/module. A module that is loaded according to only one of them is reported. One that hides from both is not noticed.",
+            "title": "The list of kernel modules is complete"
+        },
+        "integrity.hidden_process": {
+            "description": "Compares the processes of the control groups in /sys/fs/cgroup with the list of /proc that ps and top read. One that is left out of the list although it runs is reported. A kernel that hides a process in both places is not noticed.",
+            "title": "The process list is complete"
+        },
+        "integrity.mount_over_process": {
+            "description": "Reads the mounts of the host and reports one on /proc/<pid> or below it: programs then see what is mounted there instead of the process.",
+            "title": "No mount covers a process"
+        },
+        "kernel.mitigations": {
+            "description": "Reads each file under /sys/devices/system/cpu/vulnerabilities/ and flags any whose first token is not 'Mitigation:' or 'Not affected'. Catches Spectre/Meltdown/MDS/L1TF/etc. running with mitigations disabled (often via mitigations=off boot flag).",
+            "title": "CPU vulnerability mitigations active"
+        },
+        "kernel.version": {
+            "description": "Hosts on a kernel older than 5.10 are missing several years of CVE fixes; long-term-support lines start at 5.10 (Mar 2021). This check parses /proc/sys/kernel/osrelease.",
+            "title": "Kernel version is recent"
+        },
+        "shell.history": {
+            "description": "Reads .bash_history, .zsh_history, .sh_history, .python_history, .mysql_history, .psql_history, .redis_history, .node_repl_history, .lesshst for each readable user. Flags credential-shaped strings via the gitleaks-style rule pack and three behavioural patterns (inline mysql -p, curl -u basic auth, export FOO_KEY=).",
+            "title": "Shell and REPL history files"
+        },
+        "ssh.config": {
+            "description": "Reads /etc/ssh/sshd_config and flags risky settings: PermitRootLogin yes, PasswordAuthentication yes, PermitEmptyPasswords yes, X11Forwarding yes.",
+            "title": "SSH server config posture"
+        },
+        "ssh.private_keys": {
+            "description": "Inspects ~/.ssh for unencrypted private keys, world-readable key files, and authorized_keys entries that grant unrestricted access.",
+            "title": "SSH key material"
+        },
+        "sysctl.posture": {
+            "description": "Reads a curated set of /proc/sys keys (kptr_restrict, dmesg_restrict, unprivileged_bpf_disabled, rp_filter, accept_redirects, send_redirects, tcp_syncookies, fs.protected_hardlinks/symlinks, fs.suid_dumpable). One finding per misaligned key.",
+            "title": "Sysctl hardening posture"
+        },
+        "webapp.config": {
+            "description": "Looks for framework config files (.env, wp-config.php, settings.py, application.yml, appsettings.json, database.yml, secrets.yml, ...). App directories derived from nginx root/alias, apache DocumentRoot, systemd WorkingDirectory/ExecStart, running processes, docker bind mounts, compose files and cron are walked first, then configured roots, /var/www, /srv, /opt, and home directories last. Excluded dirs (node_modules, vendor, caches, logs, data dirs) are skipped and developer checkouts (.git) are not descended. Runs in budgeted segments as a resumable job; reports coverage.",
+            "title": "Web application configuration files"
+        }
+    },
+    "finding": {
+        "*.anthropic-api-key": {
+            "title": "Anthropic API key"
+        },
+        "*.auth0-client-secret": {
+            "title": "Auth0 client secret"
+        },
+        "*.aws-access-token": {
+            "title": "AWS access key id"
+        },
+        "*.aws-secret-access-key": {
+            "title": "AWS secret access key"
+        },
+        "*.azure-sas-token": {
+            "title": "Azure shared-access-signature token"
+        },
+        "*.azure-storage-account-key": {
+            "title": "Azure storage account key"
+        },
+        "*.basic-auth-url": {
+            "title": "URL with embedded basic-auth credentials"
+        },
+        "*.bearer-token": {
+            "title": "Authorization Bearer header"
+        },
+        "*.circleci-token": {
+            "title": "CircleCI personal-access-token"
+        },
+        "*.cloudflare-api-token": {
+            "title": "Cloudflare API token"
+        },
+        "*.datadog-api-key": {
+            "title": "Datadog API key"
+        },
+        "*.digitalocean-pat": {
+            "title": "DigitalOcean personal-access-token"
+        },
+        "*.discord-bot-token": {
+            "title": "Discord bot token"
+        },
+        "*.discord-webhook": {
+            "title": "Discord webhook URL"
+        },
+        "*.docker-hub-pat": {
+            "title": "Docker Hub personal-access-token"
+        },
+        "*.gcp-api-key": {
+            "title": "Google Cloud API key"
+        },
+        "*.gcp-service-account": {
+            "title": "GCP service account JSON key"
+        },
+        "*.generic-api-key": {
+            "title": "Generic API key assignment"
+        },
+        "*.generic-password": {
+            "title": "Password assignment"
+        },
+        "*.generic-secret": {
+            "title": "Generic secret assignment"
+        },
+        "*.github-fine-grained": {
+            "title": "GitHub fine-grained PAT"
+        },
+        "*.github-oauth": {
+            "title": "GitHub OAuth access token"
+        },
+        "*.github-pat": {
+            "title": "GitHub personal-access-token"
+        },
+        "*.github-refresh": {
+            "title": "GitHub refresh token"
+        },
+        "*.github-server": {
+            "title": "GitHub user-to-server token"
+        },
+        "*.github-user": {
+            "title": "GitHub user-to-user token"
+        },
+        "*.gitlab-pat": {
+            "title": "GitLab personal-access-token"
+        },
+        "*.heroku-api-key": {
+            "title": "Heroku API key"
+        },
+        "*.jwt": {
+            "title": "JSON Web Token"
+        },
+        "*.mailchimp-api-key": {
+            "title": "Mailchimp API key"
+        },
+        "*.mailgun-api-key": {
+            "title": "Mailgun API key"
+        },
+        "*.newrelic-license-key": {
+            "title": "New Relic license key"
+        },
+        "*.npm-token": {
+            "title": "npm access token"
+        },
+        "*.okta-api-token": {
+            "title": "Okta API token (heuristic)"
+        },
+        "*.openai-api-key": {
+            "title": "OpenAI API key"
+        },
+        "*.other": {
+            "description": "The collector on the host is newer than this server. The evidence names the flag.",
+            "remediation": "Update the server.",
+            "title": "The collector flagged something this server does not know"
+        },
+        "*.pagerduty-api-key": {
+            "title": "PagerDuty API key"
+        },
+        "*.postmark-server-token": {
+            "title": "Postmark server token"
+        },
+        "*.private-key-dsa": {
+            "title": "DSA private key block"
+        },
+        "*.private-key-ec": {
+            "title": "EC private key block"
+        },
+        "*.private-key-encrypted": {
+            "title": "Encrypted private key block"
+        },
+        "*.private-key-openssh": {
+            "title": "OpenSSH private key block"
+        },
+        "*.private-key-pgp": {
+            "title": "PGP private key block"
+        },
+        "*.private-key-rsa": {
+            "title": "RSA private key block"
+        },
+        "*.pypi-upload-token": {
+            "title": "PyPI upload token"
+        },
+        "*.sendgrid-api-key": {
+            "title": "SendGrid API key"
+        },
+        "*.sentry-dsn": {
+            "title": "Sentry DSN with embedded credential"
+        },
+        "*.shopify-access-token": {
+            "title": "Shopify private app access token"
+        },
+        "*.slack-app-token": {
+            "title": "Slack app-level token"
+        },
+        "*.slack-bot-token": {
+            "title": "Slack bot token"
+        },
+        "*.slack-user-token": {
+            "title": "Slack user token"
+        },
+        "*.slack-webhook": {
+            "title": "Slack incoming webhook URL"
+        },
+        "*.square-access-token": {
+            "title": "Square access token"
+        },
+        "*.stripe-live-key": {
+            "title": "Stripe live secret key"
+        },
+        "*.stripe-restricted-key": {
+            "title": "Stripe restricted live key"
+        },
+        "*.stripe-test-key": {
+            "title": "Stripe test secret key"
+        },
+        "*.telegram-bot-token": {
+            "title": "Telegram bot token"
+        },
+        "*.twilio-account-sid": {
+            "title": "Twilio account SID"
+        },
+        "*.twilio-api-key": {
+            "title": "Twilio API key"
+        },
+        "*.vault-token": {
+            "title": "HashiCorp Vault service token"
+        },
+        "autostart.download_and_run": {
+            "description": "The command fetches a file and runs it. Whoever controls that address, or the connection to it, decides what runs here.",
+            "remediation": "Find out who added it. If it is wanted, install the program once, from a package or with a checked digest, and start that.",
+            "title": "A command that starts by itself downloads and runs code"
+        },
+        "autostart.encoded_command": {
+            "description": "The command decodes text, such as base64, and runs the result. That is a common way to hide malicious code.",
+            "remediation": "Decode the text without running it and find out who added it.",
+            "title": "A command that starts by itself hides what it runs"
+        },
+        "autostart.hidden_path": {
+            "description": "The path has a part that starts with a dot and is not one that programs are commonly installed in. A plain directory listing does not show it.",
+            "remediation": "Look at the program and find out who added it.",
+            "title": "Something starts by itself from a hidden directory"
+        },
+        "autostart.owned_by_other": {
+            "description": "The file belongs to a user who is neither root nor the user it runs as. That user can change it, and so run commands as the other one.",
+            "remediation": "Set the owner with `chown`, and check that the content is what you expect.",
+            "title": "Another user owns what starts by itself"
+        },
+        "autostart.preload": {
+            "description": "LD_PRELOAD or LD_AUDIT is set, or /etc/ld.so.preload names a library. It can change what programs do and hide files and processes from them. Monitoring and security products use this too.",
+            "remediation": "Find out what the library is for and which package it is from. Remove the setting if nobody can tell.",
+            "title": "A library is loaded into every program that is started"
+        },
+        "autostart.reverse_shell": {
+            "description": "The command connects a shell to a network address (/dev/tcp, nc -e and the like). Attackers use this to come back after a reboot or a login. There is hardly an ordinary use for it.",
+            "remediation": "Treat the host as compromised until you know who added this: note the address and the file's time, then remove the entry and look for how it got there.",
+            "title": "A command that starts by itself opens a shell to another machine"
+        },
+        "autostart.root_runs_from_home": {
+            "description": "The program is under /home, so the user it belongs to can replace it and become root.",
+            "remediation": "Move the program to a directory only root can write to, or run it as that user.",
+            "title": "root runs a program from a user's home"
+        },
+        "autostart.runs_from_temp": {
+            "description": "The program is in /tmp, /var/tmp or /dev/shm, where any user can put files. Programs are not installed there; malware often is.",
+            "remediation": "Look at the program and find out who added it. If it is wanted, move it to a directory only root can write to.",
+            "title": "Something starts by itself from a temporary directory"
+        },
+        "autostart.sudo_all_without_password": {
+            "description": "A sudoers rule with NOPASSWD allows every command as root. Whoever gets into such an account is root. Cloud images have this for their first user.",
+            "remediation": "Remove NOPASSWD, or allow only the commands that are needed. First make sure that the user has a password, or sudo cannot be used any more. Edit the file with `visudo`, and keep a root shell open until sudo works.",
+            "title": "sudo gives all of root without a password"
+        },
+        "autostart.sudo_command_without_password": {
+            "description": "Often intended, for scripts. It gives all of root if one of the commands can start another program or write a file, as editors, pagers, package managers and tar can.",
+            "remediation": "Check that the commands cannot do more than intended, and that only root can write to them.",
+            "title": "sudo allows some commands without a password"
+        },
+        "autostart.sudo_everyone": {
+            "description": "A sudoers rule is for ALL users, so also for those of services.",
+            "remediation": "Name the users or a group instead of ALL, yourself included. Edit the file with `visudo`, and keep a root shell open until sudo works.",
+            "title": "sudo allows every user"
+        },
+        "autostart.sudo_negated_command": {
+            "description": "A rule such as `ALL, !/bin/sh` does not hold: a copy of the program under another name is allowed.",
+            "remediation": "List the commands that are allowed instead. Edit the file with `visudo`, and keep a root shell open until sudo works.",
+            "title": "sudo forbids single commands"
+        },
+        "autostart.sudo_no_authentication": {
+            "description": "`Defaults !authenticate` turns the password off for every rule it applies to.",
+            "remediation": "Remove the line, and set NOPASSWD only where it is needed. First make sure that the user has a password, or sudo cannot be used any more. Edit the file with `visudo`, and keep a root shell open until sudo works.",
+            "title": "sudo does not ask for a password"
+        },
+        "autostart.writable_by_everyone": {
+            "description": "The file can be written by every user, so any of them can run commands as the user it runs as.",
+            "remediation": "Remove the write permission with `chmod o-w`, and check that the content is what you expect.",
+            "title": "Any user can change what starts by itself"
+        },
+        "autostart.writable_by_group": {
+            "description": "The file can be written by a group that is neither root's nor that of the user it runs as. Its members can run commands as that user.",
+            "remediation": "Remove the write permission with `chmod g-w`, or check who is in the group.",
+            "title": "A group can change what starts by itself"
+        },
+        "backups.backup_empty": {
+            "description": "The newest file is empty or smaller than the check allows, and has not changed for 15 minutes. This says that a file is there, not that it can be restored.",
+            "remediation": "Look at the log of the job. A dump that is empty often could not log in, or the disk was full.",
+            "title": "Backup empty or too small"
+        },
+        "backups.backup_missing": {
+            "description": "The directory or unit of the check is not there, or no file matches its path. This says that a file is there, not that it can be restored.",
+            "remediation": "See whether the job runs, whether its disk or share is mounted, and whether the path of the check is right.",
+            "title": "Backup missing"
+        },
+        "backups.backup_old": {
+            "description": "The newest file, or the last good run of the unit, is older than the check allows. This says that a file is there, not that it can be restored.",
+            "remediation": "Look at the job that makes it: its log, its timer or its line in cron, and the space left on the target.",
+            "title": "Backup too old"
+        },
+        "backups.backup_small": {
+            "description": "The newest file has less than half of the usual size, the median of up to 5 files before it. This says that a file is there, not that it can be restored.",
+            "remediation": "See whether data is missing in it. After a cleanup it can be right: then mark it as expected.",
+            "title": "Backup much smaller than before"
+        },
+        "cloud.aws.gitleaks.*": {
+            "description": "A {} value was found in this credential dotfile. Tools like aws-cli and gcloud write these files with restrictive perms by default; loosening them or copying them into images is the most common cloud-account hijack vector.",
+            "remediation": "Rotate the credential at its issuer. Prefer instance/role credentials (IAM role, GKE service account, managed identity) over long-lived keys on disk."
+        },
+        "cloud.aws.world_readable": {
+            "description": "This credential file's permission mode allows any local user to read it. AWS / gcloud / kube CLIs default to 600 — loosening that exposes the credentials to every process on the host.",
+            "remediation": "Restore restrictive permissions: chmod 600 {path}.",
+            "title": "Credential file is world-readable"
+        },
+        "containers.confinement_off": {
+            "description": "Seccomp, AppArmor, SELinux or the masking of /proc is switched off for it. They keep a compromised container from much of the kernel's attack surface.",
+            "remediation": "Remove the option (seccomp=unconfined, apparmor=unconfined, label=disable, systempaths=unconfined), or use a profile that allows just what is missing. The container has to be created again for this: data that is not in a volume is lost.",
+            "title": "A container runs without its confinement"
+        },
+        "containers.dangerous_capability": {
+            "description": "The added capability allows more than the container's own business: SYS_ADMIN and ALL come close to a privileged container, SYS_MODULE loads kernel modules, SYS_RAWIO reaches devices, SYS_PTRACE and DAC_READ_SEARCH reach processes and files outside in some setups.",
+            "remediation": "Remove the capability from cap_add, or replace it by a narrower one. The container has to be created again for this: data that is not in a volume is lost.",
+            "title": "A container has a capability that leads out of it"
+        },
+        "containers.docker_api_without_tls": {
+            "description": "Docker listens on a TCP address without checking who connects. Whoever reaches it can start a container with the host's files and so becomes root on the host.",
+            "remediation": "Remove the tcp:// address from the hosts in /etc/docker/daemon.json or from the service's -H options, or set tlsverify with a certificate authority of your own. If other machines need Docker, use an SSH context.",
+            "title": "The Docker API can be reached over the network without client certificates"
+        },
+        "containers.host_device": {
+            "description": "A device of the host is passed to the container. With a disk or the memory it can read and change what is there, whatever the file permissions.",
+            "remediation": "Remove the device if the container does not need it. The container has to be created again for this: data that is not in a volume is lost.",
+            "title": "A container has a device of the host"
+        },
+        "containers.host_ipc": {
+            "description": "It shares the IPC namespace of the host, so it can reach shared memory of the host's processes.",
+            "remediation": "Remove --ipc=host (hostIPC: true) unless it is needed. The container has to be created again for this: data that is not in a volume is lost.",
+            "title": "A container shares memory with the host"
+        },
+        "containers.host_network": {
+            "description": "It shares the network namespace of the host: it reaches services that listen on localhost only, and its own ports are open on the host without being published.",
+            "remediation": "Use a network of its own and publish the ports it needs. The container has to be created again for this: data that is not in a volume is lost.",
+            "title": "A container uses the network of the host"
+        },
+        "containers.host_pid": {
+            "description": "It shares the PID namespace of the host: it sees every process with its command line and, as root, can signal it.",
+            "remediation": "Remove --pid=host (hostPID: true) unless the container monitors the host. The container has to be created again for this: data that is not in a volume is lost.",
+            "title": "A container sees the processes of the host"
+        },
+        "containers.net_admin": {
+            "description": "NET_ADMIN lets it change addresses, routes and firewall rules, on the host itself if it also uses the host's network. VPN and network containers need it.",
+            "remediation": "Remove NET_ADMIN from cap_add if the container does not need it. The container has to be created again for this: data that is not in a volume is lost.",
+            "title": "A container may configure its network"
+        },
+        "containers.privileged": {
+            "description": "A privileged container has all capabilities and all devices of the host, and no seccomp or AppArmor confinement. Root in it is root on the host.",
+            "remediation": "Start it without --privileged (privileged: true) and add only the capabilities and devices it needs. The container has to be created again for this: data that is not in a volume is lost.",
+            "title": "A container runs privileged"
+        },
+        "containers.runtime_socket": {
+            "description": "The socket of Docker, Podman, containerd or CRI-O is mounted in the container. Whoever may write to it can start a privileged container and become root on the host. Mounting it read-only does not prevent that.",
+            "remediation": "Remove the mount. If the container only needs to read, put a proxy in between that allows just those requests. The container has to be created again for this: data that is not in a volume is lost.",
+            "title": "A container can control the container runtime"
+        },
+        "containers.sensitive_mount": {
+            "description": "The container can change, or read, files of the host with which it can take over the host or learn its secrets, such as /etc, /root or the whole file system.",
+            "remediation": "Mount only the files it needs, read-only, or use a volume. The container has to be created again for this: data that is not in a volume is lost.",
+            "title": "A container has a sensitive directory of the host"
+        },
+        "credential_files.owned_by_other": {
+            "description": "The file is in a user's home but belongs to an account that is neither that user nor root. That account can read and change it.",
+            "remediation": "Set the owner with `chown`, and find out how the file got there. If others use this host, replace the credential too: they may have read it.",
+            "title": "Another user owns a credential file in a home"
+        },
+        "credential_files.owner_has_no_account": {
+            "description": "No account in /etc/passwd has the file's uid. The next account that is given this uid gets the credential. Accounts from a directory service such as LDAP are not in /etc/passwd.",
+            "remediation": "Delete the file if its user is gone, and revoke the credential; else set the owner with `chown`.",
+            "title": "A credential file belongs to an account that is not there"
+        },
+        "credential_files.protected_by_directory_only": {
+            "description": "The file itself is open to every user. A directory above it keeps them out, until the file is copied or moved or the directory is opened.",
+            "remediation": "Close the file too, with `chmod 600`.",
+            "title": "Only a closed directory protects a credential file"
+        },
+        "credential_files.readable_by_everyone": {
+            "description": "The mode lets every user of the host read the file, and so does every directory above it. A service that is broken into can use the credential.",
+            "remediation": "Close it with `chmod 600`, or give it to the one group that needs it. If others use this host, replace the credential too: they may have read it.",
+            "title": "Any user can read a credential file"
+        },
+        "credential_files.readable_by_group": {
+            "description": "The file can be read by a group that has more members than its owner, or may have. For a group of a service (gid under 1000) that is often intended, so it is rated lower.",
+            "remediation": "Check who is in the group, or close the file with `chmod g-r`.",
+            "title": "A group can read a credential file"
+        },
+        "credential_files.writable_by_everyone": {
+            "description": "The file, or a directory above it, can be written by every user. Any of them can put a credential or a setting of their own there, and tools of the owner then use it.",
+            "remediation": "Remove the write permission with `chmod o-w` from the file and the directories above it, and check that the content is what you expect.",
+            "title": "Any user can replace a credential file"
+        },
+        "credential_files.writable_by_group": {
+            "description": "The file can be written by a group that has more members than its owner, or may have.",
+            "remediation": "Remove the write permission with `chmod g-w`, or check who is in the group.",
+            "title": "A group can change a credential file"
+        },
+        "db.config.gitleaks.*": {
+            "description": "A {} value was found in this database config. Anyone who can read the file can authenticate.",
+            "remediation": "Use a credential helper (mysql-config-editor, .my.cnf [client] section with chmod 600), an AUTH socket, or a secret manager."
+        },
+        "db.config.mongo_no_auth": {
+            "description": "Without `security.authorization: enabled`, mongod accepts unauthenticated clients with full access to all databases.",
+            "remediation": "Add the `security:` block with `authorization: enabled`, create an admin user, and restart mongod.",
+            "title": "MongoDB authorization is not enabled"
+        },
+        "db.config.password_kv": {
+            "description": "A `password=` line in this database config means the credential is on disk in plaintext.",
+            "remediation": "Use a credential helper, an AUTH socket, or restrict file mode to 600 and document the threat model.",
+            "title": "Database password configured in clear text"
+        },
+        "db.config.pg_hba_trust": {
+            "description": "A pg_hba.conf entry with method `trust` lets any client matching the address authenticate as any database user with no credential check. On a non-loopback address this is a remote-exposure issue.",
+            "remediation": "Replace `trust` with `md5`, `scram-sha-256`, or `cert`, then `pg_ctl reload`.",
+            "title": "PostgreSQL accepts trust authentication from a network client"
+        },
+        "db.config.redis_no_auth": {
+            "description": "Redis with no `requirepass` and no loopback `bind` is reachable by any host that can route to it, with full database access.",
+            "remediation": "Set `requirepass <strong-secret>` and `bind 127.0.0.1 ::1`, then restart redis.",
+            "title": "Redis accepts unauthenticated connections"
+        },
+        "db.config.redis_protected_mode_off": {
+            "description": "`protected-mode no` removes redis's last-line guard against accepting unauthenticated connections from non-loopback addresses.",
+            "remediation": "Set `protected-mode yes` and ensure either `bind` is loopback-only or `requirepass` is set.",
+            "title": "Redis protected-mode is disabled"
+        },
+        "env.process.gitleaks.*": {
+            "description": "Process {comm} (pid {pid}) has a {} value in its environment. Env vars are visible to every child process and to anyone with /proc read access for that uid.",
+            "remediation": "Restart the process after rotating the credential. Prefer reading secrets from a 600-perm file or a secret manager rather than leaving them in the env."
+        },
+        "fs.path_writable": {
+            "description": "Any local user can replace binaries in this directory. The next time root (or any other account) invokes a command that resolves here, it executes attacker-controlled code.",
+            "remediation": "chmod o-w {dir}; investigate how the directory got created with this mode (often a packaging bug or a misconfigured deploy script).",
+            "title": "World-writable directory on PATH"
+        },
+        "fs.suid_outlier": {
+            "description": "This binary carries a privileged-execution bit but is not on the agent's allowlist of well-known distro setuid programs. Attacker-installed or vendor-bundled setuid binaries are a common privilege-escalation vector and worth a human review.",
+            "remediation": "Confirm the binary is expected (often it's a SUID helper from a third-party package). If not needed, remove the bit with `chmod u-s` / `chmod g-s` or uninstall the package.",
+            "title": "Unexpected {} binary"
+        },
+        "git_repositories.credential_in_config": {
+            "description": "The address of a remote, or a header that git sends, has a password or token in it. Everyone who can read the configuration can use it, and copies and backups of the directory have it too. The credential itself was not sent to this server.",
+            "remediation": "Revoke the credential and take it out: `git remote set-url` with an address without it, or `git config --unset-all` for the header. Use an SSH key or a credential helper.",
+            "title": "The configuration of a repository holds a credential"
+        },
+        "git_repositories.in_web_root": {
+            "description": "It is in /var/www. If the web server hands out its .git directory, anyone can download the code with its history, and secrets that were ever in it.",
+            "remediation": "Ask the web server for /.git/HEAD. Have it refuse /.git, or deploy the files without the repository.",
+            "title": "A repository is where a web server reads"
+        },
+        "git_repositories.writable_by_others": {
+            "description": "Every user of the host can write to the .git directory or its configuration. Hooks and settings there name programs, which run as whoever uses git in the repository next.",
+            "remediation": "Take the permission away with `chmod -R o-w` on the .git directory, and check its hooks and configuration for what does not belong there.",
+            "title": "Any user can change what git runs in a repository"
+        },
+        "hardware.cpu_vulnerable": {
+            "description": "The kernel says that the processor is open to an attack by which a program can read data of others. That matters most where users or guests who do not trust each other share the host.",
+            "remediation": "Update the kernel and the microcode and reboot; check the kernel command line for mitigations=off. In a virtual machine, the hypervisor has to be updated too.",
+            "title": "A weakness of the processor is not mitigated"
+        },
+        "hardware.crash_dump": {
+            "description": "There are dumps or logs that a crashed kernel left. They stay until someone deletes them, so the crash may be long ago.",
+            "remediation": "Find the cause in them, then delete them. A dump holds the memory of the host, secrets included.",
+            "title": "The kernel crashed before"
+        },
+        "hardware.disk_cable_errors": {
+            "description": "In the last days the disk received data with a wrong checksum and it was sent again. That is most often the cable or its plug, not the disk.",
+            "remediation": "Plug the cable of the disk in again, or replace it.",
+            "title": "Data was damaged on the way to a disk"
+        },
+        "hardware.disk_failing": {
+            "description": "By its own measurements the disk is about to fail, has few spare blocks left, or can only be read. It may stop at any time.",
+            "remediation": "Copy what matters now, then replace the disk.",
+            "title": "A disk says that it is failing"
+        },
+        "hardware.disk_hot": {
+            "description": "The disk is above the temperature its manufacturer allows. It slows itself down, may switch off, and lasts less long.",
+            "remediation": "Check the fans, the air flow and the temperature of the room.",
+            "title": "A disk is hotter than its limit"
+        },
+        "hardware.disk_media_errors": {
+            "description": "In the last days an NVMe disk counted new errors that it could not correct. Data may be lost.",
+            "remediation": "Copy what matters, then replace the disk.",
+            "title": "A disk could not read or write data"
+        },
+        "hardware.disk_offline": {
+            "description": "The disk no longer answers and the kernel took it offline. File systems on it fail or are read-only.",
+            "remediation": "Check the kernel log, cable and controller. Save the data and replace the disk if it fails again.",
+            "title": "A disk is offline"
+        },
+        "hardware.disk_reallocated_sectors": {
+            "description": "In the last days the disk replaced sectors that went bad with spare ones. A few over the years are normal; a number that grows announces its end.",
+            "remediation": "Make sure that there is a backup, watch the number, and replace the disk if it goes on growing.",
+            "title": "A disk replaced bad sectors"
+        },
+        "hardware.disk_unreadable_sectors": {
+            "description": "The disk could not read some of its sectors. The data in them may be lost, and more often follow.",
+            "remediation": "Copy what matters, then replace the disk.",
+            "title": "A disk has sectors that cannot be read"
+        },
+        "hardware.disk_worn": {
+            "description": "More was written to the disk than its manufacturer made it for. Many go on working for long, but nothing is promised any more.",
+            "remediation": "Plan its replacement, and make sure that there is a backup.",
+            "title": "A disk is worn out"
+        },
+        "hardware.kernel_oops": {
+            "description": "The kernel hit a bug since the start (an oops) and went on. Its state may be damaged since.",
+            "remediation": "Look for \"Oops\" or \"BUG\" in the kernel log, reboot, and update the kernel or the driver it names.",
+            "title": "The kernel had an internal error"
+        },
+        "hardware.machine_check": {
+            "description": "The kernel recorded a machine check since the start: an error in the processor, its caches, memory or a bus.",
+            "remediation": "Look for \"Machine check\" or \"Hardware Error\" in the kernel log. If it comes again, have the hardware checked.",
+            "title": "The processor reported a hardware error"
+        },
+        "hardware.memory_corrected": {
+            "description": "The memory controller corrected errors since the start. A few are normal; a growing number announces a failing module.",
+            "remediation": "Watch the number, and replace the module if it grows.",
+            "title": "Memory had errors that were corrected"
+        },
+        "hardware.memory_uncorrected": {
+            "description": "The memory controller counted errors since the start that ECC could not correct. Data may be wrong, and programs or the kernel may crash.",
+            "remediation": "Find the memory module in the kernel log or the server's management log and replace it.",
+            "title": "Memory had errors that could not be corrected"
+        },
+        "hardware.module_unsigned": {
+            "description": "The module was not signed by a key the kernel trusts. Drivers that were built on the host usually are not; it can also be one that hides an intruder.",
+            "remediation": "Check that you know where the module comes from, with `modinfo`.",
+            "title": "A kernel module without a valid signature is loaded"
+        },
+        "hardware.oom_kills": {
+            "description": "Since the start, memory ran out in the host or within the limit of a service or container.",
+            "remediation": "Look for \"Out of memory\" in the kernel log to see which program, and give it more memory or let it use less.",
+            "title": "The kernel killed programs because memory ran out"
+        },
+        "hardware.pool_degraded": {
+            "description": "The pool does not have all of its devices, or one has too many errors. Depending on its profile, the next one that fails takes the data with it.",
+            "remediation": "See `btrfs device stats` and `btrfs filesystem show`, or `zpool status`. Replace the device with `btrfs replace` or `zpool replace`.",
+            "title": "A Btrfs or ZFS pool is missing a device"
+        },
+        "hardware.raid_degraded": {
+            "description": "The RAID runs without all of its disks. Depending on its level, the next disk that fails takes the data with it.",
+            "remediation": "See `cat /proc/mdstat` and `mdadm --detail`, replace the disk and add it with `mdadm --add`. Make sure that it is the new disk: everything on it is overwritten.",
+            "title": "A RAID is missing a disk"
+        },
+        "hardware.raid_rebuilding": {
+            "description": "The disks of the RAID are brought to the same state. Until that is done it is slower, and the failure of another disk may lose data.",
+            "remediation": "Wait until it is done; `cat /proc/mdstat` says how long that takes.",
+            "title": "A RAID is being rebuilt"
+        },
+        "hardware.reboot_pending": {
+            "description": "Updates were installed that only take effect after a reboot, such as a new kernel.",
+            "remediation": "Plan a reboot.",
+            "title": "The host waits for a reboot"
+        },
+        "integrity.hidden_module": {
+            "description": "The kernel lists loaded modules in /proc/modules, which lsmod reads, and in /sys/module. Normally both have the same ones; here they differ, twice in a row. A module can take itself out of a list. Security products do that to protect themselves, a faulty driver can leave it half unloaded, and so does a module that hides from you.",
+            "remediation": "Run the scan again. If it stays, find out where the module comes from, with `modinfo <name>` and the kernel log, and ask whoever installed drivers or security software on this host. If nobody can explain it, do not trust what this host says about itself: take it off the network and examine its disk from another system.",
+            "title": "A kernel module is missing from one of the kernel's lists"
+        },
+        "integrity.hidden_process": {
+            "description": "The process is in a control group and /proc answers for it by its number, but the list of /proc, which ps and top read, leaves it out. That was so in two lists in a row, so it did not just start or end. Something changes what the kernel answers. That can be software that hides from an intruder on purpose, such as a security or monitoring product, a fault of a patched kernel or a sandbox, or a program that hides from you.",
+            "remediation": "Run the scan again. If the process is still there, look at /proc/<pid>/exe, /proc/<pid>/cmdline and /proc/<pid>/status, and ask whoever installed security or monitoring software on this host. If nobody can explain it, do not trust what this host says about itself: take it off the network and examine its disk from another system.",
+            "title": "A running process is missing from the process list"
+        },
+        "integrity.mount_over_process": {
+            "description": "Something is mounted over the directory of a process in /proc. ps, top and other programs then show what is mounted there and not the process. This takes root and is a simple way to hide a process. No distribution does it; a sandbox or a test tool might.",
+            "remediation": "See what is mounted with `findmnt`. Unmount it with `umount /proc/<pid>` and look at the process that appears: /proc/<pid>/exe, /proc/<pid>/cmdline, and who started it. Unless someone can explain it, treat it as an attempt to hide that process.",
+            "title": "A mount covers a process"
+        },
+        "kernel.mitigations.*": {
+            "description": "The kernel reports this CPU vulnerability as exploitable on this host. Common cause: the operator passed `mitigations=off` on the kernel command line, or the microcode update needed for the mitigation isn't installed.",
+            "remediation": "Remove `mitigations=off` (and any per-vuln overrides like `nospectre_v2`) from the kernel cmdline; install the latest microcode package; reboot.",
+            "title": "CPU vulnerability '{}' not mitigated"
+        },
+        "kernel.version.outdated": {
+            "description": "Long-term-support kernel lines start at 5.10 (Mar 2021). Hosts on older kernels miss several years of CVE fixes.",
+            "remediation": "Upgrade to a distribution release that ships a 5.10+ kernel; reboot.",
+            "title": "Kernel {} is older than 5.10"
+        },
+        "network_security.certificate_expired": {
+            "description": "Clients refuse it. Whether something still uses it is not known.",
+            "remediation": "Renew it and reload the service, or delete the file if it is not used.",
+            "title": "A certificate has expired"
+        },
+        "network_security.certificate_expires_soon": {
+            "description": "Less than a quarter of its lifetime is left, and at most 30 days. A certificate that is renewed by itself is usually renewed before. Whether something uses it is not known.",
+            "remediation": "Renew it, or check why it was not renewed by itself.",
+            "title": "A certificate expires soon"
+        },
+        "network_security.cleartext_service_exposed": {
+            "description": "Telnet, FTP and the r-commands send logins as plain text, and TFTP asks for none. Whoever is on the way can read and change it.",
+            "remediation": "Use SSH, SFTP or HTTPS instead, and turn the service off once that works.",
+            "title": "A service that sends passwords unencrypted can be reached"
+        },
+        "network_security.data_service_exposed": {
+            "description": "Services such as Redis, etcd or the Docker API answer everyone who reaches them unless a login was set up. With the Docker API that means root on this host.",
+            "remediation": "Check whether it asks for a login. Let it listen on 127.0.0.1 if only this host uses it, or allow only the hosts that need it in the firewall.",
+            "title": "A service that often has no login can be reached from other hosts"
+        },
+        "network_security.database_exposed": {
+            "description": "Passwords can be tried, and flaws in the database used, from every host that reaches the port.",
+            "remediation": "Let it listen on 127.0.0.1 if only this host uses it, or allow only the hosts that need it in the firewall.",
+            "title": "A database can be reached from other hosts"
+        },
+        "network_security.firewall_allows_the_rest": {
+            "description": "What no rule names is let in, so a new service can be reached at once.",
+            "remediation": "Set a default of drop for what comes in, and allow what is needed. Allow SSH first, or you lock yourself out.",
+            "title": "The firewall only blocks some of what comes in"
+        },
+        "network_security.ipv6_not_filtered": {
+            "description": "The host has a public IPv6 address. What the firewall closes over IPv4 can be reached over IPv6.",
+            "remediation": "Set the same rules for IPv6, and allow ICMPv6 too: IPv6 does not work without it. Or turn IPv6 off, if nobody reaches the host over it. Allow SSH first, or you may lock yourself out.",
+            "title": "The firewall filters IPv4 but not IPv6"
+        },
+        "network_security.no_firewall": {
+            "description": "The kernel drops nothing, so every service that listens can be reached. A firewall in front of the host, such as a security group, is not seen here.",
+            "remediation": "Set a default of drop for what comes in, and allow what is needed. Allow SSH first, or you lock yourself out.",
+            "title": "No firewall on this host filters what comes in"
+        },
+        "network_security.resolver_file_writable": {
+            "description": "Every user can write to the file. Who changes it can send the host's connections elsewhere.",
+            "remediation": "Remove the write permission with `chmod o-w`, and check that the servers in it are the ones you expect.",
+            "title": "Any user can change who answers this host's DNS questions"
+        },
+        "network_security.resolver_unknown": {
+            "description": "Whoever runs the server sees every name the host looks up, and can answer with an address of their own. It may well be your provider's.",
+            "remediation": "Check who runs it.",
+            "title": "The host asks a public DNS server that is not a well-known one"
+        },
+        "network_security.weak_certificate": {
+            "description": "RSA keys under 2048 bits, and signatures with MD5 or SHA-1, can be forged with enough effort. Current clients refuse them. Whether something uses it is not known.",
+            "remediation": "Issue a new one with RSA 2048 or ECDSA P-256 and SHA-256.",
+            "title": "A certificate uses weak cryptography"
+        },
+        "package_audit.files_changed": {
+            "description": "Their content differs from the checksum in the package database. The usual cause is harmless: a customised image, or software that patches or replaces files of packages. It can also be a program that an intruder replaced. This finding stays until a new check finds none.",
+            "remediation": "Find out who changed the files. If nobody did on purpose, treat the host as taken over; otherwise install the package again, such as with `apt install --reinstall` or `dnf reinstall`, and check again.",
+            "title": "Programs or libraries are not what their package installed"
+        },
+        "package_audit.lists_outdated": {
+            "description": "The number of pending updates is as old as the package lists of the host, so newer fixes are not in it.",
+            "remediation": "Refresh the lists with `apt update`, `dnf makecache`, `zypper refresh`, `apk update` or, on Arch, `pacman -Syu`, which installs the updates too. Find out why it does not happen by itself.",
+            "title": "The host has not looked for updates for a long time"
+        },
+        "package_audit.repository_not_signed": {
+            "description": "The check of the signature is turned off. Whoever controls the server can have this host install anything as root; over plain HTTP, so can everyone on the way.",
+            "remediation": "Add the key of the repository and turn the check on again: remove the setting that the evidence names.",
+            "title": "Packages of a repository are installed without a check of who made them"
+        },
+        "package_audit.repository_over_http": {
+            "description": "Signatures protect the packages. But someone on the way sees which ones this host installs, and can hold updates back.",
+            "remediation": "Use https:// in the address if the server offers it.",
+            "title": "Packages are fetched over plain HTTP"
+        },
+        "package_audit.repository_writable": {
+            "description": "Whoever can write to a repository file or a key can have this host install packages of their own as root.",
+            "remediation": "Give the file or directory to root with `chown root:root`, and close it with `chmod go-w`. Check that its content is what you expect.",
+            "title": "Others than root can change where packages come from"
+        },
+        "package_audit.restart_needed": {
+            "description": "Fixes in the kernel, or in what the system asks a restart for, do not work before that.",
+            "remediation": "Restart the host when it suits.",
+            "title": "The host needs a restart to finish an update"
+        },
+        "package_audit.security_updates_pending": {
+            "description": "The distribution has published fixes for security flaws in installed packages. There may be more since the host last refreshed its package lists.",
+            "remediation": "Install them: `apt upgrade`, `dnf upgrade --security` or `zypper patch --category security`.",
+            "title": "Security updates are not installed"
+        },
+        "services.service_failed": {
+            "description": "The service or timed job ended with an error and does not run. A timed job stays failed until its next good run.",
+            "remediation": "Read its last log lines with `journalctl -u NAME`, remove the cause and start it again. `systemctl reset-failed NAME` clears the state of one that is no longer needed.",
+            "title": "Service failed"
+        },
+        "services.service_looping": {
+            "description": "The service ends again and again and is restarted automatically, 3 or more times within 15 minutes. It never counts as failed, and what it offers comes and goes.",
+            "remediation": "Read its log with `journalctl -u NAME` to see why it ends, and remove the cause.",
+            "title": "Service keeps restarting"
+        },
+        "shell.history.behavior.curl-basic-auth": {
+            "description": "`curl -u user:pass` exposes the credential in shell history and in the process command line. Read it from a credentials file (--netrc) or pass it via stdin.",
+            "remediation": "Move the credential to ~/.netrc (chmod 600) or a curl config file passed with `-K`.",
+            "title": "Inline HTTP Basic auth in curl"
+        },
+        "shell.history.behavior.export-secret": {
+            "description": "Exporting a credential-named variable from the interactive shell leaves it in history and in the env of every child process. Use a sourced .env file (chmod 600) or a secret manager client instead.",
+            "remediation": "Replace with `set -a; . ./.env; set +a` from a 600-perm file, or use direnv/age/sops/vault.",
+            "title": "Secret exported into shell environment"
+        },
+        "shell.history.behavior.mysql-inline-password": {
+            "description": "`mysql -p<password>` puts the credential in shell history, in /proc/<pid>/cmdline, and in any `ps` output. Use a defaults file (~/.my.cnf with [client] password=...) or prompt for the password instead.",
+            "remediation": "Replace the inline password with a configured client section or rely on the interactive prompt (`mysql -u user -p`).",
+            "title": "Inline MySQL password on command line"
+        },
+        "shell.history.gitleaks.*": {
+            "description": "A {} value was found in shell history. Plaintext credentials in history files leak via .bash_history backups, screen-sharing, and anyone with read access to the user's home directory.",
+            "remediation": "Rotate the credential. Clear the relevant lines from {path} (or the whole file). Set HISTCONTROL=ignorespace and prefix sensitive commands with a leading space."
+        },
+        "ssh.password_authentication": {
+            "description": "Password auth is brute-forceable. Public-key authentication has no such failure mode and is the recommended posture for production hosts.",
+            "remediation": "Distribute SSH keys to users, set PasswordAuthentication to \"no\" in /etc/ssh/sshd_config, restart sshd.",
+            "title": "SSH server allows password authentication"
+        },
+        "ssh.permit_empty_passwords": {
+            "description": "PermitEmptyPasswords yes lets accounts with no password set log in via SSH with no auth at all.",
+            "remediation": "Set PermitEmptyPasswords to \"no\" in /etc/ssh/sshd_config and restart sshd.",
+            "title": "SSH server allows empty passwords"
+        },
+        "ssh.permit_root_login": {
+            "description": "PermitRootLogin yes lets anyone with the root password (or root SSH key) authenticate as root directly. Best practice: log in as a non-root user + use sudo.",
+            "remediation": "Set PermitRootLogin to \"no\" (or \"prohibit-password\") in /etc/ssh/sshd_config and restart sshd.",
+            "title": "SSH server allows root login"
+        },
+        "ssh.private_keys.authorized_no_options": {
+            "description": "This authorized_keys entry permits full interactive login. If the key is used for an automated task, consider adding `from=`, `command=`, or `restrict` options to limit blast radius.",
+            "remediation": "Prefix the entry with options like `from=\"10.0.0.0/8\",no-pty,no-port-forwarding,command=\"<binary>\"`.",
+            "title": "authorized_keys entry has no restrictions"
+        },
+        "ssh.private_keys.private_world_readable": {
+            "description": "OpenSSH refuses to use a private key whose mode allows reads from anyone other than the owner — the file is also a leak via every other process on the host.",
+            "remediation": "Restore restrictive permissions: chmod 600 {path}.",
+            "title": "SSH private key is world-readable"
+        },
+        "ssh.private_keys.unencrypted_private": {
+            "description": "This file contains a PEM-encoded SSH private key with no passphrase. Anyone who can read the file can use it to authenticate as its owner.",
+            "remediation": "Add a passphrase: `ssh-keygen -p -f {path}`. Better, store the key in an agent (`ssh-add`) and rotate any keys that may have been exposed.",
+            "title": "Unencrypted SSH private key on disk"
+        },
+        "ssh.x11_forwarding": {
+            "description": "X11Forwarding yes exposes the host's X server through the SSH session. A malicious or compromised client can read keystrokes and screen contents from any X11-aware program the user runs.",
+            "remediation": "Set X11Forwarding to \"no\" in /etc/ssh/sshd_config unless your operators rely on remote X11 apps.",
+            "title": "SSH X11 forwarding enabled"
+        },
+        "ssh_audit.authorized_keys_permissions": {
+            "description": "Whoever can write it can log in as the account. With StrictModes sshd refuses such a file, so its keys do not work either.",
+            "remediation": "`chown` the file to its user and `chmod 600` it.",
+            "title": "Others can change an authorized keys file"
+        },
+        "ssh_audit.cert_authority_without_principals": {
+            "description": "Any certificate it signs for the account's name is accepted.",
+            "remediation": "Add `principals=\"...\"` to the line, with a name that is in the certificates in use: a certificate without one of the names is refused.",
+            "title": "A certificate authority is not limited to principals"
+        },
+        "ssh_audit.config_file_permissions": {
+            "description": "Whoever can write an sshd configuration file controls who may log in, as root too.",
+            "remediation": "`chown root:root` the file and `chmod go-w` it.",
+            "title": "The sshd configuration can be changed by others"
+        },
+        "ssh_audit.external_key_sources": {
+            "description": "sshd takes keys, principals or certificate authorities from a command or file this audit does not look into, so its list of keys is not all of them.",
+            "remediation": "Check that the command or file is expected and that only root can change it.",
+            "title": "Keys are also accepted from other sources"
+        },
+        "ssh_audit.gateway_ports": {
+            "description": "GatewayPorts lets a remote forward listen on every address, so it can publish an internal service.",
+            "remediation": "Set `GatewayPorts no`. First check that nobody reaches another host through such a port.",
+            "title": "Forwarded ports are open to the network"
+        },
+        "ssh_audit.home_dir_permissions": {
+            "description": "Whoever can write to it can replace ~/.ssh. With StrictModes sshd refuses the account's keys.",
+            "remediation": "`chown` the directory to its user and `chmod go-w` it.",
+            "title": "Others can write to a home directory"
+        },
+        "ssh_audit.host_private_key_permissions": {
+            "description": "With the private host key anyone can pose as this host. Being readable by the group only is how Fedora and RHEL set it up for ssh-keysign.",
+            "remediation": "`chown root:root` the key and `chmod 600` it. If others may have read it, make a new host key.",
+            "title": "A private host key is open to others"
+        },
+        "ssh_audit.hostbased_authentication": {
+            "description": "With HostbasedAuthentication, whoever controls a trusted host can log in as its users.",
+            "remediation": "Give the users and programs that log in this way a key first. Then set `HostbasedAuthentication no` and remove unneeded shosts.equiv and .shosts files.",
+            "title": "sshd trusts other hosts to authenticate users"
+        },
+        "ssh_audit.invalid_key_lines": {
+            "description": "sshd skips these lines. A key somebody relies on, or relies on having been removed, may be among them.",
+            "remediation": "Correct or remove the lines.",
+            "title": "An authorized keys file has lines that are not keys"
+        },
+        "ssh_audit.key_from_matches_everyone": {
+            "description": "The option suggests a limit that is not there.",
+            "remediation": "Name all addresses the key is used from, or remove the option. From any other address the key no longer works.",
+            "title": "A from= option lets every address in"
+        },
+        "ssh_audit.key_sets_environment": {
+            "description": "It works only with PermitUserEnvironment, which lets a user get around a forced command.",
+            "remediation": "Remove the environment option and set the variables elsewhere.",
+            "title": "A key sets environment variables"
+        },
+        "ssh_audit.keyboard_interactive": {
+            "description": "KbdInteractiveAuthentication with UsePAM lets PAM ask for a password even when PasswordAuthentication is off. That is intended when PAM asks for a second factor.",
+            "remediation": "Set `KbdInteractiveAuthentication no` unless PAM is set up for a second factor. First make sure that you can log in with a key. Keep your session open until a new login works.",
+            "title": "Passwords may be accepted through PAM"
+        },
+        "ssh_audit.log_level_quiet": {
+            "description": "At this LogLevel sshd leaves out logins and failed attempts.",
+            "remediation": "Set `LogLevel INFO` or `VERBOSE`.",
+            "title": "sshd does not log logins"
+        },
+        "ssh_audit.login_grace_time_unlimited": {
+            "description": "With LoginGraceTime 0 idle connections can use up MaxStartups and lock everyone out.",
+            "remediation": "Set `LoginGraceTime` to 120 or less. It was a workaround for CVE-2024-6387: upgrade OpenSSH instead.",
+            "title": "Unauthenticated connections are never closed"
+        },
+        "ssh_audit.max_auth_tries": {
+            "description": "MaxAuthTries is over the default of 6, which speeds up password guessing.",
+            "remediation": "Set `MaxAuthTries 6` or less.",
+            "title": "Many authentication attempts per connection"
+        },
+        "ssh_audit.password_authentication": {
+            "description": "Passwords can be guessed and reused. Keys cannot.",
+            "remediation": "Give every user a key and try it, then set `PasswordAuthentication no` and reload sshd. Keep your session open until a new login works.",
+            "title": "sshd accepts passwords"
+        },
+        "ssh_audit.permit_empty_passwords": {
+            "description": "PermitEmptyPasswords lets anyone who knows its name log in to an account without a password. With PasswordAuthentication off it has no effect until that is turned on.",
+            "remediation": "Give the accounts without a password a key or a password, or they can no longer log in. Then set `PermitEmptyPasswords no` and reload sshd.",
+            "title": "sshd accepts empty passwords"
+        },
+        "ssh_audit.permit_tunnel": {
+            "description": "PermitTunnel lets a user connect networks through this host.",
+            "remediation": "Set `PermitTunnel no` unless it is used.",
+            "title": "Users can open network tunnels"
+        },
+        "ssh_audit.permit_user_environment": {
+            "description": "PermitUserEnvironment lets a user get around a forced command or a restricted shell, for example with LD_PRELOAD.",
+            "remediation": "Set `PermitUserEnvironment no`.",
+            "title": "Users can set environment variables for their login"
+        },
+        "ssh_audit.private_key_in_config": {
+            "description": "The file is one that others often may read, and the key was probably put there by mistake. The file was not read further.",
+            "remediation": "Move the key out, replace it, and remove its public half wherever it is authorized.",
+            "title": "A configuration file holds a private key"
+        },
+        "ssh_audit.private_key_permissions": {
+            "description": "Others on this host can use the key wherever it is authorized. ssh itself refuses such a key.",
+            "remediation": "`chmod 600` the key. If others may have read it, replace it.",
+            "title": "A private key is open to others"
+        },
+        "ssh_audit.protocol_1": {
+            "description": "Protocol 1 is broken: sessions can be decrypted and altered. OpenSSH 7.6 and later ignore the setting.",
+            "remediation": "Remove `Protocol` or set `Protocol 2`, reload sshd, and upgrade OpenSSH.",
+            "title": "sshd offers SSH protocol 1"
+        },
+        "ssh_audit.root_key_unrestricted": {
+            "description": "These keys give a full root shell from anywhere: they have no restrict, command or from option.",
+            "remediation": "Remove the keys that are not needed and limit the others with `from=` or `restrict,command=`. Leave yourself a way in: `command=` takes the shell away from a key.",
+            "title": "Unrestricted keys can log in as root"
+        },
+        "ssh_audit.root_login": {
+            "description": "A direct root login does not show who logged in. `yes` accepts every way of authentication that is on; `prohibit-password` and `forced-commands-only` need a key.",
+            "remediation": "Set `PermitRootLogin no` and use sudo, or `prohibit-password` if root logins are needed. First make sure that another user can log in and use sudo. Keep your session open until a new login works.",
+            "title": "root can log in over SSH"
+        },
+        "ssh_audit.root_password_login": {
+            "description": "PermitRootLogin yes together with password authentication exposes the root account to password guessing.",
+            "remediation": "Set `PermitRootLogin prohibit-password`, or `no` and use sudo; then reload sshd. First make sure that you can log in with a key, or as a user who may use sudo. Keep your session open until a new login works.",
+            "title": "root can log in with a password"
+        },
+        "ssh_audit.shared_authorized_key_hosts": {
+            "description": "This is common for an administrator's key. If the key leaks, all of these hosts are open.",
+            "remediation": "Check that it is expected. Search the key's fingerprint to see every place it is in.",
+            "title": "A key is authorized on other hosts too"
+        },
+        "ssh_audit.shared_authorized_key_users": {
+            "description": "Its owner can log in as each of them, and the logs do not tell whose login it was meant to be.",
+            "remediation": "Give each person an account and a key of their own.",
+            "title": "A key is authorized for several users"
+        },
+        "ssh_audit.shared_host_key": {
+            "description": "Hosts with the same host key can pose as each other. It usually comes from cloning a machine or an image with the keys in it.",
+            "remediation": "Delete /etc/ssh/ssh_host_* on the clones, run `ssh-keygen -A`, restart sshd, and remove the keys from the image. Do not log out in between: without a host key sshd accepts no connection. Clients then warn that the host key changed.",
+            "title": "The host key is also on other hosts"
+        },
+        "ssh_audit.ssh_dir_permissions": {
+            "description": "Whoever can write to it can replace authorized_keys and log in as the account. With StrictModes sshd refuses its keys.",
+            "remediation": "`chown` the directory to its user and `chmod 700` it.",
+            "title": "Others can write to a .ssh directory"
+        },
+        "ssh_audit.strict_modes_off": {
+            "description": "With StrictModes off, sshd uses an authorized_keys file that other users can write to.",
+            "remediation": "Correct the permissions of the home directories, the .ssh directories and the authorized_keys files first: sshd refuses the keys of a user whose files others can write to. Then remove `StrictModes no` and reload sshd. Keep your session open until a new login works.",
+            "title": "sshd does not check file permissions"
+        },
+        "ssh_audit.unencrypted_private_key": {
+            "description": "Whoever gets the file, for example from a backup, can use the key wherever it is authorized.",
+            "remediation": "Set a passphrase with `ssh-keygen -p`. Where a program needs the key, limit it on the other side with `from=` and `restrict,command=`.",
+            "title": "A private key has no passphrase"
+        },
+        "ssh_audit.unknown_key_option": {
+            "description": "OpenSSH refuses a key with an unknown option, so it cannot be used to log in.",
+            "remediation": "Correct the option's name or remove the line.",
+            "title": "A key has an option OpenSSH does not know"
+        },
+        "ssh_audit.weak_authorized_key": {
+            "description": "DSA keys and RSA keys under 2048 bits can be broken, which lets an attacker log in.",
+            "remediation": "Add an Ed25519 or a 3072-bit RSA key, log in with it, and then remove the weak one.",
+            "title": "A weak key is authorized"
+        },
+        "ssh_audit.weak_ciphers": {
+            "description": "RC4, DES, Blowfish and CAST have known weaknesses; CBC modes can leak plaintext in some conditions.",
+            "remediation": "Remove them from `Ciphers`, for example with `Ciphers -*-cbc,arcfour*`. Old clients may need them. Check the file with `sshd -t` before you reload sshd.",
+            "title": "sshd offers weak ciphers"
+        },
+        "ssh_audit.weak_host_key": {
+            "description": "DSA keys and RSA keys under 2048 bits can be broken, which lets an attacker pose as this host.",
+            "remediation": "Make an Ed25519 or a 3072-bit RSA key with ssh-keygen, then remove the weak one and reload sshd. Clients that know only the old key warn that the host key changed.",
+            "title": "A host key is weak"
+        },
+        "ssh_audit.weak_kex": {
+            "description": "Key exchange with SHA-1, or with 1024-bit groups, can be within reach of a well equipped attacker.",
+            "remediation": "Remove them from `KexAlgorithms`, for example with `KexAlgorithms -*-sha1`. Old clients may need them. Check the file with `sshd -t` before you reload sshd.",
+            "title": "sshd offers weak key exchange"
+        },
+        "ssh_audit.weak_macs": {
+            "description": "MD5 and 96-bit MACs are too weak today. HMAC-SHA1 and 64-bit UMAC are not broken, but have a smaller margin.",
+            "remediation": "Remove them from `MACs`, for example with `MACs -hmac-md5*,hmac-sha1*,umac-64*`. Old clients may need them. Check the file with `sshd -t` before you reload sshd.",
+            "title": "sshd offers weak MACs"
+        },
+        "ssh_audit.weak_signature_algorithms": {
+            "description": "ssh-dss is limited to 1024-bit keys and ssh-rsa signs with SHA-1. RSA keys keep working with rsa-sha2-256 and rsa-sha2-512.",
+            "remediation": "Remove `ssh-dss` and `ssh-rsa` from the listed settings once no old client needs them.",
+            "title": "sshd accepts weak signatures"
+        },
+        "ssh_audit.x11_forwarding": {
+            "description": "With X11Forwarding, someone in control of this host can reach the X display of the users who log in with it.",
+            "remediation": "Set `X11Forwarding no` unless graphical programs are used over SSH.",
+            "title": "X11 forwarding is on"
+        },
+        "sysctl.fs.protected_hardlinks": {
+            "description": "fs.protected_hardlinks=0 enables a class of /tmp race-condition privilege escalations.",
+            "remediation": "Set fs.protected_hardlinks=1.",
+            "title": "Hardlink protection disabled"
+        },
+        "sysctl.fs.protected_symlinks": {
+            "description": "fs.protected_symlinks=0 enables symlink-attack TOCTOU bugs in setuid programs and /tmp consumers.",
+            "remediation": "Set fs.protected_symlinks=1.",
+            "title": "Symlink protection disabled"
+        },
+        "sysctl.fs.suid_dumpable": {
+            "description": "fs.suid_dumpable!=0 lets crashed setuid programs leave core files containing privileged memory state.",
+            "remediation": "Set fs.suid_dumpable=0.",
+            "title": "Setuid binaries write core dumps"
+        },
+        "sysctl.kernel.dmesg_restrict": {
+            "description": "kernel.dmesg_restrict=0 lets any local user read kernel ring buffer contents (often leaks pointers, KASLR offsets, and driver state).",
+            "remediation": "Set kernel.dmesg_restrict=1 in /etc/sysctl.d/99-hardening.conf.",
+            "title": "dmesg readable by unprivileged users"
+        },
+        "sysctl.kernel.kptr_restrict": {
+            "description": "kernel.kptr_restrict<2 lets unprivileged processes read raw kernel addresses, which weakens KASLR.",
+            "remediation": "Set kernel.kptr_restrict=2 in /etc/sysctl.d/99-hardening.conf and run sysctl --system.",
+            "title": "Kernel pointers exposed via /proc"
+        },
+        "sysctl.kernel.unprivileged_bpf_disabled": {
+            "description": "kernel.unprivileged_bpf_disabled=0 leaves a recurring CVE-class privilege escalation surface (CVE-2021-3490, CVE-2022-23222, …).",
+            "remediation": "Set kernel.unprivileged_bpf_disabled=1 unless you specifically need it for an eBPF userspace tool that runs unprivileged.",
+            "title": "Unprivileged eBPF enabled"
+        },
+        "sysctl.net.ipv4.conf.all.accept_redirects": {
+            "description": "Accepting ICMP redirects lets a local attacker rewrite the host's routing table.",
+            "remediation": "Set net.ipv4.conf.all.accept_redirects=0 and net.ipv6.conf.all.accept_redirects=0.",
+            "title": "ICMP redirects accepted"
+        },
+        "sysctl.net.ipv4.conf.all.rp_filter": {
+            "description": "net.ipv4.conf.all.rp_filter=0 allows spoofed source addresses to reach local services on multi-homed hosts.",
+            "remediation": "Set net.ipv4.conf.all.rp_filter=1 (strict mode), or 2 if asymmetric routes are expected.",
+            "title": "Reverse path filtering disabled"
+        },
+        "sysctl.net.ipv4.conf.all.send_redirects": {
+            "description": "Hosts that aren't routers shouldn't emit ICMP redirects; doing so leaks topology information.",
+            "remediation": "Set net.ipv4.conf.all.send_redirects=0.",
+            "title": "Sending ICMP redirects"
+        },
+        "sysctl.net.ipv4.tcp_syncookies": {
+            "description": "SYN cookies are the primary defense against SYN-flood denial of service.",
+            "remediation": "Set net.ipv4.tcp_syncookies=1.",
+            "title": "TCP SYN cookies disabled"
+        },
+        "webapp.config.gitleaks.*": {
+            "description": "A {} value was found in this web-app config. If the file is shipped into a container image or readable by other UIDs, the credential's blast radius is the entire host.",
+            "remediation": "Read secrets from a sourced .env file outside the deploy tree (chmod 600), or inject via a secret manager / orchestrator."
+        },
+        "webapp.config.world_readable": {
+            "description": "This config file's permission mode allows any local user to read it. If it contains secrets the blast radius is the entire host, not just the web-app's own UID.",
+            "remediation": "Tighten with `chmod 640 {path}` (or 600) and ensure it's owned by the web-app user.",
+            "title": "Web app config file is world-readable"
+        }
+    },
+    "note": {
+        "autostart.medium": {
+            "text": "Confidence: medium. This was read from the text of the command or script, which may do something else than it seems."
+        },
+        "credential_files.medium": {
+            "text": "Confidence: medium. A file of this name may hold no credential, or a directory above it that could not be looked at keeps others out."
+        },
+        "git_repositories.medium": {
+            "text": "Confidence: medium. Nobody asked the web server: it may not serve the directory, or refuse /.git."
+        },
+        "network_security.medium": {
+            "text": "Confidence: medium. A port says what usually runs there, and a firewall outside this host may be in between."
+        },
+        "ssh_audit.low": {
+            "text": "Confidence: low. sshd -T could not be run, and the files do not set this: it is the default documented in sshd_config(5), which this sshd may not share."
+        },
+        "ssh_audit.medium": {
+            "text": "Confidence: medium. This was worked out from the configuration files, or applies only when a Match block does; sshd did not confirm it."
+        }
+    }
+}

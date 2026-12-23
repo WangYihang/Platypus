@@ -30,3 +30,16 @@ func BenchmarkFileSystemUsage(b *testing.B) {
 		fileSystemUsage(b.Context())
 	}
 }
+
+func TestIsPseudoFS(t *testing.T) {
+	for _, fs := range []string{"tmpfs", "devfs", "ptyfs", "fdescfs"} {
+		if !IsPseudoFS(fs) {
+			t.Errorf("%s is shown as a disk", fs)
+		}
+	}
+	for _, fs := range []string{"ext4", "ffs", "ufs", "zfs", "apfs", "overlay"} {
+		if IsPseudoFS(fs) {
+			t.Errorf("%s is not shown", fs)
+		}
+	}
+}

@@ -1,7 +1,9 @@
 import type { FileEntryDTO } from "../../../platform/App.web";
 import { humanize } from "../../../lib/format";
+import { written } from "@/lib/nouns";
 import { isHiddenEntry } from "./fileIcons";
 import type { DirectoryPaging } from "./useDirectory";
+import { t } from "@/i18n";
 
 interface StatusInput {
     // shown is how many entries the listing renders.
@@ -14,8 +16,9 @@ interface StatusInput {
     selected: FileEntryDTO[];
 }
 
-const fmt = (n: number) => n.toLocaleString("en-US");
-const plural = (n: number, word: string) => `${fmt(n)} ${word}${n === 1 ? "" : "s"}`;
+const items = (n: number) => t("files:pagination.items", { count: n, formatted: written(n) });
+const filtered = (n: number) => t("files:status.filtered", { n: written(n) });
+const hidden = (n: number) => t("files:status.hidden", { n: written(n) });
 
 // countText is the "N items" part. With a browse snapshot the count is
 // the whole directory's (after search and hidden files); without one
@@ -25,16 +28,16 @@ const plural = (n: number, word: string) => `${fmt(n)} ${word}${n === 1 ? "" : "
 function countText({ shown, paging, pageEntries, showHidden, filtering }: StatusInput): string {
     if (paging.mode === "snapshot" && paging.total !== null) {
         const elided = (paging.dirTotal ?? paging.total) - paging.total;
-        if (elided <= 0) return plural(paging.total, "item");
-        return `${plural(paging.total, "item")} · ${fmt(elided)} ${filtering ? "filtered" : "hidden"}`;
+        if (elided <= 0) return items(paging.total);
+        return `${items(paging.total)} · ${filtering ? filtered(elided) : hidden(elided)}`;
     }
-    const parts = [`${plural(shown, "item")} on this page`];
-    const hidden = showHidden ? 0 : pageEntries.filter(isHiddenEntry).length;
+    const parts = [t("files:status.onPage", { items: items(shown) })];
+    const hiddenCount = showHidden ? 0 : pageEntries.filter(isHiddenEntry).length;
     if (filtering) {
-        const filtered = pageEntries.length - hidden - shown;
-        if (filtered > 0) parts.push(`${fmt(filtered)} filtered`);
+        const filteredCount = pageEntries.length - hiddenCount - shown;
+        if (filteredCount > 0) parts.push(filtered(filteredCount));
     }
-    if (hidden > 0) parts.push(`${fmt(hidden)} hidden`);
+    if (hiddenCount > 0) parts.push(hidden(hiddenCount));
     return parts.join(" · ");
 }
 
@@ -45,7 +48,7 @@ export function listingStatusText(input: StatusInput): string {
     const sel = input.selected;
     if (sel.length > 0) {
         const bytes = sel.reduce((acc, e) => acc + (e.size || 0), 0);
-        parts.push(`${fmt(sel.length)} selected · ${humanize(bytes)}`);
+        parts.push(`${t("common:table.selected", { n: written(sel.length) })} · ${humanize(bytes)}`);
     }
     return parts.join(" · ");
 }
