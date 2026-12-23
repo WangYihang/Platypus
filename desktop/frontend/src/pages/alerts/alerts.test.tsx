@@ -22,10 +22,12 @@ vi.mock("@/lib/notify", () => ({
     },
 }));
 
+import { loadTexts, setLanguage } from "@/i18n";
 import type { Alert, AlertRule } from "@/lib/api";
 import { authJSON } from "@/lib/auth";
 import { clockTime } from "@/lib/time";
 import { useLiveAlerts } from "@/lib/queries/alerts";
+import AlertRuleDialog from "./AlertRuleDialog";
 import AlertRulePreview from "./AlertRulePreview";
 import AlertRulesPage from "./AlertRulesPage";
 import AlertsPage from "./AlertsPage";
@@ -208,5 +210,21 @@ describe("<AlertRulesPage>", () => {
         expect(asked("PATCH")).toHaveLength(1);
         await userEvent.click(screen.getByRole("button", { name: "Turn off" }));
         await waitFor(() => expect(asked("PATCH").map(([, init]) => init!.body)).toEqual(['{"enabled":true}', '{"enabled":false}']));
+    });
+
+    it("keeps the stored name of a rule that is edited in Chinese, unless it is changed", async () => {
+        await loadTexts("alerts", "findings", "inventory", "inspections");
+        await setLanguage("zh-CN");
+        try {
+            const offline = rule("host_offline", { name: "Host offline", default_name: true, params: { offline_min: 15 } });
+            send.mockResolvedValue({ channels: [] });
+            renderWithQueryClient(<AlertRuleDialog projectID="p1" rule={offline} onClose={() => {}} onSaved={() => {}} />);
+            expect(screen.getByLabelText(/^名称/)).toHaveValue("主机离线");
+            await userEvent.click(screen.getByRole("button", { name: "保存" }));
+            await waitFor(() => expect(asked("PATCH")).toHaveLength(1));
+            expect(JSON.parse(asked("PATCH")[0][1]!.body as string)).toMatchObject({ name: "Host offline" });
+        } finally {
+            await setLanguage("en-US");
+        }
     });
 });

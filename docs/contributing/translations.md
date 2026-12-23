@@ -123,6 +123,9 @@ the English for what it means and write that; do not follow its sentences.
 - A space between Chinese and Latin letters or numbers, none next to
   punctuation: `在 3 台主机上执行`. Punctuation in sentences is Chinese（，。：？）;
   "…" stays one character. No full stop after labels, buttons and titles.
+- A relative time may start with a number or not (`3 天前`, `几秒前`), and so may
+  `今天 12:18`. Put it after "：", "，" or "（", where neither has a space:
+  `创建时间：{{time}}`, not `创建于 {{time}}`.
 - Counters: 台主机, 个插件, 条告警, 次登录, 个文件, 项.
 
 | English | Chinese | Note |
