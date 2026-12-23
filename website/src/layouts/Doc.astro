@@ -1,6 +1,6 @@
 ---
-import { render } from "astro:content";
 import Base from "./Base.astro";
+import { getCollection, render } from "astro:content";
 import { has, sidebar, urlOf, versions } from "../lib/docs.mjs";
 import { ui } from "../lib/i18n.mjs";
 import { REPOSITORY } from "../../site.config.mjs";
@@ -15,22 +15,24 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const order = sidebar.flatMap((s) => s.pages).filter((f) => has(v, f));
 const at = order.indexOf(file);
 const [prev, next] = [order[at - 1], order[at + 1]];
+// The pages in this language, when it is not English.
+const own = en ? [] : (await getCollection("docs", (e) => e.data.lang === lang)).map((e) => e.data).sort((a, b) => order.indexOf(a.file) - order.indexOf(b.file));
 // Another version of this page, or that version's first page.
-const inVersion = (x) => urlOf(x, has(x, file) ? file : order[0]);
+const inVersion = (x) => urlOf(x, has(x, file) ? file : sidebar.flatMap((s) => s.pages).find((f) => has(x, f)));
 ---
 <Base title={`${title}${en ? ", " : "，"}${t.docsTitle}`} description={page.data.description} crumb={t.docs} index={!v.tag}>
   <div class="wrap docs">
     <details class="menu" open>
       <summary>{t.menu}</summary>
       <nav aria-label={t.docs}>
-        {!en && <ul><li><a href={page.data.url} aria-current="page">{title}</a></li></ul>}
+        {!en && <ul>{own.map((d) => <li><a href={d.url} aria-current={d.file === file ? "page" : undefined}>{d.title}</a></li>)}</ul>}
         {!en && <p class="small soft others">{t.others}</p>}
         <div lang={en ? undefined : "en"}>
         {en && <p class="versions">{versions.map((x) => <a href={inVersion(x)} aria-current={x.id === v.id ? "true" : undefined}>{x.label}</a>)}</p>}
         {sidebar.map((s) => (
           <>
             <h2>{s.title}</h2>
-            <ul>{s.pages.filter((f) => has(v, f) && (en || f !== file)).map((f) => <li><a href={urlOf(v, f)} hreflang={en ? undefined : "en"} aria-current={f === file ? "page" : undefined}>{titles[f]}</a></li>)}</ul>
+            <ul>{s.pages.filter((f) => has(v, f) && !own.some((d) => d.file === f)).map((f) => <li><a href={urlOf(v, f)} hreflang={en ? undefined : "en"} aria-current={f === file ? "page" : undefined}>{titles[f]}</a></li>)}</ul>
           </>
         ))}
         </div>
@@ -38,7 +40,7 @@ const inVersion = (x) => urlOf(x, has(x, file) ? file : order[0]);
     </details>
     <article>
       {v.note && <p class="note small">{en ? v.note : t.note}</p>}
-      <div class="md"><Content /></div>
+      <div class="md" data-ways={page.data.ways.length ? page.data.ways.map((w) => w.slug).join(" ") : undefined} data-ways-label={title}><Content /></div>
       <nav class="turn" aria-label={t.turn}>
         {prev && <a href={urlOf(v, prev)}><span class="soft small">{t.previous}</span>{titles[prev]}</a>}
         {next && <a class="next" href={urlOf(v, next)}><span class="soft small">{t.next}</span>{titles[next]}</a>}
@@ -49,6 +51,39 @@ const inVersion = (x) => urlOf(x, has(x, file) ? file : order[0]);
   </div>
   <script>
     if (matchMedia("(max-width: 900px)").matches) document.querySelector(".menu")!.removeAttribute("open");
+    // The ways to install, one at a time. Without this they follow each other.
+    const md = document.querySelector<HTMLElement>("[data-ways]");
+    if (md) {
+      const bar = document.createElement("nav");
+      bar.className = "ways";
+      bar.setAttribute("aria-label", md.dataset.waysLabel!);
+      const ways = md.dataset.ways!.split(" ").map((slug) => {
+        const h2 = document.getElementById(slug)!, box = document.createElement("section"), link = document.createElement("a");
+        h2.before(box);
+        for (let el: Element | null = h2; el && (el === h2 || el.tagName !== "H2"); el = box.nextElementSibling) box.append(el);
+        link.href = `#${slug}`;
+        link.textContent = h2.textContent;
+        link.addEventListener("click", (e) => { e.preventDefault(); history.replaceState(null, "", link.href); show(slug); });
+        bar.append(link);
+        return { slug, box, link };
+      });
+      const show = (slug: string) => {
+        for (const w of ways) {
+          w.box.hidden = w.slug !== slug;
+          w.slug === slug ? w.link.setAttribute("aria-current", "true") : w.link.removeAttribute("aria-current");
+        }
+      };
+      const follow = () => {
+        const slug = decodeURIComponent(location.hash.slice(1));
+        if (!ways.some((w) => w.slug === slug)) return;
+        show(slug);
+        document.getElementById(slug)!.scrollIntoView();
+      };
+      ways[0].box.before(bar);
+      show(ways[0].slug);
+      follow();
+      addEventListener("hashchange", follow);
+    }
     // Wide tables and code scroll in their own frame, also with the keyboard.
     for (const el of document.querySelectorAll<HTMLElement>(".md pre, .md table")) if (el.scrollWidth > el.clientWidth) el.tabIndex = 0;
   </script>
@@ -68,11 +103,15 @@ const inVersion = (x) => urlOf(x, has(x, file) ? file : order[0]);
   .versions { display: flex; border: 1px solid var(--color-border); border-radius: var(--radius-md); width: fit-content; }
   .versions a { padding: 4px 12px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
   .docs article { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-content: start; }
+  .ways { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 36px; padding: 4px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); width: fit-content; }
+  .docs .ways a { padding: 7px 14px; font-size: 15px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
+  .docs .ways a:hover { color: var(--color-text-primary); }
   .turn { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid var(--color-border); padding-top: 24px; }
   .turn a { display: grid; text-decoration: none; }
   .turn .next { margin-left: auto; text-align: right; }
 
-  .md > * + * { margin-top: 18px; }
+  .md > * + *, .md > section > * + * { margin-top: 18px; }
+  .md > section > h2 { margin-top: 28px; scroll-margin-top: 200px; }
   .md h1 { font-size: 34px; }
   .md h2 { margin-top: 52px; padding-bottom: 8px; border-bottom: 1px solid var(--color-border); font-size: 24px; }
   .md h3 { margin-top: 36px; }

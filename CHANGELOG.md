@@ -421,6 +421,22 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (website) The first page shows the project's figures on GitHub, read during
+  the build, and comments of users about version 1 (#493).
+- (website) The first page shows six screens of the web UI, one after the
+  other (#493).
+- (docs) [Install](docs/install.md): one page, in English and Chinese, with
+  the shortest commands for one file, Docker, Docker Compose and Helm. For
+  Compose one downloaded file is enough
+  (`deploy/compose/quick/compose.yaml`) (#493).
+- (website) A download page in English and Chinese lists every program of
+  the newest release with size and sha256, and says how to check a
+  download. A sponsor page links to Open Collective and lists other ways to
+  help (#493).
+- (website) A changelog page in English and Chinese: a summary of each
+  version, what to do when upgrading, the full list and an Atom feed (#493).
+- (website) Each mark of the platform table says since which version the
+  feature is there, what the last test saw, or why there is none (#551).
 - (sdk) A Python client for the REST API, in [`sdk/python`](sdk/python/README.md):
   every operation, paging, errors by code, retries that respect
   `Retry-After`, and waiting for bulk tasks. It is under the Apache License

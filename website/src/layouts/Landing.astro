@@ -2,18 +2,25 @@
 // The first page in both languages; its words are in src/i18n/.
 import { Image } from "astro:assets";
 import Base from "./Base.astro";
-import Command from "../components/Command.astro";
+import { getEntry } from "astro:content";
+import Ways from "../components/Ways.astro";
 import Stage from "../components/Stage.astro";
-import { landing, langOf } from "../lib/i18n.mjs";
+import { landing, langOf, ZH } from "../lib/i18n.mjs";
 import { OS, runs, targets } from "../lib/matrix.mjs";
 import { BASE, RELEASE, REPOSITORY } from "../../site.config.mjs";
+import Voices from "../components/Voices.astro";
+import Screens from "../components/Screens.astro";
 import overview from "../../../docs/screenshots/project-overview.png";
+import globe from "../../../docs/screenshots/hosts-globe.png";
+import terminal from "../../../docs/screenshots/host-terminal.png";
 import ssh from "../../../docs/screenshots/host-ssh.png";
-import task from "../../../docs/screenshots/bulk-task.png";
 import usage from "../../../docs/screenshots/host-usage.png";
-import terminal from "../assets/terminal.png";
+import task from "../../../docs/screenshots/bulk-task.png";
+import transfers from "../../../docs/screenshots/transfers.png";
+import info from "../../../docs/screenshots/host-info.png";
+import hosts from "../../../docs/screenshots/hosts-list.png";
+import channels from "../../../docs/screenshots/alert-channels.png";
 
-const INSTALL = "curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh";
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const linux = targets.filter((t) => runs[t.id]);
 const checks = [...new Set(linux.flatMap((t) => Object.keys(runs[t.id].results)))];
@@ -27,24 +34,23 @@ const t = landing(lang, {
   release: RELEASE.slice(1), repository: REPOSITORY, macos: OS.darwin, windows: OS.windows,
   day, distributions: linux.length, all, passed, failed, open: all - passed - failed,
 });
-const pictures = [terminal, ssh, task, usage];
-const size = "(max-width: 700px) 100vw, 1200px";
+const install = (await getEntry("docs", `main/${lang === ZH ? "zh/" : ""}install.md`)).data;
+const pictures = [transfers, info, hosts, channels];
 ---
 <Base title={t.title} description={t.description}>
   <div class="wrap hero">
     <div class="pitch">
-      <h1>{t.h1}</h1>
+      <div><h1>{t.h1}</h1><p class="sub">{t.sub}</p></div>
       <p class="lead">{t.lead}</p>
       <div class="go">
-        <Command text={INSTALL} />
+        <Ways ways={install.ways} url={install.url} label={t.ways} guide={t.guide} name={t.install} />
         <p class="small test" set:html={t.warning} />
-        <p class="small soft" set:html={t.install} />
       </div>
     </div>
     <Stage t={t.stage} />
   </div>
 
-  <div class="wrap shot"><Image src={overview} alt={t.shot.alt} widths={[700, 1200, 2400]} sizes={size} /><p class="small soft">{t.shot.caption}</p></div>
+  <Screens t={t.screens} pictures={[overview, globe, terminal, ssh, usage, task]} pause={t.stage.pause} play={t.stage.play} />
 
   {t.features.map((f, i) => (
     <section class:list={["wrap split", { flip: i % 2 }]}>
@@ -53,7 +59,7 @@ const size = "(max-width: 700px) 100vw, 1200px";
         <p set:html={f.p} />
         <p set:html={f.more} />
       </div>
-      <div class:list={["crop", { low: i === 0 }]}><Image src={pictures[i]} alt={f.alt} widths={[700, 1200, 2200]} sizes="(max-width: 900px) 200vw, 1080px" /></div>
+      <div class:list={["crop", { near: i === 2 }]}><Image src={pictures[i]} alt={f.alt} widths={[700, 1200, 2200]} sizes="(max-width: 900px) 200vw, 1080px" /></div>
     </section>
   ))}
 
@@ -78,16 +84,19 @@ const size = "(max-width: 700px) 100vw, 1200px";
     </div>
   </section>
 
+  <Voices t={t} lang={lang === ZH ? "zh" : "en"} />
+
   <section class="wrap limits">
     <h2>{t.limits.h}</h2>
     <ul>{t.limits.items.map((item) => <li set:html={item} />)}</ul>
   </section>
 </Base>
 <style>
-  .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px 64px; align-items: center; padding-block: 48px 72px; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px 64px; align-items: start; padding-block: 48px 72px; }
   .pitch, .go { display: grid; gap: 24px; min-width: 0; }
   .go { gap: 12px; }
-  h1 { font-size: clamp(36px, 5.2vw, 64px); line-height: 1.05; }
+  h1 { font-size: clamp(52px, 6.6vw, 88px); line-height: 1.05; }
+  .sub { margin-top: 10px; font-size: clamp(22px, 2.4vw, 30px); line-height: 1.3; }
   .test { padding-left: 12px; border-left: 2px solid var(--color-warning); }
   .evidence > div { display: grid; gap: 14px; align-content: start; }
   .evidence > .grid { gap: 7px; }
@@ -97,12 +106,10 @@ const size = "(max-width: 700px) 100vw, 1200px";
   .dots i { aspect-ratio: 1; border-radius: 2px; border: 1px solid var(--color-text-muted); }
   .dots .pass { background: var(--color-success); border-color: var(--color-success); }
   .dots .fail { background: var(--color-warning); border-color: var(--color-warning); }
-  .shot p { margin-top: 12px; }
-  .shot img { border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   /* Cropped to the part that matters, so that it can be read. */
   .crop { overflow: hidden; aspect-ratio: 16 / 11; display: flex; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   .crop img { width: 145%; max-width: none; flex: none; align-self: start; }
-  .crop.low img { align-self: end; }
+  .crop.near img { width: 175%; }
   .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 64px; align-items: center; padding-top: 112px; }
   .split.flip > div:not(.crop) { order: 2; }
   .split.flip { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
@@ -124,6 +131,6 @@ const size = "(max-width: 700px) 100vw, 1200px";
     .split.flip > div:not(.crop) { order: 0; }
     .line { grid-template-columns: 82px minmax(0, 1fr); }
     .dots { gap: 2px; }
-    .crop img { width: 200%; }
+    .crop img, .crop.near img { width: 200%; }
   }
 </style>
