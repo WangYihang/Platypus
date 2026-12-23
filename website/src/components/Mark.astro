@@ -1,4 +1,7 @@
 ---
+import type { Words } from "../lib/words.ts";
+
+interface Props { status: keyof Words<"compatibility">["marks"] }
 const { status } = Astro.props;
 ---
 <svg class={`mark ${status}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">

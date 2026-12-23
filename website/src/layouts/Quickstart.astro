@@ -1,28 +1,32 @@
 ---
 // The quick start in both languages; its words are in src/i18n/, its commands
 // in docs/install.md, except for Windows, whose files are in .release.json.
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { getEntry } from "astro:content";
 import Base from "./Base.astro";
 import Block from "../components/Block.astro";
 import Command from "../components/Command.astro";
-import { inLang, langOf, ZH } from "../lib/i18n.mjs";
-import { words } from "../lib/words.mjs";
-import { BASE, REPOSITORY } from "../../site.config.mjs";
+import { readRelease } from "../lib/data.ts";
+import { inLang, langOf, ZH } from "../lib/i18n.ts";
+import { keys, must } from "../lib/util.ts";
+import { words } from "../lib/words.ts";
+import { BASE, REPOSITORY } from "../../site.config.ts";
 
-const release = JSON.parse(readFileSync(path.join(process.cwd(), ".release.json"), "utf8"));
+const release = readRelease();
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
-const exe = (cpu) => `platypus-server_windows_${cpu}.exe`;
-const link = (name) => `<a class="mono" href="${REPOSITORY}/releases/download/${release.tag}/${name}">${name}</a>`;
+const exe = (cpu: string) => `platypus-server_windows_${cpu}.exe`;
+const link = (name: string) => `<a class="mono" href="${REPOSITORY}/releases/download/${release.tag}/${name}">${name}</a>`;
 const t = words("quickstart", lang, { repository: REPOSITORY, amd64: link(exe("amd64")), arm64: link(exe("arm64")) });
 // The same warning as on the download page.
 const warning = release.prerelease && words("landing", lang, { release: release.tag.slice(1) }).warning;
 
-const { ways, demo } = (await getEntry("docs", `main/${lang === ZH ? "zh/" : ""}install.md`)).data;
-const [docker, compose, helm] = ["docker", "docker-compose", "helm"].map((slug) => ways.find((w) => w.slug === slug));
+const { ways, demo } = must(await getEntry("docs", `main/${lang === ZH ? "zh/" : ""}install.md`), "install.md").data;
+const wayOf = (slug: string) => {
+  const { title, code, admin } = must(ways.find((w) => w.slug === slug), `install.md: ${slug}`);
+  return { title, code, admin: must(admin, `install.md: the first admin of ${slug}`) };
+};
+const docker = wayOf("docker"), compose = wayOf("docker-compose"), helm = wayOf("helm");
 // One command at a time: the first one may ask for a password, and would take the second one for it.
-const [install, run] = ways.find((w) => !w.admin).code.split("\n");
+const [install, run] = must(ways.find((w) => !w.admin), "install.md: the way without a container").code.split("\n");
 const CHOICES = { linux: "Linux", macos: "macOS", windows: "Windows", docker: docker.title, "docker-compose": compose.title, helm: helm.title };
 ---
 <Base title={t.title} description={t.description} crumb={t.crumb}>
@@ -41,15 +45,15 @@ const CHOICES = { linux: "Linux", macos: "macOS", windows: "Windows", docker: do
         <p id="choose">{t.start.choose}</p>
         <fieldset aria-describedby="choose">
           <legend class="vh">{t.start.label}</legend>
-          {Object.entries(CHOICES).map(([id, name], i) => (
-            <label><input type="radio" name="where" id={id} value={id} checked={i === 0} autocomplete="off" /><span>{name}</span> <span class="badge info" hidden>{t.start.yours}</span></label>
+          {keys(CHOICES).map((id, i) => (
+            <label><input type="radio" name="where" id={id} value={id} checked={i === 0} autocomplete="off" /><span>{CHOICES[id]}</span> <span class="badge info" hidden>{t.start.yours}</span></label>
           ))}
         </fieldset>
         <div class="part" data-for="linux macos">
           <p set:html={t.start.file.install} />
-          <Command text={install} />
+          <Command text={must(install, "install.md: the command to install")} />
           <p set:html={t.start.file.run} />
-          <Command text={run} />
+          <Command text={must(run, "install.md: the command to run")} />
           <p class="see"><b>{t.see}</b><span>{t.start.file.see}</span></p>
           <p class="small soft" data-for="linux" set:html={t.start.file.service} />
           <p class="small soft" data-for="macos">{t.start.macos}</p>
@@ -99,7 +103,7 @@ const CHOICES = { linux: "Linux", macos: "macOS", windows: "Windows", docker: do
         <p class="small soft">{t.host.own}</p>
         <h3>{t.host.guest.h}</h3>
         <p set:html={t.host.guest.p} />
-        <Command text={demo.guest} />
+        <Command text={must(demo, "install.md: the demo").guest} />
         <p class="small soft" set:html={t.host.guest.after} />
       </li>
     </ol>
