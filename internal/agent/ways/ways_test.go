@@ -491,3 +491,23 @@ func TestAddressesAreNotOfContainers(t *testing.T) {
 		}
 	}
 }
+
+// A host behind another that is switched off and enrolls again meanwhile: what
+// was to happen to its old hosts then found nothing, and ended the agent.
+func TestEnrolled_ForgetsThatItIsToBeOff(t *testing.T) {
+	l := newLab(t)
+	w, err := New(Options{Root: l.enrolled("a"), Server: l.addr, TLSCAPEM: l.caPEM, Port: freePort(t), OffAfter: time.Hour, Log: slog.Default()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Take(&v2pb.RelayHosts{On: true})
+	w.way.Path = []string{"g"}
+	w.Take(&v2pb.RelayHosts{})
+	if w.end == nil {
+		t.Fatal("not switched off")
+	}
+	w.Enrolled()
+	if w.end != nil {
+		t.Error("it is still to be off later")
+	}
+}

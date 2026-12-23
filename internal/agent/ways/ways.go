@@ -285,6 +285,10 @@ func (w *Ways) Take(h *v2pb.RelayHosts) {
 func (w *Ways) Enrolled() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if w.end != nil { // that was about the old hosts
+		w.end.Stop()
+		w.end = nil
+	}
 	w.off()
 	join := w.join
 	if w.join = nil; join != nil && w.start() {
