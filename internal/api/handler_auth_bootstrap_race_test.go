@@ -8,17 +8,14 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"golang.org/x/crypto/bcrypt"
 
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // TestBootstrap_ConcurrentCreatesOneAdmin: bootstraps racing on a
 // fresh install create one admin; every other one gets 409.
 func TestBootstrap_ConcurrentCreatesOneAdmin(t *testing.T) {
-	user.SetPasswordHashCostForTest(t, bcrypt.MinCost)
 	gin.SetMode(gin.TestMode)
 	// A file database: several connections really run concurrently.
 	db, err := storage.Open(t.TempDir() + "/race.db")

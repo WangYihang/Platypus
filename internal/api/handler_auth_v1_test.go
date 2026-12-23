@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"golang.org/x/crypto/bcrypt"
 
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -33,7 +32,6 @@ func authTestSetup(t *testing.T) (*gin.Engine, *storage.DB) {
 	// `internal/api` package alone exceeds the Taskfile's
 	// per-package timeout. Drop to bcrypt minimum for tests; the
 	// resulting hash still verifies, so the test path is end-to-end.
-	user.SetPasswordHashCostForTest(t, bcrypt.MinCost)
 
 	gin.SetMode(gin.TestMode)
 	db, err := storage.Open(":memory:")

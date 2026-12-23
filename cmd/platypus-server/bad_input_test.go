@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
-
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -20,7 +18,6 @@ import (
 // database and returns the project's id and the administrator's token.
 func signedInAdmin(t *testing.T, db *storage.DB, engine http.Handler) (project, token string) {
 	t.Helper()
-	user.SetPasswordHashCostForTest(t, bcrypt.MinCost)
 	ctx := t.Context()
 	hash, err := user.HashPassword("correct horse")
 	if err != nil {
