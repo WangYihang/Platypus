@@ -1,0 +1,180 @@
+---
+// The download page in both languages; its words are in src/i18n/, its files
+// in .release.json, which scripts/release.mjs writes before every build.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import Base from "./Base.astro";
+import Command from "../components/Command.astro";
+import { langOf, ui } from "../lib/i18n.mjs";
+import { words } from "../lib/words.mjs";
+import { BASE, REPOSITORY } from "../../site.config.mjs";
+
+const read = (f) => readFileSync(path.join(process.cwd(), f), "utf8");
+const release = JSON.parse(read(".release.json"));
+const key = read("../scripts/release-signing.pub").trim();
+const lang = langOf(Astro.url.pathname.slice(BASE.length));
+const day = new Date(release.date).toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const at = (name) => `${REPOSITORY}/releases/download/${release.tag}/${name}`;
+const link = (name) => `<a href="${at(name)}">${name}</a>`;
+const t = words("download", lang, { tag: release.tag, day, repository: REPOSITORY, sums: link("checksums.txt"), sig: link("checksums.txt.sig") });
+const copy = ui(lang);
+// The same warning as beside the command on the first page.
+const warning = release.prerelease && words("landing", lang, { release: release.tag.slice(1) }).warning;
+
+const SYSTEMS = { linux: "Linux", darwin: "macOS", windows: "Windows", freebsd: "FreeBSD", openbsd: "OpenBSD", netbsd: "NetBSD", android: "Android" };
+// "386" is a number to JavaScript and would come first.
+const cpus = ["amd64", "arm64", ...Object.keys(t.cpus)];
+const order = (list, x) => (list.indexOf(x) + 1 || 99);
+const files = release.files.flatMap((f) => {
+  const [, program, os, cpu] = f.name.match(/^platypus-(server|agent|cli)_([a-z0-9]+)_([a-z0-9]+)(?:\.exe)?$/) ?? [];
+  return program ? [{ ...f, program, os, cpu, cpuName: t.cpus[`${os}_${cpu}`] ?? t.cpus[cpu] ?? cpu }] : [];
+}).sort((a, b) => order(cpus, a.cpu) - order(cpus, b.cpu));
+const systems = (program) => [...new Set(files.filter((f) => f.program === program).map((f) => f.os))].sort((a, b) => order(Object.keys(SYSTEMS), a) - order(Object.keys(SYSTEMS), b));
+const size = (n) => `${(n / 1e6).toFixed(1)} MB`;
+
+const INSTALL = "curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh";
+// An Ed25519 key in PEM is a fixed start, "MCowBQYDK2VwAyEA", and the 32 bytes.
+const PEM = `printf '%s\\n' '-----BEGIN PUBLIC KEY-----' 'MCowBQYDK2VwAyEA${key}' '-----END PUBLIC KEY-----' > platypus.pem`;
+const VERIFY = "openssl pkeyutl -verify -pubin -inkey platypus.pem -rawin -in checksums.txt -sigfile checksums.txt.sig";
+---
+<Base title={t.title} description={t.description} crumb={t.crumb}>
+  <div class="wrap page">
+    <div class="page-head">
+      <h1>{t.h1}</h1>
+      <p class="lead">{t.lead}</p>
+    </div>
+
+    <section class="yours" id="yours" hidden aria-labelledby="yours-h">
+      <h2 id="yours-h">{t.yours.h}</h2>
+      <p class="soft"><span data-text={t.yours.p}></span> <span data-unsure hidden>{t.yours.unsure}</span></p>
+      <ul></ul>
+    </section>
+
+    <section class="install">
+      <Command text={INSTALL} />
+      {warning && <p class="small test" set:html={warning} />}
+      <p class="small soft" set:html={t.install} />
+    </section>
+
+    {Object.entries(t.programs).map(([program, p]) => (
+      <section id={program}>
+        <h2>{p.h}</h2>
+        <p class="soft" set:html={p.p} />
+        <table class="files" role="table" aria-label={p.h}>
+          <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">{t.columns.cpu}</th><th role="columnheader" scope="col">{t.columns.file}</th><th role="columnheader" scope="col">{t.columns.size}</th><th role="columnheader" scope="col">{t.columns.sha}</th></tr></thead>
+          {systems(program).map((os) => (
+            <tbody role="rowgroup">
+              <tr class="group" role="row"><th role="rowheader" scope="rowgroup" colspan="4">{SYSTEMS[os] ?? os}</th></tr>
+              {files.filter((f) => f.program === program && f.os === os).map((f) => (
+                <tr class="file" role="row" data-os={os} data-cpu={f.cpu} data-program={p.h}>
+                  <td role="cell" class="cpu">{f.cpuName}</td>
+                  <td role="cell" class="mono"><a href={at(f.name)}>{f.name}</a></td>
+                  <td role="cell" class="size">{size(f.size)}</td>
+                  <td role="cell"><span class="sha"><code>{f.sha256}</code><button class="btn" type="button" data-copy={f.sha256} data-copied={copy.copied} aria-label={t.copy.replace("{file}", f.name)}>{copy.copy}</button></span></td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </section>
+    ))}
+
+    <section id="check">
+      <h2>{t.check.h}</h2>
+      <p class="soft" set:html={t.check.files} />
+      <h3>{t.check.sum}</h3>
+      <p class="soft">{t.check.linux}</p>
+      <Command text="sha256sum --check --ignore-missing checksums.txt" />
+      <p class="soft">{t.check.macos}</p>
+      <Command text="shasum -a 256 --check --ignore-missing checksums.txt" />
+      <p class="soft">{t.check.windows}</p>
+      <Command text="Get-FileHash platypus-server_windows_amd64.exe" />
+      <h3>{t.check.signature}</h3>
+      <p class="soft">{t.check.why}</p>
+      <p class="soft">{t.check.key} <Fragment set:html={t.check.source} /></p>
+      <Command text={PEM} />
+      <p class="soft">{t.check.verify}</p>
+      <Command text={VERIFY} />
+    </section>
+
+    <section>
+      <h2>{t.other.h}</h2>
+      <ul class="other">{t.other.items.map((item) => <li set:html={item} />)}</ul>
+    </section>
+  </div>
+  <script>
+    // Shows the files for this computer first. All of them stay in the lists.
+    const box = document.querySelector<HTMLElement>("#yours")!;
+    const agent = navigator.userAgent, data = (navigator as any).userAgentData;
+    const os = /Android/.test(agent) ? "android" : /iPhone|iPad/.test(agent) || (/Mac/.test(agent) && navigator.maxTouchPoints > 1) ? ""
+      : /Windows/.test(agent) ? "windows" : /Mac OS X/.test(agent) ? "darwin" : ["FreeBSD", "OpenBSD", "NetBSD", "Linux"].find((x) => agent.includes(x))?.toLowerCase();
+    // Safari and Firefox on a Mac always say Intel, so that is no answer.
+    let cpu = os === "darwin" ? "" : /aarch64|arm64/i.test(agent) ? "arm64" : /x86_64|Win64|x64|amd64/i.test(agent) ? "amd64" : /i[3-6]86/.test(agent) ? "386" : "";
+    if (os) {
+      const more = await Promise.resolve(data?.getHighEntropyValues?.(["architecture", "bitness"])).catch(() => undefined);
+      if (more?.bitness === "64") cpu = { x86: "amd64", arm: "arm64" }[more.architecture as string] ?? cpu;
+      const all = [...document.querySelectorAll<HTMLElement>(`tr[data-os="${os}"]`)];
+      const rows = all.filter((r) => (cpu ? r.dataset.cpu === cpu : ["amd64", "arm64"].includes(r.dataset.cpu!)));
+      box.querySelector("ul")!.append(...rows.map((r) => {
+        const li = document.createElement("li"), what = document.createElement("span"), size = document.createElement("span");
+        what.textContent = `${r.dataset.program} (${r.querySelector(".cpu")!.textContent})`;
+        size.textContent = r.querySelector(".size")!.textContent;
+        size.className = "soft";
+        const link = r.querySelector("a")!.cloneNode(true) as HTMLElement;
+        link.className = "mono";
+        li.append(what, link, size);
+        return li;
+      }));
+      const text = box.querySelector<HTMLElement>("[data-text]")!;
+      text.textContent = text.dataset.text!.replace("{system}", all[0]?.closest("tbody")!.querySelector("th")!.textContent ?? "");
+      box.querySelector<HTMLElement>("[data-unsure]")!.hidden = new Set(rows.map((r) => r.dataset.program)).size === rows.length;
+      box.hidden = !rows.length;
+    }
+  </script>
+</Base>
+<style>
+  section { margin-top: 72px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  section > p { max-width: 75ch; }
+  h3 { margin-top: 16px; }
+  .page-head { margin-bottom: 32px; }
+  .install, .yours { margin-top: 0; gap: 12px; }
+  .install { max-width: 900px; }
+  .yours { margin-bottom: 32px; padding: 20px 24px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .yours h2 { font-size: 18px; letter-spacing: -0.01em; }
+  .yours ul { list-style: none; padding: 0; }
+  .yours :global(li) { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 340px) auto; justify-content: start; gap: 4px 24px; align-items: baseline; padding-block: 8px; border-top: 1px solid var(--color-border); }
+  .test { padding-left: 12px; border-left: 2px solid var(--color-warning); }
+  #check :global(.cmd) { max-width: 900px; }
+
+  .files { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .files th { text-align: left; font-weight: 500; }
+  .files thead th { padding: 8px 16px 8px 0; font-size: 13px; color: var(--color-text-secondary); }
+  .group th { padding: 24px 0 8px; font-size: 16px; font-weight: 600; }
+  tbody:first-of-type .group th { padding-top: 8px; }
+  .file td { padding: 6px 16px 6px 0; border-top: 1px solid var(--color-border); }
+  .file td:last-child { padding-right: 0; width: 1%; }
+  .file .cpu { width: 245px; }
+  .file .size { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
+  .sha { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .sha code { font-size: 11.5px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+  .sha .btn { min-height: 30px; padding: 3px 10px; font-size: 13px; }
+  .other { padding-left: 20px; color: var(--color-text-secondary); display: grid; gap: 8px; }
+  @media (min-width: 1200px) { .sha code { white-space: nowrap; } }
+  @media (max-width: 1199px) { .sha code { min-width: 34ch; } }
+  @media (max-width: 860px) {
+    section { margin-top: 56px; }
+    .files, .files tbody, .files .group, .files .group th { display: block; }
+    .files thead { display: none; }
+    .file { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding-block: 12px; border-top: 1px solid var(--color-border); }
+    .file td { border: 0; padding: 0; }
+    .file .cpu { order: -2; }
+    .file .size { order: -1; }
+    .file .mono, .file td:last-child { grid-column: 1 / -1; width: auto; }
+    .sha code { min-width: 0; }
+    .yours { padding: 16px; }
+    .yours :global(li) { grid-template-columns: minmax(0, 1fr) auto; }
+    .yours :global(li a) { grid-row: 2; grid-column: 1 / -1; }
+  }
+  /* Without a script the button would do nothing. */
+  @media (scripting: none) { .page :global(.btn[data-copy]) { display: none; } }
+</style>
