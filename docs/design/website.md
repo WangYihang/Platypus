@@ -25,8 +25,8 @@ The address is in one place, `website/site.config.mjs`. Pages link from the root
 | `/try/`, `/zh/try/` | Look at Platypus in containers, without installing anything | The words in `src/i18n`; the commands from `docs/install.md` |
 | `/platforms/`, `/zh/platforms/` (Compatibility) | Does it run on my system, which versions work together, what does each feature do there | `.goreleaser.yaml`, `desktop.yaml`, `.release.json`, manifests, `platforms.yaml`, `results.json`, `since.json`; the words in `src/i18n` |
 | `/changelog/`, `/zh/changelog/` | What changed in each version, and what to do when upgrading. Each has an Atom feed of the releases, `atom.xml` | `CHANGELOG.md`, and the summaries in `data/changelog.yaml` |
-| `/plugins/`, `/plugins/<function>/`, and both below `/zh/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the registry; the words in `src/i18n` |
-| `/plugins/index.json` | The marketplace index a server reads. Written only when there are packages, so not published yet | The same packages |
+| `/plugins/`, `/plugins/<function>/`, and both below `/zh/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the signed index; the words in `src/i18n` |
+| `/plugins/index.json`, `.minisig` | The signed index a server reads. There is none yet | `data/plugin-index.json`, which the maintainer signs ([plugin-directory.md](plugin-directory.md)) |
 | `/download/`, `/zh/download/` | The newest release: every program with size and sha256, and how to check a download | GitHub's release API, asked by the build. `data/release.json` when it does not answer; the words in `src/i18n` |
 | `/sponsor/`, `/zh/sponsor/` | How to give money, and other ways to help | The words in `src/i18n`; the sponsors from Open Collective |
 | `/docs/…`, `/docs/v2.0.0-rc.1/…` | The guides, for main and for each release | `docs/`, in the tree and at the tag. Nothing is copied into the repository |
@@ -209,14 +209,15 @@ A real server was pointed at the draft's index and installed the Echo example th
 
 1. Done: the site keeps its own copy of every reviewed package, instead of linking to the author's files.
 2. *(done, #568)* The server refuses plugins whose signature does not cover the manifest, so it needs no `manifest_sha256_hex`.
-3. The index is signed with a key of its own, and the server verifies it. The index carries publishers' keys, so whoever can change it can make a server trust a new publisher.
+3. The index is signed, and the server verifies it: [plugin-directory.md](plugin-directory.md). The signing and the build are done, the server is not.
 
-**Submitting a plugin** is a pull request that adds a file to `website/registry`; [PUBLISHING.md](../plugins/PUBLISHING.md) is the guide for authors and reviewers. The registry is empty, and submissions stay closed until points 2 and 3 are done.
+**Submitting a plugin** is a pull request that adds a file to `website/registry`; [PUBLISHING.md](../plugins/PUBLISHING.md) is the guide for authors and reviewers. The registry is empty, and submissions stay closed until point 3 is done and the website has a domain of its own.
 
 | Part | What it does |
 | --- | --- |
-| `registry/<id>.yaml`, `registry/schema.json` | The addresses and sha256 of the three files of each version, the publisher's key, the category |
-| `scripts/registry.mjs` | Reads the entries, downloads, compares and verifies; used by the build and by the check |
+| `registry/<id>.yaml`, `registry/schema.json` | The addresses and sha256 of the three files of each version, the publisher's key, the category, withdrawn versions |
+| `scripts/plugin_index` (at the top of the repository) | `task plugins:index`: checks every package again with the agent's code, shows what is new, signs the index |
+| `scripts/registry.mjs` | Reads the entries and the index, downloads, compares and verifies; the build takes the index, the check the entries |
 | `scripts/download.mjs` | https only, public addresses only, also after a redirect; limits for size and time |
 | `scripts/check-registry.mjs` | The report for the reviewer, with the difference to the version before; refuses a changed old version |
 | `scripts/inspect-plugin` | A small Go program: the agent's own code reads the manifest, verifies the signature and looks at the imports of the wasm |
