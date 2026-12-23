@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"path"
@@ -218,16 +219,18 @@ func (u *Updater) read(ctx context.Context, s *Source, stored *storage.Vulnerabi
 		return nil
 	}
 	start := u.now()
-	data, err := s.Read(ctx, file, func(r string) bool { return slices.Contains(releases, r) })
-	// Most of the memory it took is free now, and is not needed again for a day.
+	// Ubuntu's would take twice the memory otherwise, which small servers lack.
+	// All of it is free afterwards, and not needed again for a day.
 	defer debug.FreeOSMemory()
+	defer debug.SetGCPercent(debug.SetGCPercent(10))
+	data, err := s.Read(ctx, file, func(r string) bool { return slices.Contains(releases, r) })
 	stored.File, stored.Releases = key, releases
 	if err != nil {
 		stored.Error = err.Error()
 		return nil
 	}
-	for name, packages := range data {
-		if err := u.save(ctx, s, name, packages, start.Unix()); err != nil {
+	for name := range data.releases {
+		if err := u.save(ctx, data, name, start.Unix()); err != nil {
 			return err
 		}
 	}
@@ -237,28 +240,25 @@ func (u *Updater) read(ctx context.Context, s *Source, stored *storage.Vulnerabi
 }
 
 // save stores what is known of a release, with when each became known.
-func (u *Updater) save(ctx context.Context, s *Source, name string, packages map[string][]Entry, now int64) error {
-	stored, err := u.repo.Data(ctx, s.ID, name, nil)
+func (u *Updater) save(ctx context.Context, data *Data, name string, now int64) error {
+	source := data.source.ID
+	before, err := u.repo.HasData(ctx, source, name)
 	if err != nil {
 		return err
 	}
-	out := make(map[string][]byte, len(packages))
-	for pkg, entries := range packages {
-		var old []Entry
-		if raw := stored[pkg]; raw != nil {
-			if err := json.Unmarshal(raw, &old); err != nil {
-				return fmt.Errorf("stored vulnerabilities of %s: %w", pkg, err)
+	return u.repo.ReplaceData(ctx, source, name, slices.Sorted(maps.Keys(data.releases[name])), func(pkg string, stored []byte) ([]byte, error) {
+		entries := data.Entries(name, pkg)
+		if before {
+			var old []Entry
+			if stored != nil {
+				if err := json.Unmarshal(stored, &old); err != nil {
+					return nil, fmt.Errorf("stored vulnerabilities of %s: %w", pkg, err)
+				}
 			}
-		}
-		if len(stored) > 0 {
 			since(entries, old, now)
 		}
-		if out[pkg], err = json.Marshal(entries); err != nil {
-			return err
-		}
-		delete(stored, pkg)
-	}
-	return u.repo.ReplaceData(ctx, s.ID, name, out)
+		return json.Marshal(entries)
+	})
 }
 
 // since sets when each became known, or got a repair.
@@ -280,8 +280,10 @@ func since(entries, old []Entry, now int64) {
 // comparison is what one sweep has read so far.
 type comparison struct {
 	*Updater
-	sources  map[string]*storage.VulnerabilitySource
-	releases map[string]*releaseData
+	sources map[string]*storage.VulnerabilitySource
+	// last is the release of the host before: the hosts of one follow each other,
+	// so only its data is in memory.
+	last *releaseData
 }
 
 // releaseData is a release with the packages that were asked for.
@@ -292,7 +294,15 @@ type releaseData struct {
 }
 
 func (u *Updater) compare(ctx context.Context, hosts []storage.ComparedHost, sources map[string]*storage.VulnerabilitySource) error {
-	c := &comparison{Updater: u, sources: sources, releases: map[string]*releaseData{}}
+	c := &comparison{Updater: u, sources: sources}
+	release := func(h storage.ComparedHost) string {
+		s, name := ReleaseOf(h.Platform, h.Version)
+		if s == nil {
+			return ""
+		}
+		return s.ID + " " + name
+	}
+	slices.SortStableFunc(hosts, func(a, b storage.ComparedHost) int { return strings.Compare(release(a), release(b)) })
 	start, n := u.now(), 0
 	for i := range hosts {
 		changed, err := c.host(ctx, &hosts[i])
@@ -310,6 +320,7 @@ func (u *Updater) compare(ctx context.Context, hosts []storage.ComparedHost, sou
 	if n == 0 {
 		return nil
 	}
+	debug.FreeOSMemory()
 	u.logger.Info("hosts compared", slog.Int("hosts", n), slog.Duration("took", u.now().Sub(start)))
 	return u.repo.DeleteUnused(ctx)
 }
@@ -354,8 +365,7 @@ func (c *comparison) host(ctx context.Context, h *storage.ComparedHost) (changed
 
 // release returns the data of a release, which it reads as it is asked for.
 func (c *comparison) release(ctx context.Context, s *Source, name string) (*releaseData, error) {
-	key := s.ID + " " + name
-	if d := c.releases[key]; d != nil {
+	if d := c.last; d != nil && d.Source == s && d.name == name {
 		return d, nil
 	}
 	there, err := c.repo.HasData(ctx, s.ID, name)
@@ -364,7 +374,7 @@ func (c *comparison) release(ctx context.Context, s *Source, name string) (*rele
 	}
 	d := &releaseData{there: there, loaded: map[string][]Entry{}}
 	d.release = release{Source: s, name: name, known: map[string]*storage.VulnerablePackage{}, entries: func(p string) []Entry { return d.loaded[p] }}
-	c.releases[key] = d
+	c.last = d
 	return d, nil
 }
 

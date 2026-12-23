@@ -44,7 +44,24 @@ type Entry struct {
 }
 
 // Data has the vulnerabilities of a source by release and package.
-type Data map[string]map[string][]Entry
+type Data struct {
+	source   *Source
+	releases map[string]map[string][]packed
+	// advisories are those of Debian, which have no severity: that is in the
+	// record of the vulnerability.
+	advisories map[string]map[string][]packed
+	severity   map[string]string
+
+	mu      sync.Mutex
+	records int
+	// distinct and places have each value that a packed refers to once.
+	distinct []Entry
+	places   map[Entry]uint32
+}
+
+// packed is an Entry in 8 bytes, as there are a million of Ubuntu's: where its
+// ID is in distinct, and where all the rest.
+type packed struct{ id, rest uint32 }
 
 // debianCVE starts the records of Debian that are about one vulnerability. They
 // cover the releases it still supports, and its advisories the older ones.
@@ -94,19 +111,21 @@ type found struct {
 
 // Read reads the file of a source, as downloaded, and keeps the releases that
 // wanted says.
-func (s *Source) Read(ctx context.Context, file string, wanted func(release string) bool) (Data, error) {
+func (s *Source) Read(ctx context.Context, file string, wanted func(release string) bool) (*Data, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	records := make(chan []byte, 2)
+	records := make(chan *bytes.Buffer)
+	buffers := sync.Pool{New: func() any { return new(bytes.Buffer) }}
 	var walk error
 	go func() {
 		defer close(records)
-		walk = walkArchive(file, func(name string, read func() ([]byte, error)) error {
+		walk = walkArchive(file, func(name string, read func(*bytes.Buffer) error) error {
 			if !slices.ContainsFunc(s.ids, func(id string) bool { return strings.HasPrefix(path.Base(name), id) }) {
 				return nil
 			}
-			data, err := read()
-			if err != nil {
+			data := buffers.Get().(*bytes.Buffer)
+			data.Reset()
+			if err := read(data); err != nil {
 				return err
 			}
 			select {
@@ -117,7 +136,10 @@ func (s *Source) Read(ctx context.Context, file string, wanted func(release stri
 			}
 		})
 	}()
-	c := collected{data: Data{}, advisories: Data{}, severity: map[string]string{}}
+	d := &Data{
+		source: s, places: map[Entry]uint32{}, severity: map[string]string{},
+		releases: map[string]map[string][]packed{}, advisories: map[string]map[string][]packed{},
+	}
 	var wg sync.WaitGroup
 	var once sync.Once
 	var bad error
@@ -125,12 +147,14 @@ func (s *Source) Read(ctx context.Context, file string, wanted func(release stri
 		wg.Go(func() {
 			for data := range records {
 				var r record
-				if err := json.Unmarshal(data, &r); err != nil {
+				err := json.Unmarshal(data.Bytes(), &r)
+				buffers.Put(data)
+				if err != nil {
 					once.Do(func() { bad = err; cancel() })
 					continue
 				}
 				if r.Withdrawn == "" {
-					c.add(s, &r, wanted)
+					d.add(&r, wanted)
 				}
 			}
 		})
@@ -139,14 +163,15 @@ func (s *Source) Read(ctx context.Context, file string, wanted func(release stri
 	if err := errors.Join(bad, walk); err != nil {
 		return nil, fmt.Errorf("read the vulnerabilities of %s: %w", s.Name, err)
 	}
-	if c.records == 0 {
+	if d.records == 0 {
 		return nil, fmt.Errorf("the file has no vulnerabilities of %s", s.Name)
 	}
-	return c.join(s), nil
+	d.useAdvisories()
+	return d, nil
 }
 
 // walkArchive calls each with every file of a .zip or .tar.xz.
-func walkArchive(file string, each func(name string, read func() ([]byte, error)) error) error {
+func walkArchive(file string, each func(name string, read func(*bytes.Buffer) error) error) error {
 	f, err := os.Open(file) //nolint:gosec // G304: a file that the server itself wrote
 	if err != nil {
 		return err
@@ -172,19 +197,19 @@ func walkArchive(file string, each func(name string, read func() ([]byte, error)
 	return errors.New("neither a .zip nor a .tar.xz file")
 }
 
-func walkZip(f io.ReaderAt, size int64, each func(name string, read func() ([]byte, error)) error) error {
+func walkZip(f io.ReaderAt, size int64, each func(name string, read func(*bytes.Buffer) error) error) error {
 	z, err := zip.NewReader(f, size)
 	if err != nil {
 		return err
 	}
 	for _, e := range z.File {
-		if err := each(e.Name, func() ([]byte, error) {
+		if err := each(e.Name, func(to *bytes.Buffer) error {
 			r, err := e.Open()
 			if err != nil {
-				return nil, err
+				return err
 			}
 			defer func() { _ = r.Close() }()
-			return readRecord(r)
+			return readRecord(to, r)
 		}); err != nil {
 			return err
 		}
@@ -192,7 +217,7 @@ func walkZip(f io.ReaderAt, size int64, each func(name string, read func() ([]by
 	return nil
 }
 
-func walkTarXZ(f io.Reader, each func(name string, read func() ([]byte, error)) error) error {
+func walkTarXZ(f io.Reader, each func(name string, read func(*bytes.Buffer) error) error) error {
 	x, err := xz.NewReader(bufio.NewReaderSize(f, 1<<20))
 	if err != nil {
 		return err
@@ -209,84 +234,99 @@ func walkTarXZ(f io.Reader, each func(name string, read func() ([]byte, error)) 
 		if h.Typeflag != tar.TypeReg {
 			continue
 		}
-		if err := each(h.Name, func() ([]byte, error) { return readRecord(t) }); err != nil {
+		if err := each(h.Name, func(to *bytes.Buffer) error { return readRecord(to, t) }); err != nil {
 			return err
 		}
 	}
 }
 
-func readRecord(r io.Reader) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(r, maxRecord+1))
-	if len(data) > maxRecord {
-		return nil, errors.New("a record is too large")
+func readRecord(to *bytes.Buffer, r io.Reader) error {
+	n, err := to.ReadFrom(io.LimitReader(r, maxRecord+1))
+	if n > maxRecord {
+		return errors.New("a record is too large")
 	}
-	return data, err
+	return err
 }
 
-// collected gathers the entries of all records, in any order.
-type collected struct {
-	mu      sync.Mutex
-	records int
-	data    Data
-	// advisories are those of Debian, which have no severity: that is in the
-	// record of the vulnerability.
-	advisories Data
-	severity   map[string]string
-}
-
-func (c *collected) add(s *Source, r *record, wanted func(string) bool) {
-	entries := s.entries(r, wanted)
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.records++
+func (d *Data) add(r *record, wanted func(string) bool) {
+	entries := d.source.entries(r, wanted)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.records++
 	if strings.HasPrefix(r.Details, rejected) {
 		return
 	}
-	to := c.data
-	if s.ID == "debian" {
+	to := d.releases
+	if d.source.ID == "debian" {
 		if id, ok := strings.CutPrefix(r.ID, "DEBIAN-"); ok {
-			c.severity[id] = r.severity()
+			d.severity[id] = r.severity()
 		} else {
-			to = c.advisories
+			to = d.advisories
 		}
 	}
 	for _, e := range entries {
 		if to[e.release] == nil {
-			to[e.release] = map[string][]Entry{}
+			to[e.release] = map[string][]packed{}
 		}
-		to[e.release][e.pkg] = append(to[e.release][e.pkg], e.Entry)
+		to[e.release][e.pkg] = append(to[e.release][e.pkg], d.pack(e.Entry))
 	}
 }
 
-// join leaves one entry for each vulnerability of a package.
-func (c *collected) join(s *Source) Data {
-	for release, packages := range c.advisories {
-		if c.data[release] != nil {
-			// Debian still supports it, so its records say all there is.
+func (d *Data) pack(e Entry) packed {
+	id := d.place(Entry{ID: e.ID})
+	e.ID = ""
+	return packed{id: id, rest: d.place(e)}
+}
+
+func (d *Data) place(e Entry) uint32 {
+	at, ok := d.places[e]
+	if !ok {
+		at = uint32(len(d.distinct)) //nolint:gosec // G115: far fewer
+		d.distinct = append(d.distinct, e)
+		d.places[e] = at
+	}
+	return at
+}
+
+func (d *Data) unpack(p packed) Entry {
+	e := d.distinct[p.rest]
+	e.ID = d.distinct[p.id].ID
+	return e
+}
+
+// useAdvisories takes those of the releases that Debian no longer supports: of
+// the others its records say all there is.
+func (d *Data) useAdvisories() {
+	for release, packages := range d.advisories {
+		if d.releases[release] != nil {
 			continue
 		}
 		for _, entries := range packages {
 			for i := range entries {
-				entries[i].Severity = c.severity[entries[i].ID]
+				e := d.unpack(entries[i])
+				e.Severity = d.severity[e.ID]
+				entries[i] = d.pack(e)
 			}
 		}
-		c.data[release] = packages
+		d.releases[release] = packages
 	}
-	for _, packages := range c.data {
-		for name, entries := range packages {
-			slices.SortFunc(entries, func(a, b Entry) int { return strings.Compare(a.ID, b.ID) })
-			joined := entries[:1]
-			for _, e := range entries[1:] {
-				if last := &joined[len(joined)-1]; last.ID == e.ID {
-					last.join(&e, s)
-				} else {
-					joined = append(joined, e)
-				}
-			}
-			packages[name] = slices.Clip(joined)
+	d.advisories = nil
+}
+
+// Entries has one for each vulnerability of a package.
+func (d *Data) Entries(release, pkg string) []Entry {
+	var out []Entry
+	all := slices.Clone(d.releases[release][pkg])
+	slices.SortFunc(all, func(a, b packed) int { return strings.Compare(d.distinct[a.id].ID, d.distinct[b.id].ID) })
+	for _, p := range all {
+		e := d.unpack(p)
+		if n := len(out); n > 0 && out[n-1].ID == e.ID {
+			out[n-1].join(&e, d.source)
+		} else {
+			out = append(out, e)
 		}
 	}
-	return c.data
+	return out
 }
 
 // join adds what another record says of the same: Ubuntu Pro has its own, and

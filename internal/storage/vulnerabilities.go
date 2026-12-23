@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -96,15 +97,26 @@ func (r *VulnerabilitiesRepo) Data(ctx context.Context, source, release string, 
 	return out, nil
 }
 
-// ReplaceData makes packages all that is known of a release.
-func (r *VulnerabilitiesRepo) ReplaceData(ctx context.Context, source, release string, packages map[string][]byte) error {
+// ReplaceData makes packages all that is known of a release. data returns what
+// to store of one, given what was stored. Only a few are in memory at a time.
+func (r *VulnerabilitiesRepo) ReplaceData(ctx context.Context, source, release string, packages []string, data func(name string, old []byte) ([]byte, error)) error {
 	rows := make([][]any, 0, len(packages))
-	for name, raw := range packages {
-		payload, encoding, err := encodeSnapshotPayload(raw, true)
+	for names := range slices.Chunk(packages, 20) {
+		old, err := r.Data(ctx, source, release, names)
 		if err != nil {
 			return err
 		}
-		rows = append(rows, []any{source, release, name, payload, encoding})
+		for _, name := range names {
+			raw, err := data(name, old[name])
+			if err != nil {
+				return err
+			}
+			payload, encoding, err := encodeSnapshotPayload(raw, true)
+			if err != nil {
+				return err
+			}
+			rows = append(rows, []any{source, release, name, payload, encoding})
+		}
 	}
 	return inTx(ctx, r.db, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM vulnerability_data WHERE source = ? AND release = ?`, source, release); err != nil {

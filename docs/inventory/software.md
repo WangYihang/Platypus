@@ -257,8 +257,8 @@ rename it, so that no half of a file is read.
 | `ubuntu.tar.xz` | `https://security-metadata.canonical.com/osv/osv-all.tar.xz` |
 
 With several servers, copy them to each. The files take up to 95 MB each. To read
-that of Ubuntu takes about a minute of one core and up to 600 MB of memory, the
-others a few seconds and up to 370 MB.
+that of Ubuntu takes about a minute of one core and up to 150 MB of memory more, the
+others up to 20 seconds and 100 MB.
 
 ## Developer tools
 

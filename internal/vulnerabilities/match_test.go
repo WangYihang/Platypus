@@ -22,7 +22,7 @@ func matches(t *testing.T, source, name string, records map[string]string, packa
 	if err != nil {
 		t.Fatal(err)
 	}
-	of := release{Source: s, name: name, entries: func(p string) []Entry { return data[name][p] }, known: map[string]*storage.VulnerablePackage{}}
+	of := release{Source: s, name: name, entries: func(p string) []Entry { return data.Entries(name, p) }, known: map[string]*storage.VulnerablePackage{}}
 	list, unknown := s.judged(packages)
 	found := of.match(list)
 	var out []string

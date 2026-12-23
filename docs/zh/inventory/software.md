@@ -200,7 +200,7 @@ Rocky 有些修复公布得晚；Red Hat 的模块（例如 Node.js）按版本�
 | `redhat.zip` | 同上，换成 `Red%20Hat` |
 | `ubuntu.tar.xz` | `https://security-metadata.canonical.com/osv/osv-all.tar.xz` |
 
-有多个服务端时，每一个都要复制。每个文件最大 95 MB。读取 Ubuntu 的文件大约占用一个核心一分钟，内存最多 600 MB；其他的只要几秒，内存最多 370 MB。
+有多个服务端时，每一个都要复制。每个文件最大 95 MB。读取 Ubuntu 的文件大约占用一个核心一分钟，内存最多增加 150 MB；其他的最多 20 秒，内存最多增加 100 MB。
 
 ## 开发工具
 

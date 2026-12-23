@@ -54,17 +54,20 @@ modules: `go-cvss` (MIT) for the score of a CVSS vector and `ulikunitz/xz`
 
 What is kept of the data, for all releases (Ubuntu: 3):
 
-| | Time to read | Peak memory | Kept, compressed |
+| | Time to read | Memory on top | Kept, compressed |
 |---|---|---|---|
-| Alpine | 0.7 s | 49 MB | 1.6 MB |
-| Rocky | 0.8 s | 98 MB | 1.4 MB |
-| AlmaLinux | 0.8 s | 111 MB | 3.1 MB |
-| Debian | 4.3 s | 124 MB | 2.1 MB |
-| Red Hat | 3.8 s | 365 MB | 7.4 MB |
-| Ubuntu, 3 releases | 49 s | 555 MB | 7.3 MB |
-| Ubuntu, 1 release | 49 s | 347 MB | 3.5 MB |
+| Alpine | 3 s | 10 MB | 1.6 MB |
+| Rocky | 6 s | 20 MB | 1.4 MB |
+| AlmaLinux | 11 s | 40 MB | 3.1 MB |
+| Debian | 8 s | 67 MB | 2.1 MB |
+| Red Hat | 18 s | 98 MB | 7.4 MB |
+| Ubuntu, 3 releases | 60 s | 146 MB | 7.3 MB |
+| Ubuntu, 1 release | 57 s | 128 MB | 3.5 MB |
 
-Files are read one after the other, so the largest counts, not the sum.
+Files are read one after the other, so the largest counts, not the sum. Records
+are read as a stream, and what is kept of one takes 8 bytes. 64 MB of Ubuntu's are
+the dictionary its file was compressed with, which no reader can avoid. The garbage
+collector runs more often meanwhile: some 12 s more, for about 150 MB less.
 
 ## How it is matched
 
@@ -201,17 +204,18 @@ from the versions in the real files.
 
 | | SQLite | PostgreSQL |
 |---|---|---|
-| Read all files, Ubuntu's among them | 69 s | 72 s |
-| First comparison of all hosts | 42 s | 62 s |
-| Again, after new data | 37 s | 36 s |
-| Nothing to do | 21 ms | 16 ms |
-| List and count, serious with a repair, no kernel | 1.2 s, 0.6 s | 0.5 s, 0.3 s |
-| List and count, everything | 2.7 s, 2.2 s | 2.1 s, 1.8 s |
-| One host | 1.0 s, 0.5 s | 0.08 s, 0.07 s |
-| The hosts of one vulnerability | 6 to 180 ms | 17 to 200 ms |
+| Read all files, Ubuntu's among them | 85 s | 87 s |
+| First comparison of all hosts | 37 s | 51 s |
+| Again, after new data | 36 s | 27 s |
+| Nothing to do | 24 ms | 22 ms |
+| List and count, serious with a repair, no kernel | 1.2 s, 0.7 s | 0.4 s, 0.2 s |
+| List and count, everything | 3.7 s, 2.6 s | 3.3 s, 2.4 s |
+| One host | 1.0 s, 0.5 s | 0.1 s, 0.08 s |
+| The hosts of one vulnerability | 6 to 180 ms | 11 to 111 ms |
 
-The server's memory was 217 to 225 MB afterwards and 553 to 567 MB at the peak, while it
-read Ubuntu's file. Without Ubuntu the peak was 273 MB.
+The whole process of the test had 41 MB before, 170 MB at the peak, while it read
+Ubuntu's file, and 50 to 60 MB afterwards. The hosts are compared release by
+release, so that only the data of one is in memory.
 
 ## Decisions, and their price
 
@@ -221,7 +225,7 @@ read Ubuntu's file. Without Ubuntu the peak was 273 MB.
 | No Windows, macOS, snap, pip, npm, containers | said in the guide |
 | Debian 10 and 11 by advisory only | misses a few repairs; the view says that support has ended |
 | Red Hat without extended support (EUS) | a host that is held at 9.4 with EUS repairs may show some that are repaired |
-| Ubuntu's file is unpacked in full to find a few releases | 49 s of one core a day |
+| Ubuntu's file is unpacked in full to find a few releases | a minute of one core and 150 MB of memory, on days when it changed |
 | Module streams by the start of the version | misses repairs of modules that jump, such as `container-tools` |
 | Files are copied into a directory, no upload in the page | needs access to the server; each of several servers needs them |
 | What was downloaded stays when the feature is turned off | up to 230 MB of disk until somebody deletes it |
