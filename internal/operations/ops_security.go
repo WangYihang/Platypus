@@ -127,6 +127,10 @@ func (s *Service) securityScan(ctx context.Context, c *Call, req *SecurityScanRe
 	if src == nil {
 		return nil, Errorf(apierror.CodeUpstream, "agent returned empty scan response")
 	}
+	// As in configAudit.
+	if src.GetError() != "" && len(src.GetChecks())+len(src.GetFindings()) == 0 {
+		return nil, AgentError(src.GetError())
+	}
 	scan, findings := buildStorageRows(c.Resource.ProjectID, c.Host.ID, src)
 	// A partial scan keeps the other checks' state from the previous
 	// one, so re-running one check does not clear the rest.
@@ -249,6 +253,9 @@ func (s *Service) listSecurityChecks(ctx context.Context, c *Call, _ *GetHostReq
 	list := resp.GetListSecurityChecks()
 	if list == nil {
 		return nil, Errorf(apierror.CodeUpstream, "agent returned empty checks response")
+	}
+	if list.GetError() != "" {
+		return nil, AgentError(list.GetError())
 	}
 	// As withInventory, so the checks and the results name the same.
 	inv, replaced, err := s.inventorySecurity(ctx, c.Host.ID)

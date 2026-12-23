@@ -149,6 +149,12 @@ func main() {
 	db.LimitConnections(cfg.DatabaseMaxConnections)
 	core.Ctx.Storage = db
 	log.Success("Storage: %s", storageLabel(db, cfg))
+	if n, err := operations.MaskStoredConfigAudits(ctx, db); err != nil {
+		log.Error("mask stored configuration audits: %v", err)
+		os.Exit(1)
+	} else if n > 0 {
+		log.L.Info("config_audits_masked", "results", n)
+	}
 	logStartupDefaults(cfg)
 	startGeo(ctx, cfg)
 

@@ -38,6 +38,9 @@ steps for each deployment.
   keep running where they are, but no longer install: sign them again before
   you upgrade, also those in `<data-dir>/system-plugins/`. See
   [signatures](plugins/SECURITY.md).
+- **Stored results of the configuration audit:** the upgrade masks the
+  passwords in command lines in them, which cannot be undone. Backups made
+  before it still contain them.
 - **PostgreSQL:** the server opens at most 30 connections. Raise
   `--database-max-connections` if you need more. See
   [configuration](configuration.md).

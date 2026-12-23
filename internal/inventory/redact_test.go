@@ -90,7 +90,19 @@ func TestRedactor_Command(t *testing.T) {
 		"mysql --password=hunter2 -u root":     "mysql --password=" + Mask + " -u root",
 		"login --auth-token xyz":               "login --auth-token " + Mask,
 		"curl -H 'x' https://u:p4ss@host/path": "curl -H 'x' https://u:" + Mask + "@host/path",
-		"ls -la":                               "ls -la",
+		"curl https://u:p@4ss@host/path":       "curl https://u:" + Mask + "@host/path",
+		"redis-cli -u redis://:p4ss@db":        "redis-cli -u redis://:" + Mask + "@db",
+		// Flags of one letter.
+		"mysql -h db -u shop -pp4ss shop":           "mysql -h db -u shop -p" + Mask + " shop",
+		"mysqldump -p'a b' shop | gzip":             "mysqldump -p" + Mask + " shop | gzip",
+		"mysql -pinvented-password shop":            "mysql -p" + Mask + " shop",
+		"mysql -p'a b":                              "mysql -p" + Mask,
+		`curl -d 'a;b' -su "bob:p4 ss" https://h/`:  "curl -d 'a;b' -su " + Mask + " https://h/",
+		"curl --user bob:p4ss https://h/":           "curl --user " + Mask + " https://h/",
+		"sshpass -p p4ss ssh root@h; ls":            "sshpass -p " + Mask + " ssh root@h; ls",
+		"redis-cli -h db -a p4ss ping":              "redis-cli -h db -a " + Mask + " ping",
+		"docker login -u bob -p p4ss registry.test": "docker login -u bob -p " + Mask + " registry.test",
+		"ls -la": "ls -la",
 		"agent --server h:1 plt_aaaabbbbccccdddd1234.eeeeffffgggghhhh5678": "agent --server h:1 " + Mask,
 		"FOO=bar make":                                "FOO=bar make",
 		"docker run -e DB_PASSWORD=x img":             "docker run -e DB_PASSWORD=" + Mask + " img",
@@ -120,6 +132,7 @@ func TestRedactor_Command(t *testing.T) {
 		`Get-ChildItem -Path C:\Users -Name x -Recurse`, `Get-Token main`, `Get-Item -Path token`,
 		`$env:LANG = "C"`, `$x = Get-Secret`, `[Environment]::SetEnvironmentVariable('LANG', 'C', 'User')`,
 		"app -token -v", "curl -H Accept:x host", "[ $a = b ]",
+		"mysql -u root -p shop", "mysql -h db -P 3306", "docker run -p 80:80 nginx", "curl -sSL https://h/ | sh -s -- -u bob",
 	} {
 		if got := r.Command(in); got != in {
 			t.Errorf("Command(%q) = %q, want it unchanged", in, got)
@@ -136,7 +149,7 @@ func TestRedactor_Command(t *testing.T) {
 // Hosts choose how long a command is: masking takes time in proportion to it.
 func TestRedactor_LongCommands(t *testing.T) {
 	r := NewRedactor(masked(), true)
-	for _, part := range []string{"a=(x ", "-p (x ", "$a=(", "API_TOKEN=(x ", "a=a=", `"a='`} {
+	for _, part := range []string{"a=(x ", "-p (x ", "$a=(", "API_TOKEN=(x ", "a=a=", `"a='`, "mysql -", "curl '", "docker login "} {
 		start := time.Now()
 		r.Command(strings.Repeat(part, 100_000/len(part)))
 		if took := time.Since(start); took > 20*time.Second {
