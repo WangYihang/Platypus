@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 
+import { fakeProblems } from "./problems";
 import { topologyOf } from "./topology";
 
 // A made-up Overview, answered in the browser: the state of a project is
@@ -189,6 +190,8 @@ export async function fakeOverview(page: Page, state: OverviewState, options: { 
         if (slow.has(part)) await released;
         return reply(route, part === "plugins" ? { plugins: state.plugins } : state[part]);
     });
+    // The computer that runs the tests may have problems of its own.
+    await page.route(/\/api\/v1\/projects\/[^/]+\/problems(\?|$)/, (route) => reply(route, fakeProblems({ empty: true }).list(new URLSearchParams())));
     // Alerts have a fixture and specs of their own.
     await page.route(/\/api\/v1\/projects\/[^/]+\/alerts\/summary$/, (route) => reply(route, { open: 0, by_severity: {}, failing_channels: 0 }));
     await page.route(/\/api\/v1\/info$/, async (route) => {
