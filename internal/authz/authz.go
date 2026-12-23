@@ -142,8 +142,7 @@ const (
 	// AlertsManage changes alert rules.
 	AlertsManage Action = "alerts:manage"
 
-	// TunnelsOpen forwards ports through a host (#491), seeded by
-	// migration 000105.
+	// TunnelsOpen forwards ports through a host (#491).
 	TunnelsOpen Action = "tunnels:open"
 )
 

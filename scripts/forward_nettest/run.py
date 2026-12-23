@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Port forwarding (#491) with the real server, agent and CLI in containers.
 
-    scripts/task build -- go && python3 scripts/forward_nettest/run.py [CASE...]
+    scripts/task build -- go
+    python3 scripts/forward_nettest/run.py [--replicas] [CASE...]
 
 Four containers: the client reaches only the server, the target only the
-agent. Each case has a download and an upload running, changes something and
+agent. With --replicas there are two servers with one PostgreSQL and MinIO:
+the agent reaches the first, the client only the second, and what a case
+changes it changes at the first. Each case has a download and an upload running, changes something and
 measures how long the client's connections go on. Needs Docker; everything it
 starts has the prefix pfwd- and is removed at the end.
 """
@@ -23,8 +26,15 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 IMAGE = "python:3.13"
-NETS = ("pfwd-front", "pfwd-agents", "pfwd-inner")
-BOXES = ("pfwd-client", "pfwd-target", "pfwd-agent", "pfwd-server")
+MINIO = "pgsty/minio:RELEASE.2026-08-04T00-00-00Z"  # as internal/objstore/objstoretest
+NETS = ("pfwd-front", "pfwd-agents", "pfwd-inner", "pfwd-back")
+BOXES = ("pfwd-client", "pfwd-target", "pfwd-agent", "pfwd-server", "pfwd-server-2", "pfwd-postgres", "pfwd-minio")
+CLUSTER = {
+    "PLATYPUS_CLUSTER": "1", "PLATYPUS_REPLICA_SECRET": "only-for-this-test-" * 3, "PLATYPUS_CA_KEK": "00" * 32,
+    "PLATYPUS_DATABASE_URL": "postgres://postgres:test@pfwd-postgres:5432/postgres?sslmode=disable",
+    "PLATYPUS_OBJECTS_BACKEND": "s3", "PLATYPUS_OBJECTS_S3_ENDPOINT": "http://pfwd-minio:9000", "PLATYPUS_OBJECTS_S3_BUCKET": "platypus",
+    "PLATYPUS_OBJECTS_S3_PATH_STYLE": "1", "PLATYPUS_OBJECTS_S3_ACCESS_KEY_ID": "minioadmin", "PLATYPUS_OBJECTS_S3_SECRET_ACCESS_KEY": "minioadmin",
+}
 MIB = 1 << 20
 
 
@@ -53,20 +63,21 @@ def wait(what, f, seconds=60):
 
 
 class Platypus:
-    """The four containers, and the server's API as its admin."""
+    """The containers, and the API of the (first) server as its admin."""
 
-    def __init__(self, data):
+    def __init__(self, data, replicas):
         self.data = data
         for n in NETS:
             docker("network", "create", *(["--internal"] if n == "pfwd-inner" else []), n)
         mounts = ["-v", f"{ROOT}/build:/build:ro", "-v", f"{ROOT}/scripts/forward_nettest:/test:ro"]
-        docker("run", "-d", "--name", "pfwd-server", "--network", "pfwd-front", "--network-alias", "server", "-p", "127.0.0.1::9443", *mounts,
-               "-e", "PLATYPUS_EXTERNAL_ADDR=server:9443", "-e", "PLATYPUS_LISTEN=0.0.0.0:9443", "-e", "PLATYPUS_DATA_DIR=/data",
-               "-e", "PLATYPUS_DEV=1", "-v", f"{data}:/data", IMAGE, "/build/platypus-server")
-        docker("network", "connect", "--alias", "server", "pfwd-agents", "pfwd-server")
+        self.server("pfwd-server", "pfwd-agents", data, mounts, replicas)
+        if not replicas:
+            docker("network", "connect", "--alias", "server", "pfwd-front", "pfwd-server")
         self.token = None
         secret = wait("bootstrap secret", lambda: (pathlib.Path(data) / "bootstrap.secret").read_text().strip())
         wait("server", self.up)
+        if replicas:
+            self.server("pfwd-server-2", "pfwd-front", f"{data}/2", mounts, replicas)
         self.token = self.call("POST", "/auth/bootstrap", {"secret": secret, "username": "root", "password": "correct horse 42"})["session_token"]
         self.project = self.call("GET", "/projects")["projects"][0]["id"]
         trust = self.call("GET", "/install/trust")
@@ -85,6 +96,23 @@ class Platypus:
         self.call("PUT", "/admin/settings/tunnels.enabled", {"value": True})
         self.policy(True)
         wait("agent", self.connected)
+
+    @staticmethod
+    def server(name, network, data, mounts, replicas):
+        """A server that is called "server" in network."""
+        env = {"PLATYPUS_EXTERNAL_ADDR": "server:9443", "PLATYPUS_LISTEN": "0.0.0.0:9443", "PLATYPUS_DATA_DIR": "/data", "PLATYPUS_DEV": "1"}
+        if replicas:
+            env |= CLUSTER | {"PLATYPUS_REPLICA_ID": name, "PLATYPUS_REPLICA_ADVERTISE": f"{name}:9444"}
+            pathlib.Path(data).mkdir(exist_ok=True)
+        if replicas and name == "pfwd-server":
+            docker("run", "-d", "--name", "pfwd-postgres", "--network", "pfwd-back", "-e", "POSTGRES_PASSWORD=test", "postgres:16")
+            docker("run", "-d", "--name", "pfwd-minio", "--network", "pfwd-back", "--entrypoint", "sh", MINIO, "-c",
+                   "mkdir -p /data/platypus && exec minio server /data")
+            wait("postgres", lambda: "accepting" in docker("exec", "pfwd-postgres", "pg_isready", "-h", "127.0.0.1", check=False))
+        docker("create", "--name", name, "--network", network, "--network-alias", "server", "-p", "127.0.0.1::9443", *mounts,
+               *(a for k, v in env.items() for a in ("-e", f"{k}={v}")), "-v", f"{data}:/data", IMAGE, "/build/platypus-server")
+        docker("network", "connect", "pfwd-back", name)
+        docker("start", name)
 
     def connected(self):
         try:
@@ -134,14 +162,18 @@ class Platypus:
 
 
 class Client:
-    """A running CLI, with everything that it says and when."""
+    """A running CLI, with everything that it says and when. It signs in with
+    an access token, or with a code of the web UI."""
 
-    def __init__(self, p, token, *args):
+    def __init__(self, p, *args, token="", code=""):
         self.lines = []
+        sign_in = [] if code else ["--project", p.project, "--host", p.host]
         self.p = subprocess.Popen(
-            ["docker", "exec", "-e", f"PLATYPUS_TOKEN={token}", "pfwd-client", "/build/platypus-cli", "forward", "--server", "https://server:9443",
-             "--ca", "/ca.pem", "--project", p.project, "--host", p.host, *args],
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            ["docker", "exec", "-i", "-e", f"PLATYPUS_TOKEN={token}", "pfwd-client", "/build/platypus-cli", "forward", "--server", "https://server:9443",
+             "--ca", "/ca.pem", *sign_in, *args],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.p.stdin.write(code + "\n")
+        self.p.stdin.flush()
         threading.Thread(target=self.read, daemon=True).start()
 
     def read(self):
@@ -184,8 +216,8 @@ class Flows:
         return "; ".join(out)
 
 
-def start(p, token):
-    c = Client(p, token, "-L", "0:db.internal:9001", "-L", "0:db.internal:9002")
+def start(p, **sign_in):
+    c = Client(p, "-L", "0:db.internal:9001", "-L", "0:db.internal:9002", **sign_in)
     down = c.find(r"Forwarding (\S+) to \S+9001")[1][1]
     up = c.find(r"Forwarding (\S+) to \S+9002")[1][1]
     return c, down, up
@@ -194,7 +226,7 @@ def start(p, token):
 def case_transfer(p, name):
     """Large files, compared by their hash, alone and in both directions."""
     _, _, token, _ = p.operator(name)
-    c = Client(p, token, "-L", "0:db.internal:80", "-D", "0")
+    c = Client(p, "-L", "0:db.internal:80", "-D", "0", token=token)
     addr = c.find(r"Forwarding (\S+) to")[1][1]
     proxy = c.find(r"SOCKS proxy at (\S+)")[1][1]
     direct = docker("exec", "pfwd-client", "curl", "-sS", "-m", "3", "http://db.internal/1", check=False)
@@ -207,10 +239,14 @@ def case_transfer(p, name):
     c.stop()
 
 
-def withdrawn(act):
+def withdrawn(act, by_code=False):
     def case(p, name):
         user, session, token, token_id = p.operator(name)
-        c, down, up = start(p, token)
+        sign_in = {"token": token}
+        if by_code:
+            t = p.call("POST", f"/projects/{p.project}/tunnels", {"host": p.host, "mode": "ports"}, session)
+            sign_in = {"code": f"{t['id']}.{t['code']}"}
+        c, down, up = start(p, **sign_in)
         flows = Flows(down, up)
         time.sleep(1)
         since = time.time()
@@ -230,7 +266,7 @@ def broken(cut, mend):
     """Something is cut off for a while; the same CLI must work afterwards."""
     def case(p, name):
         _, _, token, _ = p.operator(name)
-        c, down, up = start(p, token)
+        c, down, up = start(p, token=token)
         flows = Flows(down, up)
         time.sleep(1)
         since = time.time()
@@ -253,7 +289,7 @@ def case_silent(p, name):
     """The client's line is dead when its access ends: the target must not
     wait for that."""
     _, session, token, token_id = p.operator(name)
-    c, down, up = start(p, token)
+    c, down, up = start(p, token=token)
     flows = Flows(down, up)
     net("disconnect", "pfwd-front", "pfwd-client")()
     time.sleep(3)
@@ -286,6 +322,8 @@ CASES = {
     "transfer": case_transfer,
     "token revoked": withdrawn(lambda p, _, session, token: p.call("DELETE", f"/account/pat/{token}", None, session)),
     "ended by an admin": withdrawn(end_tunnel),
+    "opened with a code, ended by an admin": withdrawn(end_tunnel, by_code=True),
+    "opened with a code, signed out": withdrawn(lambda p, _, session, *__: p.call("POST", "/auth/logout", None, session), by_code=True),
     "role without the permission": withdrawn(lambda p, user, *_: p.call("POST", f"/projects/{p.project}/members", {"user_id": user, "role": "viewer"})),
     "removed from the project": withdrawn(lambda p, user, *_: p.call("DELETE", f"/projects/{p.project}/members/{user}")),
     "user deleted": withdrawn(lambda p, user, *_: p.call("DELETE", f"/users/{user}")),
@@ -302,11 +340,12 @@ CASES = {
 
 
 def main():
-    names = sys.argv[1:] or list(CASES)
+    replicas = "--replicas" in sys.argv
+    names = [a for a in sys.argv[1:] if a != "--replicas"] or list(CASES)
     cleanup()
     with tempfile.TemporaryDirectory(prefix="pfwd-") as data:
         try:
-            p = Platypus(data)
+            p = Platypus(data, replicas)
             for i, name in enumerate(names):
                 print(name, flush=True)
                 try:
@@ -316,7 +355,8 @@ def main():
                     print(f"    FAILED: {e!r}")
                 sys.stdout.flush()
         except Exception:
-            print(docker("logs", "--tail", "20", "pfwd-server", check=False) + docker("logs", "--tail", "20", "pfwd-agent", check=False), file=sys.stderr)
+            for box in ("pfwd-server", "pfwd-server-2", "pfwd-agent"):
+                subprocess.run(["docker", "logs", "--tail", "20", box], stdout=sys.stderr)
             raise
         finally:
             cleanup()

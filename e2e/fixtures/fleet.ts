@@ -56,6 +56,7 @@ function hosts(): FakeHost[] {
         first_seen_at: iso(120 * DAY),
         approval_status: "approved",
         online: true,
+        forwards_ports: true,
         last_seen_at: iso(2),
     };
     return [

@@ -27,6 +27,7 @@ import enNotifications from "./locales/en-US/notifications.json";
 import enOnboarding from "./locales/en-US/onboarding.json";
 import enPreferences from "./locales/en-US/preferences.json";
 import enSecurity from "./locales/en-US/security.json";
+import enTunnels from "./locales/en-US/tunnels.json";
 
 import zhActivities from "./locales/zh-CN/activities.json";
 import zhCommon from "./locales/zh-CN/common.json";
@@ -38,6 +39,7 @@ import zhNotifications from "./locales/zh-CN/notifications.json";
 import zhOnboarding from "./locales/zh-CN/onboarding.json";
 import zhPreferences from "./locales/zh-CN/preferences.json";
 import zhSecurity from "./locales/zh-CN/security.json";
+import zhTunnels from "./locales/zh-CN/tunnels.json";
 
 export const SUPPORTED_LANGUAGES = ["en-US", "zh-CN"] as const;
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
@@ -73,6 +75,7 @@ export const i18nReady = i18n
             "onboarding",
             "preferences",
             "security",
+            "tunnels",
         ],
         defaultNS: "common",
         detection: {
@@ -92,6 +95,7 @@ export const i18nReady = i18n
                 onboarding: enOnboarding,
                 preferences: enPreferences,
                 security: enSecurity,
+                tunnels: enTunnels,
             },
             "zh-CN": {
                 activities: zhActivities,
@@ -104,6 +108,7 @@ export const i18nReady = i18n
                 onboarding: zhOnboarding,
                 preferences: zhPreferences,
                 security: zhSecurity,
+                tunnels: zhTunnels,
             },
         },
         interpolation: { escapeValue: false },

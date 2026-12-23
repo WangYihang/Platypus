@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	_ "github.com/WangYihang/Platypus/pkg/proto/v2" // v2pb, in the annotations
@@ -107,6 +108,9 @@ type hostResponse struct {
 	// twice, or a copied data directory) and have kept cutting each other's
 	// link in the last minutes. Single host only, not in the list.
 	DuplicateAgent bool `json:"duplicate_agent,omitempty"`
+	// ForwardsPorts: the agent is new enough for port forwarding and was
+	// not started with --no-forwarding.
+	ForwardsPorts bool `json:"forwards_ports"`
 
 	ApprovalStatus    string     `json:"approval_status"`
 	ApprovalDecidedAt *time.Time `json:"approval_decided_at,omitempty"`
@@ -203,6 +207,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 		publicV6Info = &info
 	}
 	return hostResponse{
+		ForwardsPorts:       plugincompat.Resolve(h.AgentSupport).HasFeature(plugincompat.FeatureTCPConnect),
 		ID:                  h.ID,
 		ProjectID:           h.ProjectID,
 		MachineID:           h.MachineID,

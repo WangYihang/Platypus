@@ -102,6 +102,7 @@ export const PROJECT_NAV: readonly NavPage[] = [
             { path: "settings/general", label: "General", keywords: "identity slug delete" },
             { path: "settings/members", label: "Members", keywords: "team roles users" },
             { path: "settings/collection", label: "Data collection", needs: ["inventory:policy", "projects:settings"], keywords: "inventory policy log forwarding" },
+            { path: "settings/port-forwarding", label: "Port forwarding", keywords: "tunnels socks proxy targets" },
         ],
     },
 ];

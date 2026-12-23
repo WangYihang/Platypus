@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync/atomic"
+	"sync"
 	"time"
 
 	"github.com/coder/websocket"
@@ -21,6 +21,10 @@ import (
 
 // tunnelRequestTimeout bounds each of the two requests that open a tunnel.
 const tunnelRequestTimeout = 30 * time.Second
+
+// tunnelReasonWait bounds the wait for the reason once a write failed. It is
+// there already, or the connection is gone and the read fails as well.
+const tunnelReasonWait = 5 * time.Second
 
 // tunnelAPI opens tunnels: with an access token as often as needed, or once
 // with a code.
@@ -116,29 +120,56 @@ func (a *tunnelAPI) connect(ctx context.Context, id, code string) (*tunnelLink, 
 		}
 		return nil, err
 	}
-	return &tunnelLink{Conn: websocket.NetConn(context.Background(), ws, websocket.MessageBinary)}, nil
+	return newTunnelLink(ws), nil
 }
 
 // tunnelLink is the WebSocket of a tunnel. It keeps why the server closed it.
 type tunnelLink struct {
 	net.Conn
-	failed atomic.Pointer[error]
+	once   sync.Once
+	failed chan struct{} // closed once nothing more is read
+	err    error         // why, set before
+}
+
+func newTunnelLink(ws *websocket.Conn) *tunnelLink {
+	return &tunnelLink{
+		Conn:   websocket.NetConn(context.Background(), ws, websocket.MessageBinary),
+		failed: make(chan struct{}),
+	}
 }
 
 func (l *tunnelLink) Read(p []byte) (int, error) {
 	n, err := l.Conn.Read(p)
 	if err != nil {
-		l.failed.CompareAndSwap(nil, &err)
+		l.once.Do(func() {
+			l.err = err
+			close(l.failed)
+		})
+	}
+	return n, err
+}
+
+// Write that fails returns only once the read has failed too: the session
+// closes the link then, and the reason of the server would be lost.
+func (l *tunnelLink) Write(p []byte) (int, error) {
+	n, err := l.Conn.Write(p)
+	if err != nil {
+		select {
+		case <-l.failed:
+		case <-time.After(tunnelReasonWait):
+		}
 	}
 	return n, err
 }
 
 // end is why nothing more is read: a *tunnelEnded if the server said so.
 func (l *tunnelLink) end() error {
-	if err := l.failed.Load(); err != nil {
-		if ce := (websocket.CloseError{}); errors.As(*err, &ce) {
+	select {
+	case <-l.failed:
+		if ce := (websocket.CloseError{}); errors.As(l.err, &ce) {
 			return &tunnelEnded{int(ce.Code), ce.Reason}
 		}
+	default:
 	}
 	return errors.New("the connection to the server broke")
 }

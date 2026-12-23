@@ -77,6 +77,12 @@ network you trust.
   project; a viewer cannot ([roles](permissions.md#built-in-roles)).
 - Give scripts and MCP clients a personal access token of their own, with
   few scopes and an end date.
+- [Port forwarding](port-forwarding.md) is off. Once it is on for the server
+  and a project, operators can open tunnels to every target in the project's
+  list. A wide address range can include the
+  [cloud's metadata address](port-forwarding.md#what-to-know-before), and with
+  it the credentials of cloud machines: list only what is needed. An agent
+  started with `--no-forwarding` never forwards.
 - *Admin → Settings → Terminal recordings* sets which terminals are
   recorded. Changes are in the activity log; it can be downloaded.
 

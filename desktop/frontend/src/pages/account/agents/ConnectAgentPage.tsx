@@ -12,9 +12,8 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type IssueAccountPATResponse, type MCPInfo, getMCPInfo, issueAccountPAT } from "@/lib/api";
-import { getSession } from "@/lib/auth";
 import { qk } from "@/lib/queryKeys";
-import { defaultServerURL } from "@/lib/servers";
+import { addressForClients } from "@/lib/clientSetup";
 
 import AccessStep from "./AccessStep";
 import { AGENTS_PATH, presetChoices } from "./access";
@@ -55,7 +54,7 @@ export default function ConnectAgentPage() {
 
 function ConnectForm({ info }: { info: MCPInfo }) {
     const queryClient = useQueryClient();
-    const server = (info.url || getSession()?.serverURL || defaultServerURL()).replace(/\/+$/, "");
+    const server = addressForClients(info);
     const [clientID, setClientID] = useState(CLIENTS[0].id);
     const [scopes, setScopes] = useState<readonly string[]>(() => presetChoices(info)[0].scopes);
     const [days, setDays] = useState("90");

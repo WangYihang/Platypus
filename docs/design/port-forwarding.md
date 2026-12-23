@@ -1,10 +1,12 @@
 # Port forwarding and a SOCKS proxy through an agent (#491)
 
 **Status: accepted**, for a release after v2.0.0. The owner's decisions are
-at the end. Steps 1 to 3 are built: the agent's side (`internal/forward`), the
-server's (`internal/operations/tunnels.go`) and the CLI
-(`cmd/platypus-cli/forward*.go`). There is nothing in the web UI yet. An operator reaches a service in a host's
-network from their own machine:
+at the end. It is built: the agent's side (`internal/forward`), the
+server's (`internal/operations/tunnels.go`), the CLI
+(`cmd/platypus-cli/forward*.go`) and the web UI
+(`desktop/frontend/src/tunnels`). How to use it is in
+[port forwarding](../port-forwarding.md). An operator reaches a service in a
+host's network from their own machine:
 
 ```
 platypus-cli forward -L 5432:db.internal:5432 --project web --host app-1
@@ -284,21 +286,23 @@ Ending closes the WebSocket and every agent stream first, then waits for the
 copying to stop; the agent resets its connection to the target. The CLI closes
 its listeners, prints the reason and exits with 1. It opens a new tunnel by
 itself only after a broken connection or the codes 1012, 4002 and 4003, never
-after 4004. In the tests this
+after 4004. So both sides keep the WebSocket until the CLI has read the code,
+also if a write fails before. In the tests this
 takes less than 50 ms on one server and across three replicas. When the link of
 the agent is gone, its connections break at once and the tunnel follows after
 1 s, or 3 s if another replica had the link.
 
 **Measured at the client**, with the real server, agent and CLI in containers
 (`scripts/forward_nettest/run.py`), a download and an upload running: the time
-until both of the client's connections are reset.
+until both of the client's connections are reset. The same on one server and
+with two replicas, the client at one, the agent and the change at the other.
 
 | What happens | Cut after | Then |
 |---|---|---|
-| Token revoked, role changed, removed from the project, user deleted, turned off, targets removed, ended by an admin | 6 to 14 ms | the CLI exits; after "targets removed" it goes on |
+| Token revoked, role changed, removed from the project, user deleted, turned off, targets removed, ended by an admin | 7 to 22 ms | the CLI exits; after "targets removed" it goes on |
 | Agent restarted or killed | 35 to 40 ms | connected again 1.5 s later |
 | Server restarted | 20 s, its time to drain | connected again once the host is back |
-| Host cut off from the network, or frozen; client cut off | **37 to 39 s** | connected again 0.5 to 1.5 s after the network is back |
+| Host cut off from the network, or frozen; client cut off | **36 to 39 s** | connected again 0.5 to 1.5 s after the network is back |
 
 The last row is a line that goes silent: nobody is told, and the keepalive of
 yamux (every 30 s, 10 s for the answer) finds it. Access that ends in that
@@ -352,8 +356,8 @@ the targets are not.
 
 - Host page, **Port forwarding**: a form (target, or SOCKS), the command to
   copy, the code with its time left, the download of the CLI, and the open
-  tunnels with **End**. If something is off, it says what and who can
-  change it.
+  tunnels with **End**. If something is off, or the agent does not forward
+  ports, it says so and who can change it.
 - Project settings, **Port forwarding**: the switch, the list of targets with
   the warning about metadata, and all open tunnels of the project with their
   age.

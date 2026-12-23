@@ -8070,6 +8070,11 @@ definitions:
         type: boolean
       first_seen_at:
         type: string
+      forwards_ports:
+        description: |-
+          ForwardsPorts: the agent is new enough for port forwarding and was
+          not started with --no-forwarding.
+        type: boolean
       gpu_summary:
         type: string
       hostname:

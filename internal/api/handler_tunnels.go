@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/coder/websocket"
@@ -235,10 +237,26 @@ func (h *tunnelsHandler) connect(c *gin.Context) {
 	defer drain.FromContext(c.Request.Context()).Track()()
 	// Not the request's context: ending a read drops the connection without
 	// a close frame.
-	conn := websocket.NetConn(context.Background(), ws, websocket.MessageBinary)
+	conn := &tunnelConn{Conn: websocket.NetConn(context.Background(), ws, websocket.MessageBinary)}
 	t.Serve(c.Request.Context(), conn, func(reason string) {
+		conn.ending.Lock()
+		defer conn.ending.Unlock()
 		_ = ws.Close(tunnelCloseCode(reason), reason)
 	})
+}
+
+// tunnelConn is not closed while the CLI is being told why the tunnel ends.
+// The session closes it as soon as a write fails, which drops the
+// connection and the reason with it.
+type tunnelConn struct {
+	net.Conn
+	ending sync.Mutex
+}
+
+func (c *tunnelConn) Close() error {
+	c.ending.Lock()
+	defer c.ending.Unlock()
+	return c.Conn.Close()
 }
 
 // tunnelCloseCode is the code of a terminal that ends for the same reason;

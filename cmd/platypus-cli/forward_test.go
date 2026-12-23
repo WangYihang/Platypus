@@ -477,3 +477,40 @@ func TestForward_WorthRetry(t *testing.T) {
 		}
 	}
 }
+
+// endingConn is a link on which a write fails before the reason is read.
+type endingConn struct {
+	net.Conn
+	closed chan struct{}
+}
+
+func (c endingConn) Write([]byte) (int, error) { return 0, net.ErrClosed }
+
+func (c endingConn) Read([]byte) (int, error) {
+	select {
+	case <-c.closed:
+		return 0, context.Canceled
+	case <-time.After(100 * time.Millisecond):
+		return 0, websocket.CloseError{Code: 4004, Reason: "ended"}
+	}
+}
+
+func (c endingConn) Close() error {
+	close(c.closed)
+	return nil
+}
+
+// Else the CLI would open a new tunnel after an admin ended one.
+func TestForward_AFailedWriteKeepsTheReason(t *testing.T) {
+	l := &tunnelLink{Conn: endingConn{closed: make(chan struct{})}, failed: make(chan struct{})}
+	sess, err := link.NewClientSession(l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _, _ = sess.OpenRaw() }()
+	_, _ = sess.AcceptRaw()
+	_ = sess.Close()
+	if err := l.end(); worthRetry(err, time.Now()) {
+		t.Errorf("%v: it would connect again", err)
+	}
+}

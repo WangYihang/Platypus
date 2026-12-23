@@ -10,6 +10,7 @@ const OPERATOR: Permission[] = [
     "hosts:scan",
     "inventory:refresh",
     "rpc:invoke",
+    "tunnels:open",
 ];
 const ADMIN: Permission[] = [
     ...OPERATOR,

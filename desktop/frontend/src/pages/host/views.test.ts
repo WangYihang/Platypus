@@ -10,7 +10,7 @@ describe("host views", () => {
             ["Info", "Timeline", "Usage", "Reports"],
             ["Files", "Processes"],
             ["Services", "Packages", "Updates & trust", "Scheduled tasks", "Users", "Disks", "Mounts", "Containers", "Hardware", "Developer tools", "Repositories", "Environment"],
-            ["Findings", "SSH", "Logins", "Autostart", "Credential files", "Network security", "Network", "Firewall", "File capabilities", "Config audit"],
+            ["Findings", "SSH", "Logins", "Autostart", "Credential files", "Network security", "Network", "Port forwarding", "Firewall", "File capabilities", "Config audit"],
             ["Logs", "Command history", "Plugins"],
         ]);
     });
@@ -27,8 +27,8 @@ describe("host views", () => {
         expect(titles("")).toHaveLength(HOST_VIEWS.length);
     });
 
-    it("leave out Files for who may not read files", () => {
-        expect(titles("linux", false)).toEqual(titles("linux").filter((t) => t !== "Files"));
+    it("leave out Files and Port forwarding for who may not use them", () => {
+        expect(titles("linux", false)).toEqual(titles("linux").filter((t) => t !== "Files" && t !== "Port forwarding"));
     });
 
     it("know which plugins are missing, per OS", () => {

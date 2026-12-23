@@ -173,6 +173,7 @@ export const HOST_VIEWS = [
         explainsMissing: true,
     },
     { key: "network", title: "Network", group: "Security & network", plugins: onEachOS("net"), live: true },
+    { key: "port-forwarding", title: "Port forwarding", group: "Security & network", plugins: [], needs: "tunnels:open" },
     { key: "firewall", title: "Firewall", group: "Security & network", plugins: onEachOS("firewall"), live: true },
     {
         key: "file-caps",

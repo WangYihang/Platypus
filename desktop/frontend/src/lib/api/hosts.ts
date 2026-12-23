@@ -26,6 +26,9 @@ export interface Host {
     // Two running agents share this host's identity and have kept cutting
     // each other's link in the last minutes. Single host only.
     duplicate_agent?: boolean;
+    // The agent is new enough for port forwarding and was not started with
+    // --no-forwarding.
+    forwards_ports?: boolean;
 
     // Rich agent-reported system info. All fields optional — older
     // agents or minimal hosts may leave most of them unset.

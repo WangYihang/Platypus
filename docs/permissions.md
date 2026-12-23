@@ -50,7 +50,7 @@ role lost [reading files](#reading-files).
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
-| `tunnels:open` | Forward ports through a host to the targets the project allows; a token needs this scope written in it | | ✓ | ✓ |
+| `tunnels:open` | [Forward ports](port-forwarding.md) through any host of the project to the targets it allows; roles you made do not get it by an upgrade, and a token needs this scope written in it | | ✓ | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
 | `hosts:annotate` | **Edit host notes and tags** | | | ✓ |
 | `hosts:manage` | Approve, reject, archive, restore and replace hosts | | | ✓ |

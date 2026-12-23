@@ -184,6 +184,9 @@ export const qk = {
     enrollment: (projectId: string) =>
         ["enrollment", projectId] as const,
 
+    tunnels: (projectId: string) => ["tunnels", projectId] as const,
+    tunnelPolicy: (projectId: string) => ["tunnelPolicy", projectId] as const,
+
     // --- Server / project lookups --------------------------------
     projects: () => ["projects"] as const,
     project: (slug: string) => ["project", slug] as const,

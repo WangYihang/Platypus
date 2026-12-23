@@ -28,7 +28,8 @@ export type Permission =
     | "projects:create"
     | "projects:delete"
     | "projects:settings"
-    | "rpc:invoke";
+    | "rpc:invoke"
+    | "tunnels:open";
 
 export interface PermissionAccess {
     slug: string;

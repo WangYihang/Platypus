@@ -1,0 +1,168 @@
+# Port forwarding
+
+Reach a service in a host's network from your own computer: a database, an
+admin page, an SSH port. `platypus-cli` listens on a port of your computer,
+and the agent on the host connects to the service. The host needs no open
+port for this.
+
+[中文](zh/port-forwarding.md)
+
+- [Turn it on](#turn-it-on)
+- [Allowed targets](#allowed-targets)
+- [What to know before](#what-to-know-before)
+- [Open a tunnel](#open-a-tunnel)
+- [With an access token](#with-an-access-token)
+- [What ends a tunnel](#what-ends-a-tunnel)
+- [When it does not work](#when-it-does-not-work)
+
+## Turn it on
+
+It is off until both are on:
+
+1. **For the server**: *Admin → Settings → Port forwarding* (permission
+   `admin:settings`). The limits are there too: tunnels per user, per host
+   and in all, and how long they last.
+2. **For the project**: *Settings → Port forwarding* in the project
+   (permission `projects:settings`). List the [targets](#allowed-targets)
+   there as well: without any, a tunnel leads nowhere.
+
+![The port forwarding settings of a project](screenshots/port-forwarding-settings.png)
+
+Then everyone whose role has `tunnels:open` can open tunnels through every
+host of the project to every target in the list. The built-in roles
+**operator and admin have it**; roles you made do not until you add it under
+*Admin → Access control*. See [permissions](permissions.md#built-in-roles).
+
+To keep a host out, whatever the server says, start its agent with
+`--no-forwarding`.
+
+## Allowed targets
+
+An entry is an address or a name, and its ports:
+
+| Entry | Allows |
+|---|---|
+| `10.0.3.7:22` | one address, one port |
+| `10.0.3.0/24:443,8000-8100` | a range of addresses, several ports |
+| `[fd00:1::/64]:443` | IPv6, in brackets |
+| `db.internal:5432` | one name, as the host resolves it |
+| `*.internal:443` | every name under `internal` |
+| `host:5432` | the host itself: its loopback and its own addresses |
+| `10.0.3.0/24:*` | all ports |
+
+The agent checks the address that it connects to. The host itself needs an
+entry with `host`: a range that includes its addresses is not enough. A name
+does not lead to the host itself or to a cloud metadata address either.
+Link-local, multicast and reserved addresses are refused, except for the
+metadata addresses below.
+
+A change applies to open tunnels at once: connections that the list no
+longer allows end.
+
+## What to know before
+
+**A wide address range can include the cloud's metadata address.** A cloud
+machine gets its own credentials from an address such as `169.254.169.254`.
+An entry such as `0.0.0.0/0` includes it, whatever else you meant by it.
+Whoever can open a tunnel, **so every operator**, can then take the
+credentials of any cloud machine in the project and use the cloud account as
+that machine, also after the tunnel has ended. Platypus does not prevent
+this. It marks such an entry in the project's settings, and connections to
+those addresses in the activity log. List only the addresses you need.
+
+**The port on your computer has no password.** While a tunnel with `-L` is
+open, every user of your computer can use it. The SOCKS proxy (`-D`) has a
+password; `--no-auth` takes it away. By default only your own computer can
+connect; `--allow-remote` lets you listen on an address that others reach.
+
+**Who connected where is in the activity log**: each tunnel with its user,
+host and duration, and each target it was used for, with the number of
+connections and of bytes. What was sent is not.
+
+## Open a tunnel
+
+Get `platypus-cli` for your system from the
+[releases](https://github.com/WangYihang/Platypus/releases), in the version
+of your server. Then, on the host's page under **Port forwarding**:
+
+![Opening a tunnel on the page of a host](screenshots/port-forwarding-host.png)
+
+1. Choose **One target** and write it as the host sees it, such as
+   `db.internal:5432`, or `localhost:5432` for the host itself. Or choose
+   **SOCKS proxy**, and your programs name the target.
+2. Copy the command and run it on your computer. If the server uses its own
+   certificate, the page offers the file `platypus-ca.pem`, which the
+   command needs in the same folder.
+3. Press **Get a code** and paste the code when the command asks for it. It
+   works once, for a minute.
+
+```console
+$ platypus-cli forward -L 5432:db.internal:5432 --server https://platypus.example.com
+Code from the web UI: 9a3f6af4-….HGTCXHCE…
+Forwarding 127.0.0.1:5432 to db.internal:5432
+```
+
+Now `psql -h 127.0.0.1 -p 5432` reaches the database. The tunnel lasts until
+you press Ctrl+C.
+
+With `-D` the command prints the address of the proxy:
+
+```console
+$ platypus-cli forward -D 1080 --server https://platypus.example.com
+Code from the web UI: …
+SOCKS proxy at socks5h://platypus:<password>@127.0.0.1:1080
+$ curl --proxy 'socks5h://platypus:<password>@127.0.0.1:1080' http://wiki.internal/
+```
+
+The `h` in `socks5h` lets the host resolve the names. The proxy carries TCP
+only.
+
+`-L` and `-D` may be repeated in one command. `[BIND:]` before the port
+chooses the address to listen on, and port `0` a free port.
+
+## With an access token
+
+Scripts, and tunnels that should come back by themselves, use a personal
+access token. The scope `tunnels:open` has to be written in it: a token
+without scopes is refused.
+
+```bash
+export PLATYPUS_TOKEN=pat_…
+platypus-cli forward -L 5432:db.internal:5432 \
+  --server https://platypus.example.com --project <project ID> --host app-1
+```
+
+If the connection breaks, the command connects again. With a code it cannot,
+as the code works once: get a new one and start it again.
+
+## What ends a tunnel
+
+- **End** in the list of open tunnels, on the host's page or in the
+  project's settings. You see your own; with `projects:settings` those of
+  everyone.
+- Losing access: you are removed from the project, your role loses the
+  permission, the token is revoked, or port forwarding is turned off.
+- With a code: signing out of the browser session that made it. The session
+  itself ends 24 hours after you last used the web UI and at the latest 30
+  days after you signed in; an open tunnel does not count as use. With a
+  token: the token's end.
+- The limits of the server: by default a tunnel ends after 30 minutes
+  without a connection, and a connection after 30 minutes without a byte.
+  A longest life can be set; by default there is none.
+
+Its connections end with it, also in the middle of a transfer. Cut
+connections look like a reset to your programs, never like a complete
+answer.
+
+## When it does not work
+
+| The command or the page says | |
+|---|---|
+| port forwarding is turned off on this server, or in this project | [Turn it on](#turn-it-on) |
+| the project does not allow … | The target is not in the project's list. For the host itself the list needs `host:<port>`, and you connect to `localhost` |
+| the agent of this host does not forward ports | The agent is older than the server, so upgrade it, or it was started with `--no-forwarding` |
+| the code is wrong, too old or was used before | Get a new code |
+| an error about the certificate | Pass the server's CA with `--ca`; the host's page has the file |
+
+The design, with its limits and measurements:
+[port forwarding](design/port-forwarding.md).

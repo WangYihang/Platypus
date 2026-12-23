@@ -288,7 +288,7 @@ func (s *tunnelScene) open(t *testing.T, withToken bool) {
 	})
 	must(t, err)
 	t.Cleanup(func() { _ = ws.CloseNow() })
-	sess, err := link.NewClientSession(&closeReader{Conn: websocket.NetConn(context.Background(), ws, websocket.MessageBinary), closed: s.closed})
+	sess, err := link.NewClientSession(&closeReader{Conn: websocket.NetConn(context.Background(), ws, websocket.MessageBinary), closed: s.closed, failed: make(chan struct{})})
 	must(t, err)
 	conn, _, err := forward.Open(t.Context(), sess, "127.0.0.1", uint16(port), forward.Grant{}, "")
 	must(t, err)
@@ -306,6 +306,17 @@ func (zeros) Read(p []byte) (int, error) { return len(p), nil }
 type closeReader struct {
 	net.Conn
 	closed chan websocket.CloseError
+	once   sync.Once
+	failed chan struct{} // closed once nothing more is read
+}
+
+// Write that fails waits for the reason, as the CLI does.
+func (c *closeReader) Write(p []byte) (int, error) {
+	n, err := c.Conn.Write(p)
+	if err != nil {
+		<-c.failed
+	}
+	return n, err
 }
 
 func (c *closeReader) Read(p []byte) (int, error) {
@@ -318,9 +329,9 @@ func (c *closeReader) Read(p []byte) (int, error) {
 	default:
 		return n, nil
 	}
-	select {
-	case c.closed <- e:
-	default:
-	}
+	c.once.Do(func() {
+		c.closed <- e
+		close(c.failed)
+	})
 	return n, err
 }

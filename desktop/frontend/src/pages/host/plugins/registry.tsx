@@ -4,6 +4,7 @@ import ConfigTab from "../ConfigTab";
 import FilesTab from "../FilesTab";
 import InfoTab from "../InfoTab";
 import LogsTab from "../logs/LogsTab";
+import PortForwardingTab from "../PortForwardingTab";
 import PluginsTab from "../PluginsTab";
 import ProcessesTab from "../ProcessesTab";
 import ReportsTab from "../ReportsTab";
@@ -66,6 +67,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     users: Users,
     disks: Filesystems,
     mounts: Mounts,
+    "port-forwarding": PortForwardingTab,
     environment: EnvActivity,
     security: SecurityTab,
     ssh: SSHView,

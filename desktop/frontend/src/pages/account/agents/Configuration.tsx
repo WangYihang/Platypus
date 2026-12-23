@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Download } from "lucide-react";
 import { Link } from "react-router-dom";
 
+import CertificateDownload from "@/components/CertificateDownload";
 import CopyBlock from "@/components/CopyBlock";
 import Disclosure from "@/components/Disclosure";
 import Mono from "@/components/Mono";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import type { IssueAccountPATResponse, MCPInfo } from "@/lib/api";
 
 import { AGENTS_PATH } from "./access";
-import { type AIClient, CA_FILE, type Shell, trustCommand } from "./clients";
+import { type AIClient, type Shell, trustCommand } from "./clients";
 import ConnectionStatus from "./ConnectionStatus";
 
 const SHELLS = [
@@ -122,12 +122,7 @@ function CertificateStep({ client, pem, shell }: { client: AIClient; pem: string
                     ? `download it to your home folder and run this, so that this client${variable.startsWith("NODE_") ? " and other Node.js programs trust" : " trusts"} it.`
                     : "download it and add it as the client's documentation says."}
             </span>
-            <Button asChild size="sm" variant="outline" className="w-fit">
-                <a href={`data:application/x-pem-file,${encodeURIComponent(pem)}`} download={CA_FILE}>
-                    <Download />
-                    {CA_FILE}
-                </a>
-            </Button>
+            <CertificateDownload pem={pem} />
             {variable && <CopyBlock text={trustCommand(variable, shell)} />}
         </>
     );

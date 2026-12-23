@@ -30080,6 +30080,10 @@ const docTemplate = `{
                 "first_seen_at": {
                     "type": "string"
                 },
+                "forwards_ports": {
+                    "description": "ForwardsPorts: the agent is new enough for port forwarding and was\nnot started with --no-forwarding.",
+                    "type": "boolean"
+                },
                 "gpu_summary": {
                     "type": "string"
                 },
