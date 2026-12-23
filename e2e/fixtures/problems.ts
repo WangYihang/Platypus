@@ -11,7 +11,7 @@ interface Mark {
     note: string;
 }
 
-const RULES = {
+export const RULES = {
     raid_degraded: {
         title: "A RAID is missing a disk",
         description: "The RAID runs without all of its disks. Depending on its level, the next disk that fails takes the data with it.",

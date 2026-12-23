@@ -1,5 +1,7 @@
 // The services of a made-up host that failed or keep restarting (#583).
 
+import { RULES } from "./problems";
+
 const MIN = 60;
 const HOUR = 60 * MIN;
 const now = () => Math.floor(Date.now() / 1000);
@@ -20,7 +22,7 @@ export function hostServices(collected: boolean) {
     return {
         host_id: "host-web", collected, collected_at_unix: collected ? now() - MIN : 0, incomplete: false, items_total: collected ? 87 : 0,
         types: collected ? { service: 71, timer: 16 } : {}, users: [], counts: {}, warnings: [], policy_mode: "full",
-        findings: collected ? [{ check_id: "services.service_failed", severity: "high" }, { check_id: "services.service_looping", severity: "medium" }] : [],
+        findings: collected ? [{ check_id: "services.service_failed", severity: "high", ...RULES.service_failed }, { check_id: "services.service_looping", severity: "medium" }] : [],
     };
 }
 

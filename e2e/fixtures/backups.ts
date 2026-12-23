@@ -1,5 +1,7 @@
 // The backup checks of a made-up project and how they went (#585).
 
+import { RULES } from "./problems";
+
 const HOUR = 3600;
 const DAY = 24 * HOUR;
 const MIB = 1024 ** 2;
@@ -29,7 +31,7 @@ const results = (): Record<string, Record<string, object>> => ({
         "host-web": {
             state: "problem",
             result: {
-                target: "/backup/db/*.sql.gz", problem: "backup_small", matched: 14, usual_size: 840 * MIB, newest_unix: now() - 5 * HOUR,
+                target: "/backup/db/*.sql.gz", problem: "backup_small", ...RULES.backup_small, matched: 14, usual_size: 840 * MIB, newest_unix: now() - 5 * HOUR,
                 detail: "/backup/db/shop-5h.sql.gz of 2026-06-10 03:00 UTC has 2 MiB, the 5 before it about 840 MiB.",
                 files: [dump(5 * HOUR, 2 * MIB), ...[29, 53, 77, 101, 125].map((h) => dump(h * HOUR, 840 * MIB))],
             },

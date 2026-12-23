@@ -103,11 +103,10 @@ function Details({ service: s, findings, ...props }: PluginUIProps & { service: 
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <DataList
                 items={[
-                    { label: t("problems:detail.meaning"), value: description },
-                    {
-                        label: t("problems:detail.remedy"),
-                        value: <Commands text={remediation.replaceAll("NAME", s.name)} />,
-                    },
+                    ...(description ? [{ label: t("problems:detail.meaning"), value: description }] : []),
+                    ...(remediation
+                        ? [{ label: t("problems:detail.remedy"), value: <Commands text={remediation.replaceAll("NAME", s.name)} /> }]
+                        : []),
                     ...(s.restarts
                         ? [{ label: t("services:detail.restarts"), value: t("services:detail.recent", { total: s.restarts, recent }) }]
                         : []),
