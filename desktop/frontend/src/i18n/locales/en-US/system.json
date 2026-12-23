@@ -339,6 +339,7 @@
         "updates": {
             "aside": "From the package lists the host has",
             "none": "No pending updates found",
+            "notKnown": "Whether updates are missing is not known",
             "title": "Pending updates",
             "search": "Search package, version or advisory"
         },

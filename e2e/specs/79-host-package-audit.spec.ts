@@ -5,6 +5,12 @@ import { fakeFleet } from "../fixtures/fleet";
 // The Updates & trust view (#451).
 const VIEW = "/projects/default/hosts/host-web/package-audit";
 
+// A collection that could not find out which updates are missing.
+const noAudit = {
+    host_id: "host-ad", collected: true, collected_at_unix: Math.floor(Date.now() / 1000) - 60, incomplete: true, items_total: 1,
+    types: { updates: 1 }, users: [], counts: {}, warnings: [], policy_mode: "full", findings: [],
+};
+
 test("Updates & trust shows what is missing, how old that is, and who is trusted", async ({ page }) => {
     const fleet = await fakeFleet(page);
     await loginAsAdmin(page);
@@ -63,6 +69,25 @@ test("a number that is not known is not shown as none", async ({ page }) => {
     const summary = page.getByTestId("host-view-body-package-audit").getByRole("region", { name: "Updates", exact: true });
     await expect(summary).toContainText("Not knownthis package manager does not mark security updates");
     await expect(summary).not.toContainText("None");
+});
+
+test("updates that nobody knows about are not reported as none", async ({ page }) => {
+    const unknown = "Windows has not searched for updates yet";
+    await fakeFleet(page);
+    await page.route("**/api/v1/**/hosts/host-ad/package-audit", async (route) => {
+        await route.fulfill({ json: { ...noAudit, incomplete_reasons: [`the pending updates are not known: ${unknown}`] } });
+    });
+    await page.route("**/api/v1/**/hosts/host-ad/package-audit/items?**", (route) => {
+        const items = [{ type: "updates", updates: { manager: "windows", unknown, listed: 0, security: "not_known" }, flags: [] }];
+        const wanted = new URL(route.request().url()).searchParams.getAll("type").includes("updates") ? items : [];
+        return route.fulfill({ json: { ...noAudit, items: wanted, total: wanted.length } });
+    });
+    await loginAsAdmin(page);
+    await page.goto("/projects/default/hosts/host-ad/package-audit");
+    const view = page.getByTestId("host-view-body-package-audit");
+    await expect(view.getByRole("region", { name: "Pending updates" })).toContainText("Whether updates are missing is not known");
+    await expect(view).not.toContainText("No pending updates found");
+    await expect(view.getByRole("region", { name: "Coverage" })).not.toContainText("could be read");
 });
 
 test("the live list of updates says how old it is", async ({ page }) => {
