@@ -4,6 +4,8 @@ import type { BulkHostState, BulkTask, BulkTaskHost, BulkTaskKind } from "@/lib/
 import type { ScopeChange } from "@/lib/api/agents/plugins";
 import { explainBulkInstallRow } from "@/pages/host/plugins/installErrors";
 
+export { hostsDone } from "./hostsDone";
+
 // What a bulk task and its hosts are called, and what can be done about
 // them (#533). The words follow "Bulk tasks" in docs/hosts.md.
 
@@ -61,11 +63,6 @@ export function outcomeCounts(t: BulkTask): OutcomeCount[] {
 export function outcomeStates(outcomes: readonly string[]): string[] {
     const states: Record<string, string> = { failed: "failed:!needs_approval", needs_approval: "failed:needs_approval" };
     return outcomes.map((o) => states[o] ?? o);
-}
-
-/** How many hosts are done. */
-export function hostsDone(t: BulkTask): number {
-    return t.hosts - (t.counts.queued ?? 0) - (t.counts.running ?? 0);
 }
 
 /** How the whole task is doing. */

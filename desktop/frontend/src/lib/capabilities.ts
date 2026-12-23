@@ -14,13 +14,9 @@
 // The agent's host fns enforce both the granted-set check and the
 // path/command/host scope; this metadata is purely UX colouring.
 
-export type CapabilityRisk = "low" | "medium" | "high";
+import { t, word } from "@/i18n";
 
-export const RISK_LABELS: Record<CapabilityRisk, string> = {
-    low: "Low risk",
-    medium: "Medium risk",
-    high: "High risk",
-};
+export type CapabilityRisk = "low" | "medium" | "high";
 
 export type CapabilityFamily =
     | "log"
@@ -41,84 +37,28 @@ export interface CapabilityMeta {
     summary: string;
 }
 
-const CAPABILITY_META: Record<CapabilityFamily, CapabilityMeta> = {
-    log: {
-        family: "log",
-        label: "Logging",
-        risk: "low",
-        summary: "Write audit lines to the agent's plugin log buffer.",
-    },
-    kv: {
-        family: "kv",
-        label: "Key/value storage",
-        risk: "low",
-        summary: "Persist small values in a per-plugin namespace on disk.",
-    },
-    sysinfo: {
-        family: "sysinfo",
-        label: "System info",
-        risk: "low",
-        summary: "Read host kernel / hostname / boot time. No file access.",
-    },
-    "fs.read": {
-        family: "fs.read",
-        label: "Filesystem read",
-        risk: "medium",
-        summary: "Read files within the paths declared in the manifest.",
-    },
-    "fs.write": {
-        family: "fs.write",
-        label: "Filesystem write",
-        risk: "high",
-        summary: "Create / modify / delete files within the declared paths.",
-    },
-    exec: {
-        family: "exec",
-        label: "Execute commands",
-        risk: "high",
-        summary: "Spawn the commands listed in the manifest.",
-    },
-    "net.http": {
-        family: "net.http",
-        label: "HTTP requests",
-        risk: "high",
-        summary: "Make outbound HTTP requests to the declared hosts.",
-    },
-    process: {
-        family: "process",
-        label: "Spawn processes (streaming)",
-        risk: "high",
-        summary:
-            "Spawn an interactive child process (PTY-backed shells, long-lived daemons). Higher blast radius than `exec` because the operator's stdin reaches the child over the network.",
-    },
-    "net.dial": {
-        family: "net.dial",
-        label: "Outbound TCP dial",
-        risk: "high",
-        summary:
-            "Open a raw TCP connection to the declared targets and splice bytes bidirectionally. Effectively SSRF authority if granted to a wildcard target — review the targets list carefully before approving.",
-    },
-    "net.listen": {
-        family: "net.listen",
-        label: "Inbound TCP listen",
-        risk: "high",
-        summary:
-            "Listen for TCP connections on the declared addresses. Opens a port on the host — review the addresses before approving.",
-    },
+const CAPABILITY_RISK: Record<CapabilityFamily, CapabilityRisk> = {
+    log: "low",
+    kv: "low",
+    sysinfo: "low",
+    "fs.read": "medium",
+    "fs.write": "high",
+    exec: "high",
+    "net.http": "high",
+    process: "high",
+    "net.dial": "high",
+    "net.listen": "high",
 };
 
 export function capabilityMeta(family: string): CapabilityMeta {
-    if (family in CAPABILITY_META) {
-        return CAPABILITY_META[family as CapabilityFamily];
-    }
     // Forward-compatible fallback: unknown family from a newer plugin
     // server. Treat as high-risk so an operator review is required and
     // keep the family string itself as the label so it's not mystery.
     return {
         family: family as CapabilityFamily,
-        label: family,
-        risk: "high",
-        summary: "Capability family not known to this client. Treat as untrusted.",
+        label: word("plugins:capability.label", family),
+        risk: Object.hasOwn(CAPABILITY_RISK, family) ? CAPABILITY_RISK[family as CapabilityFamily] : "high",
+        summary: word("plugins:capability.summary", family, t("plugins:capability.unknown")),
     };
 }
 
@@ -170,41 +110,56 @@ export interface CapabilityCollection {
 export const CAPABILITY_COLLECTIONS: CapabilityCollection[] = [
     {
         id: "read-only",
-        label: "Read-only inspection",
-        summary:
-            "Read files and report system metadata. Safe for monitoring / audit-style plugins. No mutations, no command execution, no network.",
+        get label() {
+            return t("plugins:collection.label.read-only");
+        },
+        get summary() {
+            return t("plugins:collection.summary.read-only");
+        },
         risk: "low",
         families: ["log", "sysinfo", "fs.read", "kv"],
     },
     {
         id: "file-management",
-        label: "File management",
-        summary:
-            "Read AND write files within the declared paths. Use for sync / backup / config-deploy plugins.",
+        get label() {
+            return t("plugins:collection.label.file-management");
+        },
+        get summary() {
+            return t("plugins:collection.summary.file-management");
+        },
         risk: "medium",
         families: ["log", "sysinfo", "fs.read", "fs.write", "kv"],
     },
     {
         id: "process",
-        label: "Process control",
-        summary:
-            "Read files + spawn declared commands + open interactive processes. Use for shell / orchestration plugins.",
+        get label() {
+            return t("plugins:collection.label.process");
+        },
+        get summary() {
+            return t("plugins:collection.summary.process");
+        },
         risk: "high",
         families: ["log", "sysinfo", "fs.read", "exec", "process", "kv"],
     },
     {
         id: "network",
-        label: "Network access",
-        summary:
-            "Read files + reach declared HTTP hosts + open and accept raw TCP. Use for plugins that integrate with remote services.",
+        get label() {
+            return t("plugins:collection.label.network");
+        },
+        get summary() {
+            return t("plugins:collection.summary.network");
+        },
         risk: "high",
         families: ["log", "sysinfo", "fs.read", "net.http", "net.dial", "net.listen", "kv"],
     },
     {
         id: "full",
-        label: "Full access",
-        summary:
-            "Every capability the plugin's manifest declares. Equivalent to ticking every box. Only grant when the plugin's docs require it.",
+        get label() {
+            return t("plugins:collection.label.full");
+        },
+        get summary() {
+            return t("plugins:collection.summary.full");
+        },
         risk: "high",
         families: ["log", "sysinfo", "fs.read", "fs.write", "exec", "process", "net.http", "net.dial", "net.listen", "kv"],
     },

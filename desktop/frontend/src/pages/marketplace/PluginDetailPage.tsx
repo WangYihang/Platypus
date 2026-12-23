@@ -20,8 +20,8 @@ import Section from "@/components/Section";
 import StateView from "@/components/StateView";
 import { FIXED_TABLE } from "@/lib/useTableState";
 import { severityTone } from "@/lib/severity";
-import { RISK_LABELS } from "@/lib/capabilities";
 import { PageBody } from "@/components/PageShell";
+import { locale, type T, useT } from "@/i18n";
 
 // PluginDetailPage is the destination at /marketplace/plugins/:id —
 // where an operator clicking a card on the marketplace listing lands
@@ -39,6 +39,7 @@ import { PageBody } from "@/components/PageShell";
 // the cap confirmation already. Adding a global agent picker on
 // this page would duplicate that surface area.
 export default function PluginDetailPage() {
+    const t = useT();
     const { pluginID } = useParams();
     const id = pluginID ?? "";
 
@@ -60,13 +61,13 @@ export default function PluginDetailPage() {
         );
     }, [versions.data]);
 
-    const columns = useMemo(() => versionColumns(latest?.latest_version), [latest]);
+    const columns = useMemo(() => versionColumns(t, latest?.latest_version), [t, latest]);
 
     if (!versions.data) {
         return (
             <PageBody>
                 <BackLink />
-                <StateView state="loading" what="this plugin" error={versions.error} onRetry={versions.refetch} />
+                <StateView state="loading" what={t("plugins:detail.what")} error={versions.error} onRetry={versions.refetch} />
             </PageBody>
         );
     }
@@ -76,8 +77,8 @@ export default function PluginDetailPage() {
             <PageBody>
                 <BackLink />
                 <StateView state="empty"
-                    title="Plugin not found"
-                    description={`No marketplace entry for ${id}. The catalog may be stale — try Sync index on /marketplace.`}
+                    title={t("plugins:detail.notFound")}
+                    description={t("plugins:detail.notFoundWhy", { id })}
                 />
             </PageBody>
         );
@@ -93,7 +94,7 @@ export default function PluginDetailPage() {
                 </p>
             )}
             <CapabilitiesSection plugin={latest} />
-            <Section title="Versions">
+            <Section title={t("plugins:detail.versions")}>
                 <DataTable<MarketplacePlugin>
                     mode="complete"
                     id="plugin-versions"
@@ -102,7 +103,7 @@ export default function PluginDetailPage() {
                     columns={columns}
                     rows={versions.data}
                     rowID={(v) => v.version}
-                    empty={<StateView state="empty" title="No versions cached" />}
+                    empty={<StateView state="empty" title={t("plugins:detail.noVersions")} />}
                 />
             </Section>
         </PageBody>
@@ -110,6 +111,7 @@ export default function PluginDetailPage() {
 }
 
 function BackLink() {
+    const t = useT();
     return (
         <Link
             to="/marketplace"
@@ -123,12 +125,13 @@ function BackLink() {
             }}
         >
             <ArrowLeft className="size-3.5" />
-            Back to Marketplace
+            {t("plugins:detail.back")}
         </Link>
     );
 }
 
 function Header({ plugin }: { plugin: MarketplacePlugin }) {
+    const t = useT();
     return (
         <header style={{ display: "flex", flexDirection: "column", gap: space[1] }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: space[2] }}>
@@ -165,7 +168,7 @@ function Header({ plugin }: { plugin: MarketplacePlugin }) {
                     marginTop: space[1],
                 }}
             >
-                {plugin.author && <span>by {plugin.author}</span>}
+                {plugin.author && <span>{t("plugins:detail.by", { author: plugin.author })}</span>}
                 {plugin.license && <span>{plugin.license}</span>}
                 {plugin.homepage && (
                     <a
@@ -180,7 +183,7 @@ function Header({ plugin }: { plugin: MarketplacePlugin }) {
                             gap: 2,
                         }}
                     >
-                        Homepage
+                        {t("plugins:detail.homepage")}
                         <ExternalLink className="size-3" />
                     </a>
                 )}
@@ -190,13 +193,13 @@ function Header({ plugin }: { plugin: MarketplacePlugin }) {
 }
 
 function CapabilitiesSection({ plugin }: { plugin: MarketplacePlugin }) {
+    const t = useT();
     if (plugin.capabilities.length === 0) {
         return (
             <section>
-                <h2 style={sectionHeader}>Capabilities</h2>
+                <h2 style={sectionHeader}>{t("plugins:capabilities")}</h2>
                 <p style={{ margin: 0, fontSize: font.size.xs, color: palette.textMuted }}>
-                    Declares no host capabilities. Sandboxed but can't read
-                    files, execute commands, or talk to the network.
+                    {t("plugins:detail.noCapabilities")}
                 </p>
             </section>
         );
@@ -204,7 +207,7 @@ function CapabilitiesSection({ plugin }: { plugin: MarketplacePlugin }) {
     const sorted = sortCapabilities(plugin.capabilities.map((f) => ({ family: f })));
     return (
         <section>
-            <h2 style={sectionHeader}>Capabilities</h2>
+            <h2 style={sectionHeader}>{t("plugins:capabilities")}</h2>
             <ul
                 style={{
                     listStyle: "none",
@@ -241,7 +244,7 @@ function CapabilitiesSection({ plugin }: { plugin: MarketplacePlugin }) {
                                     <span style={{ fontSize: font.size.sm, fontWeight: 600 }}>
                                         {meta.label}
                                     </span>
-                                    <Badge tone={severityTone(meta.risk)}>{RISK_LABELS[meta.risk]}</Badge>
+                                    <Badge tone={severityTone(meta.risk)}>{t(`plugins:risk.${meta.risk}`)}</Badge>
                                     <span
                                         style={{
                                             fontSize: font.size.xs,
@@ -264,28 +267,28 @@ function CapabilitiesSection({ plugin }: { plugin: MarketplacePlugin }) {
     );
 }
 
-const versionColumns = (latest?: string): CompleteColumn<MarketplacePlugin>[] => [
+const versionColumns = (t: T, latest?: string): CompleteColumn<MarketplacePlugin>[] => [
     {
         id: "version",
-        header: "Version",
+        header: t("plugins:version"),
         primary: true,
         cell: (v) => (
             <>
                 <span className="font-mono">{v.version}</span>
-                {v.version === latest && <Badge className="ml-2">latest</Badge>}
+                {v.version === latest && <Badge className="ml-2">{t("plugins:detail.latest")}</Badge>}
             </>
         ),
     },
     {
         id: "cached",
-        header: "Cached",
+        header: t("plugins:detail.cached"),
         phone: "left",
         className: "text-text-secondary",
-        cell: (v) => new Date(v.fetched_at_unix * 1000).toLocaleString(),
+        cell: (v) => new Date(v.fetched_at_unix * 1000).toLocaleString(locale()),
     },
     {
         id: "capabilities",
-        header: "Capabilities",
+        header: t("plugins:capabilities"),
         phone: "below",
         className: "whitespace-normal text-text-secondary",
         cell: (v) => v.capabilities.join(", ") || "—",

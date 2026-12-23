@@ -14,7 +14,8 @@
         "add": "Add",
         "delete": "Delete",
         "create": "Create",
-        "revoke": "Revoke"
+        "revoke": "Revoke",
+        "install": "Install"
     },
     "labels": {
         "username": "Username",

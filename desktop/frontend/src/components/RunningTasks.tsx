@@ -8,7 +8,7 @@ import type { Project } from "@/lib/api";
 import { counted } from "@/lib/nouns";
 import { useBulkTaskPages } from "@/lib/queries/bulkTasks";
 import { useAccess } from "@/lib/useAccess";
-import { hostsDone } from "@/pages/tasks/tasks";
+import { hostsDone } from "@/pages/tasks/hostsDone";
 import { useT } from "@/i18n";
 
 // RunningTasks is the bulk tasks of the project that have not finished, in

@@ -30,6 +30,8 @@
 //   · sys-security        — security scan RPCs
 //   · sys-config-audit    — config-audit RPCs
 
+import { t } from "@/i18n";
+
 export interface BaselinePreset {
     id: string;
     label: string;
@@ -40,16 +42,22 @@ export interface BaselinePreset {
 export const BASELINE_PRESETS: BaselinePreset[] = [
     {
         id: "minimal",
-        label: "Minimal",
-        summary:
-            "Host appears in the fleet but exposes no capabilities. Add plugins later from the host's Plugins tab.",
+        get label() {
+            return t("plugins:preset.label.minimal");
+        },
+        get summary() {
+            return t("plugins:preset.summary.minimal");
+        },
         pluginIDs: [],
     },
     {
         id: "read-only",
-        label: "Read-only inspection",
-        summary:
-            "Browse files, see processes, read system info. No mutations, no shell, no network.",
+        get label() {
+            return t("plugins:preset.label.read-only");
+        },
+        get summary() {
+            return t("plugins:preset.summary.read-only");
+        },
         pluginIDs: [
             "com.platypus.sys-info",
             "com.platypus.sys-procs-linux",
@@ -58,9 +66,12 @@ export const BASELINE_PRESETS: BaselinePreset[] = [
     },
     {
         id: "file-management",
-        label: "File management",
-        summary:
-            "Everything in Read-only plus create / rename / delete files and tar+gz archives. No shell, no network.",
+        get label() {
+            return t("plugins:preset.label.file-management");
+        },
+        get summary() {
+            return t("plugins:preset.summary.file-management");
+        },
         pluginIDs: [
             "com.platypus.sys-info",
             "com.platypus.sys-procs-linux",
@@ -70,9 +81,12 @@ export const BASELINE_PRESETS: BaselinePreset[] = [
     },
     {
         id: "operator",
-        label: "Operator (file + shell)",
-        summary:
-            "File management + interactive shell sessions. Use for hosts you actively administer.",
+        get label() {
+            return t("plugins:preset.label.operator");
+        },
+        get summary() {
+            return t("plugins:preset.summary.operator");
+        },
         pluginIDs: [
             "com.platypus.sys-info",
             "com.platypus.sys-procs-linux",
@@ -83,9 +97,12 @@ export const BASELINE_PRESETS: BaselinePreset[] = [
     },
     {
         id: "security-audit",
-        label: "Security audit",
-        summary:
-            "Read-only host inspection + the security scan + config audit plugins. Use for compliance / forensics roles.",
+        get label() {
+            return t("plugins:preset.label.security-audit");
+        },
+        get summary() {
+            return t("plugins:preset.summary.security-audit");
+        },
         pluginIDs: [
             "com.platypus.sys-info",
             "com.platypus.sys-procs-linux",
@@ -96,9 +113,12 @@ export const BASELINE_PRESETS: BaselinePreset[] = [
     },
     {
         id: "full",
-        label: "Full",
-        summary:
-            "Every system plugin the catalog ships. Equivalent to every checkbox below ticked. Higher trust surface — pick a tighter preset when the role allows it.",
+        get label() {
+            return t("plugins:preset.label.full");
+        },
+        get summary() {
+            return t("plugins:preset.summary.full");
+        },
         pluginIDs: [
             "com.platypus.sys-info",
             "com.platypus.sys-procs-linux",

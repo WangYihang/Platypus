@@ -11,6 +11,7 @@ import {
 } from "../lib/api";
 import SchemaForm, { JSONSchema, SchemaValue, SecretWidgetProps } from "./SchemaForm";
 import SecretPicker from "./SecretPicker";
+import { useT } from "@/i18n";
 
 /**
  * PluginSpecDraft is the editor's controlled value. Exact fields
@@ -145,22 +146,21 @@ function CapabilitiesSection({
     granted: string[];
     onChange: (next: string[]) => void;
 }) {
+    const t = useT();
     if (declared.length === 0) {
         return null;
     }
     const grantedSet = new Set(granted);
     return (
         <div className="space-y-2">
-            <SectionHeader title="Capabilities" />
+            <SectionHeader title={t("plugins:capabilities")} />
             <div
                 style={{
                     fontSize: font.size.xs,
                     color: palette.textMuted,
                 }}
             >
-                Operator-authoritative subset of the manifest's declared
-                families. The agent enforces this set on every host-function
-                call.
+                {t("plugins:spec.capabilitiesNote")}
             </div>
             <div className="space-y-1">
                 {declared.map((cap) => {
@@ -219,9 +219,10 @@ function ConfigSection({
     onChange: (next: Record<string, SchemaValue>) => void;
     renderSecretWidget: (p: SecretWidgetProps) => React.ReactNode;
 }) {
+    const t = useT();
     return (
         <div className="space-y-2">
-            <SectionHeader title="Configuration" />
+            <SectionHeader title={t("plugins:spec.configuration")} />
             <SchemaForm
                 schema={schema}
                 value={value}
@@ -236,9 +237,7 @@ function ConfigSection({
                         color: palette.textMuted,
                     }}
                 >
-                    Pinned to schema version {schemaVersion}. A plugin update
-                    that bumps schema_version will refuse this saved config
-                    until you re-author it.
+                    {t("plugins:spec.pinned", { version: schemaVersion })}
                 </div>
             )}
         </div>
