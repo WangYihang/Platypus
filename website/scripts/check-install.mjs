@@ -39,13 +39,14 @@ for (const key of ["restart", "user", "read_only", "tmpfs", "cap_drop", "securit
 const demoWrong = (name, text) => wrong.push(`${DEMO}: ${name}: ${text}`);
 if (demo.services.server.image !== image) demoWrong("server", `image is not ${image}`);
 for (const key of ["user", "read_only", "tmpfs", "stop_grace_period"]) if (!isDeepStrictEqual(demo.services.server[key], full[key])) demoWrong("server", `${key} differs from ${FULL}`);
-const allowed = ["image", "user", "read_only", "tmpfs", "init", "hostname", "command", "environment", "healthcheck", "depends_on", "networks", "network_mode", "dns", "ports", "volumes", "cap_drop", "security_opt", "mem_limit", "cpus", "pids_limit", "stop_grace_period", "logging"];
+const allowed = ["image", "user", "read_only", "tmpfs", "init", "hostname", "command", "environment", "healthcheck", "depends_on", "networks", "network_mode", "dns", "ports", "volumes", "configs", "cap_drop", "security_opt", "mem_limit", "cpus", "pids_limit", "stop_grace_period", "logging"];
 for (const [name, s] of Object.entries(demo.services)) {
     for (const key of Object.keys(s)) if (!allowed.includes(key)) demoWrong(name, `${key} is new here: think about what it allows, then add it to the list in check-install.mjs`);
     if (!isDeepStrictEqual(s.cap_drop, ["ALL"]) || !isDeepStrictEqual(s.security_opt, ["no-new-privileges:true"])) demoWrong(name, "has to drop all capabilities and new privileges");
     for (const key of ["mem_limit", "cpus", "pids_limit"]) if (!s[key]) demoWrong(name, `has no ${key}`);
     if (!/:[^:]*\d/.test(s.image)) demoWrong(name, `${s.image} has no version`);
     for (const v of s.volumes ?? []) if (typeof v !== "string" || !(v.split(":")[0] in demo.volumes)) demoWrong(name, `${JSON.stringify(v)} is no named volume`);
+    for (const c of s.configs ?? []) if (Object.keys(demo.configs[c.source] ?? {}).join() !== "content") demoWrong(name, "may only use configs whose text is in the file");
     const networks = s.network_mode ?? s.networks?.join();
     if (networks !== { password: "none", server: "browser,hosts" }[name] && networks !== "hosts") demoWrong(name, `is on ${networks}`);
     if (s.ports && (name !== "server" || s.ports.some((p) => !String(p).startsWith("127.0.0.1:")))) demoWrong(name, "may open no port, except the server on 127.0.0.1");
