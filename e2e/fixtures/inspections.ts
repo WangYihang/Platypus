@@ -76,8 +76,8 @@ function results() {
         ...over,
     });
     return [
-        result("ad-ams-01", "sudo", "not_applicable", { reason: "Nothing collects this on windows.", collected_at_ms: undefined }),
-        result("cache-fra-01", "ssh_logins", "unknown", { change: "no_longer_known", previous: "passed", reason: "The data is 9 days old.", collected_at_ms: Date.now() - 9 * DAY }),
+        result("ad-ams-01", "sudo", "not_applicable", { reason: "Nothing collects this on windows.", reason_text: [{ code: "os_not_collected" }], collected_at_ms: undefined }),
+        result("cache-fra-01", "ssh_logins", "unknown", { change: "no_longer_known", previous: "passed", reason: "The data is 9 days old.", reason_text: [{ code: "too_old", values: { hours: "216", limit: "48" } }], collected_at_ms: Date.now() - 9 * DAY }),
         result("db-fra-01", "ssh_logins", "failed", {
             change: "newly_failed",
             previous: "passed",
