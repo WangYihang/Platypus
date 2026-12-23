@@ -6,5 +6,7 @@ limits:
     text: The state of the firewall comes from sys-firewall-linux. Rules of iptables-legacy are missing where iptables-save is the nftables variant.
 probe:
   method: collect_network_security
+  refresh: network-security/refresh
+  read: network-security/items
   expect: items
   contains: /etc/resolv.conf

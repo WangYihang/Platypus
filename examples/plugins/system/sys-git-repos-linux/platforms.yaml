@@ -7,5 +7,7 @@ probe:
     mkdir -p /srv/matrix/.git/refs/heads /srv/matrix/.git/objects
     echo "ref: refs/heads/main" > /srv/matrix/.git/HEAD
   method: collect_git_repos
+  refresh: git-repositories/refresh
+  read: git-repositories/items
   expect: items
   contains: /srv/matrix

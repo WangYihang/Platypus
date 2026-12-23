@@ -9,7 +9,9 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -81,6 +83,11 @@ func (s *Service) configAudit(ctx context.Context, c *Call, req *ConfigAuditRequ
 	if src == nil {
 		return nil, Errorf(apierror.CodeUpstream, "agent returned empty audit response")
 	}
+	// Nothing ran, so nothing is known: such as before the plugin is installed.
+	if src.GetError() != "" && len(src.GetAuditors())+len(src.GetLeaks()) == 0 {
+		return nil, AgentError(src.GetError())
+	}
+	resumable.MaskConfigAudit(src)
 	audit, leaks := BuildConfigAuditRows(c.Resource.ProjectID, c.Host.ID, src)
 	if len(req.AuditorIDs) > 0 || len(req.Categories) > 0 {
 		prev, prevLeaks, err := s.db.ConfigAudits().LatestForHost(ctx, c.Host.ID)
@@ -97,6 +104,24 @@ func (s *Service) configAudit(ctx context.Context, c *Call, req *ConfigAuditRequ
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "persist audit", Err: err}
 	}
 	return &ConfigAuditResult{Audit: audit, Leaks: leaks}, nil
+}
+
+// MaskStoredConfigAudits masks what earlier versions stored as agents sent
+// it, once: call it when the server starts.
+func MaskStoredConfigAudits(ctx context.Context, db *storage.DB) (int, error) {
+	red := inventory.NewRedactor(inventory.StrictPolicy(nil), true)
+	rule, _ := systemPluginRule(resumable.ConfigAuditPluginID, resumable.ConfigAuditMethod)
+	return db.ConfigAudits().MaskStored(ctx, red.Command, func(result []byte) []byte {
+		before := red.Masked()
+		masked, err := rule.mask(red, result)
+		if err != nil {
+			log.L.Warn("config_audit: a stored job result is not JSON and stays as it is", "error", err.Error())
+		}
+		if err != nil || red.Masked() == before {
+			return result
+		}
+		return masked
+	})
 }
 
 func (s *Service) getConfigAudit(ctx context.Context, c *Call, req *GetConfigAuditRequest) (*ConfigAuditResult, error) {
@@ -144,6 +169,9 @@ func (s *Service) listConfigAuditors(ctx context.Context, c *Call, _ *GetHostReq
 	list := resp.GetListConfigAuditors()
 	if list == nil {
 		return nil, Errorf(apierror.CodeUpstream, "agent returned empty auditors response")
+	}
+	if list.GetError() != "" {
+		return nil, AgentError(list.GetError())
 	}
 	return &ConfigAuditors{Auditors: list.GetAuditors()}, nil
 }

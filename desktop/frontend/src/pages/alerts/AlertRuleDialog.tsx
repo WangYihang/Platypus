@@ -160,7 +160,7 @@ function Params({ params, onChange }: { params: AlertRuleParams; onChange: (chan
             )}
             {params.items && <ItemFields items={params.items} onChange={(items) => onChange({ items })} />}
             {"min_severity" in params && (
-                <SeverityField label="Findings from this severity" value={params.min_severity} onChange={(s) => onChange({ min_severity: s })} />
+                <SeverityField label="From this severity" value={params.min_severity} onChange={(s) => onChange({ min_severity: s })} />
             )}
         </>
     );

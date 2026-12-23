@@ -39,6 +39,7 @@ the gate to run before pushing. Or, for whichever part you touched:
 | --- | --- |
 | Go (server / agent / CLI) | `task test -- go` — race detector on |
 | Go lint | `task lint -- go` |
+| Go for one system or processor, a dependency, `.goreleaser.yaml` | `task build:targets` — compiles for every platform of a release |
 | Function complexity (Go, TS, Rust) | `task complexity:check` |
 | Desktop Go | `task test -- desktop` |
 | Frontend | `task test -- ts` and `task lint -- ts` |
@@ -85,6 +86,10 @@ suppression will be asked about in review, same as `//nolint` on the
 Go side. Note the comment has to sit on the line the rule reports,
 which for a hook dependency complaint is the `}, [deps]);` line rather
 than the `useEffect(` line.
+
+**Texts** — the web UI is in English and Chinese, and a test fails on text
+written in the code. How to add one, and the Chinese words to use:
+[docs/contributing/translations.md](docs/contributing/translations.md).
 
 **Complexity** — `scripts/complexity_ratchet`, usage at the top of its
 `main.go`. A function over complexity 15 may not be added, and one

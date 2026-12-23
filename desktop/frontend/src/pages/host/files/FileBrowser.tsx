@@ -37,6 +37,7 @@ import { allowedChanges, menuTargetsOf, targetMenuProps } from "./listingMenu";
 import { entryNameAt } from "./useRowDropTarget";
 import FilePagination from "./FilePagination";
 import { usePreference } from "../../../lib/preferences";
+import { listTransfers } from "../../../lib/transfers";
 import { trashRootFor, trashTargetPath } from "./trash";
 import {
     ArchiveFormat,
@@ -90,6 +91,15 @@ interface Props extends FileRights {
 // agree on the rule.
 function shellQuote(s: string): string {
     return "'" + s.replace(/'/g, "'\\''") + "'";
+}
+
+/** What is missing in the archive of a finished transfer, "" for nothing.
+ *  The server knows it only at the end, too late for the response. Undefined
+ *  when it cannot be asked. */
+async function missingIn(projectID: string, transferID: string): Promise<string | undefined> {
+    const page = await listTransfers(projectID, { direction: "download" }).catch(() => null);
+    const transfer = page?.items.find((t) => t.id === transferID);
+    return transfer && (transfer.error_message ?? "");
 }
 
 export default function FileBrowser({
@@ -323,7 +333,21 @@ export default function FileBrowser({
         setTransfersDrawerOpen(true);
         try {
             const remotePaths = selectedEntries.map((e) => joinPath(dir.path, e.name));
-            await DownloadArchive(projectID, sessionHash, remotePaths, dst, format);
+            const id = await DownloadArchive(projectID, sessionHash, remotePaths, dst, format);
+            const missing = await missingIn(projectID, id);
+            if (missing === undefined) {
+                toast.warning(`Downloaded ${filename}, but the server did not say whether it is complete`);
+                return;
+            }
+            if (missing) {
+                toast.warning(`The download ${filename} is incomplete`, {
+                    description: `${missing}. The file PLATYPUS-INCOMPLETE.txt in it lists all that is missing.`,
+                    duration: Infinity,
+                    closeButton: true,
+                    action: { label: "Show transfer", onClick: () => setTransfersDrawerOpen(true) },
+                });
+                return;
+            }
             toast.success(
                 `Downloaded ${names.length} item${names.length === 1 ? "" : "s"} as ${archiveExtension(format).slice(1)}`,
             );

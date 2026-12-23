@@ -86,7 +86,8 @@ impl<'a, T: Serialize> Page<'a, T> {
         self.owner_missing.get()
     }
 
-    fn charge(&self, bytes: usize) {
+    /// charge counts what a plugin read by itself.
+    pub fn charge(&self, bytes: usize) {
         self.cost.set(self.cost.get() + HOST_CALL_COST + bytes);
     }
 

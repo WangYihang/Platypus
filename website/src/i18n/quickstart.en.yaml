@@ -56,6 +56,6 @@ more:
   items:
     - '<a href="/docs/install/">Install</a>: where the data and the key are, and how to upgrade and remove each kind of installation.'
     - '<a href="/docs/quickstart/">One file</a>: what the server creates when it starts, how to run it as a service, and what to do when the server cannot reach GitHub.'
-    - '<a href="/platforms/">Platforms</a>: what was tested on which system.'
+    - '<a href="/platforms/">Compatibility</a>: systems, processors and versions, and what was tested on them.'
     - '<a href="/download/">Download</a>: all programs, with sha256 and signature.'
     - 'If something does not work, look through <a href="{repository}/issues">the issues on GitHub</a> or open a new one.'

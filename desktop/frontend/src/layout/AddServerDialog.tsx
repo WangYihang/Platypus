@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 
 import { useResetOnOpen } from "@/lib/useOnValueChange";
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -42,9 +42,7 @@ type Phase = "probe" | "login" | "bootstrap";
 // more servers saved.
 export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) {
     const [phase, setPhase] = useState<Phase>("probe");
-    const { t } = useTranslation("layout");
-    const { t: to } = useTranslation("onboarding");
-    const { t: tc } = useTranslation("common");
+    const t = useT();
 
     // Shared fields across phases
     const [url, setUrl] = useState(defaultServerURL());
@@ -124,10 +122,10 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
     }
 
     const submit = {
-        probe: { label: t("addServer.submitProbe"), run: doProbe, ready: !!url },
-        login: { label: t("addServer.submitLogin"), run: doLogin, ready: !!username && !!password },
+        probe: { label: t("layout:addServer.submitProbe"), run: doProbe, ready: !!url },
+        login: { label: t("layout:addServer.submitLogin"), run: doLogin, ready: !!username && !!password },
         bootstrap: {
-            label: t("addServer.submitBootstrap"),
+            label: t("layout:addServer.submitBootstrap"),
             run: doBootstrap,
             ready: !!secret && !!bootstrapUsername && !!bootstrapPassword,
         },
@@ -137,33 +135,33 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title={t("addServer.title")}
-            description={t("addServer.description")}
+            title={t("layout:addServer.title")}
+            description={t("layout:addServer.description")}
             submitLabel={submit.label}
             submitDisabled={!submit.ready}
             onSubmit={submit.run}
             extraActions={
                 phase !== "probe" && (
                     <Button type="button" variant="outline" onClick={() => setPhase("probe")}>
-                        {tc("actions.back")}
+                        {t("common:actions.back")}
                     </Button>
                 )
             }
         >
             {phase !== "probe" && probeInfo && (
                 <Alert tone="success">
-                    {t("addServer.connectedHint", {
+                    {t("layout:addServer.connectedHint", {
                         url: normaliseURL(url),
                         state: probeInfo.admin_bootstrapped
-                            ? t("addServer.stateLogin")
-                            : t("addServer.stateBootstrap"),
+                            ? t("layout:addServer.stateLogin")
+                            : t("layout:addServer.stateBootstrap"),
                     })}
                 </Alert>
             )}
 
             {phase === "probe" && (
                 <>
-                    <Field label={tc("labels.serverUrl")}>
+                    <Field label={t("common:labels.serverUrl")}>
                         <Input
                             data-testid="add-server-url"
                             value={url}
@@ -172,7 +170,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
                             autoFocus
                         />
                     </Field>
-                    <Field label={tc("labels.displayName")}>
+                    <Field label={t("common:labels.displayName")}>
                         <Input
                             data-testid="add-server-name"
                             value={name}
@@ -185,7 +183,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
 
             {phase === "login" && (
                 <>
-                    <Field label={tc("labels.username")}>
+                    <Field label={t("common:labels.username")}>
                         <Input
                             data-testid="add-server-username"
                             autoFocus
@@ -194,8 +192,8 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
                         />
                     </Field>
                     <Field
-                        label={tc("labels.password")}
-                        error={wrongLogin && tc("errors.wrongCredentials")}
+                        label={t("common:labels.password")}
+                        error={wrongLogin && t("common:errors.wrongCredentials")}
                     >
                         <Input
                             data-testid="add-server-password"
@@ -211,8 +209,8 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
             {phase === "bootstrap" && (
                 <>
                     <Field
-                        label={to("bootstrap.secretLabel")}
-                        error={wrongSecret && tc("errors.wrongBootstrapSecret")}
+                        label={t("onboarding:bootstrap.secretLabel")}
+                        error={wrongSecret && t("common:errors.wrongBootstrapSecret")}
                     >
                         <Input
                             autoFocus
@@ -222,13 +220,13 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
                             aria-invalid={wrongSecret}
                         />
                     </Field>
-                    <Field label={to("bootstrap.adminUsername")}>
+                    <Field label={t("onboarding:bootstrap.adminUsername")}>
                         <Input
                             value={bootstrapUsername}
                             onChange={(e) => setBootstrapUsername(e.target.value)}
                         />
                     </Field>
-                    <Field label={to("bootstrap.adminPassword")}>
+                    <Field label={t("onboarding:bootstrap.adminPassword")}>
                         <Input
                             type="password"
                             value={bootstrapPassword}

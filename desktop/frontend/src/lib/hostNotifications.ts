@@ -5,7 +5,7 @@
 // delivery with the browser closed is tracked separately (Web Push +
 // service worker).
 
-import i18n from "../i18n";
+import { t } from "../i18n";
 import { ipAttribution, publicAddress } from "./ipinfo";
 import {
     NotifyEvent,
@@ -83,15 +83,15 @@ function hostIPLine(h: HostOnlinePayload): string {
     if (primary) {
         const info = h.primary_ip_info;
         const badge = info?.is_loopback
-            ? i18n.t("hostOnline.ipLoopback", { ns: "notifications" })
+            ? t("notifications:hostOnline.ipLoopback")
             : info?.is_private
-              ? i18n.t("hostOnline.ipPrivate", { ns: "notifications" })
+              ? t("notifications:hostOnline.ipPrivate")
               : "";
         parts.push(badge ? `${primary} (${badge})` : primary);
     }
     if (pub && pub !== primary) {
         parts.push(
-            `${i18n.t("hostOnline.publicIp", { ns: "notifications" })}: ${pub}`,
+            `${t("notifications:hostOnline.publicIp")}: ${pub}`,
         );
     }
     return parts.join(" · ");
@@ -106,9 +106,9 @@ export interface HostNotificationContent {
 export function formatHostOnlineNotification(
     h: HostOnlinePayload,
 ): HostNotificationContent {
-    const label = (key: string, value: string) =>
+    const label = (key: "os" | "user" | "ip" | "location", value: string) =>
         value
-            ? `${i18n.t(`hostOnline.${key}`, { ns: "notifications" })}: ${value}`
+            ? `${t(`notifications:hostOnline.${key}`)}: ${value}`
             : "";
 
     const lines = [
@@ -119,8 +119,7 @@ export function formatHostOnlineNotification(
     ].filter(Boolean);
 
     return {
-        title: i18n.t("hostOnline.title", {
-            ns: "notifications",
+        title: t("notifications:hostOnline.title", {
             host: hostDisplayName(h),
         }),
         body: lines.join("\n"),
@@ -139,9 +138,9 @@ export function showHostOnlineNotification(h: HostOnlinePayload): boolean {
 
 export function showTestNotification(): boolean {
     return showBrowserNotification(
-        i18n.t("hostOnline.testTitle", { ns: "notifications" }),
+        t("notifications:hostOnline.testTitle"),
         {
-            body: i18n.t("hostOnline.testBody", { ns: "notifications" }),
+            body: t("notifications:hostOnline.testBody"),
             tag: "platypus-test",
         },
     );

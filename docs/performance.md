@@ -161,6 +161,27 @@ the internet, set
 `inventory.auth_events_retention_days`: see
 [host inventory](host-inventory.md).
 
+### File integrity
+
+[Watched files](host-inventory.md#file-integrity) of 1,000 hosts, 200 each,
+scanned every hour for a simulated week without a change and one with 3
+changes a day on each host. Measured apart from the results above, without
+the network, real agents or the alert rules. 170 of the 200 files are the same on all hosts;
+a file has about 2 kB.
+
+| | SQLite | PostgreSQL |
+|---|---|---|
+| First scan of all hosts | 30 s | 64 s |
+| Hourly scan of all hosts, 4 at once | 7 to 8 s | 10 to 15 s |
+| One of these scans, median / p99 | 29 / 38 ms | 40 / 59 ms |
+| Database after the first scan | 222 MB | 270 MB |
+| Growth in a week without a change | none | 0.5 MB |
+| Growth in a week with 21,000 changes | 34 MB | 46 MB |
+| Written to its log in a week without a change | 3.8 GB | 0.2 GB |
+
+So a host takes about 0.25 MB, and a change of a small file 1.6 to 2.2 kB: 3
+changes a day are about 2 MB a host and year.
+
 ### Known limits
 
 - **The first seconds after a restart.** Signing in takes about 2 s while

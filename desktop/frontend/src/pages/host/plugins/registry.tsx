@@ -21,6 +21,7 @@ import DeveloperToolsView from "./sys-devtools/DeveloperToolsView";
 import RepositoriesView from "./sys-git-repos/RepositoriesView";
 import HardwareView from "./sys-hardware/HardwareView";
 import EnvActivity from "./sys-env/EnvActivity";
+import FileIntegrityView from "./sys-files-read/FileIntegrityView";
 import { FileCaps } from "./sys-file-caps-linux/FileCaps";
 import { Firewall } from "./sys-firewall/Firewall";
 import LoginsView from "./sys-logins/LoginsView";
@@ -76,6 +77,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     hardware: HardwareView,
     "developer-tools": DeveloperToolsView,
     repositories: RepositoriesView,
+    "file-integrity": FileIntegrityView,
     "credential-files": CredentialFilesView,
     "network-security": NetworkSecurityView,
     neighbours: NeighboursView,

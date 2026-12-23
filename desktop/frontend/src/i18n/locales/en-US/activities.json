@@ -1,7 +1,11 @@
 {
-    "search.placeholder": "Search action / target / meta",
-    "coalesced.badge": "×{{n}}, {{from}}–{{to}}",
-    "coalesced.title": "{{n}} identical reads between {{from}} and {{to}}, recorded as one row",
-    "coalesced.count": "Calls",
-    "coalesced.range": "Time range"
+    "search": {
+        "placeholder": "Search action / target / meta"
+    },
+    "coalesced": {
+        "badge": "×{{n}}, {{from}}–{{to}}",
+        "title": "{{n}} identical reads between {{from}} and {{to}}, recorded as one row",
+        "count": "Calls",
+        "range": "Time range"
+    }
 }

@@ -76,7 +76,7 @@ func TestRenderInstallScript_ServerCA(t *testing.T) {
 	if strings.Contains(got, "curl -fsSLk ") || strings.Contains(got, "TLS_MODE=insecure") {
 		t.Errorf("script skips TLS verification\n%s", got)
 	}
-	for _, want := range []string{"PLATYPUS_TLS_CA=", "export PLATYPUS_TLS_CA", "--cacert $CA_FILE", "base64 -d", "TLS_MODE=ca", "TLS_MODE=system"} {
+	for _, want := range []string{"PLATYPUS_TLS_CA=", "export PLATYPUS_TLS_CA", "--cacert $CA_FILE", "base64 -d", "openssl base64 -d -A", "TLS_MODE=ca", "TLS_MODE=system"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("script missing %q\n%s", want, got)
 		}
@@ -133,7 +133,7 @@ func TestRenderInstallScriptPS1_SystemTrustByDefault(t *testing.T) {
 // TestRenderInstallScript_DownloadCascade locks in the multi-tool
 // fallback that solves the macOS LibreSSL "unsupported algorithm"
 // cascade: the inner script must probe curl → wget → python3 →
-// fetch and proceed with the first one that's installed AND
+// fetch → ftp and proceed with the first one that's installed AND
 // succeeds. Without this, a single broken curl on the target host
 // blocks the whole install even though wget / python3 would work.
 func TestRenderInstallScript_DownloadCascade(t *testing.T) {
@@ -151,13 +151,15 @@ func TestRenderInstallScript_DownloadCascade(t *testing.T) {
 
 	// The cascade order matters: curl is the lowest-friction default
 	// (most hosts have it), wget is the most common fallback, python3
-	// works whenever both are missing or broken on TLS, and fetch is
-	// the BSD straggler. Verify they appear in that order.
+	// works whenever both are missing or broken on TLS, and fetch
+	// and ftp are all a new BSD has. Verify they appear in that order.
 	probes := []string{
 		"command -v curl",
 		"command -v wget",
 		"command -v python3",
 		"command -v fetch",
+		`"$OS" = openbsd`,
+		`"$OS" = netbsd`,
 	}
 	prev := -1
 	for _, p := range probes {
@@ -179,6 +181,8 @@ func TestRenderInstallScript_DownloadCascade(t *testing.T) {
 		`--ca-certificate=$CA_FILE`,
 		`ssl.create_default_context(cafile=`,
 		`--ca-cert=$CA_FILE`,
+		`-S cafile=$CA_FILE`,
+		`SSL_CERT_FILE=$CA_FILE`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("cascade missing CA-pin flag for one downloader: %q\n%s", want, got)

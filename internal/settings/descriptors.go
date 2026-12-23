@@ -186,6 +186,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "Keep at most this many changes per host; the oldest are deleted first. 0 = no cap.",
 	},
 	{
+		Key:         KeyInventoryFileVersionsRetention,
+		Type:        typeInt,
+		Section:     "inventory",
+		Label:       "Watched file version retention (days)",
+		Description: "Delete versions of watched files and their contents after this many days. The current and the accepted version always stay. 0 = keep forever.",
+	},
+	{
 		Key:         KeyInventoryScheduleIntervalHours,
 		Type:        typeInt,
 		Section:     "inventory",
@@ -331,6 +338,7 @@ var intDefaults = map[string]int{
 	KeyInventoryAuthEventsRetentionDays:  DefaultInventoryAuthEventsRetentionDays,
 	KeyInventoryAuthEventsMaxPerHost:     DefaultInventoryAuthEventsMaxPerHost,
 	KeyInventoryChangesRetentionDays:     DefaultInventoryChangesRetentionDays,
+	KeyInventoryFileVersionsRetention:    DefaultInventoryFileVersionsRetention,
 	KeyInventoryNeighboursRetentionDays:  DefaultInventoryNeighboursRetentionDays,
 	KeyInventoryChangesMaxPerHost:        DefaultInventoryChangesMaxPerHost,
 	KeyInventoryScheduleIntervalHours:    DefaultInventoryScheduleIntervalHours,

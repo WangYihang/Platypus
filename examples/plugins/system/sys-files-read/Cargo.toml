@@ -1,6 +1,6 @@
 [package]
 name = "sys-files-read"
-version = "1.0.6"
+version = "1.1.1"
 edition = "2021"
 publish = false
 
@@ -24,14 +24,19 @@ name = "sys_files_read"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+collector = { path = "../../shared/collector" }
 extism-pdk = "1.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.23"
+sha2 = { version = "0.10", default-features = false }
 # Pure-Rust DEFLATE (no C deps), small wasm footprint. Used for the
 # gzip wrapping in archive's TAR_GZ. flate2 selects miniz_oxide when
 # no system zlib backend is requested.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
+[dev-dependencies]
+collector = { path = "../../shared/collector", features = ["fake"] }
 
 [profile.release]
 opt-level = "z"

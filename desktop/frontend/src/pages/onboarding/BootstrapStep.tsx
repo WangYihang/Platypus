@@ -1,4 +1,5 @@
-import { Trans, useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 import { space } from "../../layout/theme";
 import { Button } from "@/components/ui/button";
@@ -42,22 +43,20 @@ export default function BootstrapStep({
     onBack,
     onSubmit,
 }: Props) {
-    const { t } = useTranslation("onboarding");
-    const { t: tc } = useTranslation("common");
+    const t = useT();
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[4] }}>
-            <ConfirmedBanner url={url} hint={t("bootstrap.title")} />
-            <StepHeading title={t("bootstrap.title")} subtitle={t("bootstrap.subtitle")} />
+            <ConfirmedBanner url={url} hint={t("onboarding:bootstrap.title")} />
+            <StepHeading title={t("onboarding:bootstrap.title")} subtitle={t("onboarding:bootstrap.subtitle")} />
             <Field
-                label={t("bootstrap.secretLabel")}
-                error={wrongSecret && tc("errors.wrongBootstrapSecret")}
+                label={t("onboarding:bootstrap.secretLabel")}
+                error={wrongSecret && t("common:errors.wrongBootstrapSecret")}
                 hint={
                     <div className="grid gap-2">
                         <span>
                             <Trans
-                                ns="onboarding"
-                                i18nKey="bootstrap.secretHint"
-                                components={{ code: <code /> }}
+                                k="onboarding:bootstrap.secretHint"
+                                parts={{ code: <code /> }}
                             />
                         </span>
                         <CopyBlock text={BOOTSTRAP_SECRET_COMMAND} />
@@ -73,13 +72,13 @@ export default function BootstrapStep({
                     aria-invalid={wrongSecret}
                 />
             </Field>
-            <Field label={t("bootstrap.adminUsername")}>
+            <Field label={t("onboarding:bootstrap.adminUsername")}>
                 <Input
                     value={username}
                     onChange={(e) => onUsername(e.target.value)}
                 />
             </Field>
-            <Field label={t("bootstrap.adminPassword")}>
+            <Field label={t("onboarding:bootstrap.adminPassword")}>
                 <Input
                     type="password"
                     value={password}
@@ -88,14 +87,14 @@ export default function BootstrapStep({
             </Field>
             <div style={{ display: "flex", gap: space[2] }}>
                 <Button variant="outline" onClick={onBack}>
-                    {tc("actions.back")}
+                    {t("common:actions.back")}
                 </Button>
                 <Button
                     onClick={onSubmit}
                     disabled={!secret || !username || !password} loading={busy}
                     style={{ marginLeft: "auto" }}
                 >
-                    {t("bootstrap.submit")}
+                    {t("onboarding:bootstrap.submit")}
                 </Button>
             </div>
         </div>

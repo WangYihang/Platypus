@@ -96,9 +96,6 @@ importers:
       i18next:
         specifier: ^27.2.13
         version: 27.2.13(typescript@7.1.2)
-      i18next-browser-languagedetector:
-        specifier: ^8.3.1
-        version: 8.3.1
       lucide-react:
         specifier: ^1.92.0
         version: 1.92.0(@types/react@19.3.4)(react@19.3.1)
@@ -2514,9 +2511,6 @@ packages:
 
   html-url-attributes@3.0.1:
     resolution: {integrity: sha512-ol6UPyBWqsrO6EJySPz2O7ZSr856WDrEzM5zMqp+FJJLGMW35cLYmmZnl0vztAZxRUoNZJFTCohfjuIJ8I4QBQ==}
-
-  i18next-browser-languagedetector@8.3.1:
-    resolution: {integrity: sha512-W7dfKWlmaxuy5zsKsu8vKm7SQ0R6T1Tw7XRMKCh3bt98q9m5Q73GKF1PiqtvcwzC+AZvfUCugbfcIYQkDfHeAg==}
 
   i18next@27.2.13:
     resolution: {integrity: sha512-0B1hvWlkZiKAv42gbpafbzV/q6UIUv4p4ZuQgUOjNa66DvZRVzizA47gXTzA+dgJaUDAnX0YF2oUpC1P0QwSgw==}
@@ -5466,10 +5460,6 @@ snapshots:
   html-parse-stringify@4.0.1: {}
 
   html-url-attributes@3.0.1: {}
-
-  i18next-browser-languagedetector@8.3.1:
-    dependencies:
-      '@babel/runtime': 7.29.7
 
   i18next@27.2.13(typescript@7.1.2):
     optionalDependencies:

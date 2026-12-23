@@ -49,6 +49,7 @@ mod walk;
 use host::{for_each_dir_entry, list_dir_opt, now_ms, read_opt, Host};
 #[cfg(test)]
 use host::{walk_dir_pages, ListdirPage, ListdirPageRequest, LISTDIR_PAGE_SIZE, ORDER_FS};
+use rules::{Syntax, MASK};
 use walk::{AuditConfig, Budget, Step, WebState};
 
 // ---- response shapes (mirrors v2pb encodings) -------------------
@@ -372,11 +373,17 @@ struct EnvState {
     pending: Vec<u32>,
 }
 
+/// STATE_FORMAT 1: the leaks kept hold no part of a command line. A round
+/// that an earlier build began starts over.
+const STATE_FORMAT: u32 = 1;
+
 /// RoundState is everything a later segment needs: per-auditor
 /// progress, the cumulative leaks and the resumable auditors' queues.
 #[derive(Serialize, Deserialize, Default, Debug)]
 #[serde(default)]
 struct RoundState {
+    /// STATE_FORMAT of the build that saved it.
+    format: u32,
     /// The token that resumes this state.
     token: String,
     round: u64,
@@ -399,6 +406,7 @@ fn select_auditors(req: &AuditRequest) -> Vec<&'static Auditor> {
 
 fn fresh_state(selected: &[&'static Auditor]) -> RoundState {
     RoundState {
+        format: STATE_FORMAT,
         auditors: selected
             .iter()
             .map(|a| AuditorProgress { id: a.id.to_string(), category: a.category.to_string(), ..Default::default() })
@@ -425,6 +433,9 @@ fn load_round(h: &mut dyn Host, token: &str, selected: &[&'static Auditor]) -> R
     let same = st.token == token
         && st.auditors.len() == selected.len()
         && st.auditors.iter().zip(selected).all(|(p, a)| p.id == a.id);
+    if st.format != STATE_FORMAT {
+        return Err("resume state is of another version; started a new round".to_string());
+    }
     if !same {
         return Err("resume state belongs to a different audit; started a new round".to_string());
     }
@@ -654,8 +665,13 @@ fn audit_shell_history(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak> 
             // ": 1700000000:0;real-cmd" gets matched as "real-cmd".
             let normalized = normalize_zsh_history(&raw);
             // Rule-pack pass.
-            for (rule_idx, lineno, m) in rules::scan_text(&normalized) {
+            let commands: Vec<Option<(&BehaviouralRule, String)>> = normalized.lines().map(match_behavioural).collect();
+            for (rule_idx, lineno, m) in rules::scan_text(&normalized, Syntax::of(&path)) {
                 let r = &rules::RULES[rule_idx];
+                // The behavioural finding says more about the same value.
+                if r.id.starts_with("generic-") && commands[lineno - 1].is_some() {
+                    continue;
+                }
                 out.push(ConfigLeak {
                     id: format!("shell.history.gitleaks.{}", safe_id(r.id)),
                     auditor_id: "shell.history".to_string(),
@@ -663,7 +679,7 @@ fn audit_shell_history(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak> 
                     risk: r.risk.to_string(),
                     title: r.title.to_string(),
                     location: format!("{path}:{lineno}"),
-                    match_redacted: redact(&m),
+                    match_redacted: m,
                     pattern: r.id.to_string(),
                     description: format!(
                         "A {} value was found in shell history. Plaintext credentials in history files leak via .bash_history backups, screen-sharing, and anyone with read access to the user's home directory.",
@@ -674,8 +690,8 @@ fn audit_shell_history(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak> 
                 });
             }
             // Behavioural pass.
-            for (lineno, line) in normalized.lines().enumerate() {
-                if let Some(b) = match_behavioural(line) {
+            for (lineno, command) in commands.into_iter().enumerate() {
+                if let Some((b, evidence)) = command {
                     out.push(ConfigLeak {
                         id: format!("shell.history.behavior.{}", b.id),
                         auditor_id: "shell.history".to_string(),
@@ -683,7 +699,7 @@ fn audit_shell_history(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak> 
                         risk: "medium".to_string(),
                         title: b.title.to_string(),
                         location: format!("{path}:{}", lineno + 1),
-                        match_redacted: redact_command_line(line),
+                        match_redacted: evidence,
                         pattern: format!("behavior:{}", b.id),
                         description: b.description.to_string(),
                         remediation: b.remediation.to_string(),
@@ -747,173 +763,63 @@ const BEHAVIOURAL: &[BehaviouralRule] = &[
 
 // match_behavioural is a hand-coded substring scanner — the legacy Go
 // auditor used regex but the patterns are simple enough that a state
-// machine over byte slices keeps the wasm artefact small. Returns
-// the rule that matched, or None.
-fn match_behavioural(line: &str) -> Option<&'static BehaviouralRule> {
+// machine over byte slices keeps the wasm artefact small. Returns the
+// rule that matched, or None, and what the finding shows: the program
+// and the flag or variable, and nothing else of the line, which may hold
+// more secrets than the one that was recognised.
+fn match_behavioural(line: &str) -> Option<(&'static BehaviouralRule, String)> {
     if matches_mysql_inline(line) {
-        return Some(&BEHAVIOURAL[0]);
+        return Some((&BEHAVIOURAL[0], format!("mysql -p{MASK}")));
     }
     if matches_curl_basic_auth(line) {
-        return Some(&BEHAVIOURAL[1]);
+        return Some((&BEHAVIOURAL[1], format!("curl -u {MASK}")));
     }
-    if matches_export_secret(line) {
-        return Some(&BEHAVIOURAL[2]);
-    }
-    None
+    let name = exported_secret(line)?;
+    Some((&BEHAVIOURAL[2], format!("export {name}={MASK}")))
 }
 
-// matches_mysql_inline: "mysql ... -p<char>" where the next char
-// after -p is non-whitespace (i.e. the password is on the cmdline).
+/// is_password: a command line goes on with a password, maybe in quotes,
+/// and not with what stands for one ($PASS, <password>).
+fn is_password(rest: &str) -> bool {
+    let value = match rest.chars().next() {
+        Some(quote @ ('"' | '\'')) => rest[1..].split(quote).next(),
+        _ => rest.split([' ', '\t', ';', '&', '|']).next(),
+    };
+    !rules::is_placeholder(value.unwrap_or(""))
+}
+
+// matches_mysql_inline: "mysql ... -p<password>".
 fn matches_mysql_inline(line: &str) -> bool {
-    let trimmed = line.trim_start();
-    let has_mysql = trimmed.split_whitespace().any(|tok| tok == "mysql");
-    if !has_mysql {
-        return false;
-    }
-    let bytes = line.as_bytes();
-    let mut i = 0;
-    while i + 2 < bytes.len() {
-        // -p must be preceded by whitespace or be at start.
-        let preceded_by_space = i == 0 || bytes[i - 1] == b' ' || bytes[i - 1] == b'\t';
-        if preceded_by_space && bytes[i] == b'-' && bytes[i + 1] == b'p' {
-            let next = bytes[i + 2];
-            // Non-empty inline password: anything but whitespace / EOF.
-            if next != b' ' && next != b'\t' && next != b'\n' && next != b'-' {
-                return true;
-            }
-        }
-        i += 1;
-    }
-    false
+    line.split_whitespace().any(|tok| tok == "mysql")
+        && line
+            .split_whitespace()
+            .filter_map(|tok| tok.strip_prefix("-p"))
+            .any(|password| !password.starts_with('-') && is_password(password))
 }
 
 // matches_curl_basic_auth: "curl ... -u user:..." or "--user user:..."
 fn matches_curl_basic_auth(line: &str) -> bool {
-    let has_curl = line.split_whitespace().any(|tok| tok == "curl");
-    if !has_curl {
-        return false;
-    }
-    let mut iter = line.split_whitespace().peekable();
-    while let Some(tok) = iter.next() {
-        if tok == "-u" || tok == "--user" {
-            if let Some(val) = iter.peek() {
-                if val.contains(':') && !val.ends_with(':') {
-                    return true;
-                }
-            }
-        }
-    }
-    false
+    let words: Vec<&str> = line.split_whitespace().collect();
+    words.contains(&"curl")
+        && words.windows(2).any(|w| {
+            matches!(w[0], "-u" | "--user") && w[1].split_once(':').is_some_and(|(_, password)| is_password(password))
+        })
 }
 
-// matches_export_secret: "export FOO_KEY=..." or "FOO_TOKEN=...".
-// Case-insensitive on the keyword, case-sensitive on the var name
-// suffix (KEY/TOKEN/SECRET/PASSWORD/PASSWD/PWD).
-fn matches_export_secret(line: &str) -> bool {
+// exported_secret is the FOO_KEY of "export FOO_KEY=...". Case-insensitive
+// on the suffix of the name (KEY/TOKEN/SECRET/PASSWORD/PASSWD/PWD).
+fn exported_secret(line: &str) -> Option<&str> {
     let stripped = line.trim_start_matches([' ', '\t', ';']);
-    let after_export = if let Some(rest) = stripped.strip_prefix("export ") {
-        rest
-    } else if let Some(rest) = stripped.strip_prefix("EXPORT ") {
-        rest
-    } else {
-        return false;
-    };
-    let after_export = after_export.trim_start();
-    // Find first '=' on the variable.
-    let eq = match after_export.find('=') {
-        Some(i) => i,
-        None => return false,
-    };
-    let name = after_export[..eq].trim();
-    if name.is_empty() {
-        return false;
-    }
+    let rest = stripped.strip_prefix("export ").or_else(|| stripped.strip_prefix("EXPORT "))?;
+    let (name, value) = rest.trim_start().split_once('=')?;
     let upper = name.to_ascii_uppercase();
-    upper.ends_with("KEY")
-        || upper.ends_with("TOKEN")
-        || upper.ends_with("SECRET")
-        || upper.ends_with("PASSWORD")
-        || upper.ends_with("PASSWD")
-        || upper.ends_with("PWD")
+    let secret = ["KEY", "TOKEN", "SECRET", "PASSWORD", "PASSWD", "PWD"].iter().any(|end| upper.ends_with(end));
+    (secret && is_variable(name) && is_password(value)).then_some(name)
 }
 
-fn redact_command_line(line: &str) -> String {
-    const MAX: usize = 96;
-    let truncated = if line.len() > MAX {
-        format!("{}…", &line[..MAX])
-    } else {
-        line.to_string()
-    };
-    // Mask the most common credential-bearing patterns.
-    let masked = mask_kv(&truncated);
-    mask_basic_auth(&masked)
-}
-
-fn mask_kv(s: &str) -> String {
-    // Replace VAR=value where VAR ends in KEY/TOKEN/SECRET/PASSWORD/PASSWD/PWD
-    // with VAR=****. Operates on whitespace-separated tokens to stay
-    // UTF-8 safe (multi-byte chars like '…' don't get mangled).
-    let mut out = String::with_capacity(s.len());
-    let mut first = true;
-    for tok in s.split(' ') {
-        if !first {
-            out.push(' ');
-        }
-        first = false;
-        // Handle leading punctuation such as ';' from compound commands.
-        let lead_idx = tok
-            .char_indices()
-            .find(|(_, c)| !matches!(*c, ';' | ',' | '|' | '&'))
-            .map(|(i, _)| i)
-            .unwrap_or(tok.len());
-        out.push_str(&tok[..lead_idx]);
-        let body = &tok[lead_idx..];
-        let eq = match body.find('=') {
-            Some(i) => i,
-            None => {
-                out.push_str(body);
-                continue;
-            }
-        };
-        let name = &body[..eq];
-        let upper = name.to_ascii_uppercase();
-        let credential_shaped = upper.ends_with("KEY")
-            || upper.ends_with("TOKEN")
-            || upper.ends_with("SECRET")
-            || upper.ends_with("PASSWORD")
-            || upper.ends_with("PASSWD")
-            || upper.ends_with("PWD");
-        if credential_shaped {
-            out.push_str(name);
-            out.push_str("=****");
-        } else {
-            out.push_str(body);
-        }
-    }
-    out
-}
-
-fn mask_basic_auth(s: &str) -> String {
-    // Replace " -u user:pass" / " --user user:pass" with " -u user:****".
-    let mut out = String::with_capacity(s.len());
-    let mut tokens = s.split(' ').peekable();
-    while let Some(tok) = tokens.next() {
-        out.push_str(tok);
-        if (tok == "-u" || tok == "--user") && tokens.peek().is_some() {
-            out.push(' ');
-            let next = tokens.next().unwrap();
-            if let Some(idx) = next.find(':') {
-                out.push_str(&next[..=idx]);
-                out.push_str("****");
-            } else {
-                out.push_str(next);
-            }
-        }
-        if tokens.peek().is_some() {
-            out.push(' ');
-        }
-    }
-    out
+/// is_variable: a name the shell takes for one.
+fn is_variable(name: &str) -> bool {
+    !name.is_empty() && name.chars().all(|c| c == '_' || c.is_ascii_alphanumeric())
 }
 
 // ============================================================
@@ -956,7 +862,7 @@ fn audit_cloud_dotfiles(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak>
                 continue;
             }
             // Rule-pack pass.
-            for (rule_idx, lineno, m) in rules::scan_text(&raw) {
+            for (rule_idx, lineno, m) in rules::scan_text(&raw, Syntax::of(&path)) {
                 let r = &rules::RULES[rule_idx];
                 out.push(ConfigLeak {
                     id: format!("cloud.aws.gitleaks.{}", safe_id(r.id)),
@@ -965,7 +871,7 @@ fn audit_cloud_dotfiles(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak>
                     risk: r.risk.to_string(),
                     title: r.title.to_string(),
                     location: format!("{path}:{lineno}"),
-                    match_redacted: redact(&m),
+                    match_redacted: m,
                     pattern: r.id.to_string(),
                     description: format!("A {} value was found in this credential dotfile. Tools like aws-cli and gcloud write these files with restrictive perms by default; loosening them or copying them into images is the most common cloud-account hijack vector.", r.title.to_lowercase()),
                     remediation: "Rotate the credential at its issuer. Prefer instance/role credentials (IAM role, GKE service account, managed identity) over long-lived keys on disk.".to_string(),
@@ -1227,9 +1133,11 @@ fn scan_environ(pid: u32, comm: &str, environ: &str) -> Vec<ConfigLeak> {
         if pair.is_empty() {
             continue;
         }
-        let name = pair.split('=').next().unwrap_or("");
+        // A process may overwrite this memory: without a "=" there is no
+        // name, and what is there could be the secret itself.
+        let name = pair.split_once('=').map_or("?", |(name, _)| if is_variable(name) { name } else { "?" });
         let loc = format!("pid={pid} comm={comm} env={name}");
-        if let Some((rule_idx, _, m)) = first_rule_match(pair) {
+        if let Some((rule_idx, m)) = rules::scan_line(pair, Syntax::Plain) {
             let r = &rules::RULES[rule_idx];
             out.push(ConfigLeak {
                 id: format!("env.process.gitleaks.{}", safe_id(r.id)),
@@ -1238,7 +1146,7 @@ fn scan_environ(pid: u32, comm: &str, environ: &str) -> Vec<ConfigLeak> {
                 risk: r.risk.to_string(),
                 title: r.title.to_string(),
                 location: loc,
-                match_redacted: redact(&m),
+                match_redacted: m,
                 pattern: r.id.to_string(),
                 description: format!("Process {comm} (pid {pid}) has a {} value in its environment. Env vars are visible to every child process and to anyone with /proc read access for that uid.", r.title.to_lowercase()),
                 remediation: "Restart the process after rotating the credential. Prefer reading secrets from a 600-perm file or a secret manager rather than leaving them in the env.".to_string(),
@@ -1247,14 +1155,6 @@ fn scan_environ(pid: u32, comm: &str, environ: &str) -> Vec<ConfigLeak> {
         }
     }
     out
-}
-
-
-// first_rule_match scans a single string against the rule pack and
-// returns the first hit. Used by env.process which feeds one
-// NAME=VALUE at a time.
-fn first_rule_match(s: &str) -> Option<(usize, usize, String)> {
-    rules::scan_line(s).map(|(idx, m)| (idx, 1, m))
 }
 
 // ============================================================
@@ -1297,8 +1197,11 @@ fn scan_db_cred(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Vec<ConfigL
     };
     let mut out = Vec::new();
     // Rule-pack pass.
-    for (rule_idx, lineno, m) in rules::scan_text(&raw) {
+    for (rule_idx, lineno, m) in rules::scan_text(&raw, Syntax::of(path)) {
         let r = &rules::RULES[rule_idx];
+        if r.id == rules::GENERIC_PASSWORD {
+            continue; // password_kv below reports these
+        }
         out.push(ConfigLeak {
             id: format!("db.config.gitleaks.{}", safe_id(r.id)),
             auditor_id: "db.config".to_string(),
@@ -1306,7 +1209,7 @@ fn scan_db_cred(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Vec<ConfigL
             risk: r.risk.to_string(),
             title: r.title.to_string(),
             location: format!("{path}:{lineno}"),
-            match_redacted: redact(&m),
+            match_redacted: m,
             pattern: r.id.to_string(),
             description: format!("A {} value was found in this database config. Anyone who can read the file can authenticate.", r.title.to_lowercase()),
             remediation: "Use a credential helper (mysql-config-editor, .my.cnf [client] section with chmod 600), an AUTH socket, or a secret manager.".to_string(),
@@ -1339,7 +1242,7 @@ fn scan_db_cred(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Vec<ConfigL
             risk: "low".to_string(),
             title: "Database password configured in clear text".to_string(),
             location: format!("{path}:{}", i + 1),
-            match_redacted: "password=****".to_string(),
+            match_redacted: format!("password={MASK}"),
             pattern: "behavior:password-kv".to_string(),
             description: "A `password=` line in this database config means the credential is on disk in plaintext.".to_string(),
             remediation: "Use a credential helper, an AUTH socket, or restrict file mode to 600 and document the threat model.".to_string(),
@@ -1360,21 +1263,15 @@ fn check_pg_hba(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Vec<ConfigL
         if t.is_empty() || t.starts_with('#') {
             continue;
         }
+        // type database user [address [netmask]] method [options]
         let fields: Vec<&str> = t.split_whitespace().collect();
-        if fields.len() < 4 {
-            continue;
-        }
-        let method = fields[fields.len() - 1];
-        if !method.eq_ignore_ascii_case("trust") {
-            continue;
-        }
         let is_local = fields[0].eq_ignore_ascii_case("local");
-        let addr = if !is_local && fields.len() >= 5 {
-            fields[3]
-        } else {
-            ""
-        };
-        if is_local || addr == "127.0.0.1/32" || addr == "::1/128" {
+        let netmask = !is_local && fields.get(4).is_some_and(|f| f.contains(['.', ':']));
+        let method = if is_local { 3 } else { 4 + usize::from(netmask) };
+        if !fields.get(method).is_some_and(|m| m.eq_ignore_ascii_case("trust")) {
+            continue;
+        }
+        if is_local || fields[3] == "127.0.0.1/32" || fields[3] == "::1/128" {
             continue;
         }
         out.push(ConfigLeak {
@@ -1384,7 +1281,7 @@ fn check_pg_hba(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Vec<ConfigL
             risk: "high".to_string(),
             title: "PostgreSQL accepts trust authentication from a network client".to_string(),
             location: format!("{path}:{}", i + 1),
-            match_redacted: t.to_string(),
+            match_redacted: fields[..=method].join(" "),
             pattern: "behavior:pg-hba-trust".to_string(),
             description: "A pg_hba.conf entry with method `trust` lets any client matching the address authenticate as any database user with no credential check. On a non-loopback address this is a remote-exposure issue.".to_string(),
             remediation: "Replace `trust` with `md5`, `scram-sha-256`, or `cert`, then `pg_ctl reload`.".to_string(),
@@ -1537,15 +1434,17 @@ fn is_webapp_config_file(name: &str) -> bool {
     if WEBAPP_FILENAMES.iter().any(|n| *n == lower) {
         return true;
     }
-    // .NET appsettings.<env>.json variants.
-    lower.starts_with("appsettings.") && lower.ends_with(".json")
+    // .NET appsettings.<env>.json variants, but not an example to copy.
+    lower.starts_with("appsettings.")
+        && lower.ends_with(".json")
+        && !["example", "sample", "template"].iter().any(|n| lower.contains(n))
 }
 
 /// scan_webapp_file runs the rule pack over one config file and flags a
 /// world-readable mode.
 fn scan_webapp_file(path: &str, raw: &str, mode: u32) -> Vec<ConfigLeak> {
     let mut out = Vec::new();
-    for (rule_idx, lineno, m) in rules::scan_text(raw) {
+    for (rule_idx, lineno, m) in rules::scan_text(raw, Syntax::of(path)) {
         let r = &rules::RULES[rule_idx];
         out.push(ConfigLeak {
             id: format!("webapp.config.gitleaks.{}", safe_id(r.id)),
@@ -1554,7 +1453,7 @@ fn scan_webapp_file(path: &str, raw: &str, mode: u32) -> Vec<ConfigLeak> {
             risk: r.risk.to_string(),
             title: r.title.to_string(),
             location: format!("{path}:{lineno}"),
-            match_redacted: redact(&m),
+            match_redacted: m,
             pattern: r.id.to_string(),
             description: format!("A {} value was found in this web-app config. If the file is shipped into a container image or readable by other UIDs, the credential's blast radius is the entire host.", r.title.to_lowercase()),
             remediation: "Read secrets from a sourced .env file outside the deploy tree (chmod 600), or inject via a secret manager / orchestrator.".to_string(),
@@ -1619,19 +1518,6 @@ fn safe_id(s: &str) -> String {
         .collect()
 }
 
-// redact returns first 4 + last 4 chars with **** between them. <=8
-// chars get replaced wholesale with stars, matching the legacy
-// gopsutil-era output.
-fn redact(s: &str) -> String {
-    let chars: Vec<char> = s.chars().collect();
-    if chars.len() <= 8 {
-        return "*".repeat(chars.len());
-    }
-    let head: String = chars.iter().take(4).collect();
-    let tail: String = chars.iter().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect();
-    format!("{head}****{tail}")
-}
-
 
 // ============================================================
 // Pure-function unit tests (host build, not wasm)
@@ -1639,23 +1525,6 @@ fn redact(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    // ---- redact ---------------------------------------------
-
-    #[test]
-    fn redact_long_string() {
-        let r = redact("AKIAIOSFODNN7EXAMPLE_padding"); // 28 chars
-        assert!(r.starts_with("AKIA"));
-        assert!(r.contains("****"));
-        assert!(r.ends_with("ding"));
-    }
-
-    #[test]
-    fn redact_short_strings() {
-        assert_eq!(redact("short"), "*****");
-        assert_eq!(redact("12345678"), "********");
-        assert_eq!(redact(""), "");
-    }
 
     // ---- normalize_zsh_history ------------------------------
 
@@ -1696,53 +1565,182 @@ mod tests {
 
     #[test]
     fn behavioural_export_secret() {
-        assert!(matches_export_secret("export AWS_SECRET_KEY=foo"));
-        assert!(matches_export_secret("export AWS_ACCESS_TOKEN=abc"));
-        assert!(matches_export_secret("export DB_PASSWORD=hunter2"));
-        assert!(matches_export_secret("export FOO_PWD=x"));
-        assert!(!matches_export_secret("export PATH=/usr/bin")); // not a credential-shaped suffix
-        assert!(!matches_export_secret("FOO=bar")); // no export keyword
+        assert!(exported_secret("export AWS_SECRET_KEY=foo").is_some());
+        assert!(exported_secret("export AWS_ACCESS_TOKEN=abc").is_some());
+        assert!(exported_secret("export DB_PASSWORD=hunter2").is_some());
+        assert!(exported_secret("export FOO_PWD=x").is_some());
+        assert!(exported_secret("export PATH=/usr/bin").is_none()); // not a credential-shaped suffix
+        assert!(exported_secret("FOO=bar").is_none()); // no export keyword
     }
 
     #[test]
     fn match_behavioural_routes_correctly() {
         assert_eq!(
-            match_behavioural("mysql -u root -psecret").map(|r| r.id),
+            match_behavioural("mysql -u root -psecret").map(|(r, _)| r.id),
             Some("mysql-inline-password")
         );
         assert_eq!(
-            match_behavioural("curl -u admin:hunter2 https://x").map(|r| r.id),
+            match_behavioural("curl -u admin:hunter2 https://x").map(|(r, _)| r.id),
             Some("curl-basic-auth")
         );
         assert_eq!(
-            match_behavioural("export GITHUB_TOKEN=abc").map(|r| r.id),
+            match_behavioural("export GITHUB_TOKEN=abc").map(|(r, _)| r.id),
             Some("export-secret")
         );
         assert!(match_behavioural("ls -la").is_none());
     }
 
-    // ---- redact_command_line --------------------------------
-
     #[test]
-    fn redact_command_line_truncates_long() {
-        let line = "x".repeat(200);
-        let red = redact_command_line(&line);
-        assert!(red.ends_with("…"));
-        assert!(red.len() < line.len());
+    fn behavioural_placeholders_stay_quiet() {
+        for line in [
+            "mysql -u root -p$DB_PASS shop",
+            "mysql -p\"${DB_PASS}\"",
+            "mysql -p<password>",
+            "curl -u \"$USER:$PASS\" https://api",
+            "curl -u admin:changeme https://api",
+            "export API_KEY=",
+            "export API_KEY=\"\"",
+            "export API_KEY=$(cat /run/secrets/key)",
+            "export SSH_KEY=~/.ssh/id_ed25519",
+            "export DB_PASSWORD=<password> # fill in",
+        ] {
+            assert!(match_behavioural(line).is_none(), "{line}");
+        }
+        assert!(match_behavioural("export DB_PASSWORD=hunter2 && curl https://example.com").is_some());
+    }
+
+    // ---- what findings show ---------------------------------
+
+    const SECRET: &str = "Zq7-s3kr3t.Vw9xK2mN4pR8tY6u";
+
+    /// all_of runs every auditor over a host whose file at path is body.
+    fn all_of(path: &str, body: &str) -> AuditResponse {
+        let mut h = host::fake::FakeHost::new();
+        h.add_file(path, body);
+        run_config_audit(&mut h, &AuditRequest::default(), &AuditConfig::default())
+    }
+
+    /// No answer may hold the secret or a part of it, found or not. found
+    /// is the pattern of the finding there must be, "" for none.
+    fn hides(path: &str, body: &str, found: &str) {
+        let resp = all_of(path, body);
+        let patterns: Vec<&str> = resp.leaks.iter().map(|l| l.pattern.as_str()).collect();
+        assert!(found.is_empty() || patterns.contains(&found), "{path}: {body}: {patterns:?}");
+        let out = serde_json::to_string(&resp).unwrap();
+        for part in [&SECRET[..12], &SECRET[8..20], &SECRET[SECRET.len() - 6..]] {
+            assert!(!out.contains(part), "{path}: {body}: {out}");
+        }
     }
 
     #[test]
-    fn redact_command_line_masks_kv() {
-        let red = redact_command_line("export AWS_SECRET=value-here-xxx more args");
-        assert!(red.contains("AWS_SECRET=****"));
-        assert!(!red.contains("value-here-xxx"));
+    fn command_lines_do_not_show_their_secrets() {
+        for (line, found) in [
+            ("mysql -h db -u shop -pSECRET shop", "behavior:mysql-inline-password"),
+            ("mysql -p'SECRET with more' shop", "behavior:mysql-inline-password"),
+            ("mysqldump -pSECRET shop", ""),
+            ("mysql --password=SECRET", "generic-password"),
+            ("curl -u admin:SECRET https://shop.test/orders", "behavior:curl-basic-auth"),
+            ("curl -u \"admin:first SECRET\" https://shop.test", "behavior:curl-basic-auth"),
+            ("curl -u admin:x1y2 -H 'X-Token: SECRET' https://a.test?token=SECRET", "behavior:curl-basic-auth"),
+            ("curl --user SECRET: https://shop.test", ""),
+            ("curl -uadmin:SECRET https://shop.test", ""),
+            ("curl -H 'Authorization: Basic SECRET' https://shop.test", ""),
+            ("curl -H 'X-Api-Key: SECRET' https://shop.test", "generic-api-key"),
+            ("curl -d '{\"password\":\"SECRET\"}' https://shop.test", "generic-password"),
+            ("curl -d \"{\\\"password\\\":\\\"SECRET\\\"}\" https://shop.test", "generic-password"),
+            ("curl https://admin:SECRET@shop.test/", "basic-auth-url"),
+            ("curl https://admin:p@SECRET@shop.test/", "basic-auth-url"),
+            ("export ADMIN_PASSWORD=SECRET", "behavior:export-secret"),
+            ("export ADMIN_PASSWORD='one SECRET'", "behavior:export-secret"),
+            ("export A_KEY=x1 B=SECRET", "behavior:export-secret"),
+            ("DB_PASSWORD=SECRET ./run", "generic-password"),
+            ("PGPASSWORD=SECRET psql -h db shop", "generic-password"),
+            ("psql postgres://shop:SECRET@db/shop", "basic-auth-url"),
+            ("sshpass -p SECRET ssh root@db", ""),
+            ("sshpass -pSECRET ssh root@db", ""),
+            ("redis-cli -a SECRET ping", ""),
+            ("redis-cli -u redis://:SECRET@db:6379", "basic-auth-url"),
+            ("docker login -u shop -p SECRET registry.test", ""),
+            ("docker login --password=SECRET registry.test", "generic-password"),
+            ("mongo -u shop -p SECRET", ""),
+        ] {
+            let body = format!("ls\n{}\n", line.replace("SECRET", SECRET));
+            hides("/root/.bash_history", &body, found);
+        }
     }
 
     #[test]
-    fn redact_command_line_masks_basic_auth() {
-        let red = redact_command_line("curl -u admin:hunter2 https://api");
-        assert!(red.contains("admin:****"));
-        assert!(!red.contains("hunter2"));
+    fn files_do_not_show_their_secrets() {
+        for (path, body, found) in [
+            ("/root/.netrc", "machine a.test login shop password SECRET\n", ""),
+            ("/root/.pgpass", "db:5432:shop:shop:SECRET\n", ""),
+            ("/root/.my.cnf", "[client]\npassword = SECRET\n", "behavior:password-kv"),
+            ("/root/.git-credentials", "https://shop:SECRET@git.test\n", "basic-auth-url"),
+            ("/root/.npmrc", "//registry.test/:_authToken=SECRET\n", "generic-secret"),
+            ("/root/.pypirc", "password: SECRET\n", "generic-password"),
+            ("/root/.docker/config.json", "{\"auths\":{\"a.test\":{\"auth\":\"SECRET\"}}}", ""),
+            ("/root/.ssh/id_rsa", "-----BEGIN RSA PRIVATE KEY-----\nSECRET\n", "behavior:ssh-key-unencrypted"),
+            ("/root/.ssh/authorized_keys", "ssh-ed25519 SECRET me\n", "behavior:authorized-no-options"),
+            ("/etc/redis/redis.conf", "masterauth SECRET\nprotected-mode no\n", "behavior:redis-protected-mode-off"),
+            ("/etc/mongod.conf", "keyFile: SECRET\n", "behavior:mongo-no-auth"),
+            ("/srv/a/.env", "DB_PASSWORD=SECRET\n", "generic-password"),
+            ("/srv/a/.env", "DATABASE_URL=mysql://shop:SECRET@db/shop\n", "basic-auth-url"),
+            ("/srv/a/settings.py", "x = {\"PASSWORD\": \"SECRET\"}\n", "generic-password"),
+            ("/srv/a/wp-config.php", "define( 'DB_PASSWORD', 'SECRET' );\n", "generic-password"),
+        ] {
+            hides(path, &body.replace("SECRET", SECRET), found);
+        }
+    }
+
+    #[test]
+    fn process_environments_do_not_show_their_secrets() {
+        for (environ, found) in [
+            ("A=1\0DB_PASSWORD=SECRET\0", "generic-password"),
+            ("BACKUP_URL=https://backup:SECRET@backup.test\0", "basic-auth-url"),
+            // A title written over the environment: no name.
+            ("worker --password=SECRET https://a:SECRET@b.test", "basic-auth-url"),
+            ("https://a:SECRET@b.test", "basic-auth-url"),
+        ] {
+            let leaks = scan_environ(7, "app", &environ.replace("SECRET", SECRET));
+            assert_eq!(leaks[0].pattern, found);
+            assert!(!format!("{leaks:?}").contains(&SECRET[8..20]), "{leaks:?}");
+        }
+        assert_eq!(scan_environ(7, "app", "https://a:s3kr3t@b.test")[0].location, "pid=7 comm=app env=?");
+    }
+
+    #[test]
+    fn pg_hba_shows_only_the_rule() {
+        let path = "/etc/postgresql/main/pg_hba.conf";
+        for (line, shown) in [
+            ("host all all 0.0.0.0/0 trust # was SECRET", Some("host all all 0.0.0.0/0 trust")),
+            ("host all all 10.0.0.0 255.0.0.0 trust", Some("host all all 10.0.0.0 255.0.0.0 trust")),
+            ("host all all 0.0.0.0/0 ldap ldapbindpasswd=SECRET # not trust", None),
+            ("local all all trust", None),
+            ("host all all 127.0.0.1/32 trust", None),
+            ("host", None),
+        ] {
+            let resp = all_of(path, &line.replace("SECRET", SECRET));
+            assert_eq!(resp.leaks.first().map(|l| l.match_redacted.as_str()), shown, "{line}");
+        }
+    }
+
+    /// A line was cut at byte 96, in the middle of a character.
+    #[test]
+    fn long_lines_with_multi_byte_characters() {
+        for pad in 0..4 {
+            let filler = format!("{}{}", "x".repeat(pad), "密码é🔑".repeat(40));
+            let line = format!("export ADMIN_PASSWORD={SECRET} {filler}\nmysql -p{filler}\ncurl -u {filler}:{filler}\nDB_PASSWORD={filler}\n");
+            hides("/root/.bash_history", &line, "behavior:mysql-inline-password");
+            assert_eq!(all_of("/root/.bash_history", &line).leaks.len(), 4);
+        }
+    }
+
+    #[test]
+    fn one_value_is_one_finding() {
+        let resp = all_of("/root/.bash_history", &format!("export ADMIN_PASSWORD={SECRET}\n"));
+        assert_eq!(resp.leaks.len(), 1);
+        assert_eq!(resp.leaks[0].match_redacted, "export ADMIN_PASSWORD=****");
+        assert_eq!(all_of("/root/.my.cnf", &format!("password={SECRET}\n")).leaks.len(), 1);
     }
 
     // ---- safe_id --------------------------------------------
@@ -1866,6 +1864,8 @@ mod tests {
         assert!(!is_webapp_config_file("README.md"));
         assert!(!is_webapp_config_file("index.php"));
         assert!(!is_webapp_config_file("appsettings.txt"));
+        assert!(!is_webapp_config_file("appsettings.Example.json"));
+        assert!(!is_webapp_config_file(".env.example"));
     }
 }
 

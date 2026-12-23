@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 import { useParams } from "react-router-dom";
 
 import PageShell from "@/components/PageShell";
@@ -11,12 +11,12 @@ import { useLiveInspections } from "@/lib/queries/inspections";
 // inspections that keep a record of it. An inspection and a run are pages
 // of their own, with their own heading.
 export default function SecurityShell() {
-    const { t } = useTranslation("security");
+    const t = useT();
     const { inspectionId, runId } = useParams();
     useLiveInspections(useCurrentProject().id);
     if (inspectionId || runId) return <GatedOutlet />;
     return (
-        <PageShell title={t("page.title")} subtitle={t("page.subtitle")} tabs={<SubNav of="security" />} flush>
+        <PageShell title={t("security:page.title")} subtitle={t("security:page.subtitle")} tabs={<SubNav of="security" />} flush>
             <GatedOutlet />
         </PageShell>
     );

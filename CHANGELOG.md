@@ -7,6 +7,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (security, server) **Passwords in stored audit results are masked at the
+  upgrade.** When the new server first starts, it masks the passwords in
+  command lines in the stored results of the configuration audit; this cannot
+  be undone. The findings, their places and times stay. Backups made before
+  the upgrade still contain the passwords.
 - (plugins) `platypus-cli plugin sign` and `plugin verify` need `--manifest
   plugin.yaml`, and `--comment` is gone (#568). The server verifies the
   signature of a plugin before it sends it to an agent, and leaves out
@@ -421,6 +426,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (website) The Platforms page is now called Compatibility, at the same
+  address, and also exists in Chinese. New tables say which systems and
+  processors there are programs for and how far they were tested, and which
+  versions of the agent and the server work together (#489).
+- (web) The web UI starts in the language of the browser, or of the system in
+  the desktop app, English or Chinese. It can be changed on the login page and
+  under *Preferences*, and the choice is remembered. Most pages are still in
+  English only; they follow.
 - (inventory) Machines on the networks of your hosts, and which of them have
   no agent (#490). Linux hosts report whom their kernel knows on their own
   networks; nothing is sent into the network. Off by default, because the list
@@ -432,6 +445,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   long (default 0: never). Hosts need an updated agent.
 - (agent) Agents report the MACs and addresses of all network cards, not only
   of the main one, and the server uses them to recognise its own hosts (#490).
+- (website) A browser set to Chinese gets the Chinese page of an address that
+  exists in both languages. The language button is remembered in the browser
+  and decides from then on (#493).
+- (website) The plugin directory and the pages of the plugins in Chinese, and a
+  search on Chinese pages that lists Chinese pages first and marks English
+  ones (#493).
+- (docs) Twelve guides in Chinese: Docker Compose, Kubernetes, upgrading,
+  hardening, permissions, hosts, alerts, notifications, MCP, the terminal, file
+  transfers and the host report. A page whose English is newer says so (#493).
 - (website) "Just have a look", in English and Chinese: the server and three
   demo hosts in containers, from one file (`deploy/compose/demo/compose.yaml`),
   removed with one command. The hosts hold invented mistakes to find (#493).
@@ -602,6 +624,51 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (security, plugins, server) Passwords in command lines are masked before
+  they leave the host. The server masks them again when it receives a result,
+  for hosts with an earlier version of the plugin, and a `masked` inventory
+  policy masks more of them. Needs `sys-config-audit` 3.2.0.
+- (plugins) The configuration audit finds passwords, keys and tokens in more
+  notations: `"PASSWORD": "..."`, `DB_PASSWORD=...`, names with a prefix and
+  values without quotes. Placeholders, variables and example files are not
+  reported. A long command line with characters of several bytes no longer
+  ends the audit. Needs `sys-config-audit` 3.2.0.
+- (plugins) The security scan reports a file once where `/sbin` or `/bin` is a
+  link. Needs `sys-security` 3.1.1.
+- (api, server) A security scan or configuration audit that could not run is
+  an error (`plugin_not_installed` right after a host came online) and is not
+  stored; it was a result without findings, so that the host looked clean.
+- (agent, plugins) **Folders with more than 20,000 files in one directory were
+  downloaded incompletely**, without an error, and counted wrong. Either a new
+  agent or `sys-files-read` 1.1.0 fixes it. The new agent also fixes seven
+  other plugins, which stopped after 2,000 entries of a directory: the list
+  and the number of processes, the security scan, the configuration audit,
+  users and cron. With an agent from before, process lists stop at about
+  2,000 processes and the scans at 2,000 entries of a directory: upgrade the
+  agents.
+- (agent, server) A folder download says what is missing. Files and folders that
+  cannot be read were left out or filled with zeros without a word. Now the
+  transfer says "incomplete" with the first of them, and
+  `PLATYPUS-INCOMPLETE.txt` in the archive lists them. The page says so after
+  the download, until somebody closes the message. Names of 100 bytes and
+  more are no longer cut, files of 8 GiB and more, or that become shorter
+  meanwhile, no longer break the archive, and links to folders are kept as
+  links. Needs `sys-files-read` 1.1.0.
+- (agent) The agent compiles for 32-bit systems again: linux and windows on
+  386, freebsd/386, linux on arm, mips and mipsle. `task build:targets`, run
+  by CI, compiles every program for every platform in `.goreleaser.yaml`;
+  `task check` does it for four of them (#489).
+- (agent) Agents built by `scripts/release-publish.sh` run on ARMv6 machines
+  too, such as the first Raspberry Pi; they ended there with "illegal
+  instruction". They also report their version instead of `v0.0.0-dev` (#489).
+- (agent) The install script works on a new OpenBSD or NetBSD, which have only
+  `ftp` to download with, and OpenBSD no `base64`. On NetBSD the certificate of
+  a server with an IP address instead of a name is not accepted;
+  give the server a name, or install curl first (#489).
+- (server) When the server has no agents to offer, the error says that it has to
+  be restarted after agents were put into `<data-dir>/releases` (#489).
+- (agent) `/dev/pts` on NetBSD, and other file systems of the BSDs that take no
+  space, are no longer shown as full disks (#489).
 - (api) The API description shows the output of bulk commands and the payload
   of bulk plugin calls as base64 text, and some stored JSON as JSON, not as
   lists of numbers. The answers are the same as before (#548).
@@ -1111,6 +1178,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     and `.refresh`. Migration 000092.
   - `sys-journald-linux` 1.1.0 returns the kernel's log on its own; with an
     older one the browser filters it.
+- (inventory) File integrity: which important files of a Linux host changed, and
+  what in them (#466). Accounts, `sudo`, SSH, PAM, jobs, services and package
+  sources are watched every hour, and up to 50 paths an admin adds. A change is
+  open until somebody accepts it or it is undone; what a package delivers is
+  accepted by itself.
+  - *Security & network → File integrity* on a host, *Inventory → File changes*
+    for the project, *Settings → Data collection* for the list.
+  - Versions up to 256 KB are kept and compared line by line, for who has
+    `files:read`. The content of password files and private keys never leaves
+    the host. See [file integrity](docs/host-inventory.md#file-integrity).
+  - The new permission `inventory:accept` is held by operators and admins.
+    The new alert rule *Watched file changed* is on, for high and worse.
+  - Needs `sys-files-read` 1.1.0, and `sys-pkg-linux` 1.3.0 to tell package
+    updates apart. Neither asks for a new permission.
+  - Versions are kept for ever unless
+    `inventory.file_versions_retention_days` is set. MCP tools
+    `get_host_file_integrity`, `list_file_changes` and
+    `refresh_host_file_integrity`. Migration 000105.
 - (inventory) Developer tools and Git repositories of Linux hosts (#452, #448),
   from the new plugins `sys-devtools-linux` and `sys-git-repos-linux`. Both
   are installed on every Linux host and collected with the environment, as the

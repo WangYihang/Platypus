@@ -1,0 +1,67 @@
+# 安全加固
+
+本文说明默认设置已经做了什么，以及服务端接入你不信任的网络之前，还需要你做什么。
+控制了服务端的人，就能在每台主机上运行命令，所以请像对待跳板机一样对待它。
+
+## 先做这几件事
+
+1. **立刻创建第一个管理员**，使用很长的随机密码。在此之前，任何拿到一次性密钥（数据目录里的 `bootstrap.secret`）的人，
+   都能抢先创建。有了管理员以后，这个密钥会被删除。
+2. **不要把 KEK 和数据放在一起**，备份时也一样：同时拿到两者的人，能解开所有 CA 私钥。
+   `platypus-server install`、Compose 和 Helm 已经分开存放；直接运行 `platypus-server` 时，`ca.kek` 在数据目录里，
+   日志里会有警告（`ca_kek_in_data_dir`）。见 [KEK](../configuration.md#the-ca-key-encryption-key)。
+3. **使用浏览器能验证的证书**（见[下文](#tls)）。
+4. **限制谁能访问 9443 端口。** agent 和浏览器共用这个端口。如果所有主机都在同一个网络或 VPN 里，就只在那里开放
+   （`--listen 10.0.0.5:9443`、Compose 的 `PLATYPUS_BIND`、Helm 的 `networkPolicy.ingressFrom`，或防火墙）。
+
+## 默认设置
+
+| | 默认 | 你要做的 |
+|---|---|---|
+| 9443 端口 | 监听所有网卡，TLS 1.2 或更新版本 | 按上面的方法限制访问 |
+| 运维端口 9464（指标、pprof、健康检查；不需要登录） | 单个文件：127.0.0.1。Compose：只在自己的网络内。Helm：本命名空间和 `networkPolicy.metricsFrom` | 绝不要对外发布 |
+| 运行用户 | `install`：非特权的系统用户，并有沙箱限制。镜像：uid 65532，没有任何 capability，根文件系统只读 | 不要用 root 直接运行 `platypus-server` |
+| 文件 | 数据目录创建时权限为 0700；密钥和一次性密钥为 0600 | 恢复备份时保持数据目录的权限 |
+| 新主机 | 等待管理员批准 | 保持 *Require admin approval* 开启 |
+| [Mesh](../agent-link.md#the-mesh) 及其局域网发现（mDNS） | 关闭；在这个设置出现之前就有的部署里是开启的 | 保持 *Admin → Settings → Mesh overlay → Run the mesh* 关闭，主机不需要它。修改后要重启服务端才生效 |
+| Compose 可观测性 profile 里的 Grafana | `127.0.0.1:3000`，`admin` / `admin` | 第一次启动之前，在 `.env` 里设置 `GRAFANA_ADMIN_PASSWORD` |
+| 对外访问 | 从 github.com 下载 agent 和地理位置数据，并用发布公钥验证 | `PLATYPUS_RELEASE_URL=off`，或使用镜像站 |
+
+## TLS
+
+agent 用连接内部的一个固定密钥识别服务端（见 [agent 连接的安全](../agent-link.md)）。但外层的 TLS 证书也必须有效，
+浏览器、安装命令和 agent 都会检查它。有三种做法：
+
+- **使用反向代理或 Ingress**，配公开受信任的证书：Compose 有[反向代理 profile](deploy-compose.md#反向代理-profile)，
+  Kubernetes 有 [Ingress](deploy-kubernetes.md#tls-终止)。不要对外开放服务端自己的端口。在 `PLATYPUS_TRUSTED_PROXIES`
+  里写上这个代理，而且只写它：登录限速和活动日志会从它的请求头里读取客户端地址。
+- **使用你自己的证书**：把 `cert.pem`（包含证书链）和 `key.pem`（权限 0600，运行服务端的用户能读）放进数据目录。
+  证书必须包含 `--external-addr` 里的主机名。服务端不会修改这两个文件，续期后的文件会在一分钟内生效。
+  如果证书来自私有 CA，续期时请用同一个 CA：agent 信任的是安装时使用的那个 CA。
+- **使用服务端自己的证书**（默认）。浏览器不认识它，接受之前，请核对浏览器显示的 SHA-256 指纹和日志里
+  `ingress_tls_cert_fingerprint` 那一行是否一致。证书有效期 30 天，服务端会在到期前 10 天续期，
+  所以浏览器大约每 20 天会再问一次。agent、安装命令和 CLI 的 `--ca` 信任的是签发它的项目 CA，不受影响。
+
+在你不信任的网络里，不要使用跳过 TLS 验证的安装命令。
+
+## 密钥
+
+- 用文件（`*_FILE`）传入密钥，不要把值写在 `.env` 里或命令行上（见[列表](../configuration.md#secrets-and-_file-variants)）。
+- 按 Compose 部署文档里的示例设置 `PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN` 时，这个令牌永不过期、不限次数，
+  还会自动批准主机。请设置 `..._TTL` 和 `..._MAX_USES`，或者去掉 `..._AUTO_APPROVE`。
+- 生产环境绝不要使用 `--dev`。
+
+## 用户
+
+- 全局管理员越少越好；其他人只在需要的项目里得到一个角色。Operator 能读取和修改项目内主机上的文件，还能运行命令；
+  Viewer 不能（见[内置角色](permissions.md#内置角色)）。
+- 给脚本和 MCP 客户端各自单独的个人访问令牌，只给少量权限范围，并设置到期时间。
+- *Admin → Settings → Terminal recordings* 设置哪些终端要录像。所有改动都记在活动日志里，日志可以下载。
+
+## 及时更新
+
+- 关注仓库的新版本和[安全公告](https://github.com/WangYihang/Platypus/security/advisories)。只有
+  [最新的次版本](../../SECURITY.md#supported-versions)会得到修复。
+- 核对你下载的文件（见[方法](quickstart.md#1-获取程序)）。每个版本都附有组件清单（`sbom.cdx.json`）。
+- 把数据和 KEK 备份到不同的地方，并试着恢复一次（[Compose](deploy-compose.md#备份和恢复)、
+  [Kubernetes](deploy-kubernetes.md#备份和恢复)）。

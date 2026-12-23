@@ -51,6 +51,9 @@ type pluginRule struct {
 	// that only the policy masks, and argv arguments of processes, which
 	// it masks one by one as in the environment view.
 	commands, text, argv []string
+	// strict: the text is masked for everyone and under any policy, in a
+	// job too, whose adapter does it before the result is stored.
+	strict bool
 	// category and action are what the activity row records in place of a
 	// plugin call, with the fields of the payload that describe it.
 	category, action string
@@ -94,6 +97,8 @@ var systemPluginRules = func() map[string]map[string]pluginRule {
 	add(map[string]pluginRule{
 		"list_dir": file(authz.FilesRead, "file.list", "path"),
 		"stat":     file(authz.FilesRead, "file.stat", "path"),
+		// Of the watched files, which have operations.
+		"hash_files": {refused: refusedCollector}, "file_contents": {refused: refusedCollector},
 	}, "files-read")
 	add(map[string]pluginRule{
 		"mkdir":  file(authz.FilesWrite, "file.mkdir", "path", "mode", "mkdirs"),
@@ -107,7 +112,7 @@ var systemPluginRules = func() map[string]map[string]pluginRule {
 		"security_scan": needs(authz.HostsScan), "list_security_checks": needs(authz.HostsRead),
 	}, "security")
 	add(map[string]pluginRule{
-		"config_audit": needs(authz.HostsScan), "list_config_auditors": needs(authz.HostsRead),
+		"config_audit": {needs: []authz.Action{authz.HostsScan}, text: []string{"match", "location"}, strict: true}, "list_config_auditors": needs(authz.HostsRead),
 	}, "config-audit")
 
 	add(map[string]pluginRule{"collect_env": masked, "collect_env_files": masked}, perOS("env")...)
@@ -134,7 +139,7 @@ var systemPluginRules = func() map[string]map[string]pluginRule {
 	// changed_files, which reads every installed file, has an operation.
 	add(map[string]pluginRule{
 		"list_installed": list, "list_upgradable": list, "pending_updates": needs(authz.InventoryRead),
-		"changed_files": {refused: refusedCollector},
+		"changed_files": {refused: refusedCollector}, "config_checksums": {refused: refusedCollector},
 	}, "pkg-linux")
 	// The processes behind a listener come with their arguments.
 	add(map[string]pluginRule{"list_listeners": {argv: []string{"args"}}, "list_connections": list}, perOS("net")...)
@@ -174,7 +179,7 @@ func pluginCallNeeds(ref *PluginRef) ([]authz.Action, error) {
 		return needs, nil
 	}
 	reason := rule.refused
-	if reason == "" && ref.Job && rule.masks() {
+	if reason == "" && ref.Job && rule.masks() && !rule.strict {
 		reason = "its result is masked for each reader, and a job stores it as it is; call it directly"
 	}
 	if reason != "" {
@@ -258,9 +263,11 @@ func (s *Service) maskPluginReplies(ctx context.Context, c *Call, ref *PluginRef
 		if len(pc.GetPayload()) == 0 {
 			continue
 		}
-		red, err := reds.get(ctx, c.Hosts[i])
-		if err != nil {
-			return err
+		red := inventory.NewRedactor(inventory.StrictPolicy(nil), true)
+		if !rule.strict {
+			if red, err = reds.get(ctx, c.Hosts[i]); err != nil {
+				return err
+			}
 		}
 		if red.Level() == inventory.RedactNone {
 			continue

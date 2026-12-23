@@ -139,8 +139,8 @@ func enrichNvidiaSmi(ctx context.Context, gpus []*v2pb.GPUInfo) {
 		idx, _ := strconv.ParseUint(strings.TrimSpace(row[0]), 10, 32)
 		bus := strings.ToLower(normalizeNvidiaBusID(row[1]))
 		target := byBus[bus]
-		if target == nil && int(idx) < len(gpus) {
-			target = gpus[int(idx)]
+		if target == nil && idx < uint64(len(gpus)) {
+			target = gpus[idx]
 		}
 		if target == nil && rowIdx < len(gpus) {
 			target = gpus[rowIdx]

@@ -11,7 +11,7 @@ import {
     Shield,
     XCircle,
 } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { useT, word } from "@/i18n";
 
 import Mono from "../../components/Mono";
 import { font, palette, radius, space } from "../../layout/theme";
@@ -109,7 +109,7 @@ export default function SecurityTab({
     agentID,
     active,
 }: Props) {
-    const { t } = useTranslation("security");
+    const t = useT();
     const queryClient = useQueryClient();
 
     const { effectiveMs, chooseInterval } = useRefreshInterval(
@@ -197,13 +197,13 @@ export default function SecurityTab({
             />
 
             <InlineError error={scanQuery.error} onRetry={() => void scanQuery.refetch()} />
-            <InlineError error={rescan.error} what={t("errors.scanFailed")} />
+            <InlineError error={rescan.error} what={t("security:errors.scanFailed")} />
 
             {noChecklist && (
                 <StateView state="empty"
                     icon={<Shield />}
-                    title={t("neverScanned")}
-                    description={t("neverScannedHint")}
+                    title={t("security:neverScanned")}
+                    description={t("security:neverScannedHint")}
                     action={
                         <HostActionButton
                 needs="hosts:scan"
@@ -212,7 +212,7 @@ export default function SecurityTab({
                             onClick={() => rescan.mutate({})}
                             loading={isAnyRunning}
                         >
-                            {t("rescan.first")}
+                            {t("security:rescan.first")}
                         </HostActionButton>
                     }
                 />
@@ -240,7 +240,7 @@ export default function SecurityTab({
 // it on demand. Honest scope-note at the top so operators
 // immediately see this is not a CIS replacement.
 function CoveragePanel({ checks }: { checks: AvailableCheck[] }) {
-    const { t } = useTranslation("security");
+    const t = useT();
 
     const grouped = useMemo(() => {
         const map = new Map<string, AvailableCheck[]>();
@@ -264,16 +264,16 @@ function CoveragePanel({ checks }: { checks: AvailableCheck[] }) {
             summary={
                 <>
                     <BookOpen className="size-3.5 text-info" />
-                    <strong>{t("coverage.heading")}</strong>
+                    <strong>{t("security:coverage.heading")}</strong>
                     <span className="text-xs text-text-secondary">
-                        {t("coverage.totalChecks", { count: checks.length })}
+                        {t("security:coverage.totalChecks", { count: checks.length })}
                     </span>
                 </>
             }
         >
-            <p>{t("coverage.intro")}</p>
-            <Alert tone="warning" title={t("coverage.scopeNote")}>
-                {t("coverage.scopeBody")}
+            <p>{t("security:coverage.intro")}</p>
+            <Alert tone="warning" title={t("security:coverage.scopeNote")}>
+                {t("security:coverage.scopeBody")}
             </Alert>
             {grouped.map(([category, items]) => (
                 <CoverageGroup key={category} category={category} items={items} />
@@ -289,7 +289,6 @@ function CoverageGroup({
     category: string;
     items: AvailableCheck[];
 }) {
-    const { t } = useTranslation("security");
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
             <span
@@ -301,7 +300,7 @@ function CoverageGroup({
                     letterSpacing: 0.4,
                 }}
             >
-                {t(`category.${category}`, { defaultValue: category })}
+                {word("security:category", category)}
             </span>
             <div style={{ display: "flex", flexDirection: "column", gap: space[1] }}>
                 {items.map((c) => (
@@ -313,7 +312,7 @@ function CoverageGroup({
 }
 
 function CoverageRow({ c }: { c: AvailableCheck }) {
-    const { t } = useTranslation("security");
+    const t = useT();
     const references = c.references ?? [];
     return (
         <Disclosure
@@ -322,7 +321,7 @@ function CoverageRow({ c }: { c: AvailableCheck }) {
                     <Mono>{c.id}</Mono>
                     <span className="flex-1 text-xs text-text-secondary">{c.title}</span>
                     <span className={c.applicable ? "text-xs text-success" : "text-xs text-text-muted"}>
-                        {c.applicable ? t("coverage.applicable") : t("coverage.notApplicable")}
+                        {c.applicable ? t("security:coverage.applicable") : t("security:coverage.notApplicable")}
                     </span>
                 </>
             }
@@ -332,7 +331,7 @@ function CoverageRow({ c }: { c: AvailableCheck }) {
                     {c.description && <span className="whitespace-pre-wrap">{c.description}</span>}
                     {references.length > 0 && (
                         <div>
-                            <strong className="text-text-muted">{t("coverage.referencesLabel")}:</strong>{" "}
+                            <strong className="text-text-muted">{t("security:coverage.referencesLabel")}:</strong>{" "}
                             {references.map((r, n) => (
                                 <span key={`${r}-${n}`}>
                                     {n > 0 ? ", " : ""}
@@ -360,7 +359,7 @@ function Header({
     isAnyRunning: boolean;
     onRescanAll: () => void;
 }) {
-    const { t } = useTranslation("security");
+    const t = useT();
     const scannedAt =
         scan?.started_at_unix ? new Date(scan.started_at_unix * 1000) : null;
 
@@ -376,7 +375,7 @@ function Header({
             <SeverityChips counts={counts} />
             <span style={{ flex: 1 }} />
             <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
-                {scannedAt ? t("lastScanned", { when: fromNow(scannedAt) }) : "—"}
+                {scannedAt ? t("security:lastScanned", { when: fromNow(scannedAt) }) : "—"}
             </span>
             <HostActionButton
                 needs="hosts:scan"
@@ -387,19 +386,19 @@ function Header({
                 loading={isAnyRunning}
             >
                 {scan && <RefreshCw />}
-                {isAnyRunning ? t("rescan.running") : scan ? t("checklist.rerunAll") : t("checklist.runAll")}
+                {isAnyRunning ? t("security:rescan.running") : scan ? t("security:checklist.rerunAll") : t("security:checklist.runAll")}
             </HostActionButton>
         </div>
     );
 }
 
 function SeverityChips({ counts }: { counts: SeverityCounts }) {
-    const { t } = useTranslation("security");
+    const t = useT();
     return (
         <div style={{ display: "inline-flex", gap: space[2], flexWrap: "wrap" }}>
             {SEVERITIES.map((s) => (
                 <Badge key={s} tone={counts[s] > 0 ? severityTone(s) : "neutral"}>
-                    {t(`severity.${s}`)} {counts[s]}
+                    {t(`security:severity.${s}`)} {counts[s]}
                 </Badge>
             ))}
         </div>
@@ -415,7 +414,7 @@ function Checklist({
     onRerunOne: (id: string) => void;
     isAnyRunning: boolean;
 }) {
-    const { t } = useTranslation("security");
+    const t = useT();
     return (
         <div
             style={{
@@ -433,9 +432,9 @@ function Checklist({
                 }}
             >
                 <strong style={{ color: palette.textPrimary, fontSize: font.size.sm }}>
-                    {t("checklist.heading")}
+                    {t("security:checklist.heading")}
                 </strong>
-                <span style={{ marginLeft: space[2] }}>{t("checklist.subheading")}</span>
+                <span style={{ marginLeft: space[2] }}>{t("security:checklist.subheading")}</span>
             </div>
             <div>
                 {rows.map((row) => (
@@ -460,7 +459,7 @@ function ChecklistRow({
     onRerun: () => void;
     rerunDisabled: boolean;
 }) {
-    const { t } = useTranslation("security");
+    const t = useT();
     const [open, setOpen] = useState(false);
     const expandable = row.findings.length > 0 || (row.error && row.error !== "");
 
@@ -495,7 +494,7 @@ function ChecklistRow({
                         <Badge>{row.category}</Badge>
                         {!row.applicable && (
                             <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                                {t("checklist.notApplicable")}
+                                {t("security:checklist.notApplicable")}
                             </span>
                         )}
                     </span>
@@ -518,8 +517,8 @@ function ChecklistRow({
                         onRerun();
                     }}
                     disabled={rerunDisabled} loading={row.status === "running"}
-                    title={t("checklist.rerunOne")}
-                    aria-label={t("checklist.rerunOne")}
+                    title={t("security:checklist.rerunOne")}
+                    aria-label={t("security:checklist.rerunOne")}
                 >
                     <RefreshCw className="size-3.5" />
                 </HostActionButton>
@@ -536,7 +535,7 @@ function ChecklistRow({
                     }}
                 >
                     {row.error && (
-                        <DetailBlock label={t("details.description")} body={row.error} />
+                        <DetailBlock label={t("security:details.description")} body={row.error} />
                     )}
                     {row.findings.map((f) => (
                         <FindingDetail key={f.id} f={f} />
@@ -575,27 +574,27 @@ function StatusIcon({ status }: { status: RowStatus }) {
 }
 
 function StatusLabel({ row }: { row: RowModel }) {
-    const { t } = useTranslation("security");
+    const t = useT();
     switch (row.status) {
         case "running":
-            return <>{t("checklist.statusRunning")}</>;
+            return <>{t("security:checklist.statusRunning")}</>;
         case "pass":
-            return <>{t("checklist.statusPass")}</>;
+            return <>{t("security:checklist.statusPass")}</>;
         case "findings":
-            return <>{t("checklist.statusFindings", { count: row.findingCount })}</>;
+            return <>{t("security:checklist.statusFindings", { count: row.findingCount })}</>;
         case "skipped":
-            return <>{t("checklist.statusSkipped")}</>;
+            return <>{t("security:checklist.statusSkipped")}</>;
         case "error":
-            return <>{t("checklist.statusError")}</>;
+            return <>{t("security:checklist.statusError")}</>;
         case "not_applicable":
-            return <>{t("checklist.statusSkipped")}</>;
+            return <>{t("security:checklist.statusSkipped")}</>;
         default:
-            return <>{t("checklist.statusNotRun")}</>;
+            return <>{t("security:checklist.statusNotRun")}</>;
     }
 }
 
 function FindingDetail({ f }: { f: SecurityFinding }) {
-    const { t } = useTranslation("security");
+    const t = useT();
     return (
         <div
             style={{
@@ -609,7 +608,7 @@ function FindingDetail({ f }: { f: SecurityFinding }) {
             }}
         >
             <div style={{ display: "inline-flex", alignItems: "center", gap: space[2] }}>
-                <Badge tone={severityTone(f.severity)}>{t(`severity.${f.severity}`)}</Badge>
+                <Badge tone={severityTone(f.severity)}>{t(`security:severity.${f.severity}`)}</Badge>
                 <strong>{f.title}</strong>
             </div>
             <FindingText finding={f} />
