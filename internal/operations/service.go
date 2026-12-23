@@ -198,6 +198,10 @@ type Service struct {
 	FsUpload       *Op[HostFilesRequest, HostFiles]
 	FsPreviewToken *Op[HostFilesRequest, HostGrant]
 
+	// What uses the space of a file system (#582).
+	GetHostDiskSpace    *Op[HostDiskSpaceRequest, HostDiskSpace]
+	SearchHostDiskSpace *Op[SearchDiskSpaceRequest, DiskSpaceResult]
+
 	ListTransfers    *Op[ListTransfersRequest, ListTransfersResult]
 	ListAllTransfers *Op[ListAllTransfersRequest, ListTransfersResult]
 	CancelTransfer   *Op[CancelTransferRequest, Done]
@@ -230,6 +234,7 @@ type Service struct {
 
 	Topology    *Op[ProjectRequest, TopologyResult]
 	LinkHistory *Op[LinkHistoryRequest, LinkHistoryResult]
+	LinkTraffic *Op[ProjectRequest, LinkTrafficResult]
 	HostMetrics *Op[HostMetricsRequest, HostMetrics]
 
 	UpgradeAgent      *Op[UpgradeAgentRequest, UpgradeOutcome]
@@ -299,6 +304,19 @@ type Service struct {
 	GetHostNetworkSecurity     *Op[HostAuditRequest, HostAudit]
 	ListHostNetworkSecurity    *Op[AuditItemsRequest, HostNetworkSecurity]
 	RefreshHostNetworkSecurity *Op[RefreshRequest, AuditRefreshed]
+	// Services and timers, and which failed or keep restarting (#583).
+	GetHostServices      *Op[HostAuditRequest, HostAudit]
+	ListHostServices     *Op[AuditItemsRequest, HostServices]
+	RefreshHostServices  *Op[RefreshRequest, AuditRefreshed]
+	GetHostBackups       *Op[HostAuditRequest, HostBackups]
+	ListHostBackups      *Op[BackupFilesRequest, BackupFiles]
+	RefreshHostBackups   *Op[RefreshRequest, HostBackups]
+	ListBackupChecks     *Op[BackupChecksRequest, BackupChecks]
+	ListBackupCheckHosts *Op[BackupCheckHostsRequest, BackupCheckHosts]
+	PreviewBackupCheck   *Op[PreviewBackupCheckRequest, BackupCheckPreview]
+	CreateBackupCheck    *Op[SaveBackupCheckRequest, storage.BackupCheck]
+	UpdateBackupCheck    *Op[SaveBackupCheckRequest, storage.BackupCheck]
+	DeleteBackupCheck    *Op[BackupCheckRequest, Done]
 	// Hardware, kernel modules and boot health (#449).
 	GetHostHardware       *Op[HostAuditRequest, HostAudit]
 	ListHostHardwareItems *Op[AuditItemsRequest, HostHardwareItems]
@@ -338,6 +356,9 @@ type Service struct {
 	RefreshHostNeighbours *Op[RefreshRequest, AuditRefreshed]
 	ListNetworkMachines   *Op[NetworkMachinesRequest, NetworkMachines]
 	MarkNetworkMachine    *Op[MarkNetworkMachineRequest, Done]
+	ListProblems          *Op[ProblemsRequest, Problems]
+	ExpectProblem         *Op[ExpectProblemRequest, Done]
+	UnexpectProblem       *Op[UnexpectProblemRequest, Done]
 
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
@@ -526,6 +547,7 @@ func New(d Deps) *Service {
 	s.registerFiles()
 	s.registerFileRPCs()
 	s.registerFileStreams()
+	s.registerDiskSpace()
 	s.registerTransfers()
 	s.registerExec()
 	s.registerAgentRPCs()

@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-files-read
 name: Filesystem read (system)
-version: 1.1.1
+version: 1.2.0
 author:
   name: Platypus
   email: dev@example.com
@@ -18,6 +18,8 @@ description: |
     - RPC file_contents — the same with the content, up to 256 KiB a
                         file; never that of a password file or a private
                         key, which stay on the host
+    - RPC newest_files — name, size and time of the newest files that match
+                        a path, to check backups; it opens none of them
     - stream read     — replaces sys-file-read (STREAM_TYPE_FILE_READ)
     - stream scan     — replaces sys-file-scan (STREAM_TYPE_FILE_SCAN)
     - stream archive  — replaces sys-file-archive (STREAM_TYPE_FILE_ARCHIVE)
@@ -39,6 +41,7 @@ rpc:
     response: { proto: StatResponse }
   - name: hash_files
   - name: file_contents
+  - name: newest_files
 
 streams:
   - name: read

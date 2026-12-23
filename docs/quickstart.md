@@ -61,7 +61,10 @@ config print` shows every effective setting.
 
 In the web UI, **Enroll agent** gives a one-line `curl … | sh` command.
 The host then waits under *Hosts* until you **Approve** it, unless you
-allowed it to skip that.
+allowed it to skip that. For Windows, choose it as the target platform and run
+the command in a PowerShell started with *Run as administrator*: the agent
+becomes [a service](agent-link.md#as-a-windows-service) and starts with
+Windows.
 Install links are single-use by default; raise **Max URL uses** and
 **Expires in** when generating the command to get a long-lived,
 reusable `curl … | sh` link for fleet bootstrap (each fetch still mints

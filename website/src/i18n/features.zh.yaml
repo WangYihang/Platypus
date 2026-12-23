@@ -21,8 +21,8 @@ groups:
       - id: information
         h: 主机信息
         p: 查看主机的进程、软件包、服务、账号、磁盘、开放的端口、环境变量和命令历史。
-        new: 还会列出容器、硬件、开发工具和 Git 仓库。可以对比多台主机，也可以导出一台主机的报告。
-        more: '<a href="/docs/host-inventory/">主机资产清单</a>、<a href="/docs/host-report/">主机报告</a>'
+        new: 还会列出容器、硬件、开发工具和 Git 仓库。可以查看是什么占用了磁盘空间、对比多台主机，也可以导出一台主机的报告。
+        more: '<a href="/docs/host-inventory/">主机资产清单</a>、<a href="/docs/hosts/#disk-space">磁盘空间</a>、<a href="/docs/host-report/">主机报告</a>'
         alt: 主机页面：CPU、内存、负载、磁盘和运行时间，一条备注，以及系统信息
       - id: security
         h: 安全检查
@@ -38,9 +38,9 @@ groups:
         more: '<a href="/docs/hosts/#notes-and-tags">标签</a>、<a href="/docs/hosts/#bulk-actions">批量操作</a>'
         alt: 主机列表，按在线状态和标签 env=prod 筛选
       - id: alerts
-        h: 资源用量和告警
-        new: 每台主机每分钟记录一次 CPU、内存、磁盘和网络用量。出现新的 SSH 密钥、可疑登录、严重的安全问题，磁盘快满，或者进程因内存不足被杀时，都可以告警。告警可以发到 Slack、Telegram、Discord、飞书、邮箱、手机或 webhook。
-        more: '<a href="/docs/hosts/#usage">资源用量</a>、<a href="/docs/alerts/">告警</a>'
+        h: 资源用量、故障和告警
+        new: 每台主机每分钟记录一次 CPU、内存、磁盘和网络用量。所有主机的故障集中在一个列表里：失败的服务、缺失或太旧的备份、缺盘的 RAID 和将要损坏的磁盘。磁盘健康检查还没有在物理磁盘上试过。出现这些故障、新的 SSH 密钥、可疑登录、严重的安全问题，磁盘快满，或者进程因内存不足被杀时，都可以告警。告警可以发到 Slack、Telegram、Discord、飞书、邮箱、手机或 webhook。
+        more: '<a href="/docs/hosts/#usage">资源用量</a>、<a href="/docs/host-inventory/#problems">故障</a>、<a href="/docs/alerts/">告警</a>'
         alt: 接收告警的渠道：Slack、工单系统和飞书
   - h: 安装和扩展
     small:

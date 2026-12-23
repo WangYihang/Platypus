@@ -1,0 +1,15 @@
+/* What the utilities cannot reach in the library's own elements: Tailwind
+   reads the "__" of their class names as a space. */
+
+/* Its colours are for a page that follows the system. */
+.react-flow {
+    --xy-attribution-background-color: transparent;
+}
+.react-flow__attribution a {
+    color: var(--color-text-muted);
+}
+
+/* In a page that scrolls, one finger scrolls it: see scrollPast.ts. */
+.page-scrolls .react-flow__pane {
+    touch-action: pan-y;
+}

@@ -2,10 +2,11 @@ import { CSSProperties } from "react";
 
 import { font, palette, radius } from "../layout/theme";
 import { useT } from "@/i18n";
+import { isHighUsage } from "@/lib/usage";
 
 // UsageBar renders the thin "[▰▰▰░░] 42%" style inline progress bar
 // the redesign uses for CPU / MEM / DISK on every host listing. The
-// bar is neutral until the value needs attention: amber from 80%.
+// bar is neutral until the value needs attention: see isHighUsage.
 //
 // Callers can override `color` for non-percentage uses (e.g. a
 // disk-usage bar that should always read green until 95%).
@@ -35,7 +36,7 @@ export default function UsageBar({
 }: Props) {
     const t = useT();
     const clamped = Math.max(0, Math.min(100, value));
-    const fill = color ?? (clamped >= 80 ? palette.warning : palette.textSecondary);
+    const fill = color ?? (isHighUsage(clamped) ? palette.warning : palette.textSecondary);
     return (
         <span
             data-testid={dataTestId}

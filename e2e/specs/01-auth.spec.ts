@@ -1,6 +1,6 @@
 import { expect, test } from "../fixtures/test";
 
-import { loginAsAdmin } from "../fixtures/auth";
+import { loginWithForm } from "../fixtures/auth";
 import { baseURL } from "../fixtures/env";
 
 test.describe("auth", () => {
@@ -14,7 +14,7 @@ test.describe("auth", () => {
     });
 
     test("login lands on /projects", async ({ page }) => {
-        await loginAsAdmin(page);
+        await loginWithForm(page);
         await expect(page).toHaveURL(/\/projects$/);
         // Sidebar brand visible.
         await expect(page.getByText("Platypus", { exact: true }).first()).toBeVisible();

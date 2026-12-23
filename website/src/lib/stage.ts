@@ -3,15 +3,17 @@
 // page already; this only shows it bit by bit.
 import { MapEngine } from "@/components/hostmap/engine";
 import { globeScale, radians, type View } from "@/components/hostmap/projection";
+import { must } from "./util";
 
 const FLIGHT = 1500, KEY = 55, READ = 4200;
 
 export function start(stage: HTMLElement) {
-    const $ = <T extends HTMLElement>(s: string) => [...stage.querySelectorAll<T>(s)];
-    const [frame] = $(".globe"), [canvas] = $<HTMLCanvasElement>("canvas"), [button] = $<HTMLButtonElement>(".pause");
+    const $ = (s: string) => [...stage.querySelectorAll<HTMLElement>(s)];
+    const one = <T extends HTMLElement>(s: string, of: HTMLElement = stage) => must(of.querySelector<T>(s), s);
+    const frame = one(".globe"), canvas = one<HTMLCanvasElement>("canvas"), button = one<HTMLButtonElement>(".pause");
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const scenes = $(".scene"), titles = $(".title"), hosts = $(".host");
-    const hostOf = (i: number) => hosts.find((h) => h.dataset.host === scenes[i].dataset.host)!;
+    const hostOf = (i: number) => must(hosts.find((h) => h.dataset.host === scenes[i]?.dataset.host), `the host of scene ${i}`);
     const at = (h: HTMLElement) => [radians(Number(h.dataset.lon)), radians(Number(h.dataset.lat))] as const;
 
     let now = 0;
@@ -20,13 +22,14 @@ export function start(stage: HTMLElement) {
         const [lon, lat] = at(hostOf(i));
         return { lon, lat, scale: globeScale(engine.size), globe: 1 };
     };
-    new ResizeObserver(([{ contentRect: { width, height } }]) => {
-        if (width === 0) return;
+    new ResizeObserver(([entry]) => {
+        if (!entry || entry.contentRect.width === 0) return;
+        const { width, height } = entry.contentRect;
         engine.resize({ width, height });
         engine.show(view(now));
         stage.dataset.ready = "";
     }).observe(frame);
-    for (const h of hosts) engine.add({ at: at(h), element: h, label: h.querySelector<HTMLElement>(".name")!, size: 14, hosts: 1 });
+    for (const h of hosts) engine.add({ at: at(h), element: h, label: one(".name", h), size: 14, hosts: 1 });
     if (still) return;
 
     const pick = (i: number) => {
@@ -42,7 +45,7 @@ export function start(stage: HTMLElement) {
             const next = (now + 1) % scenes.length;
             stage.classList.add("away");
             yield 300;
-            const lines = [...scenes[next].children].filter((l): l is HTMLElement => (l as HTMLElement).offsetParent !== null);
+            const lines = [...(scenes[next]?.children ?? [])].filter((l) => l instanceof HTMLElement && l.offsetParent !== null);
             for (const l of lines) l.classList.add("later");
             pick(next);
             engine.flyTo(view(next), FLIGHT);
@@ -53,7 +56,7 @@ export function start(stage: HTMLElement) {
                 line.classList.remove("later");
                 const typed = line.querySelector<HTMLElement>(".typed");
                 if (!typed) continue;
-                const text = typed.textContent!;
+                const text = typed.textContent;
                 line.classList.add("typing");
                 for (let n = 0; n <= text.length; n++) {
                     typed.textContent = text.slice(0, n);
@@ -80,12 +83,12 @@ export function start(stage: HTMLElement) {
         clearTimeout(timer);
         timer = window.setTimeout(run, 400);
     };
-    new IntersectionObserver(([e]) => { seen = e.isIntersecting; update(); }, { threshold: 0.2 }).observe(stage);
+    new IntersectionObserver(([e]) => { seen = e?.isIntersecting ?? false; update(); }, { threshold: 0.2 }).observe(stage);
     document.addEventListener("visibilitychange", update);
     button.hidden = false;
     button.addEventListener("click", () => {
         paused = !paused;
-        button.textContent = paused ? button.dataset.play! : button.dataset.pause!;
+        button.textContent = (paused ? button.dataset.play : button.dataset.pause) ?? "";
         update();
     });
 }

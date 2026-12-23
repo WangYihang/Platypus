@@ -228,7 +228,8 @@
     "run": {
         "hint": "在目标机器上运行。agent 连上服务端后，主机会自动出现在列表里，一般不超过 10 秒。",
         "bundleHint": "用于不能联网的机器，或不适合用 <code>| sh</code> 的脚本。下载工具会取回一个包含全部信息的 <code>pinst_</code> 令牌，直接传给 <code>platypus-agent</code> 即可。",
-        "bundleHintWindows": "用于不能联网的机器，或不适合用 <code>iwr | iex</code> 的脚本。<code>Invoke-RestMethod</code> 会取回一个包含全部信息的 <code>pinst_</code> 令牌，直接传给 <code>platypus-agent.exe</code> 即可。"
+        "bundleHintWindows": "用于不能联网的机器，或不适合用 <code>iwr | iex</code> 的脚本。<code>Invoke-RestMethod</code> 会取回一个包含全部信息的 <code>pinst_</code> 令牌，直接传给 <code>platypus-agent.exe</code> 即可。",
+        "windows": "请在“以管理员身份运行”的 PowerShell 里执行：agent 会安装为 Windows 服务，随系统启动。"
     },
     "plugins": {
         "what": "系统插件",

@@ -346,7 +346,7 @@ Every field that affects security is operator-visible at install time.
 
 ```yaml
 api_version: 1                              # only 1 is accepted today
-id: com.acme.disk-monitor                   # reverse-DNS, globally unique
+id: com.acme.disk-monitor                   # reverse-DNS, globally unique; not com.platypus.*
 name: Disk Monitor
 version: 1.4.2                              # strict semver MAJOR.MINOR.PATCH
 author:

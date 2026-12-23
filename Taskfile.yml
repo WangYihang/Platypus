@@ -687,10 +687,6 @@ tasks:
         msg: 'openssl not found: apt install openssl  /  brew install openssl'
     cmds:
       - task: _release:dev-key
-      - cmd: >-
-          printf >&2 '\033[33mℹ\033[0m upx not on PATH — agent binaries will ship uncompressed (~2x download size). install: apt install upx-ucl  /  brew install upx\n'
-        if: '! command -v upx >/dev/null'
-        silent: true
       - GORELEASER_CURRENT_TAG=v{{.RELEASES_VERSION}} PLATYPUS_VERSION=v0.0.0-dev+$(git rev-parse --short HEAD) RELEASE_PUBKEY_B64=$(cat {{.DEV_SIGNING_PUBKEY}}) goreleaser build --id platypus-agent --skip before --snapshot --clean
       - >-
         {{.GO}} run ./scripts/stage_releases --dist dist
@@ -750,11 +746,17 @@ tasks:
   e2e:run:
     desc: Playwright e2e suite against a fresh backend
     summary: |
-      Boots a fresh backend (temp SQLite + bootstrap), spawns one agent,
-      starts vite and runs every spec in e2e/specs/.
+      Boots four stacks, each a fresh backend (temp SQLite + bootstrap) and
+      one agent, serves the web UI and shares the files in e2e/specs/ out
+      among them. Arguments go to Playwright:
+
+        task e2e:run -- 67-navigation --workers=1
+
+      Once the binaries are built, the same in e2e/, without building:
+      pnpm run e2e 67-navigation --workers=1
     cmds:
       - task: _e2e
-        vars: { SCRIPT: e2e }
+        vars: { SCRIPT: 'e2e {{.CLI_ARGS}}' }
 
   e2e:screenshots:
     desc: Retake the images in docs/screenshots (nothing else writes them)
@@ -813,8 +815,6 @@ tasks:
         vars: { BIN: goreleaser, HINT: 'go install github.com/goreleaser/goreleaser/v2@latest  (release:dev, release)' }
       - task: _tool
         vars: { BIN: openssl, HINT: 'apt install openssl  /  brew install openssl  (release:dev key)' }
-      - task: _tool
-        vars: { BIN: upx, HINT: 'apt install upx-ucl  /  brew install upx  (halves the agent binary size)' }
       - task: _tool
         vars: { BIN: protoc, HINT: 'apt install protobuf-compiler  /  brew install protobuf  (gen -- proto)' }
       - task: _tool

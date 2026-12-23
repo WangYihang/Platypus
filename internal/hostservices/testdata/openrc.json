@@ -1,0 +1,8 @@
+{"manager":"openrc","done":true,"items":[
+{"name": "crash", "active": "crashed"},
+{"name": "gaveup", "active": "stopped"},
+{"name": "good", "active": "started", "restarts": 0},
+{"name": "loop", "active": "started", "restarts": 5},
+{"name": "nostart", "active": "stopped"},
+{"name": "recorder", "active": "started"}
+]}

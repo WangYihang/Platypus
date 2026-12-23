@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { type AgentHandle, spawnAgent } from "../fixtures/agent";
-import { createProject, listProjectHosts } from "../fixtures/api";
+import { createProject, listProjectHosts, waitForCommands } from "../fixtures/api";
 import { loginAsAdmin, loginAsMember } from "../fixtures/auth";
 import { backendURL } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
@@ -30,7 +30,9 @@ test.describe("on a real host", () => {
         await expect
             .poll(async () => (await listProjectHosts(backendURL, token, project.id))[0]?.online, { timeout: 15_000 })
             .toBe(true);
-        host = (await listProjectHosts(backendURL, token, project.id))[0]!.hostname!;
+        const [found] = await listProjectHosts(backendURL, token, project.id);
+        host = found!.hostname!;
+        await waitForCommands(backendURL, token, project.id, found!.id);
         await loginAsAdmin(page);
         await page.goto(`/projects/${slug}/hosts`);
     });

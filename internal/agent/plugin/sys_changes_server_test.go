@@ -7,12 +7,14 @@ import (
 	"net"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/changes"
+	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -21,6 +23,8 @@ import (
 // plugins of the repository, which need not be signed and staged, and once
 // more with a port, a credential file and a repository that are new.
 func TestInventoryChanges_RealCollectors(t *testing.T) {
+	// The problems of the hardware are kept under a digest.
+	t.Setenv(cryptobox.EnvVar, strings.Repeat("ab", 32))
 	reg, paths := newInventoryRegistry(t)
 	for _, p := range []struct{ crate, id, wasm string }{
 		{"sys-net-security-linux", inventory.NetworkSecurityPluginID, "sys_net_security_linux.wasm"},

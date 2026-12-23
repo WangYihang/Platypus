@@ -1,0 +1,121 @@
+syntax = "proto3";
+package platypus.v2;
+option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
+
+// DiskSpaceRequest is the StreamHeader.metadata of STREAM_TYPE_DISK_SPACE
+// (#582, docs/design/ops-plugins.md). Nothing on the host is changed and no
+// file is opened: the agent reads names, sizes and links.
+message DiskSpaceRequest {
+  // The mount point of the file system to search. Empty asks which there are.
+  string mountpoint = 1;
+}
+
+// DiskSpaceReply is one frame of the answer. Every second of a search brings
+// one with progress.
+message DiskSpaceReply {
+  // Why there is no answer: "unsupported_type" (from StreamReject: the agent
+  // is too old), "not_supported" (it cannot do this on its system), "busy" (a
+  // search is running), "not_found" (nothing is mounted there),
+  // "network_file_system" or "failed".
+  string                  error        = 1;
+  string                  message      = 2;
+  DiskSpaceProgress       progress     = 3;
+  DiskSpaceResult         result       = 4;
+  // Answers a request without a mount point.
+  DiskSpaceFileSystems    file_systems = 5;
+}
+
+message DiskSpaceProgress {
+  uint64 files       = 1;
+  uint64 directories = 2;
+  uint64 bytes       = 3;
+  uint32 elapsed_ms  = 4;
+}
+
+message DiskSpaceFileSystems {
+  repeated DiskSpaceFileSystem file_systems = 1;
+}
+
+message DiskSpaceFileSystem {
+  string mountpoint  = 1;
+  string device      = 2;
+  string type        = 3;
+  uint64 total_bytes = 4;
+  // Everything that is not free, as in df.
+  uint64 used_bytes  = 5;
+  // 0 for a file system that has no fixed number of them.
+  uint64 inodes      = 6;
+  uint64 inodes_used = 7;
+}
+
+// DiskSpaceResult is what a search found. Sizes are blocks on the disk, not
+// lengths of files, and a file with several names counts once.
+message DiskSpaceResult {
+  DiskSpaceFileSystem file_system = 1;
+  uint32 duration_ms = 2;
+  // The limit that ended the search early: "time", "directories" or
+  // "hard_links". The sizes are then too small.
+  string stopped_after = 3;
+  uint64 files         = 4;
+  uint64 directories   = 5;
+  // Directories that could not be read, or are nested too deep.
+  uint64 unreadable_directories = 6;
+  // The agent runs as root. Otherwise it sees less.
+  bool   root = 7;
+  // The mount point and what is in it.
+  DiskSpaceEntry tree = 8;
+  repeated DiskSpaceFile      largest_files = 9;
+  repeated DiskSpaceDeleted   deleted       = 10;
+  // Of all deleted files that are still open, also those not listed.
+  uint64 deleted_files = 11;
+  uint64 deleted_bytes = 12;
+  repeated DiskSpaceKnown     known         = 13;
+  repeated DiskSpaceDirectory most_entries  = 14;
+}
+
+// DiskSpaceEntry is a file or a directory with all that is in it.
+message DiskSpaceEntry {
+  string name      = 1;
+  uint64 bytes     = 2;
+  bool   directory = 3;
+  // The largest entries of a directory, the largest first.
+  repeated DiskSpaceEntry entries = 4;
+  // The other entries, together.
+  uint64 others       = 5;
+  uint64 others_bytes = 6;
+  // It is too small for its entries to be listed.
+  bool   cut = 7;
+}
+
+message DiskSpaceFile {
+  string path  = 1;
+  uint64 bytes = 2;
+}
+
+// DiskSpaceDeleted is a file without a name that a process still has open. Its
+// space is free once no process has.
+message DiskSpaceDeleted {
+  string path    = 1;
+  uint64 bytes   = 2;
+  uint32 pid     = 3;
+  string process = 4;
+  // The systemd unit of the process, or the id of its container.
+  string service   = 5;
+  bool   container = 6;
+  // How many processes have it open.
+  uint32 processes = 7;
+}
+
+// DiskSpaceKnown is a directory that is known to grow.
+message DiskSpaceKnown {
+  // "journal", "logs", "package_cache", "containers", "container_images",
+  // "container_volumes", "core_dumps" or "kernels".
+  string kind  = 1;
+  string path  = 2;
+  uint64 bytes = 3;
+}
+
+message DiskSpaceDirectory {
+  string path    = 1;
+  uint64 entries = 2;
+}

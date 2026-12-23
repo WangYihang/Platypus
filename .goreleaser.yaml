@@ -107,16 +107,6 @@ builds:
       - -X github.com/WangYihang/Platypus/pkg/version.Date={{ .CommitDate }}
       - -X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey={{ .Env.RELEASE_PUBKEY_B64 }}
 
-# Agent binaries only (the download each install pays for); skipped
-# when upx is not installed.
-upx:
-  - enabled: true
-    ids: [platypus-agent]
-    goos: [linux, windows]
-    goarch: [amd64, "386", arm64, arm, mips, mipsle, ppc64le]
-    compress: best
-    lzma: true
-
 archives:
   - id: binaries
     formats: [binary]

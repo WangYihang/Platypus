@@ -13,6 +13,7 @@ pub enum Item {
     Dimm(Dimm),
     Pci(Pci),
     Usb(Usb),
+    Array(Box<Array>),
     Disk(Box<Disk>),
     Module(Module),
     Boot(Box<Boot>),
@@ -138,6 +139,74 @@ item!(Disk {
     /// Disks that are missing from a RAID.
     raid_missing: u64,
     partitions: Vec<Partition>,
+    /// Always there for a disk, also without a value.
+    health: Option<Health>,
+});
+
+item!(
+    /// What a disk says about itself.
+    Health {
+        /// Why SMART says nothing, and the words of smartctl for it.
+        missing: &'static str,
+        detail: String,
+        /// The disk's own judgement; false when it expects to fail.
+        passed: Option<bool>,
+        temperature_c: Option<i64>,
+        /// Above it the disk calls itself too hot.
+        temperature_limit_c: Option<i64>,
+        /// SATA disks without that number only say so.
+        too_hot: bool,
+        power_on_hours: Option<u64>,
+        /// How much of the writes it is made for were done; can be over 100.
+        wear_percent: Option<u64>,
+        spare_percent: Option<u64>,
+        spare_limit_percent: Option<u64>,
+        /// The bits of NVMe.
+        critical_warning: u64,
+        media_errors: Option<u64>,
+        reallocated_sectors: Option<u64>,
+        pending_sectors: Option<u64>,
+        uncorrectable_sectors: Option<u64>,
+        cable_errors: Option<u64>,
+        /// All of them, also those that nobody judges.
+        attributes: Vec<Attribute>,
+    }
+);
+
+item!(Attribute {
+    /// The number of ATA.
+    id: u64,
+    name: String,
+    value: String,
+});
+
+item!(
+    /// Several disks as one: md, Btrfs or ZFS.
+    Array {
+        name: String,
+        kind: &'static str,
+        /// Of a Btrfs file system, whose label can be there twice.
+        uuid: String,
+        level: String,
+        /// As the kernel says it, such as clean or DEGRADED.
+        state: String,
+        /// How many it should have.
+        devices: u64,
+        missing: u64,
+        members: Vec<Member>,
+        /// What md is doing: resync, recover, reshape, check or repair.
+        action: String,
+        progress_percent: Option<u64>,
+        /// Sectors that differed at the last check.
+        mismatches: u64,
+    }
+);
+
+item!(Member {
+    name: String,
+    state: String,
+    /// Errors since they were last set to 0; only Btrfs counts them here.
+    errors: u64,
 });
 
 item!(Partition {

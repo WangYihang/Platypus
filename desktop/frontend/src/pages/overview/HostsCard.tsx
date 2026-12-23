@@ -49,7 +49,7 @@ export default function HostsCard({ project, hosts }: { project: Project; hosts:
                     // The key: one project's hosts never stand in for another's.
                     <Suspense key={project.id} fallback={<StateView state="loading" />}>
                         {view === "topology" ? (
-                            <HostTopology projectID={project.id} pageScrolls />
+                            <HostTopology project={project} pageScrolls />
                         ) : (
                             <OverviewMap
                                 project={project}

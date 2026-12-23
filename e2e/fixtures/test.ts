@@ -67,6 +67,11 @@ function isUnknownMember(m: Capture): boolean {
     return /status of 400/.test(m.text) && !!m.location?.endsWith("/members");
 }
 
+// A backup check with a path that the server takes back.
+function isRefusedBackupCheck(m: Capture): boolean {
+    return /status of 400/.test(m.text) && !!m.location?.endsWith("/inventory/backup-checks");
+}
+
 // Whether an upload would replace a file; asking is how the page finds out.
 function isUploadQuestion(m: Capture): boolean {
     return (
@@ -81,7 +86,7 @@ function isUploadWaiting(m: Capture): boolean {
 }
 
 function isIgnored(m: Capture): boolean {
-    return isUploadQuestion(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isUploadQuestion(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 /** Lets the page read and write the clipboard, as each engine wants it. */

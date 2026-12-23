@@ -23,7 +23,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/app"
 	"github.com/WangYihang/Platypus/internal/core"
-	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/mesh"
 	"github.com/WangYihang/Platypus/internal/objstore"
@@ -60,11 +59,7 @@ type accessProject struct {
 func newAccessServer(t *testing.T) *accessServer {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
-	user.SetPasswordHashCostForTest(t, 4)
 	dir := t.TempDir()
-	oldKEK := cryptobox.FilePath
-	cryptobox.FilePath = filepath.Join(dir, "ca.kek")
-	t.Cleanup(func() { cryptobox.FilePath = oldKEK })
 	db := storagetest.OpenDB(t)
 	ctx := t.Context()
 	system, err := storage.EnsureSystemUser(ctx, db)
@@ -200,6 +195,9 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	inspection := &storage.Inspection{ProjectID: p.id, Name: "own inspection", Checks: []storage.InspectionCheck{{Check: "sudo", MaxAgeHours: 48, Severity: "medium"}}}
 	must(t, s.db.Inspections().Create(ctx, inspection, 20, s.root.ID, now))
 	o["inspections/:id"] = inspection.ID
+	check := &storage.BackupCheck{ProjectID: p.id, Name: "own check", Path: "/backup/*", MaxAgeSec: 3600}
+	must(t, s.db.Backups().Save(ctx, check))
+	o["backups/:cid"], o["backup-checks/:cid"] = check.ID, check.ID
 	changed := &storage.FileVersion{
 		HostID: p.host.ID, ProjectID: p.id, Path: "/etc/hosts", Severity: "low", SeenAt: 1, Change: storage.ChangeChanged, Review: storage.FileOpen, StateHash: "s",
 		State: storage.FileState{Type: storage.FileTypeFile},

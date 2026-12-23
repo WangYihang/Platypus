@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
-
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -35,7 +33,6 @@ func newBootstrapTestDB(t *testing.T) (*storage.DB, string) {
 }
 
 func TestProvisionBootstrap_FullAndIdempotent(t *testing.T) {
-	user.SetPasswordHashCostForTest(t, bcrypt.MinCost)
 	db, sysID := newBootstrapTestDB(t)
 	ctx := context.Background()
 	cfg := &config.Options{
@@ -113,7 +110,6 @@ func TestProvisionBootstrap_FullAndIdempotent(t *testing.T) {
 }
 
 func TestProvisionBootstrap_DefaultProjectAndFiniteToken(t *testing.T) {
-	user.SetPasswordHashCostForTest(t, bcrypt.MinCost)
 	db, sysID := newBootstrapTestDB(t)
 	ctx := context.Background()
 	cfg := &config.Options{
@@ -171,7 +167,6 @@ func TestProvisionBootstrap_TokenConflict(t *testing.T) {
 }
 
 func TestProvisionBootstrap_ExistingAdminNotModified(t *testing.T) {
-	user.SetPasswordHashCostForTest(t, bcrypt.MinCost)
 	db, sysID := newBootstrapTestDB(t)
 	ctx := context.Background()
 	hashed, _ := user.HashPassword("original-pw")

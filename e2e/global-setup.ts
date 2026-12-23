@@ -2,6 +2,8 @@ import { ChildProcess, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 
+import type { FullConfig } from "@playwright/test";
+
 // Backend ingress serves a self-signed TLS cert on dev / first-boot.
 // Node's built-in fetch refuses those by default; since this is the
 // e2e harness we explicitly opt out of verification for the whole
@@ -14,30 +16,33 @@ import {
     ADMIN_USERNAME,
     AGENT_BINARY,
     BACKEND_HOST,
-    BACKEND_PORT,
     MESH_PSK,
     MESH_PSK_FILENAME,
     REPO_ROOT,
     SEEDED_PROJECTS,
     SERVER_BINARY,
-    backendURL,
+    type StackEnv,
+    backendPort,
     makeTmpdir,
+    serverURL,
 } from "./fixtures/env";
 import { spawnBackend } from "./fixtures/backend";
 import { bootstrapAdmin, createProject, listProjects, waitForBackend } from "./fixtures/api";
 
-// globalSetup is the once-per-run bootstrapper. It:
-//   1. asserts the backend + agent binaries exist (build them via
-//      `task build -- ts go`; the server must embed the web UI)
-//   2. spawns ./build/platypus-server with a freshly-written temp
+// globalSetup is the once-per-run bootstrapper. It asserts that the
+// backend + agent binaries exist (build them via `task build -- ts go`;
+// the server must embed the web UI), and starts one stack per Playwright
+// worker, all at the same time. For each it:
+//   1. spawns ./build/platypus-server with a freshly-written temp
 //      config that points at a temp SQLite file
-//   3. captures the bootstrap secret from stdout
-//   4. waits for the REST API to respond
-//   5. POSTs /auth/bootstrap to create the admin user
-//   6. POSTs /projects to seed the "staging" project (the "default"
+//   2. captures the bootstrap secret from stdout
+//   3. waits for the REST API to respond
+//   4. POSTs /auth/bootstrap to create the admin user
+//   5. POSTs /projects to seed the "staging" project (the "default"
 //      project is auto-seeded by the server on first boot)
 //
-// Outputs (via process.env) consumed by the rest of the run:
+// Outputs, one set per stack in PLATYPUS_E2E_STACKS; fixtures/env.ts puts
+// those of a worker's own stack into its process.env:
 //   PLATYPUS_E2E_TMPDIR   temp dir holding config + db; teardown removes it
 //   PLATYPUS_E2E_PROJECTS JSON of seeded projects { slug, id }
 //   PLATYPUS_E2E_ADMIN_TOKEN a fresh JWT access token for spec-side API calls
@@ -51,7 +56,7 @@ import { bootstrapAdmin, createProject, listProjects, waitForBackend } from "./f
 //
 // Frontend lifecycle is Playwright's webServer (see playwright.config.ts)
 // — no double-managing.
-export default async function globalSetup() {
+export default async function globalSetup(config: FullConfig) {
     if (!existsSync(SERVER_BINARY)) {
         throw new Error(
             [
@@ -73,15 +78,23 @@ export default async function globalSetup() {
         );
     }
 
-    const tmpdir = makeTmpdir();
-    process.env.PLATYPUS_E2E_TMPDIR = tmpdir;
+    const envs: StackEnv[] = Array.from({ length: config.workers }, () => ({ PLATYPUS_E2E_TMPDIR: makeTmpdir() }));
+    // Before they start, so that the teardown finds them all if one fails.
+    process.env.PLATYPUS_E2E_STACKS = JSON.stringify(envs);
+    await Promise.all(envs.map(startStack));
+    process.env.PLATYPUS_E2E_STACKS = JSON.stringify(envs);
+}
+
+async function startStack(env: StackEnv, stack: number): Promise<void> {
+    const tmpdir = env.PLATYPUS_E2E_TMPDIR;
+    const backendURL = serverURL(stack);
 
     // Mesh PSK lives at <data-dir>/mesh.psk; presence of that file is
     // what enables the mesh subsystem at server boot. Drop it now so
     // agents enrolled later can look it up via the same convention.
     writeFileSync(path.join(tmpdir, MESH_PSK_FILENAME), MESH_PSK, "utf8");
 
-    const backend = spawnBackend(tmpdir, "pipe");
+    const backend = spawnBackend(tmpdir, "pipe", stack);
 
     // Safety net: if globalSetup or any spec throws and Node exits before
     // globalTeardown runs, still SIGKILL the backend. Stdin is "ignore"
@@ -185,12 +198,12 @@ export default async function globalSetup() {
             seeded.push({ slug: created.slug, id: created.id });
         }
     }
-    process.env.PLATYPUS_E2E_PROJECTS = JSON.stringify(seeded);
+    env.PLATYPUS_E2E_PROJECTS = JSON.stringify(seeded);
 
     // Reuse the bootstrap's access_token for spec-side API calls.
     // Calling /auth/login back-to-back can race the refresh-token
     // persist (500 "persist refresh") under the same DB.
-    process.env.PLATYPUS_E2E_ADMIN_TOKEN = auth.access_token;
+    env.PLATYPUS_E2E_ADMIN_TOKEN = auth.access_token;
 
     // Disable the admin-gated host approval globally for the e2e
     // run. Without this, agents enrolling via the baseline PAT land
@@ -221,7 +234,7 @@ export default async function globalSetup() {
     if (!defaultProject) {
         throw new Error("globalSetup: default project missing after seeding");
     }
-    await startBaselineAgent(tmpdir, defaultProject.id, auth.access_token);
+    await startBaselineAgent(env, stack, defaultProject.id);
 }
 
 // assertEmbeddedUI fails the run up front when the server binary was
@@ -267,11 +280,9 @@ async function updateGlobalSetting(
     }
 }
 
-async function startBaselineAgent(
-    tmpdir: string,
-    projectID: string,
-    adminToken: string,
-): Promise<void> {
+async function startBaselineAgent(env: StackEnv, stack: number, projectID: string): Promise<void> {
+    const { PLATYPUS_E2E_TMPDIR: tmpdir, PLATYPUS_E2E_ADMIN_TOKEN: adminToken } = env;
+    const backendURL = serverURL(stack);
     // The admin-gated approval policy is disabled globally above
     // (`enrollment.require_approval = false`), so the baseline agent
     // lands directly in `approved` once it redeems this PAT. We
@@ -317,7 +328,7 @@ async function startBaselineAgent(
         AGENT_BINARY,
         [
             "--server",
-            `${BACKEND_HOST}:${BACKEND_PORT}`,
+            `${BACKEND_HOST}:${backendPort(stack)}`,
             "--data-dir",
             agentHome,
             patResp.token,
@@ -330,7 +341,6 @@ async function startBaselineAgent(
             env: { ...process.env, ...trustEnv },
         },
     );
-    process.env.PLATYPUS_E2E_AGENT_PID = String(agent.pid);
 
     const reaper = () => {
         try {
@@ -381,8 +391,8 @@ async function startBaselineAgent(
     // that clicked the wrong row got a 502 from /fs/list and a
     // beforeEach timeout, which is what made 40-files-chrome-contract
     // fail in a full run but pass on its own.
-    process.env.PLATYPUS_E2E_BASELINE_AGENT_ID = agentID;
-    process.env.PLATYPUS_E2E_BASELINE_HOST_ID = hostID;
+    env.PLATYPUS_E2E_BASELINE_AGENT_ID = agentID;
+    env.PLATYPUS_E2E_BASELINE_HOST_ID = hostID;
 
     // Install the file + process system plugins on the baseline agent
     // so specs that exercise the Files / Terminal / Recordings flow
@@ -392,21 +402,22 @@ async function startBaselineAgent(
     // installs `mandatorySystemPlugins` (including sys-info), so without this
     // step every Files / Terminal request 502s with
     // plugin_not_installed.
-    await installSystemPlugin(projectID, agentID, adminToken, {
+    await installSystemPlugin(backendURL, projectID, agentID, adminToken, {
         pluginID: "com.platypus.sys-files-read",
         grantedCapabilities: ["fs.read"],
     });
-    await installSystemPlugin(projectID, agentID, adminToken, {
+    await installSystemPlugin(backendURL, projectID, agentID, adminToken, {
         pluginID: "com.platypus.sys-files-write",
         grantedCapabilities: ["fs.write"],
     });
-    await installSystemPlugin(projectID, agentID, adminToken, {
+    await installSystemPlugin(backendURL, projectID, agentID, adminToken, {
         pluginID: "com.platypus.sys-process",
         grantedCapabilities: ["process", "exec"],
     });
 }
 
 async function installSystemPlugin(
+    backendURL: string,
     projectID: string,
     agentID: string,
     adminToken: string,

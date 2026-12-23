@@ -1,0 +1,117 @@
+{
+    "notRestored": "This says that a file is there, not that it can be restored.",
+    "add": "Add check",
+    "change": "Edit",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "more": "Load more",
+    "deleted": "Check deleted",
+    "deleteTitle": "Delete the check {{name}}?",
+    "deleteWhat": "What it found on the hosts, its history and its problems are deleted with it. No backup is touched.",
+    "full": "A project has at most {{max}} checks.",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "newest": "Newest: <time/>",
+    "newestSize": "Newest: <time/>, {{size}}",
+    "lastRun": "Last good run: <time/>",
+    "count": "{{state}}: {{count}}",
+    "noHosts": "Applies to no host",
+    "state": {
+        "good": "Good",
+        "problem": "Problem",
+        "unchecked": "Not checked",
+        "stale": "Out of date",
+        "none": "Not looked at yet",
+        "absent": "Not here"
+    },
+    "meaning": {
+        "stale": "It was good, but nobody could look for more than a day",
+        "none": "The host is looked at within a minute while it is online",
+        "absent": "The directory or unit was never on this host. The check is for all hosts, so that is no problem"
+    },
+    "why": {
+        "over_limit": "Too many files or directories to look at",
+        "unreadable": "The agent may not read a directory",
+        "invalid": "The agent does not understand the path",
+        "future": "The newest file has a time in the future, so its age is not known",
+        "plugin": "The plugin sys-files-read is missing or older than 1.2.0. Update it on the page Plugins. If no update is offered there, this server does not have that version yet",
+        "no_services": "The services of this host are not known. See its view Services",
+        "no_results": "OpenRC does not say how a job ended",
+        "no_run": "No good run was seen yet"
+    },
+    "empty": {
+        "title": "No backup is checked yet",
+        "why": "Say where your backups are, and every hour Platypus looks whether the newest is there, how old it is and how large. No file is opened, and no password is asked for.",
+        "mayNot": "A check can be added by who has the permission inventory:policy."
+    },
+    "scope": {
+        "all_one": "All hosts: {{count}}",
+        "all_other": "All hosts: {{count}}",
+        "tag_one": "{{count}} host with the tag {{tag}}",
+        "tag_other": "{{count}} hosts with the tag {{tag}}"
+    },
+    "fact": {
+        "found": "Found",
+        "message": "The host says",
+        "path": "Path",
+        "unit": "systemd unit",
+        "hosts": "Hosts",
+        "maxAge": "Maximum age",
+        "minSize": "Minimum size",
+        "size": "Size",
+        "ageOnly": "Not judged, only the age",
+        "usualSize": "Usual size",
+        "matched": "Matching files",
+        "links": "Links",
+        "linksLeftOut_one": "{{count}} left out",
+        "linksLeftOut_other": "{{count}} left out",
+        "files": "Newest files"
+    },
+    "form": {
+        "new": "Add backup check",
+        "change": "Edit backup check",
+        "save": "Save check",
+        "saved": "Check saved. Connected hosts are looked at within a minute.",
+        "kind": "What to look at",
+        "kinds": {
+            "files": "Files or directories",
+            "restic": "restic repository",
+            "borg": "Borg, last run",
+            "unit": "systemd service or timer"
+        },
+        "kindHint": {
+            "files": "The newest file that matches counts. Of a directory, as rsync makes one, only the age is judged.",
+            "restic": "On the host with the repository: each backup adds a small file to its directory snapshots.",
+            "borg": "On the host that is backed up: the last run of borg create, also one that ended with warnings, changes this file in the home of its user. The repository is not looked at.",
+            "unit": "The last run that ended without an error counts, as the view Services knows it."
+        },
+        "name": "Name",
+        "nameExample": "Database dump",
+        "pathHint": "The full path. * and ? stand for any characters within a name.",
+        "unitHint": "Such as backup.timer or backup.service.",
+        "maxAgeHint": "For a daily backup a little more than a day.",
+        "ageUnit": "Unit of the age",
+        "hours": "hours",
+        "days": "days",
+        "minSizeHint": "Optional. An empty file is always a problem.",
+        "sizeUnit": "Unit of the size",
+        "ageOnly": "Judge only the age, not the size",
+        "tag": "Only hosts with the tag",
+        "tagHint": "A key, or key=value. Empty: all hosts of the project. With a tag, a missing directory is a problem too.",
+        "noHost": "No host has this tag now. The check starts when one gets it.",
+        "applies_one": "Applies to {{count}} host: {{hosts}}",
+        "applies_other": "Applies to {{count}} hosts: {{hosts}}",
+        "appliesMore_one": "Applies to {{count}} host: {{hosts}} and {{more}} more",
+        "appliesMore_other": "Applies to {{count}} hosts: {{hosts}} and {{more}} more"
+    },
+    "host": {
+        "none": "No backup check applies to this host",
+        "all": "All checks of the project",
+        "collect": "Check now",
+        "collected_one": "Looked at {{count}} backup",
+        "collected_other": "Looked at {{count}} backups",
+        "history": "History"
+    }
+}

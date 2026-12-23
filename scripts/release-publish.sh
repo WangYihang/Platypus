@@ -26,8 +26,6 @@
 #
 #   PLATFORMS                  space-separated list of GOOS/GOARCH pairs
 #                              (default: those of .goreleaser.yaml)
-#   UPX_PLATFORMS              those of them to compress with upx, as
-#                              .goreleaser.yaml does for a release (default: none)
 
 set -euo pipefail
 
@@ -64,10 +62,6 @@ for pair in $PLATFORMS; do
     go build -trimpath -buildvcs=false \
     -ldflags="-s -w -X github.com/WangYihang/Platypus/pkg/version.Version=v${VERSION#v} -X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey=${AGENT_SIGNING_PUBKEY_B64}" \
     -o "$out" ./cmd/platypus-agent
-
-  if [[ " ${UPX_PLATFORMS:-} " == *" $pair "* ]]; then
-    upx -qq --best --lzma "$out"
-  fi
 
   size=$(wc -c <"$out" | tr -d ' ')
   sha=$(sha256sum "$out" | awk '{print $1}')

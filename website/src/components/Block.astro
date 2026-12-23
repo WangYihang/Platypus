@@ -1,8 +1,9 @@
 ---
 // Commands of several lines, with a button to copy them. One line: Command.astro.
-import { langOf, ui } from "../lib/i18n.mjs";
-import { BASE } from "../../site.config.mjs";
+import { langOf, ui } from "../lib/i18n.ts";
+import { BASE } from "../../site.config.ts";
 
+interface Props { text: string }
 const { text } = Astro.props;
 const t = ui(langOf(Astro.url.pathname.slice(BASE.length)));
 ---

@@ -1,12 +1,14 @@
 //! collect_hardware: all items, paged; see docs/plugins/COLLECTORS.md. A
 //! source is a device, a module or a part of the system.
 
+use crate::arrays::{self, array};
 use crate::devices::{pci, usb};
 use crate::disks::{self, disk};
 use crate::ids::Ids;
 use crate::item::Item;
 use crate::kernel::Modules;
 use crate::reader::Reader;
+use crate::smart::Commands;
 use crate::system;
 use collector::host::Host;
 use collector::page::Page;
@@ -20,13 +22,14 @@ const MAX_BLOCK: usize = 8000;
 const SYSTEM: usize = 0;
 const PCI: usize = 1;
 const USB: usize = 2;
-const DISKS: usize = 3;
-const MODULES: usize = 4;
+const ARRAYS: usize = 3;
+const DISKS: usize = 4;
+const MODULES: usize = 5;
 
 /// What the names of a group are read with, or needed for all its sources:
 /// read once for a page.
-#[derive(Default)]
-struct Hardware {
+struct Hardware<'a> {
+    commands: &'a dyn Commands,
     pci: OnceCell<Ids>,
     usb: OnceCell<Ids>,
     /// Every block device with the one it is a partition of, or "".
@@ -34,13 +37,23 @@ struct Hardware {
     modules: OnceCell<Modules>,
 }
 
-pub fn collect(host: &dyn Host, req: &Request) -> Result<Response<Item>, String> {
-    collector::walk::collect(host, req, |_| Hardware::default())
+pub fn collect(
+    host: &dyn Host,
+    commands: &dyn Commands,
+    req: &Request,
+) -> Result<Response<Item>, String> {
+    collector::walk::collect(host, req, |_| Hardware {
+        commands,
+        pci: OnceCell::new(),
+        usb: OnceCell::new(),
+        disks: OnceCell::new(),
+        modules: OnceCell::new(),
+    })
 }
 
-impl Sources for Hardware {
+impl Sources for Hardware<'_> {
     type Item = Item;
-    const GROUPS: usize = 5;
+    const GROUPS: usize = 6;
 
     fn names(&self, page: &Page<Item>, group: usize) -> (BTreeSet<String>, Vec<Item>) {
         let mut r = Reader::new(page);
@@ -51,6 +64,10 @@ impl Sources for Hardware {
                 // 1-0:1.0 is an interface of a device, usb1 a hub of the host.
                 let names = r.names("/sys/bus/usb/devices", MAX_BLOCK);
                 names.into_iter().filter(|n| !n.contains(':')).collect()
+            }
+            ARRAYS => {
+                let all = self.disks.get_or_init(|| disks::list(&mut r, MAX_BLOCK));
+                arrays::list(&mut r, all)
             }
             DISKS => {
                 let all = self.disks.get_or_init(|| disks::list(&mut r, MAX_BLOCK));
@@ -78,7 +95,11 @@ impl Sources for Hardware {
                 let ids = self.usb.get_or_init(|| Ids::read(&mut r, "usb.ids"));
                 usb(&mut r, name, ids);
             }
-            DISKS => disk(&mut r, name, self.disks.get().map_or(&[], Vec::as_slice)),
+            ARRAYS => array(&mut r, name),
+            DISKS => {
+                let all = self.disks.get().map_or(&[][..], Vec::as_slice);
+                disk(&mut r, self.commands, name, all);
+            }
             MODULES => {
                 if let Some(modules) = self.modules.get() {
                     modules.module(&mut r, name);
@@ -91,6 +112,7 @@ impl Sources for Hardware {
 
     fn place(item: &Item) -> (&str, usize) {
         let path = match item {
+            Item::Array(a) => a.name.as_str(),
             Item::Disk(d) => d.name.as_str(),
             Item::Module(m) => m.name.as_str(),
             Item::Warning(w) => w.path.as_str(),
