@@ -126,6 +126,7 @@
         "task_other": "任务",
         "token_other": "令牌",
         "transfer_other": "传输",
+        "tunnel_other": "隧道",
         "unit_other": "单元",
         "update_other": "更新",
         "user_other": "用户",
@@ -192,6 +193,7 @@
         "task_other": "{{n}} 个任务",
         "token_other": "{{n}} 个令牌",
         "transfer_other": "{{n}} 个传输",
+        "tunnel_other": "{{n}} 条隧道",
         "unit_other": "{{n}} 个单元",
         "update_other": "{{n}} 个更新",
         "user_other": "{{n}} 个用户",
@@ -327,6 +329,7 @@
         "rpc:invoke": "调用 agent 的任意 RPC（编程接口）",
         "recordings:read": "查看和下载终端录像",
         "recordings:manage": "重命名和删除终端录像",
+        "tunnels:open": "通过主机把端口转发到项目允许的目标",
         "admin:roles": "创建、编辑和删除角色",
         "enrollment:revoke": "吊销尚未使用的注册令牌",
         "enrollment:issue": "签发注册令牌（plt_*）和安装链接"

@@ -101,13 +101,16 @@ if [ ! -d "$BIN_DIR" ]; then
 fi
 
 cd "$BIN_DIR"
+LICENSES=("$REPO_ROOT/LICENSE" "$REPO_ROOT/THIRD_PARTY_NOTICES.md")
 
 case "$TARGET_OS" in
     linux)
         SRC="$BINARY_NAME"
         OUT="${PRODUCT_NAME}-${VERSION}-linux-${TARGET_ARCH}.tar.gz"
         [ -f "$SRC" ] || { echo "package-desktop: $BIN_DIR/$SRC not found — did wails build run?" >&2; exit 1; }
-        tar -czf "$OUT" "$SRC"
+        cp "${LICENSES[@]}" .
+        tar -czf "$OUT" "$SRC" LICENSE THIRD_PARTY_NOTICES.md
+        rm LICENSE THIRD_PARTY_NOTICES.md
         echo "$BIN_DIR/$OUT"
         ;;
 
@@ -139,6 +142,7 @@ case "$TARGET_OS" in
         # so it is produced first and on any host.
         ZIP_OUT="${PRODUCT_NAME}-${VERSION}-macos-universal.zip"
         zip -qr "$ZIP_OUT" "$APP"
+        zip -qj "$ZIP_OUT" "${LICENSES[@]}"
         echo "$BIN_DIR/$ZIP_OUT"
 
         DMG_OUT="${PRODUCT_NAME}-${VERSION}-macos-universal.dmg"
@@ -146,11 +150,13 @@ case "$TARGET_OS" in
             create-dmg \
                 --volname "Platypus Desktop" \
                 --window-pos 200 120 \
-                --window-size 600 300 \
+                --window-size 600 450 \
                 --icon-size 100 \
                 --icon "$APP" 150 150 \
                 --hide-extension "$APP" \
                 --app-drop-link 450 150 \
+                --add-file LICENSE "${LICENSES[0]}" 150 300 \
+                --add-file THIRD_PARTY_NOTICES.md "${LICENSES[1]}" 450 300 \
                 "$DMG_OUT" \
                 "$APP"
             echo "$BIN_DIR/$DMG_OUT"

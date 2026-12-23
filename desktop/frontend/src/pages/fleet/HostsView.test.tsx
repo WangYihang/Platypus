@@ -51,6 +51,7 @@ const host = (hostname: string, over: Partial<Host> = {}): Host => ({
     agent_id: `a-${hostname}`,
     fingerprint: hostname,
     fingerprint_fallback: false,
+    forwards_ports: false,
     hostname,
     os: "linux",
     platform: "ubuntu",

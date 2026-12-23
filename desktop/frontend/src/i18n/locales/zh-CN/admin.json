@@ -195,7 +195,8 @@
             "reports": "主机报告",
             "inspections": "巡检",
             "uploads": "上传",
-            "metrics": "用量"
+            "metrics": "用量",
+            "tunnels": "端口转发"
         },
         "what": "设置",
         "label": {
@@ -235,7 +236,14 @@
             "uploads.max_size_mb": "最大上传大小（MB）",
             "metrics.interval_minutes": "间隔（分钟）",
             "metrics.minutes_retention_days": "详细用量保留时间（天）",
-            "metrics.hours_retention_days": "每小时用量保留时间（天）"
+            "metrics.hours_retention_days": "每小时用量保留时间（天）",
+            "tunnels.enabled": "端口转发",
+            "tunnels.max_per_user": "每个用户的隧道数",
+            "tunnels.max_per_host": "每台主机的隧道数",
+            "tunnels.max_per_server": "隧道总数",
+            "tunnels.connection_idle_minutes": "空闲连接的断开时间（分钟）",
+            "tunnels.idle_minutes": "空闲隧道的结束时间（分钟）",
+            "tunnels.max_hours": "隧道的最长时间（小时）"
         },
         "description": {
             "auth.access_token_ttl": "签发的访问 JWT 的有效期，单位是秒。",
@@ -274,7 +282,14 @@
             "uploads.max_size_mb": "拒绝上传更大的文件到主机。0（默认）= 只受主机剩余空间的限制。",
             "metrics.interval_minutes": "每隔多久记录一次每台主机的 CPU、内存、磁盘和网络用量，最长 60 分钟。0 = 不记录。",
             "metrics.minutes_retention_days": "过了这么多天，每小时只保留一个平均值和一个最大值。0 = 全部永久保留。",
-            "metrics.hours_retention_days": "删除早于这么多天的每小时用量。0 = 永久保留。"
+            "metrics.hours_retention_days": "删除早于这么多天的每小时用量。0 = 永久保留。",
+            "tunnels.enabled": "开启了端口转发的项目，可以通过自己的主机转发到项目允许的目标。关闭后，所有打开的隧道都会结束。",
+            "tunnels.max_per_user": "每个用户最多能同时打开多少条隧道。0 = 不限。",
+            "tunnels.max_per_host": "通过一台主机最多能同时打开多少条隧道。0 = 不限。",
+            "tunnels.max_per_server": "整个服务端最多能同时打开多少条隧道。0 = 不限。",
+            "tunnels.connection_idle_minutes": "转发的连接在两个方向上这么久都没有数据，就断开。0 = 从不。",
+            "tunnels.idle_minutes": "隧道这么久没有连接，就结束。0 = 从不。",
+            "tunnels.max_hours": "隧道到了这个时间就结束，正在使用也一样。0 = 不限。"
         }
     }
 }

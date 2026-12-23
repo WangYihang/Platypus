@@ -58,6 +58,9 @@ agent 用连接内部的一个固定密钥识别服务端（见 [agent 连接的
 - Operator 在主机上运行命令时，用的是 agent 的账户：Linux 上通常是 root；agent 是
   [Windows 服务](hosts.md#windows-服务)时是 SYSTEM。
 - 给脚本和 MCP 客户端各自单独的个人访问令牌，只给少量权限范围，并设置到期时间。
+- [端口转发](port-forwarding.md)默认关闭。在服务端和项目里都开启之后，操作员可以打开隧道，访问项目列表中的所有目标。
+  较大的地址范围可能包含[云平台的元数据地址](port-forwarding.md#使用前需要知道)，也就能拿到云主机的凭据：只填写需要的地址。
+  用 `--no-forwarding` 启动的 agent 从不转发。
 - *Admin → Settings → Terminal recordings* 设置哪些终端要录像。所有改动都记在活动日志里，日志可以下载。
 
 ## 及时更新

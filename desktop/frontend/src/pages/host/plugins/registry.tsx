@@ -38,6 +38,7 @@ import { systemOf } from "@/lib/hostSystem";
 import { withTexts } from "@/i18n";
 
 // The only view with charts, whose library is as large as all the others.
+const PortForwardingTab = lazyPart(withTexts(() => import("../PortForwardingTab"), "tunnels"));
 const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));
 // A large view that few open: not part of every page of a host.
 const DiskSpaceView = lazyPart(withTexts(() => import("../diskspace/DiskSpaceView"), "diskSpace", "system"));
@@ -74,6 +75,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     disks: Filesystems,
     "disk-space": DiskSpaceView,
     mounts: Mounts,
+    "port-forwarding": PortForwardingTab,
     environment: EnvActivity,
     security: SecurityTab,
     ssh: SSHView,

@@ -179,6 +179,33 @@ test("transfers", async ({ page }) => {
     await shoot(page, "transfers", page.getByRole("button", { name: "Choose file" }), page.getByText("Waiting for its owner"));
 });
 
+test("port forwarding", async ({ page }) => {
+    const opened = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    const tunnel = (id: string, username: string, mode: string, minutes: number) =>
+        ({ id, host_id: "host-web", hostname: "web-fra-01", user_id: id, username, mode, started_at: opened(minutes) });
+    const targets = [
+        { target: "10.0.3.0/24:443,8000-8100", metadata: false },
+        { target: "db.internal:5432", metadata: false },
+        { target: "0.0.0.0/0:443", metadata: true },
+    ];
+    await page.route("**/tunnel_policy", (r) => r.fulfill({ json: { server_enabled: true, enabled: true, targets } }));
+    await page.route("**/tunnels", (r) =>
+        r.request().method() === "POST"
+            ? r.fulfill({ status: 201, json: { id: "9a3f6af4-8812-48e9-857a-24584357c095", code: "HGTCXHCEPM3FDTWO6B5M6F5ON6", expires_at: opened(-1) } })
+            : r.fulfill({ json: { tunnels: [tunnel("t1", "vera", "ports", 66), tunnel("t2", "omar", "socks", 4)] } }),
+    );
+    await page.route("**/account/mcp", (r) => r.fulfill({ json: { url: "https://platypus.example.com" } }));
+
+    await page.setViewportSize({ width: 1440, height: 1180 });
+    await page.goto(`${PROJECT}/settings/port-forwarding`);
+    await shoot(page, "port-forwarding-settings", page.getByText("0.0.0.0/0:443"), page.getByText("omar"));
+
+    await page.goto(`${HOST}/port-forwarding`);
+    await page.getByRole("textbox", { name: "Target" }).fill("db.internal:5432");
+    await page.getByRole("button", { name: "Get a code" }).click();
+    await shoot(page, "port-forwarding-host", page.getByTestId("tunnel-code"), page.getByText("omar"));
+});
+
 test("transfers on a phone", async ({ page }) => {
     await fakeTransfers(page);
     await page.setViewportSize({ width: 390, height: 844 });

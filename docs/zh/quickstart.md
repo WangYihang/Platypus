@@ -112,7 +112,7 @@ sudo platypus-server install --external-addr platypus.example.com:9443
 
 - **容器镜像**：`ghcr.io/wangyihang/platypus-server` 和
   `ghcr.io/wangyihang/platypus-agent`（linux/amd64、linux/arm64），标签就是版本号；`latest`
-  只跟随正式版。agent 镜像和 Helm chart 要从 v2.0.0-rc.2 起才能拉取，该版本还没有发布。
+  只跟随正式版。
   用 [Docker Compose](deploy-compose.md) 可以运行服务端镜像，还可以选配可观测性组件和反向代理。
 - **Kubernetes**：Helm chart 是 `oci://ghcr.io/wangyihang/charts/platypus`（或源码里的
   `deploy/helm/platypus`），可以选装集群内的可观测性组件，另有 Argo CD 示例和 kustomize 基础配置，

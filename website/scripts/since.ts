@@ -28,6 +28,7 @@ const CORE: Record<string, Need> = {
     usage: { file: "internal/agent/usage/usage.go" },
     reboot: { methods: { "sys-cron-reboot-linux": ["install_reboot"] } },
     "disk-space": { file: "internal/agent/diskspace/diskspace.go" },
+    "port-forwarding": { file: "internal/forward/dial.go" },
     backups: { methods: { "sys-files-read": ["newest_files"] } },
     "file-integrity": { methods: { "sys-files-read": ["hash_files", "file_contents"] } },
     // Agents before this error asked for a path that no server had.

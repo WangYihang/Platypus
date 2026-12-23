@@ -38,6 +38,7 @@
 | `inventory:refresh` | 随时重新采集主机资产 | | ✓ | ✓ |
 | `inventory:accept` | 接受[受监控的文件](../host-inventory.md#file-integrity)的改动，之后的扫描以接受后的内容为准；把[故障](../host-inventory.md#problems)标记为预期内 | | ✓ | ✓ |
 | `alerts:ack` | 确认告警 | | ✓ | ✓ |
+| `tunnels:open` | 通过项目的任何主机，把[端口转发](port-forwarding.md)到项目允许的目标；升级时，你自己创建的角色只有在拥有 admin 的其他所有权限时才会得到它；令牌必须写明这个 scope | | ✓ | ✓ |
 | `alerts:manage` | 修改告警规则和[巡检](../inspections.md) | | | ✓ |
 | `hosts:annotate` | **编辑主机的备注和标签**；把网络中的机器标记为预期的 | | | ✓ |
 | `hosts:manage` | 批准、拒绝、归档、恢复和替换主机 | | | ✓ |
@@ -47,7 +48,7 @@
 | `plugins:read` | 列出主机上的插件，查看插件的日志和兼容情况 | | | ✓ |
 | `plugins:manage` | **安装**（单台主机、从文件或批量）、升级、删除、启用和停用插件；查看项目里所有的批量安装和升级（不管是谁启动的），并取消和重试；刷新插件市场的索引 | | | ✓ |
 | `inventory:policy` | 修改主机资产的策略，以及[监控哪些文件](../host-inventory.md#file-integrity)和[备份检查](../host-inventory.md#backups) | | | ✓ |
-| `projects:settings` | 修改项目的设置和成员（所有成员都能查看） | | | ✓ |
+| `projects:settings` | 修改项目的设置和成员，也包括端口转发的开关和目标（所有成员都能查看）；查看和结束其他人的隧道 | | | ✓ |
 | `projects:secrets` | 项目的密钥 | | | ✓ |
 | `projects:pki` | 项目 CA、已签发的证书（可吊销）、CRL | | | ✓ |
 | `projects:create` | 创建项目（服务端权限） | | | ✓ |
