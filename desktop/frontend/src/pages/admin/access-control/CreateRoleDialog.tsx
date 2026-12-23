@@ -14,6 +14,7 @@ import PermissionMatrix from "./PermissionMatrix";
 import FormDialog from "@/components/FormDialog";
 import Field from "@/components/Field";
 import CheckboxLabel from "@/components/CheckboxLabel";
+import { useT } from "@/i18n";
 
 interface Props {
     open: boolean;
@@ -22,6 +23,7 @@ interface Props {
 }
 
 export default function CreateRoleDialog({ open, onOpenChange, permissions }: Props) {
+    const t = useT();
     const [slug, setSlug] = useState("");
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
@@ -47,7 +49,7 @@ export default function CreateRoleDialog({ open, onOpenChange, permissions }: Pr
             is_project: isProject,
             permissions: Array.from(selected),
         });
-        toast.success("Role created");
+        toast.success(t("admin:access.role.created"));
         onOpenChange(false);
     }
 
@@ -55,33 +57,33 @@ export default function CreateRoleDialog({ open, onOpenChange, permissions }: Pr
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title="New role"
-            description="Slugs are stable identifiers stored in users.role and project_members.role. Use lowercase letters and hyphens."
-            submitLabel="Create role"
+            title={t("admin:access.role.new")}
+            description={t("admin:access.role.newNote")}
+            submitLabel={t("admin:access.role.create")}
             submitDisabled={!slug.trim() || !name.trim() || (!isGlobal && !isProject)}
             onSubmit={submit}
         >
             <div className="grid grid-cols-2 gap-3">
-                <Field label="Slug">
-                    <Input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="oncall" autoFocus />
+                <Field label={t("common:labels.slug")}>
+                    <Input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="oncall" /* i18n-ignore: an example of a slug */ autoFocus />
                 </Field>
-                <Field label="Name">
+                <Field label={t("common:labels.name")}>
                     <Input
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        placeholder="On-call Operator"
+                        placeholder={t("admin:access.role.example")}
                     />
                 </Field>
             </div>
-            <Field label="Description (optional)">
+            <Field label={t("common:labels.descriptionOptional")}>
                 <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
             </Field>
             <div className="flex flex-wrap gap-4">
                 <CheckboxLabel checked={isGlobal} onChange={setIsGlobal}>
-                    Assignable globally
+                    {t("admin:access.role.global")}
                 </CheckboxLabel>
                 <CheckboxLabel checked={isProject} onChange={setIsProject}>
-                    Assignable per-project
+                    {t("admin:access.role.project")}
                 </CheckboxLabel>
             </div>
             <PermissionMatrix permissions={permissions} selected={selected} onChange={setSelected} />

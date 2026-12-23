@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
-import { useT } from "@/i18n";
+import { useT, word } from "@/i18n";
 import { toast } from "sonner";
 import { leafText } from "@/lib/displayValue";
 
@@ -81,19 +81,20 @@ export default function Preferences() {
 }
 
 function DisplayTab() {
+    const t = useT();
     const [density, setDensity] = usePreference("ui.density");
     const [activitiesRange, setActivitiesRange] = usePreference(
         "ui.activities.defaultRange",
     );
 
     return (
-        <Card header="Display">
+        <Card header={t("preferences:tabs.display")}>
             <LanguageRow />
 
             <SettingRow
                 htmlFor="pref-1"
-                label="UI density"
-                description="Comfortable spacing reads better; compact fits more rows on a small screen."
+                label={t("preferences:density.label")}
+                description={t("preferences:density.description")}
             >
                 <OptionSelect
                     id="pref-1"
@@ -102,16 +103,16 @@ function DisplayTab() {
                     value={density}
                     onChange={(v) => setDensity(v as PreferenceDefs["ui.density"])}
                     options={[
-                        { value: "comfortable", label: "Comfortable" },
-                        { value: "compact", label: "Compact" },
+                        { value: "comfortable", label: t("preferences:density.comfortable") },
+                        { value: "compact", label: t("preferences:density.compact") },
                     ]}
                 />
             </SettingRow>
 
             <SettingRow
                 htmlFor="pref-3"
-                label="Activities default range"
-                description="Time window applied when first opening Activities."
+                label={t("preferences:range.label")}
+                description={t("preferences:range.description")}
             >
                 <OptionSelect
                     id="pref-3"
@@ -120,10 +121,10 @@ function DisplayTab() {
                     value={activitiesRange}
                     onChange={(v) => setActivitiesRange(v as PreferenceDefs["ui.activities.defaultRange"])}
                     options={[
-                        { value: "24h", label: "Last 24 hours" },
-                        { value: "7d", label: "Last 7 days" },
-                        { value: "30d", label: "Last 30 days" },
-                        { value: "all", label: "All time" },
+                        { value: "24h", label: t("preferences:range.24h") },
+                        { value: "7d", label: t("preferences:range.7d") },
+                        { value: "30d", label: t("preferences:range.30d") },
+                        { value: "all", label: t("preferences:range.all") },
                     ]}
                 />
             </SettingRow>
@@ -140,16 +141,17 @@ function DisplayTab() {
 }
 
 function TerminalTab() {
+    const t = useT();
     const [fontSize, setFontSize] = usePreference("terminal.fontSize");
     const [cursorBlink, setCursorBlink] = usePreference("terminal.cursorBlink");
     const [scrollback, setScrollback] = usePreference("terminal.scrollback");
 
     return (
-        <Card header="Terminal">
+        <Card header={t("preferences:tabs.terminal")}>
             <SettingRow
                 htmlFor="pref-4"
-                label="Font size"
-                description="Pixel size of the xterm cell. Defaults to 13."
+                label={t("preferences:fontSize.label")}
+                description={t("preferences:fontSize.description")}
             >
                 <Input
                     id="pref-4"
@@ -167,8 +169,8 @@ function TerminalTab() {
 
             <SettingRow
                 htmlFor="pref-5"
-                label="Blinking cursor"
-                description="Animate the cursor block. Disable on low-end remote displays to save GPU."
+                label={t("preferences:cursor.label")}
+                description={t("preferences:cursor.description")}
             >
                 <Switch
                     id="pref-5"
@@ -179,8 +181,8 @@ function TerminalTab() {
 
             <SettingRow
                 htmlFor="pref-6"
-                label="Scrollback lines"
-                description="How many lines xterm keeps in its scrollback buffer per shell."
+                label={t("preferences:scrollback.label")}
+                description={t("preferences:scrollback.description")}
             >
                 <Input
                     id="pref-6"
@@ -209,14 +211,15 @@ function TerminalTab() {
 }
 
 function BehaviourTab() {
+    const t = useT();
     const [confirmDelete, setConfirmDelete] = usePreference("ui.confirmDelete");
 
     return (
-        <Card header="Behaviour">
+        <Card header={t("preferences:tabs.behaviour")}>
             <SettingRow
                 htmlFor="pref-7"
-                label="Confirm before deleting"
-                description="Show a confirmation dialog before destructive actions. Off skips the prompt — use only if you trust your muscle memory."
+                label={t("preferences:confirmDelete.label")}
+                description={t("preferences:confirmDelete.description")}
             >
                 <Switch
                     id="pref-7"
@@ -272,7 +275,7 @@ function NotificationsTab() {
     };
 
     return (
-        <Card header="Notifications">
+        <Card header={t("preferences:tabs.notifications")}>
             <SettingRow
                 htmlFor="pref-8"
                 label={t("preferences:notifications.hostOnline.label")}
@@ -324,40 +327,40 @@ function NotificationsTab() {
 }
 
 function ResetRow({ keys }: { keys: Array<keyof PreferenceDefs> }) {
+    const t = useT();
     const onReset = () => {
         keys.forEach((k) => resetPreference(k));
-        toast.success(
-            `Reset ${keys.length} setting${keys.length === 1 ? "" : "s"} to default`,
-        );
+        toast.success(t("preferences:defaults.done", { count: keys.length }));
     };
 
     const defaultsSummary = keys
-        .map((k) => `${labelFor(k)}: ${formatValue(preferenceDefaults[k])}`)
+        .map((k) => t("preferences:defaults.item", { name: labelFor(k), value: formatValue(preferenceDefaults[k]) }))
         .join(" · ");
 
     return (
         <div className="flex flex-wrap items-center justify-between gap-4 pt-3">
             <span className="text-xs text-text-muted" title={defaultsSummary}>
-                Defaults: {defaultsSummary}
+                {t("preferences:defaults.all", { values: defaultsSummary })}
             </span>
             <Button variant="outline" size="sm" onClick={onReset}>
                 <RotateCcw />
-                Reset to default
+                {t("preferences:defaults.reset")}
             </Button>
         </div>
     );
 }
 
 function labelFor(k: keyof PreferenceDefs): string {
-    return k.split(".").slice(-1)[0];
+    const name = k.split(".").slice(-1)[0];
+    return word("preferences:defaults.name", name);
 }
 
 function formatValue(v: PreferenceDefs[keyof PreferenceDefs]): string {
-    if (typeof v === "boolean") return v ? "on" : "off";
+    if (typeof v === "boolean") return word("preferences:defaults.value", v ? "on" : "off");
     // Not every preference is a primitive — ui.files.columnWidths is a
     // Record<string, number> — so String(v) would render "[object
     // Object]" here.
-    return leafText(v);
+    return word("preferences:defaults.value", leafText(v));
 }
 
 function clamp(n: number, lo: number, hi: number): number {

@@ -3,41 +3,43 @@ import Mono from "@/components/Mono";
 import SettingRow from "@/components/SettingRow";
 import { Badge } from "@/components/ui/badge";
 import type { MCPInfo } from "@/lib/api";
+import { useT } from "@/i18n";
 
 // ServerAllows shows the server's settings for AI agents. They are options
 // the server is started with: nothing here changes them.
 export default function ServerAllows({ info }: { info: MCPInfo }) {
+    const t = useT();
     const rows = [
         {
-            label: "AI agents can connect",
+            label: t("account:agents.server.connect"),
             on: info.enabled,
             setting: "--mcp-enabled",
-            description: "The MCP address of this server.",
+            description: t("account:agents.server.connectNote"),
         },
         {
-            label: "Run commands",
+            label: t("account:agents.server.exec"),
             on: info.settings.exec,
             setting: "--mcp-allow-exec",
-            description: "Only for agents you give this access.",
+            description: t("account:agents.server.execNote"),
         },
         {
-            label: "Collect inventory again",
+            label: t("account:agents.server.collect"),
             on: info.settings.actions,
             setting: "--mcp-allow-actions",
-            description: "An agent may have a host collect its data now instead of reading what is stored.",
+            description: t("account:agents.server.collectNote"),
         },
         {
-            label: "Show secret values",
+            label: t("account:agents.server.secrets"),
             on: info.settings.secret_values,
             setting: "--mcp-allow-secret-values",
-            description: "Values of environment variables. While this is off, every value is masked.",
+            description: t("account:agents.server.secretsNote"),
         },
     ];
     return (
         <Card
             flush
             data-testid="mcp-settings"
-            footer="Whoever runs the server sets these when starting it. They cannot be changed here."
+            footer={t("account:agents.server.footer")}
         >
             <div className="px-4">
             {rows.map((r, i) => (
@@ -52,7 +54,7 @@ export default function ServerAllows({ info }: { info: MCPInfo }) {
                     }
                 >
                     <Badge tone={r.on ? "success" : "neutral"} dot>
-                        {r.on ? "On" : "Off"}
+                        {r.on ? t("account:agents.server.on") : t("account:agents.server.off")}
                     </Badge>
                 </SettingRow>
             ))}

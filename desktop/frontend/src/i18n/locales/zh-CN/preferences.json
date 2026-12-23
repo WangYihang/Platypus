@@ -1,6 +1,6 @@
 {
     "title": "偏好设置",
-    "subtitle": "界面相关的个人偏好。仅保存在当前浏览器。",
+    "subtitle": "你自己的界面设置，只保存在这个浏览器里。",
     "tabs": {
         "display": "显示",
         "terminal": "终端",
@@ -8,27 +8,79 @@
         "notifications": "通知"
     },
     "language": {
-        "hint": "切换当前浏览器的界面语言。服务端返回的数据和事件载荷不会被翻译。"
+        "hint": "只影响这个浏览器。主机上的数据和活动的原始内容不翻译。"
     },
     "notifications": {
         "hostOnline": {
-            "label": "主机上线浏览器通知",
-            "description": "已批准的主机上线时，在桌面弹出包含主机基本信息的通知。仅在当前浏览器中保持 Platypus 页面打开时有效。",
+            "label": "主机上线时通知",
+            "description": "已批准的主机上线时，弹出桌面通知，显示主机的基本信息。这个浏览器里开着 Platypus 页面时才会通知。",
             "permission": "浏览器权限：{{status}}",
             "status": {
                 "granted": "已允许",
                 "denied": "已阻止",
-                "default": "未请求",
+                "default": "还没有询问",
                 "unsupported": "不支持"
             },
-            "denied": "浏览器已阻止通知。请在网站设置中允许通知后重试。",
-            "notGranted": "未获得通知权限。",
-            "unsupported": "当前浏览器不支持桌面通知。"
+            "denied": "浏览器阻止了通知。在浏览器的网站设置里允许后再试。",
+            "notGranted": "没有得到通知权限。",
+            "unsupported": "这个浏览器不支持桌面通知。"
         },
         "test": {
             "label": "测试通知",
-            "description": "发送一条示例通知，确认浏览器能够正常显示。",
-            "button": "发送测试"
+            "description": "发一条示例通知，看看浏览器能不能正常显示。",
+            "button": "发送"
+        }
+    },
+    "density": {
+        "label": "界面密度",
+        "description": "宽松更好读，紧凑能在小屏幕上显示更多行。",
+        "comfortable": "宽松",
+        "compact": "紧凑"
+    },
+    "range": {
+        "label": "活动的默认时间范围",
+        "description": "打开活动日志时先显示多长时间的内容。",
+        "24h": "最近 24 小时",
+        "7d": "最近 7 天",
+        "30d": "最近 30 天",
+        "all": "全部时间"
+    },
+    "fontSize": {
+        "label": "字号",
+        "description": "终端字体的大小，单位是像素，默认 13。"
+    },
+    "cursor": {
+        "label": "光标闪烁",
+        "description": "在性能较差的远程桌面上，关闭它可以减轻 GPU 负担。"
+    },
+    "scrollback": {
+        "label": "回滚行数",
+        "description": "每个终端保留多少行可以往回翻的内容。"
+    },
+    "confirmDelete": {
+        "label": "删除前确认",
+        "description": "执行删除等无法撤销的操作前先询问。关闭后会直接执行，确信自己不会手滑再关。"
+    },
+    "defaults": {
+        "done_other": "已将 {{count}} 项设置恢复为默认值",
+        "item": "{{name}}：{{value}}",
+        "all": "默认值：{{values}}",
+        "reset": "恢复默认值",
+        "name": {
+            "density": "密度",
+            "columns": "列",
+            "defaultRange": "时间范围",
+            "fontSize": "字号",
+            "cursorBlink": "光标闪烁",
+            "scrollback": "回滚行数",
+            "confirmDelete": "删除前确认",
+            "hostOnline": "主机上线通知"
+        },
+        "value": {
+            "on": "开",
+            "off": "关",
+            "compact": "紧凑",
+            "7d": "最近 7 天"
         }
     }
 }

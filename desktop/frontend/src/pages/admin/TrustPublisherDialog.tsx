@@ -7,6 +7,8 @@ import { publisherKeyID, trustPluginPublisher } from "@/lib/api/plugin_publisher
 import { useResetOnOpen } from "@/lib/useOnValueChange";
 import FormDialog from "@/components/FormDialog";
 import Field from "@/components/Field";
+import { t, useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 /** What the dialog opens with: a listed key (its id, and its public
  *  key when the server has it) or nothing, to paste one. */
@@ -19,8 +21,8 @@ export interface TrustInitial {
 /** Why the pasted key cannot be trusted as asked, or null. */
 function keyProblem(pubkey: string, derived: string | null, want?: string): string | null {
     if (!pubkey.trim()) return null;
-    if (!derived) return "This is not a minisign public key.";
-    if (want && derived !== want.toLowerCase()) return `This key has id ${derived}, not ${want}.`;
+    if (!derived) return t("admin:publishers.trust.notAKey");
+    if (want && derived !== want.toLowerCase()) return t("admin:publishers.trust.otherKey", { id: derived, want });
     return null;
 }
 
@@ -37,6 +39,7 @@ export default function TrustPublisherDialog({
     onClose: () => void;
     onTrusted: () => void;
 }) {
+    const t = useT();
     const open = initial !== null;
     const [pubkey, setPubkey] = useState("");
     const [name, setName] = useState("");
@@ -49,7 +52,7 @@ export default function TrustPublisherDialog({
 
     async function trust() {
         const p = await trustPluginPublisher(derived ?? "", pubkey, name.trim());
-        toast.success(`Trusting ${p.name || p.key_id}`);
+        toast.success(t("admin:publishers.trust.done", { publisher: p.name || p.key_id }));
         onTrusted();
         onClose();
     }
@@ -58,33 +61,35 @@ export default function TrustPublisherDialog({
         <FormDialog
             open={open}
             onOpenChange={(o) => !o && onClose()}
-            title={`Trust a publisher key${initial?.keyID ? ` ${initial.keyID}` : ""}`}
-            description="Plugins signed by a trusted key install even when unknown publishers are not allowed. Check the key id with the publisher before you trust it."
-            submitLabel="Trust key"
+            title={initial?.keyID ? t("admin:publishers.trust.titleOf", { id: initial.keyID }) : t("admin:publishers.trust.title")}
+            description={t("admin:publishers.trust.description")}
+            submitLabel={t("admin:publishers.trust.submit")}
             submitDisabled={!derived || !!problem}
             onSubmit={trust}
         >
             <Field
-                label="Public key (.pub file)"
+                label={t("admin:publishers.trust.key")}
                 error={problem}
                 hint={
                     derived && (
-                        <>
-                            Key id <span className="font-mono">{derived}</span>
-                        </>
+                        <Trans
+                            k="admin:publishers.trust.keyID"
+                            values={{ id: derived }}
+                            parts={{ mono: <span className="font-mono" /> }}
+                        />
                     )
                 }
             >
                 <Textarea
                     className="font-mono text-xs"
                     rows={3}
-                    placeholder={"untrusted comment: minisign public key …\nRWT…"}
+                    placeholder={"untrusted comment: minisign public key …\nRWT…"} // i18n-ignore: what such a file looks like
                     value={pubkey}
                     onChange={(e) => setPubkey(e.target.value)}
                 />
             </Field>
-            <Field label="Name">
-                <Input placeholder="Acme Corp" value={name} onChange={(e) => setName(e.target.value)} />
+            <Field label={t("common:labels.name")}>
+                <Input placeholder={t("admin:publishers.trust.example")} value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
         </FormDialog>
     );

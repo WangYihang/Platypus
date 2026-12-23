@@ -18,13 +18,21 @@
         "dismiss": "Dismiss",
         "install": "Install",
         "edit": "Edit",
-        "add": "Add"
+        "add": "Add",
+        "create": "Create"
     },
     "labels": {
         "username": "Username",
         "password": "Password",
         "serverUrl": "Server URL",
-        "displayName": "Display name (optional)"
+        "displayName": "Display name (optional)",
+        "name": "Name",
+        "description": "Description",
+        "descriptionOptional": "Description (optional)",
+        "slug": "Slug",
+        "role": "Role",
+        "user": "User",
+        "permissions": "Permissions"
     },
     "errors": {
         "wrongCredentials": "Wrong username or password",
@@ -543,5 +551,9 @@
         "exitCode": "Exit code",
         "error": "Error"
     },
-    "openHost": "Open host"
+    "openHost": "Open host",
+    "password": {
+        "min": "Min 8 chars",
+        "hint": "Min 8 characters."
+    }
 }

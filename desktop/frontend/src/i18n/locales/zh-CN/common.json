@@ -18,13 +18,21 @@
         "dismiss": "关闭",
         "install": "安装",
         "edit": "编辑",
-        "add": "添加"
+        "add": "添加",
+        "create": "创建"
     },
     "labels": {
         "username": "用户名",
         "password": "密码",
         "serverUrl": "服务端地址",
-        "displayName": "显示名称（可选）"
+        "displayName": "显示名称（可选）",
+        "name": "名称",
+        "description": "说明",
+        "descriptionOptional": "说明（可选）",
+        "slug": "标识",
+        "role": "角色",
+        "user": "用户",
+        "permissions": "权限"
     },
     "errors": {
         "wrongCredentials": "用户名或密码错误",
@@ -422,5 +430,9 @@
         "exitCode": "退出码",
         "error": "错误"
     },
-    "openHost": "打开主机"
+    "openHost": "打开主机",
+    "password": {
+        "min": "至少 8 个字符",
+        "hint": "至少 8 个字符。"
+    }
 }

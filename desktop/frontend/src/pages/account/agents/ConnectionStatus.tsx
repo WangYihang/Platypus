@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { getAccountPAT } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
+import { useT } from "@/i18n";
 
 const POLL_MS = 3000;
 const GIVE_UP_MS = 10 * 60_000;
@@ -16,6 +17,7 @@ const lastAsked = (q: { dataUpdatedAt: number; errorUpdatedAt: number }) => Math
 // ConnectionStatus waits for the first connection with a token. It asks
 // every few seconds, and stops when there is one or after ten minutes.
 export default function ConnectionStatus({ tokenID }: { tokenID: string }) {
+    const t = useT();
     const [until, setUntil] = useState(() => Date.now() + GIVE_UP_MS);
     const token = useQuery({
         queryKey: qk.accountPAT(tokenID),
@@ -25,9 +27,8 @@ export default function ConnectionStatus({ tokenID }: { tokenID: string }) {
     });
     if (token.data?.mcp_client) {
         return (
-            <Alert tone="success" title="Connected">
-                {token.data.mcp_client.replace("/", " ")} reached this server. Ask it something, for example “List my
-                Platypus hosts”.
+            <Alert tone="success" title={t("account:agents.waiting.connected")}>
+                {t("account:agents.waiting.connectedHint", { client: token.data.mcp_client.replace("/", " ") })}
             </Alert>
         );
     }
@@ -35,7 +36,7 @@ export default function ConnectionStatus({ tokenID }: { tokenID: string }) {
         return (
             <Alert
                 tone="warning"
-                title="No connection yet"
+                title={t("account:agents.waiting.none")}
                 action={
                     <Button
                         size="sm"
@@ -45,17 +46,17 @@ export default function ConnectionStatus({ tokenID }: { tokenID: string }) {
                             void token.refetch();
                         }}
                     >
-                        Check again
+                        {t("account:agents.waiting.again")}
                     </Button>
                 }
             >
-                This page has stopped checking. The token stays valid.
+                {t("account:agents.waiting.stopped")}
             </Alert>
         );
     }
     return (
-        <Alert icon={<Clock />} title="Waiting for the first connection">
-            This changes by itself when the client connects.
+        <Alert icon={<Clock />} title={t("account:agents.waiting.title")}>
+            {t("account:agents.waiting.hint")}
         </Alert>
     );
 }
