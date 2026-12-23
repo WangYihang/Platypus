@@ -8,7 +8,7 @@ const categories = ["Core", "Look", "Manage", "Audit", "Other", "Examples"].filt
 const systems = ["Linux", "macOS", "Windows"];
 const text = (p) => [p.title, ...p.sources.map((s) => s.text), ...p.packages.flatMap((q) => [q.name, q.id, q.description])].join(" ").toLowerCase();
 ---
-<Base title="Plugins for Platypus" description="The plugins that come with Platypus and the packages of its marketplace, with the permissions each one asks for." crumb="Plugins">
+<Base title="Plugins, Platypus" description="The plugins that come with Platypus and the packages of its marketplace, with the permissions each one asks for." crumb="Plugins">
   <div class="wrap page">
     <div class="page-head">
       <h1>Plugins</h1>
@@ -24,7 +24,7 @@ const text = (p) => [p.title, ...p.sources.map((s) => s.text), ...p.packages.fla
 
     <details class="risk" id="risk">
       <summary>What the risk means</summary>
-      <p>It is the highest risk of the permissions a plugin asks for, in the words the web interface uses when you grant them. It says what a hostile plugin could do with such a permission, not that this one is dangerous. “See disk usage” is high because it runs commands: df on Linux and macOS, PowerShell on Windows. The page of each plugin names every command and path it may use.</p>
+      <p>It is the highest risk of the permissions a plugin asks for, in the words the web interface uses when you grant them. It describes what a hostile plugin could do with such a permission. “See disk usage” is high because it runs commands: df on Linux and macOS, PowerShell on Windows. The page of each plugin names every command and path it may use.</p>
       <dl>{levels.map((l) => <><dt><span class={`badge ${l.level}`}>{l.label}</span></dt><dd>{l.permissions.join(", ")}</dd></>)}</dl>
     </details>
 

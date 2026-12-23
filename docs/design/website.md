@@ -1,6 +1,8 @@
 # The website
 
-The design of the official website ([#493](https://github.com/WangYihang/Platypus/issues/493)), with the platform matrix ([#551](https://github.com/WangYihang/Platypus/issues/551)) and the plugin directory ([#552](https://github.com/WangYihang/Platypus/issues/552)). The site is in `website/`. Nothing is published yet.
+The design of the official website ([#493](https://github.com/WangYihang/Platypus/issues/493)), with the platform matrix ([#551](https://github.com/WangYihang/Platypus/issues/551)) and the plugin directory ([#552](https://github.com/WangYihang/Platypus/issues/552)). The site is in `website/`. Cloudflare builds and publishes it from main, at https://platypus.execve.workers.dev.
+
+Wording: plain. Headings are names of things ("Terminal and files"), sentences say what it does; no slogans, no promises, no phrases for effect.
 
 ```sh
 cd website

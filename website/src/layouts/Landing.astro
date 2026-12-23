@@ -34,7 +34,7 @@ const size = "(max-width: 700px) 100vw, 1200px";
 <Base title={t.title} description={t.description}>
   <div class="wrap hero">
     <div class="pitch">
-      <h1>{t.h1}</h1>
+      <div><h1>{t.h1}</h1><p class="sub">{t.sub}</p></div>
       <p class="lead">{t.lead}</p>
       <div class="go">
         <Ways ways={install.ways} url={install.url} label={t.ways} guide={t.guide} name={t.install} />
@@ -87,7 +87,8 @@ const size = "(max-width: 700px) 100vw, 1200px";
   .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px 64px; align-items: center; padding-block: 48px 72px; }
   .pitch, .go { display: grid; gap: 24px; min-width: 0; }
   .go { gap: 12px; }
-  h1 { font-size: clamp(36px, 5.2vw, 64px); line-height: 1.05; }
+  h1 { font-size: clamp(52px, 6.6vw, 88px); line-height: 1.05; }
+  .sub { margin-top: 10px; font-size: clamp(22px, 2.4vw, 30px); line-height: 1.3; }
   .test { padding-left: 12px; border-left: 2px solid var(--color-warning); }
   .evidence > div { display: grid; gap: 14px; align-content: start; }
   .evidence > .grid { gap: 7px; }

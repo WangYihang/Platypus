@@ -1,12 +1,11 @@
 # Install
 
-Four ways to run the server. Each one is a few commands, and the first
-admin page opens within a minute.
+There are four ways to run the server.
 
 | Way | Take it when |
 |---|---|
 | [One file](#one-file) | You want to try it, or run it as a service without containers |
-| [Docker](#docker) | You have Docker and want one container, quickly |
+| [Docker](#docker) | You have Docker and want one container |
 | [Docker Compose](#docker-compose) | You want to keep it running with Docker |
 | [Helm](#helm) | You have a Kubernetes cluster |
 

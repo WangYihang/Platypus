@@ -1,11 +1,11 @@
 # 安装
 
-服务端有四种运行方式。每种都只要几条命令，一分钟内就能打开创建管理员的页面。
+服务端有四种运行方式。
 
 | 方式 | 适合的情况 |
 |---|---|
 | [单个文件](#单个文件) | 想先试一试，或者不用容器、直接作为系统服务运行 |
-| [Docker](#docker) | 已经有 Docker，想用一个容器快速跑起来 |
+| [Docker](#docker) | 已经有 Docker，想用一个容器运行 |
 | [Docker Compose](#docker-compose) | 想用 Docker 长期运行 |
 | [Helm](#helm) | 有 Kubernetes 集群 |
 
