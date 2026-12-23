@@ -201,22 +201,9 @@ func NewCA(projectID, createdBy string) (*storage.ProjectCA, error) {
 	}, nil
 }
 
-// IssueAgentCert signs a short-lived cert binding (agent_id, pubkey).
-// Called during PAT redemption and session rotation; the cert PEM is
-// embedded in AgentEnrollResponse so the agent persists it alongside
-// its session token.
-//
-// The operation is transactional:
-//
-//  1. Allocate a fresh serial via ProjectCA.AllocateSerial (this is the
-//     only row-level locking point; storage's SetMaxOpenConns(1)
-//     serialises writers anyway, but BEGIN IMMEDIATE guarantees the
-//     semantics explicitly).
-//  2. Build and sign the leaf cert.
-//  3. Insert the issued_certs row.
-//
-// If step 2 or 3 fails we roll back — no mismatched serial / cert
-// leaks out.
+// IssueInput is what IssueAgentCert needs to sign a certificate that binds an
+// agent id to a public key. The serial, the certificate and its row are made
+// in one transaction, so none is there without the others.
 type IssueInput struct {
 	ProjectID    string
 	AgentID      string
@@ -224,12 +211,10 @@ type IssueInput struct {
 	TTL          time.Duration // default: the service's agent certificate lifetime
 	Reason       string        // "enroll" | "rotation" | "reissue" | "admin"
 	IssuedByUser string        // "" for auto issuance during enrollment
-	// Parent, when non-zero, is the serial of the certificate this one
-	// renews. It must be an unrevoked certificate of AgentID in
-	// ProjectID; it is locked in the issuing transaction, so a
-	// concurrent revocation either lands first (ErrParentInactive) or
-	// waits and then sees, and revokes, the new certificate too
-	// (storage.IssuedCertRepo.RevokeKey).
+	// Parent is the serial of the certificate that this one renews, an
+	// unrevoked one of the same agent and project. It is locked while issuing:
+	// a revocation at the same time comes first (ErrParentInactive), or waits
+	// and then revokes the new one too (IssuedCertRepo.RevokeKey).
 	Parent int64
 }
 
@@ -576,12 +561,9 @@ func makeSelfSignedRoot(projectID string, priv *ecdsa.PrivateKey) (string, error
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})), nil
 }
 
-// signLeaf issues a leaf cert for an agent. The agent's pubkey stays
-// Ed25519; the resulting leaf is Ed25519-public-key + ECDSAWithSHA256
-// signed-by-CA, which Go x509 stitches together fine. The subject CN
-// embeds the agent_id for easy identification in a packet capture /
-// openssl view; the actual trust binding is the pubkey the cert
-// commits to.
+// signLeaf signs a certificate for an agent's Ed25519 key with the CA's ECDSA
+// key. The CN has the agent's id for people who read it; what counts is the
+// key.
 func signLeaf(caPriv *ecdsa.PrivateKey, caPEM, agentID string, pub ed25519.PublicKey, uris []*url.URL, serial int64, notBefore, notAfter time.Time) (string, error) {
 	caCert, err := parseCAFromPEM(caPEM)
 	if err != nil {
