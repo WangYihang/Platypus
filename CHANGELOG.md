@@ -680,6 +680,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   host, when you stop it and run a new install command as administrator. One
   command removes everything. See
   [as a Windows service](docs/agent-link.md#as-a-windows-service).
+- (agent) Every line of the agent's own log has its `agent_id` once it is
+  enrolled. It was missing.
 - (security, plugins) Findings that were wrong are corrected: the names of
   the tokens of GitHub Apps and of old Slack tokens, X11 forwarding (it is the
   user's display that is at risk, not the host's), `kernel.kptr_restrict`, the

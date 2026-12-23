@@ -108,6 +108,7 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 	if err := agent.MigrateLegacyIdentity(identityDir); err != nil {
 		logger.Warn("migrate legacy identity", slog.String("error", err.Error()))
 	}
+	promoteAgentID(identityDir)
 	endpoint := fmt.Sprintf("%s:%d", opts.RemoteHost, opts.RemotePort)
 	// Never the token itself: this line is forwarded to the server
 	// when the project forwards info.
@@ -116,10 +117,7 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 		slog.Bool("token_set", opts.Token != ""),
 	)
 
-	// Mesh runs unconditionally once the agent has an enrolled
-	// identity. Fresh installs hit ErrIdentityNotFound inside
-	// tryStartMesh and will only join the mesh after the first
-	// BootstrapV2 + agent restart.
+	// Agents do not join the mesh yet: see tryStartMesh.
 	if node := tryStartMesh(ctx, logger, identityDir, meshPeers, opts); node != nil {
 		agent.AttachMesh(state, node)
 	}
@@ -462,10 +460,10 @@ func activeKeyIs(root string, key []byte) bool {
 	return cur == nil || bytes.Equal(cur, key)
 }
 
-// enrolledCert is the certificate of the identity in identityDir, nil when
-// there is none.
+// enrolledCert is the certificate of the active identity under identityDir,
+// nil when there is none.
 func enrolledCert(identityDir string) *x509.Certificate {
-	id, err := agent.LoadIdentity(identityDir)
+	id, err := agent.LoadActiveIdentity(identityDir)
 	if err != nil {
 		return nil
 	}
@@ -485,7 +483,7 @@ func enrolledCert(identityDir string) *x509.Certificate {
 func promoteAgentID(identityDir string) {
 	if cert := enrolledCert(identityDir); cert != nil {
 		if agentID := agentIDFromURIs(cert.URIs); agentID != "" {
-			log.SetBaseFields("agent_id", agentID)
+			logAgentID.Store(&agentID)
 		}
 	}
 }
@@ -493,14 +491,18 @@ func promoteAgentID(identityDir string) {
 // tryStartMesh loads the enrolled cert material, builds a cert-
 // bound mesh.Identity + project-CA pool, and starts mesh. Any
 // step failing is logged and returns nil — the agent continues in
-// pure hub-and-spoke mode. A fresh-install agent hits the
-// ErrIdentityNotFound branch (no cert on disk yet) and will only
-// join the mesh after the next restart following BootstrapV2.
+// pure hub-and-spoke mode.
+//
+// Agents do not join the mesh yet (docs/agent-link.md, "The mesh"): this
+// looks in identityDir itself, where MigrateLegacyIdentity leaves no
+// identity, and so ends at ErrIdentityNotFound. With LoadActiveIdentity
+// every enrolled agent would join, and look for others in its local network
+// unless --no-mesh-discovery is given.
 func tryStartMesh(ctx context.Context, logger *slog.Logger, identityDir string, peers []string, opts *options.Options) *mesh.Node {
 	agentID, err := agent.LoadIdentity(identityDir)
 	if err != nil {
 		if errors.Is(err, agent.ErrIdentityNotFound) {
-			logger.Info("mesh: deferred — agent not yet enrolled; retry after first BootstrapV2 success")
+			logger.Debug("mesh: agents do not join yet")
 		} else {
 			logger.Error("mesh: load agent identity", slog.String("error", err.Error()))
 		}
