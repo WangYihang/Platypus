@@ -93,12 +93,10 @@ type Presigner interface {
 	PresignGet(ctx context.Context, key string, ttl time.Duration, filename string) (string, error)
 }
 
-// CheckKey validates an object key: a relative slash-separated path
-// with no empty segments, no segment starting with "." (which also
-// rules out "." and "..", and keeps the Local backend's temporary
-// files and the data dir's dot-files out of the key space), and no
-// backslashes or control characters. Both backends enforce it so a key valid on one is valid
-// on the other.
+// CheckKey accepts a relative path with slashes, without empty segments,
+// backslashes or control characters. No segment may begin with ".": that rules
+// out ".." and keeps temporary files and dot-files apart. Both backends
+// enforce it, so a key is valid on both or on none.
 func CheckKey(key string) error {
 	if key == "" || len(key) > 1024 || strings.HasPrefix(key, "/") || strings.ContainsAny(key, "\\\x00") {
 		return fmt.Errorf("%w %q", ErrInvalidKey, key)
