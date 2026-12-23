@@ -8,12 +8,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// RPCMethodName returns the canonical short name for one of the
-// RpcRequest / RpcResponse oneof variants. Used as the
-// `rpc_method` log field across both server and agent so a single
-// string identifies the call regardless of which side is logging.
-// nil collapses to "" and an unrecognised concrete type to "unknown"
-// so log consumers can still filter for them.
+// RPCMethodName returns the name of a request or response for the log, the
+// same on both sides. nil is "", an unknown type "unknown".
 func RPCMethodName(payload any) string {
 	if payload == nil {
 		return ""
