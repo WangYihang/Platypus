@@ -10,21 +10,13 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// The most an agent takes of each part of a build. The server refuses a
-// larger build before it sends anything.
-const (
-	MaxManifestBytes  = 1 << 20
-	MaxWasmBytes      = 64 << 20
-	MaxSignatureBytes = 8 << 10
-)
-
 // validateInstallRequest is the cheap up-front sanity check. Caught
 // here, the failure shows up before any bytes are read off the wire.
 func validateInstallRequest(req *v2pb.PluginInstallRequest) error {
-	if !idRegexp.MatchString(req.GetPluginId()) {
+	if ValidatePluginID(req.GetPluginId()) != nil {
 		return fmt.Errorf("plugin_id=%q is not a valid reverse-DNS id", req.GetPluginId())
 	}
-	if !versionRegexp.MatchString(req.GetVersion()) {
+	if ValidateSemver(req.GetVersion()) != nil {
 		return fmt.Errorf("version=%q is not strict semver", req.GetVersion())
 	}
 	if len(req.GetPublisherPubkey()) == 0 {

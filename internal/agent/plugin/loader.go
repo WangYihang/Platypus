@@ -288,7 +288,7 @@ type PublisherResolver func(keyID string) (minisign.PublicKey, error)
 // whatever is on disk.
 func FilesystemPublisherResolver(paths Paths) PublisherResolver {
 	return func(keyID string) (minisign.PublicKey, error) {
-		if sys, sysID := systemPublisher(); keyID == sysID {
+		if sys, sysID := SystemPublisher(); keyID == sysID {
 			return sys, nil
 		}
 		pk, _, err := LoadPublicKey(paths.PublisherKeyFile(keyID))

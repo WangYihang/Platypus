@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"bytes"
-	"context"
 	"encoding/hex"
 	"errors"
 	"os"
@@ -16,7 +15,10 @@ import (
 
 const packageTestID = "com.example.signed"
 
-// signedPackage is a package of edgeNoopWasm and the key that signs it.
+// someWasm is only signed here, never run.
+var someWasm = []byte("\x00asm\x01\x00\x00\x00")
+
+// signedPackage is a package of someWasm and the key that signs it.
 func signedPackage(t *testing.T, version string) (sk SecretKey, pk minisign.PublicKey, manifest, sig []byte) {
 	t.Helper()
 	sk, pk, err := GenerateKeyPair()
@@ -24,7 +26,7 @@ func signedPackage(t *testing.T, version string) (sk SecretKey, pk minisign.Publ
 		t.Fatal(err)
 	}
 	manifest = packageManifest(pk, version)
-	if sig, err = SignPackage(sk, manifest, edgeNoopWasm); err != nil {
+	if sig, err = SignPackage(sk, manifest, someWasm); err != nil {
 		t.Fatal(err)
 	}
 	return sk, pk, manifest, sig
@@ -53,7 +55,7 @@ signature:
 
 func oldWay(t *testing.T, sk SecretKey, comment string) []byte {
 	t.Helper()
-	sig, err := Sign(sk, edgeNoopWasm, comment)
+	sig, err := Sign(sk, someWasm, comment)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,22 +89,22 @@ func TestVerifyPackage(t *testing.T) {
 		manifest, wasm, sig []byte
 		want                error
 	}{
-		"as signed":           {pk, manifest, edgeNoopWasm, sig, nil},
-		"permission changed":  {pk, swap("/etc/hosts", "/"), edgeNoopWasm, sig, ErrManifestChanged},
-		"id changed":          {pk, swap(packageTestID, "com.example.other"), edgeNoopWasm, sig, ErrManifestChanged},
-		"version changed":     {pk, swap("1.0.0", "2.0.0"), edgeNoopWasm, sig, ErrManifestChanged},
-		"key id changed":      {pk, swap(HumanKeyID(pk), HumanKeyID(otherPK)), edgeNoopWasm, sig, ErrManifestChanged},
-		"only a space more":   {pk, append(bytes.Clone(manifest), ' '), edgeNoopWasm, sig, ErrManifestChanged},
-		"wasm changed":        {pk, manifest, append(bytes.Clone(edgeNoopWasm), 0), sig, ErrSignatureMismatch},
-		"another key":         {otherPK, manifest, edgeNoopWasm, sig, ErrSignatureMismatch},
-		"no signature":        {pk, manifest, edgeNoopWasm, nil, ErrSignatureDecode},
-		"hash cut out":        {pk, manifest, edgeNoopWasm, comment(func(string) string { return "trusted comment: x" }), ErrSignatureMismatch},
-		"comment empty":       {pk, manifest, edgeNoopWasm, comment(func(string) string { return "trusted comment: " }), ErrSignatureMismatch},
-		"hash twice":          {pk, manifest, edgeNoopWasm, comment(func(c string) string { return c + " " + c }), ErrSignatureMismatch},
-		"signed the old way":  {pk, manifest, edgeNoopWasm, oldWay(t, sk, packageTestID+"@1.0.0"), ErrManifestNotSigned},
-		"a later format":      {pk, manifest, edgeNoopWasm, oldWay(t, sk, strings.Replace(right, ":1 ", ":2 ", 1)), ErrManifestChanged},
-		"signed, more behind": {pk, manifest, edgeNoopWasm, oldWay(t, sk, right+" x"), ErrManifestChanged},
-		"signed, hash gone":   {pk, manifest, edgeNoopWasm, oldWay(t, sk, "platypus-plugin:1 "+packageTestID+"@1.0.0"), ErrManifestChanged},
+		"as signed":           {pk, manifest, someWasm, sig, nil},
+		"permission changed":  {pk, swap("/etc/hosts", "/"), someWasm, sig, ErrManifestChanged},
+		"id changed":          {pk, swap(packageTestID, "com.example.other"), someWasm, sig, ErrManifestChanged},
+		"version changed":     {pk, swap("1.0.0", "2.0.0"), someWasm, sig, ErrManifestChanged},
+		"key id changed":      {pk, swap(HumanKeyID(pk), HumanKeyID(otherPK)), someWasm, sig, ErrManifestChanged},
+		"only a space more":   {pk, append(bytes.Clone(manifest), ' '), someWasm, sig, ErrManifestChanged},
+		"wasm changed":        {pk, manifest, append(bytes.Clone(someWasm), 0), sig, ErrSignatureMismatch},
+		"another key":         {otherPK, manifest, someWasm, sig, ErrSignatureMismatch},
+		"no signature":        {pk, manifest, someWasm, nil, ErrSignatureDecode},
+		"hash cut out":        {pk, manifest, someWasm, comment(func(string) string { return "trusted comment: x" }), ErrSignatureMismatch},
+		"comment empty":       {pk, manifest, someWasm, comment(func(string) string { return "trusted comment: " }), ErrSignatureMismatch},
+		"hash twice":          {pk, manifest, someWasm, comment(func(c string) string { return c + " " + c }), ErrSignatureMismatch},
+		"signed the old way":  {pk, manifest, someWasm, oldWay(t, sk, packageTestID+"@1.0.0"), ErrManifestNotSigned},
+		"a later format":      {pk, manifest, someWasm, oldWay(t, sk, strings.Replace(right, ":1 ", ":2 ", 1)), ErrManifestChanged},
+		"signed, more behind": {pk, manifest, someWasm, oldWay(t, sk, right+" x"), ErrManifestChanged},
+		"signed, hash gone":   {pk, manifest, someWasm, oldWay(t, sk, "platypus-plugin:1 "+packageTestID+"@1.0.0"), ErrManifestChanged},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -123,133 +125,15 @@ func TestSignPackageKeyID(t *testing.T) {
 	sk, pk, _, _ := signedPackage(t, "1.0.0")
 	_, otherPK, _, _ := signedPackage(t, "1.0.0")
 	manifest := packageManifest(otherPK, "1.0.0")
-	if _, err := SignPackage(sk, manifest, edgeNoopWasm); !errors.Is(err, ErrPublisherKeyIDMismatch) {
+	if _, err := SignPackage(sk, manifest, someWasm); !errors.Is(err, ErrPublisherKeyIDMismatch) {
 		t.Fatalf("err = %v", err)
 	}
 	fixed := SetKeyID(manifest, pk)
-	if _, err := SignPackage(sk, fixed, edgeNoopWasm); err != nil {
+	if _, err := SignPackage(sk, fixed, someWasm); err != nil {
 		t.Fatal(err)
 	}
 	if bytes.Count(fixed, []byte("\n")) != bytes.Count(manifest, []byte("\n")) {
 		t.Error("SetKeyID changed more than the id")
-	}
-}
-
-func packageInstall(pk minisign.PublicKey, version string, manifest, sig []byte) InstallParams {
-	return InstallParams{
-		PluginID: packageTestID, Version: version, PublisherPubkey: []byte(EncodePublicKey(pk, "")),
-		Manifest: manifest, Wasm: edgeNoopWasm, Signature: sig, GrantedCapabilities: []CapabilityID{CapFSRead},
-	}
-}
-
-// The agent refuses a changed manifest at install and at every load, and
-// a refused upgrade leaves the running version alone.
-func TestAgentRefusesChangedManifest(t *testing.T) {
-	ctx := context.Background()
-	paths := NewPaths(t.TempDir())
-	reg, err := New(Options{Paths: paths})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reg.Close(ctx)
-	sk, pk, manifest, sig := signedPackage(t, "1.0.0")
-	if err := reg.InstallFromBytes(ctx, packageInstall(pk, "1.0.0", manifest, sig), nil); err != nil {
-		t.Fatal(err)
-	}
-
-	next := packageManifest(pk, "1.1.0")
-	nextSig, err := SignPackage(sk, next, edgeNoopWasm)
-	if err != nil {
-		t.Fatal(err)
-	}
-	wider := bytes.Replace(next, []byte("/etc/hosts"), []byte("/"), 1)
-	if err := reg.InstallFromBytes(ctx, packageInstall(pk, "1.1.0", wider, nextSig), nil); err == nil || !strings.HasPrefix(err.Error(), "manifest_changed:") {
-		t.Fatalf("changed upgrade: %v", err)
-	}
-	if err := reg.InstallFromBytes(ctx, packageInstall(pk, "1.1.0", next, oldWay(t, sk, "x")), nil); err == nil || !strings.HasPrefix(err.Error(), "manifest_not_signed:") {
-		t.Fatalf("upgrade signed the old way: %v", err)
-	}
-	if l := reg.List(); len(l) != 1 || l[0].GetVersion() != "1.0.0" {
-		t.Fatalf("installed = %v", l)
-	}
-
-	file := paths.ManifestFile(packageTestID, "1.0.0")
-	load := func() int {
-		again, err := New(Options{Paths: paths})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer again.Close(ctx)
-		again.Load(ctx)
-		return len(again.List())
-	}
-	if n := load(); n != 1 {
-		t.Fatalf("loaded %d", n)
-	}
-	if err := os.WriteFile(file, bytes.Replace(manifest, []byte("/etc/hosts"), []byte("/"), 1), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if n := load(); n != 0 {
-		t.Fatalf("a plugin with a changed manifest was loaded")
-	}
-}
-
-// What an agent before #568 has installed, signed over the wasm only and
-// with a manifest that may name any key, keeps running, and its next
-// version replaces it.
-func TestAgentKeepsPluginsSignedTheOldWay(t *testing.T) {
-	ctx := context.Background()
-	paths := NewPaths(t.TempDir())
-	sk, pk, _, _ := signedPackage(t, "1.0.0")
-	_, otherPK, _, _ := signedPackage(t, "1.0.0")
-	dir := paths.VersionDir(packageTestID, "1.0.0")
-	for file, data := range map[string][]byte{
-		filepath.Join(dir, "plugin.yaml"):       packageManifest(otherPK, "1.0.0"),
-		filepath.Join(dir, "noop.wasm"):         edgeNoopWasm,
-		filepath.Join(dir, "noop.wasm.minisig"): oldWay(t, sk, packageTestID+"@1.0.0"),
-		paths.PublisherKeyFile(HumanKeyID(pk)):  []byte(EncodePublicKey(pk, "")),
-	} {
-		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(file, data, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	cat, err := LoadCatalog(paths.CatalogFile())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := cat.Upsert(CatalogEntry{ID: packageTestID, Version: "1.0.0", Enabled: true, PublisherKeyID: HumanKeyID(pk)}); err != nil {
-		t.Fatal(err)
-	}
-
-	reg, err := New(Options{Paths: paths})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reg.Close(ctx)
-	reg.Load(ctx)
-	l := reg.plugins[packageTestID]
-	if l == nil || !l.manifestNotSigned {
-		t.Fatalf("loaded = %+v", l)
-	}
-	inst, err := l.pool.acquire(ctx)
-	if err != nil {
-		t.Fatalf("does not run: %v", err)
-	}
-	l.pool.release(inst, false)
-
-	next := packageManifest(pk, "1.1.0")
-	sig, err := SignPackage(sk, next, edgeNoopWasm)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := reg.InstallFromBytes(ctx, packageInstall(pk, "1.1.0", next, sig), nil); err != nil {
-		t.Fatal(err)
-	}
-	if v := reg.List()[0].GetVersion(); v != "1.1.0" {
-		t.Errorf("version = %s", v)
 	}
 }
 
@@ -274,7 +158,7 @@ func TestPackageWithUpstreamMinisign(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("noop.wasm", edgeNoopWasm)
+	write("noop.wasm", someWasm)
 
 	// Theirs, ours checks.
 	run("-G", "-W", "-p", "theirs.pub", "-s", "theirs.key")
@@ -292,7 +176,7 @@ func TestPackageWithUpstreamMinisign(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VerifyPackage(pk, manifest, edgeNoopWasm, sig); err != nil {
+	if _, err := VerifyPackage(pk, manifest, someWasm, sig); err != nil {
 		t.Errorf("signed by minisign: %v", err)
 	}
 

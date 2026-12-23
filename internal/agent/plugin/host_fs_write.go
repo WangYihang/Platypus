@@ -296,7 +296,7 @@ func (pctx *pluginCtx) fsWriteAllowed(resolved string) bool {
 // every existing ancestor (including a not-yet-created allowed dir
 // below a symlinked home or /var) with resolveForCreate.
 func (pctx *pluginCtx) fsWriteAllowedEntry(resolved, allowed string) bool {
-	if isHomeRelativePath(allowed) || allowed == "~" {
+	if IsHomeRelativePath(allowed) || allowed == "~" {
 		home, err := pluginHomeDir()
 		if err != nil {
 			return false

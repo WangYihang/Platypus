@@ -145,6 +145,16 @@ func EncodePublicKey(pk minisign.PublicKey, comment string) string {
 	return comment + "\n" + PublicKeyLine(pk) + "\n"
 }
 
+// PublicKeyLine is the key line of pk's minisign .pub file (base64 of
+// algorithm, key id and key): the key without its comment, the form
+// the server stores and compares (#475).
+func PublicKeyLine(pk minisign.PublicKey) string {
+	body := append([]byte{}, pk.SignatureAlgorithm[:]...)
+	body = append(body, pk.KeyId[:]...)
+	body = append(body, pk.PublicKey[:]...)
+	return base64.StdEncoding.EncodeToString(body)
+}
+
 // EncodeSecretKey serialises a SecretKey to the Platypus-internal
 // (UNencrypted) format: header line + base64(keyId(8) || priv(64)).
 // Suitable for the CLI's `--key` file path; NOT compatible with

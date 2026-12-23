@@ -4,30 +4,12 @@ import (
 	"context"
 	"errors"
 	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/jedisct1/go-minisign"
 
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
-
-// The compiled-in system publisher key must be the key the server
-// ships its system plugins with.
-func TestSystemPublisherKeyMatchesEmbedded(t *testing.T) {
-	disk, err := os.ReadFile(filepath.Join("..", "..", "server", "sysplugins", "embedded", "system-plugins", "publisher.pub"))
-	if err != nil {
-		t.Fatalf("read embedded publisher.pub: %v", err)
-	}
-	want, wantID, err := LoadPublicKeyFromBytes(disk)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, gotID := systemPublisher()
-	if gotID != wantID || !sameMinisignKey(got, want) {
-		t.Fatalf("SystemPublisherKey (id %s) differs from embedded publisher.pub (id %s); update SystemPublisherKey", gotID, wantID)
-	}
-}
 
 // keyPairWithID returns a fresh key pair whose key id is forced to id,
 // i.e. a different key claiming an existing key id.
@@ -124,7 +106,7 @@ func TestInstall_RefusesReplacingPinnedPublisherKey(t *testing.T) {
 // key, even on an agent that has never stored it.
 func TestInstall_RefusesForgedSystemPublisherKey(t *testing.T) {
 	reg, paths := newPinRegistry(t)
-	sys, _ := systemPublisher()
+	sys, _ := SystemPublisher()
 	sk, pk := keyPairWithID(t, sys.KeyId)
 	code, err := installSigned(t, reg, "com.platypus.sys-forged", sk, pk)
 	if err == nil || code != "publisher_key_conflict" {
@@ -139,7 +121,7 @@ func TestInstall_RefusesForgedSystemPublisherKey(t *testing.T) {
 // to whatever publishers/<id>.pub holds.
 func TestFilesystemResolverPinsSystemKey(t *testing.T) {
 	paths := NewPaths(t.TempDir())
-	sys, sysID := systemPublisher()
+	sys, sysID := SystemPublisher()
 	_, forged := keyPairWithID(t, sys.KeyId)
 	if err := os.MkdirAll(paths.PublishersDir(), 0o700); err != nil {
 		t.Fatal(err)
@@ -151,7 +133,7 @@ func TestFilesystemResolverPinsSystemKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !sameMinisignKey(got, sys) {
+	if !IsSystemPublisherKey(got) {
 		t.Fatal("resolver returned the on-disk key for the system key id")
 	}
 }

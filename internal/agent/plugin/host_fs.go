@@ -805,7 +805,7 @@ func (pctx *pluginCtx) fsReadAllowed(resolved string) bool {
 // below home is re-attached un-followed so a symlink inside the allowed
 // directory cannot widen the allowlist.
 func (pctx *pluginCtx) fsReadAllowedEntry(resolved, allowed string) bool {
-	if isHomeRelativePath(allowed) || allowed == "~" {
+	if IsHomeRelativePath(allowed) || allowed == "~" {
 		home, err := pluginHomeDir()
 		if err != nil {
 			return false

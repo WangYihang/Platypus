@@ -175,8 +175,8 @@ func TestIsHomeRelativePath(t *testing.T) {
 		{"/abs/path", false},
 	}
 	for _, tc := range cases {
-		if got := isHomeRelativePath(tc.p); got != tc.want {
-			t.Errorf("isHomeRelativePath(%q) = %v, want %v", tc.p, got, tc.want)
+		if got := IsHomeRelativePath(tc.p); got != tc.want {
+			t.Errorf("IsHomeRelativePath(%q) = %v, want %v", tc.p, got, tc.want)
 		}
 	}
 }

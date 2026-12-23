@@ -51,6 +51,14 @@ func PackageErrorCode(err error) string {
 	return "manifest_invalid"
 }
 
+// The most an agent takes of each part of a build. The server refuses a
+// larger build before it sends anything.
+const (
+	MaxManifestBytes  = 1 << 20
+	MaxWasmBytes      = 64 << 20
+	MaxSignatureBytes = 8 << 10
+)
+
 // packageComment is the trusted comment for a package with manifest m,
 // whose file is raw.
 func packageComment(m *Manifest, raw []byte) string {

@@ -78,7 +78,7 @@ func (r *Registry) persistPublisherKey(keyID string, pubkeyBytes []byte) error {
 	}
 	dest := r.paths.PublisherKeyFile(keyID)
 	if stored, _, err := LoadPublicKey(dest); err == nil {
-		if sameMinisignKey(stored, pk) {
+		if PublicKeyLine(stored) == PublicKeyLine(pk) {
 			return nil
 		}
 		return fmt.Errorf("%w: key id %s", ErrPublisherKeyConflict, keyID)

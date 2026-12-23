@@ -188,7 +188,7 @@ func (c ManifestCapabilities) validateFSWrite() error {
 		errs = append(errs, errors.New("capabilities.fs.write set without any paths"))
 	}
 	for i, p := range c.FSWrite.Paths {
-		if !isAbsCrossPlatform(p) && !isHomeRelativePath(p) {
+		if !isAbsCrossPlatform(p) && !IsHomeRelativePath(p) {
 			errs = append(errs, fmt.Errorf(
 				"capabilities.fs.write.paths[%d]=%q must be an absolute path or start with ~/", i, p))
 		}
@@ -196,13 +196,13 @@ func (c ManifestCapabilities) validateFSWrite() error {
 	return errors.Join(errs...)
 }
 
-// isHomeRelativePath accepts a manifest allowlist path rooted at the
+// IsHomeRelativePath accepts a manifest allowlist path rooted at the
 // agent user's home directory, written "~/..." (or "~\\..." for a
 // Windows-flavoured manifest). The suffix must be non-empty and must
 // not contain a ".." component: expanding `~/../etc` against home
 // would climb out of the directory the manifest promised. The path is
 // expanded at runtime by checkFSWritePath.
-func isHomeRelativePath(p string) bool {
+func IsHomeRelativePath(p string) bool {
 	if !strings.HasPrefix(p, "~/") && !strings.HasPrefix(p, `~\`) {
 		return false
 	}
@@ -267,7 +267,7 @@ func (c ManifestCapabilities) validate() error {
 			errs = append(errs, errors.New("capabilities.fs.read set without any paths"))
 		}
 		for i, p := range c.FSRead.Paths {
-			if !isAbsCrossPlatform(p) && !isHomeRelativePath(p) {
+			if !isAbsCrossPlatform(p) && !IsHomeRelativePath(p) {
 				errs = append(errs, fmt.Errorf(
 					"capabilities.fs.read.paths[%d]=%q must be an absolute path or start with ~/", i, p))
 			}
