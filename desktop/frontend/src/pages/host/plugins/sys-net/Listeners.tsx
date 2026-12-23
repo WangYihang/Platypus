@@ -7,6 +7,7 @@ import { type HostListeners, type Listener, listHostListeners } from "@/lib/api"
 import { written } from "@/lib/nouns";
 import { qk } from "@/lib/queryKeys";
 import { useTableState } from "@/lib/useTableState";
+import { systemOf } from "@/lib/hostSystem";
 
 import type { PluginUIProps } from "../registry";
 import { RedactionNotice } from "../shared/InventoryNotice";
@@ -75,13 +76,13 @@ function Missing({ answer, os }: { answer: HostListeners; os: string }) {
     const why = [];
     if (!answer.owners_supported) {
         why.push(
-            os === "darwin" || os === "windows"
-                ? t("system:network.missing.onlyLinux")
-                : t("system:network.missing.updatePlugin"),
+            systemOf(os).linux
+                ? t("system:network.missing.updatePlugin")
+                : t("system:network.missing.onlyLinux"),
         );
     }
     if (answer.unreadable_processes > 0) {
-        why.push(t("system:network.missing.unreadable", { n: answer.unreadable_processes }));
+        why.push(t("system:network.missing.unreadable", { count: answer.unreadable_processes }));
     }
     if (answer.owners_limited) why.push(t("system:network.missing.tooMany"));
     return why.length > 0 && <Alert>{why.join(t("common:space"))}</Alert>;

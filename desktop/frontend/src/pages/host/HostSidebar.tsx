@@ -128,7 +128,7 @@ function Mark({
     }
     if (view.key === "security") {
         const { count, tone } = openFindings(findings);
-        return <CountBadge count={count} tone={tone} label={t("host:sidebar.openFindings", { n: count })} />;
+        return <CountBadge count={count} tone={tone} label={t("host:sidebar.openFindings", { count })} />;
     }
     return null;
 }

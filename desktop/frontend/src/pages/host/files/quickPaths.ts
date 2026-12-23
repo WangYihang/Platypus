@@ -10,6 +10,8 @@
 // component.
 
 import type { Host } from "../../../lib/api";
+import { systemOf } from "@/lib/hostSystem";
+import { DRIVES } from "./paths";
 import { t } from "@/i18n";
 
 export interface QuickPath {
@@ -23,20 +25,13 @@ export interface QuickPath {
 
 export function quickPathsForHost(host: Host | null): QuickPath[] | null {
     if (!host) return null;
-    if (isWindows(host)) return windowsPaths(host);
-    return unixPaths(host);
+    return systemOf(host.os).drives ? windowsPaths(host) : unixPaths(host);
 }
 
-// rootPathOf is where the browser starts, and the way out of a directory
-// that does not open.
-export function rootPathOf(host: Host | null): string {
-    return quickPathsForHost(host)?.[0].path ?? "/";
-}
-
-function isWindows(host: Host): boolean {
-    const o = (host.os || "").toLowerCase();
-    const p = (host.platform || "").toLowerCase();
-    return o.includes("windows") || p === "windows" || p.startsWith("win");
+// rootOf is where the browser starts, and the way out of a directory that
+// does not open.
+export function rootOf(host: Host | null): QuickPath {
+    return quickPathsForHost(host)?.[0] ?? { label: "/", path: "/" };
 }
 
 function unixPaths(host: Host): QuickPath[] {
@@ -65,6 +60,7 @@ function unixHome(user: string | undefined): string | null {
 
 function windowsPaths(host: Host): QuickPath[] {
     const out: QuickPath[] = [
+        { label: t("files:drives.title"), path: DRIVES },
         { label: "C:\\", path: "C:\\", title: t("files:quick.drive") },
     ];
     // The agent reports DOMAIN\user, and as SYSTEM the machine's account,

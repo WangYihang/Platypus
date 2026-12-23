@@ -500,6 +500,16 @@
         "noServerUrl": "no server URL set",
         "noTerminal": "terminal ws failed to open"
     },
+    "errorByCode": {
+        "already_running": "Such a job is running already.",
+        "gone": "It existed and was removed for good.",
+        "manifest_not_signed": "The plugin's signature does not cover plugin.yaml.",
+        "needs_agent_upgrade": "The agent is too old for this. Upgrade it first.",
+        "no_space": "The host's disk has no room for it.",
+        "request_timeout": "The request did not arrive in time. Try again.",
+        "too_large": "The request is larger than the server accepts.",
+        "unsupported_plugin": "No agent can run this plugin."
+    },
     "copy": {
         "done": "Copied to clipboard",
         "failed": "Couldn't copy: {{error}}"

@@ -15,6 +15,7 @@ import {
     listAuthorizedKeys,
     refreshHostSSHAudit,
 } from "@/lib/api";
+import { counted } from "@/lib/nouns";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { FIXED_TABLE, useTableState } from "@/lib/useTableState";
@@ -55,7 +56,10 @@ export default function SSHView({ projectID, hostID, active }: PluginUIProps) {
                             done={(res) => {
                                 void queryClient.invalidateQueries({ queryKey: auditKey });
                                 const found = Object.values(res.findings).reduce((a, b) => a + b, 0);
-                                return t("collected:ssh.done", { findings: found, keys: res.authorized_keys });
+                                return t("collected:ssh.done", {
+                                    findings: counted(t, "finding", found),
+                                    keys: counted(t, "authorized key", res.authorized_keys),
+                                });
                             }}
                         />
                     }

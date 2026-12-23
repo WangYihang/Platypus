@@ -168,7 +168,7 @@ function Files({ files }: { files: HostEnvFile[] }) {
                 <div className="grid gap-3">
                     {f.truncated && (
                         <div className="text-warning">
-                            {t(f.omitted_variables ? "collected:env.fileCutOmitted" : "collected:env.fileCut", { n: f.omitted_variables ?? 0 })}
+                            {t(f.omitted_variables ? "collected:env.fileCutOmitted" : "collected:env.fileCut", { count: f.omitted_variables ?? 0 })}
                         </div>
                     )}
                     <VariablesTable vars={f.variables} q={state.q} />
@@ -227,7 +227,7 @@ function ProcessNotes({ proc }: { proc: HostEnvProcess }) {
             )}
             {proc.environment_truncated && (
                 <div className="text-warning">
-                    {t(proc.omitted_variables ? "collected:env.cutOmitted" : "collected:env.cut", { n: proc.omitted_variables ?? 0 })}
+                    {t(proc.omitted_variables ? "collected:env.cutOmitted" : "collected:env.cut", { count: proc.omitted_variables ?? 0 })}
                 </div>
             )}
         </>

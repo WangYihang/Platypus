@@ -5,6 +5,7 @@ import ViewTabs from "@/components/ViewTabs";
 
 import type { PluginUIProps } from "../registry";
 import { field } from "@/components/tableField";
+import { systemOf } from "@/lib/hostSystem";
 import PluginTable, { MAX_ROWS, type PluginAnswer } from "../shared/PluginTable";
 import ListAge from "../sys-pkg-audit/ListAge";
 import { type T, useT } from "@/i18n";
@@ -85,7 +86,7 @@ export function Packages(plugin: PluginUIProps) {
                     method="list_upgradable"
                     id="package-updates"
                     noun="update"
-                    aside={plugin.hostOS === "linux" && <ListAge {...plugin} />}
+                    aside={systemOf(plugin.hostOS).linux && <ListAge {...plugin} />}
                     rowsFrom={(r) => r.updates}
                     rowID={(u) => `${u.name} ${u.currentVersion}`}
                     columns={columns.updates}

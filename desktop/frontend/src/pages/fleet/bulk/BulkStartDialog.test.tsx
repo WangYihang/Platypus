@@ -78,8 +78,8 @@ describe("running a command", () => {
         expect(p.onOpenChange).toHaveBeenCalledWith(false);
         expect(startBulkExec).toHaveBeenCalledWith("p1", {
             agent_ids: ["a1", "a3"],
-            command: "sh",
-            args: ["-c", "uptime"],
+            command: "uptime",
+            shell: true,
             timeout_ms: 30_000,
             selector: "tag:env=prod",
         });

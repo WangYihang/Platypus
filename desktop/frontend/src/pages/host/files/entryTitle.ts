@@ -4,7 +4,7 @@ import type { FileEntryDTO } from "../../../platform/App.web";
 import { humanize } from "../../../lib/format";
 import { fromNow } from "../../../lib/time";
 import { extKeyOf } from "./fileIcons";
-import { formatModeDetail } from "./paths";
+import { formatModeDetail, hasModes } from "./paths";
 import { t } from "@/i18n";
 
 export function entryKind(entry: FileEntryDTO): string {
@@ -34,7 +34,7 @@ export function entryTitleText(entry: FileEntryDTO, fullPath: string): string {
     if (!entry.isDir) {
         lines.push(t("files:entry.size") + space + humanize(entry.size));
     }
-    lines.push(t("files:entry.mode") + space + formatModeDetail(entry));
+    if (hasModes(fullPath)) lines.push(t("files:entry.mode") + space + formatModeDetail(entry));
     if (entry.modTimeUnix) {
         const m = dayjs(entry.modTimeUnix / 1_000_000);
         lines.push(

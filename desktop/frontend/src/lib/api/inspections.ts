@@ -28,6 +28,7 @@ export type InspectionRun = api.InspectionRunView;
 export type InspectionRunDetail = api.InspectionRunDetail;
 
 export type InspectionResult = api.InspectionResultView;
+export type InspectionFinding = api.InspectionFinding;
 
 export type InspectionFields = Refine<Required<api.InspectionFields>, { schedule: InspectionSchedule | Record<string, never> }>;
 

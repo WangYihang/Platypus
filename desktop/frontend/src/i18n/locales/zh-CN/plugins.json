@@ -24,7 +24,7 @@
             "net.dial": "向声明的目标建立原始 TCP 连接，双向传输数据。如果目标里有通配符，就等于能访问主机可达的任何地址（SSRF），批准前仔细核对目标列表。",
             "net.listen": "在声明的地址上监听 TCP 连接。这会在主机上打开端口，批准前先核对地址。"
         },
-        "unknown": "这个界面不认识此能力，按不可信处理。"
+        "unknown": "这个界面不认识此权限，按不可信处理。"
     },
     "collection": {
         "label": {
@@ -32,14 +32,14 @@
             "file-management": "文件管理",
             "process": "进程控制",
             "network": "网络访问",
-            "full": "全部能力"
+            "full": "全部权限"
         },
         "summary": {
             "read-only": "读取文件，上报系统信息。适合监控、审计类插件。不能修改，不能运行命令，不能访问网络。",
             "file-management": "读写声明的路径下的文件。适合同步、备份、分发配置的插件。",
             "process": "读取文件，运行声明的命令，启动交互式进程。适合 shell、编排类插件。",
             "network": "读取文件，访问声明的 HTTP 地址，建立和接受原始 TCP 连接。适合对接远程服务的插件。",
-            "full": "插件清单里声明的所有能力，等于全部勾选。只在插件文档要求时才授予。"
+            "full": "插件清单里声明的所有权限，等于全部勾选。只在插件文档要求时才授予。"
         }
     },
     "preset": {
@@ -66,27 +66,27 @@
         "high": "高风险"
     },
     "plugins": "插件",
-    "capabilities": "能力",
+    "capabilities": "权限",
     "version": "版本",
     "search": "按插件名称、ID 或说明搜索…",
     "none": "无",
     "grant": {
         "title": "安装 <name/> <version/>",
-        "description": "选择够插件使用的最小一组能力，也可以在“高级”里逐项选择。没有授予的能力在运行时会被拒绝，插件用到它时就会出错。",
-        "noneDeclared": "这个插件没有声明任何能力。它在沙箱里运行，不能读取文件、运行命令或访问网络。",
+        "description": "选择够插件使用的最小一组权限，也可以在“高级”里逐项选择。没有授予的权限在运行时会被拒绝，插件用到它时就会出错。",
+        "noneDeclared": "这个插件没有声明任何权限。它在沙箱里运行，不能读取文件、运行命令或访问网络。",
         "hideAdvanced": "收起高级（逐项选择）",
         "showAdvanced": "展开高级（逐项选择）",
-        "advanced": "高级：逐项选择能力",
-        "granted": "已选 {{n}} / {{of}} 项能力",
+        "advanced": "高级：逐项选择权限",
+        "granted": "已选 {{n}} / {{of}} 项权限",
         "matches": " · 符合“{{collection}}”",
-        "collections": "能力组合",
-        "grants": "包含 {{of}} 项能力，其中 {{n}} 项是这个插件声明的",
+        "collections": "权限组合",
+        "grants": "包含 {{of}} 项权限，其中 {{n}} 项是这个插件声明的",
         "custom": "自定义 / 清空",
         "customNote": "取消全部授予，再在下面的“高级”里逐项勾选。"
     },
     "spec": {
         "configuration": "配置",
-        "capabilitiesNote": "从插件清单声明的能力里，勾选要授予的。插件每次调用主机功能时，agent 都会检查。",
+        "capabilitiesNote": "从插件清单声明的权限里，勾选要授予的。插件每次调用主机功能时，agent 都会检查。",
         "pinned": "这份配置对应 schema 版本 {{version}}。插件更新后如果 schema_version 变了，就不再接受它，需要重新填写。"
     },
     "jobs": {
@@ -136,7 +136,7 @@
         "failed": "无法创建"
     },
     "market": {
-        "synced": "插件市场已同步，共 {{n}} 个插件版本",
+        "synced_other": "插件市场已同步，共 {{count}} 个插件版本",
         "subtitle": "插件索引里的社区插件。安装在主机的“插件”页进行。",
         "sync": "同步索引",
         "what": "插件市场",
@@ -156,7 +156,7 @@
             "hint": "插件索引是空的。最近一次同步：{{time}}。"
         },
         "lastSync": "最近同步：{{time}}",
-        "versions": "{{n}} 个插件版本",
+        "versions_other": "{{count}} 个插件版本",
         "error": "出错：{{error}}",
         "noAuthor": "作者未知"
     },
@@ -169,7 +169,7 @@
         "back": "返回插件市场",
         "by": "作者：{{author}}",
         "homepage": "主页",
-        "noCapabilities": "没有声明任何主机能力。它在沙箱里运行，不能读取文件、运行命令或访问网络。",
+        "noCapabilities": "没有声明任何主机权限。它在沙箱里运行，不能读取文件、运行命令或访问网络。",
         "latest": "最新",
         "cached": "缓存时间"
     },
@@ -182,7 +182,7 @@
         "narrowed": "{{family}} 的范围缩小：{{entries}}",
         "revoked": "不再授予（新版本没有请求）：{{family}}",
         "ungranted": "请求了但没有授予：{{families}}",
-        "after": "之后授予的能力：<list/>",
+        "after": "之后授予的权限：<list/>",
         "same": "插件的权限范围没有变化。"
     },
     "install": {
@@ -193,10 +193,10 @@
         },
         "running": "正在安装：验证签名、解压、加载…",
         "approve": "批准并安装",
-        "review": "查看能力",
+        "review": "查看权限",
         "market": {
             "title": "从插件市场安装",
-            "description": "选择要安装到这个 agent 的插件，下一步再决定授予哪些能力。"
+            "description": "选择要安装到这个 agent 的插件，下一步再决定授予哪些权限。"
         },
         "installed": "已安装",
         "failed": "安装失败",
@@ -230,7 +230,7 @@
         "keyID": "发布者密钥 ID",
         "key": "公钥",
         "publisher": "发布者",
-        "requests": "请求的能力",
+        "requests": "请求的权限",
         "wrongKey": "{{error}}。选择与插件签名密钥对应的 .pub 文件。",
         "signature": "签名",
         "publisherKey": "发布者公钥",
@@ -254,7 +254,7 @@
     "upgrade": {
         "changed": "实际变化和预览的不一样，重新确认一下。",
         "title": "更换 {{plugin}} 的版本",
-        "description": "已安装 {{version}}。从插件市场选一个版本：较新的是升级，较旧的是回滚。已授予的能力，只要所选版本仍然请求，就会保留。",
+        "description": "已安装 {{version}}。从插件市场选一个版本：较新的是升级，较旧的是回滚。已授予的权限，只要所选版本仍然请求，就会保留。",
         "preview": "预览",
         "none": "没有可选的版本",
         "noneWhy": "插件市场里没有这个插件的任何版本。",
@@ -283,7 +283,7 @@
         "manifest_invalid": "agent 不接受 plugin.yaml。",
         "manifest_id_mismatch": "plugin.yaml 里的插件 ID 不一致。",
         "manifest_version_mismatch": "plugin.yaml 里的版本不一致。",
-        "capability_overgrant": "授予的能力里，有清单没有请求的。",
+        "capability_overgrant": "授予的权限里，有清单没有请求的。",
         "needs_agent_upgrade": "agent 的版本太旧，用不了这个插件。先升级 agent，再安装。"
     },
     "refused": {
@@ -297,7 +297,7 @@
         "noChange": "这个插件已经安装。覆盖安装会改变它的权限范围，需要批准。在主机的“插件”页用“更换版本”查看变化。",
         "unknown": "变化未知（agent 没有上报已安装版本的权限范围）",
         "publisher": "发布者密钥不同（{{from}} → {{to}}）",
-        "added": "新增能力：{{families}}",
+        "added": "新增权限：{{families}}",
         "wider": "{{family}} 的范围扩大：{{entries}}",
         "separator": "；",
         "widerScope": "权限范围扩大",

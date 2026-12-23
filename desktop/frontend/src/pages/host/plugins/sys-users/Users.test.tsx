@@ -16,9 +16,9 @@ const plugin = { projectID: "p", hostID: "h", agentID: "a", pluginID: "x", activ
 it.each([
     ["linux", true],
     ["windows", false],
-])("%s: UID and sudoers %s", (hostOS, has) => {
+])("%s: UID, home, shell and sudoers %s", (hostOS, has) => {
     render(<Users {...plugin} hostOS={hostOS} />);
     expect(columns.ids.includes("username")).toBe(true);
-    expect(columns.ids.includes("uid")).toBe(has);
+    for (const id of ["uid", "home", "shell"]) expect(columns.ids.includes(id)).toBe(has);
     expect(screen.queryByText("Sudoers") !== null).toBe(has);
 });

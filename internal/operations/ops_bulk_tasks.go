@@ -488,7 +488,7 @@ func (s *Service) retryBulkExec(ctx context.Context, caller *Caller, t *storage.
 	}
 	res, err := s.BulkExec.Do(ctx, caller, &BulkExecRequest{
 		BulkRequest: BulkRequest{Project: t.ProjectID, Agents: agents, MaxConcurrency: t.MaxConcurrency, Selector: t.Selector},
-		Command:     cmd.Command, Args: cmd.Args, Cwd: cmd.Cwd, TimeoutMs: cmd.TimeoutMs,
+		Command:     cmd.Command, Args: cmd.Args, Shell: cmd.Shell, Cwd: cmd.Cwd, TimeoutMs: cmd.TimeoutMs,
 		BulkTaskOptions: BulkTaskOptions{Async: true, RetryOf: t.ID},
 	})
 	if err != nil {

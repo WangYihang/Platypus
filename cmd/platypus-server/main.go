@@ -68,9 +68,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/webui"
 	"github.com/WangYihang/Platypus/pkg/version"
 
-	// Import the generated OpenAPI docs so `swag init`'s output is wired
-	// into the binary. The swagger UI handler in internal/api looks up
-	// docs by name ("swagger").
+	// Registers the API description that the swagger UI handler in
+	// internal/api looks up by name.
 	_ "github.com/WangYihang/Platypus/docs"
 )
 

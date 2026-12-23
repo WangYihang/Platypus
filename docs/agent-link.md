@@ -309,6 +309,10 @@ CA, if any, in `tls_ca.crt`, next to its key and certificate in the active
 identity directory. The address of the server is in `server` in the data
 directory: an enrolled agent that is started without one uses it.
 
+Only the agent's user can read these files. On Windows the agent gives its
+data directory to SYSTEM, the administrators and its user at every start; in
+a directory that holds other files too, it does so for its own files only.
+
 ## Install commands
 
 Install commands and bundles carry the server key, so the agent can

@@ -233,7 +233,7 @@ export async function DownloadArchive(
 }
 
 function normalizeArchiveFormat(s: string): ArchiveFormat {
-    if (s === "tar" || s === "tar.gz" || s === "zip") return s;
+    if (s === "tar" || s === "tar.gz") return s;
     return "tar.gz";
 }
 
@@ -241,8 +241,6 @@ function extForFormat(f: ArchiveFormat): string {
     switch (f) {
         case "tar":
             return ".tar";
-        case "zip":
-            return ".zip";
         default:
             return ".tar.gz";
     }

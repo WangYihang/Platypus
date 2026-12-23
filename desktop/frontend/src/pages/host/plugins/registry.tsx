@@ -36,6 +36,7 @@ import { SystemdServices } from "./sys-systemd-linux/Services";
 import { Tasks } from "./sys-tasks-windows/Tasks";
 import { Users } from "./sys-users/Users";
 import { lazyPart } from "@/components/lazyPart";
+import { systemOf } from "@/lib/hostSystem";
 import { withTexts } from "@/i18n";
 
 // The only view with charts, whose library is as large as all the others.
@@ -64,9 +65,9 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     reports: ReportsTab,
     files: FilesTab,
     processes: ProcessesTab,
-    services: (p) => (p.hostOS === "darwin" || p.hostOS === "windows" ? <Services {...p} /> : <SystemdServices {...p} />),
+    services: (p) => (systemOf(p.hostOS).linux ? <SystemdServices {...p} /> : <Services {...p} />),
     packages: Packages,
-    tasks: (p) => (p.hostOS === "windows" ? <Tasks {...p} /> : <CronJobs {...p} />),
+    tasks: (p) => (systemOf(p.hostOS).linux ? <CronJobs {...p} /> : <Tasks {...p} />),
     users: Users,
     disks: Filesystems,
     mounts: Mounts,

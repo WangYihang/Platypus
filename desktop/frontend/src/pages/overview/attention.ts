@@ -99,7 +99,7 @@ export function allClear(access: Access, hosts: HostSummary, findings: FindingsS
         t("overview:clear.noAlert"),
         gone === 0 && t("overview:clear.allOnline"),
         gone > 0 && gone < hosts.approved && t("overview:clear.someAway", { count: gone, days }),
-        gone > 0 && gone === hosts.approved && t("overview:clear.allAway", { days }),
+        gone > 0 && gone === hosts.approved && t("overview:clear.allAway", { count: days }),
         waiting.length > 0 && t("overview:clear.noneWaiting", { what: listWords(waiting, "or") }),
         findings.scanned_hosts > 0 && t("overview:clear.noFinding"),
         unscanned > 0 && findings.scanned_hosts > 0 && t("overview:clear.unscanned", { count: unscanned }),

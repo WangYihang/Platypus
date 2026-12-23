@@ -174,7 +174,7 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 	stderr := &tailCapture{limit: limit}
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
-	err = cmd.Run()
+	err = runTree(cmd)
 	if errors.Is(err, exec.ErrWaitDelay) {
 		err = nil // the command itself ended well
 	}

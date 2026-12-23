@@ -138,6 +138,7 @@
         "title": "What was asked for",
         "command": "Command",
         "through": "Run through",
+        "shell": "sh -c, cmd /c on Windows",
         "directory": "Directory",
         "timeout": "Time limit",
         "perHost": "{{time}} per host",

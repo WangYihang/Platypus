@@ -1,4 +1,4 @@
-import type { Host } from "@/lib/api";
+import type { BulkExecRequest, Host } from "@/lib/api";
 
 // Pure helpers for bulk actions on many hosts (#502).
 // A bulk action goes to the agent ids previewed when its dialog
@@ -24,12 +24,12 @@ export function selectorLabel(tags: readonly string[]): string {
 }
 
 /**
- * Splits a command line into the exec request's command and args: as
- * `sh -c <line>` with a shell, else on whitespace (no quoting).
+ * The exec request's fields for a command line: the line as it is for the
+ * shell of each host, else split on whitespace (no quoting).
  */
-export function commandFromLine(line: string, shell: boolean): { command: string; args: string[] } {
+export function commandFromLine(line: string, shell: boolean): Pick<BulkExecRequest, "command" | "args" | "shell"> {
     const trimmed = line.trim();
-    if (shell) return { command: "sh", args: ["-c", trimmed] };
+    if (shell) return { command: trimmed, shell: true };
     const [command = "", ...args] = trimmed.split(/\s+/).filter(Boolean);
     return { command, args };
 }

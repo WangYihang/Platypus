@@ -377,6 +377,16 @@
         "noServerUrl": "没有设置服务端地址",
         "noTerminal": "终端的 WebSocket 连接不上"
     },
+    "errorByCode": {
+        "already_running": "已经有一个这样的任务在运行。",
+        "gone": "它已被永久删除。",
+        "manifest_not_signed": "插件的签名没有覆盖 plugin.yaml。",
+        "needs_agent_upgrade": "agent 版本太旧，请先升级。",
+        "no_space": "主机的磁盘空间不足。",
+        "request_timeout": "请求没有及时送达。请重试。",
+        "too_large": "请求超过了服务端接受的大小。",
+        "unsupported_plugin": "没有 agent 能运行这个插件。"
+    },
     "copy": {
         "done": "已复制到剪贴板",
         "failed": "无法复制：{{error}}"
