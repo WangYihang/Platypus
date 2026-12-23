@@ -17,6 +17,11 @@ on:
       - "desktop/frontend/src/lib/capabilities.ts"
       - "desktop/frontend/src/style.css"
       - ".goreleaser.yaml"
+      # What the install page is compared with.
+      - "deploy/compose/**"
+      - "deploy/helm/platypus/Chart.yaml"
+      - "internal/utils/config/config.go"
+      - "scripts/install.sh"
       - ".github/workflows/website.yaml"
   pull_request:
     paths: *paths

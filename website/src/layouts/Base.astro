@@ -10,7 +10,7 @@ const lang = langOf(path);
 const t = ui(lang);
 const page = path.replace(/^\/zh/, ""); // its English address
 const languages = TRANSLATED.includes(page) && [["en", "English"], [ZH, "中文"]];
-const tabs = ["/", "/platforms/", "/plugins/", "/docs/quickstart/"];
+const tabs = ["/", "/platforms/", "/plugins/", "/docs/install/"];
 const current = (href) => (href === "/" ? page === "/" : page.startsWith(`/${href.split("/")[1]}/`));
 ---
 <!doctype html>

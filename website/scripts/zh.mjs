@@ -13,6 +13,7 @@ import { REPO } from "./plugins.mjs";
 const RECORD = path.join(REPO, "website/src/i18n/zh.json");
 const PAIRS = [
     ["website/src/i18n/landing.en.yaml", "website/src/i18n/landing.zh.yaml"],
+    ["docs/install.md", "docs/zh/install.md"],
     ["docs/quickstart.md", "docs/zh/quickstart.md"],
 ];
 const read = (f) => readFileSync(path.join(REPO, f), "utf8");

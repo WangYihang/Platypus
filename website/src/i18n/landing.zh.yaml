@@ -4,7 +4,9 @@ title: Platypus：在一个地方管理你的所有主机
 description: 自己部署的主机管理平台：网页终端、文件、资产清单、安全检查、告警和插件，全部走同一条加密连接。
 h1: 所有主机，打开浏览器就能管
 lead: Platypus 是一个由你自己部署的服务端。每台主机上装一个小巧的 agent，它通过加密连接连到服务端，你就能在浏览器里管理全部主机：开终端、传文件、查资产、看安全问题。
-install: '在 Linux 或 macOS 上安装服务端。装好后看<a href="/zh/docs/quickstart/">快速开始</a>，也可以用 <a href="/docs/deploy-compose/">Docker Compose</a> 或 <a href="/docs/deploy-kubernetes/">Kubernetes</a> 部署。'
+ways: 安装方式
+guide: 首次登录、升级和卸载
+install: 请把 <code>platypus.example.com</code> 换成你的服务器的域名或地址。
 warning: <strong>目前装到的是 {release}，还是测试版。</strong>请先在内网试用，不要放到公网上。下一个版本会带来安全方面的改进。
 stage:
   alt: 示意图：地球上分布着多台主机。选中其中一台，它的终端就在下方打开，并执行几条命令：法兰克福的 web-01 没有失败的服务；新加坡的 files-01 磁盘快满了，占空间的是一份旧备份；圣保罗的 pi-home 在路由器后面，照样能连上。然后轮到下一台。
@@ -41,7 +43,7 @@ trio:
     more: '<a href="/docs/mcp/">接入 AI 客户端</a> {next}'
   - h: 单个文件就能跑，也能组集群
     p: 服务端就是一个可执行文件，自带网页界面和数据库。也提供 Compose 配置和 Helm chart。
-    more: '<a href="/zh/docs/quickstart/">选一种部署方式</a>'
+    more: '<a href="/zh/docs/install/">选一种部署方式</a>'
 evidence:
   h: 测试结果都在这里，没测到的也列出来
   p: "{day}，我们用真实的服务端，加上这 {distributions} 个发行版容器里的真实 agent 做了测试：共 {all} 项检查，通过 {passed} 项，失败 {failed} 项，{open} 项没有运行。"

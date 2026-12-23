@@ -20,7 +20,8 @@ The address is in one place, `website/site.config.mjs`. Pages link from the root
 | `/plugins/`, `/plugins/<function>/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the registry |
 | `/plugins/index.json` | The marketplace index a server reads. Written only when there are packages, so not published yet | The same packages |
 | `/docs/…`, `/docs/v2.0.0-rc.1/…` | The guides, for main and for each release | `docs/`, in the tree and at the tag. Nothing is copied into the repository |
-| `/zh/docs/quickstart/` | The quickstart in Chinese | `docs/zh/quickstart.md` |
+| `/docs/install/` | The shortest commands for each way to run the server | `docs/install.md`; its first commands are also the box on the first page |
+| `/zh/docs/install/`, `/zh/docs/quickstart/` | The same page and the quickstart in Chinese | `docs/zh/` |
 | `/v1/`, 404 | Where people with old links end up | Written by hand |
 
 The navigation is four tabs, Overview, Platforms, Plugins and Docs, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. The first page shows further down one square per recorded check, with the failed and the skipped ones visible.
@@ -31,15 +32,23 @@ A globe with example hosts turns until one of them is in the middle, and the ter
 
 It costs about 20 KB, compressed. The script is loaded when the picture is seen and the page is idle, so the headline and the install command never wait for it; without it the first terminal is there as plain text. It stops when it is out of view, in a hidden tab and with the button, and stands still when the reader prefers reduced motion. A text for screen readers says what it shows. A phone gets the globe above the text of the terminal, no names of hosts but the picked one, and fewer commands.
 
+## Install
+
+`docs/install.md` is an ordinary page. Each section with commands is one way to run the server; `Doc.astro` shows them as tabs and follows the `#` of the address, and without a script they stand one below the other. `Ways.astro` puts the first commands of each way on the first page, as tabs made of radio buttons.
+
+The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder of its own because Docker Compose would take it instead of `docker-compose.yml` beside it.
+
+`scripts/check-install.mjs`, part of `pnpm check`, fails when the versions on the page, in both Compose files, in the chart and in `RELEASE` differ, when the quick file is less strict than the full one, and when the page names a file or a setting that does not exist. It runs none of the commands: at a release, run them once from an empty folder.
+
 ## Chinese
 
-The first page and the quickstart exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). Everything else is English, and links to it from Chinese pages are marked 英文, by the middleware. Search covers the English pages only.
+The first page, the install page and the quickstart exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). Everything else is English, and links to it from Chinese pages are marked 英文, by the middleware. Search covers the English pages only.
 
-`pnpm check` fails when an English text changed and its Chinese one did not follow: `src/i18n/zh.json` holds a hash of the English text each translation was made from. Change the Chinese, then run `pnpm zh:done`. The check also compares the commands of the quickstart. It cannot tell whether the translation is right.
+`pnpm check` fails when an English text changed and its Chinese one did not follow: `src/i18n/zh.json` holds a hash of the English text each translation was made from. Change the Chinese, then run `pnpm zh:done`. The check also compares the commands of the two docs pages. It cannot tell whether the translation is right.
 
 ## At a release
 
-Change `RELEASE` in `site.config.mjs`. When the new release is fit for the open internet, take the warning away beside the install command: `warning` in both files of `src/i18n`, and the paragraph after the command in `docs/quickstart.md` and `docs/zh/quickstart.md`.
+Change `RELEASE` in `site.config.mjs`; `pnpm check` then names the other places. When rc.2 is out, the Helm way in `docs/install.md` can take the chart from the registry. When the new release is fit for the open internet, take the warning away beside the install command: `warning` in both files of `src/i18n`, the paragraph above the ways in `docs/install.md`, and the one after the command in `docs/quickstart.md`, each also in `docs/zh/`.
 
 ## Generator: Astro, not Docusaurus
 

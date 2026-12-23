@@ -2,7 +2,8 @@
 
 `platypus-server` is the whole server: web UI, API, system plugins and
 database migrations are built in. This guide runs it from that single
-file, with nothing else installed.
+file, with nothing else installed. [Install](install.md) has the short version,
+and the ways with Docker and Helm.
 
 ## 1. Get the binary
 

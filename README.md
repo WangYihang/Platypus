@@ -48,7 +48,12 @@ The web UI is built into the server: open its address in a browser.
 
 ## Quick start
 
-### One-Click Deployment (Recommended)
+### Install
+
+[docs/install.md](./docs/install.md) has the shortest commands for each
+way: one file, Docker, Docker Compose and Helm.
+
+### Deployment
 
 For production, [`deploy/compose`](./deploy/compose) runs the released
 server image with a named volume, the CA key as a Compose secret, a

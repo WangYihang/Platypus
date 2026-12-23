@@ -2,9 +2,10 @@
 // The first page in both languages; its words are in src/i18n/.
 import { Image } from "astro:assets";
 import Base from "./Base.astro";
-import Command from "../components/Command.astro";
+import { getEntry } from "astro:content";
+import Ways from "../components/Ways.astro";
 import Stage from "../components/Stage.astro";
-import { landing, langOf } from "../lib/i18n.mjs";
+import { landing, langOf, ZH } from "../lib/i18n.mjs";
 import { OS, runs, targets } from "../lib/matrix.mjs";
 import { BASE, RELEASE, REPOSITORY } from "../../site.config.mjs";
 import overview from "../../../docs/screenshots/project-overview.png";
@@ -13,7 +14,6 @@ import task from "../../../docs/screenshots/bulk-task.png";
 import usage from "../../../docs/screenshots/host-usage.png";
 import terminal from "../assets/terminal.png";
 
-const INSTALL = "curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh";
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const linux = targets.filter((t) => runs[t.id]);
 const checks = [...new Set(linux.flatMap((t) => Object.keys(runs[t.id].results)))];
@@ -27,6 +27,7 @@ const t = landing(lang, {
   release: RELEASE.slice(1), repository: REPOSITORY, macos: OS.darwin, windows: OS.windows,
   day, distributions: linux.length, all, passed, failed, open: all - passed - failed,
 });
+const install = (await getEntry("docs", `main/${lang === ZH ? "zh/" : ""}install.md`)).data;
 const pictures = [terminal, ssh, task, usage];
 const size = "(max-width: 700px) 100vw, 1200px";
 ---
@@ -36,9 +37,8 @@ const size = "(max-width: 700px) 100vw, 1200px";
       <h1>{t.h1}</h1>
       <p class="lead">{t.lead}</p>
       <div class="go">
-        <Command text={INSTALL} />
+        <Ways ways={install.ways} url={install.url} label={t.ways} guide={t.guide} name={t.install} />
         <p class="small test" set:html={t.warning} />
-        <p class="small soft" set:html={t.install} />
       </div>
     </div>
     <Stage t={t.stage} />

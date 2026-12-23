@@ -129,7 +129,9 @@ scripts/task release VERSION=v2.0.0-rc.1
 variant of the Argo CD example and the kustomize base read it from
 there. In the release commit, set `version` and `appVersion` in
 `deploy/helm/platypus/Chart.yaml` to the new version (next to the
-Compose default `PLATYPUS_VERSION`) and run `scripts/task gen -- helm`
+Compose default `PLATYPUS_VERSION`, `deploy/compose/quick/compose.yaml`,
+`docs/install.md` and `RELEASE` in `website/site.config.mjs`; the website's
+`pnpm check` fails when they differ) and run `scripts/task gen -- helm`
 to re-render the kustomize base.
 
 If a step after the GitHub Release fails (say the image push), fix the

@@ -1,0 +1,52 @@
+# Platypus from this one file, without a checkout (docs/install.md):
+#
+#   echo PLATYPUS_EXTERNAL_ADDR=platypus.example.com:9443 > .env
+#   docker compose up -d --wait
+#
+# The server makes the key that encrypts the CA private keys by itself, on a
+# volume of its own. For production, with your own key, a proxy or monitoring,
+# use ../docker-compose.yml (docs/deploy-compose.md). What the two have in
+# common must stay the same: website/scripts/check-install.mjs compares them.
+name: platypus
+
+services:
+  platypus-server:
+    image: ghcr.io/wangyihang/platypus-server:v2.0.0-rc.1
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 40s
+    ports:
+      - "9443:9443"
+    volumes:
+      - platypus_data:/app/data
+      # A folder that belongs to the server's user in the image, so that the
+      # new volume does too.
+      - platypus_key:/home/nonroot
+    environment:
+      PLATYPUS_EXTERNAL_ADDR: ${PLATYPUS_EXTERNAL_ADDR:?write PLATYPUS_EXTERNAL_ADDR=<name or address of this machine>:9443 into .env}
+      PLATYPUS_LISTEN: 0.0.0.0:9443
+      PLATYPUS_DATA_DIR: /app/data
+      PLATYPUS_CA_KEK_FILE: /home/nonroot/ca.kek
+      PLATYPUS_CA_KEK_GENERATE: "1"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/platypus-server", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30m
+      start_interval: 2s
+    logging:
+      driver: json-file
+      options:
+        max-size: 50m
+        max-file: "5"
+
+volumes:
+  platypus_data:
+  platypus_key:

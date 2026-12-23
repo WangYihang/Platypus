@@ -5,7 +5,9 @@ title: "Platypus: administer your own hosts from one place"
 description: "A self-hosted hub for the hosts you own: web terminal, files, inventory, security findings, alerts and plugins over one encrypted link."
 h1: Every host you own, one terminal away.
 lead: "Platypus is a server you run yourself. A small agent on each host connects to it over an encrypted link, and you work with the whole fleet in the browser: shells, files, inventory, security findings."
-install: 'Installs the server on Linux or macOS. Then follow the <a href="/docs/quickstart/">quickstart</a>, or use <a href="/docs/deploy-compose/">Docker Compose</a> or <a href="/docs/deploy-kubernetes/">Kubernetes</a>.'
+ways: Ways to install
+guide: First login, upgrade and removal
+install: Put the name or address of your server in place of <code>platypus.example.com</code>.
 warning: "<strong>This installs {release}, a test version.</strong> Try it on a private network and keep it off the open internet. The next release brings security improvements."
 stage:
   alt: "An illustration of Platypus: a globe with hosts on it. One host is picked, and its terminal opens below and runs a few commands: web-01 in Frankfurt has no failed services, an old backup fills the disk of files-01 in Singapore, and pi-home in São Paulo is reached behind its router. Then the next host is picked."
@@ -42,7 +44,7 @@ trio:
     more: '<a href="/docs/mcp/">Connect an agent</a> {next}'
   - h: One file, or a cluster
     p: The server is a single binary with the web interface and database built in. There is also a Compose setup and a Helm chart.
-    more: '<a href="/docs/quickstart/">Pick a way to run it</a>'
+    more: '<a href="/docs/install/">Pick a way to run it</a>'
 evidence:
   h: What the tests show, gaps included
   p: "On {day}, a real server worked with a real agent in a container of each of these {distributions} distributions. Of {all} checks, {passed} passed, {failed} failed and {open} were not run."

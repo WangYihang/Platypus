@@ -5,7 +5,7 @@ import path from "node:path";
 import { load } from "js-yaml";
 
 export const ZH = "zh-Hans";
-export const TRANSLATED = ["/", "/docs/quickstart/"];
+export const TRANSLATED = ["/", "/docs/install/", "/docs/quickstart/"];
 /** The address of an English page in a language, if it exists there. */
 export const inLang = (lang, url) => (lang === ZH && TRANSLATED.includes(url) ? `/zh${url}` : url);
 
