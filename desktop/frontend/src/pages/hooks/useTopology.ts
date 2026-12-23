@@ -6,7 +6,7 @@ import { qk } from "../../lib/queryKeys";
 /** What the hosts use is recorded once a minute. */
 const USAGE_MS = 60_000;
 
-/** The hosts, mesh nodes and links between them. useLiveHosts reads them
+/** The hosts, their nodes and the links between them. useLiveHosts reads them
  *  again when the hosts change. */
 export function useTopology(projectId: string) {
     return useQuery({

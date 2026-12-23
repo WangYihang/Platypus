@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { test as base } from "@playwright/test";
 
-import { AGENT_BINARY, BACKEND_HOST, BACKEND_PORT, MESH_PSK_FILENAME, backendURL } from "./env";
+import { AGENT_BINARY, BACKEND_HOST, BACKEND_PORT, backendURL } from "./env";
 import { agentTrustEnv, getInstallTrust, issuePAT, listProjectHosts, waitForHosts } from "./api";
 
 // Per-project enrollment credentials minted lazily on first use and
@@ -56,14 +56,9 @@ export interface AgentHandle {
 // spawnAgent is the canonical way to start a platypus-agent against
 // the e2e backend. Handles PAT minting, server trust injection, identity
 // dir isolation, and the host-appears wait.
-//
-// Mesh is opt-in: set pskFile (and optionally meshListen / peers).
 interface SpawnAgentOpts {
     projectID: string;
     labelForLogs?: string;
-    meshListen?: string;
-    peers?: string[];
-    pskFile?: string;
     waitForHost?: boolean; // default true; waits until a new host row appears
     waitTimeoutMs?: number; // default 15_000
 }
@@ -79,16 +74,13 @@ export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
 
     // CLI shape: install token is positional, --server carries
     // host:port in one flag, --data-dir overrides persistent state
-    // location. Mesh flags pass through unchanged.
+    // location.
     const args = [
         "--server",
         `${BACKEND_HOST}:${BACKEND_PORT}`,
         "--data-dir",
         agentHome,
     ];
-    if (opts.pskFile) args.push("--psk-file", opts.pskFile);
-    if (opts.meshListen) args.push("--mesh-listen", opts.meshListen);
-    for (const p of opts.peers || []) args.push("--peers", p);
     args.push(creds.pat);
 
     const proc = spawn(AGENT_BINARY, args, {
@@ -155,31 +147,6 @@ export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
 // extra agent against the project, wait until a new session appears.
 export function startExtraAgent(projectID: string, _adminToken?: string): Promise<AgentHandle> {
     return spawnAgent({ projectID, labelForLogs: "agent+" });
-}
-
-// startMeshAgent spawns an agent with mesh networking enabled.
-export function startMeshAgent(
-    projectID: string,
-    _adminToken: string,
-    opts: { meshListen: string; peers?: string[] },
-): Promise<AgentHandle> {
-    const tmpdir = process.env.PLATYPUS_E2E_TMPDIR!;
-    return spawnAgent({
-        projectID,
-        labelForLogs: "mesh-agent",
-        pskFile: path.join(tmpdir, MESH_PSK_FILENAME),
-        meshListen: opts.meshListen,
-        peers: opts.peers,
-    });
-}
-
-// startZeroConfigAgent spawns an agent without any mesh peer list so
-// it has to discover peers on its own (mDNS / server-pushed bootstrap).
-export function startZeroConfigAgent(
-    projectID: string,
-    _adminToken: string,
-): Promise<AgentHandle> {
-    return spawnAgent({ projectID, labelForLogs: "zero-agent" });
 }
 
 // liveAgent fixture: spawns one agent for the "default" project and

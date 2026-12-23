@@ -386,5 +386,4 @@ Caddy reaches the server over the Compose network with the server's
 own (self-signed) TLS and does not verify that hop
 (`deploy/compose/config/Caddyfile`). To drop TLS on it instead, set
 `PLATYPUS_LISTEN_PLAIN: "1"` on the server in an override file and
-change the `reverse_proxy` target to `http://platypus-server:9443`; the
-[mesh](agent-link.md#the-mesh), off by default, then does not work.
+change the `reverse_proxy` target to `http://platypus-server:9443`.

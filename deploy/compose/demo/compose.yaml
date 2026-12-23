@@ -23,7 +23,7 @@ x-host: &host
   init: true
   networks: [hosts]
   # First the invented mistakes from the end of this file, then the agent.
-  command: [bash, -c, ". /mistakes; exec /opt/platypus/agent --data-dir=/var/lib/platypus --mesh-discovery=false"]
+  command: [bash, -c, ". /mistakes; exec /opt/platypus/agent --data-dir=/var/lib/platypus"]
   environment:
     PLATYPUS_INSTALL_TOKEN_FILE: /opt/platypus/invitation
     NO_PROXY: "*"

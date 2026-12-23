@@ -183,7 +183,7 @@ func readLeaf(path string) *x509.Certificate {
 // stand-alone self-signed leaf. Hosts for the SAN come from
 // cfg.ExternalAddr (split off the port).
 func issueIngressLeafFromProjectCA(ctx context.Context, pkiSvc *pki.Service, cfg *config.Options) (*tls.Certificate, string, string, error) {
-	projectID := cfg.MeshProjectID
+	projectID := cfg.ServerCertProject
 	if projectID == "" {
 		projectID = storage.DefaultProjectID
 	}

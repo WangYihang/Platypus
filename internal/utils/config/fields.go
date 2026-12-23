@@ -26,7 +26,7 @@ type Field struct {
 }
 
 // Fields lists the kong-tagged fields of the struct ptr points to, in
-// declaration order. Untagged and kong:"-" fields are skipped.
+// declaration order. Untagged, hidden and kong:"-" fields are skipped.
 func Fields(ptr any) []Field {
 	v := reflect.ValueOf(ptr).Elem()
 	t := v.Type()
@@ -43,7 +43,8 @@ func Fields(ptr any) []Field {
 func fieldFromTag(sf reflect.StructField) (Field, bool) {
 	tag := sf.Tag
 	name, ok := tag.Lookup("name")
-	if !ok || !sf.IsExported() {
+	_, hidden := tag.Lookup("hidden")
+	if !ok || hidden || !sf.IsExported() {
 		return Field{}, false
 	}
 	_, required := tag.Lookup("required")

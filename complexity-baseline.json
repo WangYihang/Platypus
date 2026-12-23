@@ -173,27 +173,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/mesh/node.go",
-      "func": "(*Node).reconcileLoop",
-      "score": 24
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/mesh/stream.go",
-      "func": "(*streamManager).pumpInbound",
-      "score": 22
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/mesh/topology.go",
-      "func": "(*Node).Topology",
-      "score": 24
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/pki/pki.go",
       "func": "(*Service).IssueServerCert",
       "score": 16

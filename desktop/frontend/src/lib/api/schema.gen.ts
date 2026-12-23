@@ -4132,15 +4132,6 @@ export interface Line {
     text: string;
 }
 
-export interface LinkHistoryPoint {
-    at: string;
-    bytes_in: number;
-    bytes_out: number;
-    msgs_in: number;
-    msgs_out: number;
-    rtt_ns?: number;
-}
-
 export interface ListActivitiesResponse {
     items: ActivityView[];
     next_cursor?: string;
@@ -6205,12 +6196,7 @@ export interface Tool {
 export interface TopologyLink {
     a: string;
     b: string;
-    bytes_in: number;
-    bytes_out: number;
-    msgs_in: number;
-    msgs_out: number;
     rtt_ns?: number;
-    since?: string;
     up: boolean;
 }
 
@@ -6244,7 +6230,7 @@ export interface TopologyMachine {
     usage?: HostUsageNow;
 }
 
-export interface TopologyMeshNodeRef {
+export interface TopologyNode {
     host_id?: string;
     /** "self" | "agent" | "unknown" */
     kind: "agent" | "self" | "unknown";
@@ -6258,7 +6244,6 @@ export interface TopologySession {
     disconnected_at?: string;
     hash?: string;
     id: string;
-    mesh_node_id?: string;
     remote_addr?: string;
     remote_info?: Info;
     user?: string;
@@ -6269,8 +6254,7 @@ export interface TopologySnapshot {
     generated_at: string;
     links: TopologyLink[];
     machines: TopologyMachine[];
-    mesh_enabled: boolean;
-    mesh_nodes: TopologyMeshNodeRef[];
+    mesh_nodes: TopologyNode[];
     project_id: string;
 }
 

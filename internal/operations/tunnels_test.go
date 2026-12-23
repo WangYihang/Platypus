@@ -774,7 +774,7 @@ func TestTunnel_StreamsLeftOpen(t *testing.T) {
 		data := make([]byte, 256<<10-4)
 		binary.BigEndian.PutUint32(data, maxTunnelHeader+1)
 		var opened atomic.Int64
-		for range 4 * (maxTunnelStreams + maxTunnelWaiting) {
+		for range 4 * (maxTunnelStreams + forward.MaxWaiting) {
 			go func() {
 				s, err := tn.sess.OpenRaw()
 				if err != nil {
@@ -787,7 +787,7 @@ func TestTunnel_StreamsLeftOpen(t *testing.T) {
 		}
 		// 256 KiB a stream, as much again for how buffers grow, and 16 MiB
 		// for all else, such as the CLI's end.
-		const most = (maxTunnelStreams+maxTunnelWaiting)*512<<10 + 16<<20
+		const most = (maxTunnelStreams+forward.MaxWaiting)*512<<10 + 16<<20
 		top := 0
 		for start := time.Now(); time.Since(start) < 10*time.Minute; time.Sleep(5 * time.Second) {
 			used := heap() - before

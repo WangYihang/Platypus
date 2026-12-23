@@ -46,13 +46,18 @@ What to do before you upgrade, and what is new, in short:
   only as far as its owner's role allows. To undo it, give `files:read`
   back to viewer under *Admin → Access control*. See
   [reading files](docs/permissions.md#reading-files).
-- (server) **The mesh is off in new deployments** (#569). A deployment that
-  exists already keeps it on. The new setting is *Admin → Settings → Mesh
-  overlay → Run the mesh*; it takes effect when the server restarts, agents
-  need no restart. No host needs the mesh: agents have their own links to
-  the server and do not join it yet. While it is off, the server has no
-  `/api/v1/mesh/link` and does not announce itself in the local network.
-  See [the mesh](docs/agent-link.md#the-mesh).
+- (server, agents) **The mesh is gone** (#595), with its settings, its port
+  option and its search of the local network. No host used it: every agent has
+  its own link to the server. For one more release the agent takes `--peers`
+  and the `--mesh-*` options and ignores them.
+- (server) `--mesh-project` (`PLATYPUS_MESH_PROJECT`) is now called
+  `--server-cert-project` (`PLATYPUS_SERVER_CERT_PROJECT`): it chooses the
+  project whose CA signs the server's own certificate. The old name works for
+  one more release (#595).
+- (api) `GET /projects/{pid}/topology/links/{a}/{b}/stats` is gone, and
+  `GET /projects/{pid}/topology` has no `mesh_enabled` and no counters of its
+  links any more; they were always empty. `topology/traffic` has the traffic
+  (#595).
 - (plugins) **A plugin index whose builds are on another internal host needs
   that address in `--allow-internal-address`.** Builds on the index's own host
   and at public addresses need nothing. An index that is a file may list
@@ -796,9 +801,15 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (plugins) *Packages*, reports and comparisons of Debian and Ubuntu hosts no
+  longer list packages that were removed but left their configuration files
+  ("rc" in `dpkg -l`) as installed.
+- (cli) `platypus-cli forward` says where it listens only once the tunnel is
+  ready. A program that connected at once could be refused with "there is no
+  tunnel at the moment".
 - (web, server) The web UI works in Safari's engine: the server asked every
-  browser for a certificate that only mesh peers have, and the page could not
-  reach it. In Firefox, a file that changed while it was uploaded arrived as a
+  browser for a certificate, which none has, and the page could not reach
+  it. In Firefox, a file that changed while it was uploaded arrived as a
   mix of the old and the new one, and was said to be done; the upload now stops
   and says so.
 - (web) More works with the keyboard and by touch. Closing a dialog goes back
@@ -1079,10 +1090,6 @@ What to do before you upgrade, and what is new, in short:
 - (server) The server renews its own TLS certificate, which lasts 30 days, 10
   days before its end. Before, it expired, and agents could not reconnect.
   Browsers ask to accept the new one; agents notice nothing (#558).
-
-- (server) The server also renews its mesh certificate while it runs. Before,
-  a server that ran for more than 30 days without a restart could not make new
-  mesh links; restarting it helped (#558).
 
 - (release) `task release:snapshot` works when the geo databases cannot be
   downloaded (#558).

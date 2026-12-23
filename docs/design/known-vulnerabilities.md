@@ -103,17 +103,13 @@ This is where such tools go wrong.
 The server needs the source package, and must not see packages that were removed
 but left their configuration (`rc` in dpkg), which are in that list today.
 
-**Proposal: 1.4.0 adds `source` and, when it differs, `sourceVersion`** and drops
-the removed ones. The commands and the capabilities stay; `dpkg-query` and `rpm`
-print more columns and `apk` has it already. The change is in
-[known-vulnerabilities-plugin.patch](known-vulnerabilities-plugin.patch); its tests
-pass. It is **not applied, built or signed**, as that needs the owner's key:
+**1.4.0 adds `source` and, when it differs, `sourceVersion`**, and drops the
+removed ones. The commands and the capabilities stay; `dpkg-query` and `rpm`
+print more columns and `apk` has it already. The reply for 2,000 packages grows
+from 131 to 172 KB. It is a commit of its own, for v2.0.0, because it waits for
+the owner's signature (`task plugins:stage`).
 
-```
-git apply docs/design/known-vulnerabilities-plugin.patch && task plugins:stage
-```
-
-Until then hosts with AlmaLinux are judged, Rocky and Red Hat in part, and
+Until a host has it, those with AlmaLinux are judged, Rocky and Red Hat in part, and
 Debian, Ubuntu and Alpine say that their plugin is too old for it.
 
 ## Compared with Trivy and Grype
@@ -178,7 +174,7 @@ images that are years old).
   and address rules hold. There are two hosts, `osv-vulnerabilities.storage.googleapis.com`
   and `security-metadata.canonical.com`, and only the distributions of
   existing hosts are asked for.
-- **Tables** (migration 000113): the data by release and package, compressed; the
+- **Tables** (migration 000112): the data by release and package, compressed; the
   results once for each version of a package, not once for each host, as
   hosts share most of them; and the state of each host. 1,000 hosts have 242,000 links to
   4,500 vulnerable versions with 699,000 rows.
@@ -250,4 +246,4 @@ Added after v2.0.0, so not in `CHANGELOG.md` yet:
 >   *Admin → Settings → Known vulnerabilities*. It downloads up to 230 MB from
 >   osv.dev and Canonical, or takes copied files. New alert rule `vulnerability_new`,
 >   MCP tools `list_vulnerabilities`, `list_vulnerability_hosts` and
->   `refresh_host_vulnerabilities`. Migration 000113.
+>   `refresh_host_vulnerabilities`. Migration 000112.

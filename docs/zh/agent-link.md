@@ -151,7 +151,7 @@ agent 已连接，并且最近一分钟内收到过它的消息，主机就是�
 
 1. 给代理配置主机信任的证书，并让它在 `/api/v1/agent/link` 上放行 WebSocket 升级请求。
 2. 让代理连接服务端自己的 TLS 端口。或者用 `--listen-plain`（`PLATYPUS_LISTEN_PLAIN=1`）启动服务端，
-   并把 `--listen` 设为**只有代理能访问**的地址：这时网页界面和 API 自己没有 TLS。这种模式下 [mesh](#mesh-网络) 不能使用。
+   并把 `--listen` 设为**只有代理能访问**的地址：这时网页界面和 API 自己没有 TLS。
 3. 把 `--external-addr` 设为公网的 `host:port`。agent 使用的其他名称用 `--agent-hostname` 添加
    （可以写多次；在 `PLATYPUS_AGENT_HOSTNAMES` 里用逗号分隔）。使用其他名称的 agent 和令牌会被拒绝。
 4. 生成新的安装命令，重新安装 agent。
@@ -173,12 +173,3 @@ platypus-server link-key retire   # stop accepting non-primary keys
 **等每个 agent 都连接过，再停用旧密钥。** 在这期间没有连接过的 agent 必须重新安装。不需要重启任何东西。
 
 如果密钥可能已经泄露，请立刻执行 `rotate` 和 `retire`，并重新安装所有 agent。
-
-## mesh 网络
-
-请让它保持关闭：没有主机需要它，它也不能让连不上服务端的主机连上。它是上文说的连接之外的另一个网络，目前只有服务端加入，
-不管 agent 的 `--mesh-*` 和 `--peers` 怎么设置。
-
-新部署默认关闭它。在有这个设置之前就存在的部署，升级后仍然启用。要关闭它，设置
-*管理 → 服务端设置 → mesh 网络 → 运行 mesh 网络*，然后重启服务端的每个副本。
-启用时，服务端在 `/api/v1/mesh/link` 接受 mesh 连接，并在本地网络里广播自己（mDNS，除非关闭*局域网发现*）。

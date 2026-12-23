@@ -241,7 +241,6 @@ type Service struct {
 	RotateControlProof *Op[GetHostRequest, ControlProofResult]
 
 	Topology    *Op[ProjectRequest, TopologyResult]
-	LinkHistory *Op[LinkHistoryRequest, LinkHistoryResult]
 	LinkTraffic *Op[ProjectRequest, LinkTrafficResult]
 	HostMetrics *Op[HostMetricsRequest, HostMetrics]
 

@@ -25,7 +25,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/logingest"
 	"github.com/WangYihang/Platypus/internal/mcpserver"
-	"github.com/WangYihang/Platypus/internal/mesh"
 	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/objstore"
@@ -162,7 +161,7 @@ func changesKey() changes.Key {
 	return key
 }
 
-func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store, objects objstore.Store, cl *Cluster) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
+func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, linkKeys *linkkey.Store, objects objstore.Store, cl *Cluster) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
 	rest := api.CreateRESTfulAPIServer()
 	if err := api.SetTrustedProxies(rest, cfg.TrustedProxies); err != nil {
 		log.Error("--trusted-proxy: %v", err)
@@ -244,9 +243,8 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		os.Exit(1)
 	}
 
-	// Shared CA-pool cache: the agent link (one project CA per connect)
-	// and the mesh link (all project CAs) both resolve trust through it,
-	// so a CA is parsed once per write, not once per connect / handshake.
+	// The agent link resolves trust through this cache, so a project's CA
+	// is parsed once per write, not once per connect.
 	caPool := api.NewCAPool(db)
 
 	// v2 agent link handler: yamux over a Noise channel inside the
@@ -395,12 +393,6 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1AgentPluginRoutes(rest, pluginsHandler, rbac)
 	api.RegisterV1PluginPublisherRoutes(rest, rbac)
 	api.RegisterV1MarketplaceRoutes(rest, api.NewMarketplaceHandler(pluginCatalog), rbac)
-	if meshNode != nil {
-		// Inbound peers chain to the mesh project's CA only; the node's
-		// VerifyPeer then refuses certificates not issued here or revoked.
-		meshLinkH := mesh.NewLinkHandler(meshNode, mesh.CertPoolFn(caPool.ProjectPoolFn(meshNode.ProjectID())))
-		rest.GET(mesh.LinkPath, gin.WrapH(meshLinkH))
-	}
 
 	// Terminal session recording: every operator shell is mirrored to
 	// an asciinema v2 cast file, spooled locally while the session is
@@ -493,11 +485,6 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// routes win first-match; webui's NoRoute handler is the catch-all
 	// for both static asset serving and React Router SPA fallback.
 	webui.RegisterRoutes(rest)
-
-	// TopologyStream + observer were v1 — they relied on the
-	// AgentClient map and legacy sysinfo cache. Rebuilt on top of
-	// v2 in Phase IV (mesh hardening) which is the right layer for
-	// topology telemetry anyway.
 
 	// Point the info endpoint at our live agent link registry so
 	// /api/v1/info's session_count reflects actual v2 connections.

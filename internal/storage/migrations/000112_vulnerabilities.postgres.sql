@@ -1,4 +1,4 @@
--- 000113_vulnerabilities for PostgreSQL: the triggers differ, the rest is the same.
+-- 000112_vulnerabilities for PostgreSQL: the triggers differ, the rest is the same.
 
 CREATE TABLE vulnerability_sources (
     id               TEXT PRIMARY KEY,

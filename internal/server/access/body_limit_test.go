@@ -54,7 +54,7 @@ func routeServer(t *testing.T) (*storage.DB, http.Handler, map[string]bool) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { activity.SetRecorder(nil) })
-	engine, _, _ := server.NewEngine(ctx, cfg, db, pki.New(db), settings.New(db, cfg), nil,
+	engine, _, _ := server.NewEngine(ctx, cfg, db, pki.New(db), settings.New(db, cfg),
 		linkkey.New(db), objects, server.NewCluster(cfg, db))
 	routes := map[string]bool{}
 	for _, r := range engine.Routes() {

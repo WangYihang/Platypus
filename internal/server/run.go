@@ -107,8 +107,8 @@ func Run(cfg *config.Options) {
 	}
 
 	// Seed the "system" pseudo-user and the "default" project before
-	// anything touches FKs that point at them. Mesh's server-self-issue
-	// flow (tryStartServerMesh → pki.EnsureCA) writes project_ca rows
+	// anything touches FKs that point at them. Issuing the server's own
+	// certificate (openIngress → pki.EnsureCA) writes project_ca rows
 	// whose project_id + created_by_user FKs require both of these
 	// rows to exist. Idempotent on every boot; the admin bootstrap
 	// path in handler_auth_v1 still runs its own GetBySlug guard.
@@ -157,25 +157,15 @@ func Run(cfg *config.Options) {
 	api.PublicAddr = publicAddr
 
 	// pkiSvc is constructed here (rather than inside NewEngine)
-	// so the mesh bring-up below can self-issue the server's leaf
-	// cert against the configured project CA. NewEngine
-	// receives the same instance. Agent certificates (enrollment and
-	// renewal) last --agent-cert-ttl.
+	// so openIngress can issue the server's own certificate from the
+	// configured project CA. NewEngine receives the same instance.
+	// Agent certificates (enrollment and renewal) last --agent-cert-ttl.
 	pkiSvc := pki.New(db).WithAgentCertTTL(cfg.AgentCertTTL)
 
-	// settingsReg is the live policy-config layer. Built up front so
-	// the mesh Node (below) and the REST engine can both attach to
-	// the same instance — admin edits to mesh.discovery_lan /
-	// discovery_interval_seconds, token TTLs, and distributor
-	// channel / presigned_ttl take effect on the next hot-path read
-	// without a restart.
+	// settingsReg is the live policy-config layer: admin edits to token
+	// TTLs and distributor channel / presigned_ttl take effect on the
+	// next hot-path read without a restart.
 	settingsReg := settings.New(db, cfg)
-
-	// The mesh runs when an admin turned it on (mesh.enabled, #569):
-	// without a node there is no mesh route and no mDNS. On any wiring
-	// failure it is skipped with an error log; server startup never
-	// aborts over it.
-	meshNode := startMeshIfEnabled(ctx, db, pkiSvc, cfg, publicAddr, settingsReg)
 
 	// Public listener: the server's own TLS by default, plain HTTP
 	// behind a TLS-terminating proxy with --listen-plain. Install
@@ -191,7 +181,7 @@ func Run(cfg *config.Options) {
 	})
 
 	objects := openObjects(ctx, cfg)
-	rest, agentLinkSvc, recMgr := NewEngine(ctx, cfg, db, pkiSvc, settingsReg, meshNode, linkKeys, objects, cl)
+	rest, agentLinkSvc, recMgr := NewEngine(ctx, cfg, db, pkiSvc, settingsReg, linkKeys, objects, cl)
 	if _, err := SetupObservability(ctx, cfg, db, rest, agentLinkSvc, objects, cl.dr.Check()); err != nil {
 		log.Error("observability: %v (set --metrics-listen to another address, or off to disable)", err)
 		os.Exit(1)
@@ -235,11 +225,10 @@ func Run(cfg *config.Options) {
 	log.L.Info("server_running")
 
 	operations.RecordServerEvent(context.Background(), "server.start", map[string]any{
-		"version":      version.Version,
-		"listen":       ingressAddr,
-		"external":     publicAddr,
-		"data_dir":     cfg.DataDir,
-		"mesh_enabled": meshNode != nil,
+		"version":  version.Version,
+		"listen":   ingressAddr,
+		"external": publicAddr,
+		"data_dir": cfg.DataDir,
 	})
 
 	<-sigCtx.Done()

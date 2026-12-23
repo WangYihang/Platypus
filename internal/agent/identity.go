@@ -17,7 +17,7 @@ import (
 // Identity bundles what a v2 agent needs to dial the server: its
 // private key, its client certificate (signed by the project CA
 // during enrollment and presented inside the Noise handshake), the
-// project CA (mesh peers verify each other against it), and the
+// project CA (hosts can verify each other against it), and the
 // server trust it pinned at install time.
 type Identity struct {
 	PrivateKey ed25519.PrivateKey

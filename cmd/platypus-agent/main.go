@@ -30,7 +30,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/forward"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
-	"github.com/WangYihang/Platypus/internal/mesh"
 	"github.com/WangYihang/Platypus/pkg/installbundle"
 	"github.com/WangYihang/Platypus/pkg/options"
 	"github.com/WangYihang/Platypus/pkg/version"
@@ -101,10 +100,7 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 	}
 
 	limitHeapGrowth()
-	state := agent.Init()
-	meshPeers := append([]string(nil), opts.MeshPeers...)
 
-	// Mesh state lives under the active enrollment's per-CA subdir.
 	// Migrate any pre-multi-CA flat layout so the active pointer
 	// becomes meaningful before we read it.
 	if err := agent.MigrateLegacyIdentity(identityDir); err != nil {
@@ -118,11 +114,6 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 		slog.String("endpoint", endpoint),
 		slog.Bool("token_set", opts.Token != ""),
 	)
-
-	// Agents do not join the mesh yet: see tryStartMesh.
-	if node := tryStartMesh(ctx, logger, identityDir, meshPeers, opts); node != nil {
-		agent.AttachMesh(state, node)
-	}
 
 	pluginrt.SetForwarding(!opts.NoForwarding)
 
@@ -275,7 +266,6 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 		logger.Error("connection loop terminated", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
-	_ = state // kept for when mesh Phase IV wires v2 back into agent.State
 	logger.Info("agent stopped")
 }
 
@@ -495,87 +485,6 @@ func promoteAgentID(identityDir string) {
 	}
 }
 
-// tryStartMesh loads the enrolled cert material, builds a cert-
-// bound mesh.Identity + project-CA pool, and starts mesh. Any
-// step failing is logged and returns nil — the agent continues in
-// pure hub-and-spoke mode.
-//
-// Agents do not join the mesh yet (docs/agent-link.md, "The mesh"): this
-// looks in identityDir itself, where MigrateLegacyIdentity leaves no
-// identity, and so ends at ErrIdentityNotFound. With LoadActiveIdentity
-// every enrolled agent would join, and look for others in its local network
-// unless --no-mesh-discovery is given.
-func tryStartMesh(ctx context.Context, logger *slog.Logger, identityDir string, peers []string, opts *options.Options) *mesh.Node {
-	agentID, err := agent.LoadIdentity(identityDir)
-	if err != nil {
-		if errors.Is(err, agent.ErrIdentityNotFound) {
-			logger.Debug("mesh: agents do not join yet")
-		} else {
-			logger.Error("mesh: load agent identity", slog.String("error", err.Error()))
-		}
-		return nil
-	}
-	meshID, err := meshIdentityFromAgentID(agentID)
-	if err != nil {
-		logger.Error("mesh: build cert-bound identity", slog.String("error", err.Error()))
-		return nil
-	}
-	pool, err := certPoolFromPEM(agentID.CAPEM)
-	if err != nil {
-		logger.Error("mesh: parse project CA", slog.String("error", err.Error()))
-		return nil
-	}
-	projectID := ""
-	if cert := enrolledCert(identityDir); cert != nil {
-		projectID = projectIDFromURIs(cert.URIs)
-	}
-	node, err := mesh.NewNode(mesh.Config{
-		Identity:          meshID,
-		TrustedCAs:        pool,
-		ListenAddr:        opts.MeshListen,
-		Peers:             peers,
-		AdvertiseAddrs:    opts.MeshAdvertise,
-		Role:              "agent",
-		DiscoveryLAN:      opts.MeshDiscoveryLAN,
-		DiscoveryInterval: opts.MeshDiscoveryInterval,
-		ProjectID:         projectID,
-	}, logger)
-	if err != nil {
-		logger.Error("mesh init", slog.String("error", err.Error()))
-		return nil
-	}
-	if err := node.Start(ctx); err != nil {
-		logger.Error("mesh start", slog.String("error", err.Error()))
-		return nil
-	}
-
-	if opts.MeshListen != "" {
-		handler := mesh.NewLinkHandler(node, func() *x509.CertPool { return pool })
-		pl, err := mesh.NewPeerListener(opts.MeshListen, meshID, pool, handler)
-		if err != nil {
-			logger.Error("mesh peer listener init", slog.String("error", err.Error()))
-			return node
-		}
-		go func() {
-			if err := pl.Serve(); err != nil {
-				logger.Error("mesh peer listener serve", slog.String("error", err.Error()))
-			}
-		}()
-		go func() {
-			<-ctx.Done()
-			shutdownCtx, cancel := contextWithTimeout(2 * time.Second)
-			defer cancel()
-			_ = pl.Shutdown(shutdownCtx)
-		}()
-		logger.Info("mesh peer listener up", slog.String("addr", pl.Addr()))
-	}
-
-	logger.Info("mesh enabled",
-		slog.String("node_id", node.NodeID()),
-		slog.String("listen", node.ListenerAddr()))
-	return node
-}
-
 // checkInputs enforces that the agent knows a server and, until it is
 // enrolled, has an install token.
 func checkInputs(opts *options.Options, identityDir string, enrolled func(string) bool) error {
@@ -592,32 +501,6 @@ func installAndroidDNS(logger *slog.Logger) {
 	if androiddns.Install() {
 		logger.Info("android DNS resolver installed via dnsproxyd")
 	}
-}
-
-func contextWithTimeout(d time.Duration) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), d)
-}
-
-// meshIdentityFromAgentID turns the enrolled agent.Identity (cert
-// PEM + parsed Ed25519 key) into a mesh.Identity by re-marshalling
-// the key to PKCS#8 PEM and feeding both into LoadIdentityFromCert.
-func meshIdentityFromAgentID(id *agent.Identity) (*mesh.Identity, error) {
-	keyDER, err := x509.MarshalPKCS8PrivateKey(id.PrivateKey)
-	if err != nil {
-		return nil, fmt.Errorf("marshal agent key: %w", err)
-	}
-	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER})
-	return mesh.LoadIdentityFromCert(id.CertPEM, keyPEM)
-}
-
-// certPoolFromPEM builds an x509.CertPool from one or more
-// concatenated CERTIFICATE PEM blocks.
-func certPoolFromPEM(caPEM []byte) (*x509.CertPool, error) {
-	pool := x509.NewCertPool()
-	if !pool.AppendCertsFromPEM(caPEM) {
-		return nil, errors.New("no valid CERTIFICATE blocks in CA PEM")
-	}
-	return pool, nil
 }
 
 // buildUpgradeHandler wires an UpgradeRunner against this binary's
@@ -693,21 +576,6 @@ func newDistributorHTTPClient(logger *slog.Logger, tlsCAPEM []byte) *http.Client
 func agentIDFromURIs(uris []*url.URL) string {
 	for _, u := range uris {
 		if u == nil || u.Scheme != "platypus" || u.Host != "agent" {
-			continue
-		}
-		return strings.TrimPrefix(u.Path, "/")
-	}
-	return ""
-}
-
-// projectIDFromURIs is the project_id companion to agentIDFromURIs.
-// Lets the agent side derive the project from the enrolled cert
-// without an extra config flag — the same data the server side
-// already checks when it verifies the cert carried in the link
-// handshake.
-func projectIDFromURIs(uris []*url.URL) string {
-	for _, u := range uris {
-		if u == nil || u.Scheme != "platypus" || u.Host != "project" {
 			continue
 		}
 		return strings.TrimPrefix(u.Path, "/")

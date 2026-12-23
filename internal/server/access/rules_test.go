@@ -41,8 +41,6 @@ nothing
 	GET /v1/artifacts/:os/:arch/*ref
 	GET /v1/manifest/:channel
 	GET /v1/manifest/:channel/signature
-agent certificate
-	GET /api/v1/mesh/link
 signed in
 	GET /api/v1/account/access
 	GET /api/v1/account/mcp
@@ -233,7 +231,6 @@ hosts:read
 	GET /api/v1/projects/:pid/sessions
 	GET /api/v1/projects/:pid/sessions/stats
 	GET /api/v1/projects/:pid/topology
-	GET /api/v1/projects/:pid/topology/links/:a/:b/stats
 	GET /api/v1/projects/:pid/topology/traffic
 	GET /api/v1/projects/:pid/hosts/:hid/metrics
 	GET /api/v1/projects/:pid/hosts/:hid/timeline

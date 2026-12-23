@@ -42,6 +42,12 @@ pub struct Package {
     pub version: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub arch: String,
+    /// What it was built from, and its version when that is another. rpm has
+    /// it without the epoch.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub source: String,
+    #[serde(rename = "sourceVersion", skip_serializing_if = "String::is_empty")]
+    pub source_version: String,
 }
 
 #[derive(Serialize, Default)]
@@ -277,8 +283,9 @@ pub fn parse_list_installed(backend: Backend, stdout: &str) -> Vec<Package> {
     }
 }
 
-/// parse_tabs reads name, version and architecture, as dpkg-query and rpm are
-/// asked to print them. rpm has the keys it trusts among its packages.
+/// parse_tabs reads name, version, architecture and source, as dpkg-query and
+/// rpm are asked to print them. rpm has the keys it trusts among its packages,
+/// and dpkg those that were removed but left their configuration ("rc").
 fn parse_tabs(stdout: &str) -> Vec<Package> {
     let mut out = Vec::new();
     for line in stdout.lines() {
@@ -286,13 +293,37 @@ fn parse_tabs(stdout: &str) -> Vec<Package> {
         if parts.len() < 2 || parts[0].is_empty() || parts[0] == "gpg-pubkey" {
             continue;
         }
+        let part = |i: usize| parts.get(i).copied().unwrap_or_default();
+        if part(5).get(1..2) == Some("c") {
+            continue;
+        }
+        let (source, source_version) = match split_srpm(part(3)) {
+            Some(of_rpm) => of_rpm,
+            None if part(3) == "(none)" => ("", ""),
+            None => (part(3), part(4)),
+        };
+        let version = parts[1];
+        let same = version == source_version
+            || version
+                .split_once(':')
+                .is_some_and(|(_, v)| v == source_version);
         out.push(Package {
             name: parts[0].to_string(),
-            version: parts[1].to_string(),
-            arch: parts.get(2).map(|s| s.to_string()).unwrap_or_default(),
+            version: version.to_string(),
+            arch: part(2).to_string(),
+            source: source.to_string(),
+            source_version: if same { "" } else { source_version }.to_string(),
         });
     }
     out
+}
+
+/// split_srpm takes curl-7.76.1-34.el9.src.rpm apart.
+fn split_srpm(file: &str) -> Option<(&str, &str)> {
+    let file = file.strip_suffix(".rpm")?;
+    let (file, _src) = file.rsplit_once('.')?;
+    let (at, _) = file.rmatch_indices('-').nth(1)?;
+    Some((&file[..at], &file[at + 1..]))
 }
 
 // pacman -Q output: "<name> <version>" per line.
@@ -312,7 +343,7 @@ fn parse_pacman_installed(stdout: &str) -> Vec<Package> {
         out.push(Package {
             name,
             version,
-            arch: String::new(),
+            ..Default::default()
         });
     }
     out
@@ -327,6 +358,12 @@ fn parse_apk_installed(stdout: &str) -> Vec<Package> {
             name: name.to_string(),
             version: version.to_string(),
             arch: cols.next()?.to_string(),
+            source: cols
+                .next()
+                .and_then(|c| c.strip_prefix('{')?.strip_suffix('}'))
+                .unwrap_or_default()
+                .to_string(),
+            ..Default::default()
         })
     };
     stdout.lines().filter_map(line).collect()
@@ -386,6 +423,30 @@ mod tests {
             (got[0].version.as_str(), got[0].arch.as_str()),
             ("20250911-r0", "x86_64")
         );
+    }
+
+    #[test]
+    fn installed_with_sources() {
+        let of = |backend, stdout| {
+            let got = parse_list_installed(backend, stdout);
+            let row = |p: &Package| format!("{} {} {}", p.name, p.source, p.source_version);
+            got.iter().map(row).collect::<Vec<_>>()
+        };
+        let dpkg = "libssl3\t3.0.11-1\tamd64\topenssl\t3.0.11-1\tii \n\
+            libc++1\t1:14\tamd64\tllvm-defaults\t0.55\tii \n\
+            old\t1.0\tamd64\told\t1.0\trc \n";
+        assert_eq!(
+            of(Backend::Apt, dpkg),
+            ["libssl3 openssl ", "libc++1 llvm-defaults 0.55"]
+        );
+        let rpm = "vim-minimal\t2:8.2-1.el9\tx86_64\tvim-8.2-1.el9.src.rpm\n\
+            npm\t1:9.8-1\tx86_64\tnodejs-18.19-1.src.rpm\nodd\t1\tnoarch\t(none)\n";
+        assert_eq!(
+            of(Backend::Dnf, rpm),
+            ["vim-minimal vim ", "npm nodejs 18.19-1", "odd  "]
+        );
+        let apk = "libssl3-3.1-r0 x86_64 {openssl} (Apache-2.0) [installed]\n";
+        assert_eq!(of(Backend::Apk, apk), ["libssl3 openssl "]);
     }
 
     #[test]
