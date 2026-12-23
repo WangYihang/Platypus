@@ -65,12 +65,16 @@ const SUDOERS: readonly CompleteColumn<SudoEntry>[] = [
     field("source", "Source", { mono: true, cut: true }),
 ];
 
+// Windows has neither numbers for its accounts nor sudo.
+const notOfWindows = (c: { id?: string }) => c.id !== "uid" && c.id !== "gid";
+
 type View = "users" | "groups" | "sudoers";
 
 const TOGGLES = [{ id: "include_system", label: "Include system accounts" }];
 
 export function Users(plugin: PluginUIProps) {
     const [view, setView] = useState<View>("users");
+    const windows = plugin.hostOS === "windows";
     const list = {
         plugin,
         method: "list_users",
@@ -85,7 +89,7 @@ export function Users(plugin: PluginUIProps) {
                 options={[
                     { value: "users", label: "Users" },
                     { value: "groups", label: "Groups" },
-                    { value: "sudoers", label: "Sudoers" },
+                    ...(windows ? [] : [{ value: "sudoers" as const, label: "Sudoers" }]),
                 ]}
             />
             {view === "users" && (
@@ -95,7 +99,7 @@ export function Users(plugin: PluginUIProps) {
                     noun="user"
                     rowsFrom={(r) => r.users}
                     rowID={(u) => `${u.uid} ${u.username}`}
-                    columns={USERS}
+                    columns={windows ? USERS.filter(notOfWindows) : USERS}
                     search="Search name, group or shell"
                     empty="No accounts but those of the system"
                 />
@@ -107,7 +111,7 @@ export function Users(plugin: PluginUIProps) {
                     noun="group"
                     rowsFrom={(r) => r.groups}
                     rowID={(g) => `${g.gid} ${g.name}`}
-                    columns={GROUPS}
+                    columns={windows ? GROUPS.filter(notOfWindows) : GROUPS}
                     search="Search name or member"
                     empty="No groups but those of the system"
                 />
