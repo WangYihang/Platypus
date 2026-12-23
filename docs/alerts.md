@@ -18,7 +18,7 @@ Every project has twelve built-in rules:
 | Many failed logins (`login_failures`) | 50 logins or more fail on a host within 10 minutes, over all addresses | medium | no |
 | Host offline (`host_offline`) | an approved host has not been seen for 15 minutes | medium | no |
 | High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | no |
-| Host health (`host_health`) | the collection of [hardware](host-inventory.md#hardware) finds a high [problem](host-inventory.md#problems) that was not there before, such as a failing disk, a RAID without a disk or failing memory | the problem's | yes |
+| Host health (`host_health`) | the collection of [hardware](host-inventory.md#hardware) finds a [problem](host-inventory.md#problems) that is high or worse and was not there before, such as a failing disk, a RAID without a disk or failing memory | the problem's | yes |
 | Failed service (`service_failed`) | a [service or timed job](host-inventory.md#services) of a Linux host fails, or restarts by itself 3 times or more within 15 minutes | high, or medium for one that keeps restarting | yes |
 | Backup problem (`backup_problem`) | a [backup check](host-inventory.md#backups) finds that a backup is missing, too old, empty or much smaller than before | high, or medium for a smaller one | yes |
 | Out of memory (`oom_kill`) | the kernel of a Linux host [ends a process](hosts.md#usage) for lack of memory | medium | yes |
