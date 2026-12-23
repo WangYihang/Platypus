@@ -17,7 +17,7 @@ import {
 } from "@/pages/host/plugins/sys-logins/authEventColumns";
 
 import SearchPanel, { HostField, SearchField } from "./SearchPanel";
-import { t } from "@/i18n";
+import { t, useT } from "@/i18n";
 
 const BLANK = {
     kind: "",
@@ -56,6 +56,7 @@ const note = ([first]: readonly AuthEventSearchPage[]) =>
 
 // LoginSearch finds who logged in, tried to, or used sudo, and where from.
 export default function LoginSearch() {
+    const t = useT();
     return (
         <SearchPanel
             id="login-matches"

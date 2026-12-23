@@ -526,5 +526,23 @@
         "medium": "medium",
         "low": "low",
         "info": "info"
+    },
+    "deletedUser": "a deleted user",
+    "listComma": ", ",
+    "loginEvent": {
+        "login": "Login",
+        "login_failed": "Failed login",
+        "logout": "Logout",
+        "invalid_user": "Unknown user",
+        "login_denied": "Login denied",
+        "max_attempts": "Too many attempts",
+        "disconnect": "Disconnected",
+        "session_opened": "Session opened",
+        "session_closed": "Session closed",
+        "pam_auth_failed": "PAM refused",
+        "sudo": "sudo",
+        "su": "su",
+        "boot": "Boot",
+        "shutdown": "Shutdown"
     }
 }

@@ -16,12 +16,12 @@ import { type FileGroup, acceptFileGroup, listFileGroups } from "@/lib/api";
 import { counted } from "@/lib/nouns";
 import { whyNot } from "@/lib/permissions";
 import { qk } from "@/lib/queryKeys";
-import { severityTone } from "@/lib/severity";
+import { severityLabel, severityTone } from "@/lib/severity";
 import { useAccess } from "@/lib/useAccess";
 import { useTableState } from "@/lib/useTableState";
 import AcceptDialog from "@/pages/host/plugins/sys-files-read/AcceptDialog";
 import { stateItems } from "@/pages/host/plugins/sys-files-read/fileStates";
-import { locale, type T, useT, word } from "@/i18n";
+import { locale, type T, useT } from "@/i18n";
 
 const NO_FILTERS: readonly never[] = [];
 
@@ -86,7 +86,7 @@ const groupColumns = (t: T, slug: string, why: string, accept: (g: FileGroup) =>
         id: "severity",
         header: t("inventory:column.severity"),
         phone: "beside",
-        cell: (g) => <Badge tone={severityTone(g.severity)}>{word("common:severity", g.severity)}</Badge>,
+        cell: (g) => <Badge tone={severityTone(g.severity)}>{severityLabel(g.severity)}</Badge>,
     },
     {
         id: "path",

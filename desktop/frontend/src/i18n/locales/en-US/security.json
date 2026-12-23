@@ -27,14 +27,23 @@
         "network": "Network",
         "audit": "Audit",
         "system": "System",
-        "unknown": "Other"
+        "unknown": "Other",
+        "integrity": "integrity",
+        "autostart": "autostart",
+        "containers": "containers",
+        "credential_files": "credential_files",
+        "git_repositories": "git_repositories",
+        "hardware": "hardware",
+        "network_security": "network_security",
+        "package_audit": "package_audit"
     },
     "table": {
         "severity": "Severity",
         "title": "Title",
         "category": "Category",
         "check": "Check",
-        "host": "Host"
+        "host": "Host",
+        "scanned": "Scanned"
     },
     "details": {
         "description": "Description",

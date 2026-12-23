@@ -405,5 +405,23 @@
         "medium": "中",
         "low": "低",
         "info": "提示"
+    },
+    "deletedUser": "已删除的用户",
+    "listComma": "、",
+    "loginEvent": {
+        "login": "登录",
+        "login_failed": "登录失败",
+        "logout": "注销",
+        "invalid_user": "用户不存在",
+        "login_denied": "登录被拒绝",
+        "max_attempts": "尝试次数过多",
+        "disconnect": "断开连接",
+        "session_opened": "会话已打开",
+        "session_closed": "会话已关闭",
+        "pam_auth_failed": "PAM 拒绝",
+        "sudo": "sudo",
+        "su": "su",
+        "boot": "开机",
+        "shutdown": "关机"
     }
 }

@@ -3,9 +3,11 @@ import Mono from "@/components/Mono";
 import type { ActivityItem } from "@/lib/api";
 
 import { useCoalescedDetailRows } from "./CoalescedBadge";
+import { locale, useT } from "@/i18n";
 
 // ActivityDetail is the rest of an event's record, beneath its row.
 export default function ActivityDetail({ item }: { item: ActivityItem }) {
+    const t = useT();
     const mono = (label: string, value?: string | null): DataListItem[] =>
         value ? [{ label, value: <Mono>{value}</Mono> }] : [];
     const { meta } = item;
@@ -13,24 +15,24 @@ export default function ActivityDetail({ item }: { item: ActivityItem }) {
         <div className="grid gap-4">
             <DataList
                 items={[
-                    { label: "When", value: new Date(item.at).toLocaleString() },
+                    { label: t("activities:column.when"), value: new Date(item.at).toLocaleString(locale()) },
                     ...useCoalescedDetailRows(item),
-                    { label: "Actor", value: item.actor_name },
-                    ...(item.actor_name === item.actor_user ? [] : mono("Actor ID", item.actor_user)),
-                    ...mono("Token", item.actor_token_id),
-                    ...mono("Error", item.error),
-                    ...mono("Target type", item.target_type),
-                    ...mono("Target", item.target_label || item.target_id),
-                    ...mono("IP address", item.actor_ip),
-                    ...(item.actor_ua ? [{ label: "Client", value: item.actor_ua }] : []),
-                    ...mono("Session", item.session_id),
-                    ...mono("Request ID", item.request_id),
-                    ...mono("Project", item.project_id),
+                    { label: t("activities:column.actor"), value: item.actor_name },
+                    ...(item.actor_name === item.actor_user ? [] : mono(t("activities:detail.actorId"), item.actor_user)),
+                    ...mono(t("activities:column.token"), item.actor_token_id),
+                    ...mono(t("activities:detail.error"), item.error),
+                    ...mono(t("activities:detail.targetType"), item.target_type),
+                    ...mono(t("activities:column.target"), item.target_label || item.target_id),
+                    ...mono(t("activities:column.ip"), item.actor_ip),
+                    ...(item.actor_ua ? [{ label: t("activities:detail.client"), value: item.actor_ua }] : []),
+                    ...mono(t("activities:detail.session"), item.session_id),
+                    ...mono(t("activities:detail.requestId"), item.request_id),
+                    ...mono(t("activities:column.project"), item.project_id),
                 ]}
             />
             {meta && (
                 <pre
-                    aria-label="Meta"
+                    aria-label={t("activities:detail.meta")}
                     className="max-h-96 overflow-auto rounded border border-border bg-surface p-4 text-xs text-text-primary"
                 >
                     {typeof meta === "string" ? meta : JSON.stringify(meta, null, 2)}

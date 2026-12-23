@@ -1,28 +1,35 @@
 import { authJSON } from "../auth";
 import type { InventoryRedaction } from "./hosts";
 import { type Page, pagePath } from "./paging";
+import { t } from "@/i18n";
 
 // The login timeline of a host (#445): logins, failed logins, sudo and su,
 // read from its logs by an agent plugin and stored.
 
-export const AUTH_EVENT_KINDS = {
-    login: "Login",
-    login_failed: "Failed login",
-    logout: "Logout",
-    invalid_user: "Unknown user",
-    login_denied: "Login denied",
-    max_attempts: "Too many attempts",
-    disconnect: "Disconnected",
-    session_opened: "Session opened",
-    session_closed: "Session closed",
-    pam_auth_failed: "PAM refused",
-    sudo: "sudo",
-    su: "su",
-    boot: "Boot",
-    shutdown: "Shutdown",
-} as const;
+const KINDS = [
+    "login",
+    "login_failed",
+    "logout",
+    "invalid_user",
+    "login_denied",
+    "max_attempts",
+    "disconnect",
+    "session_opened",
+    "session_closed",
+    "pam_auth_failed",
+    "sudo",
+    "su",
+    "boot",
+    "shutdown",
+] as const;
 
-export type AuthEventKind = keyof typeof AUTH_EVENT_KINDS;
+export type AuthEventKind = (typeof KINDS)[number];
+
+// What each is called, in the language of the moment it is read.
+export const AUTH_EVENT_KINDS = Object.defineProperties(
+    {},
+    Object.fromEntries(KINDS.map((kind) => [kind, { enumerable: true, get: () => t(`common:loginEvent.${kind}`) }])),
+) as Readonly<Record<AuthEventKind, string>>;
 
 export const AUTH_EVENT_SOURCES = ["wtmp", "btmp", "journal", "auth_log"] as const;
 

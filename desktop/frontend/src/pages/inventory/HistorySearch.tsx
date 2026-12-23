@@ -11,7 +11,7 @@ import {
 import { dayToUnix } from "@/lib/time";
 
 import SearchPanel, { HostField, SearchField } from "./SearchPanel";
-import { locale, type T, t } from "@/i18n";
+import { locale, type T, t, useT } from "@/i18n";
 
 const PAGE_ROWS = 200;
 const MAX_DISPLAYED_COMMAND = 2000;
@@ -70,6 +70,7 @@ function note(pages: readonly HistorySearchPage[]) {
 
 // HistorySearch finds commands in the recorded shell histories.
 export default function HistorySearch() {
+    const t = useT();
     return (
         <SearchPanel
             id="history-matches"

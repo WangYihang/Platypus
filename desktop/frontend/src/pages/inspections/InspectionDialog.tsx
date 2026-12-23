@@ -18,7 +18,7 @@ import {
     createInspection,
     updateInspection,
 } from "@/lib/api";
-import { SEVERITIES } from "@/pages/alerts/kinds";
+import { severityOptions } from "@/lib/severity";
 
 import { CHECKS, CHECK_IDS, baseline, newCheck, weekdayLabel } from "./inspections";
 
@@ -195,7 +195,7 @@ function CheckParams({ check, label, onChange }: ParamsProps) {
                     className="h-8 w-28"
                     value={check.severity}
                     onChange={(s) => onChange({ severity: s as Severity })}
-                    options={SEVERITIES}
+                    options={severityOptions()}
                 />
             )}
             {/* The server leaves an empty list out. */}

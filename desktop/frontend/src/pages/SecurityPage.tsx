@@ -153,7 +153,7 @@ const findingColumns = (
         },
         {
             id: "scanned",
-            header: "Scanned",
+            header: t("security:table.scanned"),
             hidden: true,
             className: "text-text-secondary",
             cell: (f) => <RelativeTime value={f.scanned_at_unix ? new Date(f.scanned_at_unix * 1000) : null} />,

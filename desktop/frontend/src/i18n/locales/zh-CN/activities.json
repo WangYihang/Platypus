@@ -1,11 +1,85 @@
 {
     "search": {
-        "placeholder": "搜索操作 / 目标 / 元数据"
+        "placeholder": "搜索操作、对象、元数据"
     },
     "coalesced": {
         "badge": "×{{n}}，{{from}}–{{to}}",
-        "title": "{{from}} 至 {{to}} 之间的 {{n}} 次相同读取，合并记录为一行",
-        "count": "调用次数",
+        "title": "{{from}} 到 {{to}} 之间有 {{n}} 次相同的读取，合并记为一行",
+        "count": "次数",
         "range": "时间范围"
+    },
+    "export": {
+        "done": "已把事件导出为 {{format}}",
+        "failed": "导出失败：{{error}}",
+        "do": "导出 {{format}}"
+    },
+    "none": "还没有事件",
+    "noneWhy": "用户、agent 和服务端的操作会记录在这里。",
+    "subtitle": "项目 {{project}} 里发生的事",
+    "detail": {
+        "actorId": "操作者 ID",
+        "error": "错误",
+        "targetType": "对象类型",
+        "client": "客户端",
+        "session": "会话",
+        "requestId": "请求 ID",
+        "meta": "元数据"
+    },
+    "column": {
+        "action": "操作",
+        "when": "时间",
+        "actor": "操作者",
+        "category": "分类",
+        "target": "对象",
+        "outcome": "结果",
+        "duration": "耗时",
+        "ip": "IP 地址",
+        "source": "来源",
+        "scope": "范围",
+        "project": "项目",
+        "token": "令牌"
+    },
+    "within": {
+        "24h": "最近 24 小时",
+        "7d": "最近 7 天",
+        "30d": "最近 30 天"
+    },
+    "actorText": "用户名或 ID",
+    "you": "{{name}}（你）",
+    "source": {
+        "human": "用户和他们的令牌",
+        "agent": "agent",
+        "system": "服务端"
+    },
+    "withServer": "包括整个服务端的事件",
+    "outcome": {
+        "success": "成功",
+        "denied": "被拒绝",
+        "error": "出错"
+    },
+    "duration": {
+        "ms": "{{n}} 毫秒",
+        "s": "{{n}} 秒"
+    },
+    "category": {
+        "auth": "登录认证",
+        "session": "会话",
+        "command": "命令",
+        "file": "文件",
+        "tunnel": "隧道",
+        "listener": "监听端口",
+        "agent": "agent",
+        "admin": "管理",
+        "project": "项目",
+        "server": "服务端",
+        "user": "用户",
+        "http": "HTTP"
+    },
+    "actorType": {
+        "user": "用户",
+        "api_token": "API 令牌",
+        "agent": "agent",
+        "system": "系统",
+        "anonymous": "匿名"
     }
 }
