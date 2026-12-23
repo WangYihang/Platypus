@@ -1,9 +1,7 @@
-// Package drain is the server's graceful shutdown (#438). On SIGTERM
-// the server stops being ready (/readyz answers 503, so load balancers
-// stop sending it new requests), refuses new agent links, hands its
-// agent links over, lets in-flight requests and streams finish within
-// a grace period, closes what is left with a "connection moved" reason
-// the Web UI shows, and exits. See docs/upgrading.md.
+// Package drain is the graceful shutdown. On SIGTERM /readyz answers 503, new
+// agent links are refused and the others handed over, requests and streams get
+// a grace period, and what is left is closed with a reason that the web UI
+// shows. See docs/upgrading.md.
 package drain
 
 import (
