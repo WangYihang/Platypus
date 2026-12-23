@@ -7,6 +7,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (agents) **There is no agent for MIPS and for 32-bit FreeBSD any more**
+  (`linux/mips`, `mipsle`, `mips64`, `mips64le` and `freebsd/386`); v2.0.0-rc.1
+  had them. One that is installed keeps running and stays connected, but gets
+  no new version: the server offers no upgrade for it, and the page of its host
+  says "no agent v2.0.0 for linux/mips". The install script says the same and
+  installs nothing.
 - (security, server) **Passwords in stored audit results are masked at the
   upgrade.** When the new server first starts, it masks the passwords in
   command lines in the stored results of the configuration audit; this cannot
@@ -426,9 +432,86 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   configuration reference and the multi-replica, Kubernetes and
   Compose guides say to bind `--replica-listen` to a private
   interface.
+- (security, plugins) The keys that a plugin index lists are trusted only
+  while that index is the configured one, and *Stop trusting* a publisher also
+  holds for the plugins the index lists. After you turn an index off or change
+  it, or stop trusting an author, new installs and upgrades of that author's
+  plugins need an admin to trust the key; installed ones run on. The first
+  start with this version fetches the index anew if another one was
+  configured before.
+- (security, plugins) Plugin ids under `com.platypus.` are reserved for the
+  plugins that come with Platypus. A build with such an id and another key is
+  not installed, an index entry like it is ignored, and on a host that has
+  one the built-in plugin takes its place. Give your own plugins an id of
+  their own. An override with `--system-plugins-custom-key` works as before.
 
 ### Added
 
+- (inventory) **Problems of all hosts in one list** (#581): *Inventory →
+  Problems* has a row for each thing that is broken, such as a RAID without a
+  disk, and says on how many hosts nothing is known. A known problem can be
+  marked as expected, on one host or on all; it then opens no alert. *Needs
+  attention* of the Overview names the worst one, and *Info* of a host shows its
+  own. The API
+  has it under `/api/v1/projects/{pid}/problems`, MCP as `list_problems`. See
+  [problems](docs/host-inventory.md#problems).
+- (agent, server, ui) What uses the space of a file system (#582): *Disk
+  space* of a host, also through the API and MCP. The agent reads the names and
+  sizes of all files when somebody asks for it: largest directories and files, deleted files
+  that are still open and by which service, places known to grow, and
+  directories with the most entries. It runs at the lowest priority, can be
+  cancelled, and the last result per file system is kept. Needs `files:read`,
+  Linux and an updated agent. See [disk space](docs/hosts.md#disk-space).
+- (inventory) The *Hardware* view shows the health of disks (SMART): the
+  disk's own judgement, temperature, wear and error counters, or why they are
+  not known (#584). Six new checks, such as `disk_failing` and
+  `disk_unreadable_sectors`; the rule *Host health* opens alerts for the
+  critical and high ones. It needs `smartctl` 7.0 or newer and an agent that
+  runs as root. **The hardware plugin asks for a new permission**, to run
+  `smartctl`; it has one fixed command, which leaves sleeping disks asleep.
+  Not verified on a physical disk. See
+  [disk health](docs/host-inventory.md#disk-health).
+- (inventory) The *Hardware* view shows arrays: RAIDs of the kernel (md),
+  Btrfs with several devices and ZFS pools, with missing disks and the progress
+  of a rebuild, and the temperature of NVMe disks (#584). Three new checks:
+  a pool without a device, a rebuild, a disk above its limit. Hardware is now
+  collected every hour with the logins (`inventory.access_interval_hours`), no
+  longer once a day. Needs `sys-hardware-linux` 1.1.0; with an older one the
+  view says what is not collected. Tested with emulated disks only.
+- (inventory, alerts) **Failed and restarting services** (#583): the server
+  looks at the services and timers of connected Linux hosts every 5 minutes.
+  *Services* of a host shows those that failed or keep restarting on top, with
+  since when, why, and their last log lines, and *Inventory → Problems* lists
+  those of all hosts. The new alert rule *Failed service* is on; what has failed
+  when a host is first collected opens no alert. A service that failed and ran again between two
+  collections is not seen. The setting `inventory.services_interval_minutes`
+  changes the interval, `0` turns it off. The API has
+  `/hosts/{hid}/services`, MCP `get_host_services`, `list_host_services` and
+  `refresh_host_services`. Needs `sys-systemd-linux` 1.1.0. See
+  [services](docs/host-inventory.md#services).
+- (inventory, alerts) **Backup checks** (#585): say where the backups of your
+  hosts are, and Platypus looks every hour whether the newest is there, how old it
+  is and how large. *Inventory → Backups* has the checks of a project and how
+  they went on all hosts, *Backups* of a host its own. Paths with `*`,
+  directories, restic, Borg and systemd units can be checked; no file is opened and no
+  password is asked for. It says that a file is there, not that it can be
+  restored. The new alert rule *Backup problem* is on, and also alerts
+  at the first look of a new check. The setting
+  `inventory.backup_history_retention_days` limits how long sizes and times
+  are kept (default: for ever). The API has `/hosts/{hid}/backups` and
+  `/inventory/backup-checks`, MCP five tools such as `get_host_backups` and `list_backup_checks`.
+  Needs `sys-files-read` 1.2.0. See [backups](docs/host-inventory.md#backups).
+- (plugins) `sys-systemd-linux` 1.1.0 reports the state of every service and
+  timer: failed and why, how often it was restarted, and how and when its last
+  run ended (#583). Commands and environments of services are not read, as they
+  may hold passwords. On hosts with OpenRC it runs one more program,
+  `rc-status`.
+- (plugins) `sys-files-read` 1.2.0 finds the newest files that match a path
+  like `/backup/db/*.sql.gz`, with size and time, for checks of backups (#585).
+  It opens none of them and needs no new permission. A directory with more than
+  100,000 entries is reported as not checked.
+- (enrollment) The install dialog also offers `fetch` for FreeBSD and `ftp` for
+  OpenBSD and NetBSD, which have none of the other tools at first (#489).
 - (web) The web UI is in Chinese as well as English. It starts in the language
   of the browser, or of the system in the desktop app. It can be changed on the
   login page and under *Preferences*, and the choice is remembered. Security
@@ -571,6 +654,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (alerts) The rule *Host health* is on, unless somebody edited it, and opens
+  an alert for each thing: a second RAID that loses a disk is a second alert.
+  Open alerts of the rule end at the next collection; what they were about is
+  under *Inventory → Problems* and opens no new alert (#581).
+- (agents) **Agents are no longer packed with `upx`.** Those on the release
+  page of v2.0.0-rc.1 were, for Linux and Windows on most processors; those in
+  the server image were not. Such an agent now starts in a few milliseconds
+  instead of half a second, and uses about 20 MB less memory
+  that cannot be paged out (measured on amd64). The file has about 25 MB instead
+  of 7. The server compresses it on the way to 11 MB for an upgrade and for an
+  installation with `curl`; `wget`, PowerShell and the tools of the BSDs
+  download all of it. An upgrade may now download for 30 minutes instead of 10.
 - (web) Bookmarks and links with a filter for the kind or the state of
   scheduled tasks, the exposure of ports, the status of users or mounted file
   systems no longer match: the address now has a code in place of the English
@@ -585,7 +680,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (ui) The pages of a Windows host leave out what Windows does not have:
   permissions such as `rwxr-xr-x`, UID, GID and sudoers, the load, the fstab,
   pseudo file systems, and columns that were always empty. *Mounts* is gone
-  there, as *Disks* lists the same drives.
+  there, as *Disks* lists the same drives, and also the volumes that have a
+  folder instead of a letter.
 - (ui) On a slow line, a first visit shows its page before the fonts are
   there, and the host list is asked for earlier: it is there after 4.7 s in
   place of 5.5 (#562).
@@ -609,9 +705,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   forms and charts load when they are needed (#562).
 - (ui) Large host lists react faster, and need much less work while many hosts
   reconnect (#562).
-- (ui) The topology of more than 50 hosts shows one dot for each and no longer
-  freezes the page. Up to 1,500 hosts are arranged by their links, more stay in
-  rings around the server (#562).
+- (ui) The topology is new: the server, and below it a card for each host in
+  even columns, always at the same place, with its state, latency, CPU and
+  memory use, and a thicker line while much is copied to or from it. When not
+  all fit, one card counts the rest; a large fleet no longer freezes the page
+  (#562).
 - (link) File transfers no longer slow down terminals on the same host, and a
   single transfer over a long distance is up to five times as fast. Both need
   the new version on the server and the agent.
@@ -647,20 +745,43 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (web) *Load more* in a list always loads the next page. A live update at the
+  same moment ended the loading before, without a word, and a click during an
+  update ended that.
 - (web) "1 entries" and other counts of one are singular, and the defaults
   under *Preferences* no longer say "columns: {}".
+- (enrollment) The install commands with `curl` and `wget` work in zsh, the
+  shell of macOS, for a server with a self-signed certificate. zsh stopped with
+  "no matches found" because the address was not quoted. With the command of
+  a server of v2.0.0-rc.1, put the address in single quotes yourself:
+  `curl ... -k 'https://...?download_tls=insecure' | sh`.
+- (agent) The install script refuses ARMv5 and older with a clear message. It
+  installed the agent for ARMv6, which stops there with "Illegal instruction"
+  (#489).
 - (web) In Chinese, the search on the Security page finds the Chinese titles
   too. The API takes `finding_id` with `q` for it.
 - (security) What to do about a finding now says first how not to lock
   yourself out or lose data: the default of a firewall, logins and keys of
   sshd, sudo, containers that are created again, a new disk in a RAID. For
   Arch it names `pacman -Syu`, as `pacman -Sy` alone can break the system.
+- (install, agent) **On Windows the agent is a service** (#589): run as
+  administrator, the install command makes it the service `platypus-agent`,
+  which starts with Windows, is restarted when it fails, and upgrades itself.
+  Without administrator rights it runs until its window closes, and the command
+  says so. An agent that was started by hand becomes a service, as the same
+  host, when you stop it and run a new install command as administrator. One
+  command removes everything. See
+  [as a Windows service](docs/agent-link.md#as-a-windows-service).
+- (agent) Every line of the agent's own log has its `agent_id` once it is
+  enrolled. It was missing.
 - (security, plugins) Findings that were wrong are corrected: the names of
   the tokens of GitHub Apps and of old Slack tokens, X11 forwarding (it is the
   user's display that is at risk, not the host's), `kernel.kptr_restrict`, the
   age of kernel 5.10, and `mysql_config_editor`. App-level tokens of Slack
-  (`xapp-`) are found. It needs the next versions of `sys-security` and
-  `sys-config-audit`.
+  (`xapp-`) are found. Needs `sys-security` 3.1.2 and `sys-config-audit`
+  3.2.1.
+- (deps, plugins) `sha2` 0.11 in `sys-files-read`, `sys-logins-linux` 1.1.1 and
+  `sys-ssh-audit-linux` 1.0.3. Hashes and fingerprints stay the same.
 - (install, agent, ui) **Windows works again.** The agent was tried on Windows
   Server 2022 for the first time in long, and this was broken there:
   - The install command failed against a server with a certificate of its own,
@@ -798,7 +919,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   hand in a terminal, or as a container, ended after it had replaced its
   binary, and nothing started the new one. Every agent goes on as the new
   binary by itself now, and keeps the old one if the new one does not run on
-  the host. On Windows, where it cannot, the upgrade is refused. See
+  the host. On Windows only the service can do that; other agents refuse the upgrade. See
   [self-upgrade](docs/agent-link.md#reboot-persistence-and-self-upgrade).
 - (agent) An enrolled agent started without `--server` tried to reach a
   server without a name for ever, although its help says that it needs none.

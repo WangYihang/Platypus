@@ -18,6 +18,7 @@ import (
 // Somebody who loses the access keeps no open terminal: it ends within
 // about a minute. Who keeps the access keeps the terminal.
 func TestTerminalEndsWithTheAccess(t *testing.T) {
+	t.Parallel()
 	losses := map[string]func(project, member string) string{
 		"removed from the project": func(project, member string) string {
 			return "/api/v1/projects/" + project + "/members/" + member
@@ -29,8 +30,8 @@ func TestTerminalEndsWithTheAccess(t *testing.T) {
 	t.Setenv(cryptobox.EnvVar, strings.Repeat("0", 64))
 	for name, loss := range losses {
 		t.Run(name, func(t *testing.T) {
+			s := newAgentServer(t) // before Parallel: it writes package variables
 			t.Parallel()
-			s := newAgentServer(t)
 			go serve(s.connect(t, s.here), func(h *v2pb.StreamHeader, st io.ReadWriteCloser) {
 				if h.Type == v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN {
 					_ = link.WriteFrame(st, &v2pb.ProcessOpenResponse{})

@@ -169,8 +169,8 @@ func TestRegistry_DescribeAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DescribeAll: %v", err)
 	}
-	if len(descs) != 42 {
-		t.Fatalf("len = %d, want 42", len(descs))
+	if len(descs) != 44 {
+		t.Fatalf("len = %d, want 44", len(descs))
 	}
 
 	byKey := map[string]settings.SettingDescriptor{}

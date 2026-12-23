@@ -22,10 +22,12 @@ vi.mock("@/lib/notify", () => ({
     },
 }));
 
+import { loadTexts, setLanguage } from "@/i18n";
 import type { Alert, AlertRule } from "@/lib/api";
 import { authJSON } from "@/lib/auth";
 import { clockTime } from "@/lib/time";
 import { useLiveAlerts } from "@/lib/queries/alerts";
+import AlertRuleDialog from "./AlertRuleDialog";
 import AlertRulePreview from "./AlertRulePreview";
 import AlertRulesPage from "./AlertRulesPage";
 import AlertsPage from "./AlertsPage";
@@ -158,7 +160,9 @@ describe("<AlertRulePreview>", () => {
         ["host_offline", {}, "1 host offline that long now"],
         ["usage_high", {}, "1 alert now on 1 host"],
         ["finding_new", { found: 4, hosts: 2 }, "4 findings of that severity now on 2 hosts"],
-        ["host_health", {}, "1 finding of that severity now on 1 host"],
+        ["host_health", {}, "1 problem of that severity now on 1 host"],
+        ["backup_problem", { found: 1 }, "1 problem of that severity now on 1 host"],
+        ["service_failed", { found: 2 }, "2 problems of that severity now on 1 host"],
         ["file_changed", { found: 3 }, "3 open changes of that severity now on 1 host"],
         ["ssh_key_added", { found: 0, hosts: 0 }, "0 SSH keys known now"],
         ["login_failures", {}, "1 alert in the last 7 days on 1 host"],
@@ -208,5 +212,21 @@ describe("<AlertRulesPage>", () => {
         expect(asked("PATCH")).toHaveLength(1);
         await userEvent.click(screen.getByRole("button", { name: "Turn off" }));
         await waitFor(() => expect(asked("PATCH").map(([, init]) => init!.body)).toEqual(['{"enabled":true}', '{"enabled":false}']));
+    });
+
+    it("keeps the stored name of a rule that is edited in Chinese, unless it is changed", async () => {
+        await loadTexts("alerts", "findings", "inventory", "inspections");
+        await setLanguage("zh-CN");
+        try {
+            const offline = rule("host_offline", { name: "Host offline", default_name: true, params: { offline_min: 15 } });
+            send.mockResolvedValue({ channels: [] });
+            renderWithQueryClient(<AlertRuleDialog projectID="p1" rule={offline} onClose={() => {}} onSaved={() => {}} />);
+            expect(screen.getByLabelText(/^名称/)).toHaveValue("主机离线");
+            await userEvent.click(screen.getByRole("button", { name: "保存" }));
+            await waitFor(() => expect(asked("PATCH")).toHaveLength(1));
+            expect(JSON.parse(asked("PATCH")[0][1]!.body as string)).toMatchObject({ name: "Host offline" });
+        } finally {
+            await setLanguage("en-US");
+        }
     });
 });

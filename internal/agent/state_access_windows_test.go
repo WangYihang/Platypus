@@ -5,6 +5,7 @@ package agent
 import (
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -81,5 +82,34 @@ func TestRestrictState(t *testing.T) {
 		if _, err := os.ReadFile(later); err != nil || !restricted(t, later) {
 			t.Errorf("a new file: %v", err)
 		}
+	}
+}
+
+// Needs an administrator: only one can make them the owner.
+func TestPrivateDir(t *testing.T) {
+	if !windows.GetCurrentProcessToken().IsElevated() {
+		t.Skip("not elevated")
+	}
+	parent := t.TempDir()
+	openToAll(t, parent)
+	dir := filepath.Join(parent, "private")
+	for range 2 { // new, and there already
+		if err := PrivateDir(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open := filepath.Join(parent, "open")
+	if err := os.Mkdir(open, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := PrivateDir(open); err == nil {
+		t.Error("adopted a directory that everybody may write to")
+	}
+	link := filepath.Join(parent, "link")
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, dir).CombinedOutput(); err != nil {
+		t.Fatalf("mklink: %v %s", err, out)
+	}
+	if err := PrivateDir(link); err == nil {
+		t.Error("followed a junction")
 	}
 }

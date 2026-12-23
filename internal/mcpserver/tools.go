@@ -94,7 +94,7 @@ func tools(ops *operations.Service) []Tool {
 			fmt.Sprintf("Run a command on a host as the agent's user and return its exit code and output (each stream cut at %d bytes). No shell: to use pipes or globs run sh with args [\"-c\", \"...\"]. This changes the host and can destroy data; it is recorded in the activity log. The host must be online.", operations.MaxExecOutputBytes)+untrusted,
 			execSummary),
 			"--mcp-allow-exec", func(o Options) bool { return o.AllowExec }),
-	}, slices.Concat(inventoryTools(ops), devtoolsGitTools(ops), networkMachineTools(ops), inventoryChangesTools(ops), fileIntegrityTools(ops), timelineTools(ops), pluginTools(ops), alertTools(ops), inspectionTools(ops))...)
+	}, slices.Concat(inventoryTools(ops), devtoolsGitTools(ops), networkMachineTools(ops), serviceTools(ops), backupTools(ops), problemTools(ops), inventoryChangesTools(ops), fileIntegrityTools(ops), timelineTools(ops), diskSpaceTools(ops), pluginTools(ops), alertTools(ops), inspectionTools(ops))...)
 }
 
 // pluginTools are the read-only plugin tools (#475): what a host has
@@ -401,10 +401,10 @@ func inventoryTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("usage of %s: %d points of %d s", r.HostID, len(r.Points), r.StepSeconds)
 			}),
 		toolFor(ops.GetHostHardware,
-			"Show what the last collection of a host's hardware and kernel covers: number of parts by type (types), and findings about its health, such as failing memory, a RAID without a disk or a pending reboot, with severity, confidence and evidence. They are not security findings. incomplete and incomplete_reasons say what is missing. Use list_host_hardware for the parts."+untrusted,
+			"Show what the last collection of a host's hardware and kernel covers: number of parts by type (types), and findings about its health, such as failing memory or a failing disk, a RAID or pool without a disk or a pending reboot, with severity, confidence and evidence. They are not security findings. incomplete and incomplete_reasons say what is missing. Use list_host_hardware for the parts."+untrusted,
 			auditText("hardware")),
 		toolFor(ops.ListHostHardwareItems,
-			fmt.Sprintf("List the hardware, kernel modules and boot state of a host, optionally by type (%s), flag or substring of the name: machine and firmware, processors with their weaknesses, memory and its modules, PCI and USB devices, disks and RAIDs, loaded modules with parameters, and the running kernel. Paginated: pass next_cursor back as cursor. Serial numbers, UUIDs, module parameters and the kernel command line are values.", strings.Join(hardware.Types(), ", "))+masked+untrusted,
+			fmt.Sprintf("List the hardware, kernel modules and boot state of a host, optionally by type (%s), flag or substring of the name: machine and firmware, processors with their weaknesses, memory and its modules, PCI and USB devices, disks with what they say about themselves (SMART; health.missing says why nothing is known, which is not healthy), arrays (RAID, Btrfs, ZFS), loaded modules with parameters, and the running kernel. Paginated: pass next_cursor back as cursor. Serial numbers, UUIDs, module parameters and the kernel command line are values.", strings.Join(hardware.Types(), ", "))+masked+untrusted,
 			func(_ *operations.AuditItemsRequest, r *operations.HostHardwareItems) string {
 				return fmt.Sprintf("%d of %d parts of %s%s, redaction %s%s", len(r.Items), r.Total, r.HostID, partial(r.InventoryHead), r.Redaction, more(r.NextCursor))
 			}),

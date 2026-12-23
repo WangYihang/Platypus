@@ -286,6 +286,44 @@ its traffic, heartbeats and encryption included, was 3.3 KB a minute.
 An agent that does not know this keeps working and has no history until it is
 [upgraded](#upgrade-agents).
 
+### Disk space
+
+What uses the space of a file system (#582). The agent reads the names and
+sizes of all its files and opens none. It never does so by itself: only when
+somebody asks, and the last result of each file system is kept. *Disk space*
+of a host shows it, also while the host is offline; *Disks* leads there. Beside
+the button it says how long the last search took, and a search can be cancelled:
+closing the page does so too.
+
+- **What it finds:** the 20 largest entries of each directory and one line for
+  the rest, the 100 largest files, deleted files that a process still has open
+  with its service, directories known to grow (journal, logs, package caches,
+  containers, core dumps, kernels), and the directories with the most entries,
+  which use up the inodes.
+- **What it counts:** the blocks on the disk, not the length of a file; a file
+  with several names once. Small directories can lack their entries (`cut`).
+- **Where it stops:** at other mounts, but not at the subvolumes of Btrfs.
+  Network file systems are not searched: a server that is down would block the
+  search.
+- **What stays open:** `unreadable_directories` counts those it could not look
+  into, and `unexplained_bytes` is what is used but was not found: files hidden
+  below a mount, snapshots, the file system's own data. On Btrfs, snapshots
+  share blocks (`shared_blocks`), so the sizes can add up to more than is used.
+  An agent that is not root sees less (`agent_is_root`).
+- **What it costs:** the search has the lowest priority for processor and disk.
+  It ends after 10 minutes or 5 million directories, and `stopped_after` says
+  so: sizes are then at least what is shown. One search runs per host.
+
+It works on Linux, with an agent recent enough; an older one answers "upgrade
+the agent". All of it needs `files:read`, and each search is in the activity
+log.
+
+| Route under `/api/v1/projects/{pid}/hosts/{hid}` | |
+|---|---|
+| `GET disk-space` | The file systems, each with its last search: when, and how long it took (`last_search`). `unavailable` says why the host cannot be searched now |
+| `GET disk-space?mountpoint=/` | The last result; `path` picks one directory |
+| `POST disk-space/search` `{"mountpoint": "/"}` | Searches now. One line of JSON a second with `progress`, the last with `result`, or `error` and `code`. Closing the request cancels the search and keeps the result before |
+
 ### Filtering by tag
 
 The host list returns each host's `tags`
@@ -365,20 +403,43 @@ gone for good. *Nothing needs attention* appears only when every source
 has answered; one that could not be loaded is named instead.
 
 Below it, **Hosts** shows the fleet on [the map](#the-host-map) or as the
-**topology**, the graph of the agents and the mesh links between them.
+**topology**, how each host is connected to the server.
 The browser remembers which, and only the one shown is loaded. A marker
-opens the hosts of its place, a host in the graph or in **Open a host**
-its details, and **Open full view** the same view of the Hosts page. The
+opens the hosts of its place, a host in the topology its details, and **Open full view** the same view of the Hosts page. The
 page scrolls over the card: zoom with the buttons, with Ctrl or Cmd and
 the wheel, or with two fingers. When no host has a known place, the card
 says why and offers the topology. A project without hosts does not have
 the card.
 
-With more than 50 hosts the topology draws one dot for each: green while
-its agent is connected, its border by the CPU load. The dots first show in
-rings around the server and move once the browser has arranged them by their
-links; a line below says so meanwhile. More than 1,500 hosts stay in rings,
-those with the fewest links between them and the server innermost.
+The topology has the server at the top and a card for each host below it, in
+columns by name, always at the same place. A card has the host's state and
+the round trip to it, or how long it has been offline. Its line is green
+while it is connected, amber from 200 ms on, and dashed while it is offline or
+waits for approval. A host connected through another one
+is below that one and to its right. Click a card for the details and
+connections of the host, or its line for those of the connection;
+with Ctrl or Cmd a click opens the host itself in a new tab.
+
+The cards stay large enough to read. When not all hosts fit, those that are
+wait for approval come first, then those with an amber value of their CPU,
+memory or disk, then those that went offline last, and the last card counts the
+rest and leads to the host list. A larger window shows more. The cards are put
+in order when the page is opened or refreshed and when a host comes or goes, not
+each time a value changes.
+
+On the Hosts page, the card of an online host also has its CPU and memory use
+of the last minute [recorded](#usage), and a disk that is 80 % full or more.
+From 80 % on they are amber. The details have the fullest disk in any case.
+They are missing when usage is not recorded.
+
+The line is thicker while more than 16 KiB a second go over the connection
+of the host with the server, as when data is collected, and thickest above
+128 KiB, as when a file is copied; the card then says how much. A terminal
+leaves it thin. The numbers are of the last seconds. They are missing when
+several server replicas hold the connections: each knows only its own.
+
+The server reports each online host as connected directly, with the mesh on
+or off: it does not know the mesh links between hosts yet.
 
 The page reads these besides the upgrade summaries, all with `hosts:read`:
 
@@ -387,7 +448,8 @@ The page reads these besides the upgrade summaries, all with `hosts:read`:
 | `GET hosts/summary` | Hosts approved, online, offline, recently offline and pending, with up to three names of the last two. |
 | `GET security-findings/summary` | Critical and high findings, the hosts and categories they are in, and how many hosts have been scanned. |
 | `GET hosts/places` | [The places of the hosts](#the-host-map), while the map is shown. |
-| `GET topology` | The agents and mesh links, while the topology is shown. |
+| `GET topology` | The hosts and their connections, while the topology is shown. |
+| `GET topology/traffic` | Every 3 seconds, while the topology is shown: how much goes over them. |
 | `GET sessions/stats` | Sessions of the last 24 hours by hour, the top hosts, the live count and the five most recent openings and closings. |
 
 ## Windows hosts
@@ -397,11 +459,17 @@ used and total space. A click opens the drive, *Up* from `C:\` leads back to
 them, and a link to a path opens that path. Removable and network drives are
 there while they are connected; an empty DVD drive is left out. A network drive
 that a user has mapped belongs to that user's logon: an agent that runs as
-SYSTEM does not see it.
+SYSTEM does not see it. A volume that has a folder instead of a letter is
+under *Disks*; in *Files* it is in its folder.
 
 A page leaves out what Windows does not have, such as permissions like
 `rwxr-xr-x`, UID and GID, sudoers, the load average and mounts. *Processes*
 shows the PID, name, command line and working set, and starts with the largest.
+
+### The Windows service
+
+The agent runs [as a Windows service](agent-link.md#as-a-windows-service) when
+an administrator installs it.
 
 ## Refreshing a page
 
@@ -641,6 +709,11 @@ server. An agent whose link breaks before it reports the end shows
 `in_progress`, because it may still finish. An agent already in an
 unfinished batch is `skipped_busy`. Agents only upgrade to a strictly
 newer version ([agent link](agent-link.md#reboot-persistence-and-self-upgrade)).
+
+An agent has about 25 MB. For an upgrade the server compresses it to about 11 MB
+on the way, for up to 4 downloads at a time; others get it uncompressed. The
+server waits 5 minutes for the result. An agent with a slow connection goes on
+for up to 30 minutes, and shows `in_progress` until it reports.
 
 ### Install a plugin
 

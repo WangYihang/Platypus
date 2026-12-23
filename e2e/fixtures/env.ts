@@ -17,11 +17,25 @@ export const E2E_DIR = path.resolve(REPO_ROOT, "e2e");
 export const SCREENSHOT_DIR = path.resolve(REPO_ROOT, "docs", "screenshots");
 export const SERVER_BINARY = path.resolve(REPO_ROOT, "build", "platypus-server");
 export const AGENT_BINARY = path.resolve(REPO_ROOT, "build", "platypus-agent");
+export const UI_BUNDLE = path.resolve(REPO_ROOT, "build", "e2e-ui");
+
+// Every Playwright worker has a stack of its own: a server with its data
+// and one agent, which global-setup starts. Tests in different workers so
+// never see each other's data. Playwright numbers the workers; a worker that
+// takes over after a failure has the number of the one before it.
+export const STACK = Number(process.env.TEST_PARALLEL_INDEX ?? 0);
+
+/** What global-setup hands to the tests of a stack, as PLATYPUS_E2E_…. */
+export type StackEnv = Record<string, string>;
+export const stackEnvs = (): StackEnv[] => JSON.parse(process.env.PLATYPUS_E2E_STACKS ?? "[]") as StackEnv[];
+Object.assign(process.env, stackEnvs()[STACK]);
 
 export const BACKEND_HOST = "127.0.0.1";
-export const BACKEND_PORT = 7332;
+export const backendPort = (stack: number) => 7332 + stack;
+export const BACKEND_PORT = backendPort(STACK);
 export const FRONTEND_HOST = "127.0.0.1";
 export const FRONTEND_PORT = 5173;
+export const DEV_PORT = 5174;
 
 // Seeded admin credentials. Specs log in via the UI with these.
 export const ADMIN_USERNAME = "admin";
@@ -36,16 +50,21 @@ export const SEEDED_PROJECTS = [
     { slug: "staging", name: "Staging" },
 ] as const;
 
+// The web UI, bundled, with React's development build in it: that one
+// reports mistakes on the console, which fixtures/test.ts turns into failures.
 export const baseURL = `http://${FRONTEND_HOST}:${FRONTEND_PORT}`;
+// The same from vite's dev server, for the tests that need its modules.
+export const devURL = `http://${FRONTEND_HOST}:${DEV_PORT}`;
 // Backend ingress is HTTPS with a self-signed cert. Node-side fetches
 // skip verification via NODE_TLS_REJECT_UNAUTHORIZED=0 (set in
 // global-setup); browser-side fetches tolerate it via
 // playwright.config.ts' ignoreHTTPSErrors.
-export const backendURL = `https://${BACKEND_HOST}:${BACKEND_PORT}`;
+export const serverURL = (stack: number) => `https://${BACKEND_HOST}:${backendPort(stack)}`;
+export const backendURL = serverURL(STACK);
 
 // makeTmpdir creates a unique temp directory used by the test run for
-// the temp config + SQLite + backend logs. Returned path is set into
-// process.env.PLATYPUS_E2E_TMPDIR so globalTeardown can clean up.
+// the temp config + SQLite + backend logs. The returned path is in the
+// stack's PLATYPUS_E2E_TMPDIR so globalTeardown can clean up.
 export function makeTmpdir(): string {
     return mkdtempSync(path.join(os.tmpdir(), "platypus-e2e-"));
 }

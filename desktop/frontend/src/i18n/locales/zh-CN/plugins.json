@@ -101,8 +101,8 @@
             "weekly": "每周"
         },
         "schedule": "定时运行",
-        "runs": "{{every}}运行 · 下次在 {{time}}",
-        "runsEverywhere": "{{every}}在所有主机上运行 · 下次在 {{time}}",
+        "runs": "{{every}}运行 · 下次：{{time}}",
+        "runsEverywhere": "{{every}}在所有主机上运行 · 下次：{{time}}",
         "stopped": "{{every}}的定时运行已停止：{{why}}",
         "deleteSchedule": "删除{{every}}的定时运行",
         "none": "还没有后台任务。",

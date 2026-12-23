@@ -22,6 +22,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -671,7 +672,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		WithPKI(pkiSvc)
 	activitiesH := api.NewActivitiesHandler(db)
 	caH := api.NewCAHandler(db, pkiSvc).WithAgentLinks(agentLinkSvc)
-	topologyH := api.NewTopologyHandler(db)
+	topologyH := api.NewTopologyHandler(db).WithAgentLinks(agentLinkSvc, settingsReg)
 	rbac := api.NewRBAC(db, tokenVerifier)
 
 	activityRec := activity.New(db)
@@ -769,19 +770,24 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	pluginIndexURL := resolvePluginIndex(cfg)
 	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress) // checked by config.Options.Check
 	pluginHTTP := notify.NewFetchClient(pluginIndexURL, allowed, 90*time.Second)
-	pluginCatalog := corepluginpkg.New(db.DB, pluginIndexURL).WithHTTPClient(pluginHTTP)
+	systemKey, _ := fs.ReadFile(systemBundle, "publisher.pub") // reported where it is used
+	pluginCatalog := corepluginpkg.New(db.DB, pluginIndexURL).WithHTTPClient(pluginHTTP).WithSystemKey(systemKey)
+	// Before the first request: keys that a previous index listed are not
+	// trusted any more.
+	if err := pluginCatalog.DropOthers(ctx); err != nil {
+		log.Error("%v", err)
+		os.Exit(1)
+	}
 	metrics.SetPluginCatalogue(pluginCatalogue(systemBundle, pluginCatalog))
 
 	// Periodic refresh worker. Pulls indexURL on a tick so the
 	// operator UI's Marketplace tab doesn't sit on stale rows
 	// indefinitely between manual Refresh clicks. 0 or negative
-	// --plugin-index-refresh-interval disables the loop entirely;
-	// manual REST refresh keeps working.
-	if cfg.PluginIndexRefreshInterval > 0 && pluginIndexURL != "" {
-		cl.elector.Add("plugin-index-refresh", func(ctx context.Context) {
-			pluginCatalog.RefreshLoop(ctx, cfg.PluginIndexRefreshInterval)
-		})
-	}
+	// --plugin-index-refresh-interval turns the refresh off; manual
+	// REST refresh keeps working.
+	cl.elector.Add("plugin-index-refresh", func(ctx context.Context) {
+		pluginCatalog.RefreshLoop(ctx, cfg.PluginIndexRefreshInterval)
+	})
 
 	// install_marketplace endpoint needs the catalog to look up
 	// per-version artefact URLs + the publisher pubkey, plus an HTTP

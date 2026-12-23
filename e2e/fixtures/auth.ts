@@ -1,4 +1,4 @@
-import { Page, expect } from "@playwright/test";
+import { type BrowserContext, type Page, expect } from "@playwright/test";
 
 import {
     ADMIN_PASSWORD,
@@ -9,9 +9,24 @@ import {
 } from "./env";
 import { listProjects, postJSON } from "./api";
 
-// loginAsAdmin drives the login UI (NOT the API) so the post-login
-// state is authentic. Lands on /projects on success.
-export async function loginAsAdmin(page: Page, server = backendURL): Promise<void> {
+// signedIn is what the browser keeps after this worker's first login.
+let signedIn: Awaited<ReturnType<BrowserContext["storageState"]>> | undefined;
+
+// loginAsAdmin leaves the page on /projects, signed in. The first call in a
+// worker goes through the login form, the ones after it take its session,
+// which is a second faster. Tests about signing in call loginWithForm.
+export async function loginAsAdmin(page: Page): Promise<void> {
+    if (!signedIn) {
+        await loginWithForm(page);
+        signedIn = await page.context().storageState();
+        return;
+    }
+    await page.context().setStorageState(signedIn);
+    await page.goto(`${baseURL}/projects`);
+    await expect(page).toHaveURL(/\/projects/, { timeout: 15_000 });
+}
+
+export async function loginWithForm(page: Page, server = backendURL): Promise<void> {
     await page.goto(`${baseURL}/login`);
     await fillLogin(page, ADMIN_USERNAME, ADMIN_PASSWORD, server);
     await expect(page).toHaveURL(/\/projects/, { timeout: 15_000 });

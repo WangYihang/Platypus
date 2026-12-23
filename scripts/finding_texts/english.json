@@ -322,6 +322,26 @@
             "remediation": "Remove the write permission with `chmod g-w`, or check who is in the group.",
             "title": "A group can change what starts by itself"
         },
+        "backups.backup_empty": {
+            "description": "The newest file is empty or smaller than the check allows, and has not changed for 15 minutes. This says that a file is there, not that it can be restored.",
+            "remediation": "Look at the log of the job. A dump that is empty often could not log in, or the disk was full.",
+            "title": "Backup empty or too small"
+        },
+        "backups.backup_missing": {
+            "description": "The directory or unit of the check is not there, or no file matches its path. This says that a file is there, not that it can be restored.",
+            "remediation": "See whether the job runs, whether its disk or share is mounted, and whether the path of the check is right.",
+            "title": "Backup missing"
+        },
+        "backups.backup_old": {
+            "description": "The newest file, or the last good run of the unit, is older than the check allows. This says that a file is there, not that it can be restored.",
+            "remediation": "Look at the job that makes it: its log, its timer or its line in cron, and the space left on the target.",
+            "title": "Backup too old"
+        },
+        "backups.backup_small": {
+            "description": "The newest file has less than half of the usual size, the median of up to 5 files before it. This says that a file is there, not that it can be restored.",
+            "remediation": "See whether data is missing in it. After a cleanup it can be right: then mark it as expected.",
+            "title": "Backup much smaller than before"
+        },
         "cloud.aws.gitleaks.*": {
             "description": "A {} value was found in this credential dotfile. Tools like aws-cli and gcloud write these files with restrictive perms by default; loosening them or copying them into images is the most common cloud-account hijack vector.",
             "remediation": "Rotate the credential at its issuer. Prefer instance/role credentials (IAM role, GKE service account, managed identity) over long-lived keys on disk."
@@ -489,10 +509,45 @@
             "remediation": "Find the cause in them, then delete them. A dump holds the memory of the host, secrets included.",
             "title": "The kernel crashed before"
         },
+        "hardware.disk_cable_errors": {
+            "description": "In the last days the disk received data with a wrong checksum and it was sent again. That is most often the cable or its plug, not the disk.",
+            "remediation": "Plug the cable of the disk in again, or replace it.",
+            "title": "Data was damaged on the way to a disk"
+        },
+        "hardware.disk_failing": {
+            "description": "By its own measurements the disk is about to fail, has few spare blocks left, or can only be read. It may stop at any time.",
+            "remediation": "Copy what matters now, then replace the disk.",
+            "title": "A disk says that it is failing"
+        },
+        "hardware.disk_hot": {
+            "description": "The disk is above the temperature its manufacturer allows. It slows itself down, may switch off, and lasts less long.",
+            "remediation": "Check the fans, the air flow and the temperature of the room.",
+            "title": "A disk is hotter than its limit"
+        },
+        "hardware.disk_media_errors": {
+            "description": "In the last days an NVMe disk counted new errors that it could not correct. Data may be lost.",
+            "remediation": "Copy what matters, then replace the disk.",
+            "title": "A disk could not read or write data"
+        },
         "hardware.disk_offline": {
             "description": "The disk no longer answers and the kernel took it offline. File systems on it fail or are read-only.",
             "remediation": "Check the kernel log, cable and controller. Save the data and replace the disk if it fails again.",
-            "title": "The kernel gave up on a disk"
+            "title": "A disk is offline"
+        },
+        "hardware.disk_reallocated_sectors": {
+            "description": "In the last days the disk replaced sectors that went bad with spare ones. A few over the years are normal; a number that grows announces its end.",
+            "remediation": "Make sure that there is a backup, watch the number, and replace the disk if it goes on growing.",
+            "title": "A disk replaced bad sectors"
+        },
+        "hardware.disk_unreadable_sectors": {
+            "description": "The disk could not read some of its sectors. The data in them may be lost, and more often follow.",
+            "remediation": "Copy what matters, then replace the disk.",
+            "title": "A disk has sectors that cannot be read"
+        },
+        "hardware.disk_worn": {
+            "description": "More was written to the disk than its manufacturer made it for. Many go on working for long, but nothing is promised any more.",
+            "remediation": "Plan its replacement, and make sure that there is a backup.",
+            "title": "A disk is worn out"
         },
         "hardware.kernel_oops": {
             "description": "The kernel hit a bug since the start (an oops) and went on. Its state may be damaged since.",
@@ -524,10 +579,20 @@
             "remediation": "Look for \"Out of memory\" in the kernel log to see which program, and give it more memory or let it use less.",
             "title": "The kernel killed programs because memory ran out"
         },
+        "hardware.pool_degraded": {
+            "description": "The pool does not have all of its devices, or one has too many errors. Depending on its profile, the next one that fails takes the data with it.",
+            "remediation": "See `btrfs device stats` and `btrfs filesystem show`, or `zpool status`. Replace the device with `btrfs replace` or `zpool replace`.",
+            "title": "A Btrfs or ZFS pool is missing a device"
+        },
         "hardware.raid_degraded": {
             "description": "The RAID runs without all of its disks. Depending on its level, the next disk that fails takes the data with it.",
             "remediation": "See `cat /proc/mdstat` and `mdadm --detail`, replace the disk and add it with `mdadm --add`. Make sure that it is the new disk: everything on it is overwritten.",
             "title": "A RAID is missing a disk"
+        },
+        "hardware.raid_rebuilding": {
+            "description": "The disks of the RAID are brought to the same state. Until that is done it is slower, and the failure of another disk may lose data.",
+            "remediation": "Wait until it is done; `cat /proc/mdstat` says how long that takes.",
+            "title": "A RAID is being rebuilt"
         },
         "hardware.reboot_pending": {
             "description": "Updates were installed that only take effect after a reboot, such as a new kernel.",
@@ -648,6 +713,16 @@
             "description": "The distribution has published fixes for security flaws in installed packages. There may be more since the host last refreshed its package lists.",
             "remediation": "Install them: `apt upgrade`, `dnf upgrade --security` or `zypper patch --category security`.",
             "title": "Security updates are not installed"
+        },
+        "services.service_failed": {
+            "description": "The service or timed job ended with an error and does not run. A timed job stays failed until its next good run.",
+            "remediation": "Read its last log lines with `journalctl -u NAME`, remove the cause and start it again. `systemctl reset-failed NAME` clears the state of one that is no longer needed.",
+            "title": "Service failed"
+        },
+        "services.service_looping": {
+            "description": "The service ends again and again and is restarted automatically, 3 or more times within 15 minutes. It never counts as failed, and what it offers comes and goes.",
+            "remediation": "Read its log with `journalctl -u NAME` to see why it ends, and remove the cause.",
+            "title": "Service keeps restarting"
         },
         "shell.history.behavior.curl-basic-auth": {
             "description": "`curl -u user:pass` exposes the credential in shell history and in the process command line. Read it from a credentials file (--netrc) or pass it via stdin.",
@@ -1164,6 +1239,24 @@
         },
         "os_not_collected": {
             "text": "Not collected on this operating system."
+        },
+        "problem_detail": {
+            "text": "{{detail}}."
+        },
+        "problem_expected": {
+            "text": "It was marked as expected."
+        },
+        "problem_of": {
+            "text": "{{finding}}: {{name}}"
+        },
+        "problems_gone": {
+            "text": "The problems are gone or expected."
+        },
+        "problems_new": {
+            "text": "{{count}} new problems"
+        },
+        "problems_per_part": {
+            "text": "Problems are reported for each part now. See the page Problems."
         },
         "rule_deleted": {
             "text": "The rule was deleted."

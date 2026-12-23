@@ -43,9 +43,12 @@ type HostListOpts struct {
 	// values, as HostFacets lists them; none keeps all.
 	Platforms, MachineTypes []string
 	// NeedsUpgrade keeps the hosts whose agent runs one of OldBuilds, or
-	// is too old for a plugin version held back from it.
-	NeedsUpgrade bool
-	OldBuilds    []string
+	// is too old for a plugin version held back from it. AgentPlatforms
+	// are the "os/arch" pairs there is an agent for: a host of another one
+	// is left out. nil: not known, which leaves out none.
+	NeedsUpgrade   bool
+	OldBuilds      []string
+	AgentPlatforms []string
 	// Sort is the column the list is ordered by, "" for the hostname.
 	// Ties are in hostname order, then id, whatever Desc.
 	Sort HostSort
@@ -296,6 +299,11 @@ func hostListWhere(o HostListOpts) (string, []any) {
 			args = append(args, builds...)
 		}
 		b.WriteString(`)`)
+		if o.AgentPlatforms != nil {
+			in, platforms := inList(o.AgentPlatforms)
+			b.WriteString(` AND (COALESCE(os, '') = '' OR COALESCE(arch, '') = '' OR os || '/' || arch IN (` + in + `))`)
+			args = append(args, platforms...)
+		}
 	}
 	tagWhere, tagArgs := tagFilterSQL(o.Tags)
 	b.WriteString(tagWhere)

@@ -21,6 +21,7 @@ import (
 //   - Upgrade      — STREAM_TYPE_AGENT_UPGRADE, agent self-update
 //   - PluginMgmt   — STREAM_TYPE_PLUGIN_MGMT, install/uninstall/list
 //   - TCPConnect   — STREAM_TYPE_TCP_CONNECT, port forwarding
+//   - DiskSpace    — STREAM_TYPE_DISK_SPACE, what uses the space
 //   - PluginStream — pre-dispatch hook owned by the plugin runtime
 //
 // Every other stream type (file_read, file_write, file_scan,
@@ -36,6 +37,7 @@ type AgentHandlerDeps struct {
 	RPC        AgentRPCHandlers
 	Upgrade    UpgradeHandler
 	PluginMgmt PluginMgmtHandler
+	DiskSpace  DiskSpaceHandler
 
 	// TCPConnect serves STREAM_TYPE_TCP_CONNECT, port forwarding (#491):
 	// (*forward.Connector).Serve. Its ctx also ends with the link. Nil
@@ -87,6 +89,10 @@ type UpgradeHandler func(ctx context.Context, stream io.ReadWriteCloser, req *v2
 // the handler picks the variant from req.op. Production impl:
 // (*plugin.Registry).HandleMgmt in internal/agent/plugin/mgmt_stream.go.
 type PluginMgmtHandler func(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.PluginMgmtRequest) error
+
+// DiskSpaceHandler processes one STREAM_TYPE_DISK_SPACE stream. Production
+// impl: (*diskspace.Searcher).Handle in internal/agent/diskspace.
+type DiskSpaceHandler func(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.DiskSpaceRequest) error
 
 // ServeLink is the agent-side accept loop. For each incoming yamux
 // stream it reads the StreamHeader (already done by sess.Accept),
@@ -226,33 +232,32 @@ func dispatchAgentStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.
 			log.Warn("agent: RPC stream for %s: %v", hdr.CorrelationId, err)
 		}
 	case v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE:
-		if deps.Upgrade == nil {
-			rejectStream(stream, "unsupported_type", "upgrade handler not registered")
-			return
-		}
-		var req v2pb.AgentUpgradeRequest
-		if err := proto.Unmarshal(hdr.Metadata, &req); err != nil {
-			rejectStream(stream, "malformed_metadata", "parse AgentUpgradeRequest: "+err.Error())
-			return
-		}
-		if err := deps.Upgrade(ctx, stream, &req); err != nil {
-			log.Warn("agent: upgrade stream for %s: %v", hdr.CorrelationId, err)
-		}
+		serveRequest(ctx, hdr, stream, "upgrade", deps.Upgrade)
 	case v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT:
-		if deps.PluginMgmt == nil {
-			rejectStream(stream, "unsupported_type", "plugin-mgmt handler not registered")
-			return
-		}
-		var req v2pb.PluginMgmtRequest
-		if err := proto.Unmarshal(hdr.Metadata, &req); err != nil {
-			rejectStream(stream, "malformed_metadata", "parse PluginMgmtRequest: "+err.Error())
-			return
-		}
-		if err := deps.PluginMgmt(ctx, stream, &req); err != nil {
-			log.Warn("agent: plugin-mgmt stream for %s: %v", hdr.CorrelationId, err)
-		}
+		serveRequest(ctx, hdr, stream, "plugin-mgmt", deps.PluginMgmt)
+	case v2pb.StreamType_STREAM_TYPE_DISK_SPACE:
+		serveRequest(ctx, hdr, stream, "disk-space", deps.DiskSpace)
 	default:
 		rejectStream(stream, "unsupported_type", fmt.Sprintf("no handler for %s", hdr.Type))
+	}
+}
+
+// serveRequest gives handle the stream and the request in its header.
+func serveRequest[T any, M interface {
+	*T
+	proto.Message
+}](ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser, what string, handle func(context.Context, io.ReadWriteCloser, M) error) {
+	if handle == nil {
+		rejectStream(stream, "unsupported_type", what+" handler not registered")
+		return
+	}
+	req := M(new(T))
+	if err := proto.Unmarshal(hdr.Metadata, req); err != nil {
+		rejectStream(stream, "malformed_metadata", fmt.Sprintf("parse %s: %v", req.ProtoReflect().Descriptor().Name(), err))
+		return
+	}
+	if err := handle(ctx, stream, req); err != nil {
+		log.Warn("agent: %s stream for %s: %v", what, hdr.CorrelationId, err)
 	}
 }
 

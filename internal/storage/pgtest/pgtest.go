@@ -57,6 +57,10 @@ var (
 	adminURL  string
 	targetErr error
 	container string
+
+	templateOnce sync.Once
+	templateName string
+	templateErr  error
 )
 
 // Enabled reports whether this test process targets PostgreSQL.
@@ -149,11 +153,17 @@ func (r *pgRun) wait() int {
 	}
 }
 
-// Cleanup removes the container this process started, if any. Packages
-// that use AdminURL without Main call it after m.Run.
+// Cleanup removes the container this process started, if any, or else the
+// template on the server it was given. Packages that use AdminURL without
+// Main call it after m.Run.
 func Cleanup() {
-	if container != "" {
+	switch {
+	case container != "":
 		_ = exec.Command("docker", "rm", "-f", container).Run() //nolint:gosec // G204: id from docker run
+	case templateName != "":
+		if err := drop(templateName); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+		}
 	}
 }
 
@@ -294,14 +304,55 @@ func NewDatabase(tb testing.TB, template string) string {
 	return u
 }
 
+// NewMigrated is NewDatabase with the schema in it: migrate sets up one
+// database per process, given its URL, and each test gets a copy of that.
+func NewMigrated(tb testing.TB, migrate func(url string) error) string {
+	tb.Helper()
+	server := AdminURL(tb)
+	templateOnce.Do(func() {
+		templateName = "platypus_tmpl_" + randomSuffix(tb)
+		templateErr = createTemplate(server, templateName, migrate)
+	})
+	if templateErr != nil {
+		tb.Fatalf("pgtest: template: %v", templateErr)
+	}
+	return NewDatabase(tb, templateName)
+}
+
+func createTemplate(server, name string, migrate func(url string) error) error {
+	if err := adminExec(server, `CREATE DATABASE `+Quote(name)); err != nil {
+		return err
+	}
+	u, err := WithDatabase(server, name)
+	if err != nil {
+		return err
+	}
+	return migrate(u)
+}
+
 // Drop removes a database, disconnecting anything still attached to it.
 func Drop(tb testing.TB, name string) {
 	tb.Helper()
-	admin := Admin(tb)
-	defer func() { _ = admin.Close() }()
-	if _, err := admin.Exec(`DROP DATABASE IF EXISTS ` + Quote(name) + ` WITH (FORCE)`); err != nil {
-		tb.Errorf("pgtest: drop database %s: %v", name, err)
+	if err := drop(name); err != nil {
+		tb.Error(err)
 	}
+}
+
+func drop(name string) error {
+	if err := adminExec(adminURL, `DROP DATABASE IF EXISTS `+Quote(name)+` WITH (FORCE)`); err != nil {
+		return fmt.Errorf("pgtest: drop database %s: %w", name, err)
+	}
+	return nil
+}
+
+func adminExec(server, stmt string) error {
+	admin, err := sql.Open("pgx", server)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = admin.Close() }()
+	_, err = admin.Exec(stmt)
+	return err
 }
 
 func randomSuffix(tb testing.TB) string {

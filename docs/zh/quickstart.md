@@ -50,6 +50,8 @@ platypus-server
 
 在网页界面点击 **Enroll agent**，会得到一行 `curl … | sh` 命令。在主机上执行后，它会出现在
 *Hosts* 里，等你点击 **Approve** 批准；如果你事先允许它跳过批准，就不用等。
+Windows 主机请把目标平台选为 Windows，并在“以管理员身份运行”的 PowerShell 里执行命令：agent 会安装为
+[服务](hosts.md#windows-服务)，随系统启动。
 
 安装链接默认只能用一次。要批量安装，可以在生成命令时调大 **Max URL uses** 和
 **Expires in**，得到一个有效期更长、可以重复使用的 `curl … | sh` 链接（每次获取仍会生成一个
@@ -61,8 +63,8 @@ platypus-server
 公钥再验证一遍清单。
 
 安装脚本会识别主机的平台，选择对应的文件。支持的平台与 agent 的发布范围一致：linux（amd64、
-arm64、arm、386、riscv64、ppc64le、s390x、loong64、mips、mipsle、mips64、mips64le），
-darwin（amd64、arm64），windows（amd64、arm64、386），freebsd（amd64、arm64、386），
+arm64、arm、386、riscv64、ppc64le、s390x、loong64），
+darwin（amd64、arm64），windows（amd64、arm64、386），freebsd（amd64、arm64），
 openbsd（amd64、arm64），netbsd（amd64、arm64），以及 android（arm64）。Termux 和原生
 Android 都能识别，直接使用 `android/arm64`，不会退回到 `linux/arm64`；其他 ABI 的 Android
 主机会提示不支持。脚本只接受当前发布渠道的清单里有的平台；清单里没有的平台会明确报错，

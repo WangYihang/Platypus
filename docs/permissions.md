@@ -35,11 +35,11 @@ role lost [reading files](#reading-files).
 |---|---|:-:|:-:|:-:|
 | `projects:read` | See a project and its members | ✓ | ✓ | ✓ |
 | `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag; list bulk tasks (only those of a kind the user may run), [alerts](alerts.md#permissions) and alert rules (only those on data the user may read), [inspections](inspections.md#permissions) and their results; read the [timeline](host-timeline.md#sources) of a host as far as they may read its sources; make a [host report](host-report.md) of what they may see, read those of others [as far as they may see what is in them](host-report.md#who-may-read-a-report), delete their own | ✓ | ✓ | ✓ |
-| `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); the list of transfers | | ✓ | ✓ |
+| `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); [what uses the space of a disk](hosts.md#disk-space); the list of transfers | | ✓ | ✓ |
 | `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
-| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools and Git repositories; [machines on the networks](host-inventory.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
+| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services and backups; [machines on the networks](host-inventory.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
 | `hosts:exec` | Open terminals, run commands, start and stop services, renew the control proof token of a host, **bulk run a command**; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
@@ -49,7 +49,7 @@ role lost [reading files](#reading-files).
 | `inventory:secrets` | See environment values; commands in the SSH audit, in autostart entries and of containers, and the values of SSH key options; serial numbers and UUIDs, kernel module parameters and the kernel command line in the hardware inventory; commands, key options, serial numbers and the kernel command line in the [changes](host-inventory.md#changes) of a host; names in failed logins that may be passwords | | ✓ | ✓ |
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
-| `inventory:accept` | Accept changes of [watched files](host-inventory.md#file-integrity), so that later scans compare with them | | ✓ | ✓ |
+| `inventory:accept` | Accept changes of [watched files](host-inventory.md#file-integrity), so that later scans compare with them; mark [problems](host-inventory.md#problems) as expected | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
 | `tunnels:open` | [Forward ports](port-forwarding.md) through any host of the project to the targets it allows; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it | | ✓ | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
@@ -60,7 +60,7 @@ role lost [reading files](#reading-files).
 | `hosts:logs` | Read the agent and plugin logs a host forwards | | | ✓ |
 | `plugins:read` | List a host's plugins, their logs, its plugin compatibility | | | ✓ |
 | `plugins:manage` | **Install** (one host, from files, or in bulk), upgrade, remove, enable and disable plugins; read every bulk install and upgrade of the project, whoever started it, cancel and retry it; refresh the marketplace index | | | ✓ |
-| `inventory:policy` | Change the inventory policy and [which files are watched](host-inventory.md#file-integrity) | | | ✓ |
+| `inventory:policy` | Change the inventory policy and [which files are watched](host-inventory.md#file-integrity), and the [backup checks](host-inventory.md#backups) | | | ✓ |
 | `projects:settings` | Change the project's settings and members, also the switch and the targets of port forwarding (every member may see them); see and end the tunnels of others | | | ✓ |
 | `projects:secrets` | The project's secrets | | | ✓ |
 | `projects:pki` | The project CA, issued certificates (revoke), the CRL | | | ✓ |
@@ -117,7 +117,7 @@ needs the permission of the matching operation:
 | `sys-pkg-linux`: `pending_updates` | `inventory:read` |
 | `sys-info`, `sys-procs-*`; `list_security_checks`, `list_config_auditors` | `hosts:read` |
 | The lists of services, packages, listening ports, connections, disks, mounts, firewall rules, file capabilities and users, cron jobs, scheduled tasks, the system log | nothing more |
-| The inventory collectors (`collect_*`), `show_unit`; `sys-pkg-linux`: `changed_files` | refused: the server judges what they return, and the inventory policy masks it; use the operation of that inventory |
+| The inventory collectors (`collect_*`), `show_unit`; `sys-files-read`: `hash_files`, `file_contents`, `newest_files`; `sys-pkg-linux`: `changed_files` | refused: the server judges what they return, and the inventory policy masks it; use the operation of that inventory |
 | `sys-home-proof`, `sys-cron-reboot-linux` | refused: only the server calls them |
 | Any method this server does not know | refused |
 

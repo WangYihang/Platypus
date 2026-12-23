@@ -1,0 +1,37 @@
+//go:build unix
+
+package main
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestTakeOverIdentity(t *testing.T) {
+	if taken, lock, err := takeOverIdentity(quietLogger(), filepath.Join(t.TempDir(), "none"), t.TempDir()); taken || lock != nil || err != nil {
+		t.Errorf("without an old agent: %v, %v, %v", taken, lock, err)
+	}
+
+	// An old agent that still runs has to be stopped first.
+	old := t.TempDir()
+	startHelper(t, "hold", nil, old)
+	_, _, err := takeOverIdentity(quietLogger(), old, t.TempDir())
+	var dup *duplicateAgentError
+	if !errors.As(err, &dup) {
+		t.Errorf("beside a running agent: %v", err)
+	}
+
+	// A lock file that leads elsewhere is left alone.
+	linked, target := t.TempDir(), filepath.Join(t.TempDir(), "file")
+	if err := errors.Join(os.WriteFile(target, []byte("keep"), 0o600), os.Symlink(target, filepath.Join(linked, instanceLockFile))); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := takeOverIdentity(quietLogger(), linked, t.TempDir()); err == nil {
+		t.Error("a link as the lock file was followed")
+	}
+	if got, _ := os.ReadFile(target); string(got) != "keep" { //nolint:gosec // G304: the test's file
+		t.Errorf("the file behind the link is %q", got)
+	}
+}

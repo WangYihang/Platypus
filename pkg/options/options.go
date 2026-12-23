@@ -59,6 +59,9 @@ type Options struct {
 	// detached agent starts. Only files matching the bootstrap temp
 	// path pattern are removed.
 	SelfDelete bool
+	// Service is "install" or "remove" to manage the Windows service
+	// instead of running the agent.
+	Service string
 
 	// NoForwarding refuses port forwarding through this host.
 	NoForwarding bool
@@ -112,7 +115,8 @@ type cli struct {
 	Detach     bool `name:"detach" help:"Detach into the background after startup (setsid; reparented to init). Bootstrap scripts pass this automatically; default stays in the foreground."`
 	SelfDelete bool `name:"self-delete" help:"Remove the temporary bootstrap binary after detaching. Only applies to bootstrap temp files named platypus-agent-*."`
 
-	NoForwarding bool `name:"no-forwarding" env:"PLATYPUS_AGENT_NO_FORWARDING" help:"Never forward ports through this host, whatever the server allows."`
+	NoForwarding bool   `name:"no-forwarding" env:"PLATYPUS_AGENT_NO_FORWARDING" help:"Never forward ports through this host, whatever the server allows."`
+	Service      string `name:"service" enum:",install,remove" default:"" placeholder:"ACTION" help:"Windows only, as administrator. install: enroll like a first run, then run as the service platypus-agent, which starts with Windows; the identity of an agent that was started by hand (see --data-dir) is taken over. remove: delete the service and its data."`
 
 	MetricsListen      string `name:"metrics-listen" env:"PLATYPUS_AGENT_METRICS_LISTEN" placeholder:"HOST:PORT" help:"Serve Prometheus /metrics, /livez and net/http/pprof (/debug/pprof/) on this address (plain HTTP). Off by default. Only a loopback address (127.0.0.1, [::1], localhost) is accepted unless --metrics-allow-remote is set."`
 	MetricsAllowRemote bool   `name:"metrics-allow-remote" env:"PLATYPUS_AGENT_METRICS_ALLOW_REMOTE" help:"Allow --metrics-listen to bind a non-loopback address. The endpoint has no authentication; only use it on a trusted network."`
@@ -204,6 +208,7 @@ func parseArgs(argv []string) (*Options, error) {
 		Detach:                c.Detach,
 		SelfDelete:            c.SelfDelete,
 		NoForwarding:          c.NoForwarding,
+		Service:               c.Service,
 		MetricsListen:         c.MetricsListen,
 		LogFormat:             c.LogFormat,
 		Profiling:             prof,

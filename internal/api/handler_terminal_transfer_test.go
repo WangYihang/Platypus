@@ -713,6 +713,7 @@ func TestTerminalBridge_KeysBeforeAHeader(t *testing.T) {
 		"canceled in the log": {before: "cat log\rec", after: strings.Repeat("\x18", 8), want: "\x15ec"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel() // each listens for three seconds
 			h := newPipeHost(t)
 			typed := make(chan string, 1<<10)
 			go func() {

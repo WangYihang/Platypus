@@ -28,8 +28,8 @@ var restRules = map[string]string{
 		"writable_by_group",
 	ExposedServices: "cleartext_service_exposed data_service_exposed database_exposed firewall_allows_the_rest ipv6_not_filtered no_firewall " +
 		"resolver_file_writable resolver_unknown",
-	Hardware: "cpu_vulnerable crash_dump disk_offline kernel_oops machine_check memory_corrected memory_uncorrected module_unsigned oom_kills raid_degraded " +
-		"reboot_pending",
+	Hardware: "cpu_vulnerable crash_dump disk_cable_errors disk_failing disk_hot disk_media_errors disk_offline disk_reallocated_sectors disk_unreadable_sectors disk_worn kernel_oops machine_check memory_corrected memory_uncorrected module_unsigned oom_kills pool_degraded raid_degraded " +
+		"raid_rebuilding reboot_pending",
 	PackageSources: "repository_not_signed repository_over_http repository_writable",
 }
 
@@ -37,6 +37,8 @@ var restRules = map[string]string{
 // why.
 var leftOut = map[string]string{
 	storage.InventoryKindGitRepositories: "came after the checks were agreed on (#448)",
+	storage.InventoryKindServices:        "came after the checks were agreed on (#583)",
+	storage.InventoryKindBackups:         "has problems, not findings, and came after the checks were agreed on (#585)",
 }
 
 // A new kind of data with findings fails this until it has a check, or is

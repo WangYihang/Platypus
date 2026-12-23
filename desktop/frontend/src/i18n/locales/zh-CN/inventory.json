@@ -16,6 +16,8 @@
         "git_repositories": "Git 仓库",
         "file_integrity": "文件完整性",
         "neighbours": "网络邻居",
+        "services": "服务",
+        "backups": "备份",
         "metrics": "用量（CPU、内存、磁盘、网络）"
     },
     "compare": {
@@ -55,9 +57,9 @@
         "apart": "各主机的数据最多相差 {{time}}，所以看到的差异可能只是这段时间里的变化。",
         "noDataNotCompared": "没有数据，未对比",
         "age": {
-            "seen": "最近在线 <time/>",
-            "read": "读取于 <time/>",
-            "collected": "采集于 <time/>"
+            "seen": "最近在线：<time/>",
+            "read": "读取时间：<time/>",
+            "collected": "采集时间：<time/>"
         },
         "tooMany": "最多对比 {{n}} 台主机。先移除一台，再添加别的。",
         "choose": "选择要对比的主机",

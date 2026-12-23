@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"math/big"
 	"net"
+	"net/url"
 	"testing"
 	"time"
 
@@ -39,6 +40,7 @@ func enrollTestIdentity(t *testing.T, root string, notAfter time.Time) ed25519.P
 	leafDER, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{
 		SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "agent"},
 		NotBefore: notAfter.Add(-time.Hour), NotAfter: notAfter,
+		URIs: []*url.URL{{Scheme: "platypus", Host: "agent", Path: fmt.Sprintf("/agent-%x", pub[:4])}},
 	}, ca, pub, caPriv)
 	if err != nil {
 		t.Fatal(err)

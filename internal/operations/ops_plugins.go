@@ -230,7 +230,7 @@ func (s *Service) listPlugins(ctx context.Context, c *Call, req *PluginsRequest)
 	if err != nil {
 		return nil, err
 	}
-	keys := publisherStatuses{svc: s, ctx: ctx, known: map[string]string{}}
+	keys := publisherStatuses{svc: s, ctx: ctx, known: map[string]storage.PluginPublisher{}}
 	out := &PluginList{Plugins: make([]InstalledPlugin, 0, len(plugins)), NextCursor: next}
 	for _, p := range plugins {
 		v := installedPlugin(p)

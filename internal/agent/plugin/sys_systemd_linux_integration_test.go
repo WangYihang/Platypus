@@ -9,6 +9,8 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/hostservices"
+	"github.com/WangYihang/Platypus/internal/inventory"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -248,6 +250,36 @@ func TestSysSystemdLinux_TypedBridge_RoundTrip(t *testing.T) {
 	}
 	if got != "" {
 		t.Logf("bridge returned %q (expected in non-systemd containers)", got)
+	}
+}
+
+// collect_services through the agent's plugin host. Where systemd or OpenRC
+// runs it reads the services of this machine, elsewhere it has to say so.
+func TestSysSystemd_CollectServices(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("sys-systemd-linux is linux-only by os_targets")
+	}
+	reg := installSourceInventoryPluginCaps(t, "sys-systemd-linux", inventory.ServicesPluginID, "sys_systemd_linux.wasm", []plugin.CapabilityID{"exec"})
+	var all []hostservices.State
+	var page hostservices.Page
+	for cursor := ""; !page.Done; cursor = page.NextCursor {
+		page = hostservices.Page{}
+		invokePluginJSON(t, reg, inventory.ServicesPluginID, "collect_services", map[string]any{"cursor": cursor, "max_items": 20}, &page)
+		if !page.Done && page.NextCursor <= cursor {
+			t.Fatalf("the cursor did not move from %q to %q", cursor, page.NextCursor)
+		}
+		all = append(all, page.Items...)
+	}
+	if (page.Manager == "") != (page.Unavailable != "") || (page.Manager == "") != (len(all) == 0) {
+		t.Fatalf("%d services, manager %q, unavailable %q", len(all), page.Manager, page.Unavailable)
+	}
+	t.Logf("%d services, manager %q, unavailable %q", len(all), page.Manager, page.Unavailable)
+	for _, s := range all {
+		if s.Name == "" || s.Active == "" {
+			t.Errorf("not a service: %+v", s)
+		}
+		line, _ := json.Marshal(s)
+		t.Logf("%s", line)
 	}
 }
 

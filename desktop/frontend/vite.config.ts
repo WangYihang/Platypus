@@ -11,7 +11,9 @@ import { sizeLimits } from "./vite/sizeLimits.ts";
 // dist-web/ (--mode web) into the server, or served from anywhere.
 export default defineConfig(({ mode }) => {
     return {
-        plugins: [react(), tailwindcss(), sizeLimits(limits)],
+        // The limits are for what is shipped, not for the development build
+        // that the browser tests serve (e2e/playwright.config.ts).
+        plugins: [react(), tailwindcss(), process.env.NODE_ENV !== "development" && sizeLimits(limits)],
         resolve: {
             alias: { "@": path.resolve(import.meta.dirname, "src") },
         },

@@ -102,6 +102,10 @@ const (
 	// FeatureNeighbours: the agent answers a NeighboursRequest and says which
 	// of its network interfaces others can see (#490). Linux only.
 	FeatureNeighbours = "neighbours"
+	// FeatureDiskSpace: the agent serves STREAM_TYPE_DISK_SPACE, the search
+	// for what uses the space of a file system (#582). On a system where it
+	// cannot search, it says so.
+	FeatureDiskSpace = "disk_space"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

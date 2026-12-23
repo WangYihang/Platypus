@@ -35,8 +35,7 @@ The release key is part of the server and the agent, and a snapshot uses a
 throwaway one, so compare `platypus-cli_*` with `checksums.txt`; for the
 others set `RELEASE_PUBKEY_B64` to the contents of
 `scripts/release-signing.pub` and build them with the flags in
-`.goreleaser.yaml`. Agents for Linux and Windows are compressed with `upx`
-where the release was made with it. Signatures, `agent-manifest.json` and
+`.goreleaser.yaml`. Signatures, `agent-manifest.json` and
 `sbom.cdx.json` carry the time or random ids and differ every time.
 
 ## The release signing key
@@ -94,7 +93,7 @@ Prerequisites: Go, Node + pnpm, `goreleaser`
 buildx (no QEMU needed: the images cross-compile), `gh`
 logged in (or `GITHUB_TOKEN`) with permission to create releases, a
 `docker login ghcr.io` with a token that has `write:packages`, and
-`helm` once the chart exists. Optional: `upx` (halves agent downloads).
+`helm` once the chart exists.
 
 ```bash
 git switch main && git pull
@@ -130,7 +129,7 @@ variant of the Argo CD example and the kustomize base read it from
 there. In the release commit, set `version` and `appVersion` in
 `deploy/helm/platypus/Chart.yaml` to the new version (next to the
 Compose default `PLATYPUS_VERSION`, `deploy/compose/quick/compose.yaml`,
-`docs/install.md` and `RELEASE` in `website/site.config.mjs`; the website's
+`docs/install.md` and `RELEASE` in `website/site.config.ts`; the website's
 `pnpm check` fails when they differ) and run `scripts/task gen -- helm`
 to re-render the kustomize base.
 

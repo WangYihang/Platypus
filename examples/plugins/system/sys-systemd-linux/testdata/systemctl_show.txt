@@ -1,0 +1,170 @@
+Result=success
+NRestarts=0
+ExecMainExitTimestamp=
+ExecMainCode=0
+ExecMainStatus=0
+Id=runs.service
+LoadState=loaded
+ActiveState=active
+SubState=running
+StateChangeTimestamp=Wed 2026-12-23 06:50:18 UTC
+
+Unit=backup-db.service
+LastTriggerUSec=Wed 2026-12-23 06:50:15 UTC
+Result=success
+Id=backup-db.timer
+LoadState=loaded
+ActiveState=active
+SubState=elapsed
+StateChangeTimestamp=Wed 2026-12-23 06:50:17 UTC
+
+Unit=backup-ok.service
+LastTriggerUSec=
+Result=success
+Id=never.timer
+LoadState=loaded
+ActiveState=active
+SubState=waiting
+StateChangeTimestamp=Wed 2026-12-23 06:50:17 UTC
+
+Result=exit-code
+NRestarts=0
+ExecMainExitTimestamp=
+ExecMainCode=0
+ExecMainStatus=0
+Id=pre.service
+LoadState=loaded
+ActiveState=failed
+SubState=failed
+StateChangeTimestamp=Wed 2026-12-23 06:50:19 UTC
+
+Result=oom-kill
+NRestarts=0
+ExecMainExitTimestamp=Wed 2026-12-23 06:50:17 UTC
+ExecMainCode=2
+ExecMainStatus=9
+Id=oom.service
+LoadState=loaded
+ActiveState=failed
+SubState=failed
+StateChangeTimestamp=Wed 2026-12-23 06:50:17 UTC
+
+Result=exit-code
+NRestarts=6
+ExecMainExitTimestamp=Wed 2026-12-23 06:50:51 UTC
+ExecMainCode=1
+ExecMainStatus=4
+Id=slow-loop.service
+LoadState=loaded
+ActiveState=activating
+SubState=auto-restart
+StateChangeTimestamp=Wed 2026-12-23 06:50:51 UTC
+
+Unit=backup-ok.service
+LastTriggerUSec=Wed 2026-12-23 06:50:15 UTC
+Result=success
+Id=backup-ok.timer
+LoadState=loaded
+ActiveState=active
+SubState=elapsed
+StateChangeTimestamp=Wed 2026-12-23 06:50:17 UTC
+
+Result=success
+NRestarts=0
+ExecMainExitTimestamp=
+ExecMainCode=0
+ExecMainStatus=0
+Id=nosuch.service
+LoadState=not-found
+ActiveState=inactive
+SubState=dead
+StateChangeTimestamp=
+
+Result=success
+NRestarts=0
+ExecMainExitTimestamp=Wed 2026-12-23 06:50:17 UTC
+ExecMainCode=1
+ExecMainStatus=0
+Id=backup-ok.service
+LoadState=loaded
+ActiveState=inactive
+SubState=dead
+StateChangeTimestamp=Wed 2026-12-23 06:50:17 UTC
+
+Result=exit-code
+NRestarts=0
+ExecMainExitTimestamp=Wed 2026-12-23 06:50:17 UTC
+ExecMainCode=1
+ExecMainStatus=1
+Id=backup-db.service
+LoadState=loaded
+ActiveState=failed
+SubState=failed
+StateChangeTimestamp=Wed 2026-12-23 06:50:17 UTC
+
+Result=exit-code
+NRestarts=5
+ExecMainExitTimestamp=Wed 2026-12-23 06:50:21 UTC
+ExecMainCode=1
+ExecMainStatus=3
+Id=fast-loop.service
+LoadState=loaded
+ActiveState=failed
+SubState=failed
+StateChangeTimestamp=Wed 2026-12-23 06:50:21 UTC
+
+Result=success
+NRestarts=0
+ExecMainExitTimestamp=
+ExecMainCode=0
+ExecMainStatus=0
+Id=systemd-logind.service
+LoadState=loaded
+ActiveState=active
+SubState=running
+StateChangeTimestamp=Wed 2026-12-23 06:50:00 UTC
+
+Result=success
+NRestarts=0
+ExecMainExitTimestamp=
+ExecMainCode=0
+ExecMainStatus=0
+Id=dbus.service
+LoadState=loaded
+ActiveState=active
+SubState=running
+StateChangeTimestamp=Wed 2026-12-23 06:49:57 UTC
+
+Result=timeout
+NRestarts=0
+ExecMainExitTimestamp=Wed 2026-12-23 06:50:16 UTC
+ExecMainCode=2
+ExecMainStatus=15
+Id=timeout.service
+LoadState=loaded
+ActiveState=failed
+SubState=failed
+StateChangeTimestamp=Wed 2026-12-23 06:50:16 UTC
+
+Result=signal
+NRestarts=0
+ExecMainExitTimestamp=Wed 2026-12-23 06:50:15 UTC
+ExecMainCode=2
+ExecMainStatus=11
+Id=signal.service
+LoadState=loaded
+ActiveState=failed
+SubState=failed
+StateChangeTimestamp=Wed 2026-12-23 06:50:15 UTC
+
+Result=success
+NRestarts=0
+ExecMainExitTimestamp=
+ExecMainCode=0
+ExecMainStatus=0
+Id=busy.service
+LoadState=loaded
+ActiveState=activating
+SubState=start
+StateChangeTimestamp=Wed 2026-12-23 06:50:19 UTC
+

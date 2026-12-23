@@ -1,0 +1,109 @@
+{
+    "notRestored": "这里只说明文件存在，不代表能恢复。",
+    "add": "添加检查",
+    "change": "编辑",
+    "delete": "删除",
+    "cancel": "取消",
+    "more": "加载更多",
+    "deleted": "检查已删除",
+    "deleteTitle": "删除检查“{{name}}”？",
+    "deleteWhat": "它在主机上的结果、历史和故障会一起删除。备份本身不受影响。",
+    "full": "每个项目最多 {{max}} 项检查。",
+    "hours_other": "{{count}} 小时",
+    "days_other": "{{count}} 天",
+    "newest": "最新：<time/>",
+    "newestSize": "最新：<time/>，{{size}}",
+    "lastRun": "上次成功运行：<time/>",
+    "count": "{{state}}：{{count}}",
+    "noHosts": "没有适用的主机",
+    "state": {
+        "good": "正常",
+        "problem": "有故障",
+        "unchecked": "未能检查",
+        "stale": "已过时",
+        "none": "尚未检查",
+        "absent": "不在此主机"
+    },
+    "meaning": {
+        "stale": "之前正常，但已经超过一天没能检查",
+        "none": "主机在线时，一分钟内会检查",
+        "absent": "这台主机上从未有过该目录或单元。这项检查针对所有主机，所以不算故障"
+    },
+    "why": {
+        "over_limit": "文件或目录太多，没有检查",
+        "unreadable": "agent 没有权限读取某个目录",
+        "invalid": "agent 无法识别这个路径",
+        "future": "最新文件的时间在未来，无法判断有多旧",
+        "plugin": "插件 sys-files-read 没有安装，或版本低于 1.2.0。请在“插件”页面更新；如果那里没有可用的更新，说明服务端还没有这个版本",
+        "no_services": "不清楚这台主机的服务情况，查看它的“服务”页面",
+        "no_results": "OpenRC 不记录任务的运行结果",
+        "no_run": "还没有看到成功的运行"
+    },
+    "empty": {
+        "title": "还没有检查任何备份",
+        "why": "填写备份的位置后，Platypus 每小时检查最新的备份是否存在、有多旧、有多大。不会打开文件，也不需要任何密码。",
+        "mayNot": "有 inventory:policy 权限的成员可以添加检查。"
+    },
+    "scope": {
+        "all_other": "所有主机：{{count}} 台",
+        "tag_other": "{{count}} 台带标签 {{tag}} 的主机"
+    },
+    "fact": {
+        "found": "检查结果",
+        "message": "主机返回",
+        "path": "路径",
+        "unit": "systemd 单元",
+        "hosts": "主机",
+        "maxAge": "最长间隔",
+        "minSize": "最小大小",
+        "size": "大小",
+        "ageOnly": "不判断，只看时间",
+        "usualSize": "平时大小",
+        "matched": "符合的文件数",
+        "links": "链接",
+        "linksLeftOut_other": "忽略了 {{count}} 个",
+        "files": "最新的文件"
+    },
+    "form": {
+        "new": "添加备份检查",
+        "change": "编辑备份检查",
+        "save": "保存",
+        "saved": "检查已保存，在线的主机会在一分钟内检查。",
+        "kind": "检查什么",
+        "kinds": {
+            "files": "文件或目录",
+            "restic": "restic 仓库",
+            "borg": "Borg 上次运行",
+            "unit": "systemd 服务或定时器"
+        },
+        "kindHint": {
+            "files": "以符合路径的最新文件为准。对目录（例如 rsync 的目标）只判断时间。",
+            "restic": "用于存放仓库的主机：每次备份都会在 snapshots 目录中新增一个小文件。",
+            "borg": "用于被备份的主机：borg create 每次运行（包括带警告结束的）都会更新用户主目录中的这个文件。不检查仓库本身。",
+            "unit": "以上次没有出错的运行为准，数据与“服务”页面相同。"
+        },
+        "name": "名称",
+        "nameExample": "数据库转储",
+        "pathHint": "完整路径。* 和 ? 代表一级名称中的任意字符。",
+        "unitHint": "例如 backup.timer 或 backup.service。",
+        "maxAgeHint": "每天备份时，设为比一天稍长。",
+        "ageUnit": "时间单位",
+        "hours": "小时",
+        "days": "天",
+        "minSizeHint": "可选。空文件总是算作故障。",
+        "sizeUnit": "大小单位",
+        "ageOnly": "只判断时间，不判断大小",
+        "tag": "仅限带此标签的主机",
+        "tagHint": "填写键，或 键=值。留空表示项目的所有主机。填写标签后，目录不存在也算故障。",
+        "noHost": "目前没有带此标签的主机。有主机加上标签后才开始检查。",
+        "applies_other": "适用于 {{count}} 台主机：{{hosts}}",
+        "appliesMore_other": "适用于 {{count}} 台主机：{{hosts}}，以及另外 {{more}} 台"
+    },
+    "host": {
+        "none": "没有适用于这台主机的备份检查",
+        "all": "项目的所有检查",
+        "collect": "立即检查",
+        "collected_other": "已检查 {{count}} 项备份",
+        "history": "历史"
+    }
+}

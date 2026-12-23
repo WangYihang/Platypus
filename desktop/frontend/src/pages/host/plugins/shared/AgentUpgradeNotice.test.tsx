@@ -3,13 +3,13 @@ import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("../../../../lib/api", () => ({
-    listInstallPlatforms: vi.fn().mockResolvedValue({ version: "v2.5.0", platforms: [] }),
+    listInstallPlatforms: vi.fn().mockResolvedValue({ version: "v2.5.0", platforms: [{ os: "linux", arch: "amd64" }] }),
     triggerAgentUpgrade: vi.fn(),
 }));
 
 import AgentUpgradeNotice from "./AgentUpgradeNotice";
 
-function renderNotice(needsUpgrade: boolean) {
+function renderNotice(needsUpgrade: boolean, platform = "linux/amd64") {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
         <QueryClientProvider client={client}>
@@ -28,6 +28,7 @@ function renderNotice(needsUpgrade: boolean) {
                 hostID="h1"
                 agentID="a1"
                 agentVersion="v2.0.0"
+                platform={platform}
             />
         </QueryClientProvider>,
     );
@@ -40,6 +41,12 @@ describe("<AgentUpgradeNotice>", () => {
         expect(screen.getByRole("alert")).toHaveTextContent("missing host_fs_listdir_page");
         expect(await screen.findByText(/Upgrade the agent to v2.5.0/)).toBeInTheDocument();
         expect(screen.getByTestId("host-upgrade-button")).toHaveTextContent("Upgrade");
+    });
+
+    it("offers no upgrade to an agent that does not exist for the platform", async () => {
+        renderNotice(true, "linux/mips");
+        expect(await screen.findByText(/There is no agent v2.5.0 for linux\/mips/)).toBeInTheDocument();
+        expect(screen.queryByTestId("host-upgrade-button")).not.toBeInTheDocument();
     });
 
     it("offers no upgrade when an upgrade would not help", () => {

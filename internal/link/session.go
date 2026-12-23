@@ -52,6 +52,9 @@ type Session struct {
 	// arrivals, unless nil, keeps the budget of what the streams may send at
 	// once. Both sides have one or neither: see Hello.Budget.
 	arrivals *arrivals
+
+	// counted counts the bytes of a local session, see Traffic.
+	counted *countedConn
 }
 
 // ErrLinkMoving is returned when opening a stream on a link the server
@@ -178,12 +181,12 @@ func NewLimitedServerSession(conn net.Conn, waiting int, closing time.Duration) 
 func newSession(conn net.Conn, mux func(io.ReadWriteCloser, *yamux.Config) (*yamux.Session, error)) (*Session, error) {
 	cfg := yamux.DefaultConfig()
 	cfg.LogOutput = io.Discard // silence yamux's periodic info logs
-	s := &Session{}
+	s := &Session{counted: &countedConn{Conn: conn}}
 	if c, ok := conn.(*secureConn); ok && c.budget {
 		cfg.MaxStreamWindowSize = sharedWindow
 		s.arrivals = &arrivals{budget: newBudget(), open: s.openArrivals}
 	}
-	sess, err := mux(conn, cfg)
+	sess, err := mux(s.counted, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("link: yamux: %w", err)
 	}

@@ -30,13 +30,13 @@ var networkSecurity = &auditKind{
 // completeNetworkSecurity adds the state of the firewall, which another
 // plugin knows, and flags the items.
 func completeNetworkSecurity(
-	ctx context.Context, ask askHost, cover *hostaudit.Coverage, items []*storage.AuditItem,
+	ctx context.Context, ask askHost, audit *hostaudit.Audit, items []*storage.AuditItem,
 ) []*storage.AuditItem {
 	var got struct {
 		Families []networksecurity.Firewall `json:"families"`
 	}
 	if err := ask(ctx, firewallPluginID, "firewall_state", &got); err != nil {
-		cover.Missing("the state of the firewall is not known: " + hostaudit.OneLine(err.Error()))
+		audit.Missing("the state of the firewall is not known: " + hostaudit.OneLine(err.Error()))
 	}
 	return networksecurity.Complete(items, got.Families, time.Now())
 }

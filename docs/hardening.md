@@ -72,6 +72,9 @@ network you trust.
 
 ## People
 
+- An operator can run commands on a host as the user of its agent: usually
+  root on Linux, and SYSTEM where the agent is a
+  [Windows service](agent-link.md#as-a-windows-service).
 - Few global admins; everyone else gets a role in the projects they need.
   An operator can read and change files and run commands on the hosts of a
   project; a viewer cannot ([roles](permissions.md#built-in-roles)).

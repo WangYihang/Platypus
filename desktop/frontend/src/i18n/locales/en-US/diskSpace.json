@@ -1,0 +1,92 @@
+{
+    "what": {
+        "fileSystems": "the file systems",
+        "result": "the last result"
+    },
+    "blocked": "This host cannot be searched now",
+    "none": {
+        "title": "No file systems",
+        "why": "Only file systems on disks of the host are searched."
+    },
+    "fileSystem": "File system",
+    "usageOf": "Usage of {{mount}}",
+    "used": "{{used}} of {{total}} used on <mono>{{device}}</mono> ({{type}})",
+    "search": {
+        "known": "Reads the names and sizes of all files on <mono>{{mount}}</mono>, at the lowest priority. No file is opened. The last search was {{time}} and took {{took}}. You can cancel it at any time.",
+        "never": "Reads the names and sizes of all files on <mono>{{mount}}</mono>, at the lowest priority. No file is opened. Not searched yet: a million files take seconds on an SSD and minutes on a hard disk. It ends after 10 minutes at the latest. You can cancel it at any time.",
+        "instant": "less than a second",
+        "cancel": "Cancel",
+        "first": "Search what uses the space",
+        "again": "Search again",
+        "failed": "The search did not finish",
+        "progress_one": "Searching: {{n}} file, {{size}}, {{time}}",
+        "progress_other": "Searching: {{n}} files, {{size}}, {{time}}",
+        "brokenOff": "The connection broke off before the search was done"
+    },
+    "tree": {
+        "others_one": "{{n}} smaller entry",
+        "others_other": "{{n}} smaller entries",
+        "entriesOf": "Entries of {{name}}",
+        "cut": "contents not kept",
+        "smaller": "The smaller entries",
+        "share": "{{name}}: share of the used space"
+    },
+    "stopped": {
+        "title": "Stopped after {{limit}}",
+        "why": "All sizes are at least what is shown.",
+        "after": {
+            "time": "10 minutes",
+            "directories": "5 million directories",
+            "hard_links": "5 million files with several names"
+        }
+    },
+    "notes": {
+        "notRoot": "The agent does not run as root: it sees fewer directories, and only its own deleted files.",
+        "unreadable_one": "{{n}} directory could not be read and is not in the sizes.",
+        "unreadable_other": "{{n}} directories could not be read and are not in the sizes.",
+        "shared": "Snapshots of Btrfs share blocks, so the sizes can add up to more than is used."
+    },
+    "largest": {
+        "title": "Largest first",
+        "counts": "{{files}} files in {{directories}} directories",
+        "sums": "Found: {{found}}. Deleted but still open: {{deleted}}. Not explained: {{unexplained}}, such as files below a mount, snapshots, and what the file system needs itself."
+    },
+    "deleted": {
+        "title": "Deleted, but still open",
+        "someOf": "The {{shown}} largest of {{all}}, {{size}} in all",
+        "all": "{{size}} in all",
+        "why": "The space is free once the program is restarted.",
+        "file": "Deleted file",
+        "openIn": "Still open in",
+        "holder": "<mono>{{process}}</mono> (PID {{pid}})",
+        "service": "<mono>{{process}}</mono> (PID {{pid}}) in service <mono>{{service}}</mono>",
+        "container": "<mono>{{process}}</mono> (PID {{pid}}) in container <mono>{{service}}</mono>",
+        "more": "and {{n}} more"
+    },
+    "known": {
+        "title": "Places that grow",
+        "aside": "One can be inside another",
+        "what": "What",
+        "kind": {
+            "journal": "Journal of systemd",
+            "logs": "Logs",
+            "package_cache": "Cache of the package manager",
+            "containers": "Containers, with images and volumes",
+            "container_images": "Container images",
+            "container_volumes": "Container volumes",
+            "core_dumps": "Dumps of crashed programs",
+            "kernels": "Kernels and their modules"
+        }
+    },
+    "files": {
+        "title": "Largest files",
+        "file": "File",
+        "size": "Size"
+    },
+    "crowded": {
+        "title": "Most files in one directory",
+        "inodes": "{{used}} of {{all}} inodes used",
+        "directory": "Directory",
+        "entries": "Entries"
+    }
+}

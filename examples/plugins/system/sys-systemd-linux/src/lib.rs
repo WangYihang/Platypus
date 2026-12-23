@@ -1,10 +1,13 @@
-// sys-systemd-linux — three RPCs over `systemctl(1)`:
+// sys-systemd-linux — four RPCs over `systemctl(1)`:
 //
 //   list_units(filter)  -> { units: [{name, load, active, sub, description}] }
 //   show_unit({name})   -> { properties: { Key: Value, … } }
 //   unit_action({...})  -> { ok, exit_code, output, error }
 //
-// All three shell out via host_exec — `systemctl` is the canonical
+//   collect_services({…}) -> the state of all services and timers, also of
+//                            OpenRC (services.rs)
+//
+// They shell out via host_exec — `systemctl` is the canonical
 // Linux interface for systemd, its output is well-trodden ground, and
 // hand-rolling a D-Bus client inside wasm32 is needlessly heavy. The
 // CapExec allowlist is restricted to the binary's two canonical paths.
@@ -21,6 +24,8 @@
 // native `cargo test` build sees everything they use as dead code.
 // The wasm build still reports real dead code.
 #![cfg_attr(not(target_arch = "wasm32"), allow(dead_code, unused_imports))]
+
+mod services;
 
 use extism_pdk::*;
 use serde::{Deserialize, Serialize};
@@ -395,6 +400,20 @@ pub fn unit_action(req: Json<UnitActionRequest>) -> FnResult<String> {
         output: combined,
         error: String::new(),
     })?)
+}
+
+// ---------- collect_services ----------
+
+#[cfg(target_arch = "wasm32")]
+#[plugin_fn]
+pub fn collect_services(req: Json<collector::walk::Request>) -> FnResult<String> {
+    use services::{ENV, MAX_OUTPUT, TIMEOUT_MS};
+    let run = |command: &str, args: &[&str]| {
+        let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+        collector::wasm::exec(command, &args, &ENV, TIMEOUT_MS, MAX_OUTPUT)
+    };
+    let page = services::collect(&collector::wasm::WasmHost, &run, &req.0).map_err(Error::msg)?;
+    Ok(serde_json::to_string(&page)?)
 }
 
 // validate_unit_name rejects shell-escaping foot-guns. systemctl

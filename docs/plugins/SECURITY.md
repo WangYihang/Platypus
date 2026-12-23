@@ -192,6 +192,12 @@ containers collector may run: the plugin only reads, and does not connect
 to a stopped Docker, which could start it, but the capability would let it start a privileged container, which is root on the host when
 the agent runs as root or is in the `docker` group.
 
+The hardware collector (`sys-hardware-linux`) may run `smartctl`. The plugin
+only ever runs `smartctl --json=c -H -A -i -n standby DEVICE`, with a device
+from its own list of the host's disks, but **the permission covers the program,
+not its arguments**: `smartctl -s off` would switch SMART off in a disk, and
+others start a test or change its settings.
+
 The login collector (`sys-logins-linux`, a mandatory system plugin) may
 run `/usr/bin/journalctl` and `/bin/journalctl`, which can read the whole
 journal of a root agent, not only the entries of sshd, sudo and su that
@@ -280,16 +286,20 @@ marketplace, files or the system bundle) before any agent sees it:
 1. The manifest's `signature.key_id` must name the key sent with it
    (either spelling, see `KeyIDMatches`); otherwise the install is a
    400.
-2. A key whose id the server already knows with another key (or that
+2. An id under `com.platypus.` is reserved for the plugins that come with
+   Platypus. It needs the system publisher key, or the key of the
+   server's own [override](#system-plugin-trust); any other key is a 400,
+   trusted or not. An index entry like it is ignored.
+3. A key whose id the server already knows with another key (or that
    claims the system key's id) is refused with 409
    `publisher_key_conflict`, so a conflict no longer has to reach an
    agent to be caught.
-3. A key seen for the first time is recorded, untrusted, with who sent
+4. A key seen for the first time is recorded, untrusted, with who sent
    it (`first_seen_by`, `user:<id>`). Keys of plugins agents already
    run are recorded the same way, by id only (`agent:<id>`), when the
    server lists or reconciles an agent's plugins. Recording never
    trusts a key and never stops those plugins.
-4. The key must be trusted, unless the setting
+5. The key must be trusted, unless the setting
    `plugins.allow_unknown_publishers` is on; otherwise the install is
    refused with 409 `publisher_not_trusted` (body: `error`, `code`,
    `plugin_id`, `version`, `key_id`). A bulk install is refused once,
@@ -302,7 +312,10 @@ A key is trusted when it is:
 - **listed by the marketplace index** for the plugin version being
   installed (implicit, not stored: the index URL is the admin's
   choice, but the index itself is not signed, so whoever can change
-  the index can introduce keys for the plugins it lists),
+  the index can introduce keys for the plugins it lists), unless an
+  admin withdrew the trust in the key. Only the configured index counts:
+  without one, or with another, the server forgets at its start what the
+  previous one listed,
 - or **trusted by an admin** (`PUT /api/v1/plugins/publishers/:key_id`,
   audit action `plugin.publisher.trust`; `DELETE` withdraws it,
   `plugin.publisher.untrust`).
@@ -381,7 +394,8 @@ bundles.
 
 System plugins:
 
-- Are pushed by the server on every agent connect (reconcile).
+- Are pushed by the server on every agent connect (reconcile), also in
+  place of a build under the same id that another key signed.
 - Are granted **every capability they declare** (no operator
   prompt — the operator implicitly trusts them by trusting the
   agent build).

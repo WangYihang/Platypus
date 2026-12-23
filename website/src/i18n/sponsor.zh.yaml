@@ -15,7 +15,7 @@ sponsors:
   comma: 、
   one: 一位没有留名的赞助者
   more: "[n] 位没有留名的赞助者"
-# 等级由 scripts/sponsors.mjs 计算。
+# 等级由 scripts/sponsors.ts 计算。
 levels:
   h: 赞助等级
   items:

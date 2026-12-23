@@ -30,10 +30,12 @@ type KindSpec struct {
 	// Collect runs one collection on host and returns the collector's
 	// warnings, which are kept in the kind's status.
 	Collect func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error)
-	// Access marks the ways into a host, which alert rules read: who can or
-	// did log in, and what listens. It is collected at the shorter interval,
-	// many hosts at once.
+	// Access marks what most alert rules read: the ways into a host, that is
+	// who can or did log in and what listens, and the health of its hardware.
+	// It is collected at the shorter interval, many hosts at once.
 	Access bool
+	// Frequent is collected every few minutes, more hosts at once than any other.
+	Frequent bool
 }
 
 // registry lists the inventory kinds in collection order.
@@ -97,6 +99,8 @@ var registry = []KindSpec{
 	gitRepositories.spec(),
 	fileIntegritySpec(),
 	hostNeighbours.spec(),
+	hostServices.spec(),
+	hostBackups.spec(),
 }
 
 // Kinds lists the inventory kinds in collection order.
@@ -125,6 +129,17 @@ func kindSpec(kind string) *KindSpec {
 func Collects(kind, os string) bool {
 	k := kindSpec(kind)
 	return k != nil && (os == "" || os == "linux" || k.Plugins[os] != "")
+}
+
+// Wanted says whether a host has something to collect of kind: backups are looked
+// at only where a check of the project applies.
+func Wanted(ctx context.Context, db *storage.DB, hostID, kind string) bool {
+	if kind != storage.InventoryKindBackups {
+		return true
+	}
+	hosts, err := db.Backups().Hosts(ctx, hostID)
+	_, ok := hosts[hostID]
+	return ok && err == nil
 }
 
 // canAsk is false for a host whose agent never collects kind itself. A missing

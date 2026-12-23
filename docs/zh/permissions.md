@@ -22,11 +22,11 @@
 |---|---|:-:|:-:|:-:|
 | `projects:read` | 查看项目和成员 | ✓ | ✓ | ✓ |
 | `hosts:read` | 列出主机，查看主机的详情、备注和标签、进程、会话、扫描结果和升级概况；按标签筛选；列出批量任务（只有自己有权运行的种类）、[告警](alerts.md#权限)和告警规则（只有自己有权读取其数据的）、[巡检](../inspections.md#permissions)及其结果；查看主机的[时间线](../host-timeline.md#sources)，限于自己有权读取的来源；用自己能看到的内容生成[主机报告](host-report.md)，查看别人的报告（[只限自己有权看的内容](host-report.md#谁可以看报告)），删除自己的报告 | ✓ | ✓ | ✓ |
-| `files:read` | 列出、读取、预览和下载主机上的文件，包括通过 MCP 和 [`sz`](terminal.md#用-rz-和-sz-传文件)；查看传输列表 | | ✓ | ✓ |
+| `files:read` | 列出、读取、预览和下载主机上的文件，包括通过 MCP 和 [`sz`](terminal.md#用-rz-和-sz-传文件)；查看[是什么占用了磁盘空间](hosts.md#磁盘空间)；查看传输列表 | | ✓ | ✓ |
 | `activity:read` | 查看项目的活动日志 | ✓ | ✓ | ✓ |
 | `activity:export` | 下载活动日志 | ✓ | ✓ | ✓ |
 | `recordings:read` | 列出、播放和下载终端录像 | ✓ | ✓ | ✓ |
-| `inventory:read` | 查看环境变量（值已脱敏），在所有主机上搜索环境变量；查看 SSH 审计、自启动项和容器（命令已脱敏）；查看凭据文件、网络安全、更新、开发工具和 Git 仓库；查看[网络中的机器](../host-inventory.md#machines-on-the-networks)；查看硬件（序列号已脱敏）；搜索 SSH 密钥；[对比主机](../host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
+| `inventory:read` | 查看环境变量（值已脱敏），在所有主机上搜索环境变量；查看 SSH 审计、自启动项和容器（命令已脱敏）；查看凭据文件、网络安全、更新、开发工具、Git 仓库、服务和备份；查看[网络中的机器](../host-inventory.md#machines-on-the-networks)；查看硬件（序列号已脱敏）；搜索 SSH 密钥；[对比主机](../host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
 | `hosts:exec` | 打开终端，运行命令，启动和停止服务，更换主机的控制权证明令牌，**批量运行命令**；查看项目里所有的批量命令及其输出（不管是谁运行的），并取消和重试 | | ✓ | ✓ |
 | `files:write` | 上传、编辑、重命名文件，修改文件权限，包括用 [`rz`](terminal.md#用-rz-和-sz-传文件) 上传 | | ✓ | ✓ |
 | `files:delete` | 删除文件 | | ✓ | ✓ |
@@ -36,7 +36,7 @@
 | `inventory:secrets` | 查看环境变量的值；查看 SSH 审计、自启动项和容器里的命令，以及 SSH 密钥选项的值；查看硬件信息里的序列号、UUID、内核模块参数和内核命令行；查看主机[变更记录](../host-inventory.md#changes)里的命令、密钥选项、序列号和内核命令行；查看登录失败记录中可能是密码的用户名 | | ✓ | ✓ |
 | `inventory:history` | 查看和搜索命令历史和登录时间线；查看 SSH 密钥最近一次使用的时间 | | ✓ | ✓ |
 | `inventory:refresh` | 随时重新采集主机资产 | | ✓ | ✓ |
-| `inventory:accept` | 接受[受监控的文件](../host-inventory.md#file-integrity)的改动，之后的扫描以接受后的内容为准 | | ✓ | ✓ |
+| `inventory:accept` | 接受[受监控的文件](../host-inventory.md#file-integrity)的改动，之后的扫描以接受后的内容为准；把[故障](../host-inventory.md#problems)标记为预期内 | | ✓ | ✓ |
 | `alerts:ack` | 确认告警 | | ✓ | ✓ |
 | `tunnels:open` | 通过项目的任何主机，把[端口转发](port-forwarding.md)到项目允许的目标；升级时，你自己创建的角色只有在拥有 admin 的其他所有权限时才会得到它；令牌必须写明这个 scope | | ✓ | ✓ |
 | `alerts:manage` | 修改告警规则和[巡检](../inspections.md) | | | ✓ |
@@ -47,7 +47,7 @@
 | `hosts:logs` | 查看主机转发来的 agent 和插件日志 | | | ✓ |
 | `plugins:read` | 列出主机上的插件，查看插件的日志和兼容情况 | | | ✓ |
 | `plugins:manage` | **安装**（单台主机、从文件或批量）、升级、删除、启用和停用插件；查看项目里所有的批量安装和升级（不管是谁启动的），并取消和重试；刷新插件市场的索引 | | | ✓ |
-| `inventory:policy` | 修改主机资产的策略，以及[监控哪些文件](../host-inventory.md#file-integrity) | | | ✓ |
+| `inventory:policy` | 修改主机资产的策略，以及[监控哪些文件](../host-inventory.md#file-integrity)和[备份检查](../host-inventory.md#backups) | | | ✓ |
 | `projects:settings` | 修改项目的设置和成员，也包括端口转发的开关和目标（所有成员都能查看）；查看和结束其他人的隧道 | | | ✓ |
 | `projects:secrets` | 项目的密钥 | | | ✓ |
 | `projects:pki` | 项目 CA、已签发的证书（可吊销）、CRL | | | ✓ |
@@ -94,7 +94,7 @@ Viewer 仍能查看主机详情、告警和报告，但看不到 *Files* 和 *Tr
 | `sys-pkg-linux`：`pending_updates` | `inventory:read` |
 | `sys-info`、`sys-procs-*`；`list_security_checks`、`list_config_auditors` | `hosts:read` |
 | 服务、软件包、监听的端口、连接、磁盘、挂载点、防火墙规则、文件 capability 和用户的列表，cron 任务，计划任务，系统日志 | 不需要其他权限 |
-| 主机资产的采集方法（`collect_*`）、`show_unit`；`sys-pkg-linux`：`changed_files` | 拒绝：它们返回的内容要由服务端判断，并按主机资产的策略脱敏；请使用对应的主机资产操作 |
+| 主机资产的采集方法（`collect_*`）、`show_unit`；`sys-files-read`：`hash_files`、`file_contents`、`newest_files`；`sys-pkg-linux`：`changed_files` | 拒绝：它们返回的内容要由服务端判断，并按主机资产的策略脱敏；请使用对应的主机资产操作 |
 | `sys-home-proof`、`sys-cron-reboot-linux` | 拒绝：只有服务端能调用 |
 | 服务端不认识的任何方法 | 拒绝 |
 

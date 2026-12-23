@@ -33,7 +33,7 @@ func OpenDB(tb testing.TB) *storage.DB {
 		err error
 	)
 	if pgtest.Enabled() {
-		db, err = storage.OpenURL(pgtest.NewDatabase(tb, ""))
+		db, err = storage.OpenURL(pgtest.NewMigrated(tb, migrate))
 	} else {
 		db, err = storage.Open(filepath.Join(tb.TempDir(), "scale.db"))
 	}
@@ -42,6 +42,14 @@ func OpenDB(tb testing.TB) *storage.DB {
 	}
 	tb.Cleanup(func() { _ = db.Close() })
 	return db
+}
+
+func migrate(url string) error {
+	db, err := storage.OpenURL(url)
+	if err != nil {
+		return err
+	}
+	return db.Close()
 }
 
 // Engine names the backend OpenDB targets, for benchmark names.
