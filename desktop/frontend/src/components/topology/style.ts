@@ -34,7 +34,7 @@ export function topologyStylesheet(fontLoaded = false): any[] {
                 "border-width": 1.5,
                 "shape": "round-rectangle",
                 "padding": 12,
-                "label": "data(label)",
+                "label": "data(label)", // i18n-ignore: a Cytoscape mapping
                 "color": cssValue(palette.textPrimary),
                 ...text,
                 "font-weight": 600,
@@ -69,7 +69,7 @@ export function topologyStylesheet(fontLoaded = false): any[] {
                 "shape": "ellipse",
                 "width": 18,
                 "height": 18,
-                "label": "data(label)",
+                "label": "data(label)", // i18n-ignore: a Cytoscape mapping
                 "color": cssValue(palette.textMuted),
                 ...text,
                 "text-valign": "bottom",
@@ -88,7 +88,7 @@ export function topologyStylesheet(fontLoaded = false): any[] {
                 "shape": "diamond",
                 "width": 26,
                 "height": 26,
-                "label": "data(label)",
+                "label": "data(label)", // i18n-ignore: a Cytoscape mapping
                 "color": cssValue(palette.textPrimary),
                 ...text,
                 "font-family": cssValue(font.mono),

@@ -1,8 +1,9 @@
 import { type PluginUpdate, startBulkPluginUpgrade } from "@/lib/api/agents/plugins";
 import PublisherBadge from "@/pages/host/plugins/PublisherBadge";
 
-import { plural } from "../agentUpgrades";
 import BulkStartDialog, { type BulkDialogProps } from "./BulkStartDialog";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 // BulkPluginUpgradeDialog upgrades one plugin on the hosts that run an
 // older version of it (#475).
@@ -10,23 +11,29 @@ export default function BulkPluginUpgradeDialog({
     update,
     ...props
 }: Omit<BulkDialogProps, "selector"> & { update: PluginUpdate }) {
+    const t = useT();
     const version = update.latest_version ?? "";
     const more = update.hosts_behind - props.hosts.length;
     return (
         <BulkStartDialog
             {...props}
             selector=""
-            verb={`Upgrade ${update.plugin_id} to ${version}`}
+            title={(count) => t("hosts:bulk.plugin.title", { plugin: update.plugin_id, version, count })}
+            submit={(count) => t("hosts:bulk.upgrade.submit", { count })}
             description={
                 <>
-                    Signed by <span className="font-mono text-xs">{update.publisher_key_id}</span>{" "}
+                    <Trans
+                        k="hosts:bulk.plugin.signedBy"
+                        values={{ key: update.publisher_key_id }}
+                        parts={{ code: <span className="font-mono text-xs" /> }}
+                    />{" "}
                     <PublisherBadge status={update.publisher_status} keyID={update.publisher_key_id} />
                 </>
             }
             confirm={{
-                label: "Upgrade",
-                description:
-                    "Each host keeps the capabilities it granted. A host whose change widens what the plugin may do is not touched and waits for your approval.",
+                title: (count) => t("hosts:bulk.plugin.question", { plugin: update.plugin_id, version, count }),
+                label: t("hosts:upgrades.do"),
+                description: t("hosts:bulk.plugin.why"),
             }}
             start={(agentIDs) =>
                 startBulkPluginUpgrade(
@@ -41,7 +48,7 @@ export default function BulkPluginUpgradeDialog({
         >
             {more > 0 && (
                 <p className="text-sm text-text-secondary">
-                    {plural(more, "more host runs", "more hosts run")} an older version; upgrade them in a second task.
+                    {t("hosts:bulk.plugin.more", { count: more })}
                 </p>
             )}
         </BulkStartDialog>

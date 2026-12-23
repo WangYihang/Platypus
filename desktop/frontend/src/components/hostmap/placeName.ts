@@ -1,4 +1,5 @@
 import type { HostCount, HostPlace } from "@/lib/api";
+import { type T, t } from "@/i18n";
 
 /** The name of a place: "苏州市", or its province or country. */
 export const placeName = (p: HostPlace) => p.city || p.province || p.country;
@@ -11,9 +12,11 @@ export function placeRegion(p: HostPlace): string {
 
 /** What is not known of the place, if it is more than a city state. */
 export function placePrecision(p: HostPlace): string {
-    if (p.precision === "country") return "only the country is known";
-    return p.precision === "province" && p.province !== p.country ? "city not known" : "";
+    if (p.precision === "country") return t("topology:places.countryOnly");
+    return p.precision === "province" && p.province !== p.country ? t("topology:places.cityUnknown") : "";
 }
 
-export const hostCount = ({ hosts, online }: HostCount) =>
-    `${hosts} ${hosts === 1 ? "host" : "hosts"}, ${online} online`;
+export const hostCount = ({ hosts, online }: HostCount) => t("topology:places.hosts", { count: hosts, online });
+
+/** Joins what there is of a place: "苏州市, 3 hosts, 2 online". */
+export const listed = (t: T, ...parts: (string | undefined)[]) => parts.filter(Boolean).join(t("common:comma"));

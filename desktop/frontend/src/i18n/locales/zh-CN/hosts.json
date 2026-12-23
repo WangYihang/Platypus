@@ -1,1 +1,222 @@
-{}
+{
+    "online": "{{n}} 台在线",
+    "offline": "{{n}} 台离线",
+    "list": "列表",
+    "worst": {
+        "critical": "严重 {{n}}",
+        "high": "高 {{n}}",
+        "medium": "中 {{n}}",
+        "low": "低 {{n}}"
+    },
+    "columns": {
+        "host": "主机",
+        "os": "操作系统",
+        "latency": "延迟",
+        "tags": "标签",
+        "tag": "标签",
+        "publicIp": "公网 IP",
+        "primaryIp": "主要 IP",
+        "agent": "agent 版本",
+        "agentShort": "agent",
+        "lastSeen": "最近在线",
+        "memory": "内存",
+        "cpuUsed": "CPU 使用率",
+        "memoryUsed": "内存使用率",
+        "diskUsed": "最满的磁盘",
+        "egressIp": "出口 IP",
+        "machineId": "机器 ID",
+        "machineType": "机器类型",
+        "security": "安全"
+    },
+    "archived": {
+        "when": "归档时间",
+        "reason": "原因",
+        "none": "没有已归档的主机",
+        "noneHint": "归档后，主机不再出现在主机列表里，但录像、扫描结果和审计记录都会保留。在主机页面可以归档主机，归档后会显示在这里。",
+        "restored": "已恢复主机",
+        "restore": "恢复 {{host}}"
+    },
+    "rejected": "已拒绝",
+    "cores_other": "{{count}} 核",
+    "notScanned": "未扫描",
+    "upgrades": {
+        "available": "可升级",
+        "hide": "收起主机",
+        "show": "展开主机",
+        "noneOnline": "需要升级的主机都不在线",
+        "all": "全部升级",
+        "confirmAll_other": "升级 {{count}} 个 agent？",
+        "confirmAllTo_other": "把 {{count}} 个 agent 升级到 {{version}}？",
+        "confirmSelected_other": "升级选中的 {{count}} 个 agent？",
+        "confirmSelectedTo_other": "把选中的 {{count}} 个 agent 升级到 {{version}}？",
+        "steps": "每个 agent 会下载签过名的清单并验证，替换自己的程序，再以新版本重启；同一时间只升级几个。离线的主机不会升级。",
+        "then": "agent 重新连上后，服务端会装上之前因它版本太旧而没装的插件版本。",
+        "do": "升级",
+        "pluginUpdates_other": "{{count}} 个插件更新",
+        "heldBackHosts_other": "{{count}} 台主机要先升级 agent，才能装上 {{updates}}",
+        "outdatedHosts_other": "{{count}} 台主机的 agent 比 {{version}} 旧",
+        "older_other": "{{count}} 台比 {{version}} 旧",
+        "offline": "{{n}} 台离线（升级时跳过）",
+        "select": "选中 {{host}}",
+        "selected": "升级选中的（{{n}}）",
+        "reason": {
+            "outdated": "agent {{version}}，低于{{latest}}",
+            "unknown": "版本未知",
+            "current": "当前版本",
+            "heldBack": "{{plugin}} 暂未安装：{{reason}}"
+        }
+    },
+    "sessions": {
+        "search": "搜索会话、主机、用户",
+        "none": "还没有会话",
+        "noneHint": "已注册的 agent 建立连接后，会话会出现在这里。",
+        "closedAt": "<time/>关闭",
+        "live": "进行中",
+        "liveOption": "进行中",
+        "closedOption": "已关闭",
+        "user": "用户",
+        "userName": "用户名",
+        "connected": "连接时间",
+        "ingress": "接入地址",
+        "remote": "来源地址",
+        "id": "会话 ID"
+    },
+    "plugins": {
+        "title": "插件更新",
+        "versionOn": "{{version}}（{{n}} 台）",
+        "behind_other": "新版本 {{version}} · {{count}} 台主机待升级 · 现有版本 {{runs}}",
+        "upgradeAll": "全部升级"
+    },
+    "search": "搜索名称、操作系统或 IP",
+    "compare": {
+        "hint": "选中 {{min}} 到 {{max}} 台主机才能对比",
+        "do": "对比"
+    },
+    "none": {
+        "approved": "还没有已批准的主机",
+        "approvedHint": "管理员批准后，主机才会列在这里，它的 agent 才能连接。",
+        "title": "还没有主机",
+        "hint": "agent 注册到这个项目后，主机就会出现在这里。先生成安装命令或注册令牌，再到目标机器上运行 agent。"
+    },
+    "rc1": {
+        "note": "由安装命令启动的 v2.0.0-rc.1 agent 无法自我升级。请改为在它所在的 Linux 或 macOS 主机上运行：",
+        "docs": "关于 v2.0.0-rc.1 的 agent"
+    },
+    "approve": {
+        "done": "已批准主机",
+        "conflictHint": "批准为新主机，或者让它顶替与它冲突的主机",
+        "hint": "允许这台主机连接服务端并执行操作",
+        "choose": "批准…",
+        "do": "批准"
+    },
+    "reject": {
+        "done": "已拒绝主机",
+        "hint": "拒绝这次注册；主机要用新的安装令牌重新注册才能再试",
+        "do": "拒绝",
+        "title": "拒绝 {{host}}？",
+        "titleUnnamed": "拒绝这台主机？",
+        "why": "agent 的证书仍然有效，但它下次连接时会被服务端拒绝。要再试，得在 <name>{{host}}</name> 上用新的安装令牌重新注册。",
+        "confirm": "拒绝主机",
+        "reason": "记录的理由：<em>{{reason}}</em>"
+    },
+    "conflict": {
+        "field": {
+            "machine_id": "机器 ID",
+            "fingerprint": "指纹"
+        },
+        "identity": "身份信息",
+        "badgeWhy": "这个 agent 上报的{{field}}与主机 {{host}} 相同，而那台主机属于另一个 agent。可以把它批准为新主机；如果是那台机器重装了 agent，就让它顶替 {{host}}。",
+        "badge": "{{field}}与主机 <name>{{host}}</name> 相同",
+        "replaced": "主机 {{host}} 已换成新的 agent",
+        "title": "{{host}} 上报的{{field}}与 {{other}} 相同",
+        "titleUnnamed": "这台主机上报的{{field}}与 {{other}} 相同",
+        "why": "主机 <name>{{host}}</name> 属于另一个 agent。如果这是另一台机器，就批准为新主机。如果它就是 <name>{{host}}</name>，只是重装了 agent，就顶替 <name>{{host}}</name>：新 agent 接管它的历史记录，旧 agent 的证书会被吊销，连接会断开。拿到注册令牌的人可以谎报任何{{field}}，所以只有确定机器重装过时才能顶替。",
+        "approveNew": "批准为新主机",
+        "replace": "顶替 {{host}}"
+    },
+    "pending": {
+        "enrolled": "<time/>注册",
+        "more": "还有 {{n}} 台待批准",
+        "reviewAll": "查看全部"
+    },
+    "tags": {
+        "unfilter": "不再按 {{tag}} 筛选",
+        "filter": "只显示带 {{tag}} 标签的主机",
+        "key": "标签的键",
+        "keyExample": "键",
+        "keyHint": "字母、数字和 - _ . : /",
+        "value": "标签的值",
+        "valueExample": "值（可不填）"
+    },
+    "unknownBuild": "版本未知",
+    "offlineBadge": "离线",
+    "bulk": {
+        "exec": {
+            "menu": "执行命令…",
+            "title_other": "在 {{count}} 台主机上执行命令",
+            "submit_other": "在 {{count}} 台主机上执行",
+            "which": "命令只在下面勾选的主机上执行，之后才符合标签的主机不算。",
+            "command": "命令",
+            "shell": "通过 <code>sh -c</code> 执行（Unix 主机）。取消勾选则直接运行程序，参数按空格拆分。",
+            "timeout": "超时",
+            "timeoutHint": "秒（每台主机，1 到 {{max}}）。stdout 和 stderr 各保留最多 16 KiB。"
+        },
+        "tag": {
+            "menu": "标签…",
+            "removed_other": "已从 {{count}} 台主机上移除标签 {{tag}}",
+            "added_other": "已给 {{count}} 台主机添加标签 {{tag}}",
+            "title_other": "修改 {{count}} 台主机的标签",
+            "tooMany": "一次最多修改 {{max}} 台主机的标签，请少选几台。",
+            "hint": "要么全部修改成功，要么都不改。主机上已有这个键时，会替换它的值。",
+            "remove": "移除标签",
+            "add": "添加标签",
+            "what": "操作",
+            "which": "要移除的标签",
+            "choose": "选择一个键",
+            "option_other": "{{key}}（{{count}} 台主机）"
+        },
+        "upgrade": {
+            "menu": "升级…",
+            "title_other": "升级 {{count}} 台主机的 agent",
+            "question_other": "升级 {{count}} 台主机的 agent？",
+            "submit_other": "升级 {{count}} 台主机…",
+            "target": "目标版本：<version>{{version}}</version>。",
+            "targetLatest": "目标版本：最新发布的版本。"
+        },
+        "install": {
+            "menu": "安装插件…",
+            "title_other": "在 {{count}} 台主机上安装 {{plugin}}",
+            "question_other": "在 {{count}} 台主机上安装 {{plugin}}？",
+            "submit_other": "在 {{count}} 台主机上安装…",
+            "hint": "每个 agent 安装前都会检查插件的签名。",
+            "grants": "在每台主机上授予 {{capabilities}}。离线的主机会列在结果里，之后不会补装。",
+            "grantsNone": "不授予任何能力。离线的主机会列在结果里，之后不会补装。",
+            "pick": "安装插件",
+            "pickHint": "先选插件，再选主机。",
+            "files": "从文件安装",
+            "review": "查看能力"
+        },
+        "loadFailed": "无法加载符合条件的主机：{{error}}",
+        "menu": "批量操作（{{n}}）",
+        "matching_other": "{{count}} 台主机有标签 {{tags}}",
+        "matched": "列出的是打开这个窗口时符合 <tags>{{selector}}</tags> 的主机。",
+        "tooMany": "一次最多 {{max}} 台主机，请取消勾选 {{n}} 台。",
+        "typeCount": "输入 <code>{{n}}</code>，确认在 {{n}} 台主机上执行",
+        "plugin": {
+            "title_other": "在 {{count}} 台主机上把 {{plugin}} 升级到 {{version}}",
+            "question_other": "在 {{count}} 台主机上把 {{plugin}} 升级到 {{version}}？",
+            "signedBy": "签名密钥 <code>{{key}}</code>",
+            "why": "每台主机上已授予的能力保持不变。如果新版本要求更多能力，那台主机先不升级，等你批准。",
+            "more_other": "另外还有 {{count}} 台主机的版本较旧，请再建一个任务升级它们。"
+        },
+        "targets": {
+            "untickAll": "取消勾选所有主机",
+            "tickAll": "勾选所有主机",
+            "selected_other": "已选 {{n}} / {{count}} 台主机",
+            "noAgents": "{{n}} 台没有 agent",
+            "include": "包括 {{host}}",
+            "noAgent": "没有 agent，不能选",
+            "offline": "离线：会列在结果里，不会重试"
+        }
+    }
+}

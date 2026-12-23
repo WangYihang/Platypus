@@ -15,6 +15,7 @@ import {
 } from "@/pages/host/plugins/PluginFilesPicker";
 
 import BulkStartDialog, { type BulkDialogProps } from "./BulkStartDialog";
+import { useT } from "@/i18n";
 
 /** The build chosen in the first step. */
 interface Picked {
@@ -29,19 +30,25 @@ interface Picked {
 // marketplace version or the files of a self-built plugin, grant its
 // capabilities once for all hosts, then choose the hosts.
 export default function BulkInstallPluginDialog(props: BulkDialogProps) {
+    const t = useT();
     const files = usePluginFiles(props.open);
     const [picked, setPicked] = useState<Picked | null>(null);
     const [granted, setGranted] = useState<string[] | null>(null);
 
     if (picked && granted) {
+        const plugin = `${picked.name} ${picked.version}`;
         return (
             <BulkStartDialog
                 {...props}
-                verb={`Install ${picked.name} ${picked.version}`}
-                description="Each agent checks the plugin's signature before it installs it."
+                title={(count) => t("hosts:bulk.install.title", { plugin, count })}
+                submit={(count) => t("hosts:bulk.install.submit", { count })}
+                description={t("hosts:bulk.install.hint")}
                 confirm={{
-                    label: "Install",
-                    description: `Granting ${granted.join(", ") || "no capabilities"} on every host. Offline hosts are reported, not installed later.`,
+                    title: (count) => t("hosts:bulk.install.question", { plugin, count }),
+                    label: t("common:actions.install"),
+                    description: granted.length
+                        ? t("hosts:bulk.install.grants", { capabilities: granted.join(", ") })
+                        : t("hosts:bulk.install.grantsNone"),
                 }}
                 start={async (agentIDs) =>
                     startBulkInstall(props.projectID, agentIDs, props.selector, await picked.source(granted))
@@ -55,7 +62,7 @@ export default function BulkInstallPluginDialog(props: BulkDialogProps) {
                             setPicked(null);
                         }}
                     >
-                        Back
+                        {t("common:actions.back")}
                     </Button>
                 }
                 data-testid="bulk-install-dialog"
@@ -66,8 +73,8 @@ export default function BulkInstallPluginDialog(props: BulkDialogProps) {
         <Dialog open={props.open} onOpenChange={props.onOpenChange}>
             <DialogContent className="sm:max-w-3xl" data-testid="bulk-install-dialog">
                 <DialogHeader>
-                    <DialogTitle>Install a plugin</DialogTitle>
-                    <DialogDescription>Choose the plugin first, then the hosts.</DialogDescription>
+                    <DialogTitle>{t("hosts:bulk.install.pick")}</DialogTitle>
+                    <DialogDescription>{t("hosts:bulk.install.pickHint")}</DialogDescription>
                 </DialogHeader>
                 <PickBuild files={files} onPick={setPicked} />
                 {picked && (
@@ -111,11 +118,12 @@ function fromFiles({ files, info }: PluginFilesState): Picked | null {
 // PickBuild chooses the build: a marketplace version (a click picks it) or
 // the four files of a self-built plugin.
 function PickBuild({ files, onPick }: { files: PluginFilesState; onPick: (p: Picked | null) => void }) {
+    const t = useT();
     return (
         <Tabs defaultValue="marketplace">
             <TabsList>
-                <TabsTrigger value="marketplace">Marketplace</TabsTrigger>
-                <TabsTrigger value="files">From files</TabsTrigger>
+                <TabsTrigger value="marketplace">{t("layout:nav.marketplace")}</TabsTrigger>
+                <TabsTrigger value="files">{t("hosts:bulk.install.files")}</TabsTrigger>
             </TabsList>
             <TabsContent value="marketplace">
                 <MarketplacePicker open onPick={(p) => onPick(fromMarketplace(p))} />
@@ -124,7 +132,7 @@ function PickBuild({ files, onPick }: { files: PluginFilesState; onPick: (p: Pic
                 <PluginFilesPicker state={files} />
                 <div className="flex justify-end">
                     <Button disabled={!files.ready} onClick={() => onPick(fromFiles(files))}>
-                        Review capabilities
+                        {t("hosts:bulk.install.review")}
                     </Button>
                 </div>
             </TabsContent>
