@@ -21,6 +21,7 @@ import { useConnectionState, useHasPersistedSession } from "./hooks";
 import FormDialog from "@/components/FormDialog";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import Field from "@/components/Field";
+import { useT } from "@/i18n";
 
 interface Props {
     profile: ServerProfile;
@@ -39,6 +40,7 @@ export default function SortableServerRow({
     onActivate,
     onCloseMenu,
 }: Props) {
+    const t = useT();
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
         useSortable({ id: profile.id });
     const avatar = avatarFor(profile);
@@ -63,7 +65,7 @@ export default function SortableServerRow({
         index < 9
             ? (typeof navigator !== "undefined" && /Mac/i.test(navigator.platform)
                   ? "⌘"
-                  : "Ctrl") +
+                  : /* i18n-ignore: a key */ "Ctrl") +
               (index + 1)
             : null;
 
@@ -88,7 +90,7 @@ export default function SortableServerRow({
             >
                 <button
                     type="button"
-                    aria-label="Drag to reorder"
+                    aria-label={t("layout:servers.drag")}
                     {...attributes}
                     {...listeners}
                     className="flex size-6 cursor-grab items-center justify-center text-text-muted opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
@@ -99,7 +101,7 @@ export default function SortableServerRow({
                 <button
                     type="button"
                     onClick={onActivate}
-                    aria-label={`Switch to ${profile.name}`}
+                    aria-label={t("layout:servers.switchTo", { name: profile.name })}
                     className="flex min-w-0 flex-1 items-center gap-2 text-left"
                 >
                     <span
@@ -146,7 +148,7 @@ export default function SortableServerRow({
                             </span>
                             {unread > 0 && !active && (
                                 <span
-                                    aria-label={`${unread} unread`}
+                                    aria-label={t("layout:servers.unread", { n: unread })}
                                     className="rounded-full bg-danger-solid px-1 text-xs font-semibold text-on-solid"
                                 >
                                     {unread > 99 ? "99+" : unread}
@@ -163,8 +165,8 @@ export default function SortableServerRow({
                         type="button"
                         size="icon-sm"
                         variant="ghost"
-                        aria-label="Rename"
-                        title="Rename"
+                        aria-label={t("common:actions.rename")}
+                        title={t("common:actions.rename")}
                         onClick={(e) => {
                             e.stopPropagation();
                             setRenameValue(profile.name);
@@ -178,8 +180,8 @@ export default function SortableServerRow({
                             type="button"
                             size="icon-sm"
                             variant="ghost"
-                            aria-label="Sign out"
-                            title="Sign out"
+                            aria-label={t("layout:servers.signOut")}
+                            title={t("layout:servers.signOut")}
                             onClick={(e) => {
                                 e.stopPropagation();
                                 forgetServer(profile.id);
@@ -192,8 +194,8 @@ export default function SortableServerRow({
                         type="button"
                         size="icon-sm"
                         variant="ghost"
-                        aria-label="Remove"
-                        title="Remove"
+                        aria-label={t("common:actions.remove")}
+                        title={t("common:actions.remove")}
                         onClick={(e) => {
                             e.stopPropagation();
                             setRemoveOpen(true);
@@ -212,12 +214,12 @@ export default function SortableServerRow({
             <FormDialog
                 open={renameOpen}
                 onOpenChange={setRenameOpen}
-                title="Rename server"
-                description="The display name shows up in the switcher and on the Servers page."
+                title={t("layout:servers.rename.title")}
+                description={t("layout:servers.rename.description")}
                 submitDisabled={!renameValue.trim()}
                 onSubmit={commitRename}
             >
-                <Field label="Display name">
+                <Field label={t("layout:servers.rename.name")}>
                     <Input autoFocus value={renameValue} onChange={(e) => setRenameValue(e.target.value)} />
                 </Field>
             </FormDialog>
@@ -225,9 +227,9 @@ export default function SortableServerRow({
             <ConfirmDialog
                 open={removeOpen}
                 onOpenChange={setRemoveOpen}
-                title={`Remove ${profile.name}?`}
-                description="The saved URL, display name, and refresh token will be deleted from this client. The server itself is untouched — you can always add it back."
-                confirmLabel="Remove"
+                title={t("layout:servers.remove.title", { name: profile.name })}
+                description={t("layout:servers.remove.description")}
+                confirmLabel={t("common:actions.remove")}
                 destructive
                 onConfirm={() => {
                     forgetAndRemoveServer(profile.id);

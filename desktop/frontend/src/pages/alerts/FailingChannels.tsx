@@ -6,11 +6,12 @@ import { useCurrentProject } from "@/layout/ProjectShell";
 import { projectHref } from "@/layout/nav";
 import { useAlertsSummary } from "@/lib/queries/alerts";
 import { useAccess } from "@/lib/useAccess";
-import { plural } from "@/pages/fleet/agentUpgrades";
+import { useT } from "@/i18n";
 
 // FailingChannels warns over the alerts that somebody who waits for a
 // message about them gets none.
 export default function FailingChannels() {
+    const t = useT();
     const project = useCurrentProject();
     const mayManage = useAccess(project.id).can("alerts:manage");
     const failing = useAlertsSummary(project.id).data?.failing_channels ?? 0;
@@ -18,16 +19,16 @@ export default function FailingChannels() {
     return (
         <Alert
             tone="danger"
-            title={`Messages to ${plural(failing, "channel")} do not arrive`}
+            title={t("alerts:failing.title", { count: failing })}
             action={
                 mayManage && (
                     <Button asChild size="sm" variant="outline">
-                        <Link to={projectHref(project.slug, "alerts/channels")}>Open channels</Link>
+                        <Link to={projectHref(project.slug, "alerts/channels")}>{t("alerts:failing.open")}</Link>
                     </Button>
                 )
             }
         >
-            Every alert is still listed here.
+            {t("alerts:failing.stillHere")}
         </Alert>
     );
 }

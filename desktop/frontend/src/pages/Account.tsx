@@ -1,4 +1,4 @@
-import { useT } from "@/i18n";
+import { t, translated, useT } from "@/i18n";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useForm, useWatch } from "react-hook-form";
@@ -34,14 +34,14 @@ import CheckboxLabel from "@/components/CheckboxLabel";
 // Distinct from /preferences (browser-local).
 const passwordSchema = z
     .object({
-        old_password: z.string().min(1, "current password is required"),
-        new_password: z.string().min(8, "Min 8 chars"),
-        confirm: z.string().min(1, "required"),
+        old_password: z.string().min(1, { error: () => t("account:password.currentRequired") }),
+        new_password: z.string().min(8, { error: () => t("common:password.min") }),
+        confirm: z.string().min(1, { error: () => t("account:password.required") }),
         revoke_tokens: z.boolean(),
     })
     .refine((v) => v.confirm === v.new_password, {
         path: ["confirm"],
-        message: "passwords do not match",
+        error: () => t("account:password.mismatch"),
     });
 type PasswordFormValues = z.infer<typeof passwordSchema>;
 
@@ -65,38 +65,38 @@ export default function Account() {
     async function handlePasswordChange(v: PasswordFormValues) {
         try {
             await changePassword(v.old_password, v.new_password, v.revoke_tokens);
-            toast.success("Password updated — please log in again");
+            toast.success(t("account:password.updated"));
             void navigate("/login", { replace: true });
         } catch (e) {
             if (e instanceof InvalidCredentialsError) {
                 pwForm.setError("old_password", { message: t("common:errors.wrongCurrentPassword") });
                 return;
             }
-            toast.error(`change password: ${humanizeError(e)}`);
+            toast.error(t("account:password.error", { error: humanizeError(e) }));
         }
     }
 
     return (
         <PageShell
-            title="Account"
-            subtitle={user ? `Signed in as ${user.username}` : "Account"}
+            title={t("layout:user.account")}
+            subtitle={user ? t("account:signedInAs", { user: user.username }) : t("layout:user.account")}
         >
             <div className={tab === "ai-agents" ? undefined : "max-w-180"}>
                 <Tabs value={tab} onValueChange={(v) => void navigate(`/account/${v}`)}>
                     <TabsList data-testid="account-tabs" className="mb-4">
-                        <TabsTrigger value="identity">Identity</TabsTrigger>
-                        <TabsTrigger value="password">Password</TabsTrigger>
-                        <TabsTrigger value="tokens">Tokens</TabsTrigger>
-                        <TabsTrigger value="ai-agents">AI agents</TabsTrigger>
+                        <TabsTrigger value="identity">{t("account:identity")}</TabsTrigger>
+                        <TabsTrigger value="password">{t("common:labels.password")}</TabsTrigger>
+                        <TabsTrigger value="tokens">{t("account:tokens.title")}</TabsTrigger>
+                        <TabsTrigger value="ai-agents">{t("layout:user.agents")}</TabsTrigger>
                     </TabsList>
 
                     <TabsContent value="identity" className="space-y-4">
                         {user && (
-                            <Card header="Identity">
+                            <Card header={t("account:identity")}>
                                 <DataList
                                     items={[
-                                        { label: "Username", value: <Mono>{user.username}</Mono> },
-                                        { label: "Role", value: user.role },
+                                        { label: t("common:labels.username"), value: <Mono>{user.username}</Mono> },
+                                        { label: t("common:labels.role"), value: translated("common:roles", user.role, user.role) },
                                         { label: "ID", value: <Mono>{user.id}</Mono> },
                                     ]}
                                 />
@@ -105,11 +105,9 @@ export default function Account() {
                     </TabsContent>
 
                     <TabsContent value="password" className="space-y-4">
-                        <Card header="Change password">
+                        <Card header={t("account:password.title")}>
                             <p className="mb-4 text-sm text-text-secondary">
-                                Updating your password ends your sessions on other
-                                devices. Personal access tokens keep working unless you
-                                also revoke them below.
+                                {t("account:password.note")}
                             </p>
                             <Form {...pwForm}>
                                 <form
@@ -119,22 +117,22 @@ export default function Account() {
                                     <FormRow
                                         control={pwForm.control}
                                         name="old_password"
-                                        label="Current password"
+                                        label={t("account:password.current")}
                                     >
                                         {(field) => <Input type="password" autoFocus {...field} />}
                                     </FormRow>
                                     <FormRow
                                         control={pwForm.control}
                                         name="new_password"
-                                        label="New password"
-                                        description="Min 8 characters."
+                                        label={t("account:password.new")}
+                                        description={t("common:password.hint")}
                                     >
                                         {(field) => <Input type="password" {...field} />}
                                     </FormRow>
                                     <FormRow
                                         control={pwForm.control}
                                         name="confirm"
-                                        label="Confirm new password"
+                                        label={t("account:password.confirm")}
                                     >
                                         {(field) => <Input type="password" {...field} />}
                                     </FormRow>
@@ -142,14 +140,14 @@ export default function Account() {
                                         checked={revokeTokens}
                                         onChange={(v) => pwForm.setValue("revoke_tokens", v)}
                                     >
-                                        Also revoke my personal access tokens
+                                        {t("account:password.revokeTokens")}
                                     </CheckboxLabel>
                                     <div className="flex justify-end">
                                         <Button
                                             type="submit"
                                             loading={pwForm.formState.isSubmitting}
                                         >
-                                            Update password
+                                            {t("account:password.update")}
                                         </Button>
                                     </div>
                                 </form>

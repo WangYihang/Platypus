@@ -28,9 +28,10 @@ import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { useAccess } from "@/lib/useAccess";
 import { sortOf, useTableState } from "@/lib/useTableState";
-import { plural } from "@/pages/fleet/agentUpgrades";
 
 import { Known, Machine, MachineDetails, STATES } from "./machines";
+import { locale, type T, useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 const FILTERS = ["state"] as const;
 const NEWEST = { id: "last_seen", desc: true };
@@ -43,6 +44,7 @@ const at = (unix: number) => <RelativeTime value={new Date(unix * 1000)} />;
 // NetworkMachinesPage is what the hosts of the project saw on their networks,
 // first of all what has no agent (#490).
 export default function NetworkMachinesPage() {
+    const t = useT();
     const project = useCurrentProject();
     const queryClient = useQueryClient();
     const [marking, setMarking] = useState<NetworkMachine | null>(null);
@@ -60,8 +62,8 @@ export default function NetworkMachinesPage() {
     const counts = first?.counts;
     const canMark = !!first?.can_mark;
     const columns = useMemo(
-        () => machineColumns(project.slug, counts ?? {}, canMark ? setMarking : undefined),
-        [project.slug, counts, canMark],
+        () => machineColumns(t, project.slug, counts ?? {}, canMark ? setMarking : undefined),
+        [t, project.slug, counts, canMark],
     );
     const agents = chosen.length === 0 ? (counts?.agent ?? 0) : 0;
     return (
@@ -77,14 +79,14 @@ export default function NetworkMachinesPage() {
                 page={page}
                 total={counts && states.reduce((n, s) => n + (counts[s as MachineState] ?? 0), 0)}
                 rowID={(m) => m.mac}
-                search="Search address, MAC or note"
+                search={t("inventory:machines.search")}
                 detail={(m) => <Details machine={m} slug={project.slug} />}
                 notice={
                     agents > 0 && (
                         <p className="text-xs text-text-muted">
-                            {plural(agents, "machine that has an agent is", "machines that have an agent are")} left out.{" "}
+                            {t("inventory:machines.leftOut", { count: agents })}{" "}
                             <Button variant="link" size="xs" className="px-0" onClick={() => state.setFilter("state", ALL)}>
-                                Show all
+                                {t("inventory:machines.showAll")}
                             </Button>
                         </p>
                     )
@@ -108,30 +110,29 @@ export default function NetworkMachinesPage() {
 }
 
 function Notices({ page }: { page: MachinesPage }) {
+    const t = useT();
     const project = useCurrentProject();
     const { can } = useAccess(project.id);
     return (
         <>
             {!page.collecting && (
                 <Alert
-                    title="Neighbours are not collected"
+                    title={t("inventory:machines.off")}
                     action={
                         can("inventory:policy") && (
                             <Button asChild size="sm" variant="outline">
-                                <Link to={projectHref(project.slug, "settings/collection")}>Open data collection</Link>
+                                <Link to={projectHref(project.slug, "settings/collection")}>{t("inventory:machines.openCollection")}</Link>
                             </Button>
                         )
                     }
                 >
-                    Linux hosts can report which machines answered them on their own networks. This is off by default, because it lists the
-                    phones and computers of people too, with the times they were there. Nothing is sent into the network.
-                    {page.kept > 0 && " What was collected before stays."}
+                    {t("inventory:machines.offWhy")}
+                    {page.kept > 0 && t("common:space") + t("inventory:machines.offKept")}
                 </Alert>
             )}
             {page.kept >= page.limit && (
-                <Alert tone="warning" title="The list is full">
-                    A project keeps {page.limit.toLocaleString()} machines, and new ones are not added. An admin of the server can set after how
-                    many days machines that were not seen again are deleted.
+                <Alert tone="warning" title={t("inventory:machines.full")}>
+                    {t("inventory:machines.fullWhy", { n: page.limit.toLocaleString(locale()) })}
                 </Alert>
             )}
         </>
@@ -139,13 +140,14 @@ function Notices({ page }: { page: MachinesPage }) {
 }
 
 function Nothing({ page }: { page?: MachinesPage }) {
+    const t = useT();
     if (page && page.kept > 0) {
         return (
             <StateView
                 state="empty"
                 icon={<Radar />}
-                title="Every machine seen has an agent"
-                description="Only machines that a host talked to are seen, so quiet ones can be missing."
+                title={t("inventory:machines.allKnown")}
+                description={t("inventory:machines.allKnownWhy")}
             />
         );
     }
@@ -153,12 +155,8 @@ function Nothing({ page }: { page?: MachinesPage }) {
         <StateView
             state="empty"
             icon={<Radar />}
-            title="No machines yet"
-            description={
-                page?.collecting
-                    ? "They appear when Linux hosts with a current agent were asked for their neighbours, at the next collection."
-                    : "Switch the collection on to see which machines on the networks of your hosts have no agent."
-            }
+            title={t("inventory:machines.none")}
+            description={t(page?.collecting ? "inventory:machines.noneYet" : "inventory:machines.noneOff")}
         />
     );
 }
@@ -169,40 +167,41 @@ const SORTED = [
 ];
 
 const machineColumns = (
+    t: T,
     slug: string,
     counts: MachinesPage["counts"],
     mark?: (m: NetworkMachine) => void,
 ): ServerColumn<NetworkMachine>[] => [
-    { id: "machine", header: "Machine", primary: true, cell: (m) => <Machine {...m} /> },
+    { id: "machine", header: t("inventory:column.machine"), primary: true, cell: (m) => <Machine {...m} /> },
     {
         id: "state",
-        header: "Known as",
+        header: t("inventory:machines.knownAs"),
         phone: "below",
         cell: (m) => <Known machine={m} />,
-        filter: { options: ALL.map((s) => ({ value: s, label: STATES[s].label, count: counts[s] ?? 0 })) },
+        filter: { options: ALL.map((s) => ({ value: s, label: t(`inventory:machines.state.${s}`), count: counts[s] ?? 0 })) },
     },
     {
         id: "seen_by",
-        header: "Seen by",
+        header: t("inventory:machines.seenBy"),
         phone: "left",
         cell: ({ seen_by: [first], seen_by_total: total }) =>
             first && (
                 <>
                     <HostLink project={slug} id={first.id} name={first.name} view="neighbours" />
-                    {total > 1 && <span className="text-xs text-text-muted"> and {total - 1} more</span>}
+                    {total > 1 && <span className="text-xs text-text-muted"> {t("inventory:moreHosts", { n: total - 1 })}</span>}
                 </>
             ),
     },
     {
         id: "first_seen",
-        header: "First seen",
+        header: t("inventory:machines.firstSeen"),
         sort: true,
         className: "text-text-secondary",
         cell: (m) => at(m.first_seen_unix),
     },
     {
         id: "last_seen",
-        header: "Last seen",
+        header: t("inventory:machines.lastSeen"),
         sort: true,
         phone: "right",
         className: "text-text-secondary",
@@ -212,16 +211,16 @@ const machineColumns = (
         ? [
               {
                   id: "actions",
-                  header: "Actions",
+                  header: t("inventory:column.actions"),
                   actions: true,
                   phone: "below" as const,
                   cell: (m: NetworkMachine) =>
                       m.state === "expected" ? (
-                          <IconButton label={`Change the note of ${m.mac}`} icon={<Pencil />} onClick={() => mark(m)} />
+                          <IconButton label={t("inventory:machines.changeNote", { mac: m.mac })} icon={<Pencil />} onClick={() => mark(m)} />
                       ) : (
                           m.state !== "agent" && (
                               <Button size="sm" variant="outline" onClick={() => mark(m)}>
-                                  Mark as expected
+                                  {t("inventory:machines.mark")}
                               </Button>
                           )
                       ),
@@ -231,23 +230,37 @@ const machineColumns = (
 ];
 
 function Details({ machine: m, slug }: { machine: NetworkMachine; slug: string }) {
+    const t = useT();
     const more = m.seen_by_total - m.seen_by.length;
     return (
         <MachineDetails
             machine={m}
             more={[
                 {
-                    label: "Seen by",
+                    label: t("inventory:machines.seenBy"),
                     value: (
                         <span className="flex flex-wrap gap-x-3">
                             {m.seen_by.map((h) => (
                                 <HostLink key={h.id} project={slug} id={h.id} name={h.name} view="neighbours" />
                             ))}
-                            {more > 0 && <span className="text-text-muted">and {more} more</span>}
+                            {more > 0 && <span className="text-text-muted">{t("inventory:moreHosts", { n: more })}</span>}
                         </span>
                     ),
                 },
-                ...(m.marked_at_unix ? [{ label: "Marked", value: <>by {m.marked_by || "someone"} {at(m.marked_at_unix)}</> }] : []),
+                ...(m.marked_at_unix
+                    ? [
+                          {
+                              label: t("inventory:machines.marked"),
+                              value: (
+                                  <Trans
+                                      k="inventory:machines.markedBy"
+                                      values={{ who: m.marked_by || t("inventory:machines.someone") }}
+                                      parts={{ time: at(m.marked_at_unix) }}
+                                  />
+                              ),
+                          },
+                      ]
+                    : []),
             ]}
         />
     );
@@ -264,39 +277,40 @@ function MarkDialog({
     close: () => void;
     done: () => void;
 }) {
+    const t = useT();
     const [note, setNote] = useState(machine.note ?? "");
     const marked = machine.state === "expected";
     // The dialog shows what goes wrong, for both of its buttons.
     const [remove, setRemove] = useState(false);
     const save = async () => {
         await markNetworkMachine(projectID, machine.mac, { expected: !remove, note: remove ? "" : note.trim() });
-        toast.success(remove ? "No longer marked" : "Marked as expected");
+        toast.success(t(remove ? "inventory:machines.unmarked" : "inventory:machines.isMarked"));
         done();
     };
     return (
         <FormDialog
             open
             onOpenChange={(open) => !open && close()}
-            title={remove ? "Remove the mark?" : marked ? "Expected machine" : "Mark as expected"}
+            title={t(remove ? "inventory:machines.unmarkTitle" : marked ? "inventory:machines.expectedTitle" : "inventory:machines.mark")}
             description={
                 remove
-                    ? "The machine is listed again as what it was before, and the note is deleted."
-                    : `${machine.addresses[0]?.address ?? ""} ${machine.mac} needs no agent. It stays in the list, with your note.`
+                    ? t("inventory:machines.unmarkWhy")
+                    : t("inventory:machines.markWhy", { address: machine.addresses[0]?.address ?? "", mac: machine.mac })
             }
-            submitLabel={remove ? "Remove mark" : marked ? "Save" : "Mark as expected"}
+            submitLabel={t(remove ? "inventory:machines.unmark" : marked ? "common:actions.save" : "inventory:machines.mark")}
             onSubmit={save}
             extraActions={
                 marked &&
                 !remove && (
                     <Button type="button" variant="outline" onClick={() => setRemove(true)}>
-                        Remove mark
+                        {t("inventory:machines.unmark")}
                     </Button>
                 )
             }
         >
             {!remove && (
-                <Field label="What it is" hint="Optional, for everyone who can see the list.">
-                    <Input placeholder="Printer, 2nd floor" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} autoFocus />
+                <Field label={t("inventory:machines.note")} hint={t("inventory:machines.noteHint")}>
+                    <Input placeholder={t("inventory:machines.noteExample")} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} autoFocus />
                 </Field>
             )}
         </FormDialog>

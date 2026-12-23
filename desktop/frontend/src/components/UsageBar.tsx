@@ -1,6 +1,7 @@
 import { CSSProperties } from "react";
 
 import { font, palette, radius } from "../layout/theme";
+import { useT } from "@/i18n";
 
 // UsageBar renders the thin "[▰▰▰░░] 42%" style inline progress bar
 // the redesign uses for CPU / MEM / DISK on every host listing. The
@@ -28,10 +29,11 @@ export default function UsageBar({
     width = 64,
     color,
     showText = true,
-    label = "Usage",
+    label,
     style,
     "data-testid": dataTestId,
 }: Props) {
+    const t = useT();
     const clamped = Math.max(0, Math.min(100, value));
     const fill = color ?? (clamped >= 80 ? palette.warning : palette.textSecondary);
     return (
@@ -50,7 +52,7 @@ export default function UsageBar({
                 aria-valuenow={clamped}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-label={label}
+                aria-label={label ?? t("common:usage")}
                 style={{
                     display: "inline-block",
                     width,

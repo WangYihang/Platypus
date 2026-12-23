@@ -7,6 +7,7 @@ import { authFetchOn } from "./auth";
 import { waitFor } from "./retryWait";
 import { type Sender, asSender } from "./upload-senders";
 import { ApiError } from "./apiError";
+import { t } from "@/i18n";
 
 /** Answer of the routes under /fs/uploads. */
 export interface UploadStatus {
@@ -132,7 +133,7 @@ export async function continueUpload(c: Unsent, transferId: string): Promise<boo
             const same =
                 c.file.size === st.size &&
                 (st.received === 0 || (await chainOf(c.file, st.received, st.part_size!, c.signal)) === st.chain);
-            if (!same) throw new Error("This is not the same file, or it has changed.");
+            if (!same) throw new Error(t("transfers:error.otherFile"));
         }
         sender.show("sending");
         return drive(c, st, sender);
@@ -148,7 +149,7 @@ const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "
 export async function chainOf(file: Blob, end: number, partSize: number, signal?: AbortSignal): Promise<string> {
     // Browsers have it only on https:// and localhost.
     if (!globalThis.crypto?.subtle) {
-        throw new Error("The browser can compare the file only over HTTPS. Cancel this upload and start again.");
+        throw new Error(t("transfers:error.needsHttps"));
     }
     let chain = new Uint8Array(32);
     for (let at = 0; at < end; at += partSize) {
@@ -200,7 +201,7 @@ async function drive(c: Unsent, st: UploadStatus, sender: Sender): Promise<boole
                 await sender.sleep(PAUSED_POLL_MS, c.signal);
                 return status();
             }
-            if (!c.file) throw new Error("Choose the file to go on with this upload.");
+            if (!c.file) throw new Error(t("transfers:error.noFile"));
             return call(c, `${url}?offset=${st.received}&chain=${st.chain}`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/octet-stream" },
@@ -209,7 +210,7 @@ async function drive(c: Unsent, st: UploadStatus, sender: Sender): Promise<boole
         }
         if (finishes > 0) {
             // The host could not finish it. That may pass, as a lost link does.
-            if (finishes >= FINISH_TRIES) throw new Error(st.error || "The host could not finish the upload.");
+            if (finishes >= FINISH_TRIES) throw new Error(st.error || t("transfers:error.notFinished"));
             await sender.sleep(waitFor(finishes), c.signal);
         }
         finishes++;
@@ -230,7 +231,7 @@ async function drive(c: Unsent, st: UploadStatus, sender: Sender): Promise<boole
     }
     if (st.status === "done") return true;
     if (kept) return false;
-    throw new Error(st.status === "canceled" ? "The upload was canceled." : st.error || "The upload failed.");
+    throw new Error(st.status === "canceled" ? t("transfers:error.canceled") : st.error || t("transfers:error.failed"));
 }
 
 /** resync asks where the upload is after the error e, until it knows. */
@@ -286,6 +287,6 @@ async function checkReadable(file: File, e: unknown): Promise<void> {
     try {
         await file.slice(0, 1).arrayBuffer();
     } catch {
-        throw new Error("The file was changed, moved or deleted on this computer while it was being uploaded. Upload it again.");
+        throw new Error(t("transfers:error.fileGone"));
     }
 }

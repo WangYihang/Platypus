@@ -13,5 +13,8 @@
         "adminPassword": "Admin password",
         "submit": "Create admin"
     },
-    "backToServers": "Back to servers"
+    "backToServers": "Back to servers",
+    "url": "Must be a valid URL",
+    "required": "Required",
+    "min8": "Min 8 chars"
 }

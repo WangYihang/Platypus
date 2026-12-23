@@ -1,0 +1,834 @@
+{
+    "shared": {
+        "heldBack": {
+            "needsNewer": "{{feature}} needs a newer agent",
+            "cannotRun": "{{feature}} cannot run on this agent",
+            "why": "The server holds <plugin>{{plugin}}</plugin> v{{version}} back from this agent: {{reason}}.",
+            "upgradeTo": "Upgrade the agent to {{version}}; the plugin is installed when it reconnects.",
+            "upgrade": "Upgrade the agent; the plugin is installed when it reconnects."
+        },
+        "findings": {
+            "title": "Findings",
+            "from": "From {{when}}",
+            "none": "The checks found nothing.",
+            "noneInRead": "The checks found nothing in what could be read."
+        },
+        "severity": {
+            "critical": "critical",
+            "high": "high",
+            "medium": "medium",
+            "low": "low",
+            "info": "info"
+        },
+        "confidence": {
+            "medium": "medium confidence",
+            "low": "low confidence"
+        },
+        "confidenceWhy": {
+            "medium": "Worked out from what was read; the host did not confirm it",
+            "low": "The value is an assumed default"
+        },
+        "notAllRead": "Not everything was read",
+        "coverage": "Coverage",
+        "notListed": "Not listed: {{items}}.",
+        "listComma": ", ",
+        "unread": {
+            "container_one": "{{count}} container or image could not be read or understood",
+            "container_other": "{{count}} containers and images could not be read or understood",
+            "file_one": "{{count}} file or line could not be read or understood",
+            "file_other": "{{count}} files and lines could not be read or understood",
+            "part_one": "{{count}} part could not be read or understood",
+            "part_other": "{{count}} parts could not be read or understood",
+            "path_one": "{{count}} path could not be read or understood",
+            "path_other": "{{count}} paths could not be read or understood",
+            "place_one": "{{count}} place could not be read or understood",
+            "place_other": "{{count}} places could not be read or understood",
+            "thing_one": "{{count}} thing could not be read or understood",
+            "thing_other": "{{count}} things could not be read or understood"
+        },
+        "allRead": {
+            "container": "Every container and image that was found could be read.",
+            "file": "Every file that was looked at could be read.",
+            "part": "Everything that was found could be read.",
+            "path": "Every watched path could be read.",
+            "place": "Every place that was looked at could be read.",
+            "thing": "Everything that was looked at could be read."
+        },
+        "collected": "Collected {{items}}",
+        "collectedWithFindings": "Collected {{items}}, {{findings}}",
+        "ownersMissing": "The agent is too old to say who owns a file, so files of another user are not found. Upgrade it.",
+        "collectNow": "Collect now",
+        "status": {
+            "label": "Collection status",
+            "collected": "Last collected {{when}}",
+            "collectedOnConnect": "Last collected {{when}} on connect",
+            "collectedOnDemand": "Last collected {{when}} on demand",
+            "collectedOnSchedule": "Last collected {{when}} on schedule",
+            "collectedAfterAlert": "Last collected {{when}} after an alert",
+            "never": "Not collected yet",
+            "off": "automatic collection is off for this host",
+            "noSchedule": "scheduled collection is off",
+            "whenOnline": "next collection when the host is online",
+            "due": "next collection due now",
+            "next": "next {{when}}",
+            "failed": "Last attempt {{when}} failed: {{error}}",
+            "failedInARow": "Last attempt {{when}} failed ({{n}} times in a row): {{error}}",
+            "gaps": "Not collected",
+            "gapsBelow": "Not collected:"
+        },
+        "noCollector": {
+            "title": "{{kind}}: nothing collects this here",
+            "open": "Open Plugins",
+            "why": "The host does not have the plugin <plugin>{{plugin}}</plugin>, or it is disabled.",
+            "stays": "What is shown was collected {{when}}."
+        },
+        "openInFiles": "Open in Files",
+        "hidden": {
+            "label": "Hidden",
+            "maybeSecret": "This may hold a secret. Seeing it needs inventory:secrets",
+            "needs": "Seeing it needs inventory:secrets"
+        },
+        "redaction": {
+            "values": "Values are hidden, only the variable names are shown",
+            "all": "{{hidden}}: your project role lacks inventory:secrets. Ask a project admin for access.",
+            "policy": "This host's inventory policy masks secrets. Masked values read [redacted].",
+            "policyCount": "This host's inventory policy masks secrets ({{n}} masked). Masked values read [redacted].",
+            "disabled": "Collection is disabled by this host's inventory policy; the data shown is from the last collection."
+        },
+        "refresh": {
+            "off": "Off",
+            "updated": "Updated {{when}}",
+            "auto": "Auto refresh",
+            "interval": "Auto refresh interval"
+        },
+        "actions": {
+            "header": "Actions",
+            "for": "Actions for {{name}}",
+            "done": "{{action}} {{name}}: ok"
+        },
+        "part": {
+            "found": "The host found {{n}}. Its list is too long to read whole, so it cannot be sorted or filtered here.",
+            "cut": "The host has {{all}}; the first {{n}} are listed, and cannot be sorted or filtered.",
+            "cutUnknown": "The host has more than {{n}}; the first {{n}} are listed, and cannot be sorted or filtered.",
+            "searchesAll": "The search looks at all of them."
+        },
+        "flags": {
+            "header": "Flags",
+            "chip": "Flag",
+            "any": "Any flag",
+            "show": "Show the {{what}}"
+        },
+        "emptyFiles": "{{n}} empty files",
+        "asOfLast": "As of the last collection",
+        "onOff": {
+            "on": "On",
+            "off": "Off"
+        },
+        "includeDisabled": "Include disabled",
+        "yesNo": {
+            "yes": "Yes",
+            "no": "No"
+        },
+        "more": "and {{n}} more",
+        "none": "None",
+        "notKnown": "Not known",
+        "notReported": "Not reported",
+        "empty": "Empty",
+        "items": "{{n}} items",
+        "andMore": "{{items}} and {{n}} more",
+        "firstListed": "the first {{n}} are listed",
+        "notCollected": "Not collected",
+        "unreadable": "Could not be read",
+        "noName": "No name",
+        "semicolon": "; "
+    },
+    "autostart": {
+        "notListed": {
+            "notStarted": "{{n}} systemd units from packages that nothing starts",
+            "masked": "{{n}} masked systemd units",
+            "replaced": "{{n}} init scripts that a systemd unit replaces"
+        },
+        "whatOfThis": "What of this starts by itself",
+        "off": "Off",
+        "runsAs": "Runs as",
+        "whoMaySudo": "Who may use sudo",
+        "eachUser": "Each user",
+        "starts": "Starts",
+        "scope": "Scope",
+        "ofSystem": "System",
+        "ofUser": "User",
+        "ownFiles": "A user's own files",
+        "kinds": {
+            "cron": "cron",
+            "at": "at job",
+            "systemd": "systemd",
+            "init": "Init script",
+            "preload": "Preloaded library",
+            "shell": "Shell startup file",
+            "ssh": "SSH rc file",
+            "desktop": "Desktop autostart",
+            "sudo": "sudo rule"
+        },
+        "triggers": {
+            "schedule": "On schedule",
+            "boot": "At boot",
+            "login": "At login",
+            "event": "On an event",
+            "once": "Once",
+            "program_start": "With every program",
+            "ssh_login": "At SSH login",
+            "desktop_login": "At desktop login",
+            "sudo": "With sudo",
+            "none": "Nothing starts it"
+        },
+        "flags": {
+            "reverseShell": "Reverse shell",
+            "writableByEveryone": "Anyone can write",
+            "ownedByOther": "Owned by another user",
+            "downloadAndRun": "Downloads and runs",
+            "encodedCommand": "Encoded command",
+            "runsFromTemp": "Runs from temp",
+            "preload": "Preloads a library",
+            "sudoAllWithoutPassword": "All, no password",
+            "sudoEveryone": "For everyone",
+            "writableByGroup": "A group can write",
+            "rootRunsFromHome": "root runs from a home",
+            "hiddenPath": "Hidden path",
+            "sudoNoAuthentication": "Never asks for a password",
+            "sudoCommandWithoutPassword": "No password",
+            "sudoNegatedCommand": "Forbids single commands"
+        },
+        "these": "what starts by itself",
+        "collected": "{{n}} entries",
+        "notCollected": "What starts by itself was not collected yet",
+        "hint": "It is read when the agent connects, on a schedule, and with “Collect now”. The text of scripts and startup files stays on the host.",
+        "entries": "Entries",
+        "commandsHidden": "Commands are hidden, and the search does not look into them",
+        "searchCommands": "Search name, file, user or command",
+        "search": "Search name, file or user",
+        "none": "Nothing starts by itself",
+        "liveViews": "As of the last collection. Live: <services>Services</services>, <tasks>Scheduled tasks</tasks>",
+        "commands": "Commands",
+        "textStaysOpen": "The text stays on the host. Open the file to see it.",
+        "textStays": "The text stays on the host.",
+        "cut": "Cut",
+        "cutWhy": "The commands were too long or too many to collect in full.",
+        "alsoFrom": "Also from",
+        "owner": "Owner (uid:gid)",
+        "changed": "Changed",
+        "live": "Live",
+        "lines_one": "Line {{lines}}",
+        "lines_other": "Lines {{lines}}",
+        "linesAndMore": "Lines {{lines}} and {{n}} more",
+        "openInTasks": "Open in Scheduled tasks",
+        "openInServices": "Open in Services",
+        "coverage": "Looked at: cron, at, systemd, init scripts, shell startup files, SSH rc files, desktop autostart and sudoers. Not looked at: PAM, udev rules, kernel modules, inittab, transient systemd units, and the hooks of package managers, network managers and git."
+    },
+    "neighbours": {
+        "these": "the neighbours",
+        "notCollected": "The neighbours were not collected yet",
+        "title": "Neighbours",
+        "machine": "Machine",
+        "knownAs": "Known as",
+        "interface": "Interface",
+        "lastAnswered": "Last answered",
+        "hint": "They are read when the agent connects, on a schedule, and with “Collect now”. Nothing is sent into the network.",
+        "search": "Search address or MAC",
+        "none": "No neighbours",
+        "noneWhy": "The host talked to no machine on its own networks shortly before.",
+        "coverage": "Read from the kernel, which keeps who answered this host in the last minutes. Quiet machines are missing, and so are networks that exist only inside the host, such as those of containers.",
+        "allMachines": "Machines of all hosts",
+        "off": {
+            "title": "Neighbours are not collected from this host",
+            "why": "The inventory policy leaves them out, as it does by default, because they list machines of other people too. It is in the <settings>data collection settings</settings> of the project."
+        }
+    },
+    "netSecurity": {
+        "listeners": {
+            "none": "No listeners found",
+            "title": "Listeners",
+            "search": "Search port, address or program"
+        },
+        "certificates": {
+            "aside": "The first in each file",
+            "none": "No certificates found",
+            "title": "Certificates",
+            "search": "Search name or path"
+        },
+        "notListed": {
+            "authorities": "{{n}} files of trusted authorities",
+            "binary": "{{n}} certificates in binary form"
+        },
+        "flags": {
+            "dataService": "Often has no login",
+            "database": "Database can be reached",
+            "cleartext": "Sends passwords unencrypted",
+            "expired": "Expired",
+            "expiresSoon": "Expires soon",
+            "weak": "Weak cryptography"
+        },
+        "scopes": {
+            "all": "Every address of the host",
+            "public": "A public address",
+            "private": "A private network",
+            "link_local": "The local link",
+            "loopback": "Only this host"
+        },
+        "usually": "Usually {{service}}",
+        "reachedThrough": "Reached through",
+        "certificate": "Certificate",
+        "issuedBy": "Issued by",
+        "itself": "Itself",
+        "expires": "Expires",
+        "these": "the network security",
+        "notCollected": "The network security was not collected yet",
+        "hint": "It is read when the agent connects, on a schedule, and with “Collect now”. The host looks nothing up and connects to nothing.",
+        "firewallAndDNS": "the firewall and DNS",
+        "firewall": {
+            "title": "Firewall",
+            "aside": "What happens to connections that come in",
+            "notKnown": "Not known.",
+            "states": {
+                "default_deny": "Blocks what no rule allows",
+                "partial": "Blocks only some",
+                "open": "Lets everything in",
+                "no_tool": "No firewall",
+                "unknown": "Not known"
+            },
+            "rules": "{{backend}}, {{rules}}"
+        },
+        "dns": {
+            "aside": "As configured; nobody was asked",
+            "none": "No resolver is configured in the usual files.",
+            "servers": "Servers",
+            "aName": "A name",
+            "settings": {
+                "search": "Search domains",
+                "domain": "Domain",
+                "options": "Options"
+            },
+            "files": "Files",
+            "mode": "mode {{mode}}",
+            "modeAndTarget": "mode {{mode}}, links to {{target}}"
+        },
+        "details": {
+            "error": "Error",
+            "names": "Names",
+            "subject": "Subject",
+            "issuer": "Issuer",
+            "valid": "Valid",
+            "fromTo": "{{from}} to {{to}}",
+            "authority": "Authority",
+            "isCA": "Yes, it may issue certificates",
+            "afterIt": "After it in the file",
+            "more_one": "{{count}} more certificate",
+            "more_other": "{{count}} more certificates"
+        },
+        "coverage": "Nothing was scanned, looked up or connected to. Not seen: a firewall outside the host, sockets and rules of containers with a network of their own, rules of iptables-legacy next to nftables, and certificates in other places than /etc/ssl, /etc/pki, /etc/letsencrypt, /etc/kubernetes and those of nginx, Apache and HAProxy. A port number does not prove what answers there. See <network>Network</network> and <firewall>Firewall</firewall> for what they are right now."
+    },
+    "packageAudit": {
+        "updates": {
+            "aside": "From the package lists the host has",
+            "none": "No pending updates found",
+            "title": "Pending updates",
+            "search": "Search package, version or advisory"
+        },
+        "repositories": {
+            "aside": "Where packages come from",
+            "none": "No repositories found",
+            "title": "Repositories",
+            "search": "Search name, address or file"
+        },
+        "keys": {
+            "aside": "Whoever has one can sign packages for this host",
+            "none": "No trusted keys found",
+            "title": "Trusted keys",
+            "search": "Search name, fingerprint or file"
+        },
+        "notListed": "{{n}} repositories over the limit",
+        "flags": {
+            "security": "Security update",
+            "notSigned": "Not signed",
+            "http": "Plain HTTP"
+        },
+        "signed": {
+            "yes": "Must be signed",
+            "no": "Not checked",
+            "not_known": "Not known"
+        },
+        "versions": "Installed and available",
+        "repository": "Repository",
+        "fixesFlaw": "Fixes a security flaw",
+        "noAddress": "No address",
+        "inUse": "In use",
+        "turnedOff": "Turned off",
+        "rpmDatabase": "RPM database",
+        "fingerprint": "Fingerprint",
+        "keyUnreadable": "Could not be read: {{error}}",
+        "errorNotKnown": "not known",
+        "trustedFor": "Trusted for",
+        "everyRepository": "Every repository",
+        "namingRepositories": "Repositories that name it",
+        "files": {
+            "title": "Changed programs and libraries",
+            "check": "Check files",
+            "checkedSome": "Files checked, {{n}} changed",
+            "checkedNone": "Files checked, none changed",
+            "search": "Search path",
+            "none": "No changed files found",
+            "notChecked": "Not checked yet. The package manager compares every installed file with its checksum, which can take over a minute.",
+            "changed": "{{n}} changed",
+            "noneFound": "None found",
+            "checked": "Checked {{when}}",
+            "notRead": "{{n}} could not be read"
+        },
+        "these": "the updates",
+        "notCollected": "The updates were not collected yet",
+        "hint": "They are read when the agent connects, on a schedule, and with “Collect now”. The host refreshes no lists and installs nothing.",
+        "title": "Updates",
+        "summary": "the summary",
+        "restart": {
+            "label": "Restart",
+            "needed": "Needed",
+            "notNeeded": "Not needed",
+            "running": "Running: {{kernel}}."
+        },
+        "automatic": {
+            "label": "By itself",
+            "on": "Installs updates",
+            "listsOnly": "Only looks for them",
+            "off": "Not set up"
+        },
+        "securityUpdates": "Security updates",
+        "securityPatches": "Security patches",
+        "allUpdates": "All updates",
+        "listsRefreshed": "Lists refreshed",
+        "oldest": "the oldest, {{repository}}",
+        "andMore": "{{items}} and more",
+        "pending": "{{n}} pending",
+        "noneMarked": "None that is marked",
+        "notMarked": "Not known for {{n}} more: the repository does not say.",
+        "details": {
+            "addresses": "Addresses",
+            "keys": "Keys",
+            "anyKey": "Not limited to a key",
+            "login": "Login",
+            "needsLogin": "Needs one, which was not collected"
+        },
+        "coverage": "The package lists were not refreshed, so newer updates are not seen. pacman and apk never say what fixes a security flaw. Not seen: software installed without the package manager, such as Snap, Flatpak, pip and container images, and services that still use an old library. That an update is missing does not prove that the flaw can be used. See <packages>Packages</packages> for what is installed right now."
+    },
+    "columns": {
+        "service": "Service",
+        "status": "Status",
+        "state": "State",
+        "description": "Description",
+        "command": "Command",
+        "user": "User",
+        "kind": "Kind",
+        "source": "Source",
+        "enabled": "Enabled",
+        "mountedOn": "Mounted on",
+        "type": "Type",
+        "size": "Size",
+        "action": "Action",
+        "protocol": "Protocol",
+        "path": "Path",
+        "when": "When",
+        "package": "Package",
+        "process": "Process",
+        "program": "Program",
+        "container": "Container",
+        "port": "Port",
+        "address": "Address",
+        "name": "Name",
+        "file": "File",
+        "mode": "Mode",
+        "key": "Key",
+        "signature": "Signature"
+    },
+    "services": {
+        "displayName": "Display name",
+        "startType": "Start type",
+        "states": {
+            "running": "running",
+            "stopped": "stopped",
+            "start_pending": "start_pending",
+            "stop_pending": "stop_pending",
+            "continue_pending": "continue_pending",
+            "pause_pending": "pause_pending",
+            "paused": "paused",
+            "unknown": "unknown",
+            "active": "active",
+            "inactive": "inactive",
+            "failed": "failed",
+            "activating": "activating",
+            "deactivating": "deactivating",
+            "reloading": "reloading",
+            "maintenance": "maintenance"
+        },
+        "startTypes": {
+            "boot": "boot",
+            "system": "system",
+            "automatic": "automatic",
+            "manual": "manual",
+            "disabled": "disabled",
+            "unknown": "unknown"
+        },
+        "start": "Start",
+        "stop": "Stop",
+        "restart": "Restart",
+        "enable": "Enable on boot",
+        "disable": "Disable on boot",
+        "confirmStop": "Stop {{name}}?",
+        "confirmRestart": "Restart {{name}}?",
+        "confirmRestartUnit": "Restart {{name}}? In-flight requests on this unit will be interrupted.",
+        "searchName": "Search name",
+        "search": "Search name or description",
+        "none": "No services",
+        "load": "Load",
+        "sub": "Sub"
+    },
+    "cron": {
+        "schedule": "Schedule",
+        "kinds": {
+            "crontab": "user",
+            "system_crontab": "system",
+            "cron_d": "cron.d",
+            "run_parts": "run-parts",
+            "anacron": "anacron"
+        },
+        "includeDisabled": "Include disabled / commented-out",
+        "search": "Search command, user or file",
+        "none": "No cron jobs"
+    },
+    "disks": {
+        "filesystem": "Filesystem",
+        "used": "Used",
+        "available": "Available",
+        "usage": "Usage",
+        "usageOf": "Usage of {{path}}",
+        "none": "No file systems"
+    },
+    "mounts": {
+        "includePseudo": "Include pseudo file systems",
+        "title": "Mounts",
+        "flags": "Flags",
+        "options": "Options",
+        "mountpoint": "Mountpoint",
+        "mountedColumn": "Mounted",
+        "mounted": "Mounted",
+        "notMounted": "Not mounted",
+        "includeMounted": "Include mounted entries",
+        "search": "Search path, source or option",
+        "none": "No mounts but pseudo file systems",
+        "noneInFstab": "No fstab entry that is not mounted. Only Linux has the file"
+    },
+    "firewall": {
+        "rule": "Rule",
+        "direction": "Direction",
+        "destination": "Destination",
+        "profile": "Profile",
+        "any": "any",
+        "directions": {
+            "in": "in",
+            "out": "out"
+        },
+        "actions": {
+            "allow": "allow",
+            "pass": "pass",
+            "deny": "deny",
+            "drop": "drop",
+            "reject": "reject",
+            "block": "block",
+            "log": "log",
+            "masquerade": "masquerade"
+        },
+        "search": "Search name, address or port",
+        "none": "No firewall rules"
+    },
+    "tasks": {
+        "task": "Task",
+        "triggers": "Triggers",
+        "action": "Action",
+        "nextRun": "Next run",
+        "lastRun": "Last run",
+        "runAs": "Run as",
+        "moreActions": "(+{{n}} more)",
+        "states": {
+            "Ready": "Ready",
+            "Running": "Running",
+            "Queued": "Queued",
+            "Disabled": "Disabled",
+            "Unknown": "Unknown"
+        },
+        "search": "Search name, path or action",
+        "none": "No scheduled tasks"
+    },
+    "log": {
+        "since": "Since",
+        "priorityColumn": "Priority",
+        "unit": "Unit",
+        "message": "Message",
+        "priority": {
+            "emergency": "Emergency",
+            "alert": "Alert",
+            "critical": "Critical",
+            "error": "Error",
+            "warning": "Warning",
+            "notice": "Notice",
+            "info": "Info",
+            "debug": "Debug"
+        },
+        "atLeast": {
+            "emergency": "Emergency",
+            "alert": "Alert or worse",
+            "critical": "Critical or worse",
+            "error": "Error or worse",
+            "warning": "Warning or worse",
+            "notice": "Notice or worse",
+            "info": "Info or worse",
+            "debug": "Debug or worse"
+        },
+        "search": "Search messages, as a pattern",
+        "empty": "The log is empty",
+        "noneOfKernel": "No kernel warnings or errors in the journal",
+        "kernel": {
+            "title": "Kernel log",
+            "aside": "Warnings and errors, unless you filter by priority. Read from the host now"
+        }
+    },
+    "packages": {
+        "version": "Version",
+        "architecture": "Architecture",
+        "installedVersion": "Installed",
+        "availableVersion": "Available",
+        "installed": "Installed",
+        "upgradable": "Upgradable",
+        "search": "Search name or version",
+        "none": "No packages",
+        "noUpdates": "Nothing to upgrade",
+        "listsRefreshed": "The host refreshed its package lists {{when}}.",
+        "listsAgeUnknown": "The host refreshed its package lists at a time that is not known."
+    },
+    "views": {
+        "packageAudit": "Updates & trust"
+    },
+    "users": {
+        "users": "Users",
+        "groups": "Groups",
+        "sudoers": "Sudoers",
+        "fullName": "Full name",
+        "home": "Home",
+        "group": "Group",
+        "members": "Members",
+        "who": "Who",
+        "how": "How",
+        "states": {
+            "locked": "Locked",
+            "active": "Active"
+        },
+        "includeSystem": "Include system accounts",
+        "searchUsers": "Search name, group or shell",
+        "searchGroups": "Search name or member",
+        "search": "Search",
+        "none": "No accounts but those of the system",
+        "noGroups": "No groups but those of the system",
+        "noSudoers": "Nobody may use sudo",
+        "shell": "Shell"
+    },
+    "network": {
+        "noProcess": "No process was found for this port.",
+        "processOf": "{{name}} ({{pid}}), started by {{parent}}",
+        "cut": "{{command}} … (cut)",
+        "moreProcesses_one": "{{count}} more process has this port open.",
+        "moreProcesses_other": "{{count}} more processes have this port open.",
+        "searchListeners": "Search port, address, process, service or container",
+        "searchAddresses": "Search port or address",
+        "part": "The host listens on more than these {{n}}. They cannot be searched, sorted or filtered.",
+        "noListeners": "No listening sockets",
+        "missing": {
+            "onlyLinux": "Which process listens is only known on Linux.",
+            "updatePlugin": "Update the plugin sys-net-linux to see which process listens.",
+            "unreadable": "The agent may not look into {{n}} processes, so a port may lack its process. As root it can.",
+            "tooMany": "The host has too many open files to look at all, so a port may lack its process."
+        },
+        "local": "Local",
+        "peer": "Peer",
+        "listeners": "Listeners",
+        "connections": "Connections",
+        "searchConnections": "Search address, port or process",
+        "noConnections": "No connections",
+        "loginSession": "Login session",
+        "reachableOn": "Reachable on",
+        "exposure": {
+            "loopback": "This host only",
+            "any": "All addresses",
+            "address": "One address"
+        },
+        "protocols": {
+            "UDP client": "UDP client",
+            "TCP client": "TCP client"
+        },
+        "notFound": "Not found"
+    },
+    "hardware": {
+        "these": "the hardware",
+        "parts": "the parts",
+        "collected": "{{n}} parts",
+        "hidden": "Serial numbers, module parameters and the kernel command line are hidden",
+        "notCollected": "The hardware was not collected yet",
+        "hint": "It is read when the agent connects, on a schedule, and with “Collect now”.",
+        "inContainer": "This host is a container: most of what is here is of the machine it runs on.",
+        "coverage": "Not here: the health that disks measure themselves (SMART), temperatures and fans, the firmware of devices, and details that only a vendor’s driver has. Serial numbers and memory modules can only be read as root, and a virtual machine sees what its hypervisor shows.",
+        "flags": {
+            "unsigned": "No valid signature",
+            "diskMissing": "Disk missing",
+            "offline": "Offline"
+        },
+        "cpu": {
+            "sockets_one": "{{count}} socket",
+            "sockets_other": "{{count}} sockets",
+            "cores_one": "{{count}} core",
+            "cores_other": "{{count}} cores",
+            "threads_one": "{{count}} thread",
+            "threads_other": "{{count}} threads"
+        },
+        "chassis": {
+            "desktop": "Desktop",
+            "tower": "Tower",
+            "portable": "Portable",
+            "laptop": "Laptop",
+            "notebook": "Notebook",
+            "allInOne": "All in one",
+            "server": "Server chassis",
+            "rack": "Rack server",
+            "blade": "Blade",
+            "bladeEnclosure": "Blade enclosure",
+            "tablet": "Tablet",
+            "convertible": "Convertible",
+            "mini": "Mini PC"
+        },
+        "taints": {
+            "proprietary": "a proprietary module is loaded",
+            "forced": "a module was loaded by force",
+            "wrongHardware": "the kernel runs on hardware it was not made for",
+            "unloadedByForce": "a module was unloaded by force",
+            "machineCheck": "the processor reported a hardware error",
+            "badMemory": "memory was found in a bad state",
+            "byProgram": "a program marked it",
+            "oops": "the kernel had an internal error (oops)",
+            "acpiTable": "an ACPI table was replaced",
+            "warning": "the kernel warned of a problem",
+            "staging": "a driver in staging is loaded",
+            "firmware": "it works around a bug in the firmware",
+            "outOfTree": "a module from outside the kernel is loaded",
+            "unsigned": "a module without a valid signature is loaded",
+            "hung": "a task hung",
+            "livePatch": "it was patched while running",
+            "distribution": "the distribution marked it"
+        },
+        "kernel": {
+            "title": "Kernel",
+            "when": "{{at}}, {{ago}}",
+            "running": "Running kernel",
+            "started": "Started",
+            "bootID": "Boot ID",
+            "commandLine": "Command line",
+            "installed": "Installed",
+            "waits": "Waits for a reboot",
+            "tainted": "Tainted because",
+            "oom": "Killed for memory",
+            "oomKills_one": "{{count}} program",
+            "oomKills_other": "{{count}} programs",
+            "crashDumps": "Crash dumps"
+        },
+        "starts": {
+            "title": "Starts",
+            "all": "All in Logins",
+            "these": "the starts",
+            "none": "The logs that were read have no start of this host.",
+            "afterShutdown": "after a shutdown at {{at}}",
+            "unexpected": "No shutdown before",
+            "unexpectedWhy": "No shutdown is in the logs before this start: a crash, a power cut or a hard reset"
+        },
+        "serial": "Serial number",
+        "machine": {
+            "title": "Machine",
+            "numa": "NUMA nodes",
+            "node": "{{id}}: {{size}}, CPUs {{cpus}}",
+            "noCPUs": "none",
+            "model": "Model",
+            "form": "Form",
+            "chassisSerial": "Chassis serial",
+            "board": "Board",
+            "boardSerial": "Board serial",
+            "firmware": "Firmware",
+            "processor": "Processor",
+            "cores": "Cores",
+            "microcode": "Microcode",
+            "weaknesses": "Weaknesses",
+            "openWeakness": "Open",
+            "memory": "Memory",
+            "swap": "Swap",
+            "memoryErrors": "Memory errors",
+            "errorCounts": "{{corrected}} corrected, {{uncorrected}} uncorrected since the start",
+            "errorsNotCounted": "Not counted: no ECC memory, or no driver for it"
+        },
+        "speed": "Speed",
+        "dimms": {
+            "title": "Memory modules",
+            "none": "No memory modules",
+            "slot": "Slot",
+            "notNamed": "Not named",
+            "part": "Part"
+        },
+        "device": "Device",
+        "disks": {
+            "title": "Block devices",
+            "none": "No block devices",
+            "aside": "Space is under Disks",
+            "kinds": {
+                "disk": "Disk",
+                "raid": "RAID",
+                "mapper": "Mapped",
+                "loop": "Loop",
+                "virtual": "Virtual"
+            },
+            "mappedAs": "Mapped as",
+            "missing": "Missing disks",
+            "properties": "Properties",
+            "removable": "removable",
+            "readOnly": "read-only",
+            "rotational": "rotates, as far as the kernel knows",
+            "partitions": "Partitions"
+        },
+        "devices": {
+            "title": "Devices",
+            "none": "No devices",
+            "class": "Class",
+            "bus": "Bus",
+            "driver": "Driver",
+            "ids": "IDs"
+        },
+        "modules": {
+            "title": "Loaded modules",
+            "none": "No loaded modules",
+            "search": "Search module",
+            "module": "Module",
+            "usedBy": "Used by",
+            "notUsed": "No other module",
+            "parameters": "Parameters",
+            "noParameters": "None that can be read",
+            "withheld": "Its name is like that of a password, so the value never left the host",
+            "andMore": "and more",
+            "marksOf": "Marks",
+            "marks": {
+                "P": "Proprietary",
+                "O": "Built outside the kernel",
+                "E": "Without a valid signature",
+                "C": "Still in staging",
+                "F": "Loaded by force"
+            }
+        }
+    }
+}

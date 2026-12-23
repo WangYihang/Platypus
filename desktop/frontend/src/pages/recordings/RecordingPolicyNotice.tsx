@@ -2,6 +2,7 @@ import { CircleOff, Clock } from "lucide-react";
 
 import { Alert } from "@/components/ui/alert";
 import type { ListRecordingsResponse } from "../../lib/api";
+import { t } from "@/i18n";
 
 /** The recording settings a recordings list reports (#519). */
 export type RecordingPolicy = Pick<ListRecordingsResponse, "recording_enabled" | "retention_days">;
@@ -10,9 +11,9 @@ export type RecordingPolicy = Pick<ListRecordingsResponse, "recording_enabled" |
 // page: it must not promise recordings while recording is turned off.
 export function emptyRecordingsDescription(policy?: RecordingPolicy): string {
     if (policy?.recording_enabled === false) {
-        return "Terminal recording is turned off, so new shells are not recorded.";
+        return t("recordings:empty.off");
     }
-    return "Every interactive shell opened from this project will appear here as an asciinema-compatible recording.";
+    return t("recordings:empty.description");
 }
 
 // RecordingPolicyNotice tells the operator what the server's recording
@@ -29,13 +30,12 @@ export default function RecordingPolicyNotice({ policy }: { policy?: RecordingPo
             data-testid="recording-policy-notice"
             tone={off ? "warning" : "neutral"}
             icon={off ? <CircleOff className="text-warning" /> : <Clock />}
-            title={off ? "Terminal recording is turned off" : "Recordings are kept for a limited time"}
+            title={off ? t("recordings:policy.off") : t("recordings:policy.limited")}
         >
-            {off && <p>New terminal sessions are not recorded. Existing recordings stay viewable.</p>}
+            {off && <p>{t("recordings:policy.offWhy")}</p>}
             {days > 0 && (
                 <p>
-                    Recordings that started more than {days} day{days === 1 ? "" : "s"} ago are deleted
-                    automatically.
+                    {t("recordings:policy.retention", { count: days })}
                 </p>
             )}
         </Alert>

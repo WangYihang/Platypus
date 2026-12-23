@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 
 import type { Command } from "./commandRank";
 import { lazyPart } from "@/components/lazyPart";
+import { useT } from "@/i18n";
 
 // cmdk is only needed once a list opens.
 const CommandMenu = lazyPart(() => import("./CommandMenu"));
@@ -36,8 +37,8 @@ export function CrumbSlash({ className }: { className?: string }) {
 }
 
 interface Props extends Omit<ComponentProps<typeof Button>, "children"> {
-    // What is switched: "project", "host".
-    what: string;
+    // What is switched.
+    what: "project" | "host";
     current: string;
     commands: readonly Command[];
     footer?: (close: () => void) => ReactNode;
@@ -49,6 +50,7 @@ interface Props extends Omit<ComponentProps<typeof Button>, "children"> {
 
 // SwitchCrumb is a step whose alternatives are a searchable list.
 export function SwitchCrumb({ what, current, commands, footer, more, onQuery, onOpenChange, ...button }: Props) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const close = () => setOpen(false);
     return (
@@ -60,15 +62,15 @@ export function SwitchCrumb({ what, current, commands, footer, more, onQuery, on
             }}
         >
             <PopoverTrigger asChild>
-                <CrumbButton aria-label={`Switch ${what}, current ${current}`} {...button}>
+                <CrumbButton aria-label={t(`layout:switch.current.${what}`, { current })} {...button}>
                     <span className="truncate">{current}</span>
                 </CrumbButton>
             </PopoverTrigger>
             <PopoverContent align="start" className="w-72 max-w-[calc(100vw-2rem)] p-0">
                 <Suspense fallback={null}>
                     <CommandMenu
-                        label={`Switch ${what}`}
-                        placeholder={`Find a ${what}…`}
+                        label={t(`layout:switch.do.${what}`)}
+                        placeholder={t(`layout:switch.find.${what}`)}
                         commands={commands}
                         more={more}
                         onQuery={onQuery}

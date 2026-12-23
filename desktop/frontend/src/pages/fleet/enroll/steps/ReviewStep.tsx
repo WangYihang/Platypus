@@ -13,6 +13,7 @@ import {
 } from "../../../../lib/api";
 import { humanizeError } from "../../../../lib/humanizeError";
 import { Step } from "../steps";
+import { useT } from "@/i18n";
 
 interface Props {
     summary: Array<{ label: string; value: string; editStep: Step }>;
@@ -35,10 +36,11 @@ export default function ReviewStep({
     presetSnapshot,
     onSaved,
 }: Props) {
+    const t = useT();
     return (
         <div className="space-y-3" data-testid="enroll-wizard-review">
             <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
-                Review configuration before generating the install command.
+                {t("enrollment:review.hint")}
             </div>
             <div className="space-y-2">
                 {summary.map((item) => (
@@ -55,7 +57,7 @@ export default function ReviewStep({
                             size="sm"
                             onClick={() => onEdit(item.editStep)}
                         >
-                            Edit
+                            {t("common:actions.edit")}
                         </Button>
                     </div>
                 ))}
@@ -86,6 +88,7 @@ function SaveAsPreset({
     snapshot: UpsertEnrollmentPresetRequest;
     onSaved: (presetID: string) => void;
 }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const [name, setName] = useState("");
     const [saving, setSaving] = useState(false);
@@ -104,8 +107,8 @@ function SaveAsPreset({
                 >
                     <Save className="size-3.5" />
                     {editingPresetID
-                        ? "Update preset"
-                        : "Save as preset"}
+                        ? t("enrollment:preset.update")
+                        : t("enrollment:preset.saveAs")}
                 </Button>
             </div>
         );
@@ -123,11 +126,11 @@ function SaveAsPreset({
                 }}
             >
                 {editingPresetID
-                    ? "Update saved preset"
-                    : "Save these choices as a preset"}
+                    ? t("enrollment:preset.updateHint")
+                    : t("enrollment:preset.saveHint")}
             </div>
             <Input
-                placeholder="Preset name (e.g. linux-prod)"
+                placeholder={t("enrollment:preset.name")}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 disabled={saving}
@@ -147,7 +150,7 @@ function SaveAsPreset({
                     onClick={() => setOpen(false)}
                     disabled={saving}
                 >
-                    Cancel
+                    {t("common:actions.cancel")}
                 </Button>
                 <Button
                     size="sm"
@@ -172,14 +175,14 @@ function SaveAsPreset({
                                   );
                             toast.success(
                                 editingPresetID
-                                    ? `Updated preset "${r.name}"`
-                                    : `Saved preset "${r.name}"`,
+                                    ? t("enrollment:preset.updated", { name: r.name })
+                                    : t("enrollment:preset.saved", { name: r.name }),
                             );
                             onSaved(r.preset_id);
                             setOpen(false);
                         } catch (e) {
                             toast.error(
-                                `Couldn't save preset: ${humanizeError(e)}`,
+                                t("enrollment:preset.saveFailed", { error: humanizeError(e) }),
                             );
                         } finally {
                             setSaving(false);
@@ -187,7 +190,7 @@ function SaveAsPreset({
                     }}
                     data-testid="enroll-wizard-preset-save-confirm"
                 >
-                    {editingPresetID ? "Update" : "Save"}
+                    {editingPresetID ? t("enrollment:preset.updateDo") : t("common:actions.save")}
                 </Button>
             </div>
         </div>

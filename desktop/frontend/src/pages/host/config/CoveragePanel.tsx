@@ -8,6 +8,8 @@ import type { AuditCoverage, AuditorResult, AvailableAuditor } from "../../../li
 import { Badge } from "@/components/ui/badge";
 import Disclosure from "@/components/Disclosure";
 import { HostActionButton } from "../HostContext";
+import { type T, useT } from "@/i18n";
+import { checkText } from "@/lib/findingText";
 
 interface Props {
     auditors: AvailableAuditor[];
@@ -37,6 +39,7 @@ export function CoveragePanel({
     isAnyRunning,
     onRerun,
 }: Props) {
+    const t = useT();
     const grouped = useMemo(() => {
         const map = new Map<string, AvailableAuditor[]>();
         for (const a of auditors) {
@@ -60,21 +63,14 @@ export function CoveragePanel({
             summary={
                 <>
                     <BookOpen className="size-3.5 text-info" />
-                    <strong>What does this audit cover?</strong>
+                    <strong>{t("host:config.cover.title")}</strong>
                     <span className="text-xs text-text-secondary">
-                        {auditors.length} auditor{auditors.length === 1 ? "" : "s"}
+                        {t("host:config.cover.auditors", { count: auditors.length })}
                     </span>
                 </>
             }
         >
-            <p>
-                Each auditor enumerates a specific source on the host —
-                process environment, shell history, well-known
-                credential dotfiles, database / web app config files.
-                Detection of credential-shaped strings is delegated to
-                the gitleaks ruleset; we handle the "where to look".
-                Secrets are redacted on the agent before leaving it.
-            </p>
+            <p>{t("host:config.cover.text")}</p>
             {grouped.map(([cat, items]) => (
                 <CategorySection
                     key={cat}
@@ -136,7 +132,7 @@ function CategorySection({
 }
 
 function AuditorRow({
-    auditor,
+    auditor: sent,
     last,
     running,
     isAnyRunning,
@@ -148,6 +144,8 @@ function AuditorRow({
     isAnyRunning: boolean;
     onRerun: () => void;
 }) {
+    const t = useT();
+    const auditor = checkText(sent.id, sent);
     const dim = !auditor.applicable;
     return (
         <div
@@ -192,8 +190,8 @@ function AuditorRow({
                 disabled={isAnyRunning || !auditor.applicable} loading={running}
                 title={
                     auditor.applicable
-                        ? `Re-run ${auditor.id}`
-                        : "Auditor not applicable on this host"
+                        ? t("host:config.cover.rerun", { auditor: auditor.id })
+                        : t("host:config.cover.notHere")
                 }
             >
                 <Play className="size-3" />
@@ -211,65 +209,68 @@ function StatusBadge({
     running: boolean;
     applicable: boolean;
 }) {
-    if (running) return <Badge tone="info">auditing…</Badge>;
-    if (!applicable) return <Badge>not applicable</Badge>;
-    if (!last) return <Badge>not run</Badge>;
+    const t = useT();
+    if (running) return <Badge tone="info">{t("host:config.status.running")}</Badge>;
+    if (!applicable) return <Badge>{t("host:config.status.notApplicable")}</Badge>;
+    if (!last) return <Badge>{t("host:config.status.notRun")}</Badge>;
     if (last.status === "error") {
         return (
             <Badge tone="danger" title={last.error}>
-                error
+                {t("host:config.status.error")}
             </Badge>
         );
     }
-    if (last.status === "skipped") return <Badge>skipped</Badge>;
-    const coverage = coverageSummary(last.coverage);
-    const leaks = last.leak_count > 0 ? `${last.leak_count} leak${last.leak_count === 1 ? "" : "s"}` : "";
+    if (last.status === "skipped") return <Badge>{t("host:config.status.skipped")}</Badge>;
+    const coverage = coverageSummary(t, last.coverage);
+    const leaks = last.leak_count > 0 ? t("host:config.leaks", { count: last.leak_count }) : "";
     if (last.status === "truncated") {
         return (
             <Badge
                 tone="warning"
                 title={
-                    "Scan did not cover the whole scope; not a clean pass." + (coverage ? `\n${coverage}` : "")
+                    t("host:config.status.incompleteHint") + (coverage ? `\n${coverage}` : "")
                 }
             >
-                {leaks ? `incomplete, ${leaks}` : "incomplete"}
+                {leaks ? t("host:config.status.incompleteWith", { leaks }) : t("host:config.status.incomplete")}
             </Badge>
         );
     }
     return (
         <Badge tone={leaks ? "warning" : "success"} title={coverage}>
-            {leaks || "clean"}
+            {leaks || t("host:config.status.clean")}
         </Badge>
     );
 }
 
 // coverageSummary renders the plugin's coverage counters as a tooltip.
 // Returns undefined when the plugin reported none (older plugins).
-function coverageSummary(c: AuditCoverage | undefined): string | undefined {
+function coverageSummary(t: T, c: AuditCoverage | undefined): string | undefined {
     if (!c) return undefined;
     const lines: string[] = [];
     const n = (v: number | undefined) => v ?? 0;
+    const scanned = (part: number | undefined, all: number | undefined) =>
+        t("host:config.scope.scannedOf", { n: n(part), all: n(all) });
     if (n(c.derived_dirs_found) > 0) {
-        let s = `App dirs from evidence: ${n(c.derived_dirs_scanned)}/${n(c.derived_dirs_found)} scanned`;
-        if (n(c.derived_dirs_unreadable) > 0) s += `, ${n(c.derived_dirs_unreadable)} unreadable`;
-        lines.push(s);
+        const bits = [scanned(c.derived_dirs_scanned, c.derived_dirs_found)];
+        if (n(c.derived_dirs_unreadable) > 0) bits.push(t("host:config.scope.unreadable", { n: n(c.derived_dirs_unreadable) }));
+        lines.push(t("host:config.scope.appDirs", { parts: bits.join(t("common:comma")) }));
     }
-    if (n(c.roots_total) > 0) lines.push(`Roots: ${n(c.roots_scanned)}/${n(c.roots_total)} scanned`);
+    if (n(c.roots_total) > 0) lines.push(t("host:config.scope.roots", { parts: scanned(c.roots_scanned, c.roots_total) }));
     const dirBits: string[] = [];
-    if (n(c.dirs_scanned) > 0) dirBits.push(`${n(c.dirs_scanned)} scanned`);
-    if (n(c.dirs_excluded) > 0) dirBits.push(`${n(c.dirs_excluded)} excluded`);
-    if (n(c.dirs_git_stopped) > 0) dirBits.push(`${n(c.dirs_git_stopped)} git checkouts`);
-    if (n(c.dirs_truncated) > 0) dirBits.push(`${n(c.dirs_truncated)} truncated`);
-    if (n(c.dirs_unreadable) > 0) dirBits.push(`${n(c.dirs_unreadable)} unreadable`);
-    if (n(c.dirs_depth_limited) > 0) dirBits.push(`${n(c.dirs_depth_limited)} depth-limited`);
-    if (dirBits.length > 0) lines.push(`Dirs: ${dirBits.join(", ")}`);
-    if (n(c.files_scanned) > 0) lines.push(`Files read: ${n(c.files_scanned)}`);
+    if (n(c.dirs_scanned) > 0) dirBits.push(t("host:config.scope.scanned", { n: n(c.dirs_scanned) }));
+    if (n(c.dirs_excluded) > 0) dirBits.push(t("host:config.scope.excluded", { n: n(c.dirs_excluded) }));
+    if (n(c.dirs_git_stopped) > 0) dirBits.push(t("host:config.scope.gitStopped", { n: n(c.dirs_git_stopped) }));
+    if (n(c.dirs_truncated) > 0) dirBits.push(t("host:config.scope.truncated", { n: n(c.dirs_truncated) }));
+    if (n(c.dirs_unreadable) > 0) dirBits.push(t("host:config.scope.unreadable", { n: n(c.dirs_unreadable) }));
+    if (n(c.dirs_depth_limited) > 0) dirBits.push(t("host:config.scope.depthLimited", { n: n(c.dirs_depth_limited) }));
+    if (dirBits.length > 0) lines.push(t("host:config.scope.dirs", { parts: dirBits.join(t("common:comma")) }));
+    if (n(c.files_scanned) > 0) lines.push(t("host:config.scope.files", { n: n(c.files_scanned) }));
     if (n(c.processes_total) > 0) {
-        let s = `Processes: ${n(c.processes_scanned)}/${n(c.processes_total)} scanned`;
-        if (n(c.processes_skipped) > 0) s += `, ${n(c.processes_skipped)} skipped`;
-        lines.push(s);
+        const bits = [scanned(c.processes_scanned, c.processes_total)];
+        if (n(c.processes_skipped) > 0) bits.push(t("host:config.scope.skipped", { n: n(c.processes_skipped) }));
+        lines.push(t("host:config.scope.processes", { parts: bits.join(t("common:comma")) }));
     }
-    if (n(c.segments) > 1) lines.push(`Segments: ${n(c.segments)}`);
+    if (n(c.segments) > 1) lines.push(t("host:config.scope.segments", { n: n(c.segments) }));
     for (const note of c.notes ?? []) lines.push(note);
     return lines.length > 0 ? lines.join("\n") : undefined;
 }

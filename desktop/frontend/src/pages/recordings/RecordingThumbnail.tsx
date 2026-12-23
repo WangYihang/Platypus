@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { authFetch } from "../../lib/auth";
 import { font, palette, radius } from "../../layout/theme";
 import { loadAsciinemaPlayer } from "./asciinemaLoader";
+import { useT } from "@/i18n";
 
 interface Props {
     projectId: string;
@@ -52,6 +53,7 @@ export default function RecordingThumbnail({
     onClick,
     aspect = 16 / 9,
 }: Props) {
+    const t = useT();
     const containerRef = useRef<HTMLDivElement | null>(null);
     const playerRef = useRef<{ dispose?: () => void } | null>(null);
     const [visible, setVisible] = useState(false);
@@ -140,7 +142,7 @@ export default function RecordingThumbnail({
             type="button"
             className="recording-thumbnail"
             onClick={onClick}
-            aria-label="Preview recording"
+            aria-label={t("recordings:preview")}
             style={{
                 position: "relative",
                 display: "block",
@@ -180,7 +182,7 @@ export default function RecordingThumbnail({
                         fontSize: font.size.xs,
                     }}
                 >
-                    preview unavailable
+                    {t("recordings:noPreview")}
                 </span>
             )}
             {/* Scoped controls hider. The full-size player keeps its

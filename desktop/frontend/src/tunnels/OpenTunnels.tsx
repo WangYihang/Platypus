@@ -46,7 +46,6 @@ export default function OpenTunnels({ hostID, poll = true }: { hostID?: string; 
             <DataTable<Tunnel>
                 mode="complete"
                 id="tunnels"
-                // i18n-ignore: DataTable builds English sentences around it
                 noun="tunnel"
                 state={FIXED_TABLE}
                 columns={columns}

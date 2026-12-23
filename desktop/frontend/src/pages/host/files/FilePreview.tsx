@@ -8,14 +8,15 @@ import { joinPath } from "./paths";
 import { pickViewerKind } from "./viewerKind";
 import StateView from "@/components/StateView";
 import { lazyPart } from "@/components/lazyPart";
+import { useT, withTexts } from "@/i18n";
 
 // Lazy-loaded so CodeMirror's ~300 KiB payload doesn't land unless a file is opened.
-const FileEditor = lazyPart(() => import("./FileEditor"));
-const FileViewerPaged = lazyPart(() => import("./FileViewerPaged"));
-const ImageViewer = lazyPart(() => import("./ImageViewer"));
-const PdfViewer = lazyPart(() => import("./PdfViewer"));
-const MediaViewer = lazyPart(() => import("./MediaViewer"));
-const MarkdownViewer = lazyPart(() => import("./MarkdownViewer"));
+const FileEditor = lazyPart(withTexts(() => import("./FileEditor"), "files"));
+const FileViewerPaged = lazyPart(withTexts(() => import("./FileViewerPaged"), "files"));
+const ImageViewer = lazyPart(withTexts(() => import("./ImageViewer"), "files"));
+const PdfViewer = lazyPart(withTexts(() => import("./PdfViewer"), "files"));
+const MediaViewer = lazyPart(withTexts(() => import("./MediaViewer"), "files"));
+const MarkdownViewer = lazyPart(withTexts(() => import("./MarkdownViewer"), "files"));
 
 // Files larger than 5 MiB use the paged read-only viewer; smaller files load
 // whole into CodeMirror.
@@ -48,13 +49,14 @@ export default function FilePreview({
     onDownload,
     onReload,
 }: Props) {
+    const t = useT();
     return (
         <div
             className="flex h-full w-full flex-col overflow-hidden rounded-md border"
             data-testid="preview-pane"
         >
             <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5 text-sm">
-                <span className="truncate font-mono">{entry?.name ?? "Preview"}</span>
+                <span className="truncate font-mono">{entry?.name ?? t("files:preview.title")}</span>
                 <div className="flex items-center gap-1">
                     {/* Edit/View toggle is only shown for markdown — text has no rendered view. */}
                     {canToggleEdit && previewKind === "markdown" && (
@@ -62,8 +64,8 @@ export default function FilePreview({
                             type="button"
                             size="icon-sm"
                             variant="ghost"
-                            aria-label={editMode ? "View rendered" : "Edit source"}
-                            title={editMode ? "View rendered" : "Edit source"}
+                            aria-label={editMode ? t("files:preview.rendered") : t("files:preview.source")}
+                            title={editMode ? t("files:preview.rendered") : t("files:preview.source")}
                             aria-pressed={editMode}
                             onClick={() => setEditMode((v) => !v)}
                         >
@@ -78,7 +80,7 @@ export default function FilePreview({
                         type="button"
                         size="icon-sm"
                         variant="ghost"
-                        aria-label="Close preview"
+                        aria-label={t("files:preview.close")}
                         onClick={onClose}
                     >
                         <X className="size-3.5" />
@@ -89,7 +91,7 @@ export default function FilePreview({
                 {entry ? (
                     <Suspense
                         fallback={
-                            <StateView state="loading" what="the viewer" />
+                            <StateView state="loading" what={t("files:preview.viewer")} />
                         }
                     >
                         <Viewer
@@ -104,7 +106,7 @@ export default function FilePreview({
                     </Suspense>
                 ) : (
                     <div className="flex h-full items-center justify-center px-4 text-center text-sm text-muted-foreground">
-                        Select a single file to preview.
+                        {t("files:preview.selectOne")}
                     </div>
                 )}
             </div>

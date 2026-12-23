@@ -7,6 +7,7 @@ import type { ActivityItem } from "@/lib/api";
 import CoalescedBadge from "./CoalescedBadge";
 import ActorName from "./ActorName";
 import { CATEGORY_OPTIONS, OUTCOME_TONE, formatDuration } from "./format";
+import { type T, word } from "@/i18n";
 
 // The filters of the event table, each a column of it.
 export const ACTIVITY_FILTERS = ["within", "category", "actor", "source", "outcome", "scope", "token"] as const;
@@ -15,16 +16,16 @@ const secondary = "text-text-secondary";
 
 /** The columns of the event table; me is who is logged in, tokenID and
  *  tokenName the access token a link filters by. */
-export const activityColumns = (me?: string, tokenID?: string, tokenName?: string): ServerColumn<ActivityItem>[] => [
+export const activityColumns = (t: T, me?: string, tokenID?: string, tokenName?: string): ServerColumn<ActivityItem>[] => [
     {
         id: "action",
-        header: "Action",
+        header: t("activities:column.action"),
         primary: true,
         cell: (it) => <Mono>{it.action}</Mono>,
     },
     {
         id: "within",
-        header: "When",
+        header: t("activities:column.when"),
         phone: "right",
         className: secondary,
         cell: (it) => (
@@ -36,29 +37,29 @@ export const activityColumns = (me?: string, tokenID?: string, tokenName?: strin
         filter: {
             single: true,
             options: [
-                { value: "24h", label: "Last 24 hours" },
-                { value: "7d", label: "Last 7 days" },
-                { value: "30d", label: "Last 30 days" },
+                { value: "24h", label: t("activities:within.24h") },
+                { value: "7d", label: t("activities:within.7d") },
+                { value: "30d", label: t("activities:within.30d") },
             ],
         },
     },
     {
         id: "actor",
-        header: "Actor",
+        header: t("activities:column.actor"),
         phone: "left",
         cell: (it) => <ActorName item={it} />,
-        filter: { single: true, text: "User name or ID", options: me ? [{ value: me, label: `${me} (you)` }] : [] },
+        filter: { single: true, text: t("activities:actorText"), options: me ? [{ value: me, label: t("activities:you", { name: me }) }] : [] },
     },
     {
         id: "category",
-        header: "Category",
+        header: t("activities:column.category"),
         className: secondary,
-        cell: (it) => it.category,
-        filter: { options: CATEGORY_OPTIONS.map((value) => ({ value })) },
+        cell: (it) => word("activities:category", it.category),
+        filter: { options: CATEGORY_OPTIONS.map((value) => ({ value, label: word("activities:category", value) })) },
     },
     {
         id: "target",
-        header: "Target",
+        header: t("activities:column.target"),
         phone: "below",
         cell: (it) => {
             const label = it.target_label || it.target_id;
@@ -71,49 +72,49 @@ export const activityColumns = (me?: string, tokenID?: string, tokenName?: strin
     },
     {
         id: "outcome",
-        header: "Outcome",
+        header: t("activities:column.outcome"),
         phone: "beside",
-        cell: (it) => <Badge tone={OUTCOME_TONE[it.outcome] ?? "neutral"}>{it.outcome}</Badge>,
-        filter: { single: true, options: ["success", "denied", "error"].map((value) => ({ value })) },
+        cell: (it) => <Badge tone={OUTCOME_TONE[it.outcome] ?? "neutral"}>{word("activities:outcome", it.outcome)}</Badge>,
+        filter: { single: true, options: ["success", "denied", "error"].map((value) => ({ value, label: word("activities:outcome", value) })) },
     },
     {
         id: "duration",
-        header: "Duration",
+        header: t("activities:column.duration"),
         className: secondary,
         cell: (it) => (typeof it.duration_ms === "number" ? formatDuration(it.duration_ms) : "—"),
     },
     {
         id: "ip",
-        header: "IP address",
+        header: t("activities:column.ip"),
         className: secondary,
         cell: (it) => <Mono>{it.actor_ip || "—"}</Mono>,
     },
     {
         id: "source",
-        header: "Source",
+        header: t("activities:column.source"),
         hidden: true,
         className: secondary,
-        cell: (it) => it.actor_type,
+        cell: (it) => word("activities:actorType", it.actor_type),
         filter: {
             more: true,
             options: [
-                { value: "human", label: "Users and their tokens" },
-                { value: "agent", label: "Agents" },
-                { value: "system", label: "Server" },
+                { value: "human", label: t("activities:source.human") },
+                { value: "agent", label: t("activities:source.agent") },
+                { value: "system", label: t("activities:source.system") },
             ],
         },
     },
     {
         id: "scope",
-        header: "Scope",
+        header: t("activities:column.scope"),
         hidden: true,
         className: secondary,
-        cell: (it) => (it.project_id ? "Project" : "Server"),
-        filter: { more: true, single: true, options: [{ value: "all", label: "With server-wide events" }] },
+        cell: (it) => t(it.project_id ? "activities:column.project" : "activities:source.system"),
+        filter: { more: true, single: true, options: [{ value: "all", label: t("activities:withServer") }] },
     },
     {
         id: "token",
-        header: "Token",
+        header: t("activities:column.token"),
         hidden: true,
         className: secondary,
         cell: (it) => <Mono>{it.actor_token_id || "—"}</Mono>,

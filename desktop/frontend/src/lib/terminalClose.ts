@@ -3,6 +3,8 @@
 // this reason once its grace period ends, or when the agent's link
 // moves to another server replica. The shell is gone; reopening the
 // terminal reaches the agent wherever it reconnected.
+import { t } from "@/i18n";
+
 export const CONNECTION_MOVED = "connection_moved";
 
 // A shell the agent could not start (#500): an explicitly chosen shell
@@ -25,25 +27,27 @@ export function shellFailure(reason?: string): string | null {
     return reason && i >= 0 ? reason.slice(i + SHELL_FAILED.length) : null;
 }
 
+const line = (text: string) => `\r\n[${text}]\r\n`;
+
 // terminalClosedMessage is the line the terminal prints when its
 // connection closes. The browser passes the bare close reason; the
 // desktop app passes the Go client's error text, which quotes it.
 export function terminalClosedMessage(reason?: string): string {
     if (reason?.includes(CONNECTION_MOVED)) {
-        return "\r\n[connection moved: the server is restarting for an upgrade. Reopen the terminal to continue.]\r\n";
+        return line(t("common:terminalClosed.moved"));
     }
     const failed = shellFailure(reason);
     if (failed !== null) {
-        return `\r\n[the shell could not start: ${failed}]\r\n`;
+        return line(t("common:terminalClosed.shellFailed", { error: failed }));
     }
     if (reason?.includes(AGENT_RECONNECTED)) {
-        return "\r\n[the host's agent connected again, which ended this terminal]\r\n";
+        return line(t("common:terminalClosed.reconnected"));
     }
     if (reason?.includes(LINK_LOST)) {
-        return "\r\n[the connection to the host was lost]\r\n";
+        return line(t("common:terminalClosed.linkLost"));
     }
     if (reason?.includes(ACCESS_ENDED)) {
-        return "\r\n[your access to this host's terminal ended]\r\n";
+        return line(t("common:terminalClosed.accessEnded"));
     }
-    return "\r\n[connection closed]\r\n";
+    return line(t("common:terminalClosed.closed"));
 }

@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import OptionSelect from "@/components/OptionSelect";
 import InlineError from "@/components/InlineError";
 import StateView from "@/components/StateView";
+import { useT, word } from "@/i18n";
 
 
 interface Props {
@@ -70,12 +71,14 @@ export default function ResumableJobsPanel({
     pluginID,
     method,
     request,
-    title = "Background jobs",
+    title,
     active,
     whyNotRun,
     whyNotStop,
     onJobDone,
 }: Props) {
+    const t = useT();
+    const heading = title ?? t("plugins:jobs.title");
     const queryClient = useQueryClient();
     const jobsKey = qk.resumableJobs(projectID, agentID, pluginID, method);
     const schedulesKey = qk.resumableSchedules(projectID, agentID);
@@ -149,9 +152,9 @@ export default function ResumableJobsPanel({
     const schedules = (schedulesQuery.data ?? []).filter((s) => s.enabled || s.disabled_reason);
 
     return (
-        <section aria-label={title} className="grid gap-2 rounded-lg border border-border p-3">
+        <section aria-label={heading} className="grid gap-2 rounded-lg border border-border p-3">
             <div className="flex flex-wrap items-center gap-2">
-                <strong className="grow text-sm font-semibold">{title}</strong>
+                <strong className="grow text-sm font-semibold">{heading}</strong>
                 <GatedButton
                     why={whyNotRun}
                     type="button"
@@ -159,16 +162,16 @@ export default function ResumableJobsPanel({
                     onClick={() => start.mutate()}
                     disabled={!!running}
                     loading={start.isPending}
-                    title={running ? "A job is already running for this agent" : undefined}
+                    title={running ? t("plugins:jobs.alreadyRunning") : undefined}
                 >
-                    <Play /> Run in background
+                    <Play /> {t("plugins:jobs.run")}
                 </GatedButton>
                 <OptionSelect
-                    aria-label="Schedule cadence"
+                    aria-label={t("plugins:jobs.cadence")}
                     size="sm"
                     value={every}
                     onChange={(v) => setEvery(v as ScheduleEvery)}
-                    options={EVERY_OPTIONS}
+                    options={EVERY_OPTIONS.map((e) => ({ value: e, label: t(`plugins:jobs.every.${e}`) }))}
                 />
                 <GatedButton
                     why={whyNotRun}
@@ -178,7 +181,7 @@ export default function ResumableJobsPanel({
                     onClick={() => schedule.mutate()}
                     loading={schedule.isPending}
                 >
-                    <CalendarClock /> Schedule
+                    <CalendarClock /> {t("plugins:jobs.schedule")}
                 </GatedButton>
             </div>
 
@@ -193,12 +196,14 @@ export default function ResumableJobsPanel({
                     <CalendarClock className="size-3" />
                     {s.enabled ? (
                         <span>
-                            Runs {s.every}
-                            {s.agent_id === "" ? " on every host" : ""} · next {fromNow(new Date(s.next_run_at_ms))}
+                            {t(s.agent_id === "" ? "plugins:jobs.runsEverywhere" : "plugins:jobs.runs", {
+                                every: word("plugins:jobs.every", s.every),
+                                time: fromNow(new Date(s.next_run_at_ms)),
+                            })}
                         </span>
                     ) : (
                         <span style={{ color: palette.danger }}>
-                            {s.every} schedule stopped: {s.disabled_reason}
+                            {t("plugins:jobs.stopped", { every: word("plugins:jobs.every", s.every), why: s.disabled_reason ?? "" })}
                         </span>
                     )}
                     <GatedButton
@@ -206,7 +211,7 @@ export default function ResumableJobsPanel({
                         type="button"
                         size="icon-xs"
                         variant="ghost"
-                        aria-label={`Delete ${s.every} schedule`}
+                        aria-label={t("plugins:jobs.deleteSchedule", { every: word("plugins:jobs.every", s.every) })}
                         onClick={() => unschedule.mutate(s.id)}
                     >
                         <Trash2 />
@@ -215,7 +220,7 @@ export default function ResumableJobsPanel({
             ))}
 
             {jobsQuery.data?.length === 0 && (
-                <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>No background jobs yet.</div>
+                <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>{t("plugins:jobs.none")}</div>
             )}
 
             {jobs.map((j) => (
@@ -251,6 +256,7 @@ function JobRow({
     whyNotStop?: string;
     cancelling: boolean;
 }) {
+    const t = useT();
     const pct = progressPercent(job);
     const { done, total, note } = job.progress;
     return (
@@ -263,21 +269,20 @@ function JobRow({
                     type="button"
                     size="icon-xs"
                     variant="ghost"
-                    aria-label={expanded ? "Hide result" : "Show result"}
+                    aria-label={expanded ? t("plugins:jobs.hideResult") : t("plugins:jobs.showResult")}
                     aria-expanded={expanded}
                     onClick={onToggle}
                 >
                     {expanded ? <ChevronDown /> : <ChevronRight />}
                 </Button>
-                <Badge tone={stateTone[job.state]}>{job.state}</Badge>
+                <Badge tone={stateTone[job.state]}>{word("plugins:jobs.state", job.state)}</Badge>
                 <span style={{ color: palette.textSecondary }}>
-                    {total > 0 ? `${done} / ${total}` : done > 0 ? `${done} done` : ""}
+                    {total > 0 ? `${done} / ${total}` : done > 0 ? t("plugins:jobs.done", { n: done }) : ""}
                     {note ? ` · ${note}` : ""}
                 </span>
                 <span style={{ flex: 1 }} />
                 <span style={{ color: palette.textMuted }}>
-                    {job.segments} segment{job.segments === 1 ? "" : "s"} · started{" "}
-                    {fromNow(new Date(job.created_at_ms))}
+                    {t("plugins:jobs.started", { count: job.segments, time: fromNow(new Date(job.created_at_ms)) })}
                 </span>
                 {isActiveJob(job.state) && (
                     <GatedButton
@@ -288,7 +293,7 @@ function JobRow({
                         onClick={onCancel}
                         loading={cancelling}
                     >
-                        <X /> Cancel
+                        <X /> {t("common:actions.cancel")}
                     </GatedButton>
                 )}
             </div>
@@ -327,19 +332,20 @@ function JobRow({
 }
 
 function JobResult({ projectID, job }: { projectID: string; job: ResumableJob }) {
+    const t = useT();
     const q = useQuery({
         queryKey: [...qk.resumableJob(projectID, job.id), job.segments, job.state],
         queryFn: () => getResumableJob(projectID, job.id),
         refetchOnWindowFocus: false,
     });
-    if (!q.data) return <StateView state="loading" what="the result" error={q.error} onRetry={q.refetch} />;
+    if (!q.data) return <StateView state="loading" what={t("plugins:jobs.result")} error={q.error} onRetry={q.refetch} />;
     const result = q.data.result;
     if (result === undefined || result === null) {
-        return <div style={{ color: palette.textMuted, marginTop: space[1] }}>No result yet.</div>;
+        return <div style={{ color: palette.textMuted, marginTop: space[1] }}>{t("plugins:jobs.noResult")}</div>;
     }
     return (
         <pre
-            aria-label="Latest result"
+            aria-label={t("plugins:jobs.latest")}
             style={{
                 marginTop: space[1],
                 maxHeight: 320,

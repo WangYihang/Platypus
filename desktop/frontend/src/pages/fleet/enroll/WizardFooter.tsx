@@ -3,6 +3,7 @@ import { palette, space } from "../../../layout/theme";
 import { Button } from "@/components/ui/button";
 
 import { Step } from "./steps";
+import { useT } from "@/i18n";
 
 interface Props {
     step: Step;
@@ -30,6 +31,7 @@ export default function WizardFooter({
     onGenerate,
     onFinish,
 }: Props) {
+    const t = useT();
     if (step === "pick_preset") {
         // The picker carries its own "Use" / "Edit" / "Start blank"
         // affordances per card; rendering Back/Next here would just
@@ -47,7 +49,7 @@ export default function WizardFooter({
                 }}
             >
                 <Button onClick={onFinish} data-testid="enroll-wizard-finish">
-                    Done — show me Fleet
+                    {t("enrollment:wizard.done")}
                 </Button>
             </div>
         );
@@ -69,7 +71,7 @@ export default function WizardFooter({
                 onClick={onBack}
                 disabled={isFirst}
             >
-                Back
+                {t("common:actions.back")}
             </Button>
             <div style={{ display: "flex", gap: space[2] }}>
                 {step === "review" ? (
@@ -80,7 +82,7 @@ export default function WizardFooter({
                         onClick={onGenerate}
                         data-testid="enroll-wizard-generate"
                     >
-                        Generate
+                        {t("enrollment:form.generate")}
                     </Button>
                 ) : (
                     <Button
@@ -90,7 +92,7 @@ export default function WizardFooter({
                         onClick={onNext}
                         data-testid="enroll-wizard-next"
                     >
-                        Next
+                        {t("enrollment:wizard.next")}
                     </Button>
                 )}
             </div>

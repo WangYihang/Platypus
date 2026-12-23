@@ -16,6 +16,7 @@
 // alert dialog, etc.).
 
 import { ApiError, deniedPermission } from "./apiError";
+import { t } from "@/i18n";
 
 /** True if `e` looks like a fetch network failure (DNS, refused, offline). */
 function isNetworkError(e: unknown): boolean {
@@ -84,7 +85,7 @@ function errorText(e: unknown): string {
 
 export function humanizeError(e: unknown): string {
     if (isNetworkError(e)) {
-        return "Cannot reach the server. Check your connection.";
+        return t("common:error.network");
     }
 
     // Plugin-gated capability: the agent rejected a stream because
@@ -96,7 +97,7 @@ export function humanizeError(e: unknown): string {
     // something a non-engineer can act on.
     const missing = tryParsePluginNotInstalled(e);
     if (missing) {
-        return `This action needs the "${missing}" plugin. Install it from the Plugins tab.`;
+        return t("common:error.pluginMissing", { plugin: missing });
     }
 
     if (e instanceof ApiError) return apiErrorText(e);
@@ -105,10 +106,10 @@ export function humanizeError(e: unknown): string {
     // here without a circular dep, so we duck-type by error name.
     if (e instanceof Error) {
         if (e.name === "SessionExpiredError") {
-            return "Session expired — please log in again.";
+            return t("common:error.sessionExpired");
         }
         if (e.name === "StaleServerResponseError") {
-            return "You switched servers while this request was loading. Try again.";
+            return t("common:error.serverSwitched");
         }
         // Strip the "Error: " prefix that String(err) adds in some
         // browsers; trim trailing punctuation so the toast formatter
@@ -117,18 +118,18 @@ export function humanizeError(e: unknown): string {
     }
 
     const text = errorText(e).trim();
-    return text === "" ? "Something went wrong. Try again." : capitalise(text);
+    return text === "" ? t("common:error.unknown") : capitalise(text);
 }
 
 // What to tell the user by the server's code, where it says more than the
 // status. The text of the others is written for people.
 const BY_CODE: Record<string, (e: ApiError) => string> = {
-    offline: () => "The host is offline. Try again once it is back.",
-    not_configured: (e) => `This server is not set up for that: ${e.message}.`,
+    offline: () => t("common:error.hostOffline"),
+    not_configured: (e) => t("common:error.notConfigured", { why: e.message }),
     upstream: (e) => capitalise(e.message),
     unsupported: (e) => capitalise(e.message),
-    unavailable: (e) => `${capitalise(e.message.replace(/, try again in a moment$/, ""))}. Try again in a moment.`,
-    timeout: () => "No answer in time. It may still have happened: check before you try again.",
+    unavailable: (e) => t("common:error.unavailable", { why: capitalise(e.message.replace(/, try again in a moment$/, "")) }),
+    timeout: () => t("common:error.timeout"),
 };
 
 function apiErrorText(e: ApiError): string {
@@ -136,29 +137,29 @@ function apiErrorText(e: ApiError): string {
     if (byCode) return byCode(e);
     switch (e.status) {
         case 401:
-            return "Session expired — please log in again.";
+            return t("common:error.sessionExpired");
         case 403:
             return forbiddenText(e);
         case 404:
-            return "That resource no longer exists. Refresh and try again.";
+            return t("common:error.notFound");
         case 409:
             return e.body.error
-                ? `Conflict: ${e.body.error}.`
-                : "Conflict: this resource was changed by someone else. Refresh and retry.";
+                ? t("common:error.conflictWith", { why: e.body.error })
+                : t("common:error.conflict");
         case 429:
-            return "Too many requests — slow down and try again in a moment.";
+            return t("common:error.tooMany");
     }
-    if (e.status >= 500) return `Server error (${e.status}) — try again in a moment.`;
+    if (e.status >= 500) return t("common:error.server", { status: e.status });
     // Another 4xx with a text: it is written for the user.
-    return e.body.error ? capitalise(e.body.error) : `Request failed (${e.status}). Try again.`;
+    return e.body.error ? capitalise(e.body.error) : t("common:error.request", { status: e.status });
 }
 
 // Which permission is missing tells the user what to ask an admin for.
 function forbiddenText(e: ApiError): string {
     const permission = deniedPermission(e);
     return permission
-        ? `Your role lacks the ${permission} permission. Ask an admin for access.`
-        : "Your role does not allow this. Ask an admin for access.";
+        ? t("common:error.forbiddenFor", { permission })
+        : t("common:error.forbidden");
 }
 
 function capitalise(s: string): string {

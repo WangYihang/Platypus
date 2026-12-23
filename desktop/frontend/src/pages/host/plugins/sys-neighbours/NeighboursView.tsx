@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Radar } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -17,20 +18,22 @@ import type { PluginUIProps } from "../registry";
 import AuditTable from "../shared/AuditTable";
 import AuditView from "../shared/AuditView";
 import { useInventoryStatus } from "../shared/CollectionStatus";
+import { type T, useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
-const COLUMNS: ServerColumn<HostNeighbour>[] = [
-    { id: "machine", header: "Machine", primary: true, cell: (n) => <Machine {...n} /> },
-    { id: "state", header: "Known as", phone: "below", cell: (n) => <Known machine={n} /> },
+const columns = (t: T): ServerColumn<HostNeighbour>[] => [
+    { id: "machine", header: t("system:neighbours.machine"), primary: true, cell: (n) => <Machine {...n} /> },
+    { id: "state", header: t("system:neighbours.knownAs"), phone: "below", cell: (n) => <Known machine={n} /> },
     {
         id: "interface",
-        header: "Interface",
+        header: t("system:neighbours.interface"),
         phone: "left",
         className: "text-text-secondary",
         cell: (n) => <span className="font-mono text-xs">{n.interface}</span>,
     },
     {
         id: "last_seen",
-        header: "Last answered",
+        header: t("system:neighbours.lastAnswered"),
         phone: "right",
         className: "text-text-secondary",
         cell: (n) => <Ago at={new Date(n.last_seen_unix * 1000)} />,
@@ -40,8 +43,10 @@ const COLUMNS: ServerColumn<HostNeighbour>[] = [
 // NeighboursView is whom the host's kernel knew on its networks at the last
 // collection (#490).
 export default function NeighboursView({ projectID, hostID, active }: PluginUIProps) {
+    const t = useT();
     const host = { projectID, hostID, active };
     const state = useTableState([]);
+    const shown = useMemo(() => columns(t), [t]);
     const queryKey = qk.hostNeighbours(projectID, hostID);
     const { data: status } = useInventoryStatus(projectID, hostID, active);
     const off = status?.kinds.find((k) => k.kind === "neighbours")?.auto_collect === false;
@@ -49,10 +54,11 @@ export default function NeighboursView({ projectID, hostID, active }: PluginUIPr
         <AuditView
             {...host}
             kind="neighbours"
-            what="neighbours"
-            noun={["machine", "machines"]}
+            what={t("system:neighbours.these")}
+            none={t("system:neighbours.notCollected")}
+            noun="machine"
             icon={<Radar />}
-            hint="They are read when the agent connects, on a schedule, and with “Collect now”. Nothing is sent into the network."
+            hint={t("system:neighbours.hint")}
             queryKey={queryKey}
             api={hostNeighbours}
             findings={null}
@@ -60,7 +66,7 @@ export default function NeighboursView({ projectID, hostID, active }: PluginUIPr
         >
             {(audit) => (
                 <>
-                    <Section title="Neighbours" aside={<AllMachines />}>
+                    <Section title={t("system:neighbours.title")} aside={<AllMachines />}>
                         <AuditTable<HostNeighbour>
                             {...host}
                             id="neighbours"
@@ -70,24 +76,21 @@ export default function NeighboursView({ projectID, hostID, active }: PluginUIPr
                             list={hostNeighbours.list}
                             filter={{}}
                             state={state}
-                            columns={COLUMNS}
+                            columns={shown}
                             rowID={(n) => `${n.mac} ${n.interface}`}
-                            search="Search address or MAC"
+                            search={t("system:neighbours.search")}
                             detail={(n) => <MachineDetails machine={n} />}
                             empty={
                                 <StateView
                                     state="empty"
-                                    title="No neighbours"
-                                    description="The host talked to no machine on its own networks shortly before."
+                                    title={t("system:neighbours.none")}
+                                    description={t("system:neighbours.noneWhy")}
                                 />
                             }
                         />
                     </Section>
-                    <Section title="Coverage">
-                        <p className="text-text-secondary">
-                        Read from the kernel, which keeps who answered this host in the last minutes. Quiet machines are missing, and so are
-                        networks that exist only inside the host, such as those of containers.
-                        </p>
+                    <Section title={t("system:shared.coverage")}>
+                        <p className="text-text-secondary">{t("system:neighbours.coverage")}</p>
                     </Section>
                 </>
             )}
@@ -95,23 +98,24 @@ export default function NeighboursView({ projectID, hostID, active }: PluginUIPr
     );
 }
 
-const AllMachines = () => (
-    <Link to={projectHref(useCurrentProject().slug, "inventory/machines")} className="hover:text-text-primary hover:underline">
-        Machines of all hosts
-    </Link>
-);
+function AllMachines() {
+    const t = useT();
+    return (
+        <Link to={projectHref(useCurrentProject().slug, "inventory/machines")} className="hover:text-text-primary hover:underline">
+            {t("system:neighbours.allMachines")}
+        </Link>
+    );
+}
 
 function SwitchedOff() {
+    const t = useT();
+    const settings = projectHref(useCurrentProject().slug, "settings/collection");
     return (
-        <Alert title="Neighbours are not collected from this host">
-            The inventory policy leaves them out, as it does by default, because they list machines of other people too. It is in the{" "}
-            <Link
-                to={projectHref(useCurrentProject().slug, "settings/collection")}
-                className="text-text-primary underline underline-offset-2"
-            >
-                data collection settings
-            </Link>{" "}
-            of the project.
+        <Alert title={t("system:neighbours.off.title")}>
+            <Trans
+                k="system:neighbours.off.why"
+                parts={{ settings: <Link to={settings} className="text-text-primary underline underline-offset-2" /> }}
+            />
         </Alert>
     );
 }

@@ -59,7 +59,7 @@ var capHints = map[agentplugin.CapabilityID]string{
 }
 
 // capDescriptions mirrors the operator-facing copy in
-// desktop/frontend/src/lib/capabilities.ts so the generated
+// desktop/frontend/src/i18n/locales/en-US/plugins.json so the generated
 // README's per-family description matches what the operator sees
 // in the install dialog. Keep these in sync if either side
 // changes — the init() check below catches the case where a new

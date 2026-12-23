@@ -3,7 +3,6 @@ import { parseSync } from "vite";
 import { describe, expect, it } from "vitest";
 
 import { type Node, SOURCES } from "./sources";
-import untranslated from "./untranslated.json";
 import { visibleText } from "./visibleText";
 
 const inCode = (code: string) => {
@@ -32,16 +31,11 @@ describe("text written in the code", () => {
         '// i18n-ignore: a shell command\nconst c = "Run as root";',
     ])("is not: %s", (code) => expect(inCode(code)).toEqual([]));
 
-    // untranslated.json lists the files that still have some. Take a file
-    // out when it is done; none may be added.
-    it("is only in the files listed as untranslated", () => {
+    it("is not in the web UI", () => {
         const found = [...SOURCES].flatMap(([file, source]) => {
             const texts = visibleText(source);
             return texts.length > 0 ? [[file, texts] as const] : [];
         });
-        const added = Object.fromEntries(found.filter(([file]) => !untranslated.includes(file)));
-        expect(added, "write these texts into src/i18n/locales").toEqual({});
-        const files = found.map(([file]) => file);
-        expect(untranslated.filter((f) => !files.includes(f)), "done: take them out of untranslated.json").toEqual([]);
+        expect(Object.fromEntries(found), "write these texts into src/i18n/locales").toEqual({});
     });
 });

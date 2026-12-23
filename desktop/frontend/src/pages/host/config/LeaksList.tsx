@@ -5,9 +5,11 @@ import type { ConfigLeak, Risk } from "../../../lib/api";
 
 import LeakRow from "./LeakRow";
 import { compareRisk, RISKS, riskTone } from "./riskTone";
+import { findingText } from "@/lib/findingText";
 import { severityTone } from "@/lib/severity";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { translated, useT } from "@/i18n";
 
 interface Props {
     leaks: ConfigLeak[];
@@ -18,7 +20,11 @@ interface Props {
 // lets the operator narrow by risk and free-text search across title
 // and location — categories are shown as group headers so a category
 // filter would be redundant.
-export function LeaksList({ leaks }: Props) {
+export function LeaksList({ leaks: sent }: Props) {
+    const t = useT();
+    // The texts follow the language, and t changes with it.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    const leaks = useMemo(() => sent.map((l) => findingText(l.leak_id, l)), [sent, t]);
     const [riskFilter, setRiskFilter] = useState<Set<Risk>>(new Set());
     const [q, setQ] = useState("");
 
@@ -81,8 +87,8 @@ export function LeaksList({ leaks }: Props) {
                     }}
                 >
                     {leaks.length === 0
-                        ? "No leaks detected on this host."
-                        : "No leaks match the current filter."}
+                        ? t("host:config.noLeaks")
+                        : t("host:config.noneMatch")}
                 </div>
             ) : (
                 grouped.map(([cat, items]) => (
@@ -119,7 +125,7 @@ function CategoryGroup({
                         letterSpacing: 0.5,
                     }}
                 >
-                    {category}
+                    {translated("security:category", category, category)}
                 </span>
                 <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                     {items.length}
@@ -149,6 +155,7 @@ function FilterBar({
     total: number;
     shown: number;
 }) {
+    const t = useT();
     return (
         <div
             style={{
@@ -178,11 +185,11 @@ function FilterBar({
                 type="search"
                 value={q}
                 onChange={(e) => onQChange(e.target.value)}
-                placeholder="Filter by title, location, pattern…"
+                placeholder={t("host:config.filter")}
                 className="h-8 min-w-50 flex-1"
             />
             <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                {shown === total ? `${total} leak${total === 1 ? "" : "s"}` : `${shown} / ${total}`}
+                {shown === total ? t("host:config.leaks", { count: total }) : `${shown} / ${total}`}
             </span>
         </div>
     );

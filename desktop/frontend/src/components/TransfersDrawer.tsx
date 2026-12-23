@@ -13,9 +13,11 @@ import {
     transferProgressPct,
     type TransferItem,
 } from "../lib/transfers";
+import { counted } from "@/lib/nouns";
 import { TransferActions, TransferBadge, TransferNow, useMoving } from "./TransferControls";
 import { TotalPace, TransferPaceProvider } from "./TransferPace";
 import { Button } from "./ui/button";
+import { locale, t } from "@/i18n";
 
 // TransfersDrawerContext is a tiny app-level toggle for the right-side
 // transfers drawer, so the Files toolbar and the status bar can both open
@@ -109,7 +111,7 @@ export function useTransfersDrawer(): TransfersDrawerContextValue {
 function formatPaths(paths: string[]): string {
     if (paths.length === 0) return "";
     if (paths.length === 1) return paths[0];
-    return `${paths[0]} (+${paths.length - 1} more)`;
+    return t("transfers:morePaths", { path: paths[0], n: paths.length - 1 });
 }
 
 // TransfersButton opens the drawer from the status bar. It counts what
@@ -129,7 +131,7 @@ export function TransfersButton() {
             className="font-normal text-text-secondary"
         >
             <ArrowDownToLine className="size-3.5!" />
-            {activeCount > 0 ? `${activeCount} transfer${activeCount === 1 ? "" : "s"}` : "Transfers"}
+            {activeCount > 0 ? counted(t, "transfer", activeCount) : t("transfers:title")}
             {activeCount > 0 && (
                 // Not part of the button's name, which would change every second.
                 <span aria-hidden className="min-w-16 text-right max-md:hidden">
@@ -153,7 +155,7 @@ export function TransfersDrawer() {
         <div
             data-testid="transfers-drawer"
             role="dialog"
-            aria-label="File transfers"
+            aria-label={t("transfers:drawer")}
             className="w-105 max-md:w-full"
             style={{
                 position: "absolute",
@@ -184,15 +186,15 @@ export function TransfersDrawer() {
                         color: palette.textPrimary,
                     }}
                 >
-                    Transfers
+                    {t("transfers:title")}
                 </span>
                 <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => setOpen(false)}
-                    aria-label="Close transfers drawer"
+                    aria-label={t("transfers:closeDrawer")}
                 >
-                    Close
+                    {t("common:actions.close")}
                 </Button>
             </div>
             <div style={{ flex: 1, overflowY: "auto", padding: space[2] }}>
@@ -205,7 +207,7 @@ export function TransfersDrawer() {
                             textAlign: "center",
                         }}
                     >
-                        No transfers yet. Downloads and uploads will appear here.
+                        {t("transfers:drawerEmpty")}
                     </div>
                 ) : (
                     rows.map((it) => <TransferRow key={it.id} item={it} />)
@@ -324,7 +326,7 @@ function TransferRow({ item }: { item: TransferItem }) {
                 </span>
                 <span className="flex flex-col items-end gap-1 max-md:flex-row max-md:items-center max-md:justify-end max-md:gap-3">
                     {TERMINAL_STATUSES.has(item.status) && (
-                        <span>{new Date(item.started_at).toLocaleTimeString()}</span>
+                        <span>{new Date(item.started_at).toLocaleTimeString(locale())}</span>
                     )}
                     <TransferActions it={item} />
                 </span>

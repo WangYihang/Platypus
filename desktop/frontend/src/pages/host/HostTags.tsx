@@ -10,28 +10,30 @@ import { formatTag } from "@/pages/fleet/tags/hostTags";
 import TagFields, { type TagInput } from "@/pages/fleet/tags/TagFields";
 
 import { annotateError, useAnnotate, useHostAnnotations } from "./useHostAnnotations";
+import { useT } from "@/i18n";
 
 // HostTags is a host's tags in its heading, with the controls to change
 // them for a caller who may. Tags are user content and render as text.
 export default function HostTags({ projectID, hostID }: { projectID: string; hostID: string }) {
+    const t = useT();
     const { data } = useHostAnnotations(projectID, hostID);
     const remove = useAnnotate(projectID, hostID, (key: string) => deleteHostTag(projectID, hostID, key));
     if (!data || (data.tags.length === 0 && !data.can_edit)) return null;
     return (
         <div className="mt-3 grid gap-2">
-            <ul aria-label="Tags" data-testid="host-tags" className="flex flex-wrap items-center gap-2">
-                {data.tags.map((t) => (
-                    <li key={t.key} className="max-w-full">
+            <ul aria-label={t("host:tags.label")} data-testid="host-tags" className="flex flex-wrap items-center gap-2">
+                {data.tags.map((tag) => (
+                    <li key={tag.key} className="max-w-full">
                         <Badge className="h-6 font-mono font-normal text-text-primary">
-                            <span className="truncate">{formatTag(t)}</span>
+                            <span className="truncate">{formatTag(tag)}</span>
                             {data.can_edit && (
                                 <Button
                                     variant="ghost"
                                     size="icon-xs"
-                                    aria-label={`Remove tag ${formatTag(t)}`}
+                                    aria-label={t("host:tags.remove", { tag: formatTag(tag) })}
                                     className="-mr-1.5 text-text-secondary"
                                     disabled={remove.isPending}
-                                    onClick={() => remove.mutate(t.key)}
+                                    onClick={() => remove.mutate(tag.key)}
                                 >
                                     <X />
                                 </Button>
@@ -53,6 +55,7 @@ export default function HostTags({ projectID, hostID }: { projectID: string; hos
 const NO_TAG: TagInput = { key: "", value: "" };
 
 function AddTag({ projectID, hostID }: { projectID: string; hostID: string }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const [tag, setTag] = useState(NO_TAG);
     const add = useAnnotate(
@@ -79,7 +82,7 @@ function AddTag({ projectID, hostID }: { projectID: string; hostID: string }) {
             <PopoverTrigger asChild>
                 <Button variant="ghost" size="xs" className="text-text-secondary">
                     <Plus />
-                    Add tag
+                    {t("host:tags.add")}
                 </Button>
             </PopoverTrigger>
             <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-3">
@@ -87,7 +90,7 @@ function AddTag({ projectID, hostID }: { projectID: string; hostID: string }) {
                     <TagFields tag={tag} onChange={setTag} />
                     <InlineError error={annotateError(add.error)} />
                     <Button type="submit" size="sm" className="justify-self-end" disabled={!tag.key.trim()} loading={add.isPending}>
-                        Add
+                        {t("common:actions.add")}
                     </Button>
                 </form>
             </PopoverContent>

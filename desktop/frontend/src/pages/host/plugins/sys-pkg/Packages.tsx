@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { CompleteColumn } from "@/components/DataTable";
 import ViewTabs from "@/components/ViewTabs";
@@ -7,6 +7,7 @@ import type { PluginUIProps } from "../registry";
 import { field } from "@/components/tableField";
 import PluginTable, { MAX_ROWS, type PluginAnswer } from "../shared/PluginTable";
 import ListAge from "../sys-pkg-audit/ListAge";
+import { type T, useT } from "@/i18n";
 
 interface Package {
     name: string;
@@ -30,16 +31,16 @@ interface ListUpgradableResponse extends PluginAnswer {
     updates?: Update[];
 }
 
-const INSTALLED: readonly CompleteColumn<Package>[] = [
-    field("name", "Package", { primary: true, mono: true }),
-    field("version", "Version", { mono: true, phone: "left" }),
-    field("arch", "Architecture", { mono: true, filter: true, phone: "right" }),
+const installedColumns = (t: T): readonly CompleteColumn<Package>[] => [
+    field("name", t("system:columns.package"), { primary: true, mono: true }),
+    field("version", t("system:packages.version"), { mono: true, phone: "left" }),
+    field("arch", t("system:packages.architecture"), { mono: true, filter: true, phone: "right" }),
 ];
 
-const UPDATES: readonly CompleteColumn<Update>[] = [
-    field("name", "Package", { primary: true, mono: true }),
-    field("currentVersion", "Installed", { mono: true, phone: "left" }),
-    field("availableVersion", "Available", { mono: true, phone: "right" }),
+const updateColumns = (t: T): readonly CompleteColumn<Update>[] => [
+    field("name", t("system:columns.package"), { primary: true, mono: true }),
+    field("currentVersion", t("system:packages.installedVersion"), { mono: true, phone: "left" }),
+    field("availableVersion", t("system:packages.availableVersion"), { mono: true, phone: "right" }),
 ];
 
 const BY_NAME = { id: "name", desc: false };
@@ -48,6 +49,8 @@ const ALL = () => ({ max_results: MAX_ROWS });
 type View = "installed" | "upgradable";
 
 export function Packages(plugin: PluginUIProps) {
+    const t = useT();
+    const columns = useMemo(() => ({ installed: installedColumns(t), updates: updateColumns(t) }), [t]);
     const [view, setView] = useState<View>("installed");
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
@@ -55,8 +58,8 @@ export function Packages(plugin: PluginUIProps) {
                 value={view}
                 onChange={setView}
                 options={[
-                    { value: "installed", label: "Installed" },
-                    { value: "upgradable", label: "Upgradable" },
+                    { value: "installed", label: t("system:packages.installed") },
+                    { value: "upgradable", label: t("system:packages.upgradable") },
                 ]}
             />
             {view === "installed" ? (
@@ -71,10 +74,10 @@ export function Packages(plugin: PluginUIProps) {
                     rowsFrom={(r) => r.packages}
                     // Several versions or architectures of one may be there.
                     rowID={(p) => `${p.name} ${p.version} ${p.arch}`}
-                    columns={INSTALLED}
+                    columns={columns.installed}
                     defaultSort={BY_NAME}
-                    search="Search name or version"
-                    empty="No packages"
+                    search={t("system:packages.search")}
+                    empty={t("system:packages.none")}
                 />
             ) : (
                 <PluginTable<ListUpgradableResponse, Update>
@@ -85,10 +88,10 @@ export function Packages(plugin: PluginUIProps) {
                     aside={plugin.hostOS === "linux" && <ListAge {...plugin} />}
                     rowsFrom={(r) => r.updates}
                     rowID={(u) => `${u.name} ${u.currentVersion}`}
-                    columns={UPDATES}
+                    columns={columns.updates}
                     defaultSort={BY_NAME}
-                    search="Search name or version"
-                    empty="Nothing to upgrade"
+                    search={t("system:packages.search")}
+                    empty={t("system:packages.noUpdates")}
                 />
             )}
         </div>

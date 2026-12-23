@@ -40,7 +40,7 @@ import { withTexts } from "@/i18n";
 
 // The only view with charts, whose library is as large as all the others.
 const PortForwardingTab = lazyPart(withTexts(() => import("../PortForwardingTab"), "tunnels"));
-const UsageTab = lazyPart(() => import("../UsageTab"));
+const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));
 
 // PluginUIProps is what every host view receives. A view that needs the
 // host itself reads HostContext.

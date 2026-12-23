@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type { CompleteColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import type { Tone } from "@/layout/theme";
@@ -6,6 +7,7 @@ import type { PluginUIProps } from "../registry";
 import { field } from "@/components/tableField";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 import type { RowAction } from "../shared/RowActions";
+import { type T, useT, word } from "@/i18n";
 
 interface Unit {
     name?: string; // Windows
@@ -30,30 +32,50 @@ const STATE_TONE: Record<string, Tone> = {
 const name = (u: Unit) => u.name ?? u.label ?? "";
 const status = (u: Unit) => u.status ?? u.active ?? "unknown";
 
-const COLUMNS: readonly CompleteColumn<Unit>[] = [
-    field("name", "Service", { primary: true, mono: true, text: name }),
-    field("displayName", "Display name", { cut: true, phone: "below" }),
-    field("status", "Status", {
+const stateLabel = (state: string) => word("system:services.states", state);
+
+const columns = (t: T): readonly CompleteColumn<Unit>[] => [
+    field("name", t("system:columns.service"), { primary: true, mono: true, text: name }),
+    field("displayName", t("system:services.displayName"), { cut: true, phone: "below" }),
+    field("status", t("system:columns.status"), {
         text: status,
+        label: stateLabel,
         filter: true,
         phone: "left",
-        cell: (u) => <Badge tone={STATE_TONE[status(u)] ?? "neutral"}>{status(u)}</Badge>,
+        cell: (u) => <Badge tone={STATE_TONE[status(u)] ?? "neutral"}>{stateLabel(status(u))}</Badge>,
     }),
-    field("startType", "Start type", { filter: true, phone: "right" }),
+    field("startType", t("system:services.startType"), {
+        label: (type) => word("system:services.startTypes", type),
+        filter: true,
+        phone: "right",
+    }),
 ];
 
 const act = (action: string) => ({ method: "unit_action", args: (u: Unit) => ({ name: name(u), action }) });
 
-const ACTIONS: readonly RowAction<Unit>[] = [
-    { id: "start", label: "Start", ...act("start") },
-    { id: "stop", label: "Stop", ...act("stop"), confirm: (u) => `Stop ${name(u)}?`, danger: true },
-    { id: "restart", label: "Restart", ...act("restart"), confirm: (u) => `Restart ${name(u)}?` },
+const actions = (t: T): readonly RowAction<Unit>[] => [
+    { id: "start", label: t("system:services.start"), ...act("start") },
+    {
+        id: "stop",
+        label: t("system:services.stop"),
+        ...act("stop"),
+        confirm: (u) => t("system:services.confirmStop", { name: name(u) }),
+        danger: true,
+    },
+    {
+        id: "restart",
+        label: t("system:services.restart"),
+        ...act("restart"),
+        confirm: (u) => t("system:services.confirmRestart", { name: name(u) }),
+    },
 ];
 
 const BY_NAME = { id: "name", desc: false };
 
 // Services are launchd jobs on macOS and services on Windows.
 export function Services(plugin: PluginUIProps) {
+    const t = useT();
+    const texts = useMemo(() => ({ columns: columns(t), actions: actions(t) }), [t]);
     return (
         <PluginTable<ListUnitsResponse, Unit>
             plugin={plugin}
@@ -64,12 +86,11 @@ export function Services(plugin: PluginUIProps) {
             hostSearch="filter"
             rowsFrom={(r) => r.units}
             rowID={name}
-            columns={COLUMNS}
+            {...texts}
             defaultSort={BY_NAME}
-            search="Search name"
-            actions={ACTIONS}
+            search={t("system:services.searchName")}
             refreshMs={30_000}
-            empty="No services"
+            empty={t("system:services.none")}
         />
     );
 }

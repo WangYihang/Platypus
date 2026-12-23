@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
+import { useT } from "@/i18n";
 
 interface Props {
     /** Before the search box: what decides the kind of list below. */
@@ -19,7 +20,8 @@ interface Props {
 // Toolbar is the row above a list: search and filters on the left; count,
 // and actions on the right.
 export default function Toolbar({ leading, search, children, count, actions }: Props) {
-    const placeholder = search?.placeholder ?? "Search…";
+    const t = useT();
+    const placeholder = search?.placeholder ?? t("common:search");
     return (
         <div className="flex flex-wrap items-center gap-2 max-md:items-start">
             <div className={cn("flex min-w-0 grow flex-wrap items-center gap-2", search && "max-md:basis-60")}>

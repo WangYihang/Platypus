@@ -9,10 +9,13 @@ import Section from "@/components/Section";
 import ViewTabs from "@/components/ViewTabs";
 import { Button } from "@/components/ui/button";
 import type { IssueAccountPATResponse, MCPInfo } from "@/lib/api";
+import { spaced } from "@/lib/nouns";
 
 import { AGENTS_PATH } from "./access";
 import { type AIClient, type Shell, trustCommand } from "./clients";
 import ConnectionStatus from "./ConnectionStatus";
+import { locale, useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 const SHELLS = [
     { value: "posix", label: "macOS / Linux" },
@@ -29,6 +32,7 @@ interface Props {
 
 // Configuration is what to copy into the client, and whether it worked.
 export default function Configuration({ client, server, issued, info }: Props) {
+    const t = useT();
     const [shell, setShell] = useState<Shell>(() => (/win/i.test(navigator.platform) ? "powershell" : "posix"));
     const top = useRef<HTMLDivElement>(null);
     // The button that led here is far down the page.
@@ -49,18 +53,18 @@ export default function Configuration({ client, server, issued, info }: Props) {
             <div className="sticky -top-1 z-10 bg-background pt-1">
                 <ConnectionStatus tokenID={issued.token_id} />
             </div>
-            <Section title="The token">
+            <Section title={t("account:agents.setup.token")}>
                 <div className="grid gap-3">
                     <CopyBlock text={issued.token} />
                     <p className="text-xs text-text-muted">
-                        Shown only now. It works until{" "}
-                        {new Date(issued.expires_at).toLocaleDateString("en", { dateStyle: "long" })}. If you lose it,
-                        revoke this agent and connect it again.
+                        {t("account:agents.setup.tokenHint", {
+                            date: new Date(issued.expires_at).toLocaleDateString(locale("en"), { dateStyle: "long" }),
+                        })}
                     </p>
                 </div>
             </Section>
             <Section
-                title={`Set up ${client.label}`}
+                title={t("account:agents.setup.title", { client: spaced(client.label) })}
                 aside={perShell && <ViewTabs value={shell} onChange={setShell} options={SHELLS} />}
             >
                 <ol className="grid gap-4">
@@ -79,31 +83,33 @@ export default function Configuration({ client, server, issued, info }: Props) {
                     ))}
                 </ol>
                 <p className="mt-3 text-xs text-text-muted">
-                    Something looks different?{" "}
-                    <a href={client.docs} target="_blank" rel="noopener noreferrer">
-                        {client.label} documentation
-                    </a>
+                    <Trans
+                        k="account:agents.setup.docs"
+                        values={{ client: client.label }}
+                        // oxlint-disable-next-line jsx-a11y/anchor-has-content
+                        parts={{ docs: <a href={client.docs} target="_blank" rel="noopener noreferrer" /> }}
+                    />
                 </p>
             </Section>
             <div className="grid gap-3">
-                <Disclosure summary="It does not connect">
+                <Disclosure summary={t("account:agents.trouble.title")}>
                     <p>
-                        <strong>Certificate not trusted</strong> (unable to verify, self-signed, unknown issuer): the
-                        client has to trust this server's certificate. Do not turn the check off: the token would go to
-                        whoever answers.
+                        <Trans k="account:agents.trouble.certificate" parts={{ strong: <strong /> }} />
                     </p>
                     <p>
-                        <strong>401 or invalid token</strong>: the token was cut off when pasting, has expired or was
-                        revoked.
+                        <Trans k="account:agents.trouble.token" parts={{ strong: <strong /> }} />
                     </p>
                     <p>
-                        <strong>No answer, or 404</strong>: from the client's computer, open <Mono>{server}</Mono> in a
-                        browser. If that fails, the address or a firewall is the reason.
+                        <Trans
+                            k="account:agents.trouble.unreachable"
+                            values={{ server }}
+                            parts={{ strong: <strong />, mono: <Mono /> }}
+                        />
                     </p>
                 </Disclosure>
                 <div>
                     <Button asChild variant="outline" size="sm">
-                        <Link to={AGENTS_PATH}>Done</Link>
+                        <Link to={AGENTS_PATH}>{t("account:agents.setup.done")}</Link>
                     </Button>
                 </div>
             </div>
@@ -112,15 +118,13 @@ export default function Configuration({ client, server, issued, info }: Props) {
 }
 
 function CertificateStep({ client, pem, shell }: { client: AIClient; pem: string; shell: Shell }) {
+    const t = useT();
     const variable = client.caVariable;
+    const how = !variable ? "docs" : variable.startsWith("NODE_") ? "node" : "run";
     return (
         <>
             <span className="text-text-secondary">
-                Clients do not trust this server's certificate by themselves. Best is a trusted one, which whoever runs
-                the server can install. Until then,{" "}
-                {variable
-                    ? `download it to your home folder and run this, so that this client${variable.startsWith("NODE_") ? " and other Node.js programs trust" : " trusts"} it.`
-                    : "download it and add it as the client's documentation says."}
+                {t(`account:agents.certificate.${how}`)}
             </span>
             <CertificateDownload pem={pem} />
             {variable && <CopyBlock text={trustCommand(variable, shell)} />}

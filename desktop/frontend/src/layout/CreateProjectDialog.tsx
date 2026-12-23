@@ -10,6 +10,7 @@ import { createProject } from "@/lib/api";
 import { z } from "@/lib/zod";
 
 import { projectHref } from "./nav";
+import { useT } from "@/i18n";
 
 export default function CreateProjectDialog({
     open,
@@ -20,14 +21,15 @@ export default function CreateProjectDialog({
     onOpenChange: (open: boolean) => void;
     onCreated: () => void;
 }) {
+    const t = useT();
     const navigate = useNavigate();
     const projectSchema = z.object({
-        name: z.string().min(1, "project name is required"),
+        name: z.string().min(1, t("layout:createProject.nameRequired")),
         slug: z
             .string()
-            .min(1, "slug is required")
+            .min(1, t("layout:createProject.slugRequired"))
             .regex(/^[a-z0-9][a-z0-9_-]{0,62}$/, {
-                message: "a-z, 0-9, _ and - only; must start alphanumeric",
+                message: t("layout:createProject.slugForm"),
             }),
     });
     type FormValues = z.infer<typeof projectSchema>;
@@ -38,7 +40,7 @@ export default function CreateProjectDialog({
 
     async function onSubmit(v: FormValues) {
         await createProject(v.name, v.slug);
-        toast.success(`Created project ${v.slug}`);
+        toast.success(t("layout:createProject.created", { slug: v.slug }));
         onOpenChange(false);
         form.reset();
         onCreated();
@@ -56,25 +58,26 @@ export default function CreateProjectDialog({
                     onOpenChange(o);
                     if (!o) form.reset();
                 }}
-                title="New project"
-                description="Projects scope every resource (hosts, sessions, tokens)."
-                submitLabel="Create"
+                title={t("layout:newProject")}
+                description={t("layout:createProject.description")}
+                submitLabel={t("layout:createProject.submit")}
                 onSubmit={form.handleSubmit(onSubmit)}
             >
                 <FormRow
                     control={form.control}
                     name="name"
-                    label="Project name"
-                    description="Human-friendly — shown in the top bar."
+                    label={t("layout:createProject.name")}
+                    description={t("layout:createProject.nameHint")}
                 >
-                    {(field) => <Input autoFocus placeholder="Production" {...field} />}
+                    {(field) => <Input autoFocus placeholder={t("layout:createProject.nameExample")} {...field} />}
                 </FormRow>
                 <FormRow
                     control={form.control}
                     name="slug"
-                    label="Slug"
-                    description="URL-safe id, unique across projects."
+                    label={t("layout:createProject.slug")}
+                    description={t("layout:createProject.slugHint")}
                 >
+                    {/* i18n-ignore: a slug */}
                     {(field) => <Input placeholder="prod" {...field} />}
                 </FormRow>
             </FormDialog>

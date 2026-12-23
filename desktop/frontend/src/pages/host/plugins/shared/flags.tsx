@@ -2,12 +2,18 @@ import type { FilterOption, ServerColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { InventoryFinding, Severity } from "@/lib/api";
+import { type Noun, nameOf, spaced } from "@/lib/nouns";
 import { severityTone } from "@/lib/severity";
+import { t, type TextKey, useT } from "@/i18n";
 
 // Flags mark the rows of an inventory that a rule applies to.
 
 /** The value of the flag filter that stands for any flag. */
 const ANY_FLAG = "any";
+
+/** The labels of a table of texts, in the current language. */
+export const labelled = (texts: Record<string, TextKey>): Record<string, string> =>
+    Object.fromEntries(Object.entries(texts).map(([value, key]) => [value, t(key)]));
 
 export const filterOptions = (labels: Record<string, string>): FilterOption[] =>
     Object.entries(labels).map(([value, label]) => ({ value, label }));
@@ -25,10 +31,10 @@ export function flagsColumn<R extends { flags?: { flag: string; severity: Severi
 ): ServerColumn<R> {
     return {
         id: "flags",
-        header: "Flags",
+        header: t("system:shared.flags.header"),
         phone: "below",
         className: "whitespace-normal",
-        filter: { chip: "Flag", single: true, options: [{ value: ANY_FLAG, label: "Any flag" }, ...filterOptions(labels)] },
+        filter: { chip: t("system:shared.flags.chip"), single: true, options: [{ value: ANY_FLAG, label: t("system:shared.flags.any") }, ...filterOptions(labels)] },
         cell: (row) =>
             row.flags?.length ? (
                 <div className="flex flex-wrap gap-1">
@@ -39,7 +45,7 @@ export function flagsColumn<R extends { flags?: { flag: string; severity: Severi
                     ))}
                 </div>
             ) : (
-                <span className="text-text-muted max-md:hidden">None</span>
+                <span className="text-text-muted max-md:hidden">{t("system:shared.none")}</span>
             ),
     };
 }
@@ -48,21 +54,22 @@ export function flagsColumn<R extends { flags?: { flag: string; severity: Severi
 export function ShowFlagged({
     finding,
     labels,
-    what,
+    noun,
     show,
 }: {
     finding: InventoryFinding;
     labels: Record<string, string>;
-    what: string;
+    noun: Noun;
     show: (flag: string) => void;
 }) {
+    const t = useT();
     const flag = finding.check_id.replace(/^[a-z_]+\./, "");
     // A flag this version does not know has no filter.
     if (!(flag in labels)) return null;
     return (
         <div>
             <Button size="sm" variant="outline" onClick={() => show(flag)}>
-                Show the {what}
+                {t("system:shared.flags.show", { what: spaced(nameOf(t, noun)) })}
             </Button>
         </div>
     );

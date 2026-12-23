@@ -30,3 +30,16 @@ func BenchmarkFileSystemUsage(b *testing.B) {
 		fileSystemUsage(b.Context())
 	}
 }
+
+func TestSkipFsType(t *testing.T) {
+	for _, fs := range []string{"tmpfs", "devfs", "ptyfs", "fdescfs"} {
+		if !skipFsType(fs) {
+			t.Errorf("%s is shown as a disk", fs)
+		}
+	}
+	for _, fs := range []string{"ext4", "ffs", "ufs", "zfs", "apfs", "overlay"} {
+		if skipFsType(fs) {
+			t.Errorf("%s is not shown", fs)
+		}
+	}
+}

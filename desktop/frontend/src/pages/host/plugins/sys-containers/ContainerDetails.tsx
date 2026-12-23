@@ -4,49 +4,53 @@ import type { Container, ContainerImage } from "@/lib/api";
 import { Lines, list, text } from "../shared/details";
 import HiddenValue from "../shared/HiddenValue";
 import { portLabel } from "./containerColumns";
+import { locale, type T, useT } from "@/i18n";
 
-const time = (label: string, at: string) => text(label, at && new Date(at).toLocaleString());
+const time = (label: string, at: string) => text(label, at && new Date(at).toLocaleString(locale()));
 
-const CUT: DataListItem = { label: "Cut", value: "A text or a list was too long to collect in full." };
+const cut = (t: T): DataListItem => ({ label: t("collected:containers.cut"), value: t("collected:containers.cutWhy") });
 
 // ContainerDetails are what a row has no room for.
 export default function ContainerDetails({ container: c }: { container: Container }) {
+    const t = useT();
+    const mount = (path: string, writable: boolean) => (writable ? path : t("collected:containers.readOnlyMount", { path }));
     return (
         <DataList
             items={[
-                { label: "Command", value: <Lines lines={[<HiddenValue key="c" value={c.command} />]} /> },
-                ...list("Mounts", (c.mounts ?? []).map((m) => `${m.source || m.kind} → ${m.destination}${m.writable ? "" : " (read-only)"}`)),
-                ...list("Ports", (c.ports ?? []).map(portLabel)),
-                ...text("Networks", c.networks?.join(", ")),
-                ...text("Restart", c.restart),
-                { label: "User", value: c.user || "The image's default" },
-                ...list("From the host", (c.host_namespaces ?? []).map((n) => `${n} namespace`)),
-                ...text("Added capabilities", c.cap_add?.join(", ")),
-                ...text("Dropped capabilities", c.cap_drop?.join(", ")),
-                ...list("Security options", c.security),
-                ...list("Devices", c.devices),
-                { label: "Root file system", value: c.read_only_rootfs ? "Read-only" : "Writable" },
-                ...list("Labels", (c.labels ?? []).map((l) => (l.value === undefined ? l.name : `${l.name}=${l.value}`))),
-                ...time("Created", c.created),
-                ...time("Started", c.started),
-                ...time("Stopped", c.state === "running" ? "" : c.finished),
+                { label: t("collected:containers.command"), value: <Lines lines={[<HiddenValue key="c" value={c.command} />]} /> },
+                ...list(t("collected:containers.mounts"), (c.mounts ?? []).map((m) => mount(`${m.source || m.kind} → ${m.destination}`, m.writable))),
+                ...list(t("collected:containers.ports"), (c.ports ?? []).map(portLabel)),
+                ...text(t("collected:containers.networks"), c.networks?.join(", ")),
+                ...text(t("collected:containers.restart"), c.restart),
+                { label: t("collected:facts.user"), value: c.user || t("collected:containers.defaultUser") },
+                ...list(t("collected:containers.fromHost"), (c.host_namespaces ?? []).map((name) => t("collected:containers.namespace", { name }))),
+                ...text(t("collected:containers.capAdd"), c.cap_add?.join(", ")),
+                ...text(t("collected:containers.capDrop"), c.cap_drop?.join(", ")),
+                ...list(t("collected:containers.securityOptions"), c.security),
+                ...list(t("collected:containers.devices"), c.devices),
+                { label: t("collected:containers.rootfs"), value: t(c.read_only_rootfs ? "collected:containers.readOnly" : "collected:containers.writable") },
+                ...list(t("collected:containers.labels"), (c.labels ?? []).map((l) => (l.value === undefined ? l.name : `${l.name}=${l.value}`))),
+                ...time(t("collected:containers.created"), c.created),
+                ...time(t("collected:facts.started"), c.started),
+                ...time(t("collected:containers.stopped"), c.state === "running" ? "" : c.finished),
                 ...list("ID", [c.id]),
-                ...list("Image ID", c.image_id ? [c.image_id] : null),
-                ...(c.truncated ? [CUT] : []),
+                ...list(t("collected:containers.imageID"), c.image_id ? [c.image_id] : null),
+                ...(c.truncated ? [cut(t)] : []),
             ]}
         />
     );
 }
 
 export function ImageDetails({ image: i }: { image: ContainerImage }) {
+    const t = useT();
     return (
         <DataList
             items={[
-                ...list("Tags", i.tags),
-                ...list("Digests", i.digests),
+                ...list(t("collected:containers.tags"), i.tags),
+                ...list(t("collected:containers.digests"), i.digests),
                 ...list("ID", [i.id]),
-                ...time("Built", i.created),
-                ...(i.truncated ? [CUT] : []),
+                ...time(t("collected:containers.built"), i.created),
+                ...(i.truncated ? [cut(t)] : []),
             ]}
         />
     );

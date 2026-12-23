@@ -2,6 +2,7 @@
 import { font, palette, radius, space } from "../../layout/theme";
 import { normaliseURL } from "../../lib/servers";
 import { Alert } from "@/components/ui/alert";
+import { useT } from "@/i18n";
 
 // Shared bits used by multiple onboarding steps.
 
@@ -23,6 +24,7 @@ export function StepHeading({ title, subtitle }: { title: string; subtitle: stri
 }
 
 export function ProgressPill({ step, total }: { step: number; total: number }) {
+    const t = useT();
     return (
         <div
             style={{
@@ -37,7 +39,7 @@ export function ProgressPill({ step, total }: { step: number; total: number }) {
             }}
         >
             <span>
-                Step {step} / {total}
+                {t("onboarding:step", { step, total })}
             </span>
             <div style={{ display: "flex", gap: 4 }}>
                 {Array.from({ length: total }).map((_, i) => (

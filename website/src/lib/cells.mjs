@@ -37,9 +37,9 @@ export function lines(row, t) {
     ].filter(Boolean);
 }
 
-/** A list of sentences and a function that turns lines into their numbers. */
+/** A list of sentences and a function that turns lines, as [name, text], into their numbers. */
 export function words() {
     const list = [], number = new Map();
     const n = (text) => { if (!number.has(text)) number.set(text, list.push(text) - 1); return number.get(text); };
-    return { list, code: (row, t) => lines(row, t).flat().map(n).join(" ") };
+    return { list, code: (lines) => lines.flat().map(n).join(" ") };
 }

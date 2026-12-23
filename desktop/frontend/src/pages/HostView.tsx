@@ -26,6 +26,8 @@ import HostSidebar from "./host/HostSidebar";
 import RequiresPlugins from "./host/RequiresPlugins";
 import { HOST_VIEW_COMPONENTS } from "./host/plugins/registry";
 import { type HostView as View, type HostViewKey, findView, viewPlugins } from "./host/views";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 // How soon the page notices that a host went away without a word.
 const HOST_POLL_MS = 15_000;
@@ -40,6 +42,7 @@ interface Props {
 // HostView is the page of one host: its views in the sidebar (a disclosure
 // on a phone), its heading, and the view.
 export default function HostView({ projectID, hostID, view: segment }: Props) {
+    const t = useT();
     const project = useCurrentProject();
     const access = useAccess(project.id);
     const hostQuery = useQuery({
@@ -60,7 +63,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
     const scroll = useScrollPerView(segment);
 
     if (!host) {
-        return <StateView state="loading" what="the host" error={hostQuery.error} onRetry={hostQuery.refetch} />;
+        return <StateView state="loading" what={t("host:this")} error={hostQuery.error} onRetry={hostQuery.refetch} />;
     }
     if (view && moved) return <Moved to={hostHref(project.slug, hostID, view.key)} source={source} />;
 
@@ -109,8 +112,8 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
                                 arrow="end"
                                 summary={
                                     <>
-                                        <span className="font-medium">{shown?.title ?? "Views"}</span>
-                                        <span className="ml-auto text-text-muted">All host views</span>
+                                        <span className="font-medium">{shown?.title ?? t("host:page.views")}</span>
+                                        <span className="ml-auto text-text-muted">{t("host:page.allViews")}</span>
                                     </>
                                 }
                             >
@@ -122,7 +125,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
                         {!shown ? (
                             <NoSuchView segment={segment} view={view} href={hostHref(project.slug, hostID)} />
                         ) : pending && shown.key !== "info" ? (
-                            <StateView state="empty" title="Nothing here yet" description="Approve the host first." />
+                            <StateView state="empty" title={t("host:page.nothingYet")} description={t("host:page.approveFirst")} />
                         ) : (
                             <Views active={shown} host={host} projectID={projectID} />
                         )}
@@ -207,8 +210,10 @@ export function Banner({ host, live, canDecide }: { host: Host; live: boolean; c
                     )
                 }
             >
-                <strong className="font-medium text-text-primary">This host is waiting for approval.</strong> Its agent
-                can’t open links until {canDecide ? "you approve" : "an admin approves"} it.
+                <Trans
+                    k={canDecide ? "host:banner.pendingYours" : "host:banner.pending"}
+                    parts={{ strong: <strong className="font-medium text-text-primary" /> }}
+                />
                 <PendingConflict host={host} className="mt-1" />
             </Alert>
         );
@@ -218,10 +223,13 @@ export function Banner({ host, live, canDecide }: { host: Host; live: boolean; c
     if (host.archived_at) {
         return (
             <Alert className="border-border-strong">
-                <strong className="font-medium text-text-primary">
-                    Archived <RelativeTime value={host.archived_at} />.
-                </strong>{" "}
-                This page shows what the host last reported. You can restore it from Hosts, Archived.
+                <Trans
+                    k="host:banner.archived"
+                    parts={{
+                        strong: <strong className="font-medium text-text-primary" />,
+                        time: <RelativeTime value={host.archived_at} />,
+                    }}
+                />
             </Alert>
         );
     }
@@ -234,26 +242,24 @@ export function Banner({ host, live, canDecide }: { host: Host; live: boolean; c
 }
 
 function DuplicateAgent() {
+    const t = useT();
     return (
-        <Alert tone="warning" title="Two agents are running with this host’s identity">
-            They keep cutting each other’s connection, which closes terminals and stops transfers. On the host, find
-            them with <code className="font-mono text-xs">pgrep -af platypus-agent</code> and stop one. If this machine
-            was copied from another, delete the agent’s data directory on the copy and enroll it again.
+        <Alert tone="warning" title={t("host:banner.duplicate.title")}>
+            <Trans k="host:banner.duplicate.what" parts={{ code: <code className="font-mono text-xs" /> }} />
         </Alert>
     );
 }
 
 function NoSuchView({ segment, view, href }: { segment: string; view?: View; href: string }) {
+    const t = useT();
     return (
         <StateView
             state="empty"
-            title={view ? `${view.title} is not available on this host` : "No such view"}
-            description={
-                view ? "Its operating system does not have it." : `A host has no view called "${segment}".`
-            }
+            title={view ? t("host:noView.title", { view: view.title }) : t("host:noView.unknown")}
+            description={view ? t("host:noView.why") : t("host:noView.unknownWhy", { segment })}
             action={
                 <Button asChild size="sm" variant="outline">
-                    <Link to={href}>Go to Info</Link>
+                    <Link to={href}>{t("host:noView.goToInfo")}</Link>
                 </Button>
             }
         />

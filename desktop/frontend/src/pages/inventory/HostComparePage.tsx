@@ -16,7 +16,6 @@ import { useCurrentProject } from "@/layout/ProjectShell";
 import {
     type ComparedRow,
     type Comparison,
-    type CompareStatus,
     MAX_COMPARE_HOSTS,
     MIN_COMPARE_HOSTS,
     compareHosts,
@@ -24,6 +23,7 @@ import {
     readHostLists,
 } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
+import { nameOf } from "@/lib/nouns";
 import { useHostFilter } from "@/lib/queries/hosts";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
@@ -36,6 +36,7 @@ import ComparedHosts from "./ComparedHosts";
 import { SECTIONS } from "./compareSections";
 import CompareDetail from "./CompareDetail";
 import { compareColumns } from "./compareColumns";
+import { useT } from "@/i18n";
 
 const FILTERS = ["status"] as const;
 
@@ -43,6 +44,7 @@ const FILTERS = ["status"] as const;
 // one section at a time. The hosts, the section and the filters are in
 // the URL, so a comparison can be linked.
 export default function HostComparePage() {
+    const t = useT();
     const project = useCurrentProject();
     const [params, setParams] = useSearchParams();
     const ids = useMemo(() => [...new Set(params.getAll("host"))], [params]);
@@ -57,7 +59,7 @@ export default function HostComparePage() {
     };
     const setHosts = (hosts: readonly string[]) => {
         if (hosts.length > MAX_COMPARE_HOSTS && hosts.length > ids.length) {
-            toast.warning(`Up to ${MAX_COMPARE_HOSTS} hosts can be compared. Remove one to add another.`);
+            toast.warning(t("inventory:compare.tooMany", { n: MAX_COMPARE_HOSTS }));
             return;
         }
         change((p) => {
@@ -70,7 +72,7 @@ export default function HostComparePage() {
         <PageBody>
             <div className="flex flex-wrap items-center gap-2">
                 <FilterMenu
-                    filter={{ ...picker, id: "host", label: "Hosts", text: "Find a host" }}
+                    filter={{ ...picker, id: "host", label: t("inventory:column.hosts"), text: t("inventory:findHost") }}
                     on={ids}
                     set={setHosts}
                 />
@@ -82,12 +84,12 @@ export default function HostComparePage() {
                             p.delete("q");
                         })
                     }
-                    options={SECTIONS}
+                    options={SECTIONS.map((s) => ({ value: s.value, label: t(s.label) }))}
                 />
             </div>
             {section.onRequest && !access.can("rpc:invoke") ? (
                 access.known ? (
-                    <StateView state="denied" what={section.label.toLowerCase()} need={access.need("rpc:invoke")} />
+                    <StateView state="denied" what={t(section.label).toLowerCase()} need={access.need("rpc:invoke")} />
                 ) : (
                     <StateView state="loading" error={access.error} onRetry={access.refetch} />
                 )
@@ -95,11 +97,11 @@ export default function HostComparePage() {
                 <StateView
                     state="empty"
                     icon={<Columns3 />}
-                    title="Choose hosts to compare"
-                    description={`Add ${MIN_COMPARE_HOSTS} to ${MAX_COMPARE_HOSTS} hosts above, or select them in the host list and press Compare.`}
+                    title={t("inventory:compare.choose")}
+                    description={t("inventory:compare.howToChoose", { min: MIN_COMPARE_HOSTS, max: MAX_COMPARE_HOSTS })}
                     action={
                         <Button asChild size="sm" variant="outline">
-                            <Link to={projectHref(project.slug, "hosts")}>Open the host list</Link>
+                            <Link to={projectHref(project.slug, "hosts")}>{t("inventory:compare.openHosts")}</Link>
                         </Button>
                     }
                 />
@@ -118,6 +120,7 @@ interface ViewProps {
 }
 
 function ComparisonView({ ids, section, names }: ViewProps) {
+    const t = useT();
     const project = useCurrentProject();
     const phone = useIsPhone();
     const state = useTableState(FILTERS);
@@ -133,8 +136,8 @@ function ComparisonView({ ids, section, names }: ViewProps) {
         [first?.hosts, names],
     );
     const columns = useMemo(
-        () => compareColumns({ section, hosts: hosts ?? [], counts: first?.counts, phone }),
-        [section, hosts, first?.counts, phone],
+        () => compareColumns(t, { section, hosts: hosts ?? [], counts: first?.counts, phone }),
+        [t, section, hosts, first?.counts, phone],
     );
     const read = useReadNow(section, ids);
     const nothing = hosts?.every((h) => !h.collected);
@@ -146,17 +149,14 @@ function ComparisonView({ ids, section, names }: ViewProps) {
                     <ComparedHosts hosts={hosts} section={section} failed={read.failed} />
                     {first.counts.hidden > 0 && (
                         <Alert>
-                            Hidden values are not compared:{" "}
-                            {first.redaction === "all"
-                                ? "your project role lacks inventory:secrets. Ask a project admin for access."
-                                : "the inventory policy of at least one host masks secrets."}
+                            {t(first.redaction === "all" ? "inventory:compare.hiddenByRole" : "inventory:compare.hiddenByPolicy")}
                         </Alert>
                     )}
                     <NotCompared counts={first.counts} shown={state.filters.status} />
                 </>
             )}
             {nothing ? (
-                <StateView state="empty" title="Nothing to compare yet" description={section.whenEmpty} action={read.button} />
+                <StateView state="empty" title={t("inventory:compare.nothingYet")} description={section.whenEmpty && t(section.whenEmpty)} action={read.button} />
             ) : (
                 <DataTable<ComparedRow>
                     mode="server"
@@ -170,14 +170,20 @@ function ComparisonView({ ids, section, names }: ViewProps) {
                     totalUnfiltered={first && !opts.q ? total(first.counts, []) : undefined}
                     rowID={rowID}
                     detail={(row) => <CompareDetail row={row} hosts={hosts ?? []} section={section.value} />}
-                    search={`Search ${section.search}`}
+                    search={t(section.search)}
                     toolbar={
                         <>
                             {read.button}
                             <ExportButtons kind="compare" params={first ? compareParams(opts) : null} />
                         </>
                     }
-                    empty={<StateView state="empty" title={section.none ?? `No ${section.noun} on these hosts`} action={read.button} />}
+                    empty={
+                        <StateView
+                            state="empty"
+                            title={section.none ? t(section.none) : t("inventory:compare.none", { what: nameOf(t, section.noun, 1) })}
+                            action={read.button}
+                        />
+                    }
                 />
             )}
         </>
@@ -193,13 +199,15 @@ function total(counts: Comparison["counts"], statuses: readonly string[]): numbe
 
 // NotCompared says what a filter leaves out that could be a difference.
 function NotCompared({ counts, shown }: { counts: Comparison["counts"]; shown: readonly string[] }) {
+    const t = useT();
     if (shown.length === 0) return null;
-    const left = (st: CompareStatus, why: string) => (counts[st] > 0 && !shown.includes(st) ? [`${counts[st]} ${why}`] : []);
-    const parts = [...left("hidden", "with hidden values"), ...left("unknown", "without enough data")];
+    const parts = (["hidden", "unknown"] as const).flatMap((st) =>
+        counts[st] > 0 && !shown.includes(st) ? t(`inventory:compare.left.${st}`, { n: counts[st] }) : [],
+    );
     if (parts.length === 0) return null;
     return (
         <p role="note" className="text-sm text-text-secondary">
-            Not compared and not in this list: {parts.join(", ")}.
+            {t("inventory:compare.notInList", { what: parts.join(t("common:comma")) })}
         </p>
     );
 }
@@ -207,20 +215,21 @@ function NotCompared({ counts, shown }: { counts: Comparison["counts"]; shown: r
 // useReadNow reads the section from the agents, where that is not done
 // automatically and the caller may do it.
 function useReadNow({ value, onRequest }: ViewProps["section"], ids: readonly string[]) {
+    const t = useT();
     const project = useCurrentProject();
     const access = useAccess(project.id);
     const client = useQueryClient();
     const read = useMutation({
         mutationFn: () => readHostLists(project.id, value, ids),
         onSuccess: () => client.invalidateQueries({ queryKey: qk.inventoryCompare(project.id) }),
-        onError: (e) => toast.error(`Could not read from the hosts: ${humanizeError(e)}`),
+        onError: (e) => toast.error(t("inventory:compare.readFailed", { error: humanizeError(e) })),
     });
     return {
         failed: new Map(read.data?.hosts.flatMap((h) => (h.error ? [[h.host_id, h.error] as const] : []))),
         button: onRequest && access.can("rpc:invoke") && (
             <Button size="sm" variant="outline" loading={read.isPending} onClick={() => read.mutate()}>
                 <RefreshCw />
-                Read now
+                {t("inventory:compare.readNow")}
             </Button>
         ),
     };

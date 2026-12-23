@@ -3,7 +3,7 @@
 // from the server (built in), from the registry (reviewed, by other people) and
 // from .packages (examples, only where somebody built them). The permissions
 // shown come from the manifest inside each package, in the words and with the
-// risk of the web UI (desktop/frontend/src/lib/capabilities.ts). The Chinese of
+// risk of the web UI (desktop/frontend/src/lib/capabilityData.ts). The Chinese of
 // all of this is in src/i18n/directory.zh.yaml.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -12,8 +12,8 @@ import { readTree } from "../../scripts/plugins.mjs";
 import { FETCHED, readEntries } from "../../scripts/registry.mjs";
 import { OS, STATUS, plugins as builtin, rows, short, targets } from "./matrix.mjs";
 import { ZH } from "./i18n.mjs";
-import { permissions } from "./permissions.mjs";
-import { CAPABILITY_COLLECTIONS, RISK_LABELS, capabilityMeta, sortCapabilities } from "../../../desktop/frontend/src/lib/capabilities.ts";
+import { RISK_LABELS, capabilityMeta, permissions } from "./permissions.mjs";
+import { COLLECTIONS, sortCapabilities } from "../../../desktop/frontend/src/lib/capabilityData.ts";
 
 const CATEGORY = { Core: "Core", "Look at a host": "Look", "Manage a host": "Manage", "Audit a host": "Audit" };
 
@@ -33,12 +33,12 @@ function risk(permissions, risks) {
 }
 
 // The English of everything that directory.zh.yaml has in Chinese.
-const every = CAPABILITY_COLLECTIONS.find((c) => c.id === "full").families.map(capabilityMeta);
+const every = COLLECTIONS.find((c) => c.id === "full").families.map(capabilityMeta);
 const some = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v));
 export const english = {
     risks: RISK_LABELS, status: STATUS,
     permissions: Object.fromEntries(every.map((c) => [c.family, { label: c.label, summary: c.summary }])),
-    features: Object.fromEntries(rows.filter((r) => r.plugins.length).map((r) => [r.id, some({ title: r.title, reads: r.reads })])),
+    features: Object.fromEntries(rows.map((r) => [r.id, some({ title: r.title, reads: r.reads })])),
     plugins: {}, // filled below
 };
 const chinese = load(readFileSync(path.join(process.cwd(), "src/i18n/directory.zh.yaml"), "utf8"));
@@ -49,6 +49,8 @@ export const levelsIn = (lang) => {
     const { risks, permissions: words } = textsIn(lang);
     return ["high", "medium", "low"].map((level) => ({ level, label: risks[level], permissions: every.filter((c) => c.risk === level).map((c) => words[c.family].label) }));
 };
+export const featuresIn = (lang) => textsIn(lang).features;
+export const pluginsIn = (lang) => textsIn(lang).plugins;
 export const statusIn = (lang) => textsIn(lang).status;
 
 // A package of a function, for one or more operating systems.

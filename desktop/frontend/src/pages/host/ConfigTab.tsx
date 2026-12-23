@@ -25,6 +25,7 @@ import {
 import StateView from "@/components/StateView";
 import InlineError from "@/components/InlineError";
 import { HostActionButton, useWhyNot } from "./HostContext";
+import { useT } from "@/i18n";
 
 interface Props {
     projectID: string;
@@ -60,6 +61,7 @@ const CONFIG_AUDIT_PLUGIN_ID = "com.platypus.sys-config-audit";
 //
 // Both queries are gated on `active` so a hidden tab does no work.
 export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
+    const t = useT();
     const queryClient = useQueryClient();
 
     // Off by default — auditQuery is just a DB fetch of the cached
@@ -166,7 +168,7 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
                 agentID={agentID}
                 pluginID={CONFIG_AUDIT_PLUGIN_ID}
                 method="config_audit"
-                title="Background audit"
+                title={t("host:config.background")}
                 active={active}
                 whyNotRun={whyNotRun}
                 whyNotStop={whyNotStop}
@@ -174,13 +176,13 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
             />
 
             <InlineError error={auditQuery.error} onRetry={() => void auditQuery.refetch()} />
-            <InlineError error={reaudit.error} what="Audit failed" />
+            <InlineError error={reaudit.error} what={t("host:config.failed")} />
 
             {hasNeverAudited && auditors.length === 0 && (
                 <StateView state="empty"
                     icon={<KeyRound />}
-                    title="This host has not been audited yet"
-                    description="Run a configuration audit to scan for credentials in environment variables, shell history, and known config files."
+                    title={t("host:config.never")}
+                    description={t("host:config.neverHint")}
                     action={
                         <HostActionButton
                 needs="hosts:scan"
@@ -189,7 +191,7 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
                             onClick={() => reaudit.mutate({})}
                             loading={isAnyRunning}
                         >
-                            Run first audit
+                            {t("host:config.runFirst")}
                         </HostActionButton>
                     }
                 />

@@ -6,59 +6,62 @@ import { AUTH_EVENT_KINDS, AUTH_EVENT_SOURCES, type AuthEvent } from "@/lib/api"
 import { formatSeconds } from "@/lib/time";
 
 import HiddenValue from "../shared/HiddenValue";
+import { locale, type T, type TextKey, useT, word } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
-export const NAME_HIDDEN =
-    "Someone typed this name and did not get in, and it is no account here: it may be a password. Seeing it needs inventory:secrets";
+export const NAME_HIDDEN: TextKey = "collected:logins.nameHidden";
 
-export const KIND_OPTIONS = Object.entries(AUTH_EVENT_KINDS).map(([value, label]) => ({ value, label }));
-export const RESULT_OPTIONS = [
-    { value: "success", label: "Success" },
-    { value: "failure", label: "Failure" },
+export const kindOptions = (t: T) => AUTH_EVENT_KINDS.map((value) => ({ value, label: t(`collected:logins.kinds.${value}`) }));
+export const resultOptions = (t: T) => [
+    { value: "success", label: t("collected:logins.success") },
+    { value: "failure", label: t("collected:logins.failure") },
 ];
 export const SOURCE_OPTIONS = AUTH_EVENT_SOURCES.map((s) => ({ value: s, label: s }));
 
 export const loginFrom = (e: { remote_ip?: string; remote_host?: string }) => e.remote_ip || e.remote_host;
 
-const None = () => <span className="font-sans text-text-muted">None</span>;
+const None = () => <span className="font-sans text-text-muted">{useT()("collected:facts.none")}</span>;
 
-// AUTH_EVENT_COLUMNS show the login timeline, of one host or of all.
-export const AUTH_EVENT_COLUMNS = {
+// authEventColumns show the login timeline, of one host or of all.
+export const authEventColumns = (t: T) => ({
     time: {
         id: "time",
-        header: "Time",
+        header: t("collected:logins.time"),
         phone: "left",
         className: "text-text-secondary",
-        cell: (e) => (
-            <span title={e.ts_inferred ? "The log has no year or time zone; they were worked out" : undefined}>
-                {new Date(e.ts_us / 1000).toLocaleString()}
-                {e.ts_inferred && " (about)"}
-            </span>
-        ),
+        cell: (e) => {
+            const time = new Date(e.ts_us / 1000).toLocaleString(locale());
+            return e.ts_inferred ? (
+                <span title={t("collected:logins.inferred")}>{t("collected:logins.about", { time })}</span>
+            ) : (
+                <span>{time}</span>
+            );
+        },
     },
     kind: {
         id: "kind",
-        header: "Event",
+        header: t("collected:logins.event"),
         phone: "beside",
         cell: (e) => (
             <>
                 <Badge tone={e.success === false ? "danger" : "neutral"} dot={e.success !== false}>
-                    {AUTH_EVENT_KINDS[e.kind] ?? e.kind}
+                    {word("collected:logins.kinds", e.kind)}
                 </Badge>
-                {!!e.count && <span className="ml-1 text-xs text-text-muted">{e.count} times</span>}
+                {!!e.count && <span className="ml-1 text-xs text-text-muted">{t("collected:logins.times", { n: e.count })}</span>}
             </>
         ),
     },
     user: {
         id: "user",
-        header: "User",
+        header: t("collected:facts.user"),
         primary: true,
         cell: (e) => (
             <>
-                {e.user ? <HiddenValue value={e.user} why={NAME_HIDDEN} /> : <None />}
+                {e.user ? <HiddenValue value={e.user} why={t(NAME_HIDDEN)} /> : <None />}
                 {e.target_user && (
                     <span className="text-text-secondary">
                         {" "}
-                        as <span className="font-mono">{e.target_user}</span>
+                        <Trans k="collected:logins.as" parts={{ user: <span className="font-mono">{e.target_user}</span> }} />
                     </span>
                 )}
             </>
@@ -66,44 +69,45 @@ export const AUTH_EVENT_COLUMNS = {
     },
     remote: {
         id: "remote",
-        header: "From",
+        header: t("collected:logins.from"),
         phone: "right",
         className: "font-mono text-text-secondary",
         cell: (e) => loginFrom(e) || e.tty || <None />,
     },
     details: {
         id: "details",
-        header: "Details",
+        header: t("collected:logins.details"),
         phone: "below",
         className: "min-w-60 text-xs whitespace-normal text-text-secondary",
         cell: (e) => <Details event={e} />,
     },
     source: {
         id: "source",
-        header: "Log",
+        header: t("collected:logins.log"),
         className: "text-xs text-text-muted",
         cell: (e) => (
-            <span title={e.duplicate_of && "Also recorded by another log"}>
-                {e.sources.join(", ")}
-                {e.duplicate_of && " (duplicate)"}
+            <span title={e.duplicate_of && t("collected:logins.alsoRecorded")}>
+                {e.duplicate_of ? t("collected:logins.duplicate", { logs: e.sources.join(", ") }) : e.sources.join(", ")}
             </span>
         ),
     },
-} satisfies Record<string, ServerColumn<AuthEvent>>;
+}) satisfies Record<string, ServerColumn<AuthEvent>>;
 
-const ENDS: Record<string, string> = {
-    logout: "logged out",
-    session_closed: "session closed",
-    boot: "ended by a restart",
-    shutdown: "ended by a shutdown",
-};
+const ENDS = ["logout", "session_closed", "boot", "shutdown"] as const;
+
+/** How a session ended, and how long it was. */
+function ended({ end, seconds }: NonNullable<AuthEvent["session"]>, t: T) {
+    const known = ENDS.find((e) => e === end);
+    return t(known ? `collected:logins.ended.${known}` : "collected:logins.ended.other", { how: end, time: formatSeconds(seconds) });
+}
 
 function Details({ event: e }: { event: AuthEvent }) {
+    const t = useT();
     const parts: ReactNode[] = [];
     if (e.command) parts.push(<span className="font-mono wrap-anywhere">{e.command}</span>);
     if (e.method) parts.push(e.method);
     if (e.key_fingerprint) parts.push(<span className="font-mono wrap-anywhere">{e.key_fingerprint}</span>);
-    if (e.session) parts.push(`${ENDS[e.session.end] ?? e.session.end} after ${formatSeconds(e.session.seconds)}`);
+    if (e.session) parts.push(ended(e.session, t));
     if (e.reason) parts.push(e.reason);
     if (parts.length === 0) return e.service ?? <None />;
     return (

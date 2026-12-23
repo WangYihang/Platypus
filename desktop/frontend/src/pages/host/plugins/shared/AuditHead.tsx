@@ -5,15 +5,15 @@ import InlineError from "@/components/InlineError";
 import Toolbar from "@/components/Toolbar";
 import type { InventoryHead, InventoryPolicyMode, SeverityCounts } from "@/lib/api";
 import type { InventoryKind } from "@/lib/inventoryKinds";
+import { counted } from "@/lib/nouns";
 
 import type { PluginUIProps } from "../registry";
 import { NotCovered } from "./AuditFindings";
 import CollectNow from "./CollectNow";
 import CollectionStatus from "./CollectionStatus";
 import { RedactionNotice } from "./InventoryNotice";
+import { useT } from "@/i18n";
 
-const OWNERS_MISSING =
-    "The agent is too old to say who owns a file, so files of another user are not found. Upgrade it.";
 
 // AuditHead is the top of the view of a stored inventory with findings:
 // when it was collected, collecting now, and what is missing.
@@ -42,6 +42,7 @@ export default function AuditHead<T extends { findings?: SeverityCounts }>({
     /** What is missing beside the reasons of the collection. */
     notes?: readonly string[];
 }) {
+    const t = useT();
     const queryClient = useQueryClient();
     return (
         <div className="grid gap-3">
@@ -53,9 +54,10 @@ export default function AuditHead<T extends { findings?: SeverityCounts }>({
                         collect={collect}
                         done={(res) => {
                             void queryClient.invalidateQueries({ queryKey });
-                            if (!res.findings) return `Collected ${collected(res)}`;
+                            const items = collected(res);
+                            if (!res.findings) return t("system:shared.collected", { items });
                             const found = Object.values(res.findings).reduce((a, b) => a + b, 0);
-                            return `Collected ${collected(res)}, ${found} ${found === 1 ? "finding" : "findings"}`;
+                            return t("system:shared.collectedWithFindings", { items, findings: counted(t, "finding", found, found) });
                         }}
                     />
                 )}
@@ -72,7 +74,7 @@ export default function AuditHead<T extends { findings?: SeverityCounts }>({
             {off}
             <InlineError error={query.error} onRetry={query.refetch} />
             <RedactionNotice policyMode={audit.policy_mode} />
-            <NotCovered notes={[...(audit.incomplete_reasons ?? []), ...(audit.owners_missing ? [OWNERS_MISSING] : []), ...notes]} />
+            <NotCovered notes={[...(audit.incomplete_reasons ?? []), ...(audit.owners_missing ? [t("system:shared.ownersMissing")] : []), ...notes]} />
         </div>
     );
 }

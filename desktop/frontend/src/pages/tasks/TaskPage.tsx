@@ -31,7 +31,6 @@ import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { formatSeconds } from "@/lib/time";
 import { useTableState } from "@/lib/useTableState";
-import { plural } from "@/pages/fleet/agentUpgrades";
 
 import HostResultSheet, { hostTook } from "./HostResultSheet";
 import RetryDialog from "./RetryDialog";
@@ -39,12 +38,13 @@ import ScopeApprovalGroups from "./ScopeApprovalGroups";
 import TaskProgress, { TaskCounts, progressText } from "./TaskProgress";
 import {
     HOST_OUTCOMES,
-    TASK_KINDS,
+    kindLabel,
     hostOutcome,
     hostSentence,
     noRetryReason,
     outcomeCount,
     outcomeCounts,
+    outcomeLabel,
     outcomeStates,
     retryChoices,
     taskState,
@@ -53,6 +53,8 @@ import {
     waitsForApproval,
 } from "./tasks";
 import { useOpenTask } from "./useOpenTask";
+import { type T, t, useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 // TaskPage is one bulk task: how far it is, what became of it on each host,
 // and what can be done about that. It follows a running task and stays
@@ -63,8 +65,8 @@ export default function TaskPage() {
     const { data: task, error, refetch } = useBulkTask(project.id, taskId);
     if (!task) {
         return (
-            <PageShell back={backTo(project)} title="Task">
-                <StateView state="loading" what="the task" error={error} onRetry={refetch} />
+            <PageShell back={backTo(project)} title={t("tasks:task")}>
+                <StateView state="loading" what={t("tasks:theTask")} error={error} onRetry={refetch} />
             </PageShell>
         );
     }
@@ -72,7 +74,7 @@ export default function TaskPage() {
     return <Task key={task.id} project={project} task={task} />;
 }
 
-const backTo = (project: Project) => ({ to: projectHref(project.slug, "activity/tasks"), label: "Tasks" });
+const backTo = (project: Project) => ({ to: projectHref(project.slug, "activity/tasks"), label: t("layout:nav.tasks") });
 
 function Task({ project, task }: { project: Project; task: BulkTask }) {
     const { label, tone } = taskState(task);
@@ -102,7 +104,7 @@ function Task({ project, task }: { project: Project; task: BulkTask }) {
             </div>
             <Notices task={task} />
             {waitsForApproval(task) && <ScopeApprovalGroups projectID={project.id} task={task} onRetried={openTask} />}
-            <Disclosure summary="What was asked for">
+            <Disclosure summary={t("tasks:request.title")}>
                 <DataList items={requestFacts(task)} />
             </Disclosure>
             <TaskHosts project={project} task={task} />
@@ -113,17 +115,20 @@ function Task({ project, task }: { project: Project; task: BulkTask }) {
 function About({ project, task }: { project: Project; task: BulkTask }) {
     return (
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span>{TASK_KINDS[task.kind]}</span>
+            <span>{kindLabel(task.kind)}</span>
             <span>
-                Started by {task.created_by_name || "a deleted user"}{" "}
-                <RelativeTime value={new Date(task.created_at_ms)} />
+                <Trans
+                    k="tasks:startedBy"
+                    values={{ user: task.created_by_name || t("tasks:aDeletedUser") }}
+                    parts={{ time: <RelativeTime value={new Date(task.created_at_ms)} /> }}
+                />
             </span>
             {!!task.finished_at_ms && (
-                <span>Took {formatSeconds(Math.max(1, (task.finished_at_ms - task.created_at_ms) / 1000))}</span>
+                <span>{t("tasks:took", { time: formatSeconds(Math.max(1, (task.finished_at_ms - task.created_at_ms) / 1000)) })}</span>
             )}
             {task.retry_of && (
                 <Link to={taskHref(project.slug, task.retry_of)} className="underline underline-offset-2 hover:text-text-primary">
-                    Retry of an earlier task
+                    {t("tasks:retryOf")}
                 </Link>
             )}
         </span>
@@ -139,25 +144,24 @@ function Actions({ project, task, onRetried }: { project: Project; task: BulkTas
         <>
             {waiting > 0 && (
                 <Button size="sm" variant="outline" onClick={() => setOpen("cancel")}>
-                    Cancel task…
+                    {t("tasks:cancel.open")}
                 </Button>
             )}
             {retryChoices(task).length > 0 && !noRetryReason(task) && (
                 <Button size="sm" variant="outline" onClick={() => setOpen("retry")}>
-                    Retry…
+                    {t("tasks:retry.open")}
                 </Button>
             )}
             <ConfirmDialog
                 open={open === "cancel"}
                 onOpenChange={(o) => !o && setOpen(null)}
-                title="Cancel this task?"
+                title={t("tasks:cancel.title")}
                 description={
-                    <>
-                        This stops the hosts that have not started: {waiting} at the moment. What is running cannot be stopped
-                        {running > 0 && `, so ${plural(running, "host")} will still finish`}.
-                    </>
+                    running > 0
+                        ? t("tasks:cancel.descriptionRunning", { waiting, count: running })
+                        : t("tasks:cancel.description", { waiting })
                 }
-                confirmLabel="Stop the waiting hosts"
+                confirmLabel={t("tasks:cancel.confirm")}
                 destructive
                 onConfirm={async () => {
                     await cancelBulkTask(project.id, task.id);
@@ -179,17 +183,16 @@ function Notices({ task }: { task: BulkTask }) {
     return (
         <>
             {task.cancelled_at_ms && task.state === "running" && (
-                <Alert>Cancelled. {plural(task.counts.running ?? 0, "host")} had started already and cannot be stopped.</Alert>
+                <Alert>{t("tasks:cancel.stillRunning", { count: task.counts.running ?? 0 })}</Alert>
             )}
             {unknown > 0 && (
-                <Alert tone="warning" title={`Nobody knows how it ended on ${plural(unknown, "host")}`}>
-                    The server lost touch after it may have sent the request. {unknownMeaning(task.kind)} Check before you
-                    retry.
+                <Alert tone="warning" title={t("tasks:unknown.title", { count: unknown })}>
+                    {[t("tasks:unknown.lostTouch"), unknownMeaning(task.kind), t("tasks:unknown.check")].join(t("common:space"))}
                 </Alert>
             )}
             {waiting > 0 && task.state === "running" && (
                 <Alert>
-                    {plural(waiting, "host waits", "hosts wait")} for an approval, which you can give once the task has finished.
+                    {t("tasks:approval.later", { count: waiting })}
                 </Alert>
             )}
             {noRetry && <Alert>{noRetry}</Alert>}
@@ -199,42 +202,42 @@ function Notices({ task }: { task: BulkTask }) {
 
 const mono = (value?: string) => value && <span className="font-mono text-xs break-all whitespace-pre-wrap">{value}</span>;
 
-function requestFacts(t: BulkTask): DataListItem[] {
-    const r = t.request ?? {};
+function requestFacts(task: BulkTask): DataListItem[] {
+    const r = task.request ?? {};
     const shell = r.command === "sh" && r.args?.[0] === "-c" && r.args.length === 2;
     const facts: [string, DataListItem["value"] | undefined][] = [
-        ["Command", mono(shell ? r.args?.[1] : [r.command, ...(r.args ?? [])].filter(Boolean).join(" "))],
-        ["Run through", shell && mono("sh -c")],
-        ["Directory", mono(r.cwd)],
-        ["Time limit", r.timeout_ms && `${formatSeconds(r.timeout_ms / 1000)} per host`],
-        ["Environment", mono(r.env_names?.join(", "))],
-        ["Version", t.kind === "agent_upgrade" && (mono(r.target_version) || "The latest published build")],
-        ["Channel", r.channel],
-        ["Plugin", mono(r.plugin_id)],
-        ["Version", mono(r.version)],
-        ["Publisher key", mono(r.publisher_key_id)],
-        [t.kind === "plugin_upgrade" ? "Newly granted" : "Granted", mono(r.granted_capabilities?.join(", "))],
-        ["Hosts chosen by", mono(t.selector)],
-        ["At the same time", `Up to ${plural(t.max_concurrency, "host")}`],
+        [t("tasks:request.command"), mono(shell ? r.args?.[1] : [r.command, ...(r.args ?? [])].filter(Boolean).join(" "))],
+        [t("tasks:request.through"), shell && mono("sh -c")],
+        [t("tasks:request.directory"), mono(r.cwd)],
+        [t("tasks:request.timeout"), r.timeout_ms && t("tasks:request.perHost", { time: formatSeconds(r.timeout_ms / 1000) })],
+        [t("tasks:request.environment"), mono(r.env_names?.join(", "))],
+        [t("tasks:request.version"), task.kind === "agent_upgrade" && (mono(r.target_version) || t("tasks:request.latest"))],
+        [t("tasks:request.channel"), r.channel],
+        [t("tasks:request.plugin"), mono(r.plugin_id)],
+        [t("tasks:request.version"), mono(r.version)],
+        [t("tasks:request.publisherKey"), mono(r.publisher_key_id)],
+        [task.kind === "plugin_upgrade" ? t("tasks:request.newlyGranted") : t("tasks:request.granted"), mono(r.granted_capabilities?.join(", "))],
+        [t("tasks:request.selector"), mono(task.selector)],
+        [t("tasks:request.concurrency"), t("tasks:request.upTo", { count: task.max_concurrency })],
     ];
     return facts.flatMap(([label, value]) => (value ? [{ label, value }] : []));
 }
 
 const FILTERS = ["state"] as const;
 
-function hostColumns(task: BulkTask): ServerColumn<BulkTaskHost>[] {
+function hostColumns(t: T, task: BulkTask): ServerColumn<BulkTaskHost>[] {
     const exec = task.kind === "exec";
     const columns: (ServerColumn<BulkTaskHost> | false)[] = [
-        { id: "host", header: "Host", primary: true, cell: (h) => h.hostname || h.agent_id },
+        { id: "host", header: t("common:column.host"), primary: true, cell: (h) => h.hostname || h.agent_id },
         {
             id: "state",
-            header: "Status",
+            header: t("common:column.status"),
             phone: "beside",
             cell: (h) => {
-                const { label, tone } = HOST_OUTCOMES[hostOutcome(h)];
+                const outcome = hostOutcome(h);
                 return (
-                    <Badge tone={tone} dot className="text-sm font-normal" data-testid="host-state">
-                        {label}
+                    <Badge tone={HOST_OUTCOMES[outcome].tone} dot className="text-sm font-normal" data-testid="host-state">
+                        {outcomeLabel(outcome)}
                     </Badge>
                 );
             },
@@ -242,18 +245,18 @@ function hostColumns(task: BulkTask): ServerColumn<BulkTaskHost>[] {
         },
         exec && {
             id: "exit",
-            header: "Exit code",
+            header: t("common:column.exitCode"),
             className: "text-text-secondary tabular-nums",
             cell: (h) => h.exit_code ?? "—",
         },
         {
             id: "result",
-            header: exec ? "Output" : "Result",
+            header: exec ? t("tasks:column.output") : t("tasks:column.result"),
             phone: "below",
             className: "w-full max-w-0 text-text-secondary",
             cell: (h) => <Result kind={task.kind} host={h} />,
         },
-        { id: "took", header: "Took", className: "text-text-secondary tabular-nums", cell: (h) => hostTook(h) ?? "—" },
+        { id: "took", header: t("common:column.took"), className: "text-text-secondary tabular-nums", cell: (h) => hostTook(h) ?? "—" },
     ];
     return columns.filter((c) => c !== false);
 }
@@ -272,6 +275,7 @@ function Result({ kind, host }: { kind: BulkTask["kind"]; host: BulkTaskHost }) 
 const hostID = (h: BulkTaskHost) => String(h.seq);
 
 function TaskHosts({ project, task }: { project: Project; task: BulkTask }) {
+    const t = useT();
     const [params, setParams] = useSearchParams();
     const state = useTableState(FILTERS);
     const query = outcomeStates(state.filters.state);
@@ -281,7 +285,7 @@ function TaskHosts({ project, task }: { project: Project; task: BulkTask }) {
         (cursor) => listBulkTaskHosts(project.id, task.id, query, { cursor }),
         { keepPrevious: true, refetchInterval: task.state === "running" ? TASK_POLL_MS : undefined },
     );
-    const columns = useMemo(() => hostColumns(task), [task]);
+    const columns = useMemo(() => hostColumns(t, task), [t, task]);
     const chosen = state.filters.state;
     const total = outcomeCounts(task).reduce((n, c) => (chosen.length === 0 || chosen.includes(c.outcome) ? n + c.count : n), 0);
 
@@ -307,7 +311,7 @@ function TaskHosts({ project, task }: { project: Project; task: BulkTask }) {
                 rowID={hostID}
                 rowHref={(h) => `?${hostParam(h.seq)}`}
                 toolbar={<CopyHosts projectID={project.id} task={task} states={query} count={total} />}
-                empty={<StateView state="empty" title="No hosts" />}
+                empty={<StateView state="empty" title={t("tasks:noHosts")} />}
             />
             {open !== null && /^\d+$/.test(open) && (
                 <HostResultSheet
@@ -342,7 +346,7 @@ function CopyHosts({
     const copy = useMutation({
         mutationFn: async () => {
             const hosts = await listAllBulkTaskHosts(projectID, task.id, filtered ? states : outcomeStates(["failed"]));
-            await copyText(hosts.map((h) => h.hostname || h.agent_id).join("\n"), `Copied ${plural(hosts.length, "host name")}`);
+            await copyText(hosts.map((h) => h.hostname || h.agent_id).join("\n"), t("tasks:copy.done", { count: hosts.length }));
         },
     });
     if (n === 0) return null;
@@ -350,9 +354,9 @@ function CopyHosts({
         <>
             <Button size="sm" variant="outline" loading={copy.isPending} onClick={() => copy.mutate()}>
                 <Copy />
-                {filtered ? "Copy these hosts" : "Copy failed hosts"}
+                {filtered ? t("tasks:copy.filtered") : t("tasks:copy.failed")}
             </Button>
-            <InlineError error={copy.error} what="Could not load the hosts" />
+            <InlineError error={copy.error} what={t("tasks:copy.notLoaded")} />
         </>
     );
 }

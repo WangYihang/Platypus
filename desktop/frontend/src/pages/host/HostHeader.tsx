@@ -29,6 +29,8 @@ import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 import { latencyText } from "./format";
 import HostTags from "./HostTags";
 import ReportDialog from "./ReportDialog";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 // Holding one of these, there is something to do on the page.
 const CHANGES: readonly Permission[] = [
@@ -54,6 +56,7 @@ interface Props {
 // HostHeader is the heading of a host's page: what it is, how it is doing,
 // its tags, and what can be done with it.
 export default function HostHeader({ host, access, live }: Props) {
+    const t = useT();
     const state = hostState(host);
     const pending = host.approval_status === "pending";
     const latency = latencyText(host);
@@ -66,17 +69,17 @@ export default function HostHeader({ host, access, live }: Props) {
                     <Badge tone={state.tone} dot className="gap-2 text-sm font-normal">
                         {state.label}
                     </Badge>
-                    {host.archived_at && <Badge tone="neutral">Archived</Badge>}
+                    {host.archived_at && <Badge tone="neutral">{t("host:header.archived")}</Badge>}
                     {latency && (
-                        <span className="text-sm text-text-secondary" title="Round trip between the server and the agent">
-                            <span className="sr-only">Latency </span>
+                        <span className="text-sm text-text-secondary" title={t("host:header.latencyHint")}>
+                            <span className="sr-only">{t("host:header.latency")}</span>
                             {latency}
                         </span>
                     )}
-                    {host.approval_status === "rejected" && <Badge tone="danger">Rejected</Badge>}
+                    {host.approval_status === "rejected" && <Badge tone="danger">{t("host:header.rejected")}</Badge>}
                     {host.fingerprint_fallback && (
-                        <Badge tone="warning" title="The agent did not report a stable machine ID, so another host could be taken for this one">
-                            Weak identity
+                        <Badge tone="warning" title={t("host:header.weakIdentityHint")}>
+                            {t("host:header.weakIdentity")}
                         </Badge>
                     )}
                 </div>
@@ -85,12 +88,14 @@ export default function HostHeader({ host, access, live }: Props) {
                     {host.primary_ip && (
                         <span className="flex items-center gap-1">
                             <span className="font-mono">{host.primary_ip}</span>
-                            <CopyButton iconOnly text={host.primary_ip} label="Copy IP address" />
+                            <CopyButton iconOnly text={host.primary_ip} label={t("host:header.copyIP")} />
                         </span>
                     )}
                     <span>
-                        {pending ? "Enrolled " : "Last seen "}
-                        <RelativeTime value={pending ? host.first_seen_at : host.last_seen_at} online={live} />
+                        <Trans
+                            k={pending ? "host:header.enrolled" : "host:header.lastSeen"}
+                            parts={{ time: <RelativeTime value={pending ? host.first_seen_at : host.last_seen_at} online={live} /> }}
+                        />
                     </span>
                 </p>
                 <HostTags projectID={host.project_id} hostID={host.id} />
@@ -99,7 +104,7 @@ export default function HostHeader({ host, access, live }: Props) {
                 {readOnly && (
                     <p className="flex min-h-8 items-center gap-2 text-text-secondary">
                         <Info className="size-3.5 shrink-0" />
-                        Your role lets you look but not change anything.
+                        {t("host:header.readOnly")}
                     </p>
                 )}
                 <ReportButton host={host} access={access} live={live} />
@@ -110,12 +115,13 @@ export default function HostHeader({ host, access, live }: Props) {
 }
 
 function ReportButton({ host, access, live }: Pick<Props, "host" | "access" | "live">) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     return (
         <>
             <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
                 <FileText />
-                Report
+                {t("host:header.report")}
             </Button>
             {open && <ReportDialog host={host} canRefresh={live && access.can("inventory:refresh")} onClose={() => setOpen(false)} />}
         </>
@@ -123,23 +129,24 @@ function ReportButton({ host, access, live }: Pick<Props, "host" | "access" | "l
 }
 
 function Actions({ host, access, live }: Props) {
+    const t = useT();
     const { openShell } = useTerminals();
     const why = whyNoTerminal(host, access);
     const open = (shell?: string) => openShell({ projectID: host.project_id, host, shell });
     return (
         <div className="flex items-center gap-2">
             {why || !live ? (
-                <span title={why ?? "The host is offline"} className="inline-flex">
+                <span title={why ?? t("common:host.isOffline")} className="inline-flex">
                     <Button size="sm" variant="outline" disabled>
                         <TerminalSquare />
-                        Open terminal
+                        {t("host:header.openTerminal")}
                     </Button>
                 </span>
             ) : (
                 <span className="inline-flex">
                     <Button size="sm" className="rounded-r-none" onClick={() => open()}>
                         <TerminalSquare />
-                        Open terminal
+                        {t("host:header.openTerminal")}
                     </Button>
                     <ShellPickerButton os={host.os} hostId={host.id} onOpen={open} />
                 </span>
@@ -151,6 +158,7 @@ function Actions({ host, access, live }: Props) {
 
 // MoreMenu has what only those who manage the hosts may do.
 function MoreMenu({ host }: { host: Host }) {
+    const t = useT();
     const project = useCurrentProject();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -158,7 +166,7 @@ function MoreMenu({ host }: { host: Host }) {
 
     async function archive() {
         await archiveHost(project.id, host.id, "");
-        toast.success("Host archived");
+        toast.success(t("host:archive.done"));
         for (const queryKey of [
             qk.hosts(project.id),
             qk.archivedHosts(project.id),
@@ -174,23 +182,23 @@ function MoreMenu({ host }: { host: Host }) {
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button size="icon-sm" variant="outline" aria-label="More actions">
+                    <Button size="icon-sm" variant="outline" aria-label={t("common:actions.more")}>
                         <MoreHorizontal />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-50">
                     <DropdownMenuItem onSelect={() => setArchiving(true)}>
                         <Archive />
-                        Archive host…
+                        {t("host:archive.do")}
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
             <ConfirmDialog
                 open={archiving}
                 onOpenChange={setArchiving}
-                title={`Archive ${hostName(host)}?`}
-                description="It drops out of the fleet list and the approval queue. Its terminal recordings, security scans and config audits are kept, and you can restore it from Hosts, Archived. If the agent reconnects, the host comes back on its own."
-                confirmLabel="Archive"
+                title={t("host:archive.title", { host: hostName(host) })}
+                description={t("host:archive.what")}
+                confirmLabel={t("common:actions.archive")}
                 onConfirm={archive}
             />
         </>

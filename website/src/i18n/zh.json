@@ -1,14 +1,15 @@
 {
   "website/src/i18n/landing.zh.yaml": "b8f683912b979f31",
   "website/src/i18n/features.zh.yaml": "7468a5d4f4fa6de8",
-  "website/src/i18n/download.zh.yaml": "fd8d9d2cdbb10e36",
-  "website/src/i18n/quickstart.zh.yaml": "e6fc8446f006d5c0",
+  "website/src/i18n/download.zh.yaml": "045406ca966f6dd6",
+  "website/src/i18n/quickstart.zh.yaml": "37c783affddd1a52",
   "website/src/i18n/try.zh.yaml": "a276ce0108e0f142",
-  "website/src/i18n/sponsor.zh.yaml": "db763d27e447139f",
+  "website/src/i18n/sponsor.zh.yaml": "17e24b75d34c173d",
   "website/src/i18n/plugins.zh.yaml": "e9a21ef643efc473",
   "website/src/i18n/pages.zh.yaml": "86801716bd0faa54",
+  "website/src/i18n/compatibility.zh.yaml": "133408501af341d8",
   "docs/zh/install.md": "1d2d6e1894db5fe5",
-  "docs/zh/quickstart.md": "8e75cc370d5fd565",
+  "docs/zh/quickstart.md": "47a4f4e41587b62b",
   "website/data/changelog.yaml#zh": "dbb57423b59e012c",
   "website/src/i18n/directory.zh.yaml#risks": "a9d0ceeb7fa3c12d",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
@@ -22,11 +23,15 @@
   "website/src/i18n/directory.zh.yaml#permissions/net.dial": "1d82bd43cff205c6",
   "website/src/i18n/directory.zh.yaml#permissions/net.listen": "3e68aeee78082ff1",
   "website/src/i18n/directory.zh.yaml#permissions/kv": "e2d9521351e9ff47",
+  "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
+  "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
   "website/src/i18n/directory.zh.yaml#features/terminal": "5e774941c5b58768",
   "website/src/i18n/directory.zh.yaml#features/exec": "84e2f6815ad419d4",
   "website/src/i18n/directory.zh.yaml#features/files": "10149c34ea786fa2",
   "website/src/i18n/directory.zh.yaml#features/reboot": "2bdb63593f356443",
+  "website/src/i18n/directory.zh.yaml#features/upgrade": "9075c7ee6aea8ef5",
   "website/src/i18n/directory.zh.yaml#features/host-info": "36b15ce0a5ca098a",
+  "website/src/i18n/directory.zh.yaml#features/usage": "66e37a600cad88f1",
   "website/src/i18n/directory.zh.yaml#features/hardware": "a1165ddb3b220d6d",
   "website/src/i18n/directory.zh.yaml#features/processes": "f1f16e1cd9ac3526",
   "website/src/i18n/directory.zh.yaml#features/disks": "fbef029f3a6d7c99",
@@ -51,6 +56,7 @@
   "website/src/i18n/directory.zh.yaml#features/file-caps": "cf60140bacb75747",
   "website/src/i18n/directory.zh.yaml#features/containers": "48e817850638ac01",
   "website/src/i18n/directory.zh.yaml#features/devtools": "7b9206c8abe29a27",
+  "website/src/i18n/directory.zh.yaml#features/file-integrity": "faeaebcb6d82ebc4",
   "website/src/i18n/directory.zh.yaml#features/git-repos": "e3d59b67a82fcea1",
   "website/src/i18n/directory.zh.yaml#features/home-proof": "3a60d1a48b28de80",
   "website/src/i18n/directory.zh.yaml#plugins/sys-autostart-linux": "912193012d06adc2",
@@ -154,7 +160,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/upgrading.md": {
-    "hash": "b40a93eca346d732",
+    "hash": "77aae58cd51fc3a2",
     "date": "2026-12-23"
   }
 }

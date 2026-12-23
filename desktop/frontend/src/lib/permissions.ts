@@ -2,6 +2,8 @@
 // role in the project and of the global role, within a token's scopes.
 // It only decides what to offer; the server checks every request.
 
+import { t, translated } from "@/i18n";
+
 export type Permission =
     | "activity:read"
     | "admin:roles"
@@ -57,11 +59,11 @@ export function toAccess(
     return {
         can: (...anyOf) => anyOf.some((p) => held.has(p)),
         need: (permission) => {
-            if (!permissions) return "Checking what you may do…";
-            const what = permissions.find((p) => p.slug === permission)?.description;
-            return what
-                ? `You need permission to ${what[0]!.toLowerCase()}${what.slice(1).replace(/\.$/, "")}`
-                : `You need the ${permission} permission`;
+            if (!permissions) return t("common:access.checking");
+            const description = permissions.find((p) => p.slug === permission)?.description;
+            if (!description) return t("common:access.need", { permission });
+            const what = translated("common:permissions", permission, description);
+            return t("common:access.needTo", { what: `${what[0]!.toLowerCase()}${what.slice(1).replace(/[.。]$/, "")}` });
         },
         known: !!permissions,
         error,
