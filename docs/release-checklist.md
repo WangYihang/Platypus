@@ -46,8 +46,12 @@ gh auth status                              # "Logged in to github.com", scope r
    ```
 
    Change by hand what it cannot know: the sentence about the next release in
-   `docs/install.md` and `docs/quickstart.md`, and in `docs/zh/`. Then run
-   `pnpm install && pnpm zh:done` in `website/`.
+   `docs/install.md` and `docs/quickstart.md`, and in `docs/zh/`. Then, in
+   `website/`:
+
+   ```bash
+   pnpm install && pnpm zh:done && pnpm zh:done docs/zh/deploy-compose.md docs/zh/deploy-kubernetes.md
+   ```
 7. **Commit and tag.** Nothing starts from the tag.
 
    ```bash
@@ -79,7 +83,7 @@ gh auth status                              # "Logged in to github.com", scope r
    ```
 
    The first says `signature on checksums.txt verified` and
-   `installed /tmp/platypus-server (v2.0.0-rc.2 …)`. If a pull is refused, the
+   `installed /tmp/platypus-server (v2.0.0-rc.2)`. If a pull is refused, the
    package is private: on its page, **Package settings → Change visibility →
    Public**. That is needed once for a new package.
 10. **Desktop packages.** `gh run list --workflow desktop.yaml --limit 1` ends as
@@ -88,10 +92,15 @@ gh auth status                              # "Logged in to github.com", scope r
 11. **Website.** Until this is pushed, the *Website* check is red:
 
     ```bash
+    mkdir release && for p in server agent; do
+      gh release download $VERSION -p platypus-${p}_linux_amd64 -O release/platypus-$p && chmod +x release/platypus-$p
+    done
+    scripts/task build -- go
     cd website
+    pnpm test:platforms --versions $VERSION ../release   # each version with the other, in containers
     pnpm since && pnpm release:save
-    pnpm build && pnpm check                 # says what else is missing
-    cd .. && git commit -am "docs(website): $VERSION" && git push
+    pnpm build && pnpm check                             # ends with "every file … is in v2.0.0-rc.2"
+    cd .. && rm -r release && git commit -am "docs(website): $VERSION" && git push
     ```
 
     Then **Actions → Publish website → Run workflow**.
