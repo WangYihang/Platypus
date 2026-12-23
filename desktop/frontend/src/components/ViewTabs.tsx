@@ -13,6 +13,9 @@ interface Props<V extends string> {
     "data-testid"?: string;
 }
 
+/** The row's own border and padding. */
+const EDGE = 3;
+
 // ViewTabs switches between the views of one page or panel. The caller
 // renders the view itself. On a phone the row scrolls, and the chosen tab
 // is scrolled into view.
@@ -24,7 +27,7 @@ export default function ViewTabs<V extends string>({ value, onChange, options, p
         if (!tab) return;
         // Not scrollIntoView: it would scroll the page to the tabs too.
         const [r, t] = [row.getBoundingClientRect(), tab.getBoundingClientRect()];
-        row.scrollLeft += Math.max(t.right - r.right, 0) || Math.min(t.left - r.left, 0);
+        row.scrollLeft += Math.max(t.right + EDGE - r.right, 0) || Math.min(t.left - EDGE - r.left, 0);
     }, [value]);
     return (
         <Tabs
