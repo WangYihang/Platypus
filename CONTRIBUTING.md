@@ -159,10 +159,10 @@ In `internal`, besides `agent`:
   `hostreport`, `activity`
 - plugins and shipped files: `pluginbundle` (manifest, signature and
   permissions, for both sides; `internal/agent/plugin` runs it), `server`,
-  `plugincompat`, `resumable`, `releases`, `bundled`
+  `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
 - the rest: `settings`, `utils`, `apierror`, `httpgzip`, `llm`,
-  `ipinfo`, `geoplace`, `recording`, `zmodem`
+  `ipinfo`, `geoplace`, `recording`, `zmodem`, `website` (its address)
 
 `.golangci.yml` says which of these may not import each other. Only the agent
 imports `internal/agent`; the server does so in tests, to run a real one.

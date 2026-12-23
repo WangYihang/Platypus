@@ -1,4 +1,4 @@
-import { alertsHref, hostsHref, projectHref } from "@/layout/nav";
+import { alertsHref, hostHref, hostsHref, projectHref } from "@/layout/nav";
 import type { Tone } from "@/layout/theme";
 import type { AgentUpgradeSummary, AlertsSummary, FindingsSummary, HostRef, HostSummary, ProblemsPage } from "@/lib/api";
 import type { PluginUpdate } from "@/lib/api/agents/plugins";
@@ -35,7 +35,7 @@ export interface Sources {
 }
 
 export interface AttentionRow {
-    key: "alerts" | "problems" | "findings" | "pending" | "offline" | "agents" | "plugins";
+    key: "alerts" | "problems" | "findings" | "pending" | "offline" | "agents" | "withdrawn" | "plugins";
     tone: Tone;
     title: string;
     // A machine value the detail starts with.
@@ -56,14 +56,16 @@ export function attention(slug: string, sources: Sources): Attention {
     const { access, hosts, findings, problems, alerts, agents, plugins } = sources;
     const mayUpgrade = access.can("hosts:upgrade");
     const mayUpdate = mayUpdatePlugins(access);
+    const updates = (mayUpdate && plugins.data) || [];
     const rows: (AttentionRow | null)[] = [
         alerts.data ? alertsRow(slug, alerts.data) : null,
         problems.data ? problemsRow(slug, problems.data) : null,
         findings.data ? findingsRow(slug, findings.data) : null,
         access.can("hosts:manage") && hosts.data ? pendingRow(slug, hosts.data) : null,
+        withdrawnRow(slug, updates),
         hosts.data ? offlineRow(slug, hosts.data) : null,
         mayUpgrade && agents.data ? agentsRow(slug, agents.data) : null,
-        mayUpdate && plugins.data ? pluginsRow(plugins.data) : null,
+        pluginsRow(updates),
     ];
 
     const read: { what: string; error: unknown; done: boolean; refetch: () => unknown }[] = [
@@ -235,6 +237,33 @@ function agentsRow(slug: string, s: AgentUpgradeSummary): AttentionRow | null {
                 ? runs + t("common:space") + t("overview:attention.someTooOld", { count: heldBack.length, updates })
                 : runs,
         action: { label: t("overview:attention.showHosts", { count: hosts.length }), to: hostsHref(slug, { agent: "outdated", status: "online" }) },
+    };
+}
+
+// withdrawnRow is about versions that the plugin index does not want
+// anybody to run. With several hosts, the host list names them.
+function withdrawnRow(slug: string, updates: PluginUpdate[]): AttentionRow | null {
+    const withdrawn = updates.filter((u) => u.withdrawn_hosts?.length);
+    const [first] = withdrawn;
+    if (!first) return null;
+    const bad = first.installed.filter((v) => v.withdrawn_reason);
+    const hosts = bad.reduce((n, v) => n + v.hosts, 0);
+    const [host] = first.withdrawn_hosts!;
+    const one = withdrawn.length === 1;
+    return {
+        key: "withdrawn",
+        tone: "critical",
+        title: t("overview:attention.withdrawn", { count: withdrawn.length }),
+        ...(one
+            ? {
+                  code: first.plugin_id,
+                  detail: t("overview:attention.withdrawnWhy", { count: hosts, version: bad.map((v) => v.version).join(t("common:comma")), reason: bad[0]!.withdrawn_reason! }),
+              }
+            : { detail: t("overview:attention.sentence", { what: listWords(shorten(withdrawn.map((u) => u.plugin_id), withdrawn.length)) }) }),
+        action: {
+            label: t("overview:attention.showHosts", { count: one ? hosts : 2 }),
+            to: one && hosts === 1 ? hostHref(slug, host!.id, "plugins") : hostsHref(slug, {}),
+        },
     };
 }
 

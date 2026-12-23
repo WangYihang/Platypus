@@ -82,7 +82,9 @@
         "behind_other": "{{version}}，{{count}} 台主机待升级。",
         "behindSomeOffline_other": "{{version}}，{{count}} 台主机待升级，其中 {{offline}} 台离线。",
         "reviewUpgrades": "查看升级…",
-        "more": "另外 {{n}} 个"
+        "more": "另外 {{n}} 个",
+        "withdrawn_other": "{{count}} 个插件已被撤回",
+        "withdrawnWhy_other": "{{version}} 装在 {{count}} 台主机上：{{reason}}"
     },
     "noHosts": {
         "title": "还没有主机",

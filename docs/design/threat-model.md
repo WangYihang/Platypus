@@ -221,8 +221,8 @@ The model in detail: [plugin security](../plugins/SECURITY.md).
 ## Accepted risks
 
 These are known, and v2.0.0 is released with them. The owner accepted each
-of them on 2026-12-23. The index of an official marketplace (R-8) has to be
-signed before that marketplace opens (#552).
+of them on 2026-12-23. The index of the official plugin directory is signed
+(R-8, #552).
 
 | Id | Risk | What an administrator can do |
 |---|---|---|
@@ -233,7 +233,7 @@ signed before that marketplace opens (#552).
 | R-5 | Text from a host can mislead an AI client, and what the client reads goes to its model provider. The server cannot ask a person to confirm. | Give narrow tokens. Leave `--mcp-allow-exec` off. |
 | R-6 | Command history is not masked unless the policy says so. | Set the [inventory policy](../host-inventory.md) to `masked` or `disabled`. |
 | R-7 | Without `--ca-kek` or `--ca-kek-file`, the KEK is beside the data it protects. | Set it, and back it up in another place. |
-| R-8 | The marketplace index is not signed. An agent takes a new publisher key the first time it sees it; the server decides. | Read the capabilities before installing. |
+| R-8 | The signed index of the official plugin directory has no end date, so whoever controls the website can keep a withdrawal from reaching servers. Whoever steals the signing key (R-10) can also offer plugins. An index of your own may be unsigned, and an agent takes a new publisher key the first time it sees it; the server decides. | Read the capabilities before installing. Leave the directory off if you do not need it. |
 | R-9 | A plugin that may run a command chooses its arguments, though not the variables that change what code runs. `docker` or `journalctl` in a root agent is worth much more than its name says. So is `smartctl`, which the hardware collector may run: the plugin only reads with it, but `smartctl -s off` would switch SMART off in a disk. | Grant `exec` with care. |
 | R-10 | Whoever steals a signing key can sign for every agent that trusts it. A new key needs a new agent. | None. The keys stay off servers and CI. |
 | R-11 | The checksum in an install script comes over the same connection as the script. The commands that skip TLS verification trust the network for that one download. | Use a trusted certificate and the checked commands. |

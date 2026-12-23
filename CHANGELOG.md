@@ -10,6 +10,9 @@ What to do before you upgrade, and what is new, in short:
 
 ### Breaking changes
 
+- (plugins) A version in your own plugin index needs `wasm_sha256_hex`. The
+  documentation always asked for it, but the server installed versions without
+  it. If the index has `manifest_sha256_hex`, `plugin.yaml` has to match.
 - (agents) **There is no agent for MIPS and for 32-bit FreeBSD any more**
   (`linux/mips`, `mipsle`, `mips64`, `mips64le` and `freebsd/386`); v2.0.0-rc.1
   had them. One that is installed keeps running and stays connected, but gets
@@ -450,6 +453,14 @@ What to do before you upgrade, and what is new, in short:
 
 ### Added
 
+- (plugins) The server can use the official plugin directory (#552), a signed
+  list of reviewed plugins by other people. The directory is not open yet, so
+  nothing is offered in this version. Your own plugin index may be signed as
+  well, and the Marketplace page says whether it is. The addresses in it may
+  be relative.
+- (plugins) An index can withdraw a version of a plugin (#552). The overview,
+  the list of hosts and the host's Plugins tab show who runs it and why it was
+  withdrawn, with a button to remove it. Nothing is removed by itself.
 - (cli, server, agent, ui) **Port forwarding** (#491): reach a service in a
   host's network from your own computer, for example a database, with
   `platypus-cli forward`: `-L` for one target, `-D` for a SOCKS proxy. You sign

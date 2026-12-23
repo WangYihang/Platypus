@@ -2,8 +2,6 @@ package api
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -90,15 +88,6 @@ func (h *AgentPluginsHandler) marketplaceBuildFrom(ctx context.Context, body *in
 	manifestBytes, wasmBytes, sigBytes, err := h.loadArtefacts(fetchCtx, row)
 	if err != nil {
 		return nil, operations.Errorf(apierror.CodeUpstream, "%s", err.Error())
-	}
-	// Defence-in-depth: the agent re-verifies sha256 + minisign, but
-	// failing here gives the operator a clearer error than
-	// "verify_sig failed mid-stream".
-	if row.WasmSHA256Hex != "" {
-		got := sha256.Sum256(wasmBytes)
-		if hex.EncodeToString(got[:]) != row.WasmSHA256Hex {
-			return nil, operations.Errorf(apierror.CodeUpstream, "wasm sha256 mismatch — catalog out of sync, refresh the marketplace")
-		}
 	}
 	if len(row.PublisherPubkey) == 0 {
 		// Without a signing key the agent cannot verify the wasm and

@@ -1,14 +1,14 @@
 // The plugin directory: one entry for each function, such as "See disk usage",
 // with the packages that do it, one or more per operating system. Packages come
-// from the server (built in), from the registry (reviewed, by other people) and
+// from the server (built in), from the signed index (reviewed, by other people) and
 // from .packages (examples, only where somebody built them). The permissions
 // shown come from the manifest inside each package, in the words and with the
 // risk of the web UI (desktop/frontend/src/lib/capabilityData.ts). The Chinese of
 // the rest is in src/i18n/directory.zh.yaml.
 import path from "node:path";
 import { type Package, type SystemPlugin, readTree, short } from "../../scripts/plugins.ts";
-import { type Entry, FETCHED, readEntries } from "../../scripts/registry.ts";
-import { type Directory, WEB, readChineseDirectory } from "./data.ts";
+import { type Entry, FETCHED, indexed } from "../../scripts/registry.ts";
+import { type Directory, WEB, readChineseDirectory, readPluginIndex } from "./data.ts";
 import { at, must, unique } from "./util.ts";
 import { OS, STATUS, cellOf, limits, needs, plugins as systemPlugins, records, rows, targets } from "./matrix.ts";
 import { type Lang, ZH } from "./i18n.ts";
@@ -94,7 +94,7 @@ export type DirectoryEntry = ReturnType<typeof entry>;
 const ORDER = Object.values(OS);
 
 // Packages that do the same thing are one entry.
-const entries = new Map(readEntries().entries.map((e) => [e.id, e]));
+const entries = new Map(indexed(readPluginIndex(), []).map((e) => [e.id, e]));
 const all: Source[] = [
     ...systemPlugins.map((pkg) => ({ kind: "builtin" as const, pkg })),
     ...readTree(FETCHED).map((pkg) => ({ kind: "registry" as const, pkg, entry: must(entries.get(pkg.id), `the entry of ${pkg.id}`) })),

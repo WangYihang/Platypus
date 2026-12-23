@@ -48,6 +48,7 @@ import { viewsNeedingPlugin } from "./views";
 import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import InlineError from "@/components/InlineError";
+import { Alert } from "@/components/ui/alert";
 import CheckboxLabel from "@/components/CheckboxLabel";
 import PluginItem from "./PluginItem";
 import { t, useT } from "@/i18n";
@@ -511,6 +512,20 @@ function PluginRow({
             }
         >
             {block && <HeldBackNotice block={block} />}
+            {plugin.withdrawn_reason && (
+                <Alert
+                    tone="danger"
+                    className="mt-1"
+                    title={t("plugins:withdrawn.title")}
+                    action={
+                        <Button size="sm" variant="destructive" onClick={onUninstall}>
+                            {t("host:plugins.uninstall.do")}
+                        </Button>
+                    }
+                >
+                    {t("plugins:withdrawn.installed", { reason: plugin.withdrawn_reason })}
+                </Alert>
+            )}
         </PluginItem>
     );
 }

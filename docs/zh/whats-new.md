@@ -31,6 +31,8 @@
 - **自己开发的插件：** 签名现在也包括 `plugin.yaml`，`platypus-cli plugin sign` 必须加上 `--manifest`。用旧方式签名的插件，
   已经安装的会继续运行，但不能再安装：请在升级之前重新签名，包括 `<data-dir>/system-plugins/` 里的插件。
   见[签名](plugins/SECURITY.md)。
+- **你自己的插件索引：** 请给每个还没有 `wasm_sha256_hex` 的版本加上它。没有时，这个版本仍会列出，但不能再安装。
+  见[设置插件市场](plugins/USERS.md#设置插件市场)。
 - **以前保存的配置审计结果：** 升级时会把其中命令行里的密码脱敏，不能撤销。升级之前的备份里仍然有这些密码。
   如果有多个服务端，新旧版本同时运行期间，请不要运行配置审计：旧服务端收到的结果不会脱敏。
 - **PostgreSQL：** 服务端最多打开 30 个连接。需要更多时，请调大 `--database-max-connections`。见[配置参考](configuration.md)。
