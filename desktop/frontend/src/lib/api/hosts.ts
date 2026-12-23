@@ -146,6 +146,8 @@ export interface HostSysInfoDisk {
     fstype?: string;
     total_bytes?: number;
     used_bytes?: number;
+    // The volume's name, on Windows.
+    label?: string;
 }
 
 export interface HostSysInfoUser {

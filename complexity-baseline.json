@@ -159,13 +159,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/agent/sysinfo_collect.go",
-      "func": "CollectSysInfo",
-      "score": 26
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/agent/sysinfo_gpu.go",
       "func": "enrichNvidiaSmi",
       "score": 30

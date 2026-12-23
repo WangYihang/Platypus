@@ -29453,6 +29453,10 @@ const docTemplate = `{
                 "fstype": {
                     "type": "string"
                 },
+                "label": {
+                    "description": "The volume's name, which only Windows reports.",
+                    "type": "string"
+                },
                 "mountpoint": {
                     "type": "string"
                 },

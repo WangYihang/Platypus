@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -87,9 +88,7 @@ func collectHostFacts(ctx context.Context) (*v2pb.SysInfoResponse, *hostinfo.Inf
 	if hn, err := os.Hostname(); err == nil {
 		resp.Hostname = hn
 	}
-	if tz, _ := time.Now().Zone(); tz != "" {
-		resp.Timezone = tz
-	}
+	resp.Timezone, _ = time.Now().Zone()
 	if u, err := user.Current(); err == nil {
 		resp.CurrentUser = u.Username
 	}
@@ -97,9 +96,7 @@ func collectHostFacts(ctx context.Context) (*v2pb.SysInfoResponse, *hostinfo.Inf
 	var hostStat *hostinfo.InfoStat
 	if info, err := hostinfo.InfoWithContext(ctx); err == nil && info != nil {
 		hostStat = info
-		if info.Hostname != "" {
-			resp.Hostname = info.Hostname
-		}
+		resp.Hostname = cmp.Or(info.Hostname, resp.Hostname)
 		resp.KernelVersion = info.KernelVersion
 		resp.Platform = info.Platform
 		resp.PlatformFamily = info.PlatformFamily
@@ -108,9 +105,7 @@ func collectHostFacts(ctx context.Context) (*v2pb.SysInfoResponse, *hostinfo.Inf
 		resp.BootTimeUnix = info.BootTime
 		resp.UptimeSeconds = info.Uptime
 		resp.ProcessCount = uint32(info.Procs)
-		if info.HostID != "" {
-			resp.MachineId = info.HostID
-		}
+		resp.MachineId = info.HostID
 	}
 
 	if cpus, err := cpuinfo.InfoWithContext(ctx); err == nil && len(cpus) > 0 {
@@ -122,16 +117,9 @@ func collectHostFacts(ctx context.Context) (*v2pb.SysInfoResponse, *hostinfo.Inf
 	}
 	// Short sample so we don't block the caller for a full second on
 	// every snapshot; 200ms is enough to get a reasonable %.
-	if percents, err := cpuinfo.PercentWithContext(ctx, 200*time.Millisecond, false); err == nil && len(percents) > 0 {
-		resp.CpuPercent = percents[0]
-	}
+	resp.CpuPercent = sampleCPUPercent(ctx)
 
-	if vm, err := meminfo.VirtualMemoryWithContext(ctx); err == nil && vm != nil {
-		resp.MemTotal = vm.Total
-		resp.MemUsed = vm.Used
-		resp.MemFree = vm.Free
-		resp.MemAvailable = vm.Available
-	}
+	fillMemoryUsage(ctx, resp)
 	if sw, err := meminfo.SwapMemoryWithContext(ctx); err == nil && sw != nil {
 		resp.SwapTotal = sw.Total
 		resp.SwapUsed = sw.Used
@@ -151,15 +139,15 @@ func collectHostFacts(ctx context.Context) (*v2pb.SysInfoResponse, *hostinfo.Inf
 		resp.ProcessCount = uint32(len(procs))
 	}
 
-	if users, err := hostinfo.UsersWithContext(ctx); err == nil {
-		for _, u := range users {
-			resp.Users = append(resp.Users, &v2pb.UserSession{
-				User:      u.User,
-				Terminal:  u.Terminal,
-				Host:      u.Host,
-				StartedAt: int64(u.Started),
-			})
-		}
+	// An error leaves none.
+	users, _ := hostinfo.UsersWithContext(ctx)
+	for _, u := range users {
+		resp.Users = append(resp.Users, &v2pb.UserSession{
+			User:      u.User,
+			Terminal:  u.Terminal,
+			Host:      u.Host,
+			StartedAt: int64(u.Started),
+		})
 	}
 
 	resp.DefaultGateway = detectDefaultGateway()
@@ -167,11 +155,7 @@ func collectHostFacts(ctx context.Context) (*v2pb.SysInfoResponse, *hostinfo.Inf
 	// Backfill the legacy single-family field so a server running an
 	// older build still gets something. Prefer v4 (current schema's
 	// previous behaviour); fall through to v6.
-	if resp.PublicIpv4 != "" {
-		resp.PublicIp = resp.PublicIpv4
-	} else {
-		resp.PublicIp = resp.PublicIpv6
-	}
+	resp.PublicIp = cmp.Or(resp.PublicIpv4, resp.PublicIpv6)
 
 	return resp, hostStat
 }
@@ -185,9 +169,11 @@ func collectDisks(ctx context.Context, resp *v2pb.SysInfoResponse) {
 		resp.Disks = append(resp.Disks, &v2pb.DiskPartition{
 			Device:     d.part.Device,
 			Mountpoint: d.part.Mountpoint,
-			Fstype:     d.usage.Fstype,
+			// Windows says it of the partition only.
+			Fstype:     cmp.Or(d.usage.Fstype, d.part.Fstype),
 			TotalBytes: d.usage.Total,
 			UsedBytes:  d.usage.Used,
+			Label:      volumeLabel(d.part.Mountpoint),
 		})
 	}
 }
@@ -518,19 +504,9 @@ func SysInfoOfHost(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInf
 			resp = fillGaps(resp, facts)
 		}
 		v4, v6 := PublicIPs(ctx)
-		if resp.PublicIpv4 == "" {
-			resp.PublicIpv4 = v4
-		}
-		if resp.PublicIpv6 == "" {
-			resp.PublicIpv6 = v6
-		}
-		if resp.PublicIp == "" {
-			if resp.PublicIpv4 != "" {
-				resp.PublicIp = resp.PublicIpv4
-			} else {
-				resp.PublicIp = resp.PublicIpv6
-			}
-		}
+		resp.PublicIpv4 = cmp.Or(resp.PublicIpv4, v4)
+		resp.PublicIpv6 = cmp.Or(resp.PublicIpv6, v6)
+		resp.PublicIp = cmp.Or(resp.PublicIp, resp.PublicIpv4, resp.PublicIpv6)
 		if len(resp.Interfaces) == 0 {
 			resp.Interfaces = networkInterfaces()
 		}
