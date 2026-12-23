@@ -1479,11 +1479,10 @@
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": false,
-      "packed": true,
       "collection": {
-        "seconds": 9.8,
-        "peak_mb": 122,
-        "held_mb": 85
+        "seconds": 8.8,
+        "peak_mb": 117,
+        "held_mb": 61
       },
       "results": {
         "core.link": {
@@ -1639,7 +1638,7 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "19 % memory"
+          "detail": "6 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -1656,18 +1655,17 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "1d316c53f1d8",
+      "commit": "bd4c9782dba8",
       "by": "website/scripts/test-platforms.mjs"
     },
     "linux/arm": {
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": true,
-      "packed": true,
       "collection": {
-        "seconds": 108.2,
-        "peak_mb": 212,
-        "held_mb": 170
+        "seconds": 126.5,
+        "peak_mb": 211,
+        "held_mb": 153
       },
       "results": {
         "core.link": {
@@ -1818,12 +1816,12 @@
           "version": "1.0.4"
         },
         "core.file-integrity": {
-          "result": "fail",
-          "detail": "POST /projects/default/hosts/da34e706-1797-45f3-a739-d69219ad3717/file-integrity/refresh: 502 {\"error\":\"call: module closed with context deadline exceeded\",\"code\":\"upstream\"}"
+          "result": "pass",
+          "detail": "134 files, 42 as their package delivers them"
         },
         "core.usage": {
           "result": "pass",
-          "detail": "19 % memory"
+          "detail": "6 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -1840,7 +1838,7 @@
       "environment": "container",
       "arch": "arm",
       "date": "2026-12-23",
-      "commit": "1d316c53f1d8",
+      "commit": "fb0cfe84af0e",
       "by": "website/scripts/test-platforms.mjs"
     },
     "linux/arm64": {
