@@ -144,17 +144,9 @@ func (m *Manifest) Validate() error {
 	return errors.Join(errs...)
 }
 
-// isAbsCrossPlatform accepts paths absolute under either POSIX OR
-// Windows conventions, regardless of the host OS doing validation.
-// stdlib's filepath.IsAbs is host-native (linux server can't validate
-// "C:\\..." manifests); we need explicit cross-platform recognition
-// since the same staged manifest tree is consumed by linux + darwin
-// + windows agents from a single server build.
-//
-// Accepted forms:
-//   - "/abs/posix/path"
-//   - "C:\\Windows\\..." or "C:/Windows/..." (any drive letter)
-//   - "\\\\server\\share\\..." (UNC)
+// isAbsCrossPlatform reports whether p is absolute on POSIX or on Windows
+// (with a drive letter, or UNC). filepath.IsAbs only knows the system it runs
+// on, and a Linux server checks manifests for Windows agents.
 func isAbsCrossPlatform(p string) bool {
 	// Not filepath.IsAbs: on Windows it is false for "/", and the agent
 	// then refused every system plugin with a POSIX path in its manifest.
