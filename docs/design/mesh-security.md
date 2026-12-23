@@ -83,7 +83,8 @@ Four things that this does not say:
   that answered before. With thousands of hosts cut off at the same time that is thousands
   of connections a second for a machine that has nothing to do with this. A project's
   hosts seen in the last 7 days are named, so it ends with the host's rejection, or 7 days
-  after it is gone.
+  after it is gone; but a host that is cut off, also by the switch, keeps the list it has
+  until it is there again.
 - **B itself, taken over, reaches what its network lets it reach**, with or without
   this. New is that the relay ports of other hosts must be open for it.
 

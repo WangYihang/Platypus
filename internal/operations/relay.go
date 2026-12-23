@@ -106,19 +106,19 @@ func (s *Service) lookAtRelays(ctx context.Context, projectID string) (*storage.
 // tellRelayHosts sends the agent the hosts that carry others until ctx, the
 // link's, ends. An agent that does not take them said nothing about itself.
 func (l *AgentLink) tellRelayHosts(ctx context.Context, sess *link.Session, seen string) {
-	var addrs []string
-	var next string
+	var said storage.RelayReport
 	if l.relay != nil {
-		addrs, next = relayReported(l.relay, seen)
+		said.Addrs, said.Next = relayReported(l.relay, seen)
+		said.Refuses = l.relay.Refuses
 	}
-	if err := l.s.db.Relay().SetReported(ctx, l.agent.AgentID, addrs, next, time.Now()); err != nil && ctx.Err() == nil {
+	if err := l.s.db.Relay().SetReported(ctx, l.agent.AgentID, said, time.Now()); err != nil && ctx.Err() == nil {
 		log.L.Warn("relay: what the agent said is not stored", "agent_id", l.agent.AgentID, "error", err.Error())
 	}
 	if l.relay == nil {
 		return
 	}
 	every := cmp.Or(l.s.relays.every, relayEvery)
-	told := &relayTold{l: l, sess: sess, addrs: addrs}
+	told := &relayTold{l: l, sess: sess, addrs: said.Addrs}
 	for {
 		news := l.s.db.Relay().Changed() // before the look, so that no change is missed
 		if err := told.tell(ctx); err != nil && ctx.Err() == nil {

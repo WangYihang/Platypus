@@ -87,7 +87,7 @@ network you trust.
   started with `--no-forwarding` never forwards.
 - [Hosts behind other hosts](hosts-behind-hosts.md) is off. Once it is on for the
   server and a project, every host of the project listens on port 7420: open it
-  between the hosts only.
+  between the hosts only. An agent started with `--no-relay` never connects others.
 - *Admin → Settings → Terminal recordings* sets which terminals are
   recorded. Changes are in the activity log; it can be downloaded.
 

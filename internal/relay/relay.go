@@ -97,6 +97,7 @@ type Relay struct {
 	certs      map[int64]bool       // revoked too
 	tickets    map[string]time.Time // of new hosts, by hash: good until then
 	carry      bool
+	list       List               // the last one taken
 	pipes      map[io.Closer]pipe // carried
 	load       map[string]int     // carried, by neighbour
 	waiting    map[string]int     // questions open, by neighbour

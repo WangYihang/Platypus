@@ -30883,6 +30883,7 @@
             "required": [
                 "enabled",
                 "never_hosts",
+                "refusing_hosts",
                 "server_enabled"
             ],
             "properties": {
@@ -30890,7 +30891,14 @@
                     "type": "boolean"
                 },
                 "never_hosts": {
-                    "description": "NeverHosts are the ids of the hosts that carry nobody.",
+                    "description": "NeverHosts are the ids of the hosts marked to carry nobody.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "refusing_hosts": {
+                    "description": "RefusingHosts are those whose agent was started with --no-relay.",
                     "type": "array",
                     "items": {
                         "type": "string"

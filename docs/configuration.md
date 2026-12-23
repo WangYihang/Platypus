@@ -182,6 +182,7 @@ Go's 100: less memory for a little more CPU.
 | `--detach` |  |  | Detach into the background after startup (setsid; reparented to init). Bootstrap scripts pass this automatically; default stays in the foreground. |
 | `--self-delete` |  |  | Remove the temporary bootstrap binary after detaching. Only applies to bootstrap temp files named platypus-agent-*. |
 | `--no-forwarding` | `PLATYPUS_AGENT_NO_FORWARDING` |  | Never forward ports through this host, whatever the server allows. |
+| `--no-relay` | `PLATYPUS_AGENT_NO_RELAY` |  | Never connect other hosts to the server through this one, whatever the server allows. It may still use others itself. |
 | `--service` |  |  | Windows only, as administrator. install: enroll like a first run, then run as the service platypus-agent, which starts with Windows; the identity of an agent that was started by hand (see --data-dir) is taken over. remove: delete the service and its data. |
 | `--metrics-listen` | `PLATYPUS_AGENT_METRICS_LISTEN` |  | Serve Prometheus /metrics, /livez and net/http/pprof (/debug/pprof/) on this address (plain HTTP). Off by default. Only a loopback address (127.0.0.1, [::1], localhost) is accepted unless --metrics-allow-remote is set. |
 | `--metrics-allow-remote` | `PLATYPUS_AGENT_METRICS_ALLOW_REMOTE` |  | Allow --metrics-listen to bind a non-loopback address. The endpoint has no authentication; only use it on a trusted network. |

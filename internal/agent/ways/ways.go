@@ -41,6 +41,7 @@ type Options struct {
 	Server   string // host:port, as in the URLs that are asked for
 	TLSCAPEM []byte
 	Port     int
+	NoCarry  bool // carries nobody, whatever the server says
 	Log      *slog.Logger
 	// Through is the relay.ProxyURL of a host by which a new one enrolls.
 	Through string
@@ -170,7 +171,10 @@ func (w *Ways) Hello() *link.HelloRelay {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	h := &link.HelloRelay{Addrs: addresses(w.o.Port)}
+	h := &link.HelloRelay{Refuses: w.o.NoCarry}
+	if !w.o.NoCarry {
+		h.Addrs = addresses(w.o.Port)
+	}
 	if len(w.way.Path) > 0 {
 		h.Next = w.way.Path[0]
 	}
@@ -266,7 +270,7 @@ func (w *Ways) Take(h *v2pb.RelayHosts) {
 		}
 		defer w.watch()
 	}
-	l := relay.List{Revoked: h.GetRevoked(), Certs: h.GetRevokedCerts(), Carry: w.carry(h.GetCarry())}
+	l := relay.List{Revoked: h.GetRevoked(), Certs: h.GetRevokedCerts(), Carry: w.carry(h.GetCarry() && !w.o.NoCarry)}
 	for _, x := range h.GetHosts() {
 		l.Hosts = append(l.Hosts, relay.Host{Name: x.GetAgentId(), Addrs: x.GetAddrs()})
 	}
@@ -289,17 +293,25 @@ func (w *Ways) Enrolled() {
 }
 
 // offLater is off after a while, unless the server says otherwise until then.
-// w.mu is held.
+// One that is here by way of another is cut off then: it goes on looking for a
+// way, or switching it on again would not bring it back. w.mu is held.
 func (w *Ways) offLater() {
 	if w.on == nil {
 		w.off()
 		return
 	}
+	behind := len(w.way.Path) > 0 // the link is up, so this is its way
 	var end *time.Timer
 	end = time.AfterFunc(w.o.OffAfter, func() {
 		w.mu.Lock()
 		defer w.mu.Unlock()
-		if w.end == end {
+		switch {
+		case w.end != end:
+		case behind:
+			w.on.relay.Rest()
+			w.carry(false)
+			w.o.Log.Info("relay: off, but this host has no other way and goes on looking for one")
+		default:
 			w.off()
 		}
 	})

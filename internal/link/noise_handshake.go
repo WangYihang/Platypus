@@ -39,6 +39,8 @@ type HelloRelay struct {
 	// Next is the agent id of the host this link goes through, proven by its
 	// certificate; "" if it goes to the server directly.
 	Next string `json:"next,omitempty"`
+	// Refuses: it was started so that it carries nobody.
+	Refuses bool `json:"refuses,omitempty"`
 }
 
 // Welcome statuses.

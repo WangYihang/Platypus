@@ -5078,8 +5078,10 @@ export interface RefreshHistoryResult {
 
 export interface RelayPolicy {
     enabled: boolean;
-    /** NeverHosts are the ids of the hosts that carry nobody. */
+    /** NeverHosts are the ids of the hosts marked to carry nobody. */
     never_hosts: string[];
+    /** RefusingHosts are those whose agent was started with --no-relay. */
+    refusing_hosts: string[];
     /** ServerEnabled is the switch of the server. */
     server_enabled: boolean;
 }

@@ -97,6 +97,7 @@
         "turnOffButton": "Turn off",
         "never": "Hosts that connect no others",
         "allow": "Allow",
+        "refuses": "Its agent refuses, as it was started with --no-relay",
         "allowNamed": "Allow {{host}} to connect others"
     }
 }

@@ -127,6 +127,22 @@ func TestRelayHosts(t *testing.T) {
 	}
 	awaitList(t, web, "that the other host is marked", func(h *v2pb.RelayHosts) bool { return h.GetOn() && len(h.GetHosts()) == 0 })
 
+	// The other host refuses by itself: without the mark it still carries nobody.
+	if err := mark("admin", &no); err != nil {
+		t.Fatal(err)
+	}
+	awaitList(t, web, "that the mark is gone", func(h *v2pb.RelayHosts) bool { return len(h.GetHosts()) == 1 })
+	refusing := linkedAs(t, f.svc, "ag-db-a", &link.HelloRelay{Addrs: []string{"10.0.0.2:7420"}, Refuses: true})
+	awaitList(t, refusing, "its list", func(h *v2pb.RelayHosts) bool { return h.GetOn() })
+	f.db.Relay().Notify() // no waiting for the next look
+	awaitList(t, web, "that the other host refuses", func(h *v2pb.RelayHosts) bool { return h.GetOn() && len(h.GetHosts()) == 0 })
+	if p, err := f.svc.GetRelayPolicy.Do(ctx, f.callers["viewer"], &ProjectRequest{Project: "A"}); err != nil || len(p.NeverHosts) != 0 || !slices.Equal(p.RefusingHosts, []string{f.dbA.ID}) {
+		t.Errorf("%+v, %v", p, err)
+	}
+	if g, err := f.db.Relay().Gateways(ctx, "A", time.Now().Add(-time.Hour), 9); err != nil || slices.ContainsFunc(g, func(g storage.RelayGateway) bool { return g.HostID == f.dbA.ID }) {
+		t.Errorf("new hosts are sent through it: %+v, %v", g, err)
+	}
+
 	if _, err := set("admin", &no); err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +266,7 @@ func TestRelayProject_WhoIsBarred(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"ag-web-a", "ag-db-a"} {
-		if err := f.db.Relay().SetReported(ctx, id, []string{"10.0.0.1:7420"}, "", time.Now()); err != nil {
+		if err := f.db.Relay().SetReported(ctx, id, storage.RelayReport{Addrs: []string{"10.0.0.1:7420"}}, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}

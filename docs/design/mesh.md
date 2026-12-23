@@ -139,15 +139,17 @@ behind them.
 **Limits.** 512 connections carried, 128 for one neighbour with all behind it, 8 hops,
 4 KiB and 10 s for a request. Who is full says so and the next is taken, unless somebody
 else takes much more: then one of those connections ends. A mark on a host says that it
-never carries others.
+never carries others. The host itself can refuse too (`--no-relay`): then its agent does
+not open the port, whatever the server sends.
 
 **Return of the server.** Each host waits a random time, up to 20 s, before it tries
 again. With thousands of hosts behind others the server has to send a longer one; not
 tried.
 
 **Switched off.** The list from the server says so. A host goes on for 10 s, as those
-behind it hear it by way of it, then closes its port and forgets all hosts. One that was
-cut off at that moment does not hear it, and searches on until it has a link again.
+behind it hear it by way of it, then closes its port and forgets all hosts. One that got
+there through another is cut off now. It closes its port too, but keeps the hosts it knows
+and searches on until it has a link again: so it is back when this is switched on again.
 
 **Behind a proxy.** A host with a proxy in its environment has a way, and takes no part.
 

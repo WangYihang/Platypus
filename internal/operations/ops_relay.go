@@ -14,8 +14,10 @@ type RelayPolicy struct {
 	// ServerEnabled is the switch of the server.
 	ServerEnabled bool `json:"server_enabled"`
 	Enabled       bool `json:"enabled"`
-	// NeverHosts are the ids of the hosts that carry nobody.
+	// NeverHosts are the ids of the hosts marked to carry nobody.
 	NeverHosts []string `json:"never_hosts"`
+	// RefusingHosts are those whose agent was started with --no-relay.
+	RefusingHosts []string `json:"refusing_hosts"`
 }
 
 // SetRelayPolicyRequest sets the project's switch.
@@ -57,11 +59,12 @@ func (s *Service) getRelayPolicy(ctx context.Context, c *Call, _ *ProjectRequest
 			return nil, lookupError(err, "setting", "read relay settings")
 		}
 	}
-	never, err := s.db.Relay().NeverHosts(ctx, c.Resource.ProjectID)
+	marked, refusing, err := s.db.Relay().NeverHosts(ctx, c.Resource.ProjectID)
 	if err != nil {
 		return nil, lookupError(err, "project", "read relay settings")
 	}
-	v.NeverHosts = append([]string{}, never...)
+	v.NeverHosts = append([]string{}, marked...)
+	v.RefusingHosts = append([]string{}, refusing...)
 	return v, nil
 }
 

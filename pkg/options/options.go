@@ -69,6 +69,8 @@ type Options struct {
 
 	// NoForwarding refuses port forwarding through this host.
 	NoForwarding bool
+	// NoRelay refuses to carry the connections of other hosts.
+	NoRelay bool
 }
 
 // Env-var names exposed for tests / docs / install scripts.
@@ -114,6 +116,7 @@ type cli struct {
 	SelfDelete bool `name:"self-delete" help:"Remove the temporary bootstrap binary after detaching. Only applies to bootstrap temp files named platypus-agent-*."`
 
 	NoForwarding bool   `name:"no-forwarding" env:"PLATYPUS_AGENT_NO_FORWARDING" help:"Never forward ports through this host, whatever the server allows."`
+	NoRelay      bool   `name:"no-relay" env:"PLATYPUS_AGENT_NO_RELAY" help:"Never connect other hosts to the server through this one, whatever the server allows. It may still use others itself."`
 	Service      string `name:"service" enum:",install,remove" default:"" placeholder:"ACTION" help:"Windows only, as administrator. install: enroll like a first run, then run as the service platypus-agent, which starts with Windows; the identity of an agent that was started by hand (see --data-dir) is taken over. remove: delete the service and its data."`
 
 	MetricsListen      string `name:"metrics-listen" env:"PLATYPUS_AGENT_METRICS_LISTEN" placeholder:"HOST:PORT" help:"Serve Prometheus /metrics, /livez and net/http/pprof (/debug/pprof/) on this address (plain HTTP). Off by default. Only a loopback address (127.0.0.1, [::1], localhost) is accepted unless --metrics-allow-remote is set."`
@@ -224,6 +227,7 @@ func parseArgs(argv []string) (*Options, error) {
 		Detach:        c.Detach,
 		SelfDelete:    c.SelfDelete,
 		NoForwarding:  c.NoForwarding,
+		NoRelay:       c.NoRelay,
 		EnrollThrough: strings.TrimSpace(c.EnrollThrough),
 		Service:       c.Service,
 		MetricsListen: c.MetricsListen,
