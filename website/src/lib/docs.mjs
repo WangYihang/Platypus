@@ -101,7 +101,9 @@ export const docsLoader = {
             if (lang === ZH) sameIds(rendered, headings[file], urlOf(v, file));
             else if (!v.tag) headings[file] = rendered.metadata.headings;
             // A box of a task list has no name of its own.
-            rendered.html = rendered.html.replace(/<input type="checkbox"( checked)?/g, (box, done) => `${box} aria-label="${done ? "Done" : "Not done"}"`);
+            rendered.html = rendered.html.replace(/<input type="checkbox"( checked)?/g, (box, done) => `${box} aria-label="${done ? "Done" : "Not done"}"`)
+                // A corner of a table heads nothing.
+                .replace(/<th([^>]*)><\/th>/g, "<td$1></td>");
             store.set({
                 id: `${v.id}/${source}`,
                 data: {
