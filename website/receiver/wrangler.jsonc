@@ -3,7 +3,7 @@
 // Cloudflare account publishes it by hand, see README.md.
 {
   "name": "platypus-usage",
-  "main": "worker.mjs",
+  "main": "worker.ts",
   "compatibility_date": "2026-12-01",
   // Set when the website has a domain: the receiver is a path of it. Until
   // then it has no address at all.

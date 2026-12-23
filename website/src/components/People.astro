@@ -1,7 +1,11 @@
 ---
 // Contributors, small and past sponsors: a picture with the name beside it.
-// The build fetched the pictures (scripts/people.mjs); the visitor's browser
+// The build fetched the pictures (scripts/people.ts); the visitor's browser
 // asks nobody else.
+import type { Person } from "../lib/data.ts";
+import { initial } from "../lib/util.ts";
+
+interface Props { people: Person[]; rel?: string; logos?: boolean }
 const { people, rel, logos = false } = Astro.props;
 ---
 <ul>
@@ -9,7 +13,7 @@ const { people, rel, logos = false } = Astro.props;
     const Tag = p.link ? "a" : "div";
     return <li><Tag class="person" href={p.link ?? undefined} rel={p.link ? rel : undefined}>
       <span class:list={["picture", { logos, light: p.picture?.light }]}>
-        {p.picture ? <img src={`/people/${p.id}.webp`} alt="" width={p.picture.width} height={p.picture.height} loading="lazy" decoding="async" /> : <span aria-hidden="true">{[...p.name][0].toUpperCase()}</span>}
+        {p.picture ? <img src={`/people/${p.id}.webp`} alt="" width={p.picture.width} height={p.picture.height} loading="lazy" decoding="async" /> : <span aria-hidden="true">{initial(p.name)}</span>}
       </span>
       <span class="name">{p.name}</span>
     </Tag></li>;

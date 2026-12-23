@@ -1,7 +1,9 @@
 ---
+import type { InferGetStaticPropsType } from "astro";
 import Plugin from "../../../layouts/Plugin.astro";
-import { directoryIn } from "../../../lib/directory.mjs";
-import { ZH } from "../../../lib/i18n.mjs";
+import { directoryIn } from "../../../lib/directory.ts";
+import { ZH } from "../../../lib/i18n.ts";
 export const getStaticPaths = () => directoryIn(ZH).map((p) => ({ params: { id: p.slug }, props: { p } }));
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 ---
 <Plugin {...Astro.props} />

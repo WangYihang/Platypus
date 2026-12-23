@@ -12,7 +12,7 @@ import (
 )
 
 // path of the receiver below the address of the website
-// (website/receiver/worker.mjs).
+// (website/receiver/worker.ts).
 const path = "/api/usage"
 
 // look is how often Run looks whether a document is due.

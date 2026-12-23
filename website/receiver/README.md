@@ -24,7 +24,7 @@ By the owner of the Cloudflare account, once the website has a domain:
 2. Write the domain into `routes` in `wrangler.jsonc`: the path `/api/usage` goes
    to this Worker, the rest to the website.
 3. `npx wrangler d1 migrations apply DB --remote`, then `npx wrangler deploy`.
-4. Set the domain in `internal/website/address.go` and `website/site.config.mjs`.
+4. Set the domain in `internal/website/address.go` and `website/site.config.ts`.
    From the next release on, servers ask their administrators.
 
 After a change of `fields.json`, publish the Worker **before** the release that

@@ -1,10 +1,11 @@
 ---
 // The first page in both languages; its words are in src/i18n/.
-import { readFileSync } from "node:fs";
 import Base from "./Base.astro";
 import Stage from "../components/Stage.astro";
-import { inLang, landing, langOf, ui, ZH } from "../lib/i18n.mjs";
-import { BASE, RELEASE } from "../../site.config.mjs";
+import { readPeople, readRelease } from "../lib/data.ts";
+import { inLang, langOf, ui } from "../lib/i18n.ts";
+import { landing } from "../lib/words.ts";
+import { BASE, RELEASE } from "../../site.config.ts";
 import Figures from "../components/Figures.astro";
 import Voices from "../components/Voices.astro";
 import People from "../components/People.astro";
@@ -18,10 +19,10 @@ import usage from "../../../docs/screenshots/host-usage.png";
 import task from "../../../docs/screenshots/bulk-task.png";
 
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
-const newest = JSON.parse(readFileSync(".release.json", "utf8"));
-const { contributors, sponsors } = JSON.parse(readFileSync(".people.json", "utf8"));
+const newest = readRelease();
+const { contributors, sponsors } = readPeople();
 // A name without a picture is on the sponsor page only.
-const shown = sponsors.some((s) => s.level > 0 && s.name);
+const shown = sponsors.some((s) => s.level !== null && s.level > 0 && s.name);
 const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1) });
 ---
 <Base title={t.title} description={t.description}>
@@ -37,14 +38,14 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
         </div>
         <p class="small soft">{newest.prerelease ? t.test : t.version}</p>
       </div>
-      <Figures t={t.figures} lang={lang === ZH ? "zh" : "en"} />
+      <Figures t={t.figures} lang={lang} />
     </div>
     <Stage t={t.stage} />
   </div>
 
   <Screens t={t.screens} pictures={[overview, globe, terminal, ssh, usage, task]} all={inLang(lang, "/features/")} pause={t.stage.pause} play={t.stage.play} />
 
-  <Voices t={t.comments} lang={lang === ZH ? "zh" : "en"} />
+  <Voices t={t.comments} lang={lang} />
 
   <section class="wrap people">
     <h2>{t.people.contributors}</h2>
@@ -59,7 +60,7 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
         <h2>{t.people.sponsors}</h2>
         <p class="small soft" set:html={t.people.more} />
       </div>
-      <Sponsors sponsors={sponsors} t={t} />
+      <Sponsors sponsors={sponsors} />
     </section>
   )}
 </Base>

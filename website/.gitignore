@@ -2,7 +2,7 @@ node_modules/
 dist/
 .astro/
 .wrangler/
-# Written by scripts/prepare.mjs and scripts/example-packages.sh
+# Written by scripts/prepare.ts and scripts/example-packages.sh
 .packages/
 .registry/
 .versions/
@@ -10,6 +10,8 @@ dist/
 .figures.json
 .usage.json
 .people.json
+# Written by scripts/texts.ts
+.texts.json
 public/people/
 public/plugins/
 public/docs-images/

@@ -84,3 +84,9 @@ Different from the issues: agent systems and the oldest agent instead of numbers
 3. The question comes after the first host is connected.
 4. Numbers from 20 servers on.
 5. A domain of our own.
+
+## Changelog entry
+
+To move to `CHANGELOG.md`, under *Unreleased*, *Added*, when this is merged, and then to delete here:
+
+> - (server) **Usage statistics, only if an administrator agrees.** Once the first host is connected, the web UI asks once. After a yes the server sends one small document a week: versions, systems, the database, a range for the number of hosts, six features used or not, and a random number. *Admin → Settings → Usage statistics* shows the document, switches it off and deletes what was sent. After an upgrade, too, nothing is sent without a yes. `PLATYPUS_USAGE_STATISTICS=false` or `DO_NOT_TRACK=1` stops the question. [What is sent and why](https://platypus.execve.workers.dev/usage-statistics/).

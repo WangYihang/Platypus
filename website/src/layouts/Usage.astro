@@ -2,29 +2,29 @@
 // The page of the usage statistics in both languages: the totals, and what a
 // server sends. Its words are in src/i18n/, those of the fields where the
 // server has them too.
-import { readFileSync } from "node:fs";
 import Base from "./Base.astro";
-import { langOf } from "../lib/i18n.mjs";
-import { latest } from "../lib/usage.mjs";
-import { words } from "../lib/words.mjs";
-import { BASE, REPOSITORY } from "../../site.config.mjs";
+import { read, readUsage, readUsageFields } from "../lib/data.ts";
+import { dayIn, langOf } from "../lib/i18n.ts";
+import { latest } from "../lib/usage.ts";
+import { words } from "../lib/words.ts";
+import { BASE, REPOSITORY } from "../../site.config.ts";
 
 const lang = langOf(Astro.url.pathname.slice(BASE.length)), short = lang === "en" ? "en" : "zh";
-const { fields, keep_days: days } = JSON.parse(readFileSync("../internal/usage/fields.json", "utf8"));
+const { fields, keep_days: days } = readUsageFields();
 const owner = REPOSITORY.replace(/\/[^/]+$/, "");
-const t = words("usage", lang, { repository: REPOSITORY, owner, ownerName: owner.split("/").pop(), days });
+const t = words("usage", lang, { repository: REPOSITORY, owner, ownerName: owner.replace(/^.*\//, ""), days });
 // Without an address in the server there is nobody to send to.
-const inUse = /Address = "[^"]/.test(readFileSync("../internal/website/address.go", "utf8"));
-const { weeks } = JSON.parse(readFileSync(".usage.json", "utf8"));
-const now = latest(weeks);
-
-const fill = (s, values) => s.replace(/\[(\w+)\]/g, (all, k) => values[k] ?? all);
-const date = (week) => new Date(week).toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const n = (x) => x.toLocaleString("en-US");
-const percent = (x) => `${Math.round(x * 100)}%`;
-const most = Math.max(...weeks.map((w) => w.servers));
+const inUse = /Address = "[^"]/.test(read("internal/website/address.go"));
+const { weeks } = readUsage();
+const now = latest(weeks), first = weeks[0];
 // In the order of the list, and only what is on it.
-const shares = fields.flatMap((f) => (now?.fields[f.name] ? [{ ...f, rows: now.fields[f.name] }] : []));
+const shares = fields.flatMap((f) => { const rows = now?.fields[f.name]; return rows ? [{ ...f, rows }] : []; });
+
+const fill = (s: string, values: Record<string, string | number>) => s.replace(/\[(\w+)\]/g, (all, k: string) => String(values[k] ?? all));
+const date = (week: string) => dayIn(lang, week);
+const n = (x: number) => x.toLocaleString("en-US");
+const percent = (x: number) => `${Math.round(x * 100)}%`;
+const most = Math.max(...weeks.map((w) => w.servers));
 ---
 <Base title={t.title} description={t.description} crumb={t.crumb}>
   <div class="wrap page">
@@ -36,14 +36,14 @@ const shares = fields.flatMap((f) => (now?.fields[f.name] ? [{ ...f, rows: now.f
     </div>
     <section>
       <h2>{t.numbers.h}</h2>
-      {!now ? <p class="note">{t.numbers.none}</p> : <>
+      {!now || !first ? <p class="note">{t.numbers.none}</p> : <>
         <p class="soft">{fill(t.numbers.note, { week: date(now.week), servers: n(now.servers) })}</p>
         <figure style={`max-width:max(340px, ${weeks.length * 26}px)`}>
           <figcaption>{t.numbers.servers}</figcaption>
           <ol class="weeks">
             {weeks.map((w) => { const label = fill(t.numbers.bar, { week: date(w.week), servers: n(w.servers) }); return <li title={label}><span style={`height:${(w.servers / most) * 100}%`} /><span class="vh">{label}</span></li>; })}
           </ol>
-          <p class="ends small soft" aria-hidden="true"><span>{date(weeks[0].week)}: {n(weeks[0].servers)}</span>{weeks.length > 1 && <span>{date(now.week)}: {n(now.servers)}</span>}</p>
+          <p class="ends small soft" aria-hidden="true"><span>{date(first.week)}: {n(first.servers)}</span>{weeks.length > 1 && <span>{date(now.week)}: {n(now.servers)}</span>}</p>
         </figure>
         {now.stayed.map((s) => <p>{fill(t.numbers.stayed, { of: n(s.of), week: date(s.week), still: n(s.still), share: percent(s.still / s.of), after: s.after })}</p>)}
         <div class="shares">

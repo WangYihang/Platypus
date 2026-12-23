@@ -15,7 +15,7 @@ sponsors:
   comma: ", "
   one: One person who gave no name
   more: "[n] people who gave no name"
-# The levels are worked out in scripts/sponsors.mjs.
+# The levels are worked out in scripts/sponsors.ts.
 levels:
   h: What is shown
   items:
