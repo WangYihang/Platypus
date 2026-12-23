@@ -1,67 +1,5 @@
 basePath: /
 definitions:
-  github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID:
-    enum:
-    - log
-    - kv
-    - sysinfo
-    - exec
-    - fs.read
-    - fs.write
-    - net.http
-    - process
-    - net.dial
-    - net.listen
-    type: string
-    x-enum-comments:
-      CapExec: host_exec; requires Capabilities.Exec.Commands allowlist
-      CapFSRead: host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
-      CapFSWrite: host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
-      CapKV: host_kv_get/put under plugin's own namespace
-      CapLog: host_log; granted implicitly to every plugin
-      CapNetHTTP: host_http; requires Capabilities.NetHTTP.Hosts
-      CapSysInfo: 'host_uname: read-only host snapshot (os/arch)'
-    x-enum-descriptions:
-    - host_log; granted implicitly to every plugin
-    - host_kv_get/put under plugin's own namespace
-    - 'host_uname: read-only host snapshot (os/arch)'
-    - host_exec; requires Capabilities.Exec.Commands allowlist
-    - host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
-    - host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
-    - host_http; requires Capabilities.NetHTTP.Hosts
-    - ""
-    - ""
-    - ""
-    x-enum-varnames:
-    - CapLog
-    - CapKV
-    - CapSysInfo
-    - CapExec
-    - CapFSRead
-    - CapFSWrite
-    - CapNetHTTP
-    - CapProcess
-    - CapNetDial
-    - CapNetListen
-  github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope:
-    properties:
-      commands:
-        items:
-          type: string
-        type: array
-      family:
-        type: string
-      hosts:
-        items:
-          type: string
-        type: array
-      paths:
-        items:
-          type: string
-        type: array
-    required:
-    - family
-    type: object
   github_com_WangYihang_Platypus_internal_alerts.Params:
     properties:
       failures:
@@ -5314,7 +5252,7 @@ definitions:
           with their declared scope; absent from agents built before #475,
           for which an upgrade's scope change is unknown.
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope'
         type: array
       enabled:
         type: boolean
@@ -6981,7 +6919,7 @@ definitions:
       scopes:
         description: Scopes is the new manifest's scope of the granted families.
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope'
         type: array
       to_key_id:
         type: string
@@ -7797,6 +7735,68 @@ definitions:
     required:
     - listed
     - security
+    type: object
+  github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID:
+    enum:
+    - log
+    - kv
+    - sysinfo
+    - exec
+    - fs.read
+    - fs.write
+    - net.http
+    - process
+    - net.dial
+    - net.listen
+    type: string
+    x-enum-comments:
+      CapExec: host_exec; requires Capabilities.Exec.Commands allowlist
+      CapFSRead: host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
+      CapFSWrite: host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
+      CapKV: host_kv_get/put under plugin's own namespace
+      CapLog: host_log; granted implicitly to every plugin
+      CapNetHTTP: host_http; requires Capabilities.NetHTTP.Hosts
+      CapSysInfo: 'host_uname: read-only host snapshot (os/arch)'
+    x-enum-descriptions:
+    - host_log; granted implicitly to every plugin
+    - host_kv_get/put under plugin's own namespace
+    - 'host_uname: read-only host snapshot (os/arch)'
+    - host_exec; requires Capabilities.Exec.Commands allowlist
+    - host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
+    - host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
+    - host_http; requires Capabilities.NetHTTP.Hosts
+    - ""
+    - ""
+    - ""
+    x-enum-varnames:
+    - CapLog
+    - CapKV
+    - CapSysInfo
+    - CapExec
+    - CapFSRead
+    - CapFSWrite
+    - CapNetHTTP
+    - CapProcess
+    - CapNetDial
+    - CapNetListen
+  github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope:
+    properties:
+      commands:
+        items:
+          type: string
+        type: array
+      family:
+        type: string
+      hosts:
+        items:
+          type: string
+        type: array
+      paths:
+        items:
+          type: string
+        type: array
+    required:
+    - family
     type: object
   github_com_WangYihang_Platypus_internal_sentence.Sentence:
     properties:
@@ -10283,7 +10283,7 @@ definitions:
         type: boolean
       granted_capabilities:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID'
         type: array
       manifest_b64:
         type: string
@@ -11016,7 +11016,7 @@ definitions:
         type: string
       capabilities:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope'
         type: array
       description:
         type: string
@@ -11167,7 +11167,7 @@ definitions:
         type: boolean
       granted_capabilities:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID'
         type: array
       plugin_id:
         type: string
@@ -11236,7 +11236,7 @@ definitions:
         type: boolean
       granted_capabilities:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID'
         type: array
       manifest_b64:
         type: string
@@ -11292,7 +11292,7 @@ definitions:
     properties:
       granted_capabilities:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID'
         type: array
       plugin_id:
         type: string
@@ -12340,7 +12340,7 @@ definitions:
           SystemPlugin.capabilities continues to receive the same
           `["fs.read", ...]` shape.
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID'
         type: array
       description:
         type: string

@@ -19762,83 +19762,6 @@
         }
     },
     "definitions": {
-        "github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID": {
-            "type": "string",
-            "enum": [
-                "log",
-                "kv",
-                "sysinfo",
-                "exec",
-                "fs.read",
-                "fs.write",
-                "net.http",
-                "process",
-                "net.dial",
-                "net.listen"
-            ],
-            "x-enum-comments": {
-                "CapExec": "host_exec; requires Capabilities.Exec.Commands allowlist",
-                "CapFSRead": "host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths",
-                "CapFSWrite": "host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths",
-                "CapKV": "host_kv_get/put under plugin's own namespace",
-                "CapLog": "host_log; granted implicitly to every plugin",
-                "CapNetHTTP": "host_http; requires Capabilities.NetHTTP.Hosts",
-                "CapSysInfo": "host_uname: read-only host snapshot (os/arch)"
-            },
-            "x-enum-descriptions": [
-                "host_log; granted implicitly to every plugin",
-                "host_kv_get/put under plugin's own namespace",
-                "host_uname: read-only host snapshot (os/arch)",
-                "host_exec; requires Capabilities.Exec.Commands allowlist",
-                "host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths",
-                "host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths",
-                "host_http; requires Capabilities.NetHTTP.Hosts",
-                "",
-                "",
-                ""
-            ],
-            "x-enum-varnames": [
-                "CapLog",
-                "CapKV",
-                "CapSysInfo",
-                "CapExec",
-                "CapFSRead",
-                "CapFSWrite",
-                "CapNetHTTP",
-                "CapProcess",
-                "CapNetDial",
-                "CapNetListen"
-            ]
-        },
-        "github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope": {
-            "type": "object",
-            "required": [
-                "family"
-            ],
-            "properties": {
-                "commands": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "family": {
-                    "type": "string"
-                },
-                "hosts": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "paths": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
         "github_com_WangYihang_Platypus_internal_alerts.Params": {
             "type": "object",
             "properties": {
@@ -26809,7 +26732,7 @@
                     "description": "DeclaredScopes is the installed manifest's requested families\nwith their declared scope; absent from agents built before #475,\nfor which an upgrade's scope change is unknown.",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope"
                     }
                 },
                 "enabled": {
@@ -28967,7 +28890,7 @@
                     "description": "Scopes is the new manifest's scope of the granted families.",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope"
                     }
                 },
                 "to_key_id": {
@@ -30040,6 +29963,83 @@
                 },
                 "unknown": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID": {
+            "type": "string",
+            "enum": [
+                "log",
+                "kv",
+                "sysinfo",
+                "exec",
+                "fs.read",
+                "fs.write",
+                "net.http",
+                "process",
+                "net.dial",
+                "net.listen"
+            ],
+            "x-enum-comments": {
+                "CapExec": "host_exec; requires Capabilities.Exec.Commands allowlist",
+                "CapFSRead": "host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths",
+                "CapFSWrite": "host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths",
+                "CapKV": "host_kv_get/put under plugin's own namespace",
+                "CapLog": "host_log; granted implicitly to every plugin",
+                "CapNetHTTP": "host_http; requires Capabilities.NetHTTP.Hosts",
+                "CapSysInfo": "host_uname: read-only host snapshot (os/arch)"
+            },
+            "x-enum-descriptions": [
+                "host_log; granted implicitly to every plugin",
+                "host_kv_get/put under plugin's own namespace",
+                "host_uname: read-only host snapshot (os/arch)",
+                "host_exec; requires Capabilities.Exec.Commands allowlist",
+                "host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths",
+                "host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths",
+                "host_http; requires Capabilities.NetHTTP.Hosts",
+                "",
+                "",
+                ""
+            ],
+            "x-enum-varnames": [
+                "CapLog",
+                "CapKV",
+                "CapSysInfo",
+                "CapExec",
+                "CapFSRead",
+                "CapFSWrite",
+                "CapNetHTTP",
+                "CapProcess",
+                "CapNetDial",
+                "CapNetListen"
+            ]
+        },
+        "github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope": {
+            "type": "object",
+            "required": [
+                "family"
+            ],
+            "properties": {
+                "commands": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "family": {
+                    "type": "string"
+                },
+                "hosts": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -33384,7 +33384,7 @@
                 "granted_capabilities": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID"
                     }
                 },
                 "manifest_b64": {
@@ -34378,7 +34378,7 @@
                 "capabilities": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope"
                     }
                 },
                 "description": {
@@ -34576,7 +34576,7 @@
                 "granted_capabilities": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID"
                     }
                 },
                 "plugin_id": {
@@ -34674,7 +34674,7 @@
                 "granted_capabilities": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID"
                     }
                 },
                 "manifest_b64": {
@@ -34744,7 +34744,7 @@
                 "granted_capabilities": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID"
                     }
                 },
                 "plugin_id": {
@@ -36141,7 +36141,7 @@
                     "description": "Capabilities uses the typed CapabilityID (encodes as plain\nstrings in JSON since CapabilityID is string-derived) so\nthe reconciler — the only Go-side consumer — gets compile-\ntime safety against unknown families. The TS-side\nSystemPlugin.capabilities continues to receive the same\n`[\"fs.read\", ...]` shape.",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID"
                     }
                 },
                 "description": {
