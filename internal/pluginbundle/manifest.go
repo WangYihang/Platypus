@@ -177,16 +177,11 @@ type Manifest struct {
 //     schema's `default:` keywords at resolve time. Saved configs
 //     store only the operator's overrides; this lets plugin authors
 //     change defaults without rewriting every deployed config.
-//   - SecretFields: JSON Pointer-style paths into the schema marking
-//     fields as sensitive. The UI renders password inputs / "use
-//     saved secret" pickers for these; storage swaps the inline
-//     value for a {"$secret": "sec_..."} reference; logs and
-//     responses redact them.
-//   - SchemaVersion: bumped on breaking changes. PluginSpec carries
-//     the schema_version it was authored against; the resolver
-//     refuses to deploy a config whose schema_version doesn't match
-//     the manifest currently published, surfacing a clear
-//     "operator must reauthor" prompt rather than silent breakage.
+//   - SecretFields: JSON pointers of sensitive fields. The web UI offers
+//     the project's secrets for them and stores a reference,
+//     {"$secret": "sec_..."}; the plugin gets the reference.
+//   - SchemaVersion: bumped on breaking changes. Stored and sent with
+//     the configuration, not compared.
 type ManifestConfig struct {
 	Schema        yaml.Node `yaml:"schema,omitempty"`
 	Defaults      yaml.Node `yaml:"defaults,omitempty"`

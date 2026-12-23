@@ -44,12 +44,8 @@ your schema.
 
 We use **JSON Schema draft 2020-12** verbatim — no DSL, no custom
 keywords. Anything documented at <https://json-schema.org/> works.
-The Go side validates with
-[santhosh-tekuri/jsonschema](https://github.com/santhosh-tekuri/jsonschema);
-the FE side validates with [ajv](https://ajv.js.org/) and renders
-forms with [react-jsonschema-form](https://rjsf-team.github.io/react-jsonschema-form/).
-Both implementations are off-the-shelf — your schema works without
-any Platypus-specific tweaking.
+The web UI makes the form from it. Neither the web UI nor the server
+checks a configuration against the schema yet.
 
 Reach for standard schema features:
 
@@ -157,8 +153,7 @@ config:
     - "/api/token"
 ```
 
-Three things happen automatically when a field is in
-`secret_fields`:
+Two things happen when a field is in `secret_fields`:
 
 1. **The UI renders a "saved secret" picker** for that field instead
    of a plaintext input. Operators choose from project-scoped
@@ -168,11 +163,10 @@ Three things happen automatically when a field is in
    PluginSpec carries `{"$secret":"sec_xyz"}` instead of the actual
    token; the value is sealed under the project KEK in the
    `project_secrets` table.
-3. **The agent receives the resolved plaintext** — substitution
-   happens server-side at install time. Your plugin SDK call
-   `OnInstall(config)` gets a config that matches your schema
-   exactly, with the token field as a plain string. The agent
-   never sees secret IDs and never needs a "fetch this secret" RPC.
+
+The reference is **not replaced by the secret yet**: your plugin receives
+`{"$secret":"sec_xyz"}` as the value of the field, not the token. Until that
+changes, do not build a plugin that needs a secret from its configuration.
 
 JSON Pointer rules:
 
@@ -180,49 +174,26 @@ JSON Pointer rules:
 - `"/foo/bar"` is `bar` inside `foo`.
 - `"/items/0/key"` works for arrays — but most secret-marker
   patterns target *every* element of an array. Use the array path
-  itself (`"/destinations"`); the resolver treats every leaf in
-  that subtree that matches the schema's "this is a secret"
-  invariant as a candidate. (Practical advice: if you want
-  per-element secrets in an array of objects, mark the leaf path
-  inside the items spec, not the array itself.)
+  itself (`"/destinations"`). For
+  a secret in each element of an array of objects, mark the leaf path
+  inside the items spec, not the array itself.
 - Escapes: `/` is `~1`, `~` is `~0`. Avoid these characters in
   field names.
 
-Secrets revoked from the project store:
-
-- The plugin install **fails closed** when an operator picks a
-  preset that references a revoked secret. Error message names
-  the JSON Pointer of the offending field plus the secret_id, so
-  the operator knows exactly which preset to update.
-- Rotation is an explicit operator action: revoke the old secret,
-  create a new one (often under the same name — the partial
-  UNIQUE index allows reuse after revocation), then re-save the
-  affected presets to point at the new id.
+To change a secret, revoke it, create a new one (the name may be the same)
+and save the presets that use it again, so that they name the new id. A
+preset that names a revoked secret still installs.
 
 ## Schema versioning
 
-Every PluginSpec carries the `schema_version` it was authored
-against. When you bump `config.schema_version` in a new plugin
-release, **previously-saved configs that target the old version
-are rejected**:
+Every PluginSpec carries the `schema_version` it was authored against, and
+the agent stores it with the configuration. It is **not compared yet**: a
+configuration saved for version 1 is also sent to a plugin whose manifest
+declares version 2, and it is not checked against the schema. So a plugin
+should give a new field a default and check what it receives.
 
-```
-plugin "com.example.x" config schema_version mismatch:
-spec has 1, manifest declares 2 (re-author the config against
-the current schema)
-```
-
-This is intentional. A v1→v2 schema change might have added a
-required field (silently writing `null` into a v1 config would be a
-bug at best, a security regression at worst — e.g., a previously-
-ignored `allow_unsigned: false` default flipping to
-`allow_unsigned: true` because the field didn't exist in v1).
-Forcing the operator to re-author is the safer default.
-
-If you need a migration path between versions, document it in your
-plugin's release notes; the operator updates the saved presets
-explicitly. Future versions of Platypus may grow declarative
-migration rules; for now the operator is in the loop.
+If operators must change their presets for a new version, say so in the
+release notes of the plugin.
 
 ## When to NOT use config
 
