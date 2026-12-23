@@ -29,7 +29,7 @@ Windows 上的终端使用 ConPTY，需要 Windows 10 1809 或 Windows Server 20
 
 录像包含终端显示过的内容和输入过的内容，密码也在内。项目里有 `recordings:read` 权限的人都能播放和下载录像，
 内置角色 Viewer、Operator 和 Admin 都有这个权限。另见
-[关闭录像和录像的保留时间](../object-storage.md#turning-recording-off-and-retention)。
+[关闭录像和录像的保留时间](object-storage.md#关闭录像和保留时间)。
 
 ## 用 rz 和 sz 传文件
 

@@ -68,8 +68,8 @@ Runs every check, each with a 2 s timeout:
 
 | Check | Passes when |
 |---|---|
-| `database` | a ping of the SQLite database succeeds |
-| `migrations` | `schema_migrations` is at the version this binary migrates to |
+| `database` | a ping of the database succeeds |
+| `migrations` | the version in `schema_migrations` is not older than the one this binary needs; if it is newer, its contract migrations must also allow this binary |
 | `data_dir` | a temp file can be created, written and removed in `--data-dir`. The result is cached for 5 s, so frequent probes cannot hammer the disk |
 | `objects` | only with `--objects-backend s3`: a `HEAD` of one key in the bucket answers (found or not found). Cached for 10 s. See [object storage](object-storage.md) |
 
@@ -156,8 +156,8 @@ global one. Label values are bounded:
 | `promhttp_metric_handler_errors_total` | counter | `cause` | Errors while serving `/metrics`. |
 
 The scrape-time families (`platypus_agents_enrolled`,
-`platypus_resumable_jobs`, `platypus_db_schema_version`) query SQLite
-with a 2 s timeout. If a query fails, its family is left out of that
+`platypus_resumable_jobs`, `platypus_db_schema_version`) query the
+database with a 2 s timeout. If a query fails, its family is left out of that
 scrape; the rest of the scrape still succeeds.
 `platypus_agents_enrolled` is absent while no host is enrolled.
 
@@ -486,7 +486,7 @@ shuts down cleanly.
 | `GET /api/v1/projects/:pid/hosts` (method + gin route template) | server | server, every HTTP request on the public listener except WebSocket upgrades (agent links, terminals, event streams) and `/livez`, `/healthz`, `/readyz` | `http.request.method`, `http.route`, `http.response.status_code`; status error on 5xx |
 | `agent.rpc <method>`, `agent.rpc plugin_call <plugin>/<method>` | client | server, every RPC to an agent (`core.CallAgentRPC`) | `rpc.system=platypus`, `rpc.method`, `platypus.agent_id`, `platypus.plugin_id`, `platypus.plugin_method`, `platypus.rpc.result` (`ok`, `app_error`, `transport_error`, `agent_offline`); status error unless `ok` |
 | `resumable.segment` | internal | server, one per segment of a resumable plugin job (a new trace per segment) | `platypus.job_id`, `platypus.agent_id`, `platypus.plugin_id`, `platypus.plugin_method`, `platypus.job_segment`, `platypus.segment_outcome`, `platypus.job_state` |
-| `sql.conn.query`, `sql.conn.exec`, `sql.conn.begin_tx`, `sql.tx.commit`, ... | client | server, every SQLite statement made **inside** one of the spans above (statements outside a trace, such as background sweeps and metric scrapes, make no span) | `db.system.name=sqlite`, `db.query.text` (with `?` placeholders; bound arguments are never recorded) |
+| `sql.conn.query`, `sql.conn.exec`, `sql.conn.begin_tx`, `sql.tx.commit`, ... | client | server, every database statement made **inside** one of the spans above (statements outside a trace, such as background sweeps and metric scrapes, make no span) | `db.system.name=sqlite` (`postgresql` on PostgreSQL), `db.query.text` (with `?` placeholders; bound arguments are never recorded) |
 | `objects.put`, `objects.get`, `objects.stat`, `objects.delete`, `objects.list` | internal | server, every [object store](object-storage.md) operation inside a trace | `objects.backend`, `objects.key`, `objects.bytes` (bytes moved), `objects.size`, `objects.range_offset`, `objects.range_length`; status error on failure (not on a missing key) |
 | `rpc.serve <method>` | server | agent, every RPC it serves; the child of the server's `agent.rpc` span | `rpc.system`, `rpc.method`, `platypus.correlation_id`; status error on an RPC-level error |
 | `agent.stream <STREAM_TYPE>` | server | agent, a non-RPC stream (such as `STREAM_TYPE_FILE_SCAN`) whose header carried trace context; streams without one make no span | `platypus.correlation_id` |
@@ -566,7 +566,7 @@ otelcol.exporter.otlp "tempo" {
 }
 ```
 
-Kubernetes (server Deployment):
+Kubernetes (the server's pod):
 
 ```yaml
 env:

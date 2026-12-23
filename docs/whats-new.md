@@ -18,7 +18,7 @@ steps for each deployment.
 - **Back up first.** Migrations only go forward: to go back you need the backup.
 - **Upgrade the agents soon after the server.** Agents enrolled with rc.1
   have certificates of 30 days that they cannot renew, and most cannot
-  upgrade themselves: **Upgrade agents** fails for them. Newer agents get 90
+  upgrade themselves: **Upgrade…** fails for them. Newer agents get 90
   days, renew them and upgrade themselves. See
   [agents of rc.1](upgrading.md#agents-of-v200-rc1).
 - **Viewers no longer read files.** Listing, previewing and downloading files

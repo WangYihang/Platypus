@@ -107,7 +107,7 @@ While a session runs, its recording is written to a spool file on the
 replica that owns the terminal, `<data-dir>/spool/recordings/<id>.cast`.
 When the session ends the server uploads it to `recordings/<id>.cast`
 and only then marks the recording finished, so a finished recording
-is always in the store. If the upload fails, the recording is marked
+is normally in the store. If the upload fails, the recording is marked
 finished anyway and the upload is retried in the background (4 more
 times, waiting 2 s, 4 s, 8 s, 16 s); spool files left behind by a
 crash or a failed upload are uploaded at the next start. Until then
