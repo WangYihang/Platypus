@@ -267,8 +267,13 @@ test.describe("with a finger", () => {
             for (let y = 10; y <= 120; y += 10) {
                 await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(y) });
             }
+            // The page glides on, and a tap would only stop it.
+            const glide = await page.evaluateHandle(() => ({
+                end: new Promise((done) => document.addEventListener("scrollend", done, { capture: true, once: true })),
+            }));
             await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-            await expect.poll(top).toBeLessThan(start - 60);
+            await glide.evaluate(async ({ end }) => void (await end));
+            expect(await top()).toBeLessThan(start - 60);
         };
         await swipeUp();
         await card(page).getByRole("tab", { name: "Topology" }).tap();
