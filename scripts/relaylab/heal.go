@@ -30,7 +30,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Experiment 3: 30 hosts in three networks, one behind the other.
+// Experiment 3: 30 hosts, or -hosts, in three networks, one behind the other.
 //
 //	net0: server, g1, g2      netA: g1, g2, a1…a10
 //	netB: a1, a2, b1…b10      netC: b1, b2, c1…c8
@@ -44,7 +44,7 @@ type host struct {
 	nets []string // of net0, netA, …
 }
 
-func healHosts(small bool) []host {
+func healHosts(small bool, n int) []host {
 	out := []host{{"g1", []string{"0", "a"}}, {"g2", []string{"0", "a"}}}
 	add := func(name string, n int, own, next string) {
 		for i := 1; i <= n; i++ {
@@ -61,9 +61,9 @@ func healHosts(small bool) []host {
 		add("c", 2, "c", "")
 		return out
 	}
-	add("a", 10, "a", "b")
-	add("b", 10, "b", "c")
-	add("c", 8, "c", "")
+	add("a", n/3, "a", "b")
+	add("b", n/3, "b", "c")
+	add("c", n-2-n/3*2, "c", "")
 	return out
 }
 
@@ -183,7 +183,7 @@ func (h *heal) up() error {
 }
 
 func (h *heal) join(name, net string, i int) error {
-	return sh("ip link add h%s%s type veth peer name net%s netns h-%s; ip link set h%s%s master hbr%s up; ip -n h-%s addr add %s/24 dev net%s; ip -n h-%s link set net%s up; ip -n h-%s route add 239.0.0.0/8 dev net%s 2>/dev/null || true",
+	return sh("ip link add h%s%s type veth peer name net%s netns h-%s; ip link set h%s%s master hbr%s up; ip -n h-%s addr add %s/16 dev net%s; ip -n h-%s link set net%s up; ip -n h-%s route add 239.0.0.0/8 dev net%s 2>/dev/null || true",
 		name, net, net, name, name, net, net, name, address(net, i), net, name, net, name, net)
 }
 
@@ -240,6 +240,13 @@ func (h *heal) kill(names ...string) {
 		for _, c := range h.procs[name] {
 			_ = c.Process.Signal(syscall.SIGKILL)
 		}
+	}
+	for _, name := range names { // its port has to be free for the next one
+		for _, c := range h.procs[name] {
+			for syscall.Kill(c.Process.Pid, 0) == nil {
+				time.Sleep(time.Millisecond)
+			}
+		}
 		delete(h.procs, name)
 	}
 }
@@ -286,7 +293,7 @@ func address(net string, i int) string {
 	if i > 0 {
 		i += 8
 	}
-	return fmt.Sprintf("10.50.%d.%d", strings.Index("0abc", net), i+1)
+	return fmt.Sprintf("10.%d.%d.%d", 50+strings.Index("0abc", net), i/250, i%250+1)
 }
 
 func (h *heal) state() map[string]pulseOf {
@@ -457,11 +464,12 @@ func runHeal(args []string) error {
 	fs.StringVar(&h.dir, "dir", "", "an empty directory")
 	fs.StringVar(&h.other, "other", "", "a program that finds the ways in place of relaylab node: -id, -peers, and for the server -hosts and -state")
 	runs := fs.Int("runs", 5, "")
+	many := fs.Int("hosts", 30, "12 or more; for hundreds the kernel needs room, see net.ipv4.neigh.default.gc_thresh3")
 	small := fs.Bool("small", false, "13 hosts and not 30, for CI")
 	most := fs.Duration("most", 0, "fail if a repair takes longer; 0 only measures")
 	only := fs.String("only", "", "cases with this in their name")
 	_ = fs.Parse(args)
-	h.hosts, h.most, h.quiet, h.long = healHosts(*small), *most, 12*time.Second, time.Minute
+	h.hosts, h.most, h.quiet, h.long = healHosts(*small, *many), *most, 12*time.Second, time.Minute
 	if *small { // and no liars: they are tested in memory
 		h.quiet, h.long = 6*time.Second, 12*time.Second
 	}

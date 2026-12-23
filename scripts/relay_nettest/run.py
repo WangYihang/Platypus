@@ -2,7 +2,7 @@
 """Hosts behind hosts (#595) with the real server and agents in containers.
 
     scripts/task build -- go
-    python3 scripts/relay_nettest/run.py [--replicas] [--old DIR] [--keep]
+    python3 scripts/relay_nettest/run.py [--replicas] [--old DIR] [--rare] [--keep]
 
 One server, and hosts that all enroll where they reach it. Then a and b are
 taken from its network, and c from theirs too, so that c needs two others.
@@ -14,6 +14,8 @@ With --replicas there are two servers with one PostgreSQL and MinIO. g2 reaches
 only the second one, all others and this script only the first. With --old there
 are the platypus-server and platypus-agent of an earlier release in DIR. All start with
 those, and then the server is replaced, and the agents one after the other.
+With --rare and --old, instead: the old server is put back while a host is cut
+off, hosts move to another project, and that is deleted.
 Needs Docker, Go and openssl; everything it starts has the
 prefix prelay- and is removed at the end.
 """
@@ -23,6 +25,7 @@ import os
 import pathlib
 import platform
 import shutil
+import sqlite3
 import ssl
 import subprocess
 import sys
@@ -34,6 +37,7 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 REPLICAS = "--replicas" in sys.argv
 OLD = str(pathlib.Path(sys.argv[sys.argv.index("--old") + 1]).resolve()) if "--old" in sys.argv else ""
+RARE = "--rare" in sys.argv
 IMAGE = "python:3.13-slim"
 CURL_IMAGE = "curlimages/curl:8.17.0"
 FRONT, INNER, DEEP = NETS = ("prelay-front", "prelay-inner", "prelay-deep")
@@ -95,6 +99,7 @@ class Releases:
 class Platypus:
     def __init__(self, data):
         self.token, self.data = None, data
+        self.at = {}  # hosts in another project than the first
         for n in NETS:
             docker("network", "create", *([] if n == FRONT else ["--internal"]), n)
         if REPLICAS:
@@ -103,7 +108,7 @@ class Platypus:
             docker("run", "-d", "--name", "prelay-minio", "--network", BACK, "--entrypoint", "sh", MINIO, "-c",
                    "mkdir -p /data/platypus && exec minio server /data")
             wait("postgres", lambda: "accepting" in docker("exec", "prelay-postgres", "pg_isready", "-h", "127.0.0.1", check=False))
-        programs = OLD or f"{ROOT}/build"
+        programs = OLD if OLD and not RARE else f"{ROOT}/build"
         self.server("prelay-server", data, programs)
         secret = pathlib.Path(data) / "bootstrap.secret"
         wait("bootstrap secret", lambda: secret.read_text().strip())
@@ -128,7 +133,7 @@ class Platypus:
         for h in hosts:
             self.call("POST", f"{self.project}/hosts/{h['id']}/approve")
         self.all_work()
-        if OLD:
+        if OLD and not RARE:
             self.upgrade(["prelay-server"] + ["prelay-server-2"] * REPLICAS)
 
     def all_work(self):
@@ -221,13 +226,18 @@ class Platypus:
     def works(self, name):
         """Asks a host for its hostname."""
         try:
-            r = self.call("GET", f"{self.project}/agents/{self.agents[name]}/sys", timeout=3)
+            r = self.call("GET", f"{self.at.get(name, self.project)}/agents/{self.agents[name]}/sys", timeout=3)
         except (urllib.error.HTTPError, TimeoutError):
             return False
         return f'"{name}"' in json.dumps(r)
 
-    def switch(self, on):
-        self.call("PUT", f"{self.project}/relay_policy", {"enabled": on})
+    def switch(self, on, project=None):
+        self.call("PUT", f"{project or self.project}/relay_policy", {"enabled": on})
+
+    def replace_server(self, programs):
+        docker("rm", "-f", "prelay-server")
+        self.server("prelay-server", self.data, programs)
+        wait("server", self.up)
 
 
 def carries(name):
@@ -322,6 +332,103 @@ def refusing(p):
     print("  g2 refuses, and nobody goes through it", flush=True)
 
 
+def move(p, name, project, token):
+    """Enrolls a host again in another project. It keeps the list it had."""
+    docker("rm", "-f", "prelay-" + name)
+    docker("run", "--rm", "-v", f"prelay-{name}:/agent", IMAGE, "sh", "-c", "find /agent -type f ! -name relay-hosts.json -delete; find /agent -type l -delete")
+    p.env["PLATYPUS_INSTALL_TOKEN"], old = token, p.env["PLATYPUS_INSTALL_TOKEN"]
+    p.agent(name, f"{ROOT}/build")
+    p.env["PLATYPUS_INSTALL_TOKEN"] = old
+
+    def there():
+        return next((h for h in p.call("GET", f"{project}/hosts/pending")["hosts"] or [] if h["hostname"] == name), None)
+    wait(name + " enrolled again", there)
+    h = there()
+    p.call("POST", f"{project}/hosts/{h['id']}/approve")
+    p.agents[name], p.at[name] = h["agent_id"], project
+    wait(name + " in the other project", lambda: p.works(name))
+
+
+def logs(name, tail, since="0"):
+    r = subprocess.run(["docker", "logs", "--tail", tail, "--since", since, name], capture_output=True, text=True)
+    return r.stdout + r.stderr
+
+
+def stays(p, seconds, there, away):
+    for _ in range(seconds):
+        assert all(p.works(h) for h in there), f"one of {there} is gone"
+        assert not any(p.works(h) for h in away), f"one of {away} is there"
+        time.sleep(1)
+
+
+def rare(p):
+    p.call("PUT", "/admin/settings/relay.enabled", {"value": True})
+    p.switch(True)
+    wait("ports", lambda: all(carries(h) for h in HOSTS))
+    time.sleep(15)
+
+    # The old server is put back while a is cut off by the switch, and then the new one.
+    docker("network", "disconnect", FRONT, "prelay-a")
+    wait("a behind another", lambda: p.works("a"))
+    p.switch(False)
+    wait("a cut off", lambda: not p.works("a"))
+    wait("ports closed", lambda: not any(carries(h) for h in HOSTS))
+    p.replace_server(OLD)
+    for h in ("g1", "g2", "b", "c"):
+        wait(h, lambda h=h: p.works(h))
+    stays(p, 15, ["g1", "g2", "b", "c"], ["a"])
+    p.replace_server(f"{ROOT}/build")
+    p.switch(True)
+    print(f"  switched off, old server, new one, switched on, a is back: {wait('a', lambda: p.works('a')):.1f} s", flush=True)
+
+    # And while it is on: the hosts go on with the list they have.
+    docker("stop", "prelay-server")
+    docker("restart", "-t", "1", "prelay-a")
+    time.sleep(40)
+    p.replace_server(OLD)
+    print(f"  on, 40 s without a server, then the old one, a is back: {wait('a', lambda: p.works('a')):.1f} s", flush=True)
+    p.replace_server(f"{ROOT}/build")
+    for h in HOSTS:
+        wait(h, lambda h=h: p.works(h))
+
+    # a moves to another project: no host of the first one carries it, though
+    # it knows them. It does so when a host in its network has moved too.
+    docker("network", "connect", FRONT, "prelay-a")
+    other = "/projects/" + p.call("POST", "/projects", {"name": "other", "slug": "other"})["id"]
+    p.switch(True, other)
+    token = p.call("POST", f"{other}/pat-tokens", {"description": "t", "ttl_seconds": 3600, "max_uses": 9})["token"]
+    move(p, "a", other, token)
+    docker("network", "disconnect", FRONT, "prelay-a")
+    time.sleep(12)
+    stays(p, 20, ["g1", "g2", "b", "c"], ["a"])
+    print("  a moved, and no host of the first project carries it", flush=True)
+    docker("network", "connect", FRONT, "prelay-a")
+    wait("a", lambda: p.works("a"))
+    move(p, "b", other, token)
+    time.sleep(15)  # until a knows of b; Docker lets no search through
+    docker("network", "disconnect", FRONT, "prelay-a")
+    time.sleep(1)
+    print(f"  b moved too, and carries a: {wait('a', lambda: p.works('a')):.1f} s", flush=True)
+
+    # The other project is deleted, with a behind b.
+    db = sqlite3.connect(next(pathlib.Path(p.data).rglob("platypus.db")), timeout=20)
+    db.execute("PRAGMA foreign_keys = OFF")  # only the rows that say that it is there
+    with db:
+        db.execute("DELETE FROM hosts WHERE project_id = ?", [other.rsplit("/", 1)[1]])
+        db.execute("DELETE FROM projects WHERE id = ?", [other.rsplit("/", 1)[1]])
+    db.close()
+    # The server ends their links, so b carries nobody. It is not told that this
+    # is off, and its port stays open.
+    print(f"  the other project deleted, a is cut off: {wait('a', lambda: 'relay: no way' in logs('prelay-a', '1')):.1f} s", flush=True)
+    begin = str(int(time.time()))
+    time.sleep(30)
+    said = [x for x in logs("prelay-server", "all", begin).splitlines() if '"relay: ' in x and '"service":"platypus-server"' in x]
+    assert not said, "\n".join(said[-10:])
+    assert "link established" not in logs("prelay-a", "all", begin) + logs("prelay-b", "all", begin)
+    assert all(p.works(h) for h in ("g1", "g2", "c"))
+    print("  and the server is quiet about it, the other hosts are there", flush=True)
+
+
 def main():
     cleanup()
     with tempfile.TemporaryDirectory() as data, tempfile.TemporaryDirectory() as keys:
@@ -330,9 +437,12 @@ def main():
             releases = Releases(data, keys)
             releases.publish("0.1.0")
             p = Platypus(data)
-            check(p)
-            newcomer(p, releases)
-            refusing(p)
+            if RARE:
+                rare(p)
+            else:
+                check(p)
+                newcomer(p, releases)
+                refusing(p)
             print("ok")
         except Exception:
             for h in ("server", *["server-2"] * REPLICAS, *HOSTS):
