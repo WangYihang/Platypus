@@ -14,22 +14,24 @@ import (
 // Differs from IndexEntry only in that capabilities + tags are
 // already-decoded slices instead of raw JSON strings.
 type PluginRow struct {
-	PluginID       string   `json:"plugin_id"`
-	Version        string   `json:"version"`
-	Name           string   `json:"name"`
-	Author         string   `json:"author"`
-	License        string   `json:"license"`
-	Homepage       string   `json:"homepage"`
-	Description    string   `json:"description"`
-	LatestVersion  string   `json:"latest_version"`
-	PublisherKeyID string   `json:"publisher_key_id"`
-	WasmURL        string   `json:"wasm_url"`
-	SignatureURL   string   `json:"signature_url"`
-	ManifestURL    string   `json:"manifest_url,omitempty"`
-	WasmSHA256Hex  string   `json:"wasm_sha256_hex"`
-	Capabilities   []string `json:"capabilities" extensions:"x-nullable"`
-	Tags           []string `json:"tags,omitempty"`
-	FetchedAtUnix  int64    `json:"fetched_at_unix"`
+	PluginID       string `json:"plugin_id"`
+	Version        string `json:"version"`
+	Name           string `json:"name"`
+	Author         string `json:"author"`
+	License        string `json:"license"`
+	Homepage       string `json:"homepage"`
+	Description    string `json:"description"`
+	LatestVersion  string `json:"latest_version"`
+	PublisherKeyID string `json:"publisher_key_id"`
+	WasmURL        string `json:"wasm_url"`
+	SignatureURL   string `json:"signature_url"`
+	ManifestURL    string `json:"manifest_url,omitempty"`
+	WasmSHA256Hex  string `json:"wasm_sha256_hex"`
+	// ManifestSHA256Hex is empty when the index does not give it.
+	ManifestSHA256Hex string   `json:"manifest_sha256_hex,omitempty"`
+	Capabilities      []string `json:"capabilities" extensions:"x-nullable"`
+	Tags              []string `json:"tags,omitempty"`
+	FetchedAtUnix     int64    `json:"fetched_at_unix"`
 
 	// ConfigSchema, ConfigDefaults, ConfigSecretFields, and
 	// ConfigSchemaVersion surface the manifest's config block so the
@@ -65,7 +67,7 @@ func (c *Catalog) Search(ctx context.Context, q string) ([]PluginRow, error) {
 	const baseQuery = `
 		SELECT plugin_id, version, name, author, license, homepage,
 		       description, latest_version, publisher_key_id,
-		       wasm_url, signature_url, manifest_url, wasm_sha256_hex,
+		       wasm_url, signature_url, manifest_url, wasm_sha256_hex, manifest_sha256_hex,
 		       capabilities_json, tags_json, fetched_at_unix,
 		       publisher_pubkey
 		  FROM marketplace_plugin_versions
@@ -99,7 +101,7 @@ func (c *Catalog) Versions(ctx context.Context, pluginID string) ([]PluginRow, e
 	rows, err := c.db.QueryContext(ctx, `
 		SELECT plugin_id, version, name, author, license, homepage,
 		       description, latest_version, publisher_key_id,
-		       wasm_url, signature_url, manifest_url, wasm_sha256_hex,
+		       wasm_url, signature_url, manifest_url, wasm_sha256_hex, manifest_sha256_hex,
 		       capabilities_json, tags_json, fetched_at_unix,
 		       publisher_pubkey
 		  FROM marketplace_plugin_versions
@@ -120,7 +122,7 @@ func (c *Catalog) Get(ctx context.Context, pluginID, version string) (PluginRow,
 	row := c.db.QueryRowContext(ctx, `
 		SELECT plugin_id, version, name, author, license, homepage,
 		       description, latest_version, publisher_key_id,
-		       wasm_url, signature_url, manifest_url, wasm_sha256_hex,
+		       wasm_url, signature_url, manifest_url, wasm_sha256_hex, manifest_sha256_hex,
 		       capabilities_json, tags_json, fetched_at_unix,
 		       publisher_pubkey
 		  FROM marketplace_plugin_versions
@@ -143,16 +145,19 @@ type RefreshStatus struct {
 	LastStatus      string `json:"last_status"`
 	LastError       string `json:"last_error,omitempty"`
 	PluginCount     int    `json:"plugin_count"`
+	// SignedAt is when the signed index that is in use was made, 0 when the
+	// index has no signature.
+	SignedAt int64 `json:"signed_at_unix,omitempty"`
 }
 
 func (c *Catalog) LastRefresh(ctx context.Context) (RefreshStatus, bool, error) {
 	row := c.db.QueryRowContext(ctx, `
-		SELECT index_url, last_fetched_unix, last_status, last_error, plugin_count
-		  FROM marketplace_index_refreshes
+		SELECT index_url, last_fetched_unix, last_status, last_error, plugin_count, COALESCE(generated_at_unix, 0)
+		  FROM marketplace_index_refreshes LEFT JOIN marketplace_signed_indexes USING (index_url)
 		 ORDER BY last_fetched_unix DESC
 		 LIMIT 1`)
 	var rs RefreshStatus
-	err := row.Scan(&rs.IndexURL, &rs.LastFetchedUnix, &rs.LastStatus, &rs.LastError, &rs.PluginCount)
+	err := row.Scan(&rs.IndexURL, &rs.LastFetchedUnix, &rs.LastStatus, &rs.LastError, &rs.PluginCount, &rs.SignedAt)
 	if err == sql.ErrNoRows {
 		return RefreshStatus{}, false, nil
 	}
@@ -174,7 +179,7 @@ func scanRow(scan func(...any) error) (PluginRow, error) {
 	if err := scan(
 		&r.PluginID, &r.Version, &r.Name, &r.Author, &r.License, &r.Homepage,
 		&r.Description, &r.LatestVersion, &r.PublisherKeyID,
-		&r.WasmURL, &r.SignatureURL, &r.ManifestURL, &r.WasmSHA256Hex,
+		&r.WasmURL, &r.SignatureURL, &r.ManifestURL, &r.WasmSHA256Hex, &r.ManifestSHA256Hex,
 		&capsJSON, &tagsJSON, &r.FetchedAtUnix,
 		&r.PublisherPubkey,
 	); err != nil {

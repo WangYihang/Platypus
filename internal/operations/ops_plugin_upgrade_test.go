@@ -484,6 +484,7 @@ func (fakeMarket) LastRefresh(context.Context) (corepkg.RefreshStatus, bool, err
 	return corepkg.RefreshStatus{}, false, nil
 }
 func (fakeMarket) Configured() bool                     { return true }
+func (fakeMarket) Official() (available, used bool)     { return false, false }
 func (fakeMarket) Refresh(context.Context) (int, error) { return 0, nil }
 
 // Available updates compare versions by semver and offer only versions

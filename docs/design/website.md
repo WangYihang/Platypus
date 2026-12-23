@@ -218,9 +218,9 @@ A real server was pointed at the draft's index and installed the Echo example th
 
 1. Done: the site keeps its own copy of every reviewed package, instead of linking to the author's files.
 2. *(done, #568)* The server refuses plugins whose signature does not cover the manifest, so it needs no `manifest_sha256_hex`.
-3. The index is signed, and the server verifies it: [plugin-directory.md](plugin-directory.md). The signing and the build are done, the server is not.
+3. Done: the index is signed, and the server verifies it: [plugin-directory.md](plugin-directory.md).
 
-**Submitting a plugin** is a pull request that adds a file to `website/registry`; [PUBLISHING.md](../plugins/PUBLISHING.md) is the guide for authors and reviewers. The registry is empty, and submissions stay closed until point 3 is done and the website has a domain of its own.
+**Submitting a plugin** is a pull request that adds a file to `website/registry`; [PUBLISHING.md](../plugins/PUBLISHING.md) is the guide for authors and reviewers. The registry is empty, and submissions stay closed until the website has a domain of its own.
 
 | Part | What it does |
 | --- | --- |

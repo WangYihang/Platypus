@@ -266,9 +266,24 @@ the server vouches for. The agent pins keys by key id:
 
 Pinning does not stop a server from introducing a key id the agent has
 never seen: which keys may sign what the server installs is the
-server's decision (below). The marketplace index
-(`plugin-marketplace/index.json`), which carries publisher keys, is not
-signed yet; signing it is deferred.
+server's decision (below).
+
+## The plugin index
+
+An index carries publisher keys, so whoever can change it can make a server
+trust a key. The official one is therefore signed, with the system key
+([design](../design/plugin-directory.md)). A server takes it only when
+
+- the signature `index.json.minisig` is over the whole file and says
+  `platypus-index:1`, so the signature of a plugin does not do;
+- it was made no earlier than the last one that this server accepted from the
+  address.
+
+It then compares both the wasm and `plugin.yaml` of a plugin with the sha256 in
+the index before it installs them.
+
+An index of your own may be unsigned, unless one from the same address was
+signed before. Then whoever can change the file can introduce keys.
 
 ## Server publisher trust
 
@@ -305,11 +320,10 @@ A key is trusted when it is:
   never stored; installs signed with it skip the check),
 - **listed by the marketplace index** for the plugin version being
   installed (implicit, not stored: the index URL is the admin's
-  choice, but the index itself is not signed, so whoever can change
-  the index can introduce keys for the plugins it lists), unless an
+  choice), unless an
   admin withdrew the trust in the key. Only the configured index counts:
-  without one, or with another, the server forgets at its start what the
-  previous one listed,
+  without one, or with another, the server forgets what the previous one
+  listed,
 - or **trusted by an admin** (`PUT /api/v1/plugins/publishers/:key_id`,
   audit action `plugin.publisher.trust`; `DELETE` withdraws it,
   `plugin.publisher.untrust`).

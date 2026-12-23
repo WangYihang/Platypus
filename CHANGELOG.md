@@ -7,6 +7,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (plugins) A version in your own plugin index needs `wasm_sha256_hex`. The
+  documentation always asked for it, but the server installed versions without
+  it. If the index has `manifest_sha256_hex`, `plugin.yaml` has to match.
 - (agents) **There is no agent for MIPS and for 32-bit FreeBSD any more**
   (`linux/mips`, `mipsle`, `mips64`, `mips64le` and `freebsd/386`); v2.0.0-rc.1
   had them. One that is installed keeps running and stays connected, but gets
@@ -447,6 +450,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (plugins) The server can use the official plugin directory (#552), a signed
+  list of reviewed plugins by other people. The directory is not open yet, so
+  nothing is offered in this version. Your own plugin index may be signed as
+  well, and the Marketplace page says whether it is. The addresses in it may
+  be relative.
 - (enrollment) The install dialog also offers `fetch` for FreeBSD and `ftp` for
   OpenBSD and NetBSD, which have none of the other tools at first (#489).
 - (web) The web UI is in Chinese as well as English. It starts in the language

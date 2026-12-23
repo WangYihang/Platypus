@@ -1627,7 +1627,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "status is the text never_synced before the first time. configured is false\non a server without a marketplace address.",
+                "description": "status is the text never_synced before the first time. configured is false\non a server without a marketplace address. official says that it is the official\ndirectory, official_available that the setting plugins.official_index can turn it on.",
                 "produces": [
                     "application/json"
                 ],
@@ -1643,6 +1643,12 @@
                             "type": "object",
                             "properties": {
                                 "configured": {
+                                    "type": "boolean"
+                                },
+                                "official": {
+                                    "type": "boolean"
+                                },
+                                "official_available": {
                                     "type": "boolean"
                                 },
                                 "status": {}
@@ -20240,6 +20246,10 @@
                     "type": "string"
                 },
                 "license": {
+                    "type": "string"
+                },
+                "manifest_sha256_hex": {
+                    "description": "ManifestSHA256Hex is empty when the index does not give it.",
                     "type": "string"
                 },
                 "manifest_url": {

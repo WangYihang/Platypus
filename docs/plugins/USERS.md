@@ -214,8 +214,8 @@ can't grant more than the plugin asked for, only less.
 
 ## Setting up a marketplace
 
-There is no public plugin index yet, and a new server has none
-configured: its **Marketplace** page says so. You do not need one for
+The [official directory](#the-official-directory) is not open yet, and a new
+server has no plugin index: its **Marketplace** page says so. You do not need one for
 the built-in plugins, which hosts get automatically, nor for a plugin
 you [install from files](#web-ui).
 
@@ -255,12 +255,42 @@ in an index that is itself a `file://`, for files in its directory. An
 index may be 16 MiB. Behind an `HTTPS_PROXY` the server checks the
 addresses it can resolve and leaves other names to the proxy.
 
+An index needs `wasm_sha256_hex` for each version; without it the version is
+listed, but not installed. With `manifest_sha256_hex` the server compares
+`plugin.yaml` as well. Addresses may be relative to that of the index.
+
+The page says whether the index is signed. Yours need not be. But when a server
+once got a signed index from an address, it takes only signed ones from there.
+
 The keys an index lists are trusted for its plugins
 ([publisher trust](SECURITY.md#server-publisher-trust)), so use one you
 control. That ends when the server starts with another index or none: it
 then forgets what the previous one listed. Installed plugins run on; to
 install or upgrade them, an admin trusts their key, or the new index lists
 it.
+
+### The official directory
+
+It lists plugins by other people that somebody has reviewed
+([how](PUBLISHING.md#for-the-reviewer)), which is no promise that they are
+harmless. It is not open yet, and servers do not offer it until it is. Then:
+
+- It is off until a server admin presses **Use the official directory** on the
+  **Marketplace** page. The setting is `plugins.official_index`.
+- The server then asks the Platypus website for the list once a day, and for
+  the files of a plugin when you install it. The website sees the server's
+  address, the time, and which plugin it is. No id, name or version is sent.
+- Turning the setting off removes the list, and with it the trust in the keys
+  it named. Installed plugins run on.
+- The server takes the list only when Platypus has signed it and when it is not
+  older than the last one. Otherwise the page says what is wrong, and the
+  server keeps the list it had.
+- An index set with `PLATYPUS_PLUGIN_INDEX` is used instead.
+
+A server without internet can use a copy: put `index.json`,
+`index.json.minisig` and the directories of the packages beside each other, on
+a host inside or in a directory of the server, and set `PLATYPUS_PLUGIN_INDEX`
+to the address of `index.json`. The signature is checked in the same way.
 
 ## Installing on many agents
 

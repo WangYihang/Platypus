@@ -4290,6 +4290,8 @@ export interface PluginRow {
     homepage: string;
     latest_version: string;
     license: string;
+    /** ManifestSHA256Hex is empty when the index does not give it. */
+    manifest_sha256_hex?: string;
     manifest_url?: string;
     name: string;
     plugin_id: string;

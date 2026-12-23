@@ -13,6 +13,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -60,6 +61,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/pki"
+	"github.com/WangYihang/Platypus/internal/pluginindex"
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/server/sysplugins"
@@ -461,6 +463,38 @@ func configureKEK(cfg *config.Options) error {
 	return cryptobox.Check()
 }
 
+// openPluginCatalog wires the marketplace catalog and the client that
+// fetches what it lists: server-side mirror of the platypus-plugins
+// git index repo. --plugin-index / PLATYPUS_PLUGIN_INDEX names the
+// index; empty means "no index configured", which keeps the REST
+// endpoints alive (returning empty results) so a fresh deployment
+// doesn't 500 on Marketplace tab loads. docker-compose sets it to
+// the file:// bundle its publisher sidecar writes under the data
+// volume; --dev auto-detects that bundle (see resolvePluginIndex).
+func openPluginCatalog(ctx context.Context, cfg *config.Options, db *storage.DB, settingsReg *settings.Registry, indexURL string, systemBundle fs.FS) (*corepluginpkg.Catalog, *http.Client) {
+	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress) // checked by config.Options.Check
+	pluginHTTP := notify.NewFetchClient(cmp.Or(indexURL, pluginindex.Address()), allowed, 90*time.Second)
+	systemKey, _ := fs.ReadFile(systemBundle, "publisher.pub") // reported where it is used
+	pluginCatalog := corepluginpkg.New(db.DB, indexURL).WithHTTPClient(pluginHTTP).WithSystemKey(systemKey).
+		WithOfficial(pluginindex.Address(), settingsReg.PluginsOfficialIndex)
+	// Before the first request: keys that a previous index listed are not
+	// trusted any more.
+	if err := pluginCatalog.DropOthers(ctx); err != nil {
+		log.Error("%v", err)
+		os.Exit(1)
+	}
+	// Nor those of the official index, once it is turned off.
+	settingsReg.OnChange(func(key string) {
+		if key != settings.KeyPluginsOfficialIndex {
+			return
+		}
+		if err := pluginCatalog.DropOthers(ctx); err != nil {
+			log.Error("%v", err)
+		}
+	})
+	return pluginCatalog, pluginHTTP
+}
+
 // resolvePluginIndex returns the marketplace index URL: --plugin-index
 // when set, otherwise (--dev only) a file:// URL for the bundle the
 // compose publisher sidecar drops under <data-dir>.
@@ -757,24 +791,8 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	bulkTasks := cl.wireBulkTasks(api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac), notifyHub, objects)
 	api.RegisterV1FleetUpgradeRoutes(rest, api.NewFleetUpgradesHandler(db, agentLinkSvc).WithBulkTasks(bulkTasks), rbac)
 
-	// Marketplace catalog: server-side mirror of the platypus-plugins
-	// git index repo. --plugin-index / PLATYPUS_PLUGIN_INDEX names the
-	// index; empty means "no index configured", which keeps the REST
-	// endpoints alive (returning empty results) so a fresh deployment
-	// doesn't 500 on Marketplace tab loads. docker-compose sets it to
-	// the file:// bundle its publisher sidecar writes under the data
-	// volume; --dev auto-detects that bundle (see resolvePluginIndex).
 	pluginIndexURL := resolvePluginIndex(cfg)
-	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress) // checked by config.Options.Check
-	pluginHTTP := notify.NewFetchClient(pluginIndexURL, allowed, 90*time.Second)
-	systemKey, _ := fs.ReadFile(systemBundle, "publisher.pub") // reported where it is used
-	pluginCatalog := corepluginpkg.New(db.DB, pluginIndexURL).WithHTTPClient(pluginHTTP).WithSystemKey(systemKey)
-	// Before the first request: keys that a previous index listed are not
-	// trusted any more.
-	if err := pluginCatalog.DropOthers(ctx); err != nil {
-		log.Error("%v", err)
-		os.Exit(1)
-	}
+	pluginCatalog, pluginHTTP := openPluginCatalog(ctx, cfg, db, settingsReg, pluginIndexURL, systemBundle)
 	metrics.SetPluginCatalogue(pluginCatalogue(systemBundle, pluginCatalog))
 
 	// Periodic refresh worker. Pulls indexURL on a tick so the
@@ -801,14 +819,15 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 					return api.MarketplaceRow{}, ok, err
 				}
 				return api.MarketplaceRow{
-					PluginID:        row.PluginID,
-					Version:         row.Version,
-					PublisherKeyID:  row.PublisherKeyID,
-					PublisherPubkey: row.PublisherPubkey,
-					WasmURL:         row.WasmURL,
-					SignatureURL:    row.SignatureURL,
-					ManifestURL:     row.ManifestURL,
-					WasmSHA256Hex:   row.WasmSHA256Hex,
+					PluginID:          row.PluginID,
+					Version:           row.Version,
+					PublisherKeyID:    row.PublisherKeyID,
+					PublisherPubkey:   row.PublisherPubkey,
+					WasmURL:           row.WasmURL,
+					SignatureURL:      row.SignatureURL,
+					ManifestURL:       row.ManifestURL,
+					WasmSHA256Hex:     row.WasmSHA256Hex,
+					ManifestSHA256Hex: row.ManifestSHA256Hex,
 				}, true, nil
 			}),
 			api.NewHTTPArtefactFetcher(pluginHTTP, pluginIndexURL),

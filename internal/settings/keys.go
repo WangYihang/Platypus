@@ -54,6 +54,8 @@ const (
 	KeyInventoryAccessIntervalHours      = "inventory.access_interval_hours"
 	// Plugin publisher trust (#475).
 	KeyPluginsAllowUnknownPublishers = "plugins.allow_unknown_publishers"
+	// The official plugin directory (#552).
+	KeyPluginsOfficialIndex = "plugins.official_index"
 	// Terminal recording switch and retention (#519).
 	KeyRecordingsEnabled       = "recordings.enabled"
 	KeyRecordingsRetentionDays = "recordings.retention_days"
@@ -159,6 +161,9 @@ const (
 	// true on a deployment that already had data, so only fresh
 	// deployments start strict.
 	DefaultPluginsAllowUnknownPublishers = false
+	// A server asks the website for plugins only when an admin said so
+	// (#552).
+	DefaultPluginsOfficialIndex = false
 	// Terminal sessions are recorded unless an admin turns it off
 	// (#519).
 	DefaultRecordingsEnabled = true
