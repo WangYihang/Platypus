@@ -15,6 +15,15 @@ pnpm build && pnpm check && pnpm preview   # http://localhost:4321/
 
 The address is in one place, `website/site.config.ts`. Pages link from the root (`/docs/…`); `src/middleware.ts` puts the path in front.
 
+## TypeScript
+
+The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `tsc -b`, with `strict` and `noUncheckedIndexedAccess`.
+
+- Node runs the scripts as they are, by removing the types, so there is no build step. That needs Node 22.18 or newer, and only syntax that can be removed: no `enum`, no parameter properties.
+- `src/lib/data.ts` reads the files the site is made from. Each is compared with a schema once, there; everything else uses the types. A new file or field goes there first.
+- The words of a page are YAML. `scripts/texts.ts` writes them all to `.texts.json` whenever Astro starts, and TypeScript reads the keys from it: a key that is misspelt, or missing in one of the languages, does not compile. What is left over in the Chinese is found by `scripts/zh.ts`, also part of `pnpm check`.
+- What comes from the web UI is imported from `desktop/frontend/src` and checked by the web UI's own rules, in `tsconfig.webui.json`. Another file from there has to be added to its list.
+
 ## Pages
 
 | Page | What it is for | Where the content comes from |
