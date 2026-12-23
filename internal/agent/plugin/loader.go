@@ -235,11 +235,11 @@ func verifyInstalled(pk minisign.PublicKey, dir string) (*pluginbundle.Manifest,
 	if err != nil {
 		return nil, nil, err
 	}
-	wasm, err := os.ReadFile(filepath.Join(dir, m.Runtime.Entry))
+	wasm, err := os.ReadFile(filepath.Join(dir, m.Runtime.Entry)) //nolint:gosec // G703: ParseManifest takes a plain file name only
 	if err != nil {
 		return nil, nil, fmt.Errorf("read wasm: %w", err)
 	}
-	sig, err := os.ReadFile(filepath.Join(dir, m.Runtime.Entry+".minisig"))
+	sig, err := os.ReadFile(filepath.Join(dir, m.Runtime.Entry+".minisig")) //nolint:gosec // G703: ParseManifest takes a plain file name only
 	if err != nil {
 		return nil, nil, fmt.Errorf("read signature: %w", err)
 	}
