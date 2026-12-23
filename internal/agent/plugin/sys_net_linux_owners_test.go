@@ -15,9 +15,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/inventory"
 )
 
-// The tests of sys-net-linux 1.1.0 run the build from source. The server
-// has 1.0.1 until 1.1.0 is signed and staged, and the tests in
-// sys_net_linux_integration_test.go run that one.
+// These tests run the build of sys-net-linux from source, so that a change
+// is tested before it is signed. Those in sys_net_linux_integration_test.go
+// run the one that the server has.
 
 func installSysNetLinuxSource(t *testing.T) *plugin.Registry {
 	t.Helper()
