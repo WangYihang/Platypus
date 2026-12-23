@@ -16,14 +16,13 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// User accounts (#441 batch 5). Managing them is the server
-// permission admin:users. A caller may only give a role whose
-// permissions it holds, and only change or delete a user whose role's
-// permissions it holds (authz grants): admin:users alone does not make
-// anyone an admin. Resetting a password and deleting a user also need
-// the permissions of the user's role in each of their projects. Every change to a user's role or password, and a
-// deletion, runs Hooks.UserChanged before the operation returns, so
-// the user's cached tokens do not outlive it (#439).
+// User accounts, managed with admin:users. That alone makes nobody an admin: a
+// caller only gives a role, and only changes or deletes a user, whose
+// permissions it holds itself (authz grants). Resetting a password and
+// deleting also need the permissions of the user's role in each project.
+//
+// Every change of a role or password, and a deletion, runs Hooks.UserChanged
+// before it returns, so that cached tokens do not outlive it.
 
 // Users are user accounts.
 type Users struct {

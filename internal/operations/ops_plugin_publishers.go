@@ -18,14 +18,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Plugin publisher trust (#475). Every plugin is signed with a
-// minisign key; the agent checks the signature against the key the
-// server sends with it, so the server decides which keys may sign
-// what it installs. A key is trusted when it is the system publisher
-// key compiled into the server, when an admin trusted it
-// (plugin_publishers), or when the marketplace index lists it for the
-// version being installed and no admin decided against it. Installs signed by any other key are refused
-// unless plugins.allow_unknown_publishers is on.
+// Trust in publishers of plugins (#475). The agent checks a plugin with the
+// key that the server sends, so the server decides whose plugins it installs:
+// a key is trusted when it is the server's own for system plugins, when an
+// admin trusted it, or when the marketplace lists it for this version and no
+// admin decided against it. Others are refused unless
+// plugins.allow_unknown_publishers is on.
 
 // Publisher statuses, strongest first.
 const (

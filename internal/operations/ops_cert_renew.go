@@ -20,16 +20,13 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Agent certificate renewal over the link (STREAM_TYPE_CERT_RENEW). The
-// agent asks on its live link, which proved its key and certificate;
-// renew_agent_cert re-applies the admission rules from the database
-// and signs a new certificate for the same key. The old certificate
-// is not revoked: it expires on its own, and revoking either revokes
-// both (storage.IssuedCertRepo.RevokeKey).
+// Renewal of an agent's certificate over its live link, which proved its key:
+// renew_agent_cert applies the rules of admission again and signs a new
+// certificate for the same key. The old one expires on its own, as revoking
+// either revokes both (storage.IssuedCertRepo.RevokeKey).
 //
-// Strict mode: only a certificate that is still valid renews. An agent
-// whose certificate expired cannot connect, so it never gets here; it
-// must be enrolled again.
+// An agent with an expired certificate cannot connect, so it cannot renew:
+// enroll it again.
 
 // Reject codes of a CertRenewResponse.
 const (

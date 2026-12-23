@@ -46,14 +46,10 @@ func (s *Service) registerHostConflicts() {
 	}, s.replaceHost)
 }
 
-// replaceHost binds the conflicting host's agent to the host it
-// conflicts with: that host keeps its id, name, tags and history and
-// is approved; the pending row is removed; the old agent's
-// certificates are revoked and its link on this replica closed.
-//
-// A link the old agent holds on another replica stays up until it
-// drops, but nothing reaches it any more: the host resolves to the new
-// agent, and the revoked certificate cannot link again.
+// replaceHost binds the conflicting host's agent to the host it conflicts
+// with. The pending row goes, and the old agent's certificates are revoked and
+// its link on this replica closed. On another replica that link stays until it
+// drops, but nothing uses it any more and it cannot be made again.
 func (s *Service) replaceHost(ctx context.Context, c *Call, req *ReplaceHostRequest) (*HostReplaced, error) {
 	if req.ReplaceHostID == "" {
 		return nil, Errorf(apierror.CodeInvalidArgument, "replace_host_id is required")

@@ -350,14 +350,12 @@ const (
 // have installed it.
 var errBuildCutShort = errors.New("the agent did not receive the whole plugin build, so it was not installed")
 
-// InstallOverStream sends a build over an open install stream and
-// returns the agent's progression, ending with its terminal phase, or an
-// error if there is none: one that wraps errBuildCutShort when the agent
-// certainly did not install, else the outcome is unknown. It closes
-// stream.
+// InstallOverStream sends a build and returns the agent's progress up to its
+// last phase, or an error without one: errBuildCutShort when the agent
+// certainly did not install, else the outcome is unknown. It closes stream.
 //
-// The push runs beside the drain: the agent reports progress, or refuses
-// the build, while the push may be waiting for it to read.
+// It reads while it sends, as the agent may report or refuse while the push
+// waits for it.
 func InstallOverStream(ctx context.Context, stream io.ReadWriteCloser, manifest, wasm, sig []byte) ([]*v2pb.PluginInstallProgress, error) {
 	defer func() { _ = stream.Close() }()
 	ctx, cancel := context.WithCancel(ctx)

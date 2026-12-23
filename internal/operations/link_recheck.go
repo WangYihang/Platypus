@@ -41,16 +41,13 @@ func RecheckLinks(ctx context.Context, db *storage.DB, links *core.AgentLinkServ
 	return RecheckLinksAt(ctx, db, links, time.Now())
 }
 
-// RecheckLinksAt is RecheckLinks with now as the time a certificate's
-// expiry is judged against (this server's clock).
+// RecheckLinksAt is RecheckLinks at the time now.
 //
-// An expired certificate closes only the links that proved it, never
-// the agent's other links: an agent renews its certificate over the
-// link (#506) but that link keeps running on the certificate of its
-// handshake, so the agent usually holds a valid renewed one and
-// reconnects with it right away. Expiry is a pure time check, so every
-// replica closes its own links and nothing goes over the bus. A link
-// may outlive its certificate by up to one recheck interval.
+// An expired certificate closes only the links that proved it. An agent renews
+// over its link, which goes on with the old certificate, so it usually has a
+// new one and reconnects at once. Every replica checks its own links by the
+// time alone, nothing goes over the bus. A link may outlive its certificate by
+// one interval.
 func RecheckLinksAt(ctx context.Context, db *storage.DB, links *core.AgentLinkService, now time.Time) int {
 	closed := 0
 	for _, cred := range links.Tracked() {

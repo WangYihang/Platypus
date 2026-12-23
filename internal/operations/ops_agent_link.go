@@ -178,15 +178,13 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 	}
 }
 
-// afterConnect refreshes what is known about the host. The host row
-// comes first, from a fresh sys-info snapshot: it stores the agent's
-// runtime advertisement (#406), which the plugin reconciler must judge,
-// not last connect's.
+// afterConnect refreshes what is known about the host, the host row first: it
+// holds what the agent supports, which the plugin reconciler must judge as of
+// now.
 //
-// Every step waits for its turn: after a restart all agents come at
-// once. One turn for one step, so slow hosts do not hold up the others
-// for all their steps. When ctx, the link's, ends, it stops waiting; the
-// next connect queues again.
+// Every step waits for a turn of its own, as all agents come at once after a
+// restart, and slow hosts must not hold up the others. It stops waiting when
+// ctx, the link's, ends; the next connect queues again.
 func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	var host *storage.Host
 	if !l.s.refreshing.take(ctx, func() { host = l.refreshHost() }) || !l.admitted(sess, host) {

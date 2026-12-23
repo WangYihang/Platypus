@@ -12,15 +12,11 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// ScheduledStart is the runner's way to start a firing schedule's jobs
-// (resumable.Runner.SetScheduledStart): each one runs the
-// start_resumable_job operation as the schedule's creator, so it is
-// authorized again (membership, rpc:invoke, the agent in the project),
-// rate limited only if the Service has a limiter, and audited with
-// origin "schedule". A refusal comes back wrapping
-// resumable.ErrFiringDenied; the runner then skips the firing and
-// disables the schedule. The refusal's audit row is the denied one the
-// operation writes.
+// ScheduledStart starts the jobs of a due schedule
+// (resumable.Runner.SetScheduledStart), each as start_resumable_job of the
+// schedule's creator, so that it is authorized again and audited with the
+// origin "schedule". A refusal wraps resumable.ErrFiringDenied, on which the
+// runner disables the schedule.
 func (s *Service) ScheduledStart(ctx context.Context, sc *storage.ResumableJobSchedule, req resumable.StartRequest) (*storage.ResumableJob, error) {
 	caller, err := storedCaller(ctx, s.db, sc.CreatedBy, "", OriginSchedule)
 	if err != nil {

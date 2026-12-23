@@ -601,15 +601,12 @@ func (o UpgradeOutcome) bulkOutcome(err error) bulkOutcome {
 	return out
 }
 
-// run is the one upgrade flow shared by upgrade_agent and the bulk
-// tasks. It audits "agent.upgrade.start", opens a
-// STREAM_TYPE_AGENT_UPGRADE stream on the agent's live link, drains
-// progress until a terminal phase (or upgradeStreamTimeout), and audits
-// "agent.upgrade.end". onFrame, when non-nil, sees every progress
-// frame. The error is errUpgradeOffline when the agent has no live link
-// (nothing is audited), or the stream-open failure (audited as
-// failed). Otherwise the outcome's Status is exited | failed |
-// in_progress | unknown.
+// run upgrades one agent, for upgrade_agent and the bulk tasks. It reads the
+// progress up to a last phase or upgradeStreamTimeout and audits
+// agent.upgrade.start and .end. onFrame, if set, gets every frame. The error
+// is errUpgradeOffline without a live link (nothing is audited), or that of
+// opening the stream; else see the outcome's Status: exited, failed,
+// in_progress or unknown.
 func (u *AgentUpgrades) run(
 	ctx context.Context, projectID, agentID string, target UpgradeTarget, caller *Caller,
 	record func(activity.Input), onFrame func(*v2pb.UpgradeProgress),

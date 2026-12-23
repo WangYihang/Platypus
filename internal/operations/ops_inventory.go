@@ -15,15 +15,13 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Host inventory operations (#460): the environment snapshot and the
-// command history a host's collector plugins recorded, refreshing
-// them, and the policy that decides what is collected and shown.
+// Host inventory (#460): the environment, the command history, and the policy
+// for what is collected and shown.
 //
-// Permissions (authz): inventory:read to see a snapshot at all (values
-// masked), inventory:secrets to see values, inventory:history for the
-// command history, inventory:refresh to collect, inventory:policy to
-// change the policy. A policy in mode "masked" masks secret-looking
-// values for every caller; mode "disabled" stops collection.
+// inventory:read shows a snapshot with masked values, inventory:secrets the
+// values, inventory:history the command history; inventory:refresh collects
+// and inventory:policy changes the policy. The policy "masked" masks what
+// looks like a secret for everyone, "disabled" stops collecting.
 
 // HostEnvironmentRequest names the host whose environment to read.
 type HostEnvironmentRequest struct {

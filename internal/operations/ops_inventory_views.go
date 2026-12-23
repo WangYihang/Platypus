@@ -10,18 +10,11 @@ import (
 	"github.com/WangYihang/Platypus/internal/inventory"
 )
 
-// Bounded views of the host inventory for AI agents (#472). A stored
-// environment snapshot can be megabytes; an MCP tool result has to fit
-// a model's context. These views page and cut what they return for
-// bounded origins (every origin but REST), under the same permissions
-// and redaction as the full snapshot:
-//
-//   - get_host_environment_summary: counts and the process and file
-//     lists, without any variable value;
-//   - list_host_env_variables: one host's variables, paged.
-//
-// Over MCP, values are hidden unless the server runs with
-// --mcp-allow-secret-values (Caller.MaskInventoryValues).
+// Views of the inventory that fit the context of a model (#472), for every
+// origin but REST: a summary without values (get_host_environment_summary) and
+// the variables in pages (list_host_env_variables). Permissions and masking
+// are those of the full snapshot; over MCP the values are hidden unless the
+// server runs with --mcp-allow-secret-values (Caller.MaskInventoryValues).
 
 // Bounds for bounded origins.
 const (
