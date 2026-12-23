@@ -19,11 +19,15 @@ import (
 const template = "file:platypus-template?mode=memory&cache=shared"
 
 func init() {
-	// The handle stays open, or the database would be gone. If it cannot be
-	// opened, tests run the migrations themselves and say what is wrong.
-	if _, err := storage.Open(template); err == nil {
-		storage.FillForTest = copyTemplate
+	db, err := storage.Open(template)
+	if err != nil {
+		return // tests run the migrations themselves and say what is wrong
 	}
+	// The database is gone with its last connection, and the pool closes
+	// idle ones after some minutes.
+	db.SetConnMaxIdleTime(0)
+	db.SetConnMaxLifetime(0)
+	storage.FillForTest = copyTemplate
 }
 
 // copying is held from the look whether a database is empty until it is
@@ -44,5 +48,9 @@ func copyTemplate(raw *sql.DB, conn driver.Conn) error {
 		return err
 	}
 	_, err = backup.Step(-1)
-	return errors.Join(err, backup.Finish())
+	if err = errors.Join(err, backup.Finish()); err != nil {
+		return err
+	}
+	// Without this, a lost template would only show as slow tests.
+	return raw.QueryRow(`SELECT version FROM schema_migrations LIMIT 1`).Scan(new(int))
 }
