@@ -125,7 +125,7 @@ All under `/api/v1/projects/{pid}/hosts/{hid}`:
 |---|---|
 | `GET report/contents` | what a report made now would have: the sections with their state, age and what is missing |
 | `POST reports` | makes a report: `{"sections": [...], "commands": true, "values": true}`, all optional. Answers `201` with its entry in the list |
-| `GET reports` | the list, the newest first, [paged](hosts.md#paging-the-host-list) |
+| `GET reports` | the list, the newest first, [paged](api.md#lists-and-paging) |
 | `GET reports/{rid}` | the report; `format` is `html` (the default) or `json`. `download=true` records it as a download |
 | `DELETE reports/{rid}` | deletes it |
 
