@@ -210,12 +210,11 @@ func (cl *Cluster) Start(ctx context.Context, rest http.Handler) {
 	go cl.bulk.Run(ctx)
 }
 
-// shutdown drains the server (#438, internal/drain): /readyz fails
-// and agent links are refused at once, the leader lease is given up,
-// the agent links are handed over (spread over drainSpread with
-// --cluster so the other replicas are not stampeded; a single server
-// has nowhere to send them and closes them as soon as they are idle)
-// and in-flight requests and streams get grace.
+// shutdown drains the server (internal/drain): it stops being ready, gives up
+// the lease, hands the agent links over and gives requests and streams the
+// grace period. With --cluster the links go spread over drainSpread, so as not
+// to flood the other replicas; a single server closes them as soon as they are
+// idle.
 func (cl *Cluster) shutdown(ctx context.Context, srv *http.Server, grace time.Duration) {
 	opts := core.HandoverOptions{ReconnectWithin: reconnectWithin}
 	if cl.node != nil {

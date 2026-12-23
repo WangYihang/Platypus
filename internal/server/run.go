@@ -68,17 +68,9 @@ func Run(cfg *config.Options) {
 	stopTelemetry := startTelemetry(ctx, cfg)
 	defer stopTelemetry()
 
-	// Ensure data_dir exists before any subsystem touches files inside
-	// it. Auto-creation here (rather than failing at first Open) keeps
-	// the "drop a binary on a fresh box" experience close to one-step.
-	//
-	// 0o700: this holds the sqlite DB, terminal recordings, and — in
-	// dev mode — ca.kek, which decrypts the project CA key. ca.kek is
-	// written 0600 on its own, but the directory was 0755, so every
-	// other file in here was only as private as whatever mode its
-	// writer happened to pick. Denying traversal to other local users
-	// covers all of them at once. An existing data dir keeps its
-	// current mode; MkdirAll only applies this on creation.
+	// 0o700 when it is created: it has the database, the recordings and with
+	// --dev the ca.kek, which decrypts the CA's key. An existing one keeps its
+	// mode.
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		log.Error("create data dir %q: %v", cfg.DataDir, err)
 		os.Exit(1)
@@ -103,12 +95,8 @@ func Run(cfg *config.Options) {
 		os.Exit(1)
 	}
 
-	// Seed the "system" pseudo-user and the "default" project before
-	// anything touches FKs that point at them. Issuing the server's own
-	// certificate (openIngress → pki.EnsureCA) writes project_ca rows
-	// whose project_id + created_by_user FKs require both of these
-	// rows to exist. Idempotent on every boot; the admin bootstrap
-	// path in handler_auth_v1 still runs its own GetBySlug guard.
+	// The system user and the default project come first: the server's own
+	// certificate (openIngress → pki.EnsureCA) writes rows that refer to them.
 	systemUserID, err := storage.EnsureSystemUser(ctx, db)
 	if err != nil {
 		log.Error("seed system user: %v", err)
@@ -124,16 +112,9 @@ func Run(cfg *config.Options) {
 	}
 	core.SetBootstrapInstall(cfg.BootstrapEnrollmentToken, cfg.ExternalAddr)
 
-	// Audit-tail close: stamp disconnected_at on any sessions row a
-	// previous instance left open. This is NOT a presence-state
-	// repair — live presence lives exclusively in
-	// core.AgentLinkService and the sessions handler intersects
-	// against it on every read. The sweep just stops historical
-	// queries from seeing eternally-open audit windows for links the
-	// previous server never got to close (SIGKILL, OOM, etc.).
-	//
-	// With --cluster only this replica's rows and those of dead
-	// replicas are closed: the others' links are live (#425).
+	// Close the sessions that a crashed server left open in the database, for
+	// the history. Who is connected is known by AgentLinkService alone. With
+	// --cluster only those of this replica and of dead ones.
 	cl := NewCluster(cfg, db)
 	cl.StartBus(ctx)
 	warnUnclustered(ctx, cfg, db)
@@ -283,14 +264,12 @@ func storageLabel(db *storage.DB, cfg *config.Options) string {
 	return cfg.DBPath()
 }
 
-// ConfigureKEK points cryptobox at the KEK source chosen by the
-// configuration and loads it once, so a bad or unwritable key file
-// fails at startup rather than at the first seal.
+// ConfigureKEK tells cryptobox where the KEK is and loads it once, so that a
+// bad key file fails the start and not the first use:
 //
-//  1. --ca-kek / --ca-kek-file: the value is exported to
-//     PLATYPUS_CA_KEK, which cryptobox reads at use time.
-//  2. --ca-kek-generate: cryptobox creates --ca-kek-file on first use.
-//  3. --dev: cryptobox uses (or creates) <data-dir>/ca.kek.
+// 1. --ca-kek, --ca-kek-file: passed on in PLATYPUS_CA_KEK.
+// 2. --ca-kek-generate: --ca-kek-file is created at first use.
+// 3. --dev: <data-dir>/ca.kek, created if missing.
 func ConfigureKEK(cfg *config.Options) error {
 	switch {
 	case cfg.CAKEK != "":

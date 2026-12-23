@@ -64,17 +64,12 @@ func openIngress(ctx context.Context, cfg *config.Options, pkiSvc *pki.Service, 
 	}
 }
 
-// installTLSAnchor decides which trust anchor install commands hand
-// agents for the outer HTTPS hop to the server's own TLS listener:
+// installTLSAnchor decides which CA the install command gives agents for HTTPS
+// to the server's own listener: none if the system verifies the certificate,
+// the project's CA if that issued it, else the last certificate of the chain.
 //
-//   - none, when the system roots already verify the certificate;
-//   - the project CA, when it issued the certificate (the default
-//     auto-issued leaf);
-//   - otherwise the top certificate of the served chain (for a
-//     self-signed leaf, the leaf itself).
-//
-// This only concerns reaching the server: its identity is the pinned
-// link key, so a wrong anchor can at worst fail the connection.
+// This is only about reaching the server. Its identity is the pinned link key,
+// so a wrong CA can at worst fail the connection.
 func installTLSAnchor(ctx context.Context, cert *tls.Certificate, db *storage.DB, cfg *config.Options) string {
 	chain := servedChain(cert)
 	if len(chain) == 0 {

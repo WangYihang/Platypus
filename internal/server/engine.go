@@ -195,12 +195,8 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	tunnels := operations.NewTunnels(db, cl.links, settingsReg)
 	projectsH := api.NewProjectsHandler(db).WithLogForwardNotifier(api.RelayLogLevel(cl.bus, logHub.SetProjectLevel)).WithTunnels(tunnels)
 
-	// Distributor (manifest + installer): agent binaries come from
-	// <data_dir>/releases/ when an operator (or `task release:dev`)
-	// populated it, else from the container image, else from the
-	// binaries embedded in a "full" build,
-	// else lazily from the official GitHub Release of this version.
-	// See agent_releases.go.
+	// The agent binaries and the installer; for where the binaries come from
+	// see agent_releases.go.
 	dist := registerDistributor(rest, cfg, settingsReg, objects)
 
 	// Agent link service registers live v2 agents by agent_id; every
@@ -229,14 +225,9 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		WithDB(db).
 		WithApprovalPolicy(settingsReg)
 
-	// systemBundle resolves to <data-dir>/system-plugins/ when the
-	// operator has staged their own override (publisher.pub at the
-	// directory root is the trip-wire), otherwise the server binary's
-	// embedded prebuilt tree. Both reconcile + install_system + the
-	// wizard picker share the same fs.FS so they all see the same
-	// catalog.
-	// An override signed with another publisher key is refused unless
-	// --system-plugins-custom-key is set.
+	// The system plugins of <data-dir>/system-plugins/ if it has a
+	// publisher.pub, else the embedded ones. One signed with another key is
+	// refused unless --system-plugins-custom-key is set.
 	systemBundle, err := sysplugins.Resolve(cfg.DataDir, cfg.SystemPluginsCustomKey)
 	if err != nil {
 		log.Error("%v", err)
@@ -355,12 +346,8 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		pluginCatalog.RefreshLoop(ctx, cfg.PluginIndexRefreshInterval)
 	})
 
-	// install_marketplace endpoint needs the catalog to look up
-	// per-version artefact URLs + the publisher pubkey, plus an HTTP
-	// fetcher for the URLs themselves. WithMarketplace decorates the
-	// handler so the existing inline-source install endpoint keeps
-	// working with or without the catalog (returns 503 when catalog
-	// is unconfigured).
+	// With the marketplace the handler can install by id and version; without
+	// a catalog those installs answer 503.
 	pluginsHandler := api.NewAgentPluginsHandler(agentLinkSvc).
 		WithArtefactCache(objects).
 		WithMarketplace(
@@ -394,24 +381,18 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1PluginPublisherRoutes(rest, rbac)
 	api.RegisterV1MarketplaceRoutes(rest, api.NewMarketplaceHandler(pluginCatalog), rbac)
 
-	// Terminal session recording: every operator shell is mirrored to
-	// an asciinema v2 cast file, spooled locally while the session is
-	// live and stored as recordings/<id>.cast in the object store when
-	// it ends (<data_dir>/recordings on the local backend). Admins
-	// turn it off and bound how long recordings are kept in Settings
-	// (recordings.enabled, recordings.retention_days; #519).
+	// Every terminal is recorded to a cast file, on local disk while it is
+	// open and then in the object store. Admins turn it off and limit how long
+	// recordings are kept in the settings.
 	recMgr := recording.NewWithStore(db, objects, recordingsPrefix, recordingSpoolDir(cfg), true).
 		WithLLM(llm.New(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel)).
 		WithPolicy(settingsReg)
 	log.L.Info("terminal_recording", "enabled", recMgr.Enabled(), "retention_days", recMgr.RetentionDays(),
 		"backend", objects.Backend(), "spool", recordingSpoolDir(cfg))
 
-	// Audit-tail close for recordings: a previous instance that exited
-	// without graceful shutdown leaves rows in `recording` state. Mark
-	// them failed so the UI can render them as truncated rather than
-	// "still recording" forever.
-	// With --cluster only this replica's and dead replicas' rows: a
-	// recording live on another replica is not touched (#425).
+	// Recordings that a crashed server left open are marked failed, so that
+	// the UI does not show them as running. With --cluster only those of this
+	// replica and of dead ones.
 	if n, err := cl.abandonRecordings(ctx, db, "server restarted before session ended"); err != nil {
 		log.L.Warn("recording_audit_close_failed", "error", err.Error())
 	} else if n > 0 {
@@ -425,13 +406,8 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 
 	api.RegisterV1RecordingRoutes(rest, api.NewRecordingsHandler(recMgr).WithPresignedDownloads(cfg.ObjectsPresignTTL), rbac)
 	api.RegisterV2FileRoutes(rest, agentLinkSvc, rbac)
-	// File-transfer archive + scan + transfers REST API. The cancel
-	// registry is shared between the streaming handler (which
-	// registers in-flight transfers) and the cancel REST endpoint
-	// (which fires the matching cancel func). The broadcaster rides
-	// the existing /notify melody so frontend subscribers get progress
-	// events on the same connection they already keep open for session
-	// lifecycle events.
+	// Archives, scans and transfers. The registry connects a transfer that
+	// runs with the endpoint that cancels it; progress goes out over /notify.
 	transferCancels := api.NewTransferCancelRegistry()
 	transferRecorder := api.NewDBTransferRecorder(db)
 	// Fleet cards refetch (by ETag) when their project's host list
@@ -499,12 +475,8 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		return db.Counts(ctx, onlineWindow)
 	}
 
-	// Sample the server process's CPU% in the background so the
-	// /api/v1/info handler doesn't pay the gopsutil-blocks-1s tax
-	// on every poll. Uses the same ctx as the rest of the server so it
-	// stops cleanly on shutdown. NewCPUSampler can technically
-	// fail; we degrade by leaving api.CPUPercent at its no-op
-	// default rather than aborting startup over a status-bar field.
+	// Measure the CPU of the server in the background, as gopsutil blocks for
+	// a second. If that cannot start, the info shows none.
 	if cpu, err := api.NewCPUSampler(); err != nil {
 		log.Warn("server.cpu_sampler_init_failed: %v", err)
 	} else {
@@ -512,19 +484,8 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		api.CPUPercent = cpu.Percent
 	}
 
-	// Bootstrap-secret handling. The secret is only useful while the
-	// users table is empty (Bootstrap is the one-shot first-admin flow);
-	// after that it's dead weight. Two failure modes the previous code
-	// had:
-	//   1. Logging the value at INFO meant any reader of the server log
-	//      (centralised logging, journalctl, docker logs) could replay
-	//      it on a re-bootstrap window.
-	//   2. The value persisted in scrollback long after first admin
-	//      existed, even though it had no operational use anymore.
-	// Mitigation: when no admin exists, write the secret to
-	// <data-dir>/bootstrap.secret with mode 0600 and log only the path.
-	// When an admin exists, log a redacted marker so operators can see
-	// the server is up without leaking anything.
+	// See handleBootstrapSecret: the secret is written to a file while there
+	// is no admin, and never logged.
 	handleBootstrapSecret(ctx, cfg, db, auth.GetSecret())
 	log.L.Info("api_ready",
 		"bootstrap_secret", "<redacted; see bootstrap.secret in data dir on first run>",
