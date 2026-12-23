@@ -421,6 +421,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (agent, server) What uses the space of a file system (#582), through the
+  API and MCP; the page follows. The agent reads the names and sizes of all
+  files when somebody asks for it: largest directories and files, deleted files
+  that are still open and by which service, places known to grow, and
+  directories with the most entries. It runs at the lowest priority, can be
+  cancelled, and the last result per file system is kept. Needs `files:read`,
+  Linux and an updated agent. See [disk space](docs/hosts.md#disk-space).
 - (inventory) Machines on the networks of your hosts, and which of them have
   no agent (#490). Linux hosts report whom their kernel knows on their own
   networks; nothing is sent into the network. Off by default, because the list

@@ -125,6 +125,8 @@ alerts:manage
 files:delete
 	DELETE /api/v1/projects/:pid/agents/:agent_id/fs/remove
 files:read
+	GET /api/v1/projects/:pid/hosts/:hid/disk-space
+	POST /api/v1/projects/:pid/hosts/:hid/disk-space/search
 	GET /api/v1/projects/:pid/hosts/:hid/file-integrity/changes/:id/diff
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/archive
 	GET /api/v1/projects/:pid/agents/:agent_id/fs/list
@@ -390,6 +392,7 @@ hosts:exec
 files:read
 	fs_list
 	fs_read
+	get_host_disk_space
 plugins:read
 	list_plugins
 	plugin_updates

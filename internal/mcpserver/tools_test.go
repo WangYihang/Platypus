@@ -68,7 +68,7 @@ func TestToolTable(t *testing.T) {
 		"get_host_neighbours", "list_host_neighbours", "refresh_host_neighbours", "list_network_machines",
 		"compare_hosts", "read_host_lists",
 		"list_auth_events", "get_auth_events_summary", "search_auth_events", "refresh_auth_events",
-		"list_plugins", "plugin_updates", "host_metrics",
+		"list_plugins", "plugin_updates", "host_metrics", "get_host_disk_space",
 		"list_alerts", "get_alert", "list_alert_rules",
 		"list_inspections", "list_inspection_runs", "list_inspection_results",
 	} {
@@ -77,7 +77,7 @@ func TestToolTable(t *testing.T) {
 		}
 	}
 	for _, never := range []string{
-		"get_host_environment", "export_environment", "export_command_history", "set_host_note", "set_host_tag", "mark_network_machine", "bulk_tag_hosts", "set_inventory_policy",
+		"search_host_disk_space", "get_host_environment", "export_environment", "export_command_history", "set_host_note", "set_host_tag", "mark_network_machine", "bulk_tag_hosts", "set_inventory_policy",
 		"install_plugin", "upgrade_plugin", "uninstall_plugin", "enable_plugin", "plugin_upgrade_preview",
 		"list_plugin_publishers", "trust_plugin_publisher", "untrust_plugin_publisher",
 		"acknowledge_alerts", "update_alert_rule", "create_alert_rule", "delete_alert_rule", "preview_alert_rule",
