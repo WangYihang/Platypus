@@ -84,26 +84,33 @@ func (r *release) of(list []judged) *storage.VulnerablePackage {
 	return out
 }
 
-// judged returns each name once, in its oldest version, but of the kernel the
-// newest: the old ones stay installed to go back to. unknown is how many could
-// not be judged, as the host did not say what they were built from.
-func (s *Source) judged(packages []Package) (out []judged, unknown int) {
-	at := map[string]int{}
-	add := func(p judged, newest bool) {
-		if !s.valid.MatchString(p.version) {
-			return
-		}
-		i, there := at[p.lookup]
-		if !there {
-			at[p.lookup] = len(out)
-			out = append(out, p)
-			return
-		}
-		c := s.compare(p.version, out[i].version)
-		if c < 0 && !newest || c > 0 && newest {
-			out[i] = p
-		}
+// judgedList has each name once, in its oldest version, but of the kernel the
+// newest: the old ones stay installed to go back to.
+type judgedList struct {
+	source *Source
+	list   []judged
+	at     map[string]int
+}
+
+func (l *judgedList) add(p judged, newest bool) {
+	if !l.source.valid.MatchString(p.version) {
+		return
 	}
+	i, there := l.at[p.lookup]
+	if !there {
+		l.at[p.lookup] = len(l.list)
+		l.list = append(l.list, p)
+		return
+	}
+	if c := l.source.compare(p.version, l.list[i].version); c < 0 && !newest || c > 0 && newest {
+		l.list[i] = p
+	}
+}
+
+// judged returns what of the packages is compared, and how many could not be, as
+// the host did not say what they were built from.
+func (s *Source) judged(packages []Package) (list []judged, unknown int) {
+	l := judgedList{source: s, at: map[string]int{}}
 	for i := range packages {
 		p := &packages[i]
 		image := kernelImage.MatchString(p.Name)
@@ -115,18 +122,22 @@ func (s *Source) judged(packages []Package) (out []judged, unknown int) {
 		// A version of its own, as npm has one in the module of Node.js, does not
 		// say which stream it is of.
 		if own := source.item == "" || p.SourceVersion != ""; s.binary && (!inModule || !own) {
-			add(judged{p.Name, cmp.Or(source.item, p.Name), p.Version}, image)
+			l.add(judged{p.Name, cmp.Or(source.item, p.Name), p.Version}, image)
 		}
-		switch {
-		case source.item == "":
-			if s.source || inModule {
-				unknown++
-			}
-		case s.source && (!s.rpm || p.SourceVersion == "") && (!s.binary || source.item != p.Name):
-			add(source, image)
+		if source.item == "" && (s.source || inModule) {
+			unknown++
+		}
+		if s.bySource(p, source.item) {
+			l.add(source, image)
 		}
 	}
-	return out, unknown
+	return l.list, unknown
+}
+
+// bySource says whether the records may name what p was built from, other than by
+// its own name.
+func (s *Source) bySource(p *Package, source string) bool {
+	return source != "" && s.source && (!s.rpm || p.SourceVersion == "") && (!s.binary || source != p.Name)
 }
 
 var (

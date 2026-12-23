@@ -61,25 +61,7 @@ func (e *Engine) vulnerabilities(ctx context.Context, in *input, base *vulnerabi
 func (in *input) newVulnerable(base *vulnerabilitiesBaseline, found []storage.HostVulnerability, out *storage.AlertChanges) []string {
 	many := base.Many
 	for _, r := range in.of(storage.AlertVulnerabilityNew) {
-		old, now, names := severities{}, map[string]currentFinding{}, map[string][]string{}
-		for _, v := range found {
-			was := base.Packages[v.Package]
-			if !r.wants(v.Severity) || r.wants(was) && v.Since <= base.Since {
-				continue
-			}
-			if names[v.Package] == nil {
-				now[v.Package] = currentFinding{severity: v.Severity, name: v.Package, title: sentence.Of("vulnerability_new", "New vulnerability in %s", "package", v.Package)}
-			}
-			names[v.Package] = append(names[v.Package], v.ID)
-		}
-		for name, f := range now {
-			f.detail = sentence.Of("problem_detail", "%s.", "detail", strings.Join(names[name], ", "))
-			if more := len(names[name]) - 3; more > 0 {
-				f.detail = sentence.Of("and_more", "%s and %d more.", "names", strings.Join(names[name][:3], ", "), "more", more)
-			}
-			now[name] = f
-		}
-		raise, keys := in.together(r, in.newFindings(r, old, now, sentence.Of("vulnerability_repair", "An update of the package repairs it.")),
+		raise, keys := in.together(r, in.newFindings(r, severities{}, r.newVulnerable(base, found), sentence.Of("vulnerability_repair", "An update of the package repairs it.")),
 			func(n int) sentence.Text {
 				return sentence.Of("vulnerabilities_new", "New vulnerabilities in %d packages", "count", n)
 			})
@@ -87,6 +69,28 @@ func (in *input) newVulnerable(base *vulnerabilitiesBaseline, found []storage.Ho
 		many = lastMany(many, keys)
 	}
 	return many
+}
+
+// newVulnerable are the packages with something that r wants and that is new.
+func (r *rule) newVulnerable(base *vulnerabilitiesBaseline, found []storage.HostVulnerability) map[string]currentFinding {
+	now, ids := map[string]currentFinding{}, map[string][]string{}
+	for _, v := range found {
+		if !r.wants(v.Severity) || r.wants(base.Packages[v.Package]) && v.Since <= base.Since {
+			continue
+		}
+		if ids[v.Package] == nil {
+			now[v.Package] = currentFinding{severity: v.Severity, name: v.Package, title: sentence.Of("vulnerability_new", "New vulnerability in %s", "package", v.Package)}
+		}
+		ids[v.Package] = append(ids[v.Package], v.ID)
+	}
+	for name, f := range now {
+		f.detail = sentence.Of("problem_detail", "%s.", "detail", strings.Join(ids[name], ", "))
+		if more := len(ids[name]) - 3; more > 0 {
+			f.detail = sentence.Of("and_more", "%s and %d more.", "names", strings.Join(ids[name][:3], ", "), "more", more)
+		}
+		now[name] = f
+	}
+	return now
 }
 
 func (in *input) endVulnerable(base, next *vulnerabilitiesBaseline, out *storage.AlertChanges) {

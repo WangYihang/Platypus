@@ -214,7 +214,8 @@ from the versions in the real files.
 | The hosts of one vulnerability | 6 to 180 ms | 11 to 111 ms |
 
 The whole process of the test had 41 MB before, 170 MB at the peak, while it read
-Ubuntu's file, and 50 to 60 MB afterwards. The hosts are compared release by
+Ubuntu's file, and 50 to 60 MB afterwards. A whole server with hosts of five
+distributions, Ubuntu among them, had 236 MB at most. The hosts are compared release by
 release, so that only the data of one is in memory.
 
 ## Decisions, and their price

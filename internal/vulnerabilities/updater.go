@@ -100,12 +100,7 @@ func (u *Updater) Sweep(ctx context.Context) error {
 		return err
 	}
 	for _, s := range Sources {
-		var releases []string
-		for _, h := range hosts {
-			if of, r := ReleaseOf(h.Platform, h.Version); of == s && !h.Off && !slices.Contains(releases, r) {
-				releases = append(releases, r)
-			}
-		}
+		releases := releasesOf(hosts, s)
 		if len(releases) == 0 {
 			continue
 		}
@@ -114,7 +109,6 @@ func (u *Updater) Sweep(ctx context.Context) error {
 			stored = &storage.VulnerabilitySource{ID: s.ID}
 			sources[s.ID] = stored
 		}
-		slices.Sort(releases)
 		if err := u.update(ctx, s, stored, releases); err != nil {
 			return err
 		}
@@ -157,6 +151,18 @@ func (u *Updater) update(ctx context.Context, s *Source, stored *storage.Vulnera
 		u.logger.Warn("vulnerabilities not updated", slog.String("source", s.ID), slog.String("error", stored.Error))
 	}
 	return u.repo.SaveSource(ctx, stored)
+}
+
+// releasesOf are the releases of s that hosts have.
+func releasesOf(hosts []storage.ComparedHost, s *Source) []string {
+	var out []string
+	for _, h := range hosts {
+		if of, r := ReleaseOf(h.Platform, h.Version); of == s && !h.Off {
+			out = append(out, r)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 func (u *Updater) due(stored *storage.VulnerabilitySource) bool {

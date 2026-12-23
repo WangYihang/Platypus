@@ -92,15 +92,17 @@ type record struct {
 			Ecosystem string `json:"ecosystem"`
 		} `json:"package"`
 		Ranges []struct {
-			Events []struct {
-				Introduced string `json:"introduced"`
-				Fixed      string `json:"fixed"`
-			} `json:"events"`
+			Events []event `json:"events"`
 		} `json:"ranges"`
 		Specific struct {
 			Urgency string `json:"urgency"`
 		} `json:"ecosystem_specific"`
 	} `json:"affected"`
+}
+
+type event struct {
+	Introduced string `json:"introduced"`
+	Fixed      string `json:"fixed"`
 }
 
 // found is an entry with where it belongs.
@@ -109,32 +111,19 @@ type found struct {
 	release, pkg string
 }
 
+// buffers are for records, of which there are tens of thousands.
+var buffers = sync.Pool{New: func() any { return new(bytes.Buffer) }}
+
 // Read reads the file of a source, as downloaded, and keeps the releases that
 // wanted says.
 func (s *Source) Read(ctx context.Context, file string, wanted func(release string) bool) (*Data, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	records := make(chan *bytes.Buffer)
-	buffers := sync.Pool{New: func() any { return new(bytes.Buffer) }}
 	var walk error
 	go func() {
 		defer close(records)
-		walk = walkArchive(file, func(name string, read func(*bytes.Buffer) error) error {
-			if !slices.ContainsFunc(s.ids, func(id string) bool { return strings.HasPrefix(path.Base(name), id) }) {
-				return nil
-			}
-			data := buffers.Get().(*bytes.Buffer)
-			data.Reset()
-			if err := read(data); err != nil {
-				return err
-			}
-			select {
-			case records <- data:
-				return nil
-			case <-ctx.Done():
-				return ctx.Err()
-			}
-		})
+		walk = s.records(ctx, file, records)
 	}()
 	d := &Data{
 		source: s, places: map[Entry]uint32{}, severity: map[string]string{},
@@ -146,15 +135,8 @@ func (s *Source) Read(ctx context.Context, file string, wanted func(release stri
 	for range max(1, runtime.GOMAXPROCS(0)/2) {
 		wg.Go(func() {
 			for data := range records {
-				var r record
-				err := json.Unmarshal(data.Bytes(), &r)
-				buffers.Put(data)
-				if err != nil {
+				if err := d.parse(data, wanted); err != nil {
 					once.Do(func() { bad = err; cancel() })
-					continue
-				}
-				if r.Withdrawn == "" {
-					d.add(&r, wanted)
 				}
 			}
 		})
@@ -168,6 +150,38 @@ func (s *Source) Read(ctx context.Context, file string, wanted func(release stri
 	}
 	d.useAdvisories()
 	return d, nil
+}
+
+// records sends the records that count to out.
+func (s *Source) records(ctx context.Context, file string, out chan<- *bytes.Buffer) error {
+	return walkArchive(file, func(name string, read func(*bytes.Buffer) error) error {
+		if !slices.ContainsFunc(s.ids, func(id string) bool { return strings.HasPrefix(path.Base(name), id) }) {
+			return nil
+		}
+		data := buffers.Get().(*bytes.Buffer) //nolint:forcetypeassert // it has only these
+		data.Reset()
+		if err := read(data); err != nil {
+			return err
+		}
+		select {
+		case out <- data:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	})
+}
+
+func (d *Data) parse(data *bytes.Buffer, wanted func(string) bool) error {
+	defer buffers.Put(data)
+	var r record
+	if err := json.Unmarshal(data.Bytes(), &r); err != nil {
+		return err
+	}
+	if r.Withdrawn == "" {
+		d.add(&r, wanted)
+	}
+	return nil
 }
 
 // walkArchive calls each with every file of a .zip or .tar.xz.
@@ -368,28 +382,36 @@ func (s *Source) entries(r *record, wanted func(string) bool) []found {
 			continue
 		}
 		for _, rng := range a.Ranges {
-			e := found{release: m[1], pkg: a.Package.Name, Entry: Entry{Severity: severity}}
-			for _, ev := range rng.Events {
-				if ev.Introduced != "" && ev.Introduced != "0" {
-					e.From = ev.Introduced
-				}
-				if ev.Fixed != "" && (e.Fixed == "" || s.compare(ev.Fixed, e.Fixed) < 0) {
-					e.Fixed = ev.Fixed
-				}
+			e, ok := s.entry(rng.Events, strings.HasPrefix(a.Package.Ecosystem, "Ubuntu:Pro:"))
+			if !ok {
+				continue
 			}
-			if strings.HasPrefix(a.Package.Ecosystem, "Ubuntu:Pro:") {
-				if e.Fixed == "" {
-					continue
-				}
-				e.Pro, e.Fixed = e.Fixed, ""
-			}
+			e.Severity = severity
 			for _, id := range r.vulnerabilities() {
 				e.ID = id
-				out = append(out, e)
+				out = append(out, found{release: m[1], pkg: a.Package.Name, Entry: e})
 			}
 		}
 	}
 	return out
+}
+
+// entry is what a range says, false when it is without the repair that needs Ubuntu
+// Pro.
+func (s *Source) entry(events []event, pro bool) (e Entry, ok bool) {
+	for _, ev := range events {
+		if ev.Introduced != "" && ev.Introduced != "0" {
+			e.From = ev.Introduced
+		}
+		if ev.Fixed != "" && (e.Fixed == "" || s.compare(ev.Fixed, e.Fixed) < 0) {
+			e.Fixed = ev.Fixed
+		}
+	}
+	if pro {
+		e.Pro, e.Fixed = e.Fixed, ""
+		return e, e.Pro != ""
+	}
+	return e, true
 }
 
 // vulnerabilities are the CVE numbers of r. One without is no security matter,

@@ -119,19 +119,24 @@ func compareRPMPart(a, b string) int {
 		var x, y string
 		x, a = cutWhile(a, kind)
 		y, b = cutWhile(b, kind)
-		switch {
-		case y == "" && isDigit(x[0]):
-			return 1
-		case y == "":
-			return -1
-		case isDigit(x[0]):
-			if c := compareNumbers(x, y); c != 0 {
-				return c
-			}
-		case x != y:
-			return cmp.Compare(x, y)
+		if c := compareRPMRun(x, y); c != 0 {
+			return c
 		}
 	}
+}
+
+// compareRPMRun compares x, only digits or only letters, with y, which is empty
+// when it has none of that kind there: digits are newer than letters.
+func compareRPMRun(x, y string) int {
+	switch number := isDigit(x[0]); {
+	case y == "" && number:
+		return 1
+	case y == "":
+		return -1
+	case number:
+		return compareNumbers(x, y)
+	}
+	return cmp.Compare(x, y)
 }
 
 // compareRPMSpecial looks at a tilde, older than the end, and a caret, newer than
