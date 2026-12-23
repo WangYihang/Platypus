@@ -24,7 +24,7 @@ import (
 // TestStartupFlow is a cross-layer regression test for the four fixes
 // that together make `docker compose down -v && docker compose up`
 // work out of the box: KEK auto-generation, seed of the system user
-// and default project, mesh self-issue reason="admin", and the Count
+// and default project, the server's own certificate (reason="admin"), and the Count
 // filter that keeps the seeded system user from flipping the bootstrap
 // "already initialised" check.
 //
