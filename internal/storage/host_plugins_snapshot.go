@@ -271,15 +271,18 @@ func (r *HostPluginRepo) ProjectPluginVersions(ctx context.Context, projectID st
 	return out, rows.Err()
 }
 
-// ProjectPluginAgents is the agent ids, in order, of at most limit
-// hosts of a project (archived hosts and hosts without an agent left
-// out) that run pluginID signed by keyID at one of versions.
-func (r *HostPluginRepo) ProjectPluginAgents(ctx context.Context, projectID, pluginID, keyID string, versions []string, limit int) ([]string, error) {
+// PluginHost is a host that runs a plugin.
+type PluginHost struct{ ID, AgentID, Name string }
+
+// ProjectPluginHosts are at most limit hosts of a project, by agent id
+// (archived hosts and hosts without an agent left out), that run pluginID
+// signed by keyID at one of versions.
+func (r *HostPluginRepo) ProjectPluginHosts(ctx context.Context, projectID, pluginID, keyID string, versions []string, limit int) ([]PluginHost, error) {
 	if len(versions) == 0 || limit <= 0 {
-		return []string{}, nil
+		return []PluginHost{}, nil
 	}
 	ph, in := inList(versions)
-	const sel = `SELECT h.agent_id
+	const sel = `SELECT h.id, h.agent_id, COALESCE(NULLIF(h.primary_alias, ''), h.hostname, '')
 	        FROM host_plugins hp JOIN hosts h ON h.id = hp.host_id
 	       WHERE h.project_id = ? AND h.archived_at IS NULL AND h.agent_id IS NOT NULL AND h.agent_id <> ''
 	         AND hp.state = 'installed' AND hp.plugin_id = ? AND hp.publisher_key_id = ?
@@ -291,13 +294,13 @@ func (r *HostPluginRepo) ProjectPluginAgents(ctx context.Context, projectID, plu
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
-	out := []string{}
+	out := []PluginHost{}
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var h PluginHost
+		if err := rows.Scan(&h.ID, &h.AgentID, &h.Name); err != nil {
 			return nil, err
 		}
-		out = append(out, id)
+		out = append(out, h)
 	}
 	return out, rows.Err()
 }

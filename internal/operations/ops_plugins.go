@@ -58,6 +58,9 @@ type InstalledPlugin struct {
 	// PublisherStatus is system, trusted, marketplace (the index lists
 	// the plugin with this key) or unknown.
 	PublisherStatus string `json:"publisher_status" enums:"system,trusted,marketplace,unknown" jsonschema:"system, trusted, marketplace or unknown."`
+	// WithdrawnReason is why the plugin index withdrew this version; absent
+	// when it did not.
+	WithdrawnReason string `json:"withdrawn_reason,omitempty" jsonschema:"Why the plugin index withdrew this version: it should be removed."`
 	// DeclaredScopes is the installed manifest's requested families
 	// with their declared scope; absent from agents built before #475,
 	// for which an upgrade's scope change is unknown.
@@ -235,6 +238,7 @@ func (s *Service) listPlugins(ctx context.Context, c *Call, req *PluginsRequest)
 	for _, p := range plugins {
 		v := installedPlugin(p)
 		v.PublisherStatus = keys.status(v.PublisherKeyID, len(s.listedVersions(ctx, v.ID, v.PublisherKeyID)) > 0)
+		v.WithdrawnReason = s.WithdrawnVersions(ctx, v.ID)[v.Version]
 		out.Plugins = append(out.Plugins, v)
 	}
 	return out, nil

@@ -18,6 +18,7 @@
 package plugin
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	b64 "encoding/base64"
@@ -307,7 +308,14 @@ func (c *Catalog) insert(ctx context.Context, tx *sql.Tx, idx *Index) error {
 		return fmt.Errorf("prepare: %w", err)
 	}
 	defer func() { _ = stmt.Close() }()
+	withdrawn := map[[2]string]bool{}
+	for _, w := range idx.Withdrawn {
+		withdrawn[[2]string{w.PluginID, w.Version}] = true
+	}
 	for _, e := range idx.Plugins {
+		if withdrawn[[2]string{e.PluginID, e.Version}] {
+			continue // an index of one's own may list it still
+		}
 		caps, _ := json.Marshal(e.Capabilities)
 		tags, _ := json.Marshal(e.Tags)
 		if _, err := stmt.ExecContext(ctx,
@@ -323,7 +331,7 @@ func (c *Catalog) insert(ctx context.Context, tx *sql.Tx, idx *Index) error {
 	for _, w := range idx.Withdrawn {
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO marketplace_withdrawn (plugin_id, version, reason) VALUES (?, ?, ?)
-			ON CONFLICT(plugin_id, version) DO NOTHING`, w.PluginID, w.Version, w.Reason); err != nil {
+			ON CONFLICT(plugin_id, version) DO NOTHING`, w.PluginID, w.Version, cmp.Or(w.Reason, "no reason given")); err != nil {
 			return fmt.Errorf("insert withdrawn %s/%s: %w", w.PluginID, w.Version, err)
 		}
 	}

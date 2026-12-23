@@ -22,6 +22,8 @@ type MarketplaceIndex interface {
 	Official() (available, used bool)
 	Search(ctx context.Context, q string) ([]corepkg.PluginRow, error)
 	Versions(ctx context.Context, pluginID string) ([]corepkg.PluginRow, error)
+	// Withdrawn are the withdrawn versions of a plugin, with the reasons.
+	Withdrawn(ctx context.Context, pluginID string) (map[string]string, error)
 	LastRefresh(ctx context.Context) (corepkg.RefreshStatus, bool, error)
 	Refresh(ctx context.Context) (int, error)
 }

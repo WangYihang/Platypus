@@ -3,6 +3,7 @@ package plugin
 import (
 	"encoding/base64"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -212,5 +213,40 @@ func TestCatalog_OwnIndexStaysSigned(t *testing.T) {
 	s.sig = nil
 	if _, err := c.Refresh(t.Context()); !errors.Is(err, pluginindex.ErrSignature) {
 		t.Errorf("unsigned again = %v", err)
+	}
+}
+
+// Withdrawn versions are kept with their reasons and not offered. An index
+// of one's own cannot withdraw a built-in plugin.
+func TestCatalog_Withdrawn(t *testing.T) {
+	s := newSite(t)
+	c := New(storagetest.OpenDB(t).DB, s.url())
+	s.index = []byte(`{"generated_at_unix": 1, "plugins": [
+		{"plugin_id": "acme.disk", "version": "1.0.0", "latest_version": "1.1.0", "wasm_sha256_hex": "00"},
+		{"plugin_id": "acme.disk", "version": "1.1.0", "latest_version": "1.1.0", "wasm_sha256_hex": "00"}
+	], "withdrawn": [
+		{"plugin_id": "acme.disk", "version": "1.0.0", "reason": "sends data away"},
+		{"plugin_id": "acme.disk", "version": "0.9.0"},
+		{"plugin_id": "com.platypus.sys-info", "version": "1.0.0", "reason": "x"}
+	]}`)
+	if _, err := c.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.Withdrawn(t.Context(), "acme.disk")
+	if want := map[string]string{"1.0.0": "sends data away", "0.9.0": "no reason given"}; err != nil || !maps.Equal(got, want) {
+		t.Errorf("withdrawn = %v, %v", got, err)
+	}
+	if got, err := c.Withdrawn(t.Context(), "com.platypus.sys-info"); err != nil || len(got) != 0 {
+		t.Errorf("a built-in plugin = %v, %v", got, err)
+	}
+	if rows, err := c.Versions(t.Context(), "acme.disk"); err != nil || len(rows) != 1 || rows[0].Version != "1.1.0" {
+		t.Errorf("offers %+v, %v", rows, err)
+	}
+	s.index = []byte(`{"plugins": []}`)
+	if _, err := c.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := c.Withdrawn(t.Context(), "acme.disk"); len(got) != 0 {
+		t.Errorf("not withdrawn any more = %v", got)
 	}
 }

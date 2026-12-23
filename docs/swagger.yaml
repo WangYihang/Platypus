@@ -5347,6 +5347,11 @@ definitions:
         type: string
       version:
         type: string
+      withdrawn_reason:
+        description: |-
+          WithdrawnReason is why the plugin index withdrew this version; absent
+          when it did not.
+        type: string
     required:
     - author
     - enabled
@@ -5894,6 +5899,11 @@ definitions:
         type: integer
       version:
         type: string
+      withdrawn_reason:
+        description: |-
+          WithdrawnReason is why the plugin index withdrew the version; absent
+          when it did not.
+        type: string
     required:
     - hosts
     - version
@@ -5979,6 +5989,13 @@ definitions:
         - marketplace
         - unknown
         type: string
+      withdrawn_hosts:
+        description: |-
+          WithdrawnHosts run a version that the index withdrew: the first
+          maxSeenBy of them.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostRef'
+        type: array
     required:
     - hosts_behind
     - installed
@@ -11057,6 +11074,11 @@ definitions:
         type: string
       version:
         type: string
+      withdrawn_reason:
+        description: |-
+          WithdrawnReason is why the plugin index withdrew this version; absent
+          when it did not.
+        type: string
     required:
     - author
     - capabilities
@@ -14101,7 +14123,8 @@ paths:
         them before an install from files. With publisher_pubkey, also checks
         that the manifest's signature.key_id names that key (key_id_error when
         not) and returns publisher_status, how an install would classify the key
-        (system, trusted, marketplace or unknown). Touches no agent and stores
+        (system, trusted, marketplace or unknown). withdrawn_reason says why the
+        plugin index withdrew this version, if it did. Touches no agent and stores
         nothing; the agent verifies the signature at install time.
       operationId: inspect_plugin
       parameters:

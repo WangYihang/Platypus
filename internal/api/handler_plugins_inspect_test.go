@@ -88,7 +88,7 @@ func TestInspectPluginManifestPublisherStatus(t *testing.T) {
 	h := &AgentPluginsHandler{ops: newRESTOperations(f.RBAC, nil, nil)}
 	r.POST("/inspect", h.Inspect)
 	pub := newTestPublisher(t)
-	status := func() any {
+	inspect := func() map[string]any {
 		t.Helper()
 		raw, _ := json.Marshal(map[string]string{
 			"manifest_b64":     base64.StdEncoding.EncodeToString(pub.manifest("com.example.foo", "1.0.0")),
@@ -103,13 +103,20 @@ func TestInspectPluginManifestPublisherStatus(t *testing.T) {
 		if w.Code != http.StatusOK {
 			t.Fatalf("code=%d out=%v", w.Code, out)
 		}
-		return out["publisher_status"]
+		return out
 	}
+	status := func() any { return inspect()["publisher_status"] }
 	if got := status(); got != "unknown" {
 		t.Errorf("before trust: %v", got)
 	}
 	pub.trust(t, f.DB)
 	if got := status(); got != "trusted" {
 		t.Errorf("after trust: %v", got)
+	}
+	if _, err := f.DB.ExecContext(t.Context(), `INSERT INTO marketplace_withdrawn (plugin_id, version, reason) VALUES ('com.example.foo', '1.0.0', 'sends data away')`); err != nil {
+		t.Fatal(err)
+	}
+	if got := inspect()["withdrawn_reason"]; got != "sends data away" {
+		t.Errorf("withdrawn: %v", got)
 	}
 }

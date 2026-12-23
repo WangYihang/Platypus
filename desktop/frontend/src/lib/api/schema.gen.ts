@@ -3048,6 +3048,11 @@ export interface InspectResponse {
     requires_features?: string[];
     sig_file: string;
     version: string;
+    /**
+     * WithdrawnReason is why the plugin index withdrew this version; absent
+     * when it did not.
+     */
+    withdrawn_reason?: string;
 }
 
 export interface InspectionCheck {
@@ -3401,6 +3406,11 @@ export interface InstalledPlugin {
     publisher_status: "system" | "trusted" | "marketplace" | "unknown";
     source_url?: string;
     version: string;
+    /**
+     * WithdrawnReason is why the plugin index withdrew this version; absent
+     * when it did not.
+     */
+    withdrawn_reason?: string;
 }
 
 export interface InvalidKeys {
@@ -4230,6 +4240,11 @@ export interface PluginInstallBlockJSON {
 export interface PluginInstalledVersion {
     hosts: number;
     version: string;
+    /**
+     * WithdrawnReason is why the plugin index withdrew the version; absent
+     * when it did not.
+     */
+    withdrawn_reason?: string;
 }
 
 export interface PluginLogEntryJSON {
@@ -4364,6 +4379,11 @@ export interface PluginUpdate {
     publisher_key_id: string;
     /** PublisherStatus is system, trusted, marketplace or unknown. */
     publisher_status: "system" | "trusted" | "marketplace" | "unknown";
+    /**
+     * WithdrawnHosts run a version that the index withdrew: the first
+     * maxSeenBy of them.
+     */
+    withdrawn_hosts?: OperationsHostRef[];
 }
 
 export interface PluginUpdates {

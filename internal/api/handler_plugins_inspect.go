@@ -30,6 +30,9 @@ type inspectResponse struct {
 	// in an install of this plugin (#475): system, trusted,
 	// marketplace or unknown. Absent without a usable key.
 	PublisherStatus string `json:"publisher_status,omitempty" enums:"system,trusted,marketplace,unknown"`
+	// WithdrawnReason is why the plugin index withdrew this version; absent
+	// when it did not.
+	WithdrawnReason string `json:"withdrawn_reason,omitempty"`
 }
 
 // InspectPluginManifest handles POST /api/v1/plugins/inspect.
@@ -40,7 +43,8 @@ type inspectResponse struct {
 // @Description them before an install from files. With publisher_pubkey, also checks
 // @Description that the manifest's signature.key_id names that key (key_id_error when
 // @Description not) and returns publisher_status, how an install would classify the key
-// @Description (system, trusted, marketplace or unknown). Touches no agent and stores
+// @Description (system, trusted, marketplace or unknown). withdrawn_reason says why the
+// @Description plugin index withdrew this version, if it did. Touches no agent and stores
 // @Description nothing; the agent verifies the signature at install time.
 // @ID          inspect_plugin
 // @Tags        plugins
@@ -82,8 +86,11 @@ func inspectManifest(c *gin.Context, ops *operations.Service) {
 		badRequest(c, "%s", err)
 	default:
 		out := inspectResponse{BundleInfo: info}
-		if ops != nil && info.PublisherKeyID != "" {
-			out.PublisherStatus = ops.PublisherKeyStatus(c.Request.Context(), []byte(body.PublisherPubkey), info.ID)
+		if ops != nil {
+			out.WithdrawnReason = ops.WithdrawnVersions(c.Request.Context(), info.ID)[info.Version]
+			if info.PublisherKeyID != "" {
+				out.PublisherStatus = ops.PublisherKeyStatus(c.Request.Context(), []byte(body.PublisherPubkey), info.ID)
+			}
 		}
 		c.JSON(http.StatusOK, out)
 	}

@@ -137,6 +137,25 @@ func (c *Catalog) Get(ctx context.Context, pluginID, version string) (PluginRow,
 	return r, true, nil
 }
 
+// Withdrawn are the versions of pluginID that the index has withdrawn, with
+// the reasons.
+func (c *Catalog) Withdrawn(ctx context.Context, pluginID string) (map[string]string, error) {
+	rows, err := c.db.QueryContext(ctx, `SELECT version, reason FROM marketplace_withdrawn WHERE plugin_id = ?`, pluginID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]string{}
+	for rows.Next() {
+		var version, reason string
+		if err := rows.Scan(&version, &reason); err != nil {
+			return nil, err
+		}
+		out[version] = reason
+	}
+	return out, rows.Err()
+}
+
 // LastRefresh is the single-row "when did the catalog sync last?"
 // readout the operator UI shows in the Marketplace tab header.
 type RefreshStatus struct {
