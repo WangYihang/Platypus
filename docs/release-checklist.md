@@ -52,7 +52,7 @@ gh auth status                              # "Logged in to github.com", scope r
    Then, in `website/`:
 
    ```bash
-   pnpm install && pnpm zh:done && pnpm zh:done docs/zh/deploy-compose.md docs/zh/deploy-kubernetes.md
+   pnpm install && pnpm zh:done && pnpm zh:done docs/zh/{deploy-compose,deploy-kubernetes,whats-new}.md
    ```
 7. **Commit and tag, and push only the tag.** Nothing starts from it. `main`
    follows in step 11: its Compose file and pages name images that are not
@@ -69,8 +69,8 @@ gh auth status                              # "Logged in to github.com", scope r
 **Stop here** until all of this is true. After step 8 people have the files, and
 a version cannot be made again.
 
-- Steps 1 to 6 passed for the commit that has the tag (`git status` is clean,
-  `git describe` says `v2.0.0-rc.2`).
+- Steps 1 to 6 passed, and nothing but step 6 changed since. `git status` is clean
+  and `git describe` says `v2.0.0-rc.2`.
 - Nothing else pushes images to `ghcr.io/wangyihang/platypus-server` and
   `-agent` with this version or `latest`: it would replace those of the release.
 - Release immutability is off (**Settings → General → Releases**): the desktop
@@ -139,7 +139,7 @@ GitHub for no check. What is missing:
 
 | Step | Without Actions |
 |---|---|
-| 1, 2 | On one machine with Docker, `scripts/task check`, then `PLATYPUS_E2E_SLOW=1 scripts/task e2e:run -- --trace off`, `scripts/task build:targets`, `scripts/task check -- python` and, in `website/`, `pnpm build && pnpm check`. All of them end without an error, for the commit that gets the tag. |
+| 1, 2 | On one machine with Docker, `scripts/task check`, then `PLATYPUS_E2E_SLOW=1 scripts/task e2e:run -- --trace off`, `scripts/task build:targets`, `scripts/task check -- python` and, in `website/`, `pnpm build && pnpm check`. All of them end without an error. Do it before step 6: after it the website does not build until step 11. |
 | 10 | The packages follow [later](#desktop-packages-later). The run of `desktop.yaml` fails after a few seconds; that changes nothing in the release. |
 | 11 | Works. Look at the check *Workers Builds: platypus* on the commit, and at the website. |
 | 12 | Waits until Actions runs: PyPI trusts only the workflow. |
