@@ -30,7 +30,7 @@ const TERMS = `
     pacman apk apt pip Snap Flatpak containerd ping mtr rc ntfy nginx Apache HAProxy ci
     srv opt www var etc env ssl pki letsencrypt kubernetes
     Node js Shell Goroutine MiB GiB IPv Ctrl Cmd Alt alt Backspace
-    host port stable beta dev pending auto_approve true enabled http pat Authorization mcp
+    host port db internal cli stable beta dev pending auto_approve true enabled http pat Authorization mcp
     KiB MiB GiB TiB Web Model Context Protocol Copilot Grok Build Anthropic Ubuntu debian Debian Alpine git
     default staging operator viewer vm node home data platypus keys password permission denied Example Internal
 `;
