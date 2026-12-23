@@ -80,6 +80,9 @@ function english(text: string, data: string[]): string[] {
     return (rest.match(/[A-Za-z][\w'’]*[A-Za-z]/g) ?? []).filter((word) => !allowed.has(word) && !/^[A-Z\d_]+$/.test(word));
 }
 
+// The longest file, and the last to start: any free worker takes a test of it.
+test.describe.configure({ mode: "parallel" });
+
 const P = "/projects/default";
 const HOST = `${P}/hosts/host-web`;
 
