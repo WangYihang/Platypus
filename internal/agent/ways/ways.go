@@ -281,17 +281,25 @@ func (w *Ways) Enrolled() {
 }
 
 // offLater is off after a while, unless the server says otherwise until then.
-// w.mu is held.
+// One that is here by way of another is cut off then: it goes on looking for a
+// way, or switching it on again would not bring it back. w.mu is held.
 func (w *Ways) offLater() {
 	if w.on == nil {
 		w.off()
 		return
 	}
+	behind := len(w.way.Path) > 0 // the link is up, so this is its way
 	var end *time.Timer
 	end = time.AfterFunc(w.o.OffAfter, func() {
 		w.mu.Lock()
 		defer w.mu.Unlock()
-		if w.end == end {
+		switch {
+		case w.end != end:
+		case behind:
+			w.on.relay.Rest()
+			w.carry(false)
+			w.o.Log.Info("relay: off, but this host has no other way and goes on looking for one")
+		default:
 			w.off()
 		}
 	})

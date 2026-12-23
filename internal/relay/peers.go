@@ -62,6 +62,15 @@ func (r *Relay) Learn(l List) {
 	}
 }
 
+// Rest carries nobody any more, but keeps the hosts known for itself.
+func (r *Relay) Rest() {
+	r.mu.Lock()
+	l := r.list
+	r.mu.Unlock()
+	l.Carry, l.Tickets = false, nil
+	r.Learn(l)
+}
+
 func (r *Relay) load0() {
 	b, err := os.ReadFile(r.cfg.State)
 	if err != nil {
@@ -78,6 +87,7 @@ func (r *Relay) load0() {
 func (r *Relay) take(l List) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.list = l
 	r.revoked = map[string]bool{}
 	for _, n := range l.Revoked {
 		r.revoked[n] = true

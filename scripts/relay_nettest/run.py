@@ -266,7 +266,10 @@ def newcomer(p, releases):
     """A host that has only the inner network enrolls through g2."""
     p.switch(True)
     wait("ports", lambda: carries("g2"))
-    time.sleep(1)
+    begin = time.time()
+    for h in "abc":
+        wait(h, lambda h=h: p.works(h))
+    print(f"  switched on again, a, b and c are back: {time.time() - begin:.1f} s", flush=True)
     docker("run", "-d", "--name", "prelay-n", "--hostname", "n", "--network", INNER, "--user", "root", "--entrypoint", "sleep", CURL_IMAGE, "infinity")
     link = p.call("POST", f"{p.project}/install-artifacts", {"server_endpoint": "server:9443"})
     inner = docker("inspect", "-f", f'{{{{(index .NetworkSettings.Networks "{INNER}").IPAddress}}}}', "prelay-g2")
@@ -307,8 +310,6 @@ def newcomer(p, releases):
 
 def refusing(p):
     """g2, the only gateway left, is started again with --no-relay."""
-    for h in "abc":
-        wait(h, lambda h=h: p.works(h))
     docker("rm", "-f", "prelay-g2")
     p.env["PLATYPUS_AGENT_NO_RELAY"] = "true"
     p.agent("g2", f"{ROOT}/build")

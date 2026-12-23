@@ -280,7 +280,7 @@ func TestWays(t *testing.T) {
 		return err == nil
 	}
 
-	l.start("g", portG, yes)
+	g := l.start("g", portG, yes)
 	a := l.start("a", portA, lineOfA)
 	until(t, "both are linked", func() bool {
 		_, g := l.next("g")
@@ -330,14 +330,23 @@ func TestWays(t *testing.T) {
 	}
 	r.off()
 
-	// Off: a cannot get through any more, and nothing is left.
+	// Off: a cannot get through any more, and nothing is left at g.
 	l.tell(&v2pb.RelayHosts{})
 	until(t, "the ports are closed", func() bool { return !open(portG) && !open(portA) })
-	until(t, "the hosts are forgotten", func() bool { _, err := os.Stat(state); return os.IsNotExist(err) })
+	until(t, "the hosts are forgotten", func() bool { _, err := os.Stat(filepath.Join(g.root, stateFile)); return os.IsNotExist(err) })
 	until(t, "a is cut off", func() bool { _, ok := l.next("a"); return !ok })
 	if _, ok := l.next("g"); !ok {
 		t.Error("the link of g ended too")
 	}
+
+	// On again brings a back, and with a line of its own it forgets all too.
+	l.tell(list)
+	until(t, "a is back through g", func() bool { by, ok := l.next("a"); return ok && by == "g" })
+	l.tell(&v2pb.RelayHosts{})
+	until(t, "a is cut off again", func() bool { _, ok := l.next("a"); return !ok })
+	lineOfA.Store(true)
+	until(t, "a is there by itself", func() bool { by, ok := l.next("a"); return ok && by == "" })
+	until(t, "a forgot the hosts", func() bool { _, err := os.Stat(state); return os.IsNotExist(err) })
 }
 
 func TestAddressesAreNotOfContainers(t *testing.T) {

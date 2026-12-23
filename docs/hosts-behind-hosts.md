@@ -38,6 +38,7 @@ connect through them.
 
 Turning it off closes the ports. Hosts that do not reach the server themselves
 **go offline and cannot be managed** until it is on again.
+They look for a way all the time and then come back by themselves.
 
 ## Add a new host
 

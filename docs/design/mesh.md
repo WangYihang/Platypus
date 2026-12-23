@@ -147,8 +147,9 @@ again. With thousands of hosts behind others the server has to send a longer one
 tried.
 
 **Switched off.** The list from the server says so. A host goes on for 10 s, as those
-behind it hear it by way of it, then closes its port and forgets all hosts. One that was
-cut off at that moment does not hear it, and searches on until it has a link again.
+behind it hear it by way of it, then closes its port and forgets all hosts. One that got
+there through another is cut off now. It closes its port too, but keeps the hosts it knows
+and searches on until it has a link again: so it is back when this is switched on again.
 
 **Behind a proxy.** A host with a proxy in its environment has a way, and takes no part.
 
