@@ -8,7 +8,7 @@ import type { ScopeChange } from "./api/agents/plugins";
 import type { UploadStatus, UploadTarget } from "./upload-parts";
 
 /** The body of an error, as far as the UI reads it. */
-interface ErrorBody {
+export interface ErrorBody {
     /** For people. It may change: compare `code`, never this. */
     error?: string;
     code?: string;

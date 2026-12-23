@@ -290,7 +290,10 @@ An agent that does not know this keeps working and has no history until it is
 
 What uses the space of a file system (#582). The agent reads the names and
 sizes of all its files and opens none. It never does so by itself: only when
-somebody asks, and the last result of each file system is kept.
+somebody asks, and the last result of each file system is kept. *Disk space*
+of a host shows it, also while the host is offline; *Disks* leads there. Beside
+the button it says how long the last search took, and a search can be cancelled:
+closing the page does so too.
 
 - **What it finds:** the 20 largest entries of each directory and one line for
   the rest, the 100 largest files, deleted files that a process still has open

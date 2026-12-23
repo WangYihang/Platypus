@@ -6,6 +6,7 @@ import { fileIntegrity } from "./file_integrity";
 import { developerTools, gitRepositories, repositoryList, toolList } from "./devtools_git";
 import { hardware, hardwareItems, kernelLog, type JournalQuery } from "./hardware";
 import { hostListeners } from "./listeners";
+import { fakeDiskSpace } from "./disk_space";
 import { fakeProblems } from "./problems";
 import { fakeMachines } from "./neighbours";
 
@@ -834,6 +835,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
     const fleet = noHosts ? [] : [...hosts(), ...moreHosts(more)];
     const calls: string[] = [];
     let filesChecked = false;
+    const diskSpace = fakeDiskSpace();
     const problems = fakeProblems({ role, empty });
     const machines = fakeMachines({ collecting: neighbours, role, empty: empty || !neighbours });
     const hidden = role === "viewer";
@@ -988,6 +990,10 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, networkSecurityItems(url.searchParams));
             case "/network-security/refresh":
                 return reply(route, { items: 18, findings: { critical: 0, high: 1, medium: 2, low: 2, info: 0 } });
+            case "/disk-space":
+                return reply(route, diskSpace.get(url.searchParams));
+            case "/disk-space/search":
+                return route.fulfill({ contentType: "application/x-ndjson", body: diskSpace.search() });
             case "/hardware":
                 return reply(route, nothing ? { ...hardware(), collected: false, incomplete: false, items_total: 0 } : hardware());
             case "/hardware/items":

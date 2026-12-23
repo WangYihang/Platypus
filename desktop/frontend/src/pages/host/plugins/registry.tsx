@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 
 import ConfigTab from "../ConfigTab";
+import DiskSpaceView from "../diskspace/DiskSpaceView";
 import FilesTab from "../FilesTab";
 import InfoTab from "../InfoTab";
 import LogsTab from "../logs/LogsTab";
@@ -67,6 +68,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     tasks: (p) => (p.hostOS === "windows" ? <Tasks {...p} /> : <CronJobs {...p} />),
     users: Users,
     disks: Filesystems,
+    "disk-space": DiskSpaceView,
     mounts: Mounts,
     environment: EnvActivity,
     security: SecurityTab,

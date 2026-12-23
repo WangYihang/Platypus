@@ -427,9 +427,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   marked as expected, on one host or on all; it then opens no alert. The API
   has it under `/api/v1/projects/{pid}/problems`, MCP as `list_problems`. See
   [problems](docs/host-inventory.md#problems).
-- (agent, server) What uses the space of a file system (#582), through the
-  API and MCP; the page follows. The agent reads the names and sizes of all
-  files when somebody asks for it: largest directories and files, deleted files
+- (agent, server, ui) What uses the space of a file system (#582): *Disk
+  space* of a host, also through the API and MCP. The agent reads the names and
+  sizes of all files when somebody asks for it: largest directories and files, deleted files
   that are still open and by which service, places known to grow, and
   directories with the most entries. It runs at the lowest priority, can be
   cancelled, and the last result per file system is kept. Needs `files:read`,

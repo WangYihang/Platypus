@@ -94,6 +94,7 @@ export const HOST_VIEWS = [
     },
     { key: "users", title: "Users", group: "System", plugins: onEachOS("users"), live: true },
     { key: "disks", title: "Disks", group: "System", plugins: onEachOS("disk"), live: true },
+    { key: "disk-space", title: "Disk space", group: "System", plugins: { linux: [] }, needs: "files:read" },
     { key: "mounts", title: "Mounts", group: "System", plugins: onEachOS("mounts"), live: true },
     {
         key: "containers",
