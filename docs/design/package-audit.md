@@ -151,23 +151,10 @@ What was published after the lists were refreshed; services that still run an
 old library; snap, flatpak, pip, npm and containers; whether the release still
 gets updates; keys that were revoked or have expired.
 
-## Known vulnerabilities (CVE), not built
+## Known vulnerabilities (CVE)
 
-- **Source.** Upstream version numbers do not work: distributions fix old
-  versions. It takes each distribution's own data: Debian security tracker,
-  Ubuntu and Red Hat (OVAL or CSAF/VEX), SUSE, Alpine secdb, Arch tracker; or
-  OSV, which collects most of them in one format.
-- **Who downloads.** The server, once a day, never the hosts; servers without
-  internet need an import from a file. This would be the server's first
-  regular download from a third party, so it needs a switch that is off.
-- **Size.** Not measured; tens to hundreds of MB per distribution family are
-  likely. It takes tables of its own and all installed packages of each host,
-  which are not stored today.
-- **Errors.** Source and binary package names differ, version order differs
-  per package manager (three algorithms), and third-party repositories have no
-  data. "No data" must again differ from "none".
-- What the advisories of dnf and zypper already say, without any download, is
-  in this design.
+See [known vulnerabilities](known-vulnerabilities.md). What the advisories of
+dnf and zypper already say, without any download, is in this design.
 
 ## Tests
 

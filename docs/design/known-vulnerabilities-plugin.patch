@@ -1,0 +1,197 @@
+diff --git a/examples/plugins/system/sys-pkg-linux/Cargo.lock b/examples/plugins/system/sys-pkg-linux/Cargo.lock
+index 1763574..39a104d 100644
+--- a/examples/plugins/system/sys-pkg-linux/Cargo.lock
++++ b/examples/plugins/system/sys-pkg-linux/Cargo.lock
+@@ -348,7 +348,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "sys-pkg-linux"
+-version = "1.3.0"
++version = "1.4.0"
+ dependencies = [
+  "collector",
+  "extism-pdk",
+diff --git a/examples/plugins/system/sys-pkg-linux/Cargo.toml b/examples/plugins/system/sys-pkg-linux/Cargo.toml
+index 80666f2..70b1684 100644
+--- a/examples/plugins/system/sys-pkg-linux/Cargo.toml
++++ b/examples/plugins/system/sys-pkg-linux/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "sys-pkg-linux"
+-version = "1.3.0"
++version = "1.4.0"
+ edition = "2021"
+ publish = false
+ 
+diff --git a/examples/plugins/system/sys-pkg-linux/plugin.yaml b/examples/plugins/system/sys-pkg-linux/plugin.yaml
+index f492f10..a19cc84 100644
+--- a/examples/plugins/system/sys-pkg-linux/plugin.yaml
++++ b/examples/plugins/system/sys-pkg-linux/plugin.yaml
+@@ -1,7 +1,7 @@
+ api_version: 1
+ id: com.platypus.sys-pkg-linux
+ name: Package management (linux)
+-version: 1.3.0
++version: 1.4.0
+ author:
+   name: Platypus
+   email: dev@example.com
+diff --git a/examples/plugins/system/sys-pkg-linux/src/lib.rs b/examples/plugins/system/sys-pkg-linux/src/lib.rs
+index a2bb3ad..ace06f7 100644
+--- a/examples/plugins/system/sys-pkg-linux/src/lib.rs
++++ b/examples/plugins/system/sys-pkg-linux/src/lib.rs
+@@ -42,6 +42,12 @@ pub struct Package {
+     pub version: String,
+     #[serde(skip_serializing_if = "String::is_empty")]
+     pub arch: String,
++    /// What it was built from, and its version when that is another. rpm has
++    /// it without the epoch.
++    #[serde(skip_serializing_if = "String::is_empty")]
++    pub source: String,
++    #[serde(rename = "sourceVersion", skip_serializing_if = "String::is_empty")]
++    pub source_version: String,
+ }
+ 
+ #[derive(Serialize, Default)]
+@@ -277,8 +283,9 @@ pub fn parse_list_installed(backend: Backend, stdout: &str) -> Vec<Package> {
+     }
+ }
+ 
+-/// parse_tabs reads name, version and architecture, as dpkg-query and rpm are
+-/// asked to print them. rpm has the keys it trusts among its packages.
++/// parse_tabs reads name, version, architecture and source, as dpkg-query and
++/// rpm are asked to print them. rpm has the keys it trusts among its packages,
++/// and dpkg those that were removed but left their configuration ("rc").
+ fn parse_tabs(stdout: &str) -> Vec<Package> {
+     let mut out = Vec::new();
+     for line in stdout.lines() {
+@@ -286,15 +293,39 @@ fn parse_tabs(stdout: &str) -> Vec<Package> {
+         if parts.len() < 2 || parts[0].is_empty() || parts[0] == "gpg-pubkey" {
+             continue;
+         }
++        let part = |i: usize| parts.get(i).copied().unwrap_or_default();
++        if part(5).get(1..2) == Some("c") {
++            continue;
++        }
++        let (source, source_version) = match split_srpm(part(3)) {
++            Some(of_rpm) => of_rpm,
++            None if part(3) == "(none)" => ("", ""),
++            None => (part(3), part(4)),
++        };
++        let version = parts[1];
++        let same = version == source_version
++            || version
++                .split_once(':')
++                .is_some_and(|(_, v)| v == source_version);
+         out.push(Package {
+             name: parts[0].to_string(),
+-            version: parts[1].to_string(),
+-            arch: parts.get(2).map(|s| s.to_string()).unwrap_or_default(),
++            version: version.to_string(),
++            arch: part(2).to_string(),
++            source: source.to_string(),
++            source_version: if same { "" } else { source_version }.to_string(),
+         });
+     }
+     out
+ }
+ 
++/// split_srpm takes curl-7.76.1-34.el9.src.rpm apart.
++fn split_srpm(file: &str) -> Option<(&str, &str)> {
++    let file = file.strip_suffix(".rpm")?;
++    let (file, _src) = file.rsplit_once('.')?;
++    let (at, _) = file.rmatch_indices('-').nth(1)?;
++    Some((&file[..at], &file[at + 1..]))
++}
++
+ // pacman -Q output: "<name> <version>" per line.
+ fn parse_pacman_installed(stdout: &str) -> Vec<Package> {
+     let mut out = Vec::new();
+@@ -312,7 +343,7 @@ fn parse_pacman_installed(stdout: &str) -> Vec<Package> {
+         out.push(Package {
+             name,
+             version,
+-            arch: String::new(),
++            ..Default::default()
+         });
+     }
+     out
+@@ -327,6 +358,12 @@ fn parse_apk_installed(stdout: &str) -> Vec<Package> {
+             name: name.to_string(),
+             version: version.to_string(),
+             arch: cols.next()?.to_string(),
++            source: cols
++                .next()
++                .and_then(|c| c.strip_prefix('{')?.strip_suffix('}'))
++                .unwrap_or_default()
++                .to_string(),
++            ..Default::default()
+         })
+     };
+     stdout.lines().filter_map(line).collect()
+@@ -388,6 +425,30 @@ mod tests {
+         );
+     }
+ 
++    #[test]
++    fn installed_with_sources() {
++        let of = |backend, stdout| {
++            let got = parse_list_installed(backend, stdout);
++            let row = |p: &Package| format!("{} {} {}", p.name, p.source, p.source_version);
++            got.iter().map(row).collect::<Vec<_>>()
++        };
++        let dpkg = "libssl3\t3.0.11-1\tamd64\topenssl\t3.0.11-1\tii \n\
++            libc++1\t1:14\tamd64\tllvm-defaults\t0.55\tii \n\
++            old\t1.0\tamd64\told\t1.0\trc \n";
++        assert_eq!(
++            of(Backend::Apt, dpkg),
++            ["libssl3 openssl ", "libc++1 llvm-defaults 0.55"]
++        );
++        let rpm = "vim-minimal\t2:8.2-1.el9\tx86_64\tvim-8.2-1.el9.src.rpm\n\
++            npm\t1:9.8-1\tx86_64\tnodejs-18.19-1.src.rpm\nodd\t1\tnoarch\t(none)\n";
++        assert_eq!(
++            of(Backend::Dnf, rpm),
++            ["vim-minimal vim ", "npm nodejs 18.19-1", "odd  "]
++        );
++        let apk = "libssl3-3.1-r0 x86_64 {openssl} (Apache-2.0) [installed]\n";
++        assert_eq!(of(Backend::Apk, apk), ["libssl3 openssl "]);
++    }
++
+     #[test]
+     fn backend_names_are_stable() {
+         assert_eq!(Backend::Apt.name(), "apt");
+diff --git a/examples/plugins/system/sys-pkg-linux/src/pending.rs b/examples/plugins/system/sys-pkg-linux/src/pending.rs
+index e2bf77c..1caa154 100644
+--- a/examples/plugins/system/sys-pkg-linux/src/pending.rs
++++ b/examples/plugins/system/sys-pkg-linux/src/pending.rs
+@@ -223,7 +223,7 @@ pub const RPM_INSTALLED: Command = short(
+     &[
+         "-qa",
+         "--qf",
+-        "%{NAME}\\t%|EPOCH?{%{EPOCH}:}:{}|%{VERSION}-%{RELEASE}\\t%{ARCH}\\n",
++        "%{NAME}\\t%|EPOCH?{%{EPOCH}:}:{}|%{VERSION}-%{RELEASE}\\t%{ARCH}\\t%{SOURCERPM}\\n",
+     ],
+ );
+ const RPM_KEYS: Command = short(
+@@ -236,7 +236,7 @@ const APK: Command = long("/sbin/apk", &["--no-network", "list", "--upgradable"]
+ 
+ pub const DPKG_INSTALLED: Command = long(
+     "/usr/bin/dpkg-query",
+-    &["-W", "-f=${Package}\\t${Version}\\t${Architecture}\\n"],
++    &["-W", "-f=${Package}\\t${Version}\\t${Architecture}\\t${source:Package}\\t${source:Version}\\t${db:Status-Abbrev}\\n"],
+ );
+ pub const PACMAN_INSTALLED: Command = long("/usr/bin/pacman", &["-Q"]);
+ 
+diff --git a/examples/plugins/system/sys-pkg-linux/src/pending_test.rs b/examples/plugins/system/sys-pkg-linux/src/pending_test.rs
+index 63b57c8..4cfe345 100644
+--- a/examples/plugins/system/sys-pkg-linux/src/pending_test.rs
++++ b/examples/plugins/system/sys-pkg-linux/src/pending_test.rs
+@@ -237,7 +237,7 @@ RLBA-2026:4 bugfix         vim-minimal-2:8.2.2637-44.el9_9.x86_64
+ ",
+         )
+         .on(
+-            "%{ARCH}\\n",
++            "%{ARCH}\\t%{SOURCERPM}\\n",
+             "expat\t2.5.0-5.el9\tx86_64\nvim-minimal\t2:8.2.2637-21.el9\tx86_64\n",
+         )
+         .on(
