@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { useHostContext } from "../../HostContext";
+import { useT } from "@/i18n";
 
 export const linkClass = "underline underline-offset-2 hover:text-text-primary";
 
@@ -11,6 +12,7 @@ export const useMayOpen = () => useHostContext().access.can("files:read");
 // FileLink leads from another view of the host to a file in Files. Without
 // the permission to read files it is the path alone.
 export default function FileLink({ path, children }: { path: string; children?: ReactNode }) {
+    const t = useT();
     if (!useMayOpen()) {
         return <span className="font-mono wrap-anywhere">{children ?? path}</span>;
     }
@@ -18,7 +20,7 @@ export default function FileLink({ path, children }: { path: string; children?: 
         <Link
             to={`../files?file=${encodeURIComponent(path)}`}
             relative="path"
-            title="Open in Files"
+            title={t("system:shared.openInFiles")}
             className={`font-mono wrap-anywhere ${linkClass}`}
         >
             {children ?? path}

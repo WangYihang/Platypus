@@ -23,12 +23,6 @@
         "atLine": "{{path}}，第 {{line}} 行",
         "more": "另有 {{n}} 个"
     },
-    "coverage": {
-        "title": "检查范围",
-        "place": "个位置",
-        "places": "个位置",
-        "allRead": "要检查的位置都能读取。"
-    },
     "history": {
         "command": "命令",
         "shell": "Shell",
@@ -115,9 +109,6 @@
         "noRuntime": "这台主机上没有容器运行时",
         "noRuntimeWhy": "在 /usr/bin、/usr/local/bin 和 /snap/bin 里找过 Docker、Podman 和 crictl。",
         "coverage": "不包括：其他用户以 rootless 方式运行的容器、不属于 Kubernetes 的 containerd 容器，以及 LXC。环境变量、健康检查和大多数标签的值可能含有密钥，不会离开主机。",
-        "unreadOne": "个容器或镜像",
-        "unreadMany": "个容器或镜像",
-        "allRead": "找到的容器和镜像都能读取。",
         "runtimes": "运行时",
         "runtimeStatus": {
             "ok": "已读取",
@@ -148,7 +139,6 @@
         "closedBy": "挡住其他用户的目录",
         "closedUnknown": "未知：有上级目录无法查看",
         "closedByNone": "没有这样的上级目录",
-        "emptyFiles": "个空文件",
         "coverage": "查找了：云平台、集群、软件包仓库、Git、数据库、GPG、邮件、VPN 和 TLS 密钥的常用位置，以及主目录、/srv、/opt 和 /var/www 里的 .env 文件。没有检查：其他文件名和位置、访问控制列表（ACL）、容器，以及文件里是否真有凭据。SSH 密钥见 <ssh>SSH</ssh>，文件内容里的密钥见<config>配置审计</config>，另见<history>命令历史</history>。",
         "kinds": {
             "cloud": "云平台",
@@ -171,7 +161,8 @@
             "readable_by_group": "用户组可读",
             "owner_has_no_account": "所有者没有对应的账号",
             "protected_by_directory_only": "只靠目录权限保护"
-        }
+        },
+        "notYet": "还没有采集凭据文件"
     },
     "tools": {
         "what": "开发工具",
@@ -193,7 +184,8 @@
         "default": "默认",
         "version": "版本",
         "copyUnknown": "未知",
-        "copyDefault": "默认"
+        "copyDefault": "默认",
+        "notYet": "还没有采集开发工具"
     },
     "fileCaps": {
         "binary": "可执行文件",
@@ -320,9 +312,6 @@
         "search": "搜索路径",
         "noFiles": "受监控的文件都不存在",
         "versions": "历史版本",
-        "unreadPath": "个路径",
-        "unreadPaths": "个路径",
-        "allRead": "受监控的路径都能读取。",
         "coverage": "检查了：账号、sudo、SSH、PAM、定时任务、服务，以及项目设置里的路径。两次扫描之间改了又改回去的变化看不到，也无法知道是谁改的。有主机 root 权限的人可以隐藏变化。"
     },
     "repositories": {
@@ -373,7 +362,8 @@
         "remotes": "远程仓库",
         "worktreeOf": "所属仓库",
         "lastFetch": "上次 fetch",
-        "has": "特征"
+        "has": "特征",
+        "notYet": "还没有采集 Git 仓库"
     },
     "logins": {
         "kinds": {

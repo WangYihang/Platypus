@@ -23,12 +23,6 @@
         "atLine": "{{path}}, line {{line}}",
         "more": "and {{n}} more"
     },
-    "coverage": {
-        "title": "Coverage",
-        "place": "place",
-        "places": "places",
-        "allRead": "Every place that was looked at could be read."
-    },
     "history": {
         "command": "Command",
         "shell": "Shell",
@@ -116,9 +110,6 @@
         "noRuntime": "No container runtime on this host",
         "noRuntimeWhy": "Docker, Podman and crictl were looked for in /usr/bin, /usr/local/bin and /snap/bin.",
         "coverage": "Not listed: containers that other users run without root, those of containerd outside Kubernetes, and LXC. Environment variables, health checks and the values of most labels stay on the host, as they may hold secrets.",
-        "unreadOne": "container or image",
-        "unreadMany": "containers and images",
-        "allRead": "Every container and image that was found could be read.",
         "runtimes": "Runtimes",
         "runtimeStatus": {
             "ok": "Read",
@@ -140,7 +131,7 @@
         "noImages": "No images"
     },
     "credentials": {
-        "what": "credential files",
+        "what": "the credential files",
         "hint": "They are looked for when the agent connects, on a schedule, and with “Collect now”. No file is opened.",
         "title": "Files",
         "byPath": "Found by their path; none was opened",
@@ -149,7 +140,6 @@
         "closedBy": "Others kept out by",
         "closedUnknown": "Not known: a directory above could not be looked at",
         "closedByNone": "No directory above it",
-        "emptyFiles": "empty files",
         "coverage": "Looked at: the usual places of cloud, cluster, registry, Git, database, GPG, mail, VPN and TLS keys, and .env files in homes, /srv, /opt and /var/www. Not looked at: other names and places, access control lists, containers, and whether a file really holds a credential. See also <ssh>SSH</ssh> for SSH keys, <config>Config audit</config> for secrets inside files and <history>Command history</history>.",
         "kinds": {
             "cloud": "Cloud",
@@ -172,10 +162,11 @@
             "readable_by_group": "A group can read",
             "owner_has_no_account": "Owner has no account",
             "protected_by_directory_only": "Only the directory is closed"
-        }
+        },
+        "notYet": "The credential files were not collected yet"
     },
     "tools": {
-        "what": "developer tools",
+        "what": "the developer tools",
         "hint": "They are looked for when the agent connects, on a schedule, and with “Collect now”. No tool is started.",
         "coverage": "Versions come from packages, the files of each tool and the directories of version managers; none was started, so a program copied to the host has no known version. <em>Default</em> is what the plain name leads to, unless a shell changes PATH. Not looked at: tools in projects, containers and other places.",
         "title": "Tools",
@@ -194,7 +185,8 @@
         "default": "Default",
         "version": "Version",
         "copyUnknown": "unknown",
-        "copyDefault": "default"
+        "copyDefault": "default",
+        "notYet": "The developer tools were not collected yet"
     },
     "fileCaps": {
         "binary": "Binary",
@@ -323,9 +315,6 @@
         "search": "Search path",
         "noFiles": "No watched file exists",
         "versions": "the versions",
-        "unreadPath": "path",
-        "unreadPaths": "paths",
-        "allRead": "Every watched path could be read.",
         "coverage": "Looked at: accounts, sudo, SSH, PAM, scheduled jobs, services and the paths of the project's settings. A change that is undone between two scans is not seen, and nobody knows who made one. Somebody with root on the host can hide a change."
     },
     "repositories": {
@@ -362,7 +351,7 @@
         "in": "In a {{state}}",
         "remote": "Remote",
         "lastChange": "Last change",
-        "what": "Git repositories",
+        "what": "the Git repositories",
         "hint": "They are looked for when the agent connects, on a schedule, and with “Collect now”. Git is not run.",
         "coverage": "Looked at: homes, /srv, /opt and /var/www, six directories deep. Not known, because Git is not run: whether files are changed, how far a branch is ahead, and who made the last commit. Not looked at: other places, network file systems, containers and submodules.",
         "title": "Repositories",
@@ -376,7 +365,8 @@
         "remotes": "Remotes",
         "worktreeOf": "Worktree of",
         "lastFetch": "Last fetch",
-        "has": "Has"
+        "has": "Has",
+        "notYet": "The Git repositories were not collected yet"
     },
     "logins": {
         "kinds": {

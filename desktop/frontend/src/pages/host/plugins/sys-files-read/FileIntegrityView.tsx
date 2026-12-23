@@ -226,9 +226,7 @@ function Coverage({ head }: { head: HostFileIntegrity }) {
         <AuditCoverage
             audit={{ warnings, counts: {} }}
             counts={{}}
-            one={t("collected:integrity.unreadPath")}
-            many={t("collected:integrity.unreadPaths")}
-            none={t("collected:integrity.allRead")}
+            of="path"
         >
             {t("collected:integrity.coverage")}
         </AuditCoverage>

@@ -7,7 +7,6 @@ import Section from "@/components/Section";
 import StateView from "@/components/StateView";
 import { type CredentialFile, type HostAudit, credentialFiles } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
-import { nameOf } from "@/lib/nouns";
 import { qk } from "@/lib/queryKeys";
 import { type TableState, useTableState } from "@/lib/useTableState";
 
@@ -40,12 +39,13 @@ export default function CredentialFilesView({ projectID, hostID, active }: Plugi
             {...host}
             kind="credential_files"
             what={t("collected:credentials.what")}
-            noun={[nameOf(t, "file", 1), nameOf(t, "file")]}
+            none={t("collected:credentials.notYet")}
+            noun="file"
             icon={<KeyRound />}
             hint={t("collected:credentials.hint")}
             queryKey={qk.hostCredentialFiles(projectID, hostID)}
             api={credentialFiles}
-            findings={(finding) => <ShowFlagged finding={finding} labels={flagLabels(t)} what={nameOf(t, "file")} show={showFiles} />}
+            findings={(finding) => <ShowFlagged finding={finding} labels={flagLabels(t)} noun="file" show={showFiles} />}
         >
             {(audit) => (
                 <>
@@ -111,15 +111,12 @@ function Details({ file: f }: { file: CredentialFile }) {
 
 
 function Coverage({ audit }: { audit: HostAudit }) {
-    const t = useT();
     const to = (view: string) => <Link to={`../${view}`} relative="path" className={linkClass} />;
     return (
         <AuditCoverage
             audit={audit}
-            counts={{ empty_files: t("collected:credentials.emptyFiles") }}
-            one={t("collected:coverage.place")}
-            many={t("collected:coverage.places")}
-            none={t("collected:coverage.allRead")}
+            counts={{ empty_files: "system:shared.emptyFiles" }}
+            of="place"
         >
             <Trans
                 k="collected:credentials.coverage"

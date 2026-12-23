@@ -6,6 +6,7 @@ import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 
 import { HostActionButton } from "../../HostContext";
+import { useT } from "@/i18n";
 
 // CollectNow asks the host for a kind of inventory now, instead of at the
 // next connect or on the schedule.
@@ -14,7 +15,7 @@ export default function CollectNow<T>({
     hostID,
     collect,
     done,
-    label = "Collect now",
+    label,
 }: {
     projectID: string;
     hostID: string;
@@ -23,6 +24,7 @@ export default function CollectNow<T>({
     done: (result: T) => string;
     label?: string;
 }) {
+    const t = useT();
     const queryClient = useQueryClient();
     const run = useMutation({
         mutationFn: collect,
@@ -40,7 +42,7 @@ export default function CollectNow<T>({
             onClick={() => run.mutate()}
         >
             <RotateCw />
-            {label}
+            {label ?? t("system:shared.collectNow")}
         </HostActionButton>
     );
 }

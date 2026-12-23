@@ -33,6 +33,7 @@ import {
     type ListenerRow,
     scopeLabel,
 } from "./networkSecurityColumns";
+import { type TextKey, useT } from "@/i18n";
 
 const FILTERS = ["flags"] as const;
 const CERT_FILTERS = ["cert_flags"] as const;
@@ -42,6 +43,7 @@ type HostProps = Pick<PluginUIProps, "projectID" | "hostID" | "active">;
 // host, what filters it, who answers its DNS questions, and its TLS
 // certificates (#477).
 export default function NetworkSecurityView({ projectID, hostID, active }: PluginUIProps) {
+    const t = useT();
     const key = qk.hostNetworkSecurity(projectID, hostID);
     const query = useQuery({ queryKey: key, queryFn: () => networkSecurity.get(projectID, hostID), enabled: active });
     const listeners = useTableState(FILTERS);
@@ -55,11 +57,11 @@ export default function NetworkSecurityView({ projectID, hostID, active }: Plugi
     const items = { ...host, audit, api: networkSecurity, queryKey: key };
     const more = (finding: InventoryFinding) => (
         <>
-            <ShowFlagged finding={finding} labels={LISTENER_FLAGS} what="listeners" show={(flag) => showIn("listeners", () => listeners.setFilter("flags", [flag]))} />
+            <ShowFlagged finding={finding} labels={LISTENER_FLAGS} noun="listener" show={(flag) => showIn("listeners", () => listeners.setFilter("flags", [flag]))} />
             <ShowFlagged
                 finding={finding}
                 labels={CERTIFICATE_FLAGS}
-                what="certificates"
+                noun="certificate"
                 show={(flag) => showIn("certificates", () => certificates.setFilter("cert_flags", [flag]))}
             />
         </>
@@ -84,7 +86,8 @@ export default function NetworkSecurityView({ projectID, hostID, active }: Plugi
                         type="listener"
                         id="listeners"
                         title="Listeners"
-                        aside="As of the last collection"
+                        aside={t("system:shared.asOfLast")}
+                        none={t("system:netSecurity.listeners.none")}
                         state={listeners}
                         noun="listener"
                         flags={listeners.filters.flags}
@@ -97,7 +100,8 @@ export default function NetworkSecurityView({ projectID, hostID, active }: Plugi
                         type="certificate"
                         id="certificates"
                         title="Certificates"
-                        aside="The first in each file"
+                        aside={t("system:netSecurity.certificates.aside")}
+                        none={t("system:netSecurity.certificates.none")}
                         state={certificates}
                         noun="certificate"
                         flags={certificates.filters.cert_flags}
@@ -243,9 +247,9 @@ function CertificateDetails({ row: { certificate: c } }: { row: CertificateRow }
     );
 }
 
-const COUNTS: Record<string, string> = {
-    trusted_authorities: "files of trusted authorities",
-    binary_certificates: "certificates in binary form",
+const COUNTS: Record<string, TextKey> = {
+    trusted_authorities: "system:netSecurity.notListed.authorities",
+    binary_certificates: "system:netSecurity.notListed.binary",
 };
 
 function Coverage({ audit }: { audit: HostAudit }) {
@@ -258,9 +262,7 @@ function Coverage({ audit }: { audit: HostAudit }) {
         <AuditCoverage
             audit={audit}
             counts={COUNTS}
-            one="thing"
-            many="things"
-            none="Everything that was looked at could be read."
+            of="thing"
         >
             Nothing was scanned, looked up or connected to. Not seen: a firewall outside the host, sockets and rules of
             containers with a network of their own, rules of iptables-legacy next to nftables, and certificates in other

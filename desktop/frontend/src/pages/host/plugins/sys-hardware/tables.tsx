@@ -26,6 +26,7 @@ import { flagQuery, flagsColumn } from "../shared/flags";
 import HiddenValue from "../shared/HiddenValue";
 import { type Device, DISK_FLAGS, MODULE_FLAGS, toDevice, words } from "./parts";
 import type { Noun } from "@/lib/nouns";
+import { t } from "@/i18n";
 
 type TableProps = Pick<PluginUIProps, "projectID" | "hostID" | "active"> & Pick<HostAudit, "types">;
 
@@ -85,7 +86,7 @@ function PartTable<T extends object>({ projectID, hostID, active, types, state =
 const secondary = "text-text-secondary";
 const mono = (s?: string) => <span className="font-mono wrap-anywhere">{s}</span>;
 const hidden = (label: string, v?: string) =>
-    text(label, v && <HiddenValue value={v} why="Seeing it needs inventory:secrets" />);
+    text(label, v && <HiddenValue value={v} why={t("system:shared.hidden.needs")} />);
 
 // ---------- memory modules ----------
 

@@ -9,7 +9,6 @@ import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
 import { type DeveloperTool, type HostAudit, developerTools, MAX_PAGE_LIMIT } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
-import { nameOf } from "@/lib/nouns";
 import { qk } from "@/lib/queryKeys";
 import { useTableState } from "@/lib/useTableState";
 
@@ -35,7 +34,8 @@ export default function DeveloperToolsView({ projectID, hostID, active }: Plugin
             {...host}
             kind="developer_tools"
             what={t("collected:tools.what")}
-            noun={[nameOf(t, "version", 1), nameOf(t, "version")]}
+            none={t("collected:tools.notYet")}
+            noun="version"
             icon={<Wrench />}
             hint={t("collected:tools.hint")}
             queryKey={qk.hostDeveloperTools(projectID, hostID)}
@@ -48,9 +48,7 @@ export default function DeveloperToolsView({ projectID, hostID, active }: Plugin
                     <AuditCoverage
                         audit={audit}
                         counts={{}}
-                        one={t("collected:coverage.place")}
-                        many={t("collected:coverage.places")}
-                        none={t("collected:coverage.allRead")}
+                        of="place"
                     >
                         <Trans k="collected:tools.coverage" parts={{ em: <em /> }} />
                     </AuditCoverage>

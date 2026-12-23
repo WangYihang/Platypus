@@ -212,7 +212,7 @@ function Coverage({ coverage }: { coverage: AuthCoverage }) {
     const missing = coverage.sources.filter((s) => !s.available);
     const read = coverage.sources.filter((s) => s.available);
     return (
-        <Section title={t("collected:coverage.title")}>
+        <Section title={t("system:shared.coverage")}>
             <div className="grid gap-3">
                 <p className="text-text-secondary">
                     {coverage.complete_from_unix

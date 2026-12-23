@@ -9,12 +9,8 @@ import { severityTone } from "@/lib/severity";
 import { fromNow } from "@/lib/time";
 
 import FindingText from "../../FindingText";
+import { type TextKey, useT, word } from "@/i18n";
 
-const CONFIDENCE: Record<InventoryFinding["confidence"], string> = {
-    high: "",
-    medium: "Worked out from what was read; the host did not confirm it",
-    low: "The value is an assumed default",
-};
 
 // AuditFindings lists what the rules found in a stored inventory.
 export default function AuditFindings({
@@ -25,12 +21,13 @@ export default function AuditFindings({
     /** What a finding offers under its text. */
     more?: (f: InventoryFinding) => ReactNode;
 }) {
+    const t = useT();
     const findings = audit.findings ?? [];
     return (
-        <Section title="Findings" aside={`From ${fromNow(new Date((audit.collected_at_unix ?? 0) * 1000))}`}>
+        <Section title={t("system:shared.findings.title")} aside={t("system:shared.findings.from", { when: fromNow(new Date((audit.collected_at_unix ?? 0) * 1000)) })}>
             {findings.length === 0 ? (
                 <p className="text-text-secondary">
-                    The checks found nothing{audit.incomplete ? " in what could be read" : ""}.
+                    {t(audit.incomplete ? "system:shared.findings.noneInRead" : "system:shared.findings.none")}
                 </p>
             ) : (
                 <div className="grid gap-2">
@@ -39,11 +36,11 @@ export default function AuditFindings({
                             key={f.check_id}
                             summary={
                                 <>
-                                    <Badge tone={severityTone(f.severity)}>{f.severity}</Badge>
+                                    <Badge tone={severityTone(f.severity)}>{word("system:shared.severity", f.severity)}</Badge>
                                     <span className="min-w-0 flex-1 basis-60 font-medium">{f.title}</span>
                                     {f.confidence !== "high" && (
-                                        <span className="text-xs text-text-muted" title={CONFIDENCE[f.confidence]}>
-                                            {f.confidence} confidence
+                                        <span className="text-xs text-text-muted" title={t(`system:shared.confidenceWhy.${f.confidence}`)}>
+                                            {t(`system:shared.confidence.${f.confidence}`)}
                                         </span>
                                     )}
                                 </>
@@ -62,9 +59,10 @@ export default function AuditFindings({
 // NotCovered says what a collection does not cover, so a gap is not taken
 // for a clean result.
 export function NotCovered({ notes }: { notes: readonly string[] }) {
+    const t = useT();
     if (notes.length === 0) return null;
     return (
-        <Alert tone="warning" title="Not everything was read">
+        <Alert tone="warning" title={t("system:shared.notAllRead")}>
             <ul className="list-disc pl-4 text-xs">
                 {notes.map((n, i) => (
                     <li key={i}>{n}</li>
@@ -74,22 +72,15 @@ export function NotCovered({ notes }: { notes: readonly string[] }) {
     );
 }
 
+/** What a collection looks at, in the texts of system:shared.unread and allRead. */
+type LookedAt = "container" | "file" | "part" | "path" | "place" | "thing";
+
 // Unread lists what a collection found but could not read.
-export function Unread({
-    warnings,
-    one,
-    many,
-    none,
-}: {
-    warnings: readonly InventoryWarning[];
-    one: string;
-    many: string;
-    none: string;
-}) {
-    const n = warnings.length;
-    if (n === 0) return <Alert>{none}</Alert>;
+export function Unread({ warnings, of }: { warnings: readonly InventoryWarning[]; of: LookedAt }) {
+    const t = useT();
+    if (warnings.length === 0) return <Alert>{t(`system:shared.allRead.${of}`)}</Alert>;
     return (
-        <Disclosure summary={`${n} ${n === 1 ? one : many} could not be read or understood`}>
+        <Disclosure summary={t(`system:shared.unread.${of}`, { count: warnings.length })}>
             <ul className="grid list-disc gap-1 pl-4">
                 {warnings.map((w, i) => (
                     <li key={i} className="wrap-anywhere">
@@ -108,28 +99,31 @@ export function Unread({
 export function AuditCoverage({
     audit,
     counts,
+    of,
     children,
-    ...unread
 }: {
     audit: { warnings: readonly InventoryWarning[]; counts: Record<string, number> };
-    /** What each of the audit's counts is of. */
-    counts: Record<string, string>;
+    /** The text of each of the audit's counts, with {{n}}. */
+    counts: Record<string, TextKey>;
+    of: LookedAt;
     children: ReactNode;
-    one: string;
-    many: string;
-    none: string;
 }) {
+    const t = useT();
     const left = Object.entries(audit.counts).filter(([, n]) => n > 0);
     return (
-        <Section title="Coverage">
+        <Section title={t("system:shared.coverage")}>
             <div className="grid gap-3">
                 <p className="text-text-secondary">{children}</p>
                 {left.length > 0 && (
                     <p className="text-text-secondary">
-                        Not listed: {left.map(([k, v]) => `${v} ${counts[k] ?? k.replaceAll("_", " ")}`).join(", ")}.
+                        {t("system:shared.notListed", {
+                            items: left
+                                .map(([k, n]) => (counts[k] ? t(counts[k], { n }) : `${n} ${k.replaceAll("_", " ")}`))
+                                .join(t("system:shared.listComma")),
+                        })}
                     </p>
                 )}
-                <Unread warnings={audit.warnings} {...unread} />
+                <Unread warnings={audit.warnings} of={of} />
             </div>
         </Section>
     );

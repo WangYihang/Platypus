@@ -17,6 +17,7 @@ import type { PluginUIProps } from "../registry";
 import AuditTable from "../shared/AuditTable";
 import AuditView from "../shared/AuditView";
 import { useInventoryStatus } from "../shared/CollectionStatus";
+import { useT } from "@/i18n";
 
 const COLUMNS: ServerColumn<HostNeighbour>[] = [
     { id: "machine", header: "Machine", primary: true, cell: (n) => <Machine {...n} /> },
@@ -40,6 +41,7 @@ const COLUMNS: ServerColumn<HostNeighbour>[] = [
 // NeighboursView is whom the host's kernel knew on its networks at the last
 // collection (#490).
 export default function NeighboursView({ projectID, hostID, active }: PluginUIProps) {
+    const t = useT();
     const host = { projectID, hostID, active };
     const state = useTableState([]);
     const queryKey = qk.hostNeighbours(projectID, hostID);
@@ -49,8 +51,9 @@ export default function NeighboursView({ projectID, hostID, active }: PluginUIPr
         <AuditView
             {...host}
             kind="neighbours"
-            what="neighbours"
-            noun={["machine", "machines"]}
+            what={t("system:neighbours.these")}
+            none={t("system:neighbours.notCollected")}
+            noun="machine"
             icon={<Radar />}
             hint="They are read when the agent connects, on a schedule, and with “Collect now”. Nothing is sent into the network."
             queryKey={queryKey}

@@ -20,7 +20,6 @@ import {
     listHostContainers,
     refreshHostContainers,
 } from "@/lib/api";
-import { nameOf } from "@/lib/nouns";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { type TableState, useTableState } from "@/lib/useTableState";
@@ -83,7 +82,7 @@ export default function ContainersView({ projectID, hostID, active }: PluginUIPr
                             <ShowFlagged
                                 finding={finding}
                                 labels={flagLabels(t)}
-                                what={nameOf(t, "container")}
+                                noun="container"
                                 show={(flag) => {
                                     state.setFilter("flags", [flag]);
                                     document.getElementById("containers-list")?.scrollIntoView({ block: "start" });
@@ -94,15 +93,10 @@ export default function ContainersView({ projectID, hostID, active }: PluginUIPr
                     <Runtimes runtimes={audit.runtimes} />
                     <Containers {...host} audit={audit} state={state} />
                     <Images {...host} audit={audit} />
-                    <Section title={t("collected:coverage.title")}>
+                    <Section title={t("system:shared.coverage")}>
                         <div className="grid gap-3">
                             <p className="text-text-secondary">{t("collected:containers.coverage")}</p>
-                            <Unread
-                                warnings={audit.warnings}
-                                one={t("collected:containers.unreadOne")}
-                                many={t("collected:containers.unreadMany")}
-                                none={t("collected:containers.allRead")}
-                            />
+                            <Unread warnings={audit.warnings} of="container" />
                         </div>
                     </Section>
                 </>

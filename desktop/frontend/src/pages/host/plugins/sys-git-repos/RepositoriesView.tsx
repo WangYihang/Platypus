@@ -5,7 +5,6 @@ import DataList from "@/components/DataList";
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
 import { type GitRepository, type HostAudit, gitRepositories } from "@/lib/api";
-import { nameOf } from "@/lib/nouns";
 import { qk } from "@/lib/queryKeys";
 import { type TableState, useTableState } from "@/lib/useTableState";
 
@@ -36,12 +35,13 @@ export default function RepositoriesView({ projectID, hostID, active }: PluginUI
             {...host}
             kind="git_repositories"
             what={t("collected:repositories.what")}
-            noun={[nameOf(t, "repository", 1), nameOf(t, "repository")]}
+            none={t("collected:repositories.notYet")}
+            noun="repository"
             icon={<FolderGit2 />}
             hint={t("collected:repositories.hint")}
             queryKey={qk.hostGitRepositories(projectID, hostID)}
             api={gitRepositories}
-            findings={(f) => <ShowFlagged finding={f} labels={flagLabels(t)} what={nameOf(t, "repository")} show={show} />}
+            findings={(f) => <ShowFlagged finding={f} labels={flagLabels(t)} noun="repository" show={show} />}
         >
             {(audit) => (
                 <>
@@ -49,9 +49,7 @@ export default function RepositoriesView({ projectID, hostID, active }: PluginUI
                     <AuditCoverage
                         audit={audit}
                         counts={{}}
-                        one={t("collected:coverage.place")}
-                        many={t("collected:coverage.places")}
-                        none={t("collected:coverage.allRead")}
+                        of="place"
                     >
                         {t("collected:repositories.coverage")}
                     </AuditCoverage>
