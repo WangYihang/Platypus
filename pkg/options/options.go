@@ -108,7 +108,7 @@ type cli struct {
 
 	DataDir string `name:"data-dir" env:"PLATYPUS_DATA_DIR" placeholder:"PATH" help:"Persistent state root. Defaults to ~/.platypus/agent (or /var/lib/platypus when running as root)."`
 
-	EnrollThrough string `name:"enroll-through" env:"PLATYPUS_ENROLL_THROUGH" placeholder:"URL" help:"Enroll through a managed host, where this one does not reach the server itself: https://join:TICKET@HOST:PORT, as in the install command. Ignored after enrollment." secret:"true"`
+	EnrollThrough string `name:"enroll-through" env:"PLATYPUS_ENROLL_THROUGH" placeholder:"URL" help:"Enroll through a managed host, where this one does not reach the server itself. Takes the address with a ticket from the install command. Ignored after enrollment." secret:"true"`
 
 	Detach     bool `name:"detach" help:"Detach into the background after startup (setsid; reparented to init). Bootstrap scripts pass this automatically; default stays in the foreground."`
 	SelfDelete bool `name:"self-delete" help:"Remove the temporary bootstrap binary after detaching. Only applies to bootstrap temp files named platypus-agent-*."`

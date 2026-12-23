@@ -178,7 +178,7 @@ Go's 100: less memory for a little more CPU.
 | `--tls-ca` | `PLATYPUS_TLS_CA` |  | Extra CA certificate(s) for the HTTPS connection to the server, base64-encoded PEM, trusted in addition to the system roots. Only needed when the server (or a proxy in front of it) uses a private CA. Persisted at enrollment. |
 | `--tls-ca-file` | `PLATYPUS_TLS_CA_FILE` |  | Like --tls-ca, but read PEM from this file. |
 | `--data-dir` | `PLATYPUS_DATA_DIR` |  | Persistent state root. Defaults to ~/.platypus/agent (or /var/lib/platypus when running as root). |
-| `--enroll-through` | `PLATYPUS_ENROLL_THROUGH` |  | **secret** Enroll through a managed host, where this one does not reach the server itself: https://join:TICKET@HOST:PORT, as in the install command. Ignored after enrollment. |
+| `--enroll-through` | `PLATYPUS_ENROLL_THROUGH` |  | **secret** Enroll through a managed host, where this one does not reach the server itself. Takes the address with a ticket from the install command. Ignored after enrollment. |
 | `--detach` |  |  | Detach into the background after startup (setsid; reparented to init). Bootstrap scripts pass this automatically; default stays in the foreground. |
 | `--self-delete` |  |  | Remove the temporary bootstrap binary after detaching. Only applies to bootstrap temp files named platypus-agent-*. |
 | `--no-forwarding` | `PLATYPUS_AGENT_NO_FORWARDING` |  | Never forward ports through this host, whatever the server allows. |
