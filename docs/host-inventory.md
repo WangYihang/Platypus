@@ -1085,7 +1085,7 @@ those before. A check has
 | Dumps and archives | the files, such as `/backup/db/*.sql.gz` |
 | rsync to a directory | the directory, or a file that the job writes last. Of a directory only the age is judged, and that changes only when something directly in it does |
 | restic | `…/snapshots/*` on the host with the repository, only the age: each backup adds a small file there |
-| Borg | `/root/.cache/borg/*/files` on the host that is backed up, only the age: the last run of `borg create` as that user. It says nothing about the repository |
+| Borg | `/root/.cache/borg/*/files` on the host that is backed up, only the age: the last run of `borg create` as that user, also one that ended with warnings, such as for a directory that is gone. It says nothing about the repository |
 | A service or timer | its unit: the last run that ended with exit code 0, as [services](#services) knows it |
 
 | Problem (`backups.…`) | Severity | When |

@@ -84,7 +84,7 @@
         "kindHint": {
             "files": "The newest file that matches counts. Of a directory, as rsync makes one, only the age is judged.",
             "restic": "On the host with the repository: each backup adds a small file to its directory snapshots.",
-            "borg": "On the host that is backed up: the last run of borg create changes this file in the home of its user. The repository is not looked at.",
+            "borg": "On the host that is backed up: the last run of borg create, also one that ended with warnings, changes this file in the home of its user. The repository is not looked at.",
             "unit": "The last run that ended without an error counts, as the view Services knows it."
         },
         "name": "Name",
