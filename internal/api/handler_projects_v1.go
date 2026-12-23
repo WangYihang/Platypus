@@ -58,9 +58,8 @@ type projectResponse struct {
 	AISummariesEnabled bool `json:"ai_summaries_enabled"`
 	// LogForwardLevel is the minimum level of agent and plugin log
 	// lines the project's agents forward: off, error, warn, info or
-	// debug. Empty in the answer to creating a project, which starts
-	// with warn.
-	LogForwardLevel string `json:"log_forward_level" enums:",off,error,warn,info,debug"`
+	// debug.
+	LogForwardLevel string `json:"log_forward_level" enums:"off,error,warn,info,debug"`
 }
 
 type memberResponse struct {

@@ -11926,10 +11926,8 @@ definitions:
         description: |-
           LogForwardLevel is the minimum level of agent and plugin log
           lines the project's agents forward: off, error, warn, info or
-          debug. Empty in the answer to creating a project, which starts
-          with warn.
+          debug.
         enum:
-        - ""
         - "off"
         - error
         - warn

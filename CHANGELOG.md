@@ -631,6 +631,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (ui) The marketplace, and the network security and package audits of a host,
   no longer break on a plugin without capabilities, a socket without a known
   program or a repository without addresses or keys.
+- (api) The answer to creating a project has its `log_forward_level`, `warn`; it
+  was empty.
 - (sdk) Ten types of the Python client shared their name with another one,
   which replaced them. Now a list is called after what it holds:
   `AlertView` is one alert, `ReportListAlertView` the alerts of a report.

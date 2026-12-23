@@ -35573,10 +35573,9 @@
                     "type": "string"
                 },
                 "log_forward_level": {
-                    "description": "LogForwardLevel is the minimum level of agent and plugin log\nlines the project's agents forward: off, error, warn, info or\ndebug. Empty in the answer to creating a project, which starts\nwith warn.",
+                    "description": "LogForwardLevel is the minimum level of agent and plugin log\nlines the project's agents forward: off, error, warn, info or\ndebug.",
                     "type": "string",
                     "enum": [
-                        "",
                         "off",
                         "error",
                         "warn",

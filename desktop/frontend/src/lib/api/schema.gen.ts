@@ -4492,10 +4492,9 @@ export interface ProjectResponse {
     /**
      * LogForwardLevel is the minimum level of agent and plugin log
      * lines the project's agents forward: off, error, warn, info or
-     * debug. Empty in the answer to creating a project, which starts
-     * with warn.
+     * debug.
      */
-    log_forward_level: "" | "off" | "error" | "warn" | "info" | "debug";
+    log_forward_level: "off" | "error" | "warn" | "info" | "debug";
     name: string;
     slug: string;
 }

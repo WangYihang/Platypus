@@ -316,7 +316,7 @@ function JobRow({
                         style={{
                             width: `${pct ?? 100}%`,
                             height: "100%",
-                            background: job.state === "paused" ? palette.warning : palette.info,
+                            background: job.state === "running" ? palette.info : palette.warning,
                             opacity: pct === null ? 0.4 : 1,
                         }}
                     />

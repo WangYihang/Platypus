@@ -12,7 +12,7 @@ export default function CollectionSettings() {
         <div className="grid max-w-180 gap-4">
             <LogForwardingCard
                 projectID={project.id}
-                level={project.log_forward_level || "warn"}
+                level={project.log_forward_level}
                 onChanged={refresh}
             />
             <InventoryPolicyCard projectID={project.id} />
