@@ -20,8 +20,8 @@ describe("bulkTargets", () => {
         expect(selectorLabel([])).toBe("");
     });
 
-    it("commandFromLine runs through sh -c or splits on spaces", () => {
-        expect(commandFromLine("  uptime && df -h ", true)).toEqual({ command: "sh", args: ["-c", "uptime && df -h"] });
+    it("commandFromLine leaves the line to the shell or splits on spaces", () => {
+        expect(commandFromLine("  uptime && df -h ", true)).toEqual({ command: "uptime && df -h", shell: true });
         expect(commandFromLine("ls  -la /tmp", false)).toEqual({ command: "ls", args: ["-la", "/tmp"] });
     });
 });

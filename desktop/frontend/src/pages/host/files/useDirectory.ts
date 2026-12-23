@@ -6,6 +6,7 @@ import type { BrowsePage, BrowseSort, FileEntryDTO } from "@/platform/App.web";
 import { useOnValueChange } from "../../../lib/useOnValueChange";
 import { useBeforeRefresh } from "@/lib/refreshPage";
 import { usePreference } from "../../../lib/preferences";
+import { DRIVES } from "./paths";
 
 // useDirectory wraps the file-listing RPC for a session. Remembers
 // the last visited path in localStorage so reopening the tab lands
@@ -88,10 +89,11 @@ export interface DirectoryPaging {
 }
 
 function readSavedPath(sessionHash: string, root: string): string {
+    // A host with drives always starts at their list.
+    if (root === DRIVES) return root;
     try {
         const saved = localStorage.getItem(LAST_DIR_KEY(sessionHash));
-        // "/" was saved for Windows hosts too, where it is no path.
-        if (saved && saved !== "/") return saved;
+        if (saved) return saved;
     } catch {
         // localStorage may be unavailable in some embedded WebViews.
     }
@@ -230,10 +232,11 @@ export function useDirectory(
         return page;
     }, [mode, pos, projectID, sessionHash, path, pageSize, view, queryClient, dirKey]);
 
-    const { data, isFetching, error } = useQuery({
+    const { data: page, isFetching, error } = useQuery({
         queryKey,
         queryFn: fetchPage,
-        enabled,
+        // The drives come with the host's facts, see DriveList.
+        enabled: enabled && path !== DRIVES,
         // The directory contents are scoped to a live session — once
         // we leave, the cache value goes stale instantly. Keep the
         // entry around briefly so a quick "Up → re-cd same dir"
@@ -243,6 +246,9 @@ export function useDirectory(
         // one loads, instead of blanking the listing on every request.
         placeholderData: keepPreviousData,
     });
+
+    // The page before stays there until the next one comes.
+    const data = path === DRIVES ? undefined : page;
 
     useEffect(() => {
         if (data) writeSavedPath(sessionHash, path);
@@ -308,9 +314,10 @@ export function useDirectory(
     }, [mode]);
     useBeforeRefresh(dropSnapshot);
     const reload = useCallback(() => {
+        if (path === DRIVES) return;
         dropSnapshot();
         void queryClient.invalidateQueries({ queryKey: dirKey });
-    }, [dropSnapshot, queryClient, dirKey]);
+    }, [path, dropSnapshot, queryClient, dirKey]);
 
     // Reset the path when the session changes — switching hosts
     // shouldn't carry a stale `/var/log` over from the previous one.

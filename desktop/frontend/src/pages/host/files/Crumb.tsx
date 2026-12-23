@@ -1,6 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
 
 import { cn } from "@/lib/cn";
+import { DRIVES } from "./paths";
 
 interface Props {
     path: string;
@@ -14,7 +15,8 @@ interface Props {
 export default function Crumb({ path, label, onClick, isLast }: Props) {
     const { setNodeRef, isOver } = useDroppable({
         id: `crumb:${path}`,
-        data: { dirName: label, isDir: true, fullPath: path, isCrumb: true },
+        data: { dirName: path, isDir: true, fullPath: path, isCrumb: true },
+        disabled: path === DRIVES,
     });
     return (
         <button

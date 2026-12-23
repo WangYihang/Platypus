@@ -120,6 +120,7 @@
         "title": "请求内容",
         "command": "命令",
         "through": "执行方式",
+        "shell": "sh -c，Windows 上为 cmd /c",
         "directory": "目录",
         "timeout": "时间限制",
         "perHost": "每台主机 {{time}}",

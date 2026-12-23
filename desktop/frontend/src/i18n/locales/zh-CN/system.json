@@ -620,7 +620,7 @@
             "active": "正常"
         },
         "includeSystem": "包括系统账号",
-        "searchUsers": "搜索名称、用户组或 shell",
+        "searchUsers": "搜索名称或用户组",
         "searchGroups": "搜索名称或成员",
         "search": "搜索",
         "none": "除系统账号外没有其他账号",

@@ -287,6 +287,15 @@ MCP 的 `list_hosts` 工具用 `tags` 接受同样的筛选（`["env=prod", "rol
 | `GET topology` | agent 和 mesh 连接，显示拓扑时读取。 |
 | `GET sessions/stats` | 最近 24 小时每小时的会话数、会话最多的主机、正在进行的数量，以及最近五次打开和关闭。 |
 
+## Windows 主机
+
+*Files* 先列出 agent 能看到的所有磁盘：盘符、卷标、已用空间和总空间。点击一个磁盘就打开它，在 `C:\` 点“上一级”会回到磁盘列表，指向某个路径的链接仍然直接打开那个路径。
+可移动磁盘和网络磁盘连接着的时候会列出来，没有光盘的光驱不会列出来。
+用户映射的网络磁盘只属于那个用户的登录会话，以 SYSTEM 运行的 agent 看不到。
+
+页面上不显示 Windows 没有的内容，例如 `rwxr-xr-x` 这样的权限、UID 和 GID、sudoers、平均负载和挂载点。
+*Processes* 显示 PID、名称、命令行和工作集，占用内存最多的排在最前面。
+
 ## 刷新页面
 
 页面会跟着服务端的通知更新，例如有主机离线；其他内容大多每隔几秒到一分钟重新读取一次。点击顶栏里你名字缩写左边的刷新按钮，
@@ -339,8 +348,8 @@ curl -X POST -H "$H" "$API/hosts/bulk/tags" \
 
 ### 运行命令
 
-对话框里填写一行命令和以秒为单位的超时时间（默认 30，最多 300）。命令默认通过 `sh -c` 运行；对 Windows 主机，
-或者想直接运行程序、只按空格拆分这一行时，取消勾选。超过一台主机时，要先输入主机的数量，**Run** 才能点击。
+对话框里填写一行命令和以秒为单位的超时时间（默认 30，最多 300）。命令默认通过 `sh -c` 运行，
+在 Windows 主机上通过 `cmd /c`；想直接运行程序、只按空格拆分这一行时，取消勾选。超过一台主机时，要先输入主机的数量，**Run** 才能点击。
 之后任务页面会显示每台主机的退出码和输出。
 
 通过 REST：
@@ -348,12 +357,14 @@ curl -X POST -H "$H" "$API/hosts/bulk/tags" \
 ```sh
 curl -X POST -H "$H" "$API/agents/bulk/exec" -d '{
   "agent_ids": ["'$AGENT1'", "'$AGENT2'"],
-  "command": "sh", "args": ["-c", "uptime && df -h /"],
+  "command": "uptime && df -h /", "shell": true,
   "timeout_ms": 60000,
   "selector": "tag:env=prod"
 }'
 ```
 
+- 带 `shell` 时，`command` 是交给每台主机的 shell 的一行命令：`sh -c`，Windows 上为 `cmd /c`。不带时，`command` 是程序，
+  `args` 是它的参数。
 - `timeout_ms` 是每台主机的超时时间：不填或为 0 时是 30 000，超过 300 000（5 分钟）时按 300 000 计算。
 - 每台主机的 `stdout` 和 `stderr`（在 JSON 里是 base64）只保留开头的 16 KiB。`stdout_truncated` / `stderr_truncated`
   说明有没有被截断，`stdout_bytes` / `stderr_bytes` 是完整的大小。
@@ -387,7 +398,7 @@ curl -X POST -H "$H" "$API/agents/bulk/exec" -d '{
 
 | `kind` | 由什么启动 | 权限 | `request` 的内容 |
 |---|---|---|---|
-| `exec` | [`agents/bulk/exec`](#运行命令) | `hosts:exec` | 命令、`args`、`cwd`、`timeout_ms`、`env_names` |
+| `exec` | [`agents/bulk/exec`](#运行命令) | `hosts:exec` | 命令、`args`、`shell`、`cwd`、`timeout_ms`、`env_names` |
 | `agent_upgrade` | [`agent_upgrades`](#升级-agent) | `hosts:upgrade` | `target_version`、`channel` |
 | `plugin_install` | [`agents/bulk/install_plugin`](#安装插件) | `plugins:manage` | `plugin_id`、`version`、`source`、`publisher_key_id`、`wasm_sha256`、`granted_capabilities`，以及已批准的 `scope_digest` |
 | `plugin_upgrade` | [`agents/bulk/upgrade_plugin`](../plugins/USERS.md#upgrading-and-rolling-back) | `plugins:manage` | 同上；`granted_capabilities` 是在每台主机已有的权限之外，额外授予的权限 |

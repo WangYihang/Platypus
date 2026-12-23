@@ -17,7 +17,7 @@ const list = vi.mocked(listHostProcesses);
 
 // host answers like an agent running n processes, busiest first; the
 // last one is named "needle".
-function host(n: number) {
+function host(n: number, os = "linux") {
     list.mockImplementation(async (_pid, _hid, opts = {}) => {
         const all = Array.from(
             { length: n },
@@ -29,7 +29,7 @@ function host(n: number) {
     render(
         <MemoryRouter>
             <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-                <ProcessesTab projectID="p1" hostID="h1" agentID="a1" active />
+                <ProcessesTab projectID="p1" hostID="h1" agentID="a1" hostOS={os} active />
             </QueryClientProvider>
         </MemoryRouter>,
     );
@@ -68,5 +68,13 @@ describe("<ProcessesTab> search", () => {
         expect(screen.queryByRole("button", { name: "Name" })).toBeNull();
         fireEvent.click(screen.getByRole("button", { name: "RSS" }));
         await waitFor(() => expect(list).toHaveBeenLastCalledWith("p1", "h1", { top: MAX_PROCESSES, sort: "rss" }));
+    });
+
+    it("starts with the largest on Windows, where the agent knows no more", async () => {
+        host(3, "windows");
+        await screen.findByText("3 processes");
+        expect(list).toHaveBeenCalledWith("p1", "h1", { top: MAX_PROCESSES, sort: "rss" });
+        expect(screen.getByRole("button", { name: "Working set" })).toBeInTheDocument();
+        expect(screen.queryByText("CPU %")).toBeNull();
     });
 });

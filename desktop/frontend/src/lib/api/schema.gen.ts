@@ -1031,6 +1031,11 @@ export interface BulkExecRequest {
      */
     selector?: string;
     /**
+     * Shell takes command as a line for the shell of each host:
+     * `sh -c`, on Windows `cmd /c`. args must be empty then.
+     */
+    shell?: boolean;
+    /**
      * TimeoutMS bounds the command on each host: 0 means 30 s, and
      * more than 5 min is lowered to 5 min.
      */
@@ -1817,6 +1822,8 @@ export interface Disk {
 export interface DiskPartition {
     device?: string;
     fstype?: string;
+    /** The volume's name, which only Windows reports. */
+    label?: string;
     mountpoint?: string;
     total_bytes?: number;
     used_bytes?: number;

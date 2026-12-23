@@ -58,6 +58,13 @@
         "windows": "Windows installation",
         "programData": "Application data shared across users"
     },
+    "drives": {
+        "title": "Drives",
+        "these": "the drives",
+        "used": "{{used}} of {{total}} used",
+        "none": "No drives",
+        "noneHint": "The agent reported none. A path can still be typed in above."
+    },
     "failed": {
         "uploadOne": "upload {{name}}: {{error}}",
         "upload": "upload: {{error}}",
@@ -113,11 +120,11 @@
         "newFolder": "Create a directory inside {{parent}}.",
         "fileName": "File name",
         "folderName": "Folder name",
-        "rename": "Rename {{name}} (cross-filesystem moves may fail with EXDEV).",
+        "rename": "Rename {{name}} (a move to another file system may fail).",
         "newName": "New name",
         "chmod": {
             "title": "Change mode",
-            "text": "Set octal permissions for {{name}} (e.g. 644 for rw-r--r--). On Windows only the owner-write bit is meaningful.",
+            "text": "Set octal permissions for {{name}} (e.g. 644 for rw-r--r--).",
             "mode": "Octal mode",
             "invalid": "Mode must be 3 or 4 octal digits (e.g. 644 or 0755)",
             "removesSpecial": "Setuid, setgid and sticky cannot be set here. Saving removes them (now {{mode}}).",
@@ -222,7 +229,6 @@
     "archive": {
         "tar": "tar (uncompressed)",
         "targz": "tar.gz (gzip-compressed tarball)",
-        "zip": "zip (cross-platform)",
         "title": "Download as archive",
         "text": "Folders can't be saved through the OS file picker directly — pick how to package the selection.",
         "packaging": "Packaging:",

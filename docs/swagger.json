@@ -2566,7 +2566,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Runs the same shell command on every agent_id in parallel.\nok=true means the agent ran the command and reported back; a\nnon-zero exit_code does NOT flip ok to false (that's a successful\nround-trip with a structured \"command failed\" outcome). Use the\n`error` field to detect transport / agent_offline failures\n(an offline agent's error starts with \"agent_offline:\").\nLimits: at most 500 agent_ids (else 400); timeout_ms defaults to\n30000 and is lowered to at most 300000; each host's stdout and stderr\nare clipped to 16 KiB (see *_truncated and *_bytes).\nselector is recorded in the activity log only. An agent_id named\ntwice runs the command once and gets a row each time.\nThe command (sealed; env values are deleted when it ends) and each\nhost's output (as sent) are stored as a bulk task: see\n/projects/{pid}/bulk_tasks. With \"async\": true the call answers 202\nwith that task at once.",
+                "description": "Runs the same command on every agent_id in parallel: the program\ncommand with args or, with \"shell\": true, the line command through\n`sh -c`, on Windows hosts `cmd /c`.\nok=true means the agent ran the command and reported back; a\nnon-zero exit_code does NOT flip ok to false (that's a successful\nround-trip with a structured \"command failed\" outcome). Use the\n`error` field to detect transport / agent_offline failures\n(an offline agent's error starts with \"agent_offline:\").\nLimits: at most 500 agent_ids (else 400); timeout_ms defaults to\n30000 and is lowered to at most 300000; each host's stdout and stderr\nare clipped to 16 KiB (see *_truncated and *_bytes).\nselector is recorded in the activity log only. An agent_id named\ntwice runs the command once and gets a row each time.\nThe command (sealed; env values are deleted when it ends) and each\nhost's output (as sent) are stored as a bulk task: see\n/projects/{pid}/bulk_tasks. With \"async\": true the call answers 202\nwith that task at once.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3035,14 +3035,13 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Listed as a transfer; its ID is in the header X-Transfer-Id. X-Total-Bytes\nis the size of the files, not of the archive. format is tar, tar.gz or\nzip. What the agent cannot read is left out: the transfer's error_message\nthen starts with \"incomplete\", and PLATYPUS-INCOMPLETE.txt in the archive\nlists it. Needs files:read.",
+                "description": "Listed as a transfer; its ID is in the header X-Transfer-Id. X-Total-Bytes\nis the size of the files, not of the archive. format is tar or\ntar.gz. What the agent cannot read is left out: the transfer's error_message\nthen starts with \"incomplete\", and PLATYPUS-INCOMPLETE.txt in the archive\nlists it. Needs files:read.",
                 "consumes": [
                     "application/json"
                 ],
                 "produces": [
                     "application/x-tar",
                     "application/gzip",
-                    "application/zip",
                     "application/json"
                 ],
                 "tags": [
@@ -31805,6 +31804,10 @@
                 "fstype": {
                     "type": "string"
                 },
+                "label": {
+                    "description": "The volume's name, which only Windows reports.",
+                    "type": "string"
+                },
                 "mountpoint": {
                     "type": "string"
                 },
@@ -32390,6 +32393,10 @@
                 "selector": {
                     "description": "Selector is how the caller chose agent_ids, e.g.\n\"tag:env=prod,tag:role=db\". Recorded in the activity log only:\nthe command goes to agent_ids.",
                     "type": "string"
+                },
+                "shell": {
+                    "description": "Shell takes command as a line for the shell of each host:\n`sh -c`, on Windows `cmd /c`. args must be empty then.",
+                    "type": "boolean"
                 },
                 "timeout_ms": {
                     "description": "TimeoutMS bounds the command on each host: 0 means 30 s, and\nmore than 5 min is lowered to 5 min.",

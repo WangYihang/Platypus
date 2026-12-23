@@ -637,7 +637,7 @@
             "active": "Active"
         },
         "includeSystem": "Include system accounts",
-        "searchUsers": "Search name, group or shell",
+        "searchUsers": "Search name or group",
         "searchGroups": "Search name or member",
         "search": "Search",
         "none": "No accounts but those of the system",
