@@ -894,6 +894,76 @@
         },
         "*.generic-password": {
             "title": "密码赋值"
+        },
+        "windows.defender.realtime_off": {
+            "title": "Microsoft Defender 的实时保护已关闭",
+            "description": "这台主机的防病毒软件是 Defender，但它不会在打开文件和运行程序时检查它们。进入主机的恶意软件可以直接运行。",
+            "remediation": "开启它：`Set-MpPreference -DisableRealtimeMonitoring $false`。如果证据里提到策略，就在策略里改，在主机上改会被覆盖。如果这台主机由别的防病毒软件保护，就把 Defender 设为被动模式或卸载它，这样才清楚由谁负责。"
+        },
+        "windows.defender.signatures_old": {
+            "title": "Microsoft Defender 的病毒库很旧",
+            "description": "Defender 每天会收到好几次新的病毒库。病毒库旧了，就认不出新出现的恶意软件。",
+            "remediation": "运行 `Update-MpSignature`，如果失败就看它的报错。检查主机能不能连上 Microsoft 或为它提供更新的服务器。"
+        },
+        "windows.firewall.off": {
+            "title": "Windows 防火墙已关闭",
+            "description": "在使用这个配置文件的网络上，程序打开的每个端口都能被访问到，除非主机前面有别的设备拦住。",
+            "remediation": "不要把自己锁在外面：先确认有规则允许从你的网络使用远程桌面或你管理这台主机的其他方式（`Get-NetFirewallRule -Enabled True -Direction Inbound`），并准备好能用的控制台。然后开启：`Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True`。如果证据里提到策略，就在策略里改，在主机上改会被覆盖。"
+        },
+        "windows.firewall.inbound_allowed": {
+            "title": "Windows 防火墙放行所有入站连接",
+            "description": "防火墙开着，但在使用这个配置文件的网络上，没有规则提到的入站连接也会放行。这样和关闭防火墙没有区别。",
+            "remediation": "不要把自己锁在外面：先确认有规则允许从你的网络使用远程桌面或你管理这台主机的其他方式，并准备好能用的控制台。然后运行 `Set-NetFirewallProfile -Profile Domain,Private,Public -DefaultInboundAction Block`。如果证据里提到策略，就在策略里改，在主机上改会被覆盖。"
+        },
+        "windows.rdp.no_nla": {
+            "title": "远程桌面在登录之前就打开会话",
+            "description": "没有网络级别身份验证时，能访问到这个端口的人都会看到登录界面，也能接触到它背后的代码。BlueKeep 这样的漏洞在这种情况下不需要密码就能利用。",
+            "remediation": "保持当前会话不要断开，勾选“仅允许运行使用网络级别身份验证的远程桌面的计算机连接”（`UserAuthentication` = 1），再测试一次新的登录，成功后才关闭原来的会话。密码已过期的账号不能用这种方式登录：准备好能用的控制台。如果证据里提到策略，就在策略里改。"
+        },
+        "windows.smb1.server_on": {
+            "title": "主机通过 SMBv1 共享文件",
+            "description": "这个协议的第一版不能防止有人在中间篡改，WannaCry 等蠕虫就是通过它传播的。从 2017 年起，Microsoft 默认不再安装它。",
+            "remediation": "先查清有没有旧设备还需要它：运行 `Set-SmbServerConfiguration -AuditSmb1Access $true`，观察几天 Microsoft-Windows-SMBServer/Audit 日志。然后用 `Set-SmbServerConfiguration -EnableSMB1Protocol $false` 关闭，不需要重启。"
+        },
+        "windows.administrators.everybody": {
+            "title": "几乎所有人都是管理员",
+            "description": "Administrators 组里有一个包含几乎所有账号的组。只要有任何一个账号，或者盗用了一个，就能控制这台主机。",
+            "remediation": "先添加真正管理这台主机的账号或组，并用其中一个测试登录。然后把这个组从 Administrators 里删除：`Remove-LocalGroupMember -SID S-1-5-32-544 -Member <证据里的 SID>`。如果它又出现了，说明是域的策略添加的。"
+        },
+        "windows.guest.enabled": {
+            "title": "来宾账号已启用",
+            "description": "它默认没有密码，所以没有账号的人也可能访问共享或打开会话，而且事后查不出是谁。",
+            "remediation": "给需要访问的人各自建立账号。然后停用它：`Get-LocalUser | Where-Object SID -like '*-501' | Disable-LocalUser`。"
+        },
+        "windows.autologon.password": {
+            "title": "注册表里有明文密码",
+            "description": "它用来让某个账号自动登录。主机上的每个用户都能读到它，拿到备份或硬盘的人也能。",
+            "remediation": "删除 `HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon` 下的值 `DefaultPassword`，并修改这个账号的密码，因为它可能已经泄露。如果主机必须自动登录，就用 Sysinternals 的 Autologon 来设置，它会加密保存密码，并且使用权限很少的账号。"
+        },
+        "windows.autologon.on": {
+            "title": "Windows 会自动登录一个账号",
+            "description": "能接触到屏幕或能重启主机的人，不需要密码就能使用这个账号的会话。",
+            "remediation": "如果没有必要，把 `HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon` 下的 `AutoAdminLogon` 设为 0；需要一直运行的程序改为服务。如果是展示用的终端，使用权限很少的账号。"
+        },
+        "windows.uac.off": {
+            "title": "用户账户控制（UAC）已关闭",
+            "description": "管理员启动的每个程序，包括浏览器和邮件附件，一开始就有全部权限。",
+            "remediation": "把 `HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System` 下的 `EnableLUA` 设为 1，或启用策略“以管理员批准模式运行所有管理员”，然后重启。先在一台主机上试：旧程序可能依赖它处于关闭状态。"
+        },
+        "windows.uac.no_prompt": {
+            "title": "程序不经询问就能获得管理员权限",
+            "description": "用户账户控制开着，但管理员的程序可以在没有人察觉的情况下获得全部权限。",
+            "remediation": "把策略“管理员批准模式中管理员的提升权限提示的行为”设为需要同意（`ConsentPromptBehaviorAdmin` = 5，即默认值）。"
+        },
+        "windows.bitlocker.suspended": {
+            "title": "BitLocker 保护已暂停",
+            "description": "驱动器是加密的，但密钥以明文形式放在驱动器上，拿到驱动器的人就能读取内容。固件更新会暂停保护，通常到下次重启为止。",
+            "remediation": "如果没有正在进行的更新，就重新开启：`Resume-BitLocker -MountPoint C:`。先确认恢复密钥已经保存在主机以外的地方。"
+        },
+        "windows.bitlocker.off": {
+            "title": "便携设备的系统盘没有加密",
+            "description": "捡到或偷走设备的人可以读取上面的所有内容，包括保存的登录信息。",
+            "remediation": "开启 BitLocker，并先把恢复密钥保存在设备以外的地方（域、Entra ID 或密码库）：没有它，更换硬件后数据就找不回来了。"
         }
     },
     "check": {
@@ -956,6 +1026,42 @@
         "webapp.config": {
             "title": "Web 应用的配置文件",
             "description": "查找各种框架的配置文件（.env、wp-config.php、settings.py、application.yml、appsettings.json、database.yml、secrets.yml 等）。先检查根据 nginx root/alias、apache DocumentRoot、systemd WorkingDirectory/ExecStart、正在运行的进程、docker 绑定挂载、compose 文件和 cron 推断出的应用目录，再检查配置的根目录、/var/www、/srv、/opt，最后是主目录。跳过被排除的目录（node_modules、vendor、缓存、日志、数据目录），也不进入开发用的代码检出（.git）。作为可续跑的任务分段运行，每段有工作量上限；会报告覆盖范围。"
+        },
+        "windows.defender": {
+            "title": "Microsoft Defender 在保护主机",
+            "description": "检查实时保护和病毒库的新旧。登记了其他防病毒软件的主机不判断。Defender 处于被动模式、已停止或没有安装时，Windows Server 不会说明有没有别的防病毒软件在运行，所以结果是未知。"
+        },
+        "windows.firewall": {
+            "title": "Windows 防火墙已开启",
+            "description": "检查域、专用和公用网络的配置文件：每个是否开启，是否拦截没有规则允许的连接。策略的设置优先于主机自己的设置。"
+        },
+        "windows.rdp": {
+            "title": "远程桌面先验证身份",
+            "description": "如果远程桌面开着，应该先要求登录，再打开会话（网络级别身份验证）。开启远程桌面本身不算问题。"
+        },
+        "windows.smb1": {
+            "title": "文件共享拒绝 SMBv1",
+            "description": "检查主机是否仍然通过这个协议的第一版提供共享。"
+        },
+        "windows.administrators": {
+            "title": "管理员是逐个指定的",
+            "description": "检查本地组 Administrators 里有没有包含几乎所有人的组，例如 Everyone、Authenticated Users 或 Domain Users。不查询域里其他组的成员。域控制器没有本地组，会跳过。"
+        },
+        "windows.guest": {
+            "title": "来宾账号已停用",
+            "description": "检查内置的来宾账号，按编号而不是名称查找。域控制器会跳过。"
+        },
+        "windows.autologon": {
+            "title": "没有账号自动登录",
+            "description": "检查 Windows 启动时是否自动登录某个账号，以及注册表里有没有为此保存的密码。不采集密码本身。"
+        },
+        "windows.uac": {
+            "title": "程序获得管理员权限之前会询问",
+            "description": "检查用户账户控制是否开启，以及是否会询问管理员。"
+        },
+        "windows.bitlocker": {
+            "title": "便携设备的系统盘已加密",
+            "description": "检查系统盘的 BitLocker 保护。没有加密的驱动器只在笔记本和平板电脑上报告；保护被暂停在所有主机上都会报告。不检查其他驱动器。"
         }
     },
     "note": {

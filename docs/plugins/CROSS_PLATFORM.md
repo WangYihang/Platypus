@@ -38,8 +38,8 @@ com.platypus.sys-config-audit  (looks in Linux paths)
 ```
 
 The last three find little or nothing outside Linux. The server does not
-install `sys-security` and `sys-config-audit` on Windows, where their pages
-are not offered.
+install `sys-security` and `sys-config-audit` on Windows: the first has
+`sys-security-windows` in its place, the page of the second is not offered.
 
 The reconciler (`internal/api/plugin_sync.go:platformMatches`)
 filters per-OS plugins against the agent's reported runtime.GOOS

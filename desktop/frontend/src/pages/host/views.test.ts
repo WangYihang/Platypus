@@ -23,6 +23,8 @@ describe("host views", () => {
         }
         expect(titles("windows")).toContain("Scheduled tasks");
         expect(titles("windows")).toContain("Updates & trust");
+        expect(titles("windows")).toContain("Findings");
+        expect(titles("windows")).not.toContain("Config audit");
         expect(titles("darwin")).not.toContain("Updates & trust");
         expect(titles("windows")).not.toContain("Mounts");
         expect(titles("darwin")).not.toContain("Scheduled tasks");

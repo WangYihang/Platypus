@@ -299,6 +299,31 @@ MCP 的 `list_hosts` 工具用 `tags` 接受同样的筛选（`["env=prod", "rol
 *更新和软件源* 显示缺少哪些更新及其 KB 编号、Windows 上次检查和上次安装更新的时间，以及是否在等待重启。
 这些都是 Windows 自己检查到的结果，Platypus 不会让它联网检查，见[Windows 的更新](../host-inventory.md#updates-of-windows)。
 
+### Windows 上的安全检查
+
+*安全问题* 会运行下面的检查（#591），需要新版 agent。所有设置由一个 PowerShell 脚本读取，不会修改任何设置；读取哪些设置见[清单文件](../../examples/plugins/system/sys-security-windows/plugin.yaml)。
+
+| 检查 | 问题 | 严重程度 |
+|---|---|---|
+| `windows.defender` | 实时保护已关闭 | 高 |
+| | 病毒库超过 7 天没有更新 | 中 |
+| `windows.firewall` | 某个配置文件已关闭，或放行所有入站连接 | 中 |
+| `windows.rdp` | 远程桌面开着，但没有网络级别身份验证 | 中 |
+| `windows.smb1` | 主机通过 SMBv1 共享文件 | 中 |
+| `windows.administrators` | Administrators 里有 Everyone、Authenticated Users 或 Domain Users 这样的组 | 高 |
+| `windows.guest` | 来宾账号已启用 | 中 |
+| `windows.autologon` | 注册表里有自动登录用的明文密码 | 高 |
+| | 自动登录，但没有明文密码 | 低 |
+| `windows.uac` | 用户账户控制已关闭 | 中 |
+| | 不询问管理员 | 低 |
+| `windows.bitlocker` | 笔记本或平板电脑的系统盘没有加密 | 中 |
+| | 保护已暂停 | 低 |
+
+- 策略的设置优先于主机自己的设置。这时证据里会注明，需要在策略里修改。
+- 无法读取的内容显示为检查出错，而不是通过。服务器上的 Defender 处于被动模式、已停止或没有安装时也是这样：Windows Server 不会说明有没有别的防病毒软件在运行。
+- 组和账号按 SID 查找，所以与 Windows 的语言无关。不查询域里其他组的成员。
+- 注册表里如果有密码，离开主机的只有“有密码”这一点。
+
 ## 刷新页面
 
 页面会跟着服务端的通知更新，例如有主机离线；其他内容大多每隔几秒到一分钟重新读取一次。点击顶栏里你名字缩写左边的刷新按钮，

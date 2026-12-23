@@ -24,7 +24,7 @@ const sys = (...names: string[]) => names.map((n) => `com.platypus.sys-${n}`);
 const INSTALLED = sys(
     "info", "files-read", "files-write", "procs-linux", "process", "systemd-linux", "pkg-linux", "cron-linux",
     "users-linux", "disk-linux", "mounts-linux", "env-linux", "security", "ssh-audit-linux", "logins-linux",
-    "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "pkg-audit-linux", "hardware-linux", "devtools-linux", "git-repos-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
+    "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "pkg-audit-linux", "hardware-linux", "devtools-linux", "git-repos-linux", "security-windows", "pkg-audit-windows", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
 );
 
 type FakeTag = { key: string; value?: string };
@@ -645,6 +645,52 @@ function packageAuditItems(params: URLSearchParams, manager: Packages = "apt", c
     return { items, total: items.length };
 }
 
+const windowsFindings = () =>
+    [
+        ["windows.firewall", "off", "network", "medium", "The Windows firewall is off", "public: EnableFirewall = 0"],
+        ["windows.administrators", "everybody", "accounts", "high", "Nearly everybody is an administrator", "Domain Users (S-1-5-21-9-9-9-513)"],
+    ].map(([check, name, category, severity, title, evidence]) => ({
+        id: `row-${name}`,
+        finding_id: `${check}.${name}`,
+        check_id: check,
+        category,
+        severity,
+        title,
+        evidence,
+        description: "What it means.",
+        remediation: "What to do.",
+    }));
+
+/** The checks of sys-security-windows, one of which could not be read. */
+const windowsChecks = () =>
+    [
+        ["windows.defender", "system", "error", "Defender is not running. If another antivirus protects this host, that is right; Windows Server does not say which one does"],
+        ["windows.firewall", "network", "ok"],
+        ["windows.rdp", "network", "ok"],
+        ["windows.administrators", "accounts", "ok"],
+        ["windows.bitlocker", "system", "skipped"],
+    ].map(([id, category, status, error]) => ({
+        id,
+        category,
+        status,
+        error,
+        elapsed_ms: 0,
+        finding_count: windowsFindings().filter((f) => f.check_id === id).length,
+    }));
+
+function windowsScan(host: string) {
+    return {
+        id: "scan-ad",
+        host_id: host,
+        project_id: "p",
+        started_at_unix: now() - HOUR,
+        elapsed_ms: 9000,
+        checks: windowsChecks(),
+        findings: windowsFindings(),
+        severity_counts: { critical: 0, high: 1, medium: 1, low: 0, info: 0 },
+    };
+}
+
 // Windows has updates and no package manager.
 function windowsUpdates() {
     const finding = (flag: string, severity: string, title: string, evidence: string, remediation: string) => ({
@@ -1006,6 +1052,12 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, credentialFileList(url.searchParams));
             case "/credential-files/refresh":
                 return reply(route, { items: 7, findings: { critical: 0, high: 2, medium: 1, low: 1, info: 0 } });
+            case "/security-checks":
+                if (host.os !== "windows") return route.fallback();
+                return reply(route, { checks: windowsChecks().map((c) => ({ id: c.id, category: c.category, applicable: true })) });
+            case "/security-scan":
+                if (host.os !== "windows") return route.fallback();
+                return reply(route, windowsScan(host.id));
             case "/package-audit":
                 if (host.os === "windows") return reply(route, windowsUpdates());
                 return reply(route, nothing ? { ...packageAudit(), collected: false, incomplete: false, items_total: 0 } : packageAudit(filesChecked));

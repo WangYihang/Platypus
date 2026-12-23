@@ -575,6 +575,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   and alerts. It shows what Windows found by itself and never makes it search.
   The new plugin `sys-pkg-audit-windows` is installed on every Windows host. See
   [updates of Windows](docs/host-inventory.md#updates-of-windows).
+- (security, agent, ui) **Security checks for Windows hosts** (#591), under
+  *Findings*: Defender, the firewall, remote desktop, SMBv1, the members of
+  Administrators, the guest account, automatic logon, User Account Control, and
+  BitLocker on portable devices, each finding with what it means and what to do.
+  They only read. The new plugin `sys-security-windows` is installed on every
+  Windows host; the agent there has to be new too. See
+  [security checks on Windows](docs/hosts.md#security-checks-on-windows).
 
 ### Changed
 

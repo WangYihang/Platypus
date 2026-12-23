@@ -408,6 +408,37 @@ Windows last searched and last installed something, and whether it waits for a
 restart. It shows what Windows found by itself, and never makes it search: see
 [updates of Windows](host-inventory.md#updates-of-windows).
 
+### Security checks on Windows
+
+*Findings* runs these checks (#591). They need a new agent. One PowerShell
+script reads all settings and changes none; which ones is in the
+[manifest](../examples/plugins/system/sys-security-windows/plugin.yaml).
+
+| Check | Finding | Severity |
+|---|---|---|
+| `windows.defender` | real-time protection is off | high |
+| | the definitions are older than 7 days | medium |
+| `windows.firewall` | a profile is off, or lets everything in | medium |
+| `windows.rdp` | remote desktop is on without network level authentication | medium |
+| `windows.smb1` | the host shares files over SMBv1 | medium |
+| `windows.administrators` | a group such as Everyone, Authenticated Users or Domain Users is in Administrators | high |
+| `windows.guest` | the guest account is on | medium |
+| `windows.autologon` | the registry has a password in clear text for the automatic logon | high |
+| | automatic logon without one | low |
+| `windows.uac` | User Account Control is off | medium |
+| | it does not ask administrators | low |
+| `windows.bitlocker` | the system drive of a laptop or tablet is not encrypted | medium |
+| | the protection is suspended | low |
+
+- A setting of a policy counts before that of the host. The evidence then says
+  so, and it has to be changed in the policy.
+- What cannot be read is shown as an error of the check, not as passed. So is
+  Defender on a server where it is passive, stopped or not installed: Windows
+  Server does not say whether another antivirus runs.
+- Groups and accounts are found by their SID, so the language of Windows does
+  not matter. Members of domain groups are not looked up.
+- Of a password in the registry only that there is one leaves the host.
+
 ## Refreshing a page
 
 Pages follow what the server announces, such as a host that goes offline,

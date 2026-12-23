@@ -112,7 +112,7 @@ needs the permission of the matching operation:
 | `sys-files-read`: `list_dir`, `stat` | `files:read` |
 | `sys-files-write`: `mkdir`, `chmod`, `rename` | `files:write` |
 | `sys-files-write`: `delete` | `files:delete` |
-| `sys-security`: `security_scan`; `sys-config-audit`: `config_audit` | `hosts:scan` |
+| `sys-security`, `sys-security-windows`: `security_scan`; `sys-config-audit`: `config_audit` | `hosts:scan` |
 | `sys-pkg-linux`: `pending_updates` | `inventory:read` |
 | `sys-info`, `sys-procs-*`; `list_security_checks`, `list_config_auditors` | `hosts:read` |
 | The lists of services, packages, listening ports, connections, disks, mounts, firewall rules, file capabilities and users, cron jobs, scheduled tasks, the system log | nothing more |
