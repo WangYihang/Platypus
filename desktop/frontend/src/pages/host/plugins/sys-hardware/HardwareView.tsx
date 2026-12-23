@@ -20,6 +20,7 @@ import { ArrayTable, DeviceTable, DiskTable, MemoryModules, MODULE_FILTERS, Modu
 import KernelLog from "./KernelLog";
 import Machine from "./Machine";
 import { MODULE_FLAGS } from "./parts";
+import { SmartNotice } from "./Smart";
 
 type Tab = "machine" | "kernel";
 
@@ -116,6 +117,7 @@ function Parts({
                 <Machine facts={facts} />
                 <MemoryModules {...table} />
                 <ArrayTable {...table} />
+                <SmartNotice {...table} />
                 <DiskTable {...table} />
                 <DeviceTable {...table} />
             </>
@@ -134,9 +136,9 @@ function Parts({
 function Coverage({ audit }: { audit: HostAudit }) {
     return (
         <AuditCoverage audit={audit} counts={{}} one="part" many="parts" none="Everything that was found could be read.">
-            Not here: the health that disks measure themselves (SMART), the temperature of disks other than NVMe, fans, the firmware of devices, and details
+            What disks say about themselves (SMART) needs smartctl and root on the host. Not here: fans, the firmware of devices, and details
             that only a vendor’s driver has. Serial numbers and memory modules can only be read as root, and a virtual machine
-            sees what its hypervisor shows. Arrays and temperatures were tested with emulated disks only, not verified on a physical
+            sees what its hypervisor shows. Arrays and the health of disks were tested with emulated disks only, not verified on a physical
             disk.
         </AuditCoverage>
     );

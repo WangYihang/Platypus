@@ -32,7 +32,9 @@ var packageAudit = &auditKind{
 	complete:     completePackageAudit,
 	evaluate:     packageaudit.Evaluate,
 	carried:      packageaudit.OnDemand,
-	restore:      packageaudit.Restore,
+	merge: func(_ *storage.HostSnapshot, stored, items []*storage.AuditItem) ([]*storage.AuditItem, error) {
+		return append(items, stored...), packageaudit.Restore(stored)
+	},
 }
 
 // completePackageAudit adds what the package manager says and flags the items.

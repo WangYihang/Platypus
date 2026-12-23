@@ -381,10 +381,10 @@ func inventoryTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("usage of %s: %d points of %d s", r.HostID, len(r.Points), r.StepSeconds)
 			}),
 		toolFor(ops.GetHostHardware,
-			"Show what the last collection of a host's hardware and kernel covers: number of parts by type (types), and findings about its health, such as failing memory, a RAID or pool without a disk or a pending reboot, with severity, confidence and evidence. They are not security findings. incomplete and incomplete_reasons say what is missing. Use list_host_hardware for the parts."+untrusted,
+			"Show what the last collection of a host's hardware and kernel covers: number of parts by type (types), and findings about its health, such as failing memory or a failing disk, a RAID or pool without a disk or a pending reboot, with severity, confidence and evidence. They are not security findings. incomplete and incomplete_reasons say what is missing. Use list_host_hardware for the parts."+untrusted,
 			auditText("hardware")),
 		toolFor(ops.ListHostHardwareItems,
-			fmt.Sprintf("List the hardware, kernel modules and boot state of a host, optionally by type (%s), flag or substring of the name: machine and firmware, processors with their weaknesses, memory and its modules, PCI and USB devices, disks with the temperature of NVMe, arrays (RAID, Btrfs, ZFS), loaded modules with parameters, and the running kernel. Paginated: pass next_cursor back as cursor. Serial numbers, UUIDs, module parameters and the kernel command line are values.", strings.Join(hardware.Types(), ", "))+masked+untrusted,
+			fmt.Sprintf("List the hardware, kernel modules and boot state of a host, optionally by type (%s), flag or substring of the name: machine and firmware, processors with their weaknesses, memory and its modules, PCI and USB devices, disks with what they say about themselves (SMART; health.missing says why nothing is known, which is not healthy), arrays (RAID, Btrfs, ZFS), loaded modules with parameters, and the running kernel. Paginated: pass next_cursor back as cursor. Serial numbers, UUIDs, module parameters and the kernel command line are values.", strings.Join(hardware.Types(), ", "))+masked+untrusted,
 			func(_ *operations.AuditItemsRequest, r *operations.HostHardwareItems) string {
 				return fmt.Sprintf("%d of %d parts of %s%s, redaction %s%s", len(r.Items), r.Total, r.HostID, partial(r.InventoryHead), r.Redaction, more(r.NextCursor))
 			}),

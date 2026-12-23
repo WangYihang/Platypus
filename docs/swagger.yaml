@@ -535,6 +535,15 @@ definitions:
       uuid:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_hardware.Attribute:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+      value:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_hardware.Boot:
     properties:
       boot_id:
@@ -640,14 +649,61 @@ definitions:
       vendor:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_hardware.Growth:
+    properties:
+      at_unix:
+        type: integer
+      counter:
+        type: string
+      from:
+        type: integer
+    type: object
   github_com_WangYihang_Platypus_internal_hardware.Health:
     properties:
-      missing:
-        description: Missing is why there are no values.
+      attributes:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Attribute'
+        type: array
+      cable_errors:
+        type: integer
+      critical_warning:
+        type: integer
+      detail:
         type: string
+      grew:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Growth'
+        type: array
+      media_errors:
+        type: integer
+      missing:
+        type: string
+      passed:
+        type: boolean
+      pending_sectors:
+        type: integer
+      power_on_hours:
+        type: integer
+      read_at_unix:
+        description: |-
+          ReadAtUnix is set for values of an earlier collection, which are kept
+          while there are no new ones.
+        type: integer
+      reallocated_sectors:
+        type: integer
+      spare_limit_percent:
+        type: integer
+      spare_percent:
+        type: integer
       temperature_c:
         type: integer
       temperature_limit_c:
+        type: integer
+      too_hot:
+        type: boolean
+      uncorrectable_sectors:
+        type: integer
+      wear_percent:
         type: integer
     type: object
   github_com_WangYihang_Platypus_internal_hardware.Memory:

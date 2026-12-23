@@ -114,12 +114,32 @@ export interface BlockDevice {
     health?: DiskHealth;
 }
 
-// What a disk says about itself.
+// What a disk says about itself. A counter that it does not have is left out.
 export interface DiskHealth {
-    // Why there are no values.
+    // Why it was not asked or did not answer, such as standby.
     missing?: string;
+    // The words of smartctl for no_answer.
+    detail?: string;
+    // Set for values of an earlier collection.
+    read_at_unix?: number;
+    // Its own judgement.
+    passed?: boolean;
     temperature_c?: number;
     temperature_limit_c?: number;
+    too_hot?: boolean;
+    power_on_hours?: number;
+    wear_percent?: number;
+    spare_percent?: number;
+    spare_limit_percent?: number;
+    critical_warning?: number;
+    media_errors?: number;
+    reallocated_sectors?: number;
+    pending_sectors?: number;
+    uncorrectable_sectors?: number;
+    cable_errors?: number;
+    attributes?: { id?: number; name: string; value: string }[];
+    // Counters that grew in the last 7 days.
+    grew?: { counter: string; from: number; at_unix: number }[];
 }
 
 // Several disks as one.

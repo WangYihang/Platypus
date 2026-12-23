@@ -28,6 +28,7 @@ import { list, text } from "../shared/details";
 import { flagQuery, flagsColumn } from "../shared/flags";
 import HiddenValue from "../shared/HiddenValue";
 import { ARRAY_FLAGS, arrayKind, degrees, type Device, DISK_FLAGS, MODULE_FLAGS, toDevice, words } from "./parts";
+import { HealthCell, healthItems, wear } from "./Smart";
 
 type TableProps = Pick<PluginUIProps, "projectID" | "hostID" | "active"> & Pick<HostAudit, "types">;
 
@@ -189,15 +190,14 @@ const DISK_KIND: Record<string, string> = {
 
 const diskKind = (d: BlockDevice) => words(DISK_KIND[d.kind] ?? d.kind, d.raid_level && `(${d.raid_level})`);
 
-const temperature = ({ health: h }: BlockDevice) =>
-    degrees(h) && (h?.temperature_limit_c ? `${degrees(h)}, its limit is ${h.temperature_limit_c} °C` : degrees(h));
-
 const DISK_COLUMNS: ServerColumn<Flagged<BlockDevice>>[] = [
     { id: "name", header: "Device", primary: true, cell: (d) => mono(d.name) },
     { id: "model", header: "Model", phone: "left", className: secondary, cell: (d) => words(d.vendor, d.model) ?? d.mapped_name },
     { id: "kind", header: "Kind", className: secondary, cell: diskKind },
     { id: "size", header: "Size", phone: "right", className: secondary, cell: (d) => formatBytes(d.size_bytes) },
+    { id: "health", header: "Health", phone: "beside", cell: (d) => <HealthCell health={d.health} /> },
     { id: "temperature", header: "Temperature", className: secondary, cell: (d) => degrees(d.health) },
+    { id: "wear", header: "Wear", className: secondary, cell: (d) => wear(d.health) },
     { ...flagsColumn<Flagged<BlockDevice>>(DISK_FLAGS), filter: undefined },
 ];
 
@@ -219,7 +219,7 @@ export const DiskTable = (props: TableProps) => (
                     ...text("Mapped as", d.mapped_name && mono(d.mapped_name)),
                     ...text("State", d.state),
                     ...text("Missing disks", d.raid_missing),
-                    ...text("Temperature", temperature(d)),
+                    ...healthItems(d.health),
                     ...text(
                         "Properties",
                         [d.removable && "removable", d.read_only && "read-only", d.rotational && "rotates, as far as the kernel knows"]

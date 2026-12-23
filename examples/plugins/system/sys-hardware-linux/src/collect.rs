@@ -8,6 +8,7 @@ use crate::ids::Ids;
 use crate::item::Item;
 use crate::kernel::Modules;
 use crate::reader::Reader;
+use crate::smart::Commands;
 use crate::system;
 use collector::host::Host;
 use collector::page::Page;
@@ -27,8 +28,8 @@ const MODULES: usize = 5;
 
 /// What the names of a group are read with, or needed for all its sources:
 /// read once for a page.
-#[derive(Default)]
-struct Hardware {
+struct Hardware<'a> {
+    commands: &'a dyn Commands,
     pci: OnceCell<Ids>,
     usb: OnceCell<Ids>,
     /// Every block device with the one it is a partition of, or "".
@@ -36,11 +37,21 @@ struct Hardware {
     modules: OnceCell<Modules>,
 }
 
-pub fn collect(host: &dyn Host, req: &Request) -> Result<Response<Item>, String> {
-    collector::walk::collect(host, req, |_| Hardware::default())
+pub fn collect(
+    host: &dyn Host,
+    commands: &dyn Commands,
+    req: &Request,
+) -> Result<Response<Item>, String> {
+    collector::walk::collect(host, req, |_| Hardware {
+        commands,
+        pci: OnceCell::new(),
+        usb: OnceCell::new(),
+        disks: OnceCell::new(),
+        modules: OnceCell::new(),
+    })
 }
 
-impl Sources for Hardware {
+impl Sources for Hardware<'_> {
     type Item = Item;
     const GROUPS: usize = 6;
 
@@ -85,7 +96,10 @@ impl Sources for Hardware {
                 usb(&mut r, name, ids);
             }
             ARRAYS => array(&mut r, name),
-            DISKS => disk(&mut r, name, self.disks.get().map_or(&[], Vec::as_slice)),
+            DISKS => {
+                let all = self.disks.get().map_or(&[][..], Vec::as_slice);
+                disk(&mut r, self.commands, name, all);
+            }
             MODULES => {
                 if let Some(modules) = self.modules.get() {
                     modules.module(&mut r, name);

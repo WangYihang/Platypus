@@ -327,6 +327,16 @@ unknown.
   manifest uses globs that match one path component: `/home/*` for each
   home, `/roo?` for `/root`.
 
+## Example: a command per item
+
+`sys-hardware-linux` asks each disk with `smartctl`, which can hang on a
+broken one. `src/smart.rs` gives a call 8 seconds and charges it to the page's
+work (`page.charge`), so a page asks at most three disks and ends within
+`max_invocation_ms`; the caller asks for the next page. What a command could
+not say is a value of the item with a reason (`"missing": "standby"`), not a
+warning: the server then keeps what it knew. `testdata/README.md` says which of
+the recorded outputs are recordings.
+
 ## Example: logs read backwards
 
 `sys-logins-linux` (#445) collects logins, failed logins, sudo and su.

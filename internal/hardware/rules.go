@@ -18,9 +18,10 @@ const RulesVersion = 2
 const Category = "hardware"
 
 const (
-	high   = storage.SeverityHigh
-	medium = storage.SeverityMedium
-	low    = storage.SeverityLow
+	critical = storage.SeverityCritical
+	high     = storage.SeverityHigh
+	medium   = storage.SeverityMedium
+	low      = storage.SeverityLow
 	// The host says so itself, or it was worked out.
 	certain = hostaudit.ConfidenceHigh
 	likely  = hostaudit.ConfidenceMedium
@@ -32,6 +33,24 @@ var ruleset = hostaudit.Ruleset{Prefix: Category + ".", Category: Category, Rule
 		Title:       "Memory had errors that could not be corrected",
 		Description: "The memory controller counted errors since the start that ECC could not correct. Data may be wrong, and programs or the kernel may crash.",
 		Remediation: "Find the memory module in the kernel log or the server's management log and replace it.",
+	},
+	{
+		ID:          "disk_failing",
+		Title:       "A disk says that it is failing",
+		Description: "By its own measurements the disk is about to fail, has few spare blocks left, or can only be read. It may stop at any time.",
+		Remediation: "Copy what matters now, then replace the disk.",
+	},
+	{
+		ID:          "disk_unreadable_sectors",
+		Title:       "A disk has sectors that cannot be read",
+		Description: "The disk could not read some of its sectors. The data in them may be lost, and more often follow.",
+		Remediation: "Copy what matters, then replace the disk.",
+	},
+	{
+		ID:          "disk_media_errors",
+		Title:       "A disk could not read or write data",
+		Description: "In the last days an NVMe disk counted new errors that it could not correct. Data may be lost.",
+		Remediation: "Copy what matters, then replace the disk.",
 	},
 	{
 		ID:          "raid_degraded",
@@ -92,6 +111,24 @@ var ruleset = hostaudit.Ruleset{Prefix: Category + ".", Category: Category, Rule
 		Title:       "A RAID is being rebuilt",
 		Description: "The disks of the RAID are brought to the same state. Until that is done it is slower, and the failure of another disk may lose data.",
 		Remediation: "Wait until it is done; `cat /proc/mdstat` says how long that takes.",
+	},
+	{
+		ID:          "disk_reallocated_sectors",
+		Title:       "A disk replaced bad sectors",
+		Description: "In the last days the disk replaced sectors that went bad with spare ones. A few over the years are normal; a number that grows announces its end.",
+		Remediation: "Make sure that there is a backup, watch the number, and replace the disk if it goes on growing.",
+	},
+	{
+		ID:          "disk_worn",
+		Title:       "A disk is worn out",
+		Description: "More was written to the disk than its manufacturer made it for. Many go on working for long, but nothing is promised any more.",
+		Remediation: "Plan its replacement, and make sure that there is a backup.",
+	},
+	{
+		ID:          "disk_cable_errors",
+		Title:       "Data was damaged on the way to a disk",
+		Description: "In the last days the disk received data with a wrong checksum and it was sent again. That is most often the cable or its plug, not the disk.",
+		Remediation: "Plug the cable of the disk in again, or replace it.",
 	},
 	{
 		ID:          "disk_hot",

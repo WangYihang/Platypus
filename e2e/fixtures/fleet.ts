@@ -991,7 +991,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             case "/hardware/items":
                 return reply(route, hardwareItems(url.searchParams, hidden));
             case "/hardware/refresh":
-                return reply(route, { items: hardware().items_total, findings: { critical: 0, high: 1, medium: 1, low: 2, info: 0 } });
+                return reply(route, { items: hardware().items_total, findings: { critical: 0, high: 2, medium: 1, low: 2, info: 0 } });
             case "/timeline":
                 return reply(route, hostTimeline(url.searchParams, role, nothing));
             case "/developer-tools":

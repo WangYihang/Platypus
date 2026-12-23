@@ -421,6 +421,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (inventory) The *Hardware* view shows the health of disks (SMART): the
+  disk's own judgement, temperature, wear and error counters, or why they are
+  not known (#584). Six new checks, such as `disk_failing` and
+  `disk_unreadable_sectors`; the rule *Host health* opens alerts for the
+  critical and high ones. It needs `smartctl` 7.0 or newer and an agent that
+  runs as root. **The hardware plugin asks for a new permission**, to run
+  `smartctl`; it has one fixed command, which leaves sleeping disks asleep.
+  Not verified on a physical disk. See
+  [disk health](docs/host-inventory.md#disk-health).
 - (inventory) The *Hardware* view shows arrays: RAIDs of the kernel (md),
   Btrfs with several devices and ZFS pools, with missing disks and the progress
   of a rebuild, and the temperature of NVMe disks (#584). Three new checks:

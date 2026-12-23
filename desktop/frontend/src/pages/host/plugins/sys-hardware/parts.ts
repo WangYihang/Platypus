@@ -3,7 +3,11 @@ import type { DiskArray, DiskHealth, HardwarePart, HostCPU, PCIDevice, USBDevice
 // The rules about kernel modules and disks in internal/hardware/rules.go: the
 // rows of their tables have these flags.
 export const MODULE_FLAGS: Record<string, string> = { module_unsigned: "No valid signature" };
-export const DISK_FLAGS: Record<string, string> = { raid_degraded: "Disk missing", disk_offline: "Offline", disk_hot: "Too hot" };
+export const DISK_FLAGS: Record<string, string> = {
+    raid_degraded: "Disk missing", disk_offline: "Offline", disk_hot: "Too hot", disk_failing: "Failing",
+    disk_unreadable_sectors: "Unreadable sectors", disk_media_errors: "New errors", disk_reallocated_sectors: "New bad sectors",
+    disk_worn: "Worn out", disk_cable_errors: "Cable errors",
+};
 export const ARRAY_FLAGS: Record<string, string> = { raid_degraded: "Broken", pool_degraded: "Degraded", raid_rebuilding: "Rebuilding" };
 
 /** Joins what is known. */
@@ -20,6 +24,60 @@ const ARRAY_KIND: Record<string, string> = { md: "RAID", btrfs: "Btrfs", zfs: "Z
 export const arrayKind = (a: DiskArray) => words(ARRAY_KIND[a.kind] ?? a.kind, a.level && `(${a.level})`);
 
 export const degrees = (h?: DiskHealth) => (h?.temperature_c === undefined ? undefined : `${h.temperature_c} °C`);
+
+/** Why SMART says nothing about a disk, in a few words and in a sentence. */
+const MISSING: Record<string, { short: string; why: string }> = {
+    not_installed: { short: "smartctl missing", why: "SMART: not available, smartctl is not installed" },
+    needs_root: { short: "Needs root", why: "SMART: not available, it needs root and the agent runs as another user" },
+    too_old: { short: "smartctl too old", why: "SMART: not available, smartctl is too old; it has to be 7.0 or newer" },
+    old_plugin: { short: "Plugin too old", why: "SMART: not collected, the plugin on this host is too old" },
+    virtual: { short: "Virtual disk", why: "SMART: not available, a virtual disk; ask the host it is on" },
+    raid_controller: { short: "RAID controller", why: "SMART: not available, behind a RAID controller; use the tool of its maker" },
+    standby: { short: "Asleep", why: "The disk sleeps and was not woken" },
+    disabled: { short: "SMART is off", why: "SMART is switched off in the disk" },
+    unsupported: { short: "No SMART", why: "The disk has no SMART, or its adapter does not pass it on" },
+    offline: { short: "Offline", why: "The kernel gave up on the disk" },
+    no_answer: { short: "No answer", why: "The disk did not say how it is" },
+};
+export const missing = (h: DiskHealth) =>
+    h.missing ? (MISSING[h.missing] ?? { short: "Not known", why: `SMART: not available (${h.missing})` }) : undefined;
+
+/** The reasons that someone can do something about on the host, with the number of disks. */
+const FIXABLE = ["not_installed", "too_old", "needs_root", "old_plugin"] as const;
+export function smartGaps(disks: readonly HardwarePart[]) {
+    return FIXABLE.map((reason) => ({
+        reason,
+        why: MISSING[reason].why,
+        disks: disks.filter((p) => p.disk?.health?.missing === reason).length,
+    })).filter((g) => g.disks > 0);
+}
+
+const INSTALL: readonly [RegExp, string][] = [
+    [/debian|ubuntu|mint|raspbian/i, "apt install smartmontools"],
+    [/fedora|red hat|rhel|centos|rocky|alma|oracle|amazon/i, "dnf install smartmontools"],
+    [/suse/i, "zypper install smartmontools"],
+    [/alpine/i, "apk add smartmontools"],
+    [/arch|manjaro/i, "pacman -S smartmontools"],
+];
+/** How to install smartctl, for a distribution that is known. */
+export const installSmartctl = (distribution = "") => INSTALL.find(([name]) => name.test(distribution))?.[1];
+
+/** The counters of a disk that have a meaning, with their growth. */
+const COUNTERS = {
+    pending_sectors: "Sectors that wait to be read again",
+    uncorrectable_sectors: "Sectors that cannot be read",
+    reallocated_sectors: "Sectors replaced",
+    media_errors: "Errors not corrected",
+    cable_errors: "Errors on the cable",
+} as const;
+export function counters(h: DiskHealth) {
+    return Object.entries(COUNTERS).flatMap(([key, label]) => {
+        const n = h[key as keyof typeof COUNTERS];
+        if (n === undefined) return [];
+        const from = h.grew?.find((g) => g.counter === key)?.from;
+        return [{ label, value: from === undefined ? `${n}` : `${n} (${from} before)` }];
+    });
+}
 
 /** The weaknesses that this processor has, those that are open first. */
 export function weaknesses(c: HostCPU) {

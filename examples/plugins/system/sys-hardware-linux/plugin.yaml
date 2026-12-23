@@ -9,10 +9,15 @@ license: Apache-2.0
 description: |
   Linux hardware collector. One read-only RPC, collect_hardware, paged by
   cursor: system, board and firmware, CPU, memory, PCI and USB devices,
-  disks with the temperature of NVMe, arrays (md, Btrfs, ZFS), kernel
-  modules with their parameters, and the state of the running kernel: taint, memory errors, OOM kills, crash dumps, pending reboot.
+  disks and what they say about themselves (SMART), arrays (md, Btrfs, ZFS),
+  kernel modules with their parameters, and the state of the running kernel:
+  taint, memory errors, OOM kills, crash dumps, pending reboot.
 
-  It reads files of /proc and /sys and runs no command. Serial numbers are
+  It reads files of /proc and /sys. The one command it runs is
+  `smartctl --json=c -H -A -i -n standby DEVICE`, for each disk of
+  /sys/class/block that is not a virtual one. That needs root and
+  smartmontools 7.0 or newer on the host, and does not wake a sleeping disk;
+  without them the disk is returned with the reason. Serial numbers are
   returned as such; the server decides who sees them. The value of a module
   parameter with a name like that of a credential is not returned. Of crash
   dumps and installed kernels it lists the names only.
@@ -32,6 +37,12 @@ rpc:
   - name: collect_hardware
 
 capabilities:
+  exec:
+    # The permission is for the program with any arguments. The plugin has one
+    # set of them, see src/smart.rs.
+    commands:
+      - /usr/sbin/smartctl
+      - /usr/bin/smartctl
   fs.read:
     paths:
       # CPU, memory, kernel.
@@ -121,6 +132,9 @@ capabilities:
       - /run/reboot-required
       - /sys/fs/pstor?
       - /var/cras?
+
+requires_features:
+  - exec_max_output
 
 resources:
   max_memory_mb: 64

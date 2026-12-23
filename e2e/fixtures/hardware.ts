@@ -67,9 +67,21 @@ function parts(hidden: boolean): Part[] {
         },
         disk("md0", { kind: "raid", raid_level: "raid1", raid_missing: 1, size_bytes: 894 * GB }, [{ flag: "raid_degraded", severity: "high" }]),
         disk("nvme0n1", {
-            model: "SAMSUNG MZQL2960HCJR", serial: secret("S64FNE0T512345"), size_bytes: 894 * GB, state: "live", health: { temperature_c: 41, temperature_limit_c: 80 },
+            model: "SAMSUNG MZQL2960HCJR", serial: secret("S64FNE0T512345"), size_bytes: 894 * GB, state: "live",
+            health: {
+                passed: true, temperature_c: 41, temperature_limit_c: 80, wear_percent: 12, spare_percent: 100, spare_limit_percent: 10,
+                media_errors: 0, power_on_hours: 20_114, attributes: [{ name: "Unsafe shutdowns", value: "3" }],
+            },
             partitions: [{ name: "nvme0n1p1", size_bytes: 0.5 * GB }, { name: "nvme0n1p2", size_bytes: 893 * GB }],
         }),
+        disk("sda", {
+            model: "Samsung 870", serial: secret("S5Y1NG0N1234F2"), size_bytes: 1863 * GB, state: "running", rotational: true,
+            health: {
+                missing: "standby", read_at_unix: now() - 9 * HOUR, passed: true, pending_sectors: 24, reallocated_sectors: 8,
+                grew: [{ counter: "pending_sectors", from: 0, at_unix: now() - 2 * DAY }],
+            },
+        }, [{ flag: "disk_unreadable_sectors", severity: "high" }]),
+        disk("sdb", { model: "WDC WD20", size_bytes: 1863 * GB, state: "running", health: { missing: "not_installed" } }),
         pci("0000:01:00.0", "Non-volatile memory controller", "Samsung Electronics Co Ltd", "NVMe SSD Controller PM9A3", "nvme"),
         pci("0000:41:00.0", "Ethernet controller", "Intel Corporation", "Ethernet Controller E810-C for SFP", "ice"),
         { type: "usb", usb: { address: "1-1", vendor_id: "0557", product_id: "2419", vendor: "ATEN", product: "Virtual Keyboard and Mouse", speed_mbps: "480" } },
@@ -96,6 +108,7 @@ export function hardware() {
         warnings: [],
         policy_mode: "full",
         findings: [
+            finding("disk_unreadable_sectors", "high", "A disk has sectors that cannot be read", "sda Samsung 870: 24 sectors cannot be read (0 before)", "Copy what matters, then replace the disk."),
             finding("raid_degraded", "high", "A RAID is missing a disk", "md0 (raid1): 1 missing", "Replace the disk and add it with `mdadm --add`."),
             finding("cpu_vulnerable", "medium", "A weakness of the processor is not mitigated", "tsa: Vulnerable: No microcode", "Install the newest microcode and kernel, and restart the host."),
             finding("reboot_pending", "low", "The host waits for a reboot", "/run/reboot-required, 6 days ago", "Restart the host when it suits."),

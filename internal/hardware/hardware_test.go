@@ -2,6 +2,7 @@ package hardware
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -43,6 +44,15 @@ func TestRules(t *testing.T) {
 		"degraded zfs":       {"array", `{"name":"tank","kind":"zfs","state":"DEGRADED"}`, []string{"pool_degraded high"}},
 		"hot disk":           {"disk", `{"name":"nvme0n1","kind":"disk","health":{"temperature_c":81,"temperature_limit_c":80}}`, []string{"disk_hot low"}},
 		"warm disk":          {"disk", `{"name":"nvme0n1","kind":"disk","health":{"temperature_c":80,"temperature_limit_c":80}}`, nil},
+		"failing disk":       {"disk", `{"name":"sda","kind":"disk","health":{"passed":false}}`, []string{"disk_failing critical"}},
+		"nvme warning":       {"disk", `{"name":"nvme0n1","kind":"disk","health":{"passed":false,"critical_warning":4}}`, []string{"disk_failing critical"}},
+		"little spare":       {"disk", `{"name":"nvme0n1","kind":"disk","health":{"passed":true,"spare_percent":3,"spare_limit_percent":10}}`, []string{"disk_failing critical"}},
+		"pending sectors":    {"disk", `{"name":"sda","kind":"disk","health":{"passed":true,"pending_sectors":24}}`, []string{"disk_unreadable_sectors high"}},
+		"errors, not grown":  {"disk", `{"name":"sda","kind":"disk","health":{"passed":true,"reallocated_sectors":8,"cable_errors":3,"media_errors":1}}`, nil},
+		"worn disk":          {"disk", `{"name":"nvme0n1","kind":"disk","health":{"passed":true,"wear_percent":101}}`, []string{"disk_worn medium"}},
+		"used disk":          {"disk", `{"name":"nvme0n1","kind":"disk","health":{"passed":true,"wear_percent":100}}`, nil},
+		"too hot disk":       {"disk", `{"name":"sda","kind":"disk","health":{"passed":true,"too_hot":true}}`, []string{"disk_hot low"}},
+		"sleeping disk":      {"disk", `{"name":"sda","kind":"disk","health":{"missing":"standby"}}`, nil},
 		"offline disk":       {"disk", `{"name":"sda","kind":"disk","state":"offline"}`, []string{"disk_offline high"}},
 		"running disk":       {"disk", `{"name":"sda","kind":"disk","state":"running"}`, nil},
 		"unsigned module":    {"module", `{"name":"wl","taints":"POE"}`, []string{"module_unsigned low"}},
@@ -119,7 +129,7 @@ func TestRulesAreComplete(t *testing.T) {
 		"boot":   `{"taint":144,"oom_kills":1,"crash_dumps":[{}],"reboot_required_unix":1}`,
 		"cpu":    `{"vulnerabilities":[{"state":"Vulnerable"}]}`,
 		"memory": `{"corrected_errors":1,"uncorrected_errors":1}`,
-		"disk":   `{"raid_missing":1,"state":"dead","health":{"temperature_c":81,"temperature_limit_c":80}}`,
+		"disk":   `{"raid_missing":1,"state":"dead","health":{"passed":false,"pending_sectors":1,"wear_percent":101,"too_hot":true,"grew":[{"counter":"media_errors"},{"counter":"reallocated_sectors"},{"counter":"cable_errors"}]}}`,
 		"module": `{"taints":"E"}`,
 		"array":  `{"kind":"zfs","state":"FAULTED","action":"resync"}`,
 	} {
@@ -169,5 +179,38 @@ func TestItemFindings(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings = %q\nwant %q", got, want)
+	}
+}
+
+// A counter that grew counts for a week, and one that starts again does not.
+func TestGrowthEnds(t *testing.T) {
+	const day = 24 * 3600
+	disk := func(health string) *storage.AuditItem {
+		return parse(t, "disk", `{"name":"sda","kind":"disk","health":`+health+`}`)
+	}
+	stored := func(it *storage.AuditItem) []*storage.AuditItem {
+		raw, err := json.Marshal(it.Item)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return []*storage.AuditItem{{Type: "disk", Item: json.RawMessage(raw)}}
+	}
+	last := disk(`{"passed":true,"cable_errors":3}`)
+	for _, step := range []struct {
+		day, errors int64
+		from        int64 // -1: not growing
+	}{{1, 3, -1}, {2, 5, 3}, {8, 5, 3}, {9, 6, 3}, {16, 6, 3}, {17, 6, -1}, {18, 1, -1}, {19, 2, 1}} {
+		it := disk(fmt.Sprintf(`{"passed":true,"cable_errors":%d}`, step.errors))
+		if err := Compare([]*storage.AuditItem{it}, stored(last), 0, step.day*day); err != nil {
+			t.Fatal(err)
+		}
+		from := int64(-1)
+		if g := it.Item.(*Part).Disk.Health.grew("cable_errors"); g != nil {
+			from = g.From
+		}
+		if from != step.from || (from >= 0) != (len(it.Flags) == 1) {
+			t.Errorf("day %d: from %d, flags %v; want from %d", step.day, from, it.Flags, step.from)
+		}
+		last = it
 	}
 }

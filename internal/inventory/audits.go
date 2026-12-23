@@ -32,10 +32,10 @@ type auditKind struct {
 	evaluate func([]*storage.AuditItem) []*storage.AuditFinding
 	// complete, if not nil, turns what was collected into what is stored.
 	complete func(ctx context.Context, ask askHost, audit *hostaudit.Audit, items []*storage.AuditItem) []*storage.AuditItem
-	// carried are the types that a collection does not collect and takes
-	// over from what is stored, which restore reads.
+	// carried are the types of what is stored that merge makes the new items
+	// with, such as those that a collection does not collect.
 	carried []string
-	restore func([]*storage.AuditItem) error
+	merge   func(old *storage.HostSnapshot, stored, items []*storage.AuditItem) ([]*storage.AuditItem, error)
 	// fetch, if not nil, asks the agent itself instead of a plugin.
 	fetch func(ctx context.Context, svc *core.AgentLinkService, host *storage.Host, s *auditState) error
 	// also, if not nil, stores what else is made of what was collected.
@@ -222,14 +222,15 @@ func (k *auditKind) collect(
 	}
 	s.audit.Users = firstNames(s.perUser, auditMaxUsers)
 	return s.audit, db.HostAudits(k.kind).Rebuild(ctx, host.ID, k.carried,
-		func(_ *storage.HostSnapshot, carried []*storage.AuditItem) (*storage.AuditSave, error) {
-			if len(carried) == 0 {
-				return k.head(host, s.audit, s.list)
+		func(old *storage.HostSnapshot, carried []*storage.AuditItem) (*storage.AuditSave, error) {
+			list := s.list
+			if len(carried) > 0 {
+				var err error
+				if list, err = k.merge(old, carried, list); err != nil {
+					return nil, err
+				}
 			}
-			if err := k.restore(carried); err != nil {
-				return nil, err
-			}
-			return k.head(host, s.audit, append(s.list, carried...))
+			return k.head(host, s.audit, list)
 		})
 }
 

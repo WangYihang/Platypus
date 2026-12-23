@@ -88,8 +88,9 @@ All of these are for Linux hosts.
   can read or change the files that tools keep keys and tokens in. None of
   them is opened.
 - [Hardware](host-inventory.md#hardware): processor, memory,
-  disks, devices and kernel modules, and checks for a RAID without a disk,
-  failing memory or a pending reboot.
+  disks and what they say about themselves, devices and kernel modules, and
+  checks for a failing disk, a RAID without a disk, failing memory or a
+  pending reboot.
 - [Developer tools](host-inventory.md#developer-tools): every
   version of Python, Node.js, Go, Java and others, and which one is used.
   [Repositories](host-inventory.md#git-repositories): where

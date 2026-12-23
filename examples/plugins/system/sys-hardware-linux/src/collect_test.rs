@@ -1,6 +1,6 @@
 use super::*;
 use collector::fake::FakeHost;
-use collector::host::HostError;
+use collector::host::{ExecOutput, HostError};
 use serde_json::{json, Value};
 
 const PCI: &str = "/sys/devices/pci0000:00";
@@ -97,15 +97,30 @@ fn server() -> FakeHost {
     .file(&format!("{PCI}/nvme/nvme0/hwmon1/temp1_max"), "69850\n")
 }
 
+/// A host where every disk answers with this, or that has no smartctl.
+impl Commands for Option<&'static str> {
+    fn exec(&self, _: &str, _: &[String]) -> Result<ExecOutput, HostError> {
+        let stdout = self.ok_or(HostError::NotFound)?.to_string();
+        Ok(ExecOutput {
+            stdout,
+            ..Default::default()
+        })
+    }
+}
+
 /// all walks the pages of one size, as the server does.
 fn all(host: &FakeHost, max_items: usize) -> Vec<Value> {
+    all_with(host, None, max_items)
+}
+
+fn all_with(host: &FakeHost, smartctl: Option<&'static str>, max_items: usize) -> Vec<Value> {
     let mut out = Vec::new();
     let mut req = Request {
         max_items,
         ..Default::default()
     };
     loop {
-        let page = collect(host, &req).unwrap();
+        let page = collect(host, &smartctl, &req).unwrap();
         assert!(page.items.len() <= max_items);
         out.extend(page.items.iter().map(|i| serde_json::to_value(i).unwrap()));
         assert!(out.len() < 1000, "it does not end");
@@ -173,12 +188,12 @@ fn disks_and_modules() {
             &json!({"item": "disk", "name": "md0", "kind": "raid", "size_bytes": 1_024_000, "raid_level": "raid1", "raid_missing": 1}),
             &json!({
                 "item": "disk", "name": "nvme0n1", "kind": "disk", "size_bytes": 512_000, "serial": "S4EV", "state": "live",
-                "health": {"temperature_c": 50, "temperature_limit_c": 70},
+                "health": {"missing": "not_installed", "temperature_c": 50, "temperature_limit_c": 70},
                 "partitions": [{"name": "nvme0n1p1", "size_bytes": 460_800}],
             }),
             &json!({
                 "item": "disk", "name": "sda", "kind": "disk", "size_bytes": 1_024_000, "model": "WDC WD20", "serial": "WD-1", "state": "offline",
-                "rotational": true, "partitions": [{"name": "sda1", "size_bytes": 1_018_880}], "health": {},
+                "rotational": true, "partitions": [{"name": "sda1", "size_bytes": 1_018_880}], "health": {"missing": "offline"},
             }),
         ]
     );
@@ -245,6 +260,7 @@ fn small_pages_have_the_same() {
     }
     assert!(collect(
         &host,
+        &None,
         &Request {
             cursor: "x".into(),
             ..Default::default()
@@ -272,4 +288,57 @@ fn a_link_out_of_scope_is_reported() {
         "{notes:?}"
     );
     assert!(of(&items, "pci").is_empty());
+}
+
+/// Which disks are asked, and what is said of the others.
+#[test]
+fn smart() {
+    let sata = include_str!("../testdata/sata-healthy.json");
+    let mut host = server();
+    let mut add = |name: &str, bus: &str, files: &[(&str, &str)]| {
+        let device = format!("{PCI}/{bus}");
+        let dir = format!("{device}/block/{name}");
+        let mut h = std::mem::replace(&mut host, FakeHost::new(scope))
+            .link(&format!("/sys/class/block/{name}"), &dir)
+            .link(&format!("{dir}/device"), &device)
+            .file(&format!("{dir}/size"), "2048\n");
+        for (file, text) in files {
+            h = h.file(&format!("{device}/{file}"), text);
+        }
+        host = h;
+    };
+    add("vda", "0000:00:09.0/virtio3", &[]);
+    add(
+        "sdc",
+        "0000:00:0a.0/host9/target9:0:0/9:0:0:0",
+        &[("model", "QEMU HARDDISK\n")],
+    );
+    add(
+        "sdd",
+        "0000:00:0b.0/host8/target8:0:0/8:0:0:0",
+        &[("model", "LOGICAL VOLUME\n")],
+    );
+    add(
+        "sde",
+        "0000:00:1f.2/ata7/host7/target7:0:0/7:0:0:0",
+        &[("model", "WDC\n"), ("state", "running\n")],
+    );
+    let controller = format!("{PCI}/0000:00:0b.0/driver");
+    let host = host.link(&controller, "../../../bus/pci/drivers/megaraid_sas");
+    let items = all_with(&host, Some(sata), 500);
+    let said = |name: &str| {
+        let disk = of(&items, "disk").into_iter().find(|d| d["name"] == name);
+        let health = &disk.unwrap()["health"];
+        (health["missing"].clone(), health["passed"].clone())
+    };
+    assert_eq!(said("sde"), (Value::Null, json!(true)));
+    assert_eq!(said("nvme0n1"), (Value::Null, json!(true)));
+    for (name, why) in [
+        ("vda", "virtual"),
+        ("sdc", "virtual"),
+        ("sdd", "raid_controller"),
+        ("sda", "offline"),
+    ] {
+        assert_eq!(said(name), (json!(why), Value::Null), "{name}");
+    }
 }

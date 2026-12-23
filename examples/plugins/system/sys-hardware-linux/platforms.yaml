@@ -1,6 +1,6 @@
 # See docs/design/website.md for the format.
 feature: hardware
-reads: CPU, memory, PCI and USB devices, disks and arrays, kernel modules and the state of the running kernel, from /proc and /sys.
+reads: CPU, memory, PCI and USB devices, disks with their health and arrays, kernel modules and the state of the running kernel, from /proc, /sys and the output of smartctl.
 probe:
   method: collect_hardware
   expect: items
