@@ -1,19 +1,5 @@
-// Server profile store — one "workspace" per Platypus server the user
-// has saved. The sidebar's ServerSwitcher reads from here; the auth pool
-// keys each session by `ServerProfile.id`; the notify pool opens a
-// dedicated WebSocket per profile.
-//
-// Persistence: localStorage only. Refresh tokens live next door in
-// auth.ts under a namespaced key; profiles here carry no secrets,
-// just metadata the rail needs to render.
-//
-// Implementation: zustand store underlies the `profiles` + `activeId`
-// state slots; the function-export API (listServers / addServer /
-// onServersChange / …) is preserved so every existing consumer keeps
-// working without an import-list change. The previous hand-rolled
-// `Set<listener> + emit()` registry is gone; `onServersChange` now
-// delegates to zustand's `subscribe`. Listener errors stay non-fatal
-// for siblings (the wrapper below catches and logs).
+// The saved servers, in localStorage. auth.ts keeps a session per id, notify.ts a socket.
+// There are no secrets here. A listener that throws does not stop the others.
 
 import { create } from "zustand";
 

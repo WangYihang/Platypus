@@ -1,11 +1,5 @@
-// Per-server notify pool. Each saved ServerProfile gets its own
-// WebSocket to /notify; subscribers can bind to "the active server"
-// (auto-rebinds on switchServer), to a specific serverId, or to
-// "every server" for cross-workspace unread aggregation.
-//
-// The previous single-socket design is preserved behaviourally for
-// existing callers (HostView, Fleet, StatusBar): `onNotify(type, fn)`
-// without a serverId follows the active pointer.
+// One /notify socket per saved server. Listeners follow the active server, one server, or
+// all of them for the unread counts.
 
 import {
     authFetchOn,
