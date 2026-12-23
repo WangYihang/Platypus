@@ -44,6 +44,10 @@ groups:
         title: Upgrade itself
         os: [linux, darwin, windows]
         reads: The agent takes a newer build only after checking the signed release manifest and the sha256 of the build.
+        limits:
+          - on: [windows]
+            status: unsupported
+            text: The agent cannot restart itself there and refuses. Stop it on the host and run a new install command.
   - title: Look at a host
     features:
       - { id: host-info, title: See system information }

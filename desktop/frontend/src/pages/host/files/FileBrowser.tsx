@@ -38,14 +38,14 @@ import { entryNameAt } from "./useRowDropTarget";
 import FilePagination from "./FilePagination";
 import { usePreference } from "../../../lib/preferences";
 import { listTransfers } from "../../../lib/transfers";
-import { trashTargetPath, TRASH_ROOT } from "./trash";
+import { trashRootFor, trashTargetPath } from "./trash";
 import {
     ArchiveFormat,
     archiveExtension,
     suggestedArchiveFilename,
 } from "./archive";
 import FolderArchiveDialog from "./FolderArchiveDialog";
-import { quickPathsForHost } from "./quickPaths";
+import { quickPathsForHost, rootPathOf } from "./quickPaths";
 import type { Host } from "../../../lib/api";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTransfersDrawer } from "../../../components/TransfersDrawer";
@@ -56,7 +56,7 @@ import {
     NewFolderDialog,
     RenameDialog,
 } from "./dialogs";
-import { joinPath, parentPath, splitCrumbs } from "./paths";
+import { isAbsolute, isRoot, joinPath, parentPath, splitCrumbs } from "./paths";
 import { type FileRights, skipShortcut } from "./keymap";
 import { useAskedFile } from "./useAskedFile";
 import { useDensity } from "./useDensity";
@@ -139,7 +139,7 @@ export default function FileBrowser({
     const [filter, setFilter] = useState(asked.name);
     const showHidden = asked.showHidden(hiddenPref, filter);
     const view = useListingView(sorting, foldersFirst, showHidden, filter);
-    const dir = useDirectory(projectID, sessionHash, view, asked.dir, active);
+    const dir = useDirectory(projectID, sessionHash, view, asked.dir, active, rootPathOf(host));
     // Increment-on-trigger signals that pop the path input or focus
     // the filter box. Using a counter rather than a boolean lets the
     // chrome subscribe via `useEffect([signal])` and re-trigger every
@@ -281,7 +281,7 @@ export default function FileBrowser({
     });
 
     const goUp = useCallback(() => {
-        if (dir.path === "/") return;
+        if (isRoot(dir.path)) return;
         dir.cd(parentPath(dir.path));
     }, [dir]);
 
@@ -428,7 +428,7 @@ export default function FileBrowser({
             // similar failures here; the rename below will surface
             // any real problem (permissions, cross-device, …).
             try {
-                await Mkdir(projectID, sessionHash, TRASH_ROOT, true, 0o700);
+                await Mkdir(projectID, sessionHash, trashRootFor(dir.path), true, 0o700);
             } catch {
                 // Swallow. If the rename can't proceed we'll catch it
                 // on the next call and show a useful error.
@@ -442,7 +442,7 @@ export default function FileBrowser({
                         projectID,
                         sessionHash,
                         joinPath(dir.path, entry.name),
-                        trashTargetPath(entry.name),
+                        trashTargetPath(dir.path, entry.name),
                     );
                 } else {
                     await DeleteFile(
@@ -486,7 +486,7 @@ export default function FileBrowser({
         const sibling = visibleEntries.find((e) => e.name === toDirName && e.isDir);
         const destDir = sibling
             ? joinPath(dir.path, toDirName)
-            : toDirName.startsWith("/")
+            : isAbsolute(toDirName)
               ? toDirName
               : joinPath(dir.path, toDirName);
         const destPath = joinPath(destDir, from.name);
@@ -627,9 +627,9 @@ export default function FileBrowser({
                             <Button
                                 size="sm"
                                 variant="ghost"
-                                onClick={() => dir.cd("/")}
+                                onClick={() => dir.cd(rootPathOf(host))}
                             >
-                                {t("files:goToRoot")}
+                                {t("files:goToRoot", { root: rootPathOf(host) })}
                             </Button>
                         </div>
                     </div>
@@ -673,7 +673,7 @@ export default function FileBrowser({
                 <FilesChrome
                     crumbs={crumbs}
                     currentPath={dir.path}
-                    canGoUp={dir.path !== "/"}
+                    canGoUp={!isRoot(dir.path)}
                     onGoUp={goUp}
                     canBack={dir.canBack}
                     canForward={dir.canForward}

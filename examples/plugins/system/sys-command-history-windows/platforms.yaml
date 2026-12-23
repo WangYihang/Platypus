@@ -4,4 +4,4 @@ optional: true
 reads: The PowerShell history (PSReadLine) of each user.
 limits:
   - on: [windows]
-    text: PowerShell stores no times and leaves out lines with words such as "password" or "token". cmd.exe keeps no history. Not tried on a real Windows host yet.
+    text: PowerShell stores no times and leaves out lines with words such as "password" or "token". cmd.exe keeps no history.

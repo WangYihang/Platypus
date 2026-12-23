@@ -53,9 +53,10 @@ type serverInfoResponse struct {
 	StartedAtUnix int64  `json:"started_at_unix"`
 
 	// Runtime stats — sampled per request.
-	Goroutines    int     `json:"goroutines"`
-	MemAllocBytes uint64  `json:"mem_alloc_bytes"`
-	CPUPercent    float64 `json:"cpu_percent"`
+	Goroutines    int    `json:"goroutines"`
+	MemAllocBytes uint64 `json:"mem_alloc_bytes"`
+	// Of one core: above 100 several are busy.
+	CPUPercent float64 `json:"cpu_percent"`
 
 	// Network identity.
 	PublicAddr string `json:"public_addr"`

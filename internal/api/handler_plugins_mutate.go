@@ -12,7 +12,7 @@ import (
 // Body is fully optional — the path param is the source of truth for
 // the id; the body just carries flags.
 type uninstallRequest struct {
-	PurgeState bool `json:"purge_state"`
+	PurgeState bool `json:"purge_state,omitempty"`
 }
 
 // Uninstall handles DELETE .../plugins/:plugin_id. Drops the plugin

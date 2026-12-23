@@ -241,3 +241,17 @@ func TestRenderBundleCommandsFor_PinServerKey(t *testing.T) {
 		}
 	}
 }
+
+// The command is pasted in PowerShell too, which expands `$` inside the
+// double quotes before the inner powershell sees it; and a script block
+// as certificate callback has no runspace to run in.
+func TestRenderPowerShell_SurvivesPasting(t *testing.T) {
+	for _, bundle := range []bool{false, true} {
+		got := renderPowerShell("https://x.example/i", renderOpts{asBundle: bundle, insecure: true})
+		_, body, _ := strings.Cut(got, `"`)
+		body = strings.TrimSuffix(body, `"`)
+		if strings.ContainsAny(body, "$`\"") || strings.Contains(body, "Callback={") {
+			t.Errorf("bundle=%v: command does not survive PowerShell: %s", bundle, got)
+		}
+	}
+}

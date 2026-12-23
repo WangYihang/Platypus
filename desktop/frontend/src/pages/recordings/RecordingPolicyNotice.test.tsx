@@ -30,7 +30,7 @@ describe("RecordingPolicyNotice", () => {
     });
 
     it("does not promise recordings in the empty state while recording is off", () => {
-        expect(emptyRecordingsDescription({ recording_enabled: false })).toMatch(/turned off/);
+        expect(emptyRecordingsDescription({ recording_enabled: false, retention_days: 90 })).toMatch(/turned off/);
         expect(emptyRecordingsDescription(undefined)).toMatch(/will appear here/);
     });
 });

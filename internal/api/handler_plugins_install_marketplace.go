@@ -34,7 +34,7 @@ import (
 type installMarketplaceRequest struct {
 	PluginID            string                     `json:"plugin_id" binding:"required"`
 	Version             string                     `json:"version" binding:"required"`
-	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities"`
+	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities,omitempty"`
 	scopeApprovalJSON
 }
 

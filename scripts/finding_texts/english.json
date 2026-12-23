@@ -286,7 +286,7 @@
         },
         "autostart.sudo_all_without_password": {
             "description": "A sudoers rule with NOPASSWD allows every command as root. Whoever gets into such an account is root. Cloud images have this for their first user.",
-            "remediation": "Remove NOPASSWD, or allow only the commands that are needed.",
+            "remediation": "Remove NOPASSWD, or allow only the commands that are needed. First make sure that the user has a password, or sudo cannot be used any more. Edit the file with `visudo`, and keep a root shell open until sudo works.",
             "title": "sudo gives all of root without a password"
         },
         "autostart.sudo_command_without_password": {
@@ -296,17 +296,17 @@
         },
         "autostart.sudo_everyone": {
             "description": "A sudoers rule is for ALL users, so also for those of services.",
-            "remediation": "Name the users or a group instead of ALL.",
+            "remediation": "Name the users or a group instead of ALL, yourself included. Edit the file with `visudo`, and keep a root shell open until sudo works.",
             "title": "sudo allows every user"
         },
         "autostart.sudo_negated_command": {
             "description": "A rule such as `ALL, !/bin/sh` does not hold: a copy of the program under another name is allowed.",
-            "remediation": "List the commands that are allowed instead.",
+            "remediation": "List the commands that are allowed instead. Edit the file with `visudo`, and keep a root shell open until sudo works.",
             "title": "sudo forbids single commands"
         },
         "autostart.sudo_no_authentication": {
             "description": "`Defaults !authenticate` turns the password off for every rule it applies to.",
-            "remediation": "Remove the line, and set NOPASSWD only where it is needed.",
+            "remediation": "Remove the line, and set NOPASSWD only where it is needed. First make sure that the user has a password, or sudo cannot be used any more. Edit the file with `visudo`, and keep a root shell open until sudo works.",
             "title": "sudo does not ask for a password"
         },
         "autostart.writable_by_everyone": {
@@ -330,12 +330,12 @@
         },
         "containers.confinement_off": {
             "description": "Seccomp, AppArmor, SELinux or the masking of /proc is switched off for it. They keep a compromised container from much of the kernel's attack surface.",
-            "remediation": "Remove the option (seccomp=unconfined, apparmor=unconfined, label=disable, systempaths=unconfined), or use a profile that allows just what is missing.",
+            "remediation": "Remove the option (seccomp=unconfined, apparmor=unconfined, label=disable, systempaths=unconfined), or use a profile that allows just what is missing. The container has to be created again for this: data that is not in a volume is lost.",
             "title": "A container runs without its confinement"
         },
         "containers.dangerous_capability": {
             "description": "The added capability allows more than the container's own business: SYS_ADMIN and ALL come close to a privileged container, SYS_MODULE loads kernel modules, SYS_RAWIO reaches devices, SYS_PTRACE and DAC_READ_SEARCH reach processes and files outside in some setups.",
-            "remediation": "Remove the capability from cap_add, or replace it by a narrower one.",
+            "remediation": "Remove the capability from cap_add, or replace it by a narrower one. The container has to be created again for this: data that is not in a volume is lost.",
             "title": "A container has a capability that leads out of it"
         },
         "containers.docker_api_without_tls": {
@@ -345,42 +345,42 @@
         },
         "containers.host_device": {
             "description": "A device of the host is passed to the container. With a disk or the memory it can read and change what is there, whatever the file permissions.",
-            "remediation": "Remove the device if the container does not need it.",
+            "remediation": "Remove the device if the container does not need it. The container has to be created again for this: data that is not in a volume is lost.",
             "title": "A container has a device of the host"
         },
         "containers.host_ipc": {
             "description": "It shares the IPC namespace of the host, so it can reach shared memory of the host's processes.",
-            "remediation": "Remove --ipc=host (hostIPC: true) unless it is needed.",
+            "remediation": "Remove --ipc=host (hostIPC: true) unless it is needed. The container has to be created again for this: data that is not in a volume is lost.",
             "title": "A container shares memory with the host"
         },
         "containers.host_network": {
             "description": "It shares the network namespace of the host: it reaches services that listen on localhost only, and its own ports are open on the host without being published.",
-            "remediation": "Use a network of its own and publish the ports it needs.",
+            "remediation": "Use a network of its own and publish the ports it needs. The container has to be created again for this: data that is not in a volume is lost.",
             "title": "A container uses the network of the host"
         },
         "containers.host_pid": {
             "description": "It shares the PID namespace of the host: it sees every process with its command line and, as root, can signal it.",
-            "remediation": "Remove --pid=host (hostPID: true) unless the container monitors the host.",
+            "remediation": "Remove --pid=host (hostPID: true) unless the container monitors the host. The container has to be created again for this: data that is not in a volume is lost.",
             "title": "A container sees the processes of the host"
         },
         "containers.net_admin": {
             "description": "NET_ADMIN lets it change addresses, routes and firewall rules, on the host itself if it also uses the host's network. VPN and network containers need it.",
-            "remediation": "Remove NET_ADMIN from cap_add if the container does not need it.",
+            "remediation": "Remove NET_ADMIN from cap_add if the container does not need it. The container has to be created again for this: data that is not in a volume is lost.",
             "title": "A container may configure its network"
         },
         "containers.privileged": {
             "description": "A privileged container has all capabilities and all devices of the host, and no seccomp or AppArmor confinement. Root in it is root on the host.",
-            "remediation": "Start it without --privileged (privileged: true) and add only the capabilities and devices it needs.",
+            "remediation": "Start it without --privileged (privileged: true) and add only the capabilities and devices it needs. The container has to be created again for this: data that is not in a volume is lost.",
             "title": "A container runs privileged"
         },
         "containers.runtime_socket": {
             "description": "The socket of Docker, Podman, containerd or CRI-O is mounted in the container. Whoever may write to it can start a privileged container and become root on the host. Mounting it read-only does not prevent that.",
-            "remediation": "Remove the mount. If the container only needs to read, put a proxy in between that allows just those requests.",
+            "remediation": "Remove the mount. If the container only needs to read, put a proxy in between that allows just those requests. The container has to be created again for this: data that is not in a volume is lost.",
             "title": "A container can control the container runtime"
         },
         "containers.sensitive_mount": {
             "description": "The container can change, or read, files of the host with which it can take over the host or learn its secrets, such as /etc, /root or the whole file system.",
-            "remediation": "Mount only the files it needs, read-only, or use a volume.",
+            "remediation": "Mount only the files it needs, read-only, or use a volume. The container has to be created again for this: data that is not in a volume is lost.",
             "title": "A container has a sensitive directory of the host"
         },
         "credential_files.owned_by_other": {
@@ -523,7 +523,7 @@
         },
         "hardware.raid_degraded": {
             "description": "The RAID runs without all of its disks. Depending on its level, the next disk that fails takes the data with it.",
-            "remediation": "See `cat /proc/mdstat` and `mdadm --detail`, replace the disk and add it with `mdadm --add`.",
+            "remediation": "See `cat /proc/mdstat` and `mdadm --detail`, replace the disk and add it with `mdadm --add`. Make sure that it is the new disk: everything on it is overwritten.",
             "title": "A RAID is missing a disk"
         },
         "hardware.reboot_pending": {
@@ -568,7 +568,7 @@
         },
         "network_security.cleartext_service_exposed": {
             "description": "Telnet, FTP and the r-commands send logins as plain text, and TFTP asks for none. Whoever is on the way can read and change it.",
-            "remediation": "Use SSH, SFTP or HTTPS instead, and turn the service off.",
+            "remediation": "Use SSH, SFTP or HTTPS instead, and turn the service off once that works.",
             "title": "A service that sends passwords unencrypted can be reached"
         },
         "network_security.data_service_exposed": {
@@ -583,12 +583,12 @@
         },
         "network_security.firewall_allows_the_rest": {
             "description": "What no rule names is let in, so a new service can be reached at once.",
-            "remediation": "Set a default of drop for what comes in, and allow what is needed.",
+            "remediation": "Set a default of drop for what comes in, and allow what is needed. Allow SSH first, or you lock yourself out.",
             "title": "The firewall only blocks some of what comes in"
         },
         "network_security.ipv6_not_filtered": {
             "description": "The host has a public IPv6 address. What the firewall closes over IPv4 can be reached over IPv6.",
-            "remediation": "Set the same rules for IPv6, or turn IPv6 off.",
+            "remediation": "Set the same rules for IPv6, and allow ICMPv6 too: IPv6 does not work without it. Or turn IPv6 off, if nobody reaches the host over it. Allow SSH first, or you may lock yourself out.",
             "title": "The firewall filters IPv4 but not IPv6"
         },
         "network_security.no_firewall": {
@@ -618,7 +618,7 @@
         },
         "package_audit.lists_outdated": {
             "description": "The number of pending updates is as old as the package lists of the host, so newer fixes are not in it.",
-            "remediation": "Refresh the lists with `apt update`, `dnf makecache`, `zypper refresh`, `pacman -Sy` or `apk update`, and find out why it does not happen by itself.",
+            "remediation": "Refresh the lists with `apt update`, `dnf makecache`, `zypper refresh`, `apk update` or, on Arch, `pacman -Syu`, which installs the updates too. Find out why it does not happen by itself.",
             "title": "The host has not looked for updates for a long time"
         },
         "package_audit.repository_not_signed": {
@@ -707,7 +707,7 @@
         },
         "ssh_audit.cert_authority_without_principals": {
             "description": "Any certificate it signs for the account's name is accepted.",
-            "remediation": "Add `principals=\"...\"` to the line.",
+            "remediation": "Add `principals=\"...\"` to the line, with a name that is in the certificates in use: a certificate without one of the names is refused.",
             "title": "A certificate authority is not limited to principals"
         },
         "ssh_audit.config_file_permissions": {
@@ -722,7 +722,7 @@
         },
         "ssh_audit.gateway_ports": {
             "description": "GatewayPorts lets a remote forward listen on every address, so it can publish an internal service.",
-            "remediation": "Set `GatewayPorts no`.",
+            "remediation": "Set `GatewayPorts no`. First check that nobody reaches another host through such a port.",
             "title": "Forwarded ports are open to the network"
         },
         "ssh_audit.home_dir_permissions": {
@@ -737,7 +737,7 @@
         },
         "ssh_audit.hostbased_authentication": {
             "description": "With HostbasedAuthentication, whoever controls a trusted host can log in as its users.",
-            "remediation": "Set `HostbasedAuthentication no` and remove unneeded shosts.equiv and .shosts files.",
+            "remediation": "Give the users and programs that log in this way a key first. Then set `HostbasedAuthentication no` and remove unneeded shosts.equiv and .shosts files.",
             "title": "sshd trusts other hosts to authenticate users"
         },
         "ssh_audit.invalid_key_lines": {
@@ -747,7 +747,7 @@
         },
         "ssh_audit.key_from_matches_everyone": {
             "description": "The option suggests a limit that is not there.",
-            "remediation": "Name the addresses the key is used from, or remove the option.",
+            "remediation": "Name all addresses the key is used from, or remove the option. From any other address the key no longer works.",
             "title": "A from= option lets every address in"
         },
         "ssh_audit.key_sets_environment": {
@@ -757,7 +757,7 @@
         },
         "ssh_audit.keyboard_interactive": {
             "description": "KbdInteractiveAuthentication with UsePAM lets PAM ask for a password even when PasswordAuthentication is off. That is intended when PAM asks for a second factor.",
-            "remediation": "Set `KbdInteractiveAuthentication no` unless PAM is set up for a second factor.",
+            "remediation": "Set `KbdInteractiveAuthentication no` unless PAM is set up for a second factor. First make sure that you can log in with a key. Keep your session open until a new login works.",
             "title": "Passwords may be accepted through PAM"
         },
         "ssh_audit.log_level_quiet": {
@@ -777,12 +777,12 @@
         },
         "ssh_audit.password_authentication": {
             "description": "Passwords can be guessed and reused. Keys cannot.",
-            "remediation": "Give every user a key, then set `PasswordAuthentication no` and reload sshd.",
+            "remediation": "Give every user a key and try it, then set `PasswordAuthentication no` and reload sshd. Keep your session open until a new login works.",
             "title": "sshd accepts passwords"
         },
         "ssh_audit.permit_empty_passwords": {
             "description": "PermitEmptyPasswords lets anyone who knows its name log in to an account without a password. With PasswordAuthentication off it has no effect until that is turned on.",
-            "remediation": "Set `PermitEmptyPasswords no` and reload sshd.",
+            "remediation": "Give the accounts without a password a key or a password, or they can no longer log in. Then set `PermitEmptyPasswords no` and reload sshd.",
             "title": "sshd accepts empty passwords"
         },
         "ssh_audit.permit_tunnel": {
@@ -812,17 +812,17 @@
         },
         "ssh_audit.root_key_unrestricted": {
             "description": "These keys give a full root shell from anywhere: they have no restrict, command or from option.",
-            "remediation": "Remove the keys that are not needed and limit the others with `from=` or `restrict,command=`.",
+            "remediation": "Remove the keys that are not needed and limit the others with `from=` or `restrict,command=`. Leave yourself a way in: `command=` takes the shell away from a key.",
             "title": "Unrestricted keys can log in as root"
         },
         "ssh_audit.root_login": {
             "description": "A direct root login does not show who logged in. `yes` accepts every way of authentication that is on; `prohibit-password` and `forced-commands-only` need a key.",
-            "remediation": "Set `PermitRootLogin no` and use sudo, or `prohibit-password` if root logins are needed.",
+            "remediation": "Set `PermitRootLogin no` and use sudo, or `prohibit-password` if root logins are needed. First make sure that another user can log in and use sudo. Keep your session open until a new login works.",
             "title": "root can log in over SSH"
         },
         "ssh_audit.root_password_login": {
             "description": "PermitRootLogin yes together with password authentication exposes the root account to password guessing.",
-            "remediation": "Set `PermitRootLogin prohibit-password`, or `no` and use sudo; then reload sshd.",
+            "remediation": "Set `PermitRootLogin prohibit-password`, or `no` and use sudo; then reload sshd. First make sure that you can log in with a key, or as a user who may use sudo. Keep your session open until a new login works.",
             "title": "root can log in with a password"
         },
         "ssh_audit.shared_authorized_key_hosts": {
@@ -837,7 +837,7 @@
         },
         "ssh_audit.shared_host_key": {
             "description": "Hosts with the same host key can pose as each other. It usually comes from cloning a machine or an image with the keys in it.",
-            "remediation": "Delete /etc/ssh/ssh_host_* on the clones, run `ssh-keygen -A`, restart sshd, and remove the keys from the image.",
+            "remediation": "Delete /etc/ssh/ssh_host_* on the clones, run `ssh-keygen -A`, restart sshd, and remove the keys from the image. Do not log out in between: without a host key sshd accepts no connection. Clients then warn that the host key changed.",
             "title": "The host key is also on other hosts"
         },
         "ssh_audit.ssh_dir_permissions": {
@@ -847,7 +847,7 @@
         },
         "ssh_audit.strict_modes_off": {
             "description": "With StrictModes off, sshd uses an authorized_keys file that other users can write to.",
-            "remediation": "Remove `StrictModes no` and correct the permissions of the files sshd then refuses.",
+            "remediation": "Correct the permissions of the home directories, the .ssh directories and the authorized_keys files first: sshd refuses the keys of a user whose files others can write to. Then remove `StrictModes no` and reload sshd. Keep your session open until a new login works.",
             "title": "sshd does not check file permissions"
         },
         "ssh_audit.unencrypted_private_key": {
@@ -862,27 +862,27 @@
         },
         "ssh_audit.weak_authorized_key": {
             "description": "DSA keys and RSA keys under 2048 bits can be broken, which lets an attacker log in.",
-            "remediation": "Replace the key with an Ed25519 or a 3072-bit RSA one.",
+            "remediation": "Add an Ed25519 or a 3072-bit RSA key, log in with it, and then remove the weak one.",
             "title": "A weak key is authorized"
         },
         "ssh_audit.weak_ciphers": {
             "description": "RC4, DES, Blowfish and CAST have known weaknesses; CBC modes can leak plaintext in some conditions.",
-            "remediation": "Remove them from `Ciphers`, for example with `Ciphers -*-cbc,arcfour*`.",
+            "remediation": "Remove them from `Ciphers`, for example with `Ciphers -*-cbc,arcfour*`. Old clients may need them. Check the file with `sshd -t` before you reload sshd.",
             "title": "sshd offers weak ciphers"
         },
         "ssh_audit.weak_host_key": {
             "description": "DSA keys and RSA keys under 2048 bits can be broken, which lets an attacker pose as this host.",
-            "remediation": "Remove the key and make an Ed25519 or a 3072-bit RSA one with ssh-keygen.",
+            "remediation": "Make an Ed25519 or a 3072-bit RSA key with ssh-keygen, then remove the weak one and reload sshd. Clients that know only the old key warn that the host key changed.",
             "title": "A host key is weak"
         },
         "ssh_audit.weak_kex": {
             "description": "Key exchange with SHA-1, or with 1024-bit groups, can be within reach of a well equipped attacker.",
-            "remediation": "Remove them from `KexAlgorithms`, for example with `KexAlgorithms -*-sha1`.",
+            "remediation": "Remove them from `KexAlgorithms`, for example with `KexAlgorithms -*-sha1`. Old clients may need them. Check the file with `sshd -t` before you reload sshd.",
             "title": "sshd offers weak key exchange"
         },
         "ssh_audit.weak_macs": {
             "description": "MD5 and 96-bit MACs are too weak today. HMAC-SHA1 and 64-bit UMAC are not broken, but have a smaller margin.",
-            "remediation": "Remove them from `MACs`, for example with `MACs -hmac-md5*,hmac-sha1*,umac-64*`.",
+            "remediation": "Remove them from `MACs`, for example with `MACs -hmac-md5*,hmac-sha1*,umac-64*`. Old clients may need them. Check the file with `sshd -t` before you reload sshd.",
             "title": "sshd offers weak MACs"
         },
         "ssh_audit.weak_signature_algorithms": {

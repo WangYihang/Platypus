@@ -1,6 +1,6 @@
 import { authFetch, authJSON } from "../auth";
 
-import type { PluginSpecRef } from "./install";
+import type * as api from "./schema.gen";
 
 // Saved enrollment configurations. A preset captures the operator's
 // wizard inputs (target OS/arch, TTL, PAT max-uses, baseline plugins,
@@ -11,33 +11,7 @@ import type { PluginSpecRef } from "./install";
 // install token via /install-artifacts. This API is purely the
 // saved-input-template surface.
 
-export interface EnrollmentPreset {
-    preset_id: string;
-    project_id: string;
-    name: string;
-    description?: string;
-    server_endpoint?: string;
-    target_os?: string;
-    target_arch?: string;
-    ttl_seconds?: number;
-    max_uses?: number;
-    pat_max_uses?: number;
-    auto_approve: boolean;
-    skip_tls_verification: boolean;
-    // plugin_specs carries the rich shape — plugin_id + version +
-    // granted_capabilities + config_overrides + schema_version per
-    // entry. PR 5 finished the migration; the legacy
-    // baseline_plugin_ids parallel field is gone server-side too.
-    plugin_specs?: PluginSpecRef[];
-    pat_description?: string;
-    // is_seed flags the three system-default presets seeded on first
-    // wizard open of a fresh project. Operators can edit / delete them
-    // freely — the flag drives the "system default" badge in the UI.
-    is_seed: boolean;
-    created_by_user?: string;
-    created_at: string;
-    updated_at: string;
-}
+export type EnrollmentPreset = api.EnrollmentPresetItem;
 
 export type UpsertEnrollmentPresetRequest = Omit<
     EnrollmentPreset,

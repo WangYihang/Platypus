@@ -1161,6 +1161,94 @@
       "date": "2026-12-23",
       "commit": "09d571e2c49f",
       "by": "website/scripts/test-platforms.mjs"
+    },
+    "windows": {
+      "release": "Windows Server 2022 Standard Evaluation (Core, 10.0.20348)",
+      "results": {
+        "core.link": {
+          "result": "pass",
+          "detail": "linked, 17 plugins installed"
+        },
+        "core.exec": {
+          "result": "pass"
+        },
+        "core.files": {
+          "result": "pass"
+        },
+        "core.terminal": {
+          "result": "pass",
+          "detail": "started powershell.exe and cmd.exe"
+        },
+        "core.usage": {
+          "result": "pass"
+        },
+        "com.platypus.sys-command-history-windows": {
+          "result": "pass",
+          "detail": "11 commands",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-disk-windows": {
+          "result": "pass",
+          "detail": "1 file system, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-env-windows": {
+          "result": "pass",
+          "detail": "1 process, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-files-read": {
+          "result": "pass",
+          "detail": "listed and read",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-files-write": {
+          "result": "pass",
+          "detail": "written, renamed and deleted",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-info": {
+          "result": "pass",
+          "detail": "windows, amd64",
+          "version": "2.0.4"
+        },
+        "com.platypus.sys-log-windows": {
+          "result": "pass",
+          "detail": "20 entries, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.1.0"
+        },
+        "com.platypus.sys-mounts-windows": {
+          "result": "pass",
+          "detail": "1 mount, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-net-windows": {
+          "result": "pass",
+          "detail": "16 listeners, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-procs-windows": {
+          "result": "pass",
+          "detail": "53 processes, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-services-windows": {
+          "result": "pass",
+          "detail": "115 services, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.1"
+        },
+        "com.platypus.sys-users-windows": {
+          "result": "pass",
+          "detail": "1 user, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.1"
+        }
+      },
+      "environment": "vm",
+      "emulated": true,
+      "arch": "amd64",
+      "date": "2026-12-23",
+      "commit": "1e3444fda803",
+      "by": "by hand, with scripts/windows-vm.sh"
     }
   },
   "agents": {

@@ -1,286 +1,41 @@
 import { statusOf } from "../apiError";
 import { authFetch, authJSON, authJSONRevalidated } from "../auth";
-import type { InventoryKind, PolicyKind } from "../inventoryKinds";
-import { fetchRest, MAX_PAGE_LIMIT, type Page, pagePath } from "./paging";
+import type { PolicyKind } from "../inventoryKinds";
+import { fetchRest, MAX_PAGE_LIMIT, type Page, type PageOf, pagePath } from "./paging";
+import type * as api from "./schema.gen";
+import type { Refine } from "./refine";
 
-export interface Host {
-    id: string;
-    project_id: string;
-    machine_id?: string;
-    fingerprint: string;
-    fingerprint_fallback: boolean;
-    hostname?: string;
-    primary_alias?: string;
-    os?: string;
-    first_seen_at: string;
-    last_seen_at: string;
-    // Whether the host is online, as the server decides it. Only the host
-    // itself has it, so ask with hostOnline().
-    online?: boolean;
-    // Round trip between the server and the agent. Absent while the host
-    // is offline or not measured yet; in the list up to two minutes old.
-    latency_ms?: number;
-    // What the host used in the last minute recorded, in percent. Absent
-    // while the host is offline or its usage is not recorded.
-    usage?: { at: number; cpu?: number; memory?: number; disk?: number; disk_mount?: string };
-    // Two running agents share this host's identity and have kept cutting
-    // each other's link in the last minutes. Single host only.
-    duplicate_agent?: boolean;
-
-    // Rich agent-reported system info. All fields optional — older
-    // agents or minimal hosts may leave most of them unset.
-    agent_id?: string;
-    arch?: string;
-    platform?: string;
-    platform_family?: string;
-    platform_version?: string;
-    kernel_version?: string;
-    cpu_model?: string;
-    num_cpu?: number;
-    mem_total_bytes?: number;
-    current_user?: string;
-    timezone?: string;
-    primary_ip?: string;
-    primary_ip_info?: RemoteIpInfo;
-    primary_mac?: string;
-    boot_time_unix?: number;
-
-    // Egress / public IP (migrations 000024 + 000027). egress_ip is
-    // what the server saw as the WS upgrade peer (authoritative "where
-    // on the internet did this connect from"). public_ipv4 /
-    // public_ipv6 are the agent's own DNS-TXT probes forced over each
-    // transport family — a dual-stack host populates both with
-    // potentially different country / ISP attribution. public_ip is
-    // the legacy single-family field kept around so older read paths
-    // still work.
-    egress_ip?: string;
-    egress_ip_info?: RemoteIpInfo;
-    public_ip?: string;
-    public_ip_info?: RemoteIpInfo;
-    public_ipv4?: string;
-    public_ipv4_info?: RemoteIpInfo;
-    public_ipv6?: string;
-    public_ipv6_info?: RemoteIpInfo;
-
-    // Build identity (migration 000023). build_version is semver,
-    // build_commit short git SHA, build_date RFC3339. protocol_version
-    // is a separate monotonic uint32 used for wire compatibility.
-    build_version?: string;
-    build_commit?: string;
-    build_date?: string;
-    protocol_version?: number;
-
-    // Hardware / chassis classification (migration 000012).
-    machine_type?: string;
-    chassis_type?: string;
-    product_vendor?: string;
-    product_name?: string;
-    bios_vendor?: string;
-    bios_version?: string;
-    gpu_summary?: string;
-
-    // Approval gate (migration 000022). Every fresh enrollment lands
-    // in `pending` unless the redeemed PAT carried auto_approve.
-    approval_status: "pending" | "approved" | "rejected";
-    approval_decided_at?: string;
-    approval_decided_by?: string;
-    // Only present on rows from listArchivedHosts — the fleet list
-    // filters archived hosts out server-side.
-    archived_at?: string;
-    archived_by?: string;
-    archived_reason?: string;
-    approval_reason?: string;
-    // Identity conflict (migration 000062): set on a pending host
-    // whose agent reported the machine id or fingerprint
-    // (conflict_field) of another host (conflict_host_id) bound to a
-    // different agent. The admin approves it as a new host
-    // (approveHost) or lets it take that host over (replaceHost).
-    conflict_host_id?: string;
-    conflict_field?: "machine_id" | "fingerprint";
-
-    // Latest security-scan summary, ridden onto the hosts list
-    // response by a single batched query server-side. `null`
-    // (absent on the wire) = host has never been scanned; populated
-    // counts (even all-zero) = scanned, possibly clean. The fleet
-    // HostCard distinguishes the two visually.
-    security_severity_counts?: SeverityCounts | null;
-    security_scanned_at_unix?: number;
-
-    // Operator-set tags (#487), ordered by key. Only the list endpoint
-    // fills them; absent = no tags.
-    tags?: HostTag[];
-}
+export type Host = api.HostResponse;
 
 // HostTag is one key or key=value label on a host. value is absent
 // (or "") for a bare key.
-export interface HostTag {
-    key: string;
-    value?: string;
-    created_by?: string;
-    created_at_unix?: number;
-}
+export type HostTag = api.HostTagView;
 
-export type Severity = "critical" | "high" | "medium" | "low" | "info";
+export type Severity = api.InventoryFinding["severity"];
 
-export interface SeverityCounts {
-    critical: number;
-    high: number;
-    medium: number;
-    low: number;
-    info: number;
-}
+export type SeverityCounts = api.SeverityCounts;
 
-export interface HostSysInfoInterface {
-    name: string;
-    mac?: string;
-    addrs?: string[];
-    flags?: string;
-    mtu?: number;
-    is_up?: boolean;
-    is_loopback?: boolean;
-}
+export type HostSysInfoInterface = api.NetworkInterface;
 
-export interface HostSysInfoDisk {
-    device?: string;
-    mountpoint?: string;
-    fstype?: string;
-    total_bytes?: number;
-    used_bytes?: number;
-}
+export type HostSysInfoDisk = api.DiskPartition;
 
-export interface HostSysInfoUser {
-    user?: string;
-    terminal?: string;
-    host?: string;
-    started_at?: number;
-}
+export type HostSysInfoUser = api.UserSession;
 
-export interface HostSysInfoGPU {
-    vendor?: string;
-    model?: string;
-    driver?: string;
-    driver_version?: string;
-    vram_total_bytes?: number;
-    vram_used_bytes?: number;
-    utilization_pct?: number;
-    bus_id?: string;
-    uuid?: string;
-    index?: number;
-}
+export type HostSysInfoGPU = api.GPUInfo;
 
 // Live snapshot from the agent's SysInfo RPC. Distinct from `Host`
 // (DB-cached) because it includes dynamic metrics like CPU% and load.
-export interface HostSysInfo {
-    os?: string;
-    arch?: string;
-    hostname?: string;
-    kernel_version?: string;
-    cpu_percent?: number;
-    mem_total?: number;
-    mem_used?: number;
-    mem_available?: number;
-    mem_free?: number;
-    swap_total?: number;
-    swap_used?: number;
-    disk_total?: number;
-    disk_used?: number;
-    platform?: string;
-    platform_family?: string;
-    platform_version?: string;
-    virtualization?: string;
-    timezone?: string;
-    num_cpu?: number;
-    num_cpu_physical?: number;
-    cpu_model?: string;
-    cpu_mhz?: number;
-    boot_time_unix?: number;
-    uptime_seconds?: number;
-    load1?: number;
-    load5?: number;
-    load15?: number;
-    process_count?: number;
-    current_user?: string;
-    build_version?: string;
-    build_commit?: string;
-    build_date?: string;
-    protocol_version?: number;
-    machine_id?: string;
-    default_gateway?: string;
-    primary_ip?: string;
-    primary_mac?: string;
-    public_ip?: string;
-    public_ipv4?: string;
-    public_ipv6?: string;
-    interfaces?: HostSysInfoInterface[];
-    disks?: HostSysInfoDisk[];
-    users?: HostSysInfoUser[];
-    sampled_at_unix?: number;
-    error?: string;
+export type HostSysInfo = api.SysInfoResponse;
 
-    machine_type?: string;
-    chassis_type?: string;
-    product_vendor?: string;
-    product_name?: string;
-    bios_vendor?: string;
-    bios_version?: string;
-    container_runtime?: string;
-    gpus?: HostSysInfoGPU[];
-}
+export type HostProcess = api.ProcessInfo;
 
-export interface HostProcess {
-    pid: number;
-    ppid?: number;
-    user?: string;
-    name?: string;
-    cmdline?: string;
-    status?: string;
-    cpu_percent?: number;
-    mem_percent?: number;
-    rss_bytes?: number;
-    num_threads?: number;
-    created_at_unix?: number;
-}
+export type HostProcessList = api.ProcessListResponse;
 
-export interface HostProcessList {
-    processes?: HostProcess[];
-    total_count?: number;
-    error?: string;
-}
+export type RemoteIpInfo = api.Info;
 
-export interface RemoteIpInfo {
-    ip: string;
-    version?: number;
-    is_private?: boolean;
-    is_loopback?: boolean;
-    country?: string;
-    country_code?: string;
-    province?: string;
-    city?: string;
-    isp?: string;
-}
+export type SessionRow = api.SessionView;
 
-export interface SessionRow {
-    id: string;
-    project_id: string;
-    ingress_addr: string;
-    host_id: string;
-    /** Absent from a host's own list. */
-    host_name?: string;
-    alias?: string;
-    user?: string;
-    remote_addr?: string;
-    remote_info?: RemoteIpInfo;
-    version?: string;
-    group_dispatch: boolean;
-    connected_at: string;
-    disconnected_at?: string;
-}
-
-interface HostListPage {
-    hosts: Host[];
-    next_cursor?: string;
-    total?: number;
-}
+type HostListPage = api.HostListResponse;
 
 /** What a host list can be narrowed to and ordered by, named as the
  *  server's query parameters. Several values of a filter mean any of
@@ -330,32 +85,12 @@ function walkHosts(path: string, first: HostListPage): Promise<Host[]> {
     });
 }
 
-export interface HostCount {
-    hosts: number;
-    online: number;
-}
+export type HostCount = api.HostCount;
 
 /** A place with hosts, as the location database names it. */
-export interface HostPlace extends HostCount {
-    id: string;
-    country: string;
-    country_code: string;
-    province?: string;
-    city?: string;
-    /** What is known of the place; its coordinates are of that. */
-    precision: "city" | "province" | "country";
-    lat: number;
-    lon: number;
-}
+export type HostPlace = api.HostPlace;
 
-export interface HostPlaces {
-    /** The places with the most hosts first. */
-    places: HostPlace[];
-    no_address: HostCount;
-    unknown: HostCount;
-    /** false: the server has no location database. */
-    database: boolean;
-}
+export type HostPlaces = api.HostPlacesResult;
 
 /** Where the project's hosts are, but those waiting for approval. */
 export function listHostPlaces(pid: string): Promise<HostPlaces> {
@@ -363,19 +98,11 @@ export function listHostPlaces(pid: string): Promise<HostPlaces> {
 }
 
 /** One value a host list can be filtered by. */
-export interface HostFacet {
-    value: string;
-    count: number;
-}
+export type HostFacet = api.HostFacet;
 
 /** The values the filters of a project's host list can have. Hosts
  *  waiting for approval count in status only. */
-export interface HostFilterValues {
-    status: HostFacet[];
-    os: HostFacet[];
-    machine_type: HostFacet[];
-    tag: HostFacet[];
-}
+export type HostFilterValues = api.HostFacets;
 
 export function listHostFilters(pid: string): Promise<HostFilterValues> {
     return authJSONRevalidated(`/api/v1/projects/${pid}/hosts/filters`);
@@ -422,29 +149,11 @@ export async function listPendingApprovals(pid: string): Promise<Host[]> {
     return j.hosts;
 }
 
-export interface HostRef {
-    id: string;
-    hostname: string;
-    alias: string;
-    last_seen_at: string;
-}
+export type HostRef = api.StorageHostRef;
 
 /** The project's unarchived hosts, counted by the server. Rejected hosts
  *  count nowhere. */
-export interface HostSummary {
-    /** online + offline */
-    approved: number;
-    online: number;
-    offline: number;
-    /** The offline hosts seen in the last recently_offline_days days. */
-    recently_offline: number;
-    recently_offline_days: number;
-    pending: number;
-    /** The first few of them, the longest away first. */
-    recently_offline_hosts: HostRef[];
-    /** The first few of them, oldest first. */
-    pending_hosts: HostRef[];
-}
+export type HostSummary = api.HostSummary;
 
 export async function getHostSummary(pid: string): Promise<HostSummary> {
     return authJSON<HostSummary>(`/api/v1/projects/${pid}/hosts/summary`);
@@ -533,7 +242,7 @@ export async function getHostSysInfo(pid: string, hid: string): Promise<HostSysI
 // sys-command-history-linux system plugins after each agent connect;
 // stored server-side so the host page works while the agent is offline.
 
-export interface HostEnvProcess {
+export type HostEnvProcess = {
     pid: number;
     ppid?: number;
     uid?: number;
@@ -550,18 +259,18 @@ export interface HostEnvProcess {
     environment_error?: string;
     environment_truncated?: boolean;
     omitted_variables?: number;
-}
+};
 
-export interface HostEnvFile {
+export type HostEnvFile = {
     path: string;
     kind?: string;
     user?: string;
     variables?: Record<string, string>;
     truncated?: boolean;
     omitted_variables?: number;
-}
+};
 
-export interface HostEnvSnapshot {
+export type HostEnvSnapshot = {
     collected_at_unix: number;
     hostname?: string;
     agent_pid?: number;
@@ -572,77 +281,27 @@ export interface HostEnvSnapshot {
     file_count?: number;
     variable_count?: number;
     errors?: string[];
-}
+};
 
 // How the server redacted an inventory result for the caller (#460):
 // "none" values as stored, "policy" secrets masked by the host's
 // inventory policy, "all" every value masked because the caller lacks
 // the inventory:secrets permission. Older servers omit it.
-export type InventoryRedaction = "none" | "policy" | "all";
+export type InventoryRedaction = api.Redaction;
 
-export interface HostEnvResponse {
-    host_id: string;
-    project_id: string;
-    collected_at_unix?: number;
-    updated_at_unix?: number;
-    snapshot: HostEnvSnapshot | null;
-    redaction?: InventoryRedaction;
-    masked_values?: number;
-    policy_mode?: InventoryPolicyMode;
-}
+export type HostEnvResponse = Refine<api.HostEnvironmentResult, { snapshot: HostEnvSnapshot | null }>;
 
-export interface HostCommandHistoryEntry {
-    id: string;
-    host_id: string;
-    project_id: string;
-    username?: string;
-    shell?: string;
-    source_path: string;
-    entry_index: number;
-    line_no?: number;
-    occurred_at_unix?: number;
-    command: string;
-    first_seen_at_unix: number;
-    last_seen_at_unix: number;
-}
+export type HostCommandHistoryEntry = api.HistoryEntry;
 
-export interface HostCommandHistoryPage extends Page<HostCommandHistoryEntry> {
-    total: number;
-    redaction?: InventoryRedaction;
-    masked_values?: number;
-}
+export type HostCommandHistoryPage = PageOf<api.CommandHistoryResult, "entries">;
 
 // --- Inventory policy (#460) ---------------------------------------
 
-export type InventoryPolicyMode = "full" | "masked" | "disabled";
+export type InventoryPolicyMode = api.InventoryPolicyView["mode"];
 
-export interface InventoryPolicy {
-    project_id: string;
-    host_id?: string;
-    mode: InventoryPolicyMode;
-    redact_patterns: string[];
-    /** No policy of its own at this level: the project's or the default applies. */
-    inherited: boolean;
-    updated_at_unix?: number;
-    updated_by?: string;
-    default_redact_patterns: string[];
-    /** Automatic (connect-time and scheduled) collection per kind (#461). Older servers omit it. */
-    collect?: Partial<Record<PolicyKind, boolean>>;
-    /** The older spelling of collect.environment / collect.command_history. */
-    collect_env?: boolean;
-    collect_history?: boolean;
-}
+export type InventoryPolicy = Refine<api.InventoryPolicyView, { collect: Partial<Record<PolicyKind, boolean>> }>;
 
-export interface InventoryPolicyUpdate {
-    mode?: InventoryPolicyMode;
-    redact_patterns?: string[];
-    /** Drop this level's policy (a host falls back to its project's). */
-    inherit?: boolean;
-    collect?: Partial<Record<PolicyKind, boolean>>;
-    /** Sent too, for servers that predate `collect`. */
-    collect_env?: boolean;
-    collect_history?: boolean;
-}
+export type InventoryPolicyUpdate = Refine<api.SetInventoryPolicyRequest, { collect?: Partial<Record<PolicyKind, boolean>> }>;
 
 function inventoryPolicyPath(pid: string, hid?: string): string {
     return hid
@@ -668,47 +327,12 @@ export async function setInventoryPolicy(
 
 // --- Inventory collection status (#461) ---------------------------
 
-export interface InventoryKindStatus {
-    kind: InventoryKind;
-    /** The policy allows connect-time and scheduled collection. */
-    auto_collect: boolean;
-    /** How often it is collected on a schedule; 0 when it is not. Absent from older servers. */
-    interval_seconds?: number;
-    last_attempt_unix: number;
-    last_success_unix: number;
-    last_error?: string;
-    last_trigger?: "connect" | "manual" | "schedule" | "alert";
-    consecutive_failures: number;
-    /** What the last successful collection could not read, e.g. a home it was denied (#512). */
-    warnings?: string[];
-    /** Next scheduled collection while the host is online; 0 when not scheduled. */
-    next_run_unix: number;
-    /** The system plugin that collects this kind. */
-    plugin_id?: string;
-    /** The collector is not on the host: another OS, or an older plugin bundle. */
-    collector_missing?: boolean;
-    /** Set when the server holds the collector back from this agent (#463). */
-    held_back?: PluginHold;
-}
+export type InventoryKindStatus = api.InventoryKindStatus;
 
 /** A plugin build the server does not install on an agent too old to run it. */
-export interface PluginHold {
-    version: string;
-    /** e.g. "needs agent upgrade: missing host_fs_listdir_page". */
-    reason: string;
-    missing: string[];
-    /** Upgrading the agent resolves it. */
-    needs_agent_upgrade: boolean;
-}
+export type PluginHold = api.PluginHold;
 
-export interface InventoryStatus {
-    host_id: string;
-    online: boolean;
-    /** Of the environment and command history; 0 when scheduled collection is off. */
-    schedule_interval_seconds: number;
-    policy_mode: InventoryPolicyMode;
-    kinds: InventoryKindStatus[];
-}
+export type InventoryStatus = api.InventoryStatusResult;
 
 export async function getInventoryStatus(pid: string, hid: string): Promise<InventoryStatus> {
     return authJSON<InventoryStatus>(`/api/v1/projects/${pid}/hosts/${hid}/inventory/status`);
@@ -733,16 +357,7 @@ export async function refreshHostEnvironment(
     );
 }
 
-export interface HostControlProof {
-    host_id: string;
-    project_id: string;
-    token: string;
-    path: string;
-    issued_at: string;
-    written_at: string;
-    last_error: string;
-    updated_at_unix: number;
-}
+export type HostControlProof = api.HostControlProofResponse;
 
 export async function getHostControlProof(
     pid: string,
@@ -784,9 +399,7 @@ export async function listHostCommandHistory(
     if (user) params.set("user", user);
     if (shell) params.set("shell", shell);
     if (q) params.set("q", q);
-    const { entries, ...page } = await authJSON<
-        Omit<HostCommandHistoryPage, "items"> & { entries: HostCommandHistoryEntry[] }
-    >(`/api/v1/projects/${pid}/hosts/${hid}/command-history?${params}`);
+    const { entries, ...page } = await authJSON<api.CommandHistoryResult>(`/api/v1/projects/${pid}/hosts/${hid}/command-history?${params}`);
     const next = offset + entries.length;
     return {
         ...page,
@@ -875,19 +488,7 @@ export async function listProjectSessions(
 }
 
 /** The project's sessions of the last 24 hours, counted by the server. */
-export interface SessionStats {
-    since: string;
-    /** Sessions opened since `since`. */
-    total: number;
-    /** Sessions connected now, whenever they were opened. */
-    live: number;
-    /** One entry per hour, oldest first. */
-    hourly: { start: string; count: number }[];
-    /** The hosts that opened the most sessions, most first. */
-    top_hosts: { host_id: string; hostname: string; alias: string; count: number }[];
-    /** The last times one of those sessions was opened or closed, newest first. */
-    recent: { session_id: string; host_id: string; hostname: string; alias: string; closed: boolean; at: string }[];
-}
+export type SessionStats = api.SessionStats;
 
 export async function getSessionStats(pid: string): Promise<SessionStats> {
     return authJSON<SessionStats>(`/api/v1/projects/${pid}/sessions/stats`);
@@ -896,10 +497,7 @@ export async function getSessionStats(pid: string): Promise<SessionStats> {
 // AgentUpgradeRequest is the body the trigger endpoint accepts. Both
 // fields are optional: target_version="" defers to the channel head,
 // channel="" defaults to "stable" server-side.
-export interface AgentUpgradeRequest {
-    target_version?: string;
-    channel?: string;
-}
+export type AgentUpgradeRequest = api.UpgradeRequest;
 
 // AgentUpgradeResponse is the synchronous response from the trigger
 // endpoint. The server holds the HTTP request open while the agent
@@ -914,15 +512,7 @@ export interface AgentUpgradeRequest {
 //                   (slow link); upgrade may still complete
 //   "unknown"     — drainUpgradeProgress saw a non-terminal phase
 //                   and gave up (proto-version drift)
-export interface AgentUpgradeResponse {
-    status: "exited" | "failed" | "in_progress" | "unknown";
-    phase: string;
-    resolved_version?: string;
-    error_code?: string;
-    error_message?: string;
-    bytes_done?: number;
-    bytes_total?: number;
-}
+export type AgentUpgradeResponse = api.UpgradeResponse;
 
 // triggerAgentUpgrade kicks off a server-driven upgrade against a
 // specific agent. Request is admin-only; the server records both an
@@ -945,51 +535,20 @@ export async function triggerAgentUpgrade(
 
 // --- Security scan -------------------------------------------------
 
-export interface SecurityFinding {
-    id: string;
-    finding_id: string;
-    check_id: string;
-    category: string;
-    severity: Severity;
-    title: string;
-    description: string;
-    evidence: string;
-    remediation: string;
-    references?: string[];
-    // Present only on the project-level findings endpoint.
-    host_id?: string;
-    host_name?: string;
-    scanned_at_unix?: number;
-}
+export type SecurityFinding = api.FindingResponse;
 
-export interface SecurityCheckResult {
+export type SecurityCheckResult = {
     id: string;
     category: string;
     status: "ok" | "skipped" | "error";
     error?: string;
     elapsed_ms: number;
     finding_count: number;
-}
+};
 
-export interface HostSecurityScan {
-    id: string;
-    host_id: string;
-    project_id: string;
-    started_at_unix: number;
-    elapsed_ms: number;
-    error?: string;
-    severity_counts: SeverityCounts;
-    findings: SecurityFinding[];
-    checks: SecurityCheckResult[];
-}
+export type HostSecurityScan = Refine<api.ScanResponse, { checks: SecurityCheckResult[] }>;
 
-export interface SecurityScanSummary {
-    id: string;
-    started_at_unix: number;
-    elapsed_ms: number;
-    severity_counts: SeverityCounts;
-    error?: string;
-}
+export type SecurityScanSummary = api.ScanSummaryResponse;
 
 export interface RescanHostOpts {
     check_ids?: string[];
@@ -1008,14 +567,7 @@ export interface RescanHostOpts {
 // Metadata() and power the Coverage panel — operators see what we
 // inspect, what we don't, and how each check maps to standards
 // (CIS sections, CVE ids).
-export interface AvailableCheck {
-    id: string;
-    category: string;
-    applicable: boolean;
-    title?: string;
-    description?: string;
-    references?: string[];
-}
+export type AvailableCheck = api.AvailableCheckResponse;
 
 // listAvailableChecks proxies the agent's ListSecurityChecks RPC.
 // Returns null when the agent is offline (404) so the UI can fall
@@ -1040,6 +592,8 @@ export interface ListProjectFindingsOpts {
     category?: string[];
     host_id?: string;
     q?: string;
+    // Found as well as what has q in its text, see findingsTitled.
+    finding_id?: string[];
     // cursor is next_cursor from the previous page; omit for page 1.
     cursor?: string;
     limit?: number;
@@ -1047,10 +601,7 @@ export interface ListProjectFindingsOpts {
 
 // One keyset page. total is sent with the first page only and stops
 // counting at a cap; total_capped marks it as a lower bound.
-export interface ProjectFindingsPage extends Page<SecurityFinding> {
-    total?: number;
-    total_capped?: boolean;
-}
+export type ProjectFindingsPage = PageOf<api.FindingsPageResponse, "findings">;
 
 // getHostSecurityScan returns the latest persisted scan, or null when
 // the host has never been scanned. Distinguishing "never scanned"
@@ -1111,16 +662,7 @@ export async function listHostScans(
 }
 
 /** The project's critical and high findings, counted by the server. */
-export interface FindingsSummary {
-    critical: number;
-    high: number;
-    /** Hosts with at least one of them. */
-    hosts: number;
-    /** Most first. */
-    categories: { category: string; count: number }[];
-    /** Approved hosts that have been scanned at all. */
-    scanned_hosts: number;
-}
+export type FindingsSummary = api.FindingsSummary;
 
 export async function getFindingsSummary(pid: string): Promise<FindingsSummary> {
     return authJSON<FindingsSummary>(`/api/v1/projects/${pid}/security-findings/summary`);
@@ -1138,75 +680,28 @@ export async function listProjectFindings(
     if (opts.category?.length) params.set("category", opts.category.join(","));
     if (opts.host_id) params.set("host_id", opts.host_id);
     if (opts.q) params.set("q", opts.q);
+    if (opts.finding_id?.length) params.set("finding_id", opts.finding_id.join(","));
     if (opts.cursor) params.set("cursor", opts.cursor);
     if (opts.limit && opts.limit > 0) params.set("limit", String(opts.limit));
     const qs = params.toString();
     const url = `/api/v1/projects/${pid}/security-findings${qs ? "?" + qs : ""}`;
-    const { findings, ...page } = await authJSON<Omit<ProjectFindingsPage, "items"> & { findings: SecurityFinding[] }>(url);
+    const { findings, ...page } = await authJSON<api.FindingsPageResponse>(url);
     return { items: findings, ...page };
 }
 
 // --- Usage over time (#553) ---------------------------------------
 
-export interface MetricsValue {
-    avg: number;
-    max: number;
-}
+export type MetricsValue = api.MetricsValue;
 
 /** One step. What the host did not report is absent. */
-export interface HostMetricsPoint {
-    /** Unix time the step begins at. */
-    at: number;
-    cpu?: MetricsValue;
-    memory?: MetricsValue;
-    swap?: MetricsValue;
-    load?: MetricsValue;
-    receive?: MetricsValue;
-    transmit?: MetricsValue;
-    /** Percent used at most, by mount point. */
-    disks?: Record<string, number>;
-    /** Percent of the time in which something waited. Linux only. */
-    cpu_pressure?: MetricsValue;
-    memory_pressure?: MetricsValue;
-    io_pressure?: MetricsValue;
-    /** What used most, when the host was busy. */
-    services?: ServiceUsage[];
-}
+export type HostMetricsPoint = api.HostMetricsPoint;
 
-export interface ServiceUsage {
-    /** A systemd unit, a container's short id or a program. */
-    name: string;
-    container?: boolean;
-    cpu: number;
-    memory: number;
-}
+export type ServiceUsage = api.ServiceUsage;
 
 /** A process the kernel ended because memory ran out. */
-export interface OomKill {
-    at: number;
-    /** Absent when only the number is known. */
-    process?: string;
-    pid?: number;
-    memory_bytes?: number;
-    service?: string;
-    container?: boolean;
-    /** The service reached its own limit, not the host. */
-    service_limit?: boolean;
-    count: number;
-}
+export type OomKill = api.OomKill;
 
-export interface HostMetrics {
-    since: number;
-    until: number;
-    /** Points further apart have a gap between them. */
-    step_seconds: number;
-    /** The agent can measure usage. */
-    supported: boolean;
-    /** Recording is on for this host. */
-    recording: boolean;
-    points: HostMetricsPoint[];
-    oom_kills: OomKill[];
-}
+export type HostMetrics = api.HostMetrics;
 
 export async function getHostMetrics(pid: string, hid: string, seconds: number): Promise<HostMetrics> {
     const until = Math.floor(Date.now() / 1000);

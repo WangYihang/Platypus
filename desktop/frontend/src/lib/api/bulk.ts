@@ -7,39 +7,18 @@
 // itself.
 
 import { authJSON } from "../auth";
-import type { BulkInstallRow } from "./agents/plugins";
 import { type Page, fetchRest, pagePath } from "./paging";
+import type * as api from "./schema.gen";
+import type { Refine } from "./refine";
 
-export type BulkTaskKind = "exec" | "agent_upgrade" | "plugin_install" | "plugin_upgrade";
+export type BulkTaskKind = api.BulkTaskView["kind"];
 
-export type BulkHostState = "queued" | "running" | "succeeded" | "failed" | "offline" | "cancelled" | "unknown";
+export type BulkHostState = api.BulkTaskHostResponse["state"];
 
 /** Mirrors operations.BulkTaskView. Times are Unix milliseconds. */
-export interface BulkTask {
-    id: string;
-    kind: BulkTaskKind;
-    /** In one line, what it does: the command, the plugin or the version. */
-    title: string;
-    state: "running" | "finished";
-    hosts: number;
-    /** Hosts per state. */
-    counts: Partial<Record<BulkHostState, number>>;
-    /** Hosts per code (BulkTaskHost.code). */
-    codes?: Record<string, number>;
-    selector?: string;
-    max_concurrency: number;
-    /** The task this one repeats for some of its hosts. */
-    retry_of?: string;
-    created_by: string;
-    created_by_name?: string;
-    created_at_ms: number;
-    cancelled_at_ms?: number;
-    finished_at_ms?: number;
-    /** What was asked for; its fields depend on kind. Not in a list. */
-    request?: BulkTaskRequest;
-}
+export type BulkTask = Refine<api.BulkTaskView, { counts: Partial<Record<BulkHostState, number>>; request?: BulkTaskRequest }>;
 
-export interface BulkTaskRequest {
+export type BulkTaskRequest = {
     command?: string;
     args?: string[];
     cwd?: string;
@@ -53,56 +32,14 @@ export interface BulkTaskRequest {
     source?: string;
     publisher_key_id?: string;
     granted_capabilities?: string[];
-}
+};
 
 /** One host of a task. Mirrors operations.BulkTaskHostView. */
-export interface BulkTaskHost {
-    /** Its place in the task. */
-    seq: number;
-    host_id: string;
-    agent_id: string;
-    hostname: string;
-    state: BulkHostState;
-    /** Refines state, such as exit_nonzero or no_reply. */
-    code?: string;
-    error?: string;
-    started_at_ms?: number;
-    finished_at_ms?: number;
-    /** For a command that ran: its exit code and the start of its output. */
-    exit_code?: number;
-    output?: string;
-    upgrade?: {
-        phase: string;
-        resolved_version?: string;
-        error_code?: string;
-        error_message?: string;
-        bytes_done?: number;
-        bytes_total?: number;
-    };
-    plugin?: BulkInstallRow;
-    /** All that is kept of a command's output; on a single host only. */
-    result?: BulkExecOutput;
-}
+export type BulkTaskHost = api.BulkTaskHostResponse;
 
-export interface BulkExecOutput {
-    /** Base64, as Go encodes []byte, each cut to 16 KiB. */
-    stdout?: string;
-    stderr?: string;
-    stdout_truncated?: boolean;
-    stderr_truncated?: boolean;
-    /** Size of the full output. */
-    stdout_bytes?: number;
-    stderr_bytes?: number;
-}
+export type BulkExecOutput = api.BulkExecResult;
 
-export interface BulkExecRequest {
-    agent_ids: string[];
-    /** Program to run; not a shell line (use "sh" with ["-c", line]). */
-    command: string;
-    args?: string[];
-    timeout_ms?: number;
-    selector?: string;
-}
+export type BulkExecRequest = api.BulkExecRequest;
 
 /** Server-side bounds of a bulk call. */
 export const MAX_BULK_AGENTS = 500;
@@ -183,14 +120,7 @@ export function cancelBulkTask(pid: string, id: string): Promise<BulkTask> {
     return postJSON(`${taskPath(pid, id)}/cancel`, {});
 }
 
-export interface BulkRetry {
-    /** As for listBulkTaskHosts. */
-    states: string[];
-    /** Plugin tasks: approves the scope change with this digest and
-     *  repeats only the hosts that wait for it. */
-    confirm_scope_change?: true;
-    scope_digest?: string;
-}
+export type BulkRetry = api.BulkTaskRetryRequest;
 
 /** Repeats a finished task on its hosts in these states; answers with the
  *  new task. */

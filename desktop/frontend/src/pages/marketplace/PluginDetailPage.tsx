@@ -194,7 +194,7 @@ function Header({ plugin }: { plugin: MarketplacePlugin }) {
 
 function CapabilitiesSection({ plugin }: { plugin: MarketplacePlugin }) {
     const t = useT();
-    if (plugin.capabilities.length === 0) {
+    if (!plugin.capabilities?.length) {
         return (
             <section>
                 <h2 style={sectionHeader}>{t("plugins:capabilities")}</h2>
@@ -291,7 +291,7 @@ const versionColumns = (t: T, latest?: string): CompleteColumn<MarketplacePlugin
         header: t("plugins:capabilities"),
         phone: "below",
         className: "whitespace-normal text-text-secondary",
-        cell: (v) => v.capabilities.join(", ") || "—",
+        cell: (v) => v.capabilities?.join(", ") || "—",
     },
 ];
 

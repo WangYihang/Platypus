@@ -1,5 +1,6 @@
 import { authFetch, authJSON } from "../auth";
 import { type Page, pagePath } from "./paging";
+import type * as api from "./schema.gen";
 
 // Admin-only surface for provisioning enrollment tokens. Backend tables
 // and URL segments still use the historical "PAT" name; the UI calls
@@ -10,38 +11,11 @@ import { type Page, pagePath } from "./paging";
 // The plaintext `plt_*` only ever comes back in the response to POST;
 // every list / get strips it.
 
-export interface EnrollmentTokenListItem {
-    token_id: string;
-    description?: string;
-    issued_by_user: string;
-    issued_at: string;
-    expires_at: string | null;
-    max_uses: number | null;
-    uses: number;
-    binding_machine_id?: string;
-    binding_host_alias?: string;
-    revoked: boolean;
-    revoked_at?: string;
-    revoked_reason?: string;
-    status: "pending" | "consumed" | "expired" | "revoked";
-}
+export type EnrollmentTokenListItem = api.EnrollmentTokenListItem;
 
-export interface IssueEnrollmentTokenResponse {
-    token_id: string;
-    token: string; // plt_<id>.<secret> — only time plaintext is exposed
-    expires_at: string | null;
-    issued_at: string;
-    max_uses: number | null;
-    description?: string;
-}
+export type IssueEnrollmentTokenResponse = api.IssueEnrollmentTokenResponse;
 
-export interface IssueEnrollmentTokenRequest {
-    description?: string;
-    ttl_seconds?: number;
-    max_uses?: number;
-    binding_machine_id?: string;
-    binding_host_alias?: string;
-}
+export type IssueEnrollmentTokenRequest = api.IssueEnrollmentTokenRequest;
 
 // One page of the project's enrollment tokens, newest first (#518).
 export async function listEnrollmentTokens(

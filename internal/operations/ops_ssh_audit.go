@@ -59,7 +59,7 @@ type HostSSHAudit struct {
 	AuthorizedKeys    int                 `json:"authorized_keys"`
 	Accounts          []*sshaudit.Account `json:"accounts"`
 	NextCursor        string              `json:"next_cursor,omitempty" jsonschema:"Pass as cursor for the next page of accounts; absent on the last page."`
-	PolicyMode        string              `json:"policy_mode"`
+	PolicyMode        string              `json:"policy_mode" enums:"full,masked,disabled"`
 	Cut               *InventoryCut       `json:"cut,omitempty"`
 }
 
@@ -77,7 +77,7 @@ func (r *HostSSHKeysRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 type SSHKeyView struct {
 	HostID      string `json:"host_id"`
 	Hostname    string `json:"hostname"`
-	Kind        string `json:"kind"`
+	Kind        string `json:"kind" enums:"authorized,host"`
 	User        string `json:"user,omitempty"`
 	Path        string `json:"path"`
 	Line        int64  `json:"line,omitempty"`

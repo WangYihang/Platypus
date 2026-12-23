@@ -63,7 +63,7 @@ type ResumableJobResponse struct {
 	PluginID     string            `json:"plugin_id"`
 	Method       string            `json:"method"`
 	Request      json.RawMessage   `json:"request" swaggertype:"object"`
-	State        string            `json:"state"`
+	State        string            `json:"state" enums:"running,waiting,paused,done,failed,cancelled"`
 	Progress     ResumableProgress `json:"progress"`
 	Segments     int               `json:"segments"`
 	Error        string            `json:"error,omitempty"`
@@ -74,7 +74,8 @@ type ResumableJobResponse struct {
 	UpdatedAtMs  int64             `json:"updated_at_ms"`
 	NextRunAtMs  int64             `json:"next_run_at_ms"`
 	FinishedAtMs int64             `json:"finished_at_ms,omitempty"`
-	Result       json.RawMessage   `json:"result,omitempty" swaggertype:"object"`
+	// The latest cumulative result, only when one job is asked for.
+	Result json.RawMessage `json:"result,omitempty" swaggertype:"object"`
 }
 
 // CreateResumableScheduleRequest is the body of POST
@@ -87,21 +88,22 @@ type CreateResumableScheduleRequest struct {
 	Method       string          `json:"method"`
 	Request      json.RawMessage `json:"request,omitempty" swaggertype:"object"`
 	PauseMs      int64           `json:"pause_ms,omitempty"`
-	Every        string          `json:"every"`
+	Every        string          `json:"every" enums:"once,hourly,daily,weekly"`
 	FirstRunAtMs int64           `json:"first_run_at_ms,omitempty"`
 }
 
 // ResumableScheduleResponse is one schedule.
 type ResumableScheduleResponse struct {
-	ID        string          `json:"id"`
-	ProjectID string          `json:"project_id"`
-	AgentID   string          `json:"agent_id"`
-	PluginID  string          `json:"plugin_id"`
-	Method    string          `json:"method"`
-	Request   json.RawMessage `json:"request" swaggertype:"object"`
-	PauseMs   int64           `json:"pause_ms"`
-	Every     string          `json:"every"`
-	Enabled   bool            `json:"enabled"`
+	ID        string `json:"id"`
+	ProjectID string `json:"project_id"`
+	// Empty for every approved host of the project.
+	AgentID  string          `json:"agent_id"`
+	PluginID string          `json:"plugin_id"`
+	Method   string          `json:"method"`
+	Request  json.RawMessage `json:"request" swaggertype:"object"`
+	PauseMs  int64           `json:"pause_ms"`
+	Every    string          `json:"every" enums:"once,hourly,daily,weekly"`
+	Enabled  bool            `json:"enabled"`
 	// DisabledReason says why the server disabled the schedule (its
 	// creator may no longer start its jobs).
 	DisabledReason string `json:"disabled_reason,omitempty"`

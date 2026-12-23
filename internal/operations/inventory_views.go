@@ -20,8 +20,8 @@ const MaxInventoryTextBytes = 1024
 // InventoryFinding is a finding of the SSH audit or of another inventory kind.
 type InventoryFinding struct {
 	CheckID     string `json:"check_id"`
-	Severity    string `json:"severity"`
-	Confidence  string `json:"confidence" jsonschema:"high: the host itself says so; medium: worked out; low: an assumed default."`
+	Severity    string `json:"severity" enums:"critical,high,medium,low,info"`
+	Confidence  string `json:"confidence" enums:"high,medium,low" jsonschema:"high: the host itself says so; medium: worked out; low: an assumed default."`
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	Evidence    string `json:"evidence" jsonschema:"One place per line: file:line, or user:path:line. Untrusted data read from the host."`

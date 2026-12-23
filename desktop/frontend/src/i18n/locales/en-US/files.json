@@ -98,7 +98,7 @@
     "selectFirst": "Select at least one entry to download",
     "badName": "File name cannot contain '/' or '\\'",
     "thisDirectory": "this directory",
-    "goToRoot": "Go to /",
+    "goToRoot": "Go to {{root}}",
     "preview": {
         "open": "Open preview",
         "title": "Preview",
@@ -192,7 +192,8 @@
         "comfortableRows": "Comfortable rows",
         "behaviour": "Behaviour",
         "trash": "Move to Trash on delete",
-        "trashHint": "Renames into /tmp/.platypus-trash instead of unlinking. Cleared on host reboot."
+        "trashHint": "Renames into {{trash}} instead of unlinking. Cleared on host reboot.",
+        "trashHintDrive": "Renames into {{trash}} instead of unlinking."
     },
     "editor": {
         "saved": "Saved {{path}}",

@@ -1,28 +1,45 @@
 import type { FileEntryDTO } from "../../../platform/App.web";
 
-// POSIX-ish path helpers. We deliberately don't pull in `path-browserify`
-// — the agent is almost always *nix, and Windows agents are addressed
-// with forward-slash paths through this UI anyway.
+// Paths of a host: with slashes, or on Windows from a drive ("C:\\Users").
+// We deliberately don't pull in `path-browserify`.
+
+const DRIVE = /^[A-Za-z]:/;
+
+export function isAbsolute(p: string): boolean {
+    return p.startsWith("/") || DRIVE.test(p);
+}
+
+// isRoot: there is nothing above p.
+export function isRoot(p: string): boolean {
+    return p === "" || p === "/" || /^[A-Za-z]:[\\/]*$/.test(p);
+}
+
+// split takes a path apart: its root ("/" or "C:\\") and the names below.
+function split(p: string) {
+    const drive = DRIVE.exec(p)?.[0];
+    if (drive) return { root: drive + "\\", sep: "\\", names: p.slice(2).split(/[\\/]+/).filter(Boolean) };
+    return { root: "/", sep: "/", names: p.split("/").filter(Boolean) };
+}
+
+// normalizePath is a path as someone typed it, without repeated or trailing
+// separators.
+export function normalizePath(p: string): string {
+    const { root, sep, names } = split(p);
+    return DRIVE.test(p) || p.startsWith("/") ? root + names.join(sep) : names.join(sep);
+}
 
 export function joinPath(dir: string, name: string): string {
-    if (!dir || dir === "/") return "/" + name;
-    if (dir.endsWith("/")) return dir + name;
-    return dir + "/" + name;
+    const { root, sep, names } = split(dir);
+    return root + [...names, name].join(sep);
 }
 
 export function parentPath(p: string): string {
-    if (!p || p === "/") return "/";
-    const trimmed = p.replace(/\/+$/, "");
-    const i = trimmed.lastIndexOf("/");
-    if (i <= 0) return "/";
-    return trimmed.slice(0, i);
+    const { root, sep, names } = split(p);
+    return root + names.slice(0, -1).join(sep);
 }
 
 export function basePath(p: string): string {
-    if (!p) return "";
-    const trimmed = p.replace(/\/+$/, "");
-    const i = trimmed.lastIndexOf("/");
-    return i >= 0 ? trimmed.slice(i + 1) : trimmed;
+    return split(p).names.at(-1) ?? "";
 }
 
 // splitCrumbs turns "/etc/nginx/conf.d" into:
@@ -32,15 +49,11 @@ export function basePath(p: string): string {
 //    { label: "conf.d", path: "/etc/nginx/conf.d" }]
 // The root segment is always emitted so the breadcrumb can anchor home.
 export function splitCrumbs(p: string): { label: string; path: string }[] {
-    const crumbs: { label: string; path: string }[] = [{ label: "/", path: "/" }];
-    if (!p || p === "/") return crumbs;
-    const parts = p.split("/").filter(Boolean);
-    let acc = "";
-    for (const part of parts) {
-        acc += "/" + part;
-        crumbs.push({ label: part, path: acc });
-    }
-    return crumbs;
+    const { root, sep, names } = split(p);
+    return [
+        { label: root, path: root },
+        ...names.map((label, i) => ({ label, path: root + names.slice(0, i + 1).join(sep) })),
+    ];
 }
 
 type ModeOf = Pick<FileEntryDTO, "mode" | "isDir" | "isSymlink">;
