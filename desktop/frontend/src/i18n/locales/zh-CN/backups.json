@@ -34,7 +34,7 @@
         "unreadable": "agent 没有权限读取某个目录",
         "invalid": "agent 无法识别这个路径",
         "future": "最新文件的时间在未来，无法判断有多旧",
-        "plugin": "插件 sys-files-read 没有安装或版本太旧，在“插件”页面更新",
+        "plugin": "插件 sys-files-read 没有安装，或版本低于 1.2.0。请在“插件”页面更新；如果那里没有可用的更新，说明服务端还没有这个版本",
         "no_services": "不清楚这台主机的服务情况，查看它的“服务”页面",
         "no_results": "OpenRC 不记录任务的运行结果",
         "no_run": "还没有看到成功的运行"

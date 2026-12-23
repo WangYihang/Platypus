@@ -6,14 +6,14 @@ import FolderArchiveDialog from "./FolderArchiveDialog";
 // FolderArchiveDialog is the modal that pops up when a download
 // includes one or more folders. The download path doesn't make
 // sense for folders without a packaging step — operators have to
-// choose tar / tar.gz / zip — so this dialog is the only place that
+// choose tar / tar.gz — so this dialog is the only place that
 // choice happens.
 //
 // Contract pinned here:
 //   1. The dialog only renders when `open` is true.
 //   2. It shows the names being archived (so operators see exactly
 //      which selection they're packaging).
-//   3. It exposes one radio per format (tar.gz / tar / zip).
+//   3. It exposes one radio per format (tar.gz / tar).
 //   4. The Download button calls onConfirm with the chosen format.
 //   5. tar.gz is the default — the most common Linux operator pick.
 
@@ -43,7 +43,7 @@ describe("<FolderArchiveDialog>", () => {
         expect(screen.getByText(/app-data/)).toBeInTheDocument();
     });
 
-    it("offers tar.gz, tar, and zip as format choices", () => {
+    it("offers tar.gz and tar as format choices", () => {
         render(
             <FolderArchiveDialog
                 open
@@ -56,7 +56,6 @@ describe("<FolderArchiveDialog>", () => {
         // collisions with the visible labels (e.g. "gzip-compressed").
         expect(screen.getByRole("radio", { name: "tar.gz" })).toBeInTheDocument();
         expect(screen.getByRole("radio", { name: "tar" })).toBeInTheDocument();
-        expect(screen.getByRole("radio", { name: "zip" })).toBeInTheDocument();
     });
 
     it("defaults to tar.gz", () => {
@@ -81,10 +80,10 @@ describe("<FolderArchiveDialog>", () => {
                 onConfirm={onConfirm}
             />,
         );
-        fireEvent.click(screen.getByRole("radio", { name: "zip" }));
+        fireEvent.click(screen.getByRole("radio", { name: "tar" }));
         fireEvent.click(screen.getByRole("button", { name: /download/i }));
         await waitFor(() => {
-            expect(onConfirm).toHaveBeenCalledWith("zip");
+            expect(onConfirm).toHaveBeenCalledWith("tar");
         });
     });
 });

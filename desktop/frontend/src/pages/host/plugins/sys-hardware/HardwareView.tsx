@@ -59,7 +59,7 @@ export default function HardwareView(props: PluginUIProps) {
                 query={query}
                 queryKey={key}
                 collect={() => hostHardware.refresh(projectID, hostID)}
-                collected={(res) => t("system:hardware.collected", { n: res.items })}
+                collected={(res) => t("system:hardware.collected", { count: res.items })}
             />
             {audit.collected ? (
                 <>

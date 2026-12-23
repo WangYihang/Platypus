@@ -72,7 +72,7 @@ describe("BackupsPage", () => {
         const hosts = await screen.findByRole("region", { name: "Hosts" });
         expect(within(hosts).getAllByRole("listitem").map((l) => l.textContent)).toEqual([
             expect.stringMatching(/^Problemdb-01Backup too oldNewest: /),
-            expect.stringMatching(/^Not checkeddb-02The plugin sys-files-read is missing or too old/),
+            expect.stringMatching(/^Not checkeddb-02The plugin sys-files-read is missing or older than 1\.2\.0\. Update it/),
             expect.stringMatching(/^Not looked at yetdb-03/),
         ]);
         expect(within(hosts).getByRole("link", { name: "db-01" })).toHaveAttribute("href", "/projects/prod/hosts/h1/backups");

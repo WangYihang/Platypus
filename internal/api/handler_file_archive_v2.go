@@ -228,7 +228,7 @@ type scanRequestBody struct {
 // RegisterV2FileArchiveRoutes mounts:
 //
 //	POST /fs/scan      — walk paths, return totals (used to size progress)
-//	POST /fs/archive   — stream a tar/tar.gz/zip archive of paths
+//	POST /fs/archive   — stream a tar/tar.gz archive of paths
 //
 // scan is viewer-tier (read), archive is also viewer-tier (it's a
 // download); cancellation lives under the operator-tier API for
@@ -374,7 +374,7 @@ func runScan(ctx context.Context, files *operations.HostFiles, body scanRequestB
 	return &resp, nil
 }
 
-// v2FileArchive streams a tar/tar.gz/zip archive of the requested
+// v2FileArchive streams a tar/tar.gz archive of the requested
 // paths. Wire shape:
 //  1. Pre-scan (best-effort) so we can set X-Total-Bytes.
 //  2. Create file_transfers row in status=running.
@@ -387,14 +387,14 @@ func runScan(ctx context.Context, files *operations.HostFiles, body scanRequestB
 //
 // @Summary     Download files and directories as an archive
 // @Description Listed as a transfer; its ID is in the header X-Transfer-Id. X-Total-Bytes
-// @Description is the size of the files, not of the archive. format is tar, tar.gz or
-// @Description zip. What the agent cannot read is left out: the transfer's error_message
+// @Description is the size of the files, not of the archive. format is tar or
+// @Description tar.gz. What the agent cannot read is left out: the transfer's error_message
 // @Description then starts with "incomplete", and PLATYPUS-INCOMPLETE.txt in the archive
 // @Description lists it. Needs files:read.
 // @ID          fs_archive
 // @Tags        files
 // @Accept      json
-// @Produce     application/x-tar,application/gzip,application/zip,json
+// @Produce     application/x-tar,application/gzip,json
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
 // @Param       body body archiveRequestBody true "The files and directories"
@@ -424,7 +424,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		}
 		fmtEnum, ext, ctype, ok := resolveArchiveFormat(body.Format)
 		if !ok {
-			badRequest(c, "unsupported format: %q (want tar/tar.gz/zip)", body.Format)
+			badRequest(c, "unsupported format: %q (want tar/tar.gz)", body.Format)
 			return
 		}
 
@@ -438,7 +438,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		// requested roots once and reports their uncompressed
 		// content size; FileChunk.source_bytes_so_far is in the
 		// same units, so progress = source/total is a real
-		// percentage even for tar.gz / zip downloads. A scan
+		// percentage even for tar.gz downloads. A scan
 		// failure is non-fatal — the transfer just degrades to
 		// indeterminate progress until the chunks start arriving.
 		var totalBytes int64
@@ -510,7 +510,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		if totalBytes > 0 {
 			// X-Total-Bytes is the *source* total (uncompressed).
 			// The response body's Content-Length is unknown for
-			// tar.gz / zip so we leave that header off; clients
+			// tar.gz so we leave that header off; clients
 			// that want a percentage use this header instead.
 			c.Writer.Header().Set("X-Total-Bytes", fmt.Sprintf("%d", totalBytes))
 		}
@@ -858,8 +858,6 @@ func resolveArchiveFormat(s string) (v2pb.ArchiveFormat, string, string, bool) {
 		return v2pb.ArchiveFormat_ARCHIVE_FORMAT_TAR, ".tar", "application/x-tar", true
 	case "tar.gz", "tgz", "":
 		return v2pb.ArchiveFormat_ARCHIVE_FORMAT_TAR_GZ, ".tar.gz", "application/gzip", true
-	case "zip":
-		return v2pb.ArchiveFormat_ARCHIVE_FORMAT_ZIP, ".zip", "application/zip", true
 	}
 	return v2pb.ArchiveFormat_ARCHIVE_FORMAT_UNSPECIFIED, "", "", false
 }

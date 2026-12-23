@@ -48,8 +48,10 @@ type AlertView struct {
 	RuleID    string `json:"rule_id"`
 	// RuleName and Hostname are the names when the alert opened.
 	RuleName string `json:"rule_name"`
-	Kind     string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,service_failed,backup_problem,oom_kill,item_new,file_changed"`
-	HostID   string `json:"host_id"`
+	// DefaultName: the rule had the name that its kind gives it.
+	DefaultName bool   `json:"default_name,omitempty"`
+	Kind        string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,service_failed,backup_problem,oom_kill,item_new,file_changed"`
+	HostID      string `json:"host_id"`
 	// The host's name when the alert opened.
 	Hostname string `json:"hostname"`
 	// State is open until someone acknowledges the alert or what it is
@@ -58,6 +60,9 @@ type AlertView struct {
 	Severity string `json:"severity" enums:"critical,high,medium,low,info"`
 	Title    string `json:"title"`
 	Detail   string `json:"detail,omitempty"`
+	// Texts are title, detail and resolved_reason by code, for the web UI in
+	// other languages; absent for an alert that an older server stored.
+	Texts *storage.AlertTexts `json:"texts,omitempty"`
 	// Count is how often it happened.
 	Count              int64  `json:"count"`
 	OpenedAtMs         int64  `json:"opened_at_ms"`
@@ -142,9 +147,11 @@ type AlertRuleView struct {
 	ProjectID string `json:"project_id"`
 	Kind      string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,service_failed,backup_problem,oom_kill,item_new,file_changed"`
 	// Builtin rules cannot be deleted.
-	Builtin bool   `json:"builtin"`
-	Name    string `json:"name"`
-	Enabled bool   `json:"enabled"`
+	Builtin bool `json:"builtin"`
+	// DefaultName: Name is the one that the kind gives a rule.
+	DefaultName bool   `json:"default_name,omitempty"`
+	Name        string `json:"name"`
+	Enabled     bool   `json:"enabled"`
 	// ActiveFromMs: what happened before does not open an alert.
 	ActiveFromMs int64 `json:"active_from_ms"`
 	// Severity of the rule's alerts; those of finding_new and host_health have the
@@ -466,7 +473,10 @@ func (s *Service) alertView(ctx context.Context, a *storage.Alert, names map[str
 		HostID: a.HostID, Hostname: a.Hostname, State: a.State, Severity: a.Severity, Title: a.Title, Detail: a.Detail,
 		Count: a.Count, OpenedAtMs: a.OpenedAt, LastSeenAtMs: a.LastSeenAt,
 		AcknowledgedAtMs: a.AcknowledgedAt, AcknowledgedBy: a.AcknowledgedBy, ResolvedReason: a.ResolvedReason,
-		AcknowledgedByName: s.username(ctx, a.AcknowledgedBy, names),
+		AcknowledgedByName: s.username(ctx, a.AcknowledgedBy, names), DefaultName: alerts.DefaultName(a.Kind, a.RuleName),
+	}
+	if a.Texts.Title != nil {
+		v.Texts = &a.Texts
 	}
 	if a.State == storage.AlertResolved {
 		v.ResolvedAtMs = a.FinishedAt
@@ -621,7 +631,7 @@ func (s *Service) alertRuleView(ctx context.Context, r *storage.AlertRule, views
 		channels[i] = AlertRuleChannel{ID: w.ID, Name: w.Name}
 	}
 	return &AlertRuleView{
-		ID: r.ID, ProjectID: r.ProjectID, Kind: r.Kind, Builtin: r.Builtin, Name: r.Name, Enabled: r.Enabled,
+		ID: r.ID, ProjectID: r.ProjectID, Kind: r.Kind, Builtin: r.Builtin, DefaultName: alerts.DefaultName(r.Kind, r.Name), Name: r.Name, Enabled: r.Enabled,
 		ActiveFromMs: r.ActiveFrom, Severity: r.Severity, Params: params, Scope: r.Scope, CooldownSec: r.CooldownSec,
 		UpdatedAtMs: r.UpdatedAt, UpdatedBy: r.UpdatedBy, UpdatedByName: s.username(ctx, r.UpdatedBy, names),
 		LastAlertAtMs: r.LastAlertAt, Channels: channels,

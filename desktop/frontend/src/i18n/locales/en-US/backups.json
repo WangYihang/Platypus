@@ -36,7 +36,7 @@
         "unreadable": "The agent may not read a directory",
         "invalid": "The agent does not understand the path",
         "future": "The newest file has a time in the future, so its age is not known",
-        "plugin": "The plugin sys-files-read is missing or too old. Update it on the page Plugins",
+        "plugin": "The plugin sys-files-read is missing or older than 1.2.0. Update it on the page Plugins. If no update is offered there, this server does not have that version yet",
         "no_services": "The services of this host are not known. See its view Services",
         "no_results": "OpenRC does not say how a job ended",
         "no_run": "No good run was seen yet"

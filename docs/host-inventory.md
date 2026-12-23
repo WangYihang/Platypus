@@ -975,7 +975,7 @@ A disk whose health is not known is never shown as healthy. The view says why:
 |---|---|
 | `not_installed`, `too_old` | install smartmontools, such as `apt install smartmontools`; the view has the command for the host's distribution |
 | `needs_root` | run the agent as root |
-| `old_plugin` | update the plugin to 1.1.0 |
+| `old_plugin` | update the plugin to 1.1.0, on the page *Plugins* of the host |
 | `virtual` | ask the machine that the virtual disk is on; such a disk may answer that it is fine whatever is below |
 | `raid_controller` | the disks behind a RAID controller are not visible; use the tool of its maker |
 | `standby` | nothing: a sleeping disk is not woken |
@@ -1045,7 +1045,7 @@ stop and restart.
 
 **Unknown is not good.** On a host with neither systemd nor OpenRC, as in most
 containers, the collection fails and says so, and with an older plugin it says that
-the plugin is too old. The host then counts as not checked under *Problems*.
+the plugin is too old. It opens no alert. The host then counts as not checked under *Problems*.
 
 `last_good_unix` of a service is when its last run ended that ended with exit code
 0. The server keeps it when the host restarts, as long as the service is loaded.

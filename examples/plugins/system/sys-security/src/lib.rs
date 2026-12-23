@@ -212,7 +212,7 @@ const CHECKS: &[Check] = &[
         id: "kernel.version",
         category: "kernel",
         title: "Kernel version is recent",
-        description: "Hosts on a kernel older than 5.10 are missing several years of CVE fixes; long-term-support lines start at 5.10 (Mar 2021). This check parses /proc/sys/kernel/osrelease.",
+        description: "Hosts on a kernel older than 5.10 are missing several years of CVE fixes; kernel.org has ended support for every older line. This check parses /proc/sys/kernel/osrelease.",
         run: check_kernel_version,
     },
     Check {
@@ -356,9 +356,9 @@ fn kernel_findings(osrelease: &str) -> Vec<SecurityFinding> {
         category: "kernel".to_string(),
         severity: "medium".to_string(),
         title: format!("Kernel {} is older than 5.10", osrelease),
-        description: "Long-term-support kernel lines start at 5.10 (Mar 2021). Hosts on older kernels miss several years of CVE fixes.".to_string(),
+        description: "Linux 5.10 is from December 2020, and kernel.org has ended support for every older line. A distribution may still send updates for its own older kernel: look at its support, not only at the number.".to_string(),
         evidence: format!("/proc/sys/kernel/osrelease = {}", osrelease),
-        remediation: "Upgrade to a distribution release that ships a 5.10+ kernel; reboot.".to_string(),
+        remediation: "If the distribution still sends updates for this kernel, install them and leave it at that. If not, back up the host, upgrade to a release that ships a 5.10+ kernel, and reboot.".to_string(),
         references: Vec::new(),
     }]
 }
@@ -458,7 +458,7 @@ fn sshd_config_findings(raw: &str) -> Vec<SecurityFinding> {
                 title: "SSH server allows root login".to_string(),
                 description: "PermitRootLogin yes lets anyone with the root password (or root SSH key) authenticate as root directly. Best practice: log in as a non-root user + use sudo.".to_string(),
                 evidence: "/etc/ssh/sshd_config: PermitRootLogin yes".to_string(),
-                remediation: "Set PermitRootLogin to \"no\" (or \"prohibit-password\") in /etc/ssh/sshd_config and restart sshd.".to_string(),
+                remediation: "Set PermitRootLogin to \"no\" (or \"prohibit-password\") in /etc/ssh/sshd_config and restart sshd. First make sure that another user can log in and use sudo, or that root has a key for \"prohibit-password\". Keep your session open until a new login works.".to_string(),
                 references: Vec::new(),
             }),
             ("PasswordAuthentication", "yes") => findings.push(SecurityFinding {
@@ -469,7 +469,7 @@ fn sshd_config_findings(raw: &str) -> Vec<SecurityFinding> {
                 title: "SSH server allows password authentication".to_string(),
                 description: "Password auth is brute-forceable. Public-key authentication has no such failure mode and is the recommended posture for production hosts.".to_string(),
                 evidence: "/etc/ssh/sshd_config: PasswordAuthentication yes".to_string(),
-                remediation: "Distribute SSH keys to users, set PasswordAuthentication to \"no\" in /etc/ssh/sshd_config, restart sshd.".to_string(),
+                remediation: "Give every user an SSH key and try it, set PasswordAuthentication to \"no\" in /etc/ssh/sshd_config, and restart sshd. Keep your session open until a new login works.".to_string(),
                 references: Vec::new(),
             }),
             ("PermitEmptyPasswords", "yes") => findings.push(SecurityFinding {
@@ -480,7 +480,7 @@ fn sshd_config_findings(raw: &str) -> Vec<SecurityFinding> {
                 title: "SSH server allows empty passwords".to_string(),
                 description: "PermitEmptyPasswords yes lets accounts with no password set log in via SSH with no auth at all.".to_string(),
                 evidence: "/etc/ssh/sshd_config: PermitEmptyPasswords yes".to_string(),
-                remediation: "Set PermitEmptyPasswords to \"no\" in /etc/ssh/sshd_config and restart sshd.".to_string(),
+                remediation: "Give the accounts without a password a key or a password, or they can no longer log in. Then set PermitEmptyPasswords to \"no\" in /etc/ssh/sshd_config and restart sshd.".to_string(),
                 references: Vec::new(),
             }),
             ("X11Forwarding", "yes") => findings.push(SecurityFinding {
@@ -489,7 +489,7 @@ fn sshd_config_findings(raw: &str) -> Vec<SecurityFinding> {
                 category: "ssh".to_string(),
                 severity: "low".to_string(),
                 title: "SSH X11 forwarding enabled".to_string(),
-                description: "X11Forwarding yes exposes the host's X server through the SSH session. A malicious or compromised client can read keystrokes and screen contents from any X11-aware program the user runs.".to_string(),
+                description: "X11Forwarding yes lets programs on this host reach the X display of the user who connects. Whoever controls this host can then attack that display, and may read keystrokes and the screen there if the user's client trusts it (ForwardX11Trusted).".to_string(),
                 evidence: "/etc/ssh/sshd_config: X11Forwarding yes".to_string(),
                 remediation: "Set X11Forwarding to \"no\" in /etc/ssh/sshd_config unless your operators rely on remote X11 apps.".to_string(),
                 references: Vec::new(),
@@ -518,8 +518,8 @@ const SYSCTL_EXPECTATIONS: &[SysctlExpectation] = &[
         key: "kernel.kptr_restrict",
         want: &["2"],
         severity: "medium",
-        title: "Kernel pointers exposed via /proc",
-        desc: "kernel.kptr_restrict<2 lets unprivileged processes read raw kernel addresses, which weakens KASLR.",
+        title: "Kernel pointers not hidden from everyone",
+        desc: "With kernel.kptr_restrict=0 the kernel does not hide its addresses in /proc, it only hashes them. With 1 it hides them from unprivileged processes, but not from those with CAP_SYSLOG; with 2 from everyone. Known addresses weaken KASLR.",
         fix: "Set kernel.kptr_restrict=2 in /etc/sysctl.d/99-hardening.conf and run sysctl --system.",
     },
     SysctlExpectation {
@@ -532,12 +532,12 @@ const SYSCTL_EXPECTATIONS: &[SysctlExpectation] = &[
     },
     SysctlExpectation {
         key: "kernel.unprivileged_bpf_disabled",
-        // 2 = "1, but locked until reboot" — strictly stronger than 1.
+        // Both turn it off. 1 cannot be undone until a reboot, 2 can.
         want: &["1", "2"],
         severity: "high",
         title: "Unprivileged eBPF enabled",
         desc: "kernel.unprivileged_bpf_disabled=0 leaves a recurring CVE-class privilege escalation surface (CVE-2021-3490, CVE-2022-23222, …).",
-        fix: "Set kernel.unprivileged_bpf_disabled=1 unless you specifically need it for an eBPF userspace tool that runs unprivileged.",
+        fix: "Set kernel.unprivileged_bpf_disabled=2 unless you specifically need it for an eBPF userspace tool that runs unprivileged. An admin can change 2 again; 1 stays until a reboot.",
     },
     SysctlExpectation {
         key: "net.ipv4.conf.all.rp_filter",
@@ -546,7 +546,7 @@ const SYSCTL_EXPECTATIONS: &[SysctlExpectation] = &[
         severity: "medium",
         title: "Reverse path filtering disabled",
         desc: "net.ipv4.conf.all.rp_filter=0 allows spoofed source addresses to reach local services on multi-homed hosts.",
-        fix: "Set net.ipv4.conf.all.rp_filter=1 (strict mode), or 2 if asymmetric routes are expected.",
+        fix: "Set net.ipv4.conf.all.rp_filter=1 (strict mode), or 2 if the host has several networks, a VPN or asymmetric routes: there, 1 can cut off connections, yours included.",
     },
     SysctlExpectation {
         key: "net.ipv4.conf.all.accept_redirects",

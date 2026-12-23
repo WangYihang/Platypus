@@ -1,6 +1,9 @@
 # See docs/design/website.md for the format.
 feature: hardware
 reads: CPU, memory, PCI and USB devices, disks with their health and arrays, kernel modules and the state of the running kernel, from /proc, /sys and the output of smartctl.
+limits:
+  - on: [linux]
+    text: The health of disks needs smartctl 7.0 and an agent that runs as root. It was not tried on a physical disk yet.
 probe:
   method: collect_hardware
   refresh: hardware/refresh

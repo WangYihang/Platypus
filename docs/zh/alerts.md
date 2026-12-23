@@ -7,7 +7,7 @@
 
 ## 规则
 
-每个项目都有十条内置规则：
+每个项目都有十二条内置规则：
 
 | 规则 | 什么时候告警 | 严重程度 | 默认开启 |
 |---|---|---|---|
@@ -17,15 +17,19 @@
 | 大量登录失败（Many failed logins，`login_failures`） | 一台主机在 10 分钟内有 50 次或更多登录失败，所有来源地址合计 | 中 | 否 |
 | 主机离线（Host offline，`host_offline`） | 已批准的主机 15 分钟没有联系服务端 | 中 | 否 |
 | 用量过高（High usage，`usage_high`） | 主机的某个磁盘用量达到或超过 90 %，并持续 15 分钟 | 中 | 否 |
-| 主机健康（Host health，`host_health`） | 采集[硬件](../host-inventory.md#hardware)时发现以前没有的高危问题，比如 RAID 缺了一块盘，或者内存出现故障 | 与问题相同 | 否 |
+| 主机健康（Host health，`host_health`） | 采集[硬件](../host-inventory.md#hardware)时发现以前没有的高严重程度[故障](../host-inventory.md#problems)，比如磁盘将要损坏、RAID 缺了一块盘，或者内存出错 | 与故障相同 | 是 |
 | 服务失败（Failed service，`service_failed`） | Linux 主机上的[服务或定时任务](../host-inventory.md#services)运行失败，或者在 15 分钟内自动重启 3 次或更多 | 高；反复重启为中 | 是 |
-| 备份故障（Backup problem，`backup_problem`） | [备份检查](../host-inventory.md#backups)发现备份缺失、太旧、为空，或者比之前小很多。新检查第一次运行时也会告警 | 高；变小为中 | 是 |
+| 备份故障（Backup problem，`backup_problem`） | [备份检查](../host-inventory.md#backups)发现备份缺失、太旧、为空，或者比之前小很多 | 高；变小为中 | 是 |
 | 内存耗尽（Out of memory，`oom_kill`） | Linux 主机的内核因为内存不足[结束了一个进程](hosts.md#用量) | 中 | 是 |
 | 主机上的新内容（New on a host，`item_new`） | 采集时发现了新的[自启动项、容器或端口](../host-inventory.md#changes) | 中 | 否 |
-| 受监控的文件有变化（Watched file changed，`file_changed`） | 严重程度为高或以上的[受监控文件](../host-inventory.md#file-integrity)变了，而且变化后的内容不是软件包自带的 | 与文件相同 | 是 |
+| 受监控的文件有变化（Watched file changed，`file_changed`） | 严重程度为高或以上的[受监控的文件](../host-inventory.md#file-integrity)变了，而且变化后的内容不是软件包自带的 | 与文件相同 | 是 |
 
-有五条默认关闭，原因是：能从互联网访问的主机整天都有登录失败；笔记本和夜里关机的机器每天都会离线；
-磁盘用到多少算满，每台主机不一样；`host_health` 针对的是硬件，不是安全；而每次部署都会带来新的东西。
+有四条默认关闭，原因是：能从互联网访问的主机整天都有登录失败；笔记本和夜里关机的机器每天都会离线；
+磁盘用到多少算满，每台主机不一样；而每次部署都会带来新的东西。
+
+`host_health`、`service_failed` 和 `backup_problem` 为每个出故障的对象各发一条告警：两个 RAID 各缺一块盘，就是两条；
+一次采集发现超过 10 个新故障时，合成一条。对象恢复正常，或者有人在 *Inventory → Problems* 里把故障标记为预期内，告警就结束。
+规则开启时或主机第一次采集时已有的故障不告警；只有新的备份检查在第一次运行时就可能告警。主机无法读取时，它的告警保持不变。
 
 `item_new` 的告警标题会原样包含主机上的名字和路径。所以，如果文件名或容器名里有密钥，它会被发到这条规则的渠道里。
 
@@ -89,10 +93,11 @@
 数据到达服务端后，大约 10 秒内产生告警。主机离线和用量在一分钟内；内存耗尽还要等 agent 上报，最多再加一分钟。
 数据到达时有多旧，取决于[采集频率](../host-inventory.md#scheduled-collection)：
 
-登录、SSH 审计、受监控的文件和网络安全，在 agent 连接时、手动触发时和每小时各采集一次
+登录、SSH 审计、受监控的文件、网络安全和硬件，在 agent 连接时、手动触发时和每小时各采集一次
 （`inventory.access_interval_hours`），所以告警最多可能晚一小时，主机很多时再晚几分钟。
-自启动项、容器、凭据文件、更新、硬件和 Git 仓库随环境信息每天采集一次（`inventory.schedule_interval_hours`），
-所以告警最多可能晚一天。完整的安全扫描只在有人启动时才运行。
+自启动项、容器、凭据文件、更新和 Git 仓库随环境信息每天采集一次（`inventory.schedule_interval_hours`），
+所以告警最多可能晚一天。服务每 5 分钟检查一次（`inventory.services_interval_minutes`）。
+完整的安全扫描只在有人启动时才运行。
 
 服务端启动后，或者由另一个副本接管后，`host_offline` 会先等 5 分钟，让 agent 重新连接。
 
@@ -435,8 +440,8 @@ PLATYPUS_ALERT_CHANNEL_PROXY=slack=http://user:password@proxy.example.com:3128
 | `alerts:ack` | 确认告警 | Operator、Admin |
 | `alerts:manage` | 修改规则和渠道、发送测试消息、重发失败的消息 | Admin |
 
-每个人只能看到自己有权读取数据来源的那几类告警。`ssh_key_added`、`host_health`、`item_new` 和
-`file_changed` 需要 `inventory:read`，两条登录规则需要 `inventory:history`。
+每个人只能看到自己有权读取数据来源的那几类告警。`ssh_key_added`、`host_health`、`service_failed`、
+`backup_problem`、`item_new` 和 `file_changed` 需要 `inventory:read`，两条登录规则需要 `inventory:history`。
 其他告警和规则不会出现在列表和计数里，直接访问返回 404。
 能看到一条规则或告警的人，也能看到它发到哪些渠道（只有名称），以及有多少个渠道发送失败。
 确认告警、修改规则和渠道、发送测试和重发消息，都会记入活动日志。

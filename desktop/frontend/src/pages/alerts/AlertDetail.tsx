@@ -6,6 +6,7 @@ import { hostHref } from "@/layout/nav";
 import type { Alert } from "@/lib/api";
 import { inventoryLabel } from "@/lib/inventoryKinds";
 import { written } from "@/lib/nouns";
+import { ruleName, sentences } from "@/lib/sentence";
 import { absoluteTimestamp, clockTime } from "@/lib/time";
 import AroundLink from "@/pages/host/timeline/AroundLink";
 import { HOST_VIEWS } from "@/pages/host/views";
@@ -26,7 +27,7 @@ export default function AlertDetail({ alert: a, slug }: { alert: Alert; slug: st
         <div className="grid gap-3">
             <DataList
                 items={[
-                    ...(a.detail ? [{ label: t("common:table.details"), value: <span className="whitespace-pre-line">{a.detail}</span> }] : []),
+                    ...(a.detail ? [{ label: t("common:table.details"), value: <span className="whitespace-pre-line">{sentences(a.detail, a.texts?.detail)}</span> }] : []),
                     ...(a.collecting
                         ? [
                               {
@@ -41,7 +42,7 @@ export default function AlertDetail({ alert: a, slug }: { alert: Alert; slug: st
                               },
                           ]
                         : []),
-                    { label: t("alerts:column.rule"), value: a.rule_name },
+                    { label: t("alerts:column.rule"), value: ruleName(a.kind, a.rule_name, a.default_name) },
                     { label: t("alerts:detail.firstSeen"), value: at(a.opened_at_ms) },
                     { label: t("alerts:column.lastSeen"), value: at(a.last_seen_at_ms) },
                     { label: t("alerts:column.times"), value: written(a.count) },
@@ -66,7 +67,7 @@ export default function AlertDetail({ alert: a, slug }: { alert: Alert; slug: st
                                   value: (
                                       <Trans
                                           k="alerts:detail.resolvedWhy"
-                                          values={{ why: a.resolved_reason ?? "" }}
+                                          values={{ why: sentences(a.resolved_reason ?? "", a.texts?.resolved_reason) }}
                                           parts={{ time: at(a.resolved_at_ms) }}
                                       />
                                   ),

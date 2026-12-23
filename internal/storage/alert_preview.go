@@ -51,10 +51,11 @@ func (r *AlertsRepo) CountScopeKeys(ctx context.Context, projectID string, scope
 
 // ScopeFinding is a current finding of a host.
 type ScopeFinding struct {
-	HostID   string
-	Hostname string
-	Severity string
-	Title    string
+	HostID    string
+	Hostname  string
+	FindingID string
+	Severity  string
+	Title     string
 }
 
 // FindingsInScope returns up to limit current findings of these
@@ -62,15 +63,16 @@ type ScopeFinding struct {
 // and their hosts.
 func (r *SecurityScansRepo) FindingsInScope(ctx context.Context, projectID string, scope AlertScope, severities []string, limit int) (found []ScopeFinding, total, hosts int, err error) {
 	where, args := findingsWhere(projectID, ListFindingsFilter{Severity: severities})
-	cols := `SELECT f.host_id, f.severity, f.severity_rank, f.title`
+	const cols = `SELECT f.host_id, f.severity, f.severity_rank, f.title, `
+	const auditCols = cols + `f.check_id AS finding_id`
 	q, scopeArgs := scope.sql()
-	from := currentFindings(cols, cols, where) + ` cur JOIN hosts ON hosts.id = cur.host_id AND hosts.approval_status = 'approved'` + q
+	from := currentFindings(cols+`f.finding_id`, auditCols, where) + ` cur JOIN hosts ON hosts.id = cur.host_id AND hosts.approval_status = 'approved'` + q
 	args = append(slices.Repeat(args, currentFindingsArgs), scopeArgs...)
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(DISTINCT cur.host_id) FROM `+from, args...).Scan(&total, &hosts); err != nil {
 		return nil, 0, 0, fmt.Errorf("alerts: count findings: %w", err)
 	}
 	//nolint:gosec // G202: constant fragments, values bound
-	rows, err := r.db.QueryContext(ctx, `SELECT cur.host_id, `+hostNameExpr+`, cur.severity, cur.title FROM `+from+`
+	rows, err := r.db.QueryContext(ctx, `SELECT cur.host_id, `+hostNameExpr+`, cur.finding_id, cur.severity, cur.title FROM `+from+`
 		ORDER BY cur.severity_rank, cur.title, cur.host_id LIMIT ?`, append(args, limit)...)
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("alerts: findings: %w", err)
@@ -78,7 +80,7 @@ func (r *SecurityScansRepo) FindingsInScope(ctx context.Context, projectID strin
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var f ScopeFinding
-		if err := rows.Scan(&f.HostID, &f.Hostname, &f.Severity, &f.Title); err != nil {
+		if err := rows.Scan(&f.HostID, &f.Hostname, &f.FindingID, &f.Severity, &f.Title); err != nil {
 			return nil, 0, 0, err
 		}
 		found = append(found, f)

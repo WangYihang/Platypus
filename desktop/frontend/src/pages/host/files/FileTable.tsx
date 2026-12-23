@@ -36,7 +36,7 @@ import { cn } from "@/lib/cn";
 
 import type { FileEntryDTO } from "../../../platform/App.web";
 import type { Density } from "./useDensity";
-import { formatMode } from "./paths";
+import { formatMode, hasModes } from "./paths";
 import { humanize } from "../../../lib/format";
 import { useT } from "@/i18n";
 
@@ -129,11 +129,11 @@ const FileRow = memo(function FileRow({
                 <NameCell entry={entry} currentPath={currentPath} />
             </TableCell>
             <TableCell>{entry.isDir ? "—" : humanize(entry.size)}</TableCell>
-            <TableCell>
-                <span className="font-mono text-xs">
-                    {formatMode(entry)}
-                </span>
-            </TableCell>
+            {hasModes(currentPath) && (
+                <TableCell>
+                    <span className="font-mono text-xs">{formatMode(entry)}</span>
+                </TableCell>
+            )}
             <TableCell>
                 {entry.modTimeUnix ? (
                     <span className="text-xs text-muted-foreground">
@@ -181,6 +181,7 @@ export default function FileTable({
         onOpen,
     );
 
+    const modes = hasModes(currentPath);
     // Column definitions drive the header only (labels, sort toggles,
     // sizing); FileRow renders the cells, in the same order.
     const columns = useMemo<ColumnDef<typeof fileTableFeatures, FileEntryDTO>[]>(
@@ -193,10 +194,10 @@ export default function FileTable({
             },
             { accessorKey: "name", header: t("files:column.name") },
             { accessorKey: "size", header: t("files:column.size") },
-            { accessorKey: "mode", header: t("files:column.mode") },
+            ...(modes ? [{ accessorKey: "mode", header: t("files:column.mode") }] : []),
             { accessorKey: "modTimeUnix", header: t("files:column.modified") },
         ],
-        [t],
+        [t, modes],
     );
 
     // Sorting is applied by the agent (or, without browse snapshots,

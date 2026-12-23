@@ -20,6 +20,7 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { type Host, type HostSysInfo, type RemoteIpInfo, listInstallPlatforms } from "@/lib/api";
+import { systemOf } from "@/lib/hostSystem";
 import { qk } from "@/lib/queryKeys";
 import { clockTime, fromNow, fromNowPrecise, hostPending } from "@/lib/time";
 
@@ -96,10 +97,11 @@ function cpu(host: Host, info: HostSysInfo | null): string {
 
 function systemFacts(host: Host, info: HostSysInfo | null): DataListItem[] {
     const known = reported(host, info);
+    const { posix } = systemOf(host.os);
     const facts: DataListItem[] = [
         { label: t("host:info.label.platform"), value: <OsName host={known} more={known.platform_family && `(${known.platform_family})`} /> },
         { label: t("host:info.label.architecture"), value: [known.os, known.arch].filter(Boolean).join(t("common:comma")) || undefined },
-        { label: t("host:info.label.kernel"), value: mono(known.kernel_version) },
+        { label: t(posix ? "host:info.label.kernel" : "host:info.label.build"), value: mono(known.kernel_version) },
     ];
     const version: DataListItem = { label: t("host:info.label.agentVersion"), value: <AgentVersion host={host} info={info} /> };
     if (hostPending(host)) return [...facts, version];
@@ -109,7 +111,7 @@ function systemFacts(host: Host, info: HostSysInfo | null): DataListItem[] {
         { label: t("host:info.label.cpu"), value: cpu(host, info) || undefined },
         // Live, it is one of the metrics.
         ...(info ? [] : [{ label: t("host:info.label.memory"), value: host.mem_total_bytes && formatBytes(host.mem_total_bytes) }]),
-        { label: t("host:info.label.swap"), value: info && (info.swap_total ? `${formatBytes(info.swap_used)} / ${formatBytes(info.swap_total)}` : t("host:info.none")) },
+        { label: t(posix ? "host:info.label.swap" : "host:usage.pageFile"), value: info && (info.swap_total ? `${formatBytes(info.swap_used)} / ${formatBytes(info.swap_total)}` : t("host:info.none")) },
         { label: t("host:info.label.processes"), value: known.process_count },
         { label: t("host:info.label.agentUser"), value: mono(known.current_user) },
         version,

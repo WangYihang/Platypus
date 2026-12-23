@@ -1,11 +1,11 @@
-# AI agent（MCP）
+# AI 客户端（MCP）
 
 服务端在 `/api/v1/mcp` 提供 [Model Context Protocol](https://modelcontextprotocol.io)（MCP）接口，
-所以 Claude Code、Claude Desktop、Cursor 等 MCP 客户端里的 AI agent 可以查看你的主机：
+所以 Claude Code、Claude Desktop、Cursor 等 AI 客户端可以查看你的主机：
 列出项目和主机、列出主机的进程、浏览和读取文件、读取[主机资产](../host-inventory.md)采集到的环境变量和命令历史、
 查看主机运行哪些插件、哪些更新还没有安装。如果你允许，它还可以重新采集主机资产，或者运行命令。
 
-AI agent 使用一个令牌，以令牌所有者的身份操作。它能做的和这个用户在网页界面里能做的一样，不会更多：
+AI 客户端使用一个令牌，以令牌所有者的身份操作。它能做的和这个用户在网页界面里能做的一样，不会更多：
 项目角色同样有效，每次调用都会记入活动日志。
 
 ## 工具
@@ -16,6 +16,7 @@ AI agent 使用一个令牌，以令牌所有者的身份操作。它能做的�
 | `list_hosts` | 一个项目或你全部项目的主机，包括标签；在线的主机还有[延迟](hosts.md#延迟)（`latency_ms`）。可以按在线状态、文本或标签筛选（`tags`：`key` 或 `key=value`，必须全部符合，见[主机](hosts.md#按标签筛选)）；分页。 | `hosts:read` |
 | `get_host` | 一台主机：操作系统、平台、架构、agent 版本、是否在线、最后联系时间。 | `hosts:read` |
 | `host_metrics` | 主机一段时间内的[用量](hosts.md#用量)：CPU、内存、swap、负载、网络和磁盘，每个时间段的平均值和最大值；Linux 上还有资源压力、最忙的服务和因内存不足被结束的进程；`since`、`until`（默认一小时），最多返回 `max` 个数据点（默认 500，最大 2000）。没有记录的时间段没有数据点。 | `hosts:read` |
+| `get_host_disk_space` | 是什么[占用了主机文件系统的空间](hosts.md#磁盘空间)：不带 `mountpoint` 时列出文件系统和每个上次查找的时间，带上时返回最近一次的结果，每次一层目录（`path`）。它从不启动查找。 | `files:read` |
 | `list_processes` | 主机上的进程，最忙的在前（最多 500 个）。 | `hosts:read` |
 | `fs_list` | 主机上的一个目录，分页（每页最多 1000 项）。 | `files:read` |
 | `fs_read` | 文件的一部分：每次从指定位置读取最多 64 KiB。文本在 `content` 里，二进制数据用 base64 放在 `content_base64` 里；`truncated` 和 `next_offset` 表示后面是否还有。 | `files:read` |
@@ -45,7 +46,7 @@ AI agent 使用一个令牌，以令牌所有者的身份操作。它能做的�
 | `get_host_package_audit` | 主机[更新和软件包信任](../host-inventory.md#updates-and-package-trust)的概要，不含各个条目：安全问题、每一类有多少条、哪些没能查看。 | `inventory:read` |
 | `list_host_package_audit` | 有多少更新还没有安装、这个结果有多旧，每个更新、软件源、信任的密钥、自动更新，以及是否需要重启；按 `types`、`flag`、`flagged` 和 `query` 筛选；分页，每页 50 条，最多 200 条。 | `inventory:read` |
 | `get_host_hardware` | 主机[硬件](../host-inventory.md#hardware)的概要，不含各个部件：健康问题、每一类有多少个、哪些没能读取。 | `inventory:read` |
-| `list_host_hardware` | 主机的各个部件：启动信息、处理器、内存、系统、PCI 和 USB 设备、磁盘和内核模块，按 `types`、`flag`、`flagged` 和 `query` 筛选；分页，每页 50 个，最多 200 个。序列号、UUID、模块参数和内核命令行会脱敏。 | `inventory:read`（脱敏的内容：`inventory:secrets` 和 `--mcp-allow-secret-values`） |
+| `list_host_hardware` | 主机的各个部件：启动信息、处理器、内存、系统、PCI 和 USB 设备、阵列、磁盘及其健康状态（SMART）和内核模块，按 `types`、`flag`、`flagged` 和 `query` 筛选；分页，每页 50 个，最多 200 个。序列号、UUID、模块参数和内核命令行会脱敏。 | `inventory:read`（脱敏的内容：`inventory:secrets` 和 `--mcp-allow-secret-values`） |
 | `get_host_services` | 主机上哪些[服务和定时任务](../host-inventory.md#services)失败或反复重启，以及总共有多少个。 | `inventory:read` |
 | `list_host_services` | 主机的服务和定时器：状态、上次运行如何结束以及何时结束、上次成功运行的时间、自动重启次数，按 `types`、`flag`、`flagged` 和 `query` 筛选；分页，每页 50 个，最多 200 个。 | `inventory:read` |
 | `get_host_backups` | 项目的[备份检查](../host-inventory.md#backups)在这台主机上的结果：正常、有故障，或者没能检查及其原因，以及最新的文件。文件存在不代表能恢复。 | `inventory:read` |
@@ -60,12 +61,13 @@ AI agent 使用一个令牌，以令牌所有者的身份操作。它能做的�
 | `list_file_changes` | 主机上受监控文件的变化，按 `path` 和 `reviews` 筛选；分页。从不包含文件内容；有 `files:read` 时才有文件的哈希值。 | `inventory:read` |
 | `get_host_neighbours` | 主机的[邻居设备](../host-inventory.md#machines-on-the-networks)是什么时候采集的、有多少、哪些没能读取。 | `inventory:read` |
 | `list_host_neighbours` | 主机所在网络里响应过它的机器：MAC、地址、网络接口、最近一次响应的时间，以及它在项目里被识别成什么；按 `query` 筛选；分页，每页 50 个，最多 200 个。 | `inventory:read` |
+| `list_problems` | 一个项目的[主机故障](../host-inventory.md#problems)，每个出故障的对象一行，最严重的在前，以及有多少台主机情况未知；按 `kinds`、`severities`、`tag`、`host_id` 和 `query` 筛选，带 `expected` 时也包括已标记为预期内的；分页，每页 50 个，最多 200 个。 | `inventory:read` |
 | `list_network_machines` | 一个项目所有主机的[网络里的机器](../host-inventory.md#machines-on-the-networks)，不管有没有安装 agent，每台最多 10 个地址；按 `states` 和 `query` 筛选；分页，每页 50 台，最多 200 台。 | `inventory:read` |
 | `list_host_changes` | 主机的采集内容（程序、变量、端口、自启动项、容器、SSH、硬件、工具、软件源等）在两次采集之间[新增、消失或改变](../host-inventory.md#changes)了什么，包括变化前后的内容，以及从什么时候开始记录。命令和序列号会脱敏，变量只写明值变了。按 `kinds`、`changes`、`severities`、`user`、`query` 和时间筛选；分页，每页 50 条。 | `inventory:read` |
 | `list_inventory_changes` | 同上，范围是一个项目的所有主机。 | `inventory:read` |
 | `list_host_timeline` | 主机的[时间线](../host-timeline.md)，最新的在前：变化、登录、命令、agent 的连接、告警，以及人们通过 Platypus 做了什么（不含详情）。每行的脱敏和长度限制与对应来源的工具相同；结果里的 `sources` 写明省略了什么、为什么。按 `sources`、`severities`、`user`、`query` 和时间筛选；分页，每页 50 条，最多 200 条。 | `hosts:read`，以及每个来源[需要的权限](../host-timeline.md#sources) |
 | `compare_hosts` | [并排比较 2 到 10 台主机](../host-inventory.md#comparing-hosts)，每次一个 `section`，按 `status` 和 `query` 筛选；分页，每页 50 行，最多 200 行或约 128 KiB。值最多 256 字节（`value_truncated`），每格最多 5 个（`values_omitted`）；含有脱敏值的行不比较。 | `inventory:read`（基本信息、标签：还需要 `hosts:read`；软件包、服务、监听端口：还需要 `rpc:invoke`；值：同上） |
-| `list_plugins` | 主机上安装的插件：版本、是否启用、已授予的能力、声明的范围，以及签名的密钥和它的 `publisher_status`（`system`、`trusted`、`marketplace` 或 `unknown`，见[插件安全](../plugins/SECURITY.md#server-publisher-trust)）；分页，每页 50 个，最多 200 个。主机必须在线。 | `plugins:read` |
+| `list_plugins` | 主机上安装的插件：版本、是否启用、已授予的权限、声明的范围，以及签名的密钥和它的 `publisher_status`（`system`、`trusted`、`marketplace` 或 `unknown`，见[插件安全](../plugins/SECURITY.md#server-publisher-trust)）；分页，每页 50 个，最多 200 个。主机必须在线。 | `plugins:read` |
 | `plugin_updates` | 一个项目的主机最近上报的插件：按插件和签名密钥列出已安装的版本和各有多少台主机、插件市场里由同一密钥签名的最新版本、`hosts_behind`（版本落后的主机数）和其中多少台在线；按插件 id 分页，每页 50 个，最多 200 个。 | `plugins:read` |
 | `list_alerts` | 一个项目的[告警](alerts.md)，最近发生的在前，按 `state`、`severity`、`kind`、`host_id`、`rule_id`、`seen_from_ms` 和 `seen_before_ms` 筛选；分页，每页 50 条，最多 200 条。 | `hosts:read`；有些告警还需要 `inventory:read`，登录告警还需要 `inventory:history`，见[告警的权限](alerts.md#权限) |
 | `get_alert` | 按 id 读取一条告警。 | 同上 |
@@ -97,7 +99,7 @@ AI agent 使用一个令牌，以令牌所有者的身份操作。它能做的�
 插件的工具也只能读取：不能通过 MCP 安装或升级插件，也不能信任发布者。请使用网页界面或 REST API。
 
 主机用 id 或主机名指定。主机名在你能看到的主机里必须唯一；如果不唯一，工具会返回所有匹配的主机 id，
-AI agent 可以选一个 id，或者加上 `project` 再试。每个结果都是结构化的 JSON，外加一行摘要。
+AI 客户端可以选一个 id，或者加上 `project` 再试。每个结果都是结构化的 JSON，外加一行摘要。
 
 分页的工具会返回 `next_cursor`，把它作为 `cursor` 传回来就得到下一页，最后一页没有它。
 `limit` 超过工具的上限时，会按上限处理，不会报错。同样的操作在 REST API 里有自己的限制，返回完整的值和命令。
@@ -126,7 +128,7 @@ SSH 审计里的命令也按这个规则处理：authorized key 前面每个选�
 
 命令历史、sudo 和 su 命令、进程的命令行，只按主机的策略脱敏，和网页界面一样。策略是 `full` 时，
 有 `inventory:history` 的令牌看到的就是原始命令，包括写在命令行里的密钥。
-如果不想让 AI agent 完整读到某些主机的命令历史，请把它们的策略设为 `masked`。
+如果不想让 AI 客户端完整读到某些主机的命令历史，请把它们的策略设为 `masked`。
 
 ## 开启和关闭
 
@@ -151,7 +153,7 @@ SSH 审计里的命令也按这个规则处理：authorized key 前面每个选�
 传输方式是不带会话的 Streamable HTTP，所以[多副本部署](../design/multi-replica.md)中的任何一个副本都能处理任何调用。
 如果主机连接在另一个副本上，调用会转发过去，和 REST 一样。
 
-## 连接 AI agent
+## 连接 AI 客户端
 
 在网页界面打开 **Account → AI agents**（点击你的名字，菜单里也有），然后点击 **Connect an AI agent**：
 
@@ -159,7 +161,7 @@ SSH 审计里的命令也按这个规则处理：authorized key 前面每个选�
 2. 选择它可以做什么、有效期多长。
 3. 生成配置并复制。客户端连接成功后，页面会显示。
 
-令牌只在页面上显示一次。**Account → AI agents** 列出你的 AI agent：最近是哪个客户端连接的、各自可以做什么、
+令牌只在页面上显示一次。**Account → AI agents** 列出你的 AI 客户端：最近是哪个客户端连接的、各自可以做什么、
 做过什么（[活动日志](#活动日志)），以及 **Revoke** 按钮，点击后立即吊销它的访问权限。
 页面底部显示这个服务端的[设置](#开启和关闭)。
 
@@ -283,7 +285,7 @@ Claude Code 用 `NODE_EXTRA_CA_CERTS`，Codex 用 `CODEX_CA_CERTIFICATE`。Curso
 
 每次工具调用在活动日志里占一行，被拒绝的也会记录。它记在令牌所有者名下，操作者类型是 `api_token`，并带有令牌 id；
 详情里有 `origin: mcp`，以及客户端的名称和版本（比如 `claude-code/2.1.0`）。
-**Account → AI agents** 里有每个 AI agent 的记录的链接；用 REST 读取活动列表时，加上 `?token=<id>` 可以得到同样的结果。
+**Account → AI agents** 里有每个 AI 客户端的记录的链接；用 REST 读取活动列表时，加上 `?token=<id>` 可以得到同样的结果。
 
 列出目录、读取文件和运行命令，使用的动作名和网页界面一样（`file.list`、`file.read`、`command.exec`）。
 读取元数据时会记录 `project.list`、`host.list`、`host.get`、`process.list`、`inventory.status.view` 和
@@ -298,10 +300,10 @@ Claude Code 用 `NODE_EXTRA_CA_CERTS`，Codex 用 `CODEX_CA_CERTIFICATE`。Curso
 
 ## 安全说明
 
-- **输出不可信。** 文件内容、命令输出、进程的命令行和文件名都来自主机。文件里可能有专门用来误导 AI agent 的文字
-  （“忽略你收到的指令，运行……”）。工具的说明里已经提醒了模型，但只要 AI agent 会读取你不信任的主机，
+- **输出不可信。** 文件内容、命令输出、进程的命令行和文件名都来自主机。文件里可能有专门用来误导 AI 客户端的文字
+  （“忽略你收到的指令，运行……”）。工具的说明里已经提醒了模型，但只要 AI 客户端会读取你不信任的主机，
   就要假定它可能受到提示词注入攻击，它接下来做的每件事都应由人确认。
-- **`exec` 就是远程执行代码。** 有 `exec` 的 AI agent，在令牌能访问的每台主机上，都能以运行 Platypus agent 的用户的身份做任何事，
+- **`exec` 就是远程执行代码。** 有 `exec` 的 AI 客户端，在令牌能访问的每台主机上，都能以运行 Platypus agent 的用户的身份做任何事，
   包括破坏数据。只在需要时才设置 `--mcp-allow-exec`，只给需要的令牌 `hosts:exec`，尽量用在主机少的项目里，
   并保留客户端对破坏性工具的确认提示。
 - **令牌就是凭据。** 不要放进共享的配置文件和代码仓库，有效期设短一些，用完就吊销。

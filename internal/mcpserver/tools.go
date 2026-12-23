@@ -136,16 +136,27 @@ func pluginTools(ops *operations.Service) []Tool {
 }
 
 // alertTools are the read-only alert tools (#467). Acknowledging alerts
-// and changing rules is for people.
+// and changing rules is for people. The texts by code are for the web UI and
+// say nothing more.
 func alertTools(ops *operations.Service) []Tool {
 	return []Tool{
-		toolFor(ops.ListAlerts,
+		toolMapped(ops.ListAlerts,
 			"List a project's alerts, the last seen first: a new SSH key, a login after failed attempts, a new security finding, many failed logins or a host that went offline, as the project's alert rules found them. Each names its host, severity, state (open, acknowledged, resolved) and how often it happened. Lists only what you may read: alerts on SSH keys need inventory:read, those on logins inventory:history. Paginated: pass next_cursor back as cursor."+untrusted,
+			func(_ *operations.ListAlertsRequest, r *operations.AlertsPage) *operations.AlertsPage {
+				for i := range r.Alerts {
+					r.Alerts[i].Texts = nil
+				}
+				return r
+			},
 			func(_ *operations.ListAlertsRequest, r *operations.AlertsPage) string {
 				return fmt.Sprintf("%d alerts%s", len(r.Alerts), more(r.NextCursor))
 			}),
-		toolFor(ops.GetAlert,
+		toolMapped(ops.GetAlert,
 			"Show one alert of a project by its id."+untrusted,
+			func(_ *operations.AlertRequest, r *operations.AlertView) *operations.AlertView {
+				r.Texts = nil
+				return r
+			},
 			func(_ *operations.AlertRequest, r *operations.AlertView) string {
 				return fmt.Sprintf("%s alert on %s, %s: %s", r.Severity, r.Hostname, r.State, r.Title)
 			}),
@@ -178,8 +189,17 @@ func inspectionTools(ops *operations.Service) []Tool {
 			func(_ *operations.ListInspectionRunsRequest, r *operations.InspectionRunsPage) string {
 				return fmt.Sprintf("%d runs%s", len(r.Runs), more(r.NextCursor))
 			}),
-		toolFor(ops.ListInspectionResults,
+		toolMapped(ops.ListInspectionResults,
 			"List what a run of an inspection found, by host and check: the result, the first findings, when the data was collected and how it differs from the run before. Filter by result=failed or change=newly_failed for what needs work. A run judges stored data and asks no host. hidden_checks counts the checks you may not read. Paginated: pass next_cursor back as cursor."+untrusted,
+			func(_ *operations.InspectionResultsRequest, r *operations.InspectionResultsPage) *operations.InspectionResultsPage {
+				for i := range r.Results {
+					r.Results[i].ReasonText = nil
+					for k := range r.Results[i].Findings {
+						r.Results[i].Findings[k].TitleText = nil
+					}
+				}
+				return r
+			},
 			func(_ *operations.InspectionResultsRequest, r *operations.InspectionResultsPage) string {
 				return fmt.Sprintf("%d results%s", len(r.Results), more(r.NextCursor))
 			}),

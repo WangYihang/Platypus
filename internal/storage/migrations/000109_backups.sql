@@ -4,7 +4,7 @@
 -- A check has a path, which may have * in it, or the name of a systemd unit. It
 -- applies to the hosts with the tag, or without one to all of the project. How it
 -- went on a host is in host_audit_items (000088), what is wrong in host_problems
--- (000109). backup_files has a row for each new newest file, or good run of a unit;
+-- (000108). backup_files has a row for each new newest file, or good run of a unit;
 -- they are kept unless inventory.backup_history_retention_days says otherwise.
 
 CREATE TABLE backup_checks (

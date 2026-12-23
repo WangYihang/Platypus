@@ -8,7 +8,7 @@ tools ([below](#api)). A row opens the details, with a link to
 
 ## Rules
 
-Every project has ten built-in rules:
+Every project has twelve built-in rules:
 
 | Rule | Opens an alert when | Severity | On |
 |---|---|---|---|

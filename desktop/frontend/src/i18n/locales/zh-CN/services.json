@@ -13,7 +13,7 @@
     "problems": "在“故障”页面标记为预期内",
     "unavailable": {
         "not_available": "该主机没有运行 systemd 或 OpenRC，无法得知服务的状态。容器中通常如此。",
-        "plugin_too_old": "该主机上的服务插件版本太旧，无法判断哪些服务失败。请在“插件”页面更新。"
+        "plugin_too_old": "该主机上的服务插件版本太旧，无法判断哪些服务失败，需要 sys-systemd-linux 1.1.0。请在“插件”页面更新；如果那里没有可用的更新，说明服务端还没有这个版本。"
     },
     "state": {
         "service_failed": "失败",

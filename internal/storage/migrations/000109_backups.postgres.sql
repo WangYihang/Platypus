@@ -1,4 +1,4 @@
--- Backups (#585), see 000110_backups.sql.
+-- Backups (#585), see 000109_backups.sql.
 
 CREATE TABLE backup_checks (
     id              TEXT PRIMARY KEY,

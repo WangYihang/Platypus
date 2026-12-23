@@ -94,7 +94,7 @@
             "not_installed": "SMART: not available, smartctl is not installed",
             "needs_root": "SMART: not available, it needs root and the agent runs as another user",
             "too_old": "SMART: not available, smartctl is too old; it has to be 7.0 or newer",
-            "old_plugin": "SMART: not collected, the plugin on this host is too old",
+            "old_plugin": "SMART: not collected, the plugin sys-hardware-linux on this host is older than 1.1.0",
             "virtual": "SMART: not available, a virtual disk; ask the host it is on",
             "raid_controller": "SMART: not available, behind a RAID controller; use the tool of its maker",
             "standby": "The disk sleeps and was not woken",

@@ -1,4 +1,4 @@
--- PostgreSQL body of 000109_problems.sql: its triggers call the functions of
+-- PostgreSQL body of 000108_problems.sql: its triggers call the functions of
 -- the baseline, the rest is the same.
 
 CREATE TABLE host_problems (

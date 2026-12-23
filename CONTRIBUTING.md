@@ -154,7 +154,7 @@ In `internal`, besides `agent`:
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
   `gitrepos`, `hardware`, `hostbackups`, `hostservices`, `neighbours`,
   `networksecurity`, `packageaudit`, `sshaudit` hold one kind each
-- watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `notify`,
+- watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
 - plugins and shipped files: `server`, `plugincompat`, `resumable`, `releases`,
   `bundled`

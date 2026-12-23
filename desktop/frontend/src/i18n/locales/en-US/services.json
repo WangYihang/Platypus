@@ -14,7 +14,7 @@
     "problems": "Mark as expected, on the page Problems",
     "unavailable": {
         "not_available": "This host runs neither systemd nor OpenRC, so nothing is known of its services. That is common in containers.",
-        "plugin_too_old": "The services plugin on this host is too old to say which services failed. Update it on the page Plugins."
+        "plugin_too_old": "The services plugin on this host is too old to say which services failed: that needs sys-systemd-linux 1.1.0. Update it on the page Plugins. If no update is offered there, this server does not have that version yet."
     },
     "state": {
         "service_failed": "Failed",

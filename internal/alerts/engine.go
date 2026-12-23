@@ -11,6 +11,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -188,11 +189,21 @@ func (in *input) of(kind string) []rule {
 }
 
 // raise is an alert of r about the host and key, what it is about there.
-func (in *input) raise(r rule, key, severity, title, detail string) storage.AlertRaise {
+func (in *input) raise(r rule, key, severity string, title, detail sentence.Text) storage.AlertRaise {
+	return r.raise(in.host.ID, hostName(in.host), key, severity, title, detail)
+}
+
+// raise is an alert of r about a host and key, what it is about there.
+func (r rule) raise(hostID, hostname, key, severity string, title, detail sentence.Text) storage.AlertRaise {
 	return storage.AlertRaise{
-		Rule: r.AlertRule, HostID: in.host.ID, Hostname: hostName(in.host), Subject: subject(in.host.ID, key),
-		Severity: severity, Title: title, Detail: detail,
+		Rule: r.AlertRule, HostID: hostID, Hostname: hostname, Subject: subject(hostID, key), Severity: severity,
+		Title: title.String(), Detail: detail.String(), Texts: storage.AlertTexts{Title: title, Detail: detail},
 	}
+}
+
+// over ends the alert of r about subject.
+func (r rule) over(subject string, reason sentence.Text) storage.AlertResolve {
+	return storage.AlertResolve{RuleID: r.ID, Subject: subject, Reason: reason}
 }
 
 func hostName(h *storage.Host) string {
@@ -391,7 +402,7 @@ func (e *Engine) returned(ctx context.Context, r rule) error {
 		n := min(batch, len(hosts))
 		var changes storage.AlertChanges
 		for _, id := range hosts[:n] {
-			changes.Resolve = append(changes.Resolve, storage.AlertResolve{RuleID: r.ID, Subject: subject(id, ""), Reason: "The host is back online."})
+			changes.Resolve = append(changes.Resolve, r.over(subject(id, ""), sentence.Of("back_online", "The host is back online.")))
 		}
 		hosts = hosts[n:]
 		err = e.noteChange(r.ProjectID, changes, e.db.Alerts().Apply(ctx, changes, now))
@@ -401,10 +412,10 @@ func (e *Engine) returned(ctx context.Context, r rule) error {
 
 // offline is the alert about h.
 func (r rule) offline(h storage.OfflineHost) storage.AlertRaise {
-	return storage.AlertRaise{
-		Rule: r.AlertRule, HostID: h.ID, Hostname: h.Name, Subject: subject(h.ID, ""), Severity: r.Severity,
-		Title: "Host is offline", Detail: "Last seen " + utc(h.LastSeenAt) + ".", Once: true,
-	}
+	a := r.raise(h.ID, h.Name, "", r.Severity, sentence.Of("offline", "Host is offline"),
+		sentence.Of("last_seen", "Last seen %s.", "time", utc(h.LastSeenAt)))
+	a.Once = true
+	return a
 }
 
 // offline opens an alert for each host that went quiet after r was

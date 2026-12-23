@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -181,9 +182,11 @@ func collectDisks(ctx context.Context, resp *v2pb.SysInfoResponse) {
 		resp.Disks = append(resp.Disks, &v2pb.DiskPartition{
 			Device:     d.part.Device,
 			Mountpoint: d.part.Mountpoint,
-			Fstype:     d.usage.Fstype,
+			// Windows says it of the partition only.
+			Fstype:     cmp.Or(d.usage.Fstype, d.part.Fstype),
 			TotalBytes: d.usage.Total,
 			UsedBytes:  d.usage.Used,
+			Label:      volumeLabel(d.part.Mountpoint),
 		})
 	}
 }

@@ -1,6 +1,7 @@
 import { Alert } from "@/components/ui/alert";
 import type { AlertKind, AlertRulePreview as Preview } from "@/lib/api";
 import { counted } from "@/lib/nouns";
+import { sentences } from "@/lib/sentence";
 import { t, useT } from "@/i18n";
 
 const COUNTS = {
@@ -47,8 +48,8 @@ export default function AlertRulePreview({ kind, preview: p }: { kind: AlertKind
                 <ul className="mt-2 max-h-48 divide-y divide-border overflow-y-auto">
                     {p.examples.map((e, i) => (
                         <li key={i} className="py-1.5">
-                            <span className="font-medium text-text-primary">{e.hostname}</span> {e.title}
-                            {e.detail && <span className="block text-xs">{e.detail}</span>}
+                            <span className="font-medium text-text-primary">{e.hostname}</span> {sentences(e.title, e.texts?.title)}
+                            {e.detail && <span className="block text-xs">{sentences(e.detail, e.texts?.detail)}</span>}
                         </li>
                     ))}
                     {hidden > 0 && <li className="py-1.5">{t("alerts:preview.more", { n: hidden })}</li>}

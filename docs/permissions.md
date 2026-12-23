@@ -49,7 +49,7 @@ role lost [reading files](#reading-files).
 | `inventory:secrets` | See environment values; commands in the SSH audit, in autostart entries and of containers, and the values of SSH key options; serial numbers and UUIDs, kernel module parameters and the kernel command line in the hardware inventory; commands, key options, serial numbers and the kernel command line in the [changes](host-inventory.md#changes) of a host; names in failed logins that may be passwords | | ✓ | ✓ |
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
-| `inventory:accept` | Accept changes of [watched files](host-inventory.md#file-integrity), so that later scans compare with them | | ✓ | ✓ |
+| `inventory:accept` | Accept changes of [watched files](host-inventory.md#file-integrity), so that later scans compare with them; mark [problems](host-inventory.md#problems) as expected | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
 | `hosts:annotate` | **Edit host notes and tags**; mark machines on the networks as expected | | | ✓ |

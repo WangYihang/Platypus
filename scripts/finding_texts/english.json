@@ -37,7 +37,7 @@
             "title": "CPU vulnerability mitigations active"
         },
         "kernel.version": {
-            "description": "Hosts on a kernel older than 5.10 are missing several years of CVE fixes; long-term-support lines start at 5.10 (Mar 2021). This check parses /proc/sys/kernel/osrelease.",
+            "description": "Hosts on a kernel older than 5.10 are missing several years of CVE fixes; kernel.org has ended support for every older line. This check parses /proc/sys/kernel/osrelease.",
             "title": "Kernel version is recent"
         },
         "shell.history": {
@@ -135,10 +135,10 @@
             "title": "GitHub refresh token"
         },
         "*.github-server": {
-            "title": "GitHub user-to-server token"
+            "title": "GitHub App installation token"
         },
         "*.github-user": {
-            "title": "GitHub user-to-user token"
+            "title": "GitHub App user token"
         },
         "*.gitlab-pat": {
             "title": "GitLab personal-access-token"
@@ -213,6 +213,9 @@
         },
         "*.slack-bot-token": {
             "title": "Slack bot token"
+        },
+        "*.slack-legacy-workspace-token": {
+            "title": "Slack legacy workspace token"
         },
         "*.slack-user-token": {
             "title": "Slack user token"
@@ -440,31 +443,31 @@
         },
         "db.config.gitleaks.*": {
             "description": "A {} value was found in this database config. Anyone who can read the file can authenticate.",
-            "remediation": "Use a credential helper (mysql-config-editor, .my.cnf [client] section with chmod 600), an AUTH socket, or a secret manager."
+            "remediation": "Use a credential helper (mysql_config_editor, .my.cnf [client] section with chmod 600), an AUTH socket, or a secret manager."
         },
         "db.config.mongo_no_auth": {
             "description": "Without `security.authorization: enabled`, mongod accepts unauthenticated clients with full access to all databases.",
-            "remediation": "Add the `security:` block with `authorization: enabled`, create an admin user, and restart mongod.",
+            "remediation": "Create an admin user and a user for each application, and give the applications their login. Then add the `security:` block with `authorization: enabled` and restart mongod: from then on it refuses everyone else.",
             "title": "MongoDB authorization is not enabled"
         },
         "db.config.password_kv": {
             "description": "A `password=` line in this database config means the credential is on disk in plaintext.",
-            "remediation": "Use a credential helper, an AUTH socket, or restrict file mode to 600 and document the threat model.",
+            "remediation": "Use a credential helper, an AUTH socket, or restrict file mode to 600 and document the threat model. The file has to belong to the user the service runs as, or it can no longer read it.",
             "title": "Database password configured in clear text"
         },
         "db.config.pg_hba_trust": {
             "description": "A pg_hba.conf entry with method `trust` lets any client matching the address authenticate as any database user with no credential check. On a non-loopback address this is a remote-exposure issue.",
-            "remediation": "Replace `trust` with `md5`, `scram-sha-256`, or `cert`, then `pg_ctl reload`.",
+            "remediation": "Set `password_encryption = 'scram-sha-256'` and then a new password for each user who logs in this way, or they are locked out. Replace `trust` with `scram-sha-256` (or `cert`), then `pg_ctl reload`.",
             "title": "PostgreSQL accepts trust authentication from a network client"
         },
         "db.config.redis_no_auth": {
             "description": "Redis with no `requirepass` and no loopback `bind` is reachable by any host that can route to it, with full database access.",
-            "remediation": "Set `requirepass <strong-secret>` and `bind 127.0.0.1 ::1`, then restart redis.",
+            "remediation": "Set `requirepass <strong-secret>`, and `bind 127.0.0.1 ::1` if only this host uses it, then restart redis. Give the clients and replicas the password too, or they are refused. If redis does not save to disk, a restart empties it: save first.",
             "title": "Redis accepts unauthenticated connections"
         },
         "db.config.redis_protected_mode_off": {
             "description": "`protected-mode no` removes redis's last-line guard against accepting unauthenticated connections from non-loopback addresses.",
-            "remediation": "Set `protected-mode yes` and ensure either `bind` is loopback-only or `requirepass` is set.",
+            "remediation": "Set `protected-mode yes` and ensure either `bind` is loopback-only or `requirepass` is set. Clients on other hosts need the password, or they are refused.",
             "title": "Redis protected-mode is disabled"
         },
         "env.process.gitleaks.*": {
@@ -617,8 +620,8 @@
             "title": "CPU vulnerability '{}' not mitigated"
         },
         "kernel.version.outdated": {
-            "description": "Long-term-support kernel lines start at 5.10 (Mar 2021). Hosts on older kernels miss several years of CVE fixes.",
-            "remediation": "Upgrade to a distribution release that ships a 5.10+ kernel; reboot.",
+            "description": "Linux 5.10 is from December 2020, and kernel.org has ended support for every older line. A distribution may still send updates for its own older kernel: look at its support, not only at the number.",
+            "remediation": "If the distribution still sends updates for this kernel, install them and leave it at that. If not, back up the host, upgrade to a release that ships a 5.10+ kernel, and reboot.",
             "title": "Kernel {} is older than 5.10"
         },
         "network_security.certificate_expired": {
@@ -738,26 +741,26 @@
         },
         "shell.history.gitleaks.*": {
             "description": "A {} value was found in shell history. Plaintext credentials in history files leak via .bash_history backups, screen-sharing, and anyone with read access to the user's home directory.",
-            "remediation": "Rotate the credential. Clear the relevant lines from {path} (or the whole file). Set HISTCONTROL=ignorespace and prefix sensitive commands with a leading space."
+            "remediation": "Rotate the credential. Clear the relevant lines from {path} (or the whole file). To keep a command out of the history, start it with a space; bash needs HISTCONTROL=ignorespace for this, zsh `setopt HIST_IGNORE_SPACE`."
         },
         "ssh.password_authentication": {
             "description": "Password auth is brute-forceable. Public-key authentication has no such failure mode and is the recommended posture for production hosts.",
-            "remediation": "Distribute SSH keys to users, set PasswordAuthentication to \"no\" in /etc/ssh/sshd_config, restart sshd.",
+            "remediation": "Give every user an SSH key and try it, set PasswordAuthentication to \"no\" in /etc/ssh/sshd_config, and restart sshd. Keep your session open until a new login works.",
             "title": "SSH server allows password authentication"
         },
         "ssh.permit_empty_passwords": {
             "description": "PermitEmptyPasswords yes lets accounts with no password set log in via SSH with no auth at all.",
-            "remediation": "Set PermitEmptyPasswords to \"no\" in /etc/ssh/sshd_config and restart sshd.",
+            "remediation": "Give the accounts without a password a key or a password, or they can no longer log in. Then set PermitEmptyPasswords to \"no\" in /etc/ssh/sshd_config and restart sshd.",
             "title": "SSH server allows empty passwords"
         },
         "ssh.permit_root_login": {
             "description": "PermitRootLogin yes lets anyone with the root password (or root SSH key) authenticate as root directly. Best practice: log in as a non-root user + use sudo.",
-            "remediation": "Set PermitRootLogin to \"no\" (or \"prohibit-password\") in /etc/ssh/sshd_config and restart sshd.",
+            "remediation": "Set PermitRootLogin to \"no\" (or \"prohibit-password\") in /etc/ssh/sshd_config and restart sshd. First make sure that another user can log in and use sudo, or that root has a key for \"prohibit-password\". Keep your session open until a new login works.",
             "title": "SSH server allows root login"
         },
         "ssh.private_keys.authorized_no_options": {
             "description": "This authorized_keys entry permits full interactive login. If the key is used for an automated task, consider adding `from=`, `command=`, or `restrict` options to limit blast radius.",
-            "remediation": "Prefix the entry with options like `from=\"10.0.0.0/8\",no-pty,no-port-forwarding,command=\"<binary>\"`.",
+            "remediation": "Prefix the entry with options like `from=\"10.0.0.0/8\",no-pty,no-port-forwarding,command=\"<binary>\"`. Do not do this to the key you log in with yourself: `command=` takes the shell away, and `from=` refuses every other address.",
             "title": "authorized_keys entry has no restrictions"
         },
         "ssh.private_keys.private_world_readable": {
@@ -767,11 +770,11 @@
         },
         "ssh.private_keys.unencrypted_private": {
             "description": "This file contains a PEM-encoded SSH private key with no passphrase. Anyone who can read the file can use it to authenticate as its owner.",
-            "remediation": "Add a passphrase: `ssh-keygen -p -f {path}`. Better, store the key in an agent (`ssh-add`) and rotate any keys that may have been exposed.",
+            "remediation": "Add a passphrase: `ssh-keygen -p -f {path}`. Better, store the key in an agent (`ssh-add`) and rotate any keys that may have been exposed. A program that uses the key by itself cannot type a passphrase: limit such a key on the other side with `from=` and `restrict,command=` instead.",
             "title": "Unencrypted SSH private key on disk"
         },
         "ssh.x11_forwarding": {
-            "description": "X11Forwarding yes exposes the host's X server through the SSH session. A malicious or compromised client can read keystrokes and screen contents from any X11-aware program the user runs.",
+            "description": "X11Forwarding yes lets programs on this host reach the X display of the user who connects. Whoever controls this host can then attack that display, and may read keystrokes and the screen there if the user's client trusts it (ForwardX11Trusted).",
             "remediation": "Set X11Forwarding to \"no\" in /etc/ssh/sshd_config unless your operators rely on remote X11 apps.",
             "title": "SSH X11 forwarding enabled"
         },
@@ -991,13 +994,13 @@
             "title": "dmesg readable by unprivileged users"
         },
         "sysctl.kernel.kptr_restrict": {
-            "description": "kernel.kptr_restrict<2 lets unprivileged processes read raw kernel addresses, which weakens KASLR.",
+            "description": "With kernel.kptr_restrict=0 the kernel does not hide its addresses in /proc, it only hashes them. With 1 it hides them from unprivileged processes, but not from those with CAP_SYSLOG; with 2 from everyone. Known addresses weaken KASLR.",
             "remediation": "Set kernel.kptr_restrict=2 in /etc/sysctl.d/99-hardening.conf and run sysctl --system.",
-            "title": "Kernel pointers exposed via /proc"
+            "title": "Kernel pointers not hidden from everyone"
         },
         "sysctl.kernel.unprivileged_bpf_disabled": {
             "description": "kernel.unprivileged_bpf_disabled=0 leaves a recurring CVE-class privilege escalation surface (CVE-2021-3490, CVE-2022-23222, …).",
-            "remediation": "Set kernel.unprivileged_bpf_disabled=1 unless you specifically need it for an eBPF userspace tool that runs unprivileged.",
+            "remediation": "Set kernel.unprivileged_bpf_disabled=2 unless you specifically need it for an eBPF userspace tool that runs unprivileged. An admin can change 2 again; 1 stays until a reboot.",
             "title": "Unprivileged eBPF enabled"
         },
         "sysctl.net.ipv4.conf.all.accept_redirects": {
@@ -1007,7 +1010,7 @@
         },
         "sysctl.net.ipv4.conf.all.rp_filter": {
             "description": "net.ipv4.conf.all.rp_filter=0 allows spoofed source addresses to reach local services on multi-homed hosts.",
-            "remediation": "Set net.ipv4.conf.all.rp_filter=1 (strict mode), or 2 if asymmetric routes are expected.",
+            "remediation": "Set net.ipv4.conf.all.rp_filter=1 (strict mode), or 2 if the host has several networks, a VPN or asymmetric routes: there, 1 can cut off connections, yours included.",
             "title": "Reverse path filtering disabled"
         },
         "sysctl.net.ipv4.conf.all.send_redirects": {
@@ -1048,6 +1051,316 @@
         },
         "ssh_audit.medium": {
             "text": "Confidence: medium. This was worked out from the configuration files, or applies only when a Match block does; sshd did not confirm it."
+        }
+    },
+    "sentence": {
+        "and_more": {
+            "text": "{{names}} and {{more}} more."
+        },
+        "back_online": {
+            "text": "The host is back online."
+        },
+        "busiest": {
+            "text": "Busiest addresses: {{addresses}}."
+        },
+        "busiest_and_more": {
+            "text": "Busiest addresses: {{addresses}} and {{more}} more."
+        },
+        "change_settled": {
+            "text": "The change was accepted or undone."
+        },
+        "changes_settled": {
+            "text": "The changes were accepted or undone."
+        },
+        "check_unknown": {
+            "text": "This server does not know the check."
+        },
+        "collection_off": {
+            "text": "Automatic collection is switched off for this host."
+        },
+        "cpu_busy": {
+            "text": "CPU is {{percent}}% busy"
+        },
+        "disk_full": {
+            "text": "Disk {{disk}} is {{percent}}% full"
+        },
+        "down_to": {
+            "text": "Down to {{percent}}%."
+        },
+        "error": {
+            "text": "{{error}}"
+        },
+        "file_added": {
+            "text": "New watched file: {{path}}"
+        },
+        "file_changed": {
+            "text": "Watched file changed: {{path}}"
+        },
+        "file_removed": {
+            "text": "Watched file removed: {{path}}"
+        },
+        "file_when": {
+            "text": "It happened between {{from}} and {{to}}, and not by a package update."
+        },
+        "files_changed": {
+            "text": "{{count}} watched files changed"
+        },
+        "files_never_checked": {
+            "text": "Nobody has asked for a check of the files yet."
+        },
+        "files_not_read": {
+            "text": "Programs or libraries that the agent could not read: {{count}}."
+        },
+        "files_too_old": {
+            "text": "The files were checked {{hours}} hours ago, the check allows {{limit}}."
+        },
+        "files_unread": {
+            "text": "The stored check of the files cannot be read."
+        },
+        "finding_gone": {
+            "text": "The finding is gone."
+        },
+        "finding_less_severe": {
+            "text": "The finding is only {{severity}} now."
+        },
+        "finding_maybe_older": {
+            "text": "The last result was incomplete, so the finding may be older."
+        },
+        "found_by_collection": {
+            "text": "Found by the collection of {{kind}}."
+        },
+        "found_by_scan": {
+            "text": "Found by the security scan."
+        },
+        "found_by_ssh_audit": {
+            "text": "Found by the SSH audit."
+        },
+        "host_archived": {
+            "text": "The host was archived."
+        },
+        "incomplete": {
+            "text": "The last collection was incomplete"
+        },
+        "incomplete_why": {
+            "text": "The last collection was incomplete: {{reason}}"
+        },
+        "item_new": {
+            "text": "New: {{name}}"
+        },
+        "item_when": {
+            "text": "It came between {{from}} and {{to}}."
+        },
+        "items_new": {
+            "text": "New: {{count}} {{item}}"
+        },
+        "last_attempt": {
+            "text": "Last attempt: {{error}}"
+        },
+        "last_failed_at": {
+            "text": "The last of them was at {{time}} by the host's clock."
+        },
+        "last_of": {
+            "text": "It is the last of {{count}}."
+        },
+        "last_of_logins": {
+            "text": "It is the last of {{count}} such logins."
+        },
+        "last_seen": {
+            "text": "Last seen {{time}}."
+        },
+        "login_after_failures": {
+            "text": "{{user}} logged in from {{address}} after {{count}} failed logins"
+        },
+        "login_at": {
+            "text": "The login was at {{time}} by the host's clock."
+        },
+        "logins_failed": {
+            "text": "{{count}} failed logins within {{minutes}} minutes"
+        },
+        "logins_failed_before": {
+            "text": "{{count}} logins from this address failed in the {{minutes}} minutes before."
+        },
+        "memory_used": {
+            "text": "Memory is {{percent}}% used"
+        },
+        "memory_waits": {
+            "text": "Waits for memory {{percent}}% of the time"
+        },
+        "mount_full": {
+            "text": "{{mount}} is {{percent}}% full"
+        },
+        "never_collected": {
+            "text": "Never collected."
+        },
+        "never_collected_why": {
+            "text": "Never collected: {{error}}"
+        },
+        "no_address": {
+            "text": "The log names no address."
+        },
+        "no_usage": {
+            "text": "No usage was recorded in the last {{hours}} hours."
+        },
+        "not_reported": {
+            "text": "The host no longer reports it."
+        },
+        "offline": {
+            "text": "Host is offline"
+        },
+        "oom_container_limit": {
+            "text": "It was at the memory limit of the container."
+        },
+        "oom_host": {
+            "text": "The host was out of memory."
+        },
+        "oom_in_container": {
+            "text": "{{process}} ran out of memory in container {{container}}"
+        },
+        "oom_in_service": {
+            "text": "{{process}} ran out of memory in service {{service}}"
+        },
+        "oom_no_names": {
+            "text": "The agent may not read the kernel's log, which has their names. Seen at {{time}}."
+        },
+        "oom_process": {
+            "text": "{{process}} was ended for lack of memory"
+        },
+        "oom_processes": {
+            "text": "Processes were ended for lack of memory"
+        },
+        "oom_quiet": {
+            "text": "Not again for 24 hours."
+        },
+        "oom_service_limit": {
+            "text": "It was at the memory limit of the service."
+        },
+        "oom_when": {
+            "text": "The kernel ended it at {{time}}, when it used {{mb}} MB."
+        },
+        "os_not_collected": {
+            "text": "Not collected on this operating system."
+        },
+        "problem_detail": {
+            "text": "{{detail}}."
+        },
+        "problem_expected": {
+            "text": "It was marked as expected."
+        },
+        "problem_of": {
+            "text": "{{finding}}: {{name}}"
+        },
+        "problems_gone": {
+            "text": "The problems are gone or expected."
+        },
+        "problems_new": {
+            "text": "{{count}} new problems"
+        },
+        "problems_per_part": {
+            "text": "Problems are reported for each part now. See the page Problems."
+        },
+        "rule_deleted": {
+            "text": "The rule was deleted."
+        },
+        "rule_off": {
+            "text": "The rule was turned off."
+        },
+        "severity": {
+            "text": "{{severity}}"
+        },
+        "someone_after_failures": {
+            "text": "Someone logged in from {{address}} after {{count}} failed logins"
+        },
+        "ssh_key_accepted": {
+            "text": "The account accepts the key {{fingerprint}} ({{type}})."
+        },
+        "ssh_key_first_seen": {
+            "text": "SSH key of {{user}} seen for the first time"
+        },
+        "ssh_key_maybe_older": {
+            "text": "The last audit did not read all keys of this account, so the key may be older."
+        },
+        "ssh_key_new": {
+            "text": "New SSH key for {{user}}"
+        },
+        "too_old": {
+            "text": "Collected {{hours}} hours ago, the check allows {{limit}}."
+        },
+        "updates_kind_unknown": {
+            "text": "It is not known which updates fix a security flaw"
+        },
+        "updates_kind_unknown_why": {
+            "text": "It is not known which updates fix a security flaw: {{reason}}"
+        },
+        "updates_missing": {
+            "text": "The numbers of updates are missing."
+        },
+        "updates_not_marked": {
+            "text": "Of {{count}} pending updates it is not known whether they fix a security flaw."
+        },
+        "updates_unread": {
+            "text": "The stored numbers of updates cannot be read."
+        },
+        "updates_when_unknown": {
+            "text": "It is not known when the host last looked for updates."
+        },
+        "usage_since": {
+            "text": "At {{limit}}% or more for {{minutes}} min, up to {{time}}."
+        },
+        "was_severity": {
+            "text": "It was {{severity}} before."
+        }
+    },
+    "warning": {
+        "authorized_keys_file_uncertain": {
+            "text": "which Match applies is not known for every connection: files that may not be used are listed too"
+        },
+        "config_missing": {
+            "text": "no sshd_config on this host"
+        },
+        "include_cycle": {
+            "text": "a file includes itself, not read again"
+        },
+        "include_too_deep": {
+            "text": "more than 16 nested includes"
+        },
+        "malformed_line": {
+            "text": "unterminated quote"
+        },
+        "missing": {
+            "text": "included, but not read"
+        },
+        "missing_value": {
+            "text": "the keyword has no value"
+        },
+        "network": {
+            "text": "not searched: on the network or FUSE"
+        },
+        "not_a_certificate": {
+            "text": "the certificate in it cannot be read"
+        },
+        "not_understood": {
+            "text": "at job with an unknown format, its commands are not shown"
+        },
+        "owner_unknown": {
+            "text": "this agent does not report file owners"
+        },
+        "path_too_long": {
+            "text": "not read"
+        },
+        "private_key": {
+            "text": "not parsed: it holds a private key"
+        },
+        "sshd_missing": {
+            "text": "sshd is not installed"
+        },
+        "too_many_key_files": {
+            "text": "more than 16 authorized keys files, the rest not read"
+        },
+        "too_many_remotes": {
+            "text": "not all remotes are listed"
+        },
+        "unknown_keyword": {
+            "text": "not a known sshd_config keyword"
         }
     }
 }

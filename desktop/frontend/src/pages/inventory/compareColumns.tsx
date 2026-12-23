@@ -94,7 +94,7 @@ function Cell({ cell, host }: { cell: ComparedCell | undefined; host: ComparedHo
                 <Value value={value} />
             </span>
             {more > 0 && <span className="shrink-0 text-xs text-text-muted">{t("inventory:compare.moreValues", { n: more })}</span>}
-            {!!cell.count && <span className="shrink-0 text-xs text-text-muted">{t("inventory:compare.processes", { n: cell.count })}</span>}
+            {!!cell.count && <span className="shrink-0 text-xs text-text-muted">{t("inventory:compare.processes", { count: cell.count })}</span>}
         </span>
     );
 }

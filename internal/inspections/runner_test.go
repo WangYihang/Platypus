@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -197,7 +198,7 @@ func TestResults(t *testing.T) {
 			t.Errorf("%s: reason %q, want %q", key, got[key].Reason, want)
 		}
 	}
-	if r := got["2 sudo"]; r.Total != 2 || r.Findings[0] != (storage.InspectionFinding{ID: all, Severity: "high", Title: "title of " + all}) || r.Collected[kind] != h8time(w) {
+	if r := got["2 sudo"]; r.Total != 2 || !reflect.DeepEqual(r.Findings[0], storage.InspectionFinding{ID: all, Severity: "high", Title: "title of " + all}) || r.Collected[kind] != h8time(w) {
 		t.Errorf("host 2: %+v", r)
 	}
 	n := run.Counts[Sudo]
@@ -215,6 +216,9 @@ func TestResults(t *testing.T) {
 	})
 	if want := "Collected 49 hours ago, the check allows 48. Last attempt: agent is offline"; got["8 sudo"].Reason != want {
 		t.Errorf("host 8: %q", got["8 sudo"].Reason)
+	}
+	if codes := got["8 sudo"].ReasonText; len(codes) != 2 || codes[0].Code != "too_old" || codes[0].Values["hours"] != "49" || codes[1].Values["error"] != "agent is offline" {
+		t.Errorf("host 8 by code: %+v", codes)
 	}
 	if r := got["3 sudo"]; r.Total != 1 {
 		t.Errorf("host 3 lost its finding: %+v", r)
@@ -282,6 +286,9 @@ func TestAllowedPortsAndDisk(t *testing.T) {
 	}
 	if s := title("1 allowed_ports"); s != "tcp 0.0.0.0:53; tcp 0.0.0.0:5432" {
 		t.Errorf("ports: %s", s)
+	}
+	if text := got["1 disk"].Findings[0].TitleText; len(text) != 1 || text[0].Code != "mount_full" || text[0].Values["mount"] != "/data" || text[0].Values["percent"] != "97" {
+		t.Errorf("disk by code: %+v", text)
 	}
 	if s := title("1 disk"); s != "/data is 97% full; / is 90% full" {
 		t.Errorf("disks: %s", s)

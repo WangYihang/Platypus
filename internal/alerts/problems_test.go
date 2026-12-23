@@ -7,6 +7,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/hostbackups"
 	"github.com/WangYihang/Platypus/internal/hostservices"
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -114,7 +115,7 @@ func TestManyProblemsAreOneAlert(t *testing.T) {
 	}
 	w.broken(1, "", all)
 	w.want(w.titles(storage.AlertOpen), "12 new problems")
-	if a := w.alerts()[0]; a.Detail != "Degraded: md00, Degraded: md01, Degraded: md02 and 9 more." || a.Count != 12 {
+	if a := w.alerts()[0]; a.Detail != "md00, md01, md02 and 9 more." || a.Count != 12 {
 		t.Errorf("alert = %+v", a)
 	}
 	w.broken(1, "", disks{"md05": "high"})
@@ -159,7 +160,7 @@ func TestProblemsAfterUpgrade(t *testing.T) {
 	r := w.rule(storage.AlertHostHealth)
 	in := &input{host: w.host}
 	w.must(w.db.Alerts().Apply(w.Context(), storage.AlertChanges{Raise: []storage.AlertRaise{
-		in.raise(rule{r, Params{}}, "hardware.raid_degraded", "high", degraded.Title, ""),
+		in.raise(rule{r, Params{}}, "hardware.raid_degraded", "high", sentence.Finding(degraded.CheckID, degraded.Title), nil),
 	}}, w.now))
 	w.exec(`UPDATE alert_sources SET baseline = '{"hash":"x","rules_version":1,"findings":{"hardware.raid_degraded":"high"}}' WHERE source = 'hardware'`)
 	// What that release collected says nothing about the parts.

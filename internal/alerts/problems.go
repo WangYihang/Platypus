@@ -1,12 +1,13 @@
 package alerts
 
 import (
+	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -32,8 +33,8 @@ type newAlert struct {
 }
 
 // together returns the alerts, or, when there are too many, one for all of them
-// and their keys. what says in the plural what happened.
-func (in *input) together(r rule, all []newAlert, what string) (out []storage.AlertRaise, many []string) {
+// and their keys. title says how many there are.
+func (in *input) together(r rule, all []newAlert, title func(n int) sentence.Text) (out []storage.AlertRaise, many []string) {
 	if len(all) <= maxTogether {
 		for _, n := range all {
 			out = append(out, n.alert)
@@ -51,7 +52,8 @@ func (in *input) together(r rule, all []newAlert, what string) (out []storage.Al
 			worst = n.alert.Severity
 		}
 	}
-	a := in.raise(r, manyKey, worst, fmt.Sprintf("%d %s", len(all), what), fmt.Sprintf("%s and %d more.", strings.Join(names, ", "), len(all)-len(names)))
+	a := in.raise(r, manyKey, worst, title(len(all)),
+		sentence.Of("and_more", "%s and %d more.", "names", strings.Join(names, ", "), "more", len(all)-len(names)))
 	a.Count = int64(len(all))
 	return []storage.AlertRaise{a}, many
 }
@@ -122,7 +124,7 @@ func (in *input) currentProblems(base *problemsBaseline, head kindHead, found []
 			continue
 		}
 		now[p.Key()] = currentFinding{
-			severity: p.Severity, title: problemTitle(p), detail: problemDetail(p),
+			severity: p.Severity, title: problemTitle(p), name: cmp.Or(p.Name, p.Title), detail: problemDetail(p),
 			known: head.RulesVersion != base.Head.RulesVersion, unsure: len(base.Head.IncompleteReasons) > 0,
 		}
 	}
@@ -142,8 +144,9 @@ func (in *input) diffProblems(kind string, base *problemsBaseline, now map[strin
 	if in.first {
 		return
 	}
+	title := func(n int) sentence.Text { return sentence.Of("problems_new", "%d new problems", "count", n) }
 	for _, r := range in.of(problemRules[kind]) {
-		raise, many := in.together(r, in.newFindings(r, base.Problems, now, collectionOf(kind)), "new problems")
+		raise, many := in.together(r, in.newFindings(r, base.Problems, now, foundByCollection(kind)), title)
 		out.Raise = append(out.Raise, raise...)
 		base.Many = lastMany(base.Many, many)
 	}
@@ -154,13 +157,12 @@ func (in *input) diffProblems(kind string, base *problemsBaseline, now map[strin
 		}
 		over := in.endedFindings(r, base.Problems, now)
 		for i := range over {
-			over[i].Reason = strings.Replace(over[i].Reason, "finding", "problem", 1)
 			if expected[over[i].Subject] {
-				over[i].Reason = "It was marked as expected."
+				over[i].Reason = sentence.Of("problem_expected", "It was marked as expected.")
 			}
 		}
 		if ended {
-			over = append(over, storage.AlertResolve{RuleID: r.ID, Subject: subject(in.host.ID, manyKey), Reason: "The problems are gone or expected."})
+			over = append(over, r.over(subject(in.host.ID, manyKey), sentence.Of("problems_gone", "The problems are gone or expected.")))
 		}
 		out.Resolve = append(out.Resolve, over...)
 	}
@@ -174,26 +176,26 @@ func (in *input) endPerCheck(kind string, base *problemsBaseline, out *storage.A
 			continue
 		}
 		for check := range base.Findings {
-			out.Resolve = append(out.Resolve, storage.AlertResolve{
-				RuleID: r.ID, Subject: subject(in.host.ID, check), Reason: "Problems are reported for each part now. See the page Problems.",
-			})
+			out.Resolve = append(out.Resolve, r.over(subject(in.host.ID, check),
+				sentence.Of("problems_per_part", "Problems are reported for each part now. See the page Problems.")))
 		}
 	}
 	base.Findings = nil
 }
 
-func problemTitle(p *storage.Problem) string {
+func problemTitle(p *storage.Problem) sentence.Text {
+	id := p.Kind + "." + p.Problem
 	if p.Name == "" {
-		return p.Title
+		return sentence.Finding(id, p.Title)
 	}
-	return p.Title + ": " + p.Name
+	return sentence.Of("problem_of", "%s: %s", "finding", sentence.Word{ID: id, English: p.Title}, "name", p.Name)
 }
 
-func problemDetail(p *storage.Problem) string {
+func problemDetail(p *storage.Problem) sentence.Text {
 	if p.Detail == "" {
-		return ""
+		return nil
 	}
-	return strings.TrimSuffix(p.Detail, ".") + "."
+	return sentence.Of("problem_detail", "%s.", "detail", strings.TrimSuffix(p.Detail, "."))
 }
 
 // readProblems reads the head of the last collection and what it found, all of
@@ -239,7 +241,7 @@ func previewProblems(ctx context.Context, db *storage.DB, r rule, out *Preview) 
 		out.Found += n
 	}
 	for _, p := range found {
-		out.Examples = append(out.Examples, PreviewExample{HostID: p.HostID, Hostname: p.Hostname, Title: problemTitle(p), Detail: p.Severity})
+		out.Examples = append(out.Examples, example(p.HostID, p.Hostname, problemTitle(p), sentence.Of("severity", "%s", "severity", p.Severity)))
 	}
 	return nil
 }

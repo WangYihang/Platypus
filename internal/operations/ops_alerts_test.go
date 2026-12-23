@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
@@ -402,5 +404,53 @@ func TestAlertCollecting(t *testing.T) {
 	}
 	if got := interval("autostart"); got != 86400 {
 		t.Errorf("acknowledged: every %d s", got)
+	}
+}
+
+// The web UI gets the texts of an alert by code, too; those of an alert that
+// an older server stored are absent.
+func TestAlertTexts(t *testing.T) {
+	f, ids := alertFixture(t)
+	ctx, admin, kind := context.Background(), f.callers["admin"], storage.AlertHostOffline
+	get := func() *AlertView {
+		t.Helper()
+		v, err := f.svc.GetAlert.Do(ctx, admin, &AlertRequest{Project: "A", ID: ids[kind]})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	old := get()
+	if old.Texts != nil || !old.DefaultName {
+		t.Errorf("an alert without texts: %+v", old)
+	}
+
+	title, detail := sentence.Of("offline", "Host is offline"), sentence.Of("last_seen", "Last seen %s.", "time", "today")
+	rule, err := f.db.Alerts().Rule(ctx, old.RuleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apply := func(c storage.AlertChanges) {
+		t.Helper()
+		if err := f.db.Alerts().Apply(ctx, c, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raise := storage.AlertRaise{
+		Rule: rule, HostID: f.hostA.ID, Hostname: "web", Subject: f.hostA.ID, Severity: rule.Severity,
+		Title: title.String(), Detail: detail.String(), Texts: storage.AlertTexts{Title: title, Detail: detail},
+	}
+	apply(storage.AlertChanges{Raise: []storage.AlertRaise{raise}})
+	apply(storage.AlertChanges{Resolve: []storage.AlertResolve{{RuleID: rule.ID, Subject: f.hostA.ID, Reason: sentence.Of("back_online", "The host is back online.")}}})
+	v := get()
+	raw, err := json.Marshal(v.Texts)
+	want := `{"title":[{"code":"offline"}],"detail":[{"code":"last_seen","values":{"time":"today"}}],"resolved_reason":[{"code":"back_online"}]}`
+	if err != nil || string(raw) != want || v.ResolvedReason != "The host is back online." {
+		t.Errorf("texts %s, resolved %q, %v", raw, v.ResolvedReason, err)
+	}
+
+	apply(storage.AlertChanges{Raise: []storage.AlertRaise{raise}})
+	if v := get(); v.State != storage.AlertOpen || v.Texts.ResolvedReason != nil {
+		t.Errorf("the alert that opened again: %+v", v.Texts)
 	}
 }

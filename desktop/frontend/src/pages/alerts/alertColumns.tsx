@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { Tone } from "@/layout/theme";
 import type { Alert, AlertState } from "@/lib/api";
 import { written } from "@/lib/nouns";
+import { ruleName, sentences } from "@/lib/sentence";
 import { severityLabel, severityOptions, severityTone } from "@/lib/severity";
 
 import { alertKindOptions, kindOf } from "./kinds";
@@ -37,7 +38,7 @@ export const alertColumns = (
         header: t("alerts:column.alert"),
         primary: true,
         className: "whitespace-normal",
-        cell: (a) => <span className="font-medium break-words">{a.title}</span>,
+        cell: (a) => <span className="font-medium break-words">{sentences(a.title, a.texts?.title)}</span>,
     },
     {
         id: "host_id",
@@ -50,7 +51,7 @@ export const alertColumns = (
         id: "kind",
         header: t("alerts:column.rule"),
         className: secondary,
-        cell: (a) => a.rule_name,
+        cell: (a) => ruleName(a.kind, a.rule_name, a.default_name),
         filter: { options: alertKindOptions() },
     },
     {

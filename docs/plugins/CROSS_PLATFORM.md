@@ -37,8 +37,9 @@ com.platypus.sys-security      (its checks read Linux paths)
 com.platypus.sys-config-audit  (looks in Linux paths)
 ```
 
-The last three install everywhere, but find little or nothing outside
-Linux.
+The last three find little or nothing outside Linux. The server does not
+install `sys-security` and `sys-config-audit` on Windows, where their pages
+are not offered.
 
 The reconciler (`internal/api/plugin_sync.go:platformMatches`)
 filters per-OS plugins against the agent's reported runtime.GOOS
@@ -69,7 +70,7 @@ tested where, and the limits, are on the website's platform page
 | See local accounts | **sys-users-linux**: `list_users`. /etc/passwd, /etc/group and the sudoers files. | **sys-users-darwin**: `list_users`. dscl and the sudoers files. | **sys-users-windows**: `list_users`. Get-LocalUser and Get-LocalGroup, through PowerShell. |
 | See packages and updates | **sys-pkg-linux**: `list_installed`, `list_upgradable`, `pending_updates`, `changed_files`, `config_checksums`. The package manager of the host, one of apt, dnf, yum, zypper, pacman or apk. It never refreshes the package lists. | **sys-pkg-darwin**: `list_installed`, `list_upgradable`. Homebrew. | **sys-pkg-windows**: `list_installed`, `list_upgradable`. Get-Package and winget, through PowerShell. |
 | Read system logs | **sys-journald-linux**: `query`. The systemd journal, with journalctl. | **sys-log-darwin**: `query`. The unified log, with log show. | **sys-log-windows**: `query`. The event log, with Get-WinEvent. |
-| See and control services | **sys-systemd-linux**: `list_units`, `show_unit`, `unit_action`. systemctl. Starts, stops, restarts, enables and disables units. | **sys-services-darwin**: `list_units`, `unit_action`. launchctl. Starts, stops, enables and disables jobs. | **sys-services-windows**: `list_units`, `unit_action`. Get-Service, through PowerShell. Starts, stops, restarts, pauses and resumes services. |
+| See and control services | **sys-systemd-linux**: `list_units`, `show_unit`, `unit_action`. systemctl, or rc-status on OpenRC. Says which services failed or keep restarting. Starts, stops, restarts, enables and disables units. | **sys-services-darwin**: `list_units`, `unit_action`. launchctl. Starts, stops, enables and disables jobs. | **sys-services-windows**: `list_units`, `unit_action`. Get-Service, through PowerShell. Starts, stops, restarts, pauses and resumes services. |
 | See scheduled jobs | **sys-cron-linux**: `list_cron_jobs`. The crontab files of the system and of each user. | — | **sys-tasks-windows**: `list_tasks`. Get-ScheduledTask, through PowerShell. |
 | See firewall rules | **sys-firewall-linux**: `list_firewall_rules`, `firewall_state`. nft, iptables-save, ufw or firewall-cmd, the first one there is. | **sys-firewall-darwin**: `list_firewall_rules`. The rules of pf, with pfctl. | **sys-firewall-windows**: `list_firewall_rules`. Get-NetFirewallRule, through PowerShell. |
 | Scan for security problems | **sys-security**: `security_scan`, `list_security_checks`. /proc, /sys, /etc and the usual program directories. | the same | the same |

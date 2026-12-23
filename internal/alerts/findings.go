@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/containers"
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -20,9 +21,11 @@ type severities map[string]string
 
 // currentFinding is a finding the source has now.
 type currentFinding struct {
-	severity, title string
-	// detail is where it was found, for a problem.
-	detail string
+	severity string
+	title    sentence.Text
+	// name is the thing in a list, detail what is wrong with it, for a problem.
+	name   string
+	detail sentence.Text
 	// known: it joins the baseline without an alert.
 	known bool
 	// unsure: the last result was incomplete and may have left it out.
@@ -32,7 +35,7 @@ type currentFinding struct {
 // diffFindings raises the findings that are new or got worse since old
 // and resolves those that are gone, or no longer as severe as a rule
 // wants. kind is that of the rules, from says where the findings come from.
-func (in *input) diffFindings(kind string, old severities, now map[string]currentFinding, from string, out *storage.AlertChanges) {
+func (in *input) diffFindings(kind string, old severities, now map[string]currentFinding, from sentence.Text, out *storage.AlertChanges) {
 	if in.first {
 		return
 	}
@@ -51,19 +54,19 @@ func (in *input) diffFindings(kind string, old severities, now map[string]curren
 
 // newFindings are the alerts of r about what is new or got worse, the worst
 // first.
-func (in *input) newFindings(r rule, old severities, now map[string]currentFinding, from string) []newAlert {
+func (in *input) newFindings(r rule, old severities, now map[string]currentFinding, from sentence.Text) []newAlert {
 	var out []newAlert
 	for id, f := range now {
 		if f.known || !r.wants(f.severity) || storage.CompareSeverity(f.severity, old[id]) <= 0 {
 			continue
 		}
-		detail := strings.TrimSpace(f.detail + " Found by " + from + ".")
+		detail := f.detail.And(from)
 		if old[id] != "" {
-			detail += fmt.Sprintf(" It was %s before.", old[id])
+			detail = detail.And(sentence.Of("was_severity", "It was %s before.", "severity", old[id]))
 		} else if f.unsure {
-			detail += " The last result was incomplete, so the finding may be older."
+			detail = detail.And(sentence.Of("finding_maybe_older", "The last result was incomplete, so the finding may be older."))
 		}
-		out = append(out, newAlert{id, f.title, in.raise(r, id, f.severity, f.title, detail)})
+		out = append(out, newAlert{id, f.name, in.raise(r, id, f.severity, f.title, detail)})
 	}
 	slices.SortFunc(out, func(a, b newAlert) int {
 		return cmp.Or(storage.CompareSeverity(b.alert.Severity, a.alert.Severity), strings.Compare(a.key, b.key))
@@ -85,11 +88,11 @@ func (in *input) endedFindings(r rule, old severities, now map[string]currentFin
 		if r.wants(is) || is != "" && !r.wants(was) {
 			continue
 		}
-		reason := "The finding is gone."
+		reason := sentence.Of("finding_gone", "The finding is gone.")
 		if is != "" {
-			reason = fmt.Sprintf("The finding is only %s now.", is)
+			reason = sentence.Of("finding_less_severe", "The finding is only %s now.", "severity", is)
 		}
-		out = append(out, storage.AlertResolve{RuleID: r.ID, Subject: subject(in.host.ID, id), Reason: reason})
+		out = append(out, r.over(subject(in.host.ID, id), reason))
 	}
 	return out
 }
@@ -140,7 +143,8 @@ func (e *Engine) securityScan(ctx context.Context, in *input, base *scanBaseline
 		delete(ran, storage.SSHConfigCheckID)
 		delete(failed, storage.SSHConfigCheckID)
 	}
-	in.diffFindings(storage.AlertFindingNew, old, base.next(ran, failed, findings), "the security scan", out)
+	in.diffFindings(storage.AlertFindingNew, old, base.next(ran, failed, findings),
+		sentence.Of("found_by_scan", "Found by the security scan."), out)
 	return nil
 }
 
@@ -162,7 +166,7 @@ func (base *scanBaseline) next(ran map[string]severities, failed map[string]bool
 		if ran[f.CheckID] == nil || storage.CompareSeverity(f.Severity, now[f.FindingID].severity) <= 0 {
 			continue
 		}
-		now[f.FindingID] = currentFinding{severity: f.Severity, title: f.Title, known: base.Checks[f.CheckID] == nil}
+		now[f.FindingID] = currentFinding{severity: f.Severity, title: sentence.Finding(f.FindingID, f.Title), known: base.Checks[f.CheckID] == nil}
 		ran[f.CheckID][f.FindingID] = f.Severity
 	}
 	base.Checks = ran
@@ -237,7 +241,7 @@ func (e *Engine) sshAudit(ctx context.Context, in *input, base *sshBaseline, out
 	}
 	base.Hash = hash
 	base.Findings = in.auditFindings(base.Findings, findings, auditDiff{
-		rule: storage.AlertFindingNew, from: "the SSH audit", otherRules: was.RulesVersion != base.RulesVersion,
+		rule: storage.AlertFindingNew, from: sentence.Of("found_by_ssh_audit", "Found by the SSH audit."), otherRules: was.RulesVersion != base.RulesVersion,
 		unsure: was.Incomplete, hidden: func(string) bool { return base.Incomplete },
 	}, out)
 	return nil
@@ -246,7 +250,8 @@ func (e *Engine) sshAudit(ctx context.Context, in *input, base *sshBaseline, out
 // auditDiff is what matters for comparing the findings of two audits.
 type auditDiff struct {
 	// rule is the kind of the rules on these findings.
-	rule, from string
+	rule string
+	from sentence.Text
 	// otherRules judged the last one.
 	otherRules bool
 	// unsure: the last one may have left out what is new in this one.
@@ -261,7 +266,7 @@ func (in *input) auditFindings(old severities, findings []*storage.AuditFinding,
 	now := map[string]currentFinding{}
 	for _, f := range findings {
 		// With other rules a finding may be new only because of them.
-		now[f.CheckID] = currentFinding{severity: f.Severity, title: f.Title, known: d.otherRules, unsure: d.unsure}
+		now[f.CheckID] = currentFinding{severity: f.Severity, title: sentence.Finding(f.CheckID, f.Title), known: d.otherRules, unsure: d.unsure}
 	}
 	for id, was := range old {
 		// What was not read may still be there.
@@ -319,9 +324,8 @@ func lacks(all, names []string) bool {
 	return slices.ContainsFunc(names, func(n string) bool { return !slices.Contains(all, n) })
 }
 
-// collectionOf names what found something in a text.
-func collectionOf(kind string) string {
-	return "the collection of " + strings.ReplaceAll(kind, "_", " ")
+func foundByCollection(kind string) sentence.Text {
+	return sentence.Of("found_by_collection", "Found by the collection of %s.", "kind", sentence.Word{ID: kind, English: strings.ReplaceAll(kind, "_", " ")})
 }
 
 // kindFindings evaluates the findings of an inventory kind.
@@ -344,7 +348,7 @@ func (e *Engine) kindFindings(kind string) func(context.Context, *input, *kindBa
 		silent, other := head.silent()
 		next := in.auditFindings(base.Findings, findings, auditDiff{
 			rule:       storage.AlertFindingNew,
-			from:       collectionOf(kind),
+			from:       foundByCollection(kind),
 			otherRules: head.RulesVersion != base.RulesVersion || base.OwnersMissing && !head.OwnersMissing,
 			unsure:     wasOther || lacks(silent, was),
 			hidden:     func(id string) bool { return other || lacks(base.Silent[id], silent) },
@@ -433,10 +437,11 @@ func (e *Engine) sshKeys(ctx context.Context, in *input, base *sshBaseline, out 
 
 // newKey is the alert about a key that is not in the baseline.
 func (in *input) newKey(base *sshBaseline, k storage.AuthorizedKey) []storage.AlertRaise {
-	title, detail := "New SSH key for "+k.User, fmt.Sprintf("The account accepts the key %s (%s).", k.Fingerprint, k.KeyType)
+	title := sentence.Of("ssh_key_new", "New SSH key for %s", "user", k.User)
+	detail := sentence.Of("ssh_key_accepted", "The account accepts the key %s (%s).", "fingerprint", k.Fingerprint, "type", k.KeyType)
 	if slices.Contains(base.Unread, k.User) || base.Unreached && base.Keys[k.User] == nil {
-		title = "SSH key of " + k.User + " seen for the first time"
-		detail += " The last audit did not read all keys of this account, so the key may be older."
+		title = sentence.Of("ssh_key_first_seen", "SSH key of %s seen for the first time", "user", k.User)
+		detail = detail.And(sentence.Of("ssh_key_maybe_older", "The last audit did not read all keys of this account, so the key may be older."))
 	}
 	var out []storage.AlertRaise
 	for _, r := range in.of(storage.AlertSSHKeyAdded) {

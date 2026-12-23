@@ -2,9 +2,9 @@ package alerts
 
 import (
 	"context"
-	"fmt"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -45,21 +45,21 @@ func (e *Engine) changedFiles(ctx context.Context, in *input, base *filesBaselin
 // endChanged ends the alerts about files without an open change, which are
 // not in now. A rule that no longer covers the host still ends its alerts.
 func (in *input) endChanged(base *filesBaseline, now map[string]string, out *storage.AlertChanges) {
-	reasons := map[string]string{}
+	reasons := map[string]sentence.Text{}
 	for path := range base.Open {
 		if now[path] == "" {
-			reasons[path] = "The change was accepted or undone."
+			reasons[path] = sentence.Of("change_settled", "The change was accepted or undone.")
 		}
 	}
 	if manyEnded(&base.Many, func(path string) bool { return now[path] != "" }) {
-		reasons[manyKey] = "The changes were accepted or undone."
+		reasons[manyKey] = sentence.Of("changes_settled", "The changes were accepted or undone.")
 	}
 	for _, r := range in.all {
 		if r.Kind != storage.AlertFileChanged {
 			continue
 		}
 		for key, reason := range reasons {
-			out.Resolve = append(out.Resolve, storage.AlertResolve{RuleID: r.ID, Subject: subject(in.host.ID, key), Reason: reason})
+			out.Resolve = append(out.Resolve, r.over(subject(in.host.ID, key), reason))
 		}
 	}
 }
@@ -74,17 +74,20 @@ func (in *input) changedOf(r rule, changes []*storage.FileVersion) (out []storag
 			wanted = append(wanted, newAlert{v.Path, v.Path, in.raise(r, v.Path, v.Severity, title, detail)})
 		}
 	}
-	return in.together(r, wanted, "watched files changed")
+	return in.together(r, wanted, func(n int) sentence.Text { return sentence.Of("files_changed", "%d watched files changed", "count", n) })
 }
 
-// fileVerbs are the changes of a file in a title.
-var fileVerbs = map[string]string{
-	storage.ChangeAdded: "New watched file: ", storage.ChangeRemoved: "Watched file removed: ", storage.ChangeChanged: "Watched file changed: ",
-}
-
-func fileText(v *storage.FileVersion) (title, detail string) {
+func fileText(v *storage.FileVersion) (title, detail sentence.Text) {
+	switch v.Change {
+	case storage.ChangeAdded:
+		title = sentence.Of("file_added", "New watched file: %s", "path", v.Path)
+	case storage.ChangeRemoved:
+		title = sentence.Of("file_removed", "Watched file removed: %s", "path", v.Path)
+	default:
+		title = sentence.Of("file_changed", "Watched file changed: %s", "path", v.Path)
+	}
 	at := func(unix int64) string { return utc(time.Unix(unix, 0)) }
-	return fileVerbs[v.Change] + v.Path, fmt.Sprintf("It happened between %s and %s, and not by a package update.", at(v.AfterAt), at(v.SeenAt))
+	return title, sentence.Of("file_when", "It happened between %s and %s, and not by a package update.", "from", at(v.AfterAt), "to", at(v.SeenAt))
 }
 
 // previewFiles are the changes that are open now.
@@ -96,7 +99,7 @@ func previewFiles(ctx context.Context, db *storage.DB, r rule, out *Preview) err
 	out.Found, out.Hosts = total, hosts
 	for _, v := range found {
 		title, detail := fileText(&v.FileVersion)
-		out.Examples = append(out.Examples, PreviewExample{HostID: v.HostID, Hostname: v.Hostname, Title: title, Detail: detail})
+		out.Examples = append(out.Examples, example(v.HostID, v.Hostname, title, detail))
 	}
 	return nil
 }

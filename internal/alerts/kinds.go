@@ -134,6 +134,12 @@ func KindOf(name string) *Kind {
 	return &Kinds[i]
 }
 
+// DefaultName says whether name is the one that kind gives a rule.
+func DefaultName(kind, name string) bool {
+	k := KindOf(kind)
+	return k != nil && k.Title == name
+}
+
 // BuiltinRules are the rules every project has.
 func BuiltinRules() []storage.AlertRule {
 	out := make([]storage.AlertRule, len(Kinds))

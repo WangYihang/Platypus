@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -143,16 +144,13 @@ func (r rule) usage(h storage.OfflineHost, rows []storage.HostUsage, known map[s
 	}
 	var out []storage.AlertRaise
 	for key, now := range r.readings(rows[len(rows)-1]) {
-		s := subject(h.ID, key)
-		if known[s] || !r.alwaysHigh(rows, key) {
+		if known[subject(h.ID, key)] || !r.alwaysHigh(rows, key) {
 			continue
 		}
-		out = append(out, storage.AlertRaise{
-			Rule: r.AlertRule, HostID: h.ID, Hostname: h.Name, Subject: s, Severity: r.Severity,
-			Title:  r.usageTitle(key, now),
-			Detail: fmt.Sprintf("At %d%% or more for %d min, up to %s.", r.LimitPercent, r.HighMin, utc(rows[len(rows)-1].At)),
-			Once:   true,
-		})
+		a := r.raise(h.ID, h.Name, key, r.Severity, r.usageTitle(key, now),
+			sentence.Of("usage_since", "At %d%% or more for %d min, up to %s.", "limit", r.LimitPercent, "minutes", r.HighMin, "time", utc(rows[len(rows)-1].At)))
+		a.Once = true
+		out = append(out, a)
 	}
 	return out
 }
@@ -166,16 +164,17 @@ func (p Params) alwaysHigh(rows []storage.HostUsage, key string) bool {
 	return true
 }
 
-func (p Params) usageTitle(mount string, percent float64) string {
+func (p Params) usageTitle(mount string, used float64) sentence.Text {
+	percent := fmt.Sprintf("%.0f", used)
 	switch p.Metric {
 	case MetricDisk:
-		return fmt.Sprintf("Disk %s is %.0f%% full", mount, percent)
+		return sentence.Of("disk_full", "Disk %s is %s%% full", "disk", mount, "percent", percent)
 	case MetricMemory:
-		return fmt.Sprintf("Memory is %.0f%% used", percent)
+		return sentence.Of("memory_used", "Memory is %s%% used", "percent", percent)
 	case MetricMemoryPressure:
-		return fmt.Sprintf("Waits for memory %.0f%% of the time", percent)
+		return sentence.Of("memory_waits", "Waits for memory %s%% of the time", "percent", percent)
 	}
-	return fmt.Sprintf("CPU is %.0f%% busy", percent)
+	return sentence.Of("cpu_busy", "CPU is %s%% busy", "percent", percent)
 }
 
 // usageHigh opens an alert for what has been at the limit since r was
@@ -218,23 +217,23 @@ func (e *Engine) usageCalm(ctx context.Context, u usageReader, r rule) error {
 			continue // not measured: a disk that hangs hides all of them
 		}
 		for _, s := range active[id] {
-			if reason := r.calm(now, s); reason != "" {
-				changes.Resolve = append(changes.Resolve, storage.AlertResolve{RuleID: r.ID, Subject: s, Reason: reason})
+			if reason := r.calm(now, s); reason != nil {
+				changes.Resolve = append(changes.Resolve, r.over(s, reason))
 			}
 		}
 	}
 	return e.noteChange(r.ProjectID, changes, e.db.Alerts().Apply(ctx, changes, u.now))
 }
 
-// calm is why the alert about subject s is over, empty when it is not.
-func (p Params) calm(now map[string]float64, s string) string {
+// calm is why the alert about subject s is over, nil when it is not.
+func (p Params) calm(now map[string]float64, s string) sentence.Text {
 	switch v, ok := now[s]; {
 	case !ok:
-		return "The host no longer reports it."
+		return sentence.Of("not_reported", "The host no longer reports it.")
 	case v < float64(p.LimitPercent-calmMargin):
-		return fmt.Sprintf("Down to %.0f%%.", v)
+		return sentence.Of("down_to", "Down to %s%%.", "percent", fmt.Sprintf("%.0f", v))
 	}
-	return ""
+	return nil
 }
 
 // usage evaluates a rule about usage.

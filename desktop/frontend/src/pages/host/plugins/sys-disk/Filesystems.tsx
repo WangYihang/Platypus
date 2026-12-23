@@ -3,12 +3,13 @@ import { useMemo } from "react";
 
 import type { CompleteColumn } from "@/components/DataTable";
 import UsageBar from "@/components/UsageBar";
+import { systemOf } from "@/lib/hostSystem";
 
 import { formatBytes } from "../../format";
 import { useHostContext } from "../../HostContext";
 import type { PluginUIProps } from "../registry";
 import { linkClass, useMayOpen } from "../shared/FileLink";
-import { field } from "@/components/tableField";
+import { field, without } from "@/components/tableField";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 import { type T, useT } from "@/i18n";
 
@@ -54,18 +55,20 @@ function SpaceLink({ fs }: { fs: Filesystem }) {
 
 export function Filesystems(plugin: PluginUIProps) {
     const t = useT();
+    const { posix } = systemOf(plugin.hostOS);
     return (
         <PluginTable<ListFilesystemsResponse, Filesystem>
             plugin={plugin}
             method="list_filesystems"
             id="filesystems"
             noun="file system"
-            toggles={[{ id: "pseudo", label: t("system:mounts.includePseudo") }]}
+            toggles={posix ? [{ id: "pseudo", label: t("system:mounts.includePseudo") }] : undefined}
             request={(on) => ({ skip_pseudo: !on.includes("pseudo") })}
             rowsFrom={(r) => r.filesystems}
             // One can be mounted over another at the same place.
             rowID={(f) => `${f.mountpoint} ${f.source}`}
-            columns={useMemo(() => columns(t), [t])}
+            // A drive of Windows is its own mount point.
+            columns={useMemo(() => (posix ? columns(t) : without(columns(t), "source", "fstype")), [t, posix])}
             refreshMs={60_000}
             empty={t("system:disks.none")}
         />

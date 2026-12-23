@@ -1,5 +1,5 @@
 # See docs/design/website.md for the format.
 feature: services
-reads: systemctl. Starts, stops, restarts, enables and disables units.
+reads: systemctl, or rc-status on OpenRC. Says which services failed or keep restarting. Starts, stops, restarts, enables and disables units.
 needs: [systemd]
 probe: { method: list_units, expect: units }

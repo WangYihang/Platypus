@@ -92,7 +92,7 @@
             "not_installed": "SMART 不可用：未安装 smartctl",
             "needs_root": "SMART 不可用：需要 root 权限，而 agent 以其他用户运行",
             "too_old": "SMART 不可用：smartctl 版本过低，需要 7.0 或更高版本",
-            "old_plugin": "未采集 SMART：这台主机上的插件版本过低",
+            "old_plugin": "未采集 SMART：这台主机上的插件 sys-hardware-linux 版本低于 1.1.0",
             "virtual": "SMART 不可用：这是虚拟磁盘，要在它所在的物理机上查看",
             "raid_controller": "SMART 不可用：磁盘在 RAID 控制器后面，要用控制器厂商的工具查看",
             "standby": "磁盘在休眠，没有唤醒它",
