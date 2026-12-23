@@ -148,11 +148,10 @@ type Manifest struct {
 // ManifestConfig declares the configuration a plugin takes.
 //
 //   - Schema: a JSON Schema (draft 2020-12), passed on as it is.
-//   - Defaults: initial values. Saved configurations hold only what the
-//     operator changed, so an author can change a default.
-//   - SecretFields: JSON pointers of sensitive fields. The web UI offers
-//     the project's secrets for them and stores a reference,
-//     {"$secret": "sec_..."}; the plugin gets the reference.
+//   - Defaults: values for the reader; they are not merged into what the
+//     plugin receives.
+//   - SecretFields: JSON pointers of sensitive fields. The web UI masks their
+//     input, but the values are stored in clear.
 //   - SchemaVersion: bumped on breaking changes. Stored and sent with
 //     the configuration, not compared.
 type ManifestConfig struct {

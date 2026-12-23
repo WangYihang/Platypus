@@ -11,7 +11,7 @@
 // Files in the data directory:
 //
 //	platypus.db                SQLite
-//	ca.kek                     the key that seals secrets, when none is given
+//	ca.kek                     the key that seals secrets (only with --dev)
 //	recordings/                recorded terminals
 //	releases/<channel>/...     agent releases (put there by the operator)
 //	cert.pem, key.pem          own TLS certificate (otherwise self-signed)

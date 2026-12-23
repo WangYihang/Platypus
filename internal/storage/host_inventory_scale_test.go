@@ -12,7 +12,7 @@ import (
 )
 
 // The tests assert the caps on small data, the benchmarks run the same queries
-// on a fleet; docs/host-inventory.md has the numbers.
+// on a fleet:
 //
 //	scripts/task bench:inventory
 //
