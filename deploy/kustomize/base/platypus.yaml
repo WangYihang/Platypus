@@ -193,7 +193,7 @@ spec:
               containerPort: 9464
               protocol: TCP
           startupProbe:
-            failureThreshold: 60
+            failureThreshold: 180
             httpGet:
               path: /livez
               port: ops

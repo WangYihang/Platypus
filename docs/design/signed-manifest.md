@@ -77,7 +77,7 @@ There is no release that only warns. The one release with the old way is a pre-r
 
 ## Two steps
 
-The system plugins on main are signed the old way until the owner signs them. Refusing them earlier would leave main without plugins.
+Step A and the batch are done: every system plugin on main is signed the new way. Refusing the old way before that would have left main without plugins.
 
 | Step | What | When |
 |---|---|---|

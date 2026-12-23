@@ -8,6 +8,7 @@ import { fillLogin } from "../fixtures/auth";
 import { BASELINE_HOST_ID, backendURL } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { busyProject, fakeOverview } from "../fixtures/overview";
+import { topology } from "../fixtures/topology";
 import { longest, openProbe, report, round, slowest } from "./probe";
 
 const HOSTS = 1000;
@@ -50,7 +51,9 @@ const FROZEN_MS = 60_000;
 const within = <T,>(ms: number, work: Promise<T>) =>
     Promise.race([work, new Promise<never>((_, no) => setTimeout(() => no(new Error("frozen")), ms))]);
 
-const row = (id: string, n = 1) => `[data-testid="${id}-table"] tbody tr:nth-child(${n}) a`;
+// A long list draws only the rows in view, which then say where they are.
+const nth = (n: number) => `:is([aria-rowindex="${n + 1}"], :not([aria-rowindex]):nth-child(${n}))`;
+const row = (id: string, n = 1) => `[data-testid="${id}-table"] tbody tr${nth(n)} a`;
 
 test("first load on a slow line", async ({ page }) => {
     const probe = await openProbe(page);
@@ -163,40 +166,16 @@ test(`host list with ${HOSTS} hosts`, async ({ page }) => {
     await probe.reset();
     await add(`Load the 10th page`, await loadTo(HOSTS - PAGE, HOSTS));
 
-    const box = page.getByLabel("Select node-010");
+    // The last page begins in view, where it was just loaded.
+    const box = page.locator(`[data-testid=hosts-table] tbody tr${nth(HOSTS - PAGE + 5)} [role=checkbox]`);
     await add("Select a host, 1,000 shown", await after(page, () => box.click(), "[data-testid=selection-bar]"));
     await add("Take it back", await after(page, () => box.click(), "[data-testid=hosts-table] input"));
 
     const search = page.getByPlaceholder("Search name, OS or IP");
-    const none = "[data-testid=hosts-table] tbody:not(:has(tr:nth-child(2)))";
+    const none = "[data-testid=hosts-table] tbody:not(:has(tr ~ tr))";
     await add("Search, 1,000 shown", await after(page, () => search.pressSequentially("node-777"), none));
     report("hosts", `Host list with ${HOSTS} hosts, processor 4x slower`, rows);
 });
-
-// A mesh in which every host has a link to the server, and one in ten a
-// link to another host.
-function topology(hosts: number) {
-    const at = new Date().toISOString();
-    const link = (a: string, b: string) => ({ a, b, up: true, rtt_ns: 2e7, bytes_in: 0, bytes_out: 0, msgs_in: 0, msgs_out: 0 });
-    const n = Array.from({ length: hosts }, (_, i) => i);
-    return {
-        generated_at: at,
-        project_id: "p",
-        mesh_enabled: true,
-        machines: n.map((i) => ({
-            host_id: `host-node-${i}`,
-            project_id: "p",
-            hostname: `node-${String(i).padStart(4, "0")}`,
-            os: "linux",
-            fingerprint: `f${i}`,
-            first_seen_at: at,
-            last_seen_at: at,
-            sessions: [{ id: `s-${i}`, user: "root", connected_at: at, active: true }],
-        })),
-        mesh_nodes: [{ node_id: "server", kind: "self" }, ...n.map((i) => ({ node_id: `n-${i}`, kind: "agent", host_id: `host-node-${i}` }))],
-        links: [...n.map((i) => link("server", `n-${i}`)), ...n.filter((i) => i % 10 === 1).map((i) => link(`n-${i - 1}`, `n-${i}`))],
-    };
-}
 
 // The Overview of a project with HOSTS hosts in as many places as a large
 // fleet may have.
@@ -257,22 +236,17 @@ test("Overview with map and topology", async ({ page }) => {
 test(`table of ${ROWS} rows`, async ({ page }) => {
     const probe = await openProbe(page);
     await fakeFleet(page);
-    const sessions = Array.from({ length: ROWS }, (_, i) => ({
-        id: `session-${String(i).padStart(5, "0")}`,
-        project_id: "p",
-        host_id: "host-web",
-        ingress_addr: "hub.example.com:7332",
-        user: i % 5 ? "root" : "deploy",
-        remote_addr: `192.0.2.${i % 250}:${40000 + i}`,
-        version: "2.6.0",
-        connected_at: new Date(Date.now() - i * 60_000).toISOString(),
-        disconnected_at: new Date(Date.now() - i * 60_000 + 30_000).toISOString(),
+    const packages = Array.from({ length: ROWS }, (_, i) => ({
+        name: `package-${String(i).padStart(5, "0")}`,
+        version: `${i % 9}.${i % 31}.${i % 7}-1`,
+        arch: i % 5 ? "amd64" : "all",
     }));
-    await page.route(/\/api\/v1\/.*\/hosts\/host-web\/sessions/, (r) => r.fulfill({ json: { sessions } }));
+    const answer = Buffer.from(JSON.stringify({ packages })).toString("base64");
+    await page.route(/\/agents\/bulk\/plugin_call/, (r) => r.fulfill({ json: { results: [{ ok: true, payload: answer }] } }));
     await login(page);
     await probe.slowMachine();
-    await page.goto(`${PROJECT}/hosts/host-web/sessions`, { waitUntil: "commit" });
-    const cells = "[data-testid=host-sessions-table] tbody tr";
+    await page.goto(`${PROJECT}/hosts/host-web/packages`, { waitUntil: "commit" });
+    const cells = "[data-testid=packages-table] tbody tr";
     const rows: Record<string, string | number>[] = [];
     const add = async (Step: string, ms: number) => {
         await page.waitForTimeout(300);
@@ -280,8 +254,8 @@ test(`table of ${ROWS} rows`, async ({ page }) => {
         rows.push({ Step, "Until shown (ms)": ms, "Slowest input (ms)": slowest(c), "Longest task (ms)": longest(c), Renders: c.commits });
         await probe.reset();
     };
-    await add("Open", Math.round(await shownAt(page, `${cells}:nth-child(50) td`)));
-    const table = page.getByTestId("host-sessions-table");
+    await add("Open", Math.round(await shownAt(page, `${cells}${nth(50)} td`)));
+    const table = page.getByTestId("packages-table");
     await add("Sort", await after(page, () => table.locator("thead button").first().click(), "th[aria-sort=ascending], th[aria-sort=descending]"));
     await add("Search, 5 keys", await after(page, () => table.getByRole("searchbox").or(table.locator("input[type=text], input:not([type])")).first().pressSequentially("04999"), `${cells}:only-child`));
     await page.keyboard.press("ControlOrMeta+a");
@@ -289,10 +263,12 @@ test(`table of ${ROWS} rows`, async ({ page }) => {
     await page.waitForTimeout(1500);
     await probe.reset();
     const more = table.getByRole("button", { name: /^Show more/ });
-    await add("Show more, to 200", await after(page, () => more.click(), `${cells}:nth-child(200)`));
-    for (let n = 300; n < 2000; n += 100) await after(page, () => more.click(), `${cells}:nth-child(${n})`);
+    // The first of the new rows comes where the button was.
+    const showTo = (n: number) => after(page, () => more.click(), `${cells}${nth(n - 95)}`);
+    await add("Show more, to 200", await showTo(200));
+    for (let n = 300; n < 2000; n += 100) await showTo(n);
     await probe.reset();
-    await add("Show more, to 2,000", await after(page, () => more.click(), `${cells}:nth-child(2000)`));
+    await add("Show more, to 2,000", await showTo(2000));
     report("table", `Table of ${ROWS} rows, processor 4x slower`, rows);
 });
 

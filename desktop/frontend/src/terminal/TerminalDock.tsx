@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
     type KeyboardEvent as ReactKeyboardEvent,
     Suspense,
-    lazy,
     useCallback,
     useEffect,
     useRef,
@@ -29,9 +28,10 @@ import { NOT_OF_PAGE } from "@/lib/refreshPage";
 import NewTerminalButton from "./NewTerminalButton";
 import { reportTerminalEnd } from "./reportTerminalEnd";
 import { type ShellEntry, useTerminals, whyNoTerminal } from "./terminals";
+import { lazyPart } from "@/components/lazyPart";
 
 // xterm is large, and most visits open no terminal.
-const Terminal = lazy(() => import("@/pages/Terminal"));
+const Terminal = lazyPart(() => import("@/pages/Terminal"));
 
 // Below this an open terminal has fewer rows than the shell is told (see
 // MIN_TERM_ROWS in pages/Terminal).

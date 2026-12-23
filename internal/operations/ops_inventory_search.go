@@ -43,6 +43,9 @@ type EnvSearchRequest struct {
 	Source string `json:"source,omitempty" jsonschema:"process or file; omit for both."`
 	Cursor string `json:"cursor,omitempty" jsonschema:"Opaque cursor from a previous next_cursor."`
 	Limit  int    `json:"limit,omitempty" jsonschema:"Page size (default 100, at most 200)."`
+	// Each gets the matches of an export host by host; the result then
+	// has none.
+	Each func([]EnvMatch) error `json:"-"`
 }
 
 func (r *EnvSearchRequest) scope() Scope { return Scope{Project: r.Project} }
@@ -90,6 +93,9 @@ type HistorySearchRequest struct {
 	Offset int    `json:"-"`
 	Cursor string `json:"cursor,omitempty" jsonschema:"Opaque cursor from a previous next_cursor."`
 	Limit  int    `json:"limit,omitempty" jsonschema:"Page size (default 100, at most 200)."`
+	// Each gets the entries of an export page by page; the result then
+	// has none.
+	Each func([]HistoryMatch) error `json:"-"`
 }
 
 func (r *HistorySearchRequest) scope() Scope { return Scope{Project: r.Project} }
@@ -114,8 +120,9 @@ type HistorySearchResult struct {
 	Withheld   int                 `json:"withheld,omitempty"`
 	NextCursor string              `json:"next_cursor,omitempty" jsonschema:"Pass as cursor for the next page; absent on the last page."`
 	Redaction  inventory.Redaction `json:"redaction"`
-	// masked counts the values masked, for the activity row.
-	masked int
+	// matches and masked are for the activity row: the entries, also those
+	// that went to Each, and the values masked.
+	matches, masked int
 }
 
 func (s *Service) registerInventorySearch() {
@@ -305,15 +312,16 @@ func (s *Service) searchEnvironment(export bool) func(context.Context, *Call, *E
 		}
 		out := &EnvSearchResult{Limit: searchLimit(req.Limit, export, c.Caller.Origin.bounded()), ValuesHiddenByMCP: c.Caller.MaskInventoryValues}
 		sink := newEnvSink(start, out.Limit, bounded)
+		sink.each = req.Each
 		if out.HostsScanned, err = s.scanEnv(ctx, hosts, reds, newEnvMatcher(req), req.Source, sink); err != nil {
 			return nil, err
 		}
 		out.Matches, out.Truncated, out.Redaction = sink.rows, sink.full, reds.level
 		if sink.full && !export {
-			out.NextCursor = strconv.Itoa(start + len(sink.rows))
+			out.NextCursor = strconv.Itoa(start + sink.kept)
 		}
-		c.setMeta("matches", len(out.Matches))
-		setViewMeta(c, out.Redaction, reds.masked(), len(out.Matches), sink.clipped)
+		c.setMeta("matches", sink.kept)
+		setViewMeta(c, out.Redaction, reds.masked(), sink.kept, sink.clipped)
 		return out, nil
 	}
 }
@@ -355,6 +363,9 @@ func (s *Service) scanEnv(ctx context.Context, hosts []*storage.Host, reds *host
 			break
 		}
 		ok, _, err := s.scanHostEnv(ctx, h, reds, m, source, sink)
+		if err == nil {
+			err = sink.flush()
+		}
 		if err != nil {
 			return 0, err
 		}
@@ -371,9 +382,11 @@ type envSink struct {
 	skip, limit, clip int
 	countAll          bool
 	rows              []EnvMatch
-	// seen counts matches, skipped ones included; clipped the values
-	// cut.
-	seen, clipped int
+	// each, if set, gets the rows at each flush.
+	each func([]EnvMatch) error
+	// seen counts matches, skipped ones included; kept those that became
+	// rows; clipped the values cut.
+	seen, kept, clipped int
 	// full: a match was found past the limit.
 	full bool
 }
@@ -388,13 +401,22 @@ func newEnvSink(start, limit int, bounded bool) *envSink {
 	return k
 }
 
+func (k *envSink) flush() error {
+	if k.each == nil || len(k.rows) == 0 {
+		return nil
+	}
+	rows := k.rows
+	k.rows = rows[:0]
+	return k.each(rows)
+}
+
 // add offers one matching row; false stops the scan.
 func (k *envSink) add(row EnvMatch) bool {
 	k.seen++
 	if k.seen <= k.skip {
 		return true
 	}
-	if k.limit > 0 && len(k.rows) >= k.limit {
+	if k.limit > 0 && k.kept >= k.limit {
 		k.full = true
 		return k.countAll
 	}
@@ -403,6 +425,7 @@ func (k *envSink) add(row EnvMatch) bool {
 		k.clipped += boolInt(row.ValueTruncated)
 	}
 	k.rows = append(k.rows, row)
+	k.kept++
 	return true
 }
 
@@ -508,15 +531,12 @@ func (s *Service) searchCommandHistory(export bool) func(context.Context, *Call,
 		if err != nil {
 			return nil, err
 		}
-		page, err := s.db.CommandHistory().Search(ctx, storage.CommandHistorySearch{
+		search := storage.CommandHistorySearch{
 			ProjectID: req.Project, HostIDs: req.HostIDs, User: req.User, Shell: req.Shell, Query: req.Query,
 			SinceUnix: req.SinceUnix, UntilUnix: req.UntilUnix, Offset: start,
 			Limit: searchLimit(req.Limit, export, c.Caller.Origin.bounded()),
-		})
-		if err != nil {
-			return nil, &Error{Kind: apierror.CodeInternal, Msg: "search command history", Err: err}
 		}
-		out, err := s.redactHistory(ctx, c, page, hosts, strings.ToLower(strings.TrimSpace(req.Query)))
+		out, page, err := s.readHistory(ctx, c, search, hosts, req.Each)
 		if err != nil {
 			return nil, err
 		}
@@ -525,8 +545,8 @@ func (s *Service) searchCommandHistory(export bool) func(context.Context, *Call,
 			cut = clipHistoryMatches(out.Entries)
 			out.NextCursor = nextCursor(start, len(page.Entries), page.Total)
 		}
-		c.setMeta("matches", len(out.Entries))
-		setViewMeta(c, out.Redaction, out.masked, len(out.Entries), cut)
+		c.setMeta("matches", out.matches)
+		setViewMeta(c, out.Redaction, out.masked, out.matches, cut)
 		return out, nil
 	}
 }
@@ -542,37 +562,69 @@ func clipHistoryMatches(entries []HistoryMatch) int {
 	return cut
 }
 
-// redactHistory masks each entry under its host's policy. An entry the
-// query matched only inside a masked part is withheld: showing it
-// would confirm the secret.
-func (s *Service) redactHistory(
-	ctx context.Context, c *Call, page *storage.CommandHistoryPage, hosts []*storage.Host, query string,
-) (*HistorySearchResult, error) {
-	byID := make(map[string]*storage.Host, len(hosts))
+// readHistory searches command history and masks it. With each, the entries
+// go there page by page.
+func (s *Service) readHistory(
+	ctx context.Context, c *Call, f storage.CommandHistorySearch, hosts []*storage.Host, each func([]HistoryMatch) error,
+) (*HistorySearchResult, *storage.CommandHistoryPage, error) {
+	m := historyMask{reds: s.newHostRedactors(c, historyRedactor), hosts: make(map[string]*storage.Host, len(hosts)), query: strings.ToLower(strings.TrimSpace(f.Query))}
 	for _, h := range hosts {
-		byID[h.ID] = h
+		m.hosts[h.ID] = h
 	}
-	reds := s.newHostRedactors(c, historyRedactor)
-	out := &HistorySearchResult{Entries: []HistoryMatch{}, Offset: page.Offset, Limit: page.Limit}
-	for _, e := range page.Entries {
-		h := byID[e.HostID]
+	out := &HistorySearchResult{Entries: []HistoryMatch{}}
+	var page *storage.CommandHistoryPage
+	var err error
+	if each == nil {
+		if page, err = s.db.CommandHistory().Search(ctx, f); err == nil {
+			out.Entries, err = m.apply(ctx, page.Entries)
+		}
+	} else {
+		page, err = s.db.CommandHistory().SearchEach(ctx, f, func(entries []storage.CommandHistoryEntry) error {
+			shown, err := m.apply(ctx, entries)
+			if err != nil {
+				return err
+			}
+			return each(shown)
+		})
+	}
+	if err != nil {
+		return nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "search command history", Err: err}
+	}
+	out.Withheld, out.Total, out.Offset, out.Limit = m.withheld, page.Total-m.withheld, page.Offset, page.Limit
+	out.Redaction, out.matches, out.masked = m.reds.level, m.shown, m.reds.masked()
+	return out, page, nil
+}
+
+// historyMask masks each entry under its host's policy.
+type historyMask struct {
+	reds            *hostRedactors
+	hosts           map[string]*storage.Host
+	query           string
+	shown, withheld int
+}
+
+// apply returns entries as the caller may see them. An entry the query
+// matched only inside a masked part is withheld: showing it would confirm
+// the secret.
+func (m *historyMask) apply(ctx context.Context, entries []storage.CommandHistoryEntry) ([]HistoryMatch, error) {
+	out := make([]HistoryMatch, 0, len(entries))
+	for _, e := range entries {
+		h := m.hosts[e.HostID]
 		if h == nil {
-			out.Withheld++
+			m.withheld++
 			continue
 		}
-		red, err := reds.get(ctx, h)
+		red, err := m.reds.get(ctx, h)
 		if err != nil {
 			return nil, err
 		}
 		e.Command = red.Command(e.Command)
-		if query != "" && !strings.Contains(strings.ToLower(e.Command), query) {
-			out.Withheld++
+		if m.query != "" && !strings.Contains(strings.ToLower(e.Command), m.query) {
+			m.withheld++
 			continue
 		}
-		out.Entries = append(out.Entries, HistoryMatch{CommandHistoryEntry: e, Hostname: h.Hostname})
+		out = append(out, HistoryMatch{CommandHistoryEntry: e, Hostname: h.Hostname})
 	}
-	out.Total = page.Total - out.Withheld
-	out.Redaction = reds.level
-	out.masked = reds.masked()
+	m.shown += len(out)
 	return out, nil
 }

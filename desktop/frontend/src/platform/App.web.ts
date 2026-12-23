@@ -7,6 +7,7 @@
 // NOT manage its own token store any more (it used to, back when the
 // server only spoke the legacy single-secret /auth/token flow).
 
+import { whileDownloading } from "@/lib/staleCode";
 import { authFetch, authJSON, getSession } from "../lib/auth";
 import { foreignPage } from "../lib/liveConnections";
 import type { SendTransfer } from "../terminal/transfer";
@@ -129,6 +130,10 @@ export async function DownloadFile(
     remotePath: string,
     localPath: string,
 ): Promise<void> {
+    return whileDownloading(() => downloadFile(projectID, sessionHash, remotePath, localPath));
+}
+
+async function downloadFile(projectID: string, sessionHash: string, remotePath: string, localPath: string): Promise<void> {
     const name = pendingDownloadNames.get(localPath) || "download.bin";
     pendingDownloadNames.delete(localPath);
 
@@ -212,13 +217,15 @@ export async function DownloadArchive(
     const filename = pendingDownloadNames.get(localPath) || `archive${extForFormat(requested)}`;
     pendingDownloadNames.delete(localPath);
 
-    await streamingDownloadArchive({
-        projectId: projectID,
-        agentId: sessionHash,
-        paths: remotePaths,
-        format: normalizeArchiveFormat(requested),
-        filename,
-    });
+    await whileDownloading(() =>
+        streamingDownloadArchive({
+            projectId: projectID,
+            agentId: sessionHash,
+            paths: remotePaths,
+            format: normalizeArchiveFormat(requested),
+            filename,
+        }),
+    );
 }
 
 function normalizeArchiveFormat(s: string): ArchiveFormat {

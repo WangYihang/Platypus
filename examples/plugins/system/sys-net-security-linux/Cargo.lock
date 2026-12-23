@@ -348,7 +348,7 @@ dependencies = [
 
 [[package]]
 name = "sys-net-security-linux"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "collector",
  "extism-pdk",

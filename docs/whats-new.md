@@ -4,13 +4,8 @@ What the main branch has and the release v2.0.0-rc.1 does not. It is not
 released yet. This page is the overview; every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
-Two marks say what a host needs besides a new server:
-
-- **(updated agent)**: the agent of rc.1 cannot do it.
-  [Upgrade the agents](upgrading.md#agents-of-v200-rc1) of all hosts at once.
-- **(plugin to come)**: it needs a plugin, or a version of one, that is
-  written but not signed yet. Until it is, the server does not have it, and
-  the new views say that it is missing.
+**(updated agent)** marks what the agent of rc.1 cannot do.
+[Upgrade the agents](upgrading.md#agents-of-v200-rc1) of all hosts at once.
 
 ## Before you upgrade
 
@@ -62,7 +57,7 @@ steps for each deployment.
 - [Alerts](alerts.md) for a new SSH key, a login after many failed ones, a new
   serious finding and memory that ran out (updated agent). Off at first: many
   failed logins, a host that is offline, a disk, memory or CPU at its limit
-  (updated agent), and failing hardware (plugin to come).
+  (updated agent), and failing hardware.
 - [Channels](alerts.md#channels) send them to Slack, Feishu / Lark, Telegram,
   WeCom, DingTalk, Discord, email, phones (ntfy, Gotify, Bark) or a webhook. A
   channel can also be told [when a host goes online or
@@ -85,23 +80,23 @@ All of these are for Linux hosts.
   [Containers](host-inventory.md#containers): what runs in Docker, Podman and
   containerd, and what weakens the isolation.
 - [Network](host-inventory.md#network): the process, user, service and
-  container behind each open port (plugin to come; until then the ports only).
-- [Network security](host-inventory.md#network-security) (plugin to come):
+  container behind each open port.
+- [Network security](host-inventory.md#network-security):
   what other hosts can reach, what the firewall closes, who answers DNS
   questions, and which certificates expire. Nothing is scanned.
-- [Credential files](host-inventory.md#credential-files) (plugin to come): who
+- [Credential files](host-inventory.md#credential-files): who
   can read or change the files that tools keep keys and tokens in. None of
   them is opened.
-- [Hardware](host-inventory.md#hardware) (plugin to come): processor, memory,
+- [Hardware](host-inventory.md#hardware): processor, memory,
   disks, devices and kernel modules, and checks for a RAID without a disk,
   failing memory or a pending reboot.
-- [Developer tools](host-inventory.md#developer-tools) (plugin to come): every
+- [Developer tools](host-inventory.md#developer-tools): every
   version of Python, Node.js, Go, Java and others, and which one is used.
-  [Repositories](host-inventory.md#git-repositories) (plugin to come): where
+  [Repositories](host-inventory.md#git-repositories): where
   Git repositories are, their branch and remote, and which have a credential
   in their configuration. No tool is started and git is not run.
 - The security scan notices processes and kernel modules that are missing from
-  one of the kernel's lists, and mounts that cover a process (plugin to come).
+  one of the kernel's lists, and mounts that cover a process.
 
 And for every host:
 
@@ -136,7 +131,7 @@ And for every host:
   To upload more than 10 MiB, or download an archive of more than about 70
   MiB, a host needs an updated agent.
 - Transfers show their speed and the time left. The file browser shows the
-  real permissions and links (updated agent, plugin to come).
+  real permissions and links (updated agent).
 
 ## AI agents
 

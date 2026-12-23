@@ -39,7 +39,9 @@ type history struct {
 	users []string
 	now   time.Time
 	days  int
-	log   func(format string, args ...any)
+	// minuteDays have a row of usage for each minute.
+	minuteDays int
+	log        func(format string, args ...any)
 }
 
 // write fills the tables that grow, oldest first and a month at a time,
@@ -49,11 +51,14 @@ func (g *history) write(ctx context.Context) error {
 	for left := g.days; left > 0; left -= month {
 		from, to := g.now.Add(-time.Duration(left)*day), g.now.Add(-time.Duration(max(left-month, 0))*day)
 		g.log("data: %s to %s", from.Format(time.DateOnly), to.Format(time.DateOnly))
-		for _, step := range []func(context.Context, time.Time, time.Time) error{g.logins, g.activity, g.perHost, g.fleetWide} {
+		for _, step := range []func(context.Context, time.Time, time.Time) error{g.logins, g.activity, g.perHost, g.fleetWide, g.usageHours} {
 			if err := step(ctx, from, to); err != nil {
 				return err
 			}
 		}
+	}
+	if err := g.usageMinutes(ctx); err != nil {
+		return err
 	}
 	return g.once(ctx)
 }
