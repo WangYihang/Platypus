@@ -209,3 +209,12 @@ docker compose down --volumes --rmi all
 在网页界面打开项目，点击 **Enroll agent**，会得到一条要在主机上运行的命令。
 agent 已经包含在 Docker 镜像里；使用单个文件或 Helm 时，服务端会在第一次需要时从 GitHub 下载。执行后，主机会出现在
 *Hosts* 里，等你点击 **Approve** 批准。
+
+如果手头没有合适的机器，可以在任何一台装了 Docker 的机器上用容器代替。下面的命令会打开容器里的 shell，
+把服务端给出的命令粘贴进去运行即可：
+
+```sh
+docker run --rm -it --hostname guest-1 --cap-drop ALL --security-opt no-new-privileges --memory 256m --pids-limit 200 buildpack-deps:26.04-curl
+```
+
+输入 `exit` 退出后，容器会自动删除。这台主机仍在列表里，显示为离线；打开它，点击 **Archive host** 就能移出列表。

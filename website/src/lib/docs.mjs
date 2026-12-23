@@ -63,10 +63,10 @@ const waysOf = (text, headings) =>
     });
 
 /** The demo of install.md, the commands in "sh" blocks. Being no "bash" ones,
- *  they make no way of their own. /try/ shows them. */
+ *  they make no way of their own. /try/ shows them, the quick start the last. */
 const demoOf = (text) => {
-    const [start, password, remove, images] = [...text.matchAll(/^```sh\n([\s\S]*?)\n```/gm)].map((m) => m[1]);
-    return { start, password, remove, images };
+    const [start, password, remove, images, guest] = [...text.matchAll(/^```sh\n([\s\S]*?)\n```/gm)].map((m) => m[1]);
+    return { start, password, remove, images, guest };
 };
 
 export const docsLoader = {

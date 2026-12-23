@@ -19,7 +19,7 @@ const t = words("quickstart", lang, { repository: REPOSITORY, amd64: link(exe("a
 // The same warning as on the download page.
 const warning = release.prerelease && words("landing", lang, { release: release.tag.slice(1) }).warning;
 
-const { ways } = (await getEntry("docs", `main/${lang === ZH ? "zh/" : ""}install.md`)).data;
+const { ways, demo } = (await getEntry("docs", `main/${lang === ZH ? "zh/" : ""}install.md`)).data;
 const [docker, compose, helm] = ["docker", "docker-compose", "helm"].map((slug) => ways.find((w) => w.slug === slug));
 // One command at a time: the first one may ask for a password, and would take the second one for it.
 const [install, run] = ways.find((w) => !w.admin).code.split("\n");
@@ -96,6 +96,10 @@ const CHOICES = { linux: "Linux", macos: "macOS", windows: "Windows", docker: do
         <p set:html={t.host.enroll} />
         <p>{t.host.run}</p>
         <p class="see"><b>{t.see}</b><span set:html={t.host.see} /></p>
+        <h3>{t.host.guest.h}</h3>
+        <p set:html={t.host.guest.p} />
+        <Command text={demo.guest} />
+        <p class="small soft" set:html={t.host.guest.after} />
       </li>
     </ol>
 
@@ -135,6 +139,7 @@ const CHOICES = { linux: "Linux", macos: "macOS", windows: "Windows", docker: do
   .test { padding-left: 12px; border-left: 2px solid var(--color-warning); max-width: 75ch; }
   .look { max-width: 960px; margin: -12px 0 48px; padding: 14px 16px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   .look span { color: var(--color-text-secondary); font-size: 15px; }
+  .steps h3 { margin-top: 14px; }
   .part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 
   fieldset { margin: 4px 0 8px; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }

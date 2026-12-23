@@ -59,6 +59,8 @@ The first page has no commands, only buttons to the quick start, the demo and th
 
 `/quickstart/` is the short path for newcomers, in three steps. It has six choices: Linux and macOS are the one file, Windows is the `.exe` of the release, and the others are ways of `docs/install.md`. `src/lib/system.ts` reads the system from the user agent, here and on the download page, and the quick start marks and chooses it. Phones and unknown systems get Linux without the mark. The choices are radio buttons, so they work without a script and with the arrow keys; a choice by hand goes into the address after the `#`, for sharing, and nowhere else.
 
+Under step 3 a container can take the place of the host. Its command, too, is in `docs/install.md`, and the visitor pastes the install command of the server into the shell it opens.
+
 The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder of its own because Docker Compose would take it instead of `docker-compose.yml` beside it.
 
 `scripts/check-install.mjs`, part of `pnpm check`, fails when the versions on the page, in both Compose files, in the chart and in `RELEASE` differ, when the quick file is less strict than the full one, when the page names a file or a setting that does not exist, and when the built quick start shows other commands than the page. It runs none of the commands: at a release, run them once from an empty folder.

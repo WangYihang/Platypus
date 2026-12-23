@@ -71,10 +71,10 @@ const ways = page.split(/^## /m).slice(1).flatMap((s) => {
     return first ? [{ title: s.split("\n")[0], commands: admin ? [first, admin] : first.split("\n") }] : [];
 });
 if (ways.map((w) => w.title).join() !== "One file,Docker,Docker Compose,Helm") wrong.push("docs/install.md: the ways changed, src/layouts/Quickstart.astro has to follow");
-const [start, password, remove, images, ...rest] = [...page.matchAll(/^```sh\n([\s\S]*?)\n```/gm)].map((m) => m[1]);
-if (!images || rest.length) wrong.push('docs/install.md: the "sh" blocks changed, demoOf in src/lib/docs.mjs has to follow');
+const [start, password, remove, images, guest, ...rest] = [...page.matchAll(/^```sh\n([\s\S]*?)\n```/gm)].map((m) => m[1]);
+if (!guest?.startsWith("docker run --rm ") || rest.length) wrong.push('docs/install.md: the "sh" blocks changed, demoOf in src/lib/docs.mjs has to follow');
 const installing = [...ways.flatMap((w) => w.commands), ".\\platypus-server_windows_amd64.exe"]; // release.mjs knows whether that file exists
-for (const [name, wanted] of ["", "zh/"].flatMap((l) => [[`${l}quickstart`, installing], [`${l}try`, [start, password, remove, images]]])) {
+for (const [name, wanted] of ["", "zh/"].flatMap((l) => [[`${l}quickstart`, [...installing, guest]], [`${l}try`, [start, password, remove, images]]])) {
     const file = path.join(REPO, "website/dist", name, "index.html");
     if (!existsSync(file)) { wrong.push(`/${name}/ is not built: run pnpm build first`); continue; }
     const shown = [...readFileSync(file, "utf8").matchAll(/ data-copy="([^"]*)"/g)].map((m) => plain(m[1]));

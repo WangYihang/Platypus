@@ -232,3 +232,13 @@ command to run on the host. The Docker image has the agents in it; with one file
 or Helm, the server fetches them from GitHub when they are first needed. The host
 then waits under *Hosts* until you
 **Approve** it.
+
+With no machine at hand, a container can be the host, on any machine with
+Docker. This opens a shell in one; paste the command from the server there:
+
+```sh
+docker run --rm -it --hostname guest-1 --cap-drop ALL --security-opt no-new-privileges --memory 256m --pids-limit 200 buildpack-deps:26.04-curl
+```
+
+`exit` ends and removes the container. The host stays in the list as offline;
+open it and choose **Archive host** to take it out.
