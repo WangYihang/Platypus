@@ -25,9 +25,11 @@ type gatherLimits struct {
 	// budget is when no further page is asked for, which leaves the last
 	// one its time under Timeout.
 	budget time.Duration
+	// call is the time for one page.
+	call time.Duration
 }
 
-var defaultGatherLimits = gatherLimits{warnings: 2000, bytes: 32 << 20, pages: 400, budget: 75 * time.Second}
+var defaultGatherLimits = gatherLimits{warnings: 2000, bytes: 32 << 20, pages: 400, budget: 75 * time.Second, call: pluginCallTimeoutMS * time.Millisecond}
 
 const (
 	gatherPageMaxItems = 1000
@@ -143,7 +145,7 @@ func (g *gathered) gather(
 	stopped, err := walkPages("", g.limits.pages, g.limits.budget, func(cursor string) (string, bool, error) {
 		var raw json.RawMessage
 		req := map[string]any{"cursor": cursor, "max_items": gatherPageMaxItems, "max_bytes": pageMaxBytes}
-		if err := CallPluginJSON(ctx, svc, agentID, pluginID, method, req, &raw); err != nil {
+		if err := callPluginJSON(ctx, svc, agentID, pluginID, method, uint32(g.limits.call.Milliseconds()), req, &raw); err != nil {
 			return "", false, oldPlugin(pluginID, err)
 		}
 		var pg gatherPage

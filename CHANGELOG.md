@@ -673,6 +673,20 @@ What to do before you upgrade, and what is new, in short:
   not its content. Files must be smaller than 4 GiB. It does not work on
   Windows hosts, nor inside `tmux` or `screen`. See
   [sending files with rz and sz](docs/terminal.md#sending-files-with-rz-and-sz).
+- (inventory, ui) **Windows hosts show their missing updates** (#590), under
+  *Updates & trust* as on Linux: title, KB number and severity of each, when
+  Windows last searched and last installed something, automatic updates, the
+  WSUS server, and whether the host waits for a restart, with the same findings
+  and alerts. It shows what Windows found by itself and never makes it search.
+  The new plugin `sys-pkg-audit-windows` is installed on every Windows host. See
+  [updates of Windows](docs/inventory/software.md#updates-of-windows).
+- (security, agent, ui) **Security checks for Windows hosts** (#591), under
+  *Findings*: Defender, the firewall, remote desktop, SMBv1, the members of
+  Administrators, the guest account, automatic logon, User Account Control, and
+  BitLocker on portable devices, each finding with what it means and what to do.
+  They only read. The new plugin `sys-security-windows` is installed on every
+  Windows host; the agent there has to be new too. See
+  [security checks on Windows](docs/hosts.md#security-checks-on-windows).
 
 ### Changed
 

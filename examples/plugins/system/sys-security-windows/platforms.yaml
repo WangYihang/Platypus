@@ -1,0 +1,3 @@
+# See docs/design/website.md for the format.
+feature: security
+reads: Settings of Defender, the firewall, remote desktop, file sharing, accounts and BitLocker, from the registry and Windows itself.

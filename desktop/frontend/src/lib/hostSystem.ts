@@ -15,6 +15,9 @@ interface HostSystem {
     /** systemd, cron, /etc/fstab, pressure (PSI), and the processes behind
      *  ports. */
     linux: boolean;
+    /** Updates come from repositories, with lists, versions and keys that sign
+     *  them. Windows asks Microsoft or a server of its own. */
+    packageRepositories: boolean;
     /** The shells a terminal tries by default, as the server does
      *  (defaultShellChain in internal/operations/ops_terminal.go). */
     defaultShells: readonly string[];
@@ -32,6 +35,7 @@ interface HostSystem {
 const UNIX = {
     drives: false,
     posix: true,
+    packageRepositories: true,
     processDetails: true,
     exampleShell: "/usr/bin/fish",
     exampleDir: "/path/to/dir",
@@ -55,6 +59,7 @@ const SYSTEMS: Record<HostOS, HostSystem> = {
         drives: true,
         posix: false,
         linux: false,
+        packageRepositories: false,
         defaultShells: ["powershell.exe", "cmd.exe"],
         shells: ["powershell.exe", "pwsh.exe", "cmd.exe"],
         exampleShell: "C:\\Program Files\\Git\\bin\\bash.exe",

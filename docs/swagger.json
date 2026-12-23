@@ -32973,6 +32973,9 @@
                 "security"
             ],
             "properties": {
+                "installed_unix": {
+                    "type": "integer"
+                },
                 "listed": {
                     "description": "Listed is lower than Total when there are too many.",
                     "type": "integer"
