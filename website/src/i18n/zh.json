@@ -137,7 +137,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/alerts.md": {
-    "hash": "0db352f2b4a84a45",
+    "hash": "71e03e7d98deb835",
     "date": "2026-12-23"
   },
   "docs/zh/api.md": {
@@ -145,7 +145,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/configuration.md": {
-    "hash": "47a057cb1b425b48",
+    "hash": "fce6037e4b6bf14d",
     "date": "2026-12-23"
   },
   "docs/zh/database.md": {
@@ -161,7 +161,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/hardening.md": {
-    "hash": "3ab976047e1decef",
+    "hash": "8f8ce017206b9fb1",
     "date": "2026-12-23"
   },
   "docs/zh/host-inventory.md": {
@@ -174,6 +174,10 @@
   },
   "docs/zh/host-timeline.md": {
     "hash": "da2fd39e5c71e197",
+    "date": "2026-12-23"
+  },
+  "docs/zh/hosts-behind-hosts.md": {
+    "hash": "19743241ab99d528",
     "date": "2026-12-23"
   },
   "docs/zh/hosts.md": {

@@ -1,0 +1,53 @@
+# Hosts behind other hosts
+
+A host that cannot reach the server connects through another host of its project
+that can. If that one fails, it changes to the next by itself, usually within
+seconds. Terminals, files, collections and upgrades work as on any other host.
+
+[中文](zh/hosts-behind-hosts.md)
+
+## Turn it on
+
+It is off until both are on:
+
+1. **For the server**: *Admin → Settings → Hosts behind hosts* (permission
+   `admin:settings`).
+2. **For the project**: *Settings → General → Hosts without a way to the server*
+   (permission `projects:settings`).
+
+Every host of the project then listens on **TCP and UDP port 7420**. Allow it
+between your hosts in their firewalls, but not from the internet. On Windows the
+firewall needs a rule for it; without one the host can connect through others, but
+none through it.
+
+**To leave a host out**, open the menu on its page and choose *Connect no other hosts
+through it*.
+
+Turning it off closes the ports. Hosts that do not reach the server themselves
+**go offline and cannot be managed** until it is on again.
+
+## Add a new host
+
+Make an install command as usual, with *Enroll agent*. Below it, *The host cannot
+reach the server?* has a command that installs the agent through a host of the
+project. Choose one that the new host reaches.
+
+- It works for **one hour** and the new host needs `curl`. There is none for Windows yet.
+- The host between sees neither the enrollment token nor the key of the new host.
+- The new host waits for approval like every other.
+
+## What to know before
+
+- A change of the way ends open terminals and downloads. They can be opened again
+  as soon as the host is back.
+- The host between passes on encrypted data. It cannot read or change it, but it sees
+  when and how much is sent, and it can cut the connection. The
+  [notes for the security review](design/mesh-security.md) say more.
+- For the server, a host behind another has the address of the last host before it.
+- If a host is the only way for others, they go offline with it. The topology
+  (*Hosts → Topology*) shows who is behind whom, and two
+  [alert rules](alerts.md) tell of it: *Host offline* counts the hosts that
+  went with it, *Host connected through another* names those that depend on one.
+  Both are off by default.
+- Archiving does not keep a host out: it comes back when its agent connects. Reject
+  it instead.

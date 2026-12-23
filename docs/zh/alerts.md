@@ -15,7 +15,7 @@
 | 新的安全问题（`finding_new`） | 安全扫描、SSH 审计，或者对[自启动项](inventory/software.md#自启动项)、[容器](inventory/software.md#容器)、[凭据文件](inventory/access.md#凭据文件)、[网络安全](inventory/network.md#网络安全)、[更新和软件包信任](inventory/software.md#更新和软件包信任)、[Git 仓库](inventory/software.md#git-仓库)的采集，发现了以前没有的严重或高危问题，或者已有的问题升到了这个程度 | 与问题相同 | 是 |
 | 大量登录失败（`login_failures`） | 一台主机在 10 分钟内有 50 次或更多登录失败，所有来源地址合计 | 中 | 否 |
 | 主机离线（`host_offline`） | 已批准的主机 15 分钟没有联系服务端 | 中 | 否 |
-| 主机经由其他主机连接（`host_indirect`） | 主机不能直接连接服务端，[经由其他主机](../design/mesh.md)连接已有 10 分钟 | 低 | 否 |
+| 主机经由其他主机连接（`host_indirect`） | 主机不能直接连接服务端，[经由其他主机](hosts-behind-hosts.md)连接已有 10 分钟 | 低 | 否 |
 | 用量过高（`usage_high`） | 主机的某个磁盘用量达到或超过 90 %，并持续 15 分钟 | 中 | 否 |
 | 主机健康（`host_health`） | 采集[硬件](inventory/health.md#硬件)时发现以前没有的、严重程度为高或以上的[故障](inventory/health.md#故障)，比如磁盘将要损坏、RAID 缺了一块盘，或者内存出错 | 与故障相同 | 是 |
 | 服务失败（`service_failed`） | Linux 主机上的[服务或定时任务](inventory/health.md#服务)运行失败，或者在 15 分钟内自动重启 3 次或更多 | 高；反复重启为中 | 是 |
