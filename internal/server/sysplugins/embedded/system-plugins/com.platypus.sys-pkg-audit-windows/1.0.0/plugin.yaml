@@ -1,0 +1,51 @@
+api_version: 1
+id: com.platypus.sys-pkg-audit-windows
+name: Windows updates (windows)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Which updates a Windows host misses. One read-only RPC,
+  collect_package_audit, with the items of sys-pkg-audit-linux: the updates
+  Windows found and did not install, when it last searched and last installed
+  something, whether it updates by itself, and whether it waits for a restart.
+
+  One fixed PowerShell script, which only reads, asks the Windows Update Agent
+  (Microsoft.Update.Session and Microsoft.Update.AutoUpdate) with
+  Online = false, and only if Windows has searched before: so it answers from
+  what it found. Nothing is searched on the network, downloaded or installed.
+  Definitions of the antivirus are not counted.
+
+  Of the registry it reads, below HKEY_LOCAL_MACHINE:
+  SOFTWARE\Microsoft\Windows NT\CurrentVersion (build number),
+  SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending
+  and ...\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired (whether
+  they exist), SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate with AU (the
+  policy and the WSUS server; a login in its address stays on the host) and
+  SYSTEM\CurrentControlSet\Services\wuauserv (whether the service is off).
+
+runtime:
+  type: wasm
+  entry: sys_pkg_audit_windows.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [windows]
+
+rpc:
+  - name: collect_package_audit
+
+capabilities:
+  exec:
+    commands:
+      - "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 90000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_pkg_audit_windows.wasm.minisig

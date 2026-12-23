@@ -1,0 +1,200 @@
+api_version: 1
+id: com.platypus.sys-config-audit
+name: Config audit (system)
+version: 3.2.2
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  System plugin — replaces the agent's built-in ConfigAudit +
+  ListConfigAuditors RPCs. Reads /home, /root, /etc and /proc plus the
+  application directories it finds, directly via host_fs_*.
+
+  Coverage:
+    - shell.history       9 history files per user (bash/zsh/sh/python/
+                          mysql/psql/redis/node-repl/lesshst); rule-pack
+                          credential scan + 3 behavioural patterns
+                          (mysql -p inline, curl -u basic auth,
+                          export FOO_KEY=)
+    - cloud.aws           13 cloud/tool dotfiles per home (AWS, GCP,
+                          Azure, k8s, docker, npm, pypi, netrc,
+                          gitconfig); rule-pack scan + world-readable
+                          permission flag
+    - ssh.private_keys    PEM unencrypted private-key detection,
+                          world-readable mode flag, authorized_keys
+                          entries with no restriction options
+    - env.process         /proc/<pid>/environ scanner, per-process cap
+                          256 KiB, 4 MiB of environment per segment
+    - db.config           gitleaks-style scan of my.cnf + .pgpass;
+                          structural rules on pg_hba.conf trust,
+                          redis.conf (missing requirepass /
+                          protected-mode no), mongod.conf (no auth)
+    - webapp.config       framework configs (.env, wp-config.php,
+                          settings.py, application.{yml,properties},
+                          appsettings*.json, secrets.yml, …) found by
+                          the prioritised walk below
+
+  webapp.config walk order (one queue per round):
+    1. App dirs derived from evidence: nginx root/alias (/etc/nginx,
+       /usr/local/etc/nginx), apache DocumentRoot (/etc/apache2,
+       /etc/httpd, /usr/local/etc/apache24), systemd WorkingDirectory/
+       ExecStart (/etc/systemd/system/*.service), running processes
+       (/proc/<pid>/exe, and /proc/<pid>/cwd for relative scripts, read
+       with host_fs_readlink; path arguments from /proc/<pid>/cmdline;
+       where the links cannot be read, argv[0] and PWD from environ
+       instead), docker bind mounts
+       (/var/lib/docker/containers/*/{hostconfig,config.v2}.json),
+       docker-compose volumes found during the walk, and paths in
+       /etc/crontab, /etc/cron.d, /var/spool/cron. System paths, home
+       roots and processes in another mount namespace (containers:
+       /proc/<pid>/ns/mnt, or the cgroup when that cannot be read) are
+       ignored; at most 256.
+    2. webapp.extra_roots from the config.
+    3. /var/www, /srv, /opt          (when webapp.broad_walk)
+    4. /root and /home/*             (when webapp.broad_walk)
+  Each root is walked to webapp.max_depth (default 6). Outside the
+  derived dirs, a directory holding a .git checkout is scanned but not
+  descended. Default excludes, by name: node_modules vendor
+  bower_components jspm_packages .git .hg .svn .cache cache dist build
+  coverage .next .nuxt __pycache__ .venv venv .tox site-packages .npm
+  .yarn .pnpm-store .gradle .m2 .cargo .rustup .local .mozilla
+  .vscode-server .Trash snap log logs tmp; by path: /proc /sys /dev
+  /run /tmp /var/log /var/cache /var/tmp /var/spool /var/lib/docker
+  /var/lib/containerd /var/lib/kubelet /var/lib/mysql
+  /var/lib/postgresql /var/lib/pgsql /var/lib/mongodb /var/lib/redis
+  /var/lib/elasticsearch. Paths outside the fs.read grant below cannot
+  be read: such a derived dir is reported as unreadable.
+
+  Segments and budgets: as a resumable job (POST .../resumable-jobs,
+  method config_audit) the audit runs in segments of at most
+  segment.max_ms (default 30 s) or segment.max_entries (default 50,000
+  directory entries and evidence reads), whichever comes first,
+  checked between directories. The pause between segments is the
+  server's (default 5 s; --resumable-pause or the job's pause_ms). The
+  round state (pending queue, cumulative leaks, coverage; leak matches
+  are already redacted) lives in host_kv in two fixed slots, so a
+  finished round starts over on the next run. A one-shot audit (POST
+  .../config-audit) runs everything in one call with the same budget
+  per bounded auditor and reports what it could not cover.
+
+  Coverage: every auditor reports coverage (derived app dirs found /
+  scanned / unreadable, roots, dirs scanned / excluded / truncated by
+  the per-directory limit / unreadable / depth-limited / .git-stopped,
+  files scanned, processes found / scanned / skipped, segments).
+  Anything incomplete has status "truncated", never "ok".
+
+  Config (platypus_config; all optional):
+    webapp.extra_roots      extra absolute roots, walked after derived dirs
+    webapp.exclude          names ("*" wildcard) or absolute paths
+    webapp.exclude_mode     append (default) to the built-in excludes,
+                            or replace them
+    webapp.broad_walk       walk /var/www /srv /opt and homes (true)
+    webapp.max_depth        1-32 (6)
+    webapp.max_dir_entries  entries read per directory, 100-1,000,000
+                            (10,000); larger dirs count as truncated
+    segment.max_ms          1,000-90,000 (30,000)
+    segment.max_entries     1,000-10,000,000 (50,000)
+
+  Rule pack: ~50 high-signal regex patterns (AWS, GCP, Azure, GitHub,
+  GitLab, Slack, Stripe, Twilio, SendGrid, OpenAI, Anthropic, npm,
+  PyPI, Docker Hub, Vault, JWT, generic Bearer, RSA/OpenSSH/EC/PGP
+  private-key block markers, …), and values given to names such as
+  PASSWORD, API_KEY or TOKEN unless they are placeholders. See
+  src/rules.rs. Secrets are masked in every finding.
+
+runtime:
+  type: wasm
+  entry: sys_config_audit.wasm
+  abi: extism/1
+
+rpc:
+  - name: config_audit
+    request:  { proto: ConfigAuditRequest }
+    response: { proto: ConfigAuditResponse }
+  - name: list_config_auditors
+    request:  { proto: ListConfigAuditorsRequest }
+    response: { proto: ListConfigAuditorsResponse }
+
+# fs.read covers:
+#   /home, /root  — per-user history, dotfiles, ssh keys; home tier of
+#                   the webapp walk
+#   /etc          — db config; nginx / apache / systemd / cron evidence
+#   /proc         — env scanner, process evidence (incl. the exe, cwd
+#                   and ns/mnt links), /proc/uptime clock
+#   /var/www, /srv, /opt
+#                 — standard webapp roots
+#   /usr/local/etc — non-distro database and web server installs
+#   /var/spool/cron — user crontabs (evidence)
+#   /var/lib/docker/containers
+#                 — container bind mounts (evidence: hostconfig.json,
+#                   config.v2.json; the rest of /var/lib/docker is
+#                   excluded from the walk)
+# kv: round state of segmented (resumable) audits.
+capabilities:
+  fs.read:
+    paths:
+      - /home
+      - /root
+      - /etc
+      - /proc
+      - /var/www
+      - /srv
+      - /opt
+      - /usr/local/etc
+      - /var/spool/cron
+      - /var/lib/docker/containers
+  kv: true
+
+# Agent features this build needs beyond its wasm imports. The server
+# holds the plugin back from agents that don't advertise them.
+#   typed_response_unknown_fields — responses carry `coverage`, which
+#     an older agent's bridge would reject.
+#   plugin_continuation — segmented audits use the `continuation` field.
+requires_features:
+  - typed_response_unknown_fields
+  - plugin_continuation
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 120000
+
+config:
+  schema_version: 1
+  schema:
+    type: object
+    properties:
+      webapp:
+        type: object
+        description: "Scope of the webapp.config walk."
+        properties:
+          extra_roots:
+            type: array
+            items: {type: string, pattern: "^/"}
+            description: "Absolute roots walked after the derived app dirs (must be inside the plugin's fs.read grant)."
+          exclude:
+            type: array
+            items: {type: string}
+            description: "Directory names (\"*\" wildcard) or absolute paths to skip."
+          exclude_mode:
+            type: string
+            enum: [append, replace]
+            default: append
+            description: "append to the built-in excludes, or replace them."
+          broad_walk:
+            type: boolean
+            default: true
+            description: "Also walk /var/www, /srv, /opt and home directories."
+          max_depth: {type: integer, minimum: 1, maximum: 32, default: 6}
+          max_dir_entries: {type: integer, minimum: 100, maximum: 1000000, default: 10000}
+      segment:
+        type: object
+        description: "Budget of one segment of a resumable audit (and of each bounded auditor in a one-shot audit)."
+        properties:
+          max_ms: {type: integer, minimum: 1000, maximum: 90000, default: 30000}
+          max_entries: {type: integer, minimum: 1000, maximum: 10000000, default: 50000}
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_config_audit.wasm.minisig

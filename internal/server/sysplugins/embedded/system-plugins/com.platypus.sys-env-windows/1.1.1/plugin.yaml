@@ -1,0 +1,54 @@
+api_version: 1
+id: com.platypus.sys-env-windows
+name: Environment variables (windows)
+version: 1.1.1
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Windows environment-variable inventory, with the answers of sys-env-linux:
+  collect_env for processes, collect_env_files for places that set
+  variables. Nothing is redacted.
+
+  One fixed PowerShell script, which only reads, returns the variables of
+  the machine and those of every user whose registry is loaded: who is
+  logged in, and the accounts services run as. Values of users are as the
+  registry has them, with %NAME% not replaced. The PowerShell profiles of
+  the system and of every profile in C:\Users, also those that OneDrive
+  moved, are read for variables set to a plain text.
+
+  Of the processes only the agent itself is reported, as PowerShell gets its
+  environment (it changes PSModulePath): Windows has no command that shows
+  the environment of another process.
+
+  Other users need an administrator or SYSTEM.
+
+runtime:
+  type: wasm
+  entry: sys_env_windows.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [windows]
+
+rpc:
+  - name: collect_env
+  - name: collect_env_files
+
+capabilities:
+  exec:
+    commands:
+      - "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+  fs.read:
+    paths:
+      - "C:\\Users"
+      - "C:\\Windows\\System32\\WindowsPowerShell\\v1.0"
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_env_windows.wasm.minisig

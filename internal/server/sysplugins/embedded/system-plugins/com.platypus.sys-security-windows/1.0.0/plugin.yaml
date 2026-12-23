@@ -1,0 +1,66 @@
+api_version: 1
+id: com.platypus.sys-security-windows
+name: Security checks (windows)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Settings of a Windows host that make it easier to attack, with the methods
+  of sys-security: Microsoft Defender, the firewall, remote desktop, SMBv1,
+  the members of Administrators, the guest account, automatic logon, User
+  Account Control, and BitLocker on portable devices.
+
+  One fixed PowerShell script, which only reads, returns them. It asks for the
+  state of the services WinDefend and mpssvc, the SIDs of the members of the
+  local group Administrators, whether the guest account is on, the BitLocker
+  state of the system drive, and whether System32\drivers\srv.sys exists.
+
+  Of the registry it reads single values below these keys of
+  HKEY_LOCAL_MACHINE:
+  SOFTWARE\Policies\Microsoft\Windows Defender,
+  ...\Windows Advanced Threat Protection, ...\WindowsFirewall and
+  ...\Windows NT\Terminal Services;
+  SOFTWARE\Microsoft\Windows Defender,
+  SOFTWARE\Microsoft\Security Center\Provider\Av,
+  SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System and
+  SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon;
+  SYSTEM\CurrentControlSet\Control\ProductOptions,
+  SYSTEM\CurrentControlSet\Control\Terminal Server,
+  SYSTEM\CurrentControlSet\Services\WinDefend, LanmanServer and
+  SharedAccess\Parameters\FirewallPolicy, and SYSTEM\HardwareConfig\Current.
+
+  Of a password for the automatic logon only that there is one leaves the host.
+
+runtime:
+  type: wasm
+  entry: sys_security_windows.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [windows]
+
+rpc:
+  - name: security_scan
+    request:  { proto: SecurityScanRequest }
+    response: { proto: SecurityScanResponse }
+  - name: list_security_checks
+    request:  { proto: ListSecurityChecksRequest }
+    response: { proto: ListSecurityChecksResponse }
+
+capabilities:
+  exec:
+    commands:
+      - "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+
+# Older agents ask sys-security for the checks, on Windows too.
+requires_features: [windows_security]
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 90000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_security_windows.wasm.minisig
