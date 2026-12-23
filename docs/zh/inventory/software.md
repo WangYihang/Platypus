@@ -23,13 +23,22 @@
 
 | 检查项（`autostart.…`） | 严重程度 |
 |---|---|
-| `reverse_shell` | 严重 |
-| `writable_by_everyone`、`owned_by_other` | 高 |
-| `download_and_run`、`encoded_command`、`runs_from_temp`、`preload` | 高 |
-| `sudo_all_without_password`、`sudo_everyone` | 高 |
-| `writable_by_group`、`root_runs_from_home`、`hidden_path`、`sudo_no_authentication` | 中 |
-| `sudo_command_without_password`、`sudo_negated_command` | 低 |
-| `other`（采集程序比服务端新，服务端不认识的风险标记） | 低 |
+| 自动启动的命令会向另一台机器打开 shell `reverse_shell` | 严重 |
+| 任何用户都能修改自动启动的内容 `writable_by_everyone` | 高 |
+| 自动启动的内容属于其他用户 `owned_by_other` | 高 |
+| 自动启动的命令会下载并执行代码 `download_and_run` | 高 |
+| 自动启动的命令隐藏了它执行的内容 `encoded_command` | 高 |
+| 有内容从临时目录自动启动 `runs_from_temp` | 高 |
+| 有一个库会加载到每个启动的程序里 `preload` | 高 |
+| sudo 不用密码就能得到完整的 root 权限 `sudo_all_without_password` | 高 |
+| sudo 对所有用户开放 `sudo_everyone` | 高 |
+| 某个用户组可以修改自动启动的内容 `writable_by_group` | 中 |
+| root 运行用户主目录里的程序 `root_runs_from_home` | 中 |
+| 有内容从隐藏目录自动启动 `hidden_path` | 中 |
+| sudo 不要求输入密码 `sudo_no_authentication` | 中 |
+| sudo 允许不用密码执行某些命令 `sudo_command_without_password` | 低 |
+| sudo 只禁止个别命令 `sudo_negated_command` | 低 |
+| 采集程序标记了服务端不认识的内容 `other` | 低 |
 
 根据命令或脚本得出的结论，可信度是 `medium`：它实际做的事可能和看起来不一样。`/etc/cron.d/platypus-agent` 会启动 agent，算作 `info`。
 `owned_by_other` 需要较新的 agent。
@@ -57,13 +66,17 @@
 
 | 检查项（`containers.…`） | 严重程度 |
 |---|---|
-| `docker_api_without_tls` | 严重 |
-| `privileged`、`runtime_socket` | 高 |
-| `sensitive_mount` | 可写时为高；挂载的是这类目录下面的内容，或者只读时为中 |
-| `dangerous_capability` | `ALL`、`SYS_ADMIN`、`SYS_MODULE`、`SYS_RAWIO` 为高，其他为中 |
-| `host_pid`、`host_network`、`confinement_off` | 中 |
-| `host_device` | 磁盘和内存为中，其他为低 |
-| `host_ipc`、`net_admin` | 低 |
+| 不需要客户端证书就能通过网络访问 Docker API `docker_api_without_tls` | 严重 |
+| 容器以特权模式运行 `privileged` | 高 |
+| 容器可以控制容器运行时 `runtime_socket` | 高 |
+| 容器能访问主机的敏感目录 `sensitive_mount` | 可写时为高；挂载的是这类目录下面的内容，或者只读时为中 |
+| 容器有能突破隔离的 capability `dangerous_capability` | `ALL`、`SYS_ADMIN`、`SYS_MODULE`、`SYS_RAWIO` 为高，其他为中 |
+| 容器能看到主机的进程 `host_pid` | 中 |
+| 容器使用主机的网络 `host_network` | 中 |
+| 容器的隔离限制被关闭 `confinement_off` | 中 |
+| 容器能访问主机的设备 `host_device` | 磁盘和内存为中，其他为低 |
+| 容器和主机共享内存 `host_ipc` | 低 |
+| 容器可以配置网络 `net_admin` | 低 |
 
 容器没有运行时，降低一级。容器里用 root 运行、根文件系统可写、命名卷，以及 Kubernetes 没有设置 seccomp 配置，只显示，不评级。
 
@@ -102,13 +115,13 @@
 
 | 检查项（`package_audit.…`） | 严重程度 |
 |---|---|
-| `repository_writable`（root 以外的用户可以修改软件源文件或密钥文件） | 高 |
-| `repository_not_signed`（正在使用的软件源，不检查软件包的签名） | 使用明文 HTTP 时为高，否则为中 |
-| `security_updates_pending` | 中 |
-| `lists_outdated` | 7 天起为低，30 天起为中 |
-| `restart_needed` | 中 |
-| `repository_over_http`（有签名，但使用明文 HTTP） | 低 |
-| `files_changed`（上次检查时，有程序或库和软件包里的不一致） | 中 |
+| root 以外的用户可以修改软件包的来源 `repository_writable` | 高 |
+| 安装某个软件源的软件包时不检查签名 `repository_not_signed` | 使用明文 HTTP 时为高，否则为中 |
+| 有安全更新没有安装 `security_updates_pending` | 中 |
+| 主机很久没有检查更新 `lists_outdated` | 7 天起为低，30 天起为中 |
+| 主机需要重启才能完成更新 `restart_needed` | 中 |
+| 通过明文 HTTP 下载软件包 `repository_over_http`：软件包有签名 | 低 |
+| 程序或库和软件包安装时的不一致 `files_changed` | 中 |
 
 没有自动更新，以及有适用于所有软件源的密钥，只显示，不评级。
 
@@ -157,9 +170,9 @@ clang、make、cmake 和 ninja 的版本。点击 *复制列表* 可以得到文
 
 | 检查项（`git_repositories.…`） | 严重程度 |
 |---|---|
-| `credential_in_config`（远程仓库的地址或某个请求头里有密码或令牌） | 高 |
-| `writable_by_others`（所有用户都能修改 `.git` 或它的配置，也就能决定 git 运行什么） | 高 |
-| `in_web_root`（在 `/var/www` 里；没有向 Web 服务器确认过） | 中 |
+| 代码仓库的配置里有凭据 `credential_in_config`：远程仓库的地址或某个请求头里有密码或令牌 | 高 |
+| 任何用户都能改变 git 在仓库里运行的程序 `writable_by_others` | 高 |
+| 代码仓库在 Web 服务器读取的目录里 `in_web_root`：在 `/var/www` 里；没有向 Web 服务器确认过 | 中 |
 
 对这些位置里每个直接下级目录，最多查找 3,000 个目录。
 链接、网络文件系统、隐藏目录和 `node_modules` 会跳过。

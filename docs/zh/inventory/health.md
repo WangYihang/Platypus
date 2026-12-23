@@ -16,25 +16,26 @@
 
 | 检查项（`hardware.…`） | 严重程度 |
 |---|---|
-| `disk_failing`（磁盘报告自己即将损坏，NVMe 磁盘发出警告，或者备用块低于下限） | 严重 |
-| `disk_unreadable_sectors`（有扇区无法读取，或等待重新读取；属性 197 和 198） | 高 |
-| `disk_media_errors`（NVMe 磁盘无法纠正的错误，数量增加时） | 高 |
-| `memory_uncorrected`（ECC 无法纠正的内存错误） | 高 |
-| `raid_degraded`（软件 RAID 缺少磁盘或已损坏） | 高 |
-| `pool_degraded`（Btrfs 文件系统缺少设备，或者 ZFS 池不是 `ONLINE`） | 高 |
-| `disk_offline`（内核让磁盘离线了） | 高 |
-| `machine_check`、`kernel_oops`（启动以来处理器或内核出过错） | 高 |
-| `memory_corrected` | 中 |
-| `crash_dump`（在 `/sys/fs/pstore` 或 `/var/crash` 里） | 中 |
-| `cpu_vulnerable` | 中 |
-| `disk_reallocated_sectors`（已替换的扇区，属性 5，数量增加时） | 中 |
-| `disk_worn`（写入量超过设计寿命的 100 %） | 中 |
-| `oom_kills` | 低 |
-| `raid_rebuilding`（包括进度；正在进行的校验不算） | 低 |
-| `disk_cable_errors`（属性 199，数量增加时） | 低 |
-| `disk_hot`（温度高于磁盘自己给出的上限） | 低 |
-| `reboot_pending` | 低 |
-| `module_unsigned` | 低 |
+| 磁盘自检显示即将损坏 `disk_failing`：也包括 NVMe 磁盘发出警告，或者备用块太少 | 严重 |
+| 磁盘有无法读取的扇区 `disk_unreadable_sectors`：属性 197 和 198 | 高 |
+| 磁盘读写数据出错 `disk_media_errors`：NVMe 磁盘，数量增加时 | 高 |
+| 内存出现过无法纠正的错误 `memory_uncorrected` | 高 |
+| RAID 缺少磁盘 `raid_degraded` | 高 |
+| Btrfs 或 ZFS 存储池缺少设备 `pool_degraded`：对 ZFS 来说，状态不是 `ONLINE` | 高 |
+| 内核已放弃一块磁盘 `disk_offline` | 高 |
+| 处理器报告了硬件错误 `machine_check` | 高 |
+| 内核出现过内部错误 `kernel_oops`：启动以来 | 高 |
+| 内存出现过已纠正的错误 `memory_corrected` | 中 |
+| 内核曾经崩溃 `crash_dump`：`/sys/fs/pstore` 或 `/var/crash` 里有转储 | 中 |
+| 处理器的漏洞没有缓解措施 `cpu_vulnerable` | 中 |
+| 磁盘替换了坏扇区 `disk_reallocated_sectors`：属性 5，数量增加时 | 中 |
+| 磁盘寿命已耗尽 `disk_worn`：写入量超过设计寿命的 100 % | 中 |
+| 内核因内存不足终止过程序 `oom_kills` | 低 |
+| RAID 正在重建 `raid_rebuilding`：正在进行的校验不算 | 低 |
+| 数据在传到磁盘的途中损坏 `disk_cable_errors`：属性 199，数量增加时 | 低 |
+| 磁盘温度超过上限 `disk_hot`：磁盘自己给出的上限 | 低 |
+| 主机等待重启 `reboot_pending` | 低 |
+| 加载了没有有效签名的内核模块 `module_unsigned` | 低 |
 
 **这些检查的是健康状况，不是安全。** 它们在[故障](#故障)里，[主机健康](../alerts.md#规则)规则会为每个出问题的部件产生一条告警。
 
@@ -73,8 +74,8 @@
 
 | 检查项（`services.…`） | 严重程度 | 什么情况 |
 |---|---|---|
-| `service_failed` | 高 | systemd 的状态是 `failed`：可能是因为退出码、信号、超时、内存不足，或者启动得太频繁。OpenRC 则是 `crashed`。停止的服务不算故障 |
-| `service_looping` | 中 | 15 分钟内自动重启了 3 次或更多；直到 15 分钟没有再重启，或者有人停止它，才算结束 |
+| 服务运行失败 `service_failed` | 高 | systemd 的状态是 `failed`：可能是因为退出码、信号、超时、内存不足，或者启动得太频繁。OpenRC 则是 `crashed`。停止的服务不算故障 |
+| 服务反复重启 `service_looping` | 中 | 15 分钟内自动重启了 3 次或更多；直到 15 分钟没有再重启，或者有人停止它，才算结束 |
 
 定时任务失败后，要到下次成功运行才算恢复。这些属于[故障](#故障)，会产生 *服务失败* [告警](../alerts.md)。
 
@@ -106,10 +107,10 @@ Platypus 不做备份。它检查你的备份在不在：有没有新文件，�
 
 | 故障（`backups.…`） | 严重程度 | 什么情况 |
 |---|---|---|
-| `backup_missing` | 高 | 目录不存在、没有匹配的文件，或者 systemd 里没有这个单元 |
-| `backup_old` | 高 | 最新的文件或上次成功的运行，超过了最长间隔 |
-| `backup_empty` | 高 | 最新的文件是空的，或者小于最小大小 |
-| `backup_small` | 中 | 不到之前最多 5 个文件大小中位数的一半；从第 4 个文件起才判断 |
+| 找不到备份 `backup_missing` | 高 | 目录不存在、没有匹配的文件，或者 systemd 里没有这个单元 |
+| 备份太旧 `backup_old` | 高 | 最新的文件或上次成功的运行，超过了最长间隔 |
+| 备份是空的或太小 `backup_empty` | 高 | 最新的文件是空的，或者小于最小大小 |
+| 备份比以前小很多 `backup_small` | 中 | 不到之前最多 5 个文件大小中位数的一半；从第 4 个文件起才判断 |
 
 每小时检查一次，修改检查之后大约一分钟内也会检查。一个检查在一台主机上同时只有一个故障，取最先符合的那个。
 文件 15 分钟没有变化后，大小才算数。

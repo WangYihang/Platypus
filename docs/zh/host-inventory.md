@@ -114,7 +114,7 @@ Platypus 采集每台 Linux 主机上有什么，保存在服务端，所以主�
 | `inventory.file_versions_retention_days` | 0（关闭） | 超过这么多天的[受监控的文件](inventory/changes.md#文件完整性)的版本，已接受的和当前的除外 |
 | `inventory.backup_history_retention_days` | 0（关闭） | [备份检查](inventory/health.md#备份)在这么多天以前看到的内容，每个检查在每台主机上的最后一次除外 |
 
-`0` 表示不限制。仍在主机历史文件里的命令，下次采集时会再次出现，所以每台主机的数量上限要大于这些文件里的命令数。
+`0` 表示不限制。每台主机的命令数量上限，要大于它的历史文件里的命令数：仍在文件里的命令，下次采集时会再次出现。
 占用了多少空间，见[指标](observability.md#服务端指标) `platypus_inventory_*`。
 
 ## 安全问题

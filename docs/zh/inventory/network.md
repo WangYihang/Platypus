@@ -25,17 +25,17 @@ Unix socket 和原始 socket。在 macOS 和 Windows 上，端口没有进程。
 
 | 检查项（`network_security.…`） | 严重程度 |
 |---|---|
-| `data_service_exposed`（Docker API、Redis、Memcached、MongoDB、Elasticsearch、etcd、CouchDB、ZooKeeper 或只读 kubelet 的端口） | 高；有 `default_deny` 时为中 |
-| `database_exposed`（MySQL、PostgreSQL、SQL Server、Oracle、Cassandra） | 中；有 `default_deny` 时为低 |
-| `cleartext_service_exposed`（Telnet、FTP、TFTP、rsh、rlogin、rexec） | 中；有 `default_deny` 时为低 |
-| `no_firewall`（什么都不拦截，并且有外部可以访问的监听端口） | 中 |
-| `ipv6_not_filtered`（只有 IPv4 是 `default_deny`，而主机有公网 IPv6 地址） | 中 |
-| `firewall_allows_the_rest`（`partial`，并且有外部可以访问的监听端口） | 低 |
-| `certificate_expired` | 中 |
-| `certificate_expires_soon`（剩余时间不到有效期的四分之一，并且不超过 30 天） | 低；剩 14 天起为中 |
-| `weak_certificate`（RSA 少于 2048 位，或者由别的证书用 MD5 或 SHA-1 签名） | 中 |
-| `resolver_file_writable`（所有用户都能修改） | 高 |
-| `resolver_unknown`（使用的公共 DNS 服务器不是知名的那些） | 低 |
+| 其他主机可以访问通常没有登录验证的服务 `data_service_exposed`：Docker API、Redis、Memcached、MongoDB、Elasticsearch、etcd、CouchDB、ZooKeeper 或只读 kubelet 的端口 | 高；有 `default_deny` 时为中 |
+| 其他主机可以访问数据库 `database_exposed`：MySQL、PostgreSQL、SQL Server、Oracle、Cassandra | 中；有 `default_deny` 时为低 |
+| 其他主机可以访问以明文传输密码的服务 `cleartext_service_exposed`：Telnet、FTP、TFTP、rsh、rlogin、rexec | 中；有 `default_deny` 时为低 |
+| 这台主机上没有防火墙过滤入站连接 `no_firewall`：什么都不拦截，并且有外部可以访问的监听端口 | 中 |
+| 防火墙过滤 IPv4，但不过滤 IPv6 `ipv6_not_filtered`：只有 IPv4 是 `default_deny`，而主机有公网 IPv6 地址 | 中 |
+| 防火墙只阻止一部分入站连接 `firewall_allows_the_rest`：`partial`，并且有外部可以访问的监听端口 | 低 |
+| 证书已过期 `certificate_expired` | 中 |
+| 证书即将过期 `certificate_expires_soon`：剩余时间不到有效期的四分之一，并且不超过 30 天 | 低；剩 14 天起为中 |
+| 证书的加密强度不够 `weak_certificate`：RSA 少于 2048 位，或者由别的证书用 MD5 或 SHA-1 签名 | 中 |
+| 任何用户都能修改这台主机使用的 DNS 服务器 `resolver_file_writable` | 高 |
+| 主机使用的公共 DNS 服务器不在常见之列 `resolver_unknown` | 低 |
 
 - *对外暴露* 是指监听所有地址、公网地址或私有地址。端口只能说明那里通常运行什么，所以可信度是中。
 - `default_deny`：没有规则允许的流量，防火墙全部拦截。`partial`：只拦截一部分。Docker 发布的端口不经过这些规则，
@@ -54,7 +54,7 @@ agent 不是以 root 运行时，不知道是哪个程序，也不知道防火�
 **不会向网络发送任何内容**，所以只能看到和主机通信过的机器：多半是网关、数据库和虚拟化平台，而不是所有设备。
 
 **它默认关闭。** 可以在 *设置 → 数据采集* 里打开，或者通过 API 里的[策略](../host-inventory.md#策略)只为一台主机打开。
-在办公室网络里，列表里也会有个人的手机，以及它们出现的时间：请[先设置](../host-inventory.md#存储和清理)保存多久。
+在办公室网络里，请先设置列表[保存多久](../host-inventory.md#存储和清理)：里面也会有个人的手机，以及它们出现的时间。
 
 | 保存的内容 | 保存到什么时候 |
 |---|---|
