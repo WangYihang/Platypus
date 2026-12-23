@@ -57,7 +57,7 @@ for (const [what, search, asked] of [
         // asks again. Here it hears of none.
         await page.routeWebSocket(/\/notify/, () => {});
         const release = await hold(page, /\/assets\/HostsView-[^/]*\.js$/);
-        await page.goto(HOSTS + search);
+        await page.goto(HOSTS + search, { waitUntil: "commit" });
         await expect.poll(() => lists.length).toBe(1);
         for (const [name, values] of Object.entries(asked)) expect(lists[0].getAll(name)).toEqual(values);
 

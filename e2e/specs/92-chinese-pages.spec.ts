@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import * as path from "node:path";
 
+import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { fakeAlerts } from "../fixtures/alerts";
@@ -14,8 +15,8 @@ import { fakeTasks } from "../fixtures/tasks";
 import { fakeTransfers } from "../fixtures/transfers";
 
 // Every page in Chinese, with no English but names, what the server and
-// plugins send as sentences, and the words below; and nothing wider than a
-// phone. A text that is missing shows as its key, which is English too.
+// plugins send as sentences, and the words below; nothing wider than a
+// phone; and nothing that axe finds in the way of a screen reader or a keyboard. A text that is missing shows as its key, which is English too.
 
 const I18N = path.join(FRONTEND_DIR, "src", "i18n");
 const read = (file: string): unknown => JSON.parse(readFileSync(path.join(I18N, file), "utf8"));
@@ -34,6 +35,11 @@ const TERMS = `
     KiB MiB GiB TiB Web Model Context Protocol Copilot Grok Build Anthropic Ubuntu debian Debian Alpine git
     default staging operator viewer vm node home data platypus keys password permission denied Example Internal
 `;
+
+/** WCAG 2.2 A and AA, and good practice. */
+const AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
+/** Still tried out by axe: it takes hidden initials and numbers for the name. */
+const UNSURE = ["label-content-name-mismatch"];
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
@@ -109,6 +115,8 @@ class Walk {
             const words = english(text, data);
             if (words.length > 0) this.wrong.push(`${where}: ${words.join(" ")}   in "${text.slice(0, 120)}"`);
         }
+        const axe = await new AxeBuilder({ page: this.page }).withTags(AXE).disableRules(UNSURE).exclude(".tsqd-parent-container").analyze();
+        for (const { id, nodes } of axe.violations) this.wrong.push(...nodes.map((n) => `${where}: ${id}   in ${n.html.slice(0, 160)}`));
         await this.page.setViewportSize({ width: 390, height: 844 });
         const width = await this.page.evaluate(() => document.documentElement.scrollWidth);
         if (width > 390) this.wrong.push(`${where}: ${width} px wide on a phone`);

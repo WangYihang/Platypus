@@ -36,8 +36,8 @@ const IGNORE_PATTERNS: RegExp[] = [
     // loading: about its code, its requests and what it had fetched early.
     /Loading failed for the module with source/,
     /due to access control checks|Load request cancelled|was preloaded using link preload but not used/,
-    // Their words for net::ERR_.
-    /downloadable font: download failed|CORS request did not succeed|Could not connect to /,
+    // Their words for net::ERR_, and advice about sticky headers.
+    /scroll-linked positioning effect|downloadable font: download failed|CORS request did not succeed|Could not connect to |Peer failed to perform TLS handshake|failed: Error receiving data|wss:\S+ was interrupted while|Failed to load resource \(blob:/,
 ];
 
 function formatMsg(msg: ConsoleMessage): Capture {
