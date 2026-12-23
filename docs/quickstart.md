@@ -10,6 +10,9 @@ file, with nothing else installed.
 curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh
 ```
 
+This gives you 2.0.0-rc.1, which is a test version: try it on a private
+network and do not put it on the open internet. The next release is coming.
+
 The script picks `platypus-server_<os>_<arch>` (linux or macOS, amd64
 or arm64) from the newest v2 release, checks its sha256 against the
 release's `checksums.txt` and, with OpenSSL 3, the Ed25519 signature

@@ -1,0 +1,100 @@
+---
+import { render } from "astro:content";
+import Base from "./Base.astro";
+import { has, sidebar, urlOf, versions } from "../lib/docs.mjs";
+import { ui } from "../lib/i18n.mjs";
+import { REPOSITORY } from "../../site.config.mjs";
+
+const { page, titles } = Astro.props;
+const { file, title, lang, source } = page.data;
+const t = ui(lang);
+const en = lang === "en";
+const v = versions.find((x) => x.id === page.data.version);
+const { Content, headings } = await render(page);
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const order = sidebar.flatMap((s) => s.pages).filter((f) => has(v, f));
+const at = order.indexOf(file);
+const [prev, next] = [order[at - 1], order[at + 1]];
+// Another version of this page, or that version's first page.
+const inVersion = (x) => urlOf(x, has(x, file) ? file : order[0]);
+---
+<Base title={`${title}${en ? ", " : "，"}${t.docsTitle}`} description={page.data.description} crumb={t.docs} index={!v.tag}>
+  <div class="wrap docs">
+    <details class="menu" open>
+      <summary>{t.menu}</summary>
+      <nav aria-label={t.docs}>
+        {!en && <ul><li><a href={page.data.url} aria-current="page">{title}</a></li></ul>}
+        {!en && <p class="small soft others">{t.others}</p>}
+        <div lang={en ? undefined : "en"}>
+        {en && <p class="versions">{versions.map((x) => <a href={inVersion(x)} aria-current={x.id === v.id ? "true" : undefined}>{x.label}</a>)}</p>}
+        {sidebar.map((s) => (
+          <>
+            <h2>{s.title}</h2>
+            <ul>{s.pages.filter((f) => has(v, f) && (en || f !== file)).map((f) => <li><a href={urlOf(v, f)} hreflang={en ? undefined : "en"} aria-current={f === file ? "page" : undefined}>{titles[f]}</a></li>)}</ul>
+          </>
+        ))}
+        </div>
+      </nav>
+    </details>
+    <article>
+      {v.note && <p class="note small">{en ? v.note : t.note}</p>}
+      <div class="md"><Content /></div>
+      <nav class="turn" aria-label={t.turn}>
+        {prev && <a href={urlOf(v, prev)}><span class="soft small">{t.previous}</span>{titles[prev]}</a>}
+        {next && <a class="next" href={urlOf(v, next)}><span class="soft small">{t.next}</span>{titles[next]}</a>}
+      </nav>
+      <p class="small soft"><a href={`${REPOSITORY}/blob/${v.tag ?? "main"}/${source}`}>{t.onGitHub}</a></p>
+    </article>
+    {toc.length > 1 && <nav class="toc" aria-label={t.toc}><h2>{t.toc}</h2><ul>{toc.map((h) => <li class={`d${h.depth}`}><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul></nav>}
+  </div>
+  <script>
+    if (matchMedia("(max-width: 900px)").matches) document.querySelector(".menu")!.removeAttribute("open");
+    // Wide tables and code scroll in their own frame, also with the keyboard.
+    for (const el of document.querySelectorAll<HTMLElement>(".md pre, .md table")) if (el.scrollWidth > el.clientWidth) el.tabIndex = 0;
+  </script>
+</Base>
+<style is:global>
+  .docs { display: grid; grid-template-columns: 220px minmax(0, 1fr) 200px; gap: 56px; padding-block: 40px 96px; }
+  .docs .menu, .docs .toc { position: sticky; top: 124px; align-self: start; max-height: calc(100vh - 150px); overflow: auto; font-size: 14px; }
+  .docs .menu summary { display: none; }
+  .docs nav h2 { font-size: 14px; letter-spacing: 0; margin: 20px 0 6px; padding-left: 10px; }
+  .docs nav ul { list-style: none; padding: 0; }
+  .docs nav li a { display: block; padding: 5px 10px; color: var(--color-text-secondary); text-decoration: none; border-radius: var(--radius-md); }
+  .docs nav li a:hover { color: var(--color-text-primary); }
+  .docs nav a[aria-current] { color: var(--color-text-primary); background: var(--color-surface); }
+  .docs .toc .d3 a { padding-left: 22px; }
+  .docs .toc h2 { margin-top: 0; }
+  .docs .others { margin: 24px 0 0; padding-left: 10px; }
+  .versions { display: flex; border: 1px solid var(--color-border); border-radius: var(--radius-md); width: fit-content; }
+  .versions a { padding: 4px 12px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
+  .docs article { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-content: start; }
+  .turn { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid var(--color-border); padding-top: 24px; }
+  .turn a { display: grid; text-decoration: none; }
+  .turn .next { margin-left: auto; text-align: right; }
+
+  .md > * + * { margin-top: 18px; }
+  .md h1 { font-size: 34px; }
+  .md h2 { margin-top: 52px; padding-bottom: 8px; border-bottom: 1px solid var(--color-border); font-size: 24px; }
+  .md h3 { margin-top: 36px; }
+  .md h4 { margin-top: 28px; }
+  .md p, .md li, .md td { color: #d4d4d4; }
+  .md li + li { margin-top: 6px; }
+  .md ul, .md ol { padding-left: 22px; }
+  .md :not(pre) > code { background: var(--color-surface); padding: 1px 5px; border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+  .md pre { padding: 16px; overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-rail) !important; line-height: 1.6; }
+  .md table { display: block; width: fit-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 14px; }
+  .md th, .md td { text-align: left; vertical-align: top; padding: 10px 14px; border: 1px solid var(--color-border); min-width: 110px; }
+  .md th { font-weight: 500; }
+  .md td code { overflow-wrap: normal !important; }
+  .md img { border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .md blockquote { margin-inline: 0; padding-left: 16px; border-left: 2px solid var(--color-border-strong); }
+  @media (max-width: 1150px) { .docs { grid-template-columns: 210px minmax(0, 1fr); } .docs .toc { display: none; } }
+  @media (max-width: 900px) {
+    .docs { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 20px; }
+    .docs .menu { position: static; max-height: none; border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 10px 16px; }
+    .docs .menu summary { display: list-item; cursor: pointer; font-weight: 500; }
+    .docs .menu nav { padding: 12px 0; }
+    .docs .menu li a { padding-block: 9px; }
+    .md h1 { font-size: 28px; }
+  }
+</style>

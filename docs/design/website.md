@@ -15,14 +15,31 @@ The address is in one place, `website/site.config.mjs`. It has the path of GitHu
 
 | Page | What it is for | Where the content comes from |
 | --- | --- | --- |
-| `/` | What Platypus is, how to install it, what it cannot do yet | Written by hand; the grid of squares comes from the test results; the pictures from `docs/screenshots` |
+| `/`, `/zh/` | What Platypus is, how to install it, what it cannot do yet | The words in `src/i18n`; the globe from the web UI; the grid of squares comes from the test results; the pictures from `docs/screenshots` |
 | `/platforms/` | What works on which system | Manifests, `platforms.yaml`, `results.json`, `.goreleaser.yaml` |
 | `/plugins/`, `/plugins/<function>/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the registry |
 | `/plugins/index.json` | The marketplace index a server reads. Written only when there are packages, so not published yet | The same packages |
 | `/docs/…`, `/docs/v2.0.0-rc.1/…` | The guides, for main and for each release | `docs/`, in the tree and at the tag. Nothing is copied into the repository |
+| `/zh/docs/quickstart/` | The quickstart in Chinese | `docs/zh/quickstart.md` |
 | `/v1/`, 404 | Where people with old links end up | Written by hand |
 
-The navigation is four tabs, Overview, Platforms, Plugins and Docs, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. What the site has of its own is the grid on the first page: one square per recorded check, with the failed and the skipped ones visible.
+The navigation is four tabs, Overview, Platforms, Plugins and Docs, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. The first page shows further down one square per recorded check, with the failed and the skipped ones visible.
+
+## The first screen
+
+A globe with example hosts turns until one of them is in the middle, and the terminal of that host opens below it and runs a few commands; then the next host. The globe is the web UI's `MapEngine` (`desktop/frontend/src/components/hostmap`), imported as it is, so the dots, the colours and the projection are the same. `Stage.astro` has the hosts and the commands, `stage.ts` shows them bit by bit. The hosts and the output are made up, and the caption says so.
+
+It costs about 20 KB, compressed. The script is loaded when the picture is seen and the page is idle, so the headline and the install command never wait for it; without it the first terminal is there as plain text. It stops when it is out of view, in a hidden tab and with the button, and stands still when the reader prefers reduced motion. A text for screen readers says what it shows. A phone gets the globe above the text of the terminal, no names of hosts but the picked one, and fewer commands.
+
+## Chinese
+
+The first page and the quickstart exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). Everything else is English, and links to it from Chinese pages are marked 英文, by the middleware. Search covers the English pages only.
+
+`pnpm check` fails when an English text changed and its Chinese one did not follow: `src/i18n/zh.json` holds a hash of the English text each translation was made from. Change the Chinese, then run `pnpm zh:done`. The check also compares the commands of the quickstart. It cannot tell whether the translation is right.
+
+## At a release
+
+Change `RELEASE` in `site.config.mjs`. When the new release is fit for the open internet, take the warning away beside the install command: `warning` in both files of `src/i18n`, and the paragraph after the command in `docs/quickstart.md` and `docs/zh/quickstart.md`.
 
 ## Generator: Astro, not Docusaurus
 
@@ -76,7 +93,7 @@ Rows are in `website/data/features.yaml`, columns in `website/data/platforms.yam
 
 One entry is one function, such as "See disk usage", with its packages for each system: plugins with the same `feature` are one entry. Its page shows each package with its own permissions.
 
-The risk badge is the web UI's own (`desktop/frontend/src/lib/capabilities.ts`): the highest risk among the permissions, with the names of the permissions that cause it beside it. The list explains the scale above the entries.
+The risk badge is the web UI's own (`desktop/frontend/src/lib/capabilities.ts`): the highest risk among the permissions, with the names of the permissions that cause it beside it. The list explains the scale above the entries, folded; the link on a plugin's page opens it.
 
 The index keeps the server's format (`internal/core/plugin/catalog.go`) with two more fields, `manifest_sha256_hex` and `os_targets`, which today's servers ignore. Built-in plugins are shown on the site but are **not in the index**: a server would offer to install what it already has. Permissions come from each manifest, in the words of the web UI, whose `capabilities.ts` is imported.
 
@@ -123,7 +140,7 @@ Made by the owner on 2026-12-22.
 | --- | --- |
 | Hosting | GitHub Pages |
 | Domain | One the owner controls, not named yet. No server is told to use the index before that: the address ends up in servers' settings |
-| Languages | English only at first |
+| Languages | English; the first page and the quickstart also in Chinese (2026-12-23) |
 | Official index on by default | No. The operator sets `--plugin-index`. On by default also means that every server calls the site every 15 minutes, which is the operator's choice |
 | Who may submit plugins | Anyone, by pull request; the owner reviews every version |
 | Light mode | No. The web UI and its pictures are dark only |

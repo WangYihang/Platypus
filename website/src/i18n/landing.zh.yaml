@@ -1,0 +1,57 @@
+# 首页的中文文字，键与 landing.en.yaml 相同。英文改了以后，先改这里，
+# 再运行 "pnpm zh:done"。
+title: Platypus：在一个地方管理你的所有主机
+description: 自己部署的主机管理平台：网页终端、文件、资产清单、安全检查、告警和插件，全部走同一条加密连接。
+h1: 所有主机，打开浏览器就能管
+lead: Platypus 是一个由你自己部署的服务端。每台主机上装一个小巧的 agent，它通过加密连接连到服务端，你就能在浏览器里管理全部主机：开终端、传文件、查资产、看安全问题。
+install: '在 Linux 或 macOS 上安装服务端。装好后看<a href="/zh/docs/quickstart/">快速开始</a>，也可以用 <a href="/docs/deploy-compose/">Docker Compose</a> 或 <a href="/docs/deploy-kubernetes/">Kubernetes</a> 部署。'
+warning: <strong>目前装到的是 {release}，还是测试版。</strong>请先在内网试用，不要放到公网上。新版本正在准备中。
+stage:
+  alt: 示意图：地球上分布着多台主机。选中其中一台，它的终端就在下方打开，并执行几条命令：法兰克福的 web-01 没有失败的服务；新加坡的 files-01 磁盘快满了，占空间的是一份旧备份；圣保罗的 pi-home 在路由器后面，照样能连上。然后轮到下一台。
+  caption: 主机和输出均为示例。
+  pause: 暂停
+  play: 播放
+  places: { web-01: 法兰克福, files-01: 新加坡, pi-home: 圣保罗 }
+shot:
+  alt: 项目概览页：最上面是安全问题、等待批准的主机和离线主机，下面是整体数据和最近的活动
+  caption: 本页图片中的主机、用户和安全问题都是示例，界面为英文。
+features:
+  - h: 不开端口，也能在浏览器里用终端
+    p: 连接由 agent 主动发起，所以在 NAT 或防火墙后面的主机不用放行任何入站端口。你可以开终端、浏览文件、上传下载，事后还能回放录下来的会话。大文件上传途中断线，恢复后会自动接着传；终端里也能用 <code>sz</code> 和 <code>rz</code>。
+    more: '<a href="/docs/agent-link/">连接的原理</a>、<a href="/docs/terminal/">终端</a> {next}'
+    alt: 主机页面下方打开的终端
+  - h: 每台主机上有什么，一目了然
+    p: 进程、软件包、服务、容器、SSH 配置和密钥、登录记录、环境变量和命令历史，还有硬件、开发工具、Git 仓库，以及每个端口是哪个进程在监听。其中一部分会自动检查并列出安全问题。你可以把几台主机放在一起对比，也可以导出一台主机的报告。
+    more: '<a href="/docs/host-inventory/">主机资产清单</a>和<a href="/docs/host-report/">主机报告</a> {next}'
+    alt: 一台主机的 SSH 检查：上面是两个安全问题，下面是 sshd 实际生效的配置
+  - h: 一百台主机，一次搞定
+    p: 给主机打标签，按标签筛选，然后对它们统一执行命令、升级 agent 或安装插件。关掉网页任务也会继续，当时离线的主机可以之后重试。
+    more: '<a href="/docs/hosts/">标签和批量操作</a> {next}'
+    alt: 批量任务：在多台主机上执行同一条命令，列出每台的结果和退出码
+  - h: 你不在的时候发生了什么，回来都能看到
+    p: 每台主机每分钟记录一次 CPU、内存、磁盘和网络流量。出现新的 SSH 密钥、可疑登录、新的严重安全问题或进程因内存不足被杀时会告警；磁盘快满的告警需要手动开启。告警可以发到 Slack、Telegram、Discord、飞书、邮箱、手机或 webhook。
+    more: '<a href="/docs/hosts/#usage">资源用量</a>和<a href="/docs/alerts/">告警</a> {next}'
+    alt: 一台主机 24 小时的资源用量：CPU、内存、负载和网络流量
+trio:
+  - h: 插件在沙箱里运行
+    p: agent 能读什么、做什么，由签过名的 WebAssembly 插件决定。每个插件都要列出自己会用到的命令和路径，除此之外什么也碰不到。
+    more: '<a href="/plugins/">浏览插件</a>'
+  - h: AI 能做什么，由你决定
+    p: Claude Code 等 MCP 客户端可以查看你的主机，权限与它所用令牌的用户相同。默认不能执行命令，除非你允许。
+    more: '<a href="/docs/mcp/">接入 AI 客户端</a> {next}'
+  - h: 单个文件就能跑，也能组集群
+    p: 服务端就是一个可执行文件，自带网页界面和数据库。也提供 Compose 配置和 Helm chart。
+    more: '<a href="/zh/docs/quickstart/">选一种部署方式</a>'
+evidence:
+  h: 测试结果都在这里，没测到的也列出来
+  p: "{day}，我们用真实的服务端，加上这 {distributions} 个发行版容器里的真实 agent 做了测试：共 {all} 项检查，通过 {passed} 项，失败 {failed} 项，{open} 项没有运行。"
+  legend: 一个方块是一项检查：绿色为通过，黄色为失败，空心为没有运行。
+  more: '<a href="/platforms/">查看所有平台和功能</a>'
+limits:
+  h: 开始之前
+  items:
+    - '<strong>目前只在 Linux 上测试过。</strong>{macos} 和 {windows} 的 agent 也有，大部分功能也为它们写好了，但还没有测试记录。详情见<a href="/platforms/">平台支持表</a>。'
+    - '<strong>第 2 版还是候选版本。</strong>标有 {next} 的内容已经在 main 分支上，但不在 {release} 里。完整列表见<a href="/docs/whats-new/">更新内容</a>。'
+    - '<strong>还没有端口转发。</strong>计划见 <a href="{repository}/issues/491">issue 491</a>。'
+    - <strong>只能用于你自己的，或你有权管理的主机。</strong>agent 通常以 root 身份运行，所以请像保护最重要的主机那样保护服务端。
+next: 下个版本
