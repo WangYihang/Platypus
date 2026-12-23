@@ -267,9 +267,10 @@ export const router = createBrowserRouter(routeTree);
 // Left to rendering they come one after the other: a page's only once its
 // frame is there, and that only once the projects are.
 function fetchPages(at: { pathname: string }) {
-    const loads = (matchRoutes(routeTree, at) ?? []).map(({ route }) =>
-        (route.handle as ReturnType<typeof page>["handle"] | undefined)?.load(),
-    );
+    const loads = (matchRoutes(routeTree, at) ?? []).flatMap(({ route }) => {
+        const handle = route.handle as ReturnType<typeof page>["handle"] | undefined;
+        return handle ? [handle.load()] : [];
+    });
     // Rendering asks again, and reports a failure.
     fetched = Promise.allSettled(loads);
 }
