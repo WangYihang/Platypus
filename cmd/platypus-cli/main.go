@@ -1,7 +1,6 @@
-// Command platypus-cli is the developer-side Platypus tool. It hosts
-// helpers that plugin authors and operators run on their own
-// workstation — keygen, sign, verify, manifest validation, and other
-// build-time utilities. Distinct from platypus-server / platypus-agent
+// Command platypus-cli is the Platypus tool for an operator's or a plugin
+// author's own machine: port forwarding through a host, and helpers such
+// as keygen, sign, verify and manifest validation. Distinct from platypus-server / platypus-agent
 // so production deployments don't ship developer commands.
 //
 // Subcommand entry points live in sibling files under this directory
@@ -22,17 +21,18 @@ import (
 )
 
 // cli is the top-level kong root. Each top-level subcommand groups
-// related operations (today: `plugin`); leaves are the actual
+// related operations (`forward` is one by itself); leaves are the actual
 // commands kong routes to.
 var cli struct {
 	Version kong.VersionFlag `help:"Print platypus-cli version and exit."`
+	Forward forwardCmd       `cmd:"" help:"Forward ports, or a SOCKS proxy, through a host."`
 	Plugin  pluginCmd        `cmd:"" help:"Plugin author tooling: keygen, sign, verify, validate."`
 }
 
 func main() {
 	kctx := kong.Parse(&cli,
 		kong.Name("platypus-cli"),
-		kong.Description("Platypus developer tooling. Plugin authoring + build-time helpers."),
+		kong.Description("Platypus on your own machine: port forwarding through a host, and tools for plugin authors."),
 		kong.Vars{"version": version.Version},
 		kong.UsageOnError(),
 	)

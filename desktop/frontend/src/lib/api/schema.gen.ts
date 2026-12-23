@@ -3146,6 +3146,11 @@ export interface HostResponse {
     fingerprint: string;
     fingerprint_fallback: boolean;
     first_seen_at: string;
+    /**
+     * ForwardsPorts: the agent is new enough for port forwarding and was
+     * not started with --no-forwarding.
+     */
+    forwards_ports: boolean;
     gpu_summary?: string;
     hostname?: string;
     id: string;
@@ -4410,6 +4415,18 @@ export interface OomKill {
     service?: string;
     /** ServiceLimit: the service reached its own limit. */
     service_limit?: boolean;
+}
+
+export interface OpenTunnelRequest {
+    /** its id, or its name if no other host has it */
+    host: string;
+    mode: "ports" | "socks";
+}
+
+export interface OpenTunnelResponse {
+    code: string;
+    expires_at: string;
+    id: string;
 }
 
 export interface OperationsHostRef {
@@ -6283,6 +6300,33 @@ export interface TransferUpload {
 export interface TrustPublisherRequest {
     name?: string;
     pubkey: string;
+}
+
+export interface TunnelPolicyRequest {
+    enabled: boolean;
+    targets: string[];
+}
+
+export interface TunnelPolicyResponse {
+    enabled: boolean;
+    /** ServerEnabled is the switch of the server; both must be on. */
+    server_enabled: boolean;
+    targets: TunnelTarget[];
+}
+
+export interface TunnelResponse {
+    host_id: string;
+    hostname: string;
+    id: string;
+    mode: "ports" | "socks";
+    started_at: string;
+    user_id: string;
+    username: string;
+}
+
+export interface TunnelTarget {
+    metadata: boolean;
+    target: string;
 }
 
 export interface USB {

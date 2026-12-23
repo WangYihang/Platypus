@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Download } from "lucide-react";
 import { Link } from "react-router-dom";
 
+import CertificateDownload from "@/components/CertificateDownload";
 import CopyBlock from "@/components/CopyBlock";
 import Disclosure from "@/components/Disclosure";
 import Mono from "@/components/Mono";
@@ -12,7 +12,7 @@ import type { IssueAccountPATResponse, MCPInfo } from "@/lib/api";
 import { spaced } from "@/lib/nouns";
 
 import { AGENTS_PATH } from "./access";
-import { type AIClient, CA_FILE, type Shell, trustCommand } from "./clients";
+import { type AIClient, type Shell, trustCommand } from "./clients";
 import ConnectionStatus from "./ConnectionStatus";
 import { locale, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
@@ -126,12 +126,7 @@ function CertificateStep({ client, pem, shell }: { client: AIClient; pem: string
             <span className="text-text-secondary">
                 {t(`account:agents.certificate.${how}`)}
             </span>
-            <Button asChild size="sm" variant="outline" className="w-fit">
-                <a href={`data:application/x-pem-file,${encodeURIComponent(pem)}`} download={CA_FILE}>
-                    <Download />
-                    {CA_FILE}
-                </a>
-            </Button>
+            <CertificateDownload pem={pem} />
             {variable && <CopyBlock text={trustCommand(variable, shell)} />}
         </>
     );

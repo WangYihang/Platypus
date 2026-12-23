@@ -40,6 +40,9 @@ type Deps struct {
 	// Uploads runs uploads in parts; cancel_transfer cancels them there.
 	// Nil when the caller has none.
 	Uploads *FileUploads
+	// Tunnels are the open tunnels of this replica. Nil disables port
+	// forwarding.
+	Tunnels *Tunnels
 	// HostJobs cancels an archived host's background jobs. Nil skips
 	// that step of archive_host.
 	HostJobs HostJobCanceller
@@ -143,6 +146,7 @@ type Service struct {
 	nameLimiter Limiter
 	cancels     TransferCanceler
 	uploads     *FileUploads
+	tunnels     *Tunnels
 	jobs        HostJobCanceller
 	upg         *AgentUpgrades
 	bulk        *BulkTasks
@@ -443,6 +447,13 @@ type Service struct {
 	Dispatch         *Op[DispatchRequest, DispatchResult]
 	OpenTerminal     *Op[TerminalRequest, Terminal]
 
+	OpenTunnel      *Op[OpenTunnelRequest, NewTunnel]
+	ConnectTunnel   *Op[ConnectTunnelRequest, Tunnel]
+	ListTunnels     *Op[ProjectRequest, TunnelList]
+	EndTunnel       *Op[TunnelRequest, Done]
+	GetTunnelPolicy *Op[ProjectRequest, TunnelPolicyView]
+	SetTunnelPolicy *Op[SetTunnelPolicyRequest, TunnelPolicyView]
+
 	ListRecordings       *Op[ListRecordingsRequest, RecordingPage]
 	GetRecording         *Op[RecordingRequest, RecordingView]
 	OpenRecordingCast    *Op[RecordingRequest, RecordingCast]
@@ -527,7 +538,7 @@ type Service struct {
 func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, nameLimiter: d.NameLimiter,
-		cancels: d.Cancels, uploads: d.Uploads, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
+		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle,
@@ -585,6 +596,7 @@ func New(d Deps) *Service {
 	s.registerRoles()
 	s.registerSessions()
 	s.registerTerminal()
+	s.registerTunnels()
 	s.registerRecordings()
 
 	s.registerAuth()

@@ -61,6 +61,7 @@ const SettingsShell = page(() => import("./pages/settings/SettingsShell"));
 const GeneralSettings = page(() => import("./pages/settings/GeneralSettings"), "settings");
 const ProjectMembers = page(() => import("./pages/settings/ProjectMembers"), "settings");
 const CollectionSettings = page(() => import("./pages/settings/CollectionSettings"), "inventory", "logs", "settings");
+const PortForwardingSettings = page(() => import("./pages/settings/PortForwardingSettings"), "tunnels");
 const Preferences = page(() => import("./pages/Preferences"), "preferences");
 const Account = page(() => import("./pages/Account"), "account");
 const ConnectAgentPage = page(() => import("./pages/account/agents/ConnectAgentPage"), "account");
@@ -255,6 +256,7 @@ export const routeTree: RouteObject[] = [
                                     { path: "general", ...GeneralSettings },
                                     { path: "members", ...ProjectMembers },
                                     { path: "collection", ...CollectionSettings },
+                                    { path: "port-forwarding", ...PortForwardingSettings },
                                 ],
                             },
                             ...Object.entries(MOVED_PAGES).map(([from, to]) => ({

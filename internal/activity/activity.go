@@ -122,6 +122,15 @@ func (r *Recorder) RecordWithContext(ctx context.Context, in Input) {
 	}
 }
 
+// Write stores one row before it returns, for an event that must not go on
+// unrecorded. It returns the id of the row, for
+// storage.ActivityRepo.Complete.
+func Write(ctx context.Context, db *storage.DB, in Input) (int64, error) {
+	ev := buildActivity(in)
+	err := db.Activities().Record(ctx, ev)
+	return ev.ID, err
+}
+
 // Time runs fn, measures duration, and records a row based on fn's
 // return value. The caller's error is returned unchanged; audit-write
 // errors are swallowed (via the recorder's log-on-fail policy).

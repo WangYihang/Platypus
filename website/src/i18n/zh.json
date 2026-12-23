@@ -140,7 +140,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/hardening.md": {
-    "hash": "04a7e3a834505051",
+    "hash": "f4850262b8fcf0e3",
     "date": "2026-12-23"
   },
   "docs/zh/host-report.md": {
@@ -160,7 +160,11 @@
     "date": "2026-12-23"
   },
   "docs/zh/permissions.md": {
-    "hash": "ab5a9c080ec21194",
+    "hash": "b31a8e4afd4ff967",
+    "date": "2026-12-23"
+  },
+  "docs/zh/port-forwarding.md": {
+    "hash": "f7dba20f722f1fe0",
     "date": "2026-12-23"
   },
   "docs/zh/terminal.md": {
