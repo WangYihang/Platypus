@@ -7,7 +7,7 @@ import { getEntry } from "astro:content";
 import Base from "./Base.astro";
 import Block from "../components/Block.astro";
 import Command from "../components/Command.astro";
-import { langOf, ZH } from "../lib/i18n.mjs";
+import { inLang, langOf, ZH } from "../lib/i18n.mjs";
 import { words } from "../lib/words.mjs";
 import { BASE, REPOSITORY } from "../../site.config.mjs";
 
@@ -32,6 +32,8 @@ const CHOICES = { linux: "Linux", macos: "macOS", windows: "Windows", docker: do
       <p class="lead">{t.lead}</p>
       {warning && <p class="small test" set:html={warning} />}
     </div>
+
+    <p class="look"><strong>{t.look.h}</strong> <span>{t.look.p}</span> <a class="btn" href={inLang(lang, "/try/")}>{t.look.link}</a></p>
 
     <ol class="steps">
       <li>
@@ -131,6 +133,8 @@ const CHOICES = { linux: "Linux", macos: "macOS", windows: "Windows", docker: do
   .steps :global(p code) { overflow-wrap: anywhere; }
   .steps :global(p a.mono) { overflow-wrap: anywhere; }
   .test { padding-left: 12px; border-left: 2px solid var(--color-warning); max-width: 75ch; }
+  .look { max-width: 960px; margin: -12px 0 48px; padding: 14px 16px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .look span { color: var(--color-text-secondary); font-size: 15px; }
   .part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 
   fieldset { margin: 4px 0 8px; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
@@ -160,6 +164,7 @@ const CHOICES = { linux: "Linux", macos: "macOS", windows: "Windows", docker: do
     .steps h2 { padding-left: 42px; min-height: 30px; display: flex; align-items: center; }
     .steps h2::before { width: 30px; height: 30px; font-size: 15px; }
     fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .look { grid-template-columns: minmax(0, 1fr); justify-items: start; }
     .see { flex-direction: column; }
     section { margin-top: 56px; }
   }

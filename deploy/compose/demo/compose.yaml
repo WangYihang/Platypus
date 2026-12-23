@@ -1,0 +1,134 @@
+# A look at Platypus in containers: the server and three demo hosts.
+#
+#   docker compose up -d            start; needs Docker 28 or later
+#   docker compose logs password    username and password
+#   docker compose down --volumes   remove containers, networks and all data
+#
+# Then open https://localhost:9443. What it does and what it cannot protect
+# you from: https://platypus.execve.workers.dev/try/
+name: platypus-demo
+
+# Every container gets these limits.
+x-limits: &limits
+  cap_drop: [ALL] # none of the special rights that root has
+  security_opt: ["no-new-privileges:true"] # and no way to get them later
+  mem_limit: 256m
+  cpus: 1
+  pids_limit: 200
+  logging: { driver: json-file, options: { max-size: 5m, max-file: "2" } }
+
+# The three demo hosts. They have no way out to the internet, only to the server.
+x-host: &host
+  <<: *limits
+  init: true
+  networks: [hosts]
+  command: [/opt/platypus/agent, --data-dir=/var/lib/platypus, --mesh-discovery=false]
+  environment:
+    PLATYPUS_INSTALL_TOKEN_FILE: /opt/platypus/invitation
+    NO_PROXY: "*"
+  depends_on:
+    agent: { condition: service_completed_successfully }
+
+services:
+  # Makes a random password and a random token for the hosts at the first
+  # start, prints the password and ends. It has no network.
+  password:
+    <<: *limits
+    image: alpine:3.25.1
+    network_mode: none
+    read_only: true
+    volumes: ["secrets:/secrets"]
+    command:
+      - sh
+      - -euc
+      - |
+        random() { tr -dc a-z2-7 </dev/urandom | head -c "$$1"; }
+        cd /secrets
+        [ -s password ] || random 20 >password
+        [ -s token ] || echo "plt_$$(random 20).$$(random 40)" >token
+        echo "Username: admin"
+        echo "Password: $$(cat password)"
+
+  # The Platypus server with the web interface.
+  server:
+    <<: *limits
+    image: ghcr.io/wangyihang/platypus-server:v2.0.0-rc.1
+    user: "65532:65532" # not root
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    mem_limit: 512m
+    stop_grace_period: 40s
+    # 127.0.0.1: only this computer can open it. If port 9443 is taken, change
+    # the first 9443, for example to 127.0.0.1:9444:9443.
+    ports: ["127.0.0.1:9443:9443"]
+    networks: [browser, hosts]
+    dns: 127.0.0.1 # it cannot look up names outside
+    volumes: ["data:/app/data", "secrets:/secrets:ro"]
+    environment:
+      PLATYPUS_EXTERNAL_ADDR: server:9443
+      PLATYPUS_BOOTSTRAP_ADMIN_USERNAME: admin
+      PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD_FILE: /secrets/password
+      # The token lets three hosts in, without waiting for approval.
+      PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_FILE: /secrets/token
+      PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_MAX_USES: "3"
+      PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_AUTO_APPROVE: "true"
+      NO_PROXY: "*"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/platypus-server", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      start_period: 5m
+      start_interval: 2s
+    depends_on:
+      password: { condition: service_completed_successfully }
+
+  # Gets the agent for this processor and the invitation from the server above,
+  # puts them on a volume for the hosts and ends.
+  agent:
+    <<: *limits
+    image: alpine:3.25.1
+    read_only: true
+    networks: [hosts]
+    volumes: ["agent:/opt/platypus", "secrets:/secrets:ro"]
+    command:
+      - sh
+      - -euc
+      - |
+        cd /opt/platypus
+        get() { wget -q -Y off --no-check-certificate -O "$$1.new" "https://server:9443/$$2" && mv "$$1.new" "$$1"; }
+        case $$(uname -m) in x86_64) cpu=amd64 ;; aarch64) cpu=arm64 ;; *) uname -m; exit 1 ;; esac
+        get invitation "api/v1/install/$$(cat /secrets/token)?format=bundle"
+        get agent "v1/artifacts/linux/$$cpu/latest"
+        chmod 755 agent
+    depends_on:
+      server: { condition: service_healthy }
+
+  web:
+    <<: *host
+    image: debian:13.8-slim
+    hostname: web-1
+    volumes: ["agent:/opt/platypus:ro", "web:/var/lib/platypus"]
+  db:
+    <<: *host
+    image: rockylinux/rockylinux:9.9-minimal
+    hostname: db-1
+    tmpfs: ["/root:mode=700"] # root may not write to the /root of this image
+    volumes: ["agent:/opt/platypus:ro", "db:/var/lib/platypus"]
+  cache:
+    <<: *host
+    image: ubuntu:26.04
+    hostname: cache-1
+    volumes: ["agent:/opt/platypus:ro", "cache:/var/lib/platypus"]
+
+networks:
+  # Carries the port above to this computer. Without masquerading, answers from
+  # the internet do not find their way back, so the server has no connection to it.
+  browser:
+    driver_opts: { com.docker.network.bridge.enable_ip_masquerade: "false" }
+  # Internal: no route out. Isolated: not to this computer either.
+  hosts:
+    internal: true
+    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated }
+
+# Named volumes only; no folder of this computer is mounted anywhere.
+volumes: { secrets: , data: , agent: , web: , db: , cache: }

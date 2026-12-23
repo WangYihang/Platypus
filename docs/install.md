@@ -1,6 +1,7 @@
 # Install
 
-There are four ways to run the server.
+There are four ways to run the server. If you only want to look at Platypus, start
+with the [demo in containers](#just-have-a-look), which you can remove with one command.
 
 | Way | Take it when |
 |---|---|
@@ -190,6 +191,39 @@ kubectl delete namespace platypus
 
 Ingress, your own certificate, several replicas and monitoring are in
 [Deploying on Kubernetes](deploy-kubernetes.md).
+
+## Just have a look
+
+[deploy/compose/demo/compose.yaml](../deploy/compose/demo/compose.yaml) starts
+the server and three demo hosts in containers, on your own computer only. It
+needs Docker 28 or later. [What the containers may do and what leaves your
+computer](https://platypus.execve.workers.dev/try/) is on a page of its own.
+
+In an empty folder (in Windows PowerShell with `curl.exe` in place of `curl`):
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/deploy/compose/demo/compose.yaml
+docker compose up -d
+```
+
+Open `https://localhost:9443` and log in with the username and the password that
+this prints:
+
+```sh
+docker compose logs password
+```
+
+**Remove**, all data included:
+
+```sh
+docker compose down --volumes
+```
+
+The same with the downloaded images, except those that other containers use:
+
+```sh
+docker compose down --volumes --rmi all
+```
 
 ## Add the first host
 

@@ -19,6 +19,7 @@ The address is in one place, `website/site.config.mjs`. Pages link from the root
 | --- | --- | --- |
 | `/`, `/zh/` | What Platypus is, what it cannot do yet | The words in `src/i18n`; the globe from the web UI; the grid of squares comes from the test results; the pictures from `docs/screenshots` |
 | `/quickstart/`, `/zh/quickstart/` | Start the server, create the first admin, add a host | The words in `src/i18n`; the commands from `docs/install.md` |
+| `/try/`, `/zh/try/` | Look at Platypus in containers, without installing anything | The words in `src/i18n`; the commands from `docs/install.md` |
 | `/platforms/` | What works on which system | Manifests, `platforms.yaml`, `results.json`, `since.json`, `.goreleaser.yaml` |
 | `/changelog/`, `/zh/changelog/` | What changed in each version, and what to do when upgrading. Each has an Atom feed of the releases, `atom.xml` | `CHANGELOG.md`, and the summaries in `data/changelog.yaml` |
 | `/plugins/`, `/plugins/<function>/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the registry |
@@ -52,7 +53,7 @@ The figures on the first page are in the first screen, below the buttons (`Figur
 
 ## Install
 
-The first page has no commands, only a button to the quick start and one to the docs, and a line with the present version, which says when that is a test version.
+The first page has no commands, only buttons to the quick start, the demo and the docs, and a line with the present version, which says when that is a test version.
 
 `docs/install.md` is an ordinary page. Each section with commands is one way to run the server; `Doc.astro` shows them as tabs and follows the `#` of the address, and without a script they stand one below the other.
 
@@ -62,9 +63,23 @@ The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder o
 
 `scripts/check-install.mjs`, part of `pnpm check`, fails when the versions on the page, in both Compose files, in the chart and in `RELEASE` differ, when the quick file is less strict than the full one, when the page names a file or a setting that does not exist, and when the built quick start shows other commands than the page. It runs none of the commands: at a release, run them once from an empty folder.
 
+## The demo in containers
+
+`/try/` is for visitors who want to look, and who do not want to run an unknown program on their machine. It has a page of its own, because none of the three steps of the quick start applies to it, and because it says what the containers may do and what leaves the computer. The first page and the quick start link to it; the navigation does not. Its commands are the `sh` blocks of `docs/install.md`; the `bash` ones there are the ways to install.
+
+`deploy/compose/demo/compose.yaml` should stay short enough to read before running it. Decisions in it:
+
+- The password and the token for the hosts are made at the first start by a container without a network, and `docker compose logs password` shows the password. The file has neither.
+- One container on the internal network fetches the agent and the invitation from the server. So the hosts need no download tool and no internet, and are the plain images of Debian, Rocky Linux and Ubuntu. That first request does not check the certificate, as there is nothing yet to check it against; only the containers of the demo are on that network. All hosts need `bash`: the terminal of 2.0.0-rc.1 does not open without it, for example on Alpine.
+- The hosts run the agent as root without any capability. Files, terminal, processes, packages and users work with that.
+- `internal` takes the route to the internet from the hosts, and `isolated`, which needs Docker 28, the address of the computer on that network. The server cannot be on an internal network alone, as Docker publishes no port there. Its other network has no masquerading, so no answer from the internet reaches it, and it can look up no names. It can still reach services of the computer that listen on all addresses.
+- LAN discovery of the mesh is off in the agents. In the server it is a setting of the web UI, and its multicasts stay on the two networks.
+
+`check-install.mjs` compares the protections with this list, and `deploy/compose/demo/smoke-test.sh` starts the demo twice and removes it. Run it at a release.
+
 ## Chinese
 
-The first page, the quick start, the download page, the sponsor page, the install page, the quickstart and the changelog exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). Everything else is English, and links to it from Chinese pages are marked 英文, by the middleware. Search covers the English pages only.
+The first page, the quick start, the demo, the download page, the sponsor page, the install page, the quickstart and the changelog exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). Everything else is English, and links to it from Chinese pages are marked 英文, by the middleware. Search covers the English pages only.
 
 `pnpm check` fails when an English text changed and its Chinese one did not follow: `src/i18n/zh.json` holds a hash of the English text each translation was made from. Change the Chinese, then run `pnpm zh:done`. The check also compares the commands of the two docs pages. It cannot tell whether the translation is right.
 
