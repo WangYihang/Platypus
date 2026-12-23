@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"slices"
 	"sync"
 	"time"
 
@@ -109,6 +110,11 @@ var mandatorySystemPlugins = []string{
 	"com.platypus.sys-security",
 	"com.platypus.sys-config-audit",
 }
+
+// notOnWindows are plugins that say in their manifest that they run
+// everywhere, but look at Linux paths only: on Windows they would report
+// that all is well without having looked at anything.
+var notOnWindows = []string{"com.platypus.sys-security", "com.platypus.sys-config-audit"}
 
 // systemPluginCatalog is the enumerate-once snapshot of a system
 // bundle: the latest staged version of each plugin, and the publisher
@@ -327,6 +333,9 @@ type systemReconcile struct {
 // whether it installed anything.
 func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginInfo) bool {
 	agentID, gate := r.agentID, r.gate
+	if r.agentOS == "windows" && slices.Contains(notOnWindows, id) {
+		return false
+	}
 	if !platformMatches(info.OSTargets, r.agentOS) {
 		log.Info("plugin sync: skip %s for %s — os_targets=%v doesn't include %q",
 			id, agentID, info.OSTargets, r.agentOS)

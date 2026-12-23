@@ -122,7 +122,8 @@ const TABLE = [
         },
     },
 
-    { key: "security", group: "security", plugins: sys("security") },
+    // The checks and the places of the audit are paths of Linux, some of macOS.
+    { key: "security", group: "security", plugins: { linux: sys("security"), darwin: sys("security") } },
     {
         key: "ssh",
         group: "security",
@@ -168,7 +169,7 @@ const TABLE = [
         plugins: { linux: sys("file-caps-linux") },
         live: true,
     },
-    { key: "config", group: "security", plugins: sys("config-audit") },
+    { key: "config", group: "security", plugins: { linux: sys("config-audit"), darwin: sys("config-audit") } },
 
     {
         key: "logs",

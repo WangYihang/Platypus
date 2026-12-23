@@ -508,6 +508,24 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	}
 }
 
+// Plugins that look at Linux paths only do not go to Windows, neither by
+// default nor because the host's list names them.
+func TestReconcileSystemPlugins_NotOnWindows(t *testing.T) {
+	sess := &fakeSession{}
+	gate := &pluginGate{support: plugincompat.Resolve(currentAdvertisement()), now: time.Now, warnf: t.Logf, reqs: plugincompat.NewCache()}
+	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", specsOf(notOnWindows...), "windows", "amd64", sysplugins.PrebuiltFS(), gate); err != nil {
+		t.Fatal(err)
+	}
+	if len(sess.calls) < 10 {
+		t.Errorf("only %d calls", len(sess.calls))
+	}
+	for _, call := range sess.calls {
+		if slices.Contains(notOnWindows, call.pluginID) {
+			t.Errorf("%s was sent to a Windows host", call.pluginID)
+		}
+	}
+}
+
 // TestMandatorySystemPlugins_Bundled guards against a typo or a
 // missing staged bundle silently degrading the default install set.
 func TestMandatorySystemPlugins_Bundled(t *testing.T) {
