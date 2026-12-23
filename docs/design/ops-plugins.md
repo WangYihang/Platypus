@@ -223,7 +223,7 @@ new permission** (it may read `/`). `hash_files` does not fit: it reads contents
 
 **How it is read:** list the directories of the pattern, `stat` the matches; name, size and
 time only. **Limits:** 100 directories, 100,000 entries each, then "too many files, not checked",
-which is not "good". Needs the [listing error](#found-on-the-way) fixed.
+which is not "good". Needs the [fix of listings](#found-on-the-way).
 
 | Problem | When |
 |---|---|
@@ -267,7 +267,7 @@ sizes leave the host, no content.
 | 5 | `sys-hardware-linux` B: SMART | 4, decision 3 | **yes** |
 | 6 | `sys-systemd-linux`: `collect_services`, OpenRC | – | **yes** |
 | 7 | #583 server and page | 1, 6 | – |
-| 8 | `sys-files-read`: `newest_files`, listing error | – | **yes** |
+| 8 | `sys-files-read`: `newest_files` | – | **yes** |
 | 9 | #585 server and page | 1, 7, 8 | – |
 
 - **At the same time:** 1, 2, 4, 6 and 8 touch different files. After 1: 7 and
@@ -280,10 +280,9 @@ sizes leave the host, no content.
 
 ## Found on the way
 
-- **Folder downloads lose files without an error.** `sys-files-read` stops a listing when the cursor does not
-  change, and in file system order it never does: only the first 20,000 entries of
-  a directory are read. A folder with 100,000 files was downloaded with 20,000.
-  Still so on `main` (`walk_dir_pages_from`). Worth fixing before the rest; needs a signature.
+- **Folder downloads lost files without an error**: only the first 20,000 entries
+  of a directory were read. Fixed on this branch, in the agent and in
+  `sys-files-read` 1.1.0.
 - #584 says that a degraded array raises no alert. It does, if `host_health` is on.
 
 ## Not measured
