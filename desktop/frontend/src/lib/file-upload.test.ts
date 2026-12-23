@@ -74,7 +74,7 @@ describe("uploadFile", () => {
         const confirmReplace = vi.fn().mockResolvedValue(true);
         expect(await uploadFile({ ...opts(size), confirmReplace })).toBe(true);
         expect(confirmReplace).toHaveBeenCalledTimes(1);
-        expect(confirmReplace.mock.calls[0][0]).toMatchObject({ path: "/d/a +b.bin", target: { link_to: "/etc/real" } });
+        expect(confirmReplace.mock.calls[0]?.[0]).toMatchObject({ path: "/d/a +b.bin", target: { link_to: "/etc/real" } });
         expect(server.files.get("/etc/real")).toHaveLength(size);
     });
 

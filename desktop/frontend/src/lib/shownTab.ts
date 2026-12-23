@@ -14,6 +14,8 @@ export function useShownTab<E extends HTMLElement>(chosen: string | undefined) {
         // Not scrollIntoView: it would scroll the page to the tabs too.
         const [r, t] = [row.getBoundingClientRect(), tab.getBoundingClientRect()];
         row.scrollLeft += Math.max(t.right + EDGE - r.right, 0) || Math.min(t.left - EDGE - r.left, 0);
+        // chosen says when; the page says which tab that is.
+        // oxlint-disable-next-line react/exhaustive-effect-dependencies
     }, [chosen]);
     return list;
 }

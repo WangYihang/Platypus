@@ -48,6 +48,7 @@ import {
     transferElapsed,
     transferProgressPct,
 } from "./transfers";
+import { nth } from "./list";
 
 const authJSONMock = vi.mocked(authJSON);
 const authFetchMock = vi.mocked(authFetch);
@@ -141,11 +142,11 @@ describe("transfers store", () => {
         );
 
         unsub();
-        const last = seen[seen.length - 1];
+        const last = nth(seen, seen.length - 1);
         expect(last.find((r) => r.id === "ft-1")?.bytes_transferred).toBe(512);
         expect(last.find((r) => r.id === "ft-2")).toBeDefined();
         // ft-2 is newer (later started_at) so it should sort first.
-        expect(last[0].id).toBe("ft-2");
+        expect(last[0]?.id).toBe("ft-2");
     });
 
     it("filters WS events by projectId/hostId scope", async () => {

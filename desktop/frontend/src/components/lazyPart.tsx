@@ -74,13 +74,13 @@ class CodeBoundary extends Component<
     { missing: (error: unknown) => ReactNode; children: ReactNode },
     { error?: unknown }
 > {
-    state: { error?: unknown } = {};
+    override state: { error?: unknown } = {};
 
     static getDerivedStateFromError(error: unknown) {
         return { error };
     }
 
-    render() {
+    override render() {
         const { error } = this.state;
         if (error === undefined) return this.props.children;
         // Any other error is the page's.

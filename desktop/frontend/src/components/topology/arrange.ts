@@ -85,6 +85,7 @@ const stubOf = (card: Size) => (card.width === SMALL_WIDTH ? SMALL_STUB : STUB);
 export const scaleOf = (picture: Size, room: Size) => Math.min(1, room.width / picture.width, room.height / picture.height);
 
 interface Block extends Size {
+    id: string;
     cards: Arranged["cards"];
     lines: Line[];
 }
@@ -109,7 +110,7 @@ function withRows(behind: ReadonlyMap<string, string[]>, rows: number, card: Siz
         for (const block of column) {
             const at = { x: left, y };
             put(block, at, cards, lines);
-            const to = block.cards[0].id;
+            const to = block.id;
             starts.push((from) => {
                 const middle = at.x + card.width / 2;
                 const corner = single ? { x: middle, y: bus } : { x: spine, y: at.y + card.height / 2 };
@@ -131,7 +132,7 @@ const blocksOf = (behind: ReadonlyMap<string, string[]>, id: string, rows: numbe
 
 /** A host and all behind it. */
 function blockOf(behind: ReadonlyMap<string, string[]>, id: string, rows: number, card: Size): Block {
-    const block: Block = { ...card, cards: [{ id, x: 0, y: 0 }], lines: [] };
+    const block: Block = { ...card, id, cards: [{ id, x: 0, y: 0 }], lines: [] };
     const spine = SPINE;
     const stub = stubOf(card);
     const below = card.height + ROW_GAP;
@@ -150,7 +151,7 @@ function blockOf(behind: ReadonlyMap<string, string[]>, id: string, rows: number
                 ...(down === spine ? [] : [{ x: spine, y: bus }, { x: down, y: bus }]),
                 { x: down, y: middle },
             ];
-            block.lines.push(lineTo(inner.cards[0].id, way, { x, y: middle }, alone));
+            block.lines.push(lineTo(inner.id, way, { x, y: middle }, alone));
             y += inner.height + ROW_GAP;
         }
         block.height = Math.max(block.height, y - ROW_GAP);

@@ -27,6 +27,8 @@ export function useKeepRow(list: string, rows: readonly unknown[], body: RefCall
         if (last.control.isConnected || document.activeElement !== document.body) return;
         const all = lines.current?.children;
         if (all) controls(all[Math.min(last.line, all.length - 1)])[last.nth]?.focus({ preventScroll: true });
+        // rows says when a row may have gone.
+        // oxlint-disable-next-line react/exhaustive-effect-dependencies
     }, [list, rows]);
     return {
         ref: useCallback(

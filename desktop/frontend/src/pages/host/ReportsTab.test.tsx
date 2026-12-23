@@ -13,6 +13,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 vi.mock("@/lib/saveBlob", () => ({ saveBlob: vi.fn() }));
 
 import { type HostReport, deleteHostReport, downloadHostReport, getHostReportPage, listHostReports } from "@/lib/api";
+import { nth } from "@/lib/list";
 import { saveBlob } from "@/lib/saveBlob";
 import ReportsTab from "./ReportsTab";
 
@@ -78,7 +79,7 @@ describe("ReportsTab", () => {
         await screen.findByText("author-r1");
         const buttons = screen.getAllByRole("button", { name: "Delete" });
         expect(buttons).toHaveLength(1);
-        fireEvent.click(buttons[0]);
+        fireEvent.click(nth(buttons, 0));
         fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
         await waitFor(() => expect(deleteHostReport).toHaveBeenCalledWith("p1", "h1", "r1"));
         await waitFor(() => expect(listHostReports).toHaveBeenCalledTimes(2));

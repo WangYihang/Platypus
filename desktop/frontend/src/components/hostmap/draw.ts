@@ -3,6 +3,7 @@ import { cssValue } from "@/lib/cssValue";
 
 import { landRows, stepFor } from "./land";
 import { clamp, mix, type Projected, projector, radians, type Size, type View } from "./projection";
+import { nth } from "../../lib/list";
 
 export interface Colors {
     dot: string;
@@ -80,11 +81,11 @@ function drawLand(ctx: CanvasRenderingContext2D, view: View, size: Size, c: Colo
         if (Math.abs(row.lat - view.lat) > reach) continue;
         const inFlat = row.lat < SOUTH ? 0 : FLAT_SHADE;
         for (let i = 0; i < row.lon.length; i++) {
-            place(row.lon[i], row.sin, row.cos, row.x[i], row.y, at);
+            place(nth(row.lon, i), row.sin, row.cos, nth(row.x, i), row.y, at);
             if (Math.abs(at.x) > halfW || Math.abs(at.y) > halfH) continue;
             const inGlobe = at.front <= 0 ? 0 : 0.12 + 0.68 * at.front;
             const shade = Math.round(mix(inFlat, inGlobe, view.globe) * SHADES);
-            if (shade > 0) shades[Math.min(shade, SHADES) - 1].push(at.x, at.y);
+            if (shade > 0) nth(shades, Math.min(shade, SHADES) - 1).push(at.x, at.y);
         }
     }
     ctx.fillStyle = c.dot;
@@ -94,7 +95,7 @@ function drawLand(ctx: CanvasRenderingContext2D, view: View, size: Size, c: Colo
         ctx.globalAlpha = (i + 1) / SHADES;
         ctx.beginPath();
         for (let d = 0; d < dots.length; d += 2) {
-            const [x, y] = [dots[d], dots[d + 1]];
+            const [x, y] = [nth(dots, d), nth(dots, d + 1)];
             if (radius < ROUND) {
                 ctx.rect(x - side / 2, y - side / 2, side, side);
             } else {

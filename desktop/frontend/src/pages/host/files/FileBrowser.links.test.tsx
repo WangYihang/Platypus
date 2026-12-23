@@ -62,7 +62,7 @@ describe("FileBrowser modes and links", () => {
             container.querySelector(`[data-entry-name="${name}"]`)!.querySelectorAll("td")[3];
         expect(cell("plain")).toHaveTextContent("-rw-r--r--");
         expect(cell("closed")).toHaveTextContent("----------");
-        expect(cell("old").textContent).toBe("—");
+        expect(cell("old")?.textContent).toBe("—");
         expect(cell("to-dir")).toHaveTextContent("lrwxrwxrwx");
         const row = container.querySelector<HTMLElement>('[data-entry-name="to-dir"]')!;
         expect(within(row).getByText("→ docs")).toBeInTheDocument();

@@ -351,8 +351,7 @@ function ResetRow({ keys }: { keys: Array<keyof PreferenceDefs> }) {
 }
 
 function labelFor(k: keyof PreferenceDefs): string {
-    const name = k.split(".").slice(-1)[0];
-    return word("preferences:defaults.name", name);
+    return word("preferences:defaults.name", k.slice(k.lastIndexOf(".") + 1));
 }
 
 function formatValue(v: PreferenceDefs[keyof PreferenceDefs]): string {
