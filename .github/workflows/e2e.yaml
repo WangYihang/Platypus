@@ -57,6 +57,10 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
 
+      - name: Typecheck
+        working-directory: desktop/frontend
+        run: pnpm exec tsc --noEmit -p ../../e2e
+
       - name: Install rz and sz (78-terminal-transfer)
         run: sudo apt-get install -y lrzsz
 
