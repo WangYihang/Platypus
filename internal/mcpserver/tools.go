@@ -58,12 +58,9 @@ func auditRefreshedText(what string) func(*operations.RefreshRequest, *operation
 	}
 }
 
-// tools is the MCP tool table: one entry per exposed operation. The
-// tool's name, input and output schemas (from the request and result
-// structs) and annotations (from the side-effect class) all come from
-// the operation; an entry adds only the description, the one-line
-// summary and, for tools with side effects, the server flag that
-// enables them.
+// tools has one entry per operation offered over MCP. Name, schemas and
+// annotations come from the operation; the entry adds the description, a
+// summary, and for one with side effects the flag that enables it.
 func tools(ops *operations.Service) []Tool {
 	return append([]Tool{
 		toolFor(ops.ListProjects,
