@@ -208,22 +208,28 @@ func (by listOrder) after(cursor string) (string, []any, error) {
 func queryPage[T any](ctx context.Context, db *sql.DB, q string, args []any, size int,
 	scan func(rowScanner) (T, error), key func(T) []string,
 ) ([]T, string, error) {
-	rows, err := db.QueryContext(ctx, q+` LIMIT ?`, append(args, size+1)...)
+	out, err := queryRows(ctx, db, q+` LIMIT ?`, append(args, size+1), size+1, scan)
 	if err != nil {
-		return nil, "", err
-	}
-	defer func() { _ = rows.Close() }()
-	out := make([]T, 0, size+1)
-	for rows.Next() {
-		v, err := scan(rows)
-		if err != nil {
-			return nil, "", err
-		}
-		out = append(out, v)
-	}
-	if err := rows.Err(); err != nil {
 		return nil, "", err
 	}
 	out, next := cutPage(out, size, key)
 	return out, next, nil
+}
+
+// queryRows reads all that q returns, about n rows.
+func queryRows[T any](ctx context.Context, db *sql.DB, q string, args []any, n int, scan func(rowScanner) (T, error)) ([]T, error) {
+	rows, err := db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := make([]T, 0, n)
+	for rows.Next() {
+		v, err := scan(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
 }

@@ -3,6 +3,8 @@ package operations
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -149,6 +151,65 @@ func TestUnescaped(t *testing.T) {
 		}
 		if same := string(raw) == `"`+string(r)+`"`; unescaped.MatchString(string(r)) && !same {
 			t.Errorf("%q is %s in JSON", r, raw)
+		}
+	}
+}
+
+// Exports in pages have the same rows and totals as whole ones.
+func TestExportInPages(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	op := f.callers["operator"]
+	seedInventory(t, f, f.dbA)
+	var entries []*storage.CommandHistoryEntry
+	for i := range 450 {
+		entries = append(entries, &storage.CommandHistoryEntry{
+			Username: "root", Shell: "bash", SourcePath: "/h", EntryIndex: int64(i), LineNo: int64(i), OccurredAtUnix: int64(i / 3), Command: fmt.Sprint("mysql --password=cmd", i),
+		})
+	}
+	if _, err := f.db.CommandHistory().UpsertEntries(ctx, f.dbA.ID, "A", entries, 500); err != nil {
+		t.Fatal(err)
+	}
+	for _, req := range []HistorySearchRequest{{}, {Limit: 201}, {Offset: 300}, {Offset: 1000}, {Query: "cmd44"}, {Query: "mysql", Limit: 10}} {
+		req.Project = "A"
+		whole, err := f.svc.ExportCommandHistory.Do(ctx, op, &req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := []HistoryMatch{}
+		req.Each = func(page []HistoryMatch) error {
+			got = append(got, page...)
+			newer := &storage.CommandHistoryEntry{Username: "late", Shell: "bash", SourcePath: "/h", OccurredAtUnix: 1000, Command: fmt.Sprint("late", len(got))}
+			_, err := f.db.CommandHistory().UpsertEntries(ctx, f.dbA.ID, "A", []*storage.CommandHistoryEntry{newer}, 500)
+			return err
+		}
+		res, err := f.svc.ExportCommandHistory.Do(ctx, op, &req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.db.ExecContext(ctx, `DELETE FROM host_command_history WHERE username = 'late'`); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, whole.Entries) {
+			t.Errorf("%+v: %d entries; want %d", req.Limit, len(got), len(whole.Entries))
+		}
+		res.Entries = whole.Entries
+		if !reflect.DeepEqual(res, whole) {
+			t.Errorf("limit %d, offset %d, %q: total %d, withheld %d; want %d, %d", req.Limit, req.Offset, req.Query, res.Total, res.Withheld, whole.Total, whole.Withheld)
+		}
+	}
+
+	for _, limit := range []int{0, 1} {
+		req := EnvSearchRequest{Project: "A", Limit: limit}
+		whole, err := f.svc.ExportEnvironment.Do(ctx, op, &req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := []EnvMatch{}
+		req.Each = func(page []EnvMatch) error { got = append(got, page...); return nil }
+		res, err := f.svc.ExportEnvironment.Do(ctx, op, &req)
+		if err != nil || !reflect.DeepEqual(got, whole.Matches) || res.Truncated != whole.Truncated || res.HostsScanned != whole.HostsScanned {
+			t.Errorf("environment, limit %d: %d rows, %+v, %v; want %d", limit, len(got), res, err, len(whole.Matches))
 		}
 	}
 }
