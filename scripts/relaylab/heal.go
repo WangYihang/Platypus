@@ -68,7 +68,6 @@ func healHosts(small bool) []host {
 const (
 	pulse   = 200 * time.Millisecond
 	gapMost = 700 * time.Millisecond // a longer one is an outage
-	quiet   = 12 * time.Second       // without an outage: it has settled
 )
 
 // --- the server: who answers ----------------------------------------------
@@ -144,7 +143,9 @@ type heal struct {
 	procs map[string][]*exec.Cmd
 	addr  string // of the server
 	most  time.Duration
-	bad   int // cases that failed or took longer than most
+	quiet time.Duration // without an outage: it has settled
+	long  time.Duration // how long a network or the server is away
+	bad   int           // cases that failed or took longer than most
 }
 
 func sh(format string, a ...any) error {
@@ -311,7 +312,7 @@ func (h *heal) settle(begin time.Time, want []string, most time.Duration) ([]tim
 		var missing []string
 		for _, w := range want {
 			p := st[w]
-			if now.Sub(p.Last) > gapMost+pulse || now.Sub(p.Since) < quiet || now.Sub(begin) < quiet {
+			if now.Sub(p.Last) > gapMost+pulse || now.Sub(p.Since) < h.quiet || now.Sub(begin) < h.quiet {
 				missing = append(missing, w)
 				continue
 			}
@@ -413,17 +414,17 @@ func healCases() []healCase {
 				h.startHost(n)
 			}
 		}},
-		{name: "network split for 60 s, then joined", do: func(h *heal) (time.Time, []string) {
+		{name: "network split for a while, then joined", do: func(h *heal) (time.Time, []string) {
 			h.cable("a1", "b", "down")
 			h.cable("a2", "b", "down")
-			time.Sleep(time.Minute)
+			time.Sleep(h.long)
 			h.cable("a1", "b", "up")
 			h.cable("a2", "b", "up")
 			return time.Now(), h.names()
 		}},
-		{name: "server away for 60 s", do: func(h *heal) (time.Time, []string) {
+		{name: "server away for a while", do: func(h *heal) (time.Time, []string) {
 			h.kill("srv")
-			time.Sleep(time.Minute)
+			time.Sleep(h.long)
 			h.startServer()
 			return time.Now(), h.names()
 		}},
@@ -458,7 +459,10 @@ func runHeal(args []string) error {
 	most := fs.Duration("most", 0, "fail if a repair takes longer; 0 only measures")
 	only := fs.String("only", "", "cases with this in their name")
 	_ = fs.Parse(args)
-	h.hosts, h.most = healHosts(*small), *most
+	h.hosts, h.most, h.quiet, h.long = healHosts(*small), *most, 12*time.Second, time.Minute
+	if *small { // and no liars: they are tested in memory
+		h.quiet, h.long = 6*time.Second, 12*time.Second
+	}
 	h.addr = "10.50.0.1:9443"
 	h.down()
 	defer h.down()
@@ -477,7 +481,7 @@ func runHeal(args []string) error {
 	}
 	for run := range *runs {
 		for _, c := range healCases() {
-			if !strings.Contains(c.name, *only) || c.own && h.other != "" {
+			if !strings.Contains(c.name, *only) || c.own && h.other != "" || *small && strings.Contains(c.name, "lies") {
 				continue
 			}
 			h.try(run+1, c)
@@ -523,8 +527,8 @@ func (h *heal) tryForeign() {
 	time.Sleep(time.Second)
 	self, _ := os.Executable()
 	h.start(last, self, "node", "-id", last, "-server", h.addr, "-keys", foreign.dir, "-state", filepath.Join(h.dir, last+".peers"))
-	time.Sleep(30 * time.Second)
-	online := time.Since(h.state()[last].Last) < 25*time.Second
+	time.Sleep(h.quiet + 10*time.Second)
+	online := time.Since(h.state()[last].Last) < h.quiet
 	fmt.Println("a host of another project: online", online)
 	if online {
 		h.bad++
