@@ -2,21 +2,21 @@
 # "policy" is what a policy sets and "local" what the host has of its own.
 $policies = 'SOFTWARE\Policies\Microsoft'
 $services = 'SYSTEM\CurrentControlSet\Services'
-function Setting($name, $policy, $local) { @{ policy = Value $policy $name; local = Value $local $name } }
+function Setting($name, $policy, $local) { @{ policy = Number $policy $name; local = Number $local $name } }
 function Running($service) { [int](Get-Service -Name $service).Status -eq 4 }
 
 $out.now_unix = Unix ([DateTime]::UtcNow)
 Try-To 'product' { $out.product = [string](Value 'SYSTEM\CurrentControlSet\Control\ProductOptions' 'ProductType') }
 
 Try-To 'defender' {
-  $d = @{ start = Value "$services\WinDefend" 'Start' }
+  $d = @{ start = Number "$services\WinDefend" 'Start' }
   if ($null -ne $d.start) {
     $own = 'SOFTWARE\Microsoft\Windows Defender'
     $d.running = Running 'WinDefend'
     $d.realtime_off = Setting 'DisableRealtimeMonitoring' "$policies\Windows Defender\Real-Time Protection" "$own\Real-Time Protection"
     $d.off = Setting 'DisableAntiSpyware' "$policies\Windows Defender" $own
     $d.passive = Setting 'PassiveMode' "$policies\Windows Defender" $own
-    $d.forced_passive = Value "$policies\Windows Advanced Threat Protection" 'ForceDefenderPassiveMode'
+    $d.forced_passive = Number "$policies\Windows Advanced Threat Protection" 'ForceDefenderPassiveMode'
     $updated = Value "$own\Signature Updates" 'AVSignatureApplied'
     if ($updated) { $d.signatures_unix = Unix ([DateTime]::FromFileTimeUtc([BitConverter]::ToInt64($updated, 0))) }
     # Only desktops have this list.
@@ -38,8 +38,8 @@ Try-To 'firewall' {
   $profiles = foreach ($keys in $places) {
     $p = @{}
     foreach ($name in 'EnableFirewall', 'DefaultInboundAction') {
-      $set = @($keys[0..($keys.Count - 2)] | ForEach-Object { Value $_ $name } | Where-Object { $null -ne $_ })
-      $p[$name] = @{ policy = $(if ($set.Count) { $set[0] } else { $null }); local = Value $keys[-1] $name }
+      $set = @($keys[0..($keys.Count - 2)] | ForEach-Object { Number $_ $name } | Where-Object { $null -ne $_ })
+      $p[$name] = @{ policy = $(if ($set.Count) { $set[0] } else { $null }); local = Number $keys[-1] $name }
     }
     $p
   }
@@ -57,15 +57,15 @@ Try-To 'rdp' {
 
 Try-To 'smb1' {
   $out.smb1 = @{
-    start = Value "$services\LanmanServer" 'Start'
-    value = Value "$services\LanmanServer\Parameters" 'SMB1'
+    start = Number "$services\LanmanServer" 'Start'
+    value = Number "$services\LanmanServer\Parameters" 'SMB1'
     driver = Test-Path "$env:SystemRoot\System32\drivers\srv.sys"
   }
 }
 
 Try-To 'uac' {
   $system = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
-  $out.uac = @{ enabled = Value $system 'EnableLUA'; prompt = Value $system 'ConsentPromptBehaviorAdmin' }
+  $out.uac = @{ enabled = Number $system 'EnableLUA'; prompt = Number $system 'ConsentPromptBehaviorAdmin' }
 }
 
 Try-To 'autologon' {
@@ -75,7 +75,7 @@ Try-To 'autologon' {
 }
 
 Try-To 'bitlocker' {
-  $b = @{ enclosure = Value 'SYSTEM\HardwareConfig\Current' 'EnclosureType' }
+  $b = @{ enclosure = Number 'SYSTEM\HardwareConfig\Current' 'EnclosureType' }
   $drive = (New-Object -ComObject Shell.Application).NameSpace("$env:SystemDrive\")
   if ($drive) { $b.protection = $drive.Self.ExtendedProperty('System.Volume.BitLockerProtection') }
   $out.bitlocker = $b

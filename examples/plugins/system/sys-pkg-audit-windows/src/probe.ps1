@@ -12,10 +12,10 @@ Try-To 'reboot' {
   $out.reboot = @($keys | Where-Object { $hklm.OpenSubKey($_) })
 }
 Try-To 'settings' {
-  $out.service_start = Value 'SYSTEM\CurrentControlSet\Services\wuauserv' 'Start'
-  $out.no_auto_update = Value "$policy\AU" 'NoAutoUpdate'
-  $out.au_options = Value "$policy\AU" 'AUOptions'
-  if ((Value "$policy\AU" 'UseWUServer') -eq 1) { $out.wsus = [string](Value $policy 'WUServer') }
+  $out.service_start = Number 'SYSTEM\CurrentControlSet\Services\wuauserv' 'Start'
+  $out.no_auto_update = Number "$policy\AU" 'NoAutoUpdate'
+  $out.au_options = Number "$policy\AU" 'AUOptions'
+  if ((Number "$policy\AU" 'UseWUServer') -eq 1) { $out.wsus = [string](Value $policy 'WUServer') }
 }
 Try-To 'automatic' {
   $au = New-Object -ComObject Microsoft.Update.AutoUpdate

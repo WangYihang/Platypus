@@ -1,4 +1,7 @@
 $ErrorActionPreference = 'Stop'
+# An agent that was started from PowerShell 7 hands on its modules, which do not
+# load here.
+$env:PSModulePath = "$PSHOME\Modules"
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
 # Words of Windows depend on its language, so errors leave as numbers.
 $out = @{ errors = @{} }
@@ -14,6 +17,12 @@ $hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
 function Value($path, $name) {
   $key = $hklm.OpenSubKey($path)
   if ($key) { $key.GetValue($name) } else { $null }
+}
+# A value of another type fails here, so that it costs its part alone.
+function Number($path, $name) {
+  $v = Value $path $name
+  if ($null -ne $v -and $v -isnot [int]) { throw [InvalidCastException]::new() }
+  $v
 }
 $epoch = [DateTime]'1970-01-01'
 function Unix($utc) { if ($utc) { [int64][Math]::Max([double]0, ([DateTime]$utc - $epoch).TotalSeconds) } }

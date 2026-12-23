@@ -17,6 +17,7 @@ pub fn explain(code: &str) -> String {
     match code {
         "0x80070422" => "the Windows Update service is turned off".into(),
         "0x80070005" | "0x8013150A" => "access is denied".into(),
+        "0x80004002" => "a value has an unexpected type".into(),
         code => format!("Windows answered with the error {}", clean(code, 20)),
     }
 }
@@ -36,8 +37,10 @@ pub fn answer<T: DeserializeOwned>(ran: Result<ExecOutput, HostError>) -> Result
     let out = ran.map_err(|e| format!("PowerShell: {}", e.message()))?;
     let mut lines = out.stdout.trim_start_matches('\u{feff}').lines().rev();
     let last = lines.find_map(|line| serde_json::from_str(line.trim()).ok());
+    // A program killed on Windows exits with 1, so the agent says why.
+    let killed = out.exit_code == -1 || out.stderr.contains("timed out after");
     last.ok_or_else(|| match out.exit_code {
-        -1 => "PowerShell took too long".into(),
+        _ if killed => "PowerShell took too long".into(),
         code => format!("PowerShell gave no answer (exit code {code})"),
     })
 }
@@ -85,6 +88,12 @@ mod tests {
             printed("[1,", 1),
             Err("PowerShell gave no answer (exit code 1)".into())
         );
+        let killed = answer::<u32>(Ok(ExecOutput {
+            stderr: "timed out after 80000 ms".into(),
+            exit_code: 1,
+            ..Default::default()
+        }));
+        assert_eq!(killed, Err("PowerShell took too long".into()));
         let refused = answer::<u32>(Err(HostError::OutOfScope)).unwrap_err();
         assert!(refused.starts_with("PowerShell: "), "{refused}");
     }
