@@ -5,7 +5,7 @@
 // global tracer provider stays the OpenTelemetry no-op.
 //
 // Tracing follows the standard OTEL_* environment variables; see
-// docs/observability.md for the full list.
+// docs/observability.md for the ones most people need.
 package telemetry
 
 import (

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 

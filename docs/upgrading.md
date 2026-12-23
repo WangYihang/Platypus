@@ -215,7 +215,7 @@ A contract migration names the oldest server that may run on it:
 `-- platypus:contract requires=000052 <why>` means only servers that know
 migration 52 may run on the schema once it is applied. Without
 `requires=` it is the contract migration's own version. Contributor
-rules are in [database](database.md#migrations-and-the-expandcontract-rule).
+rules are in [the design note](design/postgres.md#the-expandcontract-rule-438).
 
 ## New on-disk formats
 

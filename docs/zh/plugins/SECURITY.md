@@ -42,7 +42,7 @@
 
 ## 权限模型
 
-权限（capability）是一组固定的、数量不多的项目，定义在 `internal/agent/plugin/manifest.go`：
+权限（capability）是一组固定的、数量不多的项目，定义在 `internal/pluginbundle/manifest.go`：
 
 ```
 log         kv          sysinfo     exec        fs.read
@@ -149,7 +149,7 @@ trusted comment: platypus-plugin:1 com.example.disk@1.2.0 manifest-sha256:<64 he
 ```
 
 所以 ID、版本和权限都由发布者确定：`plugin.yaml` 的任何改动，哪怕只是一个空格，都要重新签名。
-CLI、服务端、agent 和网站的检查使用同一个函数，即 `internal/agent/plugin/package.go` 里的 `VerifyPackage`。
+CLI、服务端、agent 和网站的检查使用同一个函数，即 `internal/pluginbundle/package.go` 里的 `VerifyPackage`。
 
 整个过程中验证三次：
 
@@ -169,7 +169,7 @@ v2.0.0-rc.1 的 agent 能运行用新方式签名的插件，但不会核对清�
 安装请求里，签名的 wasm 旁边带有发布者的公钥。所以仅凭签名，只能证明这个插件就是服务端认可的那一个。
 agent 按 key id 固定公钥：
 
-- **系统发布者的公钥。** 编译在 agent 里（`internal/agent/plugin/publisher_pin.go` 里的 `SystemPublisherKey`，
+- **系统发布者的公钥。** 编译在 agent 里（`internal/pluginbundle/system_publisher.go` 里的 `SystemPublisherKey`，
   与服务端的 `internal/server/sysplugins/embedded/system-plugins/publisher.pub` 是同一个，由测试保证一致）。
   如果安装时用它的 key id 带来另一个公钥，会被拒绝；加载时，这个 key id 始终对应编译在内的公钥，不管 `publishers/` 里有什么。
 - **其他 key id：第一次使用即信任。** 某个 key id 第一次用来安装插件时，公钥保存在 `publishers/<key_id>.pub`。

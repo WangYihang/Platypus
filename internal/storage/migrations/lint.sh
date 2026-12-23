@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Lint the schema migrations: keep them additive (#438) and portable between
-# SQLite and PostgreSQL (#423). Run by `task lint`; see docs/database.md.
+# SQLite and PostgreSQL (#423). Run by `task lint`; see docs/design/postgres.md.
 #
 # Usage: lint.sh [DIR]   (default: the directory holding this script)
 #

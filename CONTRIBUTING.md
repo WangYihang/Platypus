@@ -207,6 +207,15 @@ the run; `devURL` in `e2e/fixtures/env.ts` is vite's dev server, for tests
 that need it. `loginAsAdmin` goes through the login form once per worker
 and then reuses the session; tests about signing in call `loginWithForm`.
 
+Tests of the storage and of several replicas need Docker, for PostgreSQL and
+S3 (MinIO), or services of your own: `PLATYPUS_TEST_POSTGRES_URL` and
+`PLATYPUS_TEST_S3_URL=http://key:secret@host:9000/bucket`. Without them they
+fail, so that a difference between the backends is not missed.
+`PLATYPUS_SKIP_POSTGRES=1` and `PLATYPUS_SKIP_S3=1` skip them with a warning;
+don't use them for a change to storage or the cluster.
+`scripts/task test -- postgres` and `-- s3` run only those. More in the
+[design of the PostgreSQL support](docs/design/postgres.md#7-tests).
+
 In a test binary that imports `internal/storage/storagetest`, `storage.Open`
 fills an empty database with a copy of a migrated one; only the tests of
 migrations run them all.

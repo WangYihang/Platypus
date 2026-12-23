@@ -150,7 +150,7 @@ Argo CD 使用的是同一个 StatefulSet，所以修改 chart 版本或 `image.
 
 收缩迁移会写明能在它之上运行的最旧的服务端：`-- platypus:contract requires=000052 <why>` 表示执行它以后，
 只有包含第 52 号迁移的服务端才能使用这个数据库。没有 `requires=` 时，就以这个收缩迁移自己的版本为准。
-给贡献者的规则见[数据库](database.md#迁移和-expandcontract-规则)。
+给贡献者的规则见[设计文档](../design/postgres.md#the-expandcontract-rule-438)。
 
 ## 新的存储格式
 

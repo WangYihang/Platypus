@@ -545,8 +545,9 @@ tasks:
     desc: 'Server, database and agent under the load of a fleet  [-- sqlite 1000 | postgres 1000 | agent | agent-busy]'
     summary: |
       Measures the binaries of this tree against the targets of
-      docs/design/performance.md and prints a table (scripts/loadtest).
-      Linux only. docs/performance.md has the last numbers.
+      docs/design/performance.md, which also has the last numbers, and
+      prints a table (scripts/loadtest).
+      Linux only.
         sqlite N    N simulated hosts, a year of data, on SQLite
         postgres N  the same on PostgreSQL: the server at
                     PLATYPUS_PERF_POSTGRES_URL, else a postgres:17 container
@@ -1125,7 +1126,7 @@ tasks:
       - '{{.GO}} vet ./...'
       - '{{.GO_RUN_TOOL}} github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}} run ./...'
       # Reject destructive statements in new migrations (first piece of #438,
-      # zero-downtime rolling upgrades); see docs/database.md.
+      # zero-downtime rolling upgrades); see docs/design/postgres.md.
       - internal/storage/migrations/lint.sh
 
   _lint:desktop:
