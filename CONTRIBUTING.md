@@ -47,7 +47,7 @@ the gate to run before pushing. Or, for whichever part you touched:
 | Website, `docs/` | `task lint -- docs` |
 | Python client | `task lint -- python` and `task test -- python` (need Python 3.11 and Java 11) |
 | Anything user-visible | `task e2e:run` |
-| A page shown in `docs/screenshots` | `task e2e:screenshots`, look at the images and commit them |
+| A page shown in `docs/screenshots` | `task e2e:screenshots`, look at the images, English and Chinese (`docs/zh/screenshots`), and commit them |
 | Release packaging | `task desktop:package-test` |
 | Protobuf | `task gen -- proto`, and commit the regenerated files |
 | The types of the REST API, and swagger annotations | `task gen -- swagger`, and commit `docs/` and `desktop/frontend/src/lib/api/schema.gen.ts`; then the Python client's checks. See [Types of the REST API](#types-of-the-rest-api) |

@@ -6,7 +6,7 @@
 keys of the host, who can log in with which key, and
 [findings](../host-inventory.md#findings).
 
-![SSH view of a host: what could not be read, two findings, and the effective sshd settings with their value for root](../screenshots/host-ssh.png)
+![SSH view of a host: what could not be read, two findings, and the effective sshd settings with their value for root](../screenshots/host-ssh.webp)
 
 **Private keys are never collected.** Of a user's private key, the collector
 reads the first 512 bytes on the host, to see whether it is encrypted.
@@ -76,7 +76,7 @@ sshd logs the key only from `LogLevel INFO` on.
 shutdowns, by user, source, address, kind, result and time. The summary has
 counts by day, the addresses and names with the most failures, and last logins.
 
-![Logins view of a host: counts and last logins, the logs and times not covered, and the timeline of logins, sudo and failed attempts](../screenshots/host-logins.png)
+![Logins view of a host: counts and last logins, the logs and times not covered, and the timeline of logins, sudo and failed attempts](../screenshots/host-logins.webp)
 
 | Source | Has |
 |---|---|

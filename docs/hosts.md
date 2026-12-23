@@ -3,14 +3,14 @@
 The host list shows all hosts of a project. Here is what you can do with it: label
 hosts, find them, see what they use, and run something on many of them at once.
 
-![Host list filtered to online hosts tagged env=prod, with a host waiting for approval above the table](screenshots/hosts-list.png)
+![Host list filtered to online hosts tagged env=prod, with a host waiting for approval above the table](screenshots/hosts-list.webp)
 
 Who may do what is in [permissions](permissions.md). Scripts can do the same with the
 [REST API](api.md).
 
 ## Notes and tags
 
-![Host page: the sidebar with its views in groups, and Info with the tags, the current load, the note and the system details](screenshots/host-info.png)
+![Host page: the sidebar with its views in groups, and Info with the tags, the current load, the note and the system details](screenshots/host-info.webp)
 
 A host can have a **note**, on its *Info* page, and **tags** such as `env=prod`, under its
 name. Everybody who sees the host sees them. To change them you need
@@ -61,7 +61,7 @@ the host list it can be 2 minutes older. You cannot sort by it. A host that is o
 Agents send once a minute how much CPU, memory, swap, disk and network their host uses, and
 its load (not on Windows).
 
-![Usage of a host over 24 hours: CPU, memory, load and network traffic, with a gap where the agent was off](screenshots/host-usage.png)
+![Usage of a host over 24 hours: CPU, memory, load and network traffic, with a gap where the agent was off](screenshots/host-usage.webp)
 
 *Usage* of a host shows it for up to 30 days: the line is the average, the shade the
 maximum. A gap means that nothing was recorded, because the agent was off or offline for more than 10 minutes. The host list has the
@@ -121,7 +121,7 @@ open, directories that grow by themselves (logs, caches, containers, kernels), a
 the number of hosts at that place; the green part of its ring is the share that is online. Click it to
 open these hosts.
 
-![The hosts on a map, with the number of hosts at each place, and the list of the places beside it](screenshots/hosts-map.png)
+![The hosts on a map, with the number of hosts at each place, and the list of the places beside it](screenshots/hosts-map.webp)
 
 The place comes from the public address, so it is not exact: usually the city in China,
 often only the province or country elsewhere, with a dashed circle. Behind a proxy or VPN it is the
@@ -215,7 +215,7 @@ Of what a host prints, the first 16 KiB are kept, and the same of its errors.
 A command, an upgrade and an installation of a plugin on many hosts each become a **bulk task**. It
 goes on when you close the page or the server restarts. *Activity → Tasks* lists all of them.
 
-![Page of a finished bulk command: how many hosts succeeded, failed, were offline or are unknown, and each host's exit code and output](screenshots/bulk-task.png)
+![Page of a finished bulk command: how many hosts succeeded, failed, were offline or are unknown, and each host's exit code and output](screenshots/bulk-task.webp)
 
 **No host gets the request twice** in one task, whatever stops or restarts.
 

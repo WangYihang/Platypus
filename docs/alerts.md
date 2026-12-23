@@ -122,9 +122,9 @@ Alerts are kept for ever. To delete finished ones after some days, set `alerts.r
 2. Choose it in the rules that should use it. **No rule sends anything before that**, and older
    alerts are not sent later.
 
-![Channels of a project: Slack, a service that gets JSON, whose last message failed with HTTP 503, and a Feishu bot that is turned off](screenshots/alert-channels.png)
+![Channels of a project: Slack, a service that gets JSON, whose last message failed with HTTP 503, and a Feishu bot that is turned off](screenshots/alert-channels.webp)
 
-([On a phone](screenshots/alert-channels-phone.png))
+([On a phone](screenshots/alert-channels-phone.webp))
 
 A project can have 20 channels. **Messages name hosts, accounts, IP addresses and
 key fingerprints.** When messages do not arrive, a red note over the alerts tells everybody.

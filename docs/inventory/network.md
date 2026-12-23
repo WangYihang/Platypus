@@ -8,7 +8,7 @@ host each time and not stored, so there is nothing to see while the host is
 offline. It needs `rpc:invoke`, and `inventory:read` for the names of
 containers.
 
-![Network view of a host: each open port with its process, user, service and container](../screenshots/host-network.png)
+![Network view of a host: each open port with its process, user, service and container](../screenshots/host-network.webp)
 
 - *Reachable on* says which address the port is bound to. The firewall is not
   considered.

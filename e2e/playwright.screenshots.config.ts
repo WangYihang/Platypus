@@ -1,14 +1,17 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import base from "./playwright.config";
+import base, { devServer } from "./playwright.config";
+import { FRONTEND_PORT, baseURL } from "./fixtures/env";
 
-// The images in docs/screenshots, taken by `task e2e:screenshots` only. They
-// have a config and a directory of their own so that no run of the suite
-// writes them.
+// The images in docs/screenshots and docs/zh/screenshots, taken by
+// `task e2e:screenshots` only. They have a config and a directory of their
+// own so that no run of the suite writes them.
 export default defineConfig({
     ...base,
     testDir: "./screenshots",
     reporter: "list",
+    // Its modules, for the change of the language.
+    webServer: devServer(baseURL, FRONTEND_PORT),
     projects: [
         {
             name: "screenshots",

@@ -753,10 +753,11 @@ tasks:
         vars: { SCRIPT: 'e2e {{.CLI_ARGS}}' }
 
   e2e:screenshots:
-    desc: Retake the images in docs/screenshots (nothing else writes them)
+    desc: Retake the images in docs/screenshots and docs/zh/screenshots (nothing else writes them)
     summary: |
       Boots the same stack as e2e:run and runs e2e/screenshots/ instead of
-      the suite. Look at the images before you commit them.
+      the suite. Look at the images before you commit them. The Chinese ones
+      need a Chinese font, such as fonts-noto-cjk.
     cmds:
       - task: _e2e
         vars: { SCRIPT: screenshots }

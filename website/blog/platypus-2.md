@@ -16,17 +16,17 @@ Install the server, open it in the browser and click **Enroll agent**. You get a
 
 **Open terminal** on the page of a host starts a shell, also on Windows. You can browse, upload and download files on the same page. If the connection breaks during an upload of more than 8 MiB, the upload continues later, as long as the page stays open. Terminal sessions are recorded and can be played back. A recording also contains what was typed, including passwords. The [terminal guide](../../docs/terminal.md#recordings) says who can see recordings.
 
-![A host's page with the list of its open ports, and a terminal below it](../../docs/screenshots/host-terminal.png)
+![A host's page with the list of its open ports, and a terminal below it](../../docs/screenshots/host-terminal.webp)
 
 Every host records its CPU, memory, disk and network usage once a minute. Under **Usage** you see it for the last hour, or for up to 30 days. [Alerts](../../docs/alerts.md) can tell you about a failed service, a missing backup or a new SSH key. They can be sent to Slack, Telegram, Feishu, email and some other services.
 
-![The usage of a host over 24 hours: CPU, memory, load and what it waited for](../../docs/screenshots/host-usage.png)
+![The usage of a host over 24 hours: CPU, memory, load and what it waited for](../../docs/screenshots/host-usage.webp)
 
 For Linux hosts there is an [inventory](../../docs/host-inventory.md) of software, containers, SSH keys, logins and more. You can search keys and logins across all hosts.
 
 To run a command on several hosts, select them in the list and click **Run command…**. A page shows the exit code and output of each host. The task continues if you close it. **Retry…** runs it again on hosts that failed or were offline.
 
-![A command that ran on seven hosts, with the result of each](../../docs/screenshots/bulk-task.png)
+![A command that ran on seven hosts, with the result of each](../../docs/screenshots/bulk-task.webp)
 
 With `platypus-cli` you can also [forward a port](../../docs/port-forwarding.md) of your computer to a service in the network of a host, for example a database. This is off until an administrator turns it on.
 

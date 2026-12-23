@@ -58,6 +58,8 @@ It costs about 20 KB, compressed. The script is loaded when the picture is seen 
 
 Under the first screen, `Screens.astro` shows six screens of the web interface, one at a time. The titles are links to the pictures, which stand in a row with scroll-snap, so it works without a script. With it, the row moves on every 6 seconds while it is in view, waits for the mouse and the keyboard, and stops for good once a visitor picks a screen. It stands still with reduced motion. Only the first picture is fetched with the page, then always the next one. A link leads to the features page, which shows other screens, so that no picture is seen twice. All of them are from `docs/screenshots`, taken with `task e2e:screenshots` and made-up data.
 
+A Chinese page shows the picture of the same name in `docs/zh/screenshots`, and the English one if there is none. The same run takes both: it changes the language of the page as it stands. It needs a Chinese font on the machine; the ones in the repository were taken with Noto Sans CJK.
+
 ## The cells of the platform table
 
 A mark opens a box with the version that first had the feature on that system, the last test and what it saw, or the reason why there is none. There is one box for all marks; `src/lib/cells.ts` writes its sentences, each of them once in the page. `pnpm since` works the versions out from the git tags and writes `data/since.json`, so a build needs no tags. A feature is in a release when that release has its plugin, for that system, with the methods it uses. The core features, and the two that did not work on one system, have their own rules in `scripts/since.ts`. The page does not say that something was tested in that version.
