@@ -437,6 +437,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (server) **The first start after this upgrade takes longer; do not stop the
+  server meanwhile** (#560). It builds smaller indexes for the login events:
+  3 minutes on SQLite and 50 seconds on PostgreSQL with 1,000 hosts and a year of data. It answers nothing until then,
+  and starts from the beginning if it is stopped. The database is then about 2 GB
+  smaller, of 13 to 16. A SQLite file keeps its size, but new data
+  fills the free space. The Compose file and the Helm chart now wait
+  15 minutes for a start; raise `start_period` in a Compose file of your own.
+  Migration 000102. See
+  [upgrading](docs/upgrading.md#migrations-that-take-long).
 - (server) Exports of logins, shell history and environment variables need much
   less memory on the server, above all when several people export at once
   (#561).

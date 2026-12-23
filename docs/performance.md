@@ -76,7 +76,11 @@ A year of data. "Over" marks what misses its target.
 | Terminal, one key, p95 | 30 ms | 1 ms | 1 ms | 1 ms | 1 ms |
 | The same during bulk commands | 30 ms | 2 ms | 2 ms | 4 ms | 3 ms |
 | One command on every host, median | | 0.06 s | 0.16 s | 2.0 s | 1.8 s |
-| **Database after a year** | 1 / 10 GB | 1.29 GB, over | 1.63 GB, over | 12.7 GB, over | 16.1 GB, over |
+| **Database after a year** | 1 / 10 GB | 1.08 GB, over | 1.48 GB, over | 10.6 GB, over | 14.4 GB, over |
+
+The database rows are from after migration 000102 (#560), on the same test data: SQLite measured,
+PostgreSQL calculated from the sizes of the tables and indexes it changes. Before it: 1.29, 1.63,
+12.7 and 16.1 GB. Its indexes are new; grown ones are about a tenth larger.
 
 Once an hour the server counts all inventory rows. That was not in the
 minute without work above. In a run where it was, the SQLite server with
@@ -128,7 +132,7 @@ For an average host in a year, with indexes:
 
 | | SQLite | PostgreSQL |
 |---|---|---|
-| Login events | 7.1 MB | 8.1 MB |
+| Login events | 5.1 MB | 6.4 MB |
 | Usage, a row for each hour | 1.4 MB | 2.4 MB |
 | Activity log | 1.2 MB | 1.1 MB |
 | Reports, bulk commands, recordings, alerts, transfers | 0.1 MB | 0.1 MB |

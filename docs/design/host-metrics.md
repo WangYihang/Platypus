@@ -181,7 +181,7 @@ not `services`. The switches and retention are those of the metrics.
 4. Plugin `sys-pressure`, as the issue says, or the agent? **Agent**: a plugin
    runs when it is asked and cannot see what happened in between.
 
-# Size of the database (#560, proposal)
+# Size of the database (#560)
 
 A year of 1,000 hosts is 12.75 GB on SQLite; the target is 10 GB. PostgreSQL
 was measured with 100 hosts: 1.64 GB for a target of 1 GB, so about 16 GB for 1,000.
@@ -200,7 +200,9 @@ Of a PostgreSQL usage row, a quarter is the primary key's index. Rows that
 arrive one by one take 320 bytes; the test data is copied in at once.
 Usage has no index to drop, its numbers are integers and SQLite has no row id.
 
-## Proposal
+## What we do
+
+A and B are migration 000102. C is deferred.
 
 Sizes are for the year above. "Built": the indexes are new; grown ones are a
 tenth larger.
@@ -214,16 +216,29 @@ tenth larger.
 
 **A.** `idx_host_command_history_host_time` and `_project_time` are the
 beginning of the `_order` indexes. `idx_host_auth_events_collected` (0.41 GB)
-serves one query, of the login alerts. Without it that takes 14 ms instead of 11 for a
-host with 370,000 events, and 0.1 ms as before for others.
+serves one query, of the login alerts. Without it that takes about 50 ms instead of 20 to 30 on SQLite
+for a host with 370,000 events, and 0.2 ms as before for a quiet one.
 
 **B.** The indexes by host, kind, project, user and address end with the
 36 characters of the event's id, only to order events of the same
-time (the test data has at most two; a log with whole seconds has more). The database can sort those few itself: a page of 100 takes
-0.6 to 1.1 ms instead of 0.2 to 0.4 on SQLite, 0.6 ms on PostgreSQL. Building them takes 41 s
-at the start for 1,000 hosts on SQLite, once; not measured on PostgreSQL with 1,000.
+time (the test data has at most two; a log with whole seconds has more).
+The database can sort those few itself: pages of 100 take 2 to 4 ms, as
+before. Only `inventory.auth_events_max_per_host`, which is off, gets slower:
+0.5 s instead of 0.05 (SQLite) or 1.0 instead of 0.07 (PostgreSQL) an hour for each host over it.
 
-**C.** A table `host_usage_blocks (host_id, step, from_unix, data)`: a day of
+**The upgrade**, with 7.3 million login events: the server is ready after 186 s
+on SQLite and 47 to 50 s on PostgreSQL. Of the 186 s about 120 are the indexes and 47 the
+check of all foreign keys that follows every migration on SQLite. On
+PostgreSQL a second, older server went on: reads took at most 0.03 s, and
+write transactions waited up to 49 s, without an error.
+
+**C, deferred.** It saves 2 GB with 1,000 hosts, but needs a second storage
+format, a packer in the background and a format gate; A and B need no code. We
+take it up when usage is the largest part of real databases, when PostgreSQL
+must fit in 10 GB for 1,000 hosts without a limit on login events, or when
+a usage chart of a year is too slow. The design:
+
+A table `host_usage_blocks (host_id, step, from_unix, data)`: a day of
 hours or 6 hours of minutes in one value, column by column, each number as the
 difference to the one before, as a varint.
 
@@ -264,4 +279,4 @@ over: its target should be 12 GB, or one of the following is needed.
 | `inventory.auth_events_retention_days` | for ever | 180 days save 3.5 GB, or 2.5 GB after A and B |
 
 Failed logins are 60 % of the login events. Keeping them for a shorter time
-than the others would need a new setting; about 2 GB today with 180 days.
+than the others would need a new setting; about 2 GB with 180 days, before A and B.

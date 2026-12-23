@@ -280,12 +280,12 @@ securityContext:
     drop: [ALL]
 
 # Probes on the ops listener (docs/observability.md#probe-contract).
-# startupProbe allows 5 minutes for database migrations on start.
+# startupProbe allows 15 minutes for database migrations on start.
 startupProbe:
   httpGet: {path: /livez, port: ops}
   periodSeconds: 5
   timeoutSeconds: 3
-  failureThreshold: 60
+  failureThreshold: 180
 livenessProbe:
   httpGet: {path: /livez, port: ops}
   periodSeconds: 10
