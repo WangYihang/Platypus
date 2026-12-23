@@ -60,6 +60,15 @@ pub fn digest(parts: &[&[u8]]) -> String {
 mod tests {
     use super::*;
 
+    // Stored digests are compared with new ones: the value must stay.
+    #[test]
+    fn digest_has_a_known_value() {
+        assert_eq!(
+            digest(&[b"ssh", b"", b"root"]),
+            "0cceb6171f52a5abbd4d7a6bdaafe58a"
+        );
+    }
+
     #[test]
     fn clean_strips_and_bounds() {
         assert_eq!(clean("a\u{0}\tb\u{1b}[2J", 100).0, "a\u{fffd} b\u{fffd}[2J");

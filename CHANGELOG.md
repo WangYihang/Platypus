@@ -726,8 +726,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the tokens of GitHub Apps and of old Slack tokens, X11 forwarding (it is the
   user's display that is at risk, not the host's), `kernel.kptr_restrict`, the
   age of kernel 5.10, and `mysql_config_editor`. App-level tokens of Slack
-  (`xapp-`) are found. It needs the next versions of `sys-security` and
-  `sys-config-audit`.
+  (`xapp-`) are found. Needs `sys-security` 3.1.2 and `sys-config-audit`
+  3.2.1.
+- (deps, plugins) `sha2` 0.11 in `sys-files-read`, `sys-logins-linux` 1.1.1 and
+  `sys-ssh-audit-linux` 1.0.3. Hashes and fingerprints stay the same.
 - (install, agent, ui) **Windows works again.** The agent was tried on Windows
   Server 2022 for the first time in long, and this was broken there:
   - The install command failed against a server with a certificate of its own,
