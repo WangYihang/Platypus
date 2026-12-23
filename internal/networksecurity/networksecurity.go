@@ -30,7 +30,7 @@ var Types = []string{TypeFirewall, TypeListener, TypeResolver, TypeResolverFile,
 // Item is one thing of a host's network security. The field its type names
 // is set.
 type Item struct {
-	Type         string              `json:"type" jsonschema:"firewall, listener, resolver, resolver_file, setting or certificate; the field of that name is set."`
+	Type         string              `json:"type" enums:"firewall,listener,resolver,resolver_file,setting,certificate" jsonschema:"firewall, listener, resolver, resolver_file, setting or certificate; the field of that name is set."`
 	Firewall     *Firewall           `json:"firewall,omitempty"`
 	Listener     *Listener           `json:"listener,omitempty"`
 	Resolver     *Resolver           `json:"resolver,omitempty"`
@@ -51,9 +51,9 @@ const (
 
 // Firewall is what the kernel does with what comes in over a family.
 type Firewall struct {
-	Family string `json:"family" jsonschema:"ipv4 or ipv6."`
+	Family string `json:"family" enums:"ipv4,ipv6" jsonschema:"ipv4 or ipv6."`
 	// State: DefaultDeny, Partial, Open, NoTool or Unknown.
-	State   string `json:"state" jsonschema:"default_deny: what no rule allows is dropped; partial: only some of it; open: nothing is; no_tool: neither nft nor iptables is installed; unknown: see reason."`
+	State   string `json:"state" enums:"default_deny,partial,open,no_tool,unknown" jsonschema:"default_deny: what no rule allows is dropped; partial: only some of it; open: nothing is; no_tool: neither nft nor iptables is installed; unknown: see reason."`
 	Backend string `json:"backend,omitempty"`
 	Rules   int    `json:"rules" jsonschema:"Rules in the chains that see what comes in."`
 	Reason  string `json:"reason,omitempty"`
@@ -75,8 +75,8 @@ type Listener struct {
 	Proto    string    `json:"proto" jsonschema:"tcp, tcp6, udp or udp6."`
 	Address  string    `json:"address"`
 	Port     uint16    `json:"port"`
-	Scope    string    `json:"scope" jsonschema:"all, public, private, link_local or loopback: who can reach the address. A firewall may still be in between."`
-	Programs []Program `json:"programs" jsonschema:"Those that have it open. Empty when not known."`
+	Scope    string    `json:"scope" enums:"all,public,private,link_local,loopback" jsonschema:"all, public, private, link_local or loopback: who can reach the address. A firewall may still be in between."`
+	Programs []Program `json:"programs" jsonschema:"Those that have it open. Empty when not known." extensions:"x-nullable"`
 	// Service is what usually has the port.
 	Service string `json:"service,omitempty" jsonschema:"What usually uses this port; nobody asked it."`
 }
@@ -100,7 +100,7 @@ func (l *Listener) programs(format func(Program) string) []string {
 // Resolver is a server the host asks for names.
 type Resolver struct {
 	Address string `json:"address"`
-	Scope   string `json:"scope,omitempty"`
+	Scope   string `json:"scope,omitempty" enums:"all,public,private,link_local,loopback"`
 	// Operator is known for the big public ones.
 	Operator string `json:"operator,omitempty"`
 	Path     string `json:"path"`

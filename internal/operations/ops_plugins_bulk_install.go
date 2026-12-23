@@ -79,7 +79,7 @@ type BulkInstallReply struct {
 	// ended early: outcome unknown), incompatible, offline,
 	// needs_approval (the agent has the plugin and the build widens
 	// its scope; nothing was sent) or, for an upgrade, up_to_date.
-	Status string `json:"status"`
+	Status string `json:"status" enums:"installed,failed,in_progress,incompatible,offline,needs_approval,up_to_date"`
 	// Code is the agent's error code of a failed install,
 	// needs_agent_upgrade / unsupported_plugin for an incompatible one,
 	// scope_change_needs_approval, publisher_not_trusted /

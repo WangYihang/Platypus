@@ -71,10 +71,10 @@ func toRoleDTO(r *storage.Role) roleDTO {
 type createRoleRequest struct {
 	Slug        string   `json:"slug"`
 	Name        string   `json:"name"`
-	Description string   `json:"description"`
-	IsGlobal    bool     `json:"is_global"`
-	IsProject   bool     `json:"is_project"`
-	Permissions []string `json:"permissions"`
+	Description string   `json:"description,omitempty"`
+	IsGlobal    bool     `json:"is_global,omitempty"`
+	IsProject   bool     `json:"is_project,omitempty"`
+	Permissions []string `json:"permissions,omitempty"`
 }
 
 type updateRoleRequest struct {

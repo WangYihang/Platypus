@@ -23,7 +23,7 @@ type bulkInstallRequest struct {
 	Source              string                     `json:"source" binding:"required,oneof=inline marketplace"`
 	PluginID            string                     `json:"plugin_id" binding:"required"`
 	Version             string                     `json:"version" binding:"required"`
-	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities"`
+	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities,omitempty"`
 	// Inline source only.
 	PublisherPubkey string `json:"publisher_pubkey,omitempty"`
 	ManifestB64     string `json:"manifest_b64,omitempty"`

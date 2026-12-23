@@ -66,7 +66,7 @@ func (h *SessionsV2Handler) ListForHost(c *gin.Context) {
 
 type dispatchV2Request struct {
 	Command string `json:"command" binding:"required"`
-	Timeout int    `json:"timeout"` // seconds; defaults to 3
+	Timeout int    `json:"timeout,omitempty"` // seconds; defaults to 3
 }
 
 // dispatchV2Result is one session's outcome on the wire.

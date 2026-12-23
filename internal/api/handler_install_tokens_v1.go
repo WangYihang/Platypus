@@ -66,14 +66,14 @@ func (h *InstallTokensHandler) WithAllowedHosts(allow func(string) bool) *Instal
 
 type issueInstallRequest struct {
 	ServerEndpoint      string `json:"server_endpoint" binding:"required"`
-	TargetOS            string `json:"target_os"`
-	TargetArch          string `json:"target_arch"`
-	TTLSeconds          int    `json:"ttl_seconds"`
-	MaxUses             int    `json:"max_uses"`
-	PATTTLSeconds       int    `json:"pat_ttl_seconds"`
-	PATMaxUses          int    `json:"pat_max_uses"`
-	PATBindingMachineID string `json:"pat_binding_machine_id"`
-	PATDescription      string `json:"pat_description"`
+	TargetOS            string `json:"target_os,omitempty"`
+	TargetArch          string `json:"target_arch,omitempty"`
+	TTLSeconds          int    `json:"ttl_seconds,omitempty"`
+	MaxUses             int    `json:"max_uses,omitempty"`
+	PATTTLSeconds       int    `json:"pat_ttl_seconds,omitempty"`
+	PATMaxUses          int    `json:"pat_max_uses,omitempty"`
+	PATBindingMachineID string `json:"pat_binding_machine_id,omitempty"`
+	PATDescription      string `json:"pat_description,omitempty"`
 	// PluginSpecs is the operator-chosen baseline. Each entry
 	// carries plugin_id + version + granted_capabilities +
 	// config_overrides + schema_version; the install bundle
@@ -86,7 +86,7 @@ type issueInstallRequest struct {
 	// link — the host enrolls straight to `approved` without a
 	// human-in-the-loop step. Used for automation flows. Default
 	// false so the safer behaviour (admin reviews) wins by default.
-	AutoApprove bool `json:"auto_approve"`
+	AutoApprove bool `json:"auto_approve,omitempty"`
 }
 
 // issueInstallResponse is the only place the plaintext download token
@@ -161,7 +161,7 @@ type installListItem struct {
 	AutoApprove         bool                 `json:"auto_approve"`
 	Revoked             bool                 `json:"revoked"`
 	RevokedAt           *time.Time           `json:"revoked_at,omitempty"`
-	Status              string               `json:"status"`
+	Status              string               `json:"status" enums:"active,pending,consumed,expired,revoked"`
 }
 
 func toInstallListItem(t *storage.InstallDownloadToken, now time.Time) installListItem {
@@ -511,7 +511,8 @@ type installPlatform struct {
 // response shape — it means no manifest has been published yet, and
 // the UI renders a "publish first" hint.
 type installPlatformsResponse struct {
-	Channel   string            `json:"channel"`
+	Channel string `json:"channel"`
+	// Empty when no release was published yet.
 	Version   string            `json:"version"`
 	Platforms []installPlatform `json:"platforms"`
 	// Limited says why only the agents of the server's image are listed:
