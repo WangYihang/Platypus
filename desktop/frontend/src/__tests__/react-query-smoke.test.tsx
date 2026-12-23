@@ -3,15 +3,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-// Smoke test for the QueryClient setup that R3 builds on. We don't
-// re-test what tanstack themselves test (caching, dedup, retry) —
-// just pin the contract that `useQuery` resolves a mocked queryFn,
-// surfaces loading → success transitions, and that `refetch` re-runs
-// the fn.
-//
-// If this spec breaks, the full react-query migration is
-// fundamentally broken — every page-level useQuery shares the same
-// machinery exercised here.
+// useQuery with our QueryClient loads, succeeds and refetches. Every page relies on it.
 
 function makeWrapper(client: QueryClient) {
     return function Wrapper({ children }: { children: ReactNode }) {

@@ -2,7 +2,7 @@ package metrics
 
 import "github.com/prometheus/client_golang/prometheus"
 
-// Log forwarding (#418). Labels are fixed sets: level, source and
+// Log forwarding. Labels are fixed sets: level, source and
 // drop reason; no metric is labelled by host or plugin.
 var (
 	logIngestLines = prometheus.NewCounterVec(prometheus.CounterOpts{

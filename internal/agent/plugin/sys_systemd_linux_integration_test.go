@@ -16,15 +16,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// installSysSystemd wires the staged sys-systemd-linux wasm into a
-// fresh registry. The plugin needs CapExec (the systemctl shell-out)
-// — sysinfo / fs.read aren't required because every read goes through
-// systemctl(1)'s parsed output.
-//
-// Source-of-truth for artefacts is the staged tree under
-// internal/server/sysplugins/embedded/system-plugins/. A missing
-// artefact fails the test loudly (D-tests-era convention) so a
-// skipped re-stage doesn't hide a real bug.
+// installSysSystemd installs sys-systemd-linux from the tree in the server's
+// binary, with CapExec alone: it reads everything from systemctl. A missing
+// file fails the test.
 func installSysSystemd(t *testing.T) *plugin.Registry {
 	t.Helper()
 	const id = "com.platypus.sys-systemd-linux"
@@ -101,12 +95,8 @@ func TestSysSystemd_Manifest_OSTargetsLinux(t *testing.T) {
 	}
 }
 
-// TestSysSystemd_ListUnits_RoundTrip exercises the full plugin path:
-// install → invoke list_units → the response decodes to the expected
-// shape. We don't assert specific units exist (containers may not
-// have a working systemd daemon — `systemctl list-units` returns a
-// connection error in that case). The test verifies the JSON
-// envelope, not the systemd state.
+// ListUnits goes through the staged plugin. In a container without systemd the
+// answer has an error, so no unit is expected.
 func TestSysSystemd_ListUnits_RoundTrip(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("sys-systemd-linux is linux-only by os_targets")

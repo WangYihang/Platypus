@@ -13,24 +13,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// host_home_dir returns the home directory of the user running the
-// agent process. The wasm sandbox has no relationship to the agent's
-// operating-system user, so it cannot derive $HOME / %USERPROFILE%
-// itself.
+// host_home_dir returns {"home": "/home/alice"}, the home directory of the
+// user that runs the agent, which the sandbox cannot know. It needs
+// CapSysInfo. An error begins with "home_dir:".
 //
-// Resolution prefers os.UserHomeDir (which reads $HOME on Unix-like
-// platforms including Linux, macOS, Android and Termux, and
-// %USERPROFILE% on Windows) and falls back to os/user.Current for
-// environments where the environment variable is missing.
-//
-// Capability gate: CapSysInfo. Returned shape:
-//
-//	{
-//	  "home": "/home/alice"
-//	}
-//
-// Errors are returned as the usual {ok:false, error:"..."} envelope;
-// the failure message starts with "home_dir:".
+// os.UserHomeDir comes first, then os/user.Current where the variable is
+// missing.
 type homeDirJSON struct {
 	Home string `json:"home"`
 }

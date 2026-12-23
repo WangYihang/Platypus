@@ -98,13 +98,9 @@ func (f *FakeTransferRecorder) Finish(_ context.Context, id, status string, byte
 	return nil
 }
 
-// waitFinals blocks until Finish has been called at least n times and
-// returns a snapshot of the final updates.
-//
-// A test cannot assume Finish has run just because it read the response
-// body to EOF. When a handler sets Content-Length, the client sees EOF
-// as soon as the last byte is flushed, while the handler records the
-// final status only after that, on its way out.
+// waitFinals waits until Finish was called n times and returns the final
+// updates. Having read the body to the end is not enough: the handler records
+// the status only after its last byte was sent.
 func (f *FakeTransferRecorder) waitFinals(t *testing.T, n int) []TransferFinalUpdate {
 	t.Helper()
 	deadline := time.After(5 * time.Second)
@@ -524,12 +520,8 @@ func TestFileV2_ArchiveCancel(t *testing.T) {
 	}
 }
 
-// TestFileV2_DownloadTracked covers the contract that single-file
-// downloads (GET /fs/read) flow through the same file_transfers
-// recorder the archive download path uses, so the global transfers
-// drawer surfaces them too. The download response stays
-// byte-identical to the un-tracked legacy path; the tracking only
-// adds a file_transfers row + an X-Transfer-Id response header.
+// A download of a single file is recorded as a transfer too and has an
+// X-Transfer-Id; its bytes are unchanged.
 func TestFileV2_DownloadTracked(t *testing.T) {
 	want := bytes.Repeat([]byte("ZQ"), 600) // 1200 bytes
 	a := setupArchiveAgentWithRead(t, "agent-dl-tracked", want)

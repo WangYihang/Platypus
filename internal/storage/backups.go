@@ -20,7 +20,7 @@ const MaxBackupChecks = 50
 // ErrTooManyBackupChecks: the project has MaxBackupChecks.
 var ErrTooManyBackupChecks = errors.New("backup_checks: the project has too many")
 
-// BackupCheck says what backup is expected on hosts of a project (#585).
+// BackupCheck says what backup is expected on hosts of a project.
 type BackupCheck struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"-"`

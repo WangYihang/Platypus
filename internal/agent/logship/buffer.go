@@ -1,19 +1,14 @@
-// Package logship forwards the agent's log lines, and its plugins'
-// host_log lines, to the server over the agent link.
+// Package logship sends the log lines of the agent and its plugins to the
+// server.
 //
-// Lines enter through the slog handler (Handler) and land in a
-// bounded in-memory buffer: bounded by count and by bytes, fed
-// through a token-bucket rate limit, oldest lines evicted first when
-// full, every loss counted. A sender goroutine per link (Serve) ships
-// the buffer in batches on a STREAM_TYPE_LOG_FORWARD stream and only
-// removes a batch once it was written, so lines buffered while the
-// link was down, or a batch interrupted by a drop, go out after the
-// next connect. Logging never waits on the link: the handler only
-// appends to the buffer.
+// Handler puts them into a buffer in memory that is limited in lines, bytes
+// and rate; the oldest go first, and losses are counted. So logging never
+// waits for the link. Serve sends batches on a STREAM_TYPE_LOG_FORWARD stream
+// and removes a batch only once it was written: what a lost link cut goes out
+// after the next connect.
 //
-// The server decides how much is forwarded: it pushes the project's
-// forwarding level on the stream (warn and above by default) and
-// again whenever an admin changes it.
+// The server sets the level, warn and above by default, and again when an
+// admin changes it.
 package logship
 
 import (

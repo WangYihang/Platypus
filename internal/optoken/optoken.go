@@ -1,17 +1,8 @@
-// Package optoken provides the shared opaque-token primitives used by
-// every credential the platypus server hands out: PATs (plt_), AI agent
-// tokens (aat_), persistent user sessions (pst_), install download
-// tokens (dl_), and any future kind. One generator, one parser, one
-// hash, one constant-time compare — so every credential's wire format
-// and storage shape stay identical and the audit story is uniform.
-//
-// Token shape: "<prefix><id_b32>.<secret_b32>". The id half is the
-// primary key in storage; the secret half is base32-decoded and
-// compared (constant time) against a stored sha256 digest.
-//
-// This package deliberately knows nothing about HTTP, storage, or RBAC.
-// It's the lowest layer of the auth stack — kinds and their semantics
-// live in callers (Verifier, RBAC).
+// Package optoken makes, parses, hashes and compares the opaque tokens of
+// every credential, so that they all have one format:
+// "<prefix><id_b32>.<secret_b32>". The id is the key in storage, the secret is
+// compared in constant time with a stored sha256. What a kind may do is
+// decided by the callers.
 package optoken
 
 import (

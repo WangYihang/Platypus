@@ -8,7 +8,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Collectors of developer tools (#452) and Git repositories (#448), for Linux
+// Collectors of developer tools and Git repositories, for Linux
 // only.
 const (
 	DeveloperToolsPluginID  = "com.platypus.sys-devtools-linux"

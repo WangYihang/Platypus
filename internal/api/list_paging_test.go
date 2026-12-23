@@ -16,7 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// restPage fetches one page of a REST list (#518) and decodes the
+// restPage fetches one page of a REST list and decodes the
 // items under key plus next_cursor.
 func restPage(t *testing.T, r http.Handler, tok, path, key string, q url.Values) (int, []string, string, http.Header) {
 	t.Helper()

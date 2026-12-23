@@ -1,11 +1,5 @@
-// Spec for the per-plugin marketplace detail page.
-//
-// This is the destination operator lands at when clicking a card on
-// /marketplace. Coverage targets the data the page must surface:
-//   - plugin name, version, description, author, license
-//   - declared capabilities (rendered with risk metadata)
-//   - all versions known to the catalog
-//   - a "back to marketplace" affordance
+// The page of a plugin shows what the marketplace says of it, its capabilities and
+// versions, and a way back.
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";

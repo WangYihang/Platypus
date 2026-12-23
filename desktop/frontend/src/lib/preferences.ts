@@ -1,20 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 
-// preferences.ts is the localStorage-backed user-pref registry. Keep
-// the keyspace flat and namespaced under "platypus.pref." so a future
-// "wipe my settings" button can do a single prefix scan, and so the
-// keys can't collide with the ad-hoc keys other modules already
-// persist (servers, sessions, …).
+// What only this browser keeps, in localStorage under "platypus.pref.". Every preference
+// has a default and is plain JSON.
 //
-// Every preference must:
-//   · default to a sensible value (so a fresh install never feels
-//     half-configured)
-//   · be a serialisable shape (string, number, boolean, simple JSON)
-//   · be readable + writable from any component via usePreference()
-//
-// Cross-tab updates: writes dispatch a `storage` event AND fire a
-// local custom event so other hooks in the same tab re-read. Native
-// `storage` events only fire across tabs, never within a single tab.
+// A write also fires an event of our own, as `storage` events reach only other tabs.
 
 const PREFIX = "platypus.pref.";
 const LOCAL_EVENT = "platypus.pref-change";

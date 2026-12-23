@@ -149,3 +149,6 @@ platypus-cli forward -L 5432:db.internal:5432 \
 | the code is wrong, too old or was used before | 重新获取代码 |
 | want an https:// URL | 命令只通过加密连接发送你的令牌或代码。请使用服务端的 `https://` 地址 |
 | 证书错误 | 用 `--ca` 指定服务端的 CA，主机页面可以下载这个文件 |
+
+同时建立很多连接时，会变慢，但不会丢失：每条隧道每秒最多新建 50 个连接。通过同一台主机，
+每个用户最多同时保持 128 个连接，所有用户合计最多 256 个，超出的会被拒绝。

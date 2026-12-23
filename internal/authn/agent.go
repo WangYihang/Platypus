@@ -15,10 +15,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Agents authenticate in two ways (#441 batch 5b): enrolling, with an
+// Agents authenticate in two ways: enrolling, with an
 // enrollment token that assigns their agent id, and on every link,
 // with the certificate enrollment issued them, proved inside the Noise
-// handshake (#426). Either way the result is an authz.Agent: a caller
+// handshake. Either way the result is an authz.Agent: a caller
 // of its own kind, never a user.
 
 // ErrAgentDenied marks a certificate that is the agent's fault (the
@@ -154,12 +154,10 @@ func ParseAgentSANs(leaf *x509.Certificate) (agentID, projectID string, err erro
 // ErrEnrollmentRejected is an enrollment token that did not redeem.
 var ErrEnrollmentRejected = errors.New("enrollment token rejected")
 
-// RedeemEnrollmentToken authenticates an enrolling agent by its
-// enrollment token: redeeming it (one use, recorded by the enrollment
-// service) assigns the agent its id in the token's project. A token
-// that does not redeem ("malformed", "unknown", "revoked",
-// "exhausted", "expired", "machine_mismatch") is ErrEnrollmentRejected
-// wrapping that outcome.
+// RedeemEnrollmentToken authenticates an enrolling agent by its token. That
+// costs one use and assigns the agent its id in the token's project. For a
+// token that is refused the error is ErrEnrollmentRejected and wraps the
+// outcome.
 func RedeemEnrollmentToken(ctx context.Context, svc *enrollment.Service, token string, rctx enrollment.RedeemContext) (authz.Agent, *enrollment.RedeemResult, error) {
 	redeemed, err := svc.RedeemEnrollmentToken(ctx, token, rctx)
 	if err != nil {

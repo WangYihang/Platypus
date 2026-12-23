@@ -41,15 +41,8 @@ vi.mock("../layout/ProjectShell", () => ({ useShell: () => ({ projects: [] }) })
 
 import Account from "./Account";
 
-// Account is the home of *user-level, server-side* settings. Tabs:
-//   1. Identity   — read-only username / role / id card.
-//   2. Password   — change-password form (ends other sessions; optionally
-//                   revokes the caller's PATs).
-//   3. Tokens     — manage user-self PATs (`pat_*`).
-//   4. AI agents  — tested in account/agents/agents.test.tsx.
-//
-// The Tokens tab is a real GitHub-style PAT surface: distinct from the
-// project-scoped enrollment tokens that admins mint for agent bootstrap.
+// The user's own settings on the server: identity, password, tokens (pat_…), and the tokens
+// of AI agents, which have a test of their own.
 
 function renderInRouter(ui: React.ReactElement) {
     return render(

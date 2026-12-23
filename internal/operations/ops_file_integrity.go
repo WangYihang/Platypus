@@ -15,7 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Operations on the watched files of hosts (#466). inventory:read says that a
+// Operations on the watched files of hosts. inventory:read says that a
 // file changed. What is in it, and its checksum, which tells a guess right from
 // wrong, take files:read as reading the file does; only DiffFileChange answers
 // with content, and it is no MCP tool.

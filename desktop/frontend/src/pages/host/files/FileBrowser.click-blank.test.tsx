@@ -4,24 +4,10 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-// Regression: a left-click on a file row used to make the entire file
-// listing area collapse — both the listing and the preview pane
-// vanished. Two bugs in the previous react-resizable-panels-backed
-// implementation stacked on top of each other (one in our shadcn
-// wrapper, one in our prop authoring), and the preview-pane mount
-// served as the trigger.
+// Regression: a click on a file must select it and open the preview, and the list must
+// stay. It once vanished with the preview.
 //
-// The whole panel-group machinery is gone now (replaced by a tiny
-// custom <Split>), but the structural invariant still matters: a
-// click on a file selects it, opens the preview pane, and KEEPS the
-// file grid + every other tile mounted in the DOM. A future
-// regression that returns null from the preview branch (or loses the
-// file grid via an uncaught render error) would still trip this test.
-//
-// Mock the Wails App bindings before importing FileBrowser; the
-// platform shim normally ships ListDirBrowse / ReadFile / etc., we replace
-// them with vi.fn so the test exercises pure UI behaviour without
-// spinning up an agent.
+// The platform module is mocked, so no agent is needed.
 const { ENTRIES } = vi.hoisted(() => ({ ENTRIES: [
     { name: "Photos", size: 0, mode: 0o755, modTimeUnix: 0, isDir: true, isSymlink: false },
     { name: "screenshot.png", size: 207 * 1024, mode: 0o644, modTimeUnix: 0, isDir: false, isSymlink: false, mime: "image/png" },

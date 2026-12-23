@@ -56,12 +56,11 @@ type configCmd struct {
 	Print struct{} `cmd:"" help:"Print the effective configuration as YAML, secrets redacted, then validate it."`
 }
 
-// parseFlags reads CLI flags, env vars and the optional config file
-// into a config.Options, resolves *_FILE secrets and derived
-// defaults, and exits cleanly on --help or --version. It returns the
-// selected command ("serve" or "config print"). For serve the options
-// are also validated; config print validates after printing so an
-// operator can see what the server would have used.
+// parseFlags reads flags, environment and the config file, resolves *_FILE
+// secrets and derived defaults, and returns the command, "serve" or "config
+// print". It exits on --help and --version. Only serve validates here; config
+// print does so after printing, so that an operator sees what the server would
+// have used.
 func parseFlags() (*serverCLI, string) {
 	var cli serverCLI
 	parser, err := config.NewParser(&cli,

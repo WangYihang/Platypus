@@ -12,7 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// A project's PKI (#441 batch 5b): its CA, the agent certificates it
+// A project's PKI: its CA, the agent certificates it
 // issued and its CRL. All of it is projects:pki in the project. The
 // PKI is optional: without its key (PLATYPUS_CA_KEK) the operations
 // that sign answer unavailable rather than failing obscurely.

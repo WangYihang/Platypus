@@ -7,7 +7,7 @@ import (
 )
 
 // ScopeDiff is how a new manifest's capability scopes differ from the
-// installed one's (#475), over the families either the operator
+// installed one's, over the families either the operator
 // granted or the new manifest requests.
 type ScopeDiff struct {
 	// AddedFamilies are families the new manifest requests that the
@@ -25,13 +25,10 @@ type ScopeDiff struct {
 // one: a family it did not request, or an entry it did not declare.
 func (d ScopeDiff) Widens() bool { return len(d.AddedFamilies) > 0 || len(d.Widened) > 0 }
 
-// DiffScopes compares the scopes of an installed manifest (old) with
-// an upgrade's (newScopes). It is a plain string-set difference: any
-// path, command or host the new manifest declares and the old one
-// does not widens the scope, even one an old glob already covered.
-// Only families in granted, or requested by the new manifest, are
-// considered: a family the old manifest dropped and the operator never
-// granted is no change worth reporting.
+// DiffScopes compares the scopes of the installed manifest with those of an
+// upgrade as sets of strings: a new path, command or host widens the scope,
+// even if an old glob covers it. Only families that are granted or in the new
+// manifest count.
 func DiffScopes(old, newScopes []CapabilityScope, granted []CapabilityID) ScopeDiff {
 	d := ScopeDiff{Widened: map[string][]string{}, Narrowed: map[string][]string{}}
 	oldBy := scopesByFamily(old)

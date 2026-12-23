@@ -1,17 +1,8 @@
 #!/usr/bin/env bash
 #
-# package-desktop.test.sh — exercise every branch of
-# package-desktop.sh against a fake build directory.
-#
-# The point is that this runs anywhere. The packaging logic used to be
-# three inline blocks in a workflow, which meant the only way to find
-# out whether the Windows branch worked was to push a tag and watch a
-# release build fail after the compile. Faking the build output makes
-# all three runnable on whatever machine is in front of you.
-#
-# The one thing not covered is the .dmg, which genuinely needs
-# create-dmg on a Mac; the script skips it with a message and the
-# macOS case here asserts the .zip that stands in for it.
+# Runs every branch of package-desktop.sh over a fake build, on any machine.
+# Only the .dmg is not covered, which needs create-dmg on a Mac; the .zip
+# stands in for it.
 
 set -uo pipefail
 

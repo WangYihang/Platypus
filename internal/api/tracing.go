@@ -15,13 +15,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/telemetry"
 )
 
-// TracingMiddleware opens one server span per HTTP request, named
-// "METHOD /route/:template" after the gin route (never the raw path,
-// so ids in URLs do not explode span names), and continues an
-// incoming W3C traceparent. WebSocket upgrades (agent links,
-// terminals, event streams live for hours) and the probes are not
-// traced. With tracing off the global no-op provider makes this
-// nearly free.
+// TracingMiddleware opens a span per request and continues an incoming
+// traceparent. The span has the name of the route, not the path, so that ids
+// do not make new names. WebSockets, which live for hours, and the probes have
+// none.
 func TracingMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if !traceable(c.Request) {

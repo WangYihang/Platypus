@@ -8,15 +8,10 @@ import (
 	"time"
 )
 
-// Activity is one row in the unified activities log. Every meaningful
-// action in the system — user, admin, agent, server — writes exactly one
-// of these. Common fields are promoted to columns so they can participate
-// in indexes and filters; anything that varies per action lives in the
-// Meta JSON blob.
+// Activity is one row of the activity log, which has one for every action of a
+// user, an agent or the server. What is only of one action is in Meta.
 //
-// ProjectID is a pointer because many events (user.login,
-// project.create, server.start) happen outside any project scope. A nil
-// pointer means "global event"; the repo writes SQL NULL for it.
+// ProjectID is nil for what happens outside a project, such as a login.
 type Activity struct {
 	ID           int64
 	At           time.Time
@@ -66,8 +61,7 @@ const (
 	OutcomeError   = "error"
 )
 
-// ActivityCategory enumerates the common categories; free-form strings
-// are accepted at write time, but clients should prefer these values.
+// The categories in use. Others are accepted, but clients should prefer these.
 const (
 	CategoryAuth     = "auth"
 	CategorySession  = "session"
@@ -261,13 +255,10 @@ type ActivityFilter struct {
 	NotActions []string
 	// Unrepeated leaves out reads that may share a row (coalescibleActions).
 	Unrepeated bool
-	// ActorTypes narrows by the originating principal class:
-	// "user"/"api_token" → human-driven, "agent" → link lifecycle
-	// emitted by an agent, "system" → server-side background work,
-	// "anonymous" → pre-auth events. Empty slice means no filter.
-	// The dimension is what powers the "Users / Agents / System"
-	// segment on the activities page — keep that mapping in sync
-	// when introducing a new actor type.
+	// ActorTypes keeps only rows of these actors: "user" and "api_token" are
+	// people, "agent" is a link, "system" the server, "anonymous" before a
+	// login. Empty keeps all. The activities page groups them into users,
+	// agents and system; add a new type there too.
 	ActorTypes []string
 	ActorUser  string
 	// ActorUserID also matches: the id of the user called ActorUser.

@@ -462,15 +462,9 @@ func (r *Registry) describeDefault(m descriptorMeta) any {
 	return nil
 }
 
-// describeYAML returns the operator-supplied bootstrap value for
-// m.Key, or nil when the bootstrap layer doesn't carry one.
-//
-// Phase 1 had a YAML config file with overrides for several runtime
-// settings (channel, TTL). Those YAML fields were
-// retired alongside viper — the bootstrap layer is now flag/env-only
-// and never carries runtime-policy values. This stub stays so the
-// admin Settings UI's payload schema doesn't churn; it always returns
-// nil now, which the UI renders as "default in code".
+// describeYAML is the value from the configuration of the server, which has
+// none of these settings any more: always nil. The field stays in the payload
+// for the UI.
 func (r *Registry) describeYAML(m descriptorMeta) any {
 	return nil
 }

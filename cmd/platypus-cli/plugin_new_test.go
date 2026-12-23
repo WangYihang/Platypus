@@ -64,12 +64,8 @@ func TestPluginNew_GeneratesValidProject(t *testing.T) {
 	}
 }
 
-// TestPluginNew_WithConfig_ProducesValidSchema: the canonical
-// `greeting + shout` config block must validate against itself —
-// passing the schema's own defaults to the validator is the
-// strictest test that the rendered YAML parses as JSON Schema.
-// Cross-checks against the same gojsonschema-backed validator the
-// install path uses.
+// The defaults of the generated config schema must validate against that
+// schema, with the validator that an install uses.
 func TestPluginNew_WithConfig_ProducesValidSchema(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "smoke")
 	args := scaffoldArgs(dir, "com.example.smoke")
@@ -120,16 +116,8 @@ func TestPluginNew_WithoutConfig_OmitsConfigBlock(t *testing.T) {
 	}
 }
 
-// TestPluginNew_WithCapabilities_RendersAllowlists: every
-// non-implicit capability family the scaffolder lists must produce
-// a YAML allowlist with at least one placeholder entry, AND the
-// resulting manifest must parse. Pinning per-family means a future
-// capability addition that forgets to register a renderer fails
-// fast.
-//
-// `log` is the one exception — it's implicit (every plugin gets
-// it without a manifest entry), so the YAML check is skipped for
-// it but the manifest still has to parse.
+// Every capability the scaffolder lists gives a manifest that parses, with an
+// allowlist that has a placeholder. `log` has none, as every plugin has it.
 func TestPluginNew_WithCapabilities_RendersAllowlists(t *testing.T) {
 	cases := []struct {
 		family    string
@@ -220,14 +208,8 @@ func TestPluginNew_PluginIDValidation(t *testing.T) {
 	}
 }
 
-// TestPluginNew_CapabilityRegistries_CoverAllFamilies pins the
-// init-time exhaustiveness check: every CapabilityID the agent
-// recognises must have an entry in every renderer registry. The
-// init() in plugin_new_caps.go panics on startup if any are
-// missing — this test asserts the contract by inspecting the
-// registries directly, so a future capability addition that's
-// half-wired surfaces a clear failure here in CI rather than at
-// `platypus-cli` startup time on someone's workstation.
+// Every renderer registry has every capability. init() panics on that too, but
+// here it fails in the tests and not on somebody's machine.
 func TestPluginNew_CapabilityRegistries_CoverAllFamilies(t *testing.T) {
 	registries := map[string]map[pluginbundle.CapabilityID]string{
 		"capYAMLEntries":  capYAMLEntries,
@@ -244,12 +226,8 @@ func TestPluginNew_CapabilityRegistries_CoverAllFamilies(t *testing.T) {
 	}
 }
 
-// TestPluginNew_RejectsUnknownCapability: a typo or stale capability
-// at the CLI boundary fails before any file is written, with a
-// helpful "valid: ..." list. The typed parseCapabilities is the
-// load-bearing piece — without it a typo would silently produce
-// a manifest with an invented family name that the validator
-// later rejects mysteriously.
+// An unknown capability fails before any file is written, and the error lists
+// the valid ones.
 func TestPluginNew_RejectsUnknownCapability(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "smoke")
 	args := scaffoldArgs(dir, "com.example.smoke")

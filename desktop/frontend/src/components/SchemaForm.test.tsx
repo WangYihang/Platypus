@@ -35,22 +35,8 @@ function Harness({
     );
 }
 
-// SchemaForm renders a JSON-Schema-driven form for plugin config.
-// Scope is intentionally narrow:
-//   - top-level object only (the plan's "2 levels max" soft rule
-//     is enforced via UI rendering — deep schemas show a raw JSON
-//     fallback)
-//   - leaf types: string, integer, number, boolean
-//   - arrays of primitives
-//   - JSON Pointer paths in `secretFields` are masked
-//
-// Behaviour pinned by the tests:
-//   1. Fields render labels from the schema's `description:` (or
-//      property name, fallback).
-//   2. Default values are pre-filled from the schema's `default:`.
-//   3. Editing a field calls onChange with the full updated value.
-//   4. Required fields are flagged in the UI.
-//   5. The form says that a secret-marked field is stored in clear.
+// A form from a JSON Schema: labels, defaults, required and secret fields. Deeper objects
+// are edited as JSON.
 
 describe("<SchemaForm>", () => {
     it("renders string + boolean leaves with descriptions and defaults", () => {

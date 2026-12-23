@@ -9,12 +9,8 @@ import (
 
 const cronPluginID = "com.platypus.sys-cron-linux"
 
-// CronList forwards to com.platypus.sys-cron-linux's list_cron_jobs
-// RPC. Walks /etc/crontab, /etc/cron.d/*, /var/spool/cron/{,crontabs}/*,
-// /etc/cron.{hourly,daily,weekly,monthly}/, and /etc/anacrontab.
-//
-// systemd timers are not in scope — covered by SystemdListUnits with
-// the request's unit_type=timer.
+// CronList lists the cron jobs of the host. systemd timers are not among them,
+// see SystemdListUnits.
 func CronList(reg *plugin.Registry) func(ctx context.Context, req *v2pb.CronListRequest) *v2pb.CronListResponse {
 	return func(ctx context.Context, req *v2pb.CronListRequest) *v2pb.CronListResponse {
 		var out v2pb.CronListResponse

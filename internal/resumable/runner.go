@@ -120,7 +120,7 @@ type Runner struct {
 	sem      chan struct{}
 	wake     chan struct{}
 
-	// Cluster relays (#425): with several replicas only the leader runs
+	// Cluster relays: with several replicas only the leader runs
 	// segments, so a wake or cancel taken on another replica is passed
 	// on. Nil on a single server.
 	onWake   func()
@@ -130,12 +130,9 @@ type Runner struct {
 	scheduled ScheduledStart
 }
 
-// ScheduledStart starts one job of a firing schedule. The server routes
-// it through the start operation as the schedule's creator, so a
-// creator who may no longer start jobs there (no longer a member, the
-// role lost the permission, the user is gone) does not keep them
-// firing. It returns an error wrapping ErrFiringDenied when that
-// authorization fails.
+// ScheduledStart starts one job of a schedule, as its creator: one who may no
+// longer start jobs there does not keep them running. The error then wraps
+// ErrFiringDenied.
 type ScheduledStart func(ctx context.Context, sc *storage.ResumableJobSchedule, req StartRequest) (*storage.ResumableJob, error)
 
 // ErrFiringDenied marks a schedule firing its creator is no longer
@@ -160,7 +157,7 @@ func WithConfig(c Config) Option { return func(r *Runner) { r.cfg = c.withDefaul
 func WithLogger(l *slog.Logger) Option { return func(r *Runner) { r.logger = l } }
 
 // WithClusterRelay passes wakes and cancels taken on this replica to
-// the others (#425): onWake when new work is due, onCancel with the
+// the others: onWake when new work is due, onCancel with the
 // ids of jobs cancelled here, whose segment may run on the leader.
 // The receiving side calls Nudge and AbortLocal.
 func WithClusterRelay(onWake func(), onCancel func(ids []string)) Option {
@@ -318,7 +315,7 @@ func (r *Runner) poke() {
 }
 
 // Nudge makes this replica's tick loop run now; another replica calls
-// it (through the bus) after waking or starting jobs (#425).
+// it (through the bus) after waking or starting jobs.
 func (r *Runner) Nudge() {
 	select {
 	case r.wake <- struct{}{}:
@@ -356,7 +353,7 @@ func (r *Runner) Tick(ctx context.Context) {
 	r.fireSchedules(ctx)
 	// Only read as many due rows as there are free segment slots, so a
 	// tick with thousands of parked `waiting` jobs touches only the
-	// genuinely due rows (#432). The slot count is a hint; the sem
+	// genuinely due rows. The slot count is a hint; the sem
 	// send below enforces the real bound.
 	free := cap(r.sem) - len(r.sem)
 	if free <= 0 {
@@ -391,7 +388,7 @@ func (r *Runner) Tick(ctx context.Context) {
 
 // WakeAgent makes an agent's parked waiting jobs due now and nudges the
 // tick loop, so a reconnect resumes them promptly instead of waiting
-// for the safety horizon. Wired to the agent-connect event (#432).
+// for the safety horizon. Wired to the agent-connect event.
 func (r *Runner) WakeAgent(agentID string) {
 	if agentID == "" {
 		return
@@ -527,7 +524,7 @@ func (r *Runner) runSegment(parent, segCtx context.Context, id string) {
 	case errors.Is(invErr, ErrAgentOffline):
 		// Agent dropped between the online check and the RPC. Park it
 		// as waiting (not paused-due-now) so it resumes on reconnect
-		// instead of being retried every tick (#432).
+		// instead of being retried every tick.
 		job.State = storage.ResumableStateWaiting
 		job.Error = "agent offline"
 		job.NextRunAt = now.Add(r.cfg.WaitingRecheck).UnixMilli()

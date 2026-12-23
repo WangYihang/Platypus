@@ -15,7 +15,7 @@ import (
 // metricsPoints bounds the points of one answer.
 var metricsPoints = pageBounds{def: 500, max: 2000}
 
-// HostMetricsRequest asks for what a host used over time (#553).
+// HostMetricsRequest asks for what a host used over time.
 type HostMetricsRequest struct {
 	HostTarget
 	Since int64 `json:"since,omitempty" jsonschema:"Unix time the series begins at. Default: an hour before until."`

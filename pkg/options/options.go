@@ -1,11 +1,6 @@
-// Package options is the platypus-agent command-line surface.
-// Parsing runs through alecthomas/kong with the standard resolution
-// chain: explicit flag → env var → default value (struct-tag).
-//
-// On top of that, main.go overlays a third source — persisted state
-// on disk — so an agent restart picks up the server endpoint embedded
-// in the cert (and similar invariants stamped by the previous
-// bootstrap). That layer lives in main.go, not here.
+// Package options is the command line of platypus-agent: a flag, else its
+// variable, else the default. main.go adds what is stored on disk, such as the
+// server's address after a restart.
 package options
 
 import (
@@ -96,12 +91,9 @@ var (
 type cli struct {
 	Token string `name:"install-token" env:"PLATYPUS_INSTALL_TOKEN" placeholder:"TOKEN" help:"Install token (PAT) to redeem on first run; ignored after enrollment. May embed server as 'host:port@<token>', or be a 'pinst_' install bundle. Takes precedence over the positional alias." secret:"true"`
 
-	// LegacyToken keeps the original positional form
-	// (`platypus-agent <token>`) working for existing scripts and docs.
-	// It deliberately carries no env tag: env resolution belongs to the
-	// real flag above, so a stray positional argument (for example the
-	// duplicate argv[0] injected by Termux's termux-exec shim) cannot
-	// shadow PLATYPUS_INSTALL_TOKEN through Kong's flag/env precedence.
+	// LegacyToken is the old form `platypus-agent <token>`. It has no env tag,
+	// so that a stray argument, such as the argv[0] that Termux adds, does not
+	// take precedence over PLATYPUS_INSTALL_TOKEN.
 	LegacyToken string `arg:"" optional:"" name:"token" help:"Deprecated positional alias for --install-token; prefer --install-token or PLATYPUS_INSTALL_TOKEN." secret:"true"`
 
 	TokenFile string `name:"install-token-file" env:"PLATYPUS_INSTALL_TOKEN_FILE" placeholder:"PATH" help:"Read the install token from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with the positional token / PLATYPUS_INSTALL_TOKEN."`

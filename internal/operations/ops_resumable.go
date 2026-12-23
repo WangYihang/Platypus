@@ -16,13 +16,10 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Resumable plugin jobs (#404) and their schedules. Reading them needs
-// hosts:read; starting, cancelling and scheduling them makes agents
-// run plugin methods, so it needs rpc:invoke, like a bulk plugin call, and
-// starting and scheduling need what the plugin's method needs too
-// (plugin_calls.go).
-// The job or schedule must belong to the project it is reached
-// through (authz), an agent named in a request too.
+// Resumable plugin jobs and their schedules. Reading needs hosts:read.
+// Starting, cancelling and scheduling need rpc:invoke, as agents run plugin
+// methods, and starting and scheduling also what the method needs
+// (plugin_calls.go). Job, schedule and agent must be of the project.
 
 // ResumableRunner drives resumable jobs (*resumable.Runner).
 type ResumableRunner interface {

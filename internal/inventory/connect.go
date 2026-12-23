@@ -23,13 +23,8 @@ func CollectOnConnect(db *storage.DB, svc *core.AgentLinkService, agentID, proje
 	}
 }
 
-// collectOnConnect reads the policy only when it is this collection's
-// turn: it can change during the wait.
-//
-// No host.OS gate here: on non-Linux agents the Linux-only collector
-// plugins aren't installed and the call returns plugin_not_installed,
-// which is only recorded in the status. Avoids skipping collection when
-// the cached OS column is stale or distro-flavoured.
+// collectOnConnect reads the policy only at its turn, as it can change during
+// the wait. A missing plugin is not an error here, the status says so.
 func collectOnConnect(db *storage.DB, svc *core.AgentLinkService, agentID, projectID, kind string) {
 	host, pol := connectTarget(db, agentID, projectID)
 	if host == nil || !pol.AutoCollects(kind) || !canAsk(kind, host.OS) {

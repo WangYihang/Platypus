@@ -18,17 +18,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
-// provisionBootstrap implements the optional unattended first-start
-// provisioning configured via --bootstrap-* (PLATYPUS_BOOTSTRAP_*).
-// Every step is idempotent:
-//
-//   - the first admin is created only when no human user exists yet;
-//   - the configured project is reused if its slug already exists;
-//   - the configured enrollment token is registered if it does not
-//     exist yet, and reused when its DB row matches.
-//
-// The plaintext enrollment token comes from the operator's configuration
-// and is never logged.
+// provisionBootstrap sets up a new server from --bootstrap-*, without a
+// person: the first admin if there is no user, the project and the enrollment
+// token if they do not exist. So it may run at every start. The token is never
+// logged.
 func provisionBootstrap(ctx context.Context, cfg *config.Options, db *storage.DB, systemUserID string) error {
 	if cfg.BootstrapAdminUsername == "" && cfg.BootstrapProject == "" && strings.TrimSpace(cfg.BootstrapEnrollmentToken) == "" {
 		return nil

@@ -13,14 +13,9 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// installSysInfo wires the staged sys-info wasm into a fresh
-// registry. The plugin needs sysinfo + fs.read (it parses /proc).
-//
-// Source of truth is internal/server/sysplugins/embedded/ — the same
-// tree the server binary ships. A missing artefact here means
-// scripts/stage_system_plugins didn't run after a rust source change
-// (or a fresh clone never produced one); fail loud instead of
-// silently skipping.
+// installSysInfo installs sys-info from internal/server/sysplugins/embedded,
+// the tree in the server's binary. A missing file fails the test:
+// scripts/stage_system_plugins was not run.
 func installSysInfo(t *testing.T) *plugin.Registry {
 	t.Helper()
 	wasm := stagedWasmBytes(t, "com.platypus.sys-info", stagedVersion(t, "com.platypus.sys-info"), "sys_info_plugin.wasm")
@@ -39,13 +34,8 @@ func installSysInfo(t *testing.T) *plugin.Registry {
 		[]byte(pluginbundle.EncodePublicKey(pk, "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// The staged manifest's key_id field is a hex literal that
-	// rotates with every `go run ./scripts/stage_system_plugins` run.
-	// For tests we don't care about its value — the agent verifies
-	// signatures against the supplied PublisherPubkey (manifest
-	// key_id is purely informational, see manifest_validate.go) —
-	// so swap whatever's there for this test's freshly-minted key
-	// to keep the manifest internally consistent.
+	// Signing puts another key id into the staged manifest each time; put in
+	// that of this test's key.
 	manifestStr := rewriteManifestKeyID(string(manifestBytes), pluginbundle.HumanKeyID(pk))
 	sig, err := pluginbundle.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {

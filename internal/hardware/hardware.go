@@ -1,5 +1,5 @@
 // Package hardware holds the hardware of a host and the state of its kernel
-// as the server keeps them (#449), and the rules that turn them into health
+// as the server keeps them, and the rules that turn them into health
 // findings. Collecting is internal/inventory's job.
 package hardware
 

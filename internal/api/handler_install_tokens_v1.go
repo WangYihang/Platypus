@@ -15,12 +15,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// InstallTokensHandler serves the admin side of the "download link →
-// embedded PAT" bootstrap flow. Links are one-shot by default and can
-// be made reusable with max_uses; each fetch still mints a fresh PAT.
-// The public counterpart lives on the Distributor
-// (core.CreateDistributorServer); this handler only mints, lists, and
-// revokes.
+// InstallTokensHandler creates, lists and revokes install links. A link works
+// once unless max_uses says more, and each use creates a new PAT. The
+// distributor serves the links (internal/core).
 type InstallTokensHandler struct {
 	db     *storage.DB
 	enroll *enrollment.Service
@@ -292,9 +289,7 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 	})
 }
 
-// distributorBase resolves the base URL the install endpoints sit
-// under. Same precedence chain as renderInstallCommand uses; pulled
-// out here so the bundle command renderer can share it.
+// distributorBase returns the base URL of the install links.
 func (h *InstallTokensHandler) distributorBase(req *http.Request) string {
 	base := h.defaultDistributorBase
 	if base != "" {
@@ -313,25 +308,12 @@ func (h *InstallTokensHandler) distributorBase(req *http.Request) string {
 	return scheme + "://" + host
 }
 
-// renderInstallCommands builds the family of bootstrap one-liners we
-// hand back to the admin: one per supported downloader (curl, wget,
-// python3, php, ruby on unix; powershell, pwsh on windows). The
-// caller stores the whole map in install_commands so the FE picker
-// can switch between them without re-issuing the install token, and
-// also picks the family default for the legacy install_command
-// field.
+// renderInstallCommands returns the one-liner for every downloader
+// (install_downloaders.go), as a system's own curl may not get along with the
+// server's certificate. One token serves all of them.
 //
-// Why a registry instead of OS-dispatch shell text inline: the
-// macOS LibreSSL "unsupported algorithm" cascade taught us that one
-// downloader is never enough — operators need a fallback when their
-// system curl is broken against the server's TLS cert. Pre-rendering
-// every variant lets the wizard offer the choice without an extra
-// round-trip and keeps every clipboard-bound shape reviewable in one
-// file (see internal/api/install_downloaders.go).
-//
-// The download token is base32-alphabet plus "." and "_" — safe to
-// embed in a single-quoted shell string without escaping. The render
-// helpers in the registry rely on that.
+// The token has only base32 characters, "." and "_", so it needs no escaping
+// in a single-quoted string; the renderers rely on that.
 func (h *InstallTokensHandler) renderInstallCommands(
 	req *http.Request, token, targetOS string,
 ) (insecure, strict map[string]string, insecureDefault, strictDefault string) {
@@ -352,13 +334,9 @@ func (h *InstallTokensHandler) renderInstallCommands(
 	return renderCommandsForURLs(insecureURL, url, targetOS, false, "")
 }
 
-// renderBundleCommands is the bundle-shape sibling — same registry,
-// same flavours, but each command runs `platypus-agent` on the
-// fetched pinst_ token instead of piping it to a shell. The bundle
-// URL uses `?format=bundle` so the distributor returns the bare
-// pinst_ token instead of the install script. The os hint is
-// orthogonal: bundle responses are OS-agnostic (the agent CLI parses
-// the token).
+// renderBundleCommands is the same for bundles: `?format=bundle` returns only
+// the pinst_ token, and the command gives that to platypus-agent instead of
+// piping a script to a shell. A bundle is the same for every system.
 func (h *InstallTokensHandler) renderBundleCommands(
 	req *http.Request, token, targetOS string,
 ) (insecure, strict map[string]string, insecureDefault, strictDefault string) {
@@ -369,7 +347,7 @@ func (h *InstallTokensHandler) renderBundleCommands(
 }
 
 // List handles GET /projects/:pid/install-artifacts.
-// ?include_inactive=true to also show revoked rows. Paged (#518),
+// ?include_inactive=true to also show revoked rows. Paged,
 // newest first: ?limit= (default 50, at most 200) and ?cursor=
 // (next_cursor of the previous page).
 //

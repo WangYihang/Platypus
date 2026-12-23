@@ -1,13 +1,6 @@
-// Multi-session auth pool. One Session per saved ServerProfile lives
-// in memory; the long-lived opaque session_token is cached in
-// localStorage under a single namespaced key so the rail can keep
-// multiple workspaces warm at once.
-//
-// Phase 2 cutover: there is no access/refresh pair anymore. A single
-// pst_<id>.<secret> session token authenticates every request; the
-// server enforces a 24h sliding idle window plus a 30d hard cap and
-// invalidates the row on logout / password-change. Without refresh
-// rotation, this module is a lot simpler than the old one.
+// The sessions of all saved servers, so that several stay signed in. Each has one token
+// (pst_…), in localStorage. The server ends it after 24 h without use, after 30 days, at
+// sign-out and when the password changes.
 
 import { ApiError, statusOf } from "./apiError";
 import {

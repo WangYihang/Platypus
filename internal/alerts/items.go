@@ -13,7 +13,7 @@ import (
 func itemsOnly(source string) bool { return changes.Recorded(source) }
 
 // itemChanges adds to out what changed in src since it was last evaluated
-// (#453), and what is known of it now. Rules have no part in this.
+// and what is known of it now. Rules have no part in this.
 func (e *Engine) itemChanges(ctx context.Context, src storage.AlertSource, out *storage.AlertChanges) error {
 	if e.ItemKey == nil || !changes.Recorded(src.Source) {
 		return nil

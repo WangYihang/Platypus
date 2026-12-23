@@ -21,15 +21,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// v2 one-shot RPCs routed through CallAgentRPC (project-scoped):
-//   GET    /api/v1/projects/:pid/agents/:agent_id/fs/list?path=...
-//   GET    /api/v1/projects/:pid/agents/:agent_id/fs/stat?path=...
-//   DELETE /api/v1/projects/:pid/agents/:agent_id/fs/remove?path=...&recursive=true
-//   POST   /api/v1/projects/:pid/agents/:agent_id/fs/rename?from=...&to=...
-//   POST   /api/v1/projects/:pid/agents/:agent_id/fs/mkdir?path=...&mkdirs=true
-//   PATCH  /api/v1/projects/:pid/agents/:agent_id/fs/mode?path=...&mode=...
-//   GET    /api/v1/projects/:pid/agents/:agent_id/sys
-//   POST   /api/v1/projects/:pid/agents/:agent_id/exec  (JSON body)
+// The one-shot RPCs under /api/v1/projects/:pid/agents/:agent_id: fs/list,
+// fs/stat, fs/remove, fs/rename, fs/mkdir, fs/mode, sys and exec.
 
 // rpcTestEnv bundles the live test server + the auth fixture so tests
 // can build authorized requests against the project-scoped routes
@@ -290,11 +283,8 @@ func TestRPCv2_Exec(t *testing.T) {
 	}
 }
 
-// TestRPCv2_AuditRowsRecorded covers the audit side-effect of the
-// RPC handlers: every successful call lands one activity row with
-// the expected category/action and a meta payload that mirrors the
-// request parameters. Guards against drift where someone adds a new
-// RPC method but forgets to register it in rpcAuditTable.
+// Every RPC that succeeds writes one row to the activity log, with its action
+// and parameters. This finds one that does not.
 func TestRPCv2_AuditRowsRecorded(t *testing.T) {
 	env := setupRPCAgent(t, "audit-agent", func(req *v2pb.RpcRequest) *v2pb.RpcResponse {
 		switch {
@@ -374,10 +364,8 @@ func waitForActivities(t *testing.T, db *storage.DB, n int) []*storage.Activity 
 	}
 }
 
-// AgentNotConnected exercises the path where the agent_id passes the
-// host-row check (RequireAgentInProject finds it) but the
-// AgentLinkService doesn't have a live session for it. Expect 404
-// from callOrAbort, not 403/401.
+// The host is in the project, but its agent is not connected: 404, not 403 or
+// 401.
 func TestRPCv2_AgentNotConnected(t *testing.T) {
 	fixture := newAgentRouteFixture(t, "nope")
 	gin.SetMode(gin.TestMode)

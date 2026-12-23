@@ -40,12 +40,9 @@ const (
 	snapshotCompressMin = 512
 )
 
-// snapshotStore keeps one snapshot row per host in table, which has
-// the columns of host_env_snapshots: host_id (primary key),
-// project_id, collected_at_unix, updated_at_unix, payload,
-// payload_encoding, content_hash and raw_bytes. A new snapshot kind
-// creates such a table in its migration and wraps a snapshotStore, or is
-// a kind in host_audits, which has one row per host and kind.
+// snapshotStore keeps one snapshot per host in table, which needs the columns
+// of host_env_snapshots. A new kind makes such a table in its migration, or is
+// a kind in host_audits, which has a row per host and kind.
 type snapshotStore struct {
 	// db is the database, or a transaction save takes part in.
 	db interface {

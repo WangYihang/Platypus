@@ -56,12 +56,8 @@ func installSysSecurity(t *testing.T) *plugin.Registry {
 	return reg
 }
 
-// TestSecurity_ListChecks: list_security_checks reports the v3
-// catalog. Asserts every check the manifest documents shows up with a
-// non-empty id + category. v3 ships six checks — kernel.version,
-// kernel.mitigations, ssh.config, sysctl.posture, fs.path_writable,
-// fs.suid_outliers — and a stale plugin (still on v2) would fail the
-// id-set comparison loudly instead of silently skipping checks.
+// The plugin lists the six checks of its manifest, each with an id and a
+// category.
 func TestSecurity_ListChecks(t *testing.T) {
 	reg := installSysSecurity(t)
 

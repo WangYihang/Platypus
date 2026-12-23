@@ -20,8 +20,8 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// Cluster is this process's place in a multi-replica deployment
-// (#425). On a single server node is nil, the bus drops every event
+// Cluster is this process's place in a multi-replica deployment.
+// On a single server node is nil, the bus drops every event
 // and the elector always leads, so the code wiring it needs no
 // branches.
 type Cluster struct {
@@ -41,7 +41,7 @@ type Cluster struct {
 const drainSpread = 5 * time.Second
 
 // reconnectWithin is the drain notice's bound on the random delay
-// before an agent reconnects (#438): with drainSpread it spreads the
+// before an agent reconnects: with drainSpread it spreads the
 // agents of a stopping replica over the others.
 const reconnectWithin = 3 * time.Second
 
@@ -160,7 +160,7 @@ func (cl *Cluster) sharedTickets(auth *api.Auth, db *storage.DB) {
 }
 
 // sharedLogins counts wrong passwords together with the other replicas
-// with --cluster (#505).
+// with --cluster.
 func (cl *Cluster) sharedLogins(authH *api.AuthHandler, db *storage.DB) {
 	if cl.node != nil {
 		authH.ShareLoginThrottle(db, cl.secret)
@@ -178,7 +178,7 @@ func (cl *Cluster) wire(h clusterHooks) {
 	h.hostLogs.WithForwarder(cl.node)
 }
 
-// wireBulkTasks makes b the runner of this process's bulk tasks (#533):
+// wireBulkTasks makes b the runner of this process's bulk tasks:
 // it stops claiming when the server drains and, with --cluster, runs
 // under the node's identity, whose heartbeat tells the other replicas
 // it is alive. The plugin builds of its tasks are kept in objects.
@@ -210,12 +210,11 @@ func (cl *Cluster) Start(ctx context.Context, rest http.Handler) {
 	go cl.bulk.Run(ctx)
 }
 
-// shutdown drains the server (#438, internal/drain): /readyz fails
-// and agent links are refused at once, the leader lease is given up,
-// the agent links are handed over (spread over drainSpread with
-// --cluster so the other replicas are not stampeded; a single server
-// has nowhere to send them and closes them as soon as they are idle)
-// and in-flight requests and streams get grace.
+// shutdown drains the server (internal/drain): it stops being ready, gives up
+// the lease, hands the agent links over and gives requests and streams the
+// grace period. With --cluster the links go spread over drainSpread, so as not
+// to flood the other replicas; a single server closes them as soon as they are
+// idle.
 func (cl *Cluster) shutdown(ctx context.Context, srv *http.Server, grace time.Duration) {
 	opts := core.HandoverOptions{ReconnectWithin: reconnectWithin}
 	if cl.node != nil {
@@ -243,7 +242,7 @@ func (cl *Cluster) shutdown(ctx context.Context, srv *http.Server, grace time.Du
 	})
 }
 
-// wireMetrics takes in the usage of the hosts linked here (#553); the
+// wireMetrics takes in the usage of the hosts linked here; the
 // leader condenses it.
 func (cl *Cluster) wireMetrics(ctx context.Context, db *storage.DB, reg *settings.Registry) *hostmetrics.Hub {
 	cl.metrics = hostmetrics.NewHub(db, reg, log.L)

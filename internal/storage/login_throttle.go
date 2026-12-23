@@ -22,7 +22,7 @@ type LoginFailures struct {
 }
 
 // LoginThrottleRepo reads and writes login_throttle, the wrong
-// passwords that the replicas of a server count together (#505).
+// passwords that the replicas of a server count together.
 type LoginThrottleRepo struct{ db *sql.DB }
 
 // LoginThrottle returns the repository of wrong passwords.

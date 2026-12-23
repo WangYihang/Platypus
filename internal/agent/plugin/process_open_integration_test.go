@@ -17,13 +17,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// TestProcessOpen_RustPluginNonPty drives sys-process through
-// the legacy-wasm bridge against a fixed `/bin/echo hello` invocation.
-// Asserts the ProcessOpenResponse carries a non-zero pid, that we
-// receive `hello\n` on stdout, and that the final ProcessFrame.exit
-// arrives with code 0. PTY mode is exercised by the legacy
-// process_stream tests already + needs creack/pty + a real terminal,
-// which jsdom-style test environments don't always have.
+// Run `/bin/echo hello` through sys-process, without a pty: a pid, the output,
+// and exit code 0.
 func TestProcessOpen_RustPluginNonPty(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("/bin/echo not available on windows")
@@ -170,12 +165,8 @@ func TestProcessOpen_DeniesUnlistedCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	manifestStr := rewriteManifestKeyID(string(manifestBytes), pluginbundle.HumanKeyID(pk))
-	// Narrow BOTH wildcards (sys-process declares exec + process
-	// capability families post-merge; this test exercises the
-	// `process` family via STREAM_TYPE_PROCESS_OPEN, so leaving the
-	// `process:` block at "*" would let /bin/false through). Any
-	// other binary on either family should be rejected with
-	// command_not_in_allowlist.
+	// Narrow both allowlists, of `exec` and of `process`: with "*" left in
+	// one, /bin/false would run.
 	manifestStr = strings.ReplaceAll(manifestStr, `commands: ["*"]`,
 		`commands: ["/bin/true"]`)
 	sig, err := pluginbundle.SignPackage(sk, []byte(manifestStr), wasm)

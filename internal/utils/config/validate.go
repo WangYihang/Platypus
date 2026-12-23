@@ -19,12 +19,9 @@ import (
 // "bad configuration" from I/O errors.
 var ErrInvalid = errors.New("invalid configuration")
 
-// Check validates the resolved options and returns every problem at
-// once (joined), each naming the setting and how to fix it.
-//
-// It is deliberately not named Validate: kong calls Validate() on the
-// target during Parse, before *_FILE secrets and derived defaults are
-// resolved.
+// Check validates the resolved options and returns all problems at once, each
+// with the setting and how to fix it. It is not called Validate, as kong would
+// call that before secrets and defaults are resolved.
 func (o *Options) Check() error {
 	checks := []func() error{
 		o.validateExternalAddr,

@@ -8,13 +8,11 @@ import (
 	"time"
 )
 
-// Multi-replica bookkeeping (#425): replica heartbeats, the agent
-// presence table, named leases for leader election, shared WebSocket
-// tickets and bulk upgrade batches. See docs/design/multi-replica.md.
+// What several replicas share: heartbeats, who holds which agent, leases,
+// WebSocket tickets and bulk upgrades. See docs/design/multi-replica.md.
 //
-// Every time is written by the Go side in UTC and compared against
-// another Go time, so both backends order them the same way (SQLite
-// keeps them as text in one format, PostgreSQL as TIMESTAMPTZ).
+// Go writes every time in UTC and compares it with another of Go's, as SQLite
+// keeps them as text.
 
 // Replica is one server_replicas row.
 type Replica struct {
@@ -26,7 +24,7 @@ type Replica struct {
 	Draining     bool
 	StartedAt    time.Time
 	HeartbeatAt  time.Time
-	// Formats lists the on-disk formats the replica reads (#484). Read
+	// Formats lists the on-disk formats the replica reads. Read
 	// back only when the replica's current boot wrote it: a row last
 	// refreshed by an older server reads as none.
 	Formats []string
@@ -375,14 +373,10 @@ func (r *WSTicketsRepo) DeleteExpired(ctx context.Context, now time.Time) error 
 	return err
 }
 
-// UpgradeBatch is one agent_upgrade_batches row: an agent upgrade batch
-// of a replica from before bulk tasks (#533), which mirrored its batches
-// there. State is the batch's API JSON.
-//
-// Nothing writes these rows any more. They are read for one release, so
-// that a rolling upgrade finds the batches still running on old replicas.
-// The release after it drops the table and everything that uses this
-// type (#533 step 6).
+// UpgradeBatch is a batch of agent upgrades of a replica from before bulk
+// tasks. Nothing writes these rows any more; they are read for one release, so
+// that a rolling upgrade finds the batches that still run. The release after
+// it drops the table and what uses this type (#533 step 6).
 type UpgradeBatch struct {
 	ProjectID string
 	State     string

@@ -12,7 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 )
 
-// States of a host in a bulk task (#533). A host leaves BulkQueued
+// States of a host in a bulk task. A host leaves BulkQueued
 // through one claim and never goes back.
 const (
 	BulkQueued    = "queued"
@@ -120,12 +120,10 @@ type BulkTasksRepo struct{ db *sql.DB }
 // BulkTasks returns the bulk task repository.
 func (db *DB) BulkTasks() *BulkTasksRepo { return &BulkTasksRepo{db: db.DB} }
 
-// Create stores t with its hosts in the order given: queued, or as State
-// says for a host that will not run. It sets t.FinishedAt when no host is
-// left to run, and what it stored of each host. secrets is what the task
-// needs and must never show again; it is dropped when the task ends. A
-// retry is refused with ErrBulkTaskRetrying while another retry of the
-// same task runs.
+// Create stores t with its hosts in that order: queued, or as State says for
+// one that will not run. It sets t.FinishedAt if none is left to run. secrets
+// is what the task needs and must never show; it is dropped at the end. A
+// retry while another of the same task runs is ErrBulkTaskRetrying.
 func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string, hosts []*BulkTaskHost) error {
 	sealed := [3]string{t.Title, t.Request, secrets}
 	for i, text := range sealed {
@@ -622,13 +620,11 @@ func (r *BulkTasksRepo) CloseQueued(ctx context.Context, taskID, state, code, re
 	return closed, finished, nil
 }
 
-// SettleLost gives up on running hosts whose outcome will not come:
-// their deadline passed, or the process that claimed them is gone. The
-// request may have reached the agent, so they become unknown, never
-// queued. Processes other than self are alive while server_replicas
-// holds their heartbeat with that boot id, newer than liveSince; with a
-// zero liveSince this server runs alone and none is. It returns the
-// tasks it changed, true for those that ended.
+// SettleLost gives up on running hosts whose deadline passed or whose process
+// is gone. The request may have reached the agent, so they become unknown,
+// never queued. A process lives while server_replicas has its heartbeat newer
+// than liveSince; with a zero liveSince only self does. It returns the changed
+// tasks, true for those that ended.
 func (r *BulkTasksRepo) SettleLost(ctx context.Context, self string, liveSince, now time.Time) (map[string]bool, error) {
 	lost := `state = 'running' AND state IN (` + activeBulkStates + `) AND (deadline_at < ? OR (runner <> ?`
 	args := []any{now.UnixMilli(), self}

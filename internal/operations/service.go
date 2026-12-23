@@ -207,7 +207,7 @@ type Service struct {
 	FsUpload       *Op[HostFilesRequest, HostFiles]
 	FsPreviewToken *Op[HostFilesRequest, HostGrant]
 
-	// What uses the space of a file system (#582).
+	// What uses the space of a file system.
 	GetHostDiskSpace    *Op[HostDiskSpaceRequest, HostDiskSpace]
 	SearchHostDiskSpace *Op[SearchDiskSpaceRequest, DiskSpaceResult]
 
@@ -261,7 +261,7 @@ type Service struct {
 	RefreshHostEnvironment *Op[RefreshRequest, HostEnvironmentResult]
 	ListCommandHistory     *Op[CommandHistoryRequest, CommandHistoryResult]
 	// GetHostEnvironmentSummary and ListHostEnvVariables are bounded
-	// views of the snapshot for AI agents (#472).
+	// views of the snapshot for AI agents.
 	GetHostEnvironmentSummary *Op[HostEnvironmentSummaryRequest, HostEnvironmentSummary]
 	ListHostEnvVariables      *Op[HostEnvVariablesRequest, HostEnvVariablesResult]
 	RefreshCommandHistory     *Op[RefreshRequest, RefreshHistoryResult]
@@ -312,7 +312,7 @@ type Service struct {
 	GetHostNetworkSecurity     *Op[HostAuditRequest, HostAudit]
 	ListHostNetworkSecurity    *Op[AuditItemsRequest, HostNetworkSecurity]
 	RefreshHostNetworkSecurity *Op[RefreshRequest, AuditRefreshed]
-	// Services and timers, and which failed or keep restarting (#583).
+	// Services and timers, and which failed or keep restarting.
 	GetHostServices      *Op[HostAuditRequest, HostAudit]
 	ListHostServices     *Op[AuditItemsRequest, HostServices]
 	RefreshHostServices  *Op[RefreshRequest, AuditRefreshed]
@@ -325,7 +325,7 @@ type Service struct {
 	CreateBackupCheck    *Op[SaveBackupCheckRequest, storage.BackupCheck]
 	UpdateBackupCheck    *Op[SaveBackupCheckRequest, storage.BackupCheck]
 	DeleteBackupCheck    *Op[BackupCheckRequest, Done]
-	// Hardware, kernel modules and boot health (#449).
+	// Hardware, kernel modules and boot health.
 	GetHostHardware       *Op[HostAuditRequest, HostAudit]
 	ListHostHardwareItems *Op[AuditItemsRequest, HostHardwareItems]
 	RefreshHostHardware   *Op[RefreshRequest, AuditRefreshed]
@@ -335,7 +335,7 @@ type Service struct {
 	RefreshHostPackageAudit *Op[RefreshRequest, AuditRefreshed]
 	CheckHostPackageFiles   *Op[RefreshRequest, PackageFileCheck]
 
-	// Developer tools (#452) and Git repositories (#448).
+	// Developer tools and Git repositories.
 	GetHostDeveloperTools      *Op[HostAuditRequest, HostAudit]
 	ListHostDeveloperTools     *Op[AuditItemsRequest, HostDeveloperTools]
 	RefreshHostDeveloperTools  *Op[RefreshRequest, AuditRefreshed]
@@ -346,7 +346,7 @@ type Service struct {
 	ListHostGitRepositories    *Op[AuditItemsRequest, HostGitRepositories]
 	RefreshHostGitRepositories *Op[RefreshRequest, AuditRefreshed]
 
-	// Watched files (#466).
+	// Watched files.
 	GetHostFileIntegrity     *Op[HostAuditRequest, HostFileIntegrity]
 	ListWatchedFiles         *Op[WatchedFilesRequest, WatchedFiles]
 	ListFileChanges          *Op[FileChangesRequest, FileChanges]
@@ -358,7 +358,7 @@ type Service struct {
 	GetFileWatch             *Op[FileWatchRequest, FileWatchView]
 	PutFileWatch             *Op[PutFileWatchRequest, FileWatchView]
 
-	// Machines on the networks of the hosts (#490).
+	// Machines on the networks of the hosts.
 	GetHostNeighbours     *Op[HostAuditRequest, HostAudit]
 	ListHostNeighbours    *Op[AuditItemsRequest, HostNeighbours]
 	RefreshHostNeighbours *Op[RefreshRequest, AuditRefreshed]

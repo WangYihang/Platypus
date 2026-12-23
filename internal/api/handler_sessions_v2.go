@@ -192,7 +192,7 @@ func (h *SessionsV2Handler) Stats(c *gin.Context) {
 
 // RegisterV1ProjectSessionsRoutes mounts the per-project session routes.
 // They carry authentication only: listing needs hosts:read in :pid,
-// dispatch hosts:exec, which the operations check (#441).
+// dispatch hosts:exec, which the operations check.
 func RegisterV1ProjectSessionsRoutes(engine *gin.Engine, h *SessionsV2Handler, rbac *RBAC) {
 	h.ops = newRESTOperations(rbac, h.links, nil)
 	engine.GET("/api/v1/projects/:pid/sessions", rbac.RequireAuth(), h.ListForProject)

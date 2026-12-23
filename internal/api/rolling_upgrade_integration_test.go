@@ -32,21 +32,15 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Rolling upgrade (#438), the phase-2 done-when: three replicas behind
-// a load balancer, a fleet of agents and a steady stream of API
-// requests; each replica in turn is drained, stopped and replaced by a
-// "new version" (the first one applies an expand migration the old
-// replicas do not know). No client request may fail, every agent must
-// be back online and every resumable job must complete without
-// restarting.
+// Rolling upgrade: three replicas behind a load balancer, agents and a
+// steady stream of requests, while each replica is drained, stopped and
+// replaced by a new version; the first one runs a migration that the others do
+// not know. No request may fail, every agent must come back and every
+// resumable job must end without starting again.
 //
-// What counts as a failure. The load balancer models a Kubernetes
-// Service: a pod being replaced leaves the endpoints first (the preStop
-// sleep), then gets SIGTERM; new requests only go to ready replicas.
-// The client is a plain http.Client, which retries only what Go retries
-// on its own (an idempotent request on a reused connection the server
-// closed before reading it). Any transport error, any non-200 answer
-// and any wrong body is a failure.
+// The load balancer behaves like a Kubernetes Service: a replica leaves it
+// first, then gets SIGTERM. The client is a plain http.Client; an error of
+// transport, a status other than 200 and a wrong body are failures.
 
 const (
 	ruReplicas   = 3
@@ -605,7 +599,7 @@ func TestRollingUpgrade(t *testing.T) {
 		itEventually(t, 10*time.Second, "every agent back online", allOnline)
 		if i == len(ids)-1 {
 			// Mid-rollout: a snapshot the new replica writes is one the
-			// old replicas read (#484).
+			// old replicas read.
 			if !ruEnvSnapshot(t, lb.get(ids[i]), lb.get(ids[0]), hostIDs[agents[0].id], proj.ID, "") {
 				t.Fatal("the new replica wrote a compressed snapshot while old replicas run")
 			}

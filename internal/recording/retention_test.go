@@ -41,7 +41,7 @@ func seedProjectDB(t *testing.T) *storage.DB {
 }
 
 // With recording turned off a session is not recorded: no row, no
-// spool file, no cast (#519).
+// spool file, no cast.
 func TestRecordingTurnedOff(t *testing.T) {
 	ctx := context.Background()
 	db := seedProjectDB(t)

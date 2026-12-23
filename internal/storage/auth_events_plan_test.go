@@ -8,7 +8,7 @@ import (
 )
 
 // TestAuthEventPagesReadAnIndexInOrder: the indexes do not have the id of
-// the events (#560), so a page sorts those of the same time by it, and
+// the events, so a page sorts those of the same time by it, and
 // nothing more: not all events of the host or project.
 func TestAuthEventPagesReadAnIndexInOrder(t *testing.T) {
 	storage.SkipOnPostgres(t, "EXPLAIN QUERY PLAN is SQLite's")

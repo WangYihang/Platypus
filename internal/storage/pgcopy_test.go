@@ -11,12 +11,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// A SQLite database copied into PostgreSQL comes out whole: every
-// table's count verified, rows readable through the repositories,
-// search and the host list revision working, ids continuing past the
-// copied ones. A second copy into the now-populated target is refused
-// without overwrite and leaves it untouched; with overwrite it replaces
-// the data.
+// A SQLite database copied into PostgreSQL is complete: counts, rows, search,
+// the revision of the host list, and new ids after the copied ones. A second
+// copy is refused and changes nothing, unless with overwrite.
 func TestCopySQLiteToPostgres(t *testing.T) {
 	if !storage.OnPostgres() {
 		t.Skip("PostgreSQL run only (PLATYPUS_TEST_DB=postgres)")

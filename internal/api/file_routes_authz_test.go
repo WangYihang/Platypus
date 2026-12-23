@@ -20,11 +20,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// The file and transfer routes carry authentication only; their
-// operations decide (#441). These tests pin that the decisions and
-// the denial bodies are the ones the removed middleware
-// (RequireProjectRole, RequireAgentInProject, RequireGlobalRole)
-// gave.
+// These routes only authenticate; their operations decide. The decisions and
+// the refusals must stay those of the role checks that the routes had before.
 
 // fileAuthzEnv is an RPC agent env plus members of its project with
 // each role, a non-member, and a second project with its own agent.
@@ -237,7 +234,7 @@ func TestTransferRoutes_DenialsMatchMiddleware(t *testing.T) {
 	}
 }
 
-// Where a REST caller's token scopes bind (#441): tokens issued since
+// Where a REST caller's token scopes bind: tokens issued since
 // scopes bind on REST are limited there; older tokens keep their
 // owner's access over REST (scopes on MCP only), and a token with no
 // scopes recorded keeps it everywhere.

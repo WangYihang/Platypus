@@ -1,12 +1,9 @@
-// Package agentmetrics is the platypus-agent's optional Prometheus
-// surface: Go runtime and process metrics, link state, and plugin
-// call counts, served on the agent's ops listener (--metrics-listen,
-// off by default, loopback only unless --metrics-allow-remote).
+// Package agentmetrics has the agent's Prometheus metrics, served on
+// --metrics-listen: off by default, and only for this machine unless
+// --metrics-allow-remote.
 //
-// Labels are bounded: link states and attempt results are fixed sets,
-// and plugin labels only ever carry ids of plugins installed on this
-// agent and methods their manifest declares (a call the registry
-// refuses as not installed / not declared is labelled other).
+// Labels are bounded: plugin ids and methods are those of installed plugins
+// and their manifests; any other is "other".
 package agentmetrics
 
 import (

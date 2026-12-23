@@ -39,12 +39,9 @@ func NewRBAC(db *storage.DB, verifier *TokenVerifier) *RBAC {
 	return &RBAC{storage: db, verifier: verifier}
 }
 
-// AccessClaims is the legacy claim shape kept on gin.Context for
-// backward compat with handlers that haven't migrated to
-// PrincipalFromContext. It's not a JWT claim set anymore; the auth
-// middleware populates it directly from the verified Principal so
-// existing `claims.UserID` / `claims.Role` reads keep working without
-// each handler being rewritten.
+// AccessClaims is the user and role of the request, for handlers that do not
+// use PrincipalFromContext yet. The middleware fills it from the Principal; it
+// has nothing to do with JWT.
 type AccessClaims struct {
 	UserID   string
 	Username string
@@ -128,24 +125,11 @@ func claimsForPrincipal(p *Principal) *AccessClaims {
 	}
 }
 
-// RequireAuthWS is RequireAuth's WebSocket-friendly cousin. Browsers
-// can't set Authorization: Bearer on the WebSocket upgrade, so this
-// middleware accepts two credential carriers:
+// RequireAuthWS is RequireAuth for WebSockets. A browser cannot set a header
+// there, so it also takes the token as a subprotocol, "Bearer.<token>", next
+// to the real one, which is the only one the handler accepts.
 //
-//  1. Authorization: Bearer <token>          — native clients.
-//  2. Sec-WebSocket-Protocol: ..., Bearer.<token>
-//     The browser passes the token as a sentinel subprotocol entry
-//     alongside the real one (e.g. ["tty", "Bearer.<token>"]). The
-//     handler negotiates only its real subprotocol via
-//     websocket.Accept's Subprotocols list, so the auth sentinel is
-//     dropped and never reaches the live connection.
-//
-// A third option (?access_token=<token>) used to exist as a fallback
-// for tools that couldn't set custom subprotocols, but security
-// audit M3 retired it: query strings end up in nginx / cloudflare
-// access logs and HTTP referer headers, and a 30-day session token
-// in either is a long-lived credential leak. Tools that can't set
-// subprotocols must add Authorization headers instead.
+// Not from the query string: that ends up in the logs of proxies.
 func (r *RBAC) RequireAuthWS() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if h := c.GetHeader("Authorization"); h != "" {
@@ -192,24 +176,11 @@ func abortUnauthorized(c *gin.Context, reason string) {
 	writeCode(c, apierror.CodeUnauthenticated, "%s", reason)
 }
 
-// RequireFsReadAuth authenticates GET /fs/read with a dual-path
-// scheme:
-//
-//  1. Standard Authorization: Bearer ... (everything else uses this).
-//  2. Short-lived signed-URL preview token (?preview_token=, ?exp=).
-//     Used by browser-native <video>/<audio>/pdf.js elements that
-//     can't add a custom Authorization header. The signer is
-//     process-local and rotates on every restart, so leaked URLs
-//     can't outlive their 5-minute TTL or a server bounce. A valid
-//     token becomes an authz.Grant for exactly (project, agent, path)
-//     on the context (restGrantCaller).
-//
-// It only authenticates: whether the bearer or the grant may read the
-// file is the fs_download operation's decision (#441).
-//
-// signer may be nil — that disables branch (2) entirely, which keeps
-// the route bearer-only for tests / deployments that don't want to
-// expose the signed-URL surface.
+// RequireFsReadAuth authenticates GET /fs/read by a bearer token or by a
+// signed URL (?preview_token=, ?exp=, see PreviewSigner), which becomes an
+// authz.Grant for exactly that project, agent and path. Whether the caller may
+// read the file is decided by fs_download. A nil signer allows only bearer
+// tokens.
 func (r *RBAC) RequireFsReadAuth(signer *PreviewSigner) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if signer != nil && c.Query("preview_token") != "" {

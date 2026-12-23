@@ -13,12 +13,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Personal access tokens (#441 batch 5b). A user issues, lists and
-// revokes their own; only a browser session may issue one (a token
-// cannot mint further tokens). A token may carry any permission its
-// owner holds somewhere (the global role or a project role); each use
-// is then judged against the owner's role where it acts, intersected
-// with the token's scopes (authz.ScopeMode), on REST and MCP alike.
+// Personal access tokens. Only a browser session may create one, so that a
+// token cannot make more. It may have any permission that its owner holds
+// somewhere; each use is judged by the owner's role there, intersected with
+// the scopes of the token (authz.ScopeMode).
 
 // PAT lifetime bounds. TTLs above MaxPATTTL clamp; below MinPATTTL
 // are refused so a client cannot mint near-expired tokens.
@@ -170,7 +168,7 @@ func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (
 		TokenID: id, SecretHash: hash, UserID: c.Caller.UserID,
 		Name: req.Name, Description: req.Description, Scopes: scopes,
 		CreatedAt: now, ExpiresAt: now.Add(ttl),
-		// Its scopes bind on REST as well as MCP (#441).
+		// Its scopes bind on REST as well as MCP.
 		ScopesEnforced: true,
 	}
 	if req.MCP {

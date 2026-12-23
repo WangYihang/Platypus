@@ -21,17 +21,9 @@ import { useOpenTask } from "@/pages/tasks/useOpenTask";
 import { Alert } from "@/components/ui/alert";
 import { type T, useT } from "@/i18n";
 
-// AgentUpgradeBanner is the fleet-level answer to "which agents are
-// too old for the current plugins?" (#408). It sits above the host
-// list, says how many hosts need an agent upgrade and how many plugin
-// updates are waiting on it, expands to the per-host reasons, and
-// for who may upgrade agents starts a bulk upgrade of the selected hosts or all
-// affected ones, whose task page takes over. Hidden when nothing is
-// affected.
-//
-// After an upgrade the agent reconnects and the server installs the
-// held-back plugins by itself, so the banner empties on its own as the
-// summary refetches.
+// AgentUpgradeBanner says how many hosts need a newer agent and how many plugin updates
+// wait for that, and starts a bulk upgrade for those who may. Once an agent is back the
+// server installs the plugins by itself, so the banner goes away.
 export default function AgentUpgradeBanner({ projectID }: { projectID: string }) {
     const t = useT();
     const mayUpgrade = useAccess(projectID).can("hosts:upgrade");

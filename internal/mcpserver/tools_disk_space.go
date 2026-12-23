@@ -33,7 +33,7 @@ func viewDiskSpace(_ *operations.HostDiskSpaceRequest, r *operations.HostDiskSpa
 	return out
 }
 
-// diskSpaceTools shows what uses the space of a file system (#582).
+// diskSpaceTools shows what uses the space of a file system.
 func diskSpaceTools(ops *operations.Service) []Tool {
 	return []Tool{toolMapped(ops.GetHostDiskSpace,
 		"Show what uses the space of a host's file systems. Without mountpoint: the file systems and when each was last searched. "+

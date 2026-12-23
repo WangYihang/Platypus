@@ -43,14 +43,9 @@ type PluginRow struct {
 	ConfigSecretFields  []string        `json:"config_secret_fields,omitempty"`
 	ConfigSchemaVersion int             `json:"config_schema_version,omitempty"`
 
-	// PublisherPubkey is the raw .pub file contents (minisign Ed25519
-	// public key) the agent uses to verify the wasm signature on
-	// install. Empty for legacy index files; the install_marketplace
-	// REST endpoint refuses to install when empty so the operator
-	// hits a clear error instead of a silent agent-side rejection.
-	// JSON-omitted: never wanted on the wire — REST clients shouldn't
-	// touch the raw key, the install endpoint reads it directly from
-	// the catalog.
+	// PublisherPubkey is the minisign public key the agent verifies the wasm
+	// with. Empty for old index files, which cannot be installed. Never on the
+	// wire.
 	PublisherPubkey []byte `json:"-"`
 }
 

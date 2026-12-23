@@ -9,14 +9,10 @@ import (
 	"golang.org/x/crypto/curve25519"
 )
 
-// The agent's long-term key is the Ed25519 key its project-CA
-// certificate binds. Noise needs an X25519 key, so the agent uses the
-// standard birational map (the one libsodium calls
-// crypto_sign_ed25519_*_to_curve25519): the X25519 private key is the
-// clamped first half of SHA-512(seed), and the matching public key is
-// the Montgomery form of the Ed25519 public point. The server applies
-// the public half of the map to the certificate's key and requires it
-// to equal the Noise static key the agent proved it holds.
+// The agent's long-term key is the Ed25519 key of its certificate, but Noise
+// needs an X25519 key. Both sides use the standard map between them
+// (libsodium's crypto_sign_ed25519_*_to_curve25519), and the server requires
+// that the certificate's key maps to the Noise key the agent proved it holds.
 
 // StaticKeyFromEd25519 derives the agent's Noise static keypair from
 // its Ed25519 private key.

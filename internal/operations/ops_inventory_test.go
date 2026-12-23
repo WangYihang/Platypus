@@ -530,7 +530,7 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 		t.Fatalf("history switched off = %+v", hist)
 	}
 	// What the last successful history collection could not read
-	// (#512) is part of its status.
+	// is part of its status.
 	warn := []string{"/var/lib/postgresql (user postgres): permission denied, history not collected"}
 	if err := f.db.InventoryStatuses().Record(ctx, f.dbA.ID, "A", storage.InventoryKindHistory,
 		storage.InventoryTriggerManual, 1000, "", warn); err != nil {

@@ -24,21 +24,8 @@ import { PageBody } from "@/components/PageShell";
 import { usePageTitle } from "@/lib/pageTitle";
 import { locale, type T, useT } from "@/i18n";
 
-// PluginDetailPage is the destination at /marketplace/plugins/:id —
-// where an operator clicking a card on the marketplace listing lands
-// to read the full plugin shape before authorising an install.
-//
-// The page shows:
-//   · header (name, version, author, license, homepage)
-//   · description
-//   · capability list with risk metadata + human-readable labels
-//   · version history (newest-first)
-//
-// Install-from-here is intentionally NOT in this page yet — that
-// flow's natural home is the per-host PluginsTab (operator first
-// picks the agent, *then* the plugin), and the dialog there does
-// the cap confirmation already. Adding a global agent picker on
-// this page would duplicate that surface area.
+// A plugin of the marketplace: its description, capabilities and versions. Installing
+// starts at a host's Plugins view, as it needs a host.
 export default function PluginDetailPage() {
     const t = useT();
     const { pluginID } = useParams();

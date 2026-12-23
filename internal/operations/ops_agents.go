@@ -16,7 +16,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// What agents do (#441 batch 5b). The caller is the agent itself
+// What agents do. The caller is the agent itself
 // (authz.Agent), authenticated by internal/authn: by the enrollment
 // token it redeemed (enroll_agent) or the certificate it proved in the
 // link handshake (accept_agent_link). Each acts on its own project and
@@ -105,7 +105,7 @@ func (s *Service) initialApproval(red *enrollment.RedeemResult) storage.HostAppr
 }
 
 // AgentSupportFromProto converts the wire advertisement of what an
-// agent can run (#406). nil (an agent built before it) stays nil,
+// agent can run. nil (an agent built before it) stays nil,
 // which plugincompat treats as legacy.
 func AgentSupportFromProto(p *v2pb.AgentSupport) *plugincompat.Advertisement {
 	if p == nil {
@@ -117,23 +117,15 @@ func AgentSupportFromProto(p *v2pb.AgentSupport) *plugincompat.Advertisement {
 	}
 }
 
-// UpsertEnrolledHost records the host of an agent that just enrolled.
-// The agent reports a platform machine id or a "fp-…" fallback
-// fingerprint (internal/agent/machine_id.go); the prefix tells them
-// apart. Either is only the agent's claim: a host already bound to
-// another agent is never re-bound by it. The agent gets a pending row
-// of its own marked as conflicting with that host instead, whatever
-// approval its token carries, and an admin decides (approve as a new
-// host, or replace_host).
+// UpsertEnrolledHost records the host of an agent that just enrolled, by its
+// machine id or, with the prefix "fp-", its fingerprint. Both are only claims:
+// they never bind a host that has another agent. The newcomer then gets a
+// pending row marked as conflicting, and an admin decides. For the same reason
+// the machine id a token is bound to is no security boundary, only a guard
+// against mistakes.
 //
-// The token's binding machine id (enrollment.Service.Redeem) is
-// checked against the same claim, so it is no security boundary
-// either: it keeps an honest agent from redeeming a token meant for
-// another machine.
-//
-// The error is that of the row itself. What is stored on it afterwards
-// is made up for later (the agent support by the link's refresh) or has a
-// default (the plugins), so a failure there is only logged.
+// The error is that of the row. What is stored on it afterwards has a default
+// or is made up for later, so a failure there is only logged.
 func UpsertEnrolledHost(ctx context.Context, db *storage.DB, red *enrollment.RedeemResult, req *v2pb.EnrollRequest, approval storage.HostApprovalStatus) error {
 	host, err := db.Hosts().Upsert(ctx, enrolledHostIdentity(red, req, approval))
 	if err != nil {

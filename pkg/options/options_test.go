@@ -10,12 +10,8 @@ import (
 	"testing"
 )
 
-// clearAgentEnv unsets every agent-side env var the tests care about,
-// so a CI runner with PLATYPUS_INSTALL_TOKEN exported in its
-// environment can't poison a test that means to verify "no env at
-// all". t.Setenv with empty string puts the var in the process env
-// as "" rather than unsetting it, which is the desired behaviour
-// here — kong reads "" as not-set.
+// clearAgentEnv sets the agent's variables to "", which kong reads as not set,
+// so that those of the CI runner do not change a test.
 func clearAgentEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{

@@ -1,10 +1,6 @@
-// Package link holds the yamux-over-WebSocket transport shared
-// between the v2 agent and server: frame encoding for stream
-// headers and per-stream requests, the WS dialer on the agent
-// side, the accept loop on the server side. Anything concerned
-// with how a stream's first messages travel the wire lives here;
-// per-stream-type payload handling (PTY, tunnel, file, RPC,
-// event) is dispatched by callers after reading the first frame.
+// Package link is the connection of agent and server: yamux over Noise over a
+// WebSocket. It has the dialer, the accept side and the framing of the first
+// messages of a stream; what follows is the business of its handler.
 package link
 
 import (
@@ -17,12 +13,9 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// FrameMaxBytes caps the size of a single framed protobuf message on
-// a yamux stream. Deliberately smaller than the v1 ProtoCodec's
-// 16 MiB ceiling: individual v2 frames are per-stream-header or
-// per-RPC payloads; anything that needs to carry bulk bytes (file
-// contents, tunnel data) should be written directly to the stream
-// after the initial framed handshake, not wrapped in another frame.
+// FrameMaxBytes limits one protobuf message on a stream. Bulk data, such as
+// files, is written to the stream directly after the first messages and not in
+// one frame.
 const FrameMaxBytes = 1 << 20 // 1 MiB
 
 // ErrFrameTooLarge is returned when either the writer's marshalled
@@ -65,13 +58,8 @@ func writeFramePayload(w io.Writer, payload []byte) error {
 	if _, err := w.Write(header); err != nil {
 		return fmt.Errorf("v2pb: WriteFrame header: %w", err)
 	}
-	// Skip the body Write entirely on zero-byte payloads. On some
-	// io.Writer implementations (notably net.Pipe) a zero-length
-	// Write still blocks until a matching Read arrives, which
-	// deadlocks paired-session tests when a message marshals to no
-	// bytes (e.g. an empty FileWriteResponse). Readers use
-	// io.ReadFull with a zero-length buffer, which is a no-op, so
-	// dropping the Write has no effect on the wire semantics.
+	// Skip an empty Write: on a net.Pipe it blocks until someone reads, and
+	// readers of an empty message do not.
 	if len(payload) == 0 {
 		return nil
 	}
@@ -81,12 +69,10 @@ func writeFramePayload(w io.Writer, payload []byte) error {
 	return nil
 }
 
-// ReadFrame reads exactly one length-prefixed frame from r and
-// unmarshals it into m. Returns io.EOF when r is cleanly at EOF on
-// a header boundary, io.ErrUnexpectedEOF when a header was read but
-// the payload is short, and ErrFrameTooLarge when the header
-// advertises more bytes than FrameMaxBytes. Callers must treat any
-// non-EOF error as fatal for the stream.
+// ReadFrame reads one message with its length in front. The error is io.EOF at
+// the end of the stream, io.ErrUnexpectedEOF when it ends within a message,
+// ErrFrameTooLarge above FrameMaxBytes. After any of them but io.EOF the
+// stream is unusable.
 func ReadFrame(r io.Reader, m proto.Message) error { return readFrameMax(r, m, FrameMaxBytes) }
 
 // readFrameMax is ReadFrame for a frame of at most limit bytes.

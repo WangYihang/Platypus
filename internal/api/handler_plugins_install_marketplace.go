@@ -20,15 +20,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// installMarketplaceRequest is the POST body for the
-// "fetch from marketplace + install on agent" path. The server
-// looks up the catalog row by (plugin_id, version), fetches the
-// three URLs server-side (no CORS pain on the operator's browser),
-// verifies the wasm sha256, and feeds the bytes into the same
-// agent install stream the inline-source endpoint uses.
-//
-// granted_capabilities mirrors the operator-confirmed dialog: the
-// agent enforces this set on every host_fn call.
+// installMarketplaceRequest is an install by id and version. The server
+// fetches the files, so that the browser needs no CORS, checks the sha256 and
+// sends them like an inline install. The agent enforces granted_capabilities.
 type installMarketplaceRequest struct {
 	PluginID            string                      `json:"plugin_id" binding:"required"`
 	Version             string                      `json:"version" binding:"required"`

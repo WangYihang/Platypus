@@ -15,18 +15,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// TDD for Registry.DispatchPluginStream — the entry point the agent
-// dispatcher calls for STREAM_TYPE_PLUGIN_STREAM. Parses the
-// PluginStreamRequest header, looks up the plugin + the matching
-// streams[] manifest entry, validates the host_handler's wasm:
-// marker, then runs runActiveStream + the two pumps on top of the
-// wire stream.
-//
-// These tests cover the parse + lookup + validation error paths
-// — i.e. the bits that don't need a real wasm plugin. The happy
-// path (a real plugin echoes inbound bytes outbound through the
-// pumps) lives in the integration test that ships alongside the
-// first wasm-streaming plugin.
+// How DispatchPluginStream reads a request, finds the plugin and refuses. The
+// test with the echo-stream plugin covers a stream that works.
 
 func TestDispatchPluginStream_BadMetadataReturnsParseError(t *testing.T) {
 	reg := emptyRegistry(t)
@@ -121,13 +111,9 @@ func TestDispatchPluginStream_StreamNotDeclaredReturnsError(t *testing.T) {
 }
 
 func TestDispatchPluginStream_NonWasmHandlerReturnsError(t *testing.T) {
-	// A plugin manifest that claims a stream with a host-provider
-	// marker (host_handler="agent.X") cannot be served via the
-	// PLUGIN_STREAM dispatcher — that path is wasm-only. The agent
-	// would route it through Registry.DispatchStream's claim path
-	// instead. If the server somehow opens PLUGIN_STREAM against
-	// such a plugin we surface a clear error rather than silently
-	// running the wrong handler.
+	// PLUGIN_STREAM is only for wasm handlers. For a manifest with
+	// host_handler "agent.X" it must answer an error and not run something
+	// else.
 	reg := emptyRegistry(t)
 	injectPlugin(reg, &loaded{
 		id:    "com.example.legacy",
@@ -190,12 +176,9 @@ func pipePair() (net.Conn, net.Conn) {
 	return net.Pipe()
 }
 
-// drainStream consumes frames written by DispatchPluginStream into
-// the wire side of the pipe. net.Pipe is synchronous: the dispatcher's
-// best-effort wireError write blocks unless someone is reading. In
-// production the server is doing that read; tests stand in with this
-// goroutine. Returns a done channel that closes after the read loop
-// exits (peer closed or pipe broken) so the test can join cleanly.
+// drainStream reads what DispatchPluginStream writes, as the server would: a
+// write to a net.Pipe blocks without a reader. The returned channel is closed
+// when the pipe is.
 func drainStream(t *testing.T, c net.Conn) <-chan struct{} {
 	t.Helper()
 	done := make(chan struct{})

@@ -22,15 +22,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// installSysFilesRead is the shared fixture for every sys-files-read
-// test: builds a fresh Registry rooted at a temp dir, signs the
-// freshly-built wasm with a per-test keypair, and installs it with
-// the fs.read capability granted. Returns the registry; the caller
-// owns Close.
-//
-// Tests are TDD-driven: the wasm itself is the SUT, this helper just
-// wires it into a real registry so we exercise the same install +
-// dispatch + host-fn path the production agent uses.
+// installSysFilesRead installs the built sys-files-read with fs.read, signed
+// with a key of this test. The caller closes the registry.
 func installSysFilesRead(t *testing.T) *plugin.Registry {
 	t.Helper()
 	version := stagedVersion(t, "com.platypus.sys-files-read")
@@ -304,12 +297,8 @@ func TestFilesRead_Scan_CountsTreeRoots(t *testing.T) {
 	}
 }
 
-// TestFilesRead_Archive_TarRoundTrip writes a small directory, asks
-// the plugin to archive it as TAR, reassembles the FileChunk frames
-// into a buffer, and re-parses with archive/tar. The test verifies
-// every original file is present in the archive with byte-identical
-// content. Catches the kind of memory-bound corruption that bit
-// downloads on the 32 MB cap (see fix(plugins): bump max_memory_mb).
+// An archive has every file with the same bytes. A plugin with too little
+// memory once damaged them.
 func TestFilesRead_Archive_TarRoundTrip(t *testing.T) {
 	reg := installSysFilesRead(t)
 

@@ -7,7 +7,7 @@ import (
 	"fmt"
 )
 
-// AuthSourceState is how far one log of a host was read (#445). The log
+// AuthSourceState is how far one log of a host was read. The log
 // "log" is the journal together with the text logs.
 type AuthSourceState struct {
 	Source string `json:"-"`

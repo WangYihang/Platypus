@@ -1,24 +1,13 @@
 package plugin
 
-// glob.go — small pattern matcher used by host_exec / host_net /
-// host_process / host_fs to extend their per-call allowlist check
-// from "exact string equality (or unconditional `*`)" to a real
-// glob.
+// The globs of the allowlists for commands, addresses and files:
 //
-// Syntax (rsync / fnmatch subset):
+//	*   any characters except pathSep
+//	**  any characters, pathSep too
+//	?   one character except pathSep
 //
-//	*   any sequence of chars EXCEPT pathSep
-//	**  any sequence of chars INCLUDING pathSep (crosses dirs)
-//	?   any single char EXCEPT pathSep
-//
-// `pathSep` is byte 0 for non-path inputs (commands, host:port pairs)
-// and '/' for filesystem paths. With pathSep=0 the distinction
-// between * and ** vanishes — both match anything.
-//
-// Patterns without any of the three metacharacters fall through to
-// literal == comparison; this keeps the common case — exact path /
-// command — fast and lets us drop the helper in next to the existing
-// loops without changing semantics for already-staged manifests.
+// pathSep is '/' for files and 0 for the rest, where * and ** are the same. A
+// pattern without these is compared as it is.
 
 // matchGlob reports whether value matches pattern under the syntax
 // described in the file header. matchGlob with pattern == "*" + any
@@ -45,21 +34,11 @@ func hasGlobMeta(s string) bool {
 	return false
 }
 
-// globRec is the recursive matcher. The classic two-pointer iterative
-// version is faster but obscures the semantics around `**`; this
-// recursive form maps directly onto the syntax and our patterns are
-// short (allowlist entries, not large file globs) so the depth never
-// matters.
+// globRec matches recursively, which is slow only for long patterns, and these
+// are entries of an allowlist.
 //
-// Subtlety around `**`: it matches zero or more chars INCLUDING the
-// surrounding path separators. Concretely, `/foo/**/bar` should match
-// `/foo/bar` (** = zero chars + the trailing / is elided) and
-// `/etc/**` should match `/etc` (** = zero chars + the leading / is
-// elided). We bake this into the matcher by:
-//   - allowing `**` followed by pathSep to also try matching with
-//     the trailing pathSep elided,
-//   - allowing pathSep followed by `**` (at pattern start) to try
-//     matching with the leading pathSep elided.
+// `**` also matches nothing, together with a separator beside it:
+// `/foo/**/bar` matches `/foo/bar`, and `/etc/**` matches `/etc`.
 func globRec(pattern, value string, pathSep byte) bool {
 	for len(pattern) > 0 {
 		// /** at start (or after a literal-slash position): the leading
@@ -132,12 +111,8 @@ func globRec(pattern, value string, pathSep byte) bool {
 	return len(value) == 0
 }
 
-// matchAny reports whether any pattern in `patterns` matches value.
-// "*" alone is the legacy "unrestricted" marker — preserved as a
-// fast path so existing manifests with `commands: ["*"]` keep their
-// semantics under matchGlob (a `*` literal in matchGlob with
-// pathSep=0 already matches everything, but tests assert this
-// explicitly and the fast path is cheaper than walking the matcher).
+// matchAny reports whether one of patterns matches value. "*" alone matches
+// everything.
 func matchAny(patterns []string, value string, pathSep byte) bool {
 	for _, p := range patterns {
 		if p == "*" {

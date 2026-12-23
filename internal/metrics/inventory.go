@@ -6,7 +6,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-// Host inventory storage families (#465). Values come from the
+// Host inventory storage families. Values come from the
 // inventory GC, which runs on the leader only, so a follower replica
 // reports zeros until it is elected.
 var (

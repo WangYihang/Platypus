@@ -247,7 +247,7 @@ func TestCollectorPluginPerOS(t *testing.T) {
 }
 
 // TestCollectEnvironment_KeepsCollectorNotes: the collector's notes on
-// processes it skipped or could not finish (#511) reach the snapshot's
+// processes it skipped or could not finish reach the snapshot's
 // errors once each, a process's flags are kept, and collection goes on
 // with the next page.
 func TestCollectEnvironment_KeepsCollectorNotes(t *testing.T) {
@@ -312,7 +312,7 @@ func TestAppendNotes_DedupesAndBounds(t *testing.T) {
 }
 
 // TestRefreshCommandHistory_RecordsWarnings: what the collector could
-// not read (#512) reaches the status, once per note, and a later clean
+// not read reaches the status, once per note, and a later clean
 // collection clears it.
 func TestRefreshCommandHistory_RecordsWarnings(t *testing.T) {
 	db, host := newInventoryTestDB(t)

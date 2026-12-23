@@ -85,15 +85,8 @@ function Attribution({ info, className }: { info?: RemoteIpInfo; className?: str
     );
 }
 
-// RemoteAddr renders an IP address with optional geo / class
-// enrichment. The bare address is always shown in monospace so
-// table layouts stay aligned; the flag, badge, and the place with its
-// ISP hang off the side and degrade to nothing when unknown.
-//
-// Hover surfaces the full breakdown via a Radix tooltip — a styled
-// card with sectioned IP / family / class / location / ISP rows
-// instead of the browser's native single-line title attribute. The
-// global TooltipProvider in main.tsx sets the open delay (200ms).
+// RemoteAddr shows an address with its flag, class, place and ISP as far as they are known;
+// the tooltip has all of it.
 export default function RemoteAddr({ addr, info, fetchInfo, stacked }: Props) {
     const t = useT();
     // Hooks must run unconditionally — gate on `enabled` instead of

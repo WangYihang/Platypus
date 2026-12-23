@@ -20,16 +20,13 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Certificate renewal. An agent's certificate lasts the server's
-// --agent-cert-ttl (90 days by default). While its link is up the
-// agent asks the server for a new one, for the same key, once two
-// thirds of the lifetime have passed (STREAM_TYPE_CERT_RENEW), and
-// swaps the certificate file. The live link keeps running on the old
-// certificate; the next connect presents the new one.
+// Certificate renewal. A certificate lasts --agent-cert-ttl (90 days). After
+// two thirds of that the agent asks for a new one for the same key, over its
+// link (STREAM_TYPE_CERT_RENEW). The link goes on with the old one, the next
+// connect uses the new.
 //
-// Only a valid certificate renews: an agent offline for longer than
-// the lifetime is refused at connect and must be enrolled again
-// (IdentityExpired).
+// Only a valid certificate renews: an agent that was offline for longer must
+// be enrolled again (IdentityExpired).
 
 // Retry delays per reject code of a CertRenewResponse. Each is capped
 // at a quarter of the time the certificate has left (see retryDelay),
@@ -112,16 +109,11 @@ type CertRenewer struct {
 	Wait func(ctx context.Context, d time.Duration) error
 }
 
-// Serve renews the certificate whenever it is due, for as long as the
-// link o is up (until ctx ends: the caller cancels it when the link
-// closes): it sleeps until RenewAt, asks the server, checks and saves
-// the new certificate, and starts over with it. A refusal, and a
-// renewal stream that cannot be opened or read, is retried later (see
-// the renewRetry delays). It returns nil when ctx ends,
-// ErrRenewUnsupported when the server cannot renew,
-// ErrIdentityReplaced when the host was enrolled again,
-// ErrCertificateExpired once the certificate has expired, and the error
-// when the identity cannot be loaded. Run it once per link.
+// Serve renews the certificate whenever it is due, until ctx ends with the
+// link o; run it once per link. A refusal or a broken stream is tried again
+// later (renewRetry). It returns nil when ctx ends, and otherwise why it
+// stops: ErrRenewUnsupported, ErrIdentityReplaced, ErrCertificateExpired or
+// that the identity cannot be loaded.
 func (r *CertRenewer) Serve(ctx context.Context, o LinkOpener) error {
 	var key ed25519.PublicKey
 	for {

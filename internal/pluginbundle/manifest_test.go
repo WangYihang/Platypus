@@ -181,12 +181,8 @@ func TestIsHomeRelativePath(t *testing.T) {
 	}
 }
 
-// TestIsAbsCrossPlatform covers the manifest validator's
-// platform-agnostic absolute-path check. Linux servers must accept
-// `C:\\Windows\\...` paths in cross-platform plugin manifests
-// (e.g. sys-procs-windows's allowlisted powershell.exe), so the
-// validator can't lean on stdlib's filepath.IsAbs which is
-// host-native.
+// A server on Linux must accept Windows paths in a manifest, which
+// filepath.IsAbs would not.
 func TestIsAbsCrossPlatform(t *testing.T) {
 	cases := []struct {
 		p    string

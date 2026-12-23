@@ -12,14 +12,10 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// The streaming file routes (download, archive, scan, upload) keep
-// their streaming in the HTTP handler: a byte stream with progress
-// rows, cancel and Range support is transport work. What they need
-// from here is the decision and the resolution: may this caller do
-// this on this host, which host is it, is its agent connected. The
-// operations below answer exactly that and hand back a HostFiles
-// handle, which opens agent streams of the kinds the operation's
-// action allows and no other.
+// Streaming files (download, archive, scan, upload) is done in the HTTP
+// handler. The operations here decide whether the caller may do it on this
+// host and whether its agent is connected, and return a HostFiles that opens
+// only the streams the action allows.
 
 // HostFilesRequest names the host a streaming file route acts on.
 type HostFilesRequest struct {

@@ -11,7 +11,7 @@ import (
 )
 
 // The production wiring of the file transfer routes records each
-// finished transfer once (#441): FileArchiveDeps.Activity used to be
+// finished transfer once: FileArchiveDeps.Activity used to be
 // left unset, so completions wrote no activity row.
 func TestTransferAuditWiringRecordsCompletion(t *testing.T) {
 	db, err := storage.Open(":memory:")

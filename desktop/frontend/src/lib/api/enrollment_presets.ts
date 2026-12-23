@@ -2,14 +2,8 @@ import { authFetch, authJSON } from "../auth";
 
 import type * as api from "./schema.gen";
 
-// Saved enrollment configurations. A preset captures the operator's
-// wizard inputs (target OS/arch, TTL, PAT max-uses, baseline plugins,
-// …) so repeat enrolments collapse to "pick preset → Generate" instead
-// of walking the 11-step flow every time.
-//
-// Presets are NOT credentials — every preset use still mints a fresh
-// install token via /install-artifacts. This API is purely the
-// saved-input-template surface.
+// Saved choices of the enrollment wizard. A preset is no credential: each use creates a new
+// install token.
 
 export type EnrollmentPreset = api.EnrollmentPresetItem;
 

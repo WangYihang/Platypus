@@ -24,7 +24,7 @@ type AuditItem struct {
 }
 
 // HostAuditsRepo stores the audits of one kind: the head of the last
-// collection of each host, its items and its findings (#477, #478).
+// collection of each host, its items and its findings.
 type HostAuditsRepo struct {
 	db   *sql.DB
 	kind string

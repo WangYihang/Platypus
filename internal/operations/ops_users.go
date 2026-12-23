@@ -16,14 +16,13 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// User accounts (#441 batch 5). Managing them is the server
-// permission admin:users. A caller may only give a role whose
-// permissions it holds, and only change or delete a user whose role's
-// permissions it holds (authz grants): admin:users alone does not make
-// anyone an admin. Resetting a password and deleting a user also need
-// the permissions of the user's role in each of their projects. Every change to a user's role or password, and a
-// deletion, runs Hooks.UserChanged before the operation returns, so
-// the user's cached tokens do not outlive it (#439).
+// User accounts, managed with admin:users. That alone makes nobody an admin: a
+// caller only gives a role, and only changes or deletes a user, whose
+// permissions it holds itself (authz grants). Resetting a password and
+// deleting also need the permissions of the user's role in each project.
+//
+// Every change of a role or password, and a deletion, runs Hooks.UserChanged
+// before it returns, so that cached tokens do not outlive it.
 
 // Users are user accounts.
 type Users struct {
@@ -329,7 +328,7 @@ func (s *Service) parseUserChange(ctx context.Context, req *UpdateUserRequest) (
 }
 
 // setUserRole applies a role change, then runs the change hook: the
-// user's cached tokens must not keep the old role (#439).
+// user's cached tokens must not keep the old role.
 func (s *Service) setUserRole(ctx context.Context, id string, role user.Role) error {
 	if err := s.db.Users().UpdateRole(ctx, id, role); err != nil {
 		return userLookup(err, "update role")
@@ -338,12 +337,10 @@ func (s *Service) setUserRole(ctx context.Context, id string, role user.Role) er
 	return nil
 }
 
-// resetPassword sets a new password and revokes every session and
-// personal access token of the user: an admin resets a password when
-// the account may be in the wrong hands, and a token minted with the
-// old password would outlive the reset. The audit row says how many
-// were revoked. The change hook runs before the operation returns, so
-// the revoked tokens are refused at once (#439).
+// resetPassword sets a new password and revokes all sessions and tokens of the
+// user: the account may be in the wrong hands, and a token would outlive the
+// reset. The hook runs before the operation returns, so they are refused at
+// once.
 func (s *Service) resetPassword(ctx context.Context, c *Call, id, hashed string) error {
 	if err := s.db.Users().UpdatePasswordHash(ctx, id, hashed); err != nil {
 		return userLookup(err, "update password")

@@ -1,20 +1,14 @@
-// Package objstoretest holds the object store contract suite and a
-// MinIO harness, so every backend (and every package storing objects)
-// is tested the same way on the local filesystem and on S3.
-//
-// S3 tests get their bucket from, in order:
+// Package objstoretest has the tests every object store must pass, and an S3
+// to run them against:
 //
 //  1. PLATYPUS_TEST_S3_URL, e.g. http://minioadmin:minioadmin@127.0.0.1:9000/platypus-test
 //     (path-style; the bucket is created when missing);
-//  2. a throwaway MinIO container (MinIOImage) when `docker info`
-//     works;
-//  3. otherwise the test FAILS, naming the ways out, like the
-//     PostgreSQL harness (#423): the phase-2 multi-replica tests must
-//     not pass by skipping. PLATYPUS_SKIP_S3=1 opts out explicitly and
-//     skips with a loud warning.
+//  2. a MinIO container (MinIOImage) when `docker info` works;
+//  3. otherwise the test fails, so that nothing passes by skipping.
+//     PLATYPUS_SKIP_S3=1 skips it with a warning.
 //
-// A package using S3 must call Main from its TestMain so the container
-// is removed afterwards.
+// A package that uses it must call Main from its TestMain, which removes the
+// container.
 package objstoretest
 
 import (

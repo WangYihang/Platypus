@@ -2,14 +2,9 @@ package storage
 
 import "strings"
 
-// Dialect isolates the handful of SQL constructs that differ between the
-// backends the server supports (SQLite and PostgreSQL). Repositories ask the
-// dialect for these instead of hard-coding one backend's spelling, so the
-// same Go query runs on both. It is deliberately small — an explicit seam,
-// not an ORM. See docs/design/postgres.md.
-//
-// The zero value is not usable; obtain one from a *DB, which carries the
-// dialect it was opened with.
+// Dialect has the few SQL constructs that differ between SQLite and
+// PostgreSQL, so that one query in Go runs on both. A *DB carries the one it
+// was opened with. See docs/design/postgres.md.
 type Dialect interface {
 	// Name is "sqlite" or "postgres"; used for dialect-specific branches
 	// in query builders (e.g. the full-text predicate) and in diagnostics.
@@ -47,13 +42,9 @@ type postgresDialect struct{}
 func (postgresDialect) Name() string { return dialectPostgres }
 func (postgresDialect) Now() string  { return "extract(epoch from now())::bigint" }
 
-// Rebind turns the '?' placeholders used throughout the repositories into
-// PostgreSQL's $1, $2, … Positional order is preserved. A '?' inside a
-// single-quoted string literal, a double-quoted identifier, a -- line
-// comment, a /* block comment */ or a $tag$ dollar-quoted body is passed
-// through untouched, and an apostrophe inside a comment does not start a
-// string. Every other '?' is a placeholder, so PostgreSQL's jsonb ?, ?|
-// and ?& operators cannot be written in repository SQL: use
+// Rebind turns the '?' placeholders into PostgreSQL's $1, $2, … A '?' in a
+// literal, a quoted identifier, a comment or a dollar-quoted body stays. Every
+// other one is a placeholder, so for the jsonb operators ?, ?| and ?& use
 // jsonb_exists() and friends.
 func (postgresDialect) Rebind(q string) string {
 	var b strings.Builder

@@ -13,7 +13,7 @@ import (
 
 // soonerPhase has the last hosts due for their daily collections, first
 // alone and then while the first s.sooner hosts are collected because of a
-// suspicious login (#469): the others should not wait for them.
+// suspicious login: the others should not wait for them.
 func (s *scenario) soonerPhase(ctx context.Context) error {
 	db, err := s.place.open()
 	if err != nil {

@@ -25,7 +25,7 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Port forwarding (#491, docs/design/port-forwarding.md). A tunnel is one
+// Port forwarding (docs/design/port-forwarding.md). A tunnel is one
 // WebSocket of the CLI; each connection in it is a stream here and one to
 // the agent.
 

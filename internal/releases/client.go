@@ -1,14 +1,11 @@
-// Package releases fetches assets of an official Platypus GitHub
-// Release and verifies them before use.
+// Package releases fetches files of an official release from GitHub and
+// verifies them.
 //
-// Trust chain: every release carries checksums.txt (sha256 of each
-// asset, goreleaser format) and agent-manifest.json (the signed agent
-// release manifest the Distributor serves), each with a detached
-// Ed25519 signature (<name>.sig, 64 raw bytes) made with the release
-// signing key. The matching public key is baked into release builds
-// (PublicKey, set via -ldflags from scripts/release-signing.pub). An
-// asset is only used after its signed list has verified and its
-// sha256 matches.
+// checksums.txt (sha256 of each file) and agent-manifest.json have detached
+// Ed25519 signatures (<name>.sig, 64 raw bytes) of the release key, whose
+// public half is in release builds (PublicKey, from
+// scripts/release-signing.pub). A file is used only once its list has verified
+// and its sha256 matches.
 package releases
 
 import (
@@ -29,12 +26,11 @@ import (
 	"time"
 )
 
-// PublicKey is the base64 Ed25519 release-signing public key, baked in
-// at link time:
+// PublicKey is the release key in base64, set when linking:
 //
 //	-X github.com/WangYihang/Platypus/internal/releases.PublicKey=<base64>
 //
-// Empty in dev builds, which then cannot fetch release assets.
+// Dev builds have none and cannot fetch release files.
 var PublicKey string
 
 // DefaultBaseURL is where GitHub serves release assets; the tag is

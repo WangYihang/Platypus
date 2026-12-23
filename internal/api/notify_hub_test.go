@@ -133,7 +133,7 @@ func newNotifyEnv(t *testing.T) *notifyEnv {
 	RegisterV1Routes(e.r, e.auth)
 	RegisterWebSocketRoutes(e.r, e.auth, e.hub)
 	e.r.POST("/logout", rbac.RequireAuth(), authH.Logout)
-	// The user routes authorize in their operations (#441): the
+	// The user routes authorize in their operations: the
 	// caller is a global admin.
 	e.r.PATCH("/users/:id", rbac.RequireAuth(), users.Update)
 	e.r.DELETE("/users/:id", rbac.RequireAuth(), users.Delete)

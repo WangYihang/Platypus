@@ -1,33 +1,16 @@
 package link
 
-// End-to-end secure channel for the agent link and for enrollment.
+// The secure channel of the agent link and of enrollment, end to end inside
+// the WebSocket or the POST, as proxies on the way may end TLS. The agent
+// knows the server's static key since its install.
 //
-// The agent ↔ server hop may cross any number of TLS-terminating
-// proxies, Ingress controllers or CDNs, so identity can no longer come
-// from TLS itself. Instead both sides run a Noise handshake inside the
-// WebSocket (or, for enrollment, inside one HTTP POST) and everything
-// after it — yamux and every stream on it — is encrypted and
-// authenticated end to end. A proxy in the middle sees only Noise
-// ciphertext.
+//   - Link: Noise XK. The agent proves its identity in the third message, so
+//     its certificate has forward secrecy and a recording cannot be replayed.
+//   - Enrollment: Noise NK, one round trip in one HTTP request.
 //
-// Two patterns are used, both with the server's static key known to
-// the agent in advance (pinned at install):
-//
-//   - Link: Noise_XK_25519_ChaChaPoly_SHA256. The agent proves its
-//     identity in the third message, after both ephemeral keys are
-//     mixed in, so its identity and certificate get forward secrecy
-//     and a recorded handshake cannot be replayed (the server's fresh
-//     ephemeral key changes the keys every time).
-//   - Enrollment: Noise_NK_25519_ChaChaPoly_SHA256, a single round
-//     trip that fits one HTTP request: the request (carrying the
-//     install token) is readable only by the server, and the response
-//     authenticates the server to the agent.
-//
-// Every first message is preceded by a small cleartext preamble (wire
-// version, server key id, the hostname the agent dialled) so the
-// server can pick the right static key and check the hostname. The
-// preamble fields are also bound into the Noise prologue, so changing
-// them in flight breaks the handshake.
+// A cleartext preamble (wire version, server key id, dialled hostname) comes
+// first, so that the server can pick its key. It is bound into the Noise
+// prologue: changing it breaks the handshake.
 
 import (
 	"crypto/rand"

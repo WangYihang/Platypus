@@ -33,16 +33,10 @@ func readUploadChunk(r io.Reader, buf []byte) (n int, err error) {
 	return n, err
 }
 
-// RegisterV2FileRoutes mounts the v2 mutation file endpoints under
-// the project-scoped agent group. Today this is just /fs/write; the
-// matching /fs/read mount has moved to RegisterV2FileArchiveRoutes
-// so single-file downloads share the same file_transfers tracking
-// (row + WS progress + cancel) the archive download path uses.
-//
-// fs/write is operator-tier (a mutation): the fs_upload operation
-// decides, including that the agent belongs to the project, so a
-// forged agent_id under a project the caller is a member of cannot
-// pivot into another project.
+// RegisterV2FileRoutes mounts /fs/write. The fs_upload operation decides, also
+// that the agent belongs to the project, so that a member of one project
+// cannot reach a host of another by its id. /fs/read is in
+// RegisterV2FileArchiveRoutes, as downloads are recorded as transfers.
 func RegisterV2FileRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC) {
 	ops := newRESTOperations(rbac, svc, nil)
 	base := engine.Group("/api/v1/projects/:pid/agents/:agent_id")

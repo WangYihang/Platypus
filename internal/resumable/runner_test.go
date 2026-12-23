@@ -153,7 +153,7 @@ func newFixture(t *testing.T, total int) *fixture {
 	if err != nil {
 		t.Fatalf("host: %v", err)
 	}
-	// A current agent: it advertises the continuation feature (#406).
+	// A current agent: it advertises the continuation feature.
 	if err := db.Hosts().SetAgentSupport(ctx, "agent-1", &plugincompat.Advertisement{
 		Features: []string{plugincompat.FeatureContinuation},
 	}); err != nil {
@@ -327,7 +327,7 @@ func TestRunner_AgentOfflineThenBack(t *testing.T) {
 	j := f.start(t)
 	f.step() // segment 1 → token t1
 
-	// Agent goes offline: the due job parks as waiting (#432), not
+	// Agent goes offline: the due job parks as waiting, not
 	// retried every tick.
 	f.presence.set(f.agentID, false)
 	f.clock.Advance(5 * time.Second)
@@ -383,7 +383,7 @@ func TestRunner_AgentOfflineThenBack(t *testing.T) {
 
 // TestRunner_WaitingJobsParkedUntilWake proves offline jobs park as
 // waiting (no per-tick dials) and a reconnect wake resumes them all
-// promptly (#432).
+// promptly.
 func TestRunner_WaitingJobsParkedUntilWake(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, 100) // never completes; stays running between segments
@@ -663,7 +663,7 @@ func TestNextRun(t *testing.T) {
 	}
 }
 
-// --- agent compatibility (#406) ---
+// --- agent compatibility ---
 
 func TestRunner_RefusesAgentWithoutContinuationFeature(t *testing.T) {
 	t.Parallel()

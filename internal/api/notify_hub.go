@@ -42,13 +42,10 @@ func NoProjectDataScope() NotifyScope { return NotifyScope{noProjectData: true} 
 
 func (s NotifyScope) valid() bool { return (s.projectID != "") != s.noProjectData }
 
-// notifyEvents lists every /notify event type and, for a
-// project-scoped one, the permission a user needs in the project to
-// receive it: the permission of the route the event refreshes (the
-// host list, the transfers list). "" marks an event without project
-// data. Publish drops an unlisted type, or one sent with the other
-// kind of scope, so a new event has to be declared here (and is then
-// covered by TestNotify_EveryEventTypeIsScoped).
+// notifyEvents has every /notify event and the permission in the project that
+// receiving it needs, that of the route it refreshes. "" is an event without
+// data of a project. Publish drops an event that is not listed, or sent with
+// the other kind of scope, so a new one must be declared here.
 var notifyEvents = map[string]authz.Action{ // type -> permission
 	HostListNotifyEvent:          authz.HostsRead,
 	HostOnlineNotifyEvent:        authz.HostsRead,
@@ -80,12 +77,10 @@ const (
 	notifySweepInterval   = 15 * time.Second
 )
 
-// NotifyHub owns the /notify socket. Every event goes out through
-// Publish, which delivers it only to connections allowed to see it,
-// re-checking each connection's session (cached for a few seconds)
-// first: a socket whose session was revoked or expired, or whose user
-// was deleted, is closed instead. A connection's global role is the
-// user's current one, not the one it had when it connected.
+// NotifyHub owns the /notify socket. Publish sends an event only to
+// connections that may see it, and checks their session first (cached for a
+// few seconds): one that was revoked or expired is closed. The role is the
+// user's current one, not that of the connect.
 type NotifyHub struct {
 	ws      *melody.Melody
 	canRead ProjectReadCheck
@@ -98,8 +93,7 @@ type NotifyHub struct {
 	checked  map[string]notifyCheck   // by token id
 
 	// onPublish hears every event Publish sends, so the cluster bus
-	// can deliver it to browsers connected to the other replicas
-	// (#425).
+	// can deliver it to browsers connected to the other replicas.
 	onPublish []func(RelayedEvent)
 }
 
@@ -181,7 +175,7 @@ func (h *NotifyHub) handle(c *gin.Context) {
 }
 
 // CloseMoved closes every /notify socket with the drain close reason
-// (#438) when the server stops; the Web UI reconnects through the load
+// when the server stops; the Web UI reconnects through the load
 // balancer to another replica.
 func (h *NotifyHub) CloseMoved() {
 	_ = h.ws.CloseWithMsg(melody.FormatCloseMessage(drain.CloseCode, drain.CloseReason))

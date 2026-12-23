@@ -164,14 +164,7 @@ export default function FileBrowser({
     const root = rootOf(host);
     const dir = useDirectory(projectID, sessionHash, view, asked.dir, active, root.path);
     const { canWrite, canDelete } = rightsAt(dir.path, rights);
-    // Increment-on-trigger signals that pop the path input or focus
-    // the filter box. Using a counter rather than a boolean lets the
-    // chrome subscribe via `useEffect([signal])` and re-trigger every
-    // press, even if the chrome was already in the open state when
-    // the previous press fired.
-    // Actions the chrome exposes, invoked by the shortcuts below.
-    // These were two counters this component incremented for the
-    // chrome to watch; see FilesChromeHandle for why that was worse.
+    // What the shortcuts below ask of the chrome, see FilesChromeHandle.
     const chromeRef = useRef<FilesChromeHandle>(null);
 
     // The page as shown: sorted, searched and with dot-files hidden by
@@ -526,16 +519,11 @@ export default function FileBrowser({
         })();
     }
 
-    // Container-level keyboard shortcuts. Skip when CodeMirror is mounted (Backspace
-    // there must edit text, not pop the directory) or when typing in any input.
-    // Binds one window keydown listener, depending on the full set the
-    // handler closes over. That list used to name hand-picked fields
-    // (dir.path, dir.canBack, preview.open, a join() of the selected
-    // names) under a suppression comment, so the handler could hold a
-    // `dir` or `preview` from an earlier render whenever something
-    // changed that wasn't on it — a shortcut acting on a stale
-    // directory. useDirectory and usePreviewPane memoise what they
-    // return now, so naming the objects is both correct and cheap.
+    // The shortcuts of the file browser. Not while the editor is open, where Backspace
+    // edits text, nor in an input.
+    //
+    // dir and preview are dependencies as a whole, which is cheap as both are memoised;
+    // naming single fields once left shortcuts with an old directory.
     useEffect(() => {
         function onKey(ev: KeyboardEvent) {
             if (skipShortcut(ev, preview.open, { canWrite, canDelete })) return;

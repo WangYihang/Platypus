@@ -7,13 +7,9 @@ import (
 	"testing"
 )
 
-// stagedSystemRoot is the in-repo path to the system-plugin tree the
-// server binary embeds at compile time. Integration tests read .wasm
-// + plugin.yaml directly out of it; a missing artefact here is now a
-// CI failure (was a silent t.Skipf before D-tests).
-//
-// Refresh via `go run ./scripts/stage_system_plugins` from the repo root
-// after editing rust source under examples/plugins/system/.
+// stagedSystemRoot has the system plugins that the server embeds. Stage them
+// again with `go run ./scripts/stage_system_plugins` after a change of the
+// Rust source.
 const stagedSystemRoot = "../../../internal/server/sysplugins/embedded/system-plugins"
 
 // stagedVersion returns the one version staged for pluginID, so tests
@@ -64,14 +60,9 @@ func stagedManifestBytes(t *testing.T, pluginID, version string) []byte {
 	return data
 }
 
-// rewriteManifestKeyID swaps the manifest's signature.key_id field for
-// the supplied hex string, preserving comments and surrounding
-// formatting. Integration tests sign with a fresh per-test keypair;
-// the staged manifest's key_id is whatever scripts/stage_system_plugins
-// minted at build time, so the keys won't match without rewriting.
-//
-// String-level rewrite (rather than yaml round-trip) so we don't lose
-// comments or blank lines that yaml.Marshal would drop.
+// rewriteManifestKeyID replaces signature.key_id, as a test signs with a key
+// of its own. It edits the text, because yaml.Marshal would drop comments and
+// blank lines.
 func rewriteManifestKeyID(src, keyID string) string {
 	const marker = "key_id:"
 	idx := strings.Index(src, marker)

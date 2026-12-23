@@ -21,16 +21,13 @@ type Task struct {
 	Run  func(ctx context.Context)
 }
 
-// Elector runs the registered tasks while this replica holds a DB
-// lease. A single-replica server uses NewLocalElector, which runs them
-// unconditionally.
+// Elector runs the registered tasks while this replica holds a lease in the
+// database, renewed every TTL/3. NewLocalElector, for a single server, always
+// runs them.
 //
-// The lease is renewed every TTL/3. A replica that cannot renew (the
-// lease changed hands, or the database is unreachable until the lease
-// would expire by its own clock) cancels its tasks and waits for them
-// to return before it competes again, so at most one replica runs them
-// at a time, give or take clock skew between replicas, which must stay
-// well under the TTL.
+// A replica that cannot renew cancels its tasks and waits for them before it
+// competes again. So at most one replica runs them, as long as the clocks
+// differ by much less than the TTL.
 type Elector struct {
 	db     *storage.DB
 	name   string
