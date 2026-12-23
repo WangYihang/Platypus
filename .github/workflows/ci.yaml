@@ -18,9 +18,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The largest tests of internal/agent/plugin have a runner of their own,
-  # as `task test -- go` has them in a process of their own: that package runs
-  # in turn and takes the longest. What one part skips, the other runs.
+  # Four tests that move a lot of data run without the race detector, as in
+  # `task test -- go`; Taskfile.yml says why. What one part skips, the other
+  # runs.
   test:
     name: test (${{ matrix.part }})
     runs-on: ubuntu-latest
@@ -29,10 +29,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: most, select: -skip, packages: ./... }
+          - part: most
+            select: -skip
+            packages: ./...
+            race: -race -gcflags=modernc.org/sqlite/lib=-race=false -gcflags=modernc.org/libc=-race=false
           - { part: large, select: -run, packages: ./internal/agent/plugin }
     env:
-      LARGE: ^(TestArchive_FolderOfManyPages|TestNewestFiles_LargeDirectory|TestInventoryChanges_RealCollectors|TestFiles(Read|Write)_LargerThanPluginMemory)$
+      LARGE: ^(TestArchive_FolderOfManyPages|TestNewestFiles_LargeDirectory|TestFiles(Read|Write)_LargerThanPluginMemory)$
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -53,8 +56,7 @@ jobs:
         # The flags of RACE in Taskfile.yml, which says why. The timeout is
         # per package.
         run: >-
-          go test -race
-          -gcflags=modernc.org/sqlite/lib=-race=false -gcflags=modernc.org/libc=-race=false
+          go test ${{ matrix.race }}
           -count=1 -timeout=1800s -coverprofile=coverage.out
           ${{ matrix.select }} "$LARGE" ${{ matrix.packages }}
 

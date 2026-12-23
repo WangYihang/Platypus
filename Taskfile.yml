@@ -1109,23 +1109,24 @@ tasks:
         if: '[ "${PLATYPUS_SKIP_S3:-}" = 1 ] && [ -z "${PLATYPUS_TEST_S3_URL:-}" ]'
       - task: _go:suite
 
-  # The largest tests of internal/agent/plugin run beside everything else.
-  # In turn with the others, one core worked for minutes after the rest was
-  # done. What one part skips, the other runs.
+  # Four tests of internal/agent/plugin only move a lot of data through a
+  # plugin. They run beside the rest and without the race detector, which made
+  # them take minutes; smaller tests take the same paths with it. What one
+  # part skips, the other runs.
   _go:suite:
     internal: true
     vars:
-      LARGE: ^(TestArchive_FolderOfManyPages|TestNewestFiles_LargeDirectory|TestInventoryChanges_RealCollectors|TestFiles(Read|Write)_LargerThanPluginMemory)$
+      LARGE: ^(TestArchive_FolderOfManyPages|TestNewestFiles_LargeDirectory|TestFiles(Read|Write)_LargerThanPluginMemory)$
     deps:
       - task: _go:tests
-        vars: { SELECT: "-p 3 -skip '{{.LARGE}}'" }
+        vars: { SELECT: "{{.RACE}} -skip '{{.LARGE}}'" }
       - task: _go:tests
-        vars: { SELECT: "-p 1 -run '{{.LARGE}}'", PACKAGES: ./internal/agent/plugin }
+        vars: { SELECT: "-run '{{.LARGE}}'", PACKAGES: ./internal/agent/plugin }
 
   _go:tests:
     internal: true
     cmds:
-      - '{{.GO}} test {{.RACE}} -count=1 -timeout=1800s {{.SELECT}} {{.PACKAGES | default "./..."}}'
+      - '{{.GO}} test -count=1 -timeout=1800s {{.SELECT}} {{.PACKAGES | default "./..."}}'
 
   # `go test ./...` already runs the S3 variants (and fails without an
   # S3 service unless PLATYPUS_SKIP_S3=1); this scope runs only them.
