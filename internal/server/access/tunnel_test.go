@@ -8,7 +8,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -16,14 +15,13 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/forward"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
-	"github.com/WangYihang/Platypus/internal/user"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -49,9 +47,17 @@ func (s *tunnelScene) do(t *testing.T, method, path, token, body string) {
 	}
 }
 
+// checkTunnelsEvery sets how often the tunnels of a test are checked.
+func checkTunnelsEvery(t *testing.T, d time.Duration) {
+	before := operations.TunnelCheckInterval
+	operations.TunnelCheckInterval = d
+	t.Cleanup(func() { operations.TunnelCheckInterval = before })
+}
+
 // Each way to lose a tunnel, with bytes flowing: both ends are cut at once,
-// far sooner than the periodic check would do it.
+// without the periodic check.
 func TestTunnelEndsAtOnce(t *testing.T) {
+	checkTunnelsEvery(t, time.Hour)
 	project := func(s *tunnelScene) string { return "/api/v1/projects/" + s.agentAt.here.id }
 	host := func(s *tunnelScene) string { return project(s) + "/hosts/" + s.agentAt.here.host.ID }
 	for _, c := range []struct {
@@ -130,8 +136,9 @@ func TestTunnelEndsAtOnce(t *testing.T) {
 	}
 }
 
-// Nothing of this ends the tunnel, nor do two of its checks.
+// Nothing of this ends the tunnel, nor do several of its checks.
 func TestTunnelStaysOpen(t *testing.T) {
+	checkTunnelsEvery(t, time.Second)
 	onBoth(t, func(t *testing.T, s *tunnelScene) {
 		s.open(t, false)
 		s.changeAt.session(t, "somebody", "viewer", s.agentAt.here.id, "operator")
@@ -142,7 +149,7 @@ func TestTunnelStaysOpen(t *testing.T) {
 			t.Error("the connection was cut")
 		case e := <-s.closed:
 			t.Errorf("the tunnel was closed: %v", e)
-		case <-time.After(25 * time.Second):
+		case <-time.After(5 * time.Second):
 		}
 		if code, body := s.refused(); code != http.StatusConflict || !strings.Contains(body, "a user may have") {
 			t.Errorf("one more than the limit: %d %s", code, body)
@@ -188,11 +195,10 @@ func onBoth(t *testing.T, test func(t *testing.T, s *tunnelScene)) {
 		if testing.Short() {
 			t.Skip("starts three servers")
 		}
+		if !pgtest.Enabled() {
+			t.Skip("needs PostgreSQL: the other run of this package has it")
+		}
 		url, dir := pgtest.NewDatabase(t, ""), t.TempDir()
-		user.SetPasswordHashCostForTest(t, 4)
-		oldKEK := cryptobox.FilePath
-		cryptobox.FilePath = filepath.Join(dir, "ca.kek")
-		t.Cleanup(func() { cryptobox.FilePath = oldKEK })
 		replica := func(id string) (*storage.DB, *config.Options) {
 			db, err := storage.OpenURL(url)
 			must(t, err)
