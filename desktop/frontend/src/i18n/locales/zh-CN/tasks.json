@@ -38,12 +38,12 @@
         "pluginUpgrade": "升级到 {{plugin}}"
     },
     "unknown": {
-        "command": "命令可能已经运行过。",
+        "command": "不知道命令有没有运行。",
         "other": "操作可能已经生效，也可能稍后才完成。",
         "serverStopped": "服务端中途停止了。",
         "connectionBroke": "还没收到结果，连接就断了。",
         "title_other": "{{count}} 台主机的结果未知",
-        "lostTouch": "请求可能已经发出，之后服务端失去了联系。",
+        "lostTouch": "请求可能已经发出，但随后和主机断开了连接。",
         "check": "重试前先检查一下。"
     },
     "code": {

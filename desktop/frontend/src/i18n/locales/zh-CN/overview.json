@@ -67,7 +67,7 @@
         "onHostsMostly_other": "涉及 {{count}} 台主机，主要是{{checks}}检查。",
         "openFindings": "查看安全问题",
         "pending_other": "{{count}} 台主机待批准",
-        "pendingWhy_other": "{{hosts}} 获批后才能建立连接。",
+        "pendingWhy_other": "{{hosts}} 批准后才能连接。",
         "review_other": "去审批",
         "offline_other": "{{count}} 台主机离线",
         "offlineFor_other": "{{hosts}}，最长已离线 {{time}}。",

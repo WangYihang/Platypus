@@ -31,7 +31,7 @@ function Running({ project }: { project: Project }) {
             <Link to={one ? taskHref(project.slug, task.id) : projectHref(project.slug, "activity/tasks?state=running")}>
                 <StatusDot size={6} tone="info" />
                 {counted(t, "task", tasks.length, `${tasks.length}${hasMore ? "+" : ""}`)}
-                <span className="max-md:hidden">
+                <span className="max-md:hidden [&:lang(zh)]:-ml-1">
                     {one
                         ? t("common:tasks.runningOn", { done: hostsDone(task), of: task.hosts })
                         : t("common:tasks.running")}
