@@ -95,7 +95,7 @@ falls back to the bare IP address.
 | `.PrimaryIPText`, `.PublicAddressText` | IP plus formatted `(location · ISP)` when geo data is available |
 | `.At`, `.AtText` | Time the transition was observed; text is `YYYY-MM-DD HH:MM:SS UTC` |
 | `.LastSeenAt`, `.LastSeenText` | Host's last reported heartbeat; text is empty when never seen |
-| `.URL` | One-click host page URL, or empty when `--web-url` is disabled |
+| `.URL` | One-click host page URL, built from `--web-url` |
 
 Raw string fields are empty when the server has not recorded them.
 

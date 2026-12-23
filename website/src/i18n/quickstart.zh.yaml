@@ -20,7 +20,7 @@ start:
     install: 安装程序。脚本会把程序放到 <code>/usr/local/bin</code>，可能会要求输入密码。
     run: 启动服务端。数据保存在当前目录下新建的 <code>data</code> 文件夹里。
     see: 终端里显示“Platypus is running”，下面有一个链接。关闭终端后，服务端也会停止。
-    service: '在 Linux 上也可以<a href="/zh/docs/install/#单个文件">作为系统服务运行</a>。'
+    service: '在 Linux 上也可以<a href="/zh/docs/install/#one-file">作为系统服务运行</a>。'
   macos: 目前还没有在 macOS 上的测试记录。
   windows:
     get: 下载 {amd64}。如果电脑是 ARM 处理器，请下载 {arm64}，并把下面命令里的文件名换成它。

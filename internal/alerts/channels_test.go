@@ -233,7 +233,7 @@ func TestChannelResolved(t *testing.T) {
 	// Acknowledging sends nothing; deleting the rule ends the alert.
 	own := NewRule(r.host.ProjectID, KindOf(storage.AlertHostOffline), Params{OfflineMin: 5}, storage.AlertScope{})
 	own.Enabled = true
-	r.must(r.db.Alerts().CreateRule(t.Context(), &own, nil, 10, "u-scale", r.now))
+	r.must(r.db.Alerts().CreateRule(t.Context(), &own, nil, 20, "u-scale", r.now))
 	r.ch(ChannelJSON, "", &own)
 	r.raise(&own, "h")
 	want(time.Minute, "opened")

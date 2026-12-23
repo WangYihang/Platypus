@@ -91,6 +91,7 @@ var inventoryPolicyColumns = []struct{ kind, column string }{
 	{InventoryKindHardware, "collect_hardware"},
 	{InventoryKindDeveloperTools, "collect_developer_tools"},
 	{InventoryKindGitRepositories, "collect_git_repositories"},
+	{InventoryKindFileIntegrity, "collect_file_integrity"},
 	{InventoryKindNeighbours, "collect_neighbours"},
 }
 

@@ -1,6 +1,7 @@
 ---
-// The risk of an entry and the permissions it comes from.
-const { risk } = Astro.props;
+// The risk of an entry and the permissions it comes from; `words` are those of
+// src/i18n/plugins.*.yaml.
+const { risk, words } = Astro.props;
 ---
-{risk ? <span class={`badge ${risk.level}`}>{risk.label}</span><span class="small soft why">{risk.reasons.join(", ")}</span> : <span class="badge">No permissions</span>}
+{risk ? <span class={`badge ${risk.level}`}>{risk.label}</span><span class="small soft why">{risk.reasons.join(words.comma)}</span> : <span class="badge">{words.none}</span>}
 <style>.why { display: block; margin-top: 4px; }</style>

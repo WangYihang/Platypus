@@ -95,6 +95,10 @@ All of these are for Linux hosts.
   [Repositories](host-inventory.md#git-repositories): where
   Git repositories are, their branch and remote, and which have a credential
   in their configuration. No tool is started and git is not run.
+- [File integrity](host-inventory.md#file-integrity): which important files
+  changed, line by line, until somebody accepts it. Package updates are told
+  apart, and an alert opens for the serious ones. The content of password files
+  and private keys stays on the host.
 - [Machines on the networks](host-inventory.md#machines-on-the-networks) of your
   hosts, and which have no agent. Off until you switch it on. Nothing is sent
   into the network.

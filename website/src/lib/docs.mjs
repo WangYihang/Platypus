@@ -3,18 +3,16 @@
 // repository are rewritten for the website.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { load } from "js-yaml";
-import { TRANSLATED, ZH, inLang } from "./i18n.mjs";
+import { published, sidebar, slugOf, translated, versions } from "./guides.mjs";
+import { ZH, inLang } from "./i18n.mjs";
 import { REPOSITORY } from "../../site.config.mjs";
 
 const WEB = process.cwd();
 const REPO = path.resolve(WEB, "..");
 
-export const { versions, sidebar } = load(readFileSync(path.join(WEB, "data/docs.yaml"), "utf8"));
-const published = new Set(sidebar.flatMap((s) => s.pages));
+export { sidebar, versions };
 
 const rootOf = (v) => (v.tag ? path.join(WEB, ".versions", v.tag) : REPO);
-const slugOf = (file) => file.replace(/\.md$/, "").toLowerCase().replaceAll("_", "-");
 export const has = (v, file) => published.has(file) && existsSync(path.join(rootOf(v), "docs", file));
 export const urlOf = (v, file) => `/${v.path}/${slugOf(file)}/`;
 
@@ -69,9 +67,29 @@ const demoOf = (text) => {
     return { start, password, remove, images, guest };
 };
 
+// The headings of a translation get the ids of the English ones, so that a link
+// to a heading leads to the same place in both languages. One with other
+// headings than the English page keeps its own. The Markdown has the ids that
+// GitHub makes from the Chinese headings; `ids` has the English ones for them,
+// by the address of the page.
+const ids = {};
+function sameIds(rendered, english, url) {
+    const mine = rendered.metadata.headings;
+    const same = mine.map((h) => h.depth).join() === english.map((h) => h.depth).join();
+    ids[url] = new Map(same ? mine.map((h, i) => [h.slug, english[i].slug]) : []);
+    const own = (id) => ids[url].get(id) ?? id;
+    rendered.html = rendered.html.replace(/ id="([^"]+)"/g, (_, id) => ` id="${own(id)}"`)
+        .replace(/ href="(?:\/zh)?(\/docs\/[^"#]*)?#([^"]+)"/g, (all, page, id) => {
+            const target = ids[page ?? url]?.get(decodeURIComponent(id));
+            return target ? all.replace(/#.*/, `#${target}"`) : all;
+        });
+    for (const h of mine) h.slug = own(h.slug);
+}
+
 export const docsLoader = {
     name: "platypus-docs",
     async load({ store, renderMarkdown, watcher }) {
+        const headings = {}; // of the English pages of main
         // A translation is docs/zh/<file>, of the main branch only.
         const add = async (v, file, lang = "en") => {
             const source = lang === ZH ? `zh/${file}` : file;
@@ -80,6 +98,8 @@ export const docsLoader = {
             const title = text.match(/^# (.+)$/m)?.[1].replaceAll("`", "") ?? file;
             const intro = text.slice(text.indexOf("\n", text.indexOf("# "))).trim().split("\n\n")[0];
             const rendered = await renderMarkdown(links(text, source, v));
+            if (lang === ZH) sameIds(rendered, headings[file], urlOf(v, file));
+            else if (!v.tag) headings[file] = rendered.metadata.headings;
             // A box of a task list has no name of its own.
             rendered.html = rendered.html.replace(/<input type="checkbox"( checked)?/g, (box, done) => `${box} aria-label="${done ? "Done" : "Not done"}"`);
             store.set({
@@ -94,13 +114,13 @@ export const docsLoader = {
             });
         };
         store.clear();
-        for (const v of versions) for (const file of published) if (has(v, file)) {
-            await add(v, file);
-            if (!v.tag && TRANSLATED.includes(urlOf(v, file))) await add(v, file, ZH);
-        }
+        for (const v of versions) for (const file of published) if (has(v, file)) await add(v, file);
+        // Twice: the first round learns the ids of all pages, for links between them.
+        const main = versions.find((v) => !v.tag);
+        for (let round = 0; round < 2; round++) for (const file of translated) if (has(main, file)) await add(main, file, ZH);
         watcher?.add(path.join(REPO, "docs"));
         watcher?.on("change", (abs) => {
-            const file = path.relative(path.join(REPO, "docs"), abs), main = versions.find((v) => !v.tag);
+            const file = path.relative(path.join(REPO, "docs"), abs);
             if (published.has(file)) add(main, file);
             if (file.startsWith("zh/")) add(main, file.slice(3), ZH);
         });

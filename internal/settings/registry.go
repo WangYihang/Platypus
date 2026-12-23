@@ -264,6 +264,12 @@ func (r *Registry) InventoryChangesMaxPerHost() int {
 	return r.intSetting(KeyInventoryChangesMaxPerHost)
 }
 
+// InventoryFileVersionsRetentionDays bounds how long versions of watched
+// files are kept (#466). 0 = keep forever.
+func (r *Registry) InventoryFileVersionsRetentionDays() int {
+	return r.intSetting(KeyInventoryFileVersionsRetention)
+}
+
 // InventoryScheduleInterval is how often connected hosts' inventory
 // is re-collected (#461). 0 disables scheduled collection.
 func (r *Registry) InventoryScheduleInterval() time.Duration {

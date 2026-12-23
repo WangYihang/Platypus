@@ -1,0 +1,64 @@
+# The words of /plugins/ and of the page of each plugin. What is said about one
+# plugin comes from features.yaml, platforms.yaml and capabilities.ts, and its
+# Chinese is in directory.zh.yaml.
+crumb: Plugins
+and: " and "
+gap: " " # between two sentences
+colon: ": "
+comma: ", "
+categories: { Core: Core, Look: Look, Manage: Manage, Audit: Audit, Other: Other, Examples: Examples }
+kinds: { builtin: Built in, registry: By others, example: Example }
+none: No permissions
+list:
+  title: Plugins, Platypus
+  description: The plugins that come with Platypus and the packages of its marketplace, with the permissions each one asks for.
+  h1: Plugins
+  lead: "Most of what an agent reads or does on a host is a plugin. The server brings the plugins for {functions} functions, often one per operating system: {packages} packages."
+  examples: "{n} examples show what a package looks like."
+  others: "{n} by other people, reviewed."
+  nobody: Nobody else has published one yet.
+  how: How publishing will work
+  search: Search plugins
+  placeholder: Search by name or purpose
+  system: Operating system
+  any_system: Any system
+  category: Category
+  any_category: Any category
+  shown: "{n} plugins"
+  no_match: No plugin matches.
+  clear: Clear the filters
+  risk:
+    h: What the risk means
+    p: It is the highest risk of the permissions a plugin asks for, in the words the web interface uses when you grant them. It describes what a hostile plugin could do with such a permission. “See disk usage” is high because it runs commands, df on Linux and macOS and PowerShell on Windows. The page of each plugin names every command and path it may use.
+  publish:
+    h: Publish a plugin
+    p:
+      - 'Submissions are not open yet. This is how it will work: you build and sign your plugin, then open a pull request that names its files and your public key. A check compares the checksums, verifies the signature and lists what the plugin asks for, and a person reviews every version. <a href="/docs/plugins/publishing/">How to publish a plugin</a> has the steps. Until then you can write one with the <a href="/docs/plugins/authors/">guide for authors</a> and install it from its files.'
+      - There is no official marketplace yet, so a server’s marketplace is empty until its operator names an index.
+page:
+  title: "{title}, a plugin for Platypus"
+  all: All plugins
+  install: Installation
+  nothing: There is nothing to install.
+  nothing_on: There is nothing to install on {systems}.
+  brings: The server brings the plugin and puts it on every host it is meant for.
+  optional: On {systems} the server has it, but does not install it by itself. Add it in the host’s Plugins view.
+  others: "<strong>{author} wrote this plugin, not the Platypus project.</strong> A person read what version {version} asks for before it was listed here; that is no promise about its code. Read its permissions below before you install it."
+  example: '<strong>This is an example.</strong> There is no official marketplace yet. The <a href="/docs/plugins/authors/">guide for authors</a> says how to build it, sign it with a key of your own and install it from its files.'
+  may: What it may do
+  may_nothing: "Nothing on the host: no files, no commands, no network. It can only answer calls."
+  everything: "Everything the agent’s user can reach:"
+  package: Package
+  version: Version
+  older: "older:"
+  publisher: Publisher
+  license: License
+  source: Source
+  on_github: On GitHub
+  author: What the author says
+  from: The permissions are taken from the manifest in the package.
+  granted: The server grants a built-in plugin all of them.
+  asked: The server shows you this list again when you install, and the agent enforces what you grant.
+  scale: 'A risk says what a hostile plugin could do with a permission (<a href="/plugins/#risk">more</a>). The signature of the publisher covers the code and this list.'
+  risk: Risk
+  limits: Limits and test runs

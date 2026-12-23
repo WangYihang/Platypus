@@ -1,15 +1,45 @@
 ---
 import "../styles/site.css";
 import { tokens } from "../lib/tokens.mjs";
-import { TRANSLATED, ZH, inLang, langOf, ui } from "../lib/i18n.mjs";
+import { ZH, inLang, isTranslated, langOf, ui } from "../lib/i18n.mjs";
 import { BASE, REPOSITORY, SITE } from "../../site.config.mjs";
 
 const { title, description, crumb, index = true } = Astro.props;
 const path = Astro.url.pathname.slice(BASE.length);
 const lang = langOf(path);
 const t = ui(lang);
-const page = path.replace(/^\/zh/, ""); // its English address
-const languages = TRANSLATED.includes(page) && [["en", "English"], [ZH, "中文"]];
+const page = path.replace(/^\/zh/, "").replace("/404/", "/404.html"); // its English address
+const languages = isTranslated(page) && [["en", "English"], [ZH, "中文"]];
+// Runs before anything is painted. An English page moves on to the Chinese one
+// for a browser that prefers Chinese; a Chinese page stays, as somebody chose
+// the link to it. The language button is remembered and decides from then on, in
+// both directions. A page reached with Back or with the button always stays, the
+// latter by its referrer, so that it also works without storage.
+const chooseLanguage = `(function (base, lang) {
+  var key = "platypus-language", here = location.pathname.slice(base.length), choice, from;
+  var there = base + (lang === "en" ? "/zh" + here : here.slice(3));
+  try { choice = localStorage.getItem(key); } catch (e) {}
+  try { from = new URL(document.referrer); } catch (e) {}
+  var first = (navigator.languages || []).find(function (l) { return /^(zh|en)\\b/i.test(l); });
+  if (!choice && lang === "en" && /^zh/i.test(first)) choice = "${ZH}";
+  var back = performance.getEntriesByType("navigation")[0];
+  var stay = (back && back.type === "back_forward") || (from && from.origin === location.origin && from.pathname === there) || /bot|crawl|spider|slurp/i.test(navigator.userAgent);
+  if (choice === (lang === "en" ? "${ZH}" : "en") && !stay) {
+    document.documentElement.style.visibility = "hidden";
+    setTimeout(function () { document.documentElement.style.visibility = ""; }, 3000);
+    location.replace(there + location.search + location.hash);
+  }
+  ["click", "auxclick"].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      var a = e.target.closest("a.language");
+      if (!a || e.button === 2) return;
+      try { localStorage.setItem(key, a.hreflang); } catch (e) {}
+      a.pathname = there;
+      a.search = location.search;
+      a.hash = location.hash;
+    });
+  });
+})(${JSON.stringify(BASE)}, ${JSON.stringify(lang)});`;
 const tabs = ["/", "/features/", "/quickstart/", "/platforms/", "/plugins/", "/docs/install/", "/download/"];
 const current = (href) => (href === "/" ? page === "/" : page.startsWith(`/${href.split("/")[1]}/`));
 ---
@@ -17,14 +47,15 @@ const current = (href) => (href === "/" ? page === "/" : page.startsWith(`/${hre
 <html lang={lang}>
   <head>
     <meta charset="utf-8" />
+    {languages && <script is:inline set:html={chooseLanguage} />}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     {index ? <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} /> : <meta name="robots" content="noindex" />}
-    {languages && languages.map(([l]) => <link rel="alternate" hreflang={l} href={SITE + inLang(l, page)} />)}
-    {languages && <link rel="alternate" hreflang="x-default" href={SITE + page} />}
+    {index && languages && languages.map(([l]) => <link rel="alternate" hreflang={l} href={SITE + inLang(l, page)} />)}
+    {index && languages && <link rel="alternate" hreflang="x-default" href={SITE + page} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style is:inline set:html={tokens} />
   </head>
@@ -40,7 +71,7 @@ const current = (href) => (href === "/" ? page === "/" : page.startsWith(`/${hre
           {crumb && <span class="crumb">{crumb}</span>}
           <div class="end">
             <button class="btn" type="button" id="search-open" hidden>{t.search} <kbd>/</kbd></button>
-            {languages && languages.filter(([l]) => l !== lang).map(([l, name]) => <a class="btn" href={inLang(l, page)} lang={l} hreflang={l}>{name}</a>)}
+            {languages && languages.filter(([l]) => l !== lang).map(([l, name]) => <a class="btn language" href={inLang(l, page)} lang={l} hreflang={l}>{name}</a>)}
             <a class="btn wide" href={REPOSITORY}>GitHub</a>
           </div>
         </div>
@@ -49,7 +80,7 @@ const current = (href) => (href === "/" ? page === "/" : page.startsWith(`/${hre
         </nav>
       </div>
     </header>
-    <main id="main" data-pagefind-body={index && lang === "en" ? "" : undefined}><slot /></main>
+    <main id="main" data-pagefind-body={index ? "" : undefined} data-pagefind-filter={`chinese:${languages ? "yes" : "no"}`}><slot /></main>
     <footer class="site-footer">
       <div class="wrap">
         <span>{t.foot[0]}</span>
@@ -60,7 +91,7 @@ const current = (href) => (href === "/" ? page === "/" : page.startsWith(`/${hre
         <a href="/v1/">{t.foot[5]}</a>
       </div>
     </footer>
-    <dialog class="search" id="search" aria-label={t.search} data-found={t.found} data-broken={t.noIndex}>
+    <dialog class="search" id="search" aria-label={t.search} data-english={t.english} data-found={t.found} data-broken={t.noIndex}>
       <input type="search" placeholder={t.searchLabel} aria-label={t.searchLabel} autocomplete="off" />
       <ul></ul>
       <p role="status">{t.searchHint}</p>
@@ -77,12 +108,23 @@ const current = (href) => (href === "/" ? page === "/" : page.startsWith(`/${hre
       const dialog = document.querySelector<HTMLDialogElement>("#search")!;
       const open = document.querySelector<HTMLButtonElement>("#search-open")!;
       const input = dialog.querySelector("input")!, list = dialog.querySelector("ul")!, status = dialog.querySelector("p")!;
-      let index: Promise<any> | undefined;
+      // Pagefind has an index for each language and takes that of the page. A
+      // Chinese page also searches the English one, for what has no Chinese.
+      const html = document.documentElement, languages = html.lang === "en" ? ["en"] : [html.lang, "en"];
+      let indexes: Promise<any[] | void> | undefined;
       open.hidden = false;
       const show = () => {
         dialog.showModal();
         const base = import.meta.env.BASE_URL;
-        index ??= import(/* @vite-ignore */ `${base}pagefind/pagefind.js`).then(async (p) => (await p.options({ baseUrl: base }), p)).catch(() => { status.textContent = dialog.dataset.broken!; });
+        // Loaded once for each language, as Pagefind keeps only one in a module.
+        indexes ??= Promise.all(languages.map(async (lang) => {
+          const p = await import(/* @vite-ignore */ `${base}pagefind/pagefind.js?${lang}`), own = html.lang;
+          html.lang = lang; // Read here and at no other time, so nobody sees the change.
+          const index = p.createInstance();
+          html.lang = own;
+          await index.options({ baseUrl: base });
+          return index;
+        })).catch(() => { status.textContent = dialog.dataset.broken!; });
       };
       open.addEventListener("click", show);
       document.addEventListener("keydown", (e) => {
@@ -90,20 +132,29 @@ const current = (href) => (href === "/" ? page === "/" : page.startsWith(`/${hre
       });
       dialog.addEventListener("click", (e) => e.target === dialog && dialog.close());
       input.addEventListener("input", async () => {
-        const found = await (await index)?.debouncedSearch(input.value, {}, 120);
-        if (!found) return;
-        const pages = await Promise.all(found.results.slice(0, 8).map((r: any) => r.data()));
+        const all = await indexes;
+        if (!all) return;
+        const found = await Promise.all(all.map((index, i) => index.debouncedSearch(input.value, i ? { filters: { chinese: "no" } } : {}, 120)));
+        if (found.includes(null)) return; // Somebody typed on.
+        const pages = await Promise.all(found.flatMap((f, i) => f.results.slice(0, 8).map(async (r: any) => ({ ...(await r.data()), lang: languages[i] }))));
         list.replaceChildren(...pages.map((p: any) => {
           const li = document.createElement("li"), a = document.createElement("a"), text = document.createElement("span");
           // The best match inside the page, if it is under a heading.
           const best = p.sub_results?.[0] ?? p;
           a.href = best.url;
           a.append(best.title && best.title !== p.meta.title ? `${p.meta.title}: ${best.title}` : p.meta.title);
+          if (p.lang !== html.lang) {
+            const mark = document.createElement("small");
+            mark.className = "english";
+            mark.textContent = dialog.dataset.english!;
+            a.append(mark);
+            text.lang = p.lang;
+          }
           text.innerHTML = best.excerpt; // Pagefind escapes the page's text and adds <mark>.
           a.append(text); li.append(a);
           return li;
         }));
-        status.textContent = input.value ? `${found.results.length} ${dialog.dataset.found}` : "";
+        status.textContent = input.value ? `${found.reduce((n, f) => n + f.results.length, 0)} ${dialog.dataset.found}` : "";
       });
     </script>
   </body>

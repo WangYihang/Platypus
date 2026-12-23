@@ -159,6 +159,13 @@ export const HOST_VIEWS = [
         explainsMissing: true,
     },
     {
+        key: "file-integrity",
+        title: "File integrity",
+        group: "Security & network",
+        plugins: { linux: sys("files-read") },
+        explainsMissing: true,
+    },
+    {
         key: "credential-files",
         title: "Credential files",
         group: "Security & network",
