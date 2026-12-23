@@ -40,7 +40,9 @@ steps for each deployment.
   [signatures](plugins/SECURITY.md).
 - **Stored results of the configuration audit:** the upgrade masks the
   passwords in command lines in them, which cannot be undone. Backups made
-  before it still contain them.
+  before it still contain them. With several servers, do
+  not run the configuration audit while old and new ones run side by side: a
+  result that an old server receives then stays as it is.
 - **PostgreSQL:** the server opens at most 30 connections. Raise
   `--database-max-connections` if you need more. See
   [configuration](configuration.md).
