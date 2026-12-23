@@ -1,192 +1,184 @@
-# Hosts behind a relay (#595)
+# Hosts that find their own way to the server (#595)
 
-**Status: for the owner to decide**, see [Decisions](#decisions). Nothing here is built.
-Ten machines in a network have no way out, one has. Today only that one can
-be managed. The proposal: an administrator makes it a **relay**. It accepts
-connections of the others on one port and passes them on to the server, and to
-nothing else. Most of `internal/mesh` goes.
+**Status: for the owner to decide**, see [Decisions](#decisions). Nothing here is
+built.
 
-## What was tried
-
-**1. Can a host be managed through a relay without any change?** Yes. Server
-and agent of today, each network separate, the host with no route to the
-server and no DNS. The relay was 160 lines that speak what an HTTP proxy
-speaks (`CONNECT`), for one address only. An agent, like `curl`, already uses a
-proxy named in `https_proxy`, for all it does: enrolling, the link, upgrades.
-
-| Tried | Result |
-|---|---|
-| Install command, a command, a terminal, 64 MB there and back, an upgrade | All work |
-| Relay stopped, then started again | Terminal ends at once and says why; host online within 3 s of the start |
-| Relay without power | Noticed after 37 s: the link's sign of life is missing |
-| Relay records everything | Token, install link, agent id and output of commands are not in it. The server's name is |
-| Relay changes one byte | The connection ends; the agent connects again |
-| Relay leads to a false server | The agent refuses it and stays offline |
-| Agent started again after a reboot | **Offline**: it does not remember the relay. This is what has to be built |
-
-**2. A connection for each host, or all in the relay's own link?** 100 links
-through one relay on a line of 20 Mbit/s and 40 ms, one run of each. Time until
-a key press comes back, median / 95 %:
-
-| Hosts sending all they can | A connection each | One link for all | The same with 1 % loss: each | one link |
-|---|---|---|---|---|
-| 0 | 42 / 43 ms | 42 / 43 ms | 42 / 42 ms | 43 / 86 ms |
-| 1 | 106 / 144 ms | 89 / 140 ms | 45 / 60 ms | 105 / 167 ms |
-| 10 | 165 / 241 ms | 93 / 129 ms | 146 / 212 ms | 110 / 237 ms |
-| Mbit/s with 1, with 10 | 18.4, 17.9 | 17.2, 16.6 | 17.0, 17.8 | 13.2, 12.6 |
-
-Speed does not decide it: one link is better when many send, and worse on a bad
-line. After a relay is stopped, all 100 are back through a second one in 1 s either
-way. **A connection each** is chosen because it needs no new route in the server,
-works with a TLS proxy in front of it and with agents of today, and does not break
-when the relay's own link is renewed. Not tried: hours of running, Windows
-and BSD. `scripts/relaylab/lab.sh` repeats both experiments.
-
-## The ways to do it
-
-| | For | Against |
-|---|---|---|
-| **a) One relay between host and server** | Link, identity, revocation, renewal, upgrades and flow control stay as they are, from end to end | A network two steps away from the server is not reached |
-| b) Relays behind relays | Reaches it. On the wire it is (a) twice | One more machine that takes all behind it offline. Can be allowed later without changing (a) |
-| c) A mesh with gossip and routing (today's code) | Finds ways by itself | All hosts have to be told of all others, and trust what they are told. It lets hosts reach each other, while all our traffic goes to the server |
-| d) WireGuard, Yggdrasil | Proven | A whole network between machines, not one port. Needs root or a second TCP/IP in the agent, and more keys to renew and revoke |
-| d) libp2p | Its relay is (a) | By default a relayed connection ends after 2 minutes or 128 KiB. A second identity beside ours |
-| d) Any HTTP proxy, such as Squid | Works today, see above | Another service to install and restrict; the UI knows nothing of it |
+Some hosts cannot reach the server, others can. So hosts carry each other's connection
+to it, over several hops, find the way by themselves and find another when it breaks.
 
 ## How it works
 
-**Who is a relay.** Nobody by default. A server administrator allows relays once;
-then whoever may manage a project's hosts turns it on for one host, with port and
-networks (default: the private networks the host is in). The server tells the
-agent over its link at each connect, and the agent stores nothing. Turned
-off, the port closes and the connections through it end.
+Everything goes to the server, so nobody needs routes to each other: each host needs
+one **next hop**. Three rules are enough.
 
-**First enrollment.** The install dialog has *through relay …*. The command sets
-`https_proxy` for itself (small letters: `wget` ignores the others) and
-`PLATYPUS_RELAY` for the agent. Script, agent download, token and server key come
-from the server through the relay. Through a relay the certificate check cannot be
-turned off, or the relay could hand out its own script; for a server with its own
-CA the command carries that CA.
+1. **A host offers a way only while its own link to the server is up.** The link is
+   encrypted and authenticated from end to end, so "up" is proof, not something heard
+   from others. A host that loses its link says no from that moment, and closes what
+   it carries, so those behind it know at once.
+2. **A host without a way asks all the hosts it knows, at once, and takes the best
+   answer.** An answer is the names on the way and the time to the server. If nobody
+   has one, the questions stay open and are answered the moment somebody gets one:
+   after an outage the way spreads from the server outwards, hop by hop.
+3. **A host carries bytes to the server's address and nowhere else.** The request has
+   the names of all who passed it on. Who finds its own name there refuses, so there
+   are no circles.
 
-**Finding a relay and changing it.** The address is in the command and then in the
-agent's data directory. The server sends the list of the project's relays when a
-host connects. The host takes the last good one, then the others, then the direct
-way, with the waiting times of today. A relay that drops it within 5 minutes counts
-as bad. There is no discovery, so nothing to allow.
+Between two hosts there is TLS, checked by both with the project certificate every
+agent already has. Inside is the host's own connection to the server, as today.
 
-**When a relay goes away**, terminals and running downloads end, as with any lost
-link; uploads over 8 MB go on. A stopped relay is noticed at once, one without power
-after up to 40 s.
+**Finding each other:** the list of the project's hosts, which the server sends while
+connected and the host keeps on disk; an address in the install command; and, only
+while a host has no way, a question to the local network (one small packet, at most
+every 20 s), which says nothing about the project.
 
-**A relay in the wrong hands** sees the server's name, the addresses of its hosts,
-when they talk and how much. It can slow them down or cut them off; they then
-use another relay, if there is one. It cannot read, change or invent anything, nor
-pose as host or server. **A host in the wrong hands** can do through a relay what
-it could with a way of its own: reach the server's port. It reaches no
-other host.
-**Revocation** stays where it is: the server refuses the host, whatever its way. A
-revoked relay loses its link, and its agent stops.
+**Better ways.** Every few minutes a host with a hop between tries the server directly
+and asks for ways that take at most 0.7 of its time. It moves only after two such
+looks, and only while no terminal or transfer is open, as the server accepts one link
+for each agent and ends the old one.
 
-**Limits.** 8 connections for one address, 512 in all, counted before anything is
-read; 10 s and 4 KiB for the request; the end after 3 minutes of silence. In the
-experiment a host that opened 60 more got 6 of them. Someone who takes many
-addresses in that network can still use up all 512: then new hosts wait, the connected
-ones stay.
+**A bad neighbour.** A way through which the link fails, ends within the hour, or
+takes three times as long as promised gives that neighbour a strike: it is asked last,
+for 10 s, then twice that, up to an hour, and nobody leaves a working way for it
+again. A host judges only by its own link, never by what others say.
 
-**Old and new side by side.** The relay needs a new agent. A host behind it can have
-an old one if `https_proxy` is in its service file. A relay's own upgrade cuts its
-hosts for some seconds, so a batch takes relays one at a time and last. Each host
-loads its own 25 MB through the relay's line.
+## What was tried
 
-**Several server replicas.** Nothing to do: any replica will do for any connection.
-**Windows and BSD.** The same Go code. On Windows
-the firewall has to allow the port, and an agent does not upgrade itself, as today.
+`scripts/relaylab heal`: 30 hosts and a server as 31 machines on one Linux. Two
+gateways reach the server, 10 hosts reach the gateways, 10 only those, and 8 only two
+of these: three hosts between them and the server. The prototype uses the product's
+own link. Time until **every** host that could be online answered the server again,
+and stayed so for 12 s. Yggdrasil's library, for comparison, had the same machines,
+and only had to answer packets, not to open links (its first start took 62 s, and it
+could not be tried as a program, as the machine has no IPv6):
 
-**The UI shows** the way really used, server – relay – host, with the time for the
-whole way and for the relay's part. The host names the relay in its handshake; a
-lie changes only its own picture. A note says "40 hosts depend on gw-1 alone", also
-before it is stopped, upgraded or archived. If it goes offline, there is one alert that
-names the relay, not 40. **Measured**: hosts by way, changes of relay, connections,
-refusals, bytes.
+| What happened | Prototype, 5 runs | Yggdrasil, 3 runs |
+|---|---|---|
+| All restarted at once; the same without any address | 1.2–1.4 s; 0.9–1.8 s | 6.4–8.3 s |
+| A gateway killed; 8 hosts killed | up to 1.2 s | up to 1.7 s; 3.5–4.0 s |
+| A gateway without power | 10.5–11.8 s | 2.9–3.0 s |
+| A gateway loses only its cable to the server | 9.4–12.4 s | 7.0–9.9 s |
+| Network cut in two for 60 s, after the join | 0.7–1.4 s | 2.8–6.6 s |
+| Server away for 60 s, after its return | 2.1–6.6 s | 2.3–3.0 s, once 62 s |
+| A host offers the best way and drops all; sends hosts astray | up to 1.0 s; none noticed | |
+| … goes silent after 5 s; delays all by 2 s | up to 14.8 s; up to 26.6 s | |
 
-## Tests
+A host with a certificate of another project got no way. Experiments 1 and 2, with one
+relay, still hold: today's agent and server work through such a pipe unchanged, and it
+sees the server's name and nothing else.
 
-| When | What |
-|---|---|
-| Every CI run | In one process: limits, request parsing (fuzzed), hostile relays (cut, silent, changed byte, false server), change to another relay, 100 links. In separate networks on one Linux machine: experiment 1 with a second relay, about 2 minutes |
-| Each night | 100 hosts on a slow line with loss, relay killed again and again; the last released agent behind a new relay |
-| By hand before a release | 24 hours with memory and open files watched; a relay and a host on Windows and FreeBSD |
+What it shows:
+- What says goodbye (a program killed, a restart) is repaired in about a second. A
+  cable pulled or a machine without power says nothing: that takes 9 to 15 s, nearly
+  all of it to notice (a question every 3 s, two without answer in 4 s). Today it is
+  37 s.
+- **Terminals and running downloads end** at each repair, for all hosts behind the
+  break. Uploads over 8 MB go on.
+- Hosts do not spread evenly: after a failure most go through the gateway that was
+  left, and stay there. That works, but the next failure hits all of them.
 
-## The boundary
+Not tried: this inside the real agent, a new host without a certificate over several
+hops, hundreds of hosts, hours of running, wireless lines, Windows and BSD.
 
-One package, `internal/relay`, about 500 lines. It knows neither link nor database:
+## An existing library instead?
+
+| | For | Against |
+|---|---|---|
+| Yggdrasil | Finds ways by itself, proven. A connection survives a change of way, so a terminal would only stop for some seconds. Notices a silent host in 3 s | It connects every machine with every machine, not only with the server; a network device and root, or a second TCP/IP in the agent; its own keys, which know nothing of our projects and revocation. 10,000 lines |
+| libp2p | Finding hosts and one relay | Its relay is one hop. The part we need would still be ours |
+| WireGuard; Babel, B.A.T.M.A.N. | Proven | The first finds no ways, the others change the machine's routes and are mostly for Linux |
+| Today's `internal/mesh` | Exists | Every host tells all about all, and trusts it; 4,560 lines, no agent joins it |
+
+The self-organising part is small because there is one destination. A library would
+replace about 400 lines and bring a network that then has to be locked again.
+Recommended: our own. The price is that terminals end when a way breaks; if they must
+not, that is the reason to take Yggdrasil.
+
+## The hard questions
+
+**Revocation while the server is away.** A host cut off from the server cannot know
+what was revoked since. Until it is connected again it may take a revoked host as next
+hop, for at most the life of that certificate (90 days). That one can slow or cut its
+connection, not read it, and the server still refuses the revoked host itself. Once
+connected, the list from the server decides.
+
+**A new host** has no certificate. The install command goes through a neighbour, by
+`https_proxy`, with the certificate check that cannot be turned off. The neighbour
+sees only encrypted bytes and cannot tell enrolling from anything else, so "enrolling
+and nowhere else" is not possible; "the server's port and nowhere else" is. Such
+strangers get 8 places in all and 10 minutes ([decision 3](#decisions)).
+
+**A taken-over host** can carry badly, and is left. It sees who talks to the server,
+when and how much. It can reach the server's port and other hosts' relay port, nothing
+behind them.
+
+**Limits.** 512 connections carried, 128 for one neighbour with all behind it, 8 hops,
+4 KiB and 10 s for a request. Who is full says so and the next is taken. A mark on a
+host says that it never carries others.
+
+**Return of the server.** Each host waits a random time, up to 20 s, before it tries
+again. With thousands of hosts behind others the server has to send a longer one; not
+tried.
+
+**Old and new.** An old agent is not offered as next hop, and can use one by
+`https_proxy`. **Upgrades** go from the outside in, a host that carries others last.
+**Replicas:** nothing to do. **Windows:** a firewall rule for the port, else a host
+can use others but not carry them.
+
+**The UI** shows the way each host really has (each next hop adds its name), its time,
+"12 hosts go through b1", and one alert for the host that broke, not one for each
+behind it. **Measured:** changes of way, strikes, hosts carried, refusals, bytes.
+
+## The boundary, and the steps
+
+`internal/uplink` replaces `internal/mesh`. It knows neither database nor UI:
 
 ```go
-// On the relay. Returns when ctx ends.
-func Serve(ctx context.Context, c Config, count func(Stats)) error // Config: Port, From, Server, limits
-// On the host, for the three HTTP clients of the agent.
-func (w *Ways) Proxy(*http.Request) (*url.URL, error)
-func (w *Ways) Ended(lasted time.Duration)  // this way failed, or lasted so long
-func (w *Ways) Learn(relays []string) error // from the server, kept on disk
+func New(Config) *Uplink                                     // identity, server, state file, limits
+func (u *Uplink) Dial(ctx context.Context) (net.Conn, error) // to the server, by the best way; for all three HTTP clients
+func (u *Uplink) Up(rtt time.Duration)                       // the agent's link is up: others may be carried
+func (u *Uplink) Down()                                      // it is not: what is carried ends
+func (u *Uplink) Learn(List)                                 // from the server: hosts, revoked, may I carry
 ```
 
-On the server: one table (`host_relays`: host, port, networks), one operation to
-turn it on and off, one new field each in `Hello` and `Welcome`, which older
-versions ignore, and one stream type for "be a relay".
+About 1,000 lines and as many of tests; the prototype has 790. Server: a switch for
+the deployment, one for the project, a mark on the host, and the list as one new field
+in `Welcome` and one stream type. The old mesh goes (package, `mesh.proto`, route,
+four settings, `mesh_link_stats`, `zeroconf`, docs); when is still to be decided.
 
-**Removed:** `internal/mesh` (3,400 lines and 1,150 of tests),
-`internal/agent/bootstrap.go`, `tryStartMesh`, `proto/v2/mesh.proto`, the route
-`/api/v1/mesh/link` and the server's mesh certificate, the four `mesh.*` settings
-and their page, the table `mesh_link_stats`, which nothing ever filled, with its
-API, `mesh_enabled` in the topology, the `zeroconf` dependency, and the docs.
-**Kept:** the agent's `--mesh-*` and `--peers`, hidden and without effect for one
-release, so that service files still start; `--mesh-project`, which also picks the
-CA of the server's own certificate, under a better name.
-
-**Steps**, each useful alone:
-
-1. Remove the old mesh. No host uses it.
-2. The agent remembers a proxy given at install: hosts behind Squid survive a reboot.
-3. `internal/relay` and the switch, off, with the tests in CI.
-4. Install dialog, list of relays, change to another one.
-5. Topology, the note on dependence, one alert, relays last in a batch.
+1. The agent notices a dead link in about 11 s, not 37. Useful for every host.
+2. The agent keeps an address given at install and uses it as next hop: one hop, named
+   by hand.
+3. The list from the server, the choice, the repair, several hops. Off by default.
+4. The search in the local network; new hosts through a neighbour.
+5. UI, alerts, upgrades from the outside in.
 6. A security review by somebody else, and only then a release that has it.
+
+**Tests.** Every CI run: rules and limits in one process with a clock of its own,
+hostile neighbours, fuzzed requests; and `relaylab heal` with 12 hosts and one round,
+3 minutes. Each night: 30 hosts, all cases five times, the last released agent among
+them. By hand before a release: 24 hours of random failures, Windows and FreeBSD.
 
 ## Decisions
 
-**1. How do hosts without a way out reach the server?** Example: ten database
-machines, and one gateway that has internet.
-- **Through a machine you name (recommended).** You make the gateway a relay. If it
-  fails and there is no second one, the ten are offline until it is back.
-- Through each other, found automatically. No gateway to name, but every machine
-  opens a port and looks for others, and it is several times the code to test.
-- Not built in; the docs explain a proxy such as Squid. You run and secure one
-  more service, and Platypus cannot show who depends on it.
+**1. Which hosts carry others, once it is on for a project?** Example: a project has
+40 servers and a small till computer in a shop.
+- **All, except those you mark (recommended).** Any host left can become the way, so
+  it repairs itself best. Every host opens a port in its network, and you have to
+  remember to mark the till.
+- Only those you mark. Few open ports, but if the two you marked fail, the others stay
+  offline, though a third could have carried them.
 
-**2. May a relay stand behind another relay?** Example: a factory cell reaches only
-the factory's gateway, and that reaches only the head office.
-- **Not at first (recommended).** The cell cannot be managed until this is added, which
-  is possible later.
-- Yes, at once. The cell works, but when either machine fails it is offline, and
-  finding out which one takes longer.
+**2. May a host that knows no address any more search its local network?** Example:
+the router in a branch is replaced, all addresses change, and only one machine there
+reaches the server.
+- **Yes (recommended).** They find each other in seconds. A monitoring system in that
+  network may report the unknown packets.
+- No. Nothing unusual in the network, but somebody has to go to each machine and run
+  the install command again.
 
-**3. Who may connect to a relay's port?** It leads only to the server, where a host
-still has to enroll and people have to sign in. Example: a printer in the same
-network.
-- **Every machine in the networks you list (recommended).** The printer could reach
-  the server's sign-in page, as anybody can if the server is on the internet.
-- Only with a password that the install command contains. The printer is refused.
-  But the password crosses that network unencrypted, and
-  changing it means touching every host.
-
-**4. Who may turn a machine into a relay?** Example: the admin of the project "shop"
-opens a way out of the shop's closed network.
-- **You allow relays once for the server, then project admins choose (recommended).**
-- Only you, for each machine. Every new site needs you.
-
-**5. When does the old mesh go?** No agent joins it. New servers have it off,
-upgraded ones still have it on.
-- **Before v2.0.0 (recommended).** Its settings and API never become something we
-  have to keep. It costs v2.0.0 the review of one large deletion.
-- After v2.0.0. Nothing changes now, but a part that nobody can use is in a
-  stable release, and removing it needs a notice first.
+**3. When may a new machine without a certificate connect through a host?** It gets to
+the server's port only. Example: a visitor's laptop in the same network.
+- **Only for an hour after you create an install command for it (recommended).**
+  Otherwise the laptop is refused. Who is late creates a new command.
+- Always. Nobody is ever late, but the laptop can reach the server's sign-in page at
+  any time.

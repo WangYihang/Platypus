@@ -135,8 +135,7 @@ func (s *labServer) feel(who string, sess *link.Session) {
 
 type heal struct {
 	dir   string
-	kind  string // own | yggdrasil
-	ygg   string
+	other string // a program that finds the ways in place of "node"
 	hosts []host
 	procs map[string][]*exec.Cmd
 	addr  string // of the server
@@ -164,20 +163,19 @@ func (h *heal) up() error {
 		must(sh("ip link add hbr%s type bridge mcast_snooping 0; ip link set hbr%s up", n, n))
 	}
 	must(sh("ip netns add h-srv; ip -n h-srv link set lo up"))
-	must(h.join("srv", "0", 1))
+	must(h.join("srv", "0", 0))
 	for i, x := range h.hosts {
 		must(sh("ip netns add h-%s; ip -n h-%s link set lo up; ip netns exec h-%s sysctl -qw net.ipv4.ip_forward=0", x.name, x.name, x.name))
 		for _, n := range x.nets {
-			must(h.join(x.name, n, 10+i))
+			must(h.join(x.name, n, i+1))
 		}
 	}
 	return nil
 }
 
-func (h *heal) join(name, net string, last int) error {
-	third := strings.Index("0abc", net)
-	return sh("ip link add h%s%s type veth peer name net%s netns h-%s; ip link set h%s%s master hbr%s up; ip -n h-%s addr add 10.50.%d.%d/24 dev net%s; ip -n h-%s link set net%s up; ip -n h-%s route add 239.0.0.0/8 dev net%s 2>/dev/null || true",
-		name, net, net, name, name, net, net, name, third, last, net, name, net, name, net)
+func (h *heal) join(name, net string, i int) error {
+	return sh("ip link add h%s%s type veth peer name net%s netns h-%s; ip link set h%s%s master hbr%s up; ip -n h-%s addr add %s/24 dev net%s; ip -n h-%s link set net%s up; ip -n h-%s route add 239.0.0.0/8 dev net%s 2>/dev/null || true",
+		name, net, net, name, name, net, net, name, address(net, i), net, name, net, name, net)
 }
 
 func (h *heal) down() {
@@ -239,33 +237,47 @@ func (h *heal) kill(names ...string) {
 
 func (h *heal) startServer() {
 	self, _ := os.Executable()
-	if h.kind == "yggdrasil" {
-		h.startYgg("srv")
+	if h.other != "" {
+		h.start("srv", h.other, "-id", "srv", "-peers", h.near("srv"), "-hosts", strings.Join(h.names(), ","), "-state", filepath.Join(h.dir, "state.sock"))
+		return
 	}
 	h.start("srv", self, "watch", "-listen", ":9443", "-state", filepath.Join(h.dir, "state.sock"))
 }
 
 func (h *heal) startHost(name string, more ...string) {
+	if h.other != "" {
+		h.start(name, h.other, "-id", name, "-peers", h.near(name))
+		return
+	}
 	self, _ := os.Executable()
-	args := []string{"node", "-id", name, "-server", h.addr}
-	if h.kind == "yggdrasil" {
-		h.startYgg(name)
-		args = append(args, "-direct")
-	} else {
-		args = append(args, "-keys", h.dir, "-state", filepath.Join(h.dir, name+".peers"))
-		if name[0] == 'g' { // or a lie could not be better than the truth
-			args = append(args, "-far", "20ms")
-		}
+	args := []string{"node", "-id", name, "-server", h.addr, "-keys", h.dir, "-state", filepath.Join(h.dir, name+".peers")}
+	if name[0] == 'g' { // or a lie could not be better than the truth
+		args = append(args, "-far", "20ms")
 	}
 	h.start(name, self, append(args, more...)...)
 }
 
-func (h *heal) startYgg(name string) {
-	conf := filepath.Join(h.dir, name+".ygg")
-	if _, err := os.Stat(conf); err != nil {
-		must(sh(`%s -genconf -json | jq '.MulticastInterfaces=[{Regex:"net.*",Beacon:true,Listen:true,Port:0,Priority:0,Password:""}] | .IfName="ygg0" | .AdminListen="none"' > %s`, h.ygg, conf))
+// near is the addresses of all that share a network with name.
+func (h *heal) near(name string) string {
+	all := append([]host{{"srv", []string{"0"}}}, h.hosts...)
+	nets := all[slices.IndexFunc(all, func(x host) bool { return x.name == name })].nets
+	var out []string
+	for i, x := range all {
+		for _, n := range x.nets {
+			if x.name != name && slices.Contains(nets, n) {
+				out = append(out, address(n, i))
+			}
+		}
 	}
-	h.start(name, h.ygg, "-useconffile", conf)
+	return strings.Join(out, ",")
+}
+
+// address is that of the host number i, the server being 0.
+func address(net string, i int) string {
+	if i > 0 {
+		i += 8
+	}
+	return fmt.Sprintf("10.50.%d.%d", strings.Index("0abc", net), i+1)
 }
 
 func (h *heal) state() map[string]pulseOf {
@@ -433,22 +445,15 @@ func runHeal(args []string) error {
 	fs := flag.NewFlagSet("heal", flag.ExitOnError)
 	h := &heal{hosts: healHosts(), procs: map[string][]*exec.Cmd{}}
 	fs.StringVar(&h.dir, "dir", "", "an empty directory")
-	fs.StringVar(&h.ygg, "yggdrasil", "", "this program finds the ways, in place of the hosts themselves")
+	fs.StringVar(&h.other, "other", "", "a program that finds the ways in place of relaylab node: -id, -peers, and for the server -hosts and -state")
 	runs := fs.Int("runs", 5, "")
 	only := fs.String("only", "", "cases with this in their name")
 	_ = fs.Parse(args)
-	h.addr, h.kind = "10.50.0.1:9443", "own"
+	h.addr = "10.50.0.1:9443"
 	h.down()
 	defer h.down()
 	if err := h.up(); err != nil {
 		return err
-	}
-	if h.ygg != "" {
-		h.kind = "yggdrasil"
-		must(sh(`%s -genconf -json | jq '.MulticastInterfaces=[{Regex:"net.*",Beacon:true,Listen:true,Port:0,Priority:0,Password:""}] | .IfName="ygg0" | .AdminListen="none"' > %s/srv.ygg`, h.ygg, h.dir))
-		out, err := exec.Command(h.ygg, "-useconffile", filepath.Join(h.dir, "srv.ygg"), "-address").Output()
-		must(err)
-		h.addr = net.JoinHostPort(strings.TrimSpace(string(out)), "9443")
 	}
 	h.startServer()
 	begin := time.Now()
@@ -462,7 +467,7 @@ func runHeal(args []string) error {
 	}
 	for run := range *runs {
 		for _, c := range healCases() {
-			if !strings.Contains(c.name, *only) || c.own && h.kind != "own" {
+			if !strings.Contains(c.name, *only) || c.own && h.other != "" {
 				continue
 			}
 			links := h.links()
@@ -480,7 +485,7 @@ func runHeal(args []string) error {
 			}
 		}
 	}
-	if h.kind == "own" { // a host with a certificate of another project
+	if h.other == "" { // a host with a certificate of another project
 		foreign := *h
 		foreign.dir = filepath.Join(h.dir, "foreign")
 		must(os.MkdirAll(foreign.dir, 0o700))
