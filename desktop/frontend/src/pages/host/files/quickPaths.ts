@@ -61,7 +61,8 @@ function windowsPaths(host: Host): QuickPath[] {
         { label: "C:\\", path: "C:\\", title: "System drive root" },
     ];
     if (host.current_user) {
-        const home = `C:\\Users\\${host.current_user}`;
+        // The agent reports DOMAIN\user.
+        const home = `C:\\Users\\${host.current_user.split("\\").pop()}`;
         out.push({ label: "~", path: home, title: `Home directory (${home})` });
     }
     out.push(

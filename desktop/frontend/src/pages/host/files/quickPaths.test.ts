@@ -59,7 +59,7 @@ describe("quickPathsForHost", () => {
 
     it("returns Windows-shaped shortcuts for Windows hosts", () => {
         const out = quickPathsForHost(
-            host({ os: "windows", platform: "windows", current_user: "Alice" }),
+            host({ os: "windows", platform: "windows", current_user: "WIN-VM\\Alice" }),
         );
         const m = pathsByLabel(out);
         expect(m["C:\\"]).toBe("C:\\");
