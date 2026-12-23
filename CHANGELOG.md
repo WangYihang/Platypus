@@ -873,7 +873,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   applies to it, so a deployment that has it at `0` collects network security
   only on connect and on demand; `inventory.schedule_interval_hours` no longer
   sets how often. Finding the program of a port costs the host much less: about
-  0.4 s of CPU with 20 ports and 4,400 open files, up to 6 s before.
+  0.4 s of CPU with 20 ports and 4,400 open files, up to 6 s before. That needs
+  `sys-net-security-linux` 1.0.1; `sys-net-linux` 1.1.1 has the same search.
 - (alerts) A rule for what is new on a host (`item_new`): autostart entries,
   containers and ports, or programs too (#453). It is off by default.
 - (inventory) Hardware: what a Linux host is made of, its kernel modules, and
@@ -940,8 +941,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `inventory.network_security.view`, `.list`, `.refresh`. Migration 000088.
   **The collector `com.platypus.sys-net-security-linux` becomes a mandatory
   system plugin**, installed on every Linux host without a confirmation. Its
-  signed bundle is not in the server yet; until then the view says that the
-  plugin is missing. Its only capability is `fs.read`:
+  only capability is `fs.read`:
   - sockets and the programs that have them: `/proc/net/tcp`,
     `/proc/net/tcp6`, `/proc/net/udp`, `/proc/net/udp6`,
     `/proc/net/if_inet6`, `/pro?`, `/proc/*/fd`, `/proc/*/fd/*`,
@@ -974,9 +974,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   reading one; the collector does not report it.
 - (plugins) `sys-firewall-linux` 1.0.3 has a second method, `firewall_state`:
   per address family, whether what no rule allows is dropped on its way in.
-  It runs the commands it ran before. Its signed bundle is not in the server
-  yet, which has 1.0.2; until then the state of the firewall is not known.
-  (#477)
+  It runs the commands it ran before. (#477)
 - (inventory) Credential files: who can get at the files that tools keep
   credentials in, on a Linux host (#478). You see which keys, tokens and
   passwords other users of a host could read or replace, and can close them
@@ -998,8 +996,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   under the rule *New security finding*. Migration 000088.
   **The collector `com.platypus.sys-credential-files-linux` becomes a
   mandatory system plugin**, installed on every Linux host without a
-  confirmation. Its signed bundle is not in the server yet; until then the
-  view says that the plugin is missing. Its only capability is `fs.read`:
+  confirmation. Its only capability is `fs.read`:
   - `/etc/passwd`, the only file it opens;
   - names and modes in `/home`, `/root`, `/srv`, `/opt` and `/var/www`,
     without what is below (`/hom?`, `/home/*`, `/roo?`, `/sr?`, `/op?`,
@@ -1037,8 +1034,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   The agent has no capability for owner and mode alone, so this scope would
   allow reading these files; the collector never asks for it.
 - (plugins) `sys-autostart-linux` 1.0.1 shares how it pages and reads with
-  the credential file collector and behaves as before. Its signed bundle is
-  not in the server yet, which has 1.0.0. (#478)
+  the credential file collector and behaves as before. (#478)
 - (alerts) A sixth kind of rule, *High usage* (`usage_high`), opens an alert
   when a disk, the memory or the CPU of a host is at a limit for some
   minutes, and resolves it when that is over (#553). The built-in one, disks
