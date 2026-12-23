@@ -17,7 +17,7 @@ vi.mock("../../lib/api/hosts", async (orig) => ({
     setInventoryPolicy: vi.fn(),
 }));
 
-const as = vi.hoisted(() => ({ role: "admin" }));
+const as = vi.hoisted(() => ({ role: "admin", signs: false }));
 vi.mock("@/lib/useAccess", async () => {
     const { accessAs } = await import("@/testing/access");
     return { useAccess: () => accessAs(as.role) };
@@ -37,6 +37,7 @@ vi.mock("../../layout/ProjectShell", () => {
             slug: "test-project",
             name: "Test Project",
             log_forward_level: "warn",
+            signs_server_certificate: as.signs,
         }),
         useShell: () => ({
             projects: [],
@@ -81,7 +82,7 @@ describe("project settings", () => {
     it("shows who the project is, and its deletion to who may delete it", () => {
         renderInRouter(<GeneralSettings />);
         expect(screen.getByText("test-project")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: /delete project/i })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /delete project/i })).toBeEnabled();
         cleanup();
 
         as.role = "viewer";
@@ -89,6 +90,14 @@ describe("project settings", () => {
         expect(screen.getByText("test-project")).toBeInTheDocument();
         expect(screen.queryByText(/danger zone/i)).not.toBeInTheDocument();
         as.role = "admin";
+    });
+
+    it("says why the project whose CA the server uses cannot be deleted", () => {
+        as.signs = true;
+        renderInRouter(<GeneralSettings />);
+        expect(screen.getByRole("button", { name: /delete project/i })).toBeDisabled();
+        expect(screen.getByText(/signs the certificate of this server/)).toBeInTheDocument();
+        as.signs = false;
     });
 
     it("sets the project's log forwarding level and explains what is forwarded", async () => {

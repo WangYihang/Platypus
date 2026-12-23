@@ -47,10 +47,17 @@ export default function GeneralSettings() {
                 <Card header={<span className="text-danger">{t("settings:general.danger")}</span>}>
                     <SettingRow
                         label={t("settings:general.delete.do")}
-                        description={t("settings:general.delete.note")}
+                        description={t(
+                            project.signs_server_certificate ? "settings:general.delete.refused" : "settings:general.delete.note",
+                        )}
                         borderless
                     >
-                        <Button variant="destructive" size="sm" onClick={() => setConfirmOpen(true)}>
+                        <Button
+                            variant="destructive"
+                            size="sm"
+                            disabled={project.signs_server_certificate}
+                            onClick={() => setConfirmOpen(true)}
+                        >
                             <Trash2 />
                             {t("settings:general.delete.do")}
                         </Button>

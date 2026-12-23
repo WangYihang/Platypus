@@ -31,3 +31,10 @@ test("a host page and its terminal say that somebody deleted the project", async
         await agent.kill();
     }
 });
+
+test("the project whose CA signs the server's certificate cannot be deleted, and says why", async ({ page }) => {
+    await loginAsAdmin(page);
+    await page.goto(`${baseURL}/projects/default/settings`);
+    await expect(page.getByText(/signs the certificate of this server/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Delete project" })).toBeDisabled();
+});

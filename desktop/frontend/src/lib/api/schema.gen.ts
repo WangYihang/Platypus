@@ -4937,6 +4937,11 @@ export interface ProjectResponse {
      */
     log_forward_level: "off" | "error" | "warn" | "info" | "debug";
     name: string;
+    /**
+     * SignsServerCertificate is true for the project whose CA signs the
+     * server's own TLS certificate. It cannot be deleted.
+     */
+    signs_server_certificate: boolean;
     slug: string;
 }
 

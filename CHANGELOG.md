@@ -810,6 +810,8 @@ What to do before you upgrade, and what is new, in short:
 - (web) A page that is open when its project or host is deleted, or when you lose
   access to the project, says so within seconds. It went on showing the last
   values, with the host online.
+- (web, api) The settings of the project that cannot be deleted say so and why:
+  its button is off. `GET /projects` marks it with `signs_server_certificate`.
 - (plugins) *Packages*, reports and comparisons of Debian and Ubuntu hosts no
   longer list packages that were removed but left their configuration files
   ("rc" in `dpkg -l`) as installed.

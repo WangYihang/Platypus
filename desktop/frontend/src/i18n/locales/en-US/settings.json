@@ -40,6 +40,7 @@
         "delete": {
             "do": "Delete project",
             "note": "Removes its hosts, sessions, recordings, tokens and install links, and disconnects its agents. Only the activity log stays. This cannot be undone.",
+            "refused": "This project cannot be deleted: its certificate authority signs the certificate of this server, and the agents of every project may trust it.",
             "title": "Delete this project?",
             "description": "Deleting <mono>{{project}}</mono> permanently removes every host, session, recording, token and install link inside it, and disconnects its agents. Only the activity log stays. This cannot be undone."
         }

@@ -58,6 +58,18 @@ func TestDeleteProject(t *testing.T) {
 			t.Fatalf("delete %s: %d %s, want %d", c.project, w.Code, w.Body, c.want)
 		}
 	}
+	var left struct {
+		Projects []struct {
+			ID    string
+			Signs bool `json:"signs_server_certificate"`
+		}
+	}
+	s.get(t, "/api/v1/projects", root, &left)
+	for _, p := range left.Projects {
+		if p.Signs != (p.ID == storage.DefaultProjectID) {
+			t.Errorf("project %s: signs the server's certificate: %v", p.ID, p.Signs)
+		}
+	}
 	within(t, "the agent's link", ended)
 	if _, err := s.dial(t, key, []byte(cert.CertPEM)); err == nil {
 		t.Error("the agent connected again")

@@ -78,6 +78,9 @@ type projectResponse struct {
 	// lines the project's agents forward: off, error, warn, info or
 	// debug.
 	LogForwardLevel string `json:"log_forward_level" enums:"off,error,warn,info,debug"`
+	// SignsServerCertificate is true for the project whose CA signs the
+	// server's own TLS certificate. It cannot be deleted.
+	SignsServerCertificate bool `json:"signs_server_certificate"`
 }
 
 type memberResponse struct {
@@ -86,7 +89,7 @@ type memberResponse struct {
 	Role     user.Role `json:"role" swaggertype:"string"`
 }
 
-func toProjectResponse(p *storage.Project) projectResponse {
+func (h *ProjectsHandler) toProjectResponse(p *storage.Project) projectResponse {
 	return projectResponse{
 		ID:                 p.ID,
 		Name:               p.Name,
@@ -95,6 +98,8 @@ func toProjectResponse(p *storage.Project) projectResponse {
 		CreatedBy:          p.CreatedBy,
 		AISummariesEnabled: p.AISummariesEnabled,
 		LogForwardLevel:    p.LogForwardLevel,
+
+		SignsServerCertificate: p.ID == h.deps.CertProject,
 	}
 }
 
@@ -126,7 +131,7 @@ func (h *ProjectsHandler) Create(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, toProjectResponse(res.Project))
+	c.JSON(http.StatusCreated, h.toProjectResponse(res.Project))
 }
 
 // List handles GET /projects and returns projects visible to the caller:
@@ -155,7 +160,7 @@ func (h *ProjectsHandler) List(c *gin.Context) {
 	}
 	out := make([]projectResponse, 0, len(res.Projects))
 	for _, p := range res.Projects {
-		out = append(out, toProjectResponse(p.Row))
+		out = append(out, h.toProjectResponse(p.Row))
 	}
 	c.JSON(http.StatusOK, gin.H{"projects": out})
 }
@@ -179,7 +184,7 @@ func (h *ProjectsHandler) Get(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, toProjectResponse(res.Project))
+	c.JSON(http.StatusOK, h.toProjectResponse(res.Project))
 }
 
 // Delete handles DELETE /projects/:pid: the server permission
@@ -271,7 +276,7 @@ func (h *ProjectsHandler) Update(c *gin.Context) {
 			return
 		}
 	}
-	c.JSON(http.StatusOK, toProjectResponse(res.Project))
+	c.JSON(http.StatusOK, h.toProjectResponse(res.Project))
 }
 
 // AddMember handles POST /projects/:pid/members: projects:settings,

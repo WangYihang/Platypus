@@ -38690,6 +38690,7 @@
                 "id",
                 "log_forward_level",
                 "name",
+                "signs_server_certificate",
                 "slug"
             ],
             "properties": {
@@ -38719,6 +38720,10 @@
                 },
                 "name": {
                     "type": "string"
+                },
+                "signs_server_certificate": {
+                    "description": "SignsServerCertificate is true for the project whose CA signs the\nserver's own TLS certificate. It cannot be deleted.",
+                    "type": "boolean"
                 },
                 "slug": {
                     "type": "string"
