@@ -2,7 +2,7 @@
 
 已批准且没有归档的主机上线或离线时，Platypus 可以向飞书 / Lark 群发一条消息。
 服务端启动后，第一次检查只记录当前状态作为基线，所以重启后不会为已经在线的主机重复发消息。
-部署了多个副本时，只有选举出的主副本负责检查。
+部署了多个副本时，只由选举出的主副本检查和发送。
 
 这是整个服务端共用的一个机器人。如果想把某个项目的[告警](alerts.md#渠道)，或者主机的
 [上线和离线](alerts.md#主机上线和离线)发到 Slack、飞书或自己的服务，请在项目里添加渠道。
@@ -28,9 +28,9 @@ webhook URL 和签名密钥都需要保密，生产环境请优先使用带 `_FI
 
 ## 飞书消息的样子
 
-每条通知是一张可以点击的卡片：
+每条通知是一张带按钮的卡片：
 
-- 标题：由 `--notify-title-template` 生成，上线是绿色，离线是红色；
+- 标题：由 `--notify-title-template` 生成，上线时是绿色，离线时是红色；
 - 正文：由 `--notify-body-template` 生成，格式是飞书的 `lark_md` markdown。默认正文用粗体标出各项名称，
   包括主机、项目、系统、CPU、内存、磁盘、资源快照时间、agent、用户、IP、地理位置和运营商、运行时长和时间，
   还有由 10 个方块组成的彩色用量条，达到 70% 时变红；
@@ -53,9 +53,9 @@ IP 的地理位置和运营商来自 ip2region 的 v4/v6 数据，和网页界�
 |---|---|
 | `.Event` | `host.online` 或 `host.offline` |
 | `.Online` | 上线为 `true`，离线为 `false` |
-| `.Host` | 显示名称，依次选用：别名（主机名）、主机名、别名、主机 ID |
+| `.Host` | 显示名称，按这个顺序取第一个有的：别名（主机名）、主机名、别名、主机 ID |
 | `.HostID`、`.Hostname`、`.PrimaryAlias` | 主机标识的原始值 |
-| `.Project` | 显示名称，依次选用：名称（slug）、slug、名称、项目 ID |
+| `.Project` | 显示名称，按这个顺序取第一个有的：名称（slug）、slug、名称、项目 ID |
 | `.ProjectID`、`.ProjectName`、`.ProjectSlug` | 项目标识的原始值 |
 | `.System`、`.SystemText` | 合并后的系统信息原始字符串；带 emoji、操作系统和架构的摘要 |
 | `.OS`、`.OSEmoji`、`.OSText`、`.Arch`、`.ArchText` | 操作系统名称、emoji 图标、整理后的系统名称、架构的原始值和易读的写法 |
@@ -79,7 +79,7 @@ IP 的地理位置和运营商来自 ip2region 的 v4/v6 数据，和网页界�
 | `.LastSeenAt`、`.LastSeenText` | 主机最后一次心跳的时间；从来没有收到过时，文本为空 |
 | `.URL` | 主机页面的链接，由 `--web-url` 生成 |
 
-服务端没有记录的原始字符串字段为空。
+原始值里的文本字段，如果服务端没有记录，就是空的。
 
 ## 示例
 
@@ -110,4 +110,4 @@ PLATYPUS_NOTIFY_BODY_TEMPLATE='{{.Host}} is {{if .Online}}online{{else}}offline{
 ```
 
 多行模板最好写在 YAML 配置文件的 `notify-title-template` / `notify-body-template` 里，
-也可以写在 Compose 的环境变量里，换行放在引号内。
+也可以写在 Compose 的环境变量里，用引号括起来以保留换行。
