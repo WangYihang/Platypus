@@ -37,20 +37,14 @@ const (
 	// coverage) without breaking the agent. An agent without it
 	// rejects such a response.
 	FeatureTolerantTypedResponses = "typed_response_unknown_fields"
-	// FeatureListdirStream: host_fs_listdir_page accepts
-	// "order": "fs" and streams the directory in filesystem order for
-	// the rest of the plugin call (#413). An agent without it ignores
-	// the field and pages in name order, which a plugin that treats
-	// next_cursor as opaque handles too, only slower; so plugins need
-	// not require this flag.
+	// FeatureListdirStream: host_fs_listdir_page with "order": "fs" streams
+	// the directory unsorted. An agent without it pages by name, which is only
+	// slower, so plugins need not require it.
 	FeatureListdirStream = "listdir_stream"
-	// FeatureListdirSnapshot: host_fs_listdir_page accepts
-	// "order": "snapshot" and pages a browse snapshot kept in the agent
-	// (offset, total, sort, filter; #414), and the agent's list_dir
-	// bridge carries ListDirRequest.browse through to sys-files-read.
-	// An agent without it ignores the field and pages in name order
-	// without "order", so a plugin can tell; the server tells by
-	// ListDirResponse.browse.
+	// FeatureListdirSnapshot: host_fs_listdir_page with "order": "snapshot"
+	// pages a snapshot that the agent keeps, with offset, total, sort and
+	// filter. An agent without it pages by name and returns no "order", so a
+	// plugin can tell; the server tells by ListDirResponse.browse.
 	FeatureListdirSnapshot = "listdir_snapshot"
 	// FeatureLogForward: the agent forwards its own and its plugins'
 	// log lines over STREAM_TYPE_LOG_FORWARD and applies the
