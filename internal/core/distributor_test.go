@@ -103,7 +103,8 @@ func TestRenderInstallScriptPS1_ServerCA(t *testing.T) {
 		"$env:PLATYPUS_TLS_CA = ",
 		"X509Certificate2",
 		"ServerCertificateValidationCallback",
-		"SslPolicyErrors]::None",
+		"SslPolicyErrors.None",
+		"[PlatypusServerCA]::On([Convert]::FromBase64String($env:PLATYPUS_TLS_CA))",
 		"$AgentToken = '",
 		"$AgentServerKey = '" + testServerKey + "'",
 		"--server-key $AgentServerKey",
@@ -196,20 +197,31 @@ func TestRenderInstallScript_ForceInsecureDownload(t *testing.T) {
 
 // TestRenderInstallScriptPS1_ForceInsecureDownload covers the Windows
 // half of the same thread-through: force-insecure mode must install
-// `{ $true }` on the SPM (so IWR succeeds against any cert) and must
+// an accept-all callback (so IWR succeeds against any cert) and must
 // drop the BITS fallback. BITS uses the Windows system trust store
 // and IGNORES the SPM callback — falling through to it would replace
 // the IWR result with a misleading "certificate authority is invalid"
 // error from the BITS layer.
 func TestRenderInstallScriptPS1_ForceInsecureDownload(t *testing.T) {
 	got := renderInstallScriptPS1(testConsume(), testPinsWithCA, "distributor.example.com", true)
-	if !strings.Contains(got, "ServerCertificateValidationCallback = { $true }") {
-		t.Fatalf("PS1 script should force callback=true when download_tls=insecure\n%s", got)
+	if !strings.Contains(got, PS1AcceptAnyCert) || !strings.Contains(got, "['Invoke-WebRequest:SkipCertificateCheck'] = $true") {
+		t.Fatalf("PS1 script should accept any certificate when download_tls=insecure\n%s", got)
 	}
-	if strings.Contains(got, "$Ca = ") {
+	if strings.Contains(got, "PlatypusServerCA") {
 		t.Fatalf("PS1 script should not install CA-pinning callback in force-insecure mode\n%s", got)
 	}
 	if strings.Contains(got, "Start-BitsTransfer") {
 		t.Fatalf("PS1 script should not fall back to BITS in force-insecure mode (BITS ignores the SPM callback)\n%s", got)
+	}
+}
+
+// A script block as certificate callback fails on Windows: .NET calls it
+// on a thread without a PowerShell runspace.
+func TestRenderInstallScriptPS1_NoScriptBlockCallback(t *testing.T) {
+	for _, insecure := range []bool{true, false} {
+		got := strings.ReplaceAll(renderInstallScriptPS1(testConsume(), testPinsWithCA, "distributor.example.com", insecure), " ", "")
+		if strings.Contains(got, "ServerCertificateValidationCallback={") {
+			t.Errorf("insecure=%v: certificate callback is a script block\n%s", insecure, got)
+		}
 	}
 }
