@@ -214,9 +214,7 @@ function Coverage({ head }: { head: HostFileIntegrity }) {
         <AuditCoverage
             audit={{ warnings, counts: {} }}
             counts={{}}
-            one="path"
-            many="paths"
-            none="Every watched path could be read."
+            of="path"
         >
             Looked at: accounts, sudo, SSH, PAM, scheduled jobs, services and the paths of the project&apos;s settings. A change that is
             undone between two scans is not seen, and nobody knows who made one. Somebody with root on the host can hide a change.

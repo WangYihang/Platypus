@@ -29,6 +29,7 @@ import HiddenValue from "../shared/HiddenValue";
 import { RedactionNotice } from "../shared/InventoryNotice";
 import { ShowFlagged, flagLabel, flagQuery } from "../shared/flags";
 import { FLAG_LABEL, at, autostartColumns } from "./autostartColumns";
+import { type TextKey } from "@/i18n";
 
 const FILTERS = ["kind", "user", "flags", "scope"] as const;
 type Filters = TableState<(typeof FILTERS)[number]>;
@@ -66,7 +67,7 @@ export default function AutostartView({ projectID, hostID, active }: PluginUIPro
                     <AuditFindings
                         audit={audit}
                         more={(finding) => (
-                            <ShowFlagged finding={finding} labels={FLAG_LABEL} what="entries" show={showEntries} />
+                            <ShowFlagged finding={finding} labels={FLAG_LABEL} noun="entry" show={showEntries} />
                         )}
                     />
                     <Entries projectID={projectID} hostID={hostID} active={active} audit={audit} state={state} />
@@ -231,10 +232,10 @@ function liveView(e: AutostartEntry): ReactNode {
     return null;
 }
 
-const COUNTS: Record<string, string> = {
-    systemd_units_not_started: "systemd units from packages that nothing starts",
-    systemd_units_masked: "masked systemd units",
-    init_scripts_replaced: "init scripts that a systemd unit replaces",
+const COUNTS: Record<string, TextKey> = {
+    systemd_units_not_started: "system:autostart.notListed.notStarted",
+    systemd_units_masked: "system:autostart.notListed.masked",
+    init_scripts_replaced: "system:autostart.notListed.replaced",
 };
 
 // Coverage says what the entries do not show, so that an absence is not
@@ -244,9 +245,7 @@ function Coverage({ audit }: { audit: HostAutostart }) {
         <AuditCoverage
             audit={audit}
             counts={COUNTS}
-            one="file or line"
-            many="files and lines"
-            none="Every file that was looked at could be read."
+            of="file"
         >
             Looked at: cron, at, systemd, init scripts, shell startup files, SSH rc files, desktop autostart and sudoers.
             Not looked at: PAM, udev rules, kernel modules, inittab, transient systemd units, and the hooks of

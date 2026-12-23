@@ -80,7 +80,7 @@ export default function ContainersView({ projectID, hostID, active }: PluginUIPr
                             <ShowFlagged
                                 finding={finding}
                                 labels={FLAG_LABEL}
-                                what="containers"
+                                noun="container"
                                 show={(flag) => {
                                     state.setFilter("flags", [flag]);
                                     document.getElementById("containers-list")?.scrollIntoView({ block: "start" });
@@ -100,9 +100,7 @@ export default function ContainersView({ projectID, hostID, active }: PluginUIPr
                             </p>
                             <Unread
                                 warnings={audit.warnings}
-                                one="container or image"
-                                many="containers and images"
-                                none="Every container and image that was found could be read."
+                                of="container"
                             />
                         </div>
                     </Section>

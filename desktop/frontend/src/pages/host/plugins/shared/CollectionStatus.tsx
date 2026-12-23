@@ -22,12 +22,14 @@ import { fromNow } from "../../../../lib/time";
 
 import { useHostContext } from "../../HostContext";
 import AgentUpgradeNotice from "./AgentUpgradeNotice";
+import { t, type TextKey } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
-const TRIGGERS: Record<string, string> = {
-    connect: "on connect",
-    manual: "on demand",
-    schedule: "on schedule",
-    alert: "after an alert",
+const COLLECTED: Record<string, TextKey> = {
+    connect: "system:shared.status.collectedOnConnect",
+    manual: "system:shared.status.collectedOnDemand",
+    schedule: "system:shared.status.collectedOnSchedule",
+    alert: "system:shared.status.collectedAfterAlert",
 };
 
 function unixFromNow(unix: number): string {
@@ -42,22 +44,22 @@ export function statusParts(
 ): string[] {
     const parts: string[] = [];
     if (st.last_success_unix > 0) {
-        const how = st.last_trigger && !st.last_error ? ` ${TRIGGERS[st.last_trigger] ?? ""}` : "";
-        parts.push(`Last collected ${unixFromNow(st.last_success_unix)}${how}`);
+        const how = st.last_trigger && !st.last_error ? COLLECTED[st.last_trigger] : undefined;
+        parts.push(t(how ?? "system:shared.status.collected", { when: unixFromNow(st.last_success_unix) }));
     } else if (st.last_attempt_unix === 0) {
-        parts.push("Not collected yet");
+        parts.push(t("system:shared.status.never"));
     }
     if (!st.auto_collect) {
-        parts.push("automatic collection is off for this host");
+        parts.push(t("system:shared.status.off"));
     } else if (intervalSeconds === 0) {
-        parts.push("scheduled collection is off");
+        parts.push(t("system:shared.status.noSchedule"));
     } else if (!online) {
-        parts.push("next collection when the host is online");
+        parts.push(t("system:shared.status.whenOnline"));
     } else if (st.next_run_unix > 0) {
         parts.push(
             st.next_run_unix * 1000 <= Date.now()
-                ? "next collection due now"
-                : `next ${unixFromNow(st.next_run_unix)}`,
+                ? t("system:shared.status.due")
+                : t("system:shared.status.next", { when: unixFromNow(st.next_run_unix) }),
         );
     }
     return parts;
@@ -105,7 +107,7 @@ export default function CollectionStatus({
     const parts = statusParts(st, st.interval_seconds ?? data.schedule_interval_seconds, data.online);
     return (
         <div
-            aria-label="Collection status"
+            aria-label={t("system:shared.status.label")}
             style={{
                 display: "flex",
                 flexDirection: "column",
@@ -117,9 +119,11 @@ export default function CollectionStatus({
             {parts.length > 0 && <span>{parts.join(" · ")}</span>}
             {st.last_error && (
                 <span style={{ color: palette.danger }}>
-                    Last attempt {unixFromNow(st.last_attempt_unix)} failed
-                    {st.consecutive_failures > 1 ? ` (${st.consecutive_failures} times in a row)` : ""}:{" "}
-                    {st.last_error}
+                    {t(st.consecutive_failures > 1 ? "system:shared.status.failedInARow" : "system:shared.status.failed", {
+                        when: unixFromNow(st.last_attempt_unix),
+                        n: st.consecutive_failures,
+                        error: st.last_error,
+                    })}
                 </span>
             )}
             {!hideWarnings && st.warnings && st.warnings.length > 0 && <CollectionWarnings warnings={st.warnings} />}
@@ -131,8 +135,8 @@ export default function CollectionStatus({
 // e.g. a home it was denied, so a gap is never silent.
 function CollectionWarnings({ warnings }: { warnings: string[] }) {
     return (
-        <div aria-label="Not collected" style={{ color: palette.warning }}>
-            <span>Not collected:</span>
+        <div aria-label={t("system:shared.status.gaps")} style={{ color: palette.warning }}>
+            <span>{t("system:shared.status.gapsBelow")}</span>
             <ul style={{ margin: 0, paddingLeft: space[4] }}>
                 {warnings.map((w) => (
                     <li key={w}>{w}</li>
@@ -148,17 +152,22 @@ function MissingCollector({ status, kind }: { status: InventoryKindStatus; kind:
     return (
         <Alert
             tone="warning"
-            title={`${inventoryLabel(kind)}: nothing collects this here`}
+            title={t("system:shared.noCollector.title", { kind: inventoryLabel(kind) })}
             action={
                 <Button asChild size="sm" variant="outline">
                     <Link to="../plugins" relative="path">
-                        Open Plugins
+                        {t("system:shared.noCollector.open")}
                     </Link>
                 </Button>
             }
         >
-            The host does not have the plugin <Mono>{status.plugin_id ?? kind}</Mono>, or it is disabled.
-            {status.last_success_unix > 0 && ` What is shown was collected ${unixFromNow(status.last_success_unix)}.`}
+            <Trans
+                k="system:shared.noCollector.why"
+                values={{ plugin: status.plugin_id ?? kind }}
+                parts={{ plugin: <Mono>{status.plugin_id ?? kind}</Mono> }}
+            />
+            {status.last_success_unix > 0 &&
+                t("common:space") + t("system:shared.noCollector.stays", { when: unixFromNow(status.last_success_unix) })}
         </Alert>
     );
 }

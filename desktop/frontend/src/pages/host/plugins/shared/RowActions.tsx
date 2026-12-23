@@ -12,6 +12,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { humanizeError } from "@/lib/humanizeError";
+import { useT } from "@/i18n";
 
 /** Something a plugin can do to a row of its list. */
 export interface RowAction<Row> {
@@ -36,14 +37,15 @@ interface Props<Row> {
 
 // RowActions is the menu at the end of a row.
 export default function RowActions<Row>({ row, name, actions, why, run }: Props<Row>) {
+    const t = useT();
     const [asking, setAsking] = useState<RowAction<Row> | null>(null);
     const start = async (action: RowAction<Row>) => {
         await run(action, row);
-        toast.success(`${action.label} ${name}: ok`);
+        toast.success(t("system:shared.actions.done", { action: action.label, name }));
     };
     if (why) {
         return (
-            <GatedButton why={why} variant="ghost" size="icon-sm" aria-label={`Actions for ${name}`}>
+            <GatedButton why={why} variant="ghost" size="icon-sm" aria-label={t("system:shared.actions.for", { name })}>
                 <MoreHorizontal />
             </GatedButton>
         );
@@ -52,7 +54,7 @@ export default function RowActions<Row>({ row, name, actions, why, run }: Props<
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${name}`}>
+                    <Button variant="ghost" size="icon-sm" aria-label={t("system:shared.actions.for", { name })}>
                         <MoreHorizontal />
                     </Button>
                 </DropdownMenuTrigger>

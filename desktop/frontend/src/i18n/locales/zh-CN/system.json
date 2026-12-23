@@ -1,1 +1,158 @@
-{}
+{
+    "shared": {
+        "heldBack": {
+            "needsNewer": "{{feature}}：agent 版本太旧",
+            "cannotRun": "{{feature}}：无法在这个 agent 上运行",
+            "why": "服务端没有把 <plugin>{{plugin}}</plugin> v{{version}} 装到这个 agent 上：{{reason}}。",
+            "upgradeTo": "把 agent 升级到 {{version}}，它重新连接后会自动安装这个插件。",
+            "upgrade": "升级 agent，它重新连接后会自动安装这个插件。"
+        },
+        "findings": {
+            "title": "安全问题",
+            "from": "{{when}}采集",
+            "none": "没有查出问题。",
+            "noneInRead": "读到的内容里没有查出问题。"
+        },
+        "severity": {
+            "critical": "严重",
+            "high": "高",
+            "medium": "中",
+            "low": "低",
+            "info": "提示"
+        },
+        "confidence": {
+            "medium": "可信度：中",
+            "low": "可信度：低"
+        },
+        "confidenceWhy": {
+            "medium": "根据读到的内容推断，主机没有确认",
+            "low": "没有读到这个值，按默认值推断"
+        },
+        "notAllRead": "有些内容没有读到",
+        "coverage": "检查范围",
+        "notListed": "未列出：{{items}}。",
+        "listComma": "、",
+        "unread": {
+            "container_other": "{{count}} 个容器或镜像无法读取或解析",
+            "file_other": "{{count}} 个文件或行无法读取或解析",
+            "part_other": "{{count}} 个部件无法读取或解析",
+            "path_other": "{{count}} 个路径无法读取或解析",
+            "place_other": "{{count}} 个位置无法读取或解析",
+            "thing_other": "{{count}} 项无法读取或解析"
+        },
+        "allRead": {
+            "container": "找到的容器和镜像都能读取。",
+            "file": "要检查的文件都能读取。",
+            "part": "找到的部件都能读取。",
+            "path": "受监控的路径都能读取。",
+            "place": "要检查的位置都能读取。",
+            "thing": "要检查的内容都能读取。"
+        },
+        "collected": "已采集 {{items}}",
+        "collectedWithFindings": "已采集 {{items}}，{{findings}}",
+        "ownersMissing": "agent 版本太旧，读不到文件的所有者，因此查不出属于其他用户的文件。升级 agent 即可。",
+        "collectNow": "立即采集",
+        "status": {
+            "label": "采集状态",
+            "collected": "上次采集：{{when}}",
+            "collectedOnConnect": "上次采集：{{when}}，agent 连接时",
+            "collectedOnDemand": "上次采集：{{when}}，手动触发",
+            "collectedOnSchedule": "上次采集：{{when}}，定时触发",
+            "collectedAfterAlert": "上次采集：{{when}}，由告警触发",
+            "never": "还没有采集过",
+            "off": "这台主机已关闭自动采集",
+            "noSchedule": "定时采集已关闭",
+            "whenOnline": "主机上线后再采集",
+            "due": "即将开始下次采集",
+            "next": "下次采集：{{when}}",
+            "failed": "最近一次采集（{{when}}）失败：{{error}}",
+            "failedInARow": "最近一次采集（{{when}}）失败，已连续失败 {{n}} 次：{{error}}",
+            "gaps": "未采集到",
+            "gapsBelow": "未采集到："
+        },
+        "noCollector": {
+            "title": "{{kind}}：这台主机上没有插件采集",
+            "open": "打开插件页",
+            "why": "主机没有安装插件 <plugin>{{plugin}}</plugin>，或者它已停用。",
+            "stays": "下面是{{when}}采集的数据。"
+        },
+        "openInFiles": "在“文件”中打开",
+        "hidden": {
+            "label": "已隐藏",
+            "maybeSecret": "这里可能有敏感信息，需要 inventory:secrets 权限才能查看",
+            "needs": "需要 inventory:secrets 权限才能查看"
+        },
+        "redaction": {
+            "values": "只显示变量名，值已隐藏",
+            "all": "{{hidden}}：你的项目角色没有 inventory:secrets 权限，可以找项目管理员开通。",
+            "policy": "按这台主机的采集策略，敏感信息已脱敏，显示为 [redacted]。",
+            "policyCount": "按这台主机的采集策略，敏感信息已脱敏（{{n}} 处），显示为 [redacted]。",
+            "disabled": "这台主机的采集策略已停用采集，显示的是最后一次采集的数据。"
+        },
+        "refresh": {
+            "off": "关闭",
+            "updated": "{{when}}更新",
+            "auto": "自动刷新",
+            "interval": "自动刷新间隔"
+        },
+        "actions": {
+            "header": "操作",
+            "for": "{{name}} 的操作",
+            "done": "{{name}}：{{action}}成功"
+        },
+        "part": {
+            "found": "主机找到 {{n}} 个。完整列表太长，没有全部读取，因此不能排序或筛选。",
+            "cut": "主机上共有 {{all}} 个，只列出前 {{n}} 个，不能排序或筛选。",
+            "cutUnknown": "主机上不止 {{n}} 个，只列出前 {{n}} 个，不能排序或筛选。",
+            "searchesAll": "搜索会查找全部内容。"
+        },
+        "flags": {
+            "header": "风险标记",
+            "chip": "风险标记",
+            "any": "任意标记",
+            "none": "无",
+            "show": "查看相关{{what}}"
+        },
+        "emptyFiles": "{{n}} 个空文件",
+        "asOfLast": "截至上次采集"
+    },
+    "autostart": {
+        "notListed": {
+            "notStarted": "{{n}} 个软件包自带但没有启用的 systemd 单元",
+            "masked": "{{n}} 个已屏蔽（masked）的 systemd 单元",
+            "replaced": "{{n}} 个已被 systemd 单元取代的 init 脚本"
+        }
+    },
+    "neighbours": {
+        "these": "邻居",
+        "notCollected": "还没有采集过邻居"
+    },
+    "netSecurity": {
+        "listeners": {
+            "none": "没有监听端口"
+        },
+        "certificates": {
+            "aside": "每个文件只看第一张",
+            "none": "没有找到证书"
+        },
+        "notListed": {
+            "authorities": "{{n}} 个受信任 CA 的文件",
+            "binary": "{{n}} 张二进制格式的证书"
+        }
+    },
+    "packageAudit": {
+        "updates": {
+            "aside": "以主机现有的软件包列表为准",
+            "none": "没有待安装的更新"
+        },
+        "repositories": {
+            "aside": "软件包的来源",
+            "none": "没有找到软件源"
+        },
+        "keys": {
+            "aside": "持有其中任何一个密钥的人，都能给这台主机的软件包签名",
+            "none": "没有找到受信任的密钥"
+        },
+        "notListed": "{{n}} 个超出数量上限的软件源"
+    }
+}

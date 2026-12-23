@@ -18,6 +18,7 @@ import AuditView, { type HostProps } from "../shared/AuditView";
 import FileLink, { linkClass } from "../shared/FileLink";
 import { ShowFlagged, flagQuery } from "../shared/flags";
 import { FLAG_LABEL, credentialFileColumns, ownerOf } from "./credentialFileColumns";
+import { type TextKey } from "@/i18n";
 
 const FILTERS = ["kind", "user", "flags"] as const;
 type Filters = TableState<(typeof FILTERS)[number]>;
@@ -35,13 +36,14 @@ export default function CredentialFilesView({ projectID, hostID, active }: Plugi
         <AuditView
             {...host}
             kind="credential_files"
-            what="credential files"
-            noun={["file", "files"]}
+            what="the credential files"
+            none="The credential files were not collected yet"
+            noun="file"
             icon={<KeyRound />}
             hint="They are looked for when the agent connects, on a schedule, and with “Collect now”. No file is opened."
             queryKey={qk.hostCredentialFiles(projectID, hostID)}
             api={credentialFiles}
-            findings={(finding) => <ShowFlagged finding={finding} labels={FLAG_LABEL} what="files" show={showFiles} />}
+            findings={(finding) => <ShowFlagged finding={finding} labels={FLAG_LABEL} noun="file" show={showFiles} />}
         >
             {(audit) => (
                 <>
@@ -103,7 +105,7 @@ function Details({ file: f }: { file: CredentialFile }) {
     );
 }
 
-const COUNTS: Record<string, string> = { empty_files: "empty files" };
+const COUNTS: Record<string, TextKey> = { empty_files: "system:shared.emptyFiles" };
 
 function Coverage({ audit }: { audit: HostAudit }) {
     const to = (view: string, label: string) => (
@@ -115,9 +117,7 @@ function Coverage({ audit }: { audit: HostAudit }) {
         <AuditCoverage
             audit={audit}
             counts={COUNTS}
-            one="place"
-            many="places"
-            none="Every place that was looked at could be read."
+            of="place"
         >
             Looked at: the usual places of cloud, cluster, registry, Git, database, GPG, mail, VPN and TLS keys, and .env files
             in homes, /srv, /opt and /var/www. Not looked at: other names and places, access control lists, containers, and

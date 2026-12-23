@@ -68,7 +68,7 @@ export default function HardwareView(props: PluginUIProps) {
                     <InContainer />
                     <AuditFindings
                         audit={audit}
-                        more={(f) => <ShowFlagged finding={f} labels={MODULE_FLAGS} what="modules" show={showModules} />}
+                        more={(f) => <ShowFlagged finding={f} labels={MODULE_FLAGS} noun="module" show={showModules} />}
                     />
                     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
                         <ViewTabs value={tab} onChange={setTab} options={TABS} />
@@ -132,7 +132,7 @@ function Parts({
 
 function Coverage({ audit }: { audit: HostAudit }) {
     return (
-        <AuditCoverage audit={audit} counts={{}} one="part" many="parts" none="Everything that was found could be read.">
+        <AuditCoverage audit={audit} counts={{}} of="part">
             Not here: the health that disks measure themselves (SMART), temperatures and fans, the firmware of devices, and details
             that only a vendor’s driver has. Serial numbers and memory modules can only be read as root, and a virtual machine
             sees what its hypervisor shows.

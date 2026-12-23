@@ -30,8 +30,9 @@ export default function DeveloperToolsView({ projectID, hostID, active }: Plugin
         <AuditView
             {...host}
             kind="developer_tools"
-            what="developer tools"
-            noun={["version", "versions"]}
+            what="the developer tools"
+            none="The developer tools were not collected yet"
+            noun="version"
             icon={<Wrench />}
             hint="They are looked for when the agent connects, on a schedule, and with “Collect now”. No tool is started."
             queryKey={qk.hostDeveloperTools(projectID, hostID)}
@@ -41,7 +42,7 @@ export default function DeveloperToolsView({ projectID, hostID, active }: Plugin
             {(audit) => (
                 <>
                     <Tools {...host} audit={audit} />
-                    <AuditCoverage audit={audit} counts={{}} one="place" many="places" none="Every place that was looked at could be read.">
+                    <AuditCoverage audit={audit} counts={{}} of="place">
                         Versions come from packages, the files of each tool and the directories of version managers; none was started,
                         so a program copied to the host has no known version. <em>Default</em> is what the plain name leads to, unless a
                         shell changes PATH. Not looked at: tools in projects, containers and other places.

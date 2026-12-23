@@ -32,18 +32,19 @@ export default function RepositoriesView({ projectID, hostID, active }: PluginUI
         <AuditView
             {...host}
             kind="git_repositories"
-            what="Git repositories"
-            noun={["repository", "repositories"]}
+            what="the Git repositories"
+            none="The Git repositories were not collected yet"
+            noun="repository"
             icon={<FolderGit2 />}
             hint="They are looked for when the agent connects, on a schedule, and with “Collect now”. Git is not run."
             queryKey={qk.hostGitRepositories(projectID, hostID)}
             api={gitRepositories}
-            findings={(f) => <ShowFlagged finding={f} labels={FLAG_LABEL} what="repositories" show={show} />}
+            findings={(f) => <ShowFlagged finding={f} labels={FLAG_LABEL} noun="repository" show={show} />}
         >
             {(audit) => (
                 <>
                     <Repositories {...host} audit={audit} state={state} />
-                    <AuditCoverage audit={audit} counts={{}} one="place" many="places" none="Every place that was looked at could be read.">
+                    <AuditCoverage audit={audit} counts={{}} of="place">
                         Looked at: homes, /srv, /opt and /var/www, six directories deep. Not known, because Git is not run: whether files
                         are changed, how far a branch is ahead, and who made the last commit. Not looked at: other places, network file
                         systems, containers and submodules.
