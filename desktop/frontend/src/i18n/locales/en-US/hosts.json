@@ -169,7 +169,7 @@
             "submit_other": "Run on {{count}} hosts",
             "which": "The command goes to the hosts ticked below, not to whatever the tags match later.",
             "command": "Command",
-            "shell": "Run through <code>sh -c</code> (Unix hosts). Untick to run the program directly, arguments split on spaces.",
+            "shell": "Run through <code>sh -c</code>, on Windows hosts <code>cmd /c</code>. Untick to run the program directly, arguments split on spaces.",
             "timeout": "Timeout",
             "timeoutHint": "seconds per host (1 to {{max}}). Output is kept up to 16 KiB per stream."
         },

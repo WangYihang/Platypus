@@ -112,7 +112,7 @@
             "any": "任意标记",
             "show": "查看相关{{what}}"
         },
-        "emptyFiles": "{{n}} 个空文件",
+        "emptyFiles_other": "{{count}} 个空文件",
         "asOfLast": "截至上次采集",
         "onOff": {
             "on": "启用",
@@ -128,7 +128,7 @@
         "notKnown": "未知",
         "notReported": "未上报",
         "empty": "空",
-        "items": "{{n}} 项",
+        "items_other": "{{count}} 项",
         "andMore": "{{items}}（另有 {{n}} 个）",
         "firstListed": "只列出前 {{n}} 个",
         "notCollected": "未采集",
@@ -138,9 +138,9 @@
     },
     "autostart": {
         "notListed": {
-            "notStarted": "{{n}} 个软件包自带但没有启用的 systemd 单元",
-            "masked": "{{n}} 个已屏蔽（masked）的 systemd 单元",
-            "replaced": "{{n}} 个已被 systemd 单元取代的 init 脚本"
+            "notStarted_other": "{{count}} 个软件包自带但没有启用的 systemd 单元",
+            "masked_other": "{{count}} 个已屏蔽（masked）的 systemd 单元",
+            "replaced_other": "{{count}} 个已被 systemd 单元取代的 init 脚本"
         },
         "whatOfThis": "其中哪些会自动启动",
         "off": "未启用",
@@ -193,7 +193,7 @@
             "sudoNegatedCommand": "只排除个别命令"
         },
         "these": "自启动项",
-        "collected": "{{n}} 条记录",
+        "collected_other": "{{count}} 条记录",
         "notCollected": "还没有采集过自启动项",
         "hint": "agent 连接时和到了预定时间会自动采集，也可以点击“立即采集”。脚本和启动文件的内容只留在主机上。",
         "entries": "自启动项",
@@ -249,8 +249,8 @@
             "search": "搜索名称或路径"
         },
         "notListed": {
-            "authorities": "{{n}} 个受信任 CA 的文件",
-            "binary": "{{n}} 张二进制格式的证书"
+            "authorities_other": "{{count}} 个受信任 CA 的文件",
+            "binary_other": "{{count}} 张二进制格式的证书"
         },
         "flags": {
             "dataService": "通常不需要登录",
@@ -337,7 +337,7 @@
             "title": "受信任的密钥",
             "search": "搜索名称、指纹或文件"
         },
-        "notListed": "{{n}} 个超出数量上限的软件源",
+        "notListed_other": "{{count}} 个超出数量上限的软件源",
         "flags": {
             "security": "安全更新",
             "notSigned": "没有签名",
@@ -620,7 +620,7 @@
             "active": "正常"
         },
         "includeSystem": "包括系统账号",
-        "searchUsers": "搜索名称、用户组或 shell",
+        "searchUsers": "搜索名称或用户组",
         "searchGroups": "搜索名称或成员",
         "search": "搜索",
         "none": "除系统账号外没有其他账号",
@@ -640,7 +640,7 @@
         "missing": {
             "onlyLinux": "只有在 Linux 上才能看到监听端口的进程。",
             "updatePlugin": "更新插件 sys-net-linux 后，可以看到监听端口的进程。",
-            "unreadable": "agent 无权查看 {{n}} 个进程，所以有些端口可能没有对应的进程。以 root 运行就可以查看。",
+            "unreadable_other": "agent 无权查看 {{count}} 个进程，所以有些端口可能没有对应的进程。以 root 运行就可以查看。",
             "tooMany": "主机打开的文件太多，没有全部检查，所以有些端口可能没有对应的进程。"
         },
         "local": "本地地址",
@@ -665,7 +665,7 @@
     "hardware": {
         "these": "硬件信息",
         "parts": "部件信息",
-        "collected": "{{n}} 个部件",
+        "collected_other": "{{count}} 个部件",
         "hidden": "序列号、模块参数和内核命令行已隐藏",
         "notCollected": "还没有采集过硬件信息",
         "hint": "agent 连接时和到了预定时间会自动采集，也可以点击“立即采集”。",

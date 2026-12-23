@@ -104,7 +104,7 @@ export default function HistoryActivity({ projectID, hostID, active }: PluginUIP
                         done={(res) => {
                             void queryClient.invalidateQueries({ queryKey: qk.hostCommandHistory(projectID, hostID) });
                             const skipped = res.warnings?.length ?? 0;
-                            return t(skipped ? "collected:history.recordedSome" : "collected:history.recorded", { n: res.recorded, skipped });
+                            return t(skipped ? "collected:history.recordedSome" : "collected:history.recorded", { count: res.recorded, skipped });
                         }}
                     />
                 }

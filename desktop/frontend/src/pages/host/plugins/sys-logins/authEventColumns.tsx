@@ -47,7 +47,7 @@ export const authEventColumns = (t: T) => ({
                 <Badge tone={e.success === false ? "danger" : "neutral"} dot={e.success !== false}>
                     {word("collected:logins.kinds", e.kind)}
                 </Badge>
-                {!!e.count && <span className="ml-1 text-xs text-text-muted">{t("collected:logins.times", { n: e.count })}</span>}
+                {!!e.count && <span className="ml-1 text-xs text-text-muted">{t("collected:logins.times", { count: e.count })}</span>}
             </>
         ),
     },

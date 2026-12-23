@@ -13,7 +13,7 @@
     "shell": {
         "custom": "Custom shell…",
         "title": "Open a custom shell",
-        "description": "The command the terminal runs, e.g. /usr/bin/fish. There is no fallback: if the host lacks it, the terminal closes and says why.",
+        "description": "The command the terminal runs, e.g. {{example}}. There is no fallback: if the host lacks it, the terminal closes and says why.",
         "open": "Open",
         "path": "Shell path",
         "openWithOne": "Open terminal with a shell",

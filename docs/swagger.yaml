@@ -150,11 +150,16 @@ definitions:
         type: string
       hostname:
         type: string
+      texts:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertTexts'
+        description: Texts are title and detail by code, for the web UI.
       title:
         type: string
     required:
     - host_id
     - hostname
+    - texts
     - title
     type: object
   github_com_WangYihang_Platypus_internal_apierror.Code:
@@ -1755,6 +1760,9 @@ definitions:
           CooldownSec: what comes back this soon after its alert finished
           opens the same alert again.
         type: integer
+      default_name:
+        description: 'DefaultName: Name is the one that the kind gives a rule.'
+        type: boolean
       enabled:
         type: boolean
       id:
@@ -1850,6 +1858,9 @@ definitions:
       count:
         description: Count is how often it happened.
         type: integer
+      default_name:
+        description: 'DefaultName: the rule had the name that its kind gives it.'
+        type: boolean
       deliveries:
         description: |-
           Deliveries are what channels were told about it, or will be: the last
@@ -1915,6 +1926,12 @@ definitions:
         - acknowledged
         - resolved
         type: string
+      texts:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertTexts'
+        description: |-
+          Texts are title, detail and resolved_reason by code, for the web UI in
+          other languages; absent for an alert that an older server stored.
       title:
         type: string
     required:
@@ -4936,6 +4953,11 @@ definitions:
       reason:
         description: Reason says why it is not known, or why there may be more.
         type: string
+      reason_text:
+        description: ReasonText is reason by code, for the web UI in other languages.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence'
+        type: array
       result:
         enum:
         - passed
@@ -7776,6 +7798,17 @@ definitions:
     - listed
     - security
     type: object
+  github_com_WangYihang_Platypus_internal_sentence.Sentence:
+    properties:
+      code:
+        type: string
+      values:
+        additionalProperties:
+          type: string
+        type: object
+    required:
+    - code
+    type: object
   github_com_WangYihang_Platypus_internal_settings.SettingDescriptor:
     properties:
       db: {}
@@ -8257,6 +8290,21 @@ definitions:
         type: string
       tag:
         type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.AlertTexts:
+    properties:
+      detail:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence'
+        type: array
+      resolved_reason:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence'
+        type: array
+      title:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence'
+        type: array
     type: object
   github_com_WangYihang_Platypus_internal_storage.AuditFlag:
     properties:
@@ -8835,6 +8883,13 @@ definitions:
         type: string
       title:
         type: string
+      title_text:
+        description: |-
+          TitleText is the title by code, for a finding that the inspection made
+          itself and whose title is a sentence.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence'
+        type: array
     required:
     - id
     - title
@@ -9035,6 +9090,9 @@ definitions:
       device:
         type: string
       fstype:
+        type: string
+      label:
+        description: The volume's name, which only Windows reports.
         type: string
       mountpoint:
         type: string
@@ -9503,6 +9561,11 @@ definitions:
           "tag:env=prod,tag:role=db". Recorded in the activity log only:
           the command goes to agent_ids.
         type: string
+      shell:
+        description: |-
+          Shell takes command as a line for the shell of each host:
+          `sh -c`, on Windows `cmd /c`. args must be empty then.
+        type: boolean
       timeout_ms:
         description: |-
           TimeoutMS bounds the command on each host: 0 means 30 s, and
@@ -14714,8 +14777,8 @@ paths:
       - application/json
       description: |-
         Listed as a transfer; its ID is in the header X-Transfer-Id. X-Total-Bytes
-        is the size of the files, not of the archive. format is tar, tar.gz or
-        zip. What the agent cannot read is left out: the transfer's error_message
+        is the size of the files, not of the archive. format is tar or
+        tar.gz. What the agent cannot read is left out: the transfer's error_message
         then starts with "incomplete", and PLATYPUS-INCOMPLETE.txt in the archive
         lists it. Needs files:read.
       operationId: fs_archive
@@ -14739,7 +14802,6 @@ paths:
       produces:
       - application/x-tar
       - application/gzip
-      - application/zip
       - application/json
       responses:
         "200":
@@ -16483,7 +16545,9 @@ paths:
       consumes:
       - application/json
       description: |-
-        Runs the same shell command on every agent_id in parallel.
+        Runs the same command on every agent_id in parallel: the program
+        command with args or, with "shell": true, the line command through
+        `sh -c`, on Windows hosts `cmd /c`.
         ok=true means the agent ran the command and reported back; a
         non-zero exit_code does NOT flip ok to false (that's a successful
         round-trip with a structured "command failed" outcome). Use the

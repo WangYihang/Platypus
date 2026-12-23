@@ -242,7 +242,8 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 		o["certs/:serial"] = strconv.FormatInt(cert.Serial, 10)
 	}
 
-	used := storage.HostUsage{At: now.Truncate(time.Minute)}
+	// Not the present minute: a list has it only when that is over.
+	used := storage.HostUsage{At: now.Truncate(time.Minute).Add(-5 * time.Minute)}
 	used.Values[storage.UsageCPU] = &storage.UsageValue{Avg: 12.5, Max: 20}
 	must(t, s.db.HostUsage().Insert(ctx, storage.UsageMinutes, []storage.UsageRow{{HostID: p.host.ID, HostUsage: used}}))
 	must(t, s.db.MeshStats().InsertLinkStats(ctx, []storage.MeshLinkStat{{At: now, ProjectID: p.id, NodeA: agent, NodeB: "server", BytesIn: 7}}))

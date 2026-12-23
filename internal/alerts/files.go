@@ -2,11 +2,11 @@ package alerts
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -56,14 +56,14 @@ func (e *Engine) changedFiles(ctx context.Context, in *input, base *filesBaselin
 // endChanged ends the alerts about files without an open change, which are
 // not in now. A rule that no longer covers the host still ends its alerts.
 func (in *input) endChanged(base *filesBaseline, now map[string]string, out *storage.AlertChanges) {
-	reasons := map[string]string{}
+	reasons := map[string]sentence.Text{}
 	for path := range base.Open {
 		if now[path] == "" {
-			reasons[path] = "The change was accepted or undone."
+			reasons[path] = sentence.Of("change_settled", "The change was accepted or undone.")
 		}
 	}
 	if len(base.Many) > 0 && !slices.ContainsFunc(base.Many, func(p string) bool { return now[p] != "" }) {
-		reasons[manyFiles] = "The changes were accepted or undone."
+		reasons[manyFiles] = sentence.Of("changes_settled", "The changes were accepted or undone.")
 		base.Many = nil
 	}
 	for _, r := range in.all {
@@ -71,7 +71,7 @@ func (in *input) endChanged(base *filesBaseline, now map[string]string, out *sto
 			continue
 		}
 		for key, reason := range reasons {
-			out.Resolve = append(out.Resolve, storage.AlertResolve{RuleID: r.ID, Subject: subject(in.host.ID, key), Reason: reason})
+			out.Resolve = append(out.Resolve, r.over(subject(in.host.ID, key), reason))
 		}
 	}
 }
@@ -100,20 +100,23 @@ func (in *input) changedOf(r rule, changes []*storage.FileVersion) (out []storag
 	for _, v := range wanted {
 		many = append(many, v.Path)
 	}
-	a := in.raise(r, manyFiles, worst, fmt.Sprintf("%d watched files changed", len(wanted)),
-		fmt.Sprintf("%s and %d more.", strings.Join(many[:3], ", "), len(many)-3))
+	a := in.raise(r, manyFiles, worst, sentence.Of("files_changed", "%d watched files changed", "count", len(wanted)),
+		sentence.Of("and_more", "%s and %d more.", "names", strings.Join(many[:3], ", "), "more", len(many)-3))
 	a.Count = int64(len(wanted))
 	return []storage.AlertRaise{a}, many
 }
 
-// fileVerbs are the changes of a file in a title.
-var fileVerbs = map[string]string{
-	storage.ChangeAdded: "New watched file: ", storage.ChangeRemoved: "Watched file removed: ", storage.ChangeChanged: "Watched file changed: ",
-}
-
-func fileText(v *storage.FileVersion) (title, detail string) {
+func fileText(v *storage.FileVersion) (title, detail sentence.Text) {
+	switch v.Change {
+	case storage.ChangeAdded:
+		title = sentence.Of("file_added", "New watched file: %s", "path", v.Path)
+	case storage.ChangeRemoved:
+		title = sentence.Of("file_removed", "Watched file removed: %s", "path", v.Path)
+	default:
+		title = sentence.Of("file_changed", "Watched file changed: %s", "path", v.Path)
+	}
 	at := func(unix int64) string { return utc(time.Unix(unix, 0)) }
-	return fileVerbs[v.Change] + v.Path, fmt.Sprintf("It happened between %s and %s, and not by a package update.", at(v.AfterAt), at(v.SeenAt))
+	return title, sentence.Of("file_when", "It happened between %s and %s, and not by a package update.", "from", at(v.AfterAt), "to", at(v.SeenAt))
 }
 
 // previewFiles are the changes that are open now.
@@ -125,7 +128,7 @@ func previewFiles(ctx context.Context, db *storage.DB, r rule, out *Preview) err
 	out.Found, out.Hosts = total, hosts
 	for _, v := range found {
 		title, detail := fileText(&v.FileVersion)
-		out.Examples = append(out.Examples, PreviewExample{HostID: v.HostID, Hostname: v.Hostname, Title: title, Detail: detail})
+		out.Examples = append(out.Examples, example(v.HostID, v.Hostname, title, detail))
 	}
 	return nil
 }

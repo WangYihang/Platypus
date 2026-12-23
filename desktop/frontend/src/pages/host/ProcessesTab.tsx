@@ -6,11 +6,12 @@ import type { CompleteColumn } from "@/components/DataTable";
 import StateView from "@/components/StateView";
 import { type HostProcess, type HostProcessList, type ListHostProcessesOpts, listHostProcesses } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
+import { systemOf } from "@/lib/hostSystem";
 import { sortOf, useTableState } from "@/lib/useTableState";
 
 import { formatBytes } from "./format";
 import type { PluginUIProps } from "./plugins/registry";
-import { field } from "@/components/tableField";
+import { field, without } from "@/components/tableField";
 import LiveTable, { type LiveRows } from "./plugins/shared/LiveTable";
 import { MetaStrip, useRefreshInterval } from "./plugins/shared/MetaStrip";
 import { type T, t, useT } from "@/i18n";
@@ -25,7 +26,7 @@ type SortKey = NonNullable<ListHostProcessesOpts["sort"]>;
 
 const percent = (n?: number) => n?.toFixed(1) ?? "—";
 
-const columnsOf = (t: T): readonly CompleteColumn<HostProcess>[] => [
+const columnsOf = (t: T, posix: boolean): readonly CompleteColumn<HostProcess>[] => [
     field("pid", "PID", { mono: true, phone: "left" }),
     field("user", t("host:processes.user"), { mono: true, filter: true }),
     field("name", t("host:processes.name"), {
@@ -43,7 +44,7 @@ const columnsOf = (t: T): readonly CompleteColumn<HostProcess>[] => [
     // The ids are how the agent calls its orders.
     { id: "cpu", header: t("host:processes.cpu"), sort: (p) => p.cpu_percent, phone: "beside", cell: (p) => percent(p.cpu_percent) },
     { id: "mem", header: t("host:processes.memory"), sort: (p) => p.mem_percent, cell: (p) => percent(p.mem_percent) },
-    { id: "rss", header: "RSS", sort: (p) => p.rss_bytes, phone: "right", cell: (p) => formatBytes(p.rss_bytes) },
+    { id: "rss", header: posix ? "RSS" : t("host:processes.workingSet"), sort: (p) => p.rss_bytes, phone: "right", cell: (p) => formatBytes(p.rss_bytes) },
     field("num_threads", t("host:processes.threads"), { search: undefined }),
     field("created_at_unix", t("host:processes.started"), {
         search: undefined,
@@ -52,20 +53,28 @@ const columnsOf = (t: T): readonly CompleteColumn<HostProcess>[] => [
 ];
 
 const FILTERS = ["user"] as const;
-const BUSIEST = { id: "cpu", desc: true };
+// What the list starts with: the busiest or, if that is not known, the largest.
+const BUSIEST = { id: "cpu", desc: true } as const;
+const LARGEST = { id: "rss", desc: true } as const;
+const DETAILS = ["user", "cpu", "mem", "num_threads", "created_at_unix"];
 const HOST_SORTS: SortKey[] = ["pid", "cpu", "mem", "rss"];
 const pid = (p: HostProcess) => String(p.pid);
 
 // ProcessesTab lists the processes the agent sees now; the server keeps
 // none, so there is nothing to show of a host that is offline.
-export default function ProcessesTab({ projectID, hostID, agentID, active }: Omit<PluginUIProps, "hostOS" | "pluginID">) {
+export default function ProcessesTab({ projectID, hostID, agentID, hostOS, active }: Omit<PluginUIProps, "pluginID">) {
     const t = useT();
     const { effectiveMs, chooseInterval } = useRefreshInterval(PROCESSES_REFRESH_KEY, agentID, 5000);
-    const columns = useMemo(() => columnsOf(t), [t]);
-    const state = useTableState(FILTERS, BUSIEST);
+    const { posix, processDetails } = systemOf(hostOS);
+    const columns = useMemo(() => {
+        const all = columnsOf(t, posix);
+        return processDetails ? all : without(all, ...DETAILS);
+    }, [t, posix, processDetails]);
+    const order = processDetails ? BUSIEST : LARGEST;
+    const state = useTableState(FILTERS, order);
     const q = state.q.trim().toLowerCase();
-    const { id: sortID, desc } = sortOf(state, columns, BUSIEST);
-    const sort = HOST_SORTS.find((s) => s === sortID) ?? "cpu";
+    const { id: sortID, desc } = sortOf(state, columns, order);
+    const sort = HOST_SORTS.find((s) => s === sortID) ?? order.id;
 
     const fetchTop = (by: SortKey) => ({
         queryKey: [...qk.hostProcesses(projectID, hostID), by],
@@ -75,7 +84,7 @@ export default function ProcessesTab({ projectID, hostID, agentID, active }: Omi
     });
     // As a rule that is every process, and which the busiest are only
     // matters where it is not: then the agent has to sort.
-    const busiest = useQuery({ ...fetchTop("cpu"), enabled: active });
+    const busiest = useQuery({ ...fetchTop(order.id), enabled: active });
     const partial = (busiest.data?.total_count ?? 0) > MAX_PROCESSES;
     const sorted = useQuery({ ...fetchTop(sort), enabled: active && partial });
     const query = partial && sorted.data ? sorted : busiest;

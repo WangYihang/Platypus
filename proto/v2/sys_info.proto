@@ -43,6 +43,8 @@ message DiskPartition {
   string fstype      = 3;
   uint64 total_bytes = 4;
   uint64 used_bytes  = 5;
+  // The volume's name, which only Windows reports.
+  string label       = 6;
 }
 
 // UserSession identifies a currently-logged-in user. Empty on

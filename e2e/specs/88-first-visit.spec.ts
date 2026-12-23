@@ -53,6 +53,9 @@ for (const [what, search, asked] of [
             const url = new URL(r.url());
             if (/\/api\/v1\/projects\/[^/]+\/hosts$/.test(url.pathname)) lists.push(url.searchParams);
         });
+        // The server tells of hosts that changed, and the page then rightly
+        // asks again. Here it hears of none.
+        await page.routeWebSocket(/\/notify/, () => {});
         const release = await hold(page, /\/assets\/HostsView-[^/]*\.js$/);
         await page.goto(HOSTS + search);
         await expect.poll(() => lists.length).toBe(1);

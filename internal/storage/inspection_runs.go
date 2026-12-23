@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/WangYihang/Platypus/internal/sentence"
 )
 
 const inspectionRunCols = `id, inspection_id, project_id, name, checks, scope, previous_id, started_by, started_at,
@@ -181,7 +183,11 @@ func inspectionResultRows(runID string, h *InspectionHost) ([][]any, error) {
 			}
 			findings = string(raw)
 		}
-		rows = append(rows, []any{runID, h.HostID, res.Check, res.Result, res.Reason, findings, res.Total})
+		text, err := sentence.Store(res.ReasonText)
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, []any{runID, h.HostID, res.Check, res.Result, res.Reason, text, findings, res.Total})
 	}
 	return rows, nil
 }
@@ -218,7 +224,7 @@ func (r *InspectionsRepo) AddHosts(ctx context.Context, runID string, hosts []In
 		if added != int64(len(hosts)) {
 			return ErrInspectionTaken
 		}
-		_, err = insertRows(ctx, tx, "inspection_results", "run_id, host_id, check_id, result, reason, findings, findings_total", "", results)
+		_, err = insertRows(ctx, tx, "inspection_results", "run_id, host_id, check_id, result, reason, reason_text, findings, findings_total", "", results)
 		return err
 	})
 }
@@ -342,7 +348,7 @@ func (r *InspectionsRepo) compare(ctx context.Context, run *InspectionRun, check
 			WHEN previous = 'failed' AND result <> 'unknown' THEN '` + InspectionFixed + `'
 			ELSE '' END AS change
 		FROM (SELECT h.host_id, h.hostname, h.collected, c.check_id, c.pos,
-			COALESCE(r.result, 'passed') AS result, COALESCE(r.reason, '') AS reason, COALESCE(r.findings, '') AS findings, COALESCE(r.findings_total, 0) AS total,
+			COALESCE(r.result, 'passed') AS result, COALESCE(r.reason, '') AS reason, COALESCE(r.reason_text, '') AS reason_text, COALESCE(r.findings, '') AS findings, COALESCE(r.findings_total, 0) AS total,
 			CASE WHEN c.was_there = 0 OR ph.host_id IS NULL THEN '' ELSE COALESCE(p.result, 'passed') END AS previous
 		FROM inspection_hosts h CROSS JOIN (` + strings.Join(list, ` UNION ALL `) + `) c
 		LEFT JOIN inspection_results r ON r.run_id = h.run_id AND r.host_id = h.host_id AND r.check_id = c.check_id
@@ -353,11 +359,11 @@ func (r *InspectionsRepo) compare(ctx context.Context, run *InspectionRun, check
 
 func scanInspectionResult(s rowScanner) (*InspectionResultRow, error) {
 	r := &InspectionResultRow{}
-	var collected, findings string
-	if err := s.Scan(&r.HostID, &r.Hostname, &collected, &r.Check, &r.check, &r.Result, &r.Reason, &findings, &r.Total, &r.Previous, &r.Change); err != nil {
+	var collected, reason, findings string
+	if err := s.Scan(&r.HostID, &r.Hostname, &collected, &r.Check, &r.check, &r.Result, &r.Reason, &reason, &findings, &r.Total, &r.Previous, &r.Change); err != nil {
 		return nil, err
 	}
-	err := json.Unmarshal([]byte(collected), &r.Collected)
+	err := errors.Join(json.Unmarshal([]byte(collected), &r.Collected), sentence.Load(reason, &r.ReasonText))
 	if findings != "" {
 		err = errors.Join(err, json.Unmarshal([]byte(findings), &r.Findings))
 	}

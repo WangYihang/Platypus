@@ -80,6 +80,7 @@
         "value": {
             "on": "on",
             "off": "off",
+            "{}": "standard",
             "compact": "compact",
             "7d": "7d"
         }

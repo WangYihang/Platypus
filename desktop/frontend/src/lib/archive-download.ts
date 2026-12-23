@@ -21,7 +21,7 @@
 
 import { authFetch } from "./auth";
 
-export type ArchiveFormat = "tar" | "tar.gz" | "zip";
+export type ArchiveFormat = "tar" | "tar.gz";
 
 export interface DownloadArchiveOptions {
     projectId: string;
@@ -85,8 +85,6 @@ function mimeForFormat(format: ArchiveFormat): string {
             return "application/x-tar";
         case "tar.gz":
             return "application/gzip";
-        case "zip":
-            return "application/zip";
     }
 }
 
@@ -96,8 +94,6 @@ function extForFormat(format: ArchiveFormat): string {
             return ".tar";
         case "tar.gz":
             return ".tar.gz";
-        case "zip":
-            return ".zip";
     }
 }
 

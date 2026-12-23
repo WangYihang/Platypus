@@ -35,8 +35,10 @@ const MaxBulkExecOutputBytes = 16 * 1024
 // BulkExecRequest runs one command on every agent.
 type BulkExecRequest struct {
 	BulkRequest
-	Command   string            `json:"command"`
-	Args      []string          `json:"args,omitempty"`
+	Command string   `json:"command"`
+	Args    []string `json:"args,omitempty"`
+	// Shell takes Command as a line for the shell of each host.
+	Shell     bool              `json:"shell,omitempty"`
 	Cwd       string            `json:"cwd,omitempty"`
 	Env       map[string]string `json:"env,omitempty"`
 	TimeoutMs uint32            `json:"timeout_ms,omitempty"`
@@ -68,6 +70,7 @@ type BulkExecOutput struct {
 type execTask struct {
 	Command   string   `json:"command"`
 	Args      []string `json:"args,omitempty"`
+	Shell     bool     `json:"shell,omitempty"`
 	Cwd       string   `json:"cwd,omitempty"`
 	TimeoutMs uint32   `json:"timeout_ms"`
 	EnvNames  []string `json:"env_names,omitempty"`
@@ -80,6 +83,18 @@ type execAnswer struct {
 	Stderr      []byte `json:"stderr,omitempty"`
 	StdoutBytes int    `json:"stdout_bytes"`
 	StderrBytes int    `json:"stderr_bytes"`
+}
+
+// on is the program and its arguments for a host.
+func (t *execTask) on(h *storage.Host) (string, []string) {
+	switch {
+	case !t.Shell:
+		return t.Command, t.Args
+	case h.OS == "windows":
+		return "cmd", []string{"/c", t.Command}
+	default:
+		return "sh", []string{"-c", t.Command}
+	}
 }
 
 func execBulkKind(links *core.AgentLinkService) bulkKind {
@@ -101,9 +116,10 @@ func execBulkKind(links *core.AgentLinkService) bulkKind {
 			return &bulkWork{
 				timeout: time.Duration(t.TimeoutMs)*time.Millisecond + execReplyGrace,
 				run: func(ctx context.Context, h *storage.Host, _ func(string)) bulkOutcome {
+					command, args := t.on(h)
 					resp, err := core.CallAgentRPC(ctx, links, h.AgentID, &v2pb.RpcRequest{
 						Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
-							Command: t.Command, Args: t.Args, Cwd: t.Cwd, Env: env, TimeoutMs: t.TimeoutMs,
+							Command: command, Args: args, Cwd: t.Cwd, Env: env, TimeoutMs: t.TimeoutMs,
 						}},
 					})
 					return execOutcome(h.AgentID, resp, err)
@@ -168,11 +184,17 @@ func (s *Service) bulkExec(ctx context.Context, c *Call, req *BulkExecRequest) (
 	if req.Command == "" {
 		return nil, Errorf(apierror.CodeInvalidArgument, "command is required")
 	}
+	if req.Shell && len(req.Args) > 0 {
+		return nil, Errorf(apierror.CodeInvalidArgument, "with shell, command is the whole line and args must be empty")
+	}
 	// Every origin is bounded: one bulk call may hold up to
 	// MaxBulkAgents replies in memory.
 	timeout, _ := clampExecTimeout(req.TimeoutMs)
 	c.setMeta("command", TruncateForAudit(req.Command, 256))
 	c.setMeta("args", truncateArgsForAudit(req.Args, 16, 64))
+	if req.Shell {
+		c.setMeta("shell", true)
+	}
 	c.setMeta("cwd", req.Cwd)
 	c.setMeta("agents", len(req.Agents))
 	c.setMeta("timeout_ms", timeout)
@@ -205,7 +227,7 @@ func (s *Service) bulkExec(ctx context.Context, c *Call, req *BulkExecRequest) (
 // createBulkExec stores the command as a task, with each agent once.
 func (s *Service) createBulkExec(ctx context.Context, c *Call, req *BulkExecRequest, timeoutMs uint32) (*storage.BulkTask, error) {
 	request, err := json.Marshal(execTask{
-		Command: req.Command, Args: req.Args, Cwd: req.Cwd, TimeoutMs: timeoutMs,
+		Command: req.Command, Args: req.Args, Shell: req.Shell, Cwd: req.Cwd, TimeoutMs: timeoutMs,
 		EnvNames: slices.Sorted(maps.Keys(req.Env)),
 	})
 	if err != nil {

@@ -17,9 +17,9 @@ import {
     DEFAULT_SHELL,
     defaultShellLabel,
     rememberedShell,
-    shellChoices,
     shellError,
 } from "@/lib/terminalShells";
+import { systemOf } from "@/lib/hostSystem";
 import FormDialog from "@/components/FormDialog";
 import Field from "@/components/Field";
 import { useT } from "@/i18n";
@@ -38,7 +38,7 @@ interface ShellMenuItemsProps {
 
 export function ShellMenuItems({ os, current, onPick, onCustom }: ShellMenuItemsProps) {
     const t = useT();
-    const choices = shellChoices(os);
+    const choices = systemOf(os).shells;
     const shells = current && !choices.includes(current) ? [...choices, current] : choices;
     return (
         <>
@@ -65,6 +65,7 @@ export function ShellMenuItems({ os, current, onPick, onCustom }: ShellMenuItems
 }
 
 interface CustomShellDialogProps {
+    os?: string;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onSubmit: (shell: string) => void;
@@ -73,16 +74,17 @@ interface CustomShellDialogProps {
 // CustomShellDialog asks for any shell path. The server only rejects
 // malformed values; the agent decides whether the path exists and is
 // allowed, and a shell it cannot start closes the terminal with why.
-export function CustomShellDialog({ open, onOpenChange, onSubmit }: CustomShellDialogProps) {
+export function CustomShellDialog({ os, open, onOpenChange, onSubmit }: CustomShellDialogProps) {
     const t = useT();
     const [draft, setDraft] = useState("");
+    const example = systemOf(os).exampleShell;
     const error = draft ? shellError(draft) : null;
     return (
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
             title={t("terminal:shell.title")}
-            description={t("terminal:shell.description")}
+            description={t("terminal:shell.description", { example })}
             submitLabel={t("terminal:shell.open")}
             submitDisabled={shellError(draft) !== null}
             onSubmit={() => {
@@ -92,7 +94,7 @@ export function CustomShellDialog({ open, onOpenChange, onSubmit }: CustomShellD
         >
             <Field label={t("terminal:shell.path")} error={error}>
                 <Input
-                    placeholder="/usr/bin/fish"
+                    placeholder={example}
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     className="font-mono"
@@ -141,7 +143,7 @@ export function ShellPickerButton({ os, hostId, disabled, onOpen }: ShellPickerB
                     />
                 </DropdownMenuContent>
             </DropdownMenu>
-            <CustomShellDialog open={customOpen} onOpenChange={setCustomOpen} onSubmit={onOpen} />
+            <CustomShellDialog os={os} open={customOpen} onOpenChange={setCustomOpen} onSubmit={onOpen} />
         </>
     );
 }

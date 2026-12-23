@@ -21,6 +21,7 @@ export type BulkTask = Refine<api.BulkTaskView, { counts: Partial<Record<BulkHos
 export type BulkTaskRequest = {
     command?: string;
     args?: string[];
+    shell?: boolean;
     cwd?: string;
     timeout_ms?: number;
     /** The environment variables; their values are not kept. */

@@ -120,6 +120,7 @@
         "title": "请求内容",
         "command": "命令",
         "through": "执行方式",
+        "shell": "sh -c，Windows 上为 cmd /c",
         "directory": "目录",
         "timeout": "时间限制",
         "perHost": "每台主机 {{time}}",
@@ -129,8 +130,8 @@
         "channel": "发布渠道",
         "plugin": "插件",
         "publisherKey": "发布者公钥",
-        "newlyGranted": "新授予的能力",
-        "granted": "授予的能力",
+        "newlyGranted": "新授予的权限",
+        "granted": "授予的权限",
         "selector": "主机选择条件",
         "concurrency": "并发数",
         "upTo_other": "最多 {{count}} 台主机"
