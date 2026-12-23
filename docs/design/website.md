@@ -6,10 +6,10 @@ The design of the official website ([#493](https://github.com/WangYihang/Platypu
 cd website
 pnpm install
 sh scripts/example-packages.sh   # optional: two example plugins, signed with a throwaway key; needs Rust
-pnpm build && pnpm check && pnpm preview   # http://localhost:4321/Platypus/
+pnpm build && pnpm check && pnpm preview   # http://localhost:4321/
 ```
 
-The address is in one place, `website/site.config.mjs`. It has the path of GitHub Pages, `/Platypus/`, until there is a domain. Pages link from the root (`/docs/…`); `src/middleware.mjs` puts the path in front.
+The address is in one place, `website/site.config.mjs`. Pages link from the root (`/docs/…`); `src/middleware.mjs` puts the path in front.
 
 ## Pages
 
@@ -115,7 +115,7 @@ The build is a folder of static files, so every option works and moving later is
 
 **Publishing** is a workflow that somebody starts by hand, `.github/workflows/pages.yaml`. It takes main, builds and checks it with `website.yaml` and deploys it. Before the first run, set *Settings > Pages > Source* to *GitHub Actions*.
 
-**Cloudflare Workers** serves the site for now, since GitHub Actions has no runners. It is connected to the repository and publishes main by itself: root directory `website`, build command `pnpm build`, deploy command `npx wrangler deploy`, build variables `SITE_URL` (the address) and `NODE_VERSION` 26. Everything else is in `website/wrangler.jsonc`.
+**Cloudflare Workers** serves the site for now, since GitHub Actions has no runners. It is connected to the repository and publishes main by itself: root directory `website`, build command `pnpm build`, deploy command `npx wrangler deploy` and the build variable `NODE_VERSION` 26. GitHub Pages would need `SITE_URL=https://wangyihang.github.io/Platypus`, or styles and pictures are looked for in the wrong place. Everything else is in `website/wrangler.jsonc`.
 
 ## Decisions
 
@@ -139,7 +139,7 @@ Made by the owner on 2026-12-22.
 2. In an empty folder, write `vercel.json`:
 
    ```json
-   { "redirects": [{ "source": "/(.*)", "destination": "https://wangyihang.github.io/Platypus/v1/", "permanent": false }] }
+   { "redirects": [{ "source": "/(.*)", "destination": "https://platypus.execve.workers.dev/v1/", "permanent": false }] }
    ```
 
 3. In that folder run `npx vercel link`, choose the existing project, then `npx vercel deploy --prod`.
