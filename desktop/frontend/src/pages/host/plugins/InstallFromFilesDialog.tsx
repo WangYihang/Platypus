@@ -33,19 +33,9 @@ interface Props {
     onInstalled: (pluginID: string) => void;
 }
 
-// InstallFromFilesDialog installs a plugin the operator built and
-// signed themselves (#509):
-//
-//   1. PICK     — choose or drop plugin.yaml, the .wasm, its .minisig
-//                 and the publisher's .pub; the server reads the
-//                 manifest (no YAML parser here) and the dialog shows
-//                 the id, version, publisher key id and capabilities
-//   2. CONFIRM  — CapabilityConfirmDialog, as for the marketplace
-//   3. PROGRESS — the inline install route; the agent verifies the
-//                 signature and pins the public key to its key id
-//
-// The public key is not in the manifest (signature.key_id only names
-// it), so the operator picks the .pub that `plugin keygen` wrote.
+// Installs a plugin from files: pick them, confirm the capabilities, watch the progress.
+// The server reads the manifest. The public key is not in that, so the operator picks the
+// .pub that `plugin keygen` wrote.
 export default function InstallFromFilesDialog({
     open,
     projectID,

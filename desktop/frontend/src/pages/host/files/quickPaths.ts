@@ -1,13 +1,4 @@
-// quickPaths.ts is the platform-aware brain behind the FileBrowser's
-// quick-jump chip row. The chip row gives operators a one-click
-// teleport to common roots (/, ~, /etc, …) instead of breadcrumb-
-// hopping or typing every time. This module returns the chips; the
-// QuickPaths component consumes the result.
-//
-// Pure data, no React, no I/O — so the platform mapping is
-// straight-forward to test in isolation. Future Windows/BSD/macOS
-// expansions land as contained patches here without touching the
-// component.
+// The shortcuts above the file list, by the host's system and user.
 
 import type { Host } from "../../../lib/api";
 import { systemOf } from "@/lib/hostSystem";

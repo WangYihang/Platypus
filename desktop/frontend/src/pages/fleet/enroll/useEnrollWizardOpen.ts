@@ -1,15 +1,8 @@
 import { useSearchParams } from "react-router-dom";
 
-// useEnrollWizardOpen reads / writes the boolean `?enroll=1` flag on
-// the current URL. Centralising it means every entry point (Fleet
-// header button, inline tile, Command Palette) and the wizard
-// component itself agree on a single wire format — and deep-links
-// like `…/fleet?enroll=1` land directly in the wizard.
-//
-// `setOpen(false, { key: "await", value: "enroll" })` is the
-// convenience used after the operator finishes the wizard: it strips
-// the enroll flag AND arms the existing EnrollmentWaitBanner in one
-// history entry so the navigation feels atomic.
+// Whether the wizard is open, as `?enroll=1` in the address, so that it can be linked.
+// setOpen(false, { key: "await", value: "enroll" }) closes it and starts the
+// EnrollmentWaitBanner in one history entry.
 export function useEnrollWizardOpen(): {
     open: boolean;
     setOpen: (next: boolean, extraParam?: { key: string; value: string }) => void;

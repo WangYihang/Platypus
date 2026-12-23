@@ -52,25 +52,10 @@ export interface CapabilityConfirmDialogProps {
     onApprove: (granted: string[]) => Promise<void> | void;
 }
 
-// CapabilityConfirmDialog gates every plugin install behind an
-// explicit capability approval. Two layers, both opt-in:
-//
-//   1. COLLECTIONS — preset bundles ("Read-only inspection", "File
-//      management", "Process control", "Network access", "Full
-//      access"). Operators usually pick a collection that matches
-//      the plugin's purpose and stop there.
-//
-//   2. ADVANCED — per-capability checkboxes for operators who want
-//      to grant a custom subset. Selecting a collection pre-fills
-//      these; ticking individual ones clears the collection
-//      highlight (we recompute matchingCollection on every toggle).
-//
-// Default state is "no collection picked, no boxes ticked" — the
-// secure-by-default posture: pressing Install with nothing chosen
-// yields a permission-less plugin that fails on its first host_*
-// call. Path / command / host scope strings come straight from the
-// manifest and surface beneath the per-family rows; they're
-// informational because the agent's host fns enforce them.
+// CapabilityConfirmDialog asks what a plugin may do before it is installed. A collection
+// ticks a set of families; the advanced part has a box for each. Nothing is ticked at
+// first, so a plugin gets only what somebody chose. The paths, commands and hosts are only
+// shown here; the agent enforces them.
 export default function CapabilityConfirmDialog({
     open,
     onOpenChange,
@@ -89,14 +74,7 @@ export default function CapabilityConfirmDialog({
     const [submitting, setSubmitting] = useState(false);
     const [advancedOpen, setAdvancedOpen] = useState(false);
 
-    // pluginID / pluginVersion are triggers, not values the body
-    // reads: the form must reset when the dialog is pointed at a
-    // different plugin, not only when it opens. That is what the rule
-    // reads as an extra dependency.
-    // Keyed on the dialog's subject, not just `open`: pluginID and
-    // pluginVersion were in the dependency array for exactly that
-    // reason, and needed a suppression because the body read neither.
-    // Naming the tuple says it directly.
+    // Reset for another plugin too, not only when the dialog opens.
     useOnValueChange(`${open}:${pluginID}:${pluginVersion}`, () => {
         if (!open) return;
         setGranted(new Set());

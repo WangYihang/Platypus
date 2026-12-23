@@ -17,14 +17,9 @@ interface Props {
     paging: DirectoryPaging;
 }
 
-// FilePagination is the page bar under the file listing (#414).
-//
-// With a browse snapshot it offers first / previous / next / last, a
-// page number to jump to, the page size, "page X of Y (N items)" and
-// "as of hh:mm:ss", since the listing is a point-in-time
-// view of the directory. A directory too large to snapshot, and an
-// agent without snapshots, page forward and back only; the first says
-// so here, the second through IncompleteListingNotice.
+// The pages of a listing. With a snapshot there is a total, a page to jump to and the time
+// it was read. A folder too large for one, and an agent without snapshots, have only
+// previous and next.
 export default function FilePagination({ paging }: Props) {
     const t = useT();
     const snapshot = paging.mode === "snapshot";

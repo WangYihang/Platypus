@@ -3,19 +3,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import FolderArchiveDialog from "./FolderArchiveDialog";
 
-// FolderArchiveDialog is the modal that pops up when a download
-// includes one or more folders. The download path doesn't make
-// sense for folders without a packaging step — operators have to
-// choose tar / tar.gz — so this dialog is the only place that
-// choice happens.
-//
-// Contract pinned here:
-//   1. The dialog only renders when `open` is true.
-//   2. It shows the names being archived (so operators see exactly
-//      which selection they're packaging).
-//   3. It exposes one radio per format (tar.gz / tar).
-//   4. The Download button calls onConfirm with the chosen format.
-//   5. tar.gz is the default — the most common Linux operator pick.
+// The format of a folder's download: tar.gz by default, or tar. The dialog names what is
+// packed and gives the choice to onConfirm.
 
 describe("<FolderArchiveDialog>", () => {
     it("renders nothing when closed", () => {

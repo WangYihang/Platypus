@@ -5,18 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { FileEntryDTO } from "@/platform/App.web";
 import FileContextMenu from "./FileContextMenu";
 
-// Regression spec: when FileContextMenu wraps a CUSTOM component
-// instead of a raw DOM element, Radix's `<ContextMenuTrigger asChild>`
-// clones the child and tries to attach an `onContextMenu` listener via
-// a forwarded ref. If the wrapped component doesn't `forwardRef` and
-// doesn't spread incoming props onto the underlying element, the
-// listener silently doesn't reach the DOM — right-clicks bubble
-// straight past the trigger and the user sees the wrong menu.
-//
-// This bug shipped once, when every grid tile and table row had its
-// own menu. Since #414 the listing has a single menu around its
-// container, but the asChild contract is the same; the test below pins
-// it by wrapping a minimal forwardRef component.
+// A component in <ContextMenuTrigger asChild> must forward its ref and spread its props, or
+// a right-click does not reach the menu.
 
 const Tile = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement>>(
     function Tile(props, ref) {

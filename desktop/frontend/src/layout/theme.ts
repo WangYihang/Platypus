@@ -1,11 +1,6 @@
-// Names for inline styles of the design tokens in style.css, which is
-// the only place that holds their values. Prefer Tailwind utilities
-// (bg-surface, text-danger, p-4, text-sm, font-mono) in new code.
-//
-// These are CSS variable references, not colours or numbers: code that
-// computes with a value or draws on a canvas goes through
-// lib/cssValue.ts. A tint is a -soft token or color-mix(), never a
-// suffix on the string.
+// Names for the design tokens of style.css in inline styles; in new code prefer Tailwind
+// utilities. They are CSS variables, not values: a canvas needs lib/cssValue.ts, and a tint
+// is a -soft token or color-mix(), never a suffix.
 
 export const palette = {
     // Surfaces, darkest first. Borders carry the structure, not shadows.

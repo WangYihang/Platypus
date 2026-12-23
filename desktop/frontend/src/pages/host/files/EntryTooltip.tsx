@@ -20,14 +20,8 @@ interface Props {
     side?: "top" | "right" | "bottom" | "left";
 }
 
-// EntryTooltip is the hover affordance shared by the list row and
-// the grid tile. Renders the entry's full path, perms, size, and
-// mtime in a small ledger so an operator doesn't have to click into
-// the preview pane just to read metadata they remember.
-//
-// The hover delay (300 ms) is intentional: we don't want to flash
-// the tooltip while an operator is sweep-clicking through a
-// directory, only when they pause on a target.
+// Path, permissions, size and time of an entry. The delay keeps it from flashing while the
+// pointer passes over the list.
 export default function EntryTooltip({ entry, fullPath, children, side = "right" }: Props) {
     const t = useT();
     const kind = entryKind(entry);

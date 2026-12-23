@@ -6,19 +6,9 @@ import userEvent from "@testing-library/user-event";
 import PluginSpecEditor, { PluginSpecDraft } from "./PluginSpecEditor";
 import { MarketplacePlugin } from "../lib/api";
 
-// PluginSpecEditor combines:
-//   1. capability checkboxes (declared by the manifest, opt-in
-//      grants — operator-authority-wins)
-//   2. schema-driven config form (delegates to SchemaForm)
-//
-// The contract is:
-//   - The editor is controlled (value + onChange).
-//   - capability ticks update spec.granted_capabilities.
-//   - config edits update spec.config_overrides as a delta.
-//   - A field in the manifest's secret_fields is masked, and the form
-//     says that its value is stored in clear.
-//   - Plugins without a config block render only the capability
-//     section — the form gracefully no-ops when schema is absent.
+// The editor is controlled: ticks change granted_capabilities, the form changes
+// config_overrides. Secret fields are masked and said to be stored in clear. Without a
+// config block there is no form.
 
 function harness({
     plugin,

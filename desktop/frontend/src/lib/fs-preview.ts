@@ -1,11 +1,6 @@
-// Mints a short-lived signed URL for /fs/read so a browser-native
-// <video src=...> / <audio src=...> / pdf.js fetch can authenticate
-// without an Authorization header.
-//
-// The token is bound to (project, agent, path) and expires after 5
-// minutes (server-side default in PreviewSigner). Mint immediately
-// before opening the viewer so the TTL covers the user's first
-// interaction; cached URLs go stale fast and that's by design.
+// Returns a signed URL for /fs/read, for <video>, <audio> and pdf.js, which send no
+// Authorization header. It is for one file and ends after 5 minutes, so ask right before
+// opening the viewer.
 
 import { authJSON, getSession } from "./auth";
 import { t } from "@/i18n";
