@@ -27,6 +27,12 @@ export function quickPathsForHost(host: Host | null): QuickPath[] | null {
     return unixPaths(host);
 }
 
+// rootPathOf is where the browser starts, and the way out of a directory
+// that does not open.
+export function rootPathOf(host: Host | null): string {
+    return quickPathsForHost(host)?.[0].path ?? "/";
+}
+
 function isWindows(host: Host): boolean {
     const o = (host.os || "").toLowerCase();
     const p = (host.platform || "").toLowerCase();
@@ -61,8 +67,11 @@ function windowsPaths(host: Host): QuickPath[] {
     const out: QuickPath[] = [
         { label: "C:\\", path: "C:\\", title: t("files:quick.drive") },
     ];
-    if (host.current_user) {
-        const home = `C:\\Users\\${host.current_user}`;
+    // The agent reports DOMAIN\user, and as SYSTEM the machine's account,
+    // DOMAIN\HOST$, which has no folder there.
+    const user = host.current_user?.split("\\").pop();
+    if (user && !user.endsWith("$")) {
+        const home = `C:\\Users\\${user}`;
         out.push({ label: "~", path: home, title: t("files:quick.home", { home }) });
     }
     out.push(

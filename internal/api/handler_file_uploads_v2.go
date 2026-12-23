@@ -33,17 +33,17 @@ type uploadStartBody struct {
 	// Size of the file in bytes.
 	Size int64 `json:"size"`
 	// Name of the file on your side, to recognise it when you go on.
-	FileName string `json:"file_name"`
+	FileName string `json:"file_name,omitempty"`
 	// Create missing directories.
-	Mkdirs bool `json:"mkdirs"`
+	Mkdirs bool `json:"mkdirs,omitempty"`
 	// Replace the file if there is one.
-	Replace bool `json:"replace"`
+	Replace bool `json:"replace,omitempty"`
 }
 
 // uploadFinishBody is the JSON of POST /fs/uploads/{id}/finish.
 type uploadFinishBody struct {
 	// Replace the target although it appeared or changed meanwhile.
-	Replace bool `json:"replace"`
+	Replace bool `json:"replace,omitempty"`
 }
 
 // uploadPositionJSON is the 409 body of a part that does not go on where

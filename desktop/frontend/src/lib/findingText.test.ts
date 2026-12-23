@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { loadTexts, setLanguage } from "@/i18n";
-import { checkText, findingText } from "./findingText";
+import { allFindingTexts, loadTexts, setLanguage } from "@/i18n";
+import { checkText, findingText, findingsTitled } from "./findingText";
 
 const sent = { title: "A title", description: "What is wrong.", remediation: "What to do.", evidence: "Where" };
 
@@ -20,6 +20,24 @@ describe("the texts of a finding", () => {
         expect(f.title).toBe("root 可以通过 SSH 登录");
         expect(f.remediation).toContain("`PermitRootLogin no`");
         expect(f.evidence).toBe("Where");
+    });
+
+    it("are found by their Chinese title, of which the server knows only the English one", async () => {
+        expect(findingsTitled("root")).toEqual([]);
+        await setLanguage("zh-CN");
+        expect(findingsTitled(" ssh 登录 ")).toContain("ssh_audit.root_login");
+        expect(findingsTitled("json web")).toEqual(["*.jwt"]);
+        expect(findingsTitled("缓解措施")).toContain("kernel.mitigations.*");
+        expect(findingsTitled("name}}")).toEqual([]);
+        expect(findingsTitled(" ")).toEqual([]);
+    });
+
+    // The server takes 100 ids. A longer search finds no more than any one of
+    // its characters.
+    it("are never too many for the server", async () => {
+        await setLanguage("zh-CN");
+        const characters = new Set(Object.values(allFindingTexts()).flatMap((f) => Array.from(f.title ?? "")));
+        expect(Math.max(...[...characters].map((c) => findingsTitled(c).length))).toBeLessThanOrEqual(100);
     });
 
     it("stay as they were sent for an unknown id", async () => {

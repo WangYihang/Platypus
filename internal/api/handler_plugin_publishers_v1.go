@@ -26,7 +26,7 @@ type pluginPublishersJSON struct {
 // name.
 type trustPublisherRequest struct {
 	Pubkey string `json:"pubkey" binding:"required"`
-	Name   string `json:"name"`
+	Name   string `json:"name,omitempty"`
 }
 
 // RegisterV1PluginPublisherRoutes mounts the publisher trust list.

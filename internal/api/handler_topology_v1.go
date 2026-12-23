@@ -90,7 +90,7 @@ type topologyMachine struct {
 	// PrimaryAlias, Online and ApprovalStatus are those of the host list.
 	PrimaryAlias   string            `json:"primary_alias,omitempty"`
 	Online         bool              `json:"online"`
-	ApprovalStatus string            `json:"approval_status"`
+	ApprovalStatus string            `json:"approval_status" enums:"approved,pending,rejected"`
 	MachineID      string            `json:"machine_id,omitempty"`
 	OS             string            `json:"os,omitempty"`
 	Fingerprint    string            `json:"fingerprint"`
@@ -102,7 +102,7 @@ type topologyMachine struct {
 
 type topologyMeshNodeRef struct {
 	NodeID    string `json:"node_id"`
-	Kind      string `json:"kind"` // "self" | "agent" | "unknown"
+	Kind      string `json:"kind" enums:"agent,self,unknown"` // "self" | "agent" | "unknown"
 	HostID    string `json:"host_id,omitempty"`
 	ProjectID string `json:"project_id,omitempty"`
 }

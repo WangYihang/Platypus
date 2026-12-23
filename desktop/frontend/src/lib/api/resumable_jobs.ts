@@ -3,71 +3,19 @@
 // and internal/api/handler_resumable_jobs_v1.go.
 
 import { authFetch, authJSON } from "../auth";
+import type * as api from "./schema.gen";
 
-export type ResumableJobState =
-    | "running"
-    | "paused"
-    | "done"
-    | "failed"
-    | "cancelled";
+export type ResumableJobState = api.ResumableJobResponse["state"];
 
-export type ScheduleEvery = "once" | "hourly" | "daily" | "weekly";
+export type ScheduleEvery = api.ResumableScheduleResponse["every"];
 
-export interface ResumableProgress {
-    done: number;
-    total: number;
-    note?: string;
-}
+export type ResumableProgress = api.ResumableProgress;
 
-export interface ResumableJob {
-    id: string;
-    project_id: string;
-    host_id: string;
-    agent_id: string;
-    plugin_id: string;
-    method: string;
-    request: unknown;
-    state: ResumableJobState;
-    progress: ResumableProgress;
-    segments: number;
-    error?: string;
-    pause_ms: number;
-    schedule_id?: string;
-    created_by?: string;
-    created_at_ms: number;
-    updated_at_ms: number;
-    next_run_at_ms: number;
-    finished_at_ms?: number;
-    /** Latest cumulative result. Only present on getResumableJob. */
-    result?: unknown;
-}
+export type ResumableJob = api.ResumableJobResponse;
 
-export interface ResumableSchedule {
-    id: string;
-    project_id: string;
-    /** "" = every approved host of the project. */
-    agent_id: string;
-    plugin_id: string;
-    method: string;
-    request: unknown;
-    pause_ms: number;
-    every: ScheduleEvery;
-    enabled: boolean;
-    /** Why the server disabled the schedule (its creator may no longer start its jobs). */
-    disabled_reason?: string;
-    next_run_at_ms: number;
-    last_run_at_ms?: number;
-    created_by?: string;
-    created_at_ms: number;
-}
+export type ResumableSchedule = api.ResumableScheduleResponse;
 
-export interface JobTarget {
-    agent_id: string;
-    plugin_id: string;
-    method: string;
-    request?: Record<string, unknown>;
-    pause_ms?: number;
-}
+export type JobTarget = api.StartResumableJobRequest;
 
 export interface ListResumableJobsOpts {
     agent_id?: string;
@@ -79,7 +27,7 @@ export interface ListResumableJobsOpts {
 
 /** isActiveJob reports whether the server is still driving the job. */
 export function isActiveJob(state: ResumableJobState): boolean {
-    return state === "running" || state === "paused";
+    return state === "running" || state === "paused" || state === "waiting";
 }
 
 /**

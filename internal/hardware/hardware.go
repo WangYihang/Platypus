@@ -15,7 +15,7 @@ import (
 // Part is one part of a host's hardware: its type, and the field of that
 // type.
 type Part struct {
-	Type   string  `json:"type" jsonschema:"Names the field that is set."`
+	Type   string  `json:"type" enums:"boot,cpu,dimm,memory,node,system,pci,usb,disk,module" jsonschema:"Names the field that is set."`
 	Boot   *Boot   `json:"boot,omitempty"`
 	CPU    *CPU    `json:"cpu,omitempty"`
 	DIMM   *DIMM   `json:"dimm,omitempty"`
@@ -241,10 +241,11 @@ type Partition struct {
 
 // Module is a loaded kernel module.
 type Module struct {
-	Module     string      `json:"name"`
-	SizeBytes  int64       `json:"size_bytes,omitempty"`
-	UsedBy     []string    `json:"used_by,omitempty"`
-	Taints     string      `json:"taints,omitempty" jsonschema:"Letters of the kernel: P proprietary, O out of tree, E unsigned."`
+	Module    string   `json:"name"`
+	SizeBytes int64    `json:"size_bytes,omitempty"`
+	UsedBy    []string `json:"used_by,omitempty"`
+	Taints    string   `json:"taints,omitempty" jsonschema:"Letters of the kernel: P proprietary, O out of tree, E unsigned."`
+	// A withheld value never left the host.
 	Parameters []Parameter `json:"parameters,omitempty"`
 	Truncated  bool        `json:"truncated,omitempty"`
 }

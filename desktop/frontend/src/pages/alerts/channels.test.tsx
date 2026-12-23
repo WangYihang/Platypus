@@ -13,7 +13,7 @@ vi.mock("@/lib/auth", async (original) => ({ ...(await original<object>()), auth
 const send = vi.mocked(authJSON);
 const sentBody = () => JSON.parse(send.mock.calls[0][1]!.body as string) as unknown;
 
-const stored: AlertChannel = { id: "w1", name: "Pager", kind: "json", target: "pager.example", enabled: true, host_events: true, events: [], settings: ["signing_key", "url"] };
+const stored: AlertChannel = { id: "w1", project_id: "p1", created_at_ms: 1, updated_at_ms: 1, name: "Pager", kind: "json", target: "pager.example", enabled: true, host_events: true, events: [], settings: ["signing_key", "url"] };
 
 describe("<AlertChannelDialog>", () => {
     beforeEach(() => send.mockReset().mockResolvedValue({}));

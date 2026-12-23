@@ -34,8 +34,10 @@ const bulkKindAgentUpgrade = "agent_upgrade"
 // UpgradeTarget is the build an upgrade installs. Both fields are
 // optional: "" means the channel head / "stable".
 type UpgradeTarget struct {
-	TargetVersion string `json:"target_version"`
-	Channel       string `json:"channel"`
+	// optional is for the API description. omitempty would say so too, but
+	// this is also stored as the request of a bulk task, which has both.
+	TargetVersion string `json:"target_version" validate:"optional"`
+	Channel       string `json:"channel" validate:"optional"`
 }
 
 func (t UpgradeTarget) channel() string {
@@ -55,8 +57,8 @@ func (r *UpgradeAgentRequest) scope() Scope { return Scope{Host: &r.HostTarget} 
 
 // UpgradeOutcome is how an upgrade ended, as far as the server saw.
 type UpgradeOutcome struct {
-	Status       string `json:"status"` // "exited" | "failed" | "in_progress" | "unknown"
-	Phase        string `json:"phase"`  // last phase observed
+	Status       string `json:"status" enums:"exited,failed,in_progress,unknown"` // "exited" | "failed" | "in_progress" | "unknown"
+	Phase        string `json:"phase"`                                            // last phase observed
 	ResolvedVer  string `json:"resolved_version,omitempty"`
 	ErrorCode    string `json:"error_code,omitempty"`
 	ErrorMessage string `json:"error_message,omitempty"`
@@ -68,14 +70,14 @@ type UpgradeOutcome struct {
 type StartUpgradeBatchRequest struct {
 	Project string `json:"-"`
 	// AgentIDs to upgrade. Ignored when AllAffected is set.
-	AgentIDs []string `json:"agent_ids"`
+	AgentIDs []string `json:"agent_ids,omitempty"`
 	// AllAffected upgrades every host the summary lists.
-	AllAffected bool `json:"all_affected"`
+	AllAffected bool `json:"all_affected,omitempty"`
 	// TargetVersion / Channel as for one agent.
-	TargetVersion string `json:"target_version"`
-	Channel       string `json:"channel"`
+	TargetVersion string `json:"target_version,omitempty"`
+	Channel       string `json:"channel,omitempty"`
 	// MaxConcurrency lowers the server's cap; 0 keeps it.
-	MaxConcurrency int `json:"max_concurrency"`
+	MaxConcurrency int `json:"max_concurrency,omitempty"`
 	// Selector is how the caller chose the agents, such as
 	// "tag:env=prod"; recorded in the activity log only.
 	Selector string `json:"selector,omitempty"`
@@ -112,17 +114,19 @@ type UpgradeSummary struct {
 	OutdatedHosts       int `json:"outdated_hosts"`
 	// HeldBackPluginCount is the number of distinct plugins held back
 	// on at least one host for want of an agent upgrade.
-	HeldBackPluginCount int                  `json:"held_back_plugin_count"`
-	HeldBackPlugins     []HeldBackPlugin     `json:"held_back_plugins"`
-	Hosts               []UpgradeSummaryHost `json:"hosts"`
+	HeldBackPluginCount int              `json:"held_back_plugin_count"`
+	HeldBackPlugins     []HeldBackPlugin `json:"held_back_plugins"`
+	// Affected hosts only.
+	Hosts []UpgradeSummaryHost `json:"hosts"`
 }
 
 // HeldBackPlugin is one (plugin, version) held back on Hosts hosts.
 type HeldBackPlugin struct {
-	PluginID string   `json:"plugin_id"`
-	Version  string   `json:"version"`
-	Hosts    int      `json:"hosts"`
-	Reasons  []string `json:"reasons"`
+	PluginID string `json:"plugin_id"`
+	// The version held back, not the one installed.
+	Version string   `json:"version"`
+	Hosts   int      `json:"hosts"`
+	Reasons []string `json:"reasons"`
 }
 
 // UpgradeSummaryHost is one affected host.

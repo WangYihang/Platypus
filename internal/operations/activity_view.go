@@ -13,7 +13,7 @@ import (
 type ActivityView struct {
 	ID           int64     `json:"id"`
 	At           time.Time `json:"at"`
-	ProjectID    *string   `json:"project_id"`
+	ProjectID    *string   `json:"project_id" extensions:"x-nullable"`
 	ActorType    string    `json:"actor_type"`
 	ActorUser    string    `json:"actor_user,omitempty"`
 	ActorIP      string    `json:"actor_ip,omitempty"`
@@ -24,7 +24,7 @@ type ActivityView struct {
 	TargetType   string    `json:"target_type,omitempty"`
 	TargetID     string    `json:"target_id,omitempty"`
 	TargetLabel  string    `json:"target_label,omitempty"`
-	Outcome      string    `json:"outcome"`
+	Outcome      string    `json:"outcome" enums:"success,denied,error"`
 	Error        string    `json:"error,omitempty"`
 	DurationMs   *int64    `json:"duration_ms,omitempty"`
 	RequestID    string    `json:"request_id,omitempty"`

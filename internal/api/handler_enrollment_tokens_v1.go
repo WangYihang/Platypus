@@ -32,9 +32,9 @@ func NewEnrollmentTokensHandler(db *storage.DB, enroll *enrollment.Service) *Enr
 type issueEnrollmentTokenResponse struct {
 	TokenID     string     `json:"token_id"`
 	Token       string     `json:"token"` // plt_<id>.<secret>
-	ExpiresAt   *time.Time `json:"expires_at"`
+	ExpiresAt   *time.Time `json:"expires_at" extensions:"x-nullable"`
 	IssuedAt    time.Time  `json:"issued_at"`
-	MaxUses     *int       `json:"max_uses"`
+	MaxUses     *int       `json:"max_uses" extensions:"x-nullable"`
 	Description string     `json:"description,omitempty"`
 }
 
@@ -45,15 +45,15 @@ type enrollmentTokenListItem struct {
 	Description      string     `json:"description,omitempty"`
 	IssuedByUser     string     `json:"issued_by_user"`
 	IssuedAt         time.Time  `json:"issued_at"`
-	ExpiresAt        *time.Time `json:"expires_at"`
-	MaxUses          *int       `json:"max_uses"`
+	ExpiresAt        *time.Time `json:"expires_at" extensions:"x-nullable"`
+	MaxUses          *int       `json:"max_uses" extensions:"x-nullable"`
 	Uses             int        `json:"uses"`
 	BindingMachineID string     `json:"binding_machine_id,omitempty"`
 	BindingHostAlias string     `json:"binding_host_alias,omitempty"`
 	Revoked          bool       `json:"revoked"`
 	RevokedAt        *time.Time `json:"revoked_at,omitempty"`
 	RevokedReason    string     `json:"revoked_reason,omitempty"`
-	Status           string     `json:"status"` // derived
+	Status           string     `json:"status" enums:"pending,consumed,expired,revoked"` // derived
 }
 
 func toEnrollmentListItem(p *storage.EnrollmentToken, now time.Time) enrollmentTokenListItem {

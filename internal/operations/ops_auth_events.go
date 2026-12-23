@@ -134,7 +134,7 @@ type AuthEventView struct {
 	TsUs     int64  `json:"ts_us" jsonschema:"Microseconds since 1970, by the host's clock."`
 	// TsInferred: the log has no year or zone and they were worked out.
 	TsInferred bool   `json:"ts_inferred,omitempty"`
-	Kind       string `json:"kind"`
+	Kind       string `json:"kind" enums:"login,login_failed,logout,invalid_user,login_denied,max_attempts,disconnect,session_opened,session_closed,pam_auth_failed,sudo,su,boot,shutdown"`
 	Success    *bool  `json:"success,omitempty"`
 	User       string `json:"user,omitempty" jsonschema:"Who logged in or tried to; for sudo and su, who ran it. Untrusted: anyone who can reach sshd can choose it."`
 	// UserHidden: User reads [redacted], because it is no account and
@@ -278,7 +278,7 @@ type AuthEventsSummary struct {
 	HiddenNameFailures int64 `json:"hidden_name_failures,omitempty"`
 	// Sessions are who was logged in at SessionsAtUnix; null when that
 	// could not be read.
-	Sessions          []AuthLogin `json:"sessions" jsonschema:"Who was logged in when the host was last collected (sessions_at_unix); null when not known."`
+	Sessions          []AuthLogin `json:"sessions" jsonschema:"Who was logged in when the host was last collected (sessions_at_unix); null when not known." extensions:"x-nullable"`
 	SessionsAtUnix    int64       `json:"sessions_at_unix,omitempty"`
 	SessionsTruncated bool        `json:"sessions_truncated,omitempty"`
 	// LastLogins has each user's newest login in the whole timeline.

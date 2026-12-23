@@ -36,7 +36,7 @@ type Params struct {
 	Failures  int `json:"failures,omitempty"`
 	WindowMin int `json:"window_min,omitempty"`
 	// MinSeverity is the least severity of a finding.
-	MinSeverity string `json:"min_severity,omitempty"`
+	MinSeverity string `json:"min_severity,omitempty" enums:"critical,high,medium,low,info"`
 	// OfflineMin is how many minutes a host must be offline.
 	OfflineMin int `json:"offline_min,omitempty"`
 	// Metric (one of Metrics) at LimitPercent or more for HighMin minutes.

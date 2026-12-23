@@ -57,7 +57,7 @@ export const listenerColumns = (t: T): ServerColumn<ListenerRow>[] => [
         phone: "right",
         className: secondary,
         cell: ({ listener: l }) =>
-            l.programs.length ? (
+            l.programs?.length ? (
                 l.programs.map((p) => (
                     <div key={`${p.name} ${p.user} ${p.unit}`} className="font-mono wrap-anywhere">
                         {p.name}

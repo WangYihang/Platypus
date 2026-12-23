@@ -37,7 +37,7 @@ import (
 type installSystemRequest struct {
 	PluginID            string                `json:"plugin_id" binding:"required"`
 	Version             string                `json:"version" binding:"required"`
-	GrantedCapabilities []plugin.CapabilityID `json:"granted_capabilities"`
+	GrantedCapabilities []plugin.CapabilityID `json:"granted_capabilities,omitempty"`
 }
 
 // WithSystemBundle decorates the handler with the active system-plugins

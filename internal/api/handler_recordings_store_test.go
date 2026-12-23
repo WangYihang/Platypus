@@ -23,9 +23,15 @@ import (
 )
 
 // TestMain removes the MinIO and PostgreSQL containers the S3 and
-// multi-replica tests may have started.
+// multi-replica tests may have started, and fails when an answer was not
+// as the API description says.
 func TestMain(m *testing.M) {
+	answers := checkAnswers()
 	code := m.Run()
+	answers.report()
+	if len(answers.faults) > 0 {
+		code = 1
+	}
 	objstoretest.Cleanup()
 	pgtest.Cleanup()
 	os.Exit(code)

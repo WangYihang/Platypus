@@ -7,7 +7,7 @@
       "metric": "cognitive",
       "file": "cmd/platypus-agent/main.go",
       "func": "main",
-      "score": 42
+      "score": 41
     },
     {
       "lang": "go",
@@ -15,41 +15,6 @@
       "file": "cmd/platypus-cli/plugin_new.go",
       "func": "render",
       "score": 18
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/agent/config_audit/audit_database_linux.go",
-      "func": "(databaseAuditor).checkPgHba",
-      "score": 16
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/agent/config_audit/audit_dotfiles_linux.go",
-      "func": "(dotfilesAuditor).Run",
-      "score": 21
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/agent/config_audit/audit_env_linux.go",
-      "func": "(envAuditor).Run",
-      "score": 25
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/agent/config_audit/audit_shell_history_linux.go",
-      "func": "(shellHistoryAuditor).Run",
-      "score": 18
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/agent/config_audit/audit_webapp_linux.go",
-      "func": "(webAppAuditor).Run",
-      "score": 46
     },
     {
       "lang": "go",
@@ -117,51 +82,9 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/agent/security/checks_filesystem_linux.go",
-      "func": "(suidOutlierCheck).Run",
-      "score": 37
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/agent/security/checks_pwquality_linux.go",
-      "func": "(pwqualityCheck).Run",
-      "score": 18
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/agent/security/checks_pwquality_linux.go",
-      "func": "readPwqualityFromPAM",
-      "score": 17
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/agent/security/checks_ssh_linux.go",
-      "func": "(*sshConfigCheck).Run",
-      "score": 18
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/agent/security/checks_sudoers_linux.go",
-      "func": "sudoersNoPasswd",
-      "score": 18
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/agent/serve_link.go",
       "func": "dispatchAgentStream",
       "score": 21
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/agent/sysinfo_collect.go",
-      "func": "CollectSysInfo",
-      "score": 26
     },
     {
       "lang": "go",
@@ -203,7 +126,7 @@
       "metric": "cognitive",
       "file": "internal/api/handler_file_archive_v2.go",
       "func": "v2FileArchive",
-      "score": 47
+      "score": 46
     },
     {
       "lang": "go",
@@ -341,13 +264,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/utils/network/network.go",
-      "func": "GatherInterfacesList",
-      "score": 16
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/webui/webui.go",
       "func": "RegisterRoutes",
       "score": 16
@@ -357,7 +273,7 @@
       "metric": "cognitive",
       "file": "scripts/resign_system_plugins/main.go",
       "func": "run",
-      "score": 23
+      "score": 18
     },
     {
       "lang": "go",

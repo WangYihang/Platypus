@@ -33,25 +33,26 @@ type Audit struct {
 
 // Config is the reply of collect_ssh_config.
 type Config struct {
-	SSHD               SSHD         `json:"sshd"`
-	Files              []File       `json:"files"`
-	MatchBlocks        []MatchBlock `json:"match_blocks"`
-	Settings           []Setting    `json:"settings"`
-	Effective          Effective    `json:"effective"`
-	EffectiveRoot      Effective    `json:"effective_root"`
-	ExternalKeySources []KeySource  `json:"external_key_sources"`
-	HostKeys           []HostKey    `json:"host_keys"`
-	PrivateHostKeys    []File       `json:"private_host_keys"`
-	Warnings           []Warning    `json:"warnings"`
-	Truncated          bool         `json:"truncated"`
+	SSHD        SSHD         `json:"sshd"`
+	Files       []File       `json:"files" extensions:"x-nullable"`
+	MatchBlocks []MatchBlock `json:"match_blocks" extensions:"x-nullable"`
+	Settings    []Setting    `json:"settings" extensions:"x-nullable"`
+	// What applies to an ordinary user, and to root.
+	Effective          Effective   `json:"effective"`
+	EffectiveRoot      Effective   `json:"effective_root"`
+	ExternalKeySources []KeySource `json:"external_key_sources" extensions:"x-nullable"`
+	HostKeys           []HostKey   `json:"host_keys" extensions:"x-nullable"`
+	PrivateHostKeys    []File      `json:"private_host_keys" extensions:"x-nullable"`
+	Warnings           []Warning   `json:"warnings" extensions:"x-nullable"`
+	Truncated          bool        `json:"truncated"`
 }
 
 // SSHD is the server binary; Installed is null when it could not be
 // told.
 type SSHD struct {
 	Path          string  `json:"path"`
-	Installed     *bool   `json:"installed"`
-	Version       *string `json:"version"`
+	Installed     *bool   `json:"installed" extensions:"x-nullable"`
+	Version       *string `json:"version" extensions:"x-nullable"`
 	ConfigPresent bool    `json:"config_present"`
 }
 
@@ -77,7 +78,7 @@ type File struct {
 type MatchBlock struct {
 	File  string   `json:"file"`
 	Line  int      `json:"line"`
-	Match []string `json:"match"`
+	Match []string `json:"match" extensions:"x-nullable"`
 }
 
 // Setting is a line of the sshd configuration. sshd ignores a Shadowed
@@ -87,7 +88,7 @@ type Setting struct {
 	Value    string   `json:"value"`
 	File     string   `json:"file"`
 	Line     int      `json:"line"`
-	Match    []string `json:"match"`
+	Match    []string `json:"match" extensions:"x-nullable"`
 	Shadowed bool     `json:"shadowed"`
 }
 
@@ -103,8 +104,10 @@ const (
 // Effective is what sshd uses. Source is "none" when there is nothing
 // to report.
 type Effective struct {
-	Source   string             `json:"source"`
-	Settings []EffectiveSetting `json:"settings"`
+	// sshd: printed by sshd -T. derived: worked out from the files, without
+	// the algorithm lists. none: nothing to report.
+	Source   string             `json:"source" enums:"sshd,derived,none"`
+	Settings []EffectiveSetting `json:"settings" extensions:"x-nullable"`
 }
 
 // EffectiveSetting is one value; Origin is "sshd", "config" or
@@ -112,7 +115,7 @@ type Effective struct {
 type EffectiveSetting struct {
 	Keyword string `json:"keyword"`
 	Value   string `json:"value"`
-	Origin  string `json:"origin"`
+	Origin  string `json:"origin" enums:"sshd,config,default"`
 }
 
 // KeySource is a setting that lets keys in from outside
@@ -120,14 +123,14 @@ type EffectiveSetting struct {
 type KeySource struct {
 	Keyword string   `json:"keyword"`
 	Value   string   `json:"value"`
-	Match   []string `json:"match"`
+	Match   []string `json:"match" extensions:"x-nullable"`
 }
 
 // HostKey is a public host key.
 type HostKey struct {
 	Path        string `json:"path"`
 	Type        string `json:"type"`
-	Bits        *int64 `json:"bits"`
+	Bits        *int64 `json:"bits" extensions:"x-nullable"`
 	Fingerprint string `json:"fingerprint"`
 }
 
@@ -192,7 +195,7 @@ type InvalidKeys struct {
 type PrivateKey struct {
 	Path string `json:"path"`
 	Owned
-	Encrypted *bool `json:"encrypted"`
+	Encrypted *bool `json:"encrypted" extensions:"x-nullable"`
 }
 
 // KnownHosts counts a known_hosts file's entries.
@@ -220,7 +223,7 @@ type ClientHost struct {
 	File          string         `json:"file"`
 	Block         string         `json:"block"`
 	Line          int            `json:"line"`
-	Patterns      []string       `json:"patterns"`
+	Patterns      []string       `json:"patterns" extensions:"x-nullable"`
 	Hostname      *string        `json:"hostname,omitempty"`
 	RemoteUser    *string        `json:"remote_user,omitempty"`
 	Port          *string        `json:"port,omitempty"`
