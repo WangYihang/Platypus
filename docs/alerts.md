@@ -114,11 +114,11 @@ then stay, until it answers again.
 
 An alert opens within about 10 seconds of the data reaching the server
 (a minute for an offline host or for usage, and up to a minute more until the agent reports memory that ran out). How old the data is by then depends on
-its [collection](host-inventory.md#scheduled-collection): logins and the
-SSH audit are collected when an agent connects, on demand and every hour
+its [collection](host-inventory.md#scheduled-collection): logins, the
+SSH audit and network security are collected when an agent connects, on demand and every hour
 (`inventory.access_interval_hours`), so an alert on them can be an hour
 late, and a few minutes more on a large fleet. Autostart, containers,
-credential files, network security, updates, hardware and Git repositories are collected with the environment, once a day
+credential files, updates, hardware and Git repositories are collected with the environment, once a day
 (`inventory.schedule_interval_hours`), so an alert on them can be a day
 late. A full security scan runs only when someone starts it.
 

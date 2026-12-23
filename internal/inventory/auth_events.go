@@ -45,7 +45,7 @@ var authLogGroups = []struct {
 }{
 	{storage.AuthSourceUtmp, []string{storage.AuthSourceUtmp}, 0.1},
 	{storage.AuthSourceLog, []string{storage.AuthSourceJournal, storage.AuthSourceAuthLog}, 0.5},
-	{storage.AuthSourceWtmp, []string{storage.AuthSourceWtmp}, 0.65},
+	{storage.AuthSourceWtmp, []string{storage.AuthSourceWtmp}, 0.75},
 	{storage.AuthSourceBtmp, []string{storage.AuthSourceBtmp}, 0.85},
 }
 
@@ -169,6 +169,10 @@ func (c *authCollector) read(ctx context.Context, req map[string]any, cursor str
 		if err := c.addPage(ctx, p, &pg); err != nil {
 			return "", false, err
 		}
+		if req[withoutFailed] != nil && slices.ContainsFunc(pg.Events, isFailedLogin) {
+			p.stopped = "this version of the collector cannot leave out failed logins"
+			return "", true, nil
+		}
 		pages++
 		if pg.NextCursor != "" {
 			p.cursor = pg.NextCursor
@@ -251,7 +255,11 @@ func (c *authCollector) collectNew(ctx context.Context, s *storage.AuthSourceSta
 		c.setComplete(s, p.statuses, since)
 	case !onlyOverlap:
 		setIfNil(&s.CompleteFromUnix, since)
-		s.Gaps = addGap(s.Gaps, storage.AuthGap{FromUnix: since, ToUnix: c.reached(p, since), Cursor: p.cursor, Reason: p.stopped, Statuses: p.statuses})
+		gap := storage.AuthGap{FromUnix: since, ToUnix: c.reached(p, since), Cursor: p.cursor, Reason: p.stopped, Statuses: p.statuses}
+		if err := c.readOthers(ctx, s, &gap, authOthersShare); err != nil {
+			return err
+		}
+		s.Gaps = addGap(s.Gaps, gap)
 	}
 	return c.save(ctx, s)
 }
@@ -338,6 +346,9 @@ func addGap(gaps []storage.AuthGap, g storage.AuthGap) []storage.AuthGap {
 // fillGaps spends the time that is left on what earlier collections, and
 // this one, did not get to, the newest first.
 func (c *authCollector) fillGaps(ctx context.Context) error {
+	if err := c.goOnWithOthers(ctx); err != nil {
+		return err
+	}
 	for _, g := range authLogGroups {
 		s := c.states[g.name]
 		gaps := slices.DeleteFunc(s.Gaps, func(gap storage.AuthGap) bool { return gap.ToUnix <= s.PrunedBeforeUnix })

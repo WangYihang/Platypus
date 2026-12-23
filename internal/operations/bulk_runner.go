@@ -230,8 +230,11 @@ func (b *BulkTasks) start(ctx context.Context, id string, onlineOnly func(agentI
 	}
 	done := make(chan struct{})
 	b.pumps[id] = done
+	// Before the request that started it ends, so a drain waits for it.
+	tracked := b.Drain.Track()
 	go func() {
 		defer func() {
+			tracked()
 			b.mu.Lock()
 			delete(b.pumps, id)
 			b.mu.Unlock()
@@ -252,8 +255,6 @@ func (b *BulkTasks) runsHere(id string) bool {
 // pump claims and runs task id's queued hosts, as many at a time as the
 // task allows, until it can claim no more and those it claimed ended.
 func (b *BulkTasks) pump(ctx context.Context, id string, online func(string) bool) {
-	// Taken before the first claim, so a drain waits for what it claims.
-	defer b.Drain.Track()()
 	t, work, err := b.load(ctx, id)
 	if err != nil {
 		log.L.WarnContext(ctx, "bulk_task.load_failed", "task_id", id, "error", err.Error())

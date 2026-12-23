@@ -342,7 +342,9 @@ error, left out becomes a **gap**: the next collections go on where the
 last one stopped, the newest gap first. If that place cannot be found
 again (the log was rotated away), or there are more than eight gaps in a
 log (the two oldest are then joined into one), the gap stays for good.
-Open gaps are in the status' `warnings` and in `coverage`.
+When sshd's log has more than fits, what is left is read once more without
+failed logins, before any gap is filled: successful logins and sudo come
+first. This needs version 1.1.0 of the collector. Open gaps are in the status' `warnings` and in `coverage`.
 
 ### Coverage
 
@@ -1297,15 +1299,15 @@ schedule, on which the leader replica re-collects every connected host:
 
 | Setting (Admin → Settings → inventory) | Default | Collects |
 |---|---|---|
-| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, network security, hardware, developer tools and Git repositories; `0` turns the schedule off for **every** kind |
-| `inventory.access_interval_hours` | 1 | SSH audit and login events, which most [alerts](alerts.md) are based on; `0` turns only these off |
+| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, updates, hardware, developer tools and Git repositories; `0` turns the schedule off for **every** kind |
+| `inventory.access_interval_hours` | 1 | SSH audit, login events and network security (listening ports, firewall, certificates), which most [alerts](alerts.md) are based on; `0` turns only these off |
 
 The number of other hosts that have a key, in the findings, can be up to
 10 minutes old for a key that is on 100 hosts or more.
 
 The scheduler checks every minute, gives each collection the usual two-minute
-timeout, and skips offline hosts. At most 4 collections of environment
-and command history run at once, and at most 16 of the other two. Each
+timeout, and skips offline hosts. At most 16 collections of the hourly kinds
+run at once, and at most 4 of the others. Each
 host and kind has its turn at a time of its own within the interval, so
 the hosts are spread over it however they connected. The first turn can
 therefore come soon after a collection on connect; one that comes within

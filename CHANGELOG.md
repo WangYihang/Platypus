@@ -437,6 +437,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (ui) The web UI loads two to three times faster on a slow line: the terminal,
+  forms and charts load when they are needed (#562).
+- (ui) Large host lists react faster, and need much less work while many hosts
+  reconnect (#562).
+- (ui) The topology of more than 50 hosts shows one dot for each and no longer
+  freezes the page. Up to 1,500 hosts are arranged by their links, more stay in
+  rings around the server (#562).
 - (link) File transfers no longer slow down terminals on the same host, and a
   single transfer over a long distance is up to five times as fast. Both need
   the new version on the server and the agent.
@@ -466,6 +473,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (plugins, server) A collection takes successful logins and sudo first when
+  sshd's log has more than fits (#562). Failed logins that are left out are
+  read later, as before. Needs `sys-logins-linux` 1.1.0.
+- (ui) After an update of the server, an open page whose code is gone loads
+  again and says why (#562).
+- (ui) The link panel of the topology no longer shows rates that were always
+  0 B/s (#562).
 - (server, agent) **An agent can upgrade itself.** It never could: it asked
   for its new binary by a path that the server did not have, and the server
   answered with the web UI, so every upgrade failed (`sha256_mismatch`).
@@ -844,6 +858,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   most 20,000 per host (`inventory.changes_retention_days`,
   `inventory.changes_max_per_host`). See
   [changes](docs/host-inventory.md#changes).
+- (inventory) **Network security is collected every hour**, no longer every 24:
+  listening ports, firewall, name servers and certificates (#453). This changes
+  the default of existing deployments. `inventory.access_interval_hours` now
+  applies to it, so a deployment that has it at `0` collects network security
+  only on connect and on demand; `inventory.schedule_interval_hours` no longer
+  sets how often. Finding the program of a port costs the host much less: about
+  0.4 s of CPU with 20 ports and 4,400 open files, up to 6 s before.
 - (alerts) A rule for what is new on a host (`item_new`): autostart entries,
   containers and ports, or programs too (#453). It is off by default.
 - (inventory) Hardware: what a Linux host is made of, its kernel modules, and

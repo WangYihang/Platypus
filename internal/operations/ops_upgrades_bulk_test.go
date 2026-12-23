@@ -251,6 +251,9 @@ func TestUpgradeBatchNothingAffected(t *testing.T) {
 	if err != nil || !b.Done || b.Items == nil || len(b.Items) != 0 {
 		t.Fatalf("batch = %+v, %v", b, err)
 	}
+	if f.svc.bulk.runsHere(b.ID) {
+		t.Error("a batch without hosts still runs")
+	}
 	if b, err = f.svc.GetUpgradeBatch.Do(context.Background(), f.callers["admin"], &GetUpgradeBatchRequest{Project: "A", BatchID: b.ID}); err != nil || !b.Done {
 		t.Errorf("read again = %+v, %v", b, err)
 	}

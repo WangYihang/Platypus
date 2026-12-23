@@ -11,7 +11,7 @@ import { sizeLimits } from "./vite/sizeLimits.ts";
 // dist-web/ (--mode web) into the server, or served from anywhere.
 export default defineConfig(({ mode }) => {
     return {
-        plugins: [react(), tailwindcss(), mode === "web" && sizeLimits(limits)],
+        plugins: [react(), tailwindcss(), sizeLimits(limits)],
         resolve: {
             alias: { "@": path.resolve(import.meta.dirname, "src") },
         },

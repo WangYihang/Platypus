@@ -152,12 +152,30 @@ agent uses about one core:
 | Logins | hourly | 29 s | 7.0 MB | 36 s |
 | Shell history | daily | 19 s | 0.8 MB | 18 s |
 | Environment | daily | 7.6 s | 0.5 MB | 5.7 s |
-| Network security | daily | 2.6 s | 0 | 1.5 s |
+| Network security | hourly, was daily | 2.6 s | 0 | 1.5 s |
 | Each of the other eight | daily, SSH hourly | under 1 s | under 0.01 MB | 0.1 to 0.5 s |
 
-Only the failed logins miss the targets: they are 0.8% of a core and 168 MB
-a day. A collection reads up to 50,000 events of a log and goes on in the
-next hour, so more failed logins do not cost more. The config audit, which
+Network security became hourly after these measurements. At 2.6 s that adds
+0.07% of a core to the busy host's average of a day; since then a collection
+follows fewer open files (#453).
+
+Only the failed logins miss the targets. With one line in `auth.log` and one
+record in `btmp` for each, an agent on an otherwise small host meets them up
+to about this many failed logins a day:
+
+| | Target | Failed logins a day |
+|---|---|---|
+| Traffic | 10 MB | 40,000 |
+| CPU | 0.5% of a core | 400,000 |
+
+That is calculated from one hour's collection at rates from 500 to 550,000 a
+day. 100,000 a day cost 2.7 to 3.4 s of CPU and 0.8 MB in each. With 1.2
+million, an hour that has only new events takes 44 s of CPU and 9 MB, more
+than in the table above, where most were read before: that would be 1.3% of
+a core and 220 MB a day. A collection reads up to 50,000 events of a log, as
+many again for each gap, and goes on in the next hour, so the traffic does
+not grow further. The CPU time does, to 62 s with 5 million a day, because
+the rest of sshd's log is searched for successful logins and sudo. The config audit, which
 only runs when somebody asks for it, takes 52 s on this host.
 
 [What was done](design/agent-memory.md) about memory. Numbers before
