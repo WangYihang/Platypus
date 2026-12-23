@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 
 import { fakeAlerts } from "../fixtures/alerts";
 import { loginAsAdmin } from "../fixtures/auth";
-import { FRONTEND_DIR } from "../fixtures/env";
+import { BASELINE_HOST_ID, FRONTEND_DIR } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { fakeInspections } from "../fixtures/inspections";
 import { expect, test } from "../fixtures/inventory";
@@ -21,8 +21,9 @@ const I18N = path.join(FRONTEND_DIR, "src", "i18n");
 const read = (file: string): unknown => JSON.parse(readFileSync(path.join(I18N, file), "utf8"));
 
 // Words that are the same in Chinese texts: commands, files, formats, keys of
-// the keyboard and terms without a common translation. Abbreviations in
-// capitals are always allowed.
+// the keyboard, terms without a common translation, and in the last line data
+// of the fixtures. Abbreviations in capitals and the names of permissions are
+// always allowed.
 const TERMS = `
     agent mesh shell swap socket rootless capabilities masked rebase asciinema wasm mDNS systemd init udev
     sudo sudoers su cron at sysctl sshd authorized_keys fstab inittab nftables iptables journal legacy publickey
@@ -30,12 +31,15 @@ const TERMS = `
     srv opt www var etc env ssl pki letsencrypt kubernetes
     Node js Shell Goroutine MiB GiB IPv Ctrl Cmd Alt alt Backspace
     host port stable beta dev pending auto_approve true enabled http pat Authorization mcp
-    Model Context Protocol Copilot Grok Build Anthropic
+    Model Context Protocol Copilot Grok Build Anthropic Ubuntu debian Debian Alpine git
+    default staging operator viewer vm node home data platypus keys password permission denied Example Internal
 `;
+
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** The strings of an answer. */
 function strings(value: unknown, into: Set<string>) {
-    if (typeof value === "string") into.add(value);
+    if (typeof value === "string") into.add(oneLine(value));
     else if (value && typeof value === "object") for (const v of Object.values(value)) strings(v, into);
 }
 
@@ -67,7 +71,7 @@ const texts = (page: Page) =>
 
 /** The words of a text that are neither Chinese, allowed nor data. */
 function english(text: string, data: string[]): string[] {
-    let rest = text;
+    let rest = oneLine(text).replace(/\b[a-z]+:[a-z]+\b|SHA256:\S+/g, " ");
     for (const d of data) rest = rest.replaceAll(d, " ");
     return (rest.match(/[A-Za-z][\w'’]*[A-Za-z]/g) ?? []).filter((word) => !allowed.has(word) && !/^[A-Z\d_]+$/.test(word));
 }
@@ -78,6 +82,8 @@ const HOST = `${P}/hosts/host-web`;
 class Walk {
     private readonly data = new Set<string>();
     private readonly wrong: string[] = [];
+    /** On a live host a process may have the name of a code. */
+    live = false;
 
     constructor(private readonly page: Page) {
         page.on("response", (r) => {
@@ -94,7 +100,7 @@ class Walk {
     }
 
     async check(where: string) {
-        const data = [...this.data].filter((d) => d.length > 1 && !translated.has(d)).sort((a, b) => b.length - a.length);
+        const data = [...this.data].filter((d) => d.length > 1 && (this.live || !translated.has(d))).sort((a, b) => b.length - a.length);
         for (const text of await texts(this.page)) {
             const words = english(text, data);
             if (words.length > 0) this.wrong.push(`${where}: ${words.join(" ")}   in "${text.slice(0, 120)}"`);
@@ -143,6 +149,10 @@ test("the pages of a project", async ({ page }) => {
     walk.done();
 });
 
+// The views that the faked fleet has no answers for. They are read on the
+// agent of this run.
+const LIVE = ["reports", "files", "processes", "security", "config", "plugins"];
+
 test("the views of a host", async ({ page, inventory }) => {
     test.setTimeout(180_000);
     const walk = await start(page);
@@ -151,7 +161,15 @@ test("the views of a host", async ({ page, inventory }) => {
     await walk.read(`${HOST}/info`);
     const views = (await walk.links()).filter((link) => link.startsWith(`${HOST}/`) && link !== `${HOST}/info`);
     expect(views.length).toBeGreaterThan(20);
-    for (const view of views) await walk.read(view);
+    for (const view of views) if (!LIVE.some((v) => view === `${HOST}/${v}`)) await walk.read(view);
+    walk.done();
+});
+
+test("the views of a live host", async ({ page }) => {
+    const walk = await start(page);
+    walk.live = true;
+    await page.unrouteAll({ behavior: "wait" });
+    for (const view of LIVE) await walk.read(`${P}/hosts/${BASELINE_HOST_ID}/${view}`);
     walk.done();
 });
 
