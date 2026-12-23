@@ -9,6 +9,7 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"embed"
 	"errors"
 	"fmt"
@@ -19,7 +20,6 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
-	"testing"
 	"time"
 
 	"github.com/XSAM/otelsql"
@@ -78,15 +78,18 @@ var memDBCounter atomic.Uint64
 // the single-conn pinning the previous version used is no longer needed.
 // If anything fails mid-setup the partially-opened connection is closed
 // and an error is returned — callers never see half-migrated state.
-func Open(path string) (*DB, error) { return open(path, migrationsFS, testing.Testing()) }
+func Open(path string) (*DB, error) { return open(path, migrationsFS, FillForTest) }
 
 // openWith is Open with the migration files taken from files (tests
 // simulate another release with their own set).
-func openWith(path string, files fs.FS) (*DB, error) { return open(path, files, false) }
+func openWith(path string, files fs.FS) (*DB, error) { return open(path, files, nil) }
 
-// open fills an empty database from a template instead of running every
-// migration if copyTemplate is set, which it only is in tests.
-func open(path string, files fs.FS, copyTemplate bool) (*DB, error) {
+// FillForTest, which only storagetest sets, puts the migrated schema into a
+// database that Open finds empty. conn is a connection of the SQLite driver.
+var FillForTest func(raw *sql.DB, conn driver.Conn) error
+
+// open calls fill, if there is one, before it runs the pending migrations.
+func open(path string, files fs.FS, fill func(*sql.DB, driver.Conn) error) (*DB, error) {
 	createPrivate(path)
 	connector, err := newSQLiteConnector(buildDSN(path))
 	if err != nil {
@@ -97,8 +100,12 @@ func open(path string, files fs.FS, copyTemplate bool) (*DB, error) {
 	if err := pingSQLite(raw); err != nil {
 		return nil, closeWith(raw, fmt.Errorf("ping sqlite %q: %w", path, err))
 	}
-	if copyTemplate {
-		if err := copyTestTemplate(raw, connector); err != nil {
+	if fill != nil {
+		conn, err := connector.Connect(context.Background())
+		if err == nil {
+			err = errors.Join(fill(raw, conn.(*sqliteConn).sqliteDriverConn), conn.Close())
+		}
+		if err != nil {
 			return nil, closeWith(raw, err)
 		}
 	}
