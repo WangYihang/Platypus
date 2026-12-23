@@ -1,0 +1,33 @@
+// What the site takes from the web UI, checked by the rules of the web UI: the
+// site's own rules are stricter, and it sees only the types. A new import there
+// has to be added here.
+{
+  "extends": "../desktop/frontend/tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "rootDir": "../desktop/frontend/src",
+    "outDir": ".astro/webui",
+    "tsBuildInfoFile": ".astro/webui.tsbuildinfo",
+    // The packages of the web UI need not be installed.
+    "types": [],
+    "paths": {
+      "@/*": ["../desktop/frontend/src/*"],
+      "d3-geo": ["./node_modules/@types/d3-geo"]
+    }
+  },
+  "files": [
+    "../desktop/frontend/src/lib/capabilityData.ts",
+    "../desktop/frontend/src/lib/cssValue.ts",
+    "../desktop/frontend/src/layout/theme.ts",
+    "../desktop/frontend/src/components/hostmap/draw.ts",
+    "../desktop/frontend/src/components/hostmap/engine.ts",
+    "../desktop/frontend/src/components/hostmap/labels.ts",
+    "../desktop/frontend/src/components/hostmap/land.json",
+    "../desktop/frontend/src/components/hostmap/land.ts",
+    "../desktop/frontend/src/components/hostmap/projection.ts"
+  ],
+  "include": [],
+  "references": []
+}

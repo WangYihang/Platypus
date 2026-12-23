@@ -1,0 +1,15 @@
+{
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    // Node runs the scripts by removing the types, so nothing may need more than that.
+    "erasableSyntaxOnly": true,
+    "allowJs": false,
+    "tsBuildInfoFile": ".astro/site.tsbuildinfo",
+    "paths": { "@/*": ["../desktop/frontend/src/*"] }
+  },
+  "include": [".astro/types.d.ts", "**/*"],
+  "exclude": ["dist", "public", ".versions", ".registry", ".packages"],
+  "references": [{ "path": "./tsconfig.webui.json" }]
+}

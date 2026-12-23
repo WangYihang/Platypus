@@ -8,6 +8,8 @@ dist/
 .release.json
 .figures.json
 .people.json
+# Written by scripts/texts.ts
+.texts.json
 public/people/
 public/plugins/
 public/docs-images/
