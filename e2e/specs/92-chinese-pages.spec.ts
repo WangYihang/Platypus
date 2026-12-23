@@ -69,10 +69,13 @@ const texts = (page: Page) =>
         return [...found].map((s) => s.trim()).filter(Boolean);
     });
 
+/** A piece of data where it is not a part of a longer word. */
+const whole = (d: string) => new RegExp(`(?<!\\w)${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`, "g");
+
 /** The words of a text that are neither Chinese, allowed nor data. */
 function english(text: string, data: string[]): string[] {
     let rest = oneLine(text).replace(/\b[a-z]+:[a-z]+\b|SHA256:\S+/g, " ");
-    for (const d of data) rest = rest.replaceAll(d, " ");
+    for (const d of data) if (rest.includes(d)) rest = rest.replace(whole(d), " ");
     return (rest.match(/[A-Za-z][\w'’]*[A-Za-z]/g) ?? []).filter((word) => !allowed.has(word) && !/^[A-Z\d_]+$/.test(word));
 }
 
@@ -169,6 +172,8 @@ test("the views of a live host", async ({ page }) => {
     const walk = await start(page);
     walk.live = true;
     await page.unrouteAll({ behavior: "wait" });
+    // Nobody has run one, which the browser logs as an error.
+    await page.route(/\/config-audit$/, (route) => route.fulfill({ json: null }));
     for (const view of LIVE) await walk.read(`${P}/hosts/${BASELINE_HOST_ID}/${view}`);
     walk.done();
 });
