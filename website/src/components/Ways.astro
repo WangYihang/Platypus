@@ -1,11 +1,11 @@
 ---
 // The first commands of each way to install, from docs/install.md, as tabs
 // that need no script. The guide of the chosen way is linked below them.
-import { langOf, ui } from "../lib/i18n.mjs";
-import { BASE } from "../../site.config.mjs";
+import Block from "./Block.astro";
 
-const { ways, url, label, guide, name } = Astro.props;
-const t = ui(langOf(Astro.url.pathname.slice(BASE.length)));
+const { ways, url, label, guide, name, start } = Astro.props;
+// The quick start chooses between Linux, macOS and Windows by itself.
+const startOf = (w) => `${start.href}${["docker", "docker-compose", "helm"].includes(w.slug) ? `#${w.slug}` : ""}`;
 ---
 <fieldset class="ways">
   <legend class="vh">{label}</legend>
@@ -13,8 +13,8 @@ const t = ui(langOf(Astro.url.pathname.slice(BASE.length)));
   <div class="panels">
     {ways.map((w) => (
       <div>
-        <div class="box"><pre tabindex="0">{w.code}</pre><button class="btn" type="button" data-copy={w.code} data-copied={t.copied}>{t.copy}<span class="vh">{t.copyWhat}</span></button></div>
-        <p class="small soft"><a href={`${url}#${w.slug}`}>{guide}<span class="vh">: {w.title}</span></a>{w.code.includes("platypus.example.com") && <> · <Fragment set:html={name} /></>}</p>
+        <Block text={w.code} />
+        <p class="small soft"><a href={startOf(w)}>{start.text}<span class="vh">: {w.title}</span></a> · <a href={`${url}#${w.slug}`}>{guide}<span class="vh">: {w.title}</span></a>{w.code.includes("platypus.example.com") && <> · <Fragment set:html={name} /></>}</p>
       </div>
     ))}
   </div>
@@ -32,8 +32,4 @@ const t = ui(langOf(Astro.url.pathname.slice(BASE.length)));
   .ways:has(label:nth-of-type(2) :checked) .panels > :nth-child(2),
   .ways:has(label:nth-of-type(3) :checked) .panels > :nth-child(3),
   .ways:has(label:nth-of-type(4) :checked) .panels > :nth-child(4) { display: grid; }
-  .box { position: relative; min-width: 0; background: var(--color-rail); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
-  pre { padding: 14px 16px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .box .btn { position: absolute; right: 6px; bottom: 6px; }
-  @media (max-width: 900px) { pre { padding-bottom: 50px; } }
 </style>

@@ -7,6 +7,7 @@ h1: Platypus
 sub: Open-source host management
 lead: Platypus is a server and an agent for each host. Once they are installed, you can open terminals, transfer files, look up host information and receive alerts in the browser.
 ways: Ways to install
+start: Quick start
 guide: First login, upgrade and removal
 install: Put the name or address of your server in place of <code>platypus.example.com</code>.
 warning: "<strong>This installs {release}, a test version.</strong> Try it on a private network and keep it off the open internet. The next release brings security improvements."
@@ -64,7 +65,7 @@ trio:
     more: '<a href="/docs/mcp/">Connect an agent</a> {next}'
   - h: Deployment
     p: The server is one program with the web interface and a database in it. It can also run with Docker, Docker Compose or Helm.
-    more: '<a href="/docs/install/">Install</a>'
+    more: '<a href="/quickstart/">Quick start</a>'
 evidence:
   h: Test results
   p: "On {day}, a server was tested with an agent in a container of each of these {distributions} distributions. Of {all} checks, {passed} passed, {failed} failed and {open} were not run."

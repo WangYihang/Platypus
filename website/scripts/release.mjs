@@ -50,13 +50,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         console.log(`data/release.json: ${release.tag}, ${release.files.length} files`);
     } else {
         const wrong = [], release = read(CURRENT), saved = read(SAVED);
-        for (const page of ["download", "zh/download"]) {
+        for (const page of ["download", "zh/download", "quickstart", "zh/quickstart"]) {
             const file = path.join(WEB, "dist", page, "index.html");
             if (!existsSync(file)) wrong.push(`/${page}/ is not built`);
             else for (const name of wrongFiles(readFileSync(file, "utf8"), release)) wrong.push(`/${page}/ names ${name}, which ${release.tag} does not have`);
         }
         if (saved.tag !== RELEASE) wrong.push(`data/release.json has ${saved.tag}, site.config.mjs ${RELEASE}: run "pnpm release:save"`);
         if (wrong.length) { console.error(wrong.join("\n")); process.exit(1); }
-        console.log(`release: every file on the download pages is in ${release.tag}`);
+        console.log(`release: every file on the download pages and in the quick start is in ${release.tag}`);
     }
 }

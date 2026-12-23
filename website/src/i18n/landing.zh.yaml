@@ -6,6 +6,7 @@ h1: Platypus
 sub: 开源的主机管理工具
 lead: Platypus 由一个服务端和装在每台主机上的 agent 组成。装好以后，可以在浏览器里开终端、传文件、查看主机信息、接收告警。
 ways: 安装方式
+start: 快速开始
 guide: 首次登录、升级和卸载
 install: 请把 <code>platypus.example.com</code> 换成你的服务器的域名或地址。
 warning: <strong>目前装到的是 {release}，还是测试版。</strong>请先在内网试用，不要放到公网上。下一个版本会带来安全方面的改进。
@@ -63,7 +64,7 @@ trio:
     more: '<a href="/docs/mcp/">接入 AI 客户端</a> {next}'
   - h: 部署
     p: 服务端是一个可执行文件，自带网页界面和数据库。也可以用 Docker、Docker Compose 或 Helm 运行。
-    more: '<a href="/zh/docs/install/">安装</a>'
+    more: '<a href="/zh/quickstart/">快速开始</a>'
 evidence:
   h: 测试结果
   p: "{day}，在这 {distributions} 个发行版的容器里各运行一个 agent，连接服务端进行测试。共 {all} 项检查，通过 {passed} 项，失败 {failed} 项，{open} 项没有运行。"

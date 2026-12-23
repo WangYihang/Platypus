@@ -5,7 +5,7 @@ import Base from "./Base.astro";
 import { getEntry } from "astro:content";
 import Ways from "../components/Ways.astro";
 import Stage from "../components/Stage.astro";
-import { landing, langOf, ZH } from "../lib/i18n.mjs";
+import { inLang, landing, langOf, ZH } from "../lib/i18n.mjs";
 import { OS, runs, targets } from "../lib/matrix.mjs";
 import { BASE, RELEASE, REPOSITORY } from "../../site.config.mjs";
 import Voices from "../components/Voices.astro";
@@ -43,7 +43,7 @@ const pictures = [transfers, info, hosts, channels];
       <div><h1>{t.h1}</h1><p class="sub">{t.sub}</p></div>
       <p class="lead">{t.lead}</p>
       <div class="go">
-        <Ways ways={install.ways} url={install.url} label={t.ways} guide={t.guide} name={t.install} />
+        <Ways ways={install.ways} url={install.url} label={t.ways} guide={t.guide} name={t.install} start={{ href: inLang(lang, "/quickstart/"), text: t.start }} />
         <p class="small test" set:html={t.warning} />
       </div>
     </div>

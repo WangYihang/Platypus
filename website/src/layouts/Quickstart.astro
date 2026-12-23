@@ -1,0 +1,168 @@
+---
+// The quick start in both languages; its words are in src/i18n/, its commands
+// in docs/install.md, except for Windows, whose files are in .release.json.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { getEntry } from "astro:content";
+import Base from "./Base.astro";
+import Block from "../components/Block.astro";
+import Command from "../components/Command.astro";
+import { langOf, ZH } from "../lib/i18n.mjs";
+import { words } from "../lib/words.mjs";
+import { BASE, REPOSITORY } from "../../site.config.mjs";
+
+const release = JSON.parse(readFileSync(path.join(process.cwd(), ".release.json"), "utf8"));
+const lang = langOf(Astro.url.pathname.slice(BASE.length));
+const exe = (cpu) => `platypus-server_windows_${cpu}.exe`;
+const link = (name) => `<a class="mono" href="${REPOSITORY}/releases/download/${release.tag}/${name}">${name}</a>`;
+const t = words("quickstart", lang, { repository: REPOSITORY, amd64: link(exe("amd64")), arm64: link(exe("arm64")) });
+// The same warning as beside the command on the first page.
+const warning = release.prerelease && words("landing", lang, { release: release.tag.slice(1) }).warning;
+
+const { ways } = (await getEntry("docs", `main/${lang === ZH ? "zh/" : ""}install.md`)).data;
+const [docker, compose, helm] = ["docker", "docker-compose", "helm"].map((slug) => ways.find((w) => w.slug === slug));
+// One command at a time: the first one may ask for a password, and would take the second one for it.
+const [install, run] = ways.find((w) => !w.admin).code.split("\n");
+const CHOICES = { linux: "Linux", macos: "macOS", windows: "Windows", docker: docker.title, "docker-compose": compose.title, helm: helm.title };
+---
+<Base title={t.title} description={t.description} crumb={t.crumb}>
+  <div class="wrap page">
+    <div class="page-head">
+      <h1>{t.h1}</h1>
+      <p class="lead">{t.lead}</p>
+      {warning && <p class="small test" set:html={warning} />}
+    </div>
+
+    <ol class="steps">
+      <li>
+        <h2>{t.start.h}</h2>
+        <p id="choose">{t.start.choose}</p>
+        <fieldset aria-describedby="choose">
+          <legend class="vh">{t.start.label}</legend>
+          {Object.entries(CHOICES).map(([id, name], i) => (
+            <label><input type="radio" name="where" id={id} value={id} checked={i === 0} autocomplete="off" /><span>{name}</span> <span class="badge info" hidden>{t.start.yours}</span></label>
+          ))}
+        </fieldset>
+        <div class="part" data-for="linux macos">
+          <p set:html={t.start.file.install} />
+          <Command text={install} />
+          <p set:html={t.start.file.run} />
+          <Command text={run} />
+          <p class="see"><b>{t.see}</b><span>{t.start.file.see}</span></p>
+          <p class="small soft" data-for="linux" set:html={t.start.file.service} />
+          <p class="small soft" data-for="macos">{t.start.macos}</p>
+        </div>
+        <div class="part" data-for="windows">
+          <p set:html={t.start.windows.get} />
+          <p set:html={t.start.windows.run} />
+          <Command text={`.\\${exe("amd64")}`} />
+          <p class="see"><b>{t.see}</b><span>{t.start.file.see}</span></p>
+          <p class="small soft">{t.start.windows.untested}</p>
+        </div>
+        <div class="part" data-for="docker">
+          <p set:html={t.start.name} />
+          <Block text={docker.code} />
+          <p class="see"><b>{t.see}</b><span>{t.start.docker.see}</span></p>
+        </div>
+        <div class="part" data-for="docker-compose">
+          <p set:html={t.start.name} />
+          <p>{t.start.compose.folder}</p>
+          <Block text={compose.code} />
+          <p class="see"><b>{t.see}</b><span>{t.start.compose.see}</span></p>
+        </div>
+        <div class="part" data-for="helm">
+          <p set:html={t.start.helm.needs} />
+          <p set:html={t.start.name} />
+          <Block text={helm.code} />
+          <p class="see"><b>{t.see}</b><span set:html={t.start.helm.see} /></p>
+        </div>
+      </li>
+
+      <li>
+        <h2>{t.admin.h}</h2>
+        <p data-for="linux macos windows" set:html={t.admin.file} />
+        <p data-for="docker docker-compose helm" set:html={t.admin.open} />
+        <div data-for="docker"><Command text={docker.admin} /></div>
+        <div data-for="docker-compose"><Command text={compose.admin} /></div>
+        <div data-for="helm"><Block text={helm.admin} /></div>
+        <p>{t.admin.form}</p>
+        <p class="see"><b>{t.see}</b><span>{t.admin.see}</span></p>
+      </li>
+
+      <li>
+        <h2>{t.host.h}</h2>
+        <p set:html={t.host.enroll} />
+        <p>{t.host.run}</p>
+        <p class="see"><b>{t.see}</b><span set:html={t.host.see} /></p>
+      </li>
+    </ol>
+
+    <section>
+      <h2>{t.more.h}</h2>
+      <ul>{t.more.items.map((item) => <li set:html={item} />)}</ul>
+    </section>
+  </div>
+  <script>
+    import { system } from "../lib/system";
+    const choices = [...document.querySelectorAll<HTMLInputElement>("input[name=where]")];
+    const named = () => choices.find((c) => c.id === location.hash.slice(1));
+    // The other language opens with the same choice.
+    const other = document.querySelector<HTMLAnchorElement>(".site-header .bar a[hreflang]");
+    const keep = () => { if (other) other.hash = location.hash; };
+
+    // A phone, or a system the server does not run on, leaves Linux chosen.
+    const own = choices.find((c) => c.id === (system === "darwin" ? "macos" : system) && ["linux", "macos", "windows"].includes(c.id));
+    own?.parentElement!.querySelector<HTMLElement>(".badge")!.removeAttribute("hidden");
+    const follow = () => { const c = named() ?? own; if (c) c.checked = true; keep(); };
+    follow();
+    addEventListener("hashchange", follow);
+    // The choice is kept in the address only, after the #, which a browser does not send.
+    for (const c of choices) c.addEventListener("change", () => { history.replaceState(null, "", `#${c.id}`); keep(); });
+  </script>
+</Base>
+<style>
+  .steps { max-width: 960px; list-style: none; padding: 0; margin: 0; display: grid; gap: 64px; counter-reset: step; }
+  .steps > li { counter-increment: step; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-left: 60px; }
+  .steps h2::before { content: counter(step); position: absolute; left: 0; top: 0; width: 34px; height: 34px; display: grid; place-items: center; font: 500 16px/1 var(--font-sans); letter-spacing: 0; border: 1px solid var(--color-border-strong); border-radius: 50%; }
+  /* The line between the numbers. */
+  .steps > li:not(:last-child)::before { content: ""; position: absolute; left: 17px; top: 46px; bottom: -52px; border-left: 1px solid var(--color-border); }
+  .steps p { max-width: 75ch; }
+  .steps :global(strong) { font-weight: 600; }
+  .steps :global(p code) { overflow-wrap: anywhere; }
+  .steps :global(p a.mono) { overflow-wrap: anywhere; }
+  .test { padding-left: 12px; border-left: 2px solid var(--color-warning); max-width: 75ch; }
+  .part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+
+  fieldset { margin: 4px 0 8px; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  label { position: relative; scroll-margin-top: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 68px; padding: 8px 6px; font-size: 15px; font-weight: 500; line-height: 1.3; text-align: center; color: var(--color-text-secondary); border: 1px solid var(--color-border); border-radius: var(--radius-lg); cursor: pointer; }
+  label:hover { background: var(--color-surface-hover); }
+  label:has(:checked) { color: var(--color-text-primary); background: var(--color-surface); border-color: var(--color-text-primary); box-shadow: inset 0 0 0 1px var(--color-text-primary); }
+  label:has(:focus-visible) { outline: 2px solid var(--color-info); outline-offset: 2px; }
+  input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; scroll-margin-top: 260px; }
+
+  .see { display: flex; gap: 4px 12px; padding: 10px 14px; font-size: 15px; color: var(--color-text-secondary); background: var(--color-surface); border-radius: var(--radius-md); }
+  .see b { flex: none; font-weight: 500; color: var(--color-text-primary); }
+
+  /* Only what belongs to the choice. It needs no script; a browser that does not know :has shows all. */
+  .steps:has(#linux:checked) [data-for]:not([data-for~="linux"]),
+  .steps:has(#macos:checked) [data-for]:not([data-for~="macos"]),
+  .steps:has(#windows:checked) [data-for]:not([data-for~="windows"]),
+  .steps:has(#docker:checked) [data-for]:not([data-for~="docker"]),
+  .steps:has(#docker-compose:checked) [data-for]:not([data-for~="docker-compose"]),
+  .steps:has(#helm:checked) [data-for]:not([data-for~="helm"]) { display: none; }
+
+  section { margin-top: 72px; display: grid; gap: 14px; }
+  section ul { padding-left: 20px; display: grid; gap: 8px; color: var(--color-text-secondary); }
+  @media (max-width: 700px) {
+    .steps { gap: 48px; }
+    .steps > li { padding-left: 0; }
+    .steps > li:not(:last-child)::before { display: none; }
+    .steps h2 { padding-left: 42px; min-height: 30px; display: flex; align-items: center; }
+    .steps h2::before { width: 30px; height: 30px; font-size: 15px; }
+    fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .see { flex-direction: column; }
+    section { margin-top: 56px; }
+  }
+  /* Without a script the button would do nothing. */
+  @media (scripting: none) { .page :global(.btn[data-copy]) { display: none; } }
+</style>

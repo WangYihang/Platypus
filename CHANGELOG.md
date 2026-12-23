@@ -421,6 +421,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (website) A quick start page in English and Chinese, with its own item in
+  the navigation: three steps for Linux, macOS, Windows, Docker, Docker
+  Compose and Helm. The system that the browser reports is chosen first (#493).
 - (website) The first page shows the project's figures on GitHub, read during
   the build, and comments of users about version 1 (#493).
 - (website) The first page shows six screens of the web UI, one after the
