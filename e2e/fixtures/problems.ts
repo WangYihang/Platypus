@@ -18,7 +18,7 @@ const RULES = {
         remediation: "See `cat /proc/mdstat` and `mdadm --detail`, replace the disk and add it with `mdadm --add`.",
     },
     disk_offline: {
-        title: "The kernel gave up on a disk",
+        title: "A disk is offline",
         explanation: "The disk no longer answers and the kernel took it offline. File systems on it fail or are read-only.",
         remediation: "Check the kernel log, cable and controller. Save the data and replace the disk if it fails again.",
     },

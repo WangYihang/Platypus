@@ -27,6 +27,7 @@ import ControlProof from "./ControlProof";
 import { reported } from "./reported";
 import { useHostContext } from "./HostContext";
 import HostNote from "./HostNote";
+import HostProblems from "./HostProblems";
 import InfoMetrics from "./InfoMetrics";
 import { UpgradeAgentButton } from "./UpgradeAgentButton";
 import { formatBytes } from "./format";
@@ -38,13 +39,14 @@ const mono = (v: ReactNode) => (v ? <Mono size="sm">{v}</Mono> : undefined);
 // first; what it leaves out, or all of it while the host is offline, is what
 // the server stored.
 export default function InfoTab() {
-    const { host, hostID, live, sysInfo, sysInfoError, sysInfoAt, refreshSysInfo } = useHostContext();
+    const { host, hostID, access, live, sysInfo, sysInfoError, sysInfoAt, refreshSysInfo } = useHostContext();
     const pending = hostPending(host);
     const fresh = live && sysInfoAt > 0 ? `Updated ${fromNowPrecise(new Date(sysInfoAt))}` : undefined;
     return (
         <div className="flex flex-col gap-7">
             {!pending && (
                 <>
+                    <HostProblems host={host} access={access} />
                     <InfoMetrics host={host} sysInfo={sysInfo} />
                     <HostNote projectID={host.project_id} hostID={hostID} />
                 </>

@@ -4,6 +4,7 @@
 interface Texts {
     activities: typeof import("./locales/en-US/activities.json");
     common: typeof import("./locales/en-US/common.json");
+    diskSpace: typeof import("./locales/en-US/diskSpace.json");
     files: typeof import("./locales/en-US/files.json");
     layout: typeof import("./locales/en-US/layout.json");
     login: typeof import("./locales/en-US/login.json");
@@ -11,6 +12,7 @@ interface Texts {
     notifications: typeof import("./locales/en-US/notifications.json");
     onboarding: typeof import("./locales/en-US/onboarding.json");
     preferences: typeof import("./locales/en-US/preferences.json");
+    problems: typeof import("./locales/en-US/problems.json");
     security: typeof import("./locales/en-US/security.json");
 }
 

@@ -1,12 +1,15 @@
 import { alertsHref, hostsHref, projectHref } from "@/layout/nav";
 import type { Tone } from "@/layout/theme";
-import type { AgentUpgradeSummary, AlertsSummary, FindingsSummary, HostRef, HostSummary } from "@/lib/api";
+import type { AgentUpgradeSummary, AlertsSummary, FindingsSummary, HostRef, HostSummary, ProblemsPage } from "@/lib/api";
 import type { PluginUpdate } from "@/lib/api/agents/plugins";
 import { hostName } from "@/lib/hostName";
 import { listWords } from "@/lib/listWords";
 import type { Access } from "@/lib/permissions";
+import { URGENT } from "@/lib/queries/problems";
 import { severityTone, worstSeverity } from "@/lib/severity";
 import { ago } from "@/lib/time";
+import { problemTitle } from "@/pages/inventory/problemText";
+import { t } from "@/i18n";
 import { plural } from "@/pages/fleet/agentUpgrades";
 
 // What the Overview's "Needs attention" says. Each row counts one thing in
@@ -24,6 +27,8 @@ export interface Sources {
     access: Access;
     hosts: Source<HostSummary>;
     findings: Source<FindingsSummary>;
+    // Only for who may see them.
+    problems: Source<ProblemsPage>;
     alerts: Source<AlertsSummary>;
     // Only for who may act on them.
     agents: Source<AgentUpgradeSummary>;
@@ -31,7 +36,7 @@ export interface Sources {
 }
 
 export interface AttentionRow {
-    key: "alerts" | "findings" | "pending" | "offline" | "agents" | "plugins";
+    key: "alerts" | "problems" | "findings" | "pending" | "offline" | "agents" | "plugins";
     tone: Tone;
     title: string;
     // A machine value the detail starts with.
@@ -49,11 +54,12 @@ export interface Attention {
 }
 
 export function attention(slug: string, sources: Sources): Attention {
-    const { access, hosts, findings, alerts, agents, plugins } = sources;
+    const { access, hosts, findings, problems, alerts, agents, plugins } = sources;
     const mayUpgrade = access.can("hosts:upgrade");
     const mayUpdate = mayUpdatePlugins(access);
     const rows: (AttentionRow | null)[] = [
         alerts.data ? alertsRow(slug, alerts.data) : null,
+        problems.data ? problemsRow(slug, problems.data) : null,
         findings.data ? findingsRow(slug, findings.data) : null,
         access.can("hosts:manage") && hosts.data ? pendingRow(slug, hosts.data) : null,
         hosts.data ? offlineRow(slug, hosts.data) : null,
@@ -67,6 +73,7 @@ export function attention(slug: string, sources: Sources): Attention {
         { what: "security findings", ...settled(findings) },
         { what: "the alerts", ...settled(alerts) },
     ];
+    if (access.can("inventory:read")) read.push({ what: t("problems:overview.what"), ...settled(problems) });
     if (mayUpgrade) read.push({ what: "agent upgrades", ...settled(agents) });
     if (mayUpdate) read.push({ what: "plugin updates", ...settled(plugins) });
     return {
@@ -85,7 +92,7 @@ function settled(s: Source<unknown>) {
 
 // allClear is what "Nothing needs attention" rests on, and what it does
 // not cover: hosts nobody has seen for long or never scanned.
-export function allClear(access: Access, hosts: HostSummary, findings: FindingsSummary): string {
+export function allClear(access: Access, hosts: HostSummary, findings: FindingsSummary, problems?: ProblemsPage): string {
     const gone = hosts.offline - hosts.recently_offline;
     const unscanned = hosts.approved - findings.scanned_hosts;
     const away = `been offline for more than ${hosts.recently_offline_days} days`;
@@ -96,6 +103,7 @@ export function allClear(access: Access, hosts: HostSummary, findings: FindingsS
     ].filter((w) => w !== false);
     return [
         "No alert is open.",
+        problems?.coverage.some((c) => c.checked > 0) && t("problems:overview.none"),
         gone === 0 && "Every host is online.",
         gone > 0 && gone < hosts.approved && `${plural(gone, "host has", "hosts have")} ${away}; the rest are online.`,
         gone > 0 && gone === hosts.approved && `Every host has ${away}.`,
@@ -120,6 +128,24 @@ function alertsRow(slug: string, a: AlertsSummary): AttentionRow | null {
         title: plural(a.open, "open alert"),
         detail: `${listWords(counts)}.`,
         action: { label: a.open === 1 ? "View alert" : "View alerts", to: alertsHref(slug) },
+    };
+}
+
+// problemsRow is what is broken: the worst by name, the others counted.
+function problemsRow(slug: string, { counts, items }: ProblemsPage): AttentionRow | null {
+    const count = URGENT.reduce((n, s) => n + counts[s], 0);
+    const [worst] = items;
+    if (count === 0 || !worst) return null;
+    const host = hostName({ id: worst.host_id, hostname: worst.hostname });
+    return {
+        key: "problems",
+        tone: severityTone(worst.severity),
+        title: t("problems:overview.title", { count }),
+        detail: t("problems:overview.worst", { title: problemTitle(worst), host }),
+        action: {
+            label: t("problems:overview.view", { count }),
+            to: projectHref(slug, `inventory/problems?${URGENT.map((s) => `severity=${s}`).join("&")}`),
+        },
     };
 }
 

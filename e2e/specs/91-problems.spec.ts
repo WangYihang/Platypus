@@ -12,7 +12,7 @@ test("the worst comes first, says what to do, and can be marked as expected", as
     const table = page.getByTestId("problems-table");
     const rows = table.locator("tbody tr");
     await expect(rows).toHaveCount(4);
-    await expect(rows.first()).toContainText("high");
+    await expect(rows.first()).toContainText("High");
     await expect(page.getByTestId("problems-coverage")).toContainText("never checked on 3 hosts, so nothing is known there");
 
     const raid = rows.filter({ hasText: "A RAID is missing a disk" });
@@ -31,8 +31,25 @@ test("the worst comes first, says what to do, and can be marked as expected", as
     await expect(raid.getByRole("button", { name: "Mark as expected" })).toBeVisible();
     expect(fleet.calls).toEqual(["PUT /problems/expected", "DELETE /problems/expected"]);
 
-    await rows.filter({ hasText: "gave up on a disk" }).getByRole("link", { name: "cache-fra-01" }).click();
+    await rows.filter({ hasText: "A disk is offline" }).getByRole("link", { name: "cache-fra-01" }).click();
     await expect(page).toHaveURL(/hosts\/host-cache\/hardware/);
+});
+
+test("the overview and the host's page name what is broken, and lead to it", async ({ page }) => {
+    await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.goto("/projects/default/overview");
+    const row = page.getByTestId("attention-problems");
+    await expect(row).toContainText("3 problems on the hosts");
+    await expect(row).toContainText("A RAID is missing a disk on web-fra-01");
+    await row.getByRole("link", { name: "View problems" }).click();
+    await expect(page.getByTestId("problems-table").locator("tbody tr")).toHaveCount(3);
+
+    await page.goto("/projects/default/hosts/host-web/info");
+    const problems = page.getByTestId("host-problems");
+    await expect(problems.getByRole("listitem")).toHaveCount(1);
+    await problems.getByRole("link", { name: "A RAID is missing a disk" }).click();
+    await expect(page).toHaveURL(/hosts\/host-web\/hardware/);
 });
 
 test("a viewer reads the list and marks nothing", async ({ page }) => {

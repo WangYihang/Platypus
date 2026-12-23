@@ -75,7 +75,7 @@ export default function NeedsAttention({ project, sources }: { project: Project;
                                 id="all-clear"
                                 tone="success"
                                 title="Nothing needs attention"
-                                detail={allClear(sources.access, hosts, findings)}
+                                detail={allClear(sources.access, hosts, findings, sources.problems.data)}
                             />
                         ) : (
                             <Row

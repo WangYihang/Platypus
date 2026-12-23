@@ -16,12 +16,12 @@ CREATE TABLE host_problems (
     item            TEXT NOT NULL,
     problem         TEXT NOT NULL,
     severity        TEXT NOT NULL,
-    severity_rank   INTEGER NOT NULL,
+    severity_rank   BIGINT NOT NULL,
     name            TEXT NOT NULL,
     title           TEXT NOT NULL,
     detail          TEXT NOT NULL DEFAULT '',
-    first_seen_unix INTEGER NOT NULL,
-    seen_at_unix    INTEGER NOT NULL
+    first_seen_unix BIGINT NOT NULL,
+    seen_at_unix    BIGINT NOT NULL
 );
 
 CREATE INDEX idx_host_problems_project ON host_problems(project_id, severity_rank, id);
@@ -33,10 +33,10 @@ CREATE TABLE expected_problems (
     kind           TEXT NOT NULL,
     item           TEXT NOT NULL,
     problem        TEXT NOT NULL,
-    severity_rank  INTEGER NOT NULL,
+    severity_rank  BIGINT NOT NULL,
     note           TEXT NOT NULL DEFAULT '',
     marked_by      TEXT NOT NULL DEFAULT '',
-    marked_at_unix INTEGER NOT NULL,
+    marked_at_unix BIGINT NOT NULL,
     PRIMARY KEY (project_id, kind, item, problem, host_id)
 );
 

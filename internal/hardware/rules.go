@@ -66,7 +66,7 @@ var ruleset = hostaudit.Ruleset{Prefix: Category + ".", Category: Category, Rule
 	},
 	{
 		ID:          "disk_offline",
-		Title:       "The kernel gave up on a disk",
+		Title:       "A disk is offline",
 		Description: "The disk no longer answers and the kernel took it offline. File systems on it fail or are read-only.",
 		Remediation: "Check the kernel log, cable and controller. Save the data and replace the disk if it fails again.",
 	},

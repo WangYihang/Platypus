@@ -51,7 +51,7 @@ describe("ProblemsPage", () => {
         renderPage({ items: [problem()] });
         expect(await screen.findByRole("link", { name: "db-01" })).toHaveAttribute("href", "/projects/test-project/hosts/h1/hardware");
         fireEvent.click(screen.getByText("A RAID is missing a disk"));
-        expect(await screen.findByText("Replace the disk.")).toBeInTheDocument();
+        expect(await screen.findByText("mdadm --add")).toBeInTheDocument();
         expect(asked()).toMatchObject({ sort: "severity", desc: false, expected: false });
     });
 
@@ -88,6 +88,22 @@ describe("ProblemsPage", () => {
         fireEvent.click(await screen.findByRole("button", { name: "Not expected any more" }));
         fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove mark" }));
         await waitFor(() => expect(unexpectProblem).toHaveBeenCalledWith("p1", KEY));
+    });
+
+    it("leads to what is expected when nothing else is there", async () => {
+        renderPage({ expected: 2 });
+        fireEvent.click(await screen.findByRole("button", { name: "Show 2 expected" }));
+        await waitFor(() => expect(asked()).toMatchObject({ expected: true }));
+    });
+
+    it("has the button only in the opened row on a phone", async () => {
+        const media = vi.spyOn(window, "matchMedia").mockImplementation((query) => Object.assign(new EventTarget(), { matches: true, media: query }) as MediaQueryList);
+        renderPage({ items: [problem()] });
+        const title = await screen.findByText("A RAID is missing a disk");
+        expect(screen.queryByRole("button", { name: "Mark as expected" })).not.toBeInTheDocument();
+        fireEvent.click(title);
+        expect(await screen.findByRole("button", { name: "Mark as expected" })).toBeInTheDocument();
+        media.mockRestore();
     });
 
     it("only lists for who may not mark", async () => {

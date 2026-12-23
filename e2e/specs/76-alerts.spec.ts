@@ -212,7 +212,7 @@ test("the real server has ten rules and no alert", async ({ page }) => {
     await loginAsAdmin(page);
     await page.goto(`${URL}/rules`);
     await expect(page.getByRole("switch")).toHaveCount(10);
-    await expect(page.getByRole("switch", { checked: true })).toHaveCount(5);
+    await expect(page.getByRole("switch", { checked: true })).toHaveCount(6);
     await page.getByRole("link", { name: /^Alerts/ }).last().click();
     await expect(page.getByTestId("alerts-table")).toContainText(/No open alerts|Acknowledge/);
 });

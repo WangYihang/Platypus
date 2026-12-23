@@ -103,7 +103,7 @@ export async function searchDiskSpace(
     hid: string,
     mountpoint: string,
     { signal, onProgress }: { signal: AbortSignal; onProgress: (p: DiskSpaceProgress) => void },
-): Promise<DiskSpaceResult> {
+): Promise<DiskSpaceResult | undefined> {
     const response = await authFetch(`${base(pid, hid)}/search`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -114,7 +114,7 @@ export async function searchDiskSpace(
     // One line of JSON a second; the last one has the result or the error.
     for (let rest = ""; ; ) {
         const { done, value } = await reader.read();
-        if (done) throw new Error("The connection broke off before the search was done");
+        if (done) return undefined;
         const lines = (rest + value).split("\n");
         rest = lines.pop()!;
         for (const line of lines) {

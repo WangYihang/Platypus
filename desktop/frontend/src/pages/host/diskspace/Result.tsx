@@ -1,35 +1,18 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 
 import DataTable, { type CompleteColumn } from "@/components/DataTable";
 import Mono from "@/components/Mono";
 import Section from "@/components/Section";
 import { field } from "@/components/tableField";
+import { type T, t, useT, word } from "@/i18n";
+import Trans from "@/i18n/Trans";
 import { Alert } from "@/components/ui/alert";
 import type { DiskSpaceDeleted, DiskSpaceKnown, DiskSpaceResult } from "@/lib/api";
-import { formatBytes } from "@/lib/format";
+import { formatBytes, formatCount } from "@/lib/format";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
 import FileLink from "../plugins/shared/FileLink";
 import Tree from "./Tree";
-
-const COUNT = new Intl.NumberFormat("en");
-
-const STOPPED: Record<NonNullable<DiskSpaceResult["stopped_after"]>, string> = {
-    time: "10 minutes",
-    directories: "5 million directories",
-    hard_links: "5 million files with several names",
-};
-
-const KNOWN: Record<string, string> = {
-    journal: "Journal of systemd",
-    logs: "Logs",
-    package_cache: "Cache of the package manager",
-    containers: "Containers, with images and volumes",
-    container_images: "Container images",
-    container_volumes: "Container volumes",
-    core_dumps: "Dumps of crashed programs",
-    kernels: "Kernels and their modules",
-};
 
 // The lists are short and come with the largest first.
 const fixed = { sort: undefined, search: undefined };
@@ -38,90 +21,113 @@ const size = { ...fixed, className: "w-32 tabular-nums", phone: "beside" } as co
 type Sized = DiskSpaceResult["largest_files"][number];
 type Crowded = DiskSpaceResult["most_entries"][number];
 
-const DELETED: readonly CompleteColumn<DiskSpaceDeleted>[] = [
-    field("path", "Deleted file", { ...fixed, primary: true, mono: true, className: "wrap-anywhere" }),
-    field("process", "Still open in", { ...fixed, phone: "below", cell: (d) => <Holder file={d} /> }),
-    field("bytes", "Size", { ...size, cell: (d) => formatBytes(d.bytes) }),
-];
-const FILES: readonly CompleteColumn<Sized>[] = [
-    field("path", "File", { ...fixed, primary: true, cell: (f) => <span className="text-xs"><FileLink path={f.path} /></span> }),
-    field("bytes", "Size", { ...size, cell: (f) => formatBytes(f.bytes) }),
-];
-const PLACES: readonly CompleteColumn<DiskSpaceKnown>[] = [
-    field("kind", "What", { ...fixed, primary: true, text: (k) => KNOWN[k.kind] ?? k.kind }),
-    field("path", "Directory", { ...fixed, phone: "below", cell: (k) => <span className="text-xs"><FileLink path={k.path} /></span> }),
-    field("bytes", "Size", { ...size, cell: (k) => formatBytes(k.bytes) }),
-];
-const CROWDED: readonly CompleteColumn<Crowded>[] = [
-    field("path", "Directory", { ...fixed, primary: true, cell: (d) => <span className="text-xs"><FileLink path={d.path} /></span> }),
-    field("entries", "Entries", { ...size, cell: (d) => COUNT.format(d.entries) }),
-];
+const columns = (t: T) => ({
+    deleted: [
+        field("path", t("diskSpace:deleted.file"), { ...fixed, primary: true, mono: true, className: "wrap-anywhere" }),
+        field("process", t("diskSpace:deleted.openIn"), { ...fixed, phone: "below", cell: (d) => <Holder file={d} /> }),
+        field("bytes", t("diskSpace:files.size"), { ...size, cell: (d) => formatBytes(d.bytes) }),
+    ] satisfies CompleteColumn<DiskSpaceDeleted>[],
+    files: [
+        field("path", t("diskSpace:files.file"), { ...fixed, primary: true, cell: (f) => <span className="text-xs"><FileLink path={f.path} /></span> }),
+        field("bytes", t("diskSpace:files.size"), { ...size, cell: (f) => formatBytes(f.bytes) }),
+    ] satisfies CompleteColumn<Sized>[],
+    known: [
+        field("kind", t("diskSpace:known.what"), { ...fixed, primary: true, text: (k) => word("diskSpace:known.kind", k.kind) }),
+        field("path", t("diskSpace:crowded.directory"), { ...fixed, phone: "below", cell: (k) => <span className="text-xs"><FileLink path={k.path} /></span> }),
+        field("bytes", t("diskSpace:files.size"), { ...size, cell: (k) => formatBytes(k.bytes) }),
+    ] satisfies CompleteColumn<DiskSpaceKnown>[],
+    crowded: [
+        field("path", t("diskSpace:crowded.directory"), { ...fixed, primary: true, cell: (d) => <span className="text-xs"><FileLink path={d.path} /></span> }),
+        field("entries", t("diskSpace:crowded.entries"), { ...size, cell: (d) => formatCount(d.entries) }),
+    ] satisfies CompleteColumn<Crowded>[],
+});
 
 /** What a search found. */
 export default function Result({ result: r }: { result: DiskSpaceResult }) {
+    const t = useT();
     const fs = r.file_system;
+    const { deleted, files, known, crowded } = useMemo(() => columns(t), [t]);
     return (
         <div className="flex flex-col gap-7">
             <Limits result={r} />
-            <Section title="Largest first" aside={`${COUNT.format(r.files)} files in ${COUNT.format(r.directories)} directories`}>
+            <Section title={t("diskSpace:largest.title")} aside={t("diskSpace:largest.counts", { files: formatCount(r.files), directories: formatCount(r.directories) })}>
                 <div className="overflow-hidden rounded-lg border border-border py-1">
                     <Tree dir={r.tree} path={fs.mountpoint} total={fs.used_bytes} />
                 </div>
                 <p className="mt-2 text-xs text-text-secondary">
-                    Found: {formatBytes(r.found_bytes)}. Deleted but still open: {formatBytes(r.deleted_bytes)}. Not explained: {formatBytes(r.unexplained_bytes)}, such as
-                    files below a mount, snapshots, and what the file system needs itself.
+                    {t("diskSpace:largest.sums", {
+                        found: formatBytes(r.found_bytes), deleted: formatBytes(r.deleted_bytes), unexplained: formatBytes(r.unexplained_bytes),
+                    })}
                 </p>
             </Section>
             {r.deleted.length > 0 && (
-                <Section title="Deleted, but still open" aside={some(r.deleted.length, r.deleted_files, formatBytes(r.deleted_bytes))}>
+                <Section title={t("diskSpace:deleted.title")} aside={some(r.deleted.length, r.deleted_files, formatBytes(r.deleted_bytes))}>
                     <DataTable
                         mode="complete"
                         id="disk-space-deleted"
+                        // i18n-ignore: the shared table makes its sentences from it
                         noun="file"
                         state={FIXED_TABLE}
                         rows={r.deleted}
                         // Two deleted files can have had the same path.
                         rowID={(d) => `${d.path} ${d.pid} ${d.bytes}`}
-                        columns={DELETED}
+                        columns={deleted}
                         empty={null}
-                        notice={<p className="text-xs text-text-secondary">The space is free once the program is restarted.</p>}
+                        notice={<p className="text-xs text-text-secondary">{t("diskSpace:deleted.why")}</p>}
                     />
                 </Section>
             )}
             {r.known.length > 0 && (
-                <Section title="Places that grow" aside="One can be inside another">
-                    <DataTable mode="complete" id="disk-space-known" noun="place" state={FIXED_TABLE} rows={r.known} rowID={(k) => k.path} columns={PLACES} empty={null} />
+                <Section title={t("diskSpace:known.title")} aside={t("diskSpace:known.aside")}>
+                    <DataTable
+                        mode="complete"
+                        id="disk-space-known"
+                        // i18n-ignore: the shared table makes its sentences from it
+                        noun="place"
+                        state={FIXED_TABLE} rows={r.known} rowID={(k) => k.path} columns={known} empty={null} />
                 </Section>
             )}
             {r.largest_files.length > 0 && (
-                <Section title="Largest files">
-                    <DataTable mode="complete" id="disk-space-files" noun="file" state={FIXED_TABLE} rows={r.largest_files} rowID={(f) => f.path} columns={FILES} empty={null} />
+                <Section title={t("diskSpace:files.title")}>
+                    <DataTable
+                        mode="complete"
+                        id="disk-space-files"
+                        // i18n-ignore: the shared table makes its sentences from it
+                        noun="file"
+                        state={FIXED_TABLE} rows={r.largest_files} rowID={(f) => f.path} columns={files} empty={null} />
                 </Section>
             )}
             {r.most_entries.length > 0 && (
-                <Section title="Most files in one directory" aside={fs.inodes > 0 && `${COUNT.format(fs.inodes_used)} of ${COUNT.format(fs.inodes)} inodes used`}>
-                    <DataTable mode="complete" id="disk-space-crowded" noun="directory" state={FIXED_TABLE} rows={r.most_entries} rowID={(d) => d.path} columns={CROWDED} empty={null} />
+                <Section title={t("diskSpace:crowded.title")} aside={fs.inodes > 0 && t("diskSpace:crowded.inodes", { used: formatCount(fs.inodes_used), all: formatCount(fs.inodes) })}>
+                    <DataTable
+                        mode="complete"
+                        id="disk-space-crowded"
+                        // i18n-ignore: the shared table makes its sentences from it
+                        noun="directory"
+                        state={FIXED_TABLE} rows={r.most_entries} rowID={(d) => d.path} columns={crowded} empty={null} />
                 </Section>
             )}
         </div>
     );
 }
 
-const some = (shown: number, all: number, bytes: string) => (all > shown ? `The ${shown} largest of ${COUNT.format(all)}, ${bytes} in all` : `${bytes} in all`);
+const some = (shown: number, all: number, bytes: string) => 
+    all > shown ? t("diskSpace:deleted.someOf", { shown, all: formatCount(all), size: bytes }) : t("diskSpace:deleted.all", { size: bytes });
 
 /** What the numbers leave out. */
 function Limits({ result: r }: { result: DiskSpaceResult }) {
+    const t = useT();
     const notes: ReactNode[] = [];
-    if (!r.agent_is_root) notes.push("The agent does not run as root: it sees fewer directories, and only its own deleted files.");
+    if (!r.agent_is_root) notes.push(t("diskSpace:notes.notRoot"));
     if (r.unreadable_directories > 0) {
-        notes.push(`${COUNT.format(r.unreadable_directories)} ${r.unreadable_directories === 1 ? "directory" : "directories"} could not be read and are not in the sizes.`);
+        notes.push(t("diskSpace:notes.unreadable", { count: r.unreadable_directories, n: formatCount(r.unreadable_directories) }));
     }
-    if (r.shared_blocks) notes.push("Snapshots of Btrfs share blocks, so the sizes can add up to more than is used.");
+    if (r.shared_blocks) notes.push(t("diskSpace:notes.shared"));
     return (
         <>
             {r.stopped_after && (
-                <Alert tone="warning" title={`Stopped after ${STOPPED[r.stopped_after]}`}>
-                    All sizes are at least what is shown.
+                <Alert tone="warning" title={t("diskSpace:stopped.title", { limit: t(`diskSpace:stopped.after.${r.stopped_after}`) })}>
+                    {t("diskSpace:stopped.why")}
                 </Alert>
             )}
             {notes.length > 0 && (
@@ -136,16 +142,16 @@ function Limits({ result: r }: { result: DiskSpaceResult }) {
 }
 
 function Holder({ file: d }: { file: DiskSpaceDeleted }) {
+    const t = useT();
+    const where = !d.service ? "holder" : d.container ? "container" : "service";
     return (
         <>
-            <Mono>{d.process || "?"}</Mono> (PID {d.pid})
-            {d.service && (
-                <>
-                    {" "}
-                    in {d.container ? "container" : "service"} <Mono>{d.service}</Mono>
-                </>
-            )}
-            {d.processes > 1 && ` and ${d.processes - 1} more`}
+            <Trans
+                k={`diskSpace:deleted.${where}`}
+                values={{ process: d.process || "?", pid: d.pid, service: d.service ?? "" }}
+                parts={{ mono: <Mono /> }}
+            />
+            {d.processes > 1 && ` ${t("diskSpace:deleted.more", { n: d.processes - 1 })}`}
         </>
     );
 }

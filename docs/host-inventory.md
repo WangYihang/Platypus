@@ -923,7 +923,7 @@ under `/proc` and `/sys`, and asks disks how they are with one command, see
 | `memory_uncorrected` (memory errors that ECC could not correct) | high |
 | `raid_degraded` (a software RAID misses a disk or is broken) | high |
 | `pool_degraded` (a Btrfs file system misses a device, or a ZFS pool is not `ONLINE`) | high |
-| `disk_offline` (the kernel gave up on a disk) | high |
+| `disk_offline` (the kernel took a disk offline) | high |
 | `machine_check`, `kernel_oops` (an error of the processor or of the kernel since the start) | high |
 | `memory_corrected` | medium |
 | `crash_dump` (in `/sys/fs/pstore` or `/var/crash`) | medium |
