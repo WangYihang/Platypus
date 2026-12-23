@@ -20,7 +20,7 @@ import (
 // forwardCmd forwards ports through a host (#491,
 // docs/design/port-forwarding.md).
 type forwardCmd struct {
-	Local       []string `name:"local" short:"L" sep:"none" placeholder:"[BIND:]PORT:TARGET:PORT" help:"Listen on PORT of this machine and connect to TARGET:PORT from the host. Repeatable."`
+	Local       []string `name:"local" short:"L" sep:"none" placeholder:"[BIND:]PORT:TARGET:PORT" help:"Listen on PORT of this machine and connect to TARGET:PORT from the host. Repeatable. The port asks for no password, and web pages that you visit can send requests to it too: end the command when you no longer need it, above all if the service asks for no password."`
 	Socks       []string `name:"socks" short:"D" sep:"none" placeholder:"[BIND:]PORT" help:"Listen on PORT of this machine as a SOCKS5 proxy that connects from the host. Repeatable."`
 	Server      string   `required:"" env:"PLATYPUS_SERVER" help:"Server URL, e.g. https://platypus.example.com."`
 	CA          string   `name:"ca" type:"existingfile" help:"PEM file of a CA to trust for the server's certificate, in addition to the system roots."`

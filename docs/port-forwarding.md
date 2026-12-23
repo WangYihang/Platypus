@@ -77,6 +77,11 @@ connect; `--allow-remote` lets you listen on an address that others reach.
 SOCKS is not encrypted, so with `-D --allow-remote` the password and the
 traffic cross your local network in clear.
 
+**Web pages that you visit can reach that port too.** As with `ssh -L`, a page
+in your browser can send requests to it, and with a trick of DNS also read the
+answers. End a tunnel when you no longer need it, and take special care with
+services that ask for no password.
+
 **Who connected where is in the activity log**: each tunnel with its user,
 host and duration, and each target it was used for, with the number of
 connections, bytes and failures, and the addresses a name led to. What was

@@ -158,7 +158,9 @@ whose two ends have the same address reached the host itself and is reset,
 even if no interface has that address.
 
 The server checks what it can and sends the rules with each request; the
-agent decides. The rules for alert webhooks (`internal/notify/webhook.go`)
+agent decides. The server also checks the address that the agent reports for
+each connection. That finds mistakes, not lies: a compromised agent can report
+any address. The rules for alert webhooks (`internal/notify/webhook.go`)
 have a list of their own and go on refusing metadata.
 
 **Not covered:** ways back to the host that it cannot see. If a router or
@@ -185,6 +187,7 @@ password; on a shared machine the same holds for it, and the docs say so.
 | Connections of one user through one host / of all | 128 / 256 |
 | Connecting tunnels from one address | 60, then one a second |
 | New connections per tunnel | 50 a second, which also slows a port scan |
+| Streams of a tunnel that are not closed by both ends | 160, and 32 not accepted yet |
 | Connecting to a target | 10 s |
 | A connection without a byte either way | 30 min |
 | A tunnel without a connection | 30 min |
@@ -194,6 +197,12 @@ Tunnel counts and the last three times are server settings; a change also
 applies to open tunnels. A refusal names the limit. Tunnels are counted over
 all replicas, connections and the connecting of tunnels on each replica. A
 connection counts before the server reads what it is for, at most 4 KiB.
+
+A stream counts for its tunnel until both ends have closed it, also if it was
+refused. The server keeps up to 256 KiB of data for each, in buffers of up to
+twice that, so **a tunnel takes at most 96 MiB**. If the CLI does not close a
+stream, the server drops it after 30 s; a tunnel that leaves more than 64 open,
+and then more than one a minute, ends.
 
 A tunnel in steady use therefore stays open for as long as its user may have
 it. A program that keeps a connection busy, such as a database pool with a
@@ -255,6 +264,7 @@ the row. Each replica keeps its open tunnels in memory and checks them when:
 | Sign-out, revoked or expired token, changed password, role changed, removed from the project | the user may no longer | 4004 `access_ended` |
 | A switch turned off | | 4004 `turned_off` |
 | Fewer tunnels allowed than are open | the latest end | 4004 `too_many_tunnels` |
+| The CLI leaves streams open, see "Limits" | | 4004 `streams_left_open` |
 | The times under "Limits" | only the periodic check finds them | 4004 `idle`, `time_limit` |
 | Targets changed | the tunnel stays; connections end that the new list does not allow **where they lead**, whatever name was asked for | |
 | Host archived, rejected, its certificate revoked | its link closes, and with it every connection | 4003 `link_lost` |

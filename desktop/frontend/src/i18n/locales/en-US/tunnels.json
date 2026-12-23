@@ -41,7 +41,7 @@
         "targetError": "Write a name or an address and a port, such as db.internal:5432.",
         "port": "Port on your computer",
         "portError": "Write a port from 1 to 65535.",
-        "portsNote": "While the tunnel is open, every user of your computer can use this port: it has no password.",
+        "portsNote": "While the tunnel is open, every user of your computer can use this port: it has no password. Web pages that you visit can send requests to it too, so end the tunnel when you no longer need it, above all if the service asks for no password.",
         "socksNote": "Your programs choose the target. The command prints the address of the proxy with a password; keep the password on, as without it (--no-auth) every user of your computer can use the proxy.",
         "allowed": "This project allows: <targets>{{targets}}</targets>",
         "allowedNone": "This project does not allow any target yet, so a tunnel leads nowhere. A project admin can add targets in the project's settings.",
