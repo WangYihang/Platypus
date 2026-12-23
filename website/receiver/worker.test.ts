@@ -85,8 +85,10 @@ test("refuses what is too large, wrong, too much or somewhere else", async (t) =
     assert.equal((await ask("POST", "", JSON.stringify(document(1)), { "content-length": "unknown" })).status, 413);
     assert.equal((await ask("POST", "", "{")).status, 400);
     assert.equal((await send(document(1, { note: "x" }))).status, 400);
-    assert.equal((await ask("DELETE", "/x")).status, 400);
-    assert.equal((await ask("DELETE")).status, 400);
+    assert.equal((await ask("DELETE", "", '{"id":"x"}')).status, 400);
+    assert.equal((await ask("DELETE", "", "null")).status, 400);
+    assert.equal((await ask("DELETE")).status, 413);
+    assert.equal((await ask("DELETE", `/${id(1)}`)).status, 404);
     assert.equal((await ask("PUT", "", "x")).status, 405);
     assert.equal((await ask("GET", "/x")).status, 404);
     assert.equal(db.rows("SELECT * FROM documents").length, 0);
@@ -109,9 +111,9 @@ test("deletes every document of a number, and no other", async (t) => {
     await send(document(2));
     await later(7);
     await send(document(1));
-    assert.equal((await ask("DELETE", `/${id(1)}`)).status, 204);
+    assert.equal((await ask("DELETE", "", JSON.stringify({ id: id(1) }))).status, 204);
     assert.deepEqual(db.rows("SELECT id FROM documents"), [{ id: id(2) }]);
-    assert.equal((await ask("DELETE", `/${id(1)}`)).status, 204);
+    assert.equal((await ask("DELETE", "", JSON.stringify({ id: id(1) }))).status, 204);
 });
 
 test("totals: a week once it is over, with those who stayed", async (t) => {
@@ -157,4 +159,15 @@ test("a document is kept for as long as said, a total stays", async (t) => {
     assert.equal(db.rows("SELECT * FROM documents").length, 0);
     assert.equal(db.rows("SELECT * FROM days").length, 0);
     assert.equal(db.rows("SELECT * FROM totals WHERE field = 'servers'").length, 1);
+});
+
+test("old documents go even if counting fails", async (t) => {
+    const { send, db } = receiver(t);
+    await send(document(1));
+    t.mock.timers.tick(list.keep_days * DAY);
+    await send(document(2));
+    t.mock.timers.tick(7 * DAY);
+    db.rows("DROP TABLE totals");
+    await assert.rejects(daily(db, Date.now()));
+    assert.deepEqual(db.rows("SELECT id FROM documents"), [{ id: id(2) }]);
 });

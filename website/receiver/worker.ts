@@ -2,7 +2,7 @@
 // that shares them, and answers with the totals:
 //
 //   POST   /api/usage        a document
-//   DELETE /api/usage/<id>   every document with this number
+//   DELETE /api/usage        every document with the number in {"id": "…"}
 //   GET    /api/usage        the totals of the last 52 weeks
 //
 // It neither reads nor stores the address a request came from.
@@ -58,14 +58,17 @@ export function valid(doc: unknown): doc is { id: string } {
 
 const answer = (status: number, text = "") => new Response(status === 204 ? null : `${text}\n`, { status });
 
-async function receive(request: Request, db: Database, now: number) {
+/** What was sent as JSON, or the answer that refuses it. */
+async function sent(request: Request): Promise<unknown> {
     if (!(Number(request.headers.get("content-length") ?? NaN) <= MOST_BYTES)) return answer(413, "the document is too large, or its size is missing");
-    let doc: unknown;
     try {
-        doc = JSON.parse(await request.text());
+        return JSON.parse(await request.text());
     } catch {
         return answer(400, "not JSON");
     }
+}
+
+async function receive(doc: unknown, db: Database, now: number) {
     if (!valid(doc)) return answer(400, "not a document of the usage statistics");
     const { id, ...rest } = doc;
 
@@ -81,8 +84,10 @@ async function receive(request: Request, db: Database, now: number) {
     return answer(204);
 }
 
-async function remove(id: string, db: Database) {
-    if (!fields.some((f) => f.name === "id" && allowed(f, id))) return answer(400, "not a number of a server");
+/** The number is not in the address, which Cloudflare's analytics show next to the IP address. */
+async function remove(doc: unknown, db: Database) {
+    const id = inside(doc, "id");
+    if (typeof id !== "string" || !fields.some((f) => f.name === "id" && allowed(f, id))) return answer(400, "not a number of a server");
     await db.prepare("DELETE FROM documents WHERE id = ?1").bind(id).run();
     return answer(204);
 }
@@ -117,8 +122,15 @@ export async function published(db: Database, now: number): Promise<UsageWeek[]>
     return [...weeks.values()].filter((w) => enough(w.week));
 }
 
-/** Makes the totals of the weeks that are over, and deletes what is old. */
+/** Deletes what is old, and makes the totals of the weeks that are over. */
 export async function daily(db: Database, now: number) {
+    // First, so that it is done even if counting fails. Counted from the Monday
+    // of the week, so that no document is kept for longer than said.
+    const old = day(now - list.keep_days * DAY);
+    await db.batch([
+        db.prepare("DELETE FROM documents WHERE week <= ?1").bind(old),
+        db.prepare("DELETE FROM days WHERE day <= ?1").bind(old),
+    ]);
     const { results } = await db
         .prepare("SELECT DISTINCT week FROM documents WHERE week < ?1 AND week NOT IN (SELECT week FROM totals WHERE field = 'servers')")
         .bind(monday(now))
@@ -137,13 +149,6 @@ export async function daily(db: Database, now: number) {
             stayed(8),
         ]);
     }
-    // Counted from the Monday of the week, so that no document is kept for
-    // longer than said, and one of a Sunday for six days less.
-    const old = day(now - list.keep_days * DAY);
-    await db.batch([
-        db.prepare("DELETE FROM documents WHERE week <= ?1").bind(old),
-        db.prepare("DELETE FROM days WHERE day <= ?1").bind(old),
-    ]);
 }
 
 /** The published totals, from the cache if they are not older than an hour:
@@ -160,13 +165,14 @@ async function totals(request: Request, env: Env, ctx: Context, now: number) {
 async function route(request: Request, env: Env, ctx: Context, now: number) {
     const { pathname } = new URL(request.url);
     const { method } = request;
-    if (pathname !== PATH && !(method === "DELETE" && pathname.startsWith(`${PATH}/`))) return answer(404, "not found");
+    if (pathname !== PATH) return answer(404, "not found");
     // One limit for all, by what is asked, so that no address is needed.
     if (!(await env.LIMIT.limit({ key: method })).success) return answer(429, "too many requests");
-    if (method === "POST") return receive(request, env.DB, now);
-    if (method === "DELETE") return remove(pathname.slice(PATH.length + 1), env.DB);
     if (method === "GET") return totals(request, env, ctx, now);
-    return answer(405, "POST, DELETE or GET");
+    if (method !== "POST" && method !== "DELETE") return answer(405, "POST, DELETE or GET");
+    const doc = await sent(request);
+    if (doc instanceof Response) return doc;
+    return method === "POST" ? receive(doc, env.DB, now) : remove(doc, env.DB);
 }
 
 export default {

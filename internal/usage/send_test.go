@@ -32,11 +32,13 @@ func (r *receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		w.WriteHeader(r.status)
 		return
 	}
-	switch id, deletes := strings.CutPrefix(req.URL.Path, path+"/"); {
-	case req.Method == http.MethodDelete && deletes:
-		delete(r.docs, id)
-	case req.Method == http.MethodPost && req.URL.Path == path:
-		raw, _ := io.ReadAll(req.Body)
+	raw, _ := io.ReadAll(req.Body)
+	switch {
+	case req.Method == http.MethodDelete && req.RequestURI == path:
+		var which struct{ ID string }
+		_ = json.Unmarshal(raw, &which)
+		delete(r.docs, which.ID)
+	case req.Method == http.MethodPost && req.RequestURI == path:
 		if err := Check(raw); err != nil {
 			r.t.Error(err)
 		}
@@ -203,6 +205,27 @@ func TestAFailureIsShownAndNotRepeated(t *testing.T) {
 		if err := w.pass(2 * day); err != nil || w.r.asked != 2 || !w.state().Last.OK {
 			t.Errorf("%d: a week later asked %d times, %v", status, w.r.asked, err)
 		}
+	}
+}
+
+// What a broken receiver answers is stored as the error: only the start of it.
+func TestALongAnswerIsCut(t *testing.T) {
+	w := newWorld(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		conn, _, err := http.NewResponseController(rw).Hijack()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		_, _ = conn.Write([]byte("HTTP/1.1 " + strings.Repeat("x", 8<<10) + "\r\n\r\n"))
+		_ = conn.Close()
+	}))
+	defer srv.Close()
+	w.Address = srv.URL
+	w.share(true)
+	_ = w.pass(day)
+	if last := w.state().Last; last == nil || last.OK || last.Error == "" || len(last.Error) > 200 {
+		t.Errorf("last %+v", last)
 	}
 }
 

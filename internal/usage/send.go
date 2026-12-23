@@ -18,10 +18,18 @@ const path = "/api/usage"
 // look is how often Run looks whether a document is due.
 const look = 10 * time.Minute
 
-// client tries once and follows no redirect. It uses HTTPS_PROXY.
+// client tries once and follows no redirect. It uses HTTPS_PROXY, and shares
+// no connection with other requests of the server.
 var client = &http.Client{
+	Transport:     transport(),
 	Timeout:       10 * time.Second,
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+func transport() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.MaxResponseHeaderBytes = 16 << 10
+	return t
 }
 
 // ReceiverError says that the receiver did not do what it was asked.
@@ -81,7 +89,7 @@ func (s *Service) sendIfDue(ctx context.Context) error {
 	if err := s.save(ctx, keyAttempt, &try); err != nil {
 		return err
 	}
-	sent := s.ask(ctx, http.MethodPost, path, raw)
+	sent := s.ask(ctx, http.MethodPost, raw)
 	try.OK, try.Error = sent == nil, ""
 	if sent != nil {
 		try.Error = sent.Error()
@@ -97,29 +105,32 @@ func (s *Service) sendIfDue(ctx context.Context) error {
 	return errors.Join(sent, s.save(ctx, keyAttempt, &try))
 }
 
-// remove deletes what the receiver has under the number.
+// remove deletes what the receiver has under the number. It is not in the
+// address, which others log next to the IP address, such as Cloudflare.
 func (s *Service) remove(ctx context.Context, id string) error {
-	return s.ask(ctx, http.MethodDelete, path+"/"+id, nil)
+	raw, err := json.Marshal(map[string]string{"id": id})
+	if err != nil {
+		return err
+	}
+	return s.ask(ctx, http.MethodDelete, raw)
 }
 
 // ask sends one request to the receiver, which confirms with 204.
-func (s *Service) ask(ctx context.Context, method, path string, body []byte) error {
+func (s *Service) ask(ctx context.Context, method string, body []byte) error {
 	req, err := http.NewRequestWithContext(ctx, method, s.Address+path, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
 	// Go would send its own name.
 	req.Header.Set("User-Agent", "Platypus")
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
+	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
-		// Without the address, which may end in the number.
 		if u, ok := errors.AsType[*url.Error](err); ok {
 			err = u.Err
 		}
-		return err
+		// It can quote what the receiver sent, and is stored.
+		return fmt.Errorf("%.200s", err)
 	}
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusNoContent {

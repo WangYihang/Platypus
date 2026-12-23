@@ -29,7 +29,7 @@ Hosts count if they were seen in the last 30 days. There is no free text: every 
 - **Asked once:** a card for global administrators, when the first host is connected. It shows the document, says that there is a number and what for, and offers "No thanks" and "Share". There is no third way out, and both buttons look alike. One answer counts for all administrators and all later versions.
 - **Admin → Settings** has the switch, the number, the document as it would be sent now, and the last one sent. The same code makes it for the page and for sending.
 - The first document leaves a day after switching on, so a mistake can be undone.
-- **Turning off** stops sending at once and offers "delete what was sent": the server asks the receiver by its number. If that fails, the page says so and keeps the number, so that one can try again. Totals of past weeks stay; they contain no number.
+- **Turning off** stops sending at once and offers "delete what was sent": the server asks the receiver by its number, which is in the body of the request: Cloudflare's analytics show addresses of pages next to IP addresses. If that fails, the page says so and keeps the number, so that one can try again. Totals of past weeks stay; they contain no number.
 - **A new number** first deletes what was sent under the old one, which nobody could find afterwards.
 - `PLATYPUS_USAGE_STATISTICS=false` or `DO_NOT_TRACK=1` turns it off for good, without a card. Answers and deletions are in the activity log.
 
@@ -52,11 +52,11 @@ A small Cloudflare Worker of its own, in `website/receiver`. [Free plan](https:/
 | KV | 1,000 writes a day | Cannot count |
 | Analytics Engine | 100,000 points a day | Cannot delete a single server's data |
 
-- **Single documents** are kept for 90 days, by number and week. Comparing a week with the one 8 weeks before needs 63; the rest is time to repair the job that counts. It runs daily.
+- **Single documents** are kept for 90 days, by number and week. Comparing a week with the one 8 weeks before needs 63; the rest is time to repair the job that counts. It runs daily, and deletes before it counts.
 - **Totals** stay for good: week, field, value, number of servers; also how many are still there after 4 and 8 weeks. A deleted document is gone at once, but Cloudflare can restore the database for 7 more days, which cannot be switched off.
-- **Cost:** none. A document writes 3 rows. At a limit, requests fail; nothing is charged.
-- **Nonsense:** 4 KB at most, known fields and values only, a limit per minute, and 1,000 documents a day, enough for 7,000 servers. Anyone can still invent documents; the website says so, and a spoilt week can be removed.
-- **IP addresses:** neither read nor stored. Cloudflare's logs, on by default for new Workers, can hold them for up to 7 days, so ours are switched off. Cloudflare itself sees every connection, as any host does.
+- **Cost:** none. A document writes 3 rows. At a limit, requests fail; nothing is charged. The 100,000 requests a day of the free plan are for all Workers of the account together, so a flood here stops the others too; static files are not counted.
+- **Nonsense:** 4 KB at most, known fields and values only, a limit per minute in each of Cloudflare's locations, and 1,000 documents a day, enough for 7,000 servers. Anyone can still invent documents; the website says so, and a spoilt week can be removed.
+- **IP addresses:** neither read nor stored. Cloudflare's logs, on by default for new Workers, can hold them for up to 7 days, so ours are switched off. The [analytics](https://developers.cloudflare.com/analytics/graphql-api/limits/) of the domain cannot be: for at least 31 days they show its owner requests with IP address and path, though not what was sent. Cloudflare itself sees every connection, as any host does.
 
 **The address** follows from that of the website, `Address` in `internal/website`, which the plugin directory (#552) needs too. It is empty until there is a domain, and then there is no card and no switch, and nothing is sent. The receiver answers on a path of the same domain.
 
