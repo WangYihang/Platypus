@@ -21,7 +21,9 @@ const look = 10 * time.Minute
 
 // again is when a server that was one too many tries a second time: at any time
 // of the next day, as the receiver counts by the minute and by the day.
-func again() time.Duration { return time.Hour + rand.N(23*time.Hour) }
+func again() time.Duration {
+	return time.Hour + rand.N(23*time.Hour) //nolint:gosec // G404: only spreads the tries, nothing secret
+}
 
 // client tries once and follows no redirect. It uses HTTPS_PROXY, and shares
 // no connection with other requests of the server.
