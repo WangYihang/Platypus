@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -74,7 +75,7 @@ type openCall struct {
 	installSchemaVersion int32
 }
 
-func (f *fakeSession) Open(t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error) {
+func (f *fakeSession) OpenContext(_ context.Context, t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error) {
 	var req v2pb.PluginMgmtRequest
 	if err := proto.Unmarshal(metadata, &req); err != nil {
 		return nil, err
@@ -435,7 +436,7 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", nil, "linux", "amd64", bundle, gate(currentAdvertisement())); err != nil {
 		t.Fatalf("reconcile against PrebuiltFS: %v", err)
 	}
-	// 1 list + 25 installs (universal + linux-targeted mandatory entries).
+	// 1 list + the installs (universal + linux-targeted mandatory entries).
 	wantIDs := []string{
 		"com.platypus.sys-info",
 		"com.platypus.sys-env-linux",
@@ -443,6 +444,12 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 		"com.platypus.sys-ssh-audit-linux",
 		"com.platypus.sys-autostart-linux",
 		"com.platypus.sys-containers-linux",
+		"com.platypus.sys-credential-files-linux",
+		"com.platypus.sys-net-security-linux",
+		"com.platypus.sys-pkg-audit-linux",
+		"com.platypus.sys-hardware-linux",
+		"com.platypus.sys-devtools-linux",
+		"com.platypus.sys-git-repos-linux",
 		"com.platypus.sys-logins-linux",
 		"com.platypus.sys-home-proof",
 		"com.platypus.sys-cron-reboot-linux",
@@ -463,6 +470,19 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 		"com.platypus.sys-security",
 		"com.platypus.sys-config-audit",
 	}
+	// These may wait for their first signed bundle.
+	unsigned := []string{
+		"com.platypus.sys-credential-files-linux", "com.platypus.sys-net-security-linux", "com.platypus.sys-pkg-audit-linux",
+		"com.platypus.sys-hardware-linux", "com.platypus.sys-devtools-linux", "com.platypus.sys-git-repos-linux",
+	}
+	cat, err := loadSystemPluginCatalog(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantIDs = slices.DeleteFunc(wantIDs, func(id string) bool {
+		_, bundled := cat.latestByID[id]
+		return !bundled && slices.Contains(unsigned, id)
+	})
 	if len(sess.calls) != 1+len(wantIDs) {
 		t.Fatalf("calls = %d (%+v); want list + %d mandatory installs", len(sess.calls), sess.calls, len(wantIDs))
 	}
@@ -808,18 +828,20 @@ func TestReconcileSystemPlugins_RecordsScopeWidening(t *testing.T) {
 	stagePublisherKey(t, root)
 	stageBundle(t, root, "com.platypus.sys-info", "2.0.0", nil)
 	stageBundle(t, root, "com.platypus.sys-process", "2.0.0", nil)
+	stageBundle(t, root, "com.platypus.sys-network", "2.0.0", nil)
 	sysKey := agentplugin.SystemPublisherKeyID()
 	logOnly := []*v2pb.PluginCapabilityScope{{Family: "log"}}
 	withSysinfo := []*v2pb.PluginCapabilityScope{{Family: "log"}, {Family: "sysinfo"}}
 	sess := &fakeSession{
 		// sys-info 1.0.0 declared only log: 2.0.0 adds sysinfo, granted
-		// by the reconcile. sys-process already had it.
-		installedVersions: map[string]string{"com.platypus.sys-info": "1.0.0", "com.platypus.sys-process": "1.0.0"},
-		publisherKeys:     map[string]string{"com.platypus.sys-info": sysKey, "com.platypus.sys-process": sysKey},
+		// by the reconcile. sys-process already had it. The agent has
+		// the same of sys-network, but did not tell its scopes.
+		installedVersions: map[string]string{"com.platypus.sys-info": "1.0.0", "com.platypus.sys-process": "1.0.0", "com.platypus.sys-network": "1.0.0"},
+		publisherKeys:     map[string]string{"com.platypus.sys-info": sysKey, "com.platypus.sys-process": sysKey, "com.platypus.sys-network": sysKey},
 		scopes:            map[string][]*v2pb.PluginCapabilityScope{"com.platypus.sys-info": logOnly, "com.platypus.sys-process": withSysinfo},
-		granted:           map[string][]string{"com.platypus.sys-process": {"log", "sysinfo"}},
+		granted:           map[string][]string{"com.platypus.sys-process": {"log", "sysinfo"}, "com.platypus.sys-network": {"log", "sysinfo"}},
 	}
-	specs := specsOf("com.platypus.sys-info", "com.platypus.sys-process")
+	specs := specsOf("com.platypus.sys-info", "com.platypus.sys-process", "com.platypus.sys-network")
 	if err := reconcileSystemPlugins(ctx, sess, "agent-w", specs, "linux", "amd64", os.DirFS(root), newPluginGate(ctx, db, "agent-w")); err != nil {
 		t.Fatal(err)
 	}
@@ -829,8 +851,8 @@ func TestReconcileSystemPlugins_RecordsScopeWidening(t *testing.T) {
 			installs++
 		}
 	}
-	if installs != 2 {
-		t.Fatalf("calls = %+v, want both upgraded", sess.calls)
+	if installs != 3 {
+		t.Fatalf("calls = %+v, want all upgraded", sess.calls)
 	}
 	rec.Close()
 	rows, _, err := db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"plugin.system.scope_widened"}})
@@ -843,7 +865,7 @@ func TestReconcileSystemPlugins_RecordsScopeWidening(t *testing.T) {
 		t.Fatalf("row = %+v", r)
 	}
 	snap, err := db.HostPlugins().ReportedByHost(ctx, h.ID)
-	if err != nil || len(snap) != 2 {
+	if err != nil || len(snap) != 3 {
 		t.Fatalf("snapshot = %+v, %v", snap, err)
 	}
 }

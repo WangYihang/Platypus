@@ -26,11 +26,16 @@ type auditKind struct {
 	what, view   string
 	limits       auditLimits
 	rulesVersion int
+	access       bool // KindSpec.Access
 	// items reads an item by its "item", for each that the kind has.
 	items    map[string]func(json.RawMessage) (*storage.AuditItem, error)
 	evaluate func([]*storage.AuditItem) []*storage.AuditFinding
 	// complete, if not nil, turns what was collected into what is stored.
 	complete func(ctx context.Context, ask askHost, cover *hostaudit.Coverage, items []*storage.AuditItem) []*storage.AuditItem
+	// carried are the types that a collection does not collect and takes
+	// over from what is stored, which restore reads.
+	carried []string
+	restore func([]*storage.AuditItem) error
 }
 
 // askHost calls a method of another plugin on the host.
@@ -58,13 +63,14 @@ var credentialFiles = &auditKind{
 }
 
 // auditKinds has each such kind.
-var auditKinds = map[string]*auditKind{credentialFiles.kind: credentialFiles, networkSecurity.kind: networkSecurity}
+var auditKinds = map[string]*auditKind{credentialFiles.kind: credentialFiles, networkSecurity.kind: networkSecurity, packageAudit.kind: packageAudit, hardwareAudit.kind: hardwareAudit, developerTools.kind: developerTools, gitRepositories.kind: gitRepositories}
 
 // spec is the kind's entry in the registry.
 func (k *auditKind) spec() KindSpec {
 	return KindSpec{
 		Kind:    k.kind,
 		Plugins: k.plugins,
+		Access:  k.access,
 		Collect: func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error) {
 			audit, err := k.collect(ctx, svc, db, host, k.limits)
 			return k.statusWarnings(audit), err
@@ -159,6 +165,17 @@ func firstNames[V any](names map[string]V, limit int) []string {
 	return append([]string{}, out[:min(len(out), limit)]...)
 }
 
+// completeTimeout is for a call of complete: a package manager may think for
+// long, but what was collected must still be stored afterwards.
+func completeTimeout(ctx context.Context) (context.Context, context.CancelFunc, uint32) {
+	timeout := 90 * time.Second
+	if end, ok := ctx.Deadline(); ok {
+		timeout = max(time.Second, min(timeout, time.Until(end)-10*time.Second))
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	return ctx, cancel, uint32(timeout.Milliseconds())
+}
+
 // collect runs one collection and stores it with its findings, under the
 // rules of CollectAutostart.
 func (k *auditKind) collect(
@@ -183,20 +200,37 @@ func (k *auditKind) collect(
 	}
 	if k.complete != nil {
 		s.list = k.complete(ctx, func(ctx context.Context, plugin, method string, out any) error {
-			return CallPluginJSON(ctx, svc, host.AgentID, plugin, method, struct{}{}, out)
+			ctx, cancel, timeout := completeTimeout(ctx)
+			defer cancel()
+			return callPluginJSON(ctx, svc, host.AgentID, plugin, method, timeout, struct{}{}, out)
 		}, &s.audit.Coverage, s.list)
 	}
-	for _, it := range s.list {
-		s.audit.Types[it.Type]++
-	}
-	s.audit.ItemsTotal = len(s.list)
 	s.audit.Users = firstNames(s.perUser, auditMaxUsers)
-	s.audit.ItemsDigest = contentHash(s.list)
-	undated := *s.audit
+	return s.audit, db.HostAudits(k.kind).Rebuild(ctx, host.ID, k.carried,
+		func(_ *storage.HostSnapshot, carried []*storage.AuditItem) (*storage.AuditSave, error) {
+			if len(carried) == 0 {
+				return k.head(host, s.audit, s.list)
+			}
+			if err := k.restore(carried); err != nil {
+				return nil, err
+			}
+			return k.head(host, s.audit, append(s.list, carried...))
+		})
+}
+
+// head makes audit that of list.
+func (k *auditKind) head(host *storage.Host, audit *hostaudit.Audit, list []*storage.AuditItem) (*storage.AuditSave, error) {
+	audit.Types = map[string]int{}
+	for _, it := range list {
+		audit.Types[it.Type]++
+	}
+	audit.ItemsTotal = len(list)
+	audit.ItemsDigest = contentHash(list)
+	undated := *audit
 	undated.CollectedAtUnix = 0
-	snap, err := auditSnapshot(host, s.audit.CollectedAtUnix, s.audit, &undated)
+	snap, err := auditSnapshot(host, audit.CollectedAtUnix, audit, &undated)
 	if err != nil {
 		return nil, err
 	}
-	return s.audit, db.HostAudits(k.kind).Save(ctx, snap, s.list, k.evaluate(s.list))
+	return &storage.AuditSave{Snapshot: snap, Items: list, Findings: k.evaluate(list)}, nil
 }

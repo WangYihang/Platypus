@@ -241,3 +241,17 @@ func TestFanOutRPC_EmptyInput(t *testing.T) {
 		t.Errorf("results = %v, want empty", got)
 	}
 }
+
+// A panic in one agent's call is that agent's error.
+func TestFanOutRPC_Panic(t *testing.T) {
+	disp := func(_ context.Context, id string, _ *v2pb.RpcRequest) (*v2pb.RpcResponse, error) {
+		if id == "agent-a" {
+			panic("unexpected answer")
+		}
+		return &v2pb.RpcResponse{}, nil
+	}
+	got := FanOutRPC(context.Background(), []string{"agent-a", "agent-b"}, &v2pb.RpcRequest{}, FanOutOptions{}, disp)
+	if got[0].Err == nil || got[1].Err != nil || got[1].Resp == nil {
+		t.Fatalf("results = %+v", got)
+	}
+}

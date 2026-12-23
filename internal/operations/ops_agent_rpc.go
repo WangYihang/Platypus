@@ -62,6 +62,21 @@ type BulkPluginCallRequest struct {
 	TimeoutMs uint32 `json:"timeout_ms,omitempty"`
 }
 
+// pluginRef is the call r makes; nil while it does not name one, which the
+// operation refuses.
+func (r *BulkPluginCallRequest) pluginRef() *PluginRef {
+	if r.PluginID == "" || r.Method == "" {
+		return nil
+	}
+	return &PluginRef{PluginID: r.PluginID, Method: r.Method, Payload: r.Payload}
+}
+
+func (r *BulkPluginCallRequest) scope() Scope {
+	sc := r.BulkRequest.scope()
+	sc.Plugin = r.pluginRef()
+	return sc
+}
+
 // BulkReply is one agent's outcome, in request order. Err is set when
 // the call did not complete (offline, transport, no response, or an
 // error the agent reported for the whole RPC); otherwise Resp holds
@@ -172,14 +187,19 @@ func (s *Service) bulkPluginCall(ctx context.Context, c *Call, req *BulkPluginCa
 	if req.Method == "" {
 		return nil, Errorf(apierror.CodeInvalidArgument, "method is required")
 	}
-	c.setMeta("plugin_id", req.PluginID)
-	c.setMeta("method", req.Method)
 	c.setMeta("agents", len(req.Agents))
-	return s.fanOut(ctx, &req.BulkRequest, &v2pb.RpcRequest{
+	res, err := s.fanOut(ctx, &req.BulkRequest, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_PluginCall{PluginCall: &v2pb.PluginCallRequest{
 			PluginId: req.PluginID, Method: req.Method, Payload: req.Payload, TimeoutMs: req.TimeoutMs,
 		}},
 	})
+	if err != nil {
+		return nil, err
+	}
+	if err := s.maskPluginReplies(ctx, c, req.pluginRef(), res.Replies); err != nil {
+		return nil, err
+	}
+	return res, nil
 }
 
 // fanOut sends rpc to every agent of req, at most MaxConcurrency at a

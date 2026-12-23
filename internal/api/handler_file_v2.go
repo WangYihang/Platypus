@@ -70,6 +70,7 @@ func RegisterV2FileRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *
 // @Failure     400 {object} errorJSON "no path"
 // @Failure     403 {object} deniedJSON "missing files:write"
 // @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     408 {object} errorJSON "the caller's access ended while it ran"
 // @Failure     413 {object} errorJSON "larger than the agent on this host can take"
 // @Failure     501 {object} errorJSON "append, and the agent is too old for it"
 // @Failure     502 {object} errorJSON "the agent failed or did not write every byte; the file may be incomplete"
@@ -77,10 +78,11 @@ func RegisterV2FileRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/write [put]
 func v2FileUpload(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		files, ok := openHostFiles(c, ops.FsUpload, restCaller(c), "")
+		files, done, ok := openHostFiles(c, ops.FsUpload, restCaller(c), "")
 		if !ok {
 			return
 		}
+		defer done()
 		path := c.Query("path")
 		if path == "" {
 			badRequest(c, "path query param required")
@@ -97,7 +99,7 @@ func v2FileUpload(ops *operations.Service) gin.HandlerFunc {
 			Append: appendMode,
 			Mkdirs: c.Query("mkdirs") == "true",
 		})
-		stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_WRITE, meta,
+		stream, err := files.OpenContext(c.Request.Context(), v2pb.StreamType_STREAM_TYPE_FILE_WRITE, meta,
 			"fs-write-"+c.Param("agent_id"))
 		if err != nil {
 			upstreamError(c, "open stream", err)
@@ -117,7 +119,7 @@ func v2FileUpload(ops *operations.Service) gin.HandlerFunc {
 
 		sent, err := sendBody(stream, c.Request.Body)
 		if err != nil {
-			writeError(c, err)
+			writeCutError(c, err)
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"bytes_written": sent})

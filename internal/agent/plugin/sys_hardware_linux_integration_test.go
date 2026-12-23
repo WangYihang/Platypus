@@ -17,8 +17,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// The tests of sys-hardware-linux run the build from source: it is not
-// signed and staged yet.
+// The tests of sys-hardware-linux run the build from source, so that a
+// change is tested before it is signed.
 const hardwareID = "com.platypus.sys-hardware-linux"
 
 // hardwareItems pages collect_hardware to the end and returns the items by
@@ -65,14 +65,15 @@ func serverKnows(t *testing.T, kind string, it map[string]any) {
 		return
 	}
 	raw, _ := json.Marshal(it)
-	read, err := hardware.Parse(kind, raw)
+	read, err := hardware.Item(kind, raw)
 	if err != nil {
 		t.Errorf("%s: %v", kind, err)
 		return
 	}
-	kept := map[string]any{}
-	raw, _ = json.Marshal(read)
-	_ = json.Unmarshal(raw, &kept)
+	parts := map[string]any{}
+	raw, _ = json.Marshal(read.Item)
+	_ = json.Unmarshal(raw, &parts)
+	kept, _ := parts[kind].(map[string]any)
 	for field := range it {
 		if _, ok := kept[field]; !ok && field != "item" {
 			t.Errorf("the server drops %s of %s", field, kind)

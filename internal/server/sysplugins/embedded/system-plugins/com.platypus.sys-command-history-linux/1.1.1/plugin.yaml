@@ -1,0 +1,80 @@
+api_version: 1
+id: com.platypus.sys-command-history-linux
+name: Command history (linux)
+version: 1.1.1
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Linux user command-history collector. Discovers user home directories
+  from /etc/passwd (every account with a home, wherever it is, service
+  accounts such as postgres or www-data included), /root and /home/*,
+  then parses the history files for
+  bash, zsh, sh, fish, python, mysql, psql, redis, node, sqlite, ruby,
+  php, scala, ghci, csh and tcsh. Parses zsh extended timestamps, bash
+  timestamp lines and fish entries (including multiline commands), and
+  returns entries unredacted with user, shell, source path, stable entry
+  index, line number, timestamp when present, and command.
+
+  Responses are paginated by opaque cursor so each page stays under the
+  agent link frame limit; entry_index is the 0-based position in the
+  history file, which lets the server record new entries incrementally
+  without duplicating the ones it already stored.
+
+  Read scope: /etc/passwd; /home and /root, where any top-level file
+  whose name contains "history" is also read; and, for homes anywhere
+  else, only the standard history file names (the /**/ entries of
+  fs.read: nothing else in those homes). A history
+  file that cannot be read (permission denied, or a symlink out of the
+  scope) is reported in the page's errors instead of skipped silently.
+
+runtime:
+  type: wasm
+  entry: sys_command_history_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: collect_history
+
+capabilities:
+  fs.read:
+    paths:
+      - /etc/passwd
+      - /home
+      - /root
+      # The standard history files of homes outside /home and /root
+      # (#512), e.g. /var/lib/postgresql/.psql_history. Only these
+      # names: nothing else in those homes is readable.
+      - /**/.bash_history
+      - /**/.zsh_history
+      - /**/.zhistory
+      - /**/.sh_history
+      - /**/.ksh_history
+      - /**/.history
+      - /**/.local/share/fish/fish_history
+      - /**/.config/fish/fish_history
+      - /**/.python_history
+      - /**/.mysql_history
+      - /**/.psql_history
+      - /**/.rediscli_history
+      - /**/.redis_history
+      - /**/.node_repl_history
+      - /**/.sqlite_history
+      - /**/.irb_history
+      - /**/.php_history
+      - /**/.scala_history
+      - /**/.ghci_history
+      - /**/.csh_history
+      - /**/.tcsh_history
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_command_history_linux.wasm.minisig

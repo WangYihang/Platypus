@@ -25,6 +25,13 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
+// StampBuild writes this agent's build into resp. It is on every reply,
+// because the server learns from it that an upgrade took place.
+func StampBuild(resp *v2pb.SysInfoResponse) {
+	resp.BuildVersion, resp.BuildCommit, resp.BuildDate = version.Version, version.Commit, version.Date
+	resp.ProtocolVersion = link.ProtocolVersion
+}
+
 // CollectSysInfo gathers a rich snapshot of the agent host: OS /
 // kernel / platform, hardware totals, live CPU / memory / disk,
 // network interfaces, logged-in users, etc. All gopsutil calls are
@@ -47,14 +54,8 @@ func CollectSysInfo(ctx context.Context) *v2pb.SysInfoResponse {
 		// understands Interfaces.
 		NetworkInterfaces: map[string]string{}, //nolint:staticcheck // SA1019: wire compat with older servers
 		SampledAtUnix:     time.Now().Unix(),
-		// Build identity travels on every refresh so server-side host
-		// rows stay accurate after a self-upgrade swap. Sourced from
-		// pkg/version (ldflags-injected at release time).
-		BuildVersion:    version.Version,
-		BuildCommit:     version.Commit,
-		BuildDate:       version.Date,
-		ProtocolVersion: link.ProtocolVersion,
 	}
+	StampBuild(resp)
 
 	if hn, err := os.Hostname(); err == nil {
 		resp.Hostname = hn

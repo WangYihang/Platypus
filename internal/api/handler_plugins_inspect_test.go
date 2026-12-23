@@ -64,11 +64,10 @@ func TestInspectPluginManifestKeyMismatch(t *testing.T) {
 
 func TestInspectPluginManifestRejects(t *testing.T) {
 	for name, body := range map[string]map[string]string{
-		"missing":   {},
-		"not b64":   {"manifest_b64": "%%%"},
-		"bad yaml":  {"manifest_b64": base64.StdEncoding.EncodeToString([]byte("id: [x"))},
-		"bad key":   {"manifest_b64": base64.StdEncoding.EncodeToString([]byte(systemTestManifest)), "publisher_pubkey": "nope"},
-		"too large": {"manifest_b64": strings.Repeat("A", maxInspectBody+4)},
+		"missing":  {},
+		"not b64":  {"manifest_b64": "%%%"},
+		"bad yaml": {"manifest_b64": base64.StdEncoding.EncodeToString([]byte("id: [x"))},
+		"bad key":  {"manifest_b64": base64.StdEncoding.EncodeToString([]byte(systemTestManifest)), "publisher_pubkey": "nope"},
 	} {
 		want := http.StatusBadRequest
 		if name == "too large" {

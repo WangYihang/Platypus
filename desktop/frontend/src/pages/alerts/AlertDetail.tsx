@@ -4,7 +4,9 @@ import DataList from "@/components/DataList";
 import { Button } from "@/components/ui/button";
 import { hostHref } from "@/layout/nav";
 import type { Alert } from "@/lib/api";
+import { inventoryLabel } from "@/lib/inventoryKinds";
 import { absoluteTimestamp, clockTime } from "@/lib/time";
+import AroundLink from "@/pages/host/timeline/AroundLink";
 import { HOST_VIEWS } from "@/pages/host/views";
 
 import AlertDeliveries from "./AlertDeliveries";
@@ -21,6 +23,19 @@ export default function AlertDetail({ alert: a, slug }: { alert: Alert; slug: st
             <DataList
                 items={[
                     ...(a.detail ? [{ label: "Details", value: <span className="whitespace-pre-line">{a.detail}</span> }] : []),
+                    ...(a.collecting
+                        ? [
+                              {
+                                  label: "Collecting",
+                                  value: (
+                                      <>
+                                          {a.collecting.kinds.map(inventoryLabel).join(", ")}: every hour until{" "}
+                                          {at(a.collecting.until_ms)}, or until the alert is acknowledged.
+                                      </>
+                                  ),
+                              },
+                          ]
+                        : []),
                     { label: "Rule", value: a.rule_name },
                     { label: "First seen", value: at(a.opened_at_ms) },
                     { label: "Last seen", value: at(a.last_seen_at_ms) },
@@ -52,13 +67,14 @@ export default function AlertDetail({ alert: a, slug }: { alert: Alert; slug: st
                 ]}
             />
             <AlertDeliveries alertID={a.id} />
-            {view && (
-                <div>
+            <div className="flex flex-wrap gap-2">
+                <AroundLink slug={slug} hostID={a.host_id} at={a.opened_at_ms / 1000} failed={view?.key === "logins"} />
+                {view && (
                     <Button asChild size="sm" variant="outline">
                         <Link to={hostHref(slug, a.host_id, view.key)}>Open the host’s {view.title}</Link>
                     </Button>
-                </div>
-            )}
+                )}
+            </div>
         </div>
     );
 }

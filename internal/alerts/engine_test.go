@@ -32,6 +32,7 @@ type world struct {
 	now   time.Time
 	fleet *storagetest.Fleet
 	host  *storage.Host
+	kills int // stored so far
 }
 
 func newWorld(t *testing.T, hosts int) *world {
@@ -350,7 +351,7 @@ func (w *world) collect(kind string, head kindHead, findings map[string]string) 
 	switch kind {
 	case storage.InventoryKindAutostart:
 		audit = autostart.Audit{Coverage: cover, RulesVersion: head.RulesVersion, OwnersMissing: head.OwnersMissing}
-	case storage.InventoryKindCredentialFiles:
+	case storage.InventoryKindCredentialFiles, storage.InventoryKindHardware, storage.InventoryKindGitRepositories, storage.InventoryKindNetworkSecurity:
 		audit = hostaudit.Audit{Coverage: cover, RulesVersion: head.RulesVersion, OwnersMissing: head.OwnersMissing}
 	}
 	payload, err := json.Marshal(audit)
@@ -365,7 +366,7 @@ func (w *world) collect(kind string, head kindHead, findings map[string]string) 
 	switch kind {
 	case storage.InventoryKindAutostart:
 		w.must(w.db.Autostart().Save(w.Context(), snap, nil, rows))
-	case storage.InventoryKindCredentialFiles:
+	case storage.InventoryKindCredentialFiles, storage.InventoryKindHardware, storage.InventoryKindGitRepositories, storage.InventoryKindNetworkSecurity:
 		w.must(w.db.HostAudits(kind).Save(w.Context(), snap, nil, rows))
 	default:
 		w.must(w.db.Containers().Save(w.Context(), snap, nil, nil, rows))
@@ -377,7 +378,7 @@ func (w *world) collect(kind string, head kindHead, findings map[string]string) 
 func TestKindFindings(t *testing.T) {
 	v1 := kindHead{RulesVersion: 1}
 	partial := kindHead{RulesVersion: 1, IncompleteReasons: []string{"entries left out"}}
-	for _, kind := range []string{storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles} {
+	for _, kind := range []string{storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles, storage.InventoryKindGitRepositories} {
 		t.Run(kind, func(t *testing.T) {
 			w := newWorld(t, 1)
 			w.collect(kind, v1, map[string]string{"old": "critical"})
@@ -406,6 +407,30 @@ func TestKindFindings(t *testing.T) {
 			w.want(w.titles(storage.AlertOpen), "c")
 		})
 	}
+}
+
+// Findings about health are for rules of their own, which are off at first.
+func TestHealthFindings(t *testing.T) {
+	w := newWorld(t, 1)
+	head := kindHead{RulesVersion: 1}
+	w.collect(storage.InventoryKindHardware, head, nil)
+	w.collect(storage.InventoryKindHardware, head, map[string]string{"a": "critical"})
+	w.want(w.titles())
+	w.change(w.rule(storage.AlertHostHealth), func(r *storage.AlertRule) { r.Enabled = true })
+	w.collect(storage.InventoryKindHardware, head, map[string]string{"a": "critical", "b": "high", "c": "medium"})
+	w.want(w.titles(storage.AlertOpen), "b")
+	if a := w.alerts()[0]; a.Kind != storage.AlertHostHealth || a.Severity != "high" || a.Detail != "Found by the collection of hardware." {
+		t.Fatalf("alert = %+v", a)
+	}
+	for kind, want := range map[string]int{storage.AlertHostHealth: 2, storage.AlertFindingNew: 0} {
+		p := Params{MinSeverity: "high"}
+		got, err := PreviewRule(w.Context(), w.db, storage.AlertRule{ProjectID: w.host.ProjectID, Kind: kind, Params: p.JSON()}, w.now, time.Minute)
+		if err != nil || got.Found != want || len(got.Examples) != want {
+			t.Errorf("preview of %s: %+v, %v; want %d", kind, got, err, want)
+		}
+	}
+	w.collect(storage.InventoryKindHardware, head, nil)
+	w.want(w.titles(storage.AlertResolved), "b")
 }
 
 // What an incomplete first collection left out may be older, and what an
@@ -482,6 +507,21 @@ func TestKindsApart(t *testing.T) {
 	w.collect(storage.InventoryKindContainers, kindHead{}, nil)
 	w.want(w.titles(storage.AlertOpen), "autostart.a", "ssh_audit.a")
 	w.want(w.titles(storage.AlertResolved), "containers.a")
+}
+
+// The kinds of host_audits share a table.
+func TestAuditKindsApart(t *testing.T) {
+	w := newWorld(t, 1)
+	kinds := []string{storage.InventoryKindNetworkSecurity, storage.InventoryKindGitRepositories, storage.InventoryKindCredentialFiles}
+	for _, kind := range kinds {
+		w.collect(kind, kindHead{}, map[string]string{kind + ".old": "high"})
+	}
+	want := []string{}
+	for _, kind := range kinds {
+		w.collect(kind, kindHead{}, map[string]string{kind + ".old": "high", kind + ".new": "high"})
+		want = append(want, kind+".new")
+	}
+	w.want(w.titles(storage.AlertOpen), want...)
 }
 
 type attempt struct {

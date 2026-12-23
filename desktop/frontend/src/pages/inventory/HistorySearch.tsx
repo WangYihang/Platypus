@@ -58,13 +58,13 @@ const COLUMNS: ServerColumn<HistoryMatch>[] = [
 
 const withheld = (pages: readonly HistorySearchPage[]) => pages.reduce((n, p) => n + (p.withheld ?? 0), 0);
 
-// The server counts the matches of masked text as it reaches them, so the
-// total shrinks by those of each page loaded.
+// The server counts the matches on archived hosts as it reaches them, so
+// the total shrinks by those of each page loaded.
 const total = (pages: readonly HistorySearchPage[]) => pages[0].total + (pages[0].withheld ?? 0) - withheld(pages);
 
 function note(pages: readonly HistorySearchPage[]) {
     const n = withheld(pages);
-    return n > 0 && `${n} more ${n === 1 ? "command is" : "commands are"} hidden: they matched only inside masked text.`;
+    return n > 0 && `${n} more ${n === 1 ? "command is" : "commands are"} hidden: their hosts are archived.`;
 }
 
 // HistorySearch finds commands in the recorded shell histories.

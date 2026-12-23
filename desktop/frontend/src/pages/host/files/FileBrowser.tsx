@@ -23,8 +23,8 @@ import {
     StatFile,
     UploadFile,
     WriteFile,
-} from "@wails/go/app/App";
-import type { FileEntryDTO } from "@wails/go/app/App";
+} from "@/platform/App.web";
+import type { FileEntryDTO } from "@/platform/App.web";
 import { basename } from "../../../lib/format";
 
 import FileTable from "./FileTable";
@@ -279,7 +279,7 @@ export default function FileBrowser({
         const name = basename(src);
         setTransfersDrawerOpen(true);
         try {
-            await UploadFile(projectID, sessionHash, joinPath(dir.path, name), src);
+            if ((await UploadFile(projectID, sessionHash, joinPath(dir.path, name), src)) === false) return;
             toast.success(`Uploaded ${name}`);
             dir.reload();
         } catch (err) {

@@ -14,12 +14,14 @@ export default function CollectNow<T>({
     hostID,
     collect,
     done,
+    label = "Collect now",
 }: {
     projectID: string;
     hostID: string;
     collect: () => Promise<T>;
     // Reloads what shows the data, and says what came of it.
     done: (result: T) => string;
+    label?: string;
 }) {
     const queryClient = useQueryClient();
     const run = useMutation({
@@ -38,7 +40,7 @@ export default function CollectNow<T>({
             onClick={() => run.mutate()}
         >
             <RotateCw />
-            Collect now
+            {label}
         </HostActionButton>
     );
 }

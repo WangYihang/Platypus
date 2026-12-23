@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/telemetry"
@@ -503,9 +504,13 @@ func (r *Runner) runSegment(parent, segCtx context.Context, id string) {
 		attribute.String("platypus.plugin_method", job.Method),
 		attribute.Int("platypus.job_segment", job.Segments+1),
 	)
-	res, invErr := r.inv.InvokeSegment(segCtx, Segment{
-		JobID: job.ID, AgentID: job.AgentID, PluginID: job.PluginID, Method: job.Method,
-		Request: []byte(job.RequestJSON), Token: job.Token,
+	var res *SegmentResult
+	invErr := log.Guard("a job's segment", func() (err error) {
+		res, err = r.inv.InvokeSegment(segCtx, Segment{
+			JobID: job.ID, AgentID: job.AgentID, PluginID: job.PluginID, Method: job.Method,
+			Request: []byte(job.RequestJSON), Token: job.Token,
+		})
+		return err
 	})
 	if parent.Err() != nil {
 		// Server shutting down: leave the row as it was; the job
@@ -610,7 +615,7 @@ func (r *Runner) runHook(ctx context.Context, job *storage.ResumableJob) {
 	if h == nil {
 		return
 	}
-	if err := h(ctx, job); err != nil {
+	if err := log.Guard("a job's completion hook", func() error { return h(ctx, job) }); err != nil {
 		r.logger.Warn("completion hook", "job_id", job.ID, "error", err.Error())
 		if _, uerr := r.db.ExecContext(ctx,
 			`UPDATE resumable_jobs SET error = ? WHERE id = ?`, "completion hook: "+err.Error(), job.ID); uerr != nil {

@@ -23,7 +23,7 @@ type Kind struct {
 	// a caller sees neither its rules nor its alerts.
 	Reads authz.Action
 	// Title, Severity, Enabled and Params are those of the built-in rule.
-	// The alerts of finding_new have the severity of their finding.
+	// The alerts of a kind with a MinSeverity have that of their finding.
 	Title    string
 	Severity string
 	Enabled  bool
@@ -40,9 +40,11 @@ type Params struct {
 	// OfflineMin is how many minutes a host must be offline.
 	OfflineMin int `json:"offline_min,omitempty"`
 	// Metric (one of Metrics) at LimitPercent or more for HighMin minutes.
-	Metric       string `json:"metric,omitempty" enums:"disk,memory,cpu"`
+	Metric       string `json:"metric,omitempty" enums:"disk,memory,cpu,memory_pressure"`
 	LimitPercent int    `json:"limit_percent,omitempty"`
 	HighMin      int    `json:"high_min,omitempty"`
+	// Items are the types of what is new, of Items.
+	Items []string `json:"items,omitempty" enums:"entry,container,port,program"`
 }
 
 // JSON is p as storage.AlertRule has it.
@@ -88,6 +90,22 @@ var Kinds = []Kind{
 		Title: "High usage", Severity: storage.SeverityMedium,
 		Params: Params{Metric: MetricDisk, LimitPercent: 90, HighMin: 15},
 	},
+	{
+		Name: storage.AlertHostHealth, Reads: authz.InventoryRead,
+		Title: "Host health", Severity: storage.SeverityHigh,
+		Params: Params{MinSeverity: storage.SeverityHigh},
+	},
+	{
+		Name: storage.AlertOomKill, Reads: authz.HostsRead,
+		Title: "Out of memory", Severity: storage.SeverityMedium,
+		Enabled: true,
+	},
+	{
+		Name: storage.AlertItemNew, Reads: authz.InventoryRead,
+		Title: "New on a host", Severity: storage.SeverityMedium,
+		// Programs are new after every update.
+		Params: Params{Items: Items[:3]},
+	},
 }
 
 // KindOf returns the kind called name, nil when there is none.
@@ -116,6 +134,7 @@ func RuleParams(r *storage.AlertRule) (Params, error) {
 		return Params{}, fmt.Errorf("alert rule %s: unknown kind %q", r.ID, r.Kind)
 	}
 	p := k.Params
+	p.Items = slices.Clone(p.Items) // Unmarshal writes into it
 	if err := json.Unmarshal([]byte(r.Params), &p); err != nil {
 		return p, fmt.Errorf("alert rule %s: params: %w", r.ID, err)
 	}
@@ -151,13 +170,15 @@ func (r paramRange) orDefault(name string, value, def int) (int, error) {
 // Check returns p for a rule of kind k, with the built-in rule's value
 // for what is not set. The error is for the user.
 func (k *Kind) Check(p Params) (Params, error) {
-	var err [7]error
+	var err [8]error
+	limit, high := k.usageLimit(p.Metric)
 	p.Failures, err[0] = failuresRange.orDefault("failures", p.Failures, k.Params.Failures)
 	p.WindowMin, err[1] = windowRange.orDefault("window_min", p.WindowMin, k.Params.WindowMin)
 	p.OfflineMin, err[2] = offlineRange.orDefault("offline_min", p.OfflineMin, k.Params.OfflineMin)
-	p.LimitPercent, err[4] = percentRange.orDefault("limit_percent", p.LimitPercent, k.Params.LimitPercent)
-	p.HighMin, err[5] = windowRange.orDefault("high_min", p.HighMin, k.Params.HighMin)
+	p.LimitPercent, err[4] = percentRange.orDefault("limit_percent", p.LimitPercent, limit)
+	p.HighMin, err[5] = windowRange.orDefault("high_min", p.HighMin, high)
 	p.Metric, err[6] = k.checkMetric(p.Metric)
+	p.Items, err[7] = k.checkItems(p.Items)
 	switch {
 	case p.MinSeverity == "":
 		p.MinSeverity = k.Params.MinSeverity

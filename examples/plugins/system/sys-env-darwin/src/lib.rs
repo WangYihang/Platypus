@@ -1,636 +1,152 @@
-// sys-env-darwin — environment-variable inventory for macOS.
-//
-// RPC-equivalent to sys-env-linux (identical JSON wire shapes so the
-// server/UI reuse the existing tabs unchanged):
-//
-//   collect_env        process environment via `ps -eww`, paginated
-//                      by after_pid
-//   collect_env_files  KEY=VALUE variables parsed out of macOS
-//                      environment / startup sources: /etc/paths,
-//                      /etc/paths.d/*, /etc/profile + friends, launchd
-//                      plist EnvironmentVariables dicts, and per-user
-//                      shell rc files under /Users/* and /var/root
-//
-// macOS has no /proc, so per-process environment comes from
-// `/bin/ps`. Reading another user's process environment requires root;
-// where ps cannot see a process's environment it is simply absent
-// (documented limitation). Nothing is redacted.
+//! sys-env-darwin: sys-env-linux for macOS. Processes come from ps, as there
+//! is no /proc.
 
-// The plugin entry points and host calls only exist on wasm32, so a
-// native `cargo test` build sees everything they use as dead code.
-#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code, unused_imports))]
+// The entry point and the host calls only exist on wasm32.
+#![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 
-use extism_pdk::*;
-use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use collector::env::{self, unquote, FilePage, Process, ProcessPage, Request, Target, Variables};
+use collector::homes::homes;
+use collector::host::{ExecOutput, Host, HostError};
+use collector::text::decode;
+use std::collections::HashMap;
+
+const PS: &str = "/bin/ps";
+/// Above what the arguments and variables of all processes take.
+const MAX_OUTPUT: usize = 12 << 20;
+const MAX_PLISTS: usize = 10_000;
 
 #[cfg(target_arch = "wasm32")]
-#[host_fn("platypus")]
-extern "ExtismHost" {
-    fn host_exec(req: String) -> Json<Envelope>;
-    fn host_fs_read(path: String) -> Json<Envelope>;
-    fn host_fs_listdir_page(req: String) -> Json<Envelope>;
-}
+mod entry_point {
+    use collector::env::Request;
+    use collector::wasm::{exec, WasmHost};
+    use extism_pdk::*;
 
-#[derive(Deserialize, Default)]
-struct Envelope {
-    ok: bool,
-    #[serde(default)]
-    data: serde_json::Value,
-    #[serde(default)]
-    error: String,
-}
+    fn run(args: &[&str]) -> Result<collector::host::ExecOutput, collector::host::HostError> {
+        let args: Vec<_> = args.iter().map(|a| a.to_string()).collect();
+        // Without a locale ps writes letters beyond ASCII as codes.
+        let env = [("LC_ALL", "en_US.UTF-8")];
+        exec(crate::PS, &args, &env, 8_000, crate::MAX_OUTPUT)
+    }
 
-#[derive(Deserialize, Default, Clone)]
-struct DirEntryJSON {
-    name: String,
-    #[serde(default)]
-    is_dir: bool,
-}
+    #[plugin_fn]
+    pub fn collect_env(req: Json<Request>) -> FnResult<String> {
+        Ok(serde_json::to_string(&crate::processes(&req.0, &run))?)
+    }
 
-// ---------- wire shapes (identical to sys-env-linux) ----------
-
-#[derive(Deserialize, Default)]
-struct CollectEnvRequest {
-    #[serde(default)]
-    after_pid: u32,
-    #[serde(default)]
-    max_items: usize,
-    #[serde(default)]
-    max_bytes: usize,
-}
-
-#[derive(Deserialize, Default)]
-struct CollectEnvFilesRequest {
-    #[serde(default)]
-    offset: usize,
-    #[serde(default)]
-    max_items: usize,
-    #[serde(default)]
-    max_bytes: usize,
-}
-
-#[derive(Serialize, Default, Clone)]
-struct ProcessEnv {
-    pid: u32,
-    ppid: u32,
-    uid: u32,
-    gid: u32,
-    user: String,
-    name: String,
-    cmdline: Vec<String>,
-    executable: String,
-    cwd: String,
-    started_at_unix: i64,
-    environment: BTreeMap<String, String>,
-    #[serde(skip_serializing_if = "String::is_empty")]
-    environment_error: String,
-    environment_truncated: bool,
-    omitted_variables: usize,
-}
-
-#[derive(Serialize)]
-struct CollectEnvResponse {
-    processes: Vec<ProcessEnv>,
-    next_after_pid: u32,
-    done: bool,
-    truncated: bool,
-    agent_pid: u32,
-}
-
-#[derive(Serialize, Clone)]
-struct EnvFile {
-    path: String,
-    kind: String,
-    user: String,
-    variables: BTreeMap<String, String>,
-    truncated: bool,
-    omitted_variables: usize,
-}
-
-#[derive(Serialize)]
-struct CollectEnvFilesResponse {
-    files: Vec<EnvFile>,
-    next_offset: usize,
-    total: usize,
-    done: bool,
-}
-
-const LISTDIR_PAGE_SIZE: usize = 1000;
-const MAX_DIR_ENTRIES: usize = 10_000;
-const DEFAULT_MAX_ITEMS: usize = 64;
-const MAX_PROCESS_ITEMS: usize = 256;
-const MAX_FILE_ITEMS: usize = 512;
-const DEFAULT_MAX_BYTES: usize = 400_000;
-const MIN_MAX_BYTES: usize = 16_384;
-const MAX_MAX_BYTES: usize = 700_000;
-const PS_TIMEOUT_MS: u32 = 15_000;
-
-fn clamp_items(requested: usize, max: usize) -> usize {
-    if requested == 0 {
-        DEFAULT_MAX_ITEMS.min(max)
-    } else {
-        requested.min(max)
+    #[plugin_fn]
+    pub fn collect_env_files(req: Json<Request>) -> FnResult<String> {
+        Ok(serde_json::to_string(&crate::files(&WasmHost, &req.0))?)
     }
 }
 
-fn clamp_bytes(requested: usize) -> usize {
-    if requested == 0 {
-        DEFAULT_MAX_BYTES
-    } else {
-        requested.clamp(MIN_MAX_BYTES, MAX_MAX_BYTES)
-    }
-}
+type Run<'a> = &'a dyn Fn(&[&str]) -> Result<ExecOutput, HostError>;
 
-// ---------- host helpers (wasm only) ----------
+// ---------- processes ----------
 
-#[derive(Serialize)]
-struct ExecRequest {
-    command: String,
-    args: Vec<String>,
-    #[serde(rename = "timeout_ms")]
-    timeout_ms: u32,
-}
-
-#[derive(Deserialize, Default)]
-struct ExecResponse {
-    #[serde(default, rename = "exit_code")]
-    exit_code: i32,
-    #[serde(default)]
-    stdout: String,
-    #[serde(default)]
-    stderr: String,
-}
-
-#[cfg(target_arch = "wasm32")]
-fn exec_ps(args: &[&str]) -> Result<String, String> {
-    let req = ExecRequest {
-        command: "/bin/ps".to_string(),
-        args: args.iter().map(|s| s.to_string()).collect(),
-        timeout_ms: PS_TIMEOUT_MS,
+/// processes asks ps three times: a column that may have spaces has to be the
+/// last one.
+fn processes(req: &Request, run: Run) -> ProcessPage {
+    let mut errors = Vec::new();
+    let mut ps = |args: &[&str]| {
+        let failed = match run(args) {
+            Ok(out) if out.exit_code == 0 && !out.stdout_truncated => return out.stdout,
+            Ok(out) if out.stdout_truncated => "too much output".to_string(),
+            Ok(out) => format!("exit code {}: {}", out.exit_code, out.stderr.trim()),
+            Err(e) => e.message(),
+        };
+        errors.push(format!("ps {}: {failed}", args.join(" ")));
+        String::new()
     };
-    let body = serde_json::to_string(&req).map_err(|e| e.to_string())?;
-    let env: Envelope = unsafe { host_exec(body).map_err(|e| format!("{e:?}"))?.0 };
-    if !env.ok {
-        return Err(env.error);
-    }
-    let resp: ExecResponse = serde_json::from_value(env.data).map_err(|e| e.to_string())?;
-    if resp.exit_code != 0 {
-        return Err(format!(
-            "ps exit {}: {}",
-            resp.exit_code,
-            resp.stderr.trim()
-        ));
-    }
-    Ok(resp.stdout)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn fs_read_opt(path: &str) -> Option<String> {
-    let env: Envelope = unsafe { host_fs_read(path.to_string()).ok()?.0 };
-    if !env.ok {
-        return None;
-    }
-    env.data.as_str().map(|s| s.to_string())
-}
-
-#[derive(Serialize)]
-struct ListdirPageRequest<'a> {
-    path: &'a str,
-    #[serde(skip_serializing_if = "str::is_empty")]
-    cursor: &'a str,
-    limit: usize,
-}
-
-#[derive(Deserialize)]
-struct ListdirPage {
-    #[serde(default = "Vec::new")]
-    entries: Vec<DirEntryJSON>,
-    #[serde(default)]
-    next_cursor: String,
-}
-
-#[cfg(target_arch = "wasm32")]
-fn list_entries(path: &str, max_entries: usize) -> Vec<DirEntryJSON> {
-    let mut out = Vec::new();
-    let mut cursor = String::new();
-    for _ in 0..((MAX_DIR_ENTRIES / LISTDIR_PAGE_SIZE) + 2) {
-        let limit = LISTDIR_PAGE_SIZE.min(max_entries.saturating_sub(out.len()));
-        let req = ListdirPageRequest {
-            path,
-            cursor: &cursor,
-            limit: if limit == 0 { 1 } else { limit },
-        };
-        let Ok(req_json) = serde_json::to_string(&req) else {
-            break;
-        };
-        let env: Envelope = match unsafe { host_fs_listdir_page(req_json) } {
-            Ok(e) => e.0,
-            Err(_) => break,
-        };
-        if !env.ok {
-            break;
-        }
-        let Ok(page) = serde_json::from_value::<ListdirPage>(env.data) else {
-            break;
-        };
-        out.extend(page.entries);
-        if out.len() >= max_entries || page.next_cursor.is_empty() {
-            out.truncate(max_entries);
-            break;
-        }
-        cursor = page.next_cursor;
-    }
-    out
-}
-
-// ---------- shared pure parsers ----------
-
-fn is_ident(key: &str) -> bool {
-    let mut chars = key.chars();
-    match chars.next() {
-        Some(c) if c.is_ascii_alphabetic() || c == '_' => {}
-        _ => return false,
-    }
-    chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
-}
-
-fn unquote(value: &str) -> String {
-    let v = value.trim();
-    if v.len() >= 2 {
-        let bytes = v.as_bytes();
-        let (first, last) = (bytes[0], bytes[v.len() - 1]);
-        if (first == b'"' && last == b'"') || (first == b'\'' && last == b'\'') {
-            return v[1..v.len() - 1].to_string();
+    let list = ps(&["-A", "-o", "pid=,ppid=,uid=,gid=,user=,comm="]);
+    let commands = ps(&["-A", "-ww", "-o", "pid=,command="]);
+    // -E, not -e: that is -A here.
+    let with_environment = ps(&["-A", "-E", "-ww", "-o", "pid=,command="]);
+    let (commands, with_environment) = (by_pid(&commands), by_pid(&with_environment));
+    let mut processes: Vec<_> = list.lines().filter_map(parse_process).collect();
+    for p in &mut processes {
+        let command = commands.get(&p.pid).copied();
+        let words = command.unwrap_or_default().split_whitespace();
+        p.cmdline = words.map(str::to_string).collect();
+        p.executable = p.name.clone();
+        // None when the process changed in between.
+        let both = command.zip(with_environment.get(&p.pid));
+        let rest = both.and_then(|(command, all)| all.strip_prefix(command));
+        p.environment = parse_environment(rest.unwrap_or_default());
+        if p.environment.is_empty() {
+            p.environment_error = "ps shows none, as for programs that macOS protects".into();
         }
     }
-    v.to_string()
+    env::process_page(req, 0, processes, errors)
 }
 
-fn parse_assignment_line(line: &str, allow_export: bool) -> Option<(String, String)> {
-    let trimmed = line.trim();
-    if trimmed.is_empty() || trimmed.starts_with('#') {
-        return None;
-    }
-    let mut rest = trimmed;
-    if allow_export {
-        for prefix in ["export ", "declare -x ", "typeset -x ", "setenv "] {
-            if let Some(after) = rest.strip_prefix(prefix) {
-                rest = after.trim_start();
-                break;
-            }
-        }
-    }
-    let (key, value) = rest.split_once('=')?;
-    let key = key.trim();
-    if !is_ident(key) {
-        return None;
-    }
-    Some((key.to_string(), unquote(value)))
+fn parse_process(line: &str) -> Option<Process> {
+    let mut rest = line;
+    let mut column = || {
+        let (value, after) = rest.trim_start().split_once(' ')?;
+        rest = after;
+        Some(value)
+    };
+    let (pid, ppid) = (column()?.parse().ok()?, column()?.parse().ok()?);
+    let (uid, gid) = (column()?.parse().ok()?, column()?.parse().ok()?);
+    let user = column()?.to_string();
+    Some(Process {
+        pid,
+        ppid,
+        uid,
+        gid,
+        user,
+        name: rest.trim().to_string(),
+        ..Default::default()
+    })
 }
 
-fn parse_shell_variables(raw: &str) -> BTreeMap<String, String> {
-    let mut out = BTreeMap::new();
-    for line in raw.lines() {
-        if let Some((k, v)) = parse_assignment_line(line, true) {
-            out.insert(k, v);
-        }
-    }
-    out
-}
-
-/// parse_paths_file joins the non-blank lines of an /etc/paths-style
-/// file (one directory per line) into a synthetic PATH variable.
-fn parse_paths_file(raw: &str) -> BTreeMap<String, String> {
-    let dirs: Vec<&str> = raw
+fn by_pid(output: &str) -> HashMap<u32, &str> {
+    let lines = output
         .lines()
-        .map(|l| l.trim())
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .collect();
-    let mut out = BTreeMap::new();
-    if !dirs.is_empty() {
-        out.insert("PATH".to_string(), dirs.join(":"));
-    }
-    out
+        .filter_map(|l| l.trim_start().split_once(' '));
+    lines
+        .filter_map(|(pid, command)| Some((pid.parse().ok()?, command.trim())))
+        .collect()
 }
 
-/// parse_plist_env extracts the <key>NAME</key><string>VALUE</string>
-/// pairs inside a launchd plist's EnvironmentVariables <dict>. It is a
-/// deliberately small XML scanner: launchd plists are machine-written
-/// and flat, so a full XML parser is unnecessary.
-fn parse_plist_env(raw: &str) -> BTreeMap<String, String> {
-    let mut out = BTreeMap::new();
-    let Some(anchor) = raw.find("<key>EnvironmentVariables</key>") else {
-        return out;
-    };
-    let after = &raw[anchor..];
-    let Some(dict_start) = after.find("<dict>") else {
-        return out;
-    };
-    let body_start = dict_start + "<dict>".len();
-    let Some(dict_end) = after[body_start..].find("</dict>") else {
-        return out;
-    };
-    let body = &after[body_start..body_start + dict_end];
-    let mut pending_key: Option<String> = None;
-    for raw_tok in body.split('<') {
-        let Some((tag, text)) = raw_tok.split_once('>') else {
-            continue;
-        };
-        let text = text.trim();
-        match tag.trim() {
-            "key" => pending_key = Some(unescape_xml(text)),
-            "string" => {
-                if let Some(k) = pending_key.take() {
-                    out.insert(k, unescape_xml(text));
+/// parse_environment splits "A=1 B=2 3". ps does not mark where a value ends,
+/// so what is not the start of a variable is taken as more of the last.
+fn parse_environment(s: &str) -> Variables {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for word in s.split(' ') {
+        match word.split_once('=').filter(|(name, _)| is_name(name)) {
+            Some((name, value)) => out.push((name.to_string(), value.to_string())),
+            None => {
+                if let Some((_, value)) = out.last_mut() {
+                    value.push(' ');
+                    value.push_str(word);
                 }
             }
-            _ => {}
         }
     }
-    out
+    let trimmed = out.into_iter().map(|(k, v)| (k, v.trim_end().to_string()));
+    trimmed.collect()
 }
 
-fn unescape_xml(s: &str) -> String {
-    s.replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .replace("&amp;", "&")
+fn is_name(s: &str) -> bool {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    s.starts_with(|c: char| word(c) && !c.is_ascii_digit()) && s.chars().all(word)
 }
 
-fn parse_env_file(kind: &str, raw: &str) -> BTreeMap<String, String> {
-    match kind {
-        "launchd" => parse_plist_env(raw),
-        "paths" => parse_paths_file(raw),
-        _ => parse_shell_variables(raw),
-    }
-}
+// ---------- files ----------
 
-// ---------- ps parsers ----------
-
-#[derive(Default, Clone)]
-struct ProcMeta {
-    pid: u32,
-    ppid: u32,
-    uid: u32,
-    gid: u32,
-    user: String,
-    comm: String,
-}
-
-/// parse_ps_meta reads `ps -A -o pid=,ppid=,uid=,gid=,user=,comm=`.
-/// comm is the final, possibly space-containing, column.
-fn parse_ps_meta(raw: &str) -> Vec<ProcMeta> {
-    let mut out = Vec::new();
-    for line in raw.lines() {
-        let mut it = line.split_whitespace();
-        let (Some(pid), Some(ppid), Some(uid), Some(gid), Some(user)) =
-            (it.next(), it.next(), it.next(), it.next(), it.next())
-        else {
-            continue;
-        };
-        let Ok(pid) = pid.parse::<u32>() else {
-            continue;
-        };
-        let comm = it.collect::<Vec<_>>().join(" ");
-        out.push(ProcMeta {
-            pid,
-            ppid: ppid.parse().unwrap_or(0),
-            uid: uid.parse().unwrap_or(0),
-            gid: gid.parse().unwrap_or(0),
-            user: user.to_string(),
-            comm,
-        });
-    }
-    out
-}
-
-/// parse_pid_rest reads `ps -o pid=,command=` style output: the pid
-/// then the remainder of the line verbatim.
-fn parse_pid_rest(raw: &str) -> BTreeMap<u32, String> {
-    let mut out = BTreeMap::new();
-    for line in raw.lines() {
-        let trimmed = line.trim_start();
-        let Some((pid_str, rest)) = trimmed.split_once(char::is_whitespace) else {
-            continue;
-        };
-        if let Ok(pid) = pid_str.parse::<u32>() {
-            out.insert(pid, rest.trim_start().to_string());
-        }
-    }
-    out
-}
-
-fn looks_like_env_start(tok: &str) -> bool {
-    match tok.split_once('=') {
-        Some((k, _)) => !k.is_empty() && is_ident(k),
-        None => false,
-    }
-}
-
-/// tokenize_env splits a space-joined `KEY=VALUE KEY2=VALUE2` string
-/// (as `ps -e` renders it) into a map. Tokens that do not start a new
-/// variable are appended to the previous value, which recovers values
-/// that contained spaces (ps uses no escaping, so this is a best
-/// effort — documented in the manifest).
-fn tokenize_env(s: &str) -> BTreeMap<String, String> {
-    let mut out = BTreeMap::new();
-    let mut cur: Option<(String, String)> = None;
-    for tok in s.split(' ') {
-        if tok.is_empty() {
-            continue;
-        }
-        if looks_like_env_start(tok) {
-            if let Some((k, v)) = cur.take() {
-                out.insert(k, v);
-            }
-            let (k, v) = tok.split_once('=').unwrap();
-            cur = Some((k.to_string(), v.to_string()));
-        } else if let Some((_, v)) = cur.as_mut() {
-            v.push(' ');
-            v.push_str(tok);
-        }
-    }
-    if let Some((k, v)) = cur {
-        out.insert(k, v);
-    }
-    out
-}
-
-/// extract_env recovers the environment from the `-e` command string
-/// by stripping the plain argv prefix (same process, same `-ww`
-/// rendering) and tokenizing the remainder.
-fn extract_env(argv: &str, argv_with_env: &str) -> BTreeMap<String, String> {
-    let tail = argv_with_env
-        .strip_prefix(argv)
-        .map(str::trim_start)
-        .unwrap_or(argv_with_env);
-    tokenize_env(tail)
-}
-
-fn split_argv(argv: &str) -> Vec<String> {
-    argv.split_whitespace().map(|s| s.to_string()).collect()
-}
-
-// ---------- byte budgeting (shared with sys-env-linux) ----------
-
-fn json_str_len(s: &str) -> usize {
-    serde_json::to_string(s)
-        .map(|v| v.len())
-        .unwrap_or(s.len() + 2)
-}
-
-fn truncate_env(env: BTreeMap<String, String>, budget: usize) -> (BTreeMap<String, String>, usize) {
-    let mut kept = BTreeMap::new();
-    let mut used = 0usize;
-    let mut omitted = 0usize;
-    for (k, v) in env {
-        let entry_len = json_str_len(&k) + 1 + json_str_len(&v) + usize::from(!kept.is_empty());
-        if used + entry_len > budget {
-            omitted += 1;
-            continue;
-        }
-        used += entry_len;
-        kept.insert(k, v);
-    }
-    (kept, omitted)
-}
-
-fn fit_process_item(mut item: ProcessEnv, remaining: usize) -> Option<(ProcessEnv, usize, bool)> {
-    let env = std::mem::take(&mut item.environment);
-    let base = serde_json::to_string(&item).ok()?.len() + 1;
-    if base > remaining {
-        return None;
-    }
-    let budget = (remaining - base + 2).saturating_sub(80);
-    let (kept, omitted) = truncate_env(env, budget);
-    item.environment = kept;
-    item.omitted_variables = omitted;
-    item.environment_truncated = omitted > 0;
-    let size = serde_json::to_string(&item).ok()?.len() + 1;
-    if size > remaining {
-        return None;
-    }
-    Some((item, size, omitted > 0))
-}
-
-fn fit_env_file(mut file: EnvFile, remaining: usize) -> Option<(EnvFile, usize, bool)> {
-    let vars = std::mem::take(&mut file.variables);
-    let base = serde_json::to_string(&file).ok()?.len() + 1;
-    if base > remaining {
-        return None;
-    }
-    let budget = remaining - base + 2;
-    let (kept, omitted) = truncate_env(vars, budget);
-    file.variables = kept;
-    file.omitted_variables = omitted;
-    file.truncated = omitted > 0;
-    let size = serde_json::to_string(&file).ok()?.len() + 1;
-    if size > remaining {
-        return None;
-    }
-    Some((file, size, omitted > 0))
-}
-
-// ---------- process collection (wasm only) ----------
-
-#[cfg(target_arch = "wasm32")]
-fn build_process(meta: &ProcMeta, argv: &str, argv_env: &str) -> ProcessEnv {
-    let cmdline = split_argv(argv);
-    let executable = cmdline.first().cloned().unwrap_or_default();
-    ProcessEnv {
-        pid: meta.pid,
-        ppid: meta.ppid,
-        uid: meta.uid,
-        gid: meta.gid,
-        user: meta.user.clone(),
-        name: meta.comm.clone(),
-        cmdline,
-        executable,
-        cwd: String::new(),
-        started_at_unix: 0,
-        environment: extract_env(argv, argv_env),
-        environment_error: String::new(),
-        environment_truncated: false,
-        omitted_variables: 0,
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn collect_process_page(req: CollectEnvRequest) -> CollectEnvResponse {
-    let max_items = clamp_items(req.max_items, MAX_PROCESS_ITEMS);
-    let max_bytes = clamp_bytes(req.max_bytes);
-    let meta_raw = exec_ps(&["-A", "-o", "pid=,ppid=,uid=,gid=,user=,comm="]).unwrap_or_default();
-    let argv_map =
-        parse_pid_rest(&exec_ps(&["-A", "-ww", "-o", "pid=,command="]).unwrap_or_default());
-    let env_map =
-        parse_pid_rest(&exec_ps(&["-A", "-eww", "-o", "pid=,command="]).unwrap_or_default());
-    let mut metas = parse_ps_meta(&meta_raw);
-    metas.sort_by_key(|m| m.pid);
-    metas.dedup_by_key(|m| m.pid);
-
-    let start = metas.partition_point(|m| m.pid <= req.after_pid);
-    let mut processes = Vec::new();
-    let mut bytes_used = 64usize;
-    let mut next_after_pid = req.after_pid;
-    let mut truncated = false;
-    let mut idx = start;
-    while idx < metas.len() && processes.len() < max_items {
-        let meta = &metas[idx];
-        let argv = argv_map.get(&meta.pid).cloned().unwrap_or_default();
-        let argv_env = env_map
-            .get(&meta.pid)
-            .cloned()
-            .unwrap_or_else(|| argv.clone());
-        let item = build_process(meta, &argv, &argv_env);
-        let remaining = max_bytes.saturating_sub(bytes_used);
-        match fit_process_item(item, remaining) {
-            Some((item, size, item_trunc)) => {
-                truncated |= item_trunc;
-                processes.push(item);
-                bytes_used += size;
-                next_after_pid = meta.pid;
-                idx += 1;
-            }
-            None => break,
-        }
-    }
-    CollectEnvResponse {
-        processes,
-        next_after_pid,
-        done: idx >= metas.len(),
-        truncated,
-        agent_pid: 0,
-    }
-}
-
-// ---------- environment file collection (wasm only) ----------
-
-fn push_target(map: &mut BTreeMap<String, (String, String)>, path: String, kind: &str, user: &str) {
-    map.entry(path)
-        .or_insert_with(|| (kind.to_string(), user.to_string()));
-}
-
-fn add_static_targets(targets: &mut BTreeMap<String, (String, String)>) {
-    push_target(targets, "/etc/paths".to_string(), "paths", "");
-    for path in [
-        "/etc/profile",
-        "/etc/bashrc",
-        "/etc/bashrc_Apple_Terminal",
-        "/etc/zshenv",
-        "/etc/zprofile",
-        "/etc/zshrc",
-        "/etc/zlogin",
-        "/etc/csh.cshrc",
-        "/etc/csh.login",
-    ] {
-        push_target(targets, path.to_string(), "shell", "");
-    }
-}
-
-// Per-home shell startup files (relative path, kind).
-const HOME_SHELL_FILES: &[&str] = &[
+const SYSTEM_STARTUP: &[&str] = &[
+    "/etc/profile",
+    "/etc/bashrc",
+    "/etc/bashrc_Apple_Terminal",
+    "/etc/zshenv",
+    "/etc/zprofile",
+    "/etc/zshrc",
+    "/etc/zlogin",
+    "/etc/csh.cshrc",
+    "/etc/csh.login",
+];
+const HOME_STARTUP: &[&str] = &[
     ".profile",
     ".bash_profile",
     ".bash_login",
@@ -643,267 +159,260 @@ const HOME_SHELL_FILES: &[&str] = &[
     ".tcshrc",
 ];
 
-#[cfg(target_arch = "wasm32")]
-fn add_dir_plists(targets: &mut BTreeMap<String, (String, String)>, dir: &str, user: &str) {
-    let mut entries = list_entries(dir, MAX_DIR_ENTRIES);
-    entries.sort_by(|a, b| a.name.cmp(&b.name));
-    for entry in entries {
-        if entry.is_dir || !entry.name.ends_with(".plist") || entry.name.starts_with('.') {
-            continue;
-        }
-        push_target(targets, format!("{dir}/{}", entry.name), "launchd", user);
+fn files(host: &dyn Host, req: &Request) -> FilePage {
+    let (targets, error) = targets(host);
+    env::file_page(req, &targets, error.as_slice(), |t| {
+        env::parse_file(host, &t.path, |data| match t.kind {
+            "launchd" => parse_plist(data),
+            "paths" => Ok(parse_paths(&decode(data))),
+            _ => Ok(decode(data).lines().filter_map(parse_assignment).collect()),
+        })
+    })
+}
+
+/// targets are the files that may set variables, and why /Users could not be
+/// listed.
+fn targets(host: &dyn Host) -> (Vec<Target>, Option<String>) {
+    let in_dir = |dir: &str, ending: &str| -> Vec<String> {
+        let (entries, _) = host.list(dir, MAX_PLISTS).unwrap_or_default();
+        let wanted = entries
+            .into_iter()
+            .filter(|e| !e.stat.is_dir && !e.name.starts_with('.') && e.name.ends_with(ending));
+        wanted.map(|e| format!("{dir}/{}", e.name)).collect()
+    };
+    let mut out = vec![Target::of_system("/etc/paths", "paths")];
+    let mut system = |paths: Vec<String>, kind| {
+        out.extend(paths.iter().map(|p| Target::of_system(p, kind)));
+    };
+    system(in_dir("/etc/paths.d", ""), "paths");
+    system(
+        SYSTEM_STARTUP.iter().map(|p| p.to_string()).collect(),
+        "shell",
+    );
+    system(in_dir("/Library/LaunchDaemons", ".plist"), "launchd");
+    system(in_dir("/Library/LaunchAgents", ".plist"), "launchd");
+
+    let mut add_home = |home: &str, user: &str| {
+        let startup = HOME_STARTUP
+            .iter()
+            .map(|f| (format!("{home}/{f}"), "shell"));
+        let agents = in_dir(&format!("{home}/Library/LaunchAgents"), ".plist");
+        let agents = agents.into_iter().map(|p| (p, "launchd"));
+        out.extend(startup.chain(agents).map(|(path, kind)| Target {
+            path,
+            kind,
+            user: user.to_string(),
+            home: home.to_string(),
+        }));
+    };
+    add_home("/var/root", "root");
+    let (homes, error) = homes(host, "/Users", "/");
+    homes.iter().for_each(|h| add_home(&h.path, &h.user));
+    (out, error)
+}
+
+/// parse_assignment reads "NAME=value" and "export NAME=value".
+fn parse_assignment(line: &str) -> Option<(String, String)> {
+    let line = line.trim();
+    let export = ["export ", "declare -x ", "typeset -x "];
+    let rest = export.iter().find_map(|p| line.strip_prefix(p));
+    let (name, value) = rest.unwrap_or(line).split_once('=')?;
+    let name = name.trim();
+    is_name(name).then(|| (name.to_string(), unquote(value).to_string()))
+}
+
+/// parse_paths joins the directories of a file like /etc/paths, one per line.
+fn parse_paths(content: &str) -> Variables {
+    let lines = content.lines().map(str::trim);
+    let dirs: Vec<_> = lines
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .collect();
+    match dirs.is_empty() {
+        true => Variables::new(),
+        false => [("PATH".to_string(), dirs.join(":"))].into(),
     }
 }
 
-#[cfg(target_arch = "wasm32")]
-fn add_dir_paths(targets: &mut BTreeMap<String, (String, String)>, dir: &str) {
-    let mut entries = list_entries(dir, MAX_DIR_ENTRIES);
-    entries.sort_by(|a, b| a.name.cmp(&b.name));
-    for entry in entries {
-        if entry.is_dir || entry.name.starts_with('.') {
-            continue;
-        }
-        push_target(targets, format!("{dir}/{}", entry.name), "paths", "");
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn add_home_targets(targets: &mut BTreeMap<String, (String, String)>, home: &str, user: &str) {
-    for rel in HOME_SHELL_FILES {
-        push_target(targets, format!("{home}/{rel}"), "shell", user);
-    }
-    add_dir_plists(targets, &format!("{home}/Library/LaunchAgents"), user);
-}
-
-#[cfg(target_arch = "wasm32")]
-fn discover_homes() -> BTreeMap<String, String> {
-    let mut homes: BTreeMap<String, String> = BTreeMap::new();
-    homes.insert("/var/root".to_string(), "root".to_string());
-    for entry in list_entries("/Users", MAX_DIR_ENTRIES) {
-        if !entry.is_dir || entry.name.starts_with('.') || entry.name == "Shared" {
-            continue;
-        }
-        homes.insert(format!("/Users/{}", entry.name), entry.name);
-    }
-    homes
-}
-
-#[cfg(target_arch = "wasm32")]
-fn env_file_targets() -> Vec<(String, String, String)> {
-    let mut targets: BTreeMap<String, (String, String)> = BTreeMap::new();
-    add_static_targets(&mut targets);
-    add_dir_paths(&mut targets, "/etc/paths.d");
-    add_dir_plists(&mut targets, "/Library/LaunchDaemons", "");
-    add_dir_plists(&mut targets, "/Library/LaunchAgents", "");
-    for (home, user) in discover_homes() {
-        add_home_targets(&mut targets, &home, &user);
-    }
-    targets
-        .into_iter()
-        .map(|(path, (kind, user))| (path, kind, user))
-        .collect()
-}
-
-#[cfg(target_arch = "wasm32")]
-fn collect_env_files_page(req: CollectEnvFilesRequest) -> CollectEnvFilesResponse {
-    let max_items = clamp_items(req.max_items, MAX_FILE_ITEMS);
-    let max_bytes = clamp_bytes(req.max_bytes);
-    let targets = env_file_targets();
-    let total = targets.len();
-    let mut files = Vec::new();
-    let mut bytes_used = 64usize;
-    let mut idx = req.offset.min(total);
-    while idx < total && files.len() < max_items {
-        let (path, kind, user) = &targets[idx];
-        let Some(raw) = fs_read_opt(path) else {
-            idx += 1;
-            continue;
+/// parse_plist reads the EnvironmentVariables of a launchd job. The binary
+/// format is not read, but whether it has that key can be seen.
+fn parse_plist(data: &[u8]) -> Result<Variables, HostError> {
+    const KEY: &str = "EnvironmentVariables";
+    if data.starts_with(b"bplist") {
+        return match data.windows(KEY.len()).any(|w| w == KEY.as_bytes()) {
+            true => Err(HostError::Other(format!(
+                "has {KEY}, but is a binary property list, not read"
+            ))),
+            false => Ok(Variables::new()),
         };
-        let variables = parse_env_file(kind, &raw);
-        if variables.is_empty() {
-            idx += 1;
-            continue;
-        }
-        let file = EnvFile {
-            path: path.clone(),
-            kind: kind.clone(),
-            user: user.clone(),
-            variables,
-            truncated: false,
-            omitted_variables: 0,
-        };
-        let remaining = max_bytes.saturating_sub(bytes_used);
-        match fit_env_file(file, remaining) {
-            Some((file, size, _)) => {
-                files.push(file);
-                bytes_used += size;
-                idx += 1;
-            }
-            None => break,
+    }
+    let text = decode(data);
+    let dict = || {
+        let (_, rest) = text.split_once(&format!("<key>{KEY}</key>"))?;
+        let rest = rest.trim_start().strip_prefix("<dict>")?;
+        Some(rest.split_once("</dict>")?.0)
+    };
+    let mut out = Variables::new();
+    let mut key = None;
+    for element in dict().unwrap_or_default().split('<') {
+        match element.split_once('>') {
+            Some(("key", text)) => key = Some(unescape_xml(text.trim())),
+            Some(("string", text)) => out.extend(key.take().map(|k| (k, unescape_xml(text)))),
+            _ => {}
         }
     }
-    CollectEnvFilesResponse {
-        files,
-        next_offset: idx,
-        total,
-        done: idx >= total,
-    }
+    Ok(out)
 }
 
-// ---------- entry points ----------
-
-#[cfg(target_arch = "wasm32")]
-#[plugin_fn]
-pub fn collect_env(req: Json<CollectEnvRequest>) -> FnResult<String> {
-    Ok(serde_json::to_string(&collect_process_page(req.0))?)
+fn unescape_xml(s: &str) -> String {
+    s.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
 }
 
-#[cfg(target_arch = "wasm32")]
-#[plugin_fn]
-pub fn collect_env_files(req: Json<CollectEnvFilesRequest>) -> FnResult<String> {
-    Ok(serde_json::to_string(&collect_env_files_page(req.0))?)
-}
-
-// ============================================================
-// Pure-function unit tests
-// ============================================================
 #[cfg(test)]
 mod tests {
     use super::*;
+    use collector::fake::{allowed, FakeHost};
 
-    #[test]
-    fn ps_meta_parses_columns_and_space_comm() {
-        let raw =
-            "  1     0     0   0 root     /sbin/launchd\n501 1 501 20 alice Google Chrome Helper\n";
-        let got = parse_ps_meta(raw);
-        assert_eq!(got.len(), 2);
-        assert_eq!(got[0].pid, 1);
-        assert_eq!(got[0].user, "root");
-        assert_eq!(got[0].comm, "/sbin/launchd");
-        assert_eq!(got[1].pid, 501);
-        assert_eq!(got[1].uid, 501);
-        assert_eq!(got[1].gid, 20);
-        assert_eq!(got[1].comm, "Google Chrome Helper");
+    const MANIFEST: &str = include_str!("../plugin.yaml");
+
+    fn vars(pairs: &[(&str, &str)]) -> Variables {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
     }
 
-    #[test]
-    fn pid_rest_keeps_remainder_verbatim() {
-        let m = parse_pid_rest("42 /usr/bin/ssh -L 80:localhost:80 host\n7 bash\n");
-        assert_eq!(
-            m.get(&42).map(String::as_str),
-            Some("/usr/bin/ssh -L 80:localhost:80 host")
-        );
-        assert_eq!(m.get(&7).map(String::as_str), Some("bash"));
-    }
-
-    #[test]
-    fn tokenize_env_handles_equals_and_spaces_in_values() {
-        let env = tokenize_env("PATH=/usr/bin:/bin TOKEN=a=b=c MSG=hello world EMPTY=");
-        assert_eq!(env.get("PATH").map(String::as_str), Some("/usr/bin:/bin"));
-        assert_eq!(env.get("TOKEN").map(String::as_str), Some("a=b=c"));
-        // "world" has no '=' so it is folded back into MSG's value.
-        assert_eq!(env.get("MSG").map(String::as_str), Some("hello world"));
-        assert_eq!(env.get("EMPTY").map(String::as_str), Some(""));
-    }
-
-    #[test]
-    fn extract_env_strips_argv_prefix() {
-        let argv = "/usr/bin/foo --flag arg";
-        let with_env = "/usr/bin/foo --flag arg PATH=/bin HOME=/Users/alice";
-        let env = extract_env(argv, with_env);
-        assert_eq!(env.len(), 2);
-        assert_eq!(env.get("HOME").map(String::as_str), Some("/Users/alice"));
-        assert_eq!(env.get("PATH").map(String::as_str), Some("/bin"));
-    }
-
-    #[test]
-    fn extract_env_without_prefix_falls_back_to_tokenizing() {
-        // When argv could not be matched, env extraction still recovers
-        // the KEY=VALUE tokens from the whole string.
-        let env = extract_env("", "LANG=en_US.UTF-8 TERM=xterm-256color");
-        assert_eq!(env.get("LANG").map(String::as_str), Some("en_US.UTF-8"));
-        assert_eq!(env.get("TERM").map(String::as_str), Some("xterm-256color"));
-    }
-
-    #[test]
-    fn paths_file_joins_into_path_variable() {
-        let env = parse_paths_file("/usr/local/bin\n/usr/bin\n# comment\n/bin\n\n");
-        assert_eq!(
-            env.get("PATH").map(String::as_str),
-            Some("/usr/local/bin:/usr/bin:/bin")
-        );
-        assert!(parse_paths_file("\n\n").is_empty());
-    }
-
-    #[test]
-    fn plist_env_extracts_environment_variables_dict() {
-        let raw = r#"<?xml version="1.0"?>
-<plist version="1.0">
-<dict>
-  <key>Label</key><string>com.example.job</string>
-  <key>EnvironmentVariables</key>
-  <dict>
-    <key>PATH</key><string>/opt/bin:/usr/bin</string>
-    <key>JAVA_HOME</key><string>/Library/Java/Home</string>
-  </dict>
-  <key>ProgramArguments</key>
-  <array><string>/opt/bin/run</string></array>
-</dict>
-</plist>"#;
-        let env = parse_plist_env(raw);
-        assert_eq!(env.len(), 2);
-        assert_eq!(
-            env.get("PATH").map(String::as_str),
-            Some("/opt/bin:/usr/bin")
-        );
-        assert_eq!(
-            env.get("JAVA_HOME").map(String::as_str),
-            Some("/Library/Java/Home")
-        );
-    }
-
-    #[test]
-    fn plist_env_absent_dict_is_empty() {
-        assert!(
-            parse_plist_env("<plist><dict><key>Label</key><string>x</string></dict></plist>")
-                .is_empty()
-        );
-    }
-
-    #[test]
-    fn plist_env_unescapes_entities() {
-        let raw =
-            "<key>EnvironmentVariables</key><dict><key>A</key><string>x &amp; y</string></dict>";
-        let env = parse_plist_env(raw);
-        assert_eq!(env.get("A").map(String::as_str), Some("x & y"));
-    }
-
-    #[test]
-    fn shell_variables_parse_export_and_setenv() {
-        let raw = "export FOO=bar\nsetenv BAZ qux\nexport Q=\"spaced here\"\n# c\nplain=1\n";
-        let env = parse_shell_variables(raw);
-        assert_eq!(env.get("FOO").map(String::as_str), Some("bar"));
-        assert_eq!(env.get("Q").map(String::as_str), Some("spaced here"));
-        assert_eq!(env.get("plain").map(String::as_str), Some("1"));
-        // `setenv BAZ qux` uses a space, not '='; not a KEY=VALUE line.
-        assert!(!env.contains_key("BAZ"));
-    }
-
-    #[test]
-    fn fit_process_item_truncates_oversized_env() {
-        let mut env = BTreeMap::new();
-        for i in 0..100 {
-            env.insert(format!("KEY_{i:03}"), "x".repeat(50));
-        }
-        let item = ProcessEnv {
-            pid: 7,
-            name: "test".to_string(),
-            environment: env,
-            ..Default::default()
+    /// Answers like ps of macOS, by the manual page.
+    fn ps(args: &[&str]) -> Result<ExecOutput, HostError> {
+        let stdout = match args.join(" ").as_str() {
+            "-A -o pid=,ppid=,uid=,gid=,user=,comm=" => {
+                "    1     0     0     0 root  /sbin/launchd\n  501     1    -2    -2 nobody /Applications/A B.app/A B\n  777     1   501    20 ann  -zsh\n"
+            }
+            "-A -ww -o pid=,command=" => {
+                "    1 /sbin/launchd\n  501 /Applications/A B.app/A B --x=1 y\n  777 -zsh\n"
+            }
+            "-A -E -ww -o pid=,command=" => {
+                "    1 /sbin/launchd\n  501 /Applications/A B.app/A B --x=1 y PATH=/usr/bin:/bin MSG=hello  big world T=a=b= EMPTY=\n  777 other A=1\n"
+            }
+            other => panic!("ps {other}"),
         };
-        let (fitted, size, trunc) = fit_process_item(item, 2048).unwrap();
-        assert!(size <= 2048);
-        assert!(trunc && fitted.environment_truncated && fitted.omitted_variables > 0);
-        assert!(!fitted.environment.is_empty());
+        Ok(ExecOutput {
+            stdout: stdout.into(),
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn processes_with_their_environment() {
+        let page = processes(&Request::default(), &ps);
+        assert_eq!(
+            (page.processes.len(), page.done, page.errors.len()),
+            (3, true, 0)
+        );
+        let [launchd, app, changed] = &page.processes[..] else {
+            panic!()
+        };
+        assert!(launchd.environment.is_empty() && !launchd.environment_error.is_empty());
+        assert_eq!(
+            (app.uid, app.user.as_str(), app.name.as_str()),
+            (-2, "nobody", "/Applications/A B.app/A B")
+        );
+        assert_eq!(app.cmdline.last().unwrap(), "y");
+        let want = [
+            ("PATH", "/usr/bin:/bin"),
+            ("MSG", "hello  big world"),
+            ("T", "a=b="),
+            ("EMPTY", ""),
+        ];
+        assert_eq!(app.environment, vars(&want));
+        assert_eq!(app.environment_error, "");
+        // Its arguments could be taken for variables otherwise.
+        assert!(changed.environment.is_empty());
+    }
+
+    #[test]
+    fn says_that_ps_failed() {
+        let page = processes(&Request::default(), &|_| Err(HostError::PermissionDenied));
+        assert!(page.done && page.processes.is_empty());
+        assert_eq!(
+            page.errors[2],
+            "ps -A -E -ww -o pid=,command=: permission denied"
+        );
+    }
+
+    #[test]
+    fn files_that_set_variables() {
+        let plist = "<plist><dict><key>Label</key><string>x</string>\n<key>EnvironmentVariables</key>\n<dict>\n<key>A</key>\n<string>x &amp; y</string></dict><key>B</key><string>no</string></dict></plist>";
+        let binary = "bplist00..EnvironmentVariables..";
+        let host = FakeHost::new(|p| allowed(MANIFEST, p))
+            .file("/etc/paths", "/usr/local/bin\n/usr/bin\n\n")
+            .file("/etc/zshrc", "# no=1\nexport LANG=\"C\"\nif x; then\n")
+            .file("/etc/paths.d/go", "/usr/local/go/bin\n")
+            .file("/Library/LaunchDaemons/a.plist", plist)
+            .file("/Library/LaunchDaemons/b.plist", binary)
+            .file("/Library/LaunchDaemons/c.plist", "bplist00")
+            .file("/Users/ann/.zshenv", "TOKEN=1")
+            .error("/Users/bob/.zshrc", HostError::PermissionDenied)
+            .file("/Users/bob/x", "")
+            .file("/Users/ann/Library/LaunchAgents/d.plist", plist);
+        for t in targets(&host).0 {
+            assert!(allowed(MANIFEST, &t.path), "{}", t.path);
+        }
+        let page = files(&host, &Request::default());
+        let got: Vec<_> = page
+            .files
+            .iter()
+            .map(|f| {
+                (
+                    f.path.as_str(),
+                    f.kind,
+                    f.user.as_str(),
+                    f.variables.clone(),
+                )
+            })
+            .collect();
+        let want = [
+            (
+                "/etc/paths",
+                "paths",
+                "",
+                vars(&[("PATH", "/usr/local/bin:/usr/bin")]),
+            ),
+            (
+                "/etc/paths.d/go",
+                "paths",
+                "",
+                vars(&[("PATH", "/usr/local/go/bin")]),
+            ),
+            ("/etc/zshrc", "shell", "", vars(&[("LANG", "C")])),
+            (
+                "/Library/LaunchDaemons/a.plist",
+                "launchd",
+                "",
+                vars(&[("A", "x & y")]),
+            ),
+            (
+                "/Users/ann/.zshenv",
+                "shell",
+                "ann",
+                vars(&[("TOKEN", "1")]),
+            ),
+            (
+                "/Users/ann/Library/LaunchAgents/d.plist",
+                "launchd",
+                "ann",
+                vars(&[("A", "x & y")]),
+            ),
+        ];
+        assert_eq!(got, want);
+        let notes = [
+            "/Library/LaunchDaemons/b.plist: has EnvironmentVariables, but is a binary property list, not read",
+            "/Users/bob (user bob): permission denied, environment not collected",
+        ];
+        assert_eq!(page.errors, notes);
+        assert!(page.done);
     }
 }

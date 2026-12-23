@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"google.golang.org/protobuf/proto"
 )
@@ -99,20 +100,39 @@ func ReadFrame(r io.Reader, m proto.Message) error {
 	if int(length) > FrameMaxBytes {
 		return fmt.Errorf("%w: %d > %d", ErrFrameTooLarge, length, FrameMaxBytes)
 	}
-	payload := make([]byte, length)
-	if _, err := io.ReadFull(r, payload); err != nil {
-		// A clean EOF after we've already consumed the 4-byte header
-		// is not a graceful close — the peer promised length bytes
-		// and delivered zero. Surface it as ErrUnexpectedEOF so
-		// callers don't conflate it with "stream closed at frame
-		// boundary".
-		if errors.Is(err, io.EOF) {
-			return io.ErrUnexpectedEOF
-		}
+	payload, err := readPayload(r, int(length))
+	if err != nil {
 		return err
 	}
 	if err := proto.Unmarshal(payload, m); err != nil {
 		return fmt.Errorf("v2pb: ReadFrame unmarshal: %w", err)
 	}
 	return nil
+}
+
+// frameReadStep is how much of a frame is made room for at first.
+const frameReadStep = 32 << 10
+
+// readPayload reads length bytes. The buffer grows with what arrives, at
+// most doubling, so a frame takes no more memory than was sent of it,
+// give or take that factor.
+func readPayload(r io.Reader, length int) ([]byte, error) {
+	var buf []byte
+	for len(buf) < length {
+		have := len(buf)
+		want := min(length, max(2*have, frameReadStep))
+		buf = slices.Grow(buf, want-have)[:want]
+		if _, err := io.ReadFull(r, buf[have:]); err != nil {
+			// A clean EOF after we've already consumed the 4-byte
+			// header is not a graceful close — the peer promised
+			// length bytes and delivered fewer. Surface it as
+			// ErrUnexpectedEOF so callers don't conflate it with
+			// "stream closed at frame boundary".
+			if errors.Is(err, io.EOF) {
+				return nil, io.ErrUnexpectedEOF
+			}
+			return nil, err
+		}
+	}
+	return buf, nil
 }

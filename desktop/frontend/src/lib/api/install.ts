@@ -174,6 +174,8 @@ export interface InstallPlatformsResponse {
     // dialog can render a clear "publish first" hint.
     version: string;
     platforms: InstallPlatform[];
+    // Why only the agents of the server's image are listed.
+    limited?: string;
 }
 
 export async function listInstallPlatforms(): Promise<InstallPlatformsResponse> {

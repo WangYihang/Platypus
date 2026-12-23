@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 
@@ -34,7 +35,8 @@ type Variables = Record<string, string>;
 // that could be read, and of the system's and the users' startup files. The
 // server masks what the caller may not see; RedactionNotice says why.
 export default function EnvActivity({ projectID, hostID, active }: PluginUIProps) {
-    const [view, setView] = useState<View>("processes");
+    const [chosen, setView] = useState<View>();
+    const [params] = useSearchParams();
     const query = useQuery({
         queryKey: qk.hostEnvironment(projectID, hostID),
         queryFn: () => getHostEnvironment(projectID, hostID),
@@ -60,6 +62,8 @@ export default function EnvActivity({ projectID, hostID, active }: PluginUIProps
             </div>
         );
     }
+    // A link to a file, from the changes for example, opens the files.
+    const view = chosen ?? (snapshot.files?.some((f) => f.path === params.get("q")) ? "files" : "processes");
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <SnapshotSummary snapshot={snapshot} projectID={projectID} hostID={hostID} />
@@ -170,19 +174,25 @@ function Files({ files }: { files: HostEnvFile[] }) {
     );
 }
 
+const mono = (text?: string) => (text ? <Mono>{text}</Mono> : undefined);
+
 function ProcessDetail({ proc, q }: { proc: HostEnvProcess; q: string }) {
     return (
         <div className="grid gap-3">
             <DataList
                 items={[
-                    { label: "Parent PID", value: proc.ppid },
-                    { label: "User", value: `${proc.user || "—"} (uid ${proc.uid ?? "—"}, gid ${proc.gid ?? "—"})` },
-                    { label: "Command line", value: proc.cmdline?.length && <Mono>{proc.cmdline.join(" ")}</Mono> },
-                    { label: "Executable", value: proc.executable && <Mono>{proc.executable}</Mono> },
-                    { label: "Working directory", value: proc.cwd && <Mono>{proc.cwd}</Mono> },
+                    // Empty or 0 is what the host's system does not tell.
+                    { label: "Parent PID", value: proc.ppid || undefined },
+                    {
+                        label: "User",
+                        value: proc.user || proc.uid ? `${proc.user || "—"} (uid ${proc.uid ?? "—"}, gid ${proc.gid ?? "—"})` : undefined,
+                    },
+                    { label: "Command line", value: mono(proc.cmdline?.join(" ")) },
+                    { label: "Executable", value: mono(proc.executable) },
+                    { label: "Working directory", value: mono(proc.cwd) },
                     {
                         label: "Started",
-                        value: proc.started_at_unix && new Date(proc.started_at_unix * 1000).toLocaleString(),
+                        value: proc.started_at_unix ? new Date(proc.started_at_unix * 1000).toLocaleString() : undefined,
                     },
                 ]}
             />

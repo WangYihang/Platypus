@@ -23,6 +23,9 @@ const RULES = [
     ["login_failures", "Many failed logins", "medium", false, { failures: 50, window_min: 10 }, undefined],
     ["host_offline", "Host offline", "medium", false, { offline_min: 15 }, 2 * DAY],
     ["usage_high", "High usage", "medium", false, { metric: "disk", limit_percent: 90, high_min: 15 }, undefined],
+    ["host_health", "Host health", "high", false, { min_severity: "high" }, undefined],
+    ["oom_kill", "Out of memory", "medium", true, {}, 40 * MIN],
+    ["item_new", "New on a host", "medium", false, { items: ["entry", "container", "port"] }, undefined],
 ] as const;
 
 function rules() {
@@ -90,11 +93,12 @@ function alerts(): FakeAlert[] {
 }
 
 function channels() {
-    const channel = (id: string, name: string, kind: string, target: string, over: object) => ({ id, name, kind, target, enabled: true, host_events: false, settings: ["url"], ...over });
+    const channel = (id: string, name: string, kind: string, target: string, over: object) => ({ id, name, kind, target, enabled: true, host_events: false, events: [] as string[], settings: ["url"], ...over });
     return [
         channel("w1", "On-call channel", "slack", "hooks.slack.example", { host_events: true, last_ok_at_ms: Date.now() - 14 * MIN }),
         channel("w2", "Ticket system", "json", "tickets.example.com:8443", {
             settings: ["signing_key", "url"],
+            events: ["bulk_task.ended", "host.pending"],
             last_ok_at_ms: Date.now() - DAY,
             last_error: "the receiver answered HTTP 503",
             last_error_at_ms: Date.now() - 3 * MIN,
@@ -119,7 +123,7 @@ const deliveries = () => [
 
 const messages = () => {
     const at = (min: number) => ({ created_at_ms: Date.now() - min * MIN, finished_at_ms: Date.now() - min * MIN });
-    const none = { opened: 0, resolved: 0, hosts_online: 0, hosts_offline: 0, attempts: 1 };
+    const none = { opened: 0, resolved: 0, hosts_online: 0, hosts_offline: 0, events: 0, attempts: 1 };
     return [
         { ...none, id: "m1", state: "sent", hosts_online: 2, ...at(4) },
         { ...none, id: "m2", state: "failed", hosts_offline: 2, attempts: 8, error: "the receiver answered HTTP 503", ...at(9) },
@@ -235,7 +239,7 @@ function channelRoute(route: Route, path: string, all: ReturnType<typeof channel
     if (url?.startsWith("https://10.")) {
         return route.fulfill({
             status: 400,
-            json: { error: "the address is internal or reserved. The server's operator can allow it with --alert-channel-allow <address or CIDR range>" },
+            json: { error: "the address is internal or reserved. The server's operator can allow it with --allow-internal-address 10.0.5.20" },
         });
     }
     const target = channel ?? { ...all[2], id: "w-new", enabled: true };

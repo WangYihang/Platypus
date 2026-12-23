@@ -146,6 +146,63 @@ func TestHub_LimitsSamples(t *testing.T) {
 	}
 }
 
+// The share is the agent's, however many streams it opens.
+func TestHub_LimitsSamplesOverStreams(t *testing.T) {
+	f := newHubFixture(t)
+	other := f.connect(t, f.hosts[1])
+	other.expectInterval(60)
+	for range 3 {
+		first, second := f.connect(t, f.hosts[0]), f.connect(t, f.hosts[0])
+		for _, a := range []*agent{first, second} {
+			a.expectInterval(60)
+			for range sampleBurst {
+				a.send(cpu(1, 0))
+			}
+			a.hangUp()
+		}
+	}
+	if n := len(f.pending); n != sampleBurst {
+		t.Fatalf("%d samples taken, want %d", n, sampleBurst)
+	}
+	other.send(cpu(1, 0))
+	other.hangUp()
+	if n := len(f.pending); n != sampleBurst+1 {
+		t.Fatalf("the other host's sample was not taken: %d", n)
+	}
+	// Agents that are gone are forgotten, once that changes nothing.
+	for _, tc := range []struct {
+		after time.Duration
+		kept  int
+	}{{budgetKept, 2}, {budgetKept + time.Second, 0}} {
+		f.at(start.Add(tc.after))
+		if err := f.replan(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if len(f.budgets) != tc.kept {
+			t.Fatalf("%d budgets after %s, want %d", len(f.budgets), tc.after, tc.kept)
+		}
+	}
+}
+
+// An agent that does not read what it is told loses its stream.
+func TestHub_AgentThatDoesNotRead(t *testing.T) {
+	defer func(d time.Duration) { tellTimeout = d }(tellTimeout)
+	tellTimeout = 50 * time.Millisecond
+	f := newHubFixture(t)
+	a := f.connect(t, f.hosts[0])
+	select {
+	case err := <-a.done:
+		if err == nil {
+			t.Error("the stream ended without an error")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stream goes on")
+	}
+	if len(f.streams) != 0 {
+		t.Errorf("%d streams left", len(f.streams))
+	}
+}
+
 func TestHub_SettingsReachAgents(t *testing.T) {
 	f := newHubFixture(t)
 	first, second := f.connect(t, f.hosts[0]), f.connect(t, f.hosts[1])
@@ -190,7 +247,7 @@ func TestHub_KeepsSamplesOfAFailedWrite(t *testing.T) {
 	f := newHubFixture(t)
 	usage, _ := clean(cpu(1, 0))
 	usage.At = start
-	f.enqueue(agentUsage{"gone", usage}, agentUsage{f.hosts[0].AgentID, usage})
+	f.enqueue(agentUsage{agentID: "gone", usage: usage}, agentUsage{agentID: f.hosts[0].AgentID, usage: usage})
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if err := f.Flush(ctx); err == nil || len(f.pending) != 2 {

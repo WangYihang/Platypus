@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -106,7 +107,7 @@ func TestHostReportHasEverySection(t *testing.T) {
 			t.Errorf("no data of %s", name)
 		}
 	}
-	if len(r.Findings.Items) == 0 || r.Findings.Counts.High == 0 || len(r.Alerts.Items) != 6 || r.Alerts.Total != 6 ||
+	if len(r.Findings.Items) == 0 || r.Findings.Counts.High == 0 || len(r.Alerts.Items) != 9 || r.Alerts.Total != 9 ||
 		len(r.Config.Items) != 1 || len(r.SSH.Keys.Items) != 3 || len(r.Autostart.Items) != 3 || len(r.Containers.Items) != 3 || r.Containers.Images != 3 ||
 		len(r.Packages.Items) != 2 || r.Packages.Source != "dpkg" || r.History.Users.Items[0].Commands != 120 || len(r.Logins.LastLogins) == 0 {
 		t.Errorf("report: %s", asJSON(r))
@@ -237,7 +238,7 @@ func TestHostReportPermissions(t *testing.T) {
 	if r.Logins != nil || r.History != nil || r.Packages != nil || r.Autostart != nil || r.Findings != nil {
 		t.Errorf("viewer's report: %s", asJSON(r))
 	}
-	if raw := asJSON(r); len(r.Alerts.Items) != 4 || r.Alerts.Total != 4 || !strings.Contains(raw, "Not permitted: alerts of the kinds login_after_failures, login_failures.") ||
+	if raw := asJSON(r); len(r.Alerts.Items) != 7 || r.Alerts.Total != 7 || !strings.Contains(raw, "Not permitted: alerts of the kinds login_after_failures, login_failures.") ||
 		strings.Contains(raw, `"last_login"`) {
 		t.Errorf("viewer sees too much: %s", raw)
 	}
@@ -272,7 +273,9 @@ func TestHostReportWithoutData(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := f.report(t, c, CreateHostReportRequest{})
-	if asJSON(contents.Sections) != asJSON(r.Sections) {
+	// The two were made one after the other, perhaps in another second.
+	times := regexp.MustCompile(`"collected_at_unix":\d+`)
+	if times.ReplaceAllString(asJSON(contents.Sections), "") != times.ReplaceAllString(asJSON(r.Sections), "") {
 		t.Errorf("contents %s\nreport %s", asJSON(contents.Sections), asJSON(r.Sections))
 	}
 	for _, sec := range r.Sections {

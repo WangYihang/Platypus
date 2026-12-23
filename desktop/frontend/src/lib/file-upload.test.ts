@@ -1,160 +1,103 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// file-upload.ts is the streaming-upload primitive used by the
-// drag-drop file browser. Wraps a single PUT to /fs/upload with
-// progress callbacks (server pushes WS events with bytes_transferred;
-// the lib also reports local bytes-sent so the file browser can show
-// progress before the first WS tick lands), AbortSignal for cancel,
-// and a returned X-Transfer-Id so the UI can correlate later WS
-// events with this upload.
+import { FakeUploadServer, refuse } from "../test/fakeUploadServer";
 
+let server: FakeUploadServer;
+let active = "s1";
 vi.mock("./auth", () => ({
-    authFetch: vi.fn(),
-    getSession: () => ({ serverURL: "https://example.test", sessionToken: "tok" }),
+    authFetchOn: (id: string, path: string, init?: RequestInit) => server.fetch(id, path, init),
 }));
+vi.mock("./servers", () => ({ getActiveServerId: () => active }));
 
-import { authFetch } from "./auth";
 import { uploadFile } from "./file-upload";
 
-const authFetchMock = vi.mocked(authFetch);
+const MiB = 1024 * 1024;
+const file = (size: number) => new File([new Uint8Array(size).fill(1)], "f.bin");
+const opts = (size: number) => ({ projectId: "p 1", agentId: "a", path: "/d/a +b.bin", file: file(size) });
 
 beforeEach(() => {
-    authFetchMock.mockReset();
+    active = "s1";
+    server = new FakeUploadServer(8 * MiB);
 });
 
-function fakeFile(name: string, bytes: number): File {
-    return new File([new Uint8Array(bytes)], name, { type: "application/octet-stream" });
-}
-
-function wrote(bytes?: number): Response {
-    return new Response(JSON.stringify({ bytes_written: bytes }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-    });
-}
-
 describe("uploadFile", () => {
-    it.each([wrote(10), wrote(), new Response("")])("fails unless the server confirms every byte", async (resp) => {
-        authFetchMock.mockResolvedValueOnce(resp);
-        const onProgress = vi.fn();
-        await expect(
-            uploadFile({ projectId: "p1", agentId: "a1", remoteDir: "/d", file: fakeFile("a.bin", 11), onProgress }),
-        ).rejects.toThrow(/of 11 bytes/);
-        expect(onProgress).not.toHaveBeenCalled();
+    it("sends a small file in one request", async () => {
+        expect(await uploadFile(opts(8 * MiB))).toBe(true);
+        expect(server.calls).toEqual(["PUT /upload"]);
+        expect(server.files.get("/d/a +b.bin")).toHaveLength(8 * MiB);
     });
 
-    it("PUTs the file to the project-scoped /fs/upload endpoint with size in query", async () => {
-        authFetchMock.mockResolvedValueOnce(
-            new Response(
-                JSON.stringify({ bytes_written: 1024, transfer_id: "ft-up-1" }),
-                {
-                    status: 200,
-                    headers: {
-                        "Content-Type": "application/json",
-                        "X-Transfer-Id": "ft-up-1",
-                    },
-                },
-            ),
-        );
-        const f = fakeFile("data.bin", 1024);
-        const out = await uploadFile({
-            projectId: "p1",
-            agentId: "a1",
-            remoteDir: "/var/log",
-            file: f,
-        });
-        expect(out.bytesWritten).toBe(1024);
-        expect(out.transferId).toBe("ft-up-1");
-
-        const [path, init] = authFetchMock.mock.calls[0];
-        expect(path).toContain("/api/v1/projects/p1/agents/a1/fs/upload");
-        expect(path).toContain("path=");
-        expect(path).toContain("total_bytes=1024");
-        expect(path).toContain("mkdirs=true");
-        expect(init).toBeDefined();
-        expect(init?.method).toBe("PUT");
-        // Asserted rather than optional-chained into: indexing the
-        // result of `init?.headers` throws a TypeError when init is
-        // undefined, which would replace a readable assertion failure
-        // with a confusing one.
-        const headers = init?.headers as Record<string, string> | undefined;
-        expect(headers?.["Content-Type"]).toBe("application/octet-stream");
+    it("sends a larger one in parts, to the server it started on", async () => {
+        server.before = (method) => {
+            if (method === "PUT") active = "s2"; // the user looks at another one
+        };
+        expect(await uploadFile(opts(8 * MiB + 1))).toBe(true);
+        expect(server.calls.filter((c) => c.startsWith("PUT"))).toEqual(["PUT /uploads/t1@0", `PUT /uploads/t1@${8 * MiB}`]);
+        expect([...server.servers]).toEqual(["s1"]);
     });
 
-    it("URL-encodes the destination path", async () => {
-        authFetchMock.mockResolvedValueOnce(wrote(4));
-        const f = fakeFile("config file.txt", 4);
-        await uploadFile({
-            projectId: "p1",
-            agentId: "a1",
-            remoteDir: "/etc/foo bar",
-            file: f,
-        });
-        const path = authFetchMock.mock.calls[0][0] as string;
-        // %2F for "/", %20 for spaces.
-        expect(path).toContain("path=%2Fetc%2Ffoo%20bar%2Fconfig%20file.txt");
+    it.each([
+        ["agent", () => refuse(409, "needs_agent_upgrade")],
+        ["server", () => refuse(404, "not_found", { path: "/x" })],
+    ])("falls back to one request for an older %s", async (_, error) => {
+        server.before = (_method, path) => {
+            if (path === "/uploads") throw error();
+        };
+        expect(await uploadFile(opts(9 * MiB))).toBe(true);
+        expect(server.calls).toEqual(["POST /uploads", "PUT /upload"]);
     });
 
-    it("sends the file body as the request body", async () => {
-        let receivedBody: BodyInit | null = null;
-        authFetchMock.mockImplementationOnce(async (_p, init) => {
-            receivedBody = (init as RequestInit).body ?? null;
-            return wrote(7);
-        });
-        const f = fakeFile("x.bin", 7);
-        await uploadFile({ projectId: "p1", agentId: "a1", remoteDir: "/d", file: f });
-        // The body is the File itself (or a Blob built from it) so the
-        // browser can stream it without us reading bytes into memory.
-        expect(receivedBody).not.toBeNull();
+    it("does not fall back when the upload is refused", async () => {
+        server.before = () => {
+            throw refuse(404, "not_found");
+        };
+        await expect(uploadFile(opts(9 * MiB))).rejects.toThrow();
+        expect(server.calls).toEqual(["POST /uploads"]);
     });
 
-    it("reports a final 100% progress via onProgress when no WS event arrives", async () => {
-        authFetchMock.mockResolvedValueOnce(
-            new Response(
-                JSON.stringify({ bytes_written: 16, transfer_id: "ft-1" }),
-                { status: 200, headers: { "Content-Type": "application/json" } },
-            ),
-        );
-        const progress: Array<{ received: number; total: number }> = [];
-        const f = fakeFile("y.bin", 16);
-        await uploadFile({
-            projectId: "p1",
-            agentId: "a1",
-            remoteDir: "/d",
-            file: f,
-            onProgress: (received, total) => progress.push({ received, total }),
+    it("asks before a small file replaces one", async () => {
+        server.files.set("/d/a +b.bin", new Uint8Array(3));
+        const confirmReplace = vi.fn().mockResolvedValue(false);
+        expect(await uploadFile({ ...opts(5), confirmReplace })).toBe(false);
+        expect(confirmReplace).toHaveBeenCalledWith({
+            path: "/d/a +b.bin", target: { size: 3, modified_at: new Date(1.7e12).toISOString() }, changed: false,
         });
-        // At minimum the final progress tick fires with full bytes.
-        expect(progress.length).toBeGreaterThanOrEqual(1);
-        const last = progress[progress.length - 1];
-        expect(last.received).toBe(16);
-        expect(last.total).toBe(16);
+        expect(server.files.get("/d/a +b.bin")).toHaveLength(3);
+        confirmReplace.mockResolvedValue(true);
+        expect(await uploadFile({ ...opts(5), confirmReplace })).toBe(true);
+        expect(server.files.get("/d/a +b.bin")).toHaveLength(5);
     });
 
-    it("threads AbortSignal through to the underlying fetch", async () => {
-        authFetchMock.mockImplementationOnce(async (_p, init) => {
-            const sig = (init as RequestInit).signal as AbortSignal | undefined;
-            // If aborted by the time fetch is called, simulate the
-            // browser's behaviour: throw immediately.
-            if (sig?.aborted) {
-                throw new DOMException("aborted", "AbortError");
-            }
-            return new Response("{}", {
-                status: 200,
-                headers: { "Content-Type": "application/json" },
-            });
-        });
-        const ctrl = new AbortController();
-        ctrl.abort();
-        const f = fakeFile("a.bin", 2);
-        await expect(
-            uploadFile({
-                projectId: "p1",
-                agentId: "a1",
-                remoteDir: "/d",
-                file: f,
-                signal: ctrl.signal,
-            }),
-        ).rejects.toThrow();
+    it.each([5, 9 * MiB])("says which file a link leads to, for %i bytes", async (size) => {
+        server.links.set("/d/a +b.bin", "/etc/real");
+        server.files.set("/etc/real", new Uint8Array(3));
+        const confirmReplace = vi.fn().mockResolvedValue(true);
+        expect(await uploadFile({ ...opts(size), confirmReplace })).toBe(true);
+        expect(confirmReplace).toHaveBeenCalledTimes(1);
+        expect(confirmReplace.mock.calls[0][0]).toMatchObject({ path: "/d/a +b.bin", target: { link_to: "/etc/real" } });
+        expect(server.files.get("/etc/real")).toHaveLength(size);
+    });
+
+    it.each([5, 9 * MiB])("fails without a question when a link leads to no file, for %i bytes", async (size) => {
+        server.links.set("/d/a +b.bin", "/etc/gone");
+        const confirmReplace = vi.fn();
+        await expect(uploadFile({ ...opts(size), confirmReplace })).rejects.toThrow();
+        expect(confirmReplace).not.toHaveBeenCalled();
+        expect(server.files.size).toBe(0);
+    });
+
+    it("does not ask when nothing is there", async () => {
+        const confirmReplace = vi.fn();
+        await uploadFile({ ...opts(5), confirmReplace });
+        expect(confirmReplace).not.toHaveBeenCalled();
+    });
+
+    it("fails when the host confirms fewer bytes", async () => {
+        const real = server.fetch;
+        server.fetch = async (...a) => {
+            await real(...a);
+            return new Response(JSON.stringify({ bytes_written: 4 }));
+        };
+        await expect(uploadFile(opts(5))).rejects.toThrow(/4 of 5 bytes/);
     });
 });

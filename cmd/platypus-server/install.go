@@ -23,7 +23,7 @@ import (
 // --external-addr; everything else goes in the environment file.
 type installCmd struct {
 	DryRun  bool   `name:"dry-run" help:"Print the unit and the steps instead of doing them."`
-	Bin     string `name:"bin" default:"/usr/local/bin/platypus-server" placeholder:"PATH" help:"Where the binary is installed (copied there unless it already runs from it)."`
+	Bin     string `name:"bin" default:"/usr/local/bin/platypus-server" placeholder:"PATH" help:"Where the binary is installed (copied there; rewritten as root, mode 0755, when it already runs from it)."`
 	UnitDir string `name:"unit-dir" default:"/etc/systemd/system" placeholder:"DIR" help:"Directory the unit file is written to."`
 	EtcDir  string `name:"etc-dir" default:"/etc/platypus" placeholder:"DIR" help:"Holds the CA key-encryption-key (ca.kek, root-only, handed to the service as a systemd credential) and the optional platypus.env."`
 	NoStart bool   `name:"no-start" help:"Write and enable the unit, but do not start it."`
@@ -161,24 +161,36 @@ func installSteps(cmd installCmd, p unitParams, unit string) []installStep {
 	return append(steps, installStep{"systemctl enable --now " + unitName, func() error { return systemctl("enable", "--now", unitName) }})
 }
 
-// copySelf installs the running executable at dst, unless it is dst.
+// copySelf installs the running executable at dst. When it is dst
+// already, it is still written anew, so that its owner and mode are those
+// of the install.
 func copySelf(dst string) error {
 	self, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	if same, _ := filepath.EvalSymlinks(self); same == dst {
-		return nil
-	}
-	data, err := os.ReadFile(self) //nolint:gosec // G304: our own executable
+	return installExecutable(self, dst)
+}
+
+// installExecutable replaces dst with a copy of src that belongs to the
+// current user (root, see install) and has mode 0755.
+func installExecutable(src, dst string) error {
+	data, err := os.ReadFile(src) //nolint:gosec // G304: our own executable
 	if err != nil {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil { //nolint:gosec // G301: a bin directory
 		return err
 	}
+	// A leftover from an interrupted run would keep its owner and mode.
 	tmp := dst + ".new"
+	if err := os.Remove(tmp); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
 	if err := os.WriteFile(tmp, data, 0o755); err != nil { //nolint:gosec // G306: an executable
+		return err
+	}
+	if err := os.Chmod(tmp, 0o755); err != nil { //nolint:gosec // G302: an executable, whatever the umask
 		return err
 	}
 	return os.Rename(tmp, dst)

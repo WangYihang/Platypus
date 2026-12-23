@@ -79,11 +79,13 @@ func main() {
 
 	identityDir := agent.ResolveIdentityDir(opts.DataDir)
 
-	if err := checkBootstrapInputs(opts, identityDir); err != nil {
+	recallServer(opts, identityDir)
+	if err := checkInputs(opts, identityDir, agent.HasPersistedIdentity); err != nil {
 		printUsage(err)
 		os.Exit(1)
 	}
 
+	limitHeapGrowth()
 	state := agent.Init()
 	meshPeers := append([]string(nil), opts.MeshPeers...)
 
@@ -106,12 +108,6 @@ func main() {
 		logger.Warn("migrate legacy identity", slog.String("error", err.Error()))
 	}
 	endpoint := fmt.Sprintf("%s:%d", opts.RemoteHost, opts.RemotePort)
-	if opts.RemoteHost == "" {
-		// Fall back to whatever the persisted identity dir knows
-		// about — the v2 dial path will retry-with-cached behavior
-		// once an identity is on disk.
-		endpoint = ""
-	}
 	// Never the token itself: this line is forwarded to the server
 	// when the project forwards info.
 	logger.Info("starting agent",
@@ -260,6 +256,7 @@ func main() {
 			return 0, err
 		}
 		defer sess.Close()
+		rememberServer(logger, opts, identityDir)
 		promoteAgentID()
 		stopLogShipping := startLogShipping(ctx, sess, logShipper)
 		defer stopLogShipping()
@@ -554,13 +551,10 @@ func tryStartMesh(ctx context.Context, logger *slog.Logger, identityDir string, 
 	return node
 }
 
-// checkBootstrapInputs enforces the first-run requirements while
-// allowing a restart with a persisted identity to omit token/server.
-func checkBootstrapInputs(opts *options.Options, identityDir string) error {
-	if agent.HasPersistedIdentity(identityDir) {
-		return nil
-	}
-	if opts.Token == "" {
+// checkInputs enforces that the agent knows a server and, until it is
+// enrolled, has an install token.
+func checkInputs(opts *options.Options, identityDir string, enrolled func(string) bool) error {
+	if opts.Token == "" && !enrolled(identityDir) {
 		return options.ErrMissingToken
 	}
 	if opts.RemoteHost == "" || opts.RemotePort == 0 {
@@ -636,7 +630,7 @@ func buildUpgradeHandler(logger *slog.Logger, opts *options.Options, distributor
 		HTTPClient:          newDistributorHTTPClient(logger, tlsCAPEM),
 		SigningPublicKeyB64: agent.SigningPublicKey,
 		BinaryPath:          binPath,
-		ExitFn:              upgradeExitFn(logger, opts, binPath),
+		Restart:             restartFn(opts, binPath),
 		CurrentVersion:      version.Version,
 	}
 	return runner.Handle

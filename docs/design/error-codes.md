@@ -45,6 +45,7 @@ aliases of `Code` and `CodeConflict`; then a mechanical rename removes them.
 | `not_found` | 404 | no |
 | `offline` | 404 | when the host is back |
 | `canceled`, new | 408 | no |
+| `request_timeout`, new | 408 | yes |
 | `conflict` | 409 | no |
 | `gone`, new | 410 | no |
 | `too_large`, new | 413 | no |

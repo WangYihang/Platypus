@@ -10,30 +10,36 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// CollectOnConnect runs both collectors after an agent link connects.
-// It is best effort: a missing plugin, an offline agent or a policy
-// that disables collection never affects the link itself.
-func CollectOnConnect(db *storage.DB, svc *core.AgentLinkService, agentID, projectID string) {
+// CollectOnConnect runs the collectors after an agent link connects, each
+// one through turn, which waits for its turn and returns false once the
+// link has ended. It is best effort: a missing plugin, an offline agent
+// or a policy that disables collection never affects the link itself.
+func CollectOnConnect(db *storage.DB, svc *core.AgentLinkService, agentID, projectID string, turn func(do func()) bool) {
+	defer onConnect.begin(agentID)()
+	for _, kind := range Kinds {
+		if !turn(func() { collectOnConnect(db, svc, agentID, projectID, kind) }) {
+			return
+		}
+	}
+}
+
+// collectOnConnect reads the policy only when it is this collection's
+// turn: it can change during the wait.
+//
+// No host.OS gate here: on non-Linux agents the Linux-only collector
+// plugins aren't installed and the call returns plugin_not_installed,
+// which is only recorded in the status. Avoids skipping collection when
+// the cached OS column is stale or distro-flavoured.
+func collectOnConnect(db *storage.DB, svc *core.AgentLinkService, agentID, projectID, kind string) {
 	host, pol := connectTarget(db, agentID, projectID)
-	if host == nil {
+	if host == nil || !pol.AutoCollects(kind) {
 		return
 	}
-	// No host.OS gate here: on non-Linux agents the Linux-only
-	// collector plugins aren't installed and the call returns
-	// plugin_not_installed, which is only recorded in the status.
-	// Avoids skipping collection when the cached OS column is stale
-	// or distro-flavoured.
-	for _, kind := range Kinds {
-		if !pol.AutoCollects(kind) {
-			continue
-		}
-		ctx, stop := context.WithTimeout(context.Background(), Timeout)
-		err := Refresh(ctx, svc, db, host, kind, storage.InventoryTriggerConnect)
-		stop()
-		if err != nil && !PluginUnavailable(err) {
-			log.L.Warn("host inventory: "+kind+" collection failed",
-				"host_id", host.ID, "agent_id", agentID, "error", err.Error())
-		}
+	ctx, stop := context.WithTimeout(context.Background(), Timeout)
+	defer stop()
+	if err := Refresh(ctx, svc, db, host, kind, storage.InventoryTriggerConnect); err != nil && !PluginUnavailable(err) {
+		log.L.Warn("host inventory: "+kind+" collection failed",
+			"host_id", host.ID, "agent_id", agentID, "error", err.Error())
 	}
 }
 

@@ -35,6 +35,7 @@ func (o *Options) Check() error {
 		o.validateMeshProject,
 		o.validateKEK,
 		o.validateLogLevel,
+		o.validateMaxRequestSize,
 		o.validateLogFile,
 		o.validateLLMBaseURL,
 		o.validatePluginIndex,
@@ -113,6 +114,10 @@ func (o *Options) validateDataDir() error {
 // postgres:// / postgresql:// URL with a host, or a sqlite:/file: SQLite
 // selector. The password inside a Postgres URL is not inspected here.
 func (o *Options) validateDatabaseURL() error {
+	// Fewer would leave none for the web UI while agents connect.
+	if n := o.DatabaseMaxConnections; n < 5 {
+		return fmt.Errorf("--database-max-connections (PLATYPUS_DATABASE_MAX_CONNECTIONS) %d: at least 5", n)
+	}
 	raw := strings.TrimSpace(o.DatabaseURL)
 	if raw == "" {
 		return nil
@@ -171,6 +176,13 @@ func (o *Options) validateLogLevel() error {
 		return nil
 	}
 	return fmt.Errorf("--log-level (PLATYPUS_LOG_LEVEL) %q: must be one of debug, info, warn, error", o.LogLevel)
+}
+
+func (o *Options) validateMaxRequestSize() error {
+	if n := o.MaxRequestSize; n < 1 || n > 1024 {
+		return fmt.Errorf("--max-request-size (PLATYPUS_MAX_REQUEST_SIZE) %d: must be from 1 to 1024 (MiB)", n)
+	}
+	return nil
 }
 
 func (o *Options) validateLogFile() error {
@@ -374,8 +386,8 @@ func (o *Options) validateNotifications() error {
 	if err := notify.ValidatePresenceTemplates(o.NotifyTitleTemplate, o.NotifyBodyTemplate); err != nil {
 		return fmt.Errorf("--notify-title-template (PLATYPUS_NOTIFY_TITLE_TEMPLATE) / --notify-body-template (PLATYPUS_NOTIFY_BODY_TEMPLATE): %w", err)
 	}
-	if _, err := notify.ParseAllowed(o.AlertChannelAllow); err != nil {
-		return fmt.Errorf("%s (PLATYPUS_ALERT_CHANNEL_ALLOW): %w", notify.AllowFlag, err)
+	if _, err := notify.ParseAllowed(o.AllowInternalAddress); err != nil {
+		return fmt.Errorf("%s (PLATYPUS_ALLOW_INTERNAL_ADDRESS): %w", notify.AllowFlag, err)
 	}
 	if _, err := notify.ParseProxies(o.AlertChannelProxy); err != nil {
 		return fmt.Errorf("%s (PLATYPUS_ALERT_CHANNEL_PROXY): %w", notify.ProxyFlag, err)

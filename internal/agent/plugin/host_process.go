@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -117,16 +118,15 @@ func (pctx *pluginCtx) hostProcessSpawn(_ context.Context, p *extism.CurrentPlug
 		returnEnvelope(p, stack, denied("process (no manifest spec)"))
 		return
 	}
-	// matchAny accepts glob patterns (`/usr/bin/*`, `bash?`) on top of
-	// the literal-or-`*` form; pathSep='/' so `/usr/bin/*` doesn't
-	// reach `/usr/bin/sub/foo`.
-	if !matchAny(pctx.manifest.Capabilities.Process.Commands, req.Command, '/') {
-		returnEnvelope(p, stack, denied("command_not_in_allowlist: "+req.Command))
+	program, refusal := gateCommand(pctx.manifest.Capabilities.Process.Commands, req.Command, req.Env, "spawn")
+	if refusal = cmp.Or(refusal, pctx.processHandlesFull()); refusal != nil {
+		returnEnvelope(p, stack, *refusal)
 		return
 	}
 
 	// Same as host_exec: the command allowlist above is the gate.
-	cmd := exec.Command(req.Command, req.Args...) //nolint:gosec // G204: allowlist-gated above
+	cmd := exec.Command(program, req.Args...) //nolint:gosec // G204: allowlist-gated above
+	cmd.Args[0] = req.Command
 	if req.Cwd != "" {
 		cmd.Dir = req.Cwd
 	}

@@ -119,14 +119,9 @@ func (r *Registry) hotLoad(ctx context.Context, e CatalogEntry, m *Manifest, pk 
 		logs: newLogBuffer(opts.LogBufferLines),
 	}
 	l.initRuntime(granted, opts)
-	// Smoke-instantiate so a malformed wasm is caught here, not on
-	// the first invocation. The instance stays in the pool for the
-	// first call.
-	inst, err := l.pool.acquire(ctx)
-	if err != nil {
+	if err := l.check(ctx); err != nil {
 		l.close(ctx)
 		return nil, err
 	}
-	l.pool.release(inst, false)
 	return l, nil
 }

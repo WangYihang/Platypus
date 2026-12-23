@@ -16,9 +16,11 @@ import { cssValue } from "@/lib/cssValue";
 // widen the argument. Keeps this file uncluttered by per-value
 // string coercions.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function topologyStylesheet(): any[] {
+export function topologyStylesheet(fontLoaded = false): any[] {
     const text = {
-        "font-family": cssValue(font.sans),
+        // Cytoscape keeps the size and picture of a label for as long as
+        // its style is the same, so with the font there it has to differ.
+        "font-family": cssValue(font.sans) + (fontLoaded ? ", sans-serif" : ""),
         "font-size": cssValue(font.size.xs),
     };
     return [
@@ -40,6 +42,21 @@ export function topologyStylesheet(): any[] {
                 "text-halign": "center",
                 "text-margin-y": -6,
                 "compound-sizing-wrt-labels": "include",
+            },
+        },
+        // The same as a single dot, in a simple graph.
+        {
+            selector: "node[?simple]",
+            style: {
+                "background-color": "data(bg)",
+                "background-opacity": 1,
+                "shape": "ellipse",
+                "padding": 0,
+                "width": 26,
+                "height": 26,
+                "font-weight": 400,
+                // Drawn only where it can be read.
+                "min-zoomed-font-size": 8,
             },
         },
         // Session child.
@@ -83,18 +100,12 @@ export function topologyStylesheet(): any[] {
         {
             selector: "edge",
             style: {
-                "width": "data(width)",
+                "width": 1,
                 "line-color": "data(color)",
                 "opacity": 0.85,
-                "curve-style": "bezier",
+                // Two nodes have one link at most, so none must make room.
+                "curve-style": "haystack",
                 "target-arrow-shape": "none",
-                "label": "data(label)",
-                ...text,
-                "color": cssValue(palette.textMuted),
-                "text-rotation": "autorotate",
-                "text-background-color": cssValue(palette.surface),
-                "text-background-opacity": 0.7,
-                "text-background-padding": 2,
             },
         },
         {
@@ -126,14 +137,6 @@ export function cpuBorderColor(cpu: number | undefined): string {
     if (cpu < 30) return cssValue(palette.success);
     if (cpu < 70) return cssValue(palette.warning);
     return cssValue(palette.danger);
-}
-
-// Edge width grows with log(rate). Clamped so a heavy link doesn't
-// visually dominate the whole graph.
-export function edgeWidthForRate(bytesPerSec: number): number {
-    if (!isFinite(bytesPerSec) || bytesPerSec <= 0) return 1;
-    const kb = bytesPerSec / 1024;
-    return Math.min(8, 1 + Math.log10(1 + kb));
 }
 
 // Edge color bucketed by RTT (higher = warmer).

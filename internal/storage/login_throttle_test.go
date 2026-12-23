@@ -26,11 +26,11 @@ func TestLoginThrottleRows(t *testing.T) {
 	}
 	get := func(id string, at time.Time) LoginFailures {
 		t.Helper()
-		f, err := r.Get(ctx, id, at)
+		f, err := r.Get(ctx, at, "none", id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return f
+		return f[1]
 	}
 	if f := get("a", now); f.Failures != 2 || len(f.Recent) != 2 || !f.Recent[1].Equal(now) || !f.LockedUntil.Equal(now.Add(time.Second)) {
 		t.Errorf("row = %+v", f)

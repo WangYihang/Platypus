@@ -32,8 +32,14 @@ its logins, failed logins, sudo and su; a fifth, [autostart](#autostart),
 what starts by itself; a sixth, [containers](#containers), the containers
 and images; a seventh, [credential files](#credential-files), who can get
 at the files that tools keep credentials in; an eighth, [network
-security](#network-security), what can be reached on it. **Containers** is under
-*System*, the others are under *Security & network*. **SSH** shows the findings, the settings sshd
+security](#network-security), what can be reached on it; a ninth, [updates and
+package trust](#updates-and-package-trust), how far behind its packages
+are; a tenth, [hardware](#hardware), the hardware, kernel modules and boot health; an
+eleventh, [developer tools](#developer-tools), its language runtimes and tools;
+a twelfth, [Git repositories](#git-repositories).
+**Containers**, **Updates & trust**, **Hardware**, **Developer tools** and **Repositories** are
+under *System*, the others are under
+*Security & network*. **SSH** shows the findings, the settings sshd
 runs with, the host keys, and who can log in with which key, each with its
 last login. **Logins** shows a summary, what the timeline does not cover,
 and the timeline itself, filtered by user, source, address, kind, result and
@@ -109,7 +115,7 @@ inventory status and in the *Collect now* response (#512). Formats:
 | Format | Parsed as |
 |---|---|
 | bash | one command per line; a `#<unix time>` line before it gives its time (`HISTTIMEFORMAT`) |
-| zsh | extended history (`: <time>:<elapsed>;<command>`, multi-line commands joined) when the file uses it, else one command per line |
+| zsh | extended history (`: <time>:<elapsed>;<command>`, multi-line commands joined) when the file uses it, else one command per line. zsh's own encoding of letters beyond ASCII is undone (from plugin 1.1.1 on; what an older one stored damaged is corrected in place at the next collection) |
 | fish | `- cmd:` entries with their `when:` time; escapes decoded |
 | everything else | one command per line, no time |
 
@@ -130,6 +136,67 @@ by the limit is marked incomplete); 50 000 history entries; a single command ove
 (the entry is marked truncated). A file larger than the agent's 4 MiB
 read limit is skipped. Each page has 30 seconds on the agent and a whole
 collection 2 minutes.
+
+### macOS and Windows
+
+The same two kinds, with collectors of their own that return the same
+data: permissions, masking, policy, search and export are those above. They
+are not installed by default: the *Environment* and *Command history* views
+of such a host offer to install them.
+
+> These collectors were **not tried on a real host** yet. Their parsers are
+> tested on files that zsh, bash, fish and PowerShell wrote, and the plugins
+> ran in the agent's runtime on Linux with stand-ins for `ps` and
+> PowerShell. The [checklist](#checklist-for-a-real-host) is what is left.
+
+| | macOS | Windows |
+|---|---|---|
+| Processes | All, with arguments and environment | Only the agent, with its environment |
+| Variables from | `/etc/paths`, `/etc/paths.d`; `/etc/profile`, `/etc/zshrc` and the like; launchd jobs in `/Library` and `~/Library/LaunchAgents`; startup files of root and of each home in `/Users` | The registry: the machine, users who are logged in, accounts of services; PowerShell profiles in *Documents*, also in OneDrive |
+| History of | zsh with `~/.zsh_sessions`, bash and the other files of Linux, PowerShell | PowerShell (PSReadLine), one file per program with a prompt |
+| Runs | `/bin/ps`, three times per page | `powershell.exe`, one fixed script that only reads, once per page; nothing for the history |
+
+What to expect less of:
+
+- **macOS** hides the environment of the programs it protects; such a
+  process says so. `ps` prints variables in one line, so where a value with
+  spaces ends is a guess. A launchd job in the binary format that sets
+  variables is named in the notes and not read. What `launchctl setenv` set
+  is in no file.
+- **Windows** has no command that shows the environment of another process.
+  A user who is not logged in has no registry loaded. Values of users show
+  `%NAME%` as it is stored. PSReadLine stores no times and leaves out lines
+  with `password`, `asplaintext`, `token`, `apikey` or `secret`; `cmd.exe`
+  keeps no history. Profiles outside `C:\Users` are not read.
+- An agent that is not root, or not SYSTEM or an administrator, sees only
+  its own user.
+
+#### Checklist for a real host
+
+On a Mac, then on Windows, with an agent as root or SYSTEM:
+
+1. Open *Environment* on the host's page and install the offered plugin; the
+   same in *Command history*.
+2. In a new terminal (zsh; PowerShell on Windows) run `echo één 日本語`, then
+   type a command over several lines: `for i in 1 2; do`, `echo $i`, `done`,
+   or `1..2 | % {`, `$_`, `}`. Close the terminal.
+3. *Collect now* in *Command history*. Both commands are there once, letters
+   intact, the second one as one entry, with the right user.
+4. *Collect now* again. The number of entries has not grown.
+5. The status names nothing under *Not collected* that the agent should be
+   able to read.
+6. Set a variable: `export CHECK_TOKEN="a b"` in `~/.zshrc`, or `setx
+   CHECK_TOKEN "a b"`. *Collect now* in *Environment*: *Files* has it, with
+   the right user.
+7. macOS: start `CHECK_TOKEN=1 sleep 600` with a `sleep` that is not
+   Apple's (Homebrew's `gsleep`), collect, and look for it under
+   *Processes*. Note how many processes have variables and whether those of
+   other users do. Windows: the agent is the one process, with its `Path`.
+8. Set the project's inventory policy to `masked`: `CHECK_TOKEN` reads
+   `[redacted]`.
+9. Note how long *Collect now* takes in *Environment*, and any message in
+   the notes above the table.
+10. Remove the variable, and write down the system's version and the result.
 
 ## SSH audit
 
@@ -275,7 +342,9 @@ error, left out becomes a **gap**: the next collections go on where the
 last one stopped, the newest gap first. If that place cannot be found
 again (the log was rotated away), or there are more than eight gaps in a
 log (the two oldest are then joined into one), the gap stays for good.
-Open gaps are in the status' `warnings` and in `coverage`.
+When sshd's log has more than fits, what is left is read once more without
+failed logins, before any gap is filled: successful logins and sudo come
+first. This needs version 1.1.0 of the collector. Open gaps are in the status' `warnings` and in `coverage`.
 
 ### Coverage
 
@@ -382,6 +451,7 @@ installed on every Linux host.
 | `at` | the queues in `/var/spool/cron/atjobs` and `/var/spool/at` |
 | `systemd` | unit files and drop-ins of services, timers, sockets and paths, of the system and of users |
 | `init` | `/etc/rc.local`, `/etc/init.d` with the links in `/etc/rc?.d` |
+| `preload` | `/etc/ld.so.preload`: libraries that glibc loads into every program |
 | `shell` | the startup files of bash and zsh and of X sessions, in `/etc` and in each home |
 | `ssh` | `/etc/ssh/sshrc`, `~/.ssh/rc` |
 | `desktop` | `/etc/xdg/autostart`, `~/.config/autostart` |
@@ -400,10 +470,12 @@ A systemd unit is listed when something starts it or when it is not from
 a package directory. Units from packages that nothing starts, masked
 units, and init scripts that a unit replaces are only counted (`counts`).
 
-**Not looked at**: PAM, udev rules, kernel modules, `ld.so.preload`,
+**Not looked at**: PAM, udev rules, kernel modules,
 `inittab`, transient systemd units, and the hooks of package managers,
 network managers and git. No finding is no proof that nothing is hidden
-there.
+there. The security scan compares the kernel's lists of processes and
+modules (its `integrity` checks) and reports what is missing from one of
+them; what hides from all of them stays hidden.
 
 *Services* and *Scheduled tasks* stay as they are: they ask the host now,
 and Services can start and stop units. Autostart is as of the last
@@ -690,6 +762,98 @@ items, 2 000 listeners, 50 resolvers of one file, 1 000 entries of one
 directory, 50 000 open files looked at for the programs, files of 256 KiB,
 2 000 warnings, 32 MiB, 400 pages, and no new page after 75 seconds.
 
+## Updates and package trust
+
+`com.platypus.sys-pkg-audit-linux` (#451) collects, as the kind
+`package_audit`, how far behind a host's packages are, how old that answer is,
+and whom its package manager trusts. It is installed on every Linux host and
+knows apt, dnf, yum, zypper, pacman and apk.
+
+**Nothing is refreshed, installed or connected to.** So the numbers are as old
+as the package lists of the host, and the view says how old. The collector
+reads files; every path is in its
+[manifest](../examples/plugins/system/sys-pkg-audit-linux/plugin.yaml). What
+the package manager says comes from the method `pending_updates` of
+`sys-pkg-linux` 1.2.0 or later. Without it the updates are *not known* and the
+rest is kept.
+
+| Type | What |
+|---|---|
+| `updates` | how many updates and security updates are pending, and when the lists were refreshed, by the oldest one in use |
+| `automatic_updates` | whether the host installs updates by itself (`on`), only looks for them (`lists_only`), neither (`off`) or `not_known`, with the settings that say so |
+| `restart` | `needed` if the system asks for it or a newer kernel is installed than the one that runs, `not_needed`, or `not_known` as in a container |
+| `update` | package, installed and available version, repository, whether it fixes a security flaw (`yes`, `no`, `not_marked`), severity and advisory where the distribution says so |
+| `patch` | with zypper, the security patches |
+| `repository` | name, addresses, whether it is in use, whether what comes from it must be signed, and the keys it is limited to. A login in an address stays on the host; only that there is one is reported |
+| `key` | a trusted public key: fingerprint, name, file, and whether it counts for every repository. The server computes the fingerprint and does not keep the key |
+| `file` | a repository or key file that others than root can change |
+| `file_check` | the last [check of installed files](#changed-programs-and-libraries): when, how many differ, how many could not be read |
+| `changed_file` | a program or library that differed then, the first 200 |
+
+**Not known is not none.** A number that is not known is absent from the API
+and the view says *Not known* with the reason:
+
+| | Security updates |
+|---|---|
+| apt | those from a suite that ends in `-security`; updates of other vendors' repositories are *not marked* |
+| dnf, yum | from the advisories; a repository without any is *not marked*. yum on RHEL 7 does not say |
+| zypper | the patches of the category `security` |
+| pacman, apk | never known, as they do not mark them, unless no update is pending |
+
+| Check (`package_audit.…`) | Severity |
+|---|---|
+| `repository_writable` (others than root can change a repository or key file) | high |
+| `repository_not_signed` (a repository in use whose packages are not checked) | high over plain HTTP; medium otherwise |
+| `security_updates_pending` | medium |
+| `lists_outdated` | low from 7 days; medium from 30 days |
+| `restart_needed` | medium |
+| `repository_over_http` (signed, but over plain HTTP) | low |
+| `files_changed` (programs or libraries differ from their package, as of the last check) | medium |
+
+No automatic updates and a key for every repository are shown, not judged.
+The findings are part of the *Security* findings by the same rules as those
+of the [SSH audit](#ssh-audit).
+
+### Changed programs and libraries
+
+**Check files** has the package manager compare every installed file with the
+checksum in its database (`dpkg --verify`, `rpm -Va`, `pacman -Qkk`,
+`apk audit --system`). That reads all of them, so it is not part of the
+collection: it runs only when someone asks. It took under 5 seconds on small
+hosts and 26 seconds on one with 838 packages.
+
+- Only changed **content** below `bin`, `sbin`, `lib*`, `opt` and `boot`
+  counts. Configuration, documentation, modes, times and missing files do not.
+- The usual cause is harmless: a customised image, or software that patches
+  files of packages. So the finding is medium and opens no alert.
+- The result stays, with its age, until the next check; a collection does not
+  change it. A check that fails or takes over 80 seconds stores nothing, so
+  only a check without changes ends the finding.
+- An agent that does not run as root cannot read every file. How many it could
+  not read is shown.
+- **No change is no proof**: whoever is root can change the package database
+  too. Files that no package installed are not looked at.
+
+It needs `sys-pkg-linux` 1.2.0 or later. An [inspection](inspections.md#checks)
+can judge the last check with `changed_files`.
+
+**Not covered**: what was published after the lists were refreshed; known
+vulnerabilities (CVE) by version; services that still run an old library;
+Snap, Flatpak, pip, npm and container images; whether the release still gets
+updates; keys that were revoked or have expired.
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/package-audit` (findings, counts, warnings) | `inventory:read` |
+| `GET hosts/{hid}/package-audit/items` (`type`, `flag`, `flagged=true`, `q`, `limit`, `cursor`) | `inventory:read` |
+| `POST hosts/{hid}/package-audit/refresh` | `inventory:refresh` |
+| `POST hosts/{hid}/package-audit/check-files` | `inventory:refresh` |
+
+Pages hold 50 rows by default, at most 200. Limits per collection: 5 000
+items, 2 000 updates (all are counted), 500 repositories, 500 keys, 2 000
+warnings, 32 MiB, and no new page after 75 seconds. The package manager has
+until 10 seconds before the end of the collection, at most 90 seconds.
+
 ## Network
 
 The Network view shows what a host listens on **now**, and on Linux the
@@ -730,14 +894,249 @@ there. A host with 1 000 processes and 210 000 open files took 9 seconds.
 container does not publish; ports that only the firewall forwards (Docker
 without `userland-proxy`, Kubernetes NodePort); Unix and raw sockets.
 
+## Hardware
+
+`com.platypus.sys-hardware-linux` (#449) collects what the host is made of,
+its kernel modules, and whether hardware and kernel are in order, as the kind
+`hardware`. It is installed on every Linux host and starts no program: it
+reads files, most of them under `/proc` and `/sys`.
+
+| Type | What |
+|---|---|
+| `boot` | when and with which kernel and command line it started, installed kernels, a pending reboot, crash dumps, what taints the kernel, programs killed for lack of memory |
+| `cpu` | model, sockets, cores, threads, microcode, and what the kernel says about each known weakness |
+| `memory`, `node`, `dimm` | memory and swap, errors that ECC counted; each NUMA node; each memory slot with size, kind, speed and part number |
+| `system` | vendor, model, board, firmware, serial numbers, UUID |
+| `pci`, `usb` | each device with IDs, driver, and names where the host has `pci.ids` and `usb.ids` |
+| `disk` | block devices with model, size, state, partitions, and the disks a software RAID misses |
+| `module` | loaded kernel modules with size, users, parameters and marks |
+
+| Check (`hardware.…`) | Severity |
+|---|---|
+| `memory_uncorrected` (memory errors that ECC could not correct) | high |
+| `raid_degraded` (a software RAID misses a disk) | high |
+| `disk_offline` (the kernel gave up on a disk) | high |
+| `machine_check`, `kernel_oops` (an error of the processor or of the kernel since the start) | high |
+| `memory_corrected` | medium |
+| `crash_dump` (in `/sys/fs/pstore` or `/var/crash`) | medium |
+| `cpu_vulnerable` | medium |
+| `oom_kills` | low |
+| `reboot_pending` | low |
+| `module_unsigned` | low |
+
+**These are about health, not security.** They are in the *Hardware* view
+only: not in the *Security* findings, their counts or their badge. The rule
+[Host health](alerts.md#rules) opens alerts for them; it is off by default.
+
+**Who sees serial numbers.** The serial numbers of system, board, chassis,
+memory modules, disks and USB devices, the UUID, the values of module
+parameters and the kernel command line need `inventory:secrets`, under the
+[policy](#policy) of the host; others see that there is one. No filter and no
+search looks into them, for anyone. The value of a parameter whose name is
+like that of a password never leaves the host.
+
+**Next to other views.** The view's *Kernel* tab also has the past starts of
+the host, from the [login timeline](#login-timeline) (`inventory:history`),
+and the warnings and errors of the kernel, read from the journal on request
+(`rpc:invoke`) and not stored. A start without a shutdown before it is marked
+where the logs record shutdowns: a crash, a power cut or a hard reset. Space
+on file systems is under *Disks*.
+
+**What the agent's user can read.** Serial numbers, memory modules and
+crash dumps need root. A virtual machine sees what its hypervisor shows. A
+container sees the hardware of the machine it runs on; the view says so.
+
+**Not covered**: what disks measure about themselves (SMART), which needs
+raw access to the device; temperatures and fans; RAID controllers with a tool
+of their own; the firmware of devices; GPUs beyond their PCI entry.
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/hardware` (findings, counts, warnings) | `inventory:read` |
+| `GET hosts/{hid}/hardware/items` (`type`, `flag`, `flagged=true`, `q`, `limit`, `cursor`) | `inventory:read` (serial numbers and the like: `inventory:secrets`) |
+| `POST hosts/{hid}/hardware/refresh` | `inventory:refresh` |
+
+Pages hold 50 rows by default, at most 200.
+
+## Developer tools
+
+`com.platypus.sys-devtools-linux` (#452) lists the language runtimes and
+developer tools of a host with every version, as the kind `developer_tools`.
+It is installed on every Linux host.
+
+**No tool is started.** A tool can be a user's own file or a shim that loads
+a project's settings, and the agent is often root. Versions come from files:
+
+| From | Tools |
+|---|---|
+| packages (dpkg, apk, pacman; with RPM from `/usr/bin/rpm`, the one program it may run) | all of them |
+| the directories of Go, Java and .NET, and the headers of Node.js and Python in `/usr/local` | those |
+| pyenv, rbenv, goenv, nvm, fnm, Volta, rustup, SDKMAN, asdf, mise and uv, in homes, `/opt` and `/usr/local` | what each has installed |
+
+It looks for Python, Node.js, Go, Rust, Java, .NET, Ruby, PHP and Perl, and
+for git, docker, podman, kubectl, helm, terraform, gcc, clang, make, cmake and
+ninja. A program that none of this explains, such as a `kubectl` copied to
+`/usr/local/bin`, is listed without a version.
+
+`default` says what the plain name leads to: for the system the first hit in
+the usual directories, for a user what the version manager is set to. A shell
+can still change `PATH`, and the settings of mise and uv are not read.
+
+There are no findings: whether a version is still supported is not judged.
+*Copy list* in the view copies every version as text.
+
+**Not covered**: tools in project directories (virtual environments,
+`node_modules`), containers and other places.
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/developer-tools` (counts, warnings) | `inventory:read` |
+| `GET hosts/{hid}/developer-tools/items` (`type`, `user`, `q`, `limit`, `cursor`) | `inventory:read` |
+| `POST hosts/{hid}/developer-tools/refresh` | `inventory:refresh` |
+
+Pages hold 50 rows by default, at most 200. Limits per collection: 20 000
+versions, 1 000 in one home, 200 of one version manager.
+
+## Git repositories
+
+`com.platypus.sys-git-repos-linux` (#448) finds the Git repositories of a
+host, as the kind `git_repositories`: path, owner, branch, commit, upstream,
+remotes, when `HEAD` last moved, and what was begun and not ended, such as a
+rebase. It is installed on every Linux host.
+
+**Git is not run.** In somebody else's repository, `git status` can start
+programs that its owner chose. So the collector reads the few files that say
+the above, and three things are not known: whether files are changed, how far
+a branch is ahead, and who made the last commit. Whether the branch is where
+its upstream was at the last fetch is known. Commits, messages, stashes and
+files are not read.
+
+It looks in every home, `/srv`, `/opt` and `/var/www`, six directories deep and
+in at most 3 000 directories for each one directly in them, and says where it
+stopped. It does not follow links or enter network file systems, hidden
+directories, `node_modules` and the like, or repositories: submodules are only
+noted.
+
+**No credential leaves the host.** User name, password, query and fragment are
+taken out of the address of a remote; `credential` says that there was one.
+
+| Check (`git_repositories.…`) | Severity |
+|---|---|
+| `credential_in_config` (the address of a remote, or a header, has a password or token) | high |
+| `writable_by_others` (every user can write to `.git` or its configuration, and so choose what git runs) | high |
+| `in_web_root` (it is in `/var/www`; nobody asked the web server) | medium |
+
+The findings are part of the *Security* findings by the same rules as those of
+the [SSH audit](#ssh-audit). `traits` are no findings: `shallow`,
+`submodules`, `hooks` (active ones) and `runs_programs` (settings that start
+programs).
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/git-repositories` (findings, counts, warnings) | `inventory:read` |
+| `GET hosts/{hid}/git-repositories/items` (`type`, `user`, `flag`, `flagged=true`, `q`, `limit`, `cursor`) | `inventory:read` |
+| `POST hosts/{hid}/git-repositories/refresh` | `inventory:refresh` |
+
+Pages hold 50 rows by default, at most 200. Limits per collection: 20 000
+repositories, 500 in one home, 20 remotes of one repository.
+
+## Changes
+
+The source *Changes* of the [timeline](host-timeline.md) on the host page lists
+what appeared, went or changed between two collections of
+[autostart](#autostart), [containers](#containers), the
+[environment](#what-is-collected), the [SSH audit](#ssh-audit),
+[credential files](#credential-files), [network security](#network-security),
+[hardware](#hardware), [developer tools](#developer-tools),
+[Git repositories](#git-repositories) and the
+[package manager's sources](#updates-and-package-trust), the last seen first
+(#453). Pending updates are not recorded; logins and the command history are
+sources of the timeline of their own.
+
+| Area | Item | A change of |
+|---|---|---|
+| Autostart | entry, by kind, path, name and user | command, schedule, enabled, mode, owner |
+| Containers | container, by runtime and pod or name | image and its ID, command, user, ports, mounts of host paths, privileges |
+| Environment | program, by executable and user; of an interpreter also by the script, module or class it runs | working directory |
+| Environment | file that sets variables, by path | |
+| Environment | variable of a program or file, by name | value: only **that** it changed |
+| Network security | port that is listened on, by protocol, address and number | programs, who reaches the address |
+| Network security | firewall, by address family; DNS server; file and setting of the resolver; certificate | state; mode, owner, value; subject, issuer, names, end, key |
+| Hardware | processor, memory, memory slot, machine, PCI and USB device, disk, kernel module | model, size, firmware, driver, state, serial number |
+| Hardware | kernel | version, command line, installed kernels |
+| Credential files | file, by path | mode, owner |
+| Developer tools | tool, by path | version, default |
+| Repositories | Git repository, by path | remotes, branch, commit, traits, mode, owner |
+| Updates & trust | package repository; key the package manager trusts | URLs, enabled, signed, keys; whether it counts for all repositories |
+| SSH | key that may log in, by user and fingerprint | comment, options |
+| SSH | `sshd` setting, by keyword and `Match` block | value |
+
+- **When** is a range: after the collection before, and before the one that
+  saw it. For an item in a place that could not be read before, when
+  it happened is not known. **Who** made a change is not known; *Owner* is whose item it is.
+- **The first collection** of a kind is what later ones are compared with, so
+  it brings no changes. The note below the list says since when changes are
+  recorded, and of which area nothing was collected. A new version of the plugin
+  that collects it, a new server version that reads it in another way, or another
+  [KEK](configuration.md) leaves out one comparison.
+- **Not read is not gone.** What could not be read keeps its last known state:
+  a runtime that does not answer removes no containers.
+- **Programs, ports and kernel modules come and go.** One is *removed* after two collections without it.
+  When it is back within 30 days it is not new, and it is not called removed
+  again until it stayed for 30 days. A variable of a program is treated alike.
+- A new program or file is one change, whatever variables it has. The command
+  line shown with it is that of one of its processes.
+- A port from 32768 on may have been given out by the system, with another
+  number after each start. It is told by its program, and a UDP one without a
+  known program is left out.
+- A disk or USB device is told by its serial number, a digest of which is kept,
+  so a disk with another name is the same disk. Memory and disk sizes are
+  rounded to half a GiB.
+- Several processes of a program are one item. While they differ in a variable
+  or in the working directory, that is not compared. Neither is the working
+  directory of what was started from a terminal.
+- Not compared are threads of the kernel, process IDs, and variables that differ
+  with each login or start, such as `PWD`, `TERM`, `SSH_CONNECTION`,
+  `INVOCATION_ID` and `HOSTNAME`.
+- Some programs, Chromium for one, write their title over their variables.
+  Those of such a process are not compared.
+- A startup file that the agent may no longer read looks like one that was
+  removed: the collector does not tell them apart.
+- At most 50,000 items of the environment are compared; the note below the list
+  says when a host has more.
+- What came and went between two collections is not seen. Not compared:
+  container IDs and states, times, sizes, line numbers and volumes.
+- An edited cron line is one change. When several lines of a file change at
+  once they are listed as removed and added.
+- A collection brings at most 200 changes per type of item, the worst first,
+  and one row with the number of the rest. A text is kept up to 1 KiB, a path
+  up to 4 KiB. Of what could not be read again, up to 8 MiB per area are kept to
+  compare with; what goes beyond that and is seen again counts as added.
+
+Commands, key options, serial numbers and settings that run commands are masked as in their
+own views (`inventory:secrets`, [policy](#policy)); the search looks at
+title, path and user only. The server keeps the last known state of each area
+beside the changes. Of a longer text it has a digest made with a key
+derived from the KEK, which is not in the database. Of the value of a variable
+it has only such a digest: values are in no change, for nobody.
+
+| Route | MCP tool | Permission |
+|---|---|---|
+| `GET hosts/{hid}/changes` | `list_host_changes` | `inventory:read` |
+| `GET inventory/changes` | `list_inventory_changes` | `inventory:read` |
+
+Both take `kind`, `change` (`added`, `removed`, `changed`, `many`) and
+`severity`, each repeatable, and `user`, `q`, `since`, `until` (Unix seconds),
+`limit` and `cursor`.
+
 ## Requirements
 
 - **Linux.** Only the Linux collectors are installed by default. On
   other hosts *Collect now* answers `409` with `plugin_not_installed`
   and the status shows that error; automatic collection records it
-  without logging a failure. (The server has macOS and Windows
-  collectors for the environment and the command history; they are
-  installed on a host from its *Plugins* page.)
+  without logging a failure. For the environment and the command history
+  there are collectors for [macOS and Windows](#macos-and-windows) to
+  install.
 - **An agent recent enough** to have `host_fs_listdir_page`; older ones
   are covered under [Older agents](#older-agents).
 - **What the agent's user can read.** The collectors read through the
@@ -756,10 +1155,10 @@ without `userland-proxy`, Kubernetes NodePort); Unix and raw sockets.
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files and Network security views | viewer, operator, admin |
-| `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
+| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security, Updates & trust, Developer tools, Repositories and Hardware views, serial numbers masked; open the [changes](#changes), commands masked | viewer, operator, admin |
+| `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, serial numbers, module parameters and the kernel command line, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
-| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files and network security on demand | operator, admin |
+| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools and Git repositories on demand | operator, admin |
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
@@ -789,7 +1188,9 @@ and `PUT /api/v1/projects/{pid}/hosts/{hid}/inventory/policy`):
   `*_KEY`, …) and anything that looks like a secret whatever its name
   (private keys, AWS, GitHub, GitLab, Slack and Platypus tokens, JWTs,
   passwords in URLs). The same rules mask `NAME=value`, `--flag=value`
-  and `--flag value` in recorded commands and process command lines.
+  and `--flag value` in recorded commands and process command lines, also
+  with one dash, and `$env:NAME = value` and `SetEnvironmentVariable` of
+  PowerShell.
 - **`disabled`**: do not collect (on connect or on demand; on demand
   answers `409`), and do not record [usage](hosts.md#usage). Data already stored stays readable.
 
@@ -827,6 +1228,8 @@ effective `policy_mode`.
 - Autostart entries hold commands as they are, secrets in them included,
   and say who may use sudo for what. Names, paths and commands in a
   user's own files are written by that user: untrusted text.
+- [Changes](#changes) keep commands as they were, also after the host no
+  longer has them, for as long as the [storage lifecycle](#storage-lifecycle) says.
 - The command of a container is stored as it is, a password in it
   included. Its environment is not collected.
 - On the host itself, any other plugin granted `fs.read` on `/proc` or
@@ -848,8 +1251,14 @@ And those of autostart (`inventory.autostart.view`,
 `inventory.autostart.list`, `inventory.autostart.refresh`) and of
 containers (`inventory.containers.view`, `inventory.containers.list`,
 `inventory.containers.images`, `inventory.containers.refresh`), of
-credential files (`inventory.credential_files.view`, `.list`, `.refresh`), and of
-network security (`inventory.network_security.view`, `.list`, `.refresh`).
+credential files (`inventory.credential_files.view`, `.list`, `.refresh`), of
+network security (`inventory.network_security.view`, `.list`, `.refresh`), of
+updates (`inventory.package_audit.view`, `.list`, `.refresh`, `.check_files`), of hardware
+(`inventory.hardware.view`, `.list`, `.refresh`), of developer tools
+(`inventory.developer_tools.view`, `.list`, `.refresh`) and of Git repositories
+(`inventory.git_repositories.view`, `.list`, `.refresh`).
+Views of [changes](#changes) are `inventory.changes.view` for a host and
+`inventory.changes.list` for a project.
 Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
 `inventory.history.search`, `inventory.auth.search`) and exports
 (`inventory.env.export`, `inventory.history.export`,
@@ -874,28 +1283,33 @@ The MCP server offers the inventory as bounded, paginated tools
 `get_host_containers`, `list_host_containers`, `list_host_container_images`,
 `get_host_credential_files`, `list_host_credential_files`,
 `get_host_network_security`, `list_host_network_security`,
+`get_host_package_audit`, `list_host_package_audit`,
+`get_host_hardware`, `list_host_hardware`,
+`get_host_developer_tools`, `list_host_developer_tools`,
+`get_host_git_repositories`, `list_host_git_repositories`,
+`list_host_changes`, `list_inventory_changes`,
 `get_inventory_status`, `compare_hosts`), under the same permissions and policy. Over MCP
-environment values, and login names that may be passwords, are masked for every caller unless the server runs
+environment values, serial numbers, and login names that may be passwords, are masked for every caller unless the server runs
 with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` exist only with
 `--mcp-allow-actions`; see [MCP](mcp.md#environment-values-and-secrets).
 
 ## Scheduled collection
 
-The environment, command history, SSH audit, login events, autostart, containers, credential files and network security are
+The environment, command history, SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools and Git repositories are
 collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
 schedule, on which the leader replica re-collects every connected host:
 
 | Setting (Admin → Settings → inventory) | Default | Collects |
 |---|---|---|
-| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart and containers; `0` turns the schedule off for **every** kind |
-| `inventory.access_interval_hours` | 1 | SSH audit and login events, which most [alerts](alerts.md) are based on; `0` turns only these off |
+| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, updates, hardware, developer tools and Git repositories; `0` turns the schedule off for **every** kind |
+| `inventory.access_interval_hours` | 1 | SSH audit, login events and network security (listening ports, firewall, certificates), which most [alerts](alerts.md) are based on; `0` turns only these off |
 
 The number of other hosts that have a key, in the findings, can be up to
 10 minutes old for a key that is on 100 hosts or more.
 
 The scheduler checks every minute, gives each collection the usual two-minute
-timeout, and skips offline hosts. At most 4 collections of environment
-and command history run at once, and at most 16 of the other two. Each
+timeout, and skips offline hosts. At most 16 collections of the hourly kinds
+run at once, and at most 4 of the others. Each
 host and kind has its turn at a time of its own within the interval, so
 the hosts are spread over it however they connected. The first turn can
 therefore come soon after a collection on connect; one that comes within
@@ -903,11 +1317,22 @@ a tenth of the interval of the last success is left out. After a failure it retr
 per consecutive failure up to the interval; an agent that went offline
 is not counted as a failure.
 
+After a [login that follows failed attempts](alerts.md#collected-sooner)
+the autostart, containers and command history of that host are collected at
+once and then every hour, for a day at most after the last such login. These
+collections have places of their own, so other hosts do not wait for them.
+
+A server runs at most 8 collections on connect at once; the others wait
+for their turn. When many hosts come back together, as after a restart,
+this takes a while: one to four minutes for 1,000 hosts in our
+[measurements](performance.md). A host that does not answer holds up the
+others for 5 seconds at most each time it is asked.
+
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
-`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true}`.
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true, "package_audit": true, "hardware": true, "developer_tools": true, "git_repositories": true}`.
 Environment or command history left out is on; `ssh_audit`,
-`auth_events`, `autostart`, `containers`, `credential_files` or `network_security` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
+`auth_events`, `autostart`, `containers`, `credential_files`, `network_security`, `package_audit`, `hardware`, `developer_tools` or `git_repositories` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
 all the time, and works like the latter. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works; mode
@@ -915,7 +1340,7 @@ when `collect` leaves that kind out. *Collect now* still works; mode
 
 `GET /api/v1/projects/{pid}/hosts/{hid}/inventory/status`
 (`inventory:read`) returns, per kind, the last attempt and success,
-the last error and its trigger (`connect`, `manual`, `schedule`), the
+the last error and its trigger (`connect`, `manual`, `schedule`, `alert`), the
 consecutive failures, the next scheduled run and `warnings`, what the
 last successful collection could not read (every kind but the environment, at most 20;
 a failed attempt keeps those of the last success); each kind's view on the
@@ -947,7 +1372,7 @@ the refusal once per plugin version. For such a host:
 | Symptom | Cause and fix |
 |---|---|
 | *Collect now* answers `409` "... is held back from this agent" | The agent is too old for the collector: upgrade it ([Older agents](#older-agents)). |
-| `409` with `plugin_not_installed` or `plugin_disabled` | Not a Linux host, or the collector was disabled or removed on the host's Plugins view. |
+| `409` with `plugin_not_installed` or `plugin_disabled` | Not a Linux host (for the environment and the history: the collector is [not installed yet](#macos-and-windows)), or the collector was disabled or removed on the host's Plugins view. |
 | `409` "inventory collection is disabled by policy" | The project's or host's policy mode is `disabled` ([Policy](#policy)). |
 | Only *Collect now* collects | The policy's `collect` map sets that kind to `false` ([Scheduled collection](#scheduled-collection)). |
 | `404` "agent not connected" | The agent is offline; stored data stays readable. |
@@ -971,7 +1396,7 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 
 Those of the [SSH audit](#ssh-audit), the
 [login timeline](#login-timeline), [autostart](#autostart),
-[containers](#containers), [credential files](#credential-files), [network security](#network-security) and the [network](#network) are in their sections. All
+[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools), [Git repositories](#git-repositories), [changes](#changes) and the [network](#network) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host), `host_audits`
@@ -979,7 +1404,7 @@ OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_command_history`, `host_ssh_keys`, `host_ssh_findings`,
 `host_autostart_entries`, `host_container_items`, `host_container_images`, `host_inventory_findings` and
 `host_auth_events` (one row per entry), `host_auth_sources` (how far
-each log was read), `inventory_policies` and `host_inventory_status`.
+each log was read), `inventory_policies`, `host_inventory_status` and `host_inventory_changes`.
 
 ## Fleet search and export
 
@@ -1011,8 +1436,8 @@ spreadsheet would read as a formula are prefixed with `'`.
 The same redaction applies as on the host's views, per host and before
 matching: a caller without `inventory:secrets` matches environment
 values against the mask only, and a `masked` policy hides secrets from
-value searches. A history entry that the query matched only inside a
-masked part is left out of the page and counted in `withheld`.
+value searches and searches of the command history. Entries of archived
+hosts are left out of the page and counted in `withheld`.
 
 ## Comparing hosts
 
@@ -1089,7 +1514,7 @@ snapshot also stores a hash of its content without the collection
 time: when a reconnect collects the same environment again, only the
 row's timestamps change and the payload is not rewritten.
 
-Command history and login events are one row per entry. A background GC,
+Command history, login events and changes are one row per entry. A background GC,
 run hourly on the leader replica, deletes:
 
 | Setting (Admin → Settings → inventory) | Default | Deletes |
@@ -1098,6 +1523,8 @@ run hourly on the leader replica, deletes:
 | `inventory.history_max_entries_per_host` | 100000 | the least recently seen entries of a host over this count |
 | `inventory.auth_events_retention_days` | 0 (off) | login events older than this many days |
 | `inventory.auth_events_max_per_host` | 0 (off) | the oldest login events of a host over this count |
+| `inventory.changes_retention_days` | 180 | [changes](#changes) older than this many days |
+| `inventory.changes_max_per_host` | 20000 | the oldest changes of a host over this count |
 
 `0` turns a limit off. Edits apply on the next sweep. An entry still in
 a host's history file is collected again on the next refresh, so keep
@@ -1127,7 +1554,7 @@ changes.
 
 Every stage is bounded, and the bounds are tested (#480). Those of the
 [SSH audit](#ssh-audit), the [login timeline](#login-timeline),
-[autostart](#autostart), [containers](#containers), [credential files](#credential-files) and [network security](#network-security) are above, and stored login events have none by default:
+[autostart](#autostart), [containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools) and [Git repositories](#git-repositories) are above, and stored login events have none by default:
 
 | Stage | Bound | When reached |
 |---|---|---|
@@ -1210,10 +1637,9 @@ truncation tests run in `task test`.
 
 ## Limitations
 
-- In `masked` mode the per-host history search (`q`) still matches the
-  stored, unmasked commands, so a search for a secret's exact text
-  reveals that a matching command exists (the command itself is shown
-  masked). The fleet search leaves such entries out, but its `total`
-  still counts those of other pages.
+- In `masked` mode a search of the command history reads every command that
+  has the text, to leave out those that have it only where it is masked. A
+  search for something common over many hosts takes longer than in `full`
+  mode.
 - The fleet search has no host-tag filter, no regular expressions, and
   no background export: an export is one bounded response.

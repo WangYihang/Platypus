@@ -171,6 +171,35 @@ func TestRedeemPAT_HappyPath(t *testing.T) {
 
 // --- RedeemEnrollmentToken classifications ----------------------------------------------
 
+// The uses of a token are given back some times, then they count.
+func TestGiveBackToken_Limit(t *testing.T) {
+	svc := newSvc(t)
+	admin, proj := bootstrap(t, svc.DB())
+	ctx := context.Background()
+	issue, err := svc.Svc.MintEnrollmentToken(ctx, enrollment.MintEnrollmentTokenInput{ProjectID: proj.ID, IssuedByUser: admin.ID, MaxUses: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for given := 0; ; given++ {
+		res, err := svc.Svc.RedeemEnrollmentToken(ctx, issue.PlaintextToken, enrollment.RedeemContext{MachineID: "m"})
+		if err != nil || res.Outcome != "success" {
+			t.Fatalf("try %d: %+v, %v", given, res, err)
+		}
+		err = svc.Svc.GiveBackToken(ctx, res)
+		if err == nil {
+			continue
+		}
+		if !errors.Is(err, enrollment.ErrGivenBackOften) || given != 20 {
+			t.Fatalf("after %d: %v", given, err)
+		}
+		break
+	}
+	res, err := svc.Svc.RedeemEnrollmentToken(ctx, issue.PlaintextToken, enrollment.RedeemContext{MachineID: "m"})
+	if err != nil || res.Outcome != "max_uses_reached" {
+		t.Errorf("afterwards: %+v, %v", res, err)
+	}
+}
+
 func TestRedeemPAT_Malformed(t *testing.T) {
 	svc := newSvc(t)
 	res, err := svc.Svc.RedeemEnrollmentToken(context.Background(), "garbage", enrollment.RedeemContext{})

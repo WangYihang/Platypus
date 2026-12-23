@@ -140,7 +140,7 @@ func openFiles(pctx *pluginCtx) []*os.File {
 	defer pctx.dirStreams.mu.Unlock()
 	var out []*os.File
 	for _, s := range pctx.dirStreams.open {
-		out = append(out, s.f)
+		out = append(out, s.dir.f)
 	}
 	return out
 }

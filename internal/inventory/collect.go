@@ -191,6 +191,8 @@ type envFilePage struct {
 	NextOffset int       `json:"next_offset"`
 	Total      int       `json:"total"`
 	Done       bool      `json:"done"`
+	// Errors says what could not be read. The Linux plugin does not send it.
+	Errors []string `json:"errors,omitempty"`
 }
 
 // EnvFile is one environment or shell startup file and the variables
@@ -250,6 +252,16 @@ func CallPluginJSON(
 	agentID, pluginID, method string,
 	req, out any,
 ) error {
+	return callPluginJSON(ctx, svc, agentID, pluginID, method, pluginCallTimeoutMS, req, out)
+}
+
+func callPluginJSON(
+	ctx context.Context,
+	svc *core.AgentLinkService,
+	agentID, pluginID, method string,
+	timeoutMS uint32,
+	req, out any,
+) error {
 	payload, err := json.Marshal(req)
 	if err != nil {
 		return fmt.Errorf("marshal plugin request: %w", err)
@@ -259,7 +271,9 @@ func CallPluginJSON(
 			PluginId:  pluginID,
 			Method:    method,
 			Payload:   payload,
-			TimeoutMs: pluginCallTimeoutMS,
+			TimeoutMs: timeoutMS,
+
+			AcceptGzip: true,
 		}},
 	})
 	if err != nil {
@@ -275,7 +289,11 @@ func CallPluginJSON(
 	if pc.GetError() != "" {
 		return errors.New(pc.GetError())
 	}
-	if err := json.Unmarshal(pc.GetPayload(), out); err != nil {
+	answer, err := pluginPayload(pc)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(answer, out); err != nil {
 		return fmt.Errorf("decode plugin response: %w", err)
 	}
 	return nil
@@ -479,6 +497,7 @@ func appendNotes(dst, notes []string, max int) []string {
 }
 
 func (s *envCollectState) addFilePage(pg *envFilePage) {
+	s.snapshot.Errors = appendNotes(s.snapshot.Errors, pg.Errors, envMaxErrors)
 	for _, f := range pg.Files {
 		if f.Truncated {
 			s.snapshot.Truncated = true

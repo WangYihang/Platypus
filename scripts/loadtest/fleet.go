@@ -41,6 +41,8 @@ type fleet struct {
 	plugins    []*v2pb.PluginInfo
 	identities []identity
 	traffic    traffic
+	// hang is how many of the hosts answer nothing.
+	hang int
 
 	online, collected atomic.Int64
 	// lastError is of the last link that failed or ended.
@@ -101,47 +103,41 @@ func (f *fleet) start(ahead int) {
 	f.stop = cancel
 	begin := time.Now()
 	for i := range f.identities {
-		f.running.Add(1)
-		go func() {
-			defer f.running.Done()
-			f.run(ctx, i, ahead, begin)
-		}()
+		f.running.Go(func() {
+			for ahead > 0 && int64(i) >= f.collected.Load()+int64(ahead) {
+				if !pause(ctx, 100*time.Millisecond) {
+					return
+				}
+			}
+			f.run(ctx, host(i), begin, ahead > 0)
+		})
 	}
 }
 
-// run is the life of agent i, see start.
-func (f *fleet) run(ctx context.Context, i, ahead int, begin time.Time) {
-	for ahead > 0 && int64(i) >= f.collected.Load()+int64(ahead) {
-		if !pause(ctx, 100*time.Millisecond) {
-			return
-		}
-	}
+// run keeps one agent connected until ctx ends or, when it is only
+// visiting, the server has collected from it.
+func (f *fleet) run(ctx context.Context, h host, begin time.Time, visiting bool) {
 	ctx, leave := context.WithCancel(ctx)
 	defer leave()
+	up := sync.OnceFunc(func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.upAfter = append(f.upAfter, time.Since(begin))
+	})
+	collected := sync.OnceFunc(func() {
+		f.collected.Add(1)
+		if visiting {
+			// The answer is still on its way.
+			time.AfterFunc(5*time.Second, leave)
+		}
+	})
 	backoff := agent.NewBackoff()
-	var up, collected sync.Once
-	err := agent.ReconnectLoop(ctx, backoff, func() (time.Duration, error) {
-		return f.connect(ctx, host(i), backoff, func() {
-			up.Do(func() { f.cameUp(time.Since(begin)) })
-		}, func() {
-			collected.Do(func() {
-				f.collected.Add(1)
-				if ahead > 0 {
-					// The answer is still on its way.
-					time.AfterFunc(5*time.Second, leave)
-				}
-			})
-		})
-	}, func(err error, _ time.Duration) { f.lastError.Store(err.Error()) })
+	err := agent.ReconnectLoop(ctx, backoff,
+		func() (time.Duration, error) { return f.connect(ctx, h, backoff, up, collected) },
+		func(err error, _ time.Duration) { f.lastError.Store(err.Error()) })
 	if err != nil && ctx.Err() == nil {
 		f.lastError.Store(err.Error())
 	}
-}
-
-func (f *fleet) cameUp(after time.Duration) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.upAfter = append(f.upAfter, after)
 }
 
 func (f *fleet) halt() {
@@ -173,15 +169,33 @@ func (f *fleet) connect(ctx context.Context, h host, backoff *agent.Backoff, up,
 	begin := time.Now()
 	up()
 	deps := h.handlers(f.plugins, collected)
+	if f.hangs(h) {
+		deps = hanging()
+	}
 	deps.OnDrain = func(within time.Duration, _ string) { backoff.Drained(within) }
+	linkCtx, ended := context.WithCancel(ctx)
+	defer ended()
+	if !f.hangs(h) {
+		go func() {
+			if err := h.sendUsage(linkCtx, sess); err != nil && linkCtx.Err() == nil {
+				f.lastError.Store("usage: " + err.Error())
+			}
+		}()
+	}
 	err = agent.ServeLink(ctx, sess, deps)
 	return time.Since(begin), err
+}
+
+// hangs reports whether h is one of the hosts that answer nothing. They are
+// spread over the fleet.
+func (f *fleet) hangs(h host) bool {
+	return f.hang > 0 && int(h)%(len(f.identities)/f.hang) == 0 && int(h)/(len(f.identities)/f.hang) < f.hang
 }
 
 // settled waits until all agents have been online and the server has
 // asked each for everything it collects on connect.
 func (f *fleet) settled(ctx context.Context, progress func(online, collected int)) error {
-	want := int64(len(f.identities))
+	want := int64(len(f.identities) - f.hang)
 	for tick := time.NewTicker(time.Second); ; {
 		progress(int(f.online.Load()), int(f.collected.Load()))
 		if f.collected.Load() >= want {
@@ -194,6 +208,20 @@ func (f *fleet) settled(ctx context.Context, progress func(online, collected int
 			return fmt.Errorf("%w: %d of %d agents online, %d collected, last error: %v", ctx.Err(), f.online.Load(), want, f.collected.Load(), f.lastError.Load())
 		case <-tick.C:
 		}
+	}
+}
+
+// calm waits, for most at most, until the server asks the agents for next to
+// nothing: what it collects after the first round would count as rest.
+func (f *fleet) calm(ctx context.Context, most time.Duration) {
+	const every = 5 * time.Second
+	little := int64(200 * len(f.identities)) // at rest a third of it
+	for begin, before := time.Now(), f.traffic.bytes.Load(); time.Since(begin) < most && pause(ctx, every); {
+		now := f.traffic.bytes.Load()
+		if now-before < little {
+			return
+		}
+		before = now
 	}
 }
 

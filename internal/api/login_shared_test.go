@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/WangYihang/Platypus/internal/authn"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -41,21 +43,21 @@ func twoReplicaDBs(t *testing.T) (a, b *storage.DB) {
 }
 
 // replicaThrottle is one replica's throttle on db, on the given clock.
-func replicaThrottle(db *storage.DB, secret []byte, now func() time.Time) authn.LoginThrottle {
+func replicaThrottle(db *storage.DB, secret []byte, now func() time.Time) *loginThrottle {
 	return boundedThrottle(db, secret, now, sharedLoginMaxRows)
 }
 
-func boundedThrottle(db *storage.DB, secret []byte, now func() time.Time, maxRows int) authn.LoginThrottle {
-	local := newLoginThrottle()
-	local.now = now
-	lim := sharedLoginLimits()
-	lim.Now = now
-	lim.MaxRows = maxRows
-	return authn.NewSharedLoginThrottle(db, secret, lim, local)
+func boundedThrottle(db *storage.DB, secret []byte, now func() time.Time, maxRows int) *loginThrottle {
+	rules := sharedLoginRules()
+	rules.MaxRows = maxRows
+	lt := newLoginThrottle()
+	lt.now = now
+	lt.shared = authn.NewSharedLogins(db, secret, "login", rules)
+	return lt
 }
 
 // twoThrottles are the throttles of two replicas, on one clock.
-func twoThrottles(t *testing.T) (a, b authn.LoginThrottle, now *time.Time) {
+func twoThrottles(t *testing.T) (a, b *loginThrottle, now *time.Time) {
 	t.Helper()
 	dbA, dbB := twoReplicaDBs(t)
 	clock := time.Date(2026, 4, 27, 0, 0, 0, 0, time.UTC)
@@ -63,9 +65,18 @@ func twoThrottles(t *testing.T) (a, b authn.LoginThrottle, now *time.Time) {
 	return replicaThrottle(dbA, sharedThrottleSecret, read), replicaThrottle(dbB, sharedThrottleSecret, read), &clock
 }
 
+// waitFor is how long lt refuses an attempt for, 0 if it does not.
+func waitFor(lt *loginThrottle, ip, username string) time.Duration {
+	wait, ok := lt.reserve(ip, username)
+	if ok {
+		lt.settle(ip, username, operations.LoginUnchecked)
+	}
+	return wait
+}
+
 func TestSharedLoginThrottle_WindowOverReplicas(t *testing.T) {
 	a, b, now := twoThrottles(t)
-	both := []authn.LoginThrottle{a, b}
+	both := []*loginThrottle{a, b}
 	for i := range loginRateMaxFailures {
 		r := both[i%2]
 		if !r.Allow("1.2.3.4", "alice") {
@@ -78,7 +89,7 @@ func TestSharedLoginThrottle_WindowOverReplicas(t *testing.T) {
 		if r.Allow("1.2.3.4", "alice") {
 			t.Errorf("replica %d allows more than the budget of both", i)
 		}
-		if got, want := r.RetryAfter("1.2.3.4", "alice"), loginRateWindow-loginRateMaxFailures*time.Second; got != want {
+		if got, want := waitFor(r, "1.2.3.4", "alice"), loginRateWindow-loginRateMaxFailures*time.Second; got != want {
 			t.Errorf("replica %d: RetryAfter = %s, want %s", i, got, want)
 		}
 		if !r.Allow("1.2.3.5", "alice") || !r.Allow("1.2.3.4", "bob") {
@@ -93,7 +104,7 @@ func TestSharedLoginThrottle_WindowOverReplicas(t *testing.T) {
 
 func TestSharedLoginThrottle_BackoffOverReplicas(t *testing.T) {
 	a, b, now := twoThrottles(t)
-	both := []authn.LoginThrottle{a, b}
+	both := []*loginThrottle{a, b}
 	for i := range userFreeFailures + 1 {
 		ip := fmt.Sprintf("10.0.0.%d", i)
 		if !both[i%2].Allow(ip, "alice") {
@@ -102,13 +113,13 @@ func TestSharedLoginThrottle_BackoffOverReplicas(t *testing.T) {
 		both[i%2].Record(ip, "alice", false)
 	}
 	for i, r := range both {
-		if r.Allow("10.9.9.9", "alice") || r.RetryAfter("10.9.9.9", "alice") != userBaseLock {
+		if r.Allow("10.9.9.9", "alice") || waitFor(r, "10.9.9.9", "alice") != userBaseLock {
 			t.Errorf("replica %d does not hold the lock", i)
 		}
 	}
 	*now = now.Add(userBaseLock)
 	b.Record("10.9.9.9", "alice", false)
-	if got := a.RetryAfter("10.9.9.8", "alice"); got != 2*userBaseLock {
+	if got := waitFor(a, "10.9.9.8", "alice"); got != 2*userBaseLock {
 		t.Errorf("second lock = %s, want %s", got, 2*userBaseLock)
 	}
 	// The lock ends, the streak only after a day.
@@ -143,14 +154,14 @@ func TestSharedLoginThrottle_ConcurrentFailures(t *testing.T) {
 	a, b, _ := twoThrottles(t)
 	var wg sync.WaitGroup
 	for i := range userFreeFailures {
-		wg.Go(func() { []authn.LoginThrottle{a, b}[i%2].Record(fmt.Sprintf("10.0.0.%d", i), "alice", false) })
+		wg.Go(func() { []*loginThrottle{a, b}[i%2].Record(fmt.Sprintf("10.0.0.%d", i), "alice", false) })
 	}
 	wg.Wait()
 	if !b.Allow("10.9.9.9", "alice") {
 		t.Fatal("locked within the free failures")
 	}
 	a.Record("10.9.9.9", "alice", false)
-	if got := b.RetryAfter("10.9.9.8", "alice"); got != userBaseLock {
+	if got := waitFor(b, "10.9.9.8", "alice"); got != userBaseLock {
 		t.Errorf("lock = %s, want %s: a failure was lost", got, userBaseLock)
 	}
 }
@@ -167,7 +178,7 @@ func TestSharedLoginThrottle_DatabaseGone(t *testing.T) {
 		}
 		s.Record("1.2.3.4", "alice", false)
 	}
-	if s.Allow("1.2.3.4", "alice") || s.RetryAfter("1.2.3.4", "alice") <= 0 {
+	if s.Allow("1.2.3.4", "alice") || waitFor(s, "1.2.3.4", "alice") <= 0 {
 		t.Error("no limit without the database")
 	}
 }
@@ -188,7 +199,7 @@ func TestSharedLoginThrottle_MissedFailureCounts(t *testing.T) {
 		a.Record("1.2.3.4", "alice", false)
 	}
 	rename("login_throttle_away", "login_throttle")
-	if a.Allow("1.2.3.4", "alice") || a.RetryAfter("1.2.3.4", "alice") <= 0 {
+	if a.Allow("1.2.3.4", "alice") || waitFor(a, "1.2.3.4", "alice") <= 0 {
 		t.Error("failures that were not stored do not count")
 	}
 	if !b.Allow("1.2.3.4", "alice") {
@@ -203,7 +214,7 @@ func TestSharedLoginThrottle_TableBounded(t *testing.T) {
 	dbA, dbB := twoReplicaDBs(t)
 	now := time.Date(2026, 4, 27, 0, 0, 0, 0, time.UTC)
 	read := func() time.Time { return now }
-	const maxRows = 20
+	const maxRows = 21 // three for each of seven names
 	a := boundedThrottle(dbA, sharedThrottleSecret, read, maxRows)
 	b := boundedThrottle(dbB, sharedThrottleSecret, read, maxRows)
 	rows := func() int {
@@ -216,7 +227,7 @@ func TestSharedLoginThrottle_TableBounded(t *testing.T) {
 	}
 	a.Record("1.2.3.4", "alice", false)
 	for i := range 3 * maxRows {
-		a.Record("1.2.3.4", fmt.Sprintf("made-up-%d", i), false)
+		a.Record(fmt.Sprintf("10.0.0.%d", i), fmt.Sprintf("made-up-%d", i), false)
 	}
 	if n := rows(); n != maxRows {
 		t.Fatalf("%d rows, want %d", n, maxRows)
@@ -271,8 +282,90 @@ func TestSharedLoginThrottle_StoresNoNames(t *testing.T) {
 			t.Errorf("id = %q", id)
 		}
 	}
-	if err := rows.Err(); err != nil || n != 4 {
-		t.Errorf("%d rows (%v), want 2 for each of the two secrets", n, err)
+	if err := rows.Err(); err != nil || n != 6 {
+		t.Errorf("%d rows (%v), want 3 for each of the two secrets", n, err)
+	}
+}
+
+// One address has a limit over all names and replicas; a name that
+// signed in from there before, on whichever replica, is exempt.
+func TestSharedLoginThrottle_AddressLimit(t *testing.T) {
+	a, b, now := twoThrottles(t)
+	both := []*loginThrottle{a, b}
+	a.Record("192.0.2.1", "alice", true)
+	for i := range addrMaxFailures {
+		if name := fmt.Sprintf("u%d", i); both[i%2].Allow("192.0.2.1", name) {
+			both[i%2].Record("192.0.2.1", name, false)
+		} else {
+			t.Fatalf("attempt %d refused within the limit", i+1)
+		}
+	}
+	for i, r := range both {
+		if got := waitFor(r, "192.0.2.1", "new"); got != loginRateWindow {
+			t.Errorf("replica %d: wait = %s, want %s", i, got, loginRateWindow)
+		}
+		if !r.Allow("192.0.2.1", "alice") {
+			t.Errorf("replica %d refuses a name known at the address", i)
+		}
+		if !r.Allow("192.0.2.2", "new") {
+			t.Errorf("replica %d refuses another address", i)
+		}
+	}
+	*now = now.Add(loginRateWindow)
+	if !b.Allow("192.0.2.1", "new") {
+		t.Error("still refused after the window")
+	}
+}
+
+// Attempts at the same moment on one replica never get past the limit,
+// also when they end while others read the counts.
+func TestSharedLoginThrottle_ParallelAttempts(t *testing.T) {
+	a, b, _ := twoThrottles(t)
+	var checked atomic.Int64
+	var wg sync.WaitGroup
+	for range 40 {
+		wg.Go(func() {
+			if _, ok := a.reserve("1.2.3.4", "alice"); ok {
+				checked.Add(1)
+				a.settle("1.2.3.4", "alice", operations.LoginFailed)
+			}
+		})
+	}
+	wg.Wait()
+	if n := checked.Load(); n < 1 || n > loginRateMaxFailures {
+		t.Errorf("%d attempts were checked, want at most %d", n, loginRateMaxFailures)
+	}
+	if len(a.pending)+len(a.pendingAddrs)+len(a.pendingUsers) != 0 {
+		t.Error("ended attempts are still counted as under way")
+	}
+	for range loginRateMaxFailures - int(checked.Load()) {
+		b.Record("1.2.3.4", "alice", false)
+	}
+	if b.Allow("1.2.3.4", "alice") {
+		t.Error("the other replica does not count them")
+	}
+}
+
+// Wrong current passwords are shared too, apart from failed sign-ins.
+func TestShareLoginThrottle_BothThrottles(t *testing.T) {
+	dbA, dbB := twoReplicaDBs(t)
+	share := func(db *storage.DB) (login, password *loginThrottle) {
+		h := NewAuthHandler(db, nil, bootstrapSecret).ShareLoginThrottle(db, sharedThrottleSecret)
+		return h.deps.LoginThrottle.(*loginThrottle), h.deps.PasswordThrottle.(*loginThrottle)
+	}
+	_, a := share(dbA)
+	login, b := share(dbB)
+	for range loginRateMaxFailures {
+		a.Record("1.2.3.4", "session", false)
+	}
+	if b.Allow("1.2.3.4", "session") {
+		t.Error("wrong current passwords are not shared")
+	}
+	if !login.Allow("1.2.3.4", "session") {
+		t.Error("they count as failed sign-ins")
+	}
+	if login.gate != b.gate {
+		t.Error("the two throttles do not share the password gate")
 	}
 }
 

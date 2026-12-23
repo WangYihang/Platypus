@@ -229,7 +229,7 @@ func TestFlagsHaveRules(t *testing.T) {
 			used = append(used, s.flag)
 		}
 	}
-	have := rules.Flags()
+	have := Flags()
 	slices.Sort(used)
 	slices.Sort(have)
 	if !slices.Equal(used, have) {

@@ -8,6 +8,7 @@ import {
     getServerInfo,
     issueInstallArtifact,
 } from "../../../lib/api";
+import { getSession } from "../../../lib/auth";
 import { formatSeconds } from "../../../lib/time";
 import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -61,22 +62,21 @@ export default function IssueInstallDialog({
     // Pre-fill server_endpoint with the server's public_addr and load
     // the platform list whenever the dialog opens. Both are best-effort
     // — when /info or public_addr are unavailable we fall back to the
-    // current page's host:port so the user isn't staring at an empty
+    // address one signed in at so the user isn't staring at an empty
     // field. They can still edit it before submitting.
     useEffect(() => {
         if (!open) return;
-        const browserFallback =
-            typeof window !== "undefined" && window.location.host
-                ? window.location.host
-                : "";
+        // Not the page's own address: that of the desktop app is no server.
+        const session = getSession();
+        const signedInAt = session ? new URL(session.serverURL).host : "";
         getServerInfo()
             .then((info) => {
-                const endpoint = info.public_addr || browserFallback;
+                const endpoint = info.public_addr || signedInAt;
                 if (endpoint) form.setValue("server_endpoint", endpoint);
             })
             .catch(() => {
-                if (browserFallback) {
-                    form.setValue("server_endpoint", browserFallback);
+                if (signedInAt) {
+                    form.setValue("server_endpoint", signedInAt);
                 }
             });
     }, [open, form]);

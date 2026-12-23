@@ -145,7 +145,7 @@ func (cl *clusterRuntime) sharedTickets(auth *api.Auth, db *storage.DB) {
 	}
 }
 
-// sharedLogins counts failed sign-ins together with the other replicas
+// sharedLogins counts wrong passwords together with the other replicas
 // with --cluster (#505).
 func (cl *clusterRuntime) sharedLogins(authH *api.AuthHandler, db *storage.DB) {
 	if cl.node != nil {

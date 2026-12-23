@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -55,7 +56,7 @@ func alertFixture(t *testing.T) (*fixture, map[string]string) {
 func TestAlertPermissions(t *testing.T) {
 	f, ids := alertFixture(t)
 	ctx := context.Background()
-	viewer := []string{storage.AlertFindingNew, storage.AlertHostOffline, storage.AlertSSHKeyAdded, storage.AlertUsageHigh}
+	viewer := []string{storage.AlertFindingNew, storage.AlertHostHealth, storage.AlertHostOffline, storage.AlertItemNew, storage.AlertOomKill, storage.AlertSSHKeyAdded, storage.AlertUsageHigh}
 	all := append([]string{storage.AlertLoginAfterFailures, storage.AlertLoginFailures}, viewer...)
 	slices.Sort(all)
 	for name, want := range map[string][]string{"viewer": viewer, "operator": all, "admin": all, "global-admin": all} {
@@ -138,8 +139,8 @@ func TestAcknowledgeAlerts(t *testing.T) {
 		t.Fatalf("acknowledged alert: %+v, %v", a, err)
 	}
 	page, err := f.svc.ListAlerts.Do(ctx, op, &ListAlertsRequest{Project: "A", State: "open", Severity: "critical,medium"})
-	if err != nil || len(page.Alerts) != 4 {
-		t.Fatalf("filtered: %d alerts, %v; want 4", len(page.Alerts), err)
+	if err != nil || len(page.Alerts) != 6 {
+		t.Fatalf("filtered: %d alerts, %v; want 6", len(page.Alerts), err)
 	}
 	for _, bad := range []ListAlertsRequest{{State: "closed"}, {Severity: "red"}, {Kind: "x"}, {ListPage: ListPage{Cursor: "x"}}} {
 		bad.Project = "A"
@@ -154,7 +155,7 @@ func TestAlertsPages(t *testing.T) {
 	ctx, op := context.Background(), f.callers["operator"]
 	seen := map[string]bool{}
 	cursor := ""
-	for range 3 {
+	for range 5 {
 		page, err := f.svc.ListAlerts.Do(ctx, op, &ListAlertsRequest{Project: "A", ListPage: ListPage{Limit: "2", Cursor: cursor}})
 		if err != nil {
 			t.Fatal(err)
@@ -165,7 +166,7 @@ func TestAlertsPages(t *testing.T) {
 		cursor = page.NextCursor
 	}
 	if len(seen) != len(alerts.Kinds) || cursor != "" {
-		t.Fatalf("three pages of 2 have %d alerts, cursor %q", len(seen), cursor)
+		t.Fatalf("five pages of 2 have %d alerts, cursor %q", len(seen), cursor)
 	}
 	var kinds []string
 	for more := true; more; more = cursor != "" {
@@ -241,10 +242,13 @@ func TestOwnAlertRules(t *testing.T) {
 		"two lines":           {storage.AlertHostOffline, AlertRuleFields{Name: ptr("a\nb")}},
 		"unknown severity":    {storage.AlertHostOffline, AlertRuleFields{Severity: ptr("urgent")}},
 		"a finding's own":     {storage.AlertFindingNew, AlertRuleFields{Severity: ptr("low")}},
+		"a health finding's":  {storage.AlertHostHealth, AlertRuleFields{Severity: ptr("low")}},
 		"another's parameter": {storage.AlertHostOffline, AlertRuleFields{Params: &alerts.Params{Failures: 3}}},
 		"out of range":        {storage.AlertHostOffline, AlertRuleFields{Params: &alerts.Params{OfflineMin: 1}}},
 		"negative":            {storage.AlertLoginFailures, AlertRuleFields{Params: &alerts.Params{Failures: -1}}},
 		"min severity":        {storage.AlertFindingNew, AlertRuleFields{Params: &alerts.Params{MinSeverity: "x"}}},
+		"another's items":     {storage.AlertHostOffline, AlertRuleFields{Params: &alerts.Params{Items: []string{"port"}}}},
+		"unknown item":        {storage.AlertItemNew, AlertRuleFields{Params: &alerts.Params{Items: []string{"port", "key"}}}},
 		"bad tag":             {storage.AlertHostOffline, AlertRuleFields{Scope: &storage.AlertScope{Tag: "a b"}}},
 		"no host":             {storage.AlertHostOffline, AlertRuleFields{Scope: &storage.AlertScope{Tag: "a", NotTag: "a="}}},
 	} {
@@ -256,17 +260,17 @@ func TestOwnAlertRules(t *testing.T) {
 		Name: ptr(" Prod logins "), Enabled: ptr(true), Severity: ptr("critical"), Params: &alerts.Params{Failures: 5}, Scope: &storage.AlertScope{Tag: "env=prod", NotTag: "alerts=off"},
 	})
 	want := alerts.Params{Failures: 5, WindowMin: 10}
-	if err != nil || own.Builtin || !own.Enabled || own.Name != "Prod logins" || own.Severity != "critical" || own.Params != want ||
+	if err != nil || own.Builtin || !own.Enabled || own.Name != "Prod logins" || own.Severity != "critical" || !reflect.DeepEqual(own.Params, want) ||
 		own.Scope != (storage.AlertScope{Tag: "env=prod", NotTag: "alerts=off"}) || own.UpdatedByName != "a-admin" {
 		t.Fatalf("created %+v, %v", own, err)
 	}
 	// What a change leaves out stays.
 	v, err := f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: own.ID, AlertRuleFields: AlertRuleFields{Name: ptr("Prod")}})
-	if err != nil || v.Name != "Prod" || v.Params != want || v.Scope != own.Scope || !v.Enabled || v.ActiveFromMs != own.ActiveFromMs {
+	if err != nil || v.Name != "Prod" || !reflect.DeepEqual(v.Params, want) || v.Scope != own.Scope || !v.Enabled || v.ActiveFromMs != own.ActiveFromMs {
 		t.Fatalf("renamed %+v, %v", v, err)
 	}
 	page, err := f.svc.ListAlertRules.Do(ctx, admin, &ListAlertRulesRequest{Project: "A"})
-	if err != nil || len(page.Rules) != 7 || page.Rules[6].ID != own.ID {
+	if err != nil || len(page.Rules) != len(alerts.Kinds)+1 || page.Rules[len(alerts.Kinds)].ID != own.ID {
 		t.Fatalf("rules %+v, %v", page, err)
 	}
 	remove := func(project, id string) error {
@@ -334,5 +338,69 @@ func TestBuiltinRuleOverTheLimit(t *testing.T) {
 	}
 	if _, err := f.svc.CreateAlertRule.Do(ctx, admin, &CreateAlertRuleRequest{Project: "A", Kind: storage.AlertHostOffline}); KindOf(err) != apierror.CodeConflict {
 		t.Fatalf("one rule more: %v", err)
+	}
+}
+
+// An open alert about a login says what is collected every hour because of
+// it, as the policy allows; the status of the host agrees.
+func TestAlertCollecting(t *testing.T) {
+	f, ids := alertFixture(t)
+	ctx, admin := context.Background(), f.callers["admin"]
+	get := func(kind string) *AlertCollecting {
+		t.Helper()
+		one, err := f.svc.GetAlert.Do(ctx, admin, &AlertRequest{Project: "A", ID: ids[kind]})
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, err := f.svc.ListAlerts.Do(ctx, admin, &ListAlertsRequest{Project: "A", Kind: kind})
+		if err != nil || len(page.Alerts) != 1 || !reflect.DeepEqual(page.Alerts[0].Collecting, one.Collecting) {
+			t.Fatalf("the list has %+v, %v; the alert %+v", page, err, one.Collecting)
+		}
+		return one.Collecting
+	}
+	interval := func(kind string) int64 {
+		t.Helper()
+		st, err := f.svc.GetInventoryStatus.Do(ctx, admin, &InventoryStatusRequest{HostTarget{Project: "A", HostID: f.hostA.ID}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, k := range st.Kinds {
+			if k.Kind == kind {
+				return k.IntervalSeconds
+			}
+		}
+		return -1
+	}
+	login := storage.AlertLoginAfterFailures
+	c := get(login)
+	if c == nil || !slices.Equal(c.Kinds, []string{"command_history", "autostart", "containers"}) ||
+		time.Until(time.UnixMilli(c.UntilMs)).Round(time.Hour) != 24*time.Hour {
+		t.Errorf("collecting %+v", c)
+	}
+	if got := get(storage.AlertSSHKeyAdded); got != nil {
+		t.Errorf("a new key collects %+v", got)
+	}
+	if a, e := interval("autostart"), interval("environment"); a != 3600 || e != 86400 {
+		t.Errorf("intervals %d and %d", a, e)
+	}
+	if err := f.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{
+		ProjectID: "A", Mode: storage.InventoryModeFull, UpdatedAtUnix: 1, Skip: map[string]bool{"command_history": true, "containers": true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if c := get(login); c == nil || !slices.Equal(c.Kinds, []string{"autostart"}) {
+		t.Errorf("with a policy: %+v", c)
+	}
+	if err := f.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: "A", Mode: storage.InventoryModeDisabled, UpdatedAtUnix: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if c := get(login); c != nil {
+		t.Errorf("collection disabled: %+v", c)
+	}
+	if _, err := f.svc.AcknowledgeAlerts.Do(ctx, admin, &AcknowledgeAlertsRequest{Project: "A", IDs: []string{ids[login]}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := interval("autostart"); got != 86400 {
+		t.Errorf("acknowledged: every %d s", got)
 	}
 }

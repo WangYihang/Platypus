@@ -8,7 +8,7 @@ import (
 // Janitor is leader-only cleanup after replicas that died without
 // leaving cleanly: their agent presence rows, open terminal recordings
 // and session audit rows, and finally their heartbeat rows. It also drops
-// WebSocket tickets and failed sign-ins that have expired. Register it
+// WebSocket tickets and counts of wrong passwords that have expired. Register it
 // with the elector.
 func (n *Node) Janitor(ctx context.Context) {
 	t := time.NewTicker(n.cfg.Liveness)

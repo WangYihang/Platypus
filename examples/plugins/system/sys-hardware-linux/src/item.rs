@@ -182,13 +182,8 @@ item!(CrashDump {
     mtime_unix: i64,
 });
 
-/// too_large replaces an item that does not fit a page.
-pub fn too_large(item: &Item) -> Item {
-    let name = match item {
-        Item::Disk(d) => d.name.as_str(),
-        Item::Module(m) => m.name.as_str(),
-        _ => "",
-    };
-    let msg = format!("{name} not listed: too large for a page of this size");
-    Item::Warning(Warning::new("entry_too_large", "", 0, msg.trim_start()))
+impl From<Warning> for Item {
+    fn from(w: Warning) -> Self {
+        Item::Warning(w)
+    }
 }

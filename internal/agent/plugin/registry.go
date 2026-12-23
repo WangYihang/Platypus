@@ -100,6 +100,7 @@ func New(opts Options) (*Registry, error) {
 	if err != nil {
 		return nil, err
 	}
+	opts.Load.recent = &recentPools{}
 	return &Registry{
 		paths:   opts.Paths,
 		catalog: cat,

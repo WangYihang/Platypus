@@ -63,11 +63,14 @@ func replaceRows(ctx context.Context, tx *sql.Tx, table, cols, hostID string, ro
 func saveAudit(
 	ctx context.Context, db *sql.DB, store snapshotStore, kind string, snap *HostSnapshot, findings []*AuditFinding, rewrite func(*sql.Tx) error,
 ) error {
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("%s: begin tx: %w", store.table, err)
-	}
-	defer func() { _ = tx.Rollback() }()
+	return inTx(ctx, db, func(tx *sql.Tx) error {
+		return saveAuditTx(ctx, tx, store, kind, snap, findings, rewrite)
+	})
+}
+
+func saveAuditTx(
+	ctx context.Context, tx *sql.Tx, store snapshotStore, kind string, snap *HostSnapshot, findings []*AuditFinding, rewrite func(*sql.Tx) error,
+) error {
 	// First, so its row lock makes two collections of a host take turns.
 	store.db = tx
 	if err := store.save(ctx, snap); err != nil {
@@ -88,9 +91,6 @@ func saveAudit(
 	if _, err := insertRows(ctx, tx, "host_inventory_findings", auditFindingCols+", kind", "", rows); err != nil {
 		return fmt.Errorf("host_inventory_findings: insert: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("%s: commit: %w", store.table, err)
-	}
 	return nil
 }
 
@@ -108,6 +108,9 @@ var findingStores = map[string]snapshotStore{
 	InventoryKindContainers:      {table: containersTable},
 	InventoryKindCredentialFiles: auditStore(InventoryKindCredentialFiles),
 	InventoryKindNetworkSecurity: auditStore(InventoryKindNetworkSecurity),
+	InventoryKindPackageAudit:    auditStore(InventoryKindPackageAudit),
+	InventoryKindHardware:        auditStore(InventoryKindHardware),
+	InventoryKindGitRepositories: auditStore(InventoryKindGitRepositories),
 }
 
 // HasFindings says whether an inventory kind keeps its findings in

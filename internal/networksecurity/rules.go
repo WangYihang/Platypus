@@ -124,7 +124,7 @@ func Complete(items []*storage.AuditItem, firewall []Firewall, now time.Time) []
 	for _, it := range items {
 		switch v := it.Item.(*Item); v.Type {
 		case TypeListener:
-			j.waits = j.waits || v.Listener.waits()
+			j.waits = j.waits || v.Listener.Waits()
 		case TypeSetting:
 			j.publicIPv6 = j.publicIPv6 || v.Setting.Name == "ipv6"
 		}
@@ -246,7 +246,7 @@ func (it *Item) evidence() string {
 		return fmt.Sprintf("%s: %s, %d rules", f.Family, cmp.Or(f.Backend, f.Reason), f.Rules)
 	case TypeListener:
 		l := it.Listener
-		line := fmt.Sprintf("%s %s, the port of %s", l.Proto, l.at(), l.Service)
+		line := fmt.Sprintf("%s %s, the port of %s", l.Proto, l.At(), l.Service)
 		if len(l.Programs) > 0 {
 			line += ", open in " + strings.Join(l.programs(func(p Program) string { return p.Name + " as " + p.User }), ", ")
 		}
@@ -261,3 +261,6 @@ func (it *Item) evidence() string {
 	}
 	return it.Type
 }
+
+// Flags lists the rules that a flag of the collector names.
+func Flags() []string { return rules.Flags() }

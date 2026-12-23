@@ -53,7 +53,7 @@ import (
 // @Failure     400 {object} errorJSON "no path"
 // @Failure     403 {object} deniedJSON "missing files:write"
 // @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
-// @Failure     408 {object} errorJSON "canceled with cancel_transfer"
+// @Failure     408 {object} errorJSON "canceled with cancel_transfer, or the caller's access ended"
 // @Failure     413 {object} errorJSON "larger than the agent on this host can take"
 // @Failure     501 {object} errorJSON "append, and the agent is too old for it"
 // @Failure     502 {object} errorJSON "the agent failed or did not write every byte; the file may be incomplete"
@@ -61,10 +61,11 @@ import (
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/upload [put]
 func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		files, ok := openHostFiles(c, deps.ops.FsUpload, restCaller(c), "")
+		files, done, ok := openHostFiles(c, deps.ops.FsUpload, restCaller(c), "")
 		if !ok {
 			return
 		}
+		defer done()
 		dstPath := c.Query("path")
 		if dstPath == "" {
 			badRequest(c, "path query param required")
@@ -128,37 +129,30 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			Append: appendMode,
 			Mkdirs: mkdirs,
 		})
-		stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_WRITE, meta,
+		stream, err := files.OpenContext(streamCtx, v2pb.StreamType_STREAM_TYPE_FILE_WRITE, meta,
 			"fs-upload-"+transferID)
 		if err != nil {
-			finalizeUpload(deps, ft, storage.TransferStatusFailed, 0, err.Error(), dstPath)
+			finalizeUpload(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed), 0, endReason(streamCtx, err), dstPath)
 			upstreamError(c, "open stream", err)
 			return
 		}
-		// Mirror the archive-download cancel pattern. Three things on
-		// streamCtx fire so cancel unwinds promptly regardless of
-		// where the goroutine is parked:
-		//   * past read deadline on the yamux stream — aborts in-flight
-		//     link.ReadFrame on ack / result;
-		//   * stream.Close() — same channel, idempotent;
-		//   * Request.Body.Close() — aborts the in-flight Read against
-		//     the inbound HTTP body so the upload loop can observe the
-		//     cancel without polling.
+		defer func() { _ = stream.Close() }()
+		// The stream ends with streamCtx, which aborts an in-flight
+		// read of the ack or the result. Closing the request body does
+		// the same for a read of the upload.
+		//
+		// body is taken here: gin gives c to the next request once this
+		// one is served, and the goroutine may still have to run then.
+		body := c.Request.Body
 		go func() {
 			<-streamCtx.Done()
-			if dl, ok := stream.(interface{ SetReadDeadline(time.Time) error }); ok {
-				_ = dl.SetReadDeadline(time.Now().Add(-time.Second))
-			}
-			_ = stream.Close()
-			if c.Request != nil && c.Request.Body != nil {
-				_ = c.Request.Body.Close()
-			}
+			_ = body.Close()
 		}()
 
 		var ack v2pb.FileWriteResponse
 		if err := link.ReadFrame(stream, &ack); err != nil {
 			finalizeUpload(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
-				0, err.Error(), dstPath)
+				0, endReason(streamCtx, err), dstPath)
 			upstreamError(c, "read ack", err)
 			return
 		}
@@ -185,7 +179,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		pump := func() {
 			buf := make([]byte, fileUploadChunkSize)
 			for {
-				n, rerr := readUploadChunk(c.Request.Body, buf)
+				n, rerr := readUploadChunk(body, buf)
 				var data []byte
 				if n > 0 {
 					data = append([]byte(nil), buf[:n]...)
@@ -209,7 +203,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			select {
 			case <-streamCtx.Done():
 				finalizeUpload(deps, ft, storage.TransferStatusCanceled, bytesIn,
-					streamCtx.Err().Error(), dstPath)
+					endReason(streamCtx, streamCtx.Err()), dstPath)
 				// Connection: close + Hijack the conn so the client
 				// sees the response immediately rather than waiting
 				// for net/http to drain the still-flowing request
@@ -217,7 +211,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 				// blocks on Do() because the server can't free the
 				// connection until the body is fully consumed.
 				c.Header("Connection", "close")
-				writeCode(c, apierror.CodeCanceled, "canceled")
+				writeCut(c, apierror.CodeCanceled, "canceled")
 				if hj, ok := c.Writer.(http.Hijacker); ok {
 					if conn, _, hjerr := hj.Hijack(); hjerr == nil {
 						_ = conn.Close()
@@ -229,8 +223,8 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 					if werr := link.WriteFrame(stream, &v2pb.FileChunk{Data: res.data}); werr != nil {
 						err := result.explain(werr, bytesIn)
 						finalizeUpload(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
-							bytesIn, err.Error(), dstPath)
-						writeError(c, err)
+							bytesIn, endReason(streamCtx, err), dstPath)
+						writeCutError(c, err)
 						return
 					}
 					bytesIn += int64(len(res.data))
@@ -239,8 +233,8 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 				if res.err != nil {
 					if !errors.Is(res.err, io.EOF) {
 						finalizeUpload(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusCanceled),
-							bytesIn, res.err.Error(), dstPath)
-						badRequest(c, "body read: %s", res.err)
+							bytesIn, endReason(streamCtx, res.err), dstPath)
+						writeCut(c, apierror.CodeInvalidArgument, "body read: %s", res.err)
 						return
 					}
 					break UPLOAD
@@ -250,8 +244,8 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		// Final eof chunk → tells the agent the body is fully drained.
 		if err := result.finish(stream, bytesIn); err != nil {
 			finalizeUpload(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
-				bytesIn, err.Error(), dstPath)
-			writeError(c, err)
+				bytesIn, endReason(streamCtx, err), dstPath)
+			writeCutError(c, err)
 			return
 		}
 		finalizeUpload(deps, ft, storage.TransferStatusDone, bytesIn, "", dstPath)

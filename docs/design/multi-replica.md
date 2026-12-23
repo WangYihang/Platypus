@@ -12,7 +12,7 @@ flags.
 
 * [Requirements](#requirements)
 * [Replica identity and presence](#replica-identity-and-presence)
-* [Failed sign-ins](#failed-sign-ins-505)
+* [Wrong passwords](#wrong-passwords-505)
 * [Routing requests to an agent's replica](#routing-requests-to-an-agents-replica)
 * [The replica channel](#the-replica-channel)
 * [Cross-replica events](#cross-replica-events)
@@ -77,16 +77,19 @@ link if that link was established before the new one
 (`CloseIfConnectedBefore`). The time check stops a late event from
 closing a newer link.
 
-## Failed sign-ins (#505)
+## Wrong passwords (#505)
 
-With `--cluster` the replicas count failed sign-ins together, in the
-table `login_throttle`: the [limits](../api.md#limits) apply to the
-deployment, not to each replica. A failed sign-in is one small
-transaction; a successful one ends the count of the user name.
+With `--cluster` the replicas count wrong passwords together, in the
+table `login_throttle`, both at sign-in and when changing the password:
+the [limits](../api.md#limits) apply to the deployment, not to each
+replica. A wrong password is one small transaction; a successful sign-in
+ends the count of the user name.
 
 * A row's id is an HMAC with a key derived from the replica secret, so
   the table shows neither user names nor addresses. With a new secret the
   count starts again.
+* Attempts whose password is still being checked, and the number of
+  checks at once, count per replica.
 * Each replica counts in memory too. It goes by that count while the
   database does not answer, and also by that count for a day after a
   failure was not stored.
@@ -315,7 +318,7 @@ The janitor runs on the leader once every liveness period (10 s). It:
   resolving and reconnect elsewhere;
 * fails the recordings and closes the session audit rows of dead
   replicas;
-* deletes expired ws tickets and failed sign-ins that no longer count,
+* deletes expired ws tickets and wrong passwords that no longer count,
   and the heartbeat rows of replicas dead for more than an hour.
 
 Rows with a NULL `replica_id` are written by a single server or a build
@@ -444,8 +447,8 @@ Kubernetes.
 
 ## Limits and caveats
 
-* **Rate limits are per replica**, except
-  [failed sign-ins](#failed-sign-ins-505). The agent RPC rate limiter and
+* **Rate limits are per replica**, except those for
+  [wrong passwords](#wrong-passwords-505). The agent RPC rate limiter and
   the one for adding project members by name (`rpc_rate.go`) keep their
   counters in memory, so N replicas allow up to N times the configured
   rate.

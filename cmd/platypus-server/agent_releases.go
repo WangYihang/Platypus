@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -25,21 +27,28 @@ import (
 // over the first source of agent binaries that exists:
 //
 //  1. <data-dir>/releases, published by an operator or `task release:dev`
-//  2. the tree embedded in a "full" build
-//  3. the official GitHub Release of this version, fetched lazily,
+//  2. the tree of the container image (imageReleasesDir)
+//  3. the tree embedded in a "full" build
+//  4. the official GitHub Release of this version, fetched lazily,
 //     verified and cached in the object store under
 //     release-cache/<version>/ (<data-dir>/release-cache/<version> on
 //     the local backend)
 //
-// With the S3 object backend, releases/ in the bucket comes first.
+// With the S3 object backend, releases/ in the bucket comes first. A
+// tree in the bucket or in the data directory outlives an upgrade of the
+// server; one that is older than the server is passed over (outdated).
+//
+// The image has the agents for the most common platforms only. The others
+// come from source 4 beside it, with a manifest and signature of their own.
 //
 // With none of them the routes still answer, with 503 and the reason.
 func registerDistributor(rest *gin.Engine, cfg *config.Options, settingsReg *settings.Registry, objects objstore.Store) {
-	store, source := agentReleaseStore(cfg, objects)
-	core.RegisterDistributorRoutes(rest, core.DistributorArgs{
-		Settings: settingsReg,
-		Store:    store,
-	})
+	store, source := agentReleaseStore(cfg, objects, settingsReg.DistributorChannel())
+	args := core.DistributorArgs{Settings: settingsReg, Store: store}
+	if source == imageReleasesDir() {
+		args.Fallback, _ = officialRelease(cfg, objects)
+	}
+	core.RegisterDistributorRoutes(rest, args)
 	if u, ok := store.(artifact.Unavailable); ok {
 		log.L.Warn("distributor_no_agent_binaries", "reason", u.Reason)
 		return
@@ -47,25 +56,38 @@ func registerDistributor(rest *gin.Engine, cfg *config.Options, settingsReg *set
 	log.L.Info("distributor_enabled", "source", source)
 }
 
-func agentReleaseStore(cfg *config.Options, objects objstore.Store) (artifact.Store, string) {
+func agentReleaseStore(cfg *config.Options, objects objstore.Store, channel string) (artifact.Store, string) {
 	if objects.Backend() != objstore.BackendLocal {
 		bucket := &artifact.ObjectStore{Objects: objects, Root: releasesPrefix}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if bucket.HasReleases(ctx) {
-			return bucket, objects.Backend() + ":" + releasesPrefix
+		where := objects.Backend() + ":" + releasesPrefix
+		if bucket.HasReleases(ctx) && !outdated(ctx, bucket, channel, where) {
+			return bucket, where
 		}
 	}
-	if dir := cfg.ReleasesDir(); fileExistsDir(dir) {
+	for _, dir := range []string{cfg.ReleasesDir(), imageReleasesDir()} {
+		if !fileExistsDir(dir) {
+			continue
+		}
 		store, err := artifact.NewLocalStore(dir)
-		if err == nil {
+		if err != nil {
+			log.L.Warn("distributor_local_store_failed", "root", dir, "error", err.Error())
+			continue
+		}
+		if !outdated(context.Background(), store, channel, dir) {
 			return store, dir
 		}
-		log.L.Warn("distributor_local_store_failed", "root", dir, "error", err.Error())
 	}
 	if fsys := bundled.Sub("releases"); fsys != nil {
 		return artifact.NewFSStore(fsys), "embedded"
 	}
+	return officialRelease(cfg, objects)
+}
+
+// officialRelease is the GitHub Release of this version and its URL, or a
+// store that says why there is none, and "".
+func officialRelease(cfg *config.Options, objects objstore.Store) (artifact.Store, string) {
 	client, reason := releaseClient(cfg)
 	if client == nil {
 		return artifact.Unavailable{Reason: reason}, ""
@@ -75,6 +97,43 @@ func agentReleaseStore(cfg *config.Options, objects objstore.Store) (artifact.St
 		Objects:   objects,
 		KeyPrefix: releaseCachePrefix + version.Version + "/",
 	}, client.URL
+}
+
+// imageReleasesDir is where the container image has its agents: under the
+// prefix of the binary (/usr/local), outside the data volume, so that a
+// new image brings its own.
+var imageReleasesDir = func() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(exe), "..", "share", "platypus", "releases")
+}
+
+// outdated reports whether the tree in store is of a release before this
+// server's: one left by an earlier server, such as the image of
+// v2.0.0-rc.1, which put its agents into the data volume. Serving it
+// would offer no upgrade and install the old agent on new hosts. A dev
+// tree, or one whose manifest cannot be read, is the operator's own and
+// stays in use. Nothing is deleted.
+func outdated(ctx context.Context, store artifact.Store, channel, where string) bool {
+	var manifest struct {
+		Version string `json:"version"`
+	}
+	raw, err := store.GetObject(ctx, fmt.Sprintf(artifact.ManifestKeyFmt, channel))
+	if err == nil {
+		err = json.Unmarshal(raw, &manifest)
+	}
+	if err != nil {
+		log.L.Warn("agent_releases_unreadable", "source", where, "channel", channel, "error", err.Error())
+		return false
+	}
+	if !version.OlderRelease(manifest.Version, version.Version) {
+		return false
+	}
+	log.L.Warn("agent_releases_outdated", "source", where, "agent_version", manifest.Version, "server_version", version.Version,
+		"hint", "not used, because these agents are older than this server; delete "+where+" to end this warning, or publish newer agents there")
+	return true
 }
 
 // releaseClient returns a client for this version's GitHub Release, or

@@ -81,11 +81,70 @@ var secretDetectors = []*regexp.Regexp{
 	regexp.MustCompile(`(?P<keep>[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]+:)[^/\s@]+@`),
 }
 
-// assignment finds NAME=value and --flag=value / --flag value pairs in
-// a command line, so a name pattern can mask the value. What follows a
-// space is no value if it is a flag itself.
-var assignment = regexp.MustCompile(`(?:\b([A-Za-z_][A-Za-z0-9_]*)=|--([A-Za-z][A-Za-z0-9_-]*)=)("[^"]*"|'[^']*'|[^\s;&|]+)` +
-	`|--([A-Za-z][A-Za-z0-9_-]*) ("[^"]*"|'[^']*'|[^\s;&|"'-][^\s;&|]*)`)
+// assignment finds a name that a value follows in a command line; argument
+// finds the end of the value. The groups are the names, a form each: those of
+// variables, then from firstFlag on those of flags.
+var assignment = regexp.MustCompile(strings.Join([]string{
+	// $NAME = value and $env:NAME = value of PowerShell.
+	`\$\{?(?:[A-Za-z]+:)?([A-Za-z_][A-Za-z0-9_]*)\}?[ \t]*\+?=+[ \t]*`,
+	`(?i:SetEnvironmentVariable)\(\s*["']?([A-Za-z_][A-Za-z0-9_]*)["']?\s*,\s*`,
+	`\b([A-Za-z_][A-Za-z0-9_]*)=`,
+	`--([A-Za-z][A-Za-z0-9_-]*)=`,
+	// One dash starts a flag only at the start of a word: Get-Token is a
+	// command.
+	`(?:--|(?:^|[\s;&|({])-)([A-Za-z][A-Za-z0-9_-]*)(?:[ \t]+|:[ \t]*)`,
+}, "|"))
+
+const (
+	formCall  = 2 // SetEnvironmentVariable(name, value
+	firstFlag = 4
+	formSpace = 5 // --flag value
+)
+
+// closers end a value that may have spaces: in quotes, or in parentheses as
+// PowerShell has it.
+var closers = map[byte]string{'"': `"`, '\'': `'`, '(': `)`}
+
+const wordEnd = " \t\r\n\f;&|"
+
+// arguments finds the values in a command line. It is asked about ever later
+// parts of it, and remembers which closers do not come any more, so that it
+// need not look for them again.
+type arguments struct{ gone map[string]bool }
+
+// end is the length of the value that s starts with, 0 when there is none.
+func (a *arguments) end(s string, form int) int {
+	if s == "" {
+		return 0
+	}
+	stop := wordEnd
+	if form == formCall {
+		stop += ",)"
+	}
+	if c := closers[s[0]]; c != "" && !a.gone[c] && (c != ")" || form != formCall) {
+		if n := strings.Index(s[1:], c); n >= 0 {
+			end := n + 2
+			if form != formCall {
+				end += until(s[end:], stop)
+			}
+			return end
+		}
+		a.gone[c] = true
+	}
+	// What follows a space is no value if it is a flag itself.
+	if form == formSpace && strings.IndexByte(`"'-`, s[0]) >= 0 {
+		return 0
+	}
+	return until(s, stop)
+}
+
+// until is the length of what s has before one of the bytes of stop.
+func until(s, stop string) int {
+	if n := strings.IndexAny(s, stop); n >= 0 {
+		return n
+	}
+	return len(s)
+}
 
 // flagArgument is an argument that is a flag, with its value or without.
 var flagArgument = regexp.MustCompile(`^--?([A-Za-z][A-Za-z0-9_-]*)(=[\s\S]+)?$`)
@@ -201,15 +260,33 @@ func (r *Redactor) Command(cmd string) string {
 	if !r.policy {
 		return cmd
 	}
-	out := assignment.ReplaceAllStringFunc(cmd, func(m string) string {
-		sub := assignment.FindStringSubmatch(m)
-		if !r.nameMatches(sub[1]) && !r.flagMatches(sub[2]+sub[4]) {
-			return m
+	var out strings.Builder
+	args := arguments{gone: map[string]bool{}}
+	for {
+		m := assignment.FindStringSubmatchIndex(cmd)
+		if m == nil {
+			break
 		}
-		r.masked++
-		return m[:len(m)-len(sub[3]+sub[5])] + Mask
-	})
-	return r.detect(out)
+		// Only the group of one form is set: a name.
+		form := 1
+		for m[2*form] < 0 {
+			form++
+		}
+		// A value that stays may have a name of its own: -e DB_PASSWORD=x.
+		name, next := cmd[m[2*form]:m[2*form+1]], m[2*form+1]
+		if r.nameMatches(name) || form >= firstFlag && r.flagMatches(name) {
+			if n := args.end(cmd[m[1]:], form); n > 0 {
+				r.masked++
+				out.WriteString(cmd[:m[1]] + Mask)
+				cmd = cmd[m[1]+n:]
+				continue
+			}
+		}
+		out.WriteString(cmd[:next])
+		cmd = cmd[next:]
+	}
+	out.WriteString(cmd)
+	return r.detect(out.String())
 }
 
 // Cmdline masks a process command line, argument by argument, as Command

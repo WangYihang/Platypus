@@ -61,8 +61,21 @@ function isUnknownMember(m: Capture): boolean {
     return /status of 400/.test(m.text) && !!m.location?.endsWith("/members");
 }
 
+// Whether an upload would replace a file; asking is how the page finds out.
+function isUploadQuestion(m: Capture): boolean {
+    return (
+        (/status of 404/.test(m.text) && /\/fs\/stat\?/.test(m.location ?? "")) ||
+        (/status of 409/.test(m.text) && !!m.location?.endsWith("/fs/uploads"))
+    );
+}
+
+// Where an upload is, asked before the agent is back.
+function isUploadWaiting(m: Capture): boolean {
+    return /status of 404/.test(m.text) && /\/fs\/uploads\/[^/]+$/.test(m.location ?? "");
+}
+
 function isIgnored(m: Capture): boolean {
-    return isUnknownMember(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isUploadQuestion(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 export const test = base.extend<{ quietConsole: void }>({

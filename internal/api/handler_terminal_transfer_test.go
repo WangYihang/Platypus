@@ -64,25 +64,47 @@ type transferTerminal struct {
 	typed    chan string // all the host got, once the terminal closed
 	casts    string
 	shown    strings.Builder
-	revoke   func() // takes the file permissions away
+	revoke   func(keep ...string) // takes all permissions but these away
 }
 
 // openTransferTerminal opens a terminal on a host that follows steps, as a
 // user with perms besides hosts:exec, or as an admin without any.
 func openTransferTerminal(t *testing.T, steps []hostStep, perms ...string) *transferTerminal {
 	t.Helper()
-	f := newAgentRouteFixture(t, "agent-zmodem")
+	return openTransferTerminalOn(t, newAgentRouteFixture(t, "agent-zmodem"), steps, perms...)
+}
+
+func openTransferTerminalOn(t *testing.T, f *agentRouteFixture, steps []hostStep, perms ...string) *transferTerminal {
+	t.Helper()
+	casts := t.TempDir()
+	// The recording is stored after the socket closed.
+	t.Cleanup(func() {
+		for range 250 {
+			var open int
+			if err := f.DB.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM terminal_recordings WHERE status = ?`, storage.RecordingStatusRecording).Scan(&open); err != nil || open == 0 {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	})
+	tt := openRecordedTerminal(t, f, recording.New(f.DB, casts, true), steps, perms...)
+	tt.casts = casts
+	return tt
+}
+
+func openRecordedTerminal(t *testing.T, f *agentRouteFixture, rec *recording.Manager, steps []hostStep, perms ...string) *transferTerminal {
+	t.Helper()
 	tt := &transferTerminal{
 		agentRouteFixture: f, recorder: &FakeTransferRecorder{}, audit: activity.New(f.DB),
-		typed: make(chan string, 1), casts: t.TempDir(),
+		typed: make(chan string, 1),
 	}
 	activity.SetRecorder(tt.audit)
 	t.Cleanup(func() { activity.SetRecorder(nil) })
 	token := f.Token
 	if len(perms) > 0 {
 		token = shellUserToken(t, f, perms)
-		tt.revoke = func() {
-			if err := f.DB.Roles().Update(context.Background(), &storage.Role{Slug: "shell", Name: "Shell", IsProject: true, UpdatedAt: time.Now().UTC()}, []string{"hosts:exec"}); err != nil {
+		tt.revoke = func(keep ...string) {
+			if err := f.DB.Roles().Update(context.Background(), &storage.Role{Slug: "shell", Name: "Shell", IsProject: true, UpdatedAt: time.Now().UTC()}, keep); err != nil {
 				t.Error(err)
 			}
 		}
@@ -103,7 +125,7 @@ func openTransferTerminal(t *testing.T, steps []hostStep, perms ...string) *tran
 
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	RegisterV2TerminalRoute(r, links, f.RBAC, recording.New(f.DB, tt.casts, true), WithTerminalTransfers(FileArchiveDeps{
+	RegisterV2TerminalRoute(r, links, f.RBAC, rec, WithTerminalTransfers(FileArchiveDeps{
 		Recorder: tt.recorder, Cancels: NewTransferCancelRegistry(), Activity: operations.NewTransferAudit(tt.audit),
 	}))
 	srv := httptest.NewServer(r)
@@ -197,21 +219,25 @@ func (tt *transferTerminal) want(t *testing.T, want transferMessage) {
 	}
 }
 
+// cast is the recording, which is stored after the socket closed.
+func (tt *transferTerminal) cast(t *testing.T) string {
+	t.Helper()
+	for range 100 {
+		if files, _ := filepath.Glob(filepath.Join(tt.casts, "*.cast")); len(files) == 1 {
+			b, _ := os.ReadFile(files[0])
+			return string(b)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Error("no recording")
+	return ""
+}
+
 // end closes the terminal once it shows the prompt again, and returns what
 // the host was typed, the recording and the file rows of the activity log.
 func (tt *transferTerminal) end(t *testing.T) (typed, cast string, rows []*storage.Activity) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	for !strings.HasSuffix(tt.shown.String(), "$ ") {
-		_, p, err := tt.ws.Read(ctx)
-		if err != nil {
-			t.Fatalf("no prompt in %q: %v", tt.shown.String(), err)
-		}
-		if p[0] == termOpcodeInput {
-			tt.shown.Write(p[1:])
-		}
-	}
+	tt.waitShown(t, "$ ")
 	tt.write(t, "0echo ok\r") // the shell gets input again
 	time.Sleep(50 * time.Millisecond)
 	_ = tt.ws.Close(websocket.StatusNormalClosure, "")
@@ -222,17 +248,7 @@ func (tt *transferTerminal) end(t *testing.T) (typed, cast string, rows []*stora
 	if i := strings.IndexAny(strings.TrimSuffix(typed, "\r"), "\r\n"); i >= 0 {
 		t.Errorf("a transfer typed a line break: %q", typed)
 	}
-	for range 100 { // the cast is stored after the socket closed
-		if files, _ := filepath.Glob(filepath.Join(tt.casts, "*.cast")); len(files) == 1 {
-			b, _ := os.ReadFile(files[0])
-			cast = string(b)
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	if cast == "" {
-		t.Error("no recording")
-	}
+	cast = tt.cast(t)
 	tt.audit.Close()
 	rows, _, err := tt.DB.Activities().List(context.Background(), storage.ActivityFilter{ProjectID: &tt.ProjectID, Categories: []string{storage.CategoryFile}})
 	if err != nil {
@@ -384,7 +400,7 @@ func TestTerminalTransfer_PermissionTakenAway(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			tt := openTransferTerminal(t, append(c.steps[:2:2], hostStep{zAbort, "\r\n$ "}), "hosts:exec", "files:read", "files:write")
 			tt.next(t)
-			tt.revoke()
+			tt.revoke("hosts:exec")
 			tt.write(t, c.answer)
 			tt.want(t, transferMessage{Type: "end", Error: c.reason})
 			if tt.end(t); len(tt.recorder.finals) != 0 {
@@ -392,6 +408,82 @@ func TestTerminalTransfer_PermissionTakenAway(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A transfer under way ends with the permission for its files, and the
+// terminal goes on; without hosts:exec both end.
+func TestTerminalTransfer_AccessEnds(t *testing.T) {
+	stops := hostStep{zAbort, "\r\n$ "}
+	ended := transferMessage{Type: "end", Error: "file transfer ended: " + operations.ErrAccessEnded.Error()}
+	open := func(t *testing.T, steps []hostStep) *transferTerminal {
+		f := newAgentRouteFixture(t, "agent-zmodem")
+		f.RBAC.accessRecheck = 10 * time.Millisecond
+		return openTransferTerminalOn(t, f, steps, "hosts:exec", "files:read", "files:write")
+	}
+	upload := func(t *testing.T, steps ...hostStep) *transferTerminal {
+		tt := open(t, append(rzTakes[:3:3], steps...))
+		tt.want(t, transferMessage{Type: "pick"})
+		tt.write(t, `2{"type":"files","id":1,"files":[{"name":"up.txt","size":300000}]}`)
+		for range 300000/uploadChunk + 1 {
+			if m, _ := tt.next(t); m.Type != "read" {
+				t.Fatalf("frame = %+v", m)
+			}
+		}
+		return tt
+	}
+	canceled := func(t *testing.T, tt *transferTerminal) {
+		if f := tt.recorder.waitFinals(t, 1); f[0].Status != storage.TransferStatusCanceled || f[0].Error != operations.ErrAccessEnded.Error() {
+			t.Errorf("transfer row = %+v", f[0])
+		}
+	}
+
+	t.Run("upload, files:write", func(t *testing.T) {
+		tt := upload(t, stops)
+		tt.revoke("hosts:exec", "files:read")
+		tt.want(t, ended)
+		tt.end(t)
+		canceled(t, tt)
+	})
+	t.Run("question, files:read", func(t *testing.T) {
+		tt := open(t, append(szOffer[:2:2], stops))
+		tt.want(t, transferMessage{Type: "offer", Name: "hello.txt", Size: 6})
+		tt.revoke("hosts:exec", "files:write")
+		tt.want(t, ended)
+		tt.end(t)
+	})
+	t.Run("download, files:read", func(t *testing.T) {
+		tt := open(t, append(szSends[:2:2], hostStep{"**\x18B09", ""}, stops))
+		tt.want(t, transferMessage{Type: "offer", Name: "hello.txt", Size: 6})
+		tt.write(t, `2{"type":"accept","id":1}`)
+		tt.want(t, transferMessage{Type: "file", Name: "hello.txt", Size: 6})
+		tt.revoke("hosts:exec", "files:write")
+		tt.want(t, ended)
+		tt.end(t)
+		canceled(t, tt)
+	})
+	t.Run("another permission", func(t *testing.T) {
+		tt := open(t, szSends)
+		tt.want(t, transferMessage{Type: "offer", Name: "hello.txt", Size: 6})
+		tt.revoke("hosts:exec", "files:read")
+		time.Sleep(100 * time.Millisecond)
+		tt.write(t, `2{"type":"accept","id":1}`)
+		tt.want(t, transferMessage{Type: "file", Name: "hello.txt", Size: 6})
+	})
+	t.Run("the terminal", func(t *testing.T) {
+		tt := upload(t)
+		tt.revoke("files:read", "files:write")
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		for {
+			if _, _, err := tt.ws.Read(ctx); err != nil {
+				if got := websocket.CloseStatus(err); got != accessEndedCloseCode {
+					t.Errorf("closed with %d (%v), want %d", got, err, accessEndedCloseCode)
+				}
+				break
+			}
+		}
+		canceled(t, tt)
+	})
 }
 
 // A closed tab cancels the file under way.
@@ -404,6 +496,7 @@ func TestTerminalTransfer_ClosedTab(t *testing.T) {
 	if f := tt.recorder.waitFinals(t, 1); f[0].Status != storage.TransferStatusCanceled {
 		t.Errorf("transfer row = %+v", f[0])
 	}
+	tt.cast(t) // or it is still being written when the folder goes
 }
 
 // "sz a; sz b": the second starts in the output that follows the first.
@@ -604,6 +697,61 @@ func TestTerminalBridge_HeaderInALog(t *testing.T) {
 				}
 			case <-time.After(time.Second):
 				t.Error("no probe after a new line")
+			}
+		})
+	}
+}
+
+// What was typed just before a header is on the line that the server clears
+// after its probe, so it is typed again.
+func TestTerminalBridge_KeysBeforeAHeader(t *testing.T) {
+	for name, c := range map[string]struct{ before, during, after, want string }{
+		"start of a line":     {before: "cat log\rec", during: "ho\r", want: "\x15echo\r"},
+		"nothing":             {before: "cat log\r", during: "ls\r", want: "\x15ls\r"},
+		"not a plain line":    {before: "cat log\rec\t", during: "x", want: "\x15x"},
+		"nothing typed after": {before: "cat log\ré", want: "\x15é"},
+		"canceled in the log": {before: "cat log\rec", after: strings.Repeat("\x18", 8), want: "\x15ec"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newPipeHost(t)
+			typed := make(chan string, 1<<10)
+			go func() {
+				for {
+					var f v2pb.ProcessFrame
+					if link.ReadFrame(h.typed, &f) != nil {
+						return
+					}
+					typed <- string(f.GetStdin())
+				}
+			}()
+			for _, k := range c.before {
+				if err := h.input([]byte(string(k))); err != nil {
+					t.Fatal(err)
+				}
+				<-typed
+			}
+			h.print("**\x18B00000000000000\r\n")
+			<-typed // the probe
+			if c.during != "" {
+				if err := h.input([]byte(c.during)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.after != "" {
+				h.print(c.after)
+			}
+			var all string
+			for end := time.After(3 * time.Second); ; {
+				select {
+				case s := <-typed:
+					all += s
+					continue
+				case <-end:
+				}
+				break
+			}
+			if all = strings.TrimLeft(all, "\x18"); all != c.want {
+				t.Errorf("typed %q after the probe, want %q", all, c.want)
 			}
 		})
 	}

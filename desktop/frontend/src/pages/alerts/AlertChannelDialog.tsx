@@ -7,9 +7,9 @@ import FormDialog from "@/components/FormDialog";
 import OptionSelect from "@/components/OptionSelect";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
-import { type AlertChannel, type AlertChannelFields, type AlertChannels, type ChannelKind, createAlertChannel, updateAlertChannel } from "@/lib/api";
+import { type AlertChannel, type AlertChannelFields, type AlertChannels, type ChannelEvent, type ChannelKind, createAlertChannel, updateAlertChannel } from "@/lib/api";
 
-import { CHANNEL_KINDS, type ChannelSetting } from "./kinds";
+import { CHANNEL_EVENTS, CHANNEL_KINDS, type ChannelSetting } from "./kinds";
 
 const KIND_OPTIONS = Object.entries(CHANNEL_KINDS).map(([value, { label }]) => ({ value, label }));
 
@@ -38,6 +38,8 @@ function isMissing(settings: readonly ChannelSetting[], values: Values, isNew: b
     return settings.some((s) => (isNew || s.shown) && !s.optional && !values[s.name]?.trim());
 }
 
+const NEW: Pick<AlertChannel, "kind" | "name" | "host_events" | "events"> = { kind: "slack", name: "", host_events: false, events: [] };
+
 // AlertChannelDialog adds a channel or edits one. The stored settings
 // never come back, so an empty field keeps its one.
 export default function AlertChannelDialog({
@@ -57,11 +59,13 @@ export default function AlertChannelDialog({
     onClose: () => void;
     onSaved: () => unknown;
 }) {
-    const [kind, setKind] = useState<ChannelKind>(channel?.kind ?? "slack");
-    const [name, setName] = useState(channel?.name ?? "");
+    const start = channel ?? NEW;
+    const [kind, setKind] = useState(start.kind);
+    const [name, setName] = useState(start.name);
     // By name; null removes a stored one.
     const [values, setValues] = useState<Values>(() => known(channel));
-    const [hostEvents, setHostEvents] = useState(channel?.host_events ?? false);
+    const [hostEvents, setHostEvents] = useState(start.host_events);
+    const [events, setEvents] = useState<readonly ChannelEvent[]>(start.events);
     const { settings } = CHANNEL_KINDS[kind];
     const unavailable = (!channel && unavailableKinds?.[kind]) || undefined;
 
@@ -69,6 +73,7 @@ export default function AlertChannelDialog({
         const fields: AlertChannelFields = {
             name: name.trim(),
             host_events: hostEvents,
+            events: [...events],
             settings: given(settings, values),
         };
         await (channel ? updateAlertChannel(projectID, channel.id, fields) : createAlertChannel(projectID, { ...fields, kind }));
@@ -109,6 +114,7 @@ export default function AlertChannelDialog({
                 />
             ))}
             <HostEvents checked={hostEvents} onChange={setHostEvents} serverBot={serverBot} />
+            <OtherEvents chosen={events} onChange={setEvents} />
         </FormDialog>
     );
 }
@@ -138,6 +144,26 @@ function HostEvents({ serverBot, ...box }: { checked: boolean; onChange: (checke
                 {serverBot && " This server also has its own bot, which is told of all hosts."}
             </p>
         </div>
+    );
+}
+
+const EVENTS = Object.entries(CHANNEL_EVENTS) as [ChannelEvent, string][];
+
+function OtherEvents({ chosen, onChange }: { chosen: readonly ChannelEvent[]; onChange: (events: readonly ChannelEvent[]) => void }) {
+    return (
+        <fieldset className="grid gap-1">
+            <legend className="mb-1 text-sm font-medium">Tell also when</legend>
+            {EVENTS.map(([event, label]) => (
+                <CheckboxLabel
+                    key={event}
+                    checked={chosen.includes(event)}
+                    onChange={(on) => onChange(on ? [...chosen, event] : chosen.filter((e) => e !== event))}
+                >
+                    {label}
+                </CheckboxLabel>
+            ))}
+            <p className="text-xs text-text-muted">These name who did it, but never commands, output or reasons.</p>
+        </fieldset>
     );
 }
 

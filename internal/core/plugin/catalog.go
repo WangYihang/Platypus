@@ -22,6 +22,7 @@ import (
 	"database/sql"
 	b64 "encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -29,7 +30,7 @@ import (
 	"strings"
 	"time"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/log"
 )
 
 // base64Std is a tiny alias kept readable at the call site —
@@ -87,9 +88,15 @@ func New(db *sql.DB, indexURL string) *Catalog {
 	return &Catalog{
 		db:         db,
 		indexURL:   indexURL,
-		httpClient: &http.Client{Timeout: 30 * time.Second},
+		httpClient: &http.Client{},
 		now:        time.Now,
 	}
+}
+
+// WithHTTPClient makes Refresh fetch the index with client.
+func (c *Catalog) WithHTTPClient(client *http.Client) *Catalog {
+	c.httpClient = client
+	return c
 }
 
 // Configured says whether there is an index to refresh from.
@@ -116,7 +123,7 @@ func (c *Catalog) RefreshLoop(ctx context.Context, interval time.Duration) {
 	// Kick-start: do one refresh immediately so a fresh server boot
 	// has the catalog populated before the first operator hits the
 	// Marketplace tab. Errors are non-fatal — the loop keeps ticking.
-	_, _ = c.Refresh(ctx)
+	c.refreshAlone(ctx)
 
 	t := time.NewTicker(interval)
 	defer t.Stop()
@@ -128,10 +135,22 @@ func (c *Catalog) RefreshLoop(ctx context.Context, interval time.Duration) {
 			// Per-tick errors are recorded via Refresh's
 			// recordRefresh call; nothing to do here besides
 			// continue ticking.
-			_, _ = c.Refresh(ctx)
+			c.refreshAlone(ctx)
 		}
 	}
 }
+
+// refreshAlone refreshes with nobody to tell: the status row says how it
+// went, and the log why the database refused.
+func (c *Catalog) refreshAlone(ctx context.Context) {
+	if _, err := c.Refresh(ctx); errors.Is(err, ErrStore) {
+		log.L.Warn("plugin catalog", "error", err.Error())
+	}
+}
+
+// ErrStore is a refresh that failed at the server's own database. The
+// status row of the catalog says no more than that.
+var ErrStore = errors.New("the server could not store the plugin catalog")
 
 // Refresh fetches indexURL and replaces every cached row. The whole
 // refresh runs in a single transaction so a partial failure leaves
@@ -153,19 +172,19 @@ func (c *Catalog) Refresh(ctx context.Context) (int, error) {
 
 	tx, err := c.db.BeginTx(ctx, nil)
 	if err != nil {
-		_ = c.recordRefresh(ctx, "db_error", err.Error(), 0)
-		return 0, fmt.Errorf("plugin catalog: begin tx: %w", err)
+		_ = c.recordRefresh(ctx, "db_error", ErrStore.Error(), 0)
+		return 0, fmt.Errorf("%w: begin tx: %w", ErrStore, err)
 	}
 	defer tx.Rollback()
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM marketplace_plugin_versions`); err != nil {
-		_ = c.recordRefresh(ctx, "db_error", err.Error(), 0)
-		return 0, fmt.Errorf("plugin catalog: clear: %w", err)
+		_ = c.recordRefresh(ctx, "db_error", ErrStore.Error(), 0)
+		return 0, fmt.Errorf("%w: clear: %w", ErrStore, err)
 	}
 	stmt, err := tx.PrepareContext(ctx, insertSQL)
 	if err != nil {
-		_ = c.recordRefresh(ctx, "db_error", err.Error(), 0)
-		return 0, fmt.Errorf("plugin catalog: prepare: %w", err)
+		_ = c.recordRefresh(ctx, "db_error", ErrStore.Error(), 0)
+		return 0, fmt.Errorf("%w: prepare: %w", ErrStore, err)
 	}
 	defer stmt.Close()
 
@@ -186,22 +205,22 @@ func (c *Catalog) Refresh(ctx context.Context) (int, error) {
 			}
 		}
 		if _, err := stmt.ExecContext(ctx,
-			e.PluginID, e.Version, e.Name, e.Author, e.License, e.Homepage,
+			e.PluginID, e.Version, e.Name, e.Author, e.License, webURL(e.Homepage),
 			e.Description, e.LatestVersion, e.PublisherKeyID,
 			e.WasmURL, e.SignatureURL, e.ManifestURL, e.WasmSHA256Hex,
 			string(caps), string(tags), c.now().Unix(),
 			pubkey,
 		); err != nil {
-			_ = c.recordRefresh(ctx, "db_error", err.Error(), 0)
-			return 0, fmt.Errorf("plugin catalog: insert %s/%s: %w",
-				e.PluginID, e.Version, err)
+			_ = c.recordRefresh(ctx, "db_error", ErrStore.Error(), 0)
+			return 0, fmt.Errorf("%w: insert %s/%s: %w",
+				ErrStore, e.PluginID, e.Version, err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("plugin catalog: commit: %w", err)
+		return 0, fmt.Errorf("%w: commit: %w", ErrStore, err)
 	}
 	if err := c.recordRefresh(ctx, status, errMsg, len(idx.Plugins)); err != nil {
-		return len(idx.Plugins), fmt.Errorf("plugin catalog: record refresh: %w", err)
+		return len(idx.Plugins), fmt.Errorf("%w: record refresh: %w", ErrStore, err)
 	}
 	return len(idx.Plugins), nil
 }
@@ -219,6 +238,8 @@ const insertSQL = `INSERT INTO marketplace_plugin_versions
 // server an index without standing up a separate HTTP server inside
 // the compose stack.
 func (c *Catalog) fetchIndex(ctx context.Context) (*Index, error) {
+	ctx, cancel := context.WithTimeout(ctx, indexTimeout)
+	defer cancel()
 	body, err := readURLBytes(ctx, c.httpClient, c.indexURL)
 	if err != nil {
 		return nil, err
@@ -230,24 +251,24 @@ func (c *Catalog) fetchIndex(ctx context.Context) (*Index, error) {
 	return &idx, nil
 }
 
-// readURLBytes is the shared "fetch a URL into a byte slice" helper
-// used by the catalog refresh + (via the api package) the install-from-
-// marketplace artefact fetcher. file:// URLs are handled by reading
-// directly from disk; everything else goes through the http.Client.
-//
-// Limited to what the refresh path needs today — no streaming, no
-// content-type sniffing. Caller decides what to do with the bytes.
+// webURL is u when it is a web address, else "": the UI links to it.
+func webURL(u string) string {
+	if strings.HasPrefix(u, "https://") || strings.HasPrefix(u, "http://") {
+		return u
+	}
+	return ""
+}
+
+// readURLBytes reads the index at url, the operator's own setting: a
+// file for file://, everything else through the http.Client.
 func readURLBytes(ctx context.Context, client *http.Client, url string) ([]byte, error) {
 	if strings.HasPrefix(url, "file://") {
-		path := strings.TrimPrefix(url, "file://")
-		// Reject `..` traversal so a malicious index.json can't ask
-		// the server to read /etc/passwd at install time. The dev
-		// publisher only ever writes under <data-dir>, so the cleaned
-		// path should be absolute and free of relative segments.
-		if strings.Contains(path, "/../") || strings.HasSuffix(path, "/..") {
-			return nil, fmt.Errorf("file url path contains parent traversal: %s", path)
+		f, err := os.Open(strings.TrimPrefix(url, "file://"))
+		if err != nil {
+			return nil, err
 		}
-		return readFileBounded(path)
+		defer func() { _ = f.Close() }()
+		return readBounded(f)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -261,22 +282,23 @@ func readURLBytes(ctx context.Context, client *http.Client, url string) ([]byte,
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("fetch: HTTP %d", resp.StatusCode)
 	}
-	return io.ReadAll(resp.Body)
+	return readBounded(resp.Body)
 }
 
-// readFileBounded reads a local file, capped at maxLocalArtefactBytes.
-// Cap matches the artefact fetch's (api.NewHTTPArtefactFetcher) so the failure surface is the same
-// regardless of whether the index points at HTTP or file://.
-func readFileBounded(path string) ([]byte, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
+const (
+	indexTimeout = 30 * time.Second
+	// maxIndexBytes is room for tens of thousands of plugin versions.
+	maxIndexBytes = 16 << 20
+)
+
+// readBounded reads an index of at most maxIndexBytes.
+func readBounded(r io.Reader) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(r, maxIndexBytes+1))
+	if err == nil && len(b) > maxIndexBytes {
+		return nil, fmt.Errorf("the index is larger than %d bytes", maxIndexBytes)
 	}
-	defer f.Close()
-	return io.ReadAll(io.LimitReader(f, maxLocalArtefactBytes+1))
+	return b, err
 }
-
-const maxLocalArtefactBytes = agentplugin.MaxWasmBytes
 
 // errorBucket maps low-level errors to the small set of buckets the
 // refresh row records. Coarse on purpose — the UI cares about

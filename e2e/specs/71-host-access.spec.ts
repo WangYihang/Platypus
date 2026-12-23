@@ -48,7 +48,7 @@ test("Logins shows the summary, what is missing, and a timeline to filter", asyn
     await expect(coverage).toContainText("The next collection goes on there.");
 
     const rows = view.getByTestId("login-timeline-table").locator("tbody tr");
-    await expect(rows).toHaveCount(6);
+    await expect(rows).toHaveCount(9);
     await expect(rows.nth(3)).toContainText("5 times");
     await expect(rows.nth(4)).toContainText("logged out after 1h");
     await view.getByRole("button", { name: "Filter", exact: true }).click();
@@ -62,7 +62,7 @@ test("Logins shows the summary, what is missing, and a timeline to filter", asyn
     await page.keyboard.press("Escape");
     await expect(view.getByText("No events match")).toBeVisible();
     await view.getByRole("button", { name: "Clear filters" }).click();
-    await expect(rows).toHaveCount(6);
+    await expect(rows).toHaveCount(9);
 });
 
 test("Autostart shows findings, what starts, and what was not read", async ({ page }) => {
@@ -184,7 +184,7 @@ test("what a viewer may not see is called hidden, or refused", async ({ page }) 
 test("a host without the collectors says what to install", async ({ page }) => {
     await fakeFleet(page, { noCollectors: true });
     await loginAsAdmin(page);
-    for (const [view, plugin] of [["ssh", "com.platypus.sys-ssh-audit-linux"], ["logins", "com.platypus.sys-logins-linux"], ["autostart", "com.platypus.sys-autostart-linux"], ["containers", "com.platypus.sys-containers-linux"], ["credential-files", "com.platypus.sys-credential-files-linux"], ["network-security", "com.platypus.sys-net-security-linux"]]) {
+    for (const [view, plugin] of [["ssh", "com.platypus.sys-ssh-audit-linux"], ["logins", "com.platypus.sys-logins-linux"], ["autostart", "com.platypus.sys-autostart-linux"], ["containers", "com.platypus.sys-containers-linux"], ["credential-files", "com.platypus.sys-credential-files-linux"], ["network-security", "com.platypus.sys-net-security-linux"], ["package-audit", "com.platypus.sys-pkg-audit-linux"], ["developer-tools", "com.platypus.sys-devtools-linux"], ["repositories", "com.platypus.sys-git-repos-linux"]]) {
         await page.goto(`${H}/host-web/${view}`);
         await expect(page.getByTestId(`host-view-${view}`)).toContainText("Needs plugin");
         await expect(page.getByTestId(`host-view-body-${view}`)).toContainText(plugin);
@@ -208,6 +208,12 @@ test("a host never collected from says so", async ({ page }) => {
     await expect(page.getByText("The credential files were not collected yet")).toBeVisible();
     await page.goto(`${H}/host-web/network-security`);
     await expect(page.getByText("The network security was not collected yet")).toBeVisible();
+    await page.goto(`${H}/host-web/package-audit`);
+    await expect(page.getByText("The updates were not collected yet")).toBeVisible();
+    await page.goto(`${H}/host-web/developer-tools`);
+    await expect(page.getByText("The developer tools were not collected yet")).toBeVisible();
+    await page.goto(`${H}/host-web/repositories`);
+    await expect(page.getByText("The Git repositories were not collected yet")).toBeVisible();
 });
 
 test("the real agent answers both, whatever this machine has", async ({ page }) => {

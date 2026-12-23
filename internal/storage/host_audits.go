@@ -4,15 +4,17 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 )
 
 // AuditItem is an item of a kind that has its items in host_audit_items.
 // Type, User, Name and Flags are what a list filters by.
 type AuditItem struct {
-	Seq   int64
-	Type  string
-	User  string
+	Seq  int64
+	Type string
+	User string
+	// Name is what a search looks into, a path first.
 	Name  string
 	Flags []AuditFlag
 	// Item is the whole of it: for Save what JSON is made of, from List
@@ -28,7 +30,7 @@ type HostAuditsRepo struct {
 }
 
 // AuditItemKinds are the kinds HostAudits is for.
-var AuditItemKinds = []string{InventoryKindCredentialFiles, InventoryKindNetworkSecurity}
+var AuditItemKinds = []string{InventoryKindCredentialFiles, InventoryKindNetworkSecurity, InventoryKindPackageAudit, InventoryKindHardware, InventoryKindDeveloperTools, InventoryKindGitRepositories}
 
 func (db *DB) HostAudits(kind string) *HostAuditsRepo { return &HostAuditsRepo{db: db.DB, kind: kind} }
 
@@ -50,7 +52,73 @@ func (r *HostAuditsRepo) Get(ctx context.Context, hostID string) (*HostSnapshot,
 // Save replaces the host's snapshot, items and findings. The snapshot's
 // content hash must cover the items.
 func (r *HostAuditsRepo) Save(ctx context.Context, snap *HostSnapshot, items []*AuditItem, findings []*AuditFinding) error {
-	return saveAudit(ctx, r.db, r.store(), r.kind, snap, findings, func(tx *sql.Tx) error {
+	return r.Rebuild(ctx, snap.HostID, nil, func(*HostSnapshot, []*AuditItem) (*AuditSave, error) {
+		return &AuditSave{Snapshot: snap, Items: items, Findings: findings}, nil
+	})
+}
+
+// AuditSave is what Save saves.
+type AuditSave struct {
+	Snapshot *HostSnapshot
+	Items    []*AuditItem
+	Findings []*AuditFinding
+}
+
+// Rebuild saves what build makes of what is stored: the host's snapshot, nil
+// before the first, and its items of types. No other save comes in between:
+// BEGIN takes the write lock on both databases (pgdriver.go).
+func (r *HostAuditsRepo) Rebuild(
+	ctx context.Context, hostID string, types []string, build func(*HostSnapshot, []*AuditItem) (*AuditSave, error),
+) error {
+	return inTx(ctx, r.db, func(tx *sql.Tx) error {
+		var old *HostSnapshot
+		var kept []*AuditItem
+		if len(types) > 0 {
+			var err error
+			if old, kept, err = r.stored(ctx, tx, hostID, types); err != nil {
+				return err
+			}
+		}
+		save, err := build(old, kept)
+		if err != nil {
+			return err
+		}
+		return r.save(ctx, tx, save)
+	})
+}
+
+func (r *HostAuditsRepo) stored(ctx context.Context, tx *sql.Tx, hostID string, types []string) (*HostSnapshot, []*AuditItem, error) {
+	store := r.store()
+	store.db = tx
+	snap, err := store.get(ctx, hostID)
+	if errors.Is(err, ErrNotFound) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	in, args := inList(types)
+	query := "SELECT seq, type, username, name, details FROM host_audit_items" + //nolint:gosec // G202: placeholders, values bound
+		" WHERE host_id = ? AND kind = ? AND type IN (" + in + ") ORDER BY seq"
+	rows, err := tx.QueryContext(ctx, query, append([]any{hostID, r.kind}, args...)...)
+	if err != nil {
+		return nil, nil, fmt.Errorf("host_audit_items: stored: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var items []*AuditItem
+	for rows.Next() {
+		it, err := scanAuditItem(rows)
+		if err != nil {
+			return nil, nil, fmt.Errorf("host_audit_items: stored: %w", err)
+		}
+		items = append(items, it)
+	}
+	return snap, items, rows.Err()
+}
+
+func (r *HostAuditsRepo) save(ctx context.Context, tx *sql.Tx, save *AuditSave) error {
+	snap, items := save.Snapshot, save.Items
+	return saveAuditTx(ctx, tx, r.store(), r.kind, snap, save.Findings, func(tx *sql.Tx) error {
 		rows, err := r.rows(snap.HostID, items)
 		if err != nil {
 			return err

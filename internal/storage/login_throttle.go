@@ -3,13 +3,13 @@ package storage
 import (
 	"context"
 	"database/sql"
-	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// LoginFailures is one login_throttle row: the failed sign-ins counted
+// LoginFailures is one login_throttle row: the wrong passwords counted
 // under ID, an opaque key of the caller's.
 type LoginFailures struct {
 	ID          string
@@ -21,42 +21,58 @@ type LoginFailures struct {
 	Expires time.Time
 }
 
-// LoginThrottleRepo reads and writes login_throttle, the failed sign-ins
-// that the replicas of a server count together (#505).
+// LoginThrottleRepo reads and writes login_throttle, the wrong
+// passwords that the replicas of a server count together (#505).
 type LoginThrottleRepo struct{ db *sql.DB }
 
-// LoginThrottle returns the repository of failed sign-ins.
+// LoginThrottle returns the repository of wrong passwords.
 func (db *DB) LoginThrottle() *LoginThrottleRepo { return &LoginThrottleRepo{db: db.DB} }
 
-// Get returns the row of id, empty when there is none or it has expired.
-func (r *LoginThrottleRepo) Get(ctx context.Context, id string, now time.Time) (LoginFailures, error) {
-	return getLoginFailures(ctx, r.db, id, now)
+// Get returns the rows of ids in their order, empty ones for those that
+// do not exist or have expired.
+func (r *LoginThrottleRepo) Get(ctx context.Context, now time.Time, ids ...string) ([]LoginFailures, error) {
+	return getLoginFailures(ctx, r.db, now, ids...)
 }
 
 func getLoginFailures(ctx context.Context, q interface {
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}, id string, now time.Time,
-) (LoginFailures, error) {
-	f := LoginFailures{ID: id}
-	var locked, expires int64
-	var recent string
-	err := q.QueryRowContext(ctx, `
-		SELECT failures, locked_until_ms, recent_ms, expires_ms
-		  FROM login_throttle WHERE id = ? AND expires_ms > ?`, id, now.UnixMilli()).
-		Scan(&f.Failures, &locked, &recent, &expires)
-	if errors.Is(err, sql.ErrNoRows) {
-		return f, nil
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, now time.Time, ids ...string,
+) ([]LoginFailures, error) {
+	out := make([]LoginFailures, len(ids))
+	args := []any{now.UnixMilli()}
+	for i, id := range ids {
+		out[i].ID = id
+		args = append(args, id)
 	}
+	rows, err := q.QueryContext(ctx, `
+		SELECT id, failures, locked_until_ms, recent_ms, expires_ms
+		  FROM login_throttle WHERE expires_ms > ? AND id IN (?`+strings.Repeat(", ?", len(ids)-1)+`)`, args...)
 	if err != nil {
-		return f, err
+		return nil, err
 	}
-	f.LockedUntil, f.Expires = time.UnixMilli(locked), time.UnixMilli(expires)
-	for _, s := range strings.Split(recent, ",") {
-		if ms, err := strconv.ParseInt(s, 10, 64); err == nil {
-			f.Recent = append(f.Recent, time.UnixMilli(ms))
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var f LoginFailures
+		var locked, expires int64
+		var recent string
+		if err := rows.Scan(&f.ID, &f.Failures, &locked, &recent, &expires); err != nil {
+			return nil, err
+		}
+		f.LockedUntil, f.Expires = time.UnixMilli(locked), time.UnixMilli(expires)
+		f.Recent = parseRecentMS(recent)
+		out[slices.Index(ids, f.ID)] = f
+	}
+	return out, rows.Err()
+}
+
+func parseRecentMS(s string) []time.Time {
+	var out []time.Time
+	for _, v := range strings.Split(s, ",") {
+		if ms, err := strconv.ParseInt(v, 10, 64); err == nil {
+			out = append(out, time.UnixMilli(ms))
 		}
 	}
-	return f, nil
+	return out
 }
 
 // Count is how many rows there are, expired ones included.
@@ -77,10 +93,11 @@ func (r *LoginThrottleRepo) Update(ctx context.Context, now time.Time, add bool,
 	}
 	defer func() { _ = tx.Rollback() }()
 	for id, fn := range change {
-		f, err := getLoginFailures(ctx, tx, id, now)
+		rows, err := getLoginFailures(ctx, tx, now, id)
 		if err != nil {
 			return 0, 0, err
 		}
+		f := rows[0]
 		fn(&f)
 		known, err := updateLoginFailures(ctx, tx, f)
 		if err != nil {

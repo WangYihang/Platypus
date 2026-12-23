@@ -1,8 +1,7 @@
 # Resumable upload (#565)
 
 **Status: accepted.** The owner took all seven [decisions](#decisions) as
-recommended. Steps 1 and 2, the agent and the server, are built. The
-page does not send parts yet.
+recommended. All four steps are built. How to use it: [Transfers](../transfers.md).
 
 An upload is one request today. This design sends a file in parts of
 8 MiB, straight to a temporary file on the target host. The server keeps
@@ -163,6 +162,8 @@ A repeated finish is safe: the journal remembers that it is done.
 | Case | What happens |
 |---|---|
 | Target exists at the start | The page asks "Replace?" and shows size and date. Today it is replaced without a word |
+| Target is a link to a file | The page says so and names the file it leads to (`link_to`), which is replaced; the link stays |
+| Target is a link to nothing | Refused with the reason (`broken_link`) |
 | Target appeared or changed meanwhile (size, date, and the file number where it is stable) | The finished part file stays, and the page asks again: replace or cancel. No part is sent again. A change in the last instant before the rename is not seen |
 | Replaced file | The new one gets its owner, group, permission bits, SELinux label and POSIX ACL, but not setuid, setgid or file capabilities. Other extended attributes are not copied. Other hard links keep the old content. An agent that may not keep one of these says so at the start |
 | Replaced file on Windows | The new one gets the access rights of the folder, not those of the old file |
@@ -224,13 +225,15 @@ derives the words; "no page is sending" means no part for a minute:
 | Waiting for the connection / for the host | Retrying by itself | Try now, Cancel |
 | Choose the file again to continue · kept until 29 Dec | No page is sending, own upload | Choose file, Cancel |
 | Waiting for its owner | No page is sending, another user's | Cancel |
+| All is sent, but not yet in its place · kept until 29 Dec | No page is sending, only the finish is missing | Finish, Cancel |
 | Checking | Final check | Cancel |
 | The target changed | Before the rename | Replace, Cancel |
 | Failed | | Start again |
 
 * Pause stops after the part under way. It is only in this page; the
   server sees an upload without new parts.
-* A break can take the shown bytes back by up to one part.
+* A break can take the shown bytes back by up to one part. The page's
+  event socket connects again by itself, and the list is then read anew.
 * The sender lives in one module next to `lib/file-upload.ts`, outside the
   Files page, so changing pages does not stop it. The drawer and
   the transfers page use the same buttons.
@@ -256,7 +259,8 @@ type by itself (`unsupported_type`).
 * **Older server or replica during an upgrade:** the start is answered
   404 and the page uses the single request. A part answered 404 is
   retried until the upgrade is over.
-* **Small files** (up to one part) keep the single request,
+* **Small files** (up to one part) keep the single request, after a
+  `stat` of the target to ask before replacing it,
   `PUT /fs/upload`. With a new agent the server uses the same agent code
   for it, so these leave no half file either. It writes in place, as
   before, what a rename cannot replace: a mounted file, or a file in a
@@ -315,8 +319,8 @@ of life another replica takes it over.
 |---|---|---|
 | 1. Agent (built) | Stream type, part file, journal, check, rename, clean-up, feature | 1,000 lines |
 | 2. Server (built) | Migration, routes, limits, cancel, expiry. `PUT /fs/upload` through the new agent code | 1,100 lines |
-| 3. Page | Sender with retry, chain, fallback; button, drag and drop and editor use one path | 700 lines |
-| 4. UI | States and buttons in drawer and page, phone, docs, screenshots | 600 lines |
+| 3. Page (built) | Sender with retry, chain, fallback; button, drag and drop and editor use one path | 700 lines |
+| 4. UI (built) | States and buttons in drawer and page, phone, docs, screenshots | 600 lines |
 
 Each step can be merged alone. Step 2 already ends half files for small
 uploads. The page starts to use parts in step 3.
@@ -331,9 +335,10 @@ uploads. The page starts to use parts in step 3.
   host; limits; one activity row.
 * **Page:** chain equal to the server's for the same test values; other
   file, changed file, no WebCrypto; older agent and older server.
-* **Browser:** a 200 MB file over a slow line with the connection cut,
-  the server restarted and the page reloaded; the checksum on the host
-  is compared. At 1440 and 390 px.
+* **Browser** (`e2e/specs/80-upload-resume.spec.ts`): 60 MiB over a slow
+  line with the connection cut, the server killed and restarted, and the
+  file changed meanwhile; the checksum on the host is compared. With
+  step 4: the page reloaded. At 1440 and 390 px.
 
 ## Decisions
 
@@ -382,7 +387,7 @@ Measured with throwaway code, on 4 CPUs, Linux, a fast disk:
 * WebCrypto in Chromium, 8 MiB at a time from a file in memory: 300 MB/s.
   On `http://` with an address other than localhost it does not exist.
 
-Assumed, to be checked in step 3: that Firefox and Safari notice a file
-changed during the upload. The Windows code of step 1 was compiled, not run. The
+Chromium notices a file changed during the upload. That Firefox and Safari
+do is assumed. The Windows code of step 1 was compiled, not run. The
 SELinux label was copied on a system without SELinux; FUSE and SMB mounts
 were not tried.

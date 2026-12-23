@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -29,8 +30,9 @@ type KindSpec struct {
 	// Collect runs one collection on host and returns the collector's
 	// warnings, which are kept in the kind's status.
 	Collect func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error)
-	// Access marks who can or did log in, which alert rules read: it is
-	// collected at the shorter interval, many hosts at once.
+	// Access marks the ways into a host, which alert rules read: who can or
+	// did log in, and what listens. It is collected at the shorter interval,
+	// many hosts at once.
 	Access bool
 }
 
@@ -89,6 +91,10 @@ var registry = []KindSpec{
 	},
 	credentialFiles.spec(),
 	networkSecurity.spec(),
+	packageAudit.spec(),
+	hardwareAudit.spec(),
+	developerTools.spec(),
+	gitRepositories.spec(),
 }
 
 // Kinds lists the inventory kinds in collection order.
@@ -110,6 +116,13 @@ func kindSpec(kind string) *KindSpec {
 		}
 	}
 	return nil
+}
+
+// Collects says whether kind can be collected on a host running os: there
+// is a collector for it, or, with an unknown OS, for Linux.
+func Collects(kind, os string) bool {
+	k := kindSpec(kind)
+	return k != nil && (os == "" || os == "linux" || k.Plugins[os] != "")
 }
 
 // PluginFor is the system plugin that collects kind on a host running
@@ -134,7 +147,8 @@ var collectorPlugins = func() map[string]bool {
 }()
 
 // Refresh collects one kind and records the attempt, with the
-// collector's warnings, in host_inventory_status (#461, #512).
+// collector's warnings, in host_inventory_status (#461, #512). A panic
+// counts as a failed collection.
 func Refresh(
 	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, kind, trigger string,
 ) error {
@@ -142,7 +156,11 @@ func Refresh(
 	if k == nil {
 		return fmt.Errorf("unknown inventory kind %q", kind)
 	}
-	warnings, err := k.Collect(ctx, svc, db, host)
+	var warnings []string
+	err := log.Guard("the collection of "+kind, func() (err error) {
+		warnings, err = k.Collect(ctx, svc, db, host)
+		return err
+	})
 	recordAttempt(db, host, kind, trigger, err, warnings)
 	return err
 }

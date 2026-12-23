@@ -1,0 +1,52 @@
+api_version: 1
+id: com.platypus.sys-git-repos-linux
+name: Git repositories (linux)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Linux Git repository collector. One read-only RPC, collect_git_repos,
+  paged by cursor: the repositories in homes, /srv, /opt and /var/www, with
+  owner, branch, commit, remotes and the time of the last change.
+
+  It never runs git, because the settings of a repository can start
+  programs. It opens HEAD, references and the configuration in .git, and no
+  file of a project, no commit, message or author. Whether files are changed
+  is therefore not known. User names and passwords are cut from the URLs of
+  remotes; only that one was there is reported.
+
+  The paths below are wide because finding a repository takes the right to
+  list directories, and there is no capability for that alone.
+
+runtime:
+  type: wasm
+  entry: sys_git_repos_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: collect_git_repos
+
+capabilities:
+  fs.read:
+    paths:
+      - /etc/passwd
+      # Which directories are on the network, so that they are left alone.
+      - /proc/*/mountinfo
+      - /home
+      - /root
+      - /srv
+      - /opt
+      - /var/www
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_git_repos_linux.wasm.minisig

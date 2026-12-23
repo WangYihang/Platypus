@@ -63,7 +63,7 @@
       "metric": "cognitive",
       "file": "internal/agent/plugin/host_fs.go",
       "func": "readDirPage",
-      "score": 22
+      "score": 21
     },
     {
       "lang": "go",
@@ -224,7 +224,7 @@
       "metric": "cognitive",
       "file": "internal/api/handler_file_upload_v2.go",
       "func": "v2FileUploadTracked",
-      "score": 86
+      "score": 75
     },
     {
       "lang": "go",
@@ -274,13 +274,6 @@
       "file": "internal/mesh/node.go",
       "func": "(*Node).reconcileLoop",
       "score": 24
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/mesh/router.go",
-      "func": "computeRoutes",
-      "score": 20
     },
     {
       "lang": "go",

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, ChevronDown, ChevronRight, Play, Trash2, X } from "lucide-react";
 
+import GatedButton from "@/components/GatedButton";
 import { Button } from "@/components/ui/button";
 
 import { font, palette, radius, space } from "../layout/theme";
@@ -37,6 +38,10 @@ interface Props {
     title?: string;
     /** Gate network work on visibility, like the host tabs do. */
     active: boolean;
+    /** Why the caller may not start or schedule this job. */
+    whyNotRun?: string;
+    /** Why the caller may not cancel a job or delete a schedule. */
+    whyNotStop?: string;
     /** Called once when a job this panel saw running reaches "done". */
     onJobDone?: (job: ResumableJob) => void;
 }
@@ -67,6 +72,8 @@ export default function ResumableJobsPanel({
     request,
     title = "Background jobs",
     active,
+    whyNotRun,
+    whyNotStop,
     onJobDone,
 }: Props) {
     const queryClient = useQueryClient();
@@ -145,7 +152,8 @@ export default function ResumableJobsPanel({
         <section aria-label={title} className="grid gap-2 rounded-lg border border-border p-3">
             <div className="flex flex-wrap items-center gap-2">
                 <strong className="grow text-sm font-semibold">{title}</strong>
-                <Button
+                <GatedButton
+                    why={whyNotRun}
                     type="button"
                     size="sm"
                     onClick={() => start.mutate()}
@@ -154,7 +162,7 @@ export default function ResumableJobsPanel({
                     title={running ? "A job is already running for this agent" : undefined}
                 >
                     <Play /> Run in background
-                </Button>
+                </GatedButton>
                 <OptionSelect
                     aria-label="Schedule cadence"
                     size="sm"
@@ -162,7 +170,8 @@ export default function ResumableJobsPanel({
                     onChange={(v) => setEvery(v as ScheduleEvery)}
                     options={EVERY_OPTIONS}
                 />
-                <Button
+                <GatedButton
+                    why={whyNotRun}
                     type="button"
                     size="sm"
                     variant="outline"
@@ -170,7 +179,7 @@ export default function ResumableJobsPanel({
                     loading={schedule.isPending}
                 >
                     <CalendarClock /> Schedule
-                </Button>
+                </GatedButton>
             </div>
 
             <InlineError error={mutationError} />
@@ -192,7 +201,8 @@ export default function ResumableJobsPanel({
                             {s.every} schedule stopped: {s.disabled_reason}
                         </span>
                     )}
-                    <Button
+                    <GatedButton
+                        why={whyNotStop}
                         type="button"
                         size="icon-xs"
                         variant="ghost"
@@ -200,7 +210,7 @@ export default function ResumableJobsPanel({
                         onClick={() => unschedule.mutate(s.id)}
                     >
                         <Trash2 />
-                    </Button>
+                    </GatedButton>
                 </div>
             ))}
 
@@ -216,6 +226,7 @@ export default function ResumableJobsPanel({
                     expanded={expanded === j.id}
                     onToggle={() => setExpanded(expanded === j.id ? null : j.id)}
                     onCancel={() => cancel.mutate(j.id)}
+                    whyNotStop={whyNotStop}
                     cancelling={cancel.isPending && cancel.variables === j.id}
                 />
             ))}
@@ -229,6 +240,7 @@ function JobRow({
     expanded,
     onToggle,
     onCancel,
+    whyNotStop,
     cancelling,
 }: {
     projectID: string;
@@ -236,6 +248,7 @@ function JobRow({
     expanded: boolean;
     onToggle: () => void;
     onCancel: () => void;
+    whyNotStop?: string;
     cancelling: boolean;
 }) {
     const pct = progressPercent(job);
@@ -267,7 +280,8 @@ function JobRow({
                     {fromNow(new Date(job.created_at_ms))}
                 </span>
                 {isActiveJob(job.state) && (
-                    <Button
+                    <GatedButton
+                        why={whyNotStop}
                         type="button"
                         size="xs"
                         variant="outline"
@@ -275,7 +289,7 @@ function JobRow({
                         loading={cancelling}
                     >
                         <X /> Cancel
-                    </Button>
+                    </GatedButton>
                 )}
             </div>
             {isActiveJob(job.state) && (

@@ -28,7 +28,7 @@ const { ENTRIES } = vi.hoisted(() => ({ ENTRIES: [
     { name: "find.json", size: 881 * 1024, mode: 0o644, modTimeUnix: 0, isDir: false, isSymlink: false, mime: "application/json" },
 ] }));
 
-vi.mock("@wails/go/app/App", () => ({
+vi.mock("@/platform/App.web", () => ({
     ListDirPage: vi.fn(async () => ({ entries: ENTRIES, nextCursor: "", complete: true, paged: true })),
     ListDirBrowse: vi.fn(async () => ({
         entries: ENTRIES,

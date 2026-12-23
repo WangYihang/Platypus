@@ -65,6 +65,27 @@ func TestUpload_Links(t *testing.T) {
 	if err := os.Symlink("real", h.path("link")); err != nil {
 		t.Fatal(err)
 	}
+	h.write("plain", "old", 0o600)
+	if err := os.Mkdir(h.path("folder"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	h.write("folder/f", "old", 0o600)
+	if err := os.Symlink("folder", h.path("folderlink")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("link", h.path("link2")); err != nil {
+		t.Fatal(err)
+	}
+	// The question names the file, when the path itself is a link.
+	for name, want := range map[string]string{"link": h.path("real"), "link2": h.path("real"), "plain": "", "folderlink/f": ""} {
+		r := h.refused(h.open("q", openReq("q", h.path(name), 1)), "target_exists")
+		if got := r.GetTarget().GetLinkTo(); got != want {
+			t.Errorf("%s leads to %q, want %q", name, got, want)
+		}
+		if got := h.reg.LinkTo(h.path(name)); got != want {
+			t.Errorf("LinkTo(%s) = %q, want %q", name, got, want)
+		}
+	}
 	h.replace("u1", "link", data)
 	h.want("real", data)
 	if info, _ := os.Lstat(h.path("link")); info.Mode()&os.ModeSymlink == 0 {
@@ -75,9 +96,14 @@ func TestUpload_Links(t *testing.T) {
 	if err := os.Symlink("nothing", h.path("dangling")); err != nil {
 		t.Fatal(err)
 	}
-	h.refused(h.open("u2", openReq("u2", h.path("dangling"), 1)), "target_unsupported")
+	h.refused(h.open("u2", openReq("u2", h.path("dangling"), 1)), "broken_link")
 	if err := os.Symlink(t.TempDir(), h.path("out")); err != nil {
 		t.Fatal(err)
+	}
+	for _, name := range []string{"dangling", "out", "missing"} {
+		if got := h.reg.LinkTo(h.path(name)); got != "" {
+			t.Errorf("LinkTo(%s) = %q", name, got)
+		}
 	}
 	h.refused(h.open("u2", openReq("u2", h.path("out/f"), 1)), "denied")
 }
@@ -131,6 +157,72 @@ func TestUpload_PartFileOrFolderSwapped(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.refused(h.finish("u2", data, false), "denied")
+}
+
+// A step works in the folder that was checked, also when another one takes
+// its place meanwhile.
+func TestUpload_StepStaysInItsFolder(t *testing.T) {
+	h := newUploadHost(t)
+	other := t.TempDir()
+	data := randomData(testPart)
+	if err := os.Mkdir(h.path("a"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	h.ok(h.open("u1", openReq("u1", h.path("a/f"), len(data))))
+	h.sendAll("u1", data, 0)
+	u, err := h.reg.openForStep("u1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	if err := os.Rename(h.path("a"), h.path("a2")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, h.path("a")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := u.dir.create("new", 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.reg.renameUpload(u); err != nil {
+		t.Fatal(err)
+	}
+	h.want("a2/f", data)
+	if _, err := os.Stat(h.path("a2/new")); err != nil {
+		t.Error(err)
+	}
+	if left, _ := os.ReadDir(other); len(left) != 0 {
+		t.Errorf("the other folder has %v", left)
+	}
+}
+
+// The clean-up deletes no file of the same name in another folder.
+func TestUpload_AbortStaysInItsFolder(t *testing.T) {
+	h := newUploadHost(t)
+	other := t.TempDir()
+	if err := os.Mkdir(h.path("a"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	h.ok(h.open("u1", openReq("u1", h.path("a/f"), 5)))
+	u, err := h.reg.loadUpload("u1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(h.path("a"), h.path("a2")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, h.path("a")); err != nil {
+		t.Fatal(err)
+	}
+	kept := filepath.Join(other, filepath.Base(u.PartFile))
+	if err := os.Link(filepath.Join(h.path("a2"), filepath.Base(u.PartFile)), kept); err != nil {
+		t.Fatal(err)
+	}
+	h.ok(h.abort("u1"))
+	if _, err := os.Lstat(kept); err != nil {
+		t.Error(err)
+	}
+	h.refused(h.abort("u1"), "unknown_upload")
 }
 
 // A new file gets the mode any other new file would, umask included.

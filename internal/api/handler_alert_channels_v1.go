@@ -45,7 +45,7 @@ func listAlertChannels(ops *operations.Service) gin.HandlerFunc {
 // @Description Needs alerts:manage. Rules send to it once they name it (channel_ids). kind, name and the
 // @Description settings of the kind are required; it starts on. The settings are stored encrypted and never
 // @Description returned. A URL must be https:// and lead to a public address, or to one that the
-// @Description server's operator allowed with --alert-channel-allow. A project may have 20.
+// @Description server's operator allowed with --allow-internal-address. A project may have 20.
 // @ID          create_alert_channel
 // @Tags        alerts
 // @Accept      json

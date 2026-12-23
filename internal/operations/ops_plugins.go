@@ -146,8 +146,9 @@ func (s *Service) registerPlugins() {
 	}, s.installPlugin)
 }
 
-// openPluginMgmtTo opens a plugin management stream to agentID.
-func (s *Service) openPluginMgmtTo(agentID string, req *v2pb.PluginMgmtRequest, tag string) (io.ReadWriteCloser, error) {
+// openPluginMgmtTo opens a plugin management stream to agentID that ends
+// with ctx.
+func (s *Service) openPluginMgmtTo(ctx context.Context, agentID string, req *v2pb.PluginMgmtRequest, tag string) (io.ReadWriteCloser, error) {
 	if s.links == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
@@ -159,7 +160,7 @@ func (s *Service) openPluginMgmtTo(agentID string, req *v2pb.PluginMgmtRequest, 
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "marshal mgmt request: " + err.Error(), Err: err}
 	}
-	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta, tag+"-"+agentID+"-"+sessionID)
+	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta, tag+"-"+agentID+"-"+sessionID)
 	if err != nil {
 		log.Warn("agent.plugins.%s: open stream agent=%s err=%v", tag, agentID, err)
 		return nil, &Error{Kind: apierror.CodeUpstream, Msg: "open mgmt stream: " + err.Error(), Err: err}
@@ -179,15 +180,15 @@ func (s *Service) pluginMgmt(ctx context.Context, c *Call, req *v2pb.PluginMgmtR
 
 // pluginMgmtTo is pluginMgmt to agentID.
 func (s *Service) pluginMgmtTo(ctx context.Context, agentID string, req *v2pb.PluginMgmtRequest, tag string) (*v2pb.PluginMgmtResponse, error) {
-	stream, err := s.openPluginMgmtTo(agentID, req, tag)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = stream.Close() }()
 	// Detached from the request: a closed browser tab does not cut
 	// a change short half-way.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), PluginMgmtTimeout)
 	defer cancel()
+	stream, err := s.openPluginMgmtTo(ctx, agentID, req, tag)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = stream.Close() }()
 	resp, err := ReadPluginMgmt(ctx, stream)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeUpstream, Msg: "read mgmt response: " + err.Error(), Err: err}
@@ -324,23 +325,15 @@ func (s *Service) pluginCompat(ctx context.Context, c *Call, _ *PluginsRequest) 
 // pluginActor names the caller in the agent's own plugin audit lines.
 func pluginActor(c *Call) string { return "user:" + c.Caller.UserID }
 
-// ReadPluginMgmt reads one PluginMgmtResponse off stream, giving up
-// when ctx ends.
+// ReadPluginMgmt reads one PluginMgmtResponse off stream, which must end
+// with ctx (link.Session.OpenContext).
 func ReadPluginMgmt(ctx context.Context, stream io.Reader) (*v2pb.PluginMgmtResponse, error) {
-	type result struct {
-		resp *v2pb.PluginMgmtResponse
-		err  error
+	resp := &v2pb.PluginMgmtResponse{}
+	if err := link.ReadFrame(stream, resp); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, err
 	}
-	ch := make(chan result, 1)
-	go func() {
-		resp := &v2pb.PluginMgmtResponse{}
-		err := link.ReadFrame(stream, resp)
-		ch <- result{resp, err}
-	}()
-	select {
-	case r := <-ch:
-		return r.resp, r.err
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
+	return resp, nil
 }

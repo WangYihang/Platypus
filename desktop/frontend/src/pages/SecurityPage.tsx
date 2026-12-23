@@ -7,7 +7,7 @@ import { useLocation } from "react-router-dom";
 import DataTable, { type FilterLook, type FilterValues, type ServerColumn } from "@/components/DataTable";
 import HostLink from "@/components/HostLink";
 import Mono from "@/components/Mono";
-import PageShell from "@/components/PageShell";
+import { PageBody } from "@/components/PageShell";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +25,7 @@ import FindingText from "./host/FindingText";
 
 const FILTERS = ["severity", "category", "host_id"] as const;
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
-const CATEGORIES = ["kernel", "sysctl", "ssh", "filesystem", "accounts", "cron", "network", "audit", "system"];
+const CATEGORIES = ["integrity", "kernel", "sysctl", "ssh", "filesystem", "accounts", "cron", "network", "audit", "system"];
 
 // SecurityPage is the open findings of every host, from the last scan of
 // each, worst first. A host's own are on its Security view.
@@ -68,7 +68,7 @@ function Findings() {
         { keepPrevious: true },
     );
     return (
-        <PageShell title={t("page.title")} subtitle={t("page.subtitle")}>
+        <PageBody>
             <DataTable<SecurityFinding>
                 key={project.id}
                 mode="server"
@@ -91,7 +91,7 @@ function Findings() {
                     />
                 }
             />
-        </PageShell>
+        </PageBody>
     );
 }
 

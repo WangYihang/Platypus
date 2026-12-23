@@ -70,6 +70,7 @@ function Entry({
     os,
     href,
     pending,
+    liveSessions,
     ...marks
 }: Omit<Props, "access" | "active"> & { view: HostView; current: boolean }) {
     const look = "flex h-8 items-center justify-between gap-2 rounded-md px-2 whitespace-nowrap";
@@ -80,19 +81,35 @@ function Entry({
             </span>
         );
     }
-    return (
+    const link = (
         <Link
             to={href(view.key)}
             aria-current={current ? "page" : undefined}
             data-testid={`host-view-${view.key}`}
             className={cn(
                 look,
-                "text-text-secondary hover:bg-surface aria-[current=page]:bg-surface aria-[current=page]:font-medium aria-[current=page]:text-text-primary",
+                "min-w-0 flex-1 text-text-secondary hover:bg-surface aria-[current=page]:bg-surface aria-[current=page]:font-medium aria-[current=page]:text-text-primary",
             )}
         >
             {view.title}
             {!pending && <Mark view={view} os={os} {...marks} />}
         </Link>
+    );
+    if (view.key !== "timeline" || liveSessions === 0) return link;
+    // The count leads to the connections: which are live, and from where.
+    const label = `${liveSessions} live ${liveSessions === 1 ? "session" : "sessions"}`;
+    return (
+        <div className="flex items-center">
+            {link}
+            <Link
+                to={href("timeline?source=connections")}
+                aria-label={label}
+                title={label}
+                className="rounded-md px-2 py-1 text-xs text-text-muted tabular-nums hover:bg-surface hover:text-text-primary"
+            >
+                {liveSessions}
+            </Link>
+        </div>
     );
 }
 
@@ -100,18 +117,10 @@ function Mark({
     view,
     os,
     installed,
-    liveSessions,
     findings,
-}: Pick<Props, "os" | "installed" | "liveSessions" | "findings"> & { view: HostView }) {
+}: Pick<Props, "os" | "installed" | "findings"> & { view: HostView }) {
     if (missingPlugins(view, os, installed).length > 0) {
         return <span className="text-xs font-normal text-text-muted">Needs plugin</span>;
-    }
-    if (view.key === "sessions" && liveSessions > 0) {
-        return (
-            <span className="text-xs text-text-muted tabular-nums" aria-label={`${liveSessions} live sessions`} role="img">
-                {liveSessions}
-            </span>
-        );
     }
     if (view.key === "security") {
         const { count, tone } = openFindings(findings);

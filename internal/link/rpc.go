@@ -20,9 +20,8 @@ func (e *NotSentError) Unwrap() error { return e.Err }
 // CallRPC is the caller-side RPC primitive. It opens a new
 // STREAM_TYPE_RPC stream on sess, writes exactly one RpcRequest
 // frame, reads exactly one RpcResponse frame, and closes the
-// stream. Context cancellation / deadline aborts the call cleanly
-// — the underlying stream is closed, releasing any server-side
-// reader blocked on it.
+// stream. Context cancellation / deadline aborts the call at once,
+// also when the peer stays silent (see OpenContext).
 //
 // correlationID identifies a single request/response pair and is
 // echoed in StreamHeader.correlation_id so both peers can grep one
@@ -47,21 +46,7 @@ func CallRPC(ctx context.Context, sess *Session, req *v2pb.RpcRequest, correlati
 	if err != nil {
 		return nil, &NotSentError{Err: fmt.Errorf("link: CallRPC open: %w", err)}
 	}
-	// Closing on every path; a done-channel pattern lets us close
-	// the stream from the ctx watcher so a blocked ReadFrame
-	// returns promptly.
-	closed := make(chan struct{})
-	defer func() {
-		_ = stream.Close()
-		close(closed)
-	}()
-	go func() {
-		select {
-		case <-ctx.Done():
-			_ = stream.Close()
-		case <-closed:
-		}
-	}()
+	defer func() { _ = stream.Close() }()
 
 	if err := writeFramePayload(stream, payload); err != nil {
 		if ctx.Err() != nil {

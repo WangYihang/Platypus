@@ -9,15 +9,20 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/credentialfiles"
+	"github.com/WangYihang/Platypus/internal/devtools"
+	"github.com/WangYihang/Platypus/internal/gitrepos"
+	"github.com/WangYihang/Platypus/internal/hardware"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/networksecurity"
+	"github.com/WangYihang/Platypus/internal/packageaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // Operations of the kinds that have their items in host_audit_items:
-// credential files (#478) and network security (#477). Nothing in them is a secret, so inventory:read
-// shows all of it.
+// credential files (#478), network security (#477), the package audit (#451)
+// and hardware (#449). inventory:read shows all of an item but its
+// hostaudit.Private values, which are masked as environment variables are.
 
 // MaxAuditRows cuts each list of a head for bounded origins (MCP).
 const MaxAuditRows = 100
@@ -65,6 +70,11 @@ func (r *AuditItemsRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 // AuditItems is one page of a host's items, as collected.
 type AuditItems[T any] struct {
 	InventoryHead
+	// As in ValueRedaction, for a kind whose items have private values. An
+	// embedded one would be required in the schema of the MCP tools.
+	Redaction         inventory.Redaction `json:"redaction,omitempty"`
+	MaskedValues      int                 `json:"masked_values,omitempty"`
+	ValuesHiddenByMCP bool                `json:"values_hidden_by_mcp,omitempty"`
 	// Total matches the filter, over all pages.
 	Total      int           `json:"total"`
 	Items      []*T          `json:"items"`
@@ -77,6 +87,17 @@ type HostCredentialFiles = AuditItems[credentialfiles.File]
 
 // HostNetworkSecurity is one page of what makes up a host's network security.
 type HostNetworkSecurity = AuditItems[networksecurity.Item]
+
+// HostPackageAudit is one page of a host's updates, repositories and keys.
+type HostPackageAudit = AuditItems[packageaudit.Item]
+
+// Those of ops_hardware.go and ops_devtools_git.go. They are here because swag
+// resolves T by the imports of this file.
+type (
+	HostHardwareItems   = AuditItems[hardware.Part]
+	HostDeveloperTools  = AuditItems[devtools.Tool]
+	HostGitRepositories = AuditItems[gitrepos.Repository]
+)
 
 // AuditRefreshed sums up a collection.
 type AuditRefreshed struct {
@@ -102,6 +123,17 @@ func (s *Service) registerNetworkSecurity() {
 	s.ListHostNetworkSecurity = define(s, auditSpec(kind, "list", "list"),
 		listAuditItems(s, kind, networksecurity.Types, (*networksecurity.Item).Texts))
 	s.RefreshHostNetworkSecurity = define(s, auditRefreshSpec(kind), s.refreshHostAudit(kind))
+}
+
+func (s *Service) registerPackageAudit() {
+	kind := storage.InventoryKindPackageAudit
+	s.GetHostPackageAudit = define(s, auditSpec(kind, "get", "view"), s.getHostAudit(kind))
+	s.ListHostPackageAudit = define(s, auditSpec(kind, "list", "list"),
+		listAuditItems(s, kind, packageaudit.Types, (*packageaudit.Item).Texts))
+	s.RefreshHostPackageAudit = define(s, auditRefreshSpec(kind), s.refreshHostAudit(kind))
+	check := auditRefreshSpec(kind)
+	check.Name, check.Audit.Action = "check_host_package_files", "inventory.package_audit.check_files"
+	s.CheckHostPackageFiles = define(s, check, s.checkHostPackageFiles)
 }
 
 func auditSpec(kind, verb, action string) Spec {
@@ -170,10 +202,8 @@ func listAuditItems[T any](
 		if err != nil {
 			return nil, err
 		}
-		for _, t := range req.Types {
-			if !slices.Contains(types, t) {
-				return nil, Errorf(apierror.CodeInvalidArgument, "unknown type; use %s", strings.Join(types, ", "))
-			}
+		if slices.ContainsFunc(req.Types, func(t string) bool { return !slices.Contains(types, t) }) {
+			return nil, Errorf(apierror.CodeInvalidArgument, "unknown type; use %s", strings.Join(types, ", "))
 		}
 		setSearchMeta(c, map[string]string{
 			"types": strings.Join(req.Types, ","), "user": req.User, "flag": req.Flag, "query": req.Query,
@@ -190,28 +220,58 @@ func listAuditItems[T any](
 		if err != nil {
 			return nil, listError("list items", err)
 		}
-		if out.Items, out.Cut, err = decodeItems(items, c.Caller.Origin.bounded(), texts); err != nil {
+		if out.Items, err = decodeItems[T](items); err != nil {
 			return nil, err
 		}
+		if err := maskPrivate(ctx, s, c, out); err != nil {
+			return nil, err
+		}
+		out.Cut = cutItems(c, out.Items, texts)
 		c.setMeta("returned", len(out.Items))
 		return out, nil
 	}
 }
 
-// decodeItems reads stored items; cut says to cut their texts.
-func decodeItems[T any](stored []*storage.AuditItem, cut bool, texts func(*T) []*string) ([]*T, *InventoryCut, error) {
+// cutItems cuts the texts of items for bounded origins.
+func cutItems[T any](c *Call, items []*T, texts func(*T) []*string) *InventoryCut {
+	if !c.Caller.Origin.bounded() {
+		return nil
+	}
+	cut := &InventoryCut{Rows: map[string]int{}}
+	for _, it := range items {
+		cut.text(MaxInventoryTextBytes, texts(it)...)
+	}
+	return cut.orNil()
+}
+
+// decodeItems reads stored items.
+func decodeItems[T any](stored []*storage.AuditItem) ([]*T, error) {
 	items := make([]*T, len(stored))
-	left := &InventoryCut{Rows: map[string]int{}}
 	for i, it := range stored {
 		items[i] = new(T)
 		if err := json.Unmarshal(it.Item.(json.RawMessage), items[i]); err != nil {
-			return nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "read an item", Err: err}
-		}
-		if cut {
-			left.text(MaxInventoryTextBytes, texts(items[i])...)
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "read an item", Err: err}
 		}
 	}
-	return items, left.orNil(), nil
+	return items, nil
+}
+
+// maskPrivate masks the private values of a page for the caller and says
+// how, if the type of its items has any.
+func maskPrivate[T any](ctx context.Context, s *Service, c *Call, page *AuditItems[T]) error {
+	if _, ok := any(new(T)).(hostaudit.Private); !ok {
+		return nil
+	}
+	red, _, err := s.redactorFor(ctx, c)
+	if err != nil {
+		return err
+	}
+	for _, it := range page.Items {
+		red.Private(any(it).(hostaudit.Private))
+	}
+	c.setMeta("masked_values", red.Masked())
+	page.Redaction, page.MaskedValues, page.ValuesHiddenByMCP = red.Level(), red.Masked(), c.Caller.MaskInventoryValues
+	return nil
 }
 
 func (s *Service) refreshHostAudit(kind string) func(context.Context, *Call, *RefreshRequest) (*AuditRefreshed, error) {

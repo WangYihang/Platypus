@@ -55,7 +55,8 @@ func (r *AlertsRepo) HoldChannel(ctx context.Context, id, reason string, until, 
 func (r *AlertsRepo) DueSince(ctx context.Context, deliveryID string) (time.Time, error) {
 	var ms sql.NullInt64
 	err := r.db.QueryRowContext(ctx, `SELECT MIN(due_at) FROM (SELECT due_at FROM alert_notices WHERE delivery_id = ?
-		UNION ALL SELECT due_at FROM host_notices WHERE delivery_id = ?) n`, deliveryID, deliveryID).Scan(&ms)
+		UNION ALL SELECT due_at FROM host_notices WHERE delivery_id = ?
+		UNION ALL SELECT due_at FROM event_notices WHERE delivery_id = ?) n`, deliveryID, deliveryID, deliveryID).Scan(&ms)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("alert_deliveries: due since: %w", err)
 	}

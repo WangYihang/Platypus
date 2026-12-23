@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"io/fs"
 	"math/rand"
 	"net"
@@ -292,6 +293,32 @@ func TestUpload_StoppedBetweenRenameAndJournal(t *testing.T) {
 	}
 	h.write("f", "someone else's", 0o644)
 	h.refused(h.finish("u1", data, false), "parts_lost")
+}
+
+// A finish ends when the server closes its stream, and can be repeated.
+func TestUpload_FinishEndsWithItsStream(t *testing.T) {
+	h := newUploadHost(t)
+	const size = 32 << 20
+	h.ok(h.open("u1", openReq("u1", h.path("f"), size)))
+	if err := os.Truncate(h.partFiles()[0], size); err != nil {
+		t.Fatal(err)
+	}
+	meta, err := proto.Marshal(&v2pb.FileUploadRequest{UploadId: "u1", Step: &v2pb.FileUploadRequest_Finish{Finish: &v2pb.FileUploadFinish{}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, agent := net.Pipe()
+	_ = server.Close()
+	if _, err := h.reg.uploadStep(context.Background(), agent, meta); !errors.Is(err, errServerGone) {
+		t.Errorf("got %v, want %v", err, errServerGone)
+	}
+	if _, err := os.Stat(h.path("f")); err == nil {
+		t.Error("the file has its name")
+	}
+	// It was not checked to the end, or it would be gone.
+	if _, err := h.reg.loadUpload("u1"); err != nil {
+		t.Error(err)
+	}
 }
 
 func TestUpload_NewerStreamTakesOver(t *testing.T) {

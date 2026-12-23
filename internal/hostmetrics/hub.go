@@ -28,9 +28,16 @@ const (
 	// maxAge is the age up to which a sample is taken. Agents hold them
 	// for 10 minutes while they have no link.
 	maxAge = 11 * time.Minute
-	// An agent may send a sample every 30 seconds, and what it held.
+	// An agent may send a sample every 30 seconds, and what it held. That
+	// counts for all its streams together, also one after another.
 	sampleRate, sampleBurst = 1.0 / 30, 20
+	// budgetKept is when the budget of an agent without a stream is full
+	// again, so that it need not be remembered.
+	budgetKept = sampleBurst * 30 * time.Second
 )
+
+// tellTimeout ends a stream whose agent does not read. Tests shorten it.
+var tellTimeout = 30 * time.Second
 
 // Settings supplies the interval; the settings registry implements it.
 type Settings interface{ MetricsInterval() time.Duration }
@@ -44,6 +51,7 @@ type Hub struct {
 
 	mu      sync.Mutex
 	streams map[*stream]struct{}
+	budgets map[string]*budget // by agent
 	plan    *plan
 	pending []agentUsage
 	// flushing keeps batches in order.
@@ -53,6 +61,14 @@ type Hub struct {
 type agentUsage struct {
 	agentID string
 	usage   storage.HostUsage
+	kills   []storage.OomKill
+}
+
+// budget is how many samples an agent may send.
+type budget struct {
+	*logfwd.Bucket
+	streams int
+	left    time.Time // when the last stream ended
 }
 
 // NewHub builds a hub. Run writes what it takes in.
@@ -62,7 +78,7 @@ func NewHub(db *storage.DB, settings Settings, logger *slog.Logger) *Hub {
 	}
 	return &Hub{
 		db: db, settings: settings, logger: logger.With(slog.String("component", "hostmetrics")),
-		now: time.Now, streams: map[*stream]struct{}{},
+		now: time.Now, streams: map[*stream]struct{}{}, budgets: map[string]*budget{},
 	}
 }
 
@@ -137,6 +153,11 @@ func (h *Hub) replan(ctx context.Context) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.plan = p
+	for agent, b := range h.budgets {
+		if b.streams == 0 && h.now().Sub(b.left) > budgetKept {
+			delete(h.budgets, agent)
+		}
+	}
 	for st := range h.streams {
 		if st.setInterval(p.of(st.projectID, st.agentID)) {
 			// One that does not read must not hold up the others.
@@ -148,7 +169,7 @@ func (h *Hub) replan(ctx context.Context) error {
 
 // Serve runs the usage stream of an agent until it ends.
 func (h *Hub) Serve(ctx context.Context, rw io.ReadWriter, projectID, agentID string) error {
-	st := &stream{w: rw, projectID: projectID, agentID: agentID, budget: logfwd.NewBucket(sampleRate, sampleBurst, h.now)}
+	st := &stream{w: rw, projectID: projectID, agentID: agentID}
 	if err := h.attach(ctx, st); err != nil {
 		return err
 	}
@@ -180,6 +201,13 @@ func (h *Hub) attach(ctx context.Context, st *stream) error {
 	}
 	st.setInterval(h.plan.of(st.projectID, st.agentID))
 	h.streams[st] = struct{}{}
+	b := h.budgets[st.agentID]
+	if b == nil {
+		b = &budget{Bucket: logfwd.NewBucket(sampleRate, sampleBurst, h.now)}
+		h.budgets[st.agentID] = b
+	}
+	b.streams++
+	st.budget = b
 	return nil
 }
 
@@ -187,6 +215,8 @@ func (h *Hub) detach(st *stream) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.streams, st)
+	st.budget.streams--
+	st.budget.left = h.now()
 }
 
 // take queues a sample. One too many, too old or with nothing in it is
@@ -200,10 +230,13 @@ func (h *Hub) take(st *stream, s *v2pb.HostMetricsSample) {
 	if !ok {
 		return
 	}
-	usage.At = st.minute(h.now().Add(-age))
+	now := h.now()
+	end := now.Add(-age)
+	usage.At = st.minute(end)
+	kills := cleanKills(s.GetOomKills(), end, now)
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.enqueue(agentUsage{agentID: st.agentID, usage: usage})
+	h.enqueue(agentUsage{agentID: st.agentID, usage: usage, kills: kills})
 }
 
 // enqueue adds rows, dropping the oldest over maxPending. h.mu is held.
@@ -249,10 +282,18 @@ func (h *Hub) write(ctx context.Context, batch []agentUsage) error {
 		return err
 	}
 	rows := make([]storage.UsageRow, 0, len(batch))
+	var kills []storage.OomKill
 	for _, u := range batch {
 		if id := hosts[u.agentID]; id != "" {
 			rows = append(rows, storage.UsageRow{HostID: id, HostUsage: u.usage})
+			for _, k := range u.kills {
+				k.HostID = id
+				kills = append(kills, k)
+			}
 		}
+	}
+	if err := h.db.OomKills().Insert(ctx, kills); err != nil {
+		return err
 	}
 	return h.db.HostUsage().Insert(ctx, storage.UsageMinutes, rows)
 }

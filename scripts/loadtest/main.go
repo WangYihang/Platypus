@@ -29,12 +29,15 @@ const (
 	dbSQLite   = "sqlite"
 	dbPostgres = "postgres"
 	modeAgent  = "agent"
+	modeBusy   = "agent-busy"
 	yearDays   = 365
 )
 
 type config struct {
 	database string
 	hosts    int
+	hang     int
+	sooner   int
 	server   string
 	dir      string
 	postgres string
@@ -44,6 +47,7 @@ type config struct {
 	agent    string
 	image    string
 	prepare  bool
+	more     bool
 }
 
 func numCPU() int { return runtime.NumCPU() }
@@ -79,6 +83,9 @@ func main() {
 	flag.DurationVar(&c.work, "work", 90*time.Second, "how long people work")
 	flag.StringVar(&c.agent, "agent", "build/perf/platypus-agent", "agent binary to measure, built without cgo")
 	flag.StringVar(&c.image, "image", "postgres:17", "container image the agent runs in; any Linux")
+	flag.IntVar(&c.hang, "hang", 0, "how many hosts connect but answer nothing the server asks; only the restart is measured")
+	flag.IntVar(&c.sooner, "sooner", 0, "how many hosts have a suspicious login at once, and are collected sooner; only that is measured")
+	flag.BoolVar(&c.more, "more", false, "measure large recordings and exports, and something new on every host with every alert rule on, in place of the work")
 	flag.BoolVar(&c.prepare, "prepare", false, "only make the data")
 	flag.Parse()
 	if err := c.parse(flag.Args()); err != nil {
@@ -96,16 +103,22 @@ func main() {
 
 // parse reads what to measure.
 func (c *config) parse(args []string) error {
-	if len(args) == 1 && args[0] == modeAgent {
-		c.database = modeAgent
+	if len(args) == 1 && (args[0] == modeAgent || args[0] == modeBusy) {
+		c.database = args[0]
 		return nil
 	}
 	if len(args) != 2 || args[0] != dbSQLite && args[0] != dbPostgres {
-		return errors.New("what to measure is missing: sqlite or postgres and a number of hosts, or agent")
+		return errors.New("what to measure is missing: sqlite or postgres and a number of hosts, agent or agent-busy")
 	}
 	hosts, err := strconv.Atoi(args[1])
 	if err != nil || hosts < 1 {
 		return fmt.Errorf("%q is not a number of hosts", args[1])
+	}
+	if c.hang < 0 || c.hang > hosts/2 {
+		return fmt.Errorf("-hang %d: at most half of the hosts", c.hang)
+	}
+	if c.sooner < 0 || c.sooner > hosts/2 {
+		return fmt.Errorf("-sooner %d: at most half of the hosts", c.sooner)
 	}
 	if args[0] == dbPostgres && c.postgres == "" {
 		return errors.New("postgres needs -postgres or PLATYPUS_PERF_POSTGRES_URL")
@@ -132,8 +145,8 @@ func run(ctx context.Context, c config) error {
 		return err
 	}
 	name, measure := fmt.Sprintf("%s-%d", c.database, c.hosts), measureServer
-	if c.database == modeAgent {
-		name, measure = modeAgent, measureAgent
+	if c.database == modeAgent || c.database == modeBusy {
+		name, measure = c.database, measureAgent
 	}
 	out := filepath.Join(c.dir, "results", name+"-"+time.Now().Format("20060102-150405"))
 	if err := os.MkdirAll(out, 0o750); err != nil {

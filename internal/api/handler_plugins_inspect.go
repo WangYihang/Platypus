@@ -13,10 +13,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// maxInspectBody bounds an inspect request: a manifest and a public
-// key are a few KiB; the wasm never comes here.
-const maxInspectBody = 1 << 20
-
 // inspectRequest carries the manifest of a plugin the operator built
 // and signed (#509), and optionally its publisher's public key.
 type inspectRequest struct {
@@ -61,7 +57,6 @@ func InspectPluginManifest(c *gin.Context) { inspectManifest(c, nil) }
 func (h *AgentPluginsHandler) Inspect(c *gin.Context) { inspectManifest(c, h.ops) }
 
 func inspectManifest(c *gin.Context, ops *operations.Service) {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxInspectBody)
 	var body inspectRequest
 	var tooLarge *http.MaxBytesError
 	switch err := c.ShouldBindJSON(&body); {

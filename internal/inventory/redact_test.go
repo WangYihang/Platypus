@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -91,11 +92,37 @@ func TestRedactor_Command(t *testing.T) {
 		"curl -H 'x' https://u:p4ss@host/path": "curl -H 'x' https://u:" + Mask + "@host/path",
 		"ls -la":                               "ls -la",
 		"agent --server h:1 plt_aaaabbbbccccdddd1234.eeeeffffgggghhhh5678": "agent --server h:1 " + Mask,
-		"FOO=bar make": "FOO=bar make",
+		"FOO=bar make":                                "FOO=bar make",
+		"docker run -e DB_PASSWORD=x img":             "docker run -e DB_PASSWORD=" + Mask + " img",
+		"docker run --env DB_PASSWORD=x -e A_TOKEN=y": "docker run --env DB_PASSWORD=" + Mask + " -e A_TOKEN=" + Mask,
+		`pwsh -Command $env:DB_PASS='x'`:              `pwsh -Command $env:DB_PASS=` + Mask,
+		`sh -c "API_TOKEN=x run"`:                     `sh -c "API_TOKEN=` + Mask + ` run"`,
+		// PowerShell.
+		`$env:DB_PASS = "a b"; dir`:                   `$env:DB_PASS = ` + Mask + `; dir`,
+		`$Env:DB_PASS='x'`:                            `$Env:DB_PASS=` + Mask,
+		`$env:DB_PASS = x`:                            `$env:DB_PASS = ` + Mask,
+		`${env:DB_PASS} = "x"`:                        `${env:DB_PASS} = ` + Mask,
+		`$apiKey = 'x'`:                               `$apiKey = ` + Mask,
+		`Connect-X -Name a -AccessToken "a b" -Force`: `Connect-X -Name a -AccessToken ` + Mask + ` -Force`,
+		`Connect-X -ApiKey:x`:                         `Connect-X -ApiKey:` + Mask,
+		`Connect-X -Password (ConvertTo-SecureString "x" -Force) -Y`:    `Connect-X -Password ` + Mask + ` -Y`,
+		`[Environment]::SetEnvironmentVariable('DB_PASS', "x", 'User')`: `[Environment]::SetEnvironmentVariable('DB_PASS', ` + Mask + `, 'User')`,
+		`[Environment]::SetEnvironmentVariable("DB_PASS",$x)`:           `[Environment]::SetEnvironmentVariable("DB_PASS",` + Mask + `)`,
 	}
 	for in, want := range cases {
 		if got := r.Command(in); got != want {
 			t.Errorf("Command(%q) = %q, want %q", in, got, want)
+		}
+	}
+	for _, in := range []string{
+		"ls -l /tmp", "find . -name '*.key' -type f", "tar -czf a.tgz b", "ssh -i id_ed25519 -p 22 host",
+		"grep -r token .", "ps -ef | grep -v auth", "git commit -m 'fix: token'", "openssl x509 -in a.pem -noout",
+		`Get-ChildItem -Path C:\Users -Name x -Recurse`, `Get-Token main`, `Get-Item -Path token`,
+		`$env:LANG = "C"`, `$x = Get-Secret`, `[Environment]::SetEnvironmentVariable('LANG', 'C', 'User')`,
+		"app -token -v", "curl -H Accept:x host", "[ $a = b ]",
+	} {
+		if got := r.Command(in); got != in {
+			t.Errorf("Command(%q) = %q, want it unchanged", in, got)
 		}
 	}
 	// Outside masked mode commands are shown as recorded.
@@ -103,6 +130,21 @@ func TestRedactor_Command(t *testing.T) {
 		if got := r.Command("export API_TOKEN=abc"); got != "export API_TOKEN=abc" {
 			t.Errorf("level %s changed command: %q", r.Level(), got)
 		}
+	}
+}
+
+// Hosts choose how long a command is: masking takes time in proportion to it.
+func TestRedactor_LongCommands(t *testing.T) {
+	r := NewRedactor(masked(), true)
+	for _, part := range []string{"a=(x ", "-p (x ", "$a=(", "API_TOKEN=(x ", "a=a=", `"a='`} {
+		start := time.Now()
+		r.Command(strings.Repeat(part, 100_000/len(part)))
+		if took := time.Since(start); took > 20*time.Second {
+			t.Errorf("%q: %s", part, took)
+		}
+	}
+	if got := r.Command("API_TOKEN=(x y; API_TOKEN='a b'"); got != "API_TOKEN="+Mask+" y; API_TOKEN="+Mask {
+		t.Errorf("an open parenthesis: %q", got)
 	}
 }
 
@@ -119,6 +161,11 @@ func TestRedactor_Snapshot(t *testing.T) {
 	}
 	if snap.Processes[0].Environment["TOKEN"] != "t" || snap.Processes[0].Cmdline[1] != "--token=abc" {
 		t.Fatal("Snapshot modified its input")
+	}
+	args := NewRedactor(masked(), true).Cmdline([]string{"pwsh", "-Command", `$env:DB_PASS = "x"; run`, "-ApiKey:x", "-Token", "x", "-Path", "p"})
+	want := []string{"pwsh", "-Command", `$env:DB_PASS = ` + Mask + `; run`, "-ApiKey:" + Mask, "-Token", Mask, "-Path", "p"}
+	if !slices.Equal(args, want) {
+		t.Fatalf("command line = %q, want %q", args, want)
 	}
 	if NewRedactor(nil, true).Snapshot(snap) != snap {
 		t.Fatal("unredacted snapshot was copied")
@@ -193,5 +240,27 @@ func TestCollectOnConnect_DisabledPolicySkips(t *testing.T) {
 	}
 	if got, _ := connectTarget(db, host.AgentID, host.ProjectID); got != nil {
 		t.Fatal("disabled policy: host still collected")
+	}
+}
+
+// A turned-off policy counts from the next collection on, also for a host
+// that was already waiting, and a link that ends stops the rest.
+func TestCollectOnConnect_ReadsThePolicyAtEachTurn(t *testing.T) {
+	db, host := newInventoryTestDB(t)
+	if _, err := db.ExecContext(t.Context(), `UPDATE hosts SET agent_id = 'agent-wait' WHERE id = ?`, host.ID); err != nil {
+		t.Fatal(err)
+	}
+	turns := 0
+	CollectOnConnect(db, nil, "agent-wait", host.ProjectID, func(do func()) bool {
+		if turns++; turns == 1 { // turned off while the host waits; collecting would panic on the nil service
+			if err := db.InventoryPolicies().Put(t.Context(), &storage.InventoryPolicy{ProjectID: host.ProjectID, Mode: storage.InventoryModeDisabled, UpdatedAtUnix: 1}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		do()
+		return turns < 3
+	})
+	if turns != 3 {
+		t.Errorf("%d turns after the link ended at the third", turns)
 	}
 }

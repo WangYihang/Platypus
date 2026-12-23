@@ -137,3 +137,44 @@ func TestCollectNetworkSecurity(t *testing.T) {
 		}
 	}
 }
+
+// What the package manager says comes from another plugin; without it the
+// updates are not known, not none, and the rest is kept.
+func TestCollectPackageAudit(t *testing.T) {
+	ctx := context.Background()
+	db, host := newInventoryTestDB(t)
+	host.AgentID = "agent-packages"
+	page := item{"items": []item{{"item": "restart", "required": true}, {"item": "count", "name": "keys_left_out", "value": 7}}}
+	for name, c := range map[string]struct {
+		pending  *v2pb.PluginCallResponse
+		missing  []string
+		findings int
+	}{
+		"known":    {pluginResp(item{"manager": "apt", "updates_total": 1, "security_total": 1}), nil, 2},
+		"no lists": {pluginResp(item{"manager": "apt", "unknown": "no lists"}), []string{"the pending updates are not known: no lists"}, 1},
+		"too old": {&v2pb.PluginCallResponse{Error: "no such method"}, []string{
+			"the pending updates are not known: the plugin sys-pkg-linux did not answer: no such method",
+		}, 1},
+	} {
+		answer := auditAgent(packageAudit, page)
+		svc := fakePluginAgent(t, host.AgentID, func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+			if pc.GetPluginId() == packagesPluginID && pc.GetMethod() == "pending_updates" {
+				if pc.GetTimeoutMs() <= pluginCallTimeoutMS {
+					t.Errorf("%s: only %d ms to think", name, pc.GetTimeoutMs())
+				}
+				return c.pending
+			}
+			return answer(pc)
+		})
+		audit, _, err := RefreshAudit(ctx, svc, db, host, storage.InventoryKindPackageAudit, storage.InventoryTriggerManual)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if audit.Types["updates"] != 1 || audit.Types["restart"] != 1 || !slices.Equal(audit.IncompleteReasons, c.missing) {
+			t.Errorf("%s: %+v", name, audit)
+		}
+		if found, err := db.HostAudits(storage.InventoryKindPackageAudit).Findings(ctx, host.ID); err != nil || len(found) != c.findings {
+			t.Errorf("%s: findings %v, %v", name, found, err)
+		}
+	}
+}

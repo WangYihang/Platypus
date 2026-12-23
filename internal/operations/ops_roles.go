@@ -202,7 +202,7 @@ func (s *Service) createRole(ctx context.Context, c *Call, req *CreateRoleReques
 		if storage.IsUniqueViolation(err) {
 			return nil, Errorf(apierror.CodeAlreadyExists, "role with this slug already exists")
 		}
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "create role", Err: err}
 	}
 	c.setMeta("name", role.Name)
 	c.setMeta("is_global", role.IsGlobal)
@@ -260,7 +260,7 @@ func (s *Service) updateRole(ctx context.Context, c *Call, req *UpdateRoleReques
 		if strings.Contains(err.Error(), "admin role cannot lose admin:*") {
 			return nil, Errorf(apierror.CodeInvalidArgument, "admin role cannot have its admin:* permissions removed")
 		}
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "update role", Err: err}
 	}
 	if s.hooks.RoleChanged != nil {
 		s.hooks.RoleChanged(req.Slug)

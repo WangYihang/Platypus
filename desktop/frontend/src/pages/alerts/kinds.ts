@@ -1,4 +1,4 @@
-import type { AlertKind, AlertRuleParams, ChannelKind, Severity } from "@/lib/api";
+import type { AlertItem, AlertKind, AlertRuleParams, ChannelEvent, ChannelKind, Severity } from "@/lib/api";
 
 interface Kind {
     label: string;
@@ -11,7 +11,31 @@ interface Kind {
     severity: Severity;
 }
 
+const orWorse = (severity?: Severity) => `${severity} severity${severity === "critical" ? "" : " or worse"}`;
 const minutes = (n = 0) => (n === 1 ? "minute" : `${n} minutes`);
+
+type Metric = NonNullable<AlertRuleParams["metric"]>;
+
+/** What a rule on usage can watch, with the limits to start from. */
+export const METRICS: Readonly<Record<Metric, { label: string; is: string; limits: AlertRuleParams }>> = {
+    disk: { label: "Each disk", is: "A disk of a host is", limits: { limit_percent: 90, high_min: 15 } },
+    memory: { label: "Memory", is: "The memory of a host is", limits: { limit_percent: 90, high_min: 15 } },
+    cpu: { label: "CPU", is: "The CPU of a host is", limits: { limit_percent: 90, high_min: 15 } },
+    memory_pressure: { label: "Waiting for memory", is: "A Linux host waits for memory", limits: { limit_percent: 10, high_min: 5 } },
+};
+
+function usageWhen({ metric = "disk", limit_percent = 0, high_min }: AlertRuleParams): string {
+    const of = metric === "memory_pressure" ? "of the time" : "used";
+    return `${METRICS[metric].is} ${limit_percent}% ${of} or more for ${high_min === 1 ? "a minute" : minutes(high_min)}. The alert ends below ${limit_percent - 2}%.`;
+}
+
+/** What a rule about new items can tell of, with its label. */
+export const NEW_ITEMS: Readonly<Record<AlertItem, string>> = {
+    entry: "Autostart entry",
+    container: "Container",
+    port: "Port",
+    program: "Program",
+};
 
 // The kinds of alert rules, in the order of the built-in ones.
 export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
@@ -34,7 +58,7 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         label: "New security finding",
         view: "security",
         when: (p) =>
-            `A security scan, the SSH audit or the collection of autostart, containers, credential files or network security finds a new kind of problem on a host, of ${p.min_severity} severity${p.min_severity === "critical" ? "" : " or worse"}.`,
+            `A security scan, the SSH audit or the collection of autostart, containers, credential files, network security or Git repositories finds a new kind of problem on a host, of ${orWorse(p.min_severity)}.`,
         params: { min_severity: "high" },
         severity: "high",
     },
@@ -55,11 +79,45 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
     usage_high: {
         label: "High usage",
         view: "usage",
-        when: (p) =>
-            `${p.metric === "disk" ? "A disk" : p.metric === "cpu" ? "The CPU" : "The memory"} of a host is ${p.limit_percent}% used or more for ${p.high_min === 1 ? "a minute" : minutes(p.high_min)}. The alert ends below ${(p.limit_percent ?? 0) - 2}%.`,
-        params: { metric: "disk", limit_percent: 90, high_min: 15 },
+        when: usageWhen,
+        params: { metric: "disk", ...METRICS.disk.limits },
         severity: "medium",
     },
+    oom_kill: {
+        label: "Out of memory",
+        view: "usage",
+        when: () => "The kernel of a Linux host ends a process for lack of memory. The alert ends after 24 hours without another.",
+        params: {},
+        severity: "medium",
+    },
+    item_new: {
+        label: "New on a host",
+        view: "timeline",
+        when: (p) =>
+            `A collection finds a new ${new Intl.ListFormat("en", { type: "disjunction" }).format((p.items ?? []).map((i) => NEW_ITEMS[i].toLowerCase()))} on a host. More than 10 of a kind at once open one alert.`,
+        params: { items: ["entry", "container", "port"] },
+        severity: "medium",
+    },
+    host_health: {
+        label: "Host health",
+        view: "hardware",
+        when: (p) =>
+            `The collection of hardware finds a new problem on a host, of ${orWorse(p.min_severity)}, such as a RAID without a disk or failing memory.`,
+        params: { min_severity: "high" },
+        severity: "high",
+    },
+};
+
+/** What a channel can be told of beside alerts, in the words of its form. */
+export const CHANNEL_EVENTS: Readonly<Record<ChannelEvent, string>> = {
+    "host.pending": "A host waits for approval",
+    "host.approved": "A host is approved",
+    "bulk_task.ended": "A bulk task ends",
+    "terminal.opened": "A terminal is opened",
+    "plugin.installed": "A plugin is installed",
+    "plugin.upgraded": "A plugin is upgraded",
+    "enrollment_token.created": "An enrollment token or install command is created",
+    "inspection.ended": "An inspection ends",
 };
 
 /** A setting of a channel, as the form asks for it. */
@@ -183,6 +241,9 @@ export const CHANNEL_KINDS: Record<ChannelKind, ChannelKindInfo> = {
 
 /** The severities, the worst first. */
 export const SEVERITIES: readonly Severity[] = ["critical", "high", "medium", "low", "info"];
+
+/** Its alerts have the severity of their finding, so its rules have none. */
+export const severityOfFinding = (kind: string) => "min_severity" in (kindOf(kind)?.params ?? {});
 
 /** kindOf also answers for a kind of a newer server. */
 export const kindOf = (kind: string): Kind | undefined => ALERT_KINDS[kind as AlertKind];

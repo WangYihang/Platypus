@@ -57,7 +57,7 @@ type HostAutostart struct {
 // AutostartListRequest pages a host's autostart entries.
 type AutostartListRequest struct {
 	HostTarget
-	Kinds   []string `json:"kinds,omitempty" jsonschema:"Only these kinds: cron, at, systemd, init, shell, ssh, desktop, sudo; omit for all."`
+	Kinds   []string `json:"kinds,omitempty" jsonschema:"Only these kinds: cron, at, systemd, init, preload, shell, ssh, desktop, sudo; omit for all."`
 	Scope   string   `json:"scope,omitempty" jsonschema:"system, or user for entries from a user's own files."`
 	User    string   `json:"user,omitempty" jsonschema:"Exact name of the user it runs as; for sudo, who may use it."`
 	Flag    string   `json:"flag,omitempty" jsonschema:"Only entries with this flag: a check_id of the findings without autostart."`

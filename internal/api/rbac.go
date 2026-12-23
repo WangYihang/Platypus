@@ -3,6 +3,7 @@ package api
 import (
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -26,6 +27,8 @@ type RBAC struct {
 	// RPCThrottle() so RBAC zero-value still works in tests that
 	// don't exercise rate-limited routes.
 	rpcThrottle *rpcThrottle
+	// accessRecheck is operations.Deps.AccessRecheck.
+	accessRecheck time.Duration
 }
 
 // NewRBAC wires the middleware: the opaque-token verifier for

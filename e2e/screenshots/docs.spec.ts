@@ -10,6 +10,7 @@ import { fakeFleet } from "../fixtures/fleet";
 import { expect, test } from "../fixtures/inventory";
 import { busyProject, fakeOverview } from "../fixtures/overview";
 import { fakeTasks } from "../fixtures/tasks";
+import { fakeTransfers } from "../fixtures/transfers";
 
 // The images the docs embed, one test each. What they show is made up: never
 // open a page here whose data the fixtures do not answer, as it would show the
@@ -66,6 +67,15 @@ test("hosts map", async ({ page }) => {
 test("host info", async ({ page }) => {
     await page.goto(`${HOST}/info`);
     await shoot(page, "host-info", page.getByText("/var is the fullest mount"), page.getByText("Drain it there"));
+});
+
+test("host timeline", async ({ page }) => {
+    // Room from the first row to the open one.
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 1300 });
+    await page.goto(`${HOST}/timeline?failed=1`);
+    const view = page.getByTestId("host-view-body-timeline");
+    await view.getByText("19 failed logins").click();
+    await shoot(page, "host-timeline", view.getByText("root and 2 more"));
 });
 
 test("host usage", async ({ page }) => {
@@ -127,4 +137,18 @@ test("alert channels", async ({ page }) => {
     await shoot(page, "alert-channels", page.getByText("tickets.example.com:8443"));
     await page.setViewportSize({ width: 390, height: 844 });
     await shoot(page, "alert-channels-phone", page.getByText("tickets.example.com:8443"));
+});
+
+test("transfers", async ({ page }) => {
+    await fakeTransfers(page);
+    await page.goto(`${PROJECT}/activity/transfers`);
+    await shoot(page, "transfers", page.getByRole("button", { name: "Choose file" }), page.getByText("Waiting for its owner"));
+});
+
+test("transfers on a phone", async ({ page }) => {
+    await fakeTransfers(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${PROJECT}/overview`);
+    await page.getByTestId("transfers-button").click();
+    await shoot(page, "transfers-phone", page.getByRole("button", { name: "Choose file" }));
 });

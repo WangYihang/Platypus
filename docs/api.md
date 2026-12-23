@@ -1,7 +1,8 @@
 # Using the REST API
 
 For scripts and programs that use a Platypus server. The web UI uses the same
-API. AI agents have [MCP](mcp.md) instead.
+API. AI agents have [MCP](mcp.md) instead. To be called when something happens,
+see [webhooks](alert-webhook.md).
 
 * [First calls](#first-calls)
 * [Tokens](#tokens)
@@ -85,6 +86,7 @@ Every error is JSON with two fields that are always there:
 | `not_found` | 404 | It does not exist, or the caller may not know that it does. | no |
 | `offline` | 404 | The host's agent is not connected. | once the host is back |
 | `canceled` | 408 | Somebody canceled the transfer. | no |
+| `request_timeout` | 408 | The request body did not arrive in time. | yes |
 | `conflict` | 409 | The current state does not allow this. | no |
 | `already_exists` | 409 | The name is taken. | no |
 | `already_running` | 409 | Such a job is running already: `active_job_id`. | once that job has ended |
@@ -160,12 +162,15 @@ lists that page differently (`offset`, or a higher `limit`) say so in
 | What | Limit |
 |---|---|
 | Calls that work on hosts or read much at once: commands, file changes, bulk calls, collecting and exporting the inventory | 30 at once, then 10 a second, per user. All tokens of a user and MCP count together. |
-| Failed sign-ins | 5 a minute per user name and address. After 10 in a row the user name is locked, for 30 seconds at first and up to 15 minutes. |
+| Failed sign-ins | 5 a minute per user name and address. After 10 in a row the user name is locked, for 30 seconds at first and up to 15 minutes. One address has 60 a minute over all names. |
+| Wrong current passwords when changing the password | 5 a minute per session |
 | Hosts in one bulk call | 500 |
+| Size of a request body | 1 MiB, or what the operator set with `--max-request-size`; 16 KiB to sign in, 96 MiB for a plugin, no limit for a file written to a host. A larger one is a 413 `too_large`. |
+| Time to send a request body | 30 seconds, except for a plugin or a file. Then the answer is a 408 `request_timeout`. |
 | Time a command may take | 30 seconds unless `timeout_ms` says otherwise, at most 5 minutes |
 | Output kept per host of a bulk command | 16 KiB of `stdout` and of `stderr` |
 
-Past the first two the answer is 429 `rate_limited`, with the seconds to wait in
+Past the first three the answer is 429 `rate_limited`, with the seconds to wait in
 `Retry-After`. Ordinary reads are not limited. Do not ask for a list more often
 than you need it; `GET .../hosts` sends an `ETag` and answers 304 to
 `If-None-Match` when nothing changed.

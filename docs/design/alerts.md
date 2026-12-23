@@ -37,7 +37,7 @@ UI, stay in a history, and can be sent to a webhook.
 
 ## First version, and what waits
 
-**In:** five kinds of rule, a rule editor with a preview, the Alerts tab,
+**In:** seven kinds of rule, a rule editor with a preview, the Alerts tab,
 acknowledging, history, webhooks (generic JSON, Slack-compatible, Feishu)
 with retry, read-only MCP tools.
 
@@ -67,11 +67,14 @@ are.
 | `login_failures` | At least N logins fail on a host within W minutes, over all addresses | N (50), W (10) | medium | no |
 | `host_offline` | An approved host has not been seen for T minutes | T (15) | medium | no |
 | `usage_high` (#553, later) | A disk, the memory or the CPU of a host is at P % or more for T minutes | metric (disk), P (90), T (15) | medium | no |
+| `host_health` | `finding_new` for the findings about health (kind `hardware`), which that rule leaves out | S (high) | the finding's | no |
+| `oom_kill` (#450, later) | The kernel of a host ends a process for lack of memory | none | medium | **yes** |
+| `item_new` (#453, later) | A collection finds an autostart entry, a container, a port or a program that is new on a host. More than 10 of a kind in one collection are one alert | items (all but program) | medium | no |
 
-- **Why two are off.** A host with SSH open to the internet sees failed
+- **Why three are off.** A host with SSH open to the internet sees failed
   logins all day, so `login_failures` would always be open there. Laptops
   and nightly shutdowns do the same to `host_offline`, and the Overview
-  already lists offline hosts.
+  already lists offline hosts. `host_health` is not about security.
 - **One alert per host for a failure burst**, naming the five busiest
   addresses. One per address would let a botnet open thousands.
 - **Built-in rules** are one row per kind and project. They can be edited
@@ -96,11 +99,11 @@ for the other two.
 | `acknowledged` | A person has seen it: who and when is stored |
 | `resolved` | The condition ended by itself, or the rule was turned off or the host archived. The reason is stored |
 
-- **Conditions** (`host_offline`, `finding_new`) resolve by themselves when
+- **Conditions** (`host_offline`, `finding_new`, `host_health`) resolve by themselves when
   the host returns or a later result no longer has the finding.
   Acknowledging one keeps it quiet until then. If a finding gets more
   severe, the alert opens again.
-- **Events** (`ssh_key_added`, the two login kinds) cannot be undone, so
+- **Events** (`ssh_key_added`, the two login kinds, `item_new`) cannot be undone, so
   they never resolve by themselves. Acknowledging closes them. Removing the
   key does not: an intruder may remove it too.
 - **Deduplication.** `active_key` holds the subject while the alert is
@@ -247,7 +250,7 @@ request leaves from the server's network. So:
   link-local (cloud metadata), CGNAT, multicast and reserved ranges are
   refused, also inside IPv6 forms of IPv4 addresses.
 - The operator can allow internal receivers with
-  `--alert-channel-allow 10.0.5.0/24`, which also permits plain HTTP there.
+  `--allow-internal-address 10.0.5.0/24`, which also permits plain HTTP there.
   A project admin cannot.
 - `HTTPS_PROXY` is not used, because behind a proxy the server no longer
   sees the address it connects to. See
@@ -292,8 +295,8 @@ It decides by name instead, for each request, in this order:
 | The receiver | With a proxy |
 |---|---|
 | Is a fixed host of the channel's kind, such as `hooks.slack.com` | Through the proxy, `https` and port 443 only |
-| Is a host name in `--alert-channel-allow` (new: it takes names too) | Through the proxy, `https` only. The operator vouches for the name |
-| Resolves only to addresses in `--alert-channel-allow` | Direct, and the dialler accepts only those addresses |
+| Is a host name in `--allow-internal-address` (new: it takes names too) | Through the proxy, `https` only. The operator vouches for the name |
+| Resolves only to addresses in `--allow-internal-address` | Direct, and the dialler accepts only those addresses |
 | Anything else, so every own JSON receiver not named by the operator | Refused, with the flag in the reason |
 
 There is no fallback: when the proxy fails, the message is tried again.
@@ -353,8 +356,8 @@ the subject says what happened, so there they stay apart.
 
 ## Other events
 
-**Status: proposed** (#549). A channel can also be told of these, each chosen
-on its own and all off until then:
+A channel can also be told of these (#549), each chosen on its own and all
+off until then:
 
 | Event | When | Fields besides the common ones |
 |---|---|---|
@@ -364,6 +367,7 @@ on its own and all off until then:
 | `terminal.opened` | Someone opens a terminal on a connected host, also when no shell starts then | host |
 | `plugin.installed`, `plugin.upgraded` | A host confirms the plugin a person sent to it | host, plugin id, version, `from_version` |
 | `enrollment_token.created` | An enrollment token or install command is created | its id, `type` |
+| `inspection.ended` | A run of an inspection ended (#470) | inspection id, run id, name, `result`, counts of hosts and changes |
 
 - *Common fields:* `id`, `event`, `at`, `actor` (type, id, name) and `url`.
 - *Never in an event:* commands, output, the shell, tokens, reasons and
@@ -412,8 +416,8 @@ message to people.
 permission to read the source: `activity:read`, for tokens `hosts:enroll`.
 Otherwise a role without the activity log could have it sent to itself.
 
-**Tables** (one migration): `alert_channel_events` (channel_id, event), and
-`event_notices` (id, channel_id, event, at, data, due_at, delivery_id), where
+**Tables** (one migration): `alert_channels.events`, the names of the events,
+and `event_notices` (id, channel_id, event, at, data, due_at, delivery_id), where
 `data` is the JSON of the fields as they were when it happened.
 
 ## Permissions, audit, API
@@ -542,7 +546,7 @@ examples.
 |---|---|
 | Login kinds | The last 7 days. It reads at most 200,000 events and says so when it stops there |
 | `host_offline` | Hosts that are offline that long now |
-| `finding_new` | Findings of that severity now. It says that only later ones would alert |
+| `finding_new`, `host_health` | Findings of that severity now. It says that only later ones would alert |
 | `ssh_key_added` | The number of keys and hosts in scope. Older states are not stored, so the past cannot be replayed, and it says so |
 
 For 5,000 hosts with more login records than it reads, a preview takes
@@ -558,7 +562,7 @@ collected, so nobody takes a daily check for live monitoring.
 
 ## After an upgrade
 
-- Every project gets the five built-in rules, three of them on.
+- Every project gets the seven built-in rules, three of them on.
 - The first evaluation of each host records its baseline and opens nothing.
 - No webhook exists, so nothing is sent.
 - While old and new replicas run together, alerts wait until a new one leads.

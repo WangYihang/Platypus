@@ -9,7 +9,8 @@ license: Apache-2.0
 description: |
   Linux autostart collector. One read-only RPC, collect_autostart, paged
   by cursor: what starts by itself on the host (cron, at, systemd units,
-  init scripts, shell startup files, sshrc, desktop autostart) with its
+  init scripts, libraries in /etc/ld.so.preload, shell startup files,
+  sshrc, desktop autostart) with its
   user, trigger, file and commands, and what sudoers allows. Suspicious
   commands and files that others can change are flagged.
 
@@ -67,6 +68,8 @@ capabilities:
       - /etc/rc?.d/**
       - /etc/init.d
       - /etc/runlevels
+      # Libraries loaded into every program.
+      - /etc/ld.so.preload
       # Shell startup files.
       - /etc/profile
       - /etc/profile.d

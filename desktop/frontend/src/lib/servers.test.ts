@@ -75,16 +75,19 @@ describe("servers — pure helpers", () => {
         expect(got).toBe(window.location.origin);
     });
 
-    it("defaultServerURL falls back to loopback on non-http origins", () => {
+    it.each([
+        ["wails:", "wails://wails"],
+        ["http:", "http://wails.localhost"],
+    ])("defaultServerURL falls back to loopback in the desktop app: %s %s", (protocol, origin) => {
         const original = window.location;
-        // Re-define location with a wails:// protocol; jsdom's default
+        // Re-define location; jsdom's default
         // location object isn't writable, so swap it through defineProperty.
         Object.defineProperty(window, "location", {
             configurable: true,
             // Not { ...original }: spreading a Location instance
             // loses its prototype, and the accessors that come with
             // it. defaultServerURL only reads these two.
-            value: { protocol: "wails:", origin: "wails://app" },
+            value: { protocol, origin },
         });
         try {
             expect(defaultServerURL()).toBe("http://127.0.0.1:7331");

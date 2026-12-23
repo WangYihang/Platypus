@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
@@ -119,10 +121,72 @@ func TestHostAudits(t *testing.T) {
 			t.Errorf("switched off %v: %d findings, %v", skip, len(found), err)
 		}
 	}
+	// Those about health are not, nor in any count of them.
+	health := db.HostAudits(storage.InventoryKindHardware)
+	save(health, "1", 9, nil, finding("hardware.x"))
+	if err := db.InventoryPolicies().Delete(ctx, h.ProjectID, ""); err != nil {
+		t.Fatal(err)
+	}
+	scans := db.SecurityScans()
+	found, _, err := scans.ListFindings(ctx, h.ProjectID, storage.ListFindingsFilter{})
+	if err != nil || len(found) != 1 || found[0].CheckID != "credential_files.x" {
+		t.Errorf("project: %+v, %v", found, err)
+	}
+	if n, _, err := scans.CountFindings(ctx, h.ProjectID, storage.ListFindingsFilter{}); err != nil || n != 1 {
+		t.Errorf("count = %d, %v", n, err)
+	}
+	if sums, err := scans.LatestSummariesForProject(ctx, h.ProjectID); err != nil || sums[h.ID].Counts.High != 1 {
+		t.Errorf("host counts = %+v, %v", sums, err)
+	}
+	if sum, err := scans.Summary(ctx, h.ProjectID); err != nil || len(sum.Categories) != 1 {
+		t.Errorf("summary = %+v, %v", sum, err)
+	}
+	if own, err := scans.InventoryForHost(ctx, h.ID); err != nil || len(own.Findings) != 1 {
+		t.Errorf("host: %+v, %v", own, err)
+	}
+	if found, err := health.Findings(ctx, h.ID); err != nil || len(found) != 1 {
+		t.Errorf("its own: %v, %v", found, err)
+	}
 	if _, err := db.ExecContext(ctx, `DELETE FROM hosts WHERE id = ?`, h.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := repo.Get(ctx, h.ID); !errors.Is(err, storage.ErrNotFound) {
 		t.Errorf("host deleted: %v", err)
+	}
+}
+
+// Many at once that each add to what is stored: none works from a state that
+// another one replaces. On PostgreSQL the lock is taken as BEGIN runs
+// (pgdriver.go), so before the read, also when there is no row yet.
+func TestHostAuditsRebuildAtOnce(t *testing.T) {
+	db := storagetest.OpenDB(t)
+	h := storagetest.SeedFleet(t, db, 1, 1).Hosts[0][0]
+	repo := db.HostAudits(storage.InventoryKindPackageAudit)
+	const writers = 8
+	errs := make(chan error, writers)
+	start := make(chan struct{})
+	for i := range writers {
+		go func() {
+			<-start
+			errs <- repo.Rebuild(context.Background(), h.ID, []string{"a"}, func(old *storage.HostSnapshot, items []*storage.AuditItem) (*storage.AuditSave, error) {
+				if (old == nil) != (len(items) == 0) {
+					t.Errorf("%d items, snapshot %v", len(items), old)
+				}
+				time.Sleep(20 * time.Millisecond) // time for another to read
+				items = append(items, &storage.AuditItem{Type: "a", Name: strconv.Itoa(i), Item: struct{}{}})
+				return &storage.AuditSave{Items: items, Snapshot: &storage.HostSnapshot{
+					HostID: h.ID, ProjectID: h.ProjectID, CollectedAtUnix: 1, UpdatedAtUnix: 1, Payload: []byte(`{}`), ContentHash: strconv.Itoa(len(items)),
+				}}, nil
+			})
+		}()
+	}
+	close(start)
+	for range writers {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+	if _, _, n, err := repo.List(context.Background(), storage.AuditItemFilter{HostID: h.ID}, storage.PageOpts{Limit: 1}); err != nil || n != writers {
+		t.Errorf("%d of %d are left, %v", n, writers, err)
 	}
 }

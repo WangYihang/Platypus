@@ -23,6 +23,11 @@ type Hello struct {
 	// Its Ed25519 key must map to the Noise static key the agent
 	// authenticated with.
 	Cert []byte `json:"cert"`
+	// Budget says that this side limits what it has under way on the whole
+	// link (budgetStream), so that the other may offer each stream a larger
+	// window. ClientHandshake sets it. If either side does not have it, both
+	// send as before.
+	Budget bool `json:"budget,omitempty"`
 }
 
 // Welcome statuses.
@@ -43,6 +48,8 @@ type Welcome struct {
 	Status     string   `json:"status"`
 	Message    string   `json:"message,omitempty"`
 	ServerKeys []string `json:"server_keys,omitempty"`
+	// Budget is like Hello.Budget. Respond sets it.
+	Budget bool `json:"budget,omitempty"`
 }
 
 // ErrLinkDenied is returned to the agent when the server refused its
@@ -83,6 +90,7 @@ func clientHandshake(conn net.Conn, cfg ClientHandshakeConfig) (net.Conn, *Welco
 	if err != nil {
 		return nil, nil, err
 	}
+	cfg.Hello.Budget = true
 	hello, err := json.Marshal(cfg.Hello)
 	if err != nil {
 		return nil, nil, fmt.Errorf("link: marshal hello: %w", err)
@@ -108,6 +116,7 @@ func clientHandshake(conn net.Conn, cfg ClientHandshakeConfig) (net.Conn, *Welco
 	if err != nil {
 		return nil, nil, err
 	}
+	sc.budget = welcome.Budget
 	return sc, welcome, nil
 }
 
@@ -180,6 +189,8 @@ type Peer struct {
 // connection for yamux; on any other status it closes the connection
 // and returns nil.
 func (p *Peer) Respond(w Welcome) (net.Conn, error) {
+	w.Budget = true
+	p.conn.budget = p.Hello.Budget
 	raw, err := json.Marshal(w)
 	if err != nil {
 		_ = p.conn.Close()

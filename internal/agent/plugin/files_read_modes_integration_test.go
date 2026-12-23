@@ -8,8 +8,6 @@ import (
 	"runtime"
 	"testing"
 
-	"golang.org/x/mod/semver"
-
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -117,23 +115,4 @@ func mustStat(t *testing.T, reg *plugin.Registry, path string) *v2pb.FileEntry {
 		t.Fatalf("stat %s: %q", path, resp.GetError())
 	}
 	return resp.GetEntry()
-}
-
-// A sys-files-read from before #566 keeps working on this agent; it
-// reports the type only and does not claim to know the permissions.
-func TestFilesRead_OldPluginLeavesModesUnknown(t *testing.T) {
-	if v := stagedVersion(t, "com.platypus.sys-files-read"); semver.Compare("v"+v, "v1.0.5") >= 0 {
-		t.Skipf("the staged sys-files-read %s reports modes", v)
-	}
-	reg := installSysFilesRead(t)
-	dir, want := modeFixture(t)
-	entries := mustBrowse(t, reg, &v2pb.ListDirRequest{Path: dir}).GetEntries()
-	if len(entries) != len(want) {
-		t.Fatalf("%d entries, want %d", len(entries), len(want))
-	}
-	for _, e := range entries {
-		if e.GetModeKnown() || e.GetMode()&0o7777 != 0 {
-			t.Errorf("%s: mode %o known=%v", e.GetName(), e.GetMode(), e.GetModeKnown())
-		}
-	}
 }

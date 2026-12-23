@@ -21,6 +21,12 @@ selects the backend:
   the pgx driver.
 - **`sqlite:/path/to.db`** or **`file:…`** — SQLite at an explicit path.
 
+The SQLite files (`platypus.db`, `-wal`, `-shm`) are readable and writable by
+the server's user only (`0600`). At every start the server takes group and
+other access from existing ones that it owns, and warns about those it does
+not own and about a data directory open to every user. So a backup job
+needs to run as the server's user or root. Windows has no such modes.
+
 Because the Postgres URL carries a password, use the `_FILE` secret variant in
 containers: `--database-url-file` / `PLATYPUS_DATABASE_URL_FILE` reads the URL
 from a mounted file (Docker/Kubernetes secret). The server never logs the URL;
@@ -40,6 +46,11 @@ both backends.
 - Write transactions are serialised database-wide with an advisory lock,
   exactly as SQLite serialises writers, so every code path behaves the same
   on both backends; reads run concurrently.
+- A server opens at most 30 connections (`--database-max-connections`);
+  queries beyond that wait for a free one. All replicas together, and one
+  more during a rolling update, must stay below `max_connections` of the
+  database (100 by default). Each replica of a cluster keeps one more
+  connection for events between replicas.
 - Timestamps are stored with microsecond precision (SQLite keeps what Go
   produces).
 - Activity search has the same semantics on both backends: case- and
@@ -170,6 +181,30 @@ SQLite file as a backup until you are satisfied.
 Run the command with the same server version that last ran on the SQLite file
 (or a newer one). The database URL can also come from a file:
 `--to "$(cat /run/secrets/database-url)"`.
+
+## The size of an SQLite file
+
+When old data is deleted, by a retention setting for example, the file
+`platypus.db` stays as large as it was. The space inside it is free, and new
+data uses it before the file grows again. So there is normally nothing to do.
+
+To give the space back to the disk, stop the server and run, as the user the
+server runs as:
+
+```sh
+sqlite3 /var/lib/platypus/platypus.db 'VACUUM;'
+```
+
+It writes the whole database again, so it needs free space for up to two more
+copies of the data that is left: one in the folder for temporary files, one
+beside the database. In a test with 100 hosts, login events older than 90 days
+were deleted from a file of 1.3 GB, which left 0.5 GB free inside it. `VACUUM`
+then took 4 seconds and made the file 0.7 GB. Larger files were not measured;
+expect at least as many times longer as there is more data. Make a
+[backup](deploy-compose.md#backup-and-restore) before.
+
+PostgreSQL uses freed space again in the same way, and its autovacuum looks
+after that.
 
 ## Running PostgreSQL
 

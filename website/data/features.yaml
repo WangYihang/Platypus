@@ -32,7 +32,7 @@ groups:
         title: Browse and move files
         os: [linux, darwin, windows]
         check: core.files
-        reads: List, read, write, upload, download, rename and delete as the user the agent runs as.
+        reads: List, read, write, upload, download, rename and delete as the user the agent runs as. An upload of more than 8 MiB goes on after a lost connection.
       - id: reboot
         title: Come back after a reboot
         os: [linux]
@@ -49,7 +49,7 @@ groups:
         title: Follow usage over time
         os: [linux, darwin, windows]
         check: core.usage
-        reads: CPU, memory, load, disks and network traffic, measured by the agent itself once a minute.
+        reads: CPU, memory, load, disks and network traffic, measured by the agent itself once a minute. On Linux also what the host waits for and what the kernel ended for lack of memory.
         limits:
           - on: [windows]
             text: Has no load average.
@@ -74,6 +74,7 @@ groups:
       - { id: logins, title: Follow logins and sudo }
       - { id: autostart, title: See what starts by itself }
       - { id: credential-files, title: See who can read credential files }
+      - { id: package-audit, title: See missing updates and trusted package sources }
       - { id: network-security, title: See what can be reached and which certificates expire }
       - { id: environment, title: Collect environment variables }
       - { id: history, title: Collect command history }

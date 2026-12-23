@@ -23,7 +23,10 @@ can end the transfer with Ctrl+C.
 - `files:read` for `sz`, `files:write` for `rz`, asked through the
   operations of the file manager (`fs_download`, `fs_upload`) before the
   question, after its answer and before each further file, on top of `hosts:exec`. Refused: a line in the terminal,
-  and the denied row in the activity log.
+  and the denied row in the activity log. While a transfer runs the
+  permission is checked every 15 seconds, and the transfer ends when it is
+  gone. It also ends with the terminal, whose own access is checked the same
+  way.
 - Each file is a row in *Transfers* (progress, cancel) and one
   `download.file` / `upload.file` row with `origin: terminal`.
 - Size: the file manager has no limit, so there is none here but
@@ -42,15 +45,18 @@ file manager; they are not a wall against someone with `hosts:exec`.
 
 ## Behaviour
 
-- **Start**: the complete start header with a correct checksum, also when
-  it is split over reads. Then the server probes; only a program that
-  answers is shown to the user, so a file that contains the header does
-  nothing visible. The probe takes 2 s at most in all; output and keys wait
-  and are then passed on, and Ctrl+C ends it at once. After a probe without
-  an answer no header is believed until the user enters a line. The beginning of a header is held back for 50 ms at
-  most, so a prompt is never late. Of the control characters the server
-  types only CAN, Ctrl+U and BEL, never CR or LF: if it reaches a shell,
-  no command runs. Upload data is escaped the same way.
+- **Start**: the complete start header with a correct checksum, also when it
+  is split over reads. Then the server probes; only a program that answers is
+  shown to the user, so a file that contains the header does nothing visible.
+  The probe takes 2 s at most in all; output and keys wait and are then passed
+  on, and Ctrl+C ends it at once. The probe is then removed with Ctrl+U, which
+  clears the line, so what the user had typed on it is typed again; not after
+  Tab or an arrow key, when the line is unknown, and a program that had read
+  these keys one by one gets them twice. After a probe without an answer no
+  header is believed until the user enters a line. The beginning of a header
+  is held back for 50 ms at most, so a prompt is never late. Of the control
+  characters the server types only CAN, Ctrl+U and BEL, never CR or LF: if it
+  reaches a shell, no command runs. Upload data is escaped the same way.
 - **The user decides**: *Save* or *Choose files*, asked once for a run of
   several files, 1000 at most. Without it no file leaves or reaches the
   host. A file of 1 GiB or more has a question of its own, which says that

@@ -184,7 +184,10 @@ func processCPU(pid int) (time.Duration, error) {
 	fields := strings.Fields(string(raw[bytes.LastIndexByte(raw, ')')+1:]))
 	user, _ := strconv.ParseInt(fields[11], 10, 64)
 	system, _ := strconv.ParseInt(fields[12], 10, 64)
-	return time.Duration(user+system) * jiffy, nil
+	// The programs it ran and waited for count too.
+	childUser, _ := strconv.ParseInt(fields[13], 10, 64)
+	childSystem, _ := strconv.ParseInt(fields[14], 10, 64)
+	return time.Duration(user+system+childUser+childSystem) * jiffy, nil
 }
 
 // What /proc says about a process: its memory in RAM now, and the highest.

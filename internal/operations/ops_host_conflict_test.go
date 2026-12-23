@@ -10,6 +10,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -288,34 +289,39 @@ func TestReplaceHostRequiresRecordedConflict(t *testing.T) {
 	}
 }
 
-// A link let in before its agent had a host row closes when the
-// refresh records the agent on a row that is not approved (a new
-// pending row, or one conflicting with another agent's host).
+// A link closes when the refresh records the agent on a row that is not
+// approved (a new pending row, or one conflicting with another agent's
+// host). When the refresh wrote none, the stored row counts, and a
+// link without any closes too.
 func TestAgentLinkAdmittedAfterRefresh(t *testing.T) {
 	f := newFixture(t)
 	links := core.NewAgentLinkService()
 	f.svc = New(Deps{DB: f.db, Links: links})
-	l := &AgentLink{s: f.svc}
+	f.enrollAs(t, "agent-pending", "m-pending", storage.HostApprovalPending)
 	for _, tc := range []struct {
-		host   *storage.Host
-		admit  bool
-		closed bool
+		agentID string
+		host    *storage.Host
+		admit   bool
+		closed  bool
 	}{
-		{nil, true, false},
-		{&storage.Host{ApprovalStatus: storage.HostApprovalApproved}, true, false},
-		{&storage.Host{ApprovalStatus: storage.HostApprovalPending, ConflictHostID: f.hostA.ID}, false, true},
-		{&storage.Host{ApprovalStatus: storage.HostApprovalRejected}, false, true},
+		{"agent-x", nil, false, true},
+		{f.hostA.AgentID, nil, true, false},
+		{"agent-pending", nil, false, true},
+		{"agent-x", &storage.Host{ApprovalStatus: storage.HostApprovalApproved}, true, false},
+		{"agent-x", &storage.Host{ApprovalStatus: storage.HostApprovalPending, ConflictHostID: f.hostA.ID}, false, true},
+		{"agent-x", &storage.Host{ApprovalStatus: storage.HostApprovalRejected}, false, true},
 	} {
+		l := &AgentLink{s: f.svc, agent: authz.Agent{AgentID: tc.agentID, ProjectID: "A"}}
 		agent := linkPair(t, links, "agent-x")
 		server, ok := links.Get("agent-x")
 		if !ok {
 			t.Fatal("no link")
 		}
 		if got := l.admitted(server, tc.host); got != tc.admit {
-			t.Errorf("host %+v: admitted %v, want %v", tc.host, got, tc.admit)
+			t.Errorf("%s, host %+v: admitted %v, want %v", tc.agentID, tc.host, got, tc.admit)
 		}
 		if got := closedWithin(agent, 200*time.Millisecond); got != tc.closed {
-			t.Errorf("host %+v: closed %v, want %v", tc.host, got, tc.closed)
+			t.Errorf("%s, host %+v: closed %v, want %v", tc.agentID, tc.host, got, tc.closed)
 		}
 	}
 }

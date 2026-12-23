@@ -11,6 +11,7 @@ import (
 
 	extism "github.com/extism/go-sdk"
 	"github.com/jedisct1/go-minisign"
+	"github.com/tetratelabs/wazero"
 
 	"github.com/WangYihang/Platypus/internal/log"
 )
@@ -20,10 +21,9 @@ import (
 // instances made from it (pool.go), and the log buffer host_log
 // writes into.
 //
-// The module is compiled on first use (or by hotLoad's smoke
-// instantiation) and instances are made lazily, so cold start stays
-// cheap: the first call pays the wazero compile, later instances only
-// instantiate.
+// The module is compiled on first use and instances are made lazily, so
+// cold start stays cheap: the first call pays the wazero compile, later
+// instances only instantiate.
 type loaded struct {
 	id       string
 	manifest *Manifest
@@ -59,6 +59,10 @@ func (l *loaded) initRuntime(granted map[CapabilityID]bool, opts LoadOptions) {
 		maxKVValueSize:  opts.MaxKVValueBytes,
 	}
 	l.pool = newInstancePool(poolSize(l.manifest), l.newInstance, l.closeCompiled)
+	if l.manifest.Resources.MaxInstances != 1 {
+		l.pool.recent = opts.recent
+		l.pool.unloadWhenIdle(opts.IdleUnload)
+	}
 }
 
 // compiledPlugin returns the plugin's compiled module, compiling it on
@@ -69,7 +73,22 @@ func (l *loaded) compiledPlugin(ctx context.Context) (*extism.CompiledPlugin, er
 	if l.compiled != nil {
 		return l.compiled, nil
 	}
+	compiled, err := l.compile(ctx, wazero.NewRuntimeConfig())
+	if err != nil {
+		return nil, err
+	}
+	l.compiled = compiled
+	return compiled, nil
+}
 
+func (l *loaded) compile(ctx context.Context, runtime wazero.RuntimeConfig) (compiled *extism.CompiledPlugin, err error) {
+	// wazero's compiler panics where it cannot go on. The interpreter that
+	// checked the plugin (check) may not have had the same trouble.
+	defer func() {
+		if p := recover(); p != nil {
+			compiled, err = nil, fmt.Errorf("plugin: compile: %v", p)
+		}
+	}()
 	// Re-verify the package on disk. Cheap (<1ms for a typical 1MB
 	// .wasm) and catches tamper-after-install: a host operator who
 	// trusts the agent must also trust that nothing edited the files
@@ -107,14 +126,14 @@ func (l *loaded) compiledPlugin(ctx context.Context) (*extism.CompiledPlugin, er
 	// useful for plugin development) but leaves filesystem / sockets
 	// inaccessible because AllowedPaths/AllowedHosts are empty.
 	cfg := extism.PluginConfig{
-		EnableWasi: true,
+		EnableWasi:    true,
+		RuntimeConfig: runtime,
 	}
 
-	compiled, err := extism.NewCompiledPlugin(ctx, emanifest, cfg, l.pctx.buildHostFunctions())
+	compiled, err = extism.NewCompiledPlugin(ctx, emanifest, cfg, l.pctx.buildHostFunctions())
 	if err != nil {
 		return nil, fmt.Errorf("plugin: compile: %w", err)
 	}
-	l.compiled = compiled
 	return compiled, nil
 }
 
@@ -125,6 +144,18 @@ func (l *loaded) newInstance(ctx context.Context) (*instance, error) {
 	if err != nil {
 		return nil, err
 	}
+	return l.instantiate(ctx, compiled)
+}
+
+func (l *loaded) maxInvocation() time.Duration {
+	return time.Duration(l.manifest.Resources.MaxInvocationMS) * time.Millisecond //nolint:gosec // G115: what is too large ends at once
+}
+
+func (l *loaded) instantiate(ctx context.Context, compiled *extism.CompiledPlugin) (*instance, error) {
+	// A module may run code when an instance is made. That is no call, so
+	// extism sets no time for it.
+	ctx, cancel := context.WithTimeout(ctx, l.maxInvocation())
+	defer cancel()
 	p, err := compiled.Instance(ctx, extism.PluginInstanceConfig{})
 	if err != nil {
 		return nil, fmt.Errorf("plugin: instantiate: %w", err)
@@ -222,6 +253,9 @@ type LoadOptions struct {
 	MaxKVValueBytes  int64
 	LogBufferLines   int
 	Now              func() time.Time
+	// IdleUnload is how long a plugin stays loaded without a call.
+	IdleUnload time.Duration
+	recent     *recentPools // of the registry; nil: no limit
 }
 
 func (o *LoadOptions) fillDefaults() {
@@ -233,6 +267,9 @@ func (o *LoadOptions) fillDefaults() {
 	}
 	if o.LogBufferLines <= 0 {
 		o.LogBufferLines = 256
+	}
+	if o.IdleUnload <= 0 {
+		o.IdleUnload = idleUnloadAfter
 	}
 	if o.Now == nil {
 		o.Now = time.Now

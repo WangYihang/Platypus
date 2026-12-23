@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogIn } from "lucide-react";
+import { useMemo } from "react";
 
 import DataList from "@/components/DataList";
 import DataTable, { type ServerColumn } from "@/components/DataTable";
@@ -20,11 +21,13 @@ import {
     listHostAuthEvents,
     refreshHostAuthEvents,
 } from "@/lib/api";
+import { useCurrentProject } from "@/layout/ProjectShell";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { dayToUnix, fromNow } from "@/lib/time";
 import { useTableState } from "@/lib/useTableState";
 
+import AroundLink from "../../timeline/AroundLink";
 import type { PluginUIProps } from "../registry";
 import CollectNow from "../shared/CollectNow";
 import CollectionStatus from "../shared/CollectionStatus";
@@ -239,18 +242,27 @@ function Coverage({ coverage }: { coverage: AuthCoverage }) {
 
 const { time, user, kind, remote, details, source } = AUTH_EVENT_COLUMNS;
 
-const COLUMNS: ServerColumn<AuthEvent>[] = [
+const columns = (slug: string, hostID: string): ServerColumn<AuthEvent>[] => [
     time,
     { ...kind, filter: { single: true, options: KIND_OPTIONS } },
     { ...user, filter: { single: true, mono: true, text: "User name" } },
     { ...remote, filter: { single: true, mono: true, text: "Address or host" } },
     { ...details, filter: { chip: "Result", single: true, more: true, options: RESULT_OPTIONS } },
     { ...source, filter: { single: true, more: true, options: SOURCE_OPTIONS } },
+    {
+        id: "around",
+        header: "Timeline",
+        actions: true,
+        phone: "below",
+        cell: (e) => <AroundLink icon slug={slug} hostID={hostID} at={e.ts_us / 1e6} failed={e.success === false} />,
+    },
 ];
 
 const FILTERS = ["kind", "user", "remote", "details", "source", "since", "until"] as const;
 
 function Timeline({ projectID, hostID, active }: { projectID: string; hostID: string; active: boolean }) {
+    const { slug } = useCurrentProject();
+    const shown = useMemo(() => columns(slug, hostID), [slug, hostID]);
     const state = useTableState(FILTERS);
     const { kind, user, remote, details, source, since, until } = state.filters;
     const filter = {
@@ -283,7 +295,7 @@ function Timeline({ projectID, hostID, active }: { projectID: string; hostID: st
                     id="login-timeline"
                     noun="event"
                     state={state}
-                    columns={COLUMNS}
+                    columns={shown}
                     page={events}
                     rowID={(e) => e.id}
                     toolbar={

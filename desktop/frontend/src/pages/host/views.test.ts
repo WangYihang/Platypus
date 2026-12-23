@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { HOST_VIEWS, VIEW_GROUPS, findView, hostViews, missingPlugins, viewsNeedingPlugin } from "./views";
+import { HOST_VIEWS, VIEW_GROUPS, findView, guidesInstall, hostViews, missingPlugins, viewLimits, viewsNeedingPlugin } from "./views";
 
 const titles = (os: string, may = true) => hostViews(os, { can: () => may }).map((v) => v.title);
 
 describe("host views", () => {
     it("come in the order of the sidebar", () => {
         expect(VIEW_GROUPS.map((g) => HOST_VIEWS.filter((v) => v.group === g).map((v) => v.title))).toEqual([
-            ["Info", "Usage", "Reports"],
-            ["Files", "Processes", "Sessions"],
-            ["Services", "Packages", "Scheduled tasks", "Users", "Disks", "Mounts", "Containers", "Environment"],
+            ["Info", "Timeline", "Usage", "Reports"],
+            ["Files", "Processes"],
+            ["Services", "Packages", "Updates & trust", "Scheduled tasks", "Users", "Disks", "Mounts", "Containers", "Hardware", "Developer tools", "Repositories", "Environment"],
             ["Findings", "SSH", "Logins", "Autostart", "Credential files", "Network security", "Network", "Firewall", "File capabilities", "Config audit"],
             ["Logs", "Command history", "Plugins"],
         ]);
@@ -17,7 +17,7 @@ describe("host views", () => {
 
     it("leave out what the OS does not have", () => {
         expect(titles("linux")).toHaveLength(HOST_VIEWS.length);
-        for (const t of ["SSH", "Logins", "Autostart", "Credential files", "Network security", "Containers", "Environment", "Command history", "File capabilities"]) {
+        for (const t of ["SSH", "Logins", "Autostart", "Credential files", "Network security", "Containers", "Hardware", "Developer tools", "Repositories", "File capabilities"]) {
             expect(titles("windows")).not.toContain(t);
             expect(titles("darwin")).not.toContain(t);
         }
@@ -41,8 +41,19 @@ describe("host views", () => {
         expect(viewsNeedingPlugin("com.platypus.unknown")).toEqual([]);
     });
 
+    it("offer to install what is not there by default", () => {
+        for (const key of ["environment", "history"]) {
+            const view = findView(key).view!;
+            expect([guidesInstall(view, "linux"), guidesInstall(view, "darwin"), guidesInstall(view, "windows")]).toEqual([false, true, true]);
+            expect(viewLimits(view, "linux")).toBeUndefined();
+            expect(viewLimits(view, "windows")).toBeTruthy();
+        }
+        expect(guidesInstall(findView("disks").view!, "linux")).toBe(true);
+        expect(guidesInstall(findView("logs").view!, "darwin")).toBe(false);
+    });
+
     it("keep their old addresses", () => {
-        for (const key of ["files", "info", "sessions", "processes", "security", "config", "environment", "history", "plugins"]) {
+        for (const key of ["files", "info", "timeline", "processes", "security", "config", "environment", "history", "plugins"]) {
             expect(findView(key)).toMatchObject({ view: { key }, moved: false });
         }
         const old = {
@@ -63,6 +74,9 @@ describe("host views", () => {
         for (const [plugin, key] of Object.entries(old)) {
             expect(findView(`plugin:com.platypus.${plugin}`)).toMatchObject({ view: { key }, moved: true });
         }
+        expect(findView("changes")).toMatchObject({ view: { key: "timeline" }, moved: true, source: "changes" });
+        expect(findView("sessions")).toMatchObject({ view: { key: "timeline" }, moved: true, source: "connections" });
+        expect(findView("constructor").view).toBeUndefined();
         expect(findView("nonsense").view).toBeUndefined();
         expect(findView("plugin:com.example.x").view).toBeUndefined();
     });

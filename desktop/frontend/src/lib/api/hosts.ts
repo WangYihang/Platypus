@@ -677,7 +677,7 @@ export interface InventoryKindStatus {
     last_attempt_unix: number;
     last_success_unix: number;
     last_error?: string;
-    last_trigger?: "connect" | "manual" | "schedule";
+    last_trigger?: "connect" | "manual" | "schedule" | "alert";
     consecutive_failures: number;
     /** What the last successful collection could not read, e.g. a home it was denied (#512). */
     warnings?: string[];
@@ -906,8 +906,8 @@ export interface AgentUpgradeRequest {
 // runs the install, then returns the terminal phase + any error.
 //
 // status:
-//   "exited"      — agent reached PHASE_EXITING; supervisor will
-//                   restart it under the new binary
+//   "exited"      — agent reached PHASE_EXITING and restarts as
+//                   the new binary
 //   "failed"      — agent reported PHASE_FAILED (see error_code /
 //                   error_message for the kind)
 //   "in_progress" — server timed out waiting for terminal frame
@@ -1165,6 +1165,34 @@ export interface HostMetricsPoint {
     transmit?: MetricsValue;
     /** Percent used at most, by mount point. */
     disks?: Record<string, number>;
+    /** Percent of the time in which something waited. Linux only. */
+    cpu_pressure?: MetricsValue;
+    memory_pressure?: MetricsValue;
+    io_pressure?: MetricsValue;
+    /** What used most, when the host was busy. */
+    services?: ServiceUsage[];
+}
+
+export interface ServiceUsage {
+    /** A systemd unit, a container's short id or a program. */
+    name: string;
+    container?: boolean;
+    cpu: number;
+    memory: number;
+}
+
+/** A process the kernel ended because memory ran out. */
+export interface OomKill {
+    at: number;
+    /** Absent when only the number is known. */
+    process?: string;
+    pid?: number;
+    memory_bytes?: number;
+    service?: string;
+    container?: boolean;
+    /** The service reached its own limit, not the host. */
+    service_limit?: boolean;
+    count: number;
 }
 
 export interface HostMetrics {
@@ -1177,6 +1205,7 @@ export interface HostMetrics {
     /** Recording is on for this host. */
     recording: boolean;
     points: HostMetricsPoint[];
+    oom_kills: OomKill[];
 }
 
 export async function getHostMetrics(pid: string, hid: string, seconds: number): Promise<HostMetrics> {

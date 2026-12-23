@@ -317,3 +317,28 @@ func TestInstallTooLarge(t *testing.T) {
 		t.Errorf("%d installs reached the agent", pushed.Load())
 	}
 }
+
+// An agent that says nothing after the build does not hold the install
+// past its context.
+func TestInstallEndsWithItsContext(t *testing.T) {
+	sess := fakeStreamSession(t, func(_ *v2pb.StreamHeader, stream io.ReadWriteCloser) { _, _ = io.Copy(io.Discard, stream) })
+	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, nil, "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := InstallOverStream(ctx, stream, []byte("m"), []byte("w"), []byte("s"))
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("err = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("still waiting 5 s later")
+	}
+}

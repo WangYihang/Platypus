@@ -51,6 +51,7 @@ func parseMail(t *testing.T, raw string) parsedMail {
 func (r *receiver) email(to string, rules ...*storage.AlertRule) (*storage.AlertChannel, *smtptest.Server) {
 	r.Helper()
 	srv := smtptest.New(r)
+	srv.Start()
 	r.sender.SMTP = &notify.SMTP{Address: srv.Address, TLS: notify.SMTPNoTLS, From: "Platypus <alerts@example.com>"}
 	settings := storage.ChannelSettings{settingRecipients: to}
 	target, err := r.sender.CheckNew(r.Context(), ChannelEmail, settings)

@@ -1,3 +1,4 @@
+import type { InventoryKind } from "@/lib/inventoryKinds";
 import { authJSON } from "../auth";
 import { postJSON } from "./bulk";
 import { type Page, fetchRest, MAX_PAGE_LIMIT, pagePath } from "./paging";
@@ -12,7 +13,10 @@ export type AlertKind =
     | "finding_new"
     | "login_failures"
     | "host_offline"
-    | "usage_high";
+    | "usage_high"
+    | "host_health"
+    | "oom_kill"
+    | "item_new";
 
 export type AlertState = "open" | "acknowledged" | "resolved";
 
@@ -36,6 +40,8 @@ export interface Alert {
     acknowledged_by_name?: string;
     resolved_at_ms?: number;
     resolved_reason?: string;
+    /** Kinds of the inventory that are collected every hour because of it. */
+    collecting?: { kinds: InventoryKind[]; until_ms: number };
     /** What channels were told about it, or will be. Lists leave it out. */
     deliveries?: AlertDelivery[];
     /** Of which deliveries has the last 50. */
@@ -63,16 +69,22 @@ export interface ChannelDelivery extends Pick<AlertDelivery, "state" | "attempts
     resolved: number;
     hosts_online: number;
     hosts_offline: number;
+    /** Other events. */
+    events: number;
 }
+
+/** What a rule about new items can tell of. */
+export type AlertItem = "entry" | "container" | "port" | "program";
 
 export interface AlertRuleParams {
     failures?: number;
     window_min?: number;
     min_severity?: Severity;
     offline_min?: number;
-    metric?: "disk" | "memory" | "cpu";
+    metric?: "disk" | "memory" | "cpu" | "memory_pressure";
     limit_percent?: number;
     high_min?: number;
+    items?: AlertItem[];
 }
 
 /** The hosts with tag, without those with not_tag: a key, or key=value. */
@@ -97,6 +109,17 @@ export interface AlertRule {
 
 export type ChannelKind = "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord";
 
+/** Events beyond alerts and hosts going online or offline. */
+export type ChannelEvent =
+    | "host.pending"
+    | "host.approved"
+    | "bulk_task.ended"
+    | "terminal.opened"
+    | "plugin.installed"
+    | "plugin.upgraded"
+    | "enrollment_token.created"
+    | "inspection.ended";
+
 export interface AlertChannel {
     id: string;
     name: string;
@@ -106,6 +129,7 @@ export interface AlertChannel {
     enabled: boolean;
     /** It is told of hosts that go online or offline. */
     host_events: boolean;
+    events: ChannelEvent[];
     /** The names of the settings that are stored. */
     settings: string[];
     last_ok_at_ms?: number;
@@ -243,6 +267,7 @@ export interface AlertChannelFields {
     name?: string;
     enabled?: boolean;
     host_events?: boolean;
+    events?: ChannelEvent[];
     /**
      * Such as url; they depend on the kind. They are stored encrypted and
      * never come back; "" removes one, and those left out stay.

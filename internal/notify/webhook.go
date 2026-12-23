@@ -18,9 +18,9 @@ import (
 	"time"
 )
 
-// AllowFlag is the server flag that lets alert channels of projects reach
-// internal addresses.
-const AllowFlag = "--alert-channel-allow"
+// AllowFlag is the server flag that lets alert channels of projects, and
+// downloads of what the plugin index lists, reach internal addresses.
+const AllowFlag = "--allow-internal-address"
 
 const (
 	webhookTimeout = 10 * time.Second
@@ -154,11 +154,17 @@ func CapWait(d time.Duration) time.Duration { return min(max(d, 0), 24*time.Hour
 
 func (e *SendError) Error() string { return e.Reason }
 
-func refusedAddress(plain bool) *SendError {
-	if plain {
-		return &SendError{Reason: "http:// is only for addresses that the server's operator allowed with " + AllowFlag + "; use https://"}
+// refusedAddress names the option that allows host. For a name it does not
+// tell the address: who chose the URL may not know the internal ones.
+func refusedAddress(plain bool, host string) *SendError {
+	allow := AllowFlag + " <address of " + host + ">"
+	if ip, err := netip.ParseAddr(host); err == nil {
+		allow = AllowFlag + " " + ip.Unmap().WithZone("").String()
 	}
-	return &SendError{Reason: "the address is internal or reserved. The server's operator can allow it with " + AllowFlag + " <address or CIDR range>"}
+	if plain {
+		return &SendError{Reason: "http:// is only for addresses that the server's operator allowed (" + allow + "); use https://"}
+	}
+	return &SendError{Reason: "the address is internal or reserved. The server's operator can allow it with " + allow}
 }
 
 // CheckURL returns the URL's host as it may be shown, or a SendError.
@@ -180,7 +186,7 @@ func (w *WebhookClient) CheckURL(ctx context.Context, raw string) (host string, 
 	}
 	plain := u.Scheme == "http"
 	if plain && len(w.allowed.Ranges) == 0 {
-		return "", refusedAddress(plain)
+		return "", refusedAddress(plain, u.Hostname())
 	}
 	ctx, cancel := context.WithTimeout(ctx, webhookTimeout/2)
 	defer cancel()
@@ -199,7 +205,7 @@ func (w *WebhookClient) CheckURL(ctx context.Context, raw string) (host string, 
 			return u.Host, nil
 		}
 	}
-	return "", refusedAddress(plain)
+	return "", refusedAddress(plain, u.Hostname())
 }
 
 // Post sends body as JSON and returns the start of the answer of a

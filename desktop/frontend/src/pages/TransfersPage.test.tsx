@@ -13,9 +13,16 @@ vi.mock("@/lib/auth", async (orig) => ({
     authJSON: vi.fn(),
     authFetch: vi.fn(),
 }));
-const notify = vi.hoisted(() => ({ listeners: new Set<(data: unknown) => void>() }));
+const notify = vi.hoisted(() => ({
+    listeners: new Set<(data: unknown) => void>(),
+    states: new Set<(serverId: string, state: string) => void>(),
+}));
 vi.mock("@/lib/notify", () => ({
     NotifyEvent: { FileTransferUpdated: "file_transfer_updated" },
+    onConnectionStateChange: (fn: (serverId: string, state: string) => void) => {
+        notify.states.add(fn);
+        return () => notify.states.delete(fn);
+    },
     onNotify: (_: string, fn: (data: unknown) => void) => {
         notify.listeners.add(fn);
         return () => notify.listeners.delete(fn);
@@ -100,6 +107,14 @@ describe("<TransfersPage>", () => {
         emit({ ...event, project_id: "p2", bytes_transferred: 900 });
         expect(screen.getByText("50%")).toBeInTheDocument();
         emit({ ...event, ...done });
+        await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    });
+
+    it("asks again when the events come back after a break", async () => {
+        await show([row()]);
+        act(() => notify.states.forEach((fn) => fn("s1", "closed")));
+        expect(get).toHaveBeenCalledTimes(1);
+        act(() => notify.states.forEach((fn) => fn("s1", "connected")));
         await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
     });
 

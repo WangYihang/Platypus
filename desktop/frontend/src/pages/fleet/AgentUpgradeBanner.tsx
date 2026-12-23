@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 
+import RC1AgentNote from "./RC1AgentNote";
 import { UPGRADE_STEPS, plural, upgradeReasons, useAgentUpgradeSummary } from "./agentUpgrades";
 import { Badge } from "@/components/ui/badge";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -104,7 +105,12 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
                         ? plural(summary.online_affected_hosts, "agent")
                         : plural(selected.size, "selected agent")
                 }${latest ? ` to ${latest}` : ""}?`}
-                description={`${UPGRADE_STEPS} Once an agent is back, the server installs the plugin versions held back from it.`}
+                description={
+                    <>
+                        {UPGRADE_STEPS} Once an agent is back, the server installs the plugin versions held back from it.
+                        <RC1AgentNote builds={summary.hosts.map((h) => h.build_version)} />
+                    </>
+                }
                 confirmLabel="Upgrade"
                 onConfirm={() =>
                     start(confirm === "all" ? { all_affected: true } : { agent_ids: [...selected] })

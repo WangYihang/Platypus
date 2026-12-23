@@ -1,0 +1,76 @@
+import { expect, test } from "../fixtures/test";
+import { loginAsAdmin } from "../fixtures/auth";
+import { fakeFleet } from "../fixtures/fleet";
+
+// The Updates & trust view (#451).
+const VIEW = "/projects/default/hosts/host-web/package-audit";
+
+test("Updates & trust shows what is missing, how old that is, and who is trusted", async ({ page }) => {
+    const fleet = await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.goto(VIEW);
+    const view = page.getByTestId("host-view-body-package-audit");
+    const updates = view.getByTestId("updates-table").locator("tbody tr");
+    const repositories = view.getByTestId("repositories-table").locator("tbody tr");
+
+    const summary = view.getByRole("region", { name: "Updates", exact: true });
+    await expect(summary).toContainText("2 pending");
+    await expect(summary).toContainText("Not known for 1 more");
+    await expect(summary).toContainText("9 days ago");
+    await expect(summary).toContainText("Only looks for them");
+    await expect(summary).toContainText("A newer kernel is installed");
+    await expect(updates).toHaveCount(5);
+    await expect(updates.nth(3)).toContainText("Not known");
+    await expect(view.getByTestId("keys-table").locator("tbody tr")).toHaveCount(3);
+    await expect(view.getByRole("region", { name: "Coverage" })).toContainText("were not refreshed");
+
+    // From a finding to its rows; each table has filters of its own.
+    await view.getByRole("button", { name: /Security updates are not installed/ }).click();
+    await view.getByRole("button", { name: "Show the updates" }).click();
+    await expect(updates).toHaveCount(2);
+    await view.getByRole("button", { name: /without a check of who made them/ }).click();
+    await view.getByRole("button", { name: "Show the repositories" }).click();
+    await expect(repositories).toHaveCount(1);
+    await expect(updates).toHaveCount(2);
+    await repositories.first().click();
+    await expect(view.getByText("Not checked: trusted=yes")).toBeVisible();
+    await expect(view.getByText("Needs one, which was not collected")).toBeVisible();
+
+    await view.getByRole("button", { name: "Collect now" }).click();
+    await expect(page.getByText("Collected 14 items, 5 findings")).toBeVisible();
+    expect(fleet.calls).toEqual(["POST /hosts/host-web/package-audit/refresh"]);
+});
+
+test("changed programs are looked for on request, and the result says how old it is", async ({ page }) => {
+    const fleet = await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.goto(VIEW);
+    const section = page.getByRole("region", { name: "Changed programs and libraries" });
+    await expect(section).toContainText("Not checked yet");
+    await section.getByRole("button", { name: "Check files" }).click();
+    await expect(page.getByText("Files checked, 2 changed")).toBeVisible();
+    await expect(section).toContainText("Checked a minute ago · 1 could not be read");
+    await expect(section.getByRole("link", { name: "/usr/bin/tar" })).toBeVisible();
+    await section.getByPlaceholder("Search path").fill("libz");
+    await expect(section.locator("tbody tr")).toHaveCount(1);
+    expect(fleet.calls).toEqual(["POST /hosts/host-web/package-audit/check-files"]);
+});
+
+test("a number that is not known is not shown as none", async ({ page }) => {
+    await fakeFleet(page, { packages: "pacman" });
+    await loginAsAdmin(page);
+    await page.goto(VIEW);
+    const summary = page.getByTestId("host-view-body-package-audit").getByRole("region", { name: "Updates", exact: true });
+    await expect(summary).toContainText("Not knownthis package manager does not mark security updates");
+    await expect(summary).not.toContainText("None");
+});
+
+test("the live list of updates says how old it is", async ({ page }) => {
+    await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.goto("/projects/default/hosts/host-web/packages");
+    await page.getByText("Upgradable", { exact: true }).click();
+    await expect(page.getByText("The host refreshed its package lists 9 days ago")).toBeVisible();
+    await page.getByRole("link", { name: "Updates & trust" }).last().click();
+    await expect(page).toHaveURL(VIEW);
+});

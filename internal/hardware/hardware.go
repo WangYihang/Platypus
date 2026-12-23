@@ -7,55 +7,123 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+
+	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Item is one part of a host's hardware. Its values come from the host.
-type Item interface {
-	// Name tells it from the others of its type.
-	Name() string
-	// Private are its values that need inventory:secrets: they identify the
+// Part is one part of a host's hardware: its type, and the field of that
+// type.
+type Part struct {
+	Type   string  `json:"type" jsonschema:"Names the field that is set."`
+	Boot   *Boot   `json:"boot,omitempty"`
+	CPU    *CPU    `json:"cpu,omitempty"`
+	DIMM   *DIMM   `json:"dimm,omitempty"`
+	Memory *Memory `json:"memory,omitempty"`
+	Node   *Node   `json:"node,omitempty"`
+	System *System `json:"system,omitempty"`
+	PCI    *PCI    `json:"pci,omitempty"`
+	USB    *USB    `json:"usb,omitempty"`
+	Disk   *Disk   `json:"disk,omitempty"`
+	Module *Module `json:"module,omitempty"`
+	// Flags are the rules that apply to it.
+	Flags []storage.AuditFlag `json:"flags,omitempty" jsonschema:"Rules that apply, with their severity: a check_id of the findings without hardware."`
+}
+
+// item is what every type of part has.
+type item interface {
+	// name tells it from the others of its type.
+	name() string
+	// private are its values that need inventory:secrets: they identify the
 	// machine or a part of it, or may hold a credential.
-	Private() []*string
+	private() []hostaudit.PrivateValue
 	// judge says what is wrong with it.
 	judge(hits)
 }
 
-// Types of items, in the order the collector returns them, each with a new
-// one.
-var types = []struct {
+type partType struct {
 	name string
-	item func() Item
-}{
-	{"boot", func() Item { return new(Boot) }},
-	{"cpu", func() Item { return new(CPU) }},
-	{"dimm", func() Item { return new(DIMM) }},
-	{"memory", func() Item { return new(Memory) }},
-	{"node", func() Item { return new(Node) }},
-	{"system", func() Item { return new(System) }},
-	{"pci", func() Item { return new(PCI) }},
-	{"usb", func() Item { return new(USB) }},
-	{"disk", func() Item { return new(Disk) }},
-	{"module", func() Item { return new(Module) }},
+	// of returns the part's field of this type, with a new item if it has
+	// none.
+	of func(*Part) item
 }
 
-// Types lists the types of items.
+func typed[T any, P interface {
+	*T
+	item
+}](name string, field func(*Part) *P) partType {
+	return partType{name, func(p *Part) item {
+		f := field(p)
+		if *f == nil {
+			*f = new(T)
+		}
+		return *f
+	}}
+}
+
+// partTypes are in the order the collector returns them.
+var partTypes = []partType{
+	typed("boot", func(p *Part) **Boot { return &p.Boot }),
+	typed("cpu", func(p *Part) **CPU { return &p.CPU }),
+	typed("dimm", func(p *Part) **DIMM { return &p.DIMM }),
+	typed("memory", func(p *Part) **Memory { return &p.Memory }),
+	typed("node", func(p *Part) **Node { return &p.Node }),
+	typed("system", func(p *Part) **System { return &p.System }),
+	typed("pci", func(p *Part) **PCI { return &p.PCI }),
+	typed("usb", func(p *Part) **USB { return &p.USB }),
+	typed("disk", func(p *Part) **Disk { return &p.Disk }),
+	typed("module", func(p *Part) **Module { return &p.Module }),
+}
+
+// Types lists the types of parts.
 func Types() []string {
-	out := make([]string, len(types))
-	for i, t := range types {
+	out := make([]string, len(partTypes))
+	for i, t := range partTypes {
 		out[i] = t.name
 	}
 	return out
 }
 
-// Parse reads an item as the collector returned it.
-func Parse(kind string, raw json.RawMessage) (Item, error) {
-	for _, t := range types {
-		if t.name == kind {
-			it := t.item()
-			return it, json.Unmarshal(raw, it)
+// item returns the part's item, nil for a type this server does not know.
+func (p *Part) item() item {
+	for _, t := range partTypes {
+		if t.name == p.Type {
+			return t.of(p)
 		}
 	}
-	return nil, fmt.Errorf("unknown hardware item %q", kind)
+	return nil
+}
+
+// PrivateValues implements hostaudit.Private.
+func (p *Part) PrivateValues() []hostaudit.PrivateValue {
+	if it := p.item(); it != nil {
+		return it.private()
+	}
+	return nil
+}
+
+// Texts are its values that can be long: all of them are private too.
+func (p *Part) Texts() []*string {
+	private := p.PrivateValues()
+	out := make([]*string, len(private))
+	for i := range private {
+		out[i] = private[i].Value
+	}
+	return out
+}
+
+// Item reads a part as the collector returned it and judges it.
+func Item(kind string, raw json.RawMessage) (*storage.AuditItem, error) {
+	p := &Part{Type: kind}
+	it := p.item()
+	if it == nil {
+		return nil, fmt.Errorf("unknown hardware item %q", kind)
+	}
+	if err := json.Unmarshal(raw, it); err != nil {
+		return nil, err
+	}
+	p.Flags = flags(it)
+	return &storage.AuditItem{Type: kind, Name: it.name(), Flags: p.Flags, Item: p}, nil
 }
 
 // System is the machine with its board and firmware.
@@ -208,32 +276,41 @@ type CrashDump struct {
 	MtimeUnix int64  `json:"mtime_unix,omitempty"`
 }
 
-func (s *System) Name() string { return s.Product }
-func (c *CPU) Name() string    { return c.Model }
-func (*Memory) Name() string   { return "memory" }
-func (n *Node) Name() string   { return "node" + strconv.Itoa(n.ID) }
-func (d *DIMM) Name() string   { return d.Locator }
-func (p *PCI) Name() string    { return p.Address }
-func (u *USB) Name() string    { return u.Address }
-func (d *Disk) Name() string   { return d.Device }
-func (m *Module) Name() string { return m.Module }
-func (b *Boot) Name() string   { return b.Kernel }
+func (s *System) name() string { return s.Product }
+func (c *CPU) name() string    { return c.Model }
+func (*Memory) name() string   { return "memory" }
+func (n *Node) name() string   { return "node" + strconv.Itoa(n.ID) }
+func (d *DIMM) name() string   { return d.Locator }
+func (p *PCI) name() string    { return p.Address }
+func (u *USB) name() string    { return u.Address }
+func (d *Disk) name() string   { return d.Device }
+func (m *Module) name() string { return m.Module }
+func (b *Boot) name() string   { return b.Kernel }
 
-func (s *System) Private() []*string {
-	return []*string{&s.Serial, &s.UUID, &s.BoardSerial, &s.ChassisSerial}
+func (s *System) private() []hostaudit.PrivateValue {
+	return []hostaudit.PrivateValue{
+		{Name: "serial", Value: &s.Serial}, {Name: "uuid", Value: &s.UUID},
+		{Name: "board_serial", Value: &s.BoardSerial}, {Name: "chassis_serial", Value: &s.ChassisSerial},
+	}
 }
-func (*CPU) Private() []*string    { return nil }
-func (*Memory) Private() []*string { return nil }
-func (*Node) Private() []*string   { return nil }
-func (d *DIMM) Private() []*string { return []*string{&d.Serial} }
-func (*PCI) Private() []*string    { return nil }
-func (u *USB) Private() []*string  { return []*string{&u.Serial} }
-func (d *Disk) Private() []*string { return []*string{&d.Serial} }
-func (m *Module) Private() []*string {
-	out := make([]*string, len(m.Parameters))
+func (*CPU) private() []hostaudit.PrivateValue    { return nil }
+func (*Memory) private() []hostaudit.PrivateValue { return nil }
+func (*Node) private() []hostaudit.PrivateValue   { return nil }
+func (d *DIMM) private() []hostaudit.PrivateValue { return serial(&d.Serial) }
+func (*PCI) private() []hostaudit.PrivateValue    { return nil }
+func (u *USB) private() []hostaudit.PrivateValue  { return serial(&u.Serial) }
+func (d *Disk) private() []hostaudit.PrivateValue { return serial(&d.Serial) }
+func (m *Module) private() []hostaudit.PrivateValue {
+	out := make([]hostaudit.PrivateValue, len(m.Parameters))
 	for i := range m.Parameters {
-		out[i] = &m.Parameters[i].Value
+		out[i] = hostaudit.PrivateValue{Name: m.Parameters[i].Name, Value: &m.Parameters[i].Value}
 	}
 	return out
 }
-func (b *Boot) Private() []*string { return []*string{&b.CommandLine} }
+func (b *Boot) private() []hostaudit.PrivateValue {
+	return []hostaudit.PrivateValue{{Name: "command_line", Value: &b.CommandLine}}
+}
+
+func serial(s *string) []hostaudit.PrivateValue {
+	return []hostaudit.PrivateValue{{Name: "serial", Value: s}}
+}

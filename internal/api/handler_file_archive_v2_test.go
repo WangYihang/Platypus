@@ -47,6 +47,7 @@ type FakeTransferRecorder struct {
 	// finishCh is closed (and cleared) by the next Finish; see
 	// waitFinals.
 	finishCh chan struct{}
+	onCreate func() // may be nil
 }
 
 type TransferProgressUpdate struct {
@@ -73,6 +74,9 @@ func (f *FakeTransferRecorder) Create(_ context.Context, ft *storage.FileTransfe
 	// "live" transfer state).
 	cp := *ft
 	f.created = append(f.created, &cp)
+	if f.onCreate != nil {
+		f.onCreate()
+	}
 	return nil
 }
 
@@ -682,5 +686,29 @@ func setupArchiveAgentWithRead(t *testing.T, agentID string, body []byte) *archi
 		fixture:  fixture,
 		cancels:  NewTransferCancelRegistry(),
 		recorder: &FakeTransferRecorder{},
+	}
+}
+
+// A cancel that comes while the agent's stream opens is a cancel, not a
+// failure.
+func TestFileV2_CancelWhileOpening(t *testing.T) {
+	a := setupArchiveAgent(t, "agent-cancel-open", nil, func(_ *v2pb.FileArchiveRequest, stream io.ReadWriteCloser) {
+		_ = stream.Close()
+	})
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	ctx, cancel := context.WithCancel(context.Background())
+	r.Use(func(c *gin.Context) {
+		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	})
+	a.recorder.onCreate = cancel // the row is there, the stream is not
+	a.registerArchiveRoutes(r)
+	srv := httptest.NewServer(r)
+	defer srv.Close()
+	resp := a.authedPost(t, srv.URL, "/fs/archive", map[string]any{"paths": []string{"/d"}, "format": "tar"})
+	_ = resp.Body.Close()
+	if f := a.recorder.waitFinals(t, 1); f[0].Status != storage.TransferStatusCanceled {
+		t.Errorf("finals = %+v; want one canceled entry", f)
 	}
 }

@@ -230,8 +230,11 @@ func (b *BulkTasks) start(ctx context.Context, id string, onlineOnly func(agentI
 	}
 	done := make(chan struct{})
 	b.pumps[id] = done
+	// Before the request that started it ends, so a drain waits for it.
+	tracked := b.Drain.Track()
 	go func() {
 		defer func() {
+			tracked()
 			b.mu.Lock()
 			delete(b.pumps, id)
 			b.mu.Unlock()
@@ -252,8 +255,6 @@ func (b *BulkTasks) runsHere(id string) bool {
 // pump claims and runs task id's queued hosts, as many at a time as the
 // task allows, until it can claim no more and those it claimed ended.
 func (b *BulkTasks) pump(ctx context.Context, id string, online func(string) bool) {
-	// Taken before the first claim, so a drain waits for what it claims.
-	defer b.Drain.Track()()
 	t, work, err := b.load(ctx, id)
 	if err != nil {
 		log.L.WarnContext(ctx, "bulk_task.load_failed", "task_id", id, "error", err.Error())
@@ -365,7 +366,14 @@ func (b *BulkTasks) claim(ctx context.Context, t *storage.BulkTask, work *bulkWo
 
 // runHost does t's work on a claimed host and stores what became of it.
 func (b *BulkTasks) runHost(ctx context.Context, t *storage.BulkTask, work *bulkWork, h *storage.BulkTaskHost) {
-	out := b.execute(ctx, t, work, h)
+	// Whether it was sent is not known if the work ends in a panic.
+	out := bulkOutcome{state: storage.BulkUnknown, code: bulkCodeNoReply}
+	if err := log.Guard("a bulk task's host", func() error {
+		out = b.execute(ctx, t, work, h)
+		return nil
+	}); err != nil {
+		out.err = err.Error()
+	}
 	h.State, h.Code, h.Error, h.Result = out.state, out.code, out.err, out.result
 	b.settle(ctx, t, h)
 }

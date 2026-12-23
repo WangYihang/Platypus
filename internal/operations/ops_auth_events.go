@@ -110,6 +110,9 @@ type AuthEventSearchRequest struct {
 	AuthEventFilter
 	Fingerprint string `json:"fingerprint,omitempty" jsonschema:"Exact SHA256 fingerprint of the SSH key used to log in, with or without SHA256:."`
 	ListPage
+	// Each gets the events of an export page by page; the result then has
+	// none.
+	Each func([]AuthEventView) error `json:"-"`
 }
 
 func (r *AuthEventSearchRequest) scope() Scope { return Scope{Project: r.Project} }
@@ -330,9 +333,11 @@ func (s *Service) registerAuthEvents() {
 }
 
 // authEventPage reads size events as the caller may see them, each under
-// its host's policy. hostnames is by host id.
+// its host's policy. hostnames is by host id. With each it reads them page
+// by page, gives them to each and returns none.
 func (s *Service) authEventPage(
 	ctx context.Context, c *Call, f *AuthEventFilter, narrow func(*storage.AuthEventFilter), cursor string, size int, hostnames map[string]string,
+	each func([]AuthEventView) error,
 ) ([]AuthEventView, string, AuthRedaction, error) {
 	red := AuthRedaction{}
 	f.record(c)
@@ -345,33 +350,65 @@ func (s *Service) authEventPage(
 		return nil, "", red, err
 	}
 	narrow(&sf)
-	events, next, err := s.db.AuthEvents().List(ctx, sf, cursor, size)
-	if err != nil {
-		return nil, "", red, listError("list login events", err)
-	}
 	reds := s.newHostRedactors(c, historyRedactor)
-	out := make([]AuthEventView, len(events))
-	hidden, cut := 0, 0
-	for i, e := range events {
-		r, err := reds.get(ctx, &storage.Host{ID: e.HostID, ProjectID: e.ProjectID})
+	hidden, cut, returned := 0, 0, 0
+	read := func(n int) ([]AuthEventView, error) {
+		events, next, err := s.db.AuthEvents().List(ctx, sf, cursor, n)
 		if err != nil {
-			return nil, "", red, err
+			return nil, listError("list login events", err)
 		}
-		e.Command = r.Command(e.Command)
-		out[i] = authEventView(e, canSee)
-		out[i].Hostname = hostnames[e.HostID]
-		hidden += boolInt(out[i].UserHidden)
-		if c.Caller.Origin.bounded() {
-			out[i].bound()
+		out := make([]AuthEventView, len(events))
+		for i, e := range events {
+			r, err := reds.get(ctx, &storage.Host{ID: e.HostID, ProjectID: e.ProjectID})
+			if err != nil {
+				return nil, err
+			}
+			out[i] = authEventFor(c, r, e, canSee)
+			out[i].Hostname = hostnames[e.HostID]
+			hidden += boolInt(out[i].UserHidden)
 			cut += boolInt(out[i].Truncated)
 		}
+		cursor, returned = next, returned+len(out)
+		return out, nil
+	}
+	out := []AuthEventView{}
+	if each == nil {
+		out, err = read(size)
+	} else {
+		err = readPages(size, read, each, func() bool { return cursor != "" })
+	}
+	if err != nil {
+		return nil, "", red, err
 	}
 	red = AuthRedaction{
 		Redaction: reds.level, MaskedValues: reds.masked() + hidden,
 		NamesHidden: !canSee, NamesHiddenByMCP: c.Caller.MaskInventoryValues,
 	}
-	setViewMeta(c, red.Redaction, red.MaskedValues, len(out), cut)
-	return out, next, red, nil
+	setViewMeta(c, red.Redaction, red.MaskedValues, returned, cut)
+	return out, cursor, red, nil
+}
+
+// readPages gives size rows to each in pages, as long as there are more.
+func readPages[T any](size int, read func(n int) ([]T, error), each func([]T) error, more func() bool) error {
+	for {
+		rows, err := read(min(size, storage.MaxPageLimit))
+		if err == nil {
+			err = each(rows)
+		}
+		if size -= len(rows); err != nil || size <= 0 || !more() {
+			return err
+		}
+	}
+}
+
+// authEventFor is e as the call may see it, its command masked by r.
+func authEventFor(c *Call, r *inventory.Redactor, e *storage.AuthEvent, privateNames bool) AuthEventView {
+	e.Command = r.Command(e.Command)
+	v := authEventView(e, privateNames)
+	if c.Caller.Origin.bounded() {
+		v.bound()
+	}
+	return v
 }
 
 func authEventView(e *storage.AuthEvent, privateNames bool) AuthEventView {
@@ -419,7 +456,7 @@ func (s *Service) listAuthEvents(ctx context.Context, c *Call, req *HostAuthEven
 	out := &HostAuthEvents{HostID: c.Host.ID}
 	out.Events, out.NextCursor, out.AuthRedaction, err = s.authEventPage(ctx, c, &req.AuthEventFilter,
 		func(f *storage.AuthEventFilter) { f.HostID = c.Host.ID },
-		req.Cursor, page.Size(), map[string]string{c.Host.ID: c.Host.Hostname})
+		req.Cursor, page.Size(), map[string]string{c.Host.ID: c.Host.Hostname}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -460,7 +497,7 @@ func (s *Service) searchAuthEvents(export bool) func(context.Context, *Call, *Au
 		out := &AuthEventSearchResult{}
 		out.Events, out.NextCursor, out.AuthRedaction, err = s.authEventPage(ctx, c, &req.AuthEventFilter,
 			func(f *storage.AuthEventFilter) { f.HostIDs, f.Fingerprint = req.HostIDs, fingerprint },
-			req.Cursor, size, names)
+			req.Cursor, size, names, req.Each)
 		if err != nil {
 			return nil, err
 		}

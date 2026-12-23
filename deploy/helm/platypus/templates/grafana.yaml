@@ -42,3 +42,33 @@ data:
   platypus.yaml: |-
     {{- $file | nindent 4 }}
 {{- end }}
+{{- if and (include "platypus.obs.enabled" (list . "grafana")) (not .Values.grafana.rbac.create) }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $fullname }}-grafana-sidecar
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "platypus.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $fullname }}-grafana-sidecar
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "platypus.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $fullname }}-grafana-sidecar
+subjects:
+  - kind: ServiceAccount
+    name: {{ dig "serviceAccount" "name" "" .Values.grafana | default (include "platypus.subchartFullname" (list . "grafana")) }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

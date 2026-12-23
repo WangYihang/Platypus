@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
@@ -144,8 +145,14 @@ func (s *Service) registerInventory() {
 	s.registerContainers()
 	s.registerCredentialFiles()
 	s.registerNetworkSecurity()
+	s.registerPackageAudit()
+	s.registerHardware()
+	s.registerDeveloperTools()
+	s.registerInventoryChanges()
+	s.registerGitRepositories()
 	s.registerInventoryCompare()
 	s.registerHostReport()
+	s.registerTimeline()
 }
 
 // canSeeValues reports whether the caller may see inventory values on
@@ -170,10 +177,15 @@ func (s *Service) redactionPolicy(ctx context.Context, c *Call, host *storage.Ho
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory policy", Err: err}
 	}
+	return c.masking(pol), nil
+}
+
+// masking is the policy to mask with, where pol is that of the host.
+func (c *Call) masking(pol *storage.InventoryPolicy) *storage.InventoryPolicy {
 	if c.strictMasking {
-		return inventory.StrictPolicy(pol), nil
+		return inventory.StrictPolicy(pol)
 	}
-	return pol, nil
+	return pol
 }
 
 // redactorFor builds the caller's redactor for the call's host: the
@@ -329,6 +341,7 @@ func (s *Service) listCommandHistory(ctx context.Context, c *Call, req *CommandH
 	}
 	page, err := s.db.CommandHistory().List(ctx, c.Host.ID, storage.CommandHistoryFilter{
 		User: req.User, Shell: req.Shell, Query: req.Query, Offset: start, Limit: limit,
+		Visible: visibleMatches(req.Query, pol, true),
 	})
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list command history", Err: err}
@@ -338,12 +351,8 @@ func (s *Service) listCommandHistory(ctx context.Context, c *Call, req *CommandH
 	}
 	cut := 0
 	for i, e := range page.Entries {
-		e.Command = red.Command(e.Command)
-		out.Entries[i] = HistoryEntry{CommandHistoryEntry: e}
-		if bounded {
-			out.Entries[i].Command, out.Entries[i].Truncated = clipText(e.Command, MaxHistoryCommandBytes)
-			cut += boolInt(out.Entries[i].Truncated)
-		}
+		out.Entries[i] = historyEntryFor(c, red, e)
+		cut += boolInt(out.Entries[i].Truncated)
 	}
 	if bounded {
 		out.NextCursor = nextCursor(start, len(page.Entries), page.Total)
@@ -353,12 +362,38 @@ func (s *Service) listCommandHistory(ctx context.Context, c *Call, req *CommandH
 	return out, nil
 }
 
+// historyEntryFor is e as the call may see it, masked by red.
+func historyEntryFor(c *Call, red *inventory.Redactor, e storage.CommandHistoryEntry) HistoryEntry {
+	v := HistoryEntry{CommandHistoryEntry: e}
+	v.Command = red.Command(e.Command)
+	if c.Caller.Origin.bounded() {
+		v.Command, v.Truncated = clipText(v.Command, MaxHistoryCommandBytes)
+	}
+	return v
+}
+
 // historyRedactor masks commands under the host's policy alone: a
 // caller allowed to read the history sees the commands whether or not
 // it may see environment values, but a masked policy applies to every
 // caller.
 func historyRedactor(pol *storage.InventoryPolicy) *inventory.Redactor {
 	return inventory.NewRedactor(pol, true)
+}
+
+// visibleMatches says which commands a search for query may answer with: not
+// one that has the text only where pol masks it, as that would tell what is
+// behind the mask. With names a match in the name of the user or of the
+// history file counts too. It is nil if every match may be shown.
+func visibleMatches(query string, pol *storage.InventoryPolicy, names bool) func(*storage.CommandHistoryEntry) bool {
+	query = strings.ToLower(strings.TrimSpace(query))
+	red := historyRedactor(pol)
+	if query == "" || historyRedaction(red) == inventory.RedactNone {
+		return nil
+	}
+	has := func(s string) bool { return strings.Contains(strings.ToLower(s), query) }
+	return func(e *storage.CommandHistoryEntry) bool {
+		return names && (has(e.Username) || has(e.SourcePath)) || has(red.Command(e.Command))
+	}
 }
 
 // historyRedaction is what a history page reports: "policy" or "none".
@@ -414,7 +449,8 @@ type SetInventoryPolicyRequest struct {
 	// Collect switches automatic (connect-time and scheduled)
 	// collection per inventory kind ("environment", "command_history",
 	// "ssh_audit", "auth_events", "autostart", "containers",
-	// "credential_files", "network_security") and of resource usage
+	// "credential_files", "network_security", "package_audit", "hardware", "developer_tools",
+	// "git_repositories") and of resource usage
 	// ("metrics", #553). An omitted kind is on for the first two (#461)
 	// and left as it is for the others, which older
 	// clients do not know.

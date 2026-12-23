@@ -18,7 +18,7 @@ import { qk } from "../../lib/queryKeys";
 // and the four-step wizard.
 export type PlatformsState =
     | { status: "loading" }
-    | { status: "ready"; platforms: InstallPlatform[]; channel: string }
+    | { status: "ready"; platforms: InstallPlatform[]; channel: string; limited?: string }
     | { status: "empty"; channel: string }
     | { status: "error"; message: string };
 
@@ -173,6 +173,6 @@ export function useInstallPlatforms(enabled = true): PlatformsState {
         if (q.data.platforms.length === 0) {
             return { status: "empty", channel: q.data.channel };
         }
-        return { status: "ready", platforms: q.data.platforms, channel: q.data.channel };
+        return { status: "ready", platforms: q.data.platforms, channel: q.data.channel, limited: q.data.limited };
     }, [q.data, q.error]);
 }

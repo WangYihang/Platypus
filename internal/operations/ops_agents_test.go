@@ -2,17 +2,25 @@ package operations
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
 	"net"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/logingest"
+	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -23,7 +31,7 @@ func agentCaller(agentID, project string) *Caller {
 // accept_agent_link lets an agent in on its own host only, and applies
 // the approval gate; users cannot call it at all.
 func TestAcceptAgentLink(t *testing.T) {
-	f := newFixture(t)
+	f := newFixtureOn(t, storagetest.OpenDB(t))
 	ctx := context.Background()
 	accept := func(c *Caller, project, agentID string) (*AgentLink, error) {
 		return f.svc.AcceptAgentLink.Do(ctx, c, &AcceptAgentLinkRequest{Project: project, AgentID: agentID})
@@ -36,9 +44,21 @@ func TestAcceptAgentLink(t *testing.T) {
 	if err != nil || l.Welcome.Status != link.WelcomeOK {
 		t.Fatalf("own approved host: %v, %+v", err, l)
 	}
-	// Not recorded yet (the enrollment's upsert is settling): let in.
+	// Not recorded: it waits, on a row an admin can approve.
+	for range 2 {
+		if l, err := accept(agentCaller("ag-new", "A"), "A", "ag-new"); err != nil || l.Welcome.Status != link.WelcomePending {
+			t.Fatalf("unrecorded host: %v, %+v", err, l)
+		}
+	}
+	unknown, err := f.db.Hosts().GetByAgentID(ctx, "ag-new")
+	if err != nil || unknown.ProjectID != "A" || unknown.ApprovalStatus != storage.HostApprovalPending {
+		t.Fatalf("row of the unrecorded host = %+v, %v", unknown, err)
+	}
+	if err := f.db.Hosts().Approve(ctx, unknown.ID, "u-global-admin", "", time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
 	if l, err := accept(agentCaller("ag-new", "A"), "A", "ag-new"); err != nil || l.Welcome.Status != link.WelcomeOK {
-		t.Fatalf("unrecorded host: %v", err)
+		t.Fatalf("after its approval: %v, %+v", err, l)
 	}
 	// A certificate of project B for an agent recorded in A.
 	_, err = accept(agentCaller("ag-web-a", "B"), "B", "ag-web-a")
@@ -160,5 +180,77 @@ func TestEnrollmentPKISettingsMatrix(t *testing.T) {
 				t.Errorf("%s %s: allowed=%v want %v (%v)", role, name, got, exp, err)
 			}
 		}
+	}
+}
+
+// Without a row for its host an agent gets no certificate: the one
+// issued is revoked. The next enrollment works.
+func TestEnrollAgent_HostNotRecorded(t *testing.T) {
+	t.Setenv(pki.KEKEnvVar, strings.Repeat("ab", 32))
+	f := newFixtureOn(t, storagetest.OpenDB(t))
+	ctx := context.Background()
+	svc := New(Deps{DB: f.db, PKI: pki.New(f.db)})
+	if _, err := svc.pki.EnsureCA(ctx, "A", "u-global-admin"); err != nil {
+		t.Fatal(err)
+	}
+	// Makes storing a second host of the same name fail.
+	if _, err := f.db.ExecContext(ctx, `CREATE UNIQUE INDEX test_one_name ON hosts(hostname, project_id)`); err != nil {
+		t.Fatal(err)
+	}
+	enroll := func(agentID, hostname string) (*Enrolled, error) {
+		_, key, _ := ed25519.GenerateKey(rand.Reader)
+		der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return svc.EnrollAgent.Do(ctx, agentCaller(agentID, "A"), &EnrollAgentRequest{
+			Redeemed: &enrollment.RedeemResult{AgentID: agentID, ProjectID: "A", AutoApprove: true},
+			Enroll: &v2pb.EnrollRequest{
+				Hostname: hostname, MachineId: "m-" + agentID,
+				CsrPem: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der}),
+			},
+		})
+	}
+	active := func() (agents []string) {
+		certs, _, err := f.db.IssuedCerts().ListByProject(ctx, "A", true, time.Now(), storage.PageOpts{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range certs {
+			agents = append(agents, c.AgentID)
+		}
+		return agents
+	}
+	if out, err := enroll("ag-1", f.hostA.Hostname); KindOf(err) != apierror.CodeInternal || out != nil {
+		t.Fatalf("enrolled %+v, %v", out, err)
+	}
+	if got := active(); len(got) != 0 {
+		t.Fatalf("active certificates of %v", got)
+	}
+	if out, err := enroll("ag-2", "other-name"); err != nil || out.Cert.CertPEM == "" {
+		t.Fatalf("enrolled %+v, %v", out, err)
+	}
+	if got := active(); !slices.Equal(got, []string{"ag-2"}) {
+		t.Fatalf("active certificates of %v", got)
+	}
+	if h, err := f.db.Hosts().GetByAgentID(ctx, "ag-2"); err != nil || h.ApprovalStatus != storage.HostApprovalApproved {
+		t.Fatalf("host = %+v, %v", h, err)
+	}
+}
+
+// Control characters in what the agent reports about its host are left
+// out of its row.
+func TestRefreshHost_CleansTexts(t *testing.T) {
+	f := newFixtureOn(t, storagetest.OpenDB(t))
+	links := fakeAgents(t, func(string, *v2pb.RpcRequest) *v2pb.RpcResponse {
+		return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_SysInfo{SysInfo: &v2pb.SysInfoResponse{
+			Hostname: "wéb\x00\x1b-1", ProductName: "Model X\x00\x00", NumCpu: 4,
+			Gpus: []*v2pb.GPUInfo{{Vendor: "ACME\x00", Model: "G\n1"}},
+		}}}
+	}, f.hostA.AgentID)
+	l := &AgentLink{s: New(Deps{DB: f.db, Links: links}), agent: authz.Agent{AgentID: f.hostA.AgentID, ProjectID: "A"}}
+	h := l.refreshHost()
+	if h == nil || h.ID != f.hostA.ID || h.Hostname != "wéb-1" || h.ProductName != "Model X" || h.GPUSummary != "ACME G1" || h.NumCPU != 4 {
+		t.Fatalf("host = %+v", h)
 	}
 }

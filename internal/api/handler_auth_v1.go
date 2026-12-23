@@ -29,8 +29,9 @@ type AuthHandler struct {
 // NewAuthHandler builds the handler. verifier is told about every
 // revoked token.
 func NewAuthHandler(db *storage.DB, verifier *TokenVerifier, bootstrapSecret string) *AuthHandler {
+	login := newLoginThrottle()
 	deps := operations.Deps{
-		DB: db, BootstrapSecret: bootstrapSecret, LoginThrottle: newLoginThrottle(),
+		DB: db, BootstrapSecret: bootstrapSecret, LoginThrottle: login, PasswordThrottle: newPasswordThrottle(login.gate),
 		Hooks: operations.Hooks{TokenRevoked: tokenRevokedHook(verifier)},
 	}
 	return &AuthHandler{deps: deps, ops: operations.New(deps)}
@@ -160,8 +161,8 @@ func (h *AuthHandler) Bootstrap(c *gin.Context) {
 }
 
 // Login authenticates by username + password and mints a session. Every
-// refusal is the same 401, and failures are throttled per (ip,
-// username).
+// refusal is the same 401, and attempts are limited (loginThrottle):
+// 429 with Retry-After.
 //
 // @Summary     Sign in with a password
 // @Description Answers a session token for a person. Programs use a personal access token
@@ -174,7 +175,7 @@ func (h *AuthHandler) Bootstrap(c *gin.Context) {
 // @Success     200 {object} loginResponse
 // @Failure     400 {object} errorJSON "invalid body"
 // @Failure     401 {object} errorJSON "wrong user name or password"
-// @Failure     429 {object} errorJSON "too many failed attempts; Retry-After says how long to wait"
+// @Failure     429 {object} errorJSON "too many attempts; Retry-After says how long to wait"
 // @Router      /api/v1/auth/login [post]
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req loginRequest
@@ -231,6 +232,7 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 // @Success     204
 // @Failure     400 {object} errorJSON "invalid body or new password"
 // @Failure     403 {object} deniedJSON "the current password is wrong"
+// @Failure     429 {object} errorJSON "too many wrong passwords; Retry-After says how long to wait"
 // @Security    BearerAuth
 // @Router      /api/v1/auth/password [patch]
 func (h *AuthHandler) ChangePassword(c *gin.Context) {

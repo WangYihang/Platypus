@@ -21,6 +21,7 @@ type message struct {
 	total    map[string]int
 	hosts    []storage.NoticedHost
 	hostsAll storage.HostCounts
+	events   []storage.ChannelEvent // all of them
 	now      time.Time
 }
 
@@ -33,13 +34,22 @@ func (m message) alerts() int {
 	return n
 }
 
-// count is alerts and the hosts beside them.
-func (m message) count() int { return m.alerts() + m.hostsAll.Online + m.hostsAll.Offline }
+// onOff counts the hosts that went online or offline.
+func (m message) onOff() int { return m.hostsAll.Online + m.hostsAll.Offline }
+
+// count is alerts, and the hosts and other events beside them.
+func (m message) count() int { return m.alerts() + m.onOff() + len(m.events) }
 
 // link is the page of the web UI that shows more, and its label.
 func (m message) link() (href, label string) {
-	if m.alerts() == 0 && m.count() > 0 {
+	switch {
+	case m.alerts() > 0:
+	case m.onOff() > 0:
 		return m.web + "/hosts", "Open hosts"
+	case len(m.events) == 1:
+		return m.web + eventPath(m.events[0]), "Open details"
+	case len(m.events) > 0:
+		return m.web + "/activity", "Open activity"
 	}
 	return m.web + "/alerts/list", "Open alerts"
 }
@@ -66,6 +76,7 @@ func (m message) title() string {
 	parts = counted(parts, m.total[storage.AlertEventResolved], "alert is over", "alerts are over")
 	parts = counted(parts, m.hostsAll.Offline, "host went offline", "hosts went offline")
 	parts = counted(parts, m.hostsAll.Online, "host came online", "hosts came online")
+	parts = countedEvents(parts, m.events)
 	if len(parts) == 0 {
 		return "Alerts in " + name + " that have been deleted since"
 	}
@@ -85,19 +96,22 @@ func shorten(s string, limit int, clean func(string) string) string {
 	return out
 }
 
-// text lists the alerts and hosts as lines, as many as limit has room for, and says
+// text lists the alerts, hosts and events as lines, as many as limit has room for, and says
 // how many it leaves out. A line that is too long on its own is cut. clean makes a line safe for the format.
 func (m message) text(limit int, clean func(string) string) string {
 	if m.test {
 		return "What this channel is told arrives here."
 	}
 	var b strings.Builder
-	lines := make([]string, 0, len(m.listed)+len(m.hosts))
+	lines := make([]string, 0, len(m.listed)+len(m.hosts)+len(m.events))
 	for _, a := range m.listed {
 		lines = append(lines, alertLine(a, m.count() <= 5))
 	}
 	for _, h := range m.hosts {
 		lines = append(lines, hostLine(h))
+	}
+	for _, e := range m.events {
+		lines = append(lines, eventLine(e))
 	}
 	listed := 0
 	for _, line := range lines {
@@ -182,7 +196,12 @@ type jsonHost struct {
 	URL       string     `json:"url"`
 }
 
+// jsonVersion is raised when a field goes away or means something else,
+// not when one is added.
+const jsonVersion = 1
+
 type jsonBody struct {
+	Version    int       `json:"version"`
 	Event      string    `json:"event"`
 	DeliveryID string    `json:"delivery_id,omitempty"`
 	SentAt     time.Time `json:"sent_at"`
@@ -202,12 +221,14 @@ type jsonBody struct {
 	HostsOnline  int        `json:"hosts_online,omitempty"`
 	HostsOffline int        `json:"hosts_offline,omitempty"`
 	Hosts        []jsonHost `json:"hosts,omitempty"`
+	// Events are all of the other events in the message.
+	Events []jsonEvent `json:"events,omitempty"`
 }
 
 func (m message) json() jsonBody {
 	href, _ := m.link()
 	b := jsonBody{
-		Event: "alerts", DeliveryID: m.delivery, SentAt: m.now.UTC().Truncate(time.Second), Text: m.title(), URL: href,
+		Version: jsonVersion, Event: "alerts", DeliveryID: m.delivery, SentAt: m.now.UTC().Truncate(time.Second), Text: m.title(), URL: href,
 		Total: m.alerts(), Opened: m.total[storage.AlertEventOpened], Resolved: m.total[storage.AlertEventResolved],
 		Alerts:      make([]jsonAlert, len(m.listed)),
 		HostsOnline: m.hostsAll.Online, HostsOffline: m.hostsAll.Offline,
@@ -215,8 +236,14 @@ func (m message) json() jsonBody {
 	switch {
 	case m.test:
 		b.Event = "test"
-	case m.alerts() == 0 && m.count() > 0:
+	case m.alerts() > 0:
+	case m.onOff() > 0:
 		b.Event = "hosts"
+	case len(m.events) > 0:
+		b.Event = "events"
+	}
+	for _, e := range m.events {
+		b.Events = append(b.Events, jsonEvent{ID: e.ID, Event: e.Event, At: time.UnixMilli(e.At).UTC(), URL: m.web + eventPath(e), EventData: e.EventData})
 	}
 	for _, h := range m.hosts {
 		v := jsonHost{Event: hostEvent(h), ID: h.ID, Name: h.Name, Since: time.UnixMilli(h.At).UTC(), URL: m.web + "/hosts/" + url.PathEscape(h.ID)}

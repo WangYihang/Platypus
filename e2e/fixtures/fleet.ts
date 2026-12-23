@@ -1,6 +1,9 @@
 import type { Page, Route } from "@playwright/test";
 
+import { hostTimeline } from "./timeline";
 import { fakeCompare } from "./compare";
+import { developerTools, gitRepositories, repositoryList, toolList } from "./devtools_git";
+import { hardware, hardwareItems, kernelLog, type JournalQuery } from "./hardware";
 import { hostListeners } from "./listeners";
 
 // A made-up fleet, answered in the browser: hosts in every state (online,
@@ -19,7 +22,7 @@ const sys = (...names: string[]) => names.map((n) => `com.platypus.sys-${n}`);
 const INSTALLED = sys(
     "info", "files-read", "files-write", "procs-linux", "process", "systemd-linux", "pkg-linux", "cron-linux",
     "users-linux", "disk-linux", "mounts-linux", "env-linux", "security", "ssh-audit-linux", "logins-linux",
-    "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
+    "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "pkg-audit-linux", "hardware-linux", "devtools-linux", "git-repos-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
 );
 
 type FakeTag = { key: string; value?: string };
@@ -135,6 +138,14 @@ function hosts(): FakeHost[] {
     ];
 }
 
+// What uses most while the host is busy.
+const SERVICES = [
+    { name: "postgresql.service", cpu: 41.3, memory: 38.2 },
+    { name: "5fd0a1c3b2e4", container: true, cpu: 22.8, memory: 12.5 },
+    { name: "nginx.service", cpu: 6.1, memory: 0.9 },
+    { name: "rsync", cpu: 3.4, memory: 0.2 },
+];
+
 // usage is a day's rhythm with a busy hour, a file system that fills up,
 // and two hours without the agent.
 function usage(params: URLSearchParams, host: FakeHost) {
@@ -157,9 +168,19 @@ function usage(params: URLSearchParams, host: FakeHost) {
             receive: value(4e5 + 6e6 * busy, 1.8),
             transmit: value(2e5 + 2.5e6 * busy, 2),
             disks: { "/": 41.2, "/var": Math.max(40, 88 - ago / 40_000), "/boot": 22.4, "/srv/data": 63 + 2 * wave(at, DAY), "/home": 12.6 },
+            cpu_pressure: value(1 + 30 * Math.max(0, busy - 0.5), 2.2),
+            memory_pressure: value(24 * Math.max(0, busy - 0.62), 3),
+            io_pressure: value(2 + 9 * wave(at, 7000), 1.8),
+            services: busy > 0.6 && until - since <= 2 * DAY ? SERVICES : undefined,
         });
     }
-    return { host_id: host.id, since, until, step_seconds: step, supported: recorded, recording: true, points };
+    const oom_kills = recorded
+        ? [
+              { at: until - 40 * 60, process: "node", pid: 41873, memory_bytes: 511 * 1024 ** 2, service: "5fd0a1c3b2e4", container: true, service_limit: true, count: 1 },
+              { at: until - 7 * HOUR, process: "postgres", pid: 1182, memory_bytes: 3.4 * 1024 ** 3, service: "postgresql.service", count: 1 },
+          ].filter((k) => k.at >= since)
+        : [];
+    return { host_id: host.id, since, until, step_seconds: step, supported: recorded, recording: true, points, oom_kills };
 }
 
 // More hosts like the first, node-001 up, for lists longer than a page.
@@ -551,6 +572,77 @@ function networkSecurityItems(params: URLSearchParams) {
     return { items, total: items.length };
 }
 
+/** The answer of a check of the files, and what it adds to the audit. */
+const fileCheck = () => ({ manager: "apt", checked_at_unix: now() - 60, changed_total: 2, not_read: 1 });
+
+function packageAudit(checked = false) {
+    const finding = (flag: string, severity: string, confidence: string, title: string, evidence: string, remediation: string) => ({
+        check_id: `package_audit.${flag}`, severity, confidence, title, evidence, remediation,
+    });
+    return {
+        host_id: "host-web",
+        collected: true,
+        collected_at_unix: now() - 2 * HOUR,
+        incomplete: false,
+        items_total: 14,
+        types: { updates: 1, automatic_updates: 1, restart: 1, update: 5, repository: 3, key: 3, ...(checked && { file_check: 1, changed_file: 2 }) },
+        users: [],
+        counts: {},
+        warnings: [],
+        policy_mode: "full",
+        findings: [
+            finding("repository_not_signed", "medium", "high", "Packages of a repository are installed without a check of who made them", "packages.example.com stable in /etc/apt/sources.list.d/example.list:1, trusted=yes, https://packages.example.com/apt", "Add the key of the repository and turn the check on again: remove the setting that the evidence names."),
+            finding("security_updates_pending", "medium", "high", "Security updates are not installed", "pending updates that fix a security flaw: 2 of 5, not marked: 1", "Install them: `apt upgrade`, `dnf upgrade --security` or `zypper patch --category security`."),
+            finding("restart_needed", "medium", "medium", "The host needs a restart to finish an update", "A newer kernel is installed than the one that runs, running 6.1.0-28-amd64, newest installed 6.1.0-31-amd64", "Restart the host when it suits."),
+            finding("lists_outdated", "low", "high", "The host has not looked for updates for a long time", "last refreshed 2026-01-02", "Refresh the lists with `apt update` and find out why it does not happen by itself."),
+            finding("repository_over_http", "low", "high", "Packages are fetched over plain HTTP", "deb.debian.org bookworm in /etc/apt/sources.list:1, http://deb.debian.org/debian", "Use https:// in the address if the server offers it."),
+        ],
+    };
+}
+
+/** What the host's package manager says: with apt, or with pacman, which does
+ *  not mark security updates. */
+type Packages = "apt" | "pacman";
+
+function packageAuditItems(params: URLSearchParams, manager: Packages = "apt", checked = false) {
+    const flags = (flag?: string, severity = "medium") => (flag ? [{ flag, severity }] : []);
+    const update = (name: string, installed: string, available: string, repository: string, security: string, flag?: string) => ({
+        type: "update", update: { name, arch: "amd64", installed, available, repository, security }, flags: flags(flag),
+    });
+    const repository = (name: string, url: string, line: number, path: string, over: object = {}, flag?: string, severity?: string) => ({
+        type: "repository", flags: flags(flag, severity),
+        repository: { manager: "apt", name, urls: [url], urls_total: 1, plain_http: url.startsWith("http:"), enabled: true, signed: "yes", keys: [], login: false, path, line, ...over },
+    });
+    const key = (name: string, fingerprint: string, path: string, all: boolean) => ({ type: "key", key: { manager: "apt", name, fingerprint, path, all_repositories: all }, flags: [] });
+    const refreshed_unix = now() - 9 * DAY;
+    const numbers = manager === "apt"
+        ? { manager, total: 5, listed: 5, security: "partly_known", security_total: 2, not_marked: 1, refreshed_unix }
+        : { manager, total: 5, listed: 5, security: "not_known", security_reason: "this package manager does not mark security updates", refreshed_unix };
+    const all: { type: string; flags: { flag: string }[] }[] = [
+        { type: "updates", updates: numbers, flags: flags("lists_outdated", "low") } as never,
+        { type: "automatic_updates", automatic_updates: { state: "lists_only", settings: [{ name: "apt-daily.timer", value: "enabled" }] }, flags: [] } as never,
+        { type: "restart", restart: { state: "needed", reason: "A newer kernel is installed than the one that runs.", running: "6.1.0-28-amd64", newest: "6.1.0-31-amd64" }, flags: flags("restart_needed") } as never,
+        update("libssl3", "3.0.15-1~deb12u1", "3.0.16-1~deb12u1", "stable-security", "yes", "security_updates_pending"),
+        update("openssl", "3.0.15-1~deb12u1", "3.0.16-1~deb12u1", "stable-security", "yes", "security_updates_pending"),
+        update("base-files", "12.4+deb12u8", "12.4+deb12u9", "stable", "no"),
+        update("example-agent", "4.1.0", "4.2.0", "packages.example.com", "not_marked"),
+        update("tzdata", "2024a-0+deb12u1", "2025a-0+deb12u1", "stable-updates", "no"),
+        repository("packages.example.com stable", "https://packages.example.com/apt", 1, "/etc/apt/sources.list.d/example.list", { signed: "no", setting: "trusted=yes", login: true }, "repository_not_signed"),
+        repository("deb.debian.org bookworm", "http://deb.debian.org/debian", 1, "/etc/apt/sources.list", {}, "repository_over_http", "low"),
+        repository("security.debian.org bookworm-security", "https://security.debian.org/debian-security", 2, "/etc/apt/sources.list"),
+        key("Debian Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>", "B8B80B5B623EAB6AD8775C45B7C5D7D6350947F8", "/etc/apt/trusted.gpg.d/debian-archive-bookworm-automatic.asc", true),
+        key("Debian Security Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>", "05AB90340C0C5E797F44A8C8254CF3B5AEC0A8F0", "/etc/apt/trusted.gpg.d/debian-archive-bookworm-security-automatic.asc", true),
+        key("Example Packages <packages@example.com>", "0123456789ABCDEF0123456789ABCDEF01234567", "/etc/apt/keyrings/example.gpg", false),
+        ...(checked ? [{ type: "file_check", file_check: fileCheck(), flags: flags("files_changed") }] : []),
+        ...(checked ? ["/usr/bin/tar", "/usr/lib/x86_64-linux-gnu/libz.so.1.2.13"] : []).map((path) => ({ type: "changed_file", changed_file: { path }, flags: flags("files_changed") })),
+    ];
+    const [q, types, flag] = [params.get("q") ?? "", params.getAll("type"), params.get("flag")];
+    const items = all.filter((i) =>
+        JSON.stringify(i).includes(q) && (!types.length || types.includes(i.type)) &&
+        (!flag || i.flags.some((x) => x.flag === flag)) && (!params.has("flagged") || i.flags.length > 0));
+    return { items, total: items.length };
+}
+
 function containers() {
     return {
         host_id: "host-web",
@@ -701,6 +793,9 @@ function authEvents(params: URLSearchParams, hidden: boolean) {
         { id: "e4", kind: "login_failed", success: false, user: "root", remote_ip: "203.0.113.200", method: "password", count: 5, ts_us: at(HOUR + 60), sources: ["journal"] },
         { id: "e5", kind: "login", success: true, user: "deploy", remote_ip: "198.51.100.77", method: "publickey", ts_us: at(5 * HOUR), sources: ["journal", "wtmp"], session: { ended_us: at(4 * HOUR), seconds: HOUR, end: "logout" } },
         { id: "e6", kind: "boot", ts_us: at(41 * DAY), sources: ["wtmp"] },
+        { id: "e7", kind: "boot", ts_us: at(60 * DAY), sources: ["wtmp"] },
+        { id: "e8", kind: "shutdown", ts_us: at(60 * DAY + 90), sources: ["wtmp"] },
+        { id: "e9", kind: "boot", ts_us: at(103 * DAY), sources: ["wtmp"] },
     ];
     const [kind, user, result] = ["kind", "user", "result"].map((k) => params.get(k));
     const events = all.filter(
@@ -718,6 +813,8 @@ export interface FleetOptions {
     role?: "viewer" | "operator" | "admin";
     // The SSH and login collectors are not on the host.
     noCollectors?: boolean;
+    /** The package manager of host-web. */
+    packages?: Packages;
     // Nothing has been collected yet.
     empty?: boolean;
     // How many approved hosts there are besides the four.
@@ -731,6 +828,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
     const { role = "admin", noCollectors = false, empty = false, more = 0, noHosts = false } = options;
     const fleet = noHosts ? [] : [...hosts(), ...moreHosts(more)];
     const calls: string[] = [];
+    let filesChecked = false;
     const hidden = role === "viewer";
     const reply = (route: Route, body: unknown, status = 200) =>
         route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -764,6 +862,10 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 kind("containers", sys("containers-linux")[0], noCollectors),
                 kind("credential_files", sys("credential-files-linux")[0], noCollectors),
                 kind("network_security", sys("net-security-linux")[0], noCollectors),
+                kind("package_audit", sys("pkg-audit-linux")[0], noCollectors),
+                kind("hardware", sys("hardware-linux")[0], noCollectors),
+                kind("developer_tools", sys("devtools-linux")[0], noCollectors),
+                kind("git_repositories", sys("git-repos-linux")[0], noCollectors),
             ],
         };
     };
@@ -861,12 +963,41 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, credentialFileList(url.searchParams));
             case "/credential-files/refresh":
                 return reply(route, { items: 7, findings: { critical: 0, high: 2, medium: 1, low: 1, info: 0 } });
+            case "/package-audit":
+                return reply(route, nothing ? { ...packageAudit(), collected: false, incomplete: false, items_total: 0 } : packageAudit(filesChecked));
+            case "/package-audit/items":
+                return reply(route, packageAuditItems(url.searchParams, options.packages, filesChecked));
+            case "/package-audit/check-files":
+                filesChecked = true;
+                return reply(route, fileCheck());
+            case "/package-audit/refresh":
+                return reply(route, { items: 14, findings: { critical: 0, high: 0, medium: 4, low: 1, info: 0 } });
             case "/network-security":
                 return reply(route, nothing ? { ...networkSecurity(), collected: false, incomplete: false, items_total: 0 } : networkSecurity());
             case "/network-security/items":
                 return reply(route, networkSecurityItems(url.searchParams));
             case "/network-security/refresh":
                 return reply(route, { items: 18, findings: { critical: 0, high: 1, medium: 2, low: 2, info: 0 } });
+            case "/hardware":
+                return reply(route, nothing ? { ...hardware(), collected: false, incomplete: false, items_total: 0 } : hardware());
+            case "/hardware/items":
+                return reply(route, hardwareItems(url.searchParams, hidden));
+            case "/hardware/refresh":
+                return reply(route, { items: hardware().items_total, findings: { critical: 0, high: 1, medium: 1, low: 2, info: 0 } });
+            case "/timeline":
+                return reply(route, hostTimeline(url.searchParams, role, nothing));
+            case "/developer-tools":
+                return reply(route, { ...developerTools(), collected: !nothing });
+            case "/developer-tools/items":
+                return reply(route, toolList(url.searchParams));
+            case "/developer-tools/refresh":
+                return reply(route, { items: 9, findings: { critical: 0, high: 0, medium: 0, low: 0, info: 0 } });
+            case "/git-repositories":
+                return reply(route, { ...gitRepositories(), collected: !nothing });
+            case "/git-repositories/items":
+                return reply(route, repositoryList(url.searchParams));
+            case "/git-repositories/refresh":
+                return reply(route, { items: 5, findings: { critical: 0, high: 1, medium: 1, low: 0, info: 0 } });
             case "/autostart/refresh":
                 return reply(route, { entries: 7, findings: { critical: 1, high: 1, medium: 0, low: 0, info: 0 } });
             default:
@@ -876,15 +1007,20 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
 
     await page.route(/\/api\/v1\/projects\/[^/]+\/(hosts|agents)(\/|\?|$)/, async (route) => {
         const url = new URL(route.request().url());
-        // A plugin asked over the agent link: nothing to report.
-        if (url.pathname.endsWith("/agents/bulk/plugin_call")) return reply(route, { results: [{ ok: true }] });
+        // A plugin asked over the agent link: only the journal has something to report.
+        if (url.pathname.endsWith("/agents/bulk/plugin_call")) {
+            const call = route.request().postDataJSON() as { plugin_id: string; payload: string };
+            if (!call.plugin_id.endsWith("sys-journald-linux")) return reply(route, { results: [{ ok: true }] });
+            const answer = kernelLog(JSON.parse(Buffer.from(call.payload, "base64").toString()) as JournalQuery);
+            return reply(route, { results: [{ ok: true, payload: Buffer.from(JSON.stringify(answer)).toString("base64") }] });
+        }
         const [, scope, id, rest = ""] = url.pathname.match(/\/(hosts|agents)(?:\/([^/]+)(\/.*)?)?$/) ?? [];
         if (route.request().method() !== "GET") calls.push(`${route.request().method()} ${url.pathname.replace(/.*\/projects\/[^/]+/, "")}`);
         const pending = fleet.filter((h) => h.approval_status === "pending");
         if (scope === "agents") {
             if (rest === "/plugins") {
                 if (role !== "admin") return denied(route, "plugins:read");
-                const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers|credential-files|net-security/.test(p)) : INSTALLED;
+                const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers|credential-files|net-security|pkg-audit|hardware|devtools|git-repos/.test(p)) : INSTALLED;
                 return reply(route, { plugins: have.map((p) => ({ id: p, version: "1.0.0", enabled: true, granted_capabilities: [] })) });
             }
             return route.fallback();

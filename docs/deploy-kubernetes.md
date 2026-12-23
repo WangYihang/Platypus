@@ -74,7 +74,10 @@ You need:
      existingSecret: platypus-kek
    ```
 
-3. Install and wait until it is ready:
+3. Install and wait until it is ready. The chart can be pulled from
+   2.0.0-rc.2 on, which is not released yet; until then run
+   `deploy/helm/deps.sh` in a checkout and give `deploy/helm/platypus` in
+   place of the `oci://` address and `--version`:
 
    ```bash
    helm install platypus oci://ghcr.io/wangyihang/charts/platypus \
@@ -133,7 +136,7 @@ RuntimeDefault seccomp profile.
 
 The probes use the ops port:
 
-* `startupProbe` on `/livez` allows five minutes for migrations;
+* `startupProbe` on `/livez` allows 15 minutes for migrations;
 * `livenessProbe` on `/livez`;
 * `readinessProbe` on `/readyz`, which checks the database, the
   migrations, the data dir and, with S3, the bucket (see

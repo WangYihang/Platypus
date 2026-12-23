@@ -25,6 +25,7 @@ func TestSMTPWays(t *testing.T) {
 		srv := smtptest.New(t)
 		c.set(srv)
 		srv.Auth, srv.Password = c.auth, "pass word"
+		srv.Start()
 		s := mailTo(srv, c.how)
 		if c.auth != "" {
 			s.Username, s.Password = "me", "pass word"
@@ -67,6 +68,7 @@ func TestSMTPRefusals(t *testing.T) {
 		s := mailTo(srv, SMTPStartTLS)
 		s.Username, s.Password = "me", "right"
 		c.set(srv, s)
+		srv.Start()
 		err := s.Send(t.Context(), []string{"a@example.com", "b@example.com"}, []byte("Subject: x\r\n\r\nx\r\n"))
 		failed, _ := err.(*SendError)
 		if failed == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "secret") || failed.Retry != c.retry || len(srv.Mails()) != c.mailed {

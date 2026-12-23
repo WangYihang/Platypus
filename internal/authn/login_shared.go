@@ -13,47 +13,61 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// sharedLoginTimeout bounds each database call of the shared throttle: a
-// slow database must not hold up a sign-in.
-const sharedLoginTimeout = 2 * time.Second
+const (
+	// sharedLoginTimeout bounds each database call of SharedLogins: a slow
+	// database must not hold up a sign-in.
+	sharedLoginTimeout = 2 * time.Second
+	// loginRowsRecount is how old the number of rows may get.
+	loginRowsRecount = 10 * time.Second
+	// loginFullWarnEvery is how often the log tells of a full table.
+	loginFullWarnEvery = time.Hour
+)
 
-// LoginThrottle limits failed sign-ins (operations.LoginThrottle).
-type LoginThrottle interface {
-	Allow(ip, username string) bool
-	RetryAfter(ip, username string) time.Duration
-	Record(ip, username string, success bool)
+// LoginKey names whom a password attempt counts for.
+type LoginKey struct {
+	IP       string
+	Block    string // what counts as one address, an IPv6 network for example
+	Username string
 }
 
-// LoginLimits are the limits a shared throttle applies.
-type LoginLimits struct {
-	// MaxFailures of an address and user name within Window use up its
-	// budget.
-	Window      time.Duration
-	MaxFailures int
-	// A user name is locked for LockFor(n) after its n-th failure in a row
-	// past FreeFailures. ForgetAfter its last failure the count starts
-	// again.
-	FreeFailures int
-	LockFor      func(n int) time.Duration
-	ForgetAfter  time.Duration
-	Now          func() time.Time
-	// MaxRows bounds the table, about: beyond it a new user name or
-	// address counts only in memory.
+// LoginCounts are the wrong passwords that limit an attempt.
+type LoginCounts struct {
+	// Failures in a row for the user name, which is locked until
+	// LockedUntil.
+	Failures    int
+	LockedUntil time.Time
+	// Pair and Block are when the latest failures were, oldest first, for
+	// the address with the user name and for the address over all names.
+	Pair, Block []time.Time
+	// Known: the user name has signed in from the address lately.
+	Known bool
+}
+
+// LoginRules say how SharedLogins keeps the counts; the limits
+// themselves are applied by its caller.
+type LoginRules struct {
+	// Window is how long a failure counts in Pair and Block, which hold
+	// the latest PairMax and BlockMax.
+	Window            time.Duration
+	PairMax, BlockMax int
+	// LockFor is how long the n-th failure in a row locks a user name; 0
+	// for not at all. The row is forgotten ForgetAfter the last failure.
+	LockFor     func(n int) time.Duration
+	ForgetAfter time.Duration
+	KnownFor    time.Duration
+	// MaxRows bounds the table, about: beyond it new names and addresses
+	// are not stored.
 	MaxRows int
 }
 
-// sharedLoginThrottle applies the limits to failures counted in the
-// database, so all replicas count together (#505).
-//
-// The replica also counts in memory. It goes by that count while the
-// database does not answer, and by both once a failure was not stored: the limits then apply at least per replica.
-type sharedLoginThrottle struct {
+// SharedLogins keeps the counts of wrong passwords in the database, so
+// all replicas count together (#505).
+type SharedLogins struct {
 	rows  *storage.LoginThrottleRepo
 	key   []byte
-	local LoginThrottle
-	lim   LoginLimits
-	// missedUntil is until when (Unix ms) the database may lack a failure
-	// counted here.
+	kind  string
+	rules LoginRules
+	// missedUntil is until when (Unix ms) the database may lack a failure.
 	missedUntil atomic.Int64
 
 	mu        sync.Mutex
@@ -62,116 +76,105 @@ type sharedLoginThrottle struct {
 	warnedAt  time.Time // of the full table
 }
 
-const (
-	// loginRowsRecount is how old the number of rows may get.
-	loginRowsRecount = 10 * time.Second
-	// loginFullWarnEvery is how often the log tells of a full table.
-	loginFullWarnEvery = time.Hour
-)
-
-// NewSharedLoginThrottle counts in db, together with the replicas that
-// hold the same clusterSecret; local is the count of this replica alone.
-// The key of the row ids is derived from clusterSecret and used for
-// nothing else.
-func NewSharedLoginThrottle(db *storage.DB, clusterSecret []byte, lim LoginLimits, local LoginThrottle) LoginThrottle {
+// NewSharedLogins counts in db, together with the replicas that hold the
+// same clusterSecret. Attempts of another kind are counted apart. The key
+// of the row ids is derived from clusterSecret and used for nothing else.
+func NewSharedLogins(db *storage.DB, clusterSecret []byte, kind string, rules LoginRules) *SharedLogins {
 	m := hmac.New(sha256.New, clusterSecret)
 	m.Write([]byte("platypus-login-throttle/v1"))
-	return &sharedLoginThrottle{rows: db.LoginThrottle(), key: m.Sum(nil), local: local, lim: lim}
+	return &SharedLogins{rows: db.LoginThrottle(), key: m.Sum(nil), kind: kind, rules: rules}
 }
 
-// ids are the row ids of the user name, and of the address with it. An
-// address holds no line break, so no two pairs share an id.
-func (s *sharedLoginThrottle) ids(ip, username string) (user, pair string) {
+// loginIDs are the ids of the rows of a LoginKey.
+type loginIDs struct{ user, pair, block, known string }
+
+// ids: an address holds no line break, so no two keys share an id.
+func (s *SharedLogins) ids(k LoginKey) loginIDs {
 	id := func(what string) string {
 		m := hmac.New(sha256.New, s.key)
-		m.Write([]byte(what))
+		m.Write([]byte(s.kind + "\n" + what))
 		return hex.EncodeToString(m.Sum(nil))
 	}
-	return id("user\n" + username), id("pair\n" + ip + "\n" + username)
+	return loginIDs{
+		user:  id("user\n" + k.Username),
+		pair:  id("pair\n" + k.IP + "\n" + k.Username),
+		block: id("block\n" + k.Block),
+		known: id("known\n" + k.Block + "\n" + k.Username),
+	}
 }
 
-// wait is how long (ip, username) is refused for.
-func (s *sharedLoginThrottle) wait(ip, username string) (time.Duration, error) {
+// Counts reads what limits an attempt of k.
+func (s *SharedLogins) Counts(k LoginKey, now time.Time) (LoginCounts, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), sharedLoginTimeout)
 	defer cancel()
-	now := s.lim.Now()
-	userID, pairID := s.ids(ip, username)
-	user, err := s.rows.Get(ctx, userID, now)
-	if err != nil {
-		return 0, err
-	}
-	pair, err := s.rows.Get(ctx, pairID, now)
-	if err != nil {
-		return 0, err
-	}
-	wait := max(user.LockedUntil.Sub(now), 0)
-	if n := len(pair.Recent); n >= s.lim.MaxFailures {
-		// The window has room again once this failure has left it.
-		wait = max(wait, pair.Recent[n-s.lim.MaxFailures].Add(s.lim.Window).Sub(now))
-	}
-	return wait, nil
-}
-
-// Allow implements LoginThrottle.
-func (s *sharedLoginThrottle) Allow(ip, username string) bool {
-	wait, err := s.wait(ip, username)
+	ids := s.ids(k)
+	rows, err := s.rows.Get(ctx, now, ids.user, ids.pair, ids.block, ids.known)
 	if err != nil {
 		s.warn(err)
-		return s.local.Allow(ip, username)
+		return LoginCounts{}, err
 	}
-	return wait <= 0 && (!s.missed() || s.local.Allow(ip, username))
+	user, pair, block, known := rows[0], rows[1], rows[2], rows[3]
+	return LoginCounts{
+		Failures: user.Failures, LockedUntil: user.LockedUntil,
+		Pair: pair.Recent, Block: block.Recent, Known: known.Expires.After(now),
+	}, nil
 }
 
-// RetryAfter implements LoginThrottle.
-func (s *sharedLoginThrottle) RetryAfter(ip, username string) time.Duration {
-	wait, err := s.wait(ip, username)
-	if err != nil {
-		return s.local.RetryAfter(ip, username)
-	}
-	if s.missed() {
-		wait = max(wait, s.local.RetryAfter(ip, username))
-	}
-	return wait
-}
+// Missed reports whether a failure of this replica was not stored lately,
+// so that its own counts must hold too.
+func (s *SharedLogins) Missed(now time.Time) bool { return now.UnixMilli() < s.missedUntil.Load() }
 
-func (s *sharedLoginThrottle) missed() bool { return s.lim.Now().UnixMilli() < s.missedUntil.Load() }
-
-// Record implements LoginThrottle.
-func (s *sharedLoginThrottle) Record(ip, username string, success bool) {
-	s.local.Record(ip, username, success)
-	ctx, cancel := context.WithTimeout(context.Background(), sharedLoginTimeout)
-	defer cancel()
-	now := s.lim.Now()
-	userID, pairID := s.ids(ip, username)
-	if success {
-		s.warn(s.rows.Delete(ctx, userID, pairID))
-		return
+// Failed counts a wrong password.
+func (s *SharedLogins) Failed(k LoginKey, now time.Time) {
+	ids := s.ids(k)
+	recent := func(limit int) func(*storage.LoginFailures) {
+		return func(f *storage.LoginFailures) {
+			f.Recent = append(f.Recent, now)
+			f.Recent = f.Recent[max(len(f.Recent)-limit, 0):] // older ones decide nothing
+			f.Expires = now.Add(s.rules.Window)
+		}
 	}
-	added, skipped, err := s.rows.Update(ctx, now, s.hasRoom(ctx, now), map[string]func(*storage.LoginFailures){
-		userID: func(f *storage.LoginFailures) {
+	stored := s.update(now, map[string]func(*storage.LoginFailures){
+		ids.user: func(f *storage.LoginFailures) {
 			f.Failures++
-			f.Expires = now.Add(s.lim.ForgetAfter)
-			if over := f.Failures - s.lim.FreeFailures; over > 0 {
-				f.LockedUntil = now.Add(s.lim.LockFor(over))
+			f.Expires = now.Add(s.rules.ForgetAfter)
+			if lock := s.rules.LockFor(f.Failures); lock > 0 {
+				f.LockedUntil = now.Add(lock)
 			}
 		},
-		pairID: func(f *storage.LoginFailures) {
-			f.Recent = append(f.Recent, now)
-			// Older ones decide nothing.
-			f.Recent = f.Recent[max(len(f.Recent)-s.lim.MaxFailures, 0):]
-			f.Expires = now.Add(s.lim.Window)
-		},
+		ids.pair:  recent(s.rules.PairMax),
+		ids.block: recent(s.rules.BlockMax),
 	})
-	if err != nil || skipped > 0 {
-		s.missedUntil.Store(now.Add(s.lim.ForgetAfter).UnixMilli())
+	if !stored {
+		s.missedUntil.Store(now.Add(s.rules.ForgetAfter).UnixMilli())
 	}
+}
+
+// Succeeded forgets the failures of the user name, and that it is known
+// at the address.
+func (s *SharedLogins) Succeeded(k LoginKey, now time.Time) {
+	ctx, cancel := context.WithTimeout(context.Background(), sharedLoginTimeout)
+	defer cancel()
+	ids := s.ids(k)
+	s.warn(s.rows.Delete(ctx, ids.user, ids.pair))
+	s.update(now, map[string]func(*storage.LoginFailures){
+		ids.known: func(f *storage.LoginFailures) { f.Expires = now.Add(s.rules.KnownFor) },
+	})
+}
+
+// update changes rows and reports whether all of them were stored.
+func (s *SharedLogins) update(now time.Time, change map[string]func(*storage.LoginFailures)) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), sharedLoginTimeout)
+	defer cancel()
+	added, skipped, err := s.rows.Update(ctx, now, s.hasRoom(ctx, now), change)
 	s.warn(err)
 	s.noteStored(now, added, skipped)
+	return err == nil && skipped == 0
 }
 
 // hasRoom reports whether the table may take new rows. The number is not
 // exact: rows that other replicas add show at the next count.
-func (s *sharedLoginThrottle) hasRoom(ctx context.Context, now time.Time) bool {
+func (s *SharedLogins) hasRoom(ctx context.Context, now time.Time) bool {
 	s.mu.Lock()
 	recount := now.Sub(s.countedAt) >= loginRowsRecount
 	if recount {
@@ -188,22 +191,22 @@ func (s *sharedLoginThrottle) hasRoom(ctx context.Context, now time.Time) bool {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.stored < s.lim.MaxRows
+	return s.stored < s.rules.MaxRows
 }
 
 // noteStored keeps the number of rows, and tells of a full table.
-func (s *sharedLoginThrottle) noteStored(now time.Time, added, skipped int) {
+func (s *SharedLogins) noteStored(now time.Time, added, skipped int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.stored += added
 	if skipped > 0 && now.Sub(s.warnedAt) >= loginFullWarnEvery {
 		s.warnedAt = now
-		log.L.Warn("login_throttle_full", "max_rows", s.lim.MaxRows, "hint", "very many user names or addresses failed to sign in; new ones count per replica until older ones expire")
+		log.L.Warn("login_throttle_full", "max_rows", s.rules.MaxRows, "hint", "very many user names or addresses failed to sign in; new ones count per replica until older ones expire")
 	}
 }
 
-func (s *sharedLoginThrottle) warn(err error) {
+func (s *SharedLogins) warn(err error) {
 	if err != nil {
-		log.L.Warn("login_throttle_not_shared", "error", err.Error(), "hint", "failed sign-ins count per replica until the database answers")
+		log.L.Warn("login_throttle_not_shared", "error", err.Error(), "hint", "wrong passwords count per replica until the database answers")
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -56,6 +57,11 @@ func maybeDetach(opts *options.Options) bool {
 		os.Exit(1)
 	}
 	_, _ = os.Stderr.WriteString("platypus-agent: detached pid=" + strconv.Itoa(pid) + " log=" + logPath + "\n")
+	if os.Getenv("PLATYPUS_ARTIFACT_BASE") != "" {
+		if warning := rebootWarning(runtime.GOOS, os.Getuid(), "/"); warning != "" {
+			_, _ = os.Stderr.WriteString("platypus-agent: " + warning + "\n")
+		}
+	}
 	return true
 }
 

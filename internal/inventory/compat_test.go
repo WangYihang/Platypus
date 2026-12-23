@@ -85,13 +85,13 @@ func TestHeldBackAndScheduler(t *testing.T) {
 	s := &Scheduler{
 		db: db, settings: fixedInterval(time.Hour), logger: discardLogger(), lanes: []lane{{kinds: Kinds, concurrency: 1}}, now: time.Now,
 		connected: func() []string { return []string{"agent-old"} },
-		collect: func(_ context.Context, _ *storage.Host, kind string) error {
+		collect: func(_ context.Context, _ *storage.Host, kind, _ string) error {
 			ran = append(ran, kind)
 			return nil
 		},
 	}
 	s.Sweep(ctx)
-	if !slices.Equal(ran, []string{storage.InventoryKindHistory, storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles, storage.InventoryKindNetworkSecurity}) {
+	if !slices.Equal(ran, []string{storage.InventoryKindHistory, storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles, storage.InventoryKindNetworkSecurity, storage.InventoryKindPackageAudit, storage.InventoryKindHardware, storage.InventoryKindDeveloperTools, storage.InventoryKindGitRepositories}) {
 		t.Fatalf("scheduler ran %v; want all but env, which is held back", ran)
 	}
 }

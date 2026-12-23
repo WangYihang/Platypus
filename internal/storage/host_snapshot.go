@@ -189,11 +189,32 @@ func (s snapshotStore) get(ctx context.Context, hostID string) (*HostSnapshot, e
 // ErrNotFound.
 func (s snapshotStore) contentHash(ctx context.Context, hostID string) (string, error) {
 	var hash string
-	err := s.db.QueryRowContext(ctx, `SELECT content_hash FROM `+s.table+` WHERE host_id = ?`, hostID).Scan(&hash) //nolint:gosec // G202: constant table name
+	query, args := equal(`SELECT content_hash FROM `+s.table+` WHERE host_id = ?`, []any{hostID}, "kind", s.kind) //nolint:gosec // G202: constant table name, values bound
+	err := s.db.QueryRowContext(ctx, query, args...).Scan(&hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNotFound
 	}
 	return hash, err
+}
+
+// SnapshotStamp returns the content hash of the host's last collection of
+// a kind that is a source of alerts, and when it was made, or ErrNotFound.
+func (db *DB) SnapshotStamp(ctx context.Context, kind, hostID string) (hash string, at int64, err error) {
+	store := findingStores[kind]
+	switch kind {
+	case InventoryKindSSHAudit:
+		store.table = sshAuditTable
+	case InventoryKindEnv:
+		store.table = "host_env_snapshots"
+	case InventoryKindDeveloperTools: // it has no findings
+		store = auditStore(kind)
+	}
+	query, args := equal(`SELECT content_hash, collected_at_unix FROM `+store.table+` WHERE host_id = ?`, []any{hostID}, "kind", store.kind) //nolint:gosec // G202: constant table name, values bound
+	err = db.QueryRowContext(ctx, query, args...).Scan(&hash, &at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", 0, ErrNotFound
+	}
+	return hash, at, err
 }
 
 // InventoryTimes says when each kind of inventory of a host, by its

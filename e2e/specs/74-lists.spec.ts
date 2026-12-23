@@ -141,12 +141,12 @@ test("lists stack their rows on a phone", async ({ page }) => {
     await loginAsAdmin(page);
     for (const [url, id, text] of [
         [`${P}/activity/sessions`, "sessions", "web-fra-01"],
-        [`${P}/hosts/host-web/sessions`, "host-sessions", "root"],
+        [`${P}/hosts/host-web/timeline?source=connections`, "host-timeline", "Agent connected"],
         ["/admin/users", "users", "Reset password"],
     ]) {
         await page.goto(url);
         const table = page.getByTestId(`${id}-table`);
-        await expect(table.getByRole("listitem").first()).toContainText(text);
+        await expect(table.getByRole("listitem").filter({ hasText: text }).first()).toBeVisible();
         await expect(table.locator("table")).toHaveCount(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth), url).toBeLessThanOrEqual(390);
     }

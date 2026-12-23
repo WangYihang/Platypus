@@ -290,7 +290,7 @@ func TestMCP_InventorySecretValuesFlag(t *testing.T) {
 func TestMCP_InventoryActions(t *testing.T) {
 	off := setupMCPInventory(t, mcpserver.Options{})
 	tools := toolNames(t, off.connect(t, off.fixture.Token))
-	for _, name := range []string{"refresh_host_environment", "refresh_command_history", "refresh_host_ssh_audit", "refresh_auth_events", "refresh_host_autostart", "refresh_host_containers", "refresh_host_credential_files", "refresh_host_network_security"} {
+	for _, name := range []string{"refresh_host_environment", "refresh_command_history", "refresh_host_ssh_audit", "refresh_auth_events", "refresh_host_autostart", "refresh_host_containers", "refresh_host_credential_files", "refresh_host_network_security", "refresh_host_package_audit", "refresh_host_hardware", "refresh_host_developer_tools", "refresh_host_git_repositories"} {
 		if tools[name] != nil {
 			t.Fatalf("%s offered without --mcp-allow-actions", name)
 		}

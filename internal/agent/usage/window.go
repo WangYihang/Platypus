@@ -16,6 +16,12 @@ type window struct {
 	mem, swap, load gauge
 	// busiest, rx and tx are the highest rates between two readings.
 	busiest, rx, tx float64
+	// stalls are the highest pressures between two readings.
+	stalls [3]float64
+	// busy is set when the services are worth a look; earlier is what
+	// they had used at some time before that.
+	busy    bool
+	earlier *serviceScan
 }
 
 // gauge is a value that is read, not counted.
@@ -59,6 +65,11 @@ func (w *window) add(now time.Time, r reading) {
 		if rx, tx, ok := rates(w.prev.net, r.net, now.Sub(w.last)); ok {
 			w.rx, w.tx = max(w.rx, rx), max(w.tx, tx)
 		}
+		for i := range r.pressure {
+			if p, ok := waited(w.prev.pressure[i], r.pressure[i], now.Sub(w.last)); ok {
+				w.stalls[i] = max(w.stalls[i], p)
+			}
+		}
 	}
 	w.last, w.prev = now, r
 }
@@ -88,6 +99,11 @@ func (w *window) sample() *v2pb.HostMetricsSample {
 	if rx, tx, ok := rates(w.first.net, w.prev.net, w.last.Sub(w.start)); ok {
 		s.ReceiveRate, s.TransmitRate = value(rx, w.rx), value(tx, w.tx)
 	}
+	for i, to := range []**v2pb.UsageValue{&s.CpuPressure, &s.MemoryPressure, &s.IoPressure} {
+		if p, ok := waited(w.first.pressure[i], w.prev.pressure[i], w.last.Sub(w.start)); ok {
+			*to = value(p, w.stalls[i])
+		}
+	}
 	return s
 }
 
@@ -98,6 +114,7 @@ func (w *window) restart() {
 	next.add(w.last, w.prev)
 	// The reading belongs to the sample that ended.
 	next.mem, next.swap, next.load = gauge{}, gauge{}, gauge{}
+	next.earlier = w.earlier
 	*w = next
 }
 

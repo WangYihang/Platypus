@@ -1,8 +1,8 @@
+import Ago from "@/components/Ago";
 import type { ServerColumn } from "@/components/DataTable";
 import Mono from "@/components/Mono";
 import { Badge } from "@/components/ui/badge";
 import type { SSHKey } from "@/lib/api";
-import { fromNow } from "@/lib/time";
 
 import HiddenValue from "../shared/HiddenValue";
 
@@ -70,8 +70,8 @@ function LastLogin({ use }: { use: SSHKey["last_login"] }) {
             <Badge title="When a key was used comes from the login timeline, which needs inventory:history">Hidden</Badge>
         );
     }
-    const at = (us: number) => fromNow(new Date(us / 1000));
+    const at = (us: number) => <Ago at={new Date(us / 1000)} />;
     if (use.host_us) return at(use.host_us);
-    if (use.project_us) return `${at(use.project_us)}, on another host`;
+    if (use.project_us) return <>{at(use.project_us)}, on another host</>;
     return <span title="No stored login used this key. See on Logins since when they are complete.">Not seen</span>;
 }

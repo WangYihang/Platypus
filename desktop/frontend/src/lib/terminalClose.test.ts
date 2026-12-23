@@ -18,6 +18,10 @@ describe("terminalClosedMessage", () => {
         expect(terminalClosedMessage("link_lost")).toContain("connection to the host was lost");
     });
 
+    it("says that the user's access ended", () => {
+        expect(terminalClosedMessage("access_ended")).toContain("access to this host's terminal ended");
+    });
+
     it("keeps the plain message for any other close", () => {
         expect(terminalClosedMessage("")).toBe("\r\n[connection closed]\r\n");
         expect(terminalClosedMessage(undefined)).toBe("\r\n[connection closed]\r\n");

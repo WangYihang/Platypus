@@ -49,8 +49,8 @@ enum StreamType {
   // signed binary from the distributor over HTTPS. Header metadata
   // is AgentUpgradeRequest. The stream body carries UpgradeProgress
   // events from agent->server until the agent either reports
-  // success (and exits with EX_TEMPFAIL so the supervisor restarts
-  // it) or reports a terminal failure.
+  // success (and restarts as the new binary) or reports a terminal
+  // failure.
   //
   // Trust model: the agent verifies the manifest's detached
   // Ed25519 signature against a public key baked into the agent
@@ -137,6 +137,15 @@ enum StreamType {
   // StreamReject, which decodes as a FileUploadReply carrying
   // error "unsupported_type".
   STREAM_TYPE_FILE_UPLOAD = 15;
+
+  // Both ways, only between peers whose handshake says they have a budget
+  // (internal/link/arrivals.go); at most one from each side at a time, no
+  // metadata. The opener writes one byte after each piece of data it sends
+  // on any stream of the link. The other side answers each byte with its
+  // clock, 8 bytes, big-endian, in nanoseconds from any fixed moment: from
+  // this the opener learns how long its data waits on the way. The session
+  // answers it itself. 16 is taken by other work.
+  STREAM_TYPE_LINK_ARRIVALS = 17;
 }
 
 // LinkDrain is the StreamHeader.metadata of STREAM_TYPE_LINK_DRAIN.

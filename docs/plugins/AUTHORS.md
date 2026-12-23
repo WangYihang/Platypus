@@ -107,7 +107,7 @@ manifest (and operator confirmation at install time):
 | Host fn                         | Capability  | What it does                                      |
 |---------------------------------|-------------|---------------------------------------------------|
 | `host_log`                      | `log`       | Structured log line (always granted)              |
-| `host_kv_get` / `host_kv_put`   | `kv`        | Per-plugin namespaced scratch on disk             |
+| `host_kv_get` / `host_kv_put`   | `kv`        | Per-plugin namespaced scratch on disk: 256 KiB a value, 1024 keys, 64 MiB in all |
 | `host_fs_read`                  | `fs.read`   | Read a file under a manifest-allowlisted path     |
 | `host_fs_listdir_page`          | `fs.read`   | One page of a directory listing (see below)        |
 | `host_fs_listdir`               | `fs.read`   | Legacy: first page only, as a bare array           |
@@ -118,7 +118,10 @@ manifest (and operator confirmation at install time):
 | `host_home_dir`                 | `sysinfo`   | Home directory of the agent process user; returns `{"home": "..."}` |
 | `host_http`                     | `net.http`  | HTTP request to a manifest-allowlisted host        |
 
-Bind them from Rust with `extism_pdk::host_fn!`:
+Bind them from Rust with `extism_pdk::host_fn!`. If you make hundreds of
+calls in one invocation, import them as plain functions instead and free each
+result, as `examples/plugins/shared/collector/src/wasm.rs` does: `host_fn!`
+frees none, and every call gets slower with what is not freed.
 
 ```rust
 extism_pdk::host_fn!("platypus" "host_log" (level: i32, msg: u64));
@@ -396,6 +399,14 @@ then runs on one instance, one at a time. The agent also caps the pool
 so that instances × `max_memory_mb` stays within 512 MiB, and an
 instance whose call fails (a trap, a timeout, an error return) is
 discarded rather than reused.
+
+**A plugin nobody uses is unloaded.** Five minutes after its last call or
+stream ended, the agent drops the instances and the compiled module, and
+what your globals held. The next call loads it again, about 0.1 s for a
+small plugin. It stays loaded with `max_instances: 1`, and while a process
+or connection it opened is still open. Close what you no longer need: an
+instance has at most 128 processes, and 128 connections and listeners, open
+at a time, and gets `too_many_open_handles` for more.
 
 **Capability declarations are an upper bound.** The operator
 installing your plugin ticks each capability separately; if they

@@ -40,6 +40,8 @@ type AlertChannelView struct {
 	Enabled bool   `json:"enabled"`
 	// HostEvents: it is told of hosts that go online or offline.
 	HostEvents bool `json:"host_events"`
+	// Events are the other events it is told of.
+	Events []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
 	// Settings are the names of the settings that are stored. Their values
 	// are never returned.
 	Settings []string `json:"settings"`
@@ -80,6 +82,7 @@ type AlertChannelDelivery struct {
 	Resolved     int `json:"resolved"`
 	HostsOnline  int `json:"hosts_online"`
 	HostsOffline int `json:"hosts_offline"`
+	Events       int `json:"events"`
 }
 
 // AlertChannelDeliveriesPage is one page of a channel's messages.
@@ -131,6 +134,10 @@ type AlertChannelFields struct {
 	Enabled *bool   `json:"enabled,omitempty"`
 	// HostEvents has the channel told of hosts that go online or offline.
 	HostEvents *bool `json:"host_events,omitempty"`
+	// Events are the other events the channel is told of, [] for none. To
+	// add one also needs activity:read, and enrollment_token.created
+	// hosts:enroll.
+	Events *[]string `json:"events,omitempty" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
 	// Settings depend on the kind. All but telegram and email have url;
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. telegram has bot_token, chat_id and
@@ -239,7 +246,7 @@ func alertDeliveryView(d storage.AlertDelivery) AlertDeliveryView {
 func (s *Service) alertChannelView(ctx context.Context, w *storage.AlertChannel, names map[string]string) AlertChannelView {
 	return AlertChannelView{
 		ID: w.ID, ProjectID: w.ProjectID, Name: w.Name, Kind: w.Kind, Target: w.Target, Enabled: w.Enabled, HostEvents: w.HostEvents,
-		Settings: append([]string{}, w.Settings...),
+		Settings: append([]string{}, w.Settings...), Events: append([]string{}, w.Events...),
 		LastOKMs: w.LastOKAt, LastError: w.LastError, LastErrorAtMs: w.LastErrorAt, CreatedAtMs: w.CreatedAt,
 		UpdatedAtMs: w.UpdatedAt, UpdatedBy: w.UpdatedBy, UpdatedByName: s.username(ctx, w.UpdatedBy, names),
 	}
@@ -280,6 +287,7 @@ func (s *Service) listAlertChannelDeliveries(ctx context.Context, c *Call, req *
 		out.Deliveries[i] = AlertChannelDelivery{
 			ID: v.ID, State: v.State, Attempts: v.Attempts, CreatedAtMs: d.CreatedAt, NextAttemptAtMs: v.NextAttemptAtMs, Error: v.Error,
 			FinishedAtMs: v.FinishedAtMs, Opened: d.Opened, Resolved: d.Resolved, HostsOnline: d.Hosts.Online, HostsOffline: d.Hosts.Offline,
+			Events: d.Events,
 		}
 	}
 	return out, nil
@@ -337,12 +345,43 @@ func auditChannel(c *Call, w *storage.AlertChannel, before string, f *AlertChann
 	c.setMeta("target", w.Target)
 	c.setMeta("enabled", w.Enabled)
 	c.setMeta("host_events", w.HostEvents)
+	c.setMeta("events", w.Events)
 	c.setMeta("settings_changed", slices.Sorted(maps.Keys(f.Settings)))
 }
 
 // without returns what of list is not in other.
 func without(list, other []string) []string {
 	return slices.DeleteFunc(slices.Clone(list), func(v string) bool { return slices.Contains(other, v) })
+}
+
+// applyEvents sets the events w is told of. Who adds one has to be allowed
+// to read where it comes from.
+func (s *Service) applyEvents(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) error {
+	if f.Events == nil {
+		return nil
+	}
+	chosen := slices.Compact(slices.Sorted(slices.Values(*f.Events)))
+	for _, event := range without(chosen, w.Events) {
+		if !slices.Contains(storage.ChannelEvents, event) {
+			return Errorf(apierror.CodeInvalidArgument, "events: no such event; there are %s", strings.Join(storage.ChannelEvents, ", "))
+		}
+		needs := authz.ActivityRead
+		switch event {
+		case storage.EventEnrollmentTokenCreated:
+			needs = authz.HostsEnroll
+		case storage.EventInspectionEnded: // it counts the results of every check
+			needs = authz.InventoryRead
+		}
+		ok, err := s.authz.Can(ctx, &c.Caller.Principal, needs, c.Resource)
+		if err != nil {
+			return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
+		}
+		if !ok {
+			return Errorf(apierror.CodeForbidden, "missing %s, which the event %s needs", needs, event)
+		}
+	}
+	w.Events = chosen
+	return nil
 }
 
 func channelStoreError(err error, msg string) error {
@@ -360,6 +399,9 @@ func channelStoreError(err error, msg string) error {
 func (s *Service) createAlertChannel(ctx context.Context, c *Call, req *CreateAlertChannelRequest) (*AlertChannelView, error) {
 	w := &storage.AlertChannel{ProjectID: c.Resource.ProjectID, Kind: req.Kind, Enabled: true}
 	if err := s.applyChannel(ctx, &req.AlertChannelFields, w); err != nil {
+		return nil, err
+	}
+	if err := s.applyEvents(ctx, c, &req.AlertChannelFields, w); err != nil {
 		return nil, err
 	}
 	if err := s.db.Alerts().CreateChannel(ctx, w, req.Settings, MaxAlertChannels, c.Caller.UserID, s.now()); err != nil {
@@ -383,11 +425,14 @@ func (s *Service) changedAlertChannel(ctx context.Context, c *Call, id string) (
 func (s *Service) updateAlertChannel(ctx context.Context, c *Call, req *UpdateAlertChannelRequest) (*AlertChannelView, error) {
 	w := c.Object.(*storage.AlertChannel)
 	c.setTarget("alert_channel", w.ID, w.Name)
-	if req.Name == nil && req.Enabled == nil && req.HostEvents == nil && len(req.Settings) == 0 {
+	if req.Name == nil && req.Enabled == nil && req.HostEvents == nil && req.Events == nil && len(req.Settings) == 0 {
 		return nil, Errorf(apierror.CodeInvalidArgument, "nothing to change")
 	}
 	before := w.Target
 	if err := s.applyChannel(ctx, &req.AlertChannelFields, w); err != nil {
+		return nil, err
+	}
+	if err := s.applyEvents(ctx, c, &req.AlertChannelFields, w); err != nil {
 		return nil, err
 	}
 	if err := s.db.Alerts().UpdateChannel(ctx, w, req.Settings, c.Caller.UserID, s.now()); err != nil {

@@ -83,9 +83,9 @@ docker compose -f docker-compose.dev.yml up -d   # or: export COMPOSE_FILE=docke
     and use it once to create the first admin. The server deletes the
     file once the first admin exists, and the secret is no longer
     accepted.
-*   **Add Agents**: Click "Add Agent" in the UI to get a one-line
-    `curl ... | sh` command, signed and pinned to the project CA, to
-    deploy agents to your fleet.
+*   **Add hosts**: Click **Enroll agent** in the UI to get a one-line
+    `curl ... | sh` command that carries the server's key, run it on the
+    host, and approve the host under *Hosts*.
 
 ### Build from source
 
@@ -270,7 +270,7 @@ rotating the server link key.
 
 Open the server's address in a browser, or the desktop app
 (`platypus-desktop`), and sign in. A project has the tabs Overview,
-Hosts, Activity, Security, Inventory and Settings; a host's page has its
+Hosts, Alerts, Activity, Security, Inventory and Settings; a host's page has its
 terminal, files and what the plugins collect.
 
 ## Advanced usages
@@ -280,8 +280,10 @@ terminal, files and what the plugins collect.
 * [Permissions and roles](./docs/permissions.md)
 * [Host notes, tags and bulk actions](./docs/hosts.md): label hosts, filter by tag, run a command, upgrade agents or install a plugin on a tagged group
 * [Host report](./docs/host-report.md): one document about a host, kept to look at later, hand over or print
+* [Host timeline](./docs/host-timeline.md): logins, commands, changes, alerts and what was done through Platypus, by time
 * [Host inventory](./docs/host-inventory.md): environment variables and command history, permissions, policy, retention
-* [Alerts](./docs/alerts.md): new SSH keys, suspicious logins, new security findings, offline hosts
+* [Alerts](./docs/alerts.md): new SSH keys, suspicious logins, new security findings, offline hosts; [act on them with a webhook](./docs/alert-webhook.md)
+* [Inspections](./docs/inspections.md): a set of checks for all hosts, with a result kept for each run
 * [Hardening a server](./docs/hardening.md): what the defaults do, and what to do before it faces an untrusted network
 * [Agent link security](./docs/agent-link.md): the agent protocol, certificates and their renewal, host approval
 * Plugins: [installing](./docs/plugins/USERS.md), [writing](./docs/plugins/AUTHORS.md), [paginated collectors](./docs/plugins/COLLECTORS.md)

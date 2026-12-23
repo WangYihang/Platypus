@@ -23,7 +23,8 @@ control* to let it label hosts without also approving or archiving them
 (`hosts:manage`).
 
 **Report** makes [one document about the host](host-report.md) to hand over
-or print, and **Reports** has those made before.
+or print, and **Reports** has those made before. **Timeline** has
+[what happened on the host](host-timeline.md), by day.
 
 Rules:
 
@@ -153,6 +154,10 @@ in use of `status`, `os`, `machine_type` and `tag` with the number of
 hosts that have each (`[{"value", "count"}]`, at most 200 per filter).
 Hosts waiting for approval count in `status` only.
 
+A table with more than 200 rows loaded draws only the ones in view, and the
+rest as you scroll. Ctrl+F, Ctrl+A and printing draw all of them first; the
+menu entries of the browser for the first two do not, so use the keys.
+
 In the web UI the search, the filters and the order are in the URL under
 the same names, so a view can be bookmarked or shared. **Columns** adds
 primary IP, CPU, memory, egress IP, machine ID, machine type and security
@@ -226,6 +231,29 @@ A project or a host can be left out: *Usage* under the project's *Settings →
 Data collection*, or `"collect": {"metrics": false}` in the
 [policy](host-inventory.md#policy). Changes reach the agents within a minute.
 
+On Linux the records also say what was short, and why:
+
+- **Pressure** (`cpu_pressure`, `memory_pressure`, `io_pressure`) is the share
+  of the time in which at least one program had to wait for a processor, for
+  memory or for a disk. A high value does not mean a full host: a single
+  container at its own CPU limit is enough. It needs Linux 4.20 and is switched
+  off in some distributions, such as RHEL, until the host starts with the kernel
+  option `psi=1`; the values are absent then.
+- **Services** (`services`) are the up to ten that used most CPU or memory,
+  recorded only for minutes in which CPU or memory was at 90 % or CPU or memory
+  pressure at 20 %, and returned for ranges of up to 48 hours. A service is a
+  systemd unit, a container (the first 12 characters of its id) or, outside of
+  both, a program. Command lines are never sent.
+- **Processes ended for lack of memory** (`oom_kills`): the process, its
+  memory and service, and whether the service reached its own limit or the host
+  ran out. The agent finds them in the kernel's log, of which nothing else
+  leaves the host. When it does not run as root, or runs in a container, only their number is
+  known. The newest 500 of a host are kept, as long as the hours.
+
+The page draws the pressure as *Waiting for*, marks the ended processes in the
+memory chart and lists the last ten. The readings of a busy minute in the CPU
+and memory charts name the services.
+
 An [alert rule](alerts.md#rules) can watch disks, memory or CPU.
 
 What the values are:
@@ -240,18 +268,18 @@ What the values are:
 - **In a container** the kernel shows the CPU, memory and load of the whole
   machine; limits of the container are not taken into account.
 
-What it costs:
+What it costs, without services, which add about 220 bytes to a busy minute:
 
 | Hosts | Rows a second | 7 days of minutes (SQLite / PostgreSQL) | Hours, per year |
 |---|---|---|---|
-| 100 | 1.7 | 0.12 / 0.30 GB | 0.10 / 0.26 GB |
-| 1,000 | 17 | 1.2 / 3.0 GB | 1.0 / 2.6 GB |
-| 5,000 | 83 | 5.8 / 15 GB | 5.1 / 13 GB |
+| 100 | 1.7 | 0.13 / 0.31 GB | 0.11 / 0.27 GB |
+| 1,000 | 17 | 1.3 / 3.1 GB | 1.1 / 2.7 GB |
+| 5,000 | 83 | 6.6 / 16 GB | 5.7 / 14 GB |
 
-The server writes every 10 seconds: with 5,000 hosts 830 rows, in about 20 ms
-on SQLite and 27 ms on PostgreSQL, while 99 % of the other writes of the server
-take under 1.3 ms (0.5 ms on SQLite, 0.2 ms without the recording). Putting an hour of 5,000 hosts
-together takes 2 and 4 seconds, in the background. An agent uses about 1 ms of
+The server writes every 10 seconds: with 5,000 hosts, all of them busy, 830 rows
+in about 34 ms on SQLite and 43 ms on PostgreSQL, while 99 % of the other writes
+of the server take under 1.3 ms (0.6 ms on SQLite, 0.2 ms without the recording). Putting an hour of 5,000 hosts
+together takes 2 and 6 seconds, in the background. An agent uses about 1 ms of
 processor time a minute and sends about 110 bytes, before encryption; all
 its traffic, heartbeats and encryption included, was 3.3 KB a minute.
 
@@ -345,6 +373,12 @@ page scrolls over the card: zoom with the buttons, with Ctrl or Cmd and
 the wheel, or with two fingers. When no host has a known place, the card
 says why and offers the topology. A project without hosts does not have
 the card.
+
+With more than 50 hosts the topology draws one dot for each: green while
+its agent is connected, its border by the CPU load. The dots first show in
+rings around the server and move once the browser has arranged them by their
+links; a line below says so meanwhile. More than 1,500 hosts stay in rings,
+those with the fewest links between them and the server innermost.
 
 The page reads these besides the upgrade summaries, all with `hosts:read`:
 
@@ -572,7 +606,8 @@ task changes, about once a second at most; read the task again then.
 ### Upgrade agents
 
 The dialog upgrades the ticked agents to the latest published build;
-offline agents are skipped and reported. Over REST:
+offline agents are skipped and reported. Agents of v2.0.0-rc.1
+[need another way](upgrading.md#agents-of-v200-rc1). Over REST:
 
 ```sh
 curl -X POST -H "$H" "$API/agent_upgrades" \
