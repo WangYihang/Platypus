@@ -29,7 +29,7 @@ Platypus 采集每台 Linux 主机上有什么，保存在服务端，所以主�
 
 ## 前提条件
 
-- **Linux。** 环境变量和命令历史还有 [macOS 和 Windows](inventory/environment.md#macos-和-windows) 的采集程序，需要你自己安装。
+- **Linux。** 环境变量和命令历史还有 [macOS 和 Windows](inventory/environment.md#macos-和-windows) 的采集程序，需要你自己安装。[更新](inventory/software.md#windows-的更新)也支持 Windows。
 - **root。** 采集程序通过 agent 读取。agent 不是以 root 运行时，只能看到它的用户能读到的内容。
 - **较新的 agent。** 旧的 agent 得不到采集程序；视图里会说明，并有 *升级* 按钮。
 

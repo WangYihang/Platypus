@@ -90,7 +90,7 @@ Viewer 仍能查看主机详情、告警和报告，但看不到*文件*和*传�
 | `sys-files-read`：`list_dir`、`stat` | `files:read` |
 | `sys-files-write`：`mkdir`、`chmod`、`rename` | `files:write` |
 | `sys-files-write`：`delete` | `files:delete` |
-| `sys-security`：`security_scan`；`sys-config-audit`：`config_audit` | `hosts:scan` |
+| `sys-security`、`sys-security-windows`：`security_scan`；`sys-config-audit`：`config_audit` | `hosts:scan` |
 | `sys-pkg-linux`：`pending_updates` | `inventory:read` |
 | `sys-info`、`sys-procs-*`；`list_security_checks`、`list_config_auditors` | `hosts:read` |
 | 服务、软件包、监听的端口、连接、磁盘、挂载点、防火墙规则、文件 capability 和用户的列表，cron 任务，计划任务，系统日志 | 不需要其他权限 |

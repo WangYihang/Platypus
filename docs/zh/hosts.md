@@ -140,8 +140,34 @@ agent 每分钟发送一次主机的 CPU、内存、swap、磁盘和网络的用
 
 *文件*打开时先列出磁盘。用户映射的网络磁盘不会出现，因为 agent 以 SYSTEM 运行。没有盘符的卷在它所在的文件夹里，也列在*磁盘*里。
 页面上不显示 Windows 没有的内容，例如 `rwxr-xr-x`、sudoers 和负载。
+*更新和软件源* 显示[缺少哪些更新](inventory/software.md#windows-的更新)。
 
 以管理员身份安装时，agent 会[作为 Windows 服务](agent-link.md#作为-windows-服务运行)运行。
+
+### Windows 上的安全检查
+
+*安全问题* 会运行下面的检查。需要较新的 agent，只读取设置。
+
+| 检查 | 问题 | 严重程度 |
+|---|---|---|
+| `windows.defender` | 实时保护已关闭 | 高 |
+| | 病毒库超过 7 天没有更新 | 中 |
+| `windows.firewall` | 某个配置文件已关闭，或放行所有入站连接 | 中 |
+| `windows.rdp` | 远程桌面开着，但没有网络级别身份验证 | 中 |
+| `windows.smb1` | 主机通过 SMBv1 共享文件 | 中 |
+| `windows.administrators` | Administrators 里有 Everyone、Authenticated Users 或 Domain Users 这样的组 | 高 |
+| `windows.guest` | 来宾账号已启用 | 中 |
+| `windows.autologon` | 注册表里有自动登录用的明文密码 | 高 |
+| | 自动登录，但没有明文密码 | 低 |
+| `windows.uac` | 用户账户控制已关闭 | 中 |
+| | 不询问管理员 | 低 |
+| `windows.bitlocker` | 笔记本或平板电脑的系统盘没有加密 | 中 |
+| | 保护已暂停 | 低 |
+
+- 策略的设置优先于主机自己的设置。这时证据里会注明，需要在策略里修改。
+- 无法读取的内容显示为检查出错，而不是通过。服务器上的 Defender 处于被动模式、已停止或没有安装时也是这样：Windows Server 不会说明有没有别的防病毒软件在运行。
+- 组和账号按 SID 查找，所以与 Windows 的语言无关。不查询域里其他组的成员。
+- 注册表里如果有密码，离开主机的只有“有密码”这一点。
 
 ## 刷新页面
 

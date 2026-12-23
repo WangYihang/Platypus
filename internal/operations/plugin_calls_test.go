@@ -156,6 +156,7 @@ func TestGenericPluginCallRefusedForEveryone(t *testing.T) {
 		{"com.platypus.sys-devtools-linux", "collect_devtools"},
 		{"com.platypus.sys-git-repos-linux", "collect_git_repos"},
 		{"com.platypus.sys-pkg-audit-linux", "collect_package_audit"},
+		{"com.platypus.sys-pkg-audit-windows", "collect_package_audit"},
 		{"com.platypus.sys-home-proof", "write_proof"},
 		{"com.platypus.sys-process", "open"},
 		{"com.platypus.sys-brand-new", "anything"},

@@ -1,0 +1,22 @@
+[package]
+name = "sys-security-windows"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "sys_security_windows"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+collector = { path = "../../shared/collector" }
+powershell = { path = "../../shared/powershell" }
+extism-pdk = "1.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

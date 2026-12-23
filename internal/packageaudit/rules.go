@@ -12,7 +12,7 @@ import (
 
 // RulesVersion changes when a rule is added or judges differently. A host's
 // findings follow at its next collection.
-const RulesVersion = 2
+const RulesVersion = 3
 
 // Category is the findings' SecurityFinding.Category; with a dot it precedes
 // a flag in SecurityFinding.CheckID.
@@ -54,18 +54,18 @@ var rules = hostaudit.NewFlagRules(Category+".", Category,
 		ID:          securityUpdatesPending,
 		Title:       "Security updates are not installed",
 		Description: "The distribution has published fixes for security flaws in installed packages. There may be more since the host last refreshed its package lists.",
-		Remediation: "Install them: `apt upgrade`, `dnf upgrade --security` or `zypper patch --category security`.",
+		Remediation: "Install them: `apt upgrade`, `dnf upgrade --security` or `zypper patch --category security`; on Windows under Settings, Windows Update, or with `sconfig` on a server without a desktop. Windows usually has to restart after that.",
 	}, Severity: medium, Confidence: sure},
 	hostaudit.FlagRule{Rule: hostaudit.Rule{
 		ID:          listsOutdated,
 		Title:       "The host has not looked for updates for a long time",
-		Description: "The number of pending updates is as old as the package lists of the host, so newer fixes are not in it.",
-		Remediation: "Refresh the lists with `apt update`, `dnf makecache`, `zypper refresh`, `apk update` or, on Arch, `pacman -Syu`, which installs the updates too. Find out why it does not happen by itself.",
+		Description: "The number of pending updates is as old as the package lists of the host, on Windows as its last search, so newer fixes are not in it.",
+		Remediation: "Refresh the lists with `apt update`, `dnf makecache`, `zypper refresh`, `apk update` or, on Arch, `pacman -Syu`, which installs the updates too. On Windows, search under Settings, Windows Update, and check that the host reaches Microsoft or its WSUS server. Find out why it does not happen by itself.",
 	}, Severity: medium, Confidence: sure},
 	hostaudit.FlagRule{Rule: hostaudit.Rule{
 		ID:          restartNeeded,
 		Title:       "The host needs a restart to finish an update",
-		Description: "Fixes in the kernel, or in what the system asks a restart for, do not work before that.",
+		Description: "Fixes in the kernel, or in what the system asks a restart for, do not work before that. Windows installs no further updates until then.",
 		Remediation: "Restart the host when it suits.",
 	}, Severity: medium, Confidence: sure},
 	hostaudit.FlagRule{Rule: hostaudit.Rule{
@@ -173,9 +173,15 @@ func (it *Item) evidence(flag string) string {
 		return joined(it.Patch.Name, it.Patch.Severity)
 	case it.Update != nil:
 		u := it.Update
+		if u.Available == "" { // of Windows
+			return joined(u.Name, u.Severity, u.Advisory)
+		}
 		return joined(fmt.Sprintf("%s %s -> %s", u.Name, cmp.Or(u.Installed, "?"), u.Available), u.Severity, u.Advisory)
 	case it.Restart != nil:
 		r := it.Restart
+		if strings.HasPrefix(r.Running, "Windows ") { // which has no list of kernels
+			return joined(r.Reason, "running "+r.Running)
+		}
 		return joined(r.Reason, r.basis(), "running "+cmp.Or(r.Running, "not known"), "newest installed "+cmp.Or(r.Newest, "not known"))
 	case it.Repository != nil:
 		r := it.Repository

@@ -3,6 +3,7 @@ package bridge
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"time"
 
 	"google.golang.org/protobuf/encoding/protojson"
@@ -13,8 +14,14 @@ import (
 
 // securityPluginID owns SecurityScan + ListSecurityChecks. Both are
 // forwarders: the request is marshalled as protojson on the way in,
-// the response is decoded as protojson on the way out.
-const securityPluginID = "com.platypus.sys-security"
+// the response is decoded as protojson on the way out. Windows has a plugin
+// of its own, as sys-security reads files of Linux.
+func securityPluginID(goos string) string {
+	if goos == "windows" {
+		return "com.platypus.sys-security-windows"
+	}
+	return "com.platypus.sys-security"
+}
 
 // SecurityScan is the plugin-backed replacement for
 // agent.HandleSecurityScan.
@@ -33,7 +40,7 @@ func SecurityScan(reg *plugin.Registry) func(ctx context.Context, req *v2pb.Secu
 		}
 		started := time.Now()
 		r := reg.Invoke(ctx, &v2pb.PluginCallRequest{
-			PluginId: securityPluginID, Method: "security_scan", Payload: body,
+			PluginId: securityPluginID(runtime.GOOS), Method: "security_scan", Payload: body,
 		})
 		elapsed := time.Since(started)
 		if r.GetError() != "" {
@@ -60,7 +67,7 @@ func SecurityScan(reg *plugin.Registry) func(ctx context.Context, req *v2pb.Secu
 func ListSecurityChecks(reg *plugin.Registry) func(ctx context.Context, req *v2pb.ListSecurityChecksRequest) *v2pb.ListSecurityChecksResponse {
 	return func(ctx context.Context, _ *v2pb.ListSecurityChecksRequest) *v2pb.ListSecurityChecksResponse {
 		r := reg.Invoke(ctx, &v2pb.PluginCallRequest{
-			PluginId: securityPluginID, Method: "list_security_checks",
+			PluginId: securityPluginID(runtime.GOOS), Method: "list_security_checks",
 		})
 		if r.GetError() != "" {
 			return &v2pb.ListSecurityChecksResponse{Error: r.GetError()}

@@ -8681,6 +8681,8 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_packageaudit.Updates:
     properties:
+      installed_unix:
+        type: integer
       listed:
         description: Listed is lower than Total when there are too many.
         type: integer

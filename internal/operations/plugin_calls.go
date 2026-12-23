@@ -112,7 +112,7 @@ var systemPluginRules = func() map[string]map[string]pluginRule {
 	add(map[string]pluginRule{"process_list": needs(authz.HostsRead)}, perOS("procs")...)
 	add(map[string]pluginRule{
 		"security_scan": needs(authz.HostsScan), "list_security_checks": needs(authz.HostsRead),
-	}, "security")
+	}, "security", "security-windows")
 	add(map[string]pluginRule{
 		"config_audit": {needs: []authz.Action{authz.HostsScan}, text: []string{"match", "location"}, strict: true}, "list_config_auditors": needs(authz.HostsRead),
 	}, "config-audit")
@@ -129,7 +129,7 @@ var systemPluginRules = func() map[string]map[string]pluginRule {
 	add(map[string]pluginRule{"collect_network_security": masked}, "net-security-linux")
 	add(map[string]pluginRule{"collect_devtools": masked}, "devtools-linux")
 	add(map[string]pluginRule{"collect_git_repos": masked}, "git-repos-linux")
-	add(map[string]pluginRule{"collect_package_audit": {refused: refusedCollector}}, "pkg-audit-linux")
+	add(map[string]pluginRule{"collect_package_audit": {refused: refusedCollector}}, "pkg-audit-linux", "pkg-audit-windows")
 	add(map[string]pluginRule{"write_proof": serverOnly}, "home-proof")
 	add(map[string]pluginRule{"install_reboot": serverOnly}, "cron-reboot-linux")
 

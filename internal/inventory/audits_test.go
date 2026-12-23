@@ -178,3 +178,30 @@ func TestCollectPackageAudit(t *testing.T) {
 		}
 	}
 }
+
+// On Windows one plugin answers all, with more time for a page, and the package
+// manager of Linux is not asked.
+func TestPackageAuditOfWindows(t *testing.T) {
+	ctx := context.Background()
+	db, host := newInventoryTestDB(t)
+	host.AgentID, host.OS = "agent-windows", "windows"
+	svc := fakePluginAgent(t, host.AgentID, func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+		if pc.GetPluginId() != PackageAuditWindowsPluginID || pc.GetTimeoutMs() <= pluginCallTimeoutMS {
+			t.Errorf("%s asked, %d ms", pc.GetPluginId(), pc.GetTimeoutMs())
+		}
+		return pluginResp(item{"done": true, "items": []item{
+			{"item": "restart", "required": true, "reliable": true, "running": "Windows 20348.587"},
+			{"item": "pending", "manager": "windows", "updates_total": 1, "security_total": 1, "updates": []item{{"name": "Fix", "security": "yes", "advisory": "KB1"}}},
+		}})
+	})
+	audit, _, err := RefreshAudit(ctx, svc, db, host, storage.InventoryKindPackageAudit, storage.InventoryTriggerManual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if audit.Types["update"] != 1 || audit.Types["restart"] != 1 || audit.Incomplete {
+		t.Errorf("%+v", audit)
+	}
+	if found, err := db.HostAudits(storage.InventoryKindPackageAudit).Findings(ctx, host.ID); err != nil || len(found) != 2 {
+		t.Errorf("findings %v, %v", found, err)
+	}
+}

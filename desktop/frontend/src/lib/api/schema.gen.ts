@@ -6387,6 +6387,7 @@ export interface UpdateUserRequest {
 }
 
 export interface Updates {
+    installed_unix?: number;
     /** Listed is lower than Total when there are too many. */
     listed: number;
     manager?: string;
