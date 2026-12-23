@@ -1,11 +1,14 @@
 # The words of the first page. landing.zh.yaml has the same keys. After a
 # change here, change the Chinese too, then run "pnpm zh:done".
 # {release}, {next} and the other names in braces are filled in by Landing.astro.
-title: "Platypus: administer your own hosts from one place"
-description: "A self-hosted hub for the hosts you own: web terminal, files, inventory, security findings, alerts and plugins over one encrypted link."
-h1: Every host you own, one terminal away.
-lead: "Platypus is a server you run yourself. A small agent on each host connects to it over an encrypted link, and you work with the whole fleet in the browser: shells, files, inventory, security findings."
-install: 'Installs the server on Linux or macOS. Then follow the <a href="/docs/quickstart/">quickstart</a>, or use <a href="/docs/deploy-compose/">Docker Compose</a> or <a href="/docs/deploy-kubernetes/">Kubernetes</a>.'
+title: "Platypus: open-source host management"
+description: "Platypus is a server and an agent for each host. In the browser you can open terminals, transfer files, look up host information and receive alerts."
+h1: Platypus
+sub: Open-source host management
+lead: Platypus is a server and an agent for each host. Once they are installed, you can open terminals, transfer files, look up host information and receive alerts in the browser.
+ways: Ways to install
+guide: First login, upgrade and removal
+install: Put the name or address of your server in place of <code>platypus.example.com</code>.
 warning: "<strong>This installs {release}, a test version.</strong> Try it on a private network and keep it off the open internet. The next release brings security improvements."
 stage:
   alt: "An illustration of Platypus: a globe with hosts on it. One host is picked, and its terminal opens below and runs a few commands: web-01 in Frankfurt has no failed services, an old backup fills the disk of files-01 in Singapore, and pi-home in São Paulo is reached behind its router. Then the next host is picked."
@@ -13,46 +16,80 @@ stage:
   pause: Pause
   play: Play
   places: { web-01: Frankfurt, files-01: Singapore, pi-home: São Paulo }
-shot:
-  alt: "The overview of a project: security findings, a host waiting for approval and offline hosts first, then the fleet's figures and recent activity"
-  caption: The hosts, users and findings in this and the other pictures are examples.
+screens:
+  label: Pictures of the web interface
+  note: The hosts, users and findings in this and the other pictures are examples.
+  items:
+    - h: Overview
+      p: "What needs attention in a project comes first: findings, offline hosts, updates. Below are the hosts and the recent activity. {next}"
+      alt: "The overview of a project: security findings, a host waiting for approval and offline hosts first, then the fleet's figures and recent activity"
+    - h: Map
+      p: "The hosts on a map, flat or as a globe. The places come from their IP addresses and are approximate. {next}"
+      alt: "A globe with groups of hosts in Frankfurt, San Jose and São Paulo, and a list of the places beside it"
+    - h: Terminal
+      p: A terminal opens below the page and stays open when you go to another page.
+      alt: A terminal on a host with a few commands, open below the list of ports the host listens on
+    - h: SSH audit
+      p: "The settings the SSH server really uses, and the problems found in them. {next}"
+      alt: "The SSH audit of a host: two findings above the effective settings of sshd"
+    - h: Resource usage
+      p: "CPU, memory, load, disks and network, for the last hour up to the last 30 days. {next}"
+      alt: "The usage of a host over 24 hours: CPU, memory, load and network traffic"
+    - h: Bulk task
+      p: "One command on many hosts, with the output and the exit code of each. {next}"
+      alt: "A bulk task: one command on seven hosts, with the outcome and exit code of each"
 features:
-  - h: A shell in the browser, without opening a port
-    p: "The agent dials out, so a host behind NAT or a firewall needs no inbound rule. Open a terminal, browse files, upload and download, and replay recorded sessions later. A large upload goes on by itself after a lost connection, and <code>sz</code> and <code>rz</code> work in the terminal."
+  - h: Terminal and files
+    p: "Open a terminal on a host, browse its files, and upload and download them. Sessions are recorded and can be replayed. A large upload continues after a lost connection, and <code>sz</code> and <code>rz</code> work in the terminal. The agent connects to the server, so a host behind NAT or a firewall needs no inbound rule."
     more: '<a href="/docs/agent-link/">How the link works</a>, <a href="/docs/terminal/">the terminal</a> {next}'
-    alt: A terminal on a host, open below the host's page
-  - h: Know what is on each host
-    p: "Processes, packages, services, containers, SSH settings and keys, logins, environment and command history; hardware, developer tools, Git repositories, and which process listens on each port. Checks turn some of it into findings. Compare hosts side by side, or hand over a report about one."
+    alt: "Uploads and downloads: two wait to be continued, one failed because the disk is full, two are done"
+  - h: Host information
+    p: "A host's page lists its processes, packages, services, containers, SSH settings and keys, logins, environment, command history, hardware, developer tools and Git repositories, and which process listens on each port. Some of this is checked, and problems are listed as findings. You can compare hosts and export a report about one."
     more: '<a href="/docs/host-inventory/">Host inventory</a> and <a href="/docs/host-report/">reports</a> {next}'
-    alt: "The SSH audit of a host: two findings above the effective settings of sshd"
-  - h: Do it once for a hundred hosts
-    p: Tag hosts, filter by tag, then run a command, upgrade the agents or install a plugin on all of them. The task keeps going when you close the tab, and hosts that were offline can be retried.
+    alt: "A host's page: CPU, memory, load, disk and uptime, a note, and facts about the system"
+  - h: Bulk actions
+    p: Tag hosts and filter them by tag. You can run a command, upgrade the agents or install a plugin on all hosts you select. The task continues when you close the tab. Hosts that were offline can be retried.
     more: '<a href="/docs/hosts/">Tags and bulk actions</a> {next}'
-    alt: "A bulk task: one command on many hosts, with the outcome and exit code of each"
-  - h: See what happened while you were away
-    p: "Every host records its CPU, memory, disks and traffic once a minute. An alert opens for a new SSH key, a suspicious login, a new serious finding, a process that ran out of memory and, once you turn it on, a full disk. It can go to Slack, Telegram, Discord, Feishu, email, your phone or a webhook."
+    alt: The list of hosts, filtered to those that are online and tagged env=prod
+  - h: Resource usage and alerts
+    p: "Each host records its CPU, memory, disk and network usage once a minute. There are alerts for a new SSH key, a suspicious login, a new serious finding and a process that ran out of memory. The alert for a full disk has to be turned on. Alerts can be sent to Slack, Telegram, Discord, Feishu, email, a phone or a webhook."
     more: '<a href="/docs/hosts/#usage">Usage</a> and <a href="/docs/alerts/">alerts</a> {next}'
-    alt: "The usage of a host over 24 hours: CPU, memory, load and network traffic"
+    alt: "The channels alerts are sent to: Slack, a ticket system and Feishu"
 trio:
-  - h: Plugins in a sandbox
-    p: What the agent can read or do comes from signed WebAssembly plugins. Each one lists the commands and paths it may use, and gets nothing else.
+  - h: Plugins
+    p: Most of what the agent reads and does comes from signed WebAssembly plugins, which run in a sandbox. Each plugin lists the commands and paths it uses, and has no access to others.
     more: '<a href="/plugins/">Browse the plugins</a>'
-  - h: AI agents, on your terms
-    p: Claude Code and other MCP clients can look at the fleet with the rights of the user whose token they hold. Running commands is off until you allow it.
+  - h: AI clients
+    p: Claude Code and other MCP clients can read information about your hosts, with the rights of the user whose token they use. They cannot run commands until you allow it.
     more: '<a href="/docs/mcp/">Connect an agent</a> {next}'
-  - h: One file, or a cluster
-    p: The server is a single binary with the web interface and database built in. There is also a Compose setup and a Helm chart.
-    more: '<a href="/docs/quickstart/">Pick a way to run it</a>'
+  - h: Deployment
+    p: The server is one program with the web interface and a database in it. It can also run with Docker, Docker Compose or Helm.
+    more: '<a href="/docs/install/">Install</a>'
 evidence:
-  h: What the tests show, gaps included
-  p: "On {day}, a real server worked with a real agent in a container of each of these {distributions} distributions. Of {all} checks, {passed} passed, {failed} failed and {open} were not run."
+  h: Test results
+  p: "On {day}, a server was tested with an agent in a container of each of these {distributions} distributions. Of {all} checks, {passed} passed, {failed} failed and {open} were not run."
   legend: One square is one check. Green passed, amber failed, hollow was not run.
-  more: '<a href="/platforms/">See every platform and every feature</a>'
+  more: '<a href="/platforms/">Platforms and features</a>'
+# The names in square brackets are filled in by Voices.astro.
+figures:
+  h: The project on GitHub
+  stars: Stars
+  forks: Forks
+  contributors: Contributors, without bots
+  downloads: Downloads of release files since [since], all versions
+  note: "As of [day]. Of the downloads, [downloads2] are of version 2, which is new; the others are of version 1."
+comments:
+  h: Comments about version 1
+  p: These comments from GitHub are about version 1, which was a reverse shell manager. Version 2 is a new program.
+  about: About version 1
+  contributor: contributor
+  original: Original
+  translation: "Translation: "
 limits:
   h: Before you start
   items:
-    - '<strong>Linux is what is tested.</strong> Agents for {macos} and {windows} are built and most features are written for them, but nobody has recorded a test there. The <a href="/platforms/">platform matrix</a> says which is which.'
+    - '<strong>Only Linux has been tested.</strong> There are agents for {macos} and {windows}, and most features are written for them, but no test has been recorded there. The <a href="/platforms/">platforms page</a> has the details.'
     - '<strong>Version 2 is a release candidate.</strong> Parts marked {next} are on the main branch and not in {release}. <a href="/docs/whats-new/">What is new</a> has the list.'
-    - '<strong>Port forwarding is not there yet.</strong> It is planned in <a href="{repository}/issues/491">issue 491</a>.'
-    - "<strong>Only for hosts you own or are allowed to manage.</strong> An agent usually runs as root, so protect the server like the most important host you have."
+    - '<strong>There is no port forwarding yet.</strong> The plan is in <a href="{repository}/issues/491">issue 491</a>.'
+    - "<strong>Use it only for hosts you own or are allowed to manage.</strong> An agent usually runs as root, so whoever controls the server controls the hosts. Protect the server accordingly."
 next: next release

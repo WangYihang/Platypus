@@ -64,6 +64,40 @@ test("hosts map", async ({ page }) => {
     await shoot(page, "hosts-map", page.getByRole("group", { name: /^Map of the hosts/ }).getByRole("button", { name: /^Singapore/ }));
 });
 
+test("hosts globe", async ({ page }) => {
+    await fakeOverview(page, busyProject());
+    await page.goto(`${PROJECT}/hosts/map`);
+    await page.getByText("Globe", { exact: true }).click();
+    await shoot(page, "hosts-globe", page.getByRole("group", { name: /^Map of the hosts/ }).getByRole("button", { name: /^Frankfurt/ }));
+});
+
+test("host terminal", async ({ page }) => {
+    const prompt = "\x1b[32mroot@web-fra-01\x1b[0m:\x1b[34m~\x1b[0m# ";
+    const output = [
+        `${prompt}uptime -p`,
+        "up 5 weeks, 6 days, 6 hours",
+        `${prompt}df -h /var`,
+        "Filesystem      Size  Used Avail Use% Mounted on",
+        "/dev/vda2       200G  168G   32G  84% /var",
+        `${prompt}systemctl is-active nginx`,
+        "active",
+        prompt,
+    ].join("\r\n");
+    // Frames of the server start with their kind: 4 the shell, 0 its output.
+    await page.routeWebSocket(/\/terminal\/ws/, (ws) => {
+        let started = false;
+        ws.onMessage(() => {
+            if (started) return;
+            started = true;
+            ws.send(Buffer.from("4bash"));
+            ws.send(Buffer.from(`0${output}`));
+        });
+    });
+    await page.goto(`${HOST}/network`);
+    await page.getByRole("button", { name: "Open terminal", exact: true }).click();
+    await shoot(page, "host-terminal", page.getByText("systemctl is-active nginx").first());
+});
+
 test("host info", async ({ page }) => {
     await page.goto(`${HOST}/info`);
     await shoot(page, "host-info", page.getByText("/var is the fullest mount"), page.getByText("Drain it there"));

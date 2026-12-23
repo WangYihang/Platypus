@@ -1,0 +1,92 @@
+# The summaries on /changelog/ and /zh/changelog/, written by hand from
+# CHANGELOG.md and docs/upgrading.md. The full lists come from CHANGELOG.md.
+#
+# `heading` is the heading there, without the date. When "Unreleased" becomes a
+# release, change it here too: `pnpm check` fails for a version of the 2.x line
+# without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
+# Links are written as in CHANGELOG.md. `slug` is the address on the page.
+versions:
+  - heading: Unreleased
+    slug: next
+    en:
+      new:
+        - "The server records the CPU, memory, disk and network use of each host once a minute, and shows it on the page of the host."
+        - "Alerts: a new SSH key, a login after many failed ones, a new serious security finding or a process ended for lack of memory opens an alert. Alerts can go to Slack, Feishu / Lark, Telegram, WeCom, DingTalk, Discord, email, phones or a webhook."
+        - "For Linux hosts there are new views: SSH settings and keys, logins and sudo, what starts by itself, containers, hardware, credential files, developer tools, Git repositories, package updates and network security."
+        - "A command, an agent upgrade or a plugin installation on many hosts has a page of its own. It shows the result of each host and can try failed hosts again."
+        - "Uploads of more than 8 MiB continue after a lost connection. In v2.0.0-rc.1 a file of more than 256 KiB that was uploaded with the button or saved in the editor kept only its last part; this is fixed."
+        - "The web terminal works on Windows hosts and on hosts without bash. `sz` and `rz` move files through it, but not on Windows."
+      upgrade:
+        - "Back up the database and the key that encrypts the CA (the KEK). There is no way back to the older version without a backup."
+        - "Let the first start finish. It changes the database, which took 3 to 8 minutes on SQLite and about 1 minute on PostgreSQL with 1,000 hosts and a year of data."
+        - "Replace the agents of v2.0.0-rc.1 within 30 days of their enrollment. They cannot renew their certificates, and most cannot upgrade themselves. On Linux and macOS, [one command on the host](docs/upgrading.md#agents-of-v200-rc1) does it. On Windows, stop the agent and run a new install command."
+        - "If the server is behind a reverse proxy, name the proxy with `--trusted-proxy`. The Helm chart does this when an Ingress or HTTPRoute is enabled."
+        - "Sign your own plugins again before you upgrade the server, including those in `<data-dir>/system-plugins/`. `platypus-cli plugin sign` now needs `--manifest`."
+        - "If you put your own `cert.pem` in the data directory, check that the server still uses it. The older version could replace it."
+      breaking:
+        - "Viewers can no longer list, preview or download files on hosts. This needs the role operator. See [reading files](docs/permissions.md#reading-files)."
+        - "REST API: lists return 50 rows by default and at most 200, with `next_cursor` for the next page. Every error is JSON with a `code`. A request body has a size limit. See [the API guide](docs/api.md)."
+        - "A second agent with the same data directory exits. To move a host to another server, stop its agent first."
+        - "An agent that enrolls with the identifiers of another agent's host becomes a new host that waits for approval. This also happens when the agent of a machine is installed again."
+        - "A new server refuses plugins from unknown publishers. An existing deployment keeps accepting them until you change the setting. A plugin upgrade that asks for more permissions needs your approval."
+        - "The mesh is off in new deployments and stays on in existing ones. No host needs it."
+        - "The server opens at most 30 connections to PostgreSQL. Change this with `--database-max-connections`."
+    zh:
+      new:
+        - "服务端每分钟记录一次每台主机的 CPU、内存、磁盘和网络用量，可以在主机页面上查看。"
+        - "新增告警：出现新的 SSH 密钥、多次失败后登录成功、新的严重安全问题，或进程因内存不足被杀时，会产生告警。告警可以发到 Slack、飞书、Telegram、企业微信、钉钉、Discord、邮箱、手机或 webhook。"
+        - "Linux 主机新增了这些页面：SSH 配置和密钥、登录和 sudo 记录、自启动项、容器、硬件、凭据文件、开发工具、Git 仓库、软件包更新、网络安全。"
+        - "在多台主机上执行命令、升级 agent 或安装插件时，会有一个单独的任务页面，列出每台主机的结果，失败的主机可以重试。"
+        - "超过 8 MiB 的上传断线后会接着传。在 v2.0.0-rc.1 里，用上传按钮上传或在编辑器里保存超过 256 KiB 的文件，只会留下最后一段，这个问题已经修复。"
+        - "网页终端可以在 Windows 主机和没有 bash 的主机上使用。终端里可以用 `sz` 和 `rz` 传文件，Windows 主机除外。"
+      upgrade:
+        - "先备份数据库和加密 CA 的密钥（KEK）。升级后要退回旧版本，只能用备份恢复。"
+        - "第一次启动时不要中途停掉服务端。它要改动数据库：在有 1,000 台主机、一年数据的情况下，SQLite 用了 3 到 8 分钟，PostgreSQL 用了大约 1 分钟。"
+        - "v2.0.0-rc.1 的 agent 要在注册后 30 天内换掉。它们不能续期证书，大多数也不能自己升级。在 Linux 和 macOS 上，[在主机上执行一条命令](docs/upgrading.md#agents-of-v200-rc1)就可以更换；在 Windows 上，先停掉 agent，再运行新的安装命令。"
+        - "如果服务端在反向代理后面，用 `--trusted-proxy` 指定代理的地址。使用 Helm chart 并启用了 Ingress 或 HTTPRoute 时会自动设置。"
+        - "你自己的插件要在升级服务端之前重新签名，包括 `<data-dir>/system-plugins/` 里的插件。`platypus-cli plugin sign` 现在必须带 `--manifest`。"
+        - "如果你在数据目录里放了自己的 `cert.pem`，请检查服务端是否还在使用它，旧版本可能已经把它替换掉了。"
+      breaking:
+        - "查看者（viewer）不能再列出、预览或下载主机上的文件，需要操作员（operator）角色。见[读取文件](docs/permissions.md#reading-files)。"
+        - "REST API：列表默认返回 50 条，最多 200 条，用 `next_cursor` 取下一页。所有错误都是带 `code` 的 JSON。请求体有大小限制。见 [API 指南](docs/api.md)。"
+        - "同一个数据目录只能运行一个 agent，第二个会退出。要把主机换到另一个服务端，先停掉它的 agent。"
+        - "如果 agent 注册时上报的标识属于另一个 agent 的主机，它会成为一台等待批准的新主机。在同一台机器上重装 agent 也是这样。"
+        - "新部署的服务端会拒绝未知发布者的插件。已有的部署仍然接受，直到你修改这项设置。插件升级时如果要求更多权限，需要你批准。"
+        - "新部署默认关闭 mesh，已有的部署保持开启。没有主机必须依赖它。"
+        - "服务端最多打开 30 个 PostgreSQL 连接，可以用 `--database-max-connections` 修改。"
+  - heading: v2.0.0-rc.1
+    slug: v2.0.0-rc.1
+    en:
+      new:
+        - "`platypus-server` starts without any flags. `platypus-server install` sets it up as a systemd service on Linux."
+        - "There is a Docker Compose file and a Helm chart for Kubernetes."
+        - "The server can use PostgreSQL instead of SQLite, and keep recordings and agent files in S3-compatible storage."
+        - "Several servers can run as one deployment, with PostgreSQL and S3. They can be upgraded one after the other without downtime."
+        - "An MCP server lets AI agents list hosts, processes and files and read files, with the permissions of an access token. Running commands is off unless `--mcp-allow-exec` is set."
+        - "New plugins for Linux read systemd services, the journal and disk usage."
+      upgrade:
+        - "Set `--log-file` if you need a log file. The server now writes its log to stdout as JSON."
+        - "If a host configuration or install token names the plugin `com.platypus.sys-procs`, change it to `com.platypus.sys-procs-linux`. Change `com.platypus.sys-tunnel-pull` to `com.platypus.sys-tunnel-tcp`."
+        - "For development, use `docker-compose.dev.yml` in place of `docker-compose.yml`, and `scripts/task` in place of `make`."
+      breaking:
+        - "Live events go only to users who may see the project they belong to."
+        - "The list of security findings uses `limit` and `cursor`. `page` and `page_size` are gone."
+        - "Search in the activity log finds words by their beginning. Repeated reads of the same file or directory within 5 minutes are one entry."
+        - "Release files are plain binaries, named for example `platypus-server_linux_amd64`. They are no longer packed in archives."
+    zh:
+      new:
+        - "`platypus-server` 不带任何参数就能启动。在 Linux 上可以用 `platypus-server install` 把它装成 systemd 服务。"
+        - "提供 Docker Compose 文件，以及用于 Kubernetes 的 Helm chart。"
+        - "服务端可以用 PostgreSQL 代替 SQLite，会话录像和 agent 文件可以存到兼容 S3 的存储里。"
+        - "配合 PostgreSQL 和 S3，多个服务端可以组成一个部署，逐个升级时服务不中断。"
+        - "新增 MCP 服务，AI 客户端可以按访问令牌的权限列出主机、进程和文件，并读取文件。执行命令默认关闭，要用 `--mcp-allow-exec` 开启。"
+        - "新增 Linux 插件，用来查看 systemd 服务、系统日志（journal）和磁盘用量。"
+      upgrade:
+        - "服务端日志现在以 JSON 格式输出到 stdout。如果需要日志文件，请设置 `--log-file`。"
+        - "如果主机配置或安装令牌里写了插件 `com.platypus.sys-procs`，请改成 `com.platypus.sys-procs-linux`；`com.platypus.sys-tunnel-pull` 请改成 `com.platypus.sys-tunnel-tcp`。"
+        - "开发环境的 `docker-compose.yml` 改名为 `docker-compose.dev.yml`，`make` 换成了 `scripts/task`。"
+      breaking:
+        - "实时事件只发给有权查看相应项目的用户。"
+        - "安全问题列表改用 `limit` 和 `cursor` 分页，不再支持 `page` 和 `page_size`。"
+        - "活动日志按单词开头搜索。5 分钟内重复读取同一个文件或目录，只记为一条。"
+        - "发布文件改为单独的可执行文件，例如 `platypus-server_linux_amd64`，不再打包成压缩包。"

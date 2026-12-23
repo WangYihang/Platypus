@@ -1,0 +1,86 @@
+---
+// The changelog in one language. The full lists are English in both.
+import { getCollection } from "astro:content";
+import Base from "./Base.astro";
+import { langOf } from "../lib/i18n.mjs";
+import { readLog } from "../lib/changelog.mjs";
+import { BASE, REPOSITORY } from "../../site.config.mjs";
+
+const lang = langOf(Astro.url.pathname.slice(BASE.length));
+const en = lang === "en";
+const t = en ? {
+  title: "Changelog", h1: "Changelog", description: "What changed in each version of Platypus, and what to do when you upgrade.",
+  lead: "What changed in each version, and what to do when you upgrade. The newest version is at the top.",
+  next: "Next version, not released yet", versions: "Versions", feed: "Atom feed",
+  new: "What is new", upgrade: "When you upgrade", breaking: "Breaking changes", full: "Full list",
+  guide: "The upgrade guide", one: "Version 1", oneText: "Versions 1.0.0 to 1.5.1 were a different program. They are not part of this list.", oneMore: "About version 1", releases: "All releases on GitHub",
+} : {
+  title: "Platypus 更新日志", h1: "更新日志", description: "Platypus 每个版本的改动，以及升级时要做的事。",
+  lead: "这里列出每个版本的改动，以及升级时要做的事。最新的版本在最上面。",
+  next: "下个版本，尚未发布", versions: "版本", feed: "Atom 订阅",
+  new: "新增内容", upgrade: "升级时要做的事", breaking: "不兼容的改动", full: "完整列表", fullNote: "完整列表只有英文版。",
+  guide: "升级指南", one: "第 1 版", oneText: "1.0.0 到 1.5.1 是另一个程序，不在这份日志里。", oneMore: "第 1 版的说明", releases: "GitHub 上的所有版本",
+};
+const entries = Object.fromEntries((await getCollection("changelog")).map((e) => [e.id, e.data]));
+const versions = readLog().map((v) => entries[v.heading]);
+const name = (v) => (v.date ? v.heading : t.next);
+const PARTS = ["new", "upgrade", "breaking"];
+// Links inside English text need no mark that they are English.
+const english = (html) => (en ? html : html.replaceAll('<a href="/', '<a hreflang="en" href="/'));
+---
+<Base title={en ? "Platypus changelog" : t.title} description={t.description} crumb={t.h1}>
+  <div class="wrap page changelog">
+    <div class="page-head">
+      <h1>{t.h1}</h1>
+      <p class="lead">{t.lead}</p>
+      <nav aria-label={t.versions}>
+        <ul class="list">
+          {versions.map((v) => <li><a href={`#${v.slug}`}>{name(v)}</a></li>)}
+          <li><a href="#v1">{t.one}</a></li>
+          <li><a href={`${en ? "" : "/zh"}/changelog/atom.xml`}>{t.feed}</a></li>
+        </ul>
+      </nav>
+    </div>
+    {versions.map((v) => {
+      const s = v.summary[en ? "en" : "zh"] ?? {};
+      return (
+        <section aria-labelledby={v.slug}>
+          <h2 id={v.slug}><a href={`#${v.slug}`}>{name(v)}</a>{v.date && <time datetime={v.date}>{v.date}</time>}</h2>
+          {PARTS.filter((p) => s[p]).map((p) => <><h3>{t[p]}</h3><div class="text" set:html={s[p]} />{p === "upgrade" && !v.date && <p><a href="/docs/upgrading/">{t.guide}</a></p>}</>)}
+          <h3>{t.full}</h3>
+          {!en && <p class="soft">{t.fullNote}</p>}
+          <div class="full" data-pagefind-ignore lang={en ? undefined : "en"}>
+            {v.groups.map((g) => <details><summary>{g.title} <span class="soft">{g.count}</span></summary><div class="text" set:html={english(g.html)} /></details>)}
+          </div>
+        </section>
+      );
+    })}
+    <section aria-labelledby="v1">
+      <h2 id="v1"><a href="#v1">{t.one}</a></h2>
+      <p>{t.oneText} <a href="/v1/">{t.oneMore}</a>{en ? ". " : "　"}<a href={`${REPOSITORY}/releases`}>{t.releases}</a>{en && "."}</p>
+    </section>
+  </div>
+</Base>
+<style>
+  .changelog { max-width: 820px; }
+  .list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; }
+  section { padding-top: 40px; border-top: 1px solid var(--color-border); }
+  section + section { margin-top: 56px; }
+  h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+  h2 a { text-decoration: none; }
+  h2 a:hover { text-decoration: underline; }
+  time { font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+  h3 { margin: 32px 0 12px; }
+  section p { margin-top: 12px; }
+  .text :global(:is(ul, ol)) { padding-left: 22px; }
+  .text :global(li) { color: #d4d4d4; }
+  .text :global(li + li) { margin-top: 8px; }
+  .text :global(:is(p, ul, pre) + :is(p, ul, pre)), .text :global(li > ul) { margin-top: 8px; }
+  .text :global(code) { background: var(--color-surface); padding: 1px 5px; border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+  .full { margin-top: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .full details + details { border-top: 1px solid var(--color-border); }
+  summary { padding: 11px 16px; cursor: pointer; }
+  summary:hover { background: var(--color-surface); }
+  summary span { margin-left: 6px; font-size: 14px; }
+  .full .text { padding: 4px 16px 20px; font-size: 15px; }
+</style>

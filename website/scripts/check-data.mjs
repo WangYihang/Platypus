@@ -5,6 +5,8 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { load } from "js-yaml";
 import { docsMatrix } from "./docs-matrix.mjs";
+import { FILE, localTags, since } from "./since.mjs";
+import { RELEASE } from "../site.config.mjs";
 import { EMBEDDED, REPO, systemPlugins, verify } from "./plugins.mjs";
 
 const read = (f) => readFileSync(path.join(REPO, "website/data", f), "utf8");
@@ -62,6 +64,16 @@ for (const entry of list) {
     else wrong.push(`${name}: in mandatorySystemPlugins, but there is no such plugin`);
 }
 for (const p of plugins) if (!p.platforms.optional && !automatic.has(p.id)) wrong.push(`${p.id.replace("com.platypus.", "")}: not in mandatorySystemPlugins, so its platforms.yaml needs "optional: true"`);
+// Every release of version 2 has a summary, in both languages.
+const headings = [...readFileSync(path.join(REPO, "CHANGELOG.md"), "utf8").matchAll(/^## (\S+)/gm)].map((m) => m[1]);
+const summaries = load(read("changelog.yaml")).versions;
+for (const h of headings.filter((x) => x.startsWith("v2."))) for (const lang of ["en", "zh"]) if (!summaries.find((s) => s.heading === h)?.[lang]?.new?.length) wrong.push(`${h}: no summary (${lang}) in data/changelog.yaml`);
+for (const s of summaries) if (!headings.includes(s.heading)) wrong.push(`data/changelog.yaml: CHANGELOG.md has no version ${s.heading}`);
+
+// since.json follows the tags. A clone without them can only look at the release.
+const known = JSON.parse(readFileSync(FILE, "utf8")), tags = localTags();
+const newer = tags.some((t) => !known.releases.some((r) => r.tag === t)), all = known.releases.every((r) => tags.includes(r.tag));
+if (!known.releases.some((r) => r.tag === RELEASE) || newer || (all && JSON.stringify(since(tags)) !== JSON.stringify(known))) wrong.push('data/since.json is out of date: run "pnpm since" in website/, with the git tags');
 if (!docsMatrix()) wrong.push('docs/plugins/CROSS_PLATFORM.md is out of date: run "pnpm docs:matrix" in website/');
 if (wrong.length) { console.error(wrong.join("\n")); process.exit(1); }
 // No error, since the page says "not tested" there, but worth knowing.

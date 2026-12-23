@@ -19,6 +19,7 @@ never published. For development from a checkout, use
 images and runs the dev agent publisher).
 
 * [Quickstart](#quickstart)
+* [From the quick file](#from-the-quick-file)
 * [Configuration](#configuration)
 * [Upgrading](#upgrading)
 * [Backup and restore](#backup-and-restore)
@@ -122,6 +123,24 @@ cd Platypus/deploy/compose
 [observability](observability.md#probe-contract)). Logs are JSON on
 stdout: `docker compose logs -f platypus-server`. The json-file log
 driver keeps 5 files of 50 MB per container.
+
+## From the quick file
+
+[Install](install.md#docker-compose) has a shorter way: one file,
+`deploy/compose/quick/compose.yaml`, without a checkout. There the server
+makes the KEK itself and keeps it on the volume `platypus_platypus_key`, on the
+same machine as the data. This setup has the same project name and data
+volume, so it goes on with that data. Take the KEK along instead of making one in step 2
+(`<folder>` is the one with `compose.yaml`):
+
+```bash
+(umask 077 && mkdir -p secrets && docker compose -f <folder>/compose.yaml cp platypus-server:/home/nonroot/ca.kek - | tar -xO > secrets/ca.kek)
+sudo chown 65532:65532 secrets/ca.kek
+docker compose up -d --wait
+```
+
+The new container replaces the old one. The copy of the KEK on the old volume
+stays until you remove it: `docker volume rm platypus_platypus_key`.
 
 ## Configuration
 

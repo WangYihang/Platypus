@@ -1,0 +1,9 @@
+# What users wrote on GitHub about version 1, for the first page. To take one
+# away, delete its entry. Word for word: only "…" may stand for words left out,
+# and "pnpm figures:save" compares each one with the original.
+# `id` is the comment, `in` the issue or pull request it stands in.
+- { by: jreiners, year: 2019, in: issues/16, id: 499757712, lang: en, text: "This is by far the nicest and cleanest reverse shell server I've ever seen, thanks for the tip.", zh: 这是我见过最好、最干净的反弹 shell 服务端，谢谢你的提示。 }
+- { by: yeya24, year: 2019, in: pull/17, id: 507635652, lang: en, contributor: true, text: "… It is really a nice project. …", zh: ……这个项目真的很不错。…… }
+- { by: l50, year: 2020, in: issues/23, id: 704596411, lang: en, text: "… I ended up using your tool in a demo for a DEF CON talk I gave last year: … Great work, keep it up!", zh: ……我去年在 DEF CON 的一次演讲里，用你的工具做了演示：……做得很好，继续加油！ }
+- { by: G0ne, year: 2021, in: issues/71, id: 902655798, lang: en, text: "Thanks to you for creating such an awesome project! …", zh: 感谢你做出这么棒的项目！…… }
+- { by: pinkiecircle, year: 2021, in: issues/35, id: 820092173, lang: zh, text: 谢谢大佬解答。工具很棒。, en: Thank you for the answer. The tool is great. }

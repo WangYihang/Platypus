@@ -2,9 +2,11 @@
 import { pageOf } from "../lib/directory.mjs";
 import Base from "../layouts/Base.astro";
 import Mark from "../components/Mark.astro";
+import { words } from "../lib/cells.mjs";
 import { OS, STATUS, architectures, count, groups, runs, short, targets } from "../lib/matrix.mjs";
 import { REPOSITORY } from "../../site.config.mjs";
 
+const about = words();
 const { arch, os } = architectures();
 const NAMES = { ...OS, freebsd: "FreeBSD", openbsd: "OpenBSD", netbsd: "NetBSD", android: "Android" };
 // The same note on several systems is written once.
@@ -15,11 +17,12 @@ const notes = (row) => {
 };
 const tested = (row) => targets.filter((t) => row.cells[t.id].test);
 ---
-<Base title="Platforms: what Platypus can do on your system" description="Every feature of Platypus on Linux distributions, macOS and Windows: tested, expected, limited or not supported." crumb="Platforms">
+<Base title="Platforms, Platypus" description="Every feature of Platypus on Linux distributions, macOS and Windows: tested, expected, limited or not supported." crumb="Platforms">
   <div class="wrap page">
     <div class="page-head">
-      <h1>What works on your system</h1>
-      <p class="lead">“Tested” means that a recorded test ran there and passed. Everything else says what it is. Open a row for what it reads, what it needs and what is missing.</p>
+      <h1>Platforms</h1>
+      <p class="lead">The features of Platypus on each system. “Tested” means that a recorded test ran there and passed. Open a row to see what the feature reads, what it needs and what is missing.</p>
+      <p class="soft small" id="cell-hint" hidden>Point at a mark, or tap it, to see since which version it is there and what the last test saw. With the keyboard, go to a mark with Tab and to the others with the arrow keys. A version says that the feature was in it, not that it was tested then.</p>
       <ul class="legend">{Object.entries(STATUS).map(([k, v]) => <li><Mark status={k} />{v} <span class="soft">{count(k)}</span></li>)}</ul>
     </div>
 
@@ -35,7 +38,7 @@ const tested = (row) => targets.filter((t) => row.cells[t.id].test);
             <>
               <tr class="row" role="row">
                 <th role="rowheader" scope="row"><button type="button" aria-expanded="true" aria-controls={`about-${r.id}`}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 2.5 3.5 3.5L4 9.5" /></svg>{r.title}</button></th>
-                {targets.map((t) => <td role="cell" title={`${t.name}: ${STATUS[r.cells[t.id].status]}`}><span class="on">{t.name}</span><Mark status={r.cells[t.id].status} /><span class="vh">{STATUS[r.cells[t.id].status]}</span></td>)}
+                {targets.map((t) => <td role="cell" data-about={about.code(r, t)}><span class="on">{t.name}</span><Mark status={r.cells[t.id].status} /><span class="vh">{STATUS[r.cells[t.id].status]}</span></td>)}
               </tr>
               <tr class="about" id={`about-${r.id}`} role="row"><td role="cell" colspan={targets.length + 1}>
                 <dl>
@@ -51,9 +54,12 @@ const tested = (row) => targets.filter((t) => row.cells[t.id].test);
         </tbody>
       ))}
     </table>
+    <div class="cell-box" id="cell-box" role="tooltip" popover="manual"></div>
+    <p class="vh" id="cell-said" role="status"></p>
+    <script is:inline type="application/json" id="cell-words" set:html={JSON.stringify(about.list).replaceAll("<", "\\u003c")} />
 
     <section>
-      <h2>How this was tested</h2>
+      <h2>How the tests work</h2>
       <p class="soft">A script starts a real server, connects a real agent in a container of each distribution, lets the server install its signed plugins, and calls each one. Before a call it puts something known on the host, such as a cron job or an SSH key, and looks for it in the answer. Containers are tested with Podman, not with Docker or containerd. A container has no systemd and does not reboot, and it shares the kernel of the machine it runs on, so services, the journal, reboots and upgrades stay untested until they run on a real machine (<a href={`${REPOSITORY}/issues/489`}>issue 489</a>).</p>
       <div class="scroll" tabindex="0" role="region" aria-label="Test runs"><table class="plain">
         <thead><tr><th scope="col">System</th><th scope="col">CPU</th><th scope="col">Where</th><th scope="col">Passed</th><th scope="col">Agent</th><th scope="col">Date</th></tr></thead>
@@ -65,7 +71,7 @@ const tested = (row) => targets.filter((t) => row.cells[t.id].test);
 
     <section>
       <h2>Processors</h2>
-      <p class="soft">What a release has an agent for. Being built is not being tested: the runs above were all on amd64. The server and the command line tool are built for Linux, macOS and Windows on amd64 and arm64.</p>
+      <p class="soft">The systems and processors a release has an agent for. The runs above were all on amd64; the other builds have not been tested. The server and the command line tool are built for Linux, macOS and Windows on amd64 and arm64.</p>
       <div class="scroll" tabindex="0" role="region" aria-label="Agent builds by processor"><table class="plain arch">
         <thead><tr><th scope="col">Agent for</th>{arch.map((a) => <th scope="col" class="mono">{a}</th>)}</tr></thead>
         <tbody>{os.map((o) => <tr><th scope="row">{NAMES[o.goos] ?? o.goos}</th>{arch.map((a) => <td>{o.built.includes(a) ? "built" : <span aria-label="not built">–</span>}</td>)}</tr>)}</tbody>
@@ -74,12 +80,95 @@ const tested = (row) => targets.filter((t) => row.cells[t.id].test);
   </div>
   <script>
     // Rows are open without a script; with one they start closed.
-    for (const b of document.querySelectorAll<HTMLButtonElement>(".matrix button")) {
+    for (const b of document.querySelectorAll<HTMLButtonElement>(".matrix th button")) {
       const about = document.getElementById(b.getAttribute("aria-controls")!)!;
       const set = (open: boolean) => { b.setAttribute("aria-expanded", String(open)); about.hidden = !open; };
       set(location.hash === `#${about.id}`);
       b.addEventListener("click", () => set(about.hidden));
     }
+
+    // The marks become buttons that open one shared box. A row is one stop of
+    // the Tab key; the arrow keys go on from there.
+    const words: string[] = JSON.parse(document.getElementById("cell-words")!.textContent!);
+    const box = document.getElementById("cell-box")!, said = document.getElementById("cell-said")!;
+    const grid: HTMLButtonElement[][] = [];
+    let at: HTMLButtonElement | undefined, pinned = false, later = 0;
+    document.getElementById("cell-hint")!.hidden = false;
+
+    const place = () => {
+      if (!at) return;
+      const r = at.getBoundingClientRect(), gap = 8;
+      const top = document.querySelector(".site-header")!.getBoundingClientRect().bottom;
+      // Out of view, also while the page still scrolls to a mark that got the focus.
+      box.style.visibility = r.bottom < top || r.top > innerHeight ? "hidden" : "visible";
+      const below = r.bottom + gap + box.offsetHeight <= innerHeight || r.top - gap - box.offsetHeight < top;
+      box.style.top = `${below ? r.bottom + gap : r.top - gap - box.offsetHeight}px`;
+      box.style.left = `${Math.max(16, Math.min(r.left + r.width / 2 - box.offsetWidth / 2, document.documentElement.clientWidth - box.offsetWidth - 16))}px`;
+    };
+    const close = () => {
+      clearTimeout(later);
+      at?.removeAttribute("aria-describedby");
+      at = undefined; pinned = false; said.textContent = "";
+      if (box.matches(":popover-open")) box.hidePopover();
+    };
+    const show = (b: HTMLButtonElement) => {
+      clearTimeout(later);
+      if (at === b) return;
+      close();
+      const cell = b.parentElement!, name = cell.parentElement!.querySelector("th")!.textContent!.trim();
+      const title = document.createElement("strong"), status = document.createElement("p"), list = document.createElement("dl");
+      title.textContent = `${name}: ${b.querySelector(".on")!.textContent}`;
+      status.append(b.querySelector("svg")!.cloneNode(true), b.querySelector(".vh")!.textContent!);
+      const parts = cell.dataset.about!.split(" ").map((n) => words[Number(n)]);
+      for (let i = 0; i < parts.length; i += 2) {
+        const dt = document.createElement("dt"), dd = document.createElement("dd");
+        dt.textContent = parts[i]; dd.textContent = parts[i + 1];
+        list.append(dt, " ", dd, " ");
+      }
+      box.replaceChildren(title, " ", status, " ", list);
+      at = b;
+      b.setAttribute("aria-describedby", box.id);
+      box.showPopover();
+      place();
+    };
+    const leave = () => { if (!pinned) { clearTimeout(later); later = window.setTimeout(close, 200); } };
+
+    for (const row of document.querySelectorAll(".matrix .row")) {
+      const y = grid.length;
+      grid.push([...row.querySelectorAll<HTMLElement>("td")].map((td, x) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "cell"; b.tabIndex = x ? -1 : 0;
+        b.append(...td.childNodes);
+        td.append(b);
+        b.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch" && !pinned) show(b); });
+        b.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") leave(); });
+        b.addEventListener("focus", () => {
+          for (const other of grid[y]) other.tabIndex = other === b ? 0 : -1;
+          if (b.matches(":focus-visible")) show(b);
+        });
+        b.addEventListener("blur", () => { if (at === b) close(); });
+        // The first click or tap keeps the box open, the next one closes it.
+        b.addEventListener("click", () => {
+          if (at === b && pinned) return close();
+          show(b);
+          pinned = true;
+          said.textContent = box.textContent;
+        });
+        b.addEventListener("keydown", (e) => {
+          const [dy, to] = ({ ArrowLeft: [0, x - 1], ArrowRight: [0, x + 1], ArrowUp: [-1, x], ArrowDown: [1, x], Home: [0, 0], End: [0, grid[y].length - 1] } as Record<string, number[]>)[e.key] ?? [];
+          if (dy === undefined || e.ctrlKey || e.metaKey || e.altKey) return;
+          e.preventDefault();
+          grid[y + dy]?.[to]?.focus();
+        });
+        return b;
+      }));
+    }
+    box.addEventListener("pointerenter", () => clearTimeout(later));
+    box.addEventListener("pointerleave", leave);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    document.addEventListener("pointerdown", (e) => { if (at && !at.contains(e.target as Node) && !box.contains(e.target as Node)) close(); });
+    addEventListener("scroll", place, { passive: true });
+    addEventListener("resize", place);
   </script>
 </Base>
 <style>
@@ -94,8 +183,15 @@ const tested = (row) => targets.filter((t) => row.cells[t.id].test);
   .row > * { border-top: 1px solid var(--color-border); }
   .row td { text-align: center; width: 7.6%; padding: 0 4px; }
   .row:hover > * { background: var(--color-surface); }
-  .row button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px; cursor: pointer; }
+  .row th button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px; cursor: pointer; }
   .row button:focus-visible { outline: 2px solid var(--color-info); outline-offset: -2px; }
+  .row :global(.cell) { all: unset; box-sizing: border-box; width: 100%; min-height: 44px; border-radius: var(--radius-sm); cursor: pointer; }
+  .row :global(.cell:is(:hover, [aria-describedby])) { background: var(--color-surface-hover); }
+  .row :global(.cell:focus-visible) { outline: 2px solid var(--color-info); outline-offset: -2px; }
+  .cell-box { position: fixed; inset: auto; margin: 0; width: min(380px, 100vw - 32px); padding: 14px 16px; font-size: 14px; line-height: 1.5; color: var(--color-text-primary); background: var(--color-main); border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); box-shadow: 0 8px 24px #0008; }
+  .cell-box :global(p) { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .cell-box :global(dl) { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 6px 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--color-border); overflow-wrap: anywhere; }
+  .cell-box :global(dt) { color: var(--color-text-secondary); }
   .row svg { flex: none; color: var(--color-text-secondary); }
   .row button[aria-expanded="true"] > svg { transform: rotate(90deg); }
   .on { display: none; }
@@ -115,12 +211,14 @@ const tested = (row) => targets.filter((t) => row.cells[t.id].test);
     .matrix .row > * { border: 0; }
     .matrix .row th { flex: 0 0 100%; font-size: 15px; }
     .matrix .row td { display: flex; align-items: center; gap: 6px; padding: 3px 8px; font-size: 13px; color: var(--color-text-secondary); }
-    .matrix .row button { padding-inline: 8px 0; }
+    .matrix .row td:has(> :global(.cell)) { padding: 0; }
+    .matrix .row :global(.cell) { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 3px 8px; }
+    .matrix .row th button { padding-inline: 8px 0; }
     .matrix .row:hover > * { background: none; }
     .on { display: inline; order: 2; }
     .about td { padding-left: 8px; }
-    dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-    dd { margin-bottom: 10px; }
+    .about dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .about dd { margin-bottom: 10px; }
     section { margin-top: 64px; }
   }
 </style>
