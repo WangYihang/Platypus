@@ -138,14 +138,28 @@ enum StreamType {
   // error "unsupported_type".
   STREAM_TYPE_FILE_UPLOAD = 15;
 
+  // server->agent. One TCP connection from the agent to a target in its
+  // network, for port forwarding (connect.proto, #491). Metadata:
+  // TcpConnectRequest. An agent that has it announces the feature
+  // "tcp_connect".
+  STREAM_TYPE_TCP_CONNECT = 16;
+
   // Both ways, only between peers whose handshake says they have a budget
   // (internal/link/arrivals.go); at most one from each side at a time, no
   // metadata. The opener writes one byte after each piece of data it sends
   // on any stream of the link. The other side answers each byte with its
   // clock, 8 bytes, big-endian, in nanoseconds from any fixed moment: from
   // this the opener learns how long its data waits on the way. The session
-  // answers it itself. 16 is taken by other work.
+  // answers it itself.
   STREAM_TYPE_LINK_ARRIVALS = 17;
+
+  // server->agent. What uses the space of a file system (#582,
+  // disk_space.proto); metadata: DiskSpaceRequest. The agent writes
+  // DiskSpaceReply frames, the last one with the answer or an error, and
+  // stops as soon as the server closes the stream. Agents that have it
+  // advertise the "disk_space" feature; an older one answers StreamReject,
+  // which decodes as a DiskSpaceReply carrying error "unsupported_type".
+  STREAM_TYPE_DISK_SPACE = 18;
 }
 
 // LinkDrain is the StreamHeader.metadata of STREAM_TYPE_LINK_DRAIN.

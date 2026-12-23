@@ -44,6 +44,8 @@ func (n *Node) sweep(ctx context.Context) {
 	log("closed recordings of dead replicas", k, err)
 	k, err = n.db.Sessions().StampDeadReplicaRowsClosed(ctx, live)
 	log("closed session audit rows of dead replicas", k, err)
+	k, err = n.db.Tunnels().DeleteOfDeadReplicas(ctx, live)
+	log("forgot tunnels of dead replicas", k, err)
 	if err := n.db.WSTickets().DeleteExpired(ctx, now); err != nil && ctx.Err() == nil {
 		n.logger.Warn("cluster: janitor ws tickets", "error", err.Error())
 	}

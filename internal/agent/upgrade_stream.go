@@ -147,7 +147,8 @@ func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, r
 	if u.Restart == nil {
 		return u.fail(stream, upgradeErrf("restart_unsupported",
 			"an agent on %s cannot restart itself, and an upgrade would leave the host offline; nothing was changed. "+
-				"Stop the agent on the host and run a new install command there", runtime.GOOS))
+				"Stop the agent on the host and run a new install command there; on Windows as administrator, "+
+				"which makes it a service that upgrades itself", runtime.GOOS))
 	}
 
 	if u.SigningPublicKeyB64 == "" {
@@ -237,7 +238,7 @@ func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, r
 
 	// 6) Install. Until the one rename at the end the current binary
 	// stays where it is, so an agent killed at any point finds a whole
-	// one at its next start.
+	// one at its next start (almost: see swapRunning).
 	emitProgress(stream, &v2pb.UpgradeProgress{
 		Phase:           v2pb.UpgradeProgress_PHASE_INSTALL,
 		ResolvedVersion: m.Version,
@@ -300,11 +301,27 @@ func (u *UpgradeRunner) install(ctx context.Context, tmpPath, bakPath string) er
 	if out, err := exec.CommandContext(ctx, tmpPath, "--version").CombinedOutput(); err != nil { //nolint:gosec // G204: the binary just verified
 		return fmt.Errorf("the new agent does not start on this host: %w %s", err, bytes.TrimSpace(out[:min(len(out), 200)]))
 	}
+	if runtime.GOOS == "windows" {
+		return swapRunning(tmpPath, u.BinaryPath, bakPath)
+	}
 	if err := copyFile(u.BinaryPath, bakPath); err != nil {
 		return fmt.Errorf("keep the current agent as .bak: %w", err)
 	}
 	if err := os.Rename(tmpPath, u.BinaryPath); err != nil {
 		return fmt.Errorf("replace the current agent: %w", err)
+	}
+	return nil
+}
+
+// swapRunning is the last step of install on Windows, where a running
+// binary can be renamed but not replaced. An agent killed between the two
+// renames leaves only the .bak (docs/agent-link.md says what to do then).
+func swapRunning(tmpPath, binPath, bakPath string) error {
+	if err := os.Rename(binPath, bakPath); err != nil {
+		return fmt.Errorf("keep the current agent as .bak: %w", err)
+	}
+	if err := os.Rename(tmpPath, binPath); err != nil {
+		return errors.Join(fmt.Errorf("replace the current agent: %w", err), os.Rename(bakPath, binPath))
 	}
 	return nil
 }

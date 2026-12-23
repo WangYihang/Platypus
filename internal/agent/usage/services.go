@@ -205,6 +205,13 @@ func ownMemory(statm string) float64 {
 // and "…slice:cri-containerd:<id>".
 var containerID = regexp.MustCompile(`(?:^|[-:])([0-9a-f]{64})(?:\.scope)?$`)
 
+// ServiceOf returns the systemd unit or the container in the contents of
+// /proc/<pid>/cgroup; the name is empty when there is none, or only a login.
+func ServiceOf(cgroup string) (name string, container bool) {
+	s := serviceOf(cgroup, "")
+	return s.name, s.container
+}
+
 // serviceOf returns the container or else the innermost systemd unit in
 // raw, /proc/<pid>/cgroup with "<n>:<controllers>:<path>" a line. Without
 // one, or in a login session, which holds all sorts of programs, it is

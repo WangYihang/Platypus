@@ -135,7 +135,11 @@ func (l *instanceLock) open() error {
 }
 
 // release frees the lock (closing the file does) and keeps the file open.
+// A nil lock has none.
 func (l *instanceLock) release() {
+	if l == nil {
+		return
+	}
 	if l.file != nil {
 		_ = l.file.Close()
 		l.file = nil
@@ -161,6 +165,6 @@ func lockInstance(logger *slog.Logger, opts *options.Options) *instanceLock {
 		maybeSelfDelete(slog.New(slog.DiscardHandler), opts.SelfDelete)
 		os.Exit(1)
 	}
-	agent.RestrictState(logger, l.dir, instanceLockFile, serverAddrFile, rebootCommandFile, legacyRebootCAFile, installedBinDir)
+	agent.RestrictState(logger, l.dir, instanceLockFile, serverAddrFile, rebootCommandFile, legacyRebootCAFile, installedBinDir, serviceLogDir)
 	return l
 }

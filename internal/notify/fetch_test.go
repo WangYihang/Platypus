@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/ipranges"
 )
 
 func noProxy(*http.Request) (*url.URL, error) { return nil, nil }
@@ -35,7 +37,7 @@ func TestFetchClient(t *testing.T) {
 		_, err = io.Copy(io.Discard, resp.Body)
 		return err
 	}
-	loopback := Allowed{Ranges: prefixes("127.0.0.0/8", "::1/128")}
+	loopback := Allowed{Ranges: ipranges.Parse("127.0.0.0/8", "::1/128")}
 	none := Allowed{}
 	const index = "http://127.0.0.1:1/index.json"
 	for _, tc := range []struct {

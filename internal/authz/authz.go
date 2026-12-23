@@ -54,8 +54,8 @@ const (
 	InventoryHistory Action = "inventory:history"
 	InventoryRefresh Action = "inventory:refresh"
 	InventoryPolicy  Action = "inventory:policy"
-	// InventoryAccept accepts changes of watched files (#466), seeded by
-	// migration 000105.
+	// InventoryAccept accepts changes of watched files (#466) and marks
+	// problems as expected (#581), seeded by migration 000108.
 	InventoryAccept Action = "inventory:accept"
 )
 
@@ -144,6 +144,9 @@ const (
 	AlertsAck Action = "alerts:ack"
 	// AlertsManage changes alert rules.
 	AlertsManage Action = "alerts:manage"
+
+	// TunnelsOpen forwards ports through a host (#491).
+	TunnelsOpen Action = "tunnels:open"
 )
 
 // Account, enrollment and agent actions (#441 batch 5b). HostsEnroll

@@ -1,9 +1,12 @@
 package inventory
 
 import (
+	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/hardware"
+	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -18,6 +21,17 @@ var hardwareAudit = &auditKind{
 	rulesVersion: hardware.RulesVersion,
 	items:        hardwareItems(),
 	evaluate:     hardware.Evaluate,
+	problems:     hardware.Problems,
+	// Alerts are based on it.
+	access:  true,
+	carried: []string{"disk"},
+	merge: func(old *storage.HostSnapshot, stored, items []*storage.AuditItem) ([]*storage.AuditItem, error) {
+		return items, hardware.Compare(items, stored, old.CollectedAtUnix, time.Now().Unix())
+	},
+	complete: func(_ context.Context, _ askHost, audit *hostaudit.Audit, items []*storage.AuditItem) []*storage.AuditItem {
+		hardware.NoteOldCollector(audit, items)
+		return items
+	},
 }
 
 func hardwareItems() map[string]func(json.RawMessage) (*storage.AuditItem, error) {

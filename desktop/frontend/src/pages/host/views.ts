@@ -18,8 +18,9 @@ export interface HostView {
     // left out does not have the view.
     plugins: readonly string[] | Partial<Record<HostOS, readonly string[]>>;
     // Read from the agent each time, so there is nothing to show while the
-    // host is offline. The other views show what the server stored.
-    live?: boolean;
+    // host is offline; on these OSes only, if it is a list. The other views
+    // show what the server stored.
+    live?: boolean | readonly HostOS[];
     // Without this permission the view is not offered.
     needs?: Permission;
     // The view says itself what a missing plugin means; the others make
@@ -67,7 +68,8 @@ const TABLE = [
         key: "services",
         group: "system",
         plugins: { linux: sys("systemd-linux"), darwin: sys("services-darwin"), windows: sys("services-windows") },
-        live: true,
+        // On Linux the server stores which services failed.
+        live: ["darwin", "windows"],
     },
     { key: "packages", group: "system", plugins: onEachOS("pkg"), live: true },
     {
@@ -85,6 +87,14 @@ const TABLE = [
     },
     { key: "users", group: "system", plugins: onEachOS("users"), live: true },
     { key: "disks", group: "system", plugins: onEachOS("disk"), live: true },
+    { key: "disk-space", group: "system", plugins: { linux: [] }, needs: "files:read" },
+    {
+        key: "backups",
+        group: "system",
+        plugins: { linux: sys("files-read") },
+        // It says so for the checks that need the plugin.
+        explainsMissing: true,
+    },
     // On Windows these are the drives again: see Disks.
     { key: "mounts", group: "system", plugins: { linux: sys("mounts-linux"), darwin: sys("mounts-darwin") }, live: true },
     {
@@ -163,6 +173,7 @@ const TABLE = [
     },
     { key: "neighbours", group: "security", plugins: { linux: [] } },
     { key: "network", group: "security", plugins: onEachOS("net"), live: true },
+    { key: "port-forwarding", group: "security", plugins: [], needs: "tunnels:open" },
     { key: "firewall", group: "security", plugins: onEachOS("firewall"), live: true },
     {
         key: "file-caps",
@@ -253,6 +264,9 @@ export function findView(segment: string): { view?: HostView; moved: boolean; so
 // guidesInstall says whether the install guide stands in for a view whose
 // plugins are missing.
 export const guidesInstall = (view: HostView, os: string) => !view.explainsMissing || !!view.optionalOn?.includes(os as HostOS);
+
+export const readLive = (view: HostView, os: string) =>
+    typeof view.live === "object" ? view.live.includes(os as HostOS) : !!view.live;
 
 export function viewLimits(view: HostView, os: string): string | undefined {
     const limits = view.limits?.[os as HostOS];

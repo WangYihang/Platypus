@@ -135,7 +135,7 @@ func TestRenderInstallScriptPS1_VerifiesSHA256(t *testing.T) {
 		t.Errorf("PS1 script lists a non-windows or malformed digest\n%s", script)
 	}
 	check := strings.Index(script, "$GotSha256 -ne $WantSha256")
-	run := strings.Index(script, "& $Bin --server")
+	run := strings.Index(script, "& $Bin @Service --server")
 	if check < 0 || run < 0 || check > run {
 		t.Errorf("PS1 script runs the agent before checking its sha256\n%s", script)
 	}

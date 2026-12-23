@@ -29,6 +29,13 @@ func (h *ProjectsHandler) WithLogForwardNotifier(fn func(projectID string, level
 	return h
 }
 
+// WithTunnels makes a change of members end the tunnels that it should.
+func (h *ProjectsHandler) WithTunnels(ts *operations.Tunnels) *ProjectsHandler {
+	h.deps.Tunnels = ts
+	h.ops = operations.New(h.deps)
+	return h
+}
+
 func NewProjectsHandler(db *storage.DB) *ProjectsHandler {
 	deps := operations.Deps{DB: db, NameLimiter: newThrottle(memberNameRateConfig)}
 	return &ProjectsHandler{deps: deps, ops: operations.New(deps)}

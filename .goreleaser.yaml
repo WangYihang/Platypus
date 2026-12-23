@@ -17,9 +17,10 @@
 #   platypus-agent_<os>_<arch>[.exe]    every platform the agent supports
 #   ip2region_v4.xdb, ip2region_v6.xdb  geo databases the server downloads
 #   sbom.cdx.json                       bill of materials (scripts/sbom.sh)
+#   THIRD_PARTY_NOTICES.md              with every licence text (scripts/licenses)
 #   checksums.txt(.sig)                 sha256 of all of the above, signed
 #   agent-manifest.json(.sig)           signed agent manifest the server serves
-#   release-signing.pub, install.sh
+#   release-signing.pub, install.sh, LICENSE
 #
 # See docs/releasing.md. `task release:dev` builds the agents of this file for
 # a local server.
@@ -41,6 +42,7 @@ before:
     # Not over the placeholders of an offline snapshot (scripts/release.sh).
     - sh -c '[ -n "$GEO_PLACEHOLDERS" ] || scripts/task data -- v6'
     - scripts/sbom.sh build/release/sbom.cdx.json
+    - scripts/licenses/licenses.sh build/release/THIRD_PARTY_NOTICES.md
 
 builds:
   - id: platypus-server
@@ -118,6 +120,7 @@ checksum:
     - glob: internal/ipinfo/data/ip2region_v4.xdb
     - glob: internal/ipinfo/data/ip2region_v6.xdb
     - glob: build/release/sbom.cdx.json
+    - glob: build/release/THIRD_PARTY_NOTICES.md
 
 # Signs checksums.txt and writes + signs agent-manifest.json.
 signs:
@@ -139,6 +142,10 @@ release:
     name: Platypus
   # v2.0.0-rc.1 and the like are marked pre-release.
   prerelease: auto
+  # Only the maintainers see it until scripts/release.sh has pushed the images
+  # and the chart too. A second attempt starts with a new draft.
+  draft: true
+  replace_existing_draft: true
   name_template: "{{ .Env.PLATYPUS_VERSION }}"
   extra_files:
     - glob: dist/agent-manifest.json
@@ -146,12 +153,7 @@ release:
     - glob: internal/ipinfo/data/ip2region_v4.xdb
     - glob: internal/ipinfo/data/ip2region_v6.xdb
     - glob: build/release/sbom.cdx.json
+    - glob: build/release/THIRD_PARTY_NOTICES.md
     - glob: scripts/release-signing.pub
     - glob: scripts/install.sh
-
-changelog:
-  sort: asc
-  filters:
-    exclude:
-      - "^docs"
-      - "^test"
+    - glob: LICENSE

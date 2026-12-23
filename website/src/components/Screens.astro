@@ -3,6 +3,11 @@
 // pictures, so it also works without the script: the pictures are in a row to
 // scroll. The script moves on by itself until the visitor picks one.
 import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import { must } from "../lib/util.ts";
+import type { Words } from "../lib/words.ts";
+
+interface Props { t: Words<"landing">["screens"]; pictures: ImageMetadata[]; all: string; pause: string; play: string }
 const { t, pictures, all, pause, play } = Astro.props;
 ---
 <section class="wrap screens" aria-label={t.label}>
@@ -13,7 +18,7 @@ const { t, pictures, all, pause, play } = Astro.props;
   <div class="track" tabindex="0" role="group" aria-label={t.label}>
     {t.items.map((x, i) => (
       <figure id={`screen-${i + 1}`}>
-        <Image src={pictures[i]} alt={x.alt} widths={[700, 1200, 2400]} sizes="(max-width: 1240px) 100vw, 1200px" />
+        <Image src={must(pictures[i], `the picture "${x.h}"`)} alt={x.alt} widths={[700, 1200, 2400]} sizes="(max-width: 1240px) 100vw, 1200px" />
         <figcaption><strong>{x.h}.</strong> <Fragment set:html={x.p} /></figcaption>
       </figure>
     ))}
@@ -23,12 +28,13 @@ const { t, pictures, all, pause, play } = Astro.props;
 <script>
   const root = document.querySelector<HTMLElement>(".screens")!;
   const track = root.querySelector<HTMLElement>(".track")!, button = root.querySelector("button")!;
-  const links = [...root.querySelectorAll<HTMLAnchorElement>(".names a")], figures = [...track.children] as HTMLElement[];
+  const links = [...root.querySelectorAll<HTMLAnchorElement>(".names a")], figures = [...track.querySelectorAll("figure")];
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   let at = 0, timer = 0, paused = still.matches, seen = false, hover = false, focus = false;
 
   const fetchPicture = (i: number) => {
-    const figure = figures[(i + figures.length) % figures.length];
+    const figure = figures.at(i % figures.length);
+    if (!figure) return;
     figure.dataset.near = "";
     figure.querySelector("img")!.loading = "eager";
   };
@@ -47,7 +53,7 @@ const { t, pictures, all, pause, play } = Astro.props;
   const go = (to: number) => {
     const i = (to + figures.length) % figures.length;
     // A long way is a jump, so that the pictures between are not fetched.
-    track.scrollTo({ left: figures[i].offsetLeft - track.offsetLeft, behavior: still.matches || Math.abs(i - at) > 1 ? "instant" : "smooth" });
+    track.scrollTo({ left: figures[i]!.offsetLeft - track.offsetLeft, behavior: still.matches || Math.abs(i - at) > 1 ? "instant" : "smooth" });
     mark(i);
     plan();
   };
@@ -61,11 +67,11 @@ const { t, pictures, all, pause, play } = Astro.props;
   links.forEach((a, i) => a.addEventListener("click", (e) => { e.preventDefault(); pick(i); }));
   button.addEventListener("click", () => pause(!paused));
   root.addEventListener("keydown", (e) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    const step = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
     if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     pick(at + step);
-    if (links.includes(document.activeElement as HTMLAnchorElement)) links[at].focus();
+    if (links.some((a) => a === document.activeElement)) links[at]?.focus();
   });
   // A swipe or the wheel: the visitor moves the row.
   let own = false;
@@ -80,11 +86,11 @@ const { t, pictures, all, pause, play } = Astro.props;
 
   root.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { hover = true; plan(); } });
   root.addEventListener("pointerleave", () => { hover = false; plan(); });
-  root.addEventListener("focusin", (e) => { focus = (e.target as HTMLElement).matches(":focus-visible"); plan(); });
+  root.addEventListener("focusin", (e) => { focus = e.target instanceof Element && e.target.matches(":focus-visible"); plan(); });
   root.addEventListener("focusout", () => { focus = false; plan(); });
   document.addEventListener("visibilitychange", plan);
   still.addEventListener("change", () => { button.hidden = still.matches; pause(still.matches); });
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; mark(at); plan(); }, { threshold: 0.4 }).observe(track);
+  new IntersectionObserver(([e]) => { seen = e?.isIntersecting ?? false; mark(at); plan(); }, { threshold: 0.4 }).observe(track);
   button.hidden = still.matches;
 </script>
 <style>

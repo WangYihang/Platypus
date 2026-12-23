@@ -143,14 +143,26 @@ const (
 	// StreamReject, which decodes as a FileUploadReply carrying
 	// error "unsupported_type".
 	StreamType_STREAM_TYPE_FILE_UPLOAD StreamType = 15
+	// server->agent. One TCP connection from the agent to a target in its
+	// network, for port forwarding (connect.proto, #491). Metadata:
+	// TcpConnectRequest. An agent that has it announces the feature
+	// "tcp_connect".
+	StreamType_STREAM_TYPE_TCP_CONNECT StreamType = 16
 	// Both ways, only between peers whose handshake says they have a budget
 	// (internal/link/arrivals.go); at most one from each side at a time, no
 	// metadata. The opener writes one byte after each piece of data it sends
 	// on any stream of the link. The other side answers each byte with its
 	// clock, 8 bytes, big-endian, in nanoseconds from any fixed moment: from
 	// this the opener learns how long its data waits on the way. The session
-	// answers it itself. 16 is taken by other work.
+	// answers it itself.
 	StreamType_STREAM_TYPE_LINK_ARRIVALS StreamType = 17
+	// server->agent. What uses the space of a file system (#582,
+	// disk_space.proto); metadata: DiskSpaceRequest. The agent writes
+	// DiskSpaceReply frames, the last one with the answer or an error, and
+	// stops as soon as the server closes the stream. Agents that have it
+	// advertise the "disk_space" feature; an older one answers StreamReject,
+	// which decodes as a DiskSpaceReply carrying error "unsupported_type".
+	StreamType_STREAM_TYPE_DISK_SPACE StreamType = 18
 )
 
 // Enum value maps for StreamType.
@@ -172,7 +184,9 @@ var (
 		13: "STREAM_TYPE_CERT_RENEW",
 		14: "STREAM_TYPE_HOST_METRICS",
 		15: "STREAM_TYPE_FILE_UPLOAD",
+		16: "STREAM_TYPE_TCP_CONNECT",
 		17: "STREAM_TYPE_LINK_ARRIVALS",
+		18: "STREAM_TYPE_DISK_SPACE",
 	}
 	StreamType_value = map[string]int32{
 		"STREAM_TYPE_UNSPECIFIED":   0,
@@ -191,7 +205,9 @@ var (
 		"STREAM_TYPE_CERT_RENEW":    13,
 		"STREAM_TYPE_HOST_METRICS":  14,
 		"STREAM_TYPE_FILE_UPLOAD":   15,
+		"STREAM_TYPE_TCP_CONNECT":   16,
 		"STREAM_TYPE_LINK_ARRIVALS": 17,
+		"STREAM_TYPE_DISK_SPACE":    18,
 	}
 )
 
@@ -420,9 +436,8 @@ func (*StreamAccept) Descriptor() ([]byte, []int) {
 type StreamReject struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Machine-readable error kind. Values reserved:
-	//
-	//	"unsupported_type", "malformed_metadata", "unauthorized",
-	//	"resource_exhausted", "internal".
+	//   "unsupported_type", "malformed_metadata", "unauthorized",
+	//   "resource_exhausted", "internal".
 	Code          string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	Message       string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -493,7 +508,7 @@ const file_common_proto_rawDesc = "" +
 	"\fStreamAccept\"<\n" +
 	"\fStreamReject\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage*\xed\x03\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage*\xa6\x04\n" +
 	"\n" +
 	"StreamType\x12\x1b\n" +
 	"\x17STREAM_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
@@ -512,8 +527,10 @@ const file_common_proto_rawDesc = "" +
 	"\x16STREAM_TYPE_LINK_DRAIN\x10\f\x12\x1a\n" +
 	"\x16STREAM_TYPE_CERT_RENEW\x10\r\x12\x1c\n" +
 	"\x18STREAM_TYPE_HOST_METRICS\x10\x0e\x12\x1b\n" +
-	"\x17STREAM_TYPE_FILE_UPLOAD\x10\x0f\x12\x1d\n" +
-	"\x19STREAM_TYPE_LINK_ARRIVALS\x10\x11B2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
+	"\x17STREAM_TYPE_FILE_UPLOAD\x10\x0f\x12\x1b\n" +
+	"\x17STREAM_TYPE_TCP_CONNECT\x10\x10\x12\x1d\n" +
+	"\x19STREAM_TYPE_LINK_ARRIVALS\x10\x11\x12\x1a\n" +
+	"\x16STREAM_TYPE_DISK_SPACE\x10\x12B2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
 
 var (
 	file_common_proto_rawDescOnce sync.Once

@@ -16,6 +16,8 @@
         "git_repositories": "Git 仓库",
         "file_integrity": "文件完整性",
         "neighbours": "网络邻居",
+        "services": "服务",
+        "backups": "备份",
         "metrics": "用量（CPU、内存、磁盘、网络）"
     },
     "compare": {

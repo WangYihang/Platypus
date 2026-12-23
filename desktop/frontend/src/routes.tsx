@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 const LoginRoute = page(() => import("./routes/LoginRoute"), "login", "onboarding");
 const Onboarding = page(() => import("./pages/Onboarding"), "onboarding");
 const ProjectsLanding = page(() => import("./pages/ProjectsLanding"), "overview");
-const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"), "hosts", "overview", "plugins");
+const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"), "findings", "hosts", "overview", "plugins", "problems");
 const HostsShell = page(() => import("./pages/HostsShell"), "enrollment", "hosts", "plugins");
 const SecurityPage = page(() => import("./pages/SecurityPage"), "findings", "security");
 const SecurityShell = page(() => import("./pages/SecurityShell"), "security");
@@ -32,6 +32,8 @@ const InspectionPage = page(() => import("./pages/inspections/InspectionPage"), 
 const InspectionRunPage = page(() => import("./pages/inspections/InspectionRunPage"), "alerts", "findings", "inspections", "inventory");
 const InventoryShell = page(() => import("./pages/InventoryShell"), "inventory");
 const InventorySearchPage = page(() => import("./pages/InventorySearchPage"), "collected", "inventory", "system");
+const BackupsPage = page(() => import("./pages/inventory/backups/BackupsPage"), "backups", "findings", "problems");
+const ProblemsPage = page(() => import("./pages/inventory/ProblemsPage"), "findings", "inventory", "problems", "security");
 const FileChangesPage = page(() => import("./pages/inventory/FileChangesPage"), "collected", "inventory");
 const NetworkMachinesPage = page(() => import("./pages/inventory/NetworkMachinesPage"), "inventory");
 const HostComparePage = page(() => import("./pages/inventory/HostComparePage"), "inventory", "system");
@@ -39,7 +41,7 @@ const HostsView = page(() => import("./pages/fleet/HostsView"), "enrollment", "h
 const MapPanel = page(() => import("./pages/fleet/MapPanel"), "hosts", "topology");
 const TopologyPanel = page(() => import("./pages/fleet/TopologyPanel"), "hosts", "topology");
 const ArchivedHostsPage = page(() => import("./pages/fleet/ArchivedHostsPage"), "hosts");
-const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "alerts", "collected", "files", "findings", "host", "hosts", "inventory", "logs", "plugins", "security", "system");
+const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "alerts", "collected", "files", "findings", "host", "hosts", "inventory", "logs", "plugins", "problems", "security", "system");
 const AlertsShell = page(() => import("./pages/alerts/AlertsShell"), "alerts");
 const AlertsPage = page(() => import("./pages/alerts/AlertsPage"), "alerts", "collected", "findings", "host", "inventory", "system");
 const AlertRulesPage = page(() => import("./pages/alerts/AlertRulesPage"), "alerts", "findings", "inventory");
@@ -59,6 +61,7 @@ const SettingsShell = page(() => import("./pages/settings/SettingsShell"));
 const GeneralSettings = page(() => import("./pages/settings/GeneralSettings"), "settings");
 const ProjectMembers = page(() => import("./pages/settings/ProjectMembers"), "settings");
 const CollectionSettings = page(() => import("./pages/settings/CollectionSettings"), "inventory", "logs", "settings");
+const PortForwardingSettings = page(() => import("./pages/settings/PortForwardingSettings"), "tunnels");
 const Preferences = page(() => import("./pages/Preferences"), "preferences");
 const Account = page(() => import("./pages/Account"), "account");
 const ConnectAgentPage = page(() => import("./pages/account/agents/ConnectAgentPage"), "account");
@@ -238,9 +241,11 @@ export const routeTree: RouteObject[] = [
                                 ...InventoryShell,
                                 children: [
                                     { index: true, ...InventorySearchPage },
+                                    { path: "backups", ...BackupsPage },
                                     { path: "compare", ...HostComparePage },
                                     { path: "file-changes", ...FileChangesPage },
                                     { path: "machines", ...NetworkMachinesPage },
+                                    { path: "problems", ...ProblemsPage },
                                 ],
                             },
                             {
@@ -251,6 +256,7 @@ export const routeTree: RouteObject[] = [
                                     { path: "general", ...GeneralSettings },
                                     { path: "members", ...ProjectMembers },
                                     { path: "collection", ...CollectionSettings },
+                                    { path: "port-forwarding", ...PortForwardingSettings },
                                 ],
                             },
                             ...Object.entries(MOVED_PAGES).map(([from, to]) => ({

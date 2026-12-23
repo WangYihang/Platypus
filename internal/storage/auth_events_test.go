@@ -478,7 +478,7 @@ func TestAuthEvents_Flood(t *testing.T) {
 			return nil
 		}
 	}
-	const limit = 3 * time.Second
+	limit := 3 * time.Second * raceSlowdown
 	if storagetest.Engine() != "sqlite" {
 		timed("project search, before autovacuum's ANALYZE", limit, list(storage.AuthEventFilter{}, 1, 50))
 		if _, err := db.ExecContext(ctx, "ANALYZE"); err != nil {

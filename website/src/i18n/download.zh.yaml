@@ -21,7 +21,7 @@ programs:
     p: '每台要管理的主机上都要运行 agent。在服务端的网页里点 <strong>Enroll agent</strong> 会得到一条安装命令，它会自动下载对应的文件。agent 在哪些系统和处理器上测试过，见<a href="/platforms/">兼容性</a>。'
   cli:
     h: 命令行工具
-    p: 'platypus-cli 是给插件作者用的，用来创建、签名、验证和安装插件。用法见<a href="/docs/plugins/authors/">插件开发指南</a>。'
+    p: 'platypus-cli 用来创建、签名、验证和安装插件，用法见<a href="/docs/plugins/authors/">插件开发指南</a>。v2.0.0-rc.1 之后的版本还能做<a href="/docs/port-forwarding/">端口转发</a>：把你电脑上的一个端口连到主机所在网络里的服务。'
 cpus:
   amd64: Intel 或 AMD，64 位
   arm64: ARM，64 位

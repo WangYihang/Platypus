@@ -89,6 +89,7 @@ export default function RunStep({ result, initialSkipTLS = true }: Props) {
         <div className="space-y-3" data-testid="enroll-wizard-run">
             <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
                 {t("enrollment:run.hint")}
+                {isWindows && t("common:space") + t("enrollment:run.windows")}
                 {(result.max_uses ?? 1) > 1 &&
                     t("common:space") + t("enrollment:issued.times", { count: result.max_uses ?? 1 })}
             </div>

@@ -9,6 +9,7 @@ const WORDS: Record<string, (id: string) => string> = {
     severity: severityLabel,
     item: (id) => word("alerts:item", id),
     kind: (id) => word("inventory:kind", id),
+    finding: (id) => findingText<{ title?: string }>(id, {}).title ?? id,
 };
 
 /** A text of the server in the user's language. In English, and when one of

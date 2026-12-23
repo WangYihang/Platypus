@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -15,7 +16,7 @@ import (
 // Part is one part of a host's hardware: its type, and the field of that
 // type.
 type Part struct {
-	Type   string  `json:"type" enums:"boot,cpu,dimm,memory,node,system,pci,usb,disk,module" jsonschema:"Names the field that is set."`
+	Type   string  `json:"type" enums:"boot,cpu,dimm,memory,node,system,pci,usb,array,disk,module" jsonschema:"Names the field that is set."`
 	Boot   *Boot   `json:"boot,omitempty"`
 	CPU    *CPU    `json:"cpu,omitempty"`
 	DIMM   *DIMM   `json:"dimm,omitempty"`
@@ -24,6 +25,7 @@ type Part struct {
 	System *System `json:"system,omitempty"`
 	PCI    *PCI    `json:"pci,omitempty"`
 	USB    *USB    `json:"usb,omitempty"`
+	Array  *Array  `json:"array,omitempty"`
 	Disk   *Disk   `json:"disk,omitempty"`
 	Module *Module `json:"module,omitempty"`
 	// Flags are the rules that apply to it.
@@ -71,6 +73,7 @@ var partTypes = []partType{
 	typed("system", func(p *Part) **System { return &p.System }),
 	typed("pci", func(p *Part) **PCI { return &p.PCI }),
 	typed("usb", func(p *Part) **USB { return &p.USB }),
+	typed("array", func(p *Part) **Array { return &p.Array }),
 	typed("disk", func(p *Part) **Disk { return &p.Disk }),
 	typed("module", func(p *Part) **Module { return &p.Module }),
 }
@@ -121,6 +124,9 @@ func Item(kind string, raw json.RawMessage) (*storage.AuditItem, error) {
 	}
 	if err := json.Unmarshal(raw, it); err != nil {
 		return nil, err
+	}
+	if p.Disk != nil {
+		p.Disk.complete()
 	}
 	p.Flags = flags(it)
 	return &storage.AuditItem{Type: kind, Name: it.name(), Flags: p.Flags, Item: p}, nil
@@ -231,6 +237,20 @@ type Disk struct {
 	RAIDLevel   string      `json:"raid_level,omitempty"`
 	RAIDMissing int         `json:"raid_missing,omitempty" jsonschema:"How many disks of the RAID are missing."`
 	Partitions  []Partition `json:"partitions,omitempty"`
+	Health      *Health     `json:"health,omitempty" jsonschema:"What the disk says about itself; for kind disk only."`
+}
+
+// Identity tells the disk from the others of the host, also when it gets
+// another name at the next start. digest hides the serial number.
+func (d *Disk) Identity(digest func(string) string) string {
+	if d.Serial != "" {
+		return "serial:" + digest(d.Serial)
+	}
+	return "name:" + d.Device
+}
+
+func (d *Disk) label() string {
+	return strings.TrimSpace(d.Device + " " + d.Model)
 }
 
 // Partition is a part of a disk.

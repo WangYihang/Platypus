@@ -238,7 +238,7 @@ func diskItem(key Key, d *hardware.Disk) Item {
 	if d.Kind != "disk" && d.Kind != "raid" {
 		return Item{} // loop devices and volumes come and go
 	}
-	it := Item{Type: "disk", Key: "name:" + d.Device, Title: "Disk " + d.Device, Place: d.Device, Fields: []Field{
+	it := Item{Type: "disk", Key: d.Identity(key.Digest), Title: "Disk " + d.Device, Place: d.Device, Fields: []Field{
 		{Name: "model", Value: strings.TrimSpace(d.Vendor + " " + d.Model)},
 		{Name: "size", Value: halfGiB(d.SizeBytes)},
 		{Name: "state", Value: d.State},
@@ -247,7 +247,6 @@ func diskItem(key Key, d *hardware.Disk) Item {
 		it.Fields = append(it.Fields, Field{Name: "raid_level", Value: d.RAIDLevel}, Field{Name: "disks_missing", Value: strconv.Itoa(d.RAIDMissing)})
 	}
 	if d.Serial != "" {
-		it.Key = "serial:" + key.Digest(d.Serial)
 		it.Fields = append(it.Fields, Field{Name: "serial", Value: d.Serial, Private: true, Info: true})
 	}
 	return it

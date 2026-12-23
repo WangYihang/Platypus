@@ -1,7 +1,8 @@
 # Third-party notices
 
-Artwork and data copied into this repository. Libraries keep their
-licences in their own packages.
+Artwork and data copied into this repository. The file of this name in a
+release and in its images and packages also has the licence texts of the
+libraries (`scripts/licenses`).
 
 ## Operating system icons
 
@@ -16,7 +17,7 @@ redrawings, unchanged here and coloured by the page:
 | Icon | Terms | Source |
 |---|---|---|
 | Android | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), by Google | <https://partnermarketinghub.withgoogle.com/brands/android/visual-identity/visual-identity/logo-lock-ups> |
-| Debian | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), by Software in the Public Interest, Inc. | <https://www.debian.org/logos> |
+| Debian | [LGPL-3.0-or-later](https://www.gnu.org/licenses/lgpl-3.0.html) (or CC BY-SA 3.0), Copyright (c) 1999 Software in the Public Interest, Inc. | <https://www.debian.org/logos> |
 | Fedora | [Fedora brand guidelines](https://docs.fedoraproject.org/en-US/project/brand/) | the same page |
 | Rocky Linux | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), by the Rocky Enterprise Software Foundation | <https://github.com/rocky-linux/branding> |
 

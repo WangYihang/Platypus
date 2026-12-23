@@ -60,18 +60,14 @@ type ScopeFinding struct {
 
 // FindingsInScope returns up to limit current findings of these
 // severities on hosts in scope, the worst first, and counts all of them
-// and their hosts. health is for those about health, not security.
-func (r *SecurityScansRepo) FindingsInScope(ctx context.Context, projectID string, health bool, scope AlertScope, severities []string, limit int) (found []ScopeFinding, total, hosts int, err error) {
+// and their hosts.
+func (r *SecurityScansRepo) FindingsInScope(ctx context.Context, projectID string, scope AlertScope, severities []string, limit int) (found []ScopeFinding, total, hosts int, err error) {
 	where, args := findingsWhere(projectID, ListFindingsFilter{Severity: severities})
 	const cols = `SELECT f.host_id, f.severity, f.severity_rank, f.title, `
 	const auditCols = cols + `f.check_id AS finding_id`
 	q, scopeArgs := scope.sql()
-	current, times := currentFindings(cols+`f.finding_id`, auditCols, where), currentFindingsArgs
-	if health {
-		current, times = `(`+auditCols+` `+healthFindingsFrom+` WHERE `+where+`)`, 1
-	}
-	from := current + ` cur JOIN hosts ON hosts.id = cur.host_id AND hosts.approval_status = 'approved'` + q
-	args = append(slices.Repeat(args, times), scopeArgs...)
+	from := currentFindings(cols+`f.finding_id`, auditCols, where) + ` cur JOIN hosts ON hosts.id = cur.host_id AND hosts.approval_status = 'approved'` + q
+	args = append(slices.Repeat(args, currentFindingsArgs), scopeArgs...)
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(DISTINCT cur.host_id) FROM `+from, args...).Scan(&total, &hosts); err != nil {
 		return nil, 0, 0, fmt.Errorf("alerts: count findings: %w", err)
 	}

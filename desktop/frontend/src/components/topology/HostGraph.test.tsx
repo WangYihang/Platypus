@@ -1,5 +1,5 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -11,6 +11,7 @@ vi.mock("@/lib/api", async (original) => ({
 }));
 
 import { fetchTopologySnapshot, fetchTopologyTraffic, type TopologyLink, type TopologyMachine, type TopologySnapshot } from "@/lib/api";
+import { ZOOM_STEP } from "@/components/ZoomButtons";
 import { refreshPage } from "@/lib/refreshPage";
 import HostTopology from "@/pages/fleet/HostTopology";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
@@ -127,6 +128,18 @@ it("does not show the usage on the overview, where it could not be read", async 
 it("counts the hosts that do not fit, with the way to the list", async () => {
     show(Array.from({ length: 300 }, (_, i) => machine(`web-${i}`)));
     expect(await card(/more hosts.*all online$/)).toHaveAttribute("href", "/projects/shop/hosts");
+});
+
+it("goes all the way that is asked for, also while it is still moving", async () => {
+    show([machine("db"), machine("gw"), machine("web")]);
+    await card(/^web/);
+    const viewport = document.querySelector<HTMLElement>(".react-flow__viewport")!;
+    const zoom = () => Number(/scale\(([\d.]+)\)/.exec(viewport.style.transform)![1]);
+    const before = zoom();
+    const zoomOut = screen.getByRole("button", { name: "Zoom out" });
+    zoomOut.click();
+    zoomOut.click();
+    await waitFor(() => expect(zoom()).toBeCloseTo(before / ZOOM_STEP ** 2));
 });
 
 it("brings hosts with high usage forward, but moves no card by itself", async () => {

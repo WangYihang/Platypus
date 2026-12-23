@@ -92,8 +92,20 @@ var Kinds = []Kind{
 	},
 	{
 		Name: storage.AlertHostHealth, Reads: authz.InventoryRead,
-		Title: "Host health", Severity: storage.SeverityHigh,
+		Title: "Host health", Severity: storage.SeverityHigh, Enabled: true,
 		Params: Params{MinSeverity: storage.SeverityHigh},
+	},
+	{
+		Name: storage.AlertServiceFailed, Reads: authz.InventoryRead,
+		Title: "Failed service", Severity: storage.SeverityHigh, Enabled: true,
+		// One that keeps restarting is medium.
+		Params: Params{MinSeverity: storage.SeverityMedium},
+	},
+	{
+		Name: storage.AlertBackupProblem, Reads: authz.InventoryRead,
+		Title: "Backup problem", Severity: storage.SeverityHigh, Enabled: true,
+		// One that is much smaller than before is medium.
+		Params: Params{MinSeverity: storage.SeverityMedium},
 	},
 	{
 		Name: storage.AlertOomKill, Reads: authz.HostsRead,

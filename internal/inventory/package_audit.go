@@ -32,22 +32,24 @@ var packageAudit = &auditKind{
 	complete:     completePackageAudit,
 	evaluate:     packageaudit.Evaluate,
 	carried:      packageaudit.OnDemand,
-	restore:      packageaudit.Restore,
+	merge: func(_ *storage.HostSnapshot, stored, items []*storage.AuditItem) ([]*storage.AuditItem, error) {
+		return append(items, stored...), packageaudit.Restore(stored)
+	},
 }
 
 // completePackageAudit adds what the package manager says and flags the items.
 func completePackageAudit(
-	ctx context.Context, ask askHost, cover *hostaudit.Coverage, items []*storage.AuditItem,
+	ctx context.Context, ask askHost, audit *hostaudit.Audit, items []*storage.AuditItem,
 ) []*storage.AuditItem {
 	var got packageaudit.Pending
 	if err := ask(ctx, packagesPluginID, "pending_updates", &got); err != nil {
 		got = packageaudit.Pending{Unknown: "the plugin sys-pkg-linux did not answer: " + hostaudit.OneLine(err.Error())}
 	}
 	if got.Unknown != "" {
-		cover.Missing("the pending updates are not known: " + got.Unknown)
+		audit.Missing("the pending updates are not known: " + got.Unknown)
 	}
 	if got.KeysUnknown != "" {
-		cover.Missing("the keys in the RPM database are not known: " + got.KeysUnknown)
+		audit.Missing("the keys in the RPM database are not known: " + got.KeysUnknown)
 	}
 	return packageaudit.Complete(items, got, time.Now())
 }

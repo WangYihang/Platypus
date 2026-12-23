@@ -1,0 +1,62 @@
+{
+    "overview": {
+        "title_other": "主机上有 {{count}} 个故障",
+        "worst": "最严重的是 {{host}} 上的“{{title}}”。",
+        "what": "主机的故障",
+        "view_other": "查看故障",
+        "none": "检查过的主机上没有已知的故障。"
+    },
+    "host": {
+        "title": "故障",
+        "all_other": "查看 {{count}} 个故障"
+    },
+    "search": "搜索故障或主机",
+    "showExpected": "显示 {{n}} 个预期内的",
+    "tagLabel": "主机标签",
+    "allTags": "所有标签",
+    "coverage": {
+        "never_other": "有 {{count}} 台主机从未检查过“{{kind}}”，情况未知。",
+        "failed_other": "有 {{count}} 台主机上次检查“{{kind}}”失败，列表中的内容可能已过时。"
+    },
+    "empty": {
+        "unchecked": "还没有检查过主机",
+        "uncheckedWhy": "采集主机的硬件和服务信息，或检查备份后，故障会显示在这里。",
+        "none": "没有已知的故障",
+        "checked_other": "已检查 {{count}} 台主机。安全问题在“安全”页面。"
+    },
+    "column": {
+        "severity": "严重程度",
+        "problem": "故障",
+        "host": "主机",
+        "area": "类别",
+        "since": "开始时间",
+        "actions": "操作"
+    },
+    "detail": {
+        "meaning": "说明",
+        "remedy": "处理方法",
+        "firstSeen": "首次发现",
+        "lastChecked": "上次检查",
+        "expected": "预期内",
+        "onHost": "仅此主机，标记者：{{who}}",
+        "onAll": "所有主机，标记者：{{who}}",
+        "someone": "未知"
+    },
+    "mark": {
+        "expected": "预期内",
+        "do": "标记为预期内",
+        "undo": "取消标记",
+        "description": "{{what}}：不再触发告警，也不在列表中显示，直到情况变得更严重。",
+        "why": "原因",
+        "whyHint": "可选，能看到此列表的人都能看到。",
+        "whyExample": "新磁盘已订购",
+        "everywhere": "项目中所有有此故障的主机",
+        "done": "已标记为预期内",
+        "undoTitle": "取消标记？",
+        "undoHost": "{{what}}：重新算作故障，可能触发告警。",
+        "undoAll": "{{what}}：在所有主机上重新算作故障，可能触发告警。",
+        "undoSubmit": "取消标记",
+        "undone": "已取消标记",
+        "what": "{{title}}（{{name}}）"
+    }
+}

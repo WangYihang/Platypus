@@ -82,8 +82,17 @@ export const qk = {
         ["hostNetworkSecurity", projectId, hostId] as const,
     hostPackageAudit: (projectId: string, hostId: string) =>
         ["hostPackageAudit", projectId, hostId] as const,
+    hostServices: (projectId: string, hostId: string) =>
+        ["hostServices", projectId, hostId] as const,
+    // Without a host: those of all.
+    hostBackups: (projectId: string, hostId?: string) =>
+        hostId ? (["hostBackups", projectId, hostId] as const) : (["hostBackups", projectId] as const),
+    backupChecks: (projectId: string) => ["backupChecks", projectId] as const,
     hostHardware: (projectId: string, hostId: string) =>
         ["hostHardware", projectId, hostId] as const,
+    // Without a mount point: the file systems. With one: its last search.
+    hostDiskSpace: (projectId: string, hostId: string, mountpoint?: string) =>
+        ["hostDiskSpace", projectId, hostId, mountpoint ?? null] as const,
     hostDeveloperTools: (projectId: string, hostId: string) =>
         ["hostDeveloperTools", projectId, hostId] as const,
     hostTimeline: (projectId: string, hostId: string) =>
@@ -92,6 +101,8 @@ export const qk = {
         ["hostNeighbours", projectId, hostId] as const,
     networkMachines: (projectId: string, query?: object) =>
         query ? (["networkMachines", projectId, query] as const) : (["networkMachines", projectId] as const),
+    problems: (projectId: string, query?: object) =>
+        query ? (["problems", projectId, query] as const) : (["problems", projectId] as const),
     hostGitRepositories: (projectId: string, hostId: string) =>
         ["hostGitRepositories", projectId, hostId] as const,
     hostFileIntegrity: (projectId: string, hostId: string) =>
@@ -193,6 +204,9 @@ export const qk = {
     members: (projectId: string) => ["members", projectId] as const,
     enrollment: (projectId: string) =>
         ["enrollment", projectId] as const,
+
+    tunnels: (projectId: string) => ["tunnels", projectId] as const,
+    tunnelPolicy: (projectId: string) => ["tunnelPolicy", projectId] as const,
 
     // --- Server / project lookups --------------------------------
     projects: () => ["projects"] as const,

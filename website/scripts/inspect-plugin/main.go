@@ -1,5 +1,5 @@
 // Command inspect-plugin tells what an agent makes of plugin packages, for
-// website/scripts/check-registry.mjs. It uses the agent's own code to read
+// website/scripts/check-registry.ts. It uses the agent's own code to read
 // the manifest and to verify the signature, and never runs the plugin.
 //
 //	inspect-plugin <publisher.pub> <package directory> [...]

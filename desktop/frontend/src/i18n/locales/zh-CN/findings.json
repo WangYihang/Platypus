@@ -894,6 +894,81 @@
         },
         "*.generic-password": {
             "title": "密码赋值"
+        },
+        "hardware.disk_failing": {
+            "title": "磁盘自检显示即将损坏",
+            "description": "根据磁盘自己的检测，它即将损坏、备用块所剩无几，或者只能读取。它随时可能停止工作。",
+            "remediation": "立即备份重要数据，然后更换磁盘。"
+        },
+        "hardware.disk_unreadable_sectors": {
+            "title": "磁盘有无法读取的扇区",
+            "description": "磁盘的部分扇区无法读取，其中的数据可能已经丢失，而且往往会越来越多。",
+            "remediation": "备份重要数据，然后更换磁盘。"
+        },
+        "hardware.disk_media_errors": {
+            "title": "磁盘读写数据出错",
+            "description": "最近几天，这块 NVMe 磁盘又出现了无法纠正的错误，数据可能丢失。",
+            "remediation": "备份重要数据，然后更换磁盘。"
+        },
+        "hardware.pool_degraded": {
+            "title": "Btrfs 或 ZFS 存储池缺少设备",
+            "description": "存储池缺少设备，或者某个设备错误过多。视冗余方式而定，再坏一个设备就可能丢失全部数据。",
+            "remediation": "用 `btrfs device stats` 和 `btrfs filesystem show`，或 `zpool status` 查看状态，再用 `btrfs replace` 或 `zpool replace` 更换设备。"
+        },
+        "hardware.raid_rebuilding": {
+            "title": "RAID 正在重建",
+            "description": "RAID 正在同步各块磁盘的数据。完成之前速度较慢，此时再坏一块磁盘可能丢失数据。",
+            "remediation": "等待完成；`cat /proc/mdstat` 会显示剩余时间。"
+        },
+        "hardware.disk_reallocated_sectors": {
+            "title": "磁盘替换了坏扇区",
+            "description": "最近几天，磁盘用备用扇区替换了坏扇区。几年里出现几个属于正常；数量不断增加说明磁盘快要损坏。",
+            "remediation": "确认有备份，留意这个数量，如果继续增加就更换磁盘。"
+        },
+        "hardware.disk_worn": {
+            "title": "磁盘寿命已耗尽",
+            "description": "磁盘的写入量已经超过厂商的设计值。很多磁盘还能继续用很久，但不再有保证。",
+            "remediation": "计划更换，并确认有备份。"
+        },
+        "hardware.disk_cable_errors": {
+            "title": "数据在传到磁盘的途中损坏",
+            "description": "最近几天，磁盘收到过校验错误的数据，数据已重新发送。原因多半是数据线或接头，而不是磁盘。",
+            "remediation": "重新插好磁盘的数据线，或更换数据线。"
+        },
+        "hardware.disk_hot": {
+            "title": "磁盘温度超过上限",
+            "description": "磁盘温度超过了厂商允许的上限。它会降速，可能自行关闭，寿命也会缩短。",
+            "remediation": "检查风扇、风道和机房温度。"
+        },
+        "services.service_failed": {
+            "title": "服务运行失败",
+            "description": "服务或定时任务出错退出，目前没有运行。定时任务会一直保持失败状态，直到下一次成功运行。",
+            "remediation": "用 `journalctl -u NAME` 查看最近的日志，解决问题后重新启动。如果不再需要它，用 `systemctl reset-failed NAME` 清除失败状态。"
+        },
+        "services.service_looping": {
+            "title": "服务反复重启",
+            "description": "服务一再退出并被自动重启，15 分钟内达到 3 次或以上。它不会显示为失败，但功能时有时无。",
+            "remediation": "用 `journalctl -u NAME` 查看它为什么退出，然后解决问题。"
+        },
+        "backups.backup_missing": {
+            "title": "找不到备份",
+            "description": "检查所用的目录或单元不存在，或者没有符合路径的文件。文件存在不代表能恢复。",
+            "remediation": "确认备份任务在运行、备份所在的磁盘或共享已挂载，并且检查的路径正确。"
+        },
+        "backups.backup_old": {
+            "title": "备份太旧",
+            "description": "最新的文件或单元的上次成功运行已经超过检查允许的时间。文件存在不代表能恢复。",
+            "remediation": "检查执行备份的任务：它的日志、定时器或 cron 配置，以及目标位置的剩余空间。"
+        },
+        "backups.backup_empty": {
+            "title": "备份是空的或太小",
+            "description": "最新的文件是空的，或小于检查的最小值，并且已经 15 分钟没有变化。文件存在不代表能恢复。",
+            "remediation": "查看备份任务的日志。空的转储往往是因为登录失败，或磁盘已满。"
+        },
+        "backups.backup_small": {
+            "title": "备份比以前小很多",
+            "description": "最新文件的大小不到平时的一半。平时的大小取它之前最多 5 个文件的中位数。文件存在不代表能恢复。",
+            "remediation": "检查备份是否缺少数据。如果是清理数据后的正常变化，就标记为预期内。"
         }
     },
     "check": {
@@ -1164,6 +1239,24 @@
         },
         "os_not_collected": {
             "text": "这个操作系统上不采集这项数据。"
+        },
+        "problem_detail": {
+            "text": "{{detail}}。"
+        },
+        "problem_expected": {
+            "text": "它被标记为预期内。"
+        },
+        "problem_of": {
+            "text": "{{finding}}：{{name}}"
+        },
+        "problems_gone": {
+            "text": "这些故障已经不存在，或已标记为预期内。"
+        },
+        "problems_new": {
+            "text": "{{count}} 个新的故障"
+        },
+        "problems_per_part": {
+            "text": "现在按部件分别报告故障，见“故障”页面。"
         },
         "rule_deleted": {
             "text": "规则已删除。"
