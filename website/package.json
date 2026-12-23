@@ -15,7 +15,7 @@
     "test:language": "node scripts/test-language.mjs",
     "test:platforms": "node scripts/test-platforms.mjs",
     "check:registry": "node scripts/check-registry.mjs",
-    "test": "node --test scripts/*.test.mjs",
+    "test": "node --test scripts/*.test.mjs receiver/*.test.mjs",
     "docs:matrix": "node scripts/docs-matrix.mjs"
   },
   "devDependencies": {

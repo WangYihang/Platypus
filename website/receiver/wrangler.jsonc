@@ -1,0 +1,18 @@
+// The Worker that receives the usage statistics of servers whose
+// administrators agreed (docs/design/usage-statistics.md). The owner of the
+// Cloudflare account publishes it by hand, see README.md.
+{
+  "name": "platypus-usage",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  // Set when the website has a domain: the receiver is a path of it. Until
+  // then it has no address at all.
+  // "routes": [{ "pattern": "example.org/api/usage*", "zone_name": "example.org" }],
+  "workers_dev": false,
+  "preview_urls": false,
+  // Cloudflare's logs can hold the address a request came from.
+  "observability": { "enabled": false },
+  "d1_databases": [{ "binding": "DB", "database_name": "platypus-usage", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "576", "simple": { "limit": 60, "period": 60 } }],
+  "triggers": { "crons": ["17 3 * * *"] }
+}

@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .astro/
+.wrangler/
 # Written by scripts/prepare.mjs and scripts/example-packages.sh
 .packages/
 .registry/
