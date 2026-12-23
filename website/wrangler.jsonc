@@ -1,0 +1,7 @@
+// Cloudflare Workers serves the build as static files; no code runs there.
+// Settings of the build itself are in docs/design/website.md.
+{
+  "name": "platypus",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" }
+}

@@ -115,6 +115,8 @@ The build is a folder of static files, so every option works and moving later is
 
 **Publishing** is a workflow that somebody starts by hand, `.github/workflows/pages.yaml`. It takes main, builds and checks it with `website.yaml` and deploys it. Before the first run, set *Settings > Pages > Source* to *GitHub Actions*.
 
+**Cloudflare Workers** serves the site for now, since GitHub Actions has no runners. It is connected to the repository and publishes main by itself: root directory `website`, build command `pnpm build`, deploy command `npx wrangler deploy`, build variables `SITE_URL` (the address) and `NODE_VERSION` 26. Everything else is in `website/wrangler.jsonc`.
+
 ## Decisions
 
 Made by the owner on 2026-12-22.
