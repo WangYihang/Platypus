@@ -6,13 +6,17 @@ and what one agent costs. The targets and the method are in
 
 The numbers show commit `5fab3597` of 2026-12-22, one run each. The size of
 the database, search with 1,000 hosts on SQLite and the exports with 100
-hosts were measured again with `1c7990ec` of 2026-12-23. Two targets are
-missed:
+hosts were measured again with `1c7990ec` of 2026-12-23. The server misses
+two targets:
 
 - **The database after a year** is 6 to 47% larger than it should be, on
   both databases, since the server also keeps how busy each host is.
 - **Search with 1,000 hosts on SQLite**: the slowest 5 of 100 searches take
   2.0 to 2.5 s or longer in three runs, and should take at most 2 s.
+
+[An agent](#one-agent) on a busy host misses two, CPU and traffic, because of
+its many failed logins. [The web UI](#the-web-ui) misses four: the first visit
+to a host and to its files, the files again, and a key in the search box.
 
 5,000 hosts are not measured. The numbers of the agent are older (commit
 `2022dbb`), and #562 works on them.
