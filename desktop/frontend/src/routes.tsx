@@ -1,4 +1,4 @@
-import { type ComponentType, Suspense, lazy, useEffect, useState } from "react";
+import { type ComponentType, Suspense } from "react";
 import {
     RouteObject,
     createBrowserRouter,
@@ -12,8 +12,9 @@ import ProjectShell from "./layout/ProjectShell";
 import Redirect, { Goto } from "./layout/Redirect";
 import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
 import StateView from "@/components/StateView";
+import { lazyPart } from "@/components/lazyPart";
 import { Button } from "@/components/ui/button";
-import { canReload, isMissingCode, reloadForCode, sayReloaded } from "@/lib/staleCode";
+import { sayReloaded } from "@/lib/staleCode";
 
 // Every page component is code-split into its own chunk. The app shell
 // (RequireAuth + ProjectShell + layout primitives) stays eagerly
@@ -73,7 +74,7 @@ const Servers = page(() => import("./pages/Servers"));
 // spinner until it is there. handle.load lets fetchPages ask for the chunk
 // before the route renders.
 function page(load: () => Promise<{ default: ComponentType }>) {
-    const Page = lazy(load);
+    const Page = lazyPart(load);
     return {
         element: (
             <Suspense fallback={<StateView state="loading" />}>
@@ -84,17 +85,10 @@ function page(load: () => Promise<{ default: ComponentType }>) {
     };
 }
 
-// RootErrorBoundary catches rendering errors, and code that could not be
-// loaded: lib/staleCode loads the page again for that.
+// RootErrorBoundary catches rendering errors. Code that could not be loaded
+// does not get here: lazyPart says so in the part's own place.
 function RootErrorBoundary() {
     const error = useRouteError();
-    const stale = isMissingCode(error);
-    const [reloading] = useState(() => stale && canReload());
-    useEffect(() => {
-        if (reloading) reloadForCode();
-    }, [reloading]);
-    if (reloading) return <StateView state="loading" />;
-
     return (
         <div
             style={{
@@ -111,12 +105,10 @@ function RootErrorBoundary() {
             }}
         >
             <h1 style={{ marginBottom: "1rem", fontSize: font.size.lg, fontWeight: "bold" }}>
-                {stale ? "Part of the page could not be loaded" : "Unexpected Application Error"}
+                Unexpected Application Error
             </h1>
             <p style={{ marginBottom: "2rem", color: palette.textMuted, maxWidth: "600px" }}>
-                {stale
-                    ? "The server cannot be reached, or it was updated a moment ago. Reload the page to try again."
-                    : (error as Error | undefined)?.message || "An unknown error occurred while rendering this page."}
+                {(error as Error | undefined)?.message || "An unknown error occurred while rendering this page."}
             </p>
             <Button onClick={() => window.location.reload()}>Reload page</Button>
         </div>

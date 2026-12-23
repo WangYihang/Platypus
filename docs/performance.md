@@ -236,32 +236,37 @@ a first visit, 3 s after that.
 | Until usable | First visit | | Again | | Code sent | |
 |---|---|---|---|---|---|---|
 | | before | now | before | now | before | now |
-| Log in | 10.3 s | 4.2 s | 1.4 s | 1.3 s | 1,441 kB | 319 kB |
-| Overview | 11.1 s | 4.4 s | 2.1 s | 2.2 s | 1,532 kB | 288 kB |
-| Host list | 14.3 s | 5.4 s, over | 3.2 s | 3.3 s, over | 1,785 kB | 393 kB |
-| One host | 17.5 s | 5.9 s, over | 2.7 s | 2.6 s | 2,501 kB | 500 kB |
-| Files of a host | 18.0 s | 6.9 s, over | 3.0 s | 3.4 s, over | 2,501 kB | 500 kB |
-| Alerts | 12.1 s | 4.9 s | 2.5 s | 2.2 s | 1,612 kB | 318 kB |
+| Log in | 10.3 s | 4.4 s | 1.4 s | 1.3 s | 1,441 kB | 320 kB |
+| Overview | 11.1 s | 4.4 s | 2.1 s | 2.0 s | 1,532 kB | 289 kB |
+| Host list | 14.3 s | 5.5 s, over | 3.2 s | 2.6 s | 1,785 kB | 397 kB |
+| One host | 17.5 s | 6.2 s, over | 2.7 s | 2.4 s | 2,501 kB | 515 kB |
+| Files of a host | 18.0 s | 7.3 s, over | 3.0 s | 3.5 s, over | 2,501 kB | 515 kB |
+| Alerts | 12.1 s | 5.2 s, over | 2.5 s | 2.4 s | 1,612 kB | 326 kB |
 
-Opening the first terminal takes 2.6 s there, and a text file of 300 kB
-4.1 s. The browser does not slow down the terminal's own connection, so what
+"Now" is the middle one of three runs, which differ by up to 0.8 s.
+
+Opening the first terminal takes 2.3 s there, and a text file of 300 kB
+4.3 s. The browser does not slow down the terminal's own connection, so what
 the line adds to each key is not in these numbers.
 
-With 1,000 hosts and the slow processor, without a line:
+With 1,000 hosts and the slow processor, without a line. Three runs, except
+the last four rows, which are one:
 
 | | Target | Before | Now |
 |---|---|---|---|
-| Tick a host, all 1,000 shown | 0.2 s | 1.9 s | 0.3 to 0.5 s, over |
-| A key in the search box, all 1,000 shown | 0.2 s | 2.5 s | 0.3 to 0.5 s, over |
-| The page answers nothing while the first search result replaces them | 1 s | | 1.4 to 1.9 s, over |
-| Topology, until it shows | | froze for minutes | 1.6 s |
-| 1,000 hosts back within a minute: work of the host list | | 10 s | 3.5 to 4.5 s |
-| The same with all 1,000 shown | | 51 s | 13 to 15 s |
-| Its longest pause | 1 s | 2.9 s | 0.2 s |
-| Memory an hour of events adds | 10 MB | 4.3 MB | 2.1 MB |
+| Tick a host, all 1,000 shown | 0.2 s | 1.9 s | 0.09 to 0.17 s |
+| A key in the search box, all 1,000 shown | 0.2 s | 2.5 s | 0.17 to 0.26 s, over |
+| Longest pause while the search result replaces them | 1 s | 1.4 to 1.9 s | 0.2 s |
+| Topology of 1,000 hosts, until it shows | | froze for minutes | 1.4 to 2.2 s |
+| Its longest pause | 1 s | | 0.8 to 1.6 s, over |
+| 1,000 hosts back within a minute: work of the host list | | 10 s | 4.8 s |
+| The same with all 1,000 shown | | 51 s | 7 s |
+| Its longest pause | 1 s | 2.9 s | 0.1 s |
+| Memory an hour of events adds | 10 MB | 4.3 MB | 2.3 MB |
 
-The host list loads 100 hosts at a time, so all 1,000 show only after ten
-steps. What is left there is the browser's own work on 34,000 elements.
+A table draws only the rows in view, so its length costs little. What is
+left of a first visit is the line: the code, and the requests that wait for
+one another.
 
 ## The largest costs
 

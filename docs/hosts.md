@@ -154,6 +154,10 @@ in use of `status`, `os`, `machine_type` and `tag` with the number of
 hosts that have each (`[{"value", "count"}]`, at most 200 per filter).
 Hosts waiting for approval count in `status` only.
 
+A table with more than 200 rows loaded draws only the ones in view, and the
+rest as you scroll. Ctrl+F, Ctrl+A and printing draw all of them first; the
+menu entries of the browser for the first two do not, so use the keys.
+
 In the web UI the search, the filters and the order are in the URL under
 the same names, so a view can be bookmarked or shared. **Columns** adds
 primary IP, CPU, memory, egress IP, machine ID, machine type and security
