@@ -58,6 +58,39 @@ func TestPluginSyncLargeBuild(t *testing.T) {
 	}
 }
 
+// The sync replaces a build under a built-in id that another key signed,
+// also at the same version.
+func TestPluginSyncReplacesOtherKey(t *testing.T) {
+	const id = "com.platypus.sys-info"
+	root := t.TempDir()
+	stagePublisherKey(t, root)
+	stageBundle(t, root, id, "2.0.0", nil)
+	reg, err := agentplugin.New(agentplugin.Options{Paths: agentplugin.NewPaths(t.TempDir())})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reg.Close(context.Background())
+	p := newTestPublisher(t)
+	raw, err := os.ReadFile(filepath.Join(root, id, "2.0.0", "plugin.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, wasm := []byte(strings.Replace(string(raw), bundlePublisher(t).KeyID, p.KeyID, 1)), wasmtest.Module()
+	if err := reg.InstallFromBytes(t.Context(), agentplugin.InstallParams{
+		PluginID: id, Version: "2.0.0", PublisherPubkey: []byte(p.Pubkey), Manifest: manifest, Wasm: wasm, Signature: p.sign(t, manifest, wasm),
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := reconcileSystemPlugins(t.Context(), registrySession{reg}, "ag", nil, "linux", "amd64", os.DirFS(root), nil); err != nil {
+			t.Fatal(err)
+		}
+		if l := reg.List(); len(l) != 1 || l[0].GetPublisherKeyId() != bundlePublisher(t).KeyID {
+			t.Errorf("installed = %+v", l)
+		}
+	}
+}
+
 // An artefact above the limit is an error that says so, not a cut-off
 // file that then fails its checksum.
 func TestArtefactFetcherLimit(t *testing.T) {
