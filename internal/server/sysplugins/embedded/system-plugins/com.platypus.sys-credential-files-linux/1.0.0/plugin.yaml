@@ -1,0 +1,174 @@
+api_version: 1
+id: com.platypus.sys-credential-files-linux
+name: Credential files (linux)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Linux credential file collector. One read-only RPC,
+  collect_credential_files, paged by cursor: which of the files that tools
+  keep credentials in are on this host (cloud, cluster, registry, Git,
+  database, GPG, mail, TLS and VPN keys, .env files), who owns them, with
+  which mode and since when, and whether others can read or change them.
+
+  It opens one file, /etc/passwd. Of a credential file it asks the agent for
+  owner, mode, size and time only, so its content is never read. There is no
+  capability for that alone: fs.read would allow reading the files below.
+  Whether a credential is in a file, and whether it is still valid, is
+  therefore not known.
+
+  Private SSH keys are in sys-ssh-audit-linux, secrets in the text of files
+  in sys-config-audit.
+
+  A path that ends in ? stands for that directory itself, without what is
+  below it: /hom? is /home.
+
+runtime:
+  type: wasm
+  entry: sys_credential_files_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: collect_credential_files
+
+capabilities:
+  fs.read:
+    paths:
+      # Accounts, and the names and modes of what is in a home and in the
+      # directories of applications, without what is below.
+      - /etc/passwd
+      - /hom?
+      - /home/*
+      - /roo?
+      - /sr?
+      - /op?
+      - /var/ww?
+      # In homes, wherever they are: each file, and each directory on the way.
+      - /**/.aws
+      - /**/.aws/credentials
+      - /**/.azure
+      - /**/.azure/accessTokens.json
+      - /**/.azure/msal_token_cache.json
+      - /**/.azure/service_principal_entries.json
+      - /**/.config
+      - /**/.config/gcloud
+      - /**/.config/gcloud/application_default_credentials.json
+      - /**/.config/gcloud/credentials.db
+      - /**/.config/gcloud/access_tokens.db
+      - /**/.aliyun
+      - /**/.aliyun/config.json
+      - /**/.config/doctl
+      - /**/.config/doctl/config.yaml
+      - /**/.s3cfg
+      - /**/.config/rclone
+      - /**/.config/rclone/rclone.conf
+      - /**/.boto
+      - /**/.kube
+      - /**/.kube/config
+      - /**/.vault-token
+      - /**/.terraform.d
+      - /**/.terraform.d/credentials.tfrc.json
+      - /**/.terraformrc
+      - /**/.config/containers
+      - /**/.config/containers/auth.json
+      - /**/.pypirc
+      - /**/.cargo
+      - /**/.cargo/credentials
+      - /**/.cargo/credentials.toml
+      - /**/.gem
+      - /**/.gem/credentials
+      - /**/.composer
+      - /**/.composer/auth.json
+      - /**/.config/composer
+      - /**/.config/composer/auth.json
+      - /**/.docker
+      - /**/.docker/config.json
+      - /**/.npmrc
+      - /**/.m2
+      - /**/.m2/settings.xml
+      - /**/.gradle
+      - /**/.gradle/gradle.properties
+      - /**/.git-credentials
+      - /**/.config/git
+      - /**/.config/git/credentials
+      - /**/.netrc
+      - /**/.config/gh
+      - /**/.config/gh/hosts.yml
+      - /**/.config/glab-cli
+      - /**/.config/glab-cli/config.yml
+      - /**/.pgpass
+      - /**/.mylogin.cnf
+      - /**/.my.cnf
+      - /**/.gnupg
+      - /**/.gnupg/private-keys-v1.d
+      - /**/.gnupg/private-keys-v1.d/*.key
+      - /**/.gnupg/secring.gpg
+      - /**/.msmtprc
+      # Settings of applications.
+      - /**/.env
+      - /**/.env.local
+      - /**/.env.prod
+      - /**/.env.production
+      - /**/.env.staging
+      - /**/.env.dev
+      - /**/.env.development
+      - /**/.env.test
+      # Of the system.
+      - /etc/kubernete?
+      - /etc/kubernetes/*.conf
+      - /etc/kubernetes/pk?
+      - /etc/kubernetes/pki/*.key
+      - /etc/kubernetes/pki/etc?
+      - /etc/kubernetes/pki/etcd/*.key
+      - /etc/ranche?
+      - /etc/rancher/k3?
+      - /etc/rancher/k3s/k3s.yaml
+      - /var/lib/kubele?
+      - /var/lib/kubelet/config.json
+      - /etc/mysq?
+      - /etc/mysql/debian.cnf
+      - /etc/postfi?
+      - /etc/postfix/sasl_passwd
+      - /etc/postfix/sasl_passwd.db
+      - /etc/exim?
+      - /etc/exim4/passwd.client
+      - /etc/ss?
+      - /etc/ssl/privat?
+      - /etc/ssl/private/*
+      - /etc/pk?
+      - /etc/pki/tl?
+      - /etc/pki/tls/privat?
+      - /etc/pki/tls/private/*
+      - /etc/letsencryp?
+      - /etc/letsencrypt/archiv?
+      - /etc/letsencrypt/archive/*
+      - /etc/letsencrypt/archive/*/privkey*.pem
+      - /etc/wireguar?
+      - /etc/wireguard/*.conf
+      - /etc/openvp?
+      - /etc/openvpn/*.key
+      - /etc/openvpn/clien?
+      - /etc/openvpn/client/*.key
+      - /etc/openvpn/serve?
+      - /etc/openvpn/server/*.key
+      - /etc/krb5.keytab
+      - /etc/NetworkManage?
+      - /etc/NetworkManager/system-connection?
+      - /etc/NetworkManager/system-connections/*
+      - /etc/ipsec.secrets
+      - /etc/pp?
+      - /etc/ppp/chap-secrets
+      - /etc/ppp/pap-secrets
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_credential_files_linux.wasm.minisig
