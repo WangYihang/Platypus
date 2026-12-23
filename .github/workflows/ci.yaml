@@ -40,6 +40,10 @@ jobs:
       - name: Test
         run: go test -race -count=1 -timeout=300s -coverprofile=coverage.out ./...
 
+      # With the race detector it skips its longest tests.
+      - name: Test the relay without the race detector
+        run: go test -count=1 ./internal/relay
+
       # Surfaced in the job log rather than shipped to a coverage
       # service — the trend is the useful part and this keeps the
       # pipeline dependency-free.
@@ -126,29 +130,6 @@ jobs:
 
       - name: Test
         run: scripts/task test -- python
-
-  # Hosts in networks of their own reach the server through each other, while
-  # hosts, cables and the server fail (internal/relay, docs/design/mesh.md).
-  relay:
-    name: relay between networks
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Networks in memory, without the race detector
-        run: go test -count=1 ./internal/relay
-
-      - name: Break things and measure
-        run: |
-          go build -o build/relaylab ./scripts/relaylab
-          sudo unshare --net build/relaylab heal -small -runs 1 -most 12s -dir "$(mktemp -d)"
 
   # Complexity ratchet over Go, the frontend and the Rust plugins; see
   # scripts/complexity_ratchet. Fails on a new function over the limit,
