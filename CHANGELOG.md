@@ -663,6 +663,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (web) "1 entries" and other counts of one are singular, and the defaults
+  under *Preferences* no longer say "columns: {}".
 - (enrollment) The install commands with `curl` and `wget` work in zsh, the
   shell of macOS, for a server with a self-signed certificate. zsh stopped with
   "no matches found" because the address was not quoted. With the command of
@@ -671,8 +673,6 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (agent) The install script refuses ARMv5 and older with a clear message. It
   installed the agent for ARMv6, which stops there with "Illegal instruction"
   (#489).
-- (web) "1 entries" and other counts of one are singular, and the defaults
-  under *Preferences* no longer say "columns: {}".
 - (web) In Chinese, the search on the Security page finds the Chinese titles
   too. The API takes `finding_id` with `q` for it.
 - (security) What to do about a finding now says first how not to lock
