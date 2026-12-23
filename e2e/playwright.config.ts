@@ -8,6 +8,19 @@ import {
     backendURL,
 } from "./fixtures/env";
 
+// Every run is in Chromium. E2E_BROWSER=firefox or webkit runs the suite in
+// that engine instead, after `pnpm exec playwright install --with-deps <name>`.
+const ENGINES = {
+    chromium: devices["Desktop Chrome"],
+    firefox: {
+        ...devices["Desktop Firefox"],
+        // It has no permission to grant for the clipboard.
+        launchOptions: { firefoxUserPrefs: { "dom.events.testing.asyncClipboard": true } },
+    },
+    webkit: devices["Desktop Safari"],
+};
+const engine = (process.env.E2E_BROWSER || "chromium") as keyof typeof ENGINES;
+
 // E2E config. globalSetup spawns the backend binary (so we can read
 // its stdout for the seed secret) and seeds the DB.
 export default defineConfig({
@@ -29,13 +42,13 @@ export default defineConfig({
     },
     projects: [
         {
-            name: "chromium",
+            name: engine,
             // Demos live under specs/_demo/ and are produced via
             // `pnpm run demos` (the dedicated `demo` project). Skip
             // them in the default regression run so a regular test
             // pass doesn't churn out 5 narrated videos.
             testIgnore: ["**/_demo/**"],
-            use: { ...devices["Desktop Chrome"] },
+            use: ENGINES[engine],
         },
         {
             name: "demo",

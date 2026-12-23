@@ -12,6 +12,7 @@
         "demos": "playwright test --project=demo && tsx scripts/build-demos.ts"
     },
     "devDependencies": {
+        "@axe-core/playwright": "^4.14.1",
         "@playwright/test": "^1.66.1",
         "@types/node": "^26.6.12",
         "tsx": "^4.23.16",

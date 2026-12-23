@@ -1,4 +1,4 @@
-import { ConsoleMessage, test as base, expect } from "@playwright/test";
+import { type BrowserContext, ConsoleMessage, test as base, expect } from "@playwright/test";
 
 // Shared test base that attaches a console watcher to every page. Any
 // browser console.error / console.warn or uncaught page error during
@@ -32,6 +32,12 @@ const IGNORE_PATTERNS: RegExp[] = [
     // resource)` patterns are scoped tightly to chromium's
     // network-stack logs, not app console output.
     /Failed to load resource: net::/i,
+    // Firefox and WebKit say more when a test leaves a page that is still
+    // loading: about its code, its requests and what it had fetched early.
+    /Loading failed for the module with source/,
+    /due to access control checks|Load request cancelled|was preloaded using link preload but not used/,
+    // Their words for net::ERR_.
+    /downloadable font: download failed|CORS request did not succeed|Could not connect to /,
 ];
 
 function formatMsg(msg: ConsoleMessage): Capture {
@@ -76,6 +82,12 @@ function isUploadWaiting(m: Capture): boolean {
 
 function isIgnored(m: Capture): boolean {
     return isUploadQuestion(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+}
+
+/** Lets the page read and write the clipboard, as each engine wants it. */
+export async function allowClipboard(context: BrowserContext, browserName: string) {
+    if (browserName === "firefox") return;
+    await context.grantPermissions(["clipboard-read", ...(browserName === "chromium" ? ["clipboard-write"] : [])]);
 }
 
 export const test = base.extend<{ quietConsole: void }>({

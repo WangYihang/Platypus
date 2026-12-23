@@ -6,7 +6,7 @@ import { loginAsAdmin, loginAsMember } from "../fixtures/auth";
 import { backendURL } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { fakeTasks } from "../fixtures/tasks";
-import { expect, test } from "../fixtures/test";
+import { allowClipboard, expect, test } from "../fixtures/test";
 
 // Bulk tasks (#533): the dialogs start one, its page follows it and the list
 // keeps it. The first part runs commands on a real agent; every agent of a
@@ -111,8 +111,8 @@ test.describe("on a real host", () => {
 });
 
 test.describe("on many hosts", () => {
-    test("filters the hosts by outcome and copies them", async ({ page, context }) => {
-        await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    test("filters the hosts by outcome and copies them", async ({ page, context, browserName }) => {
+        await allowClipboard(context, browserName);
         await fakeTasks(page);
         await loginAsAdmin(page);
         await page.goto(`${TASKS}/task-command`);

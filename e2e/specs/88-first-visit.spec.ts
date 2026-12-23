@@ -68,7 +68,8 @@ for (const [what, search, asked] of [
     });
 }
 
-test("the fonts wait for the page's data on a first visit, and come at once on the next", async ({ page }) => {
+test("the fonts wait for the page's data on a first visit, and come at once on the next", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "the cache is cleared through Chromium's protocol");
     await login(page);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Network.clearBrowserCache");
