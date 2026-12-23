@@ -357,6 +357,10 @@ func (s *accessServer) state(t *testing.T, p *accessProject) map[string]string {
 			continue
 		}
 		code, body := s.call(t, name, p.id, p.objects, token)
+		if route == "topology/traffic" {
+			// Whether it is known depends on when somebody asked last.
+			body = strings.Replace(body, `"known":true`, `"known":false`, 1)
+		}
 		out[name] = fmt.Sprintf("%d %s", code, times.ReplaceAllString(body, "TIME"))
 	}
 	return out

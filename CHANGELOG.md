@@ -745,6 +745,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (web) *Clear filters* clears all of them. While the page was busy, a filter
+  could come back, or one set right after typing in the search could be lost.
 - (web) *Load more* in a list always loads the next page. A live update at the
   same moment ended the loading before, without a word, and a click during an
   update ended that.
