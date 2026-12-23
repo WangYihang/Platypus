@@ -248,9 +248,11 @@ func TestRefusals(t *testing.T) {
 		for _, c := range []struct{ name, text, want string }{
 			{"the server", connect(serverAddr, "a1"), "200"},
 			{"another address", connect("a1:22", "a1"), "403"},
+			{"for somebody it does not name", connect(serverAddr, "a2"), "403"},
+			{"for nobody", connect(serverAddr), "403"},
 			{"another port of the server", connect("server:22", "a1"), "403"},
 			{"a circle", connect(serverAddr, "g1", "a1"), "508"},
-			{"too many hops", connect(serverAddr, slices.Repeat([]string{"x"}, mostHops)...), "508"},
+			{"too many hops", connect(serverAddr, slices.Repeat([]string{"a1"}, mostHops)...), "508"},
 			{"more than a request", connect(serverAddr, "a1") + "hello", "403"},
 			{"another path", "GET / HTTP/1.1\r\nHost: x\r\n\r\n", "403"},
 			{"too long", "GET /way HTTP/1.1\r\nHost: x\r\nX: " + strings.Repeat("x", requestMost) + "\r\n\r\n", ""},
@@ -354,6 +356,57 @@ func TestLimits(t *testing.T) {
 
 // An offer or a path that does not begin with the name of who gives it, or one
 // too large, is not taken.
+func (r *Relay) carried() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.pipes)
+}
+
+// One host takes all places it can get, at the gateway too by way of four
+// others. All others still get through.
+func TestFairShares(t *testing.T) {
+	skipSlow(t)
+	in(t, func(t *testing.T, w *world) {
+		g := w.add("g1", "0", "a")
+		g.start()
+		for _, n := range []string{"a1", "a2", "a3", "a4"} {
+			w.add(n, "a", "b").start()
+		}
+		x, b := w.add("x", "b"), w.add("b1", "b")
+		w.settle(time.Minute, "x", "b1")
+		cert := w.ca.cert("x")
+		liar := New(Config{Name: "x", Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
+			Certificate: func() (*tls.Certificate, error) { return &cert, nil }, Dial: w.dialFrom(x)})
+		var open []net.Conn
+		for _, n := range []string{"a1", "a2", "a3", "a4"} {
+			for range mostOfOne {
+				if c, _, err := liar.pipe(context.Background(), n+":7420", []string{"b1"}); err == nil {
+					open = append(open, c)
+				}
+			}
+		}
+		if n := g.relay.carried(); n < mostCarried*3/4 {
+			t.Fatalf("the gateway carries only %d, so this shows nothing", n)
+		}
+		late := w.add("a5", "a")
+		late.start()
+		b.start()
+		atMost(t, "others get through", w.settle(time.Minute, "x"), 10*time.Second)
+		if n := g.relay.carried(); n > mostCarried {
+			t.Errorf("the gateway carries %d", n)
+		}
+
+		// None of it says anything, so it ends.
+		time.Sleep(silentMost + time.Minute)
+		if n := g.relay.carried(); n > 20 {
+			t.Errorf("still %d connections, although nearly all are silent", n)
+		}
+		for _, c := range open {
+			go func() { _ = c.Close() }()
+		}
+	})
+}
+
 func TestAnswersOfLiars(t *testing.T) {
 	for name, answer := range map[string]string{
 		"another name":   `{"path":["g2"],"rtt":1}`,

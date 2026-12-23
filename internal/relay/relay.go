@@ -32,6 +32,7 @@ const (
 	askTimeout     = 2 * time.Second
 	holdTime       = 20 * time.Second // a question may wait so long for a way
 	pipeTimeout    = 8 * time.Second
+	silentMost     = 5 * time.Minute // of what is carried; a link asks every 2 s
 )
 
 // Config is what a Relay needs from its agent.
@@ -63,7 +64,10 @@ type Way struct {
 }
 
 // pipe is a connection carried for the neighbour who, to the host next.
-type pipe struct{ who, next string }
+type pipe struct {
+	who, next string
+	via       []string // all it passed, the last one is who
+}
 
 // next is the name of the next host, "" is the server itself.
 func (w Way) next() string {

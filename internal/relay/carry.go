@@ -153,6 +153,10 @@ func (r *Relay) carryFor(in net.Conn, who string, before []string, leave func())
 		refuse(in, http.StatusLoopDetected)
 		return
 	}
+	if len(before) == 0 || before[len(before)-1] != who {
+		refuse(in, http.StatusForbidden)
+		return
+	}
 	now, cancel := context.WithCancel(context.Background())
 	cancel() // whoever wants to wait asks GET /way
 	w := r.offered(now)
@@ -160,11 +164,11 @@ func (r *Relay) carryFor(in net.Conn, who string, before []string, leave func())
 		refuse(in, http.StatusServiceUnavailable)
 		return
 	}
-	if !r.place(in, pipe{who, w.next()}) {
+	if !r.place(in, pipe{who, w.next(), before}) {
 		refuse(in, http.StatusTooManyRequests)
 		return
 	}
-	defer r.unplace(in, who)
+	defer r.unplace(in)
 	leave()
 
 	ctx, cancel := context.WithTimeout(context.Background(), pipeTimeout)
@@ -189,32 +193,102 @@ func (r *Relay) carryFor(in net.Conn, who string, before []string, leave func())
 	join(in, out)
 }
 
-// place counts in as carried, unless there are too many or the way is gone.
+// place counts in as carried, unless the way is gone or there are too many and
+// nobody takes much more than p does.
 func (r *Relay) place(in net.Conn, p pipe) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if len(r.pipes) >= mostCarried || r.load[p.who] >= mostOfOne || r.now == nil || r.now.next() != p.next {
+	if r.now == nil || r.now.next() != p.next {
 		return false
+	}
+	if one := r.load[p.who] >= mostOfOne; one || len(r.pipes) >= mostCarried {
+		c := r.greediest(p, one)
+		if c == nil {
+			return false
+		}
+		r.log.Info("relay: ended to make room", "neighbour", r.pipes[c].who, "for", p.who)
+		r.drop(c)
+		go func() { _ = c.Close() }()
 	}
 	r.pipes[in] = p
 	r.load[p.who]++
 	return true
 }
 
-func (r *Relay) unplace(in net.Conn, who string) {
+// greediest returns a connection of the branch that takes most, nil if p's own
+// has more than half as many. ofOne looks only at those of p's neighbour. Who
+// passed a connection on is said by the neighbour, so names count only within
+// that one's share: a liar can hurt nobody but itself by naming others.
+func (r *Relay) greediest(p pipe, ofOne bool) io.Closer {
+	all := make([]io.Closer, 0, len(r.pipes))
+	for c, q := range r.pipes {
+		if !ofOne || q.who == p.who {
+			all = append(all, c)
+		}
+	}
+	apart := false // from p's own branch
+	for hop := 1; hop <= mostHops; hop++ {
+		most, branch, own := r.largest(all, hop, hopBack(p.via, hop))
+		if !apart && most != hopBack(p.via, hop) {
+			if len(branch) <= 2*(own+1) {
+				return nil
+			}
+			apart = true
+		}
+		all = branch
+	}
+	if !apart {
+		return nil
+	}
+	return all[0]
+}
+
+// largest divides all by the name hop hops back. It returns the largest part,
+// and how many are of own. r.mu is held.
+func (r *Relay) largest(all []io.Closer, hop int, own string) (most string, part []io.Closer, ofOwn int) {
+	parts := map[string][]io.Closer{}
+	for _, c := range all {
+		n := hopBack(r.pipes[c].via, hop)
+		if parts[n] = append(parts[n], c); len(parts[n]) > len(parts[most]) {
+			most = n
+		}
+	}
+	return most, parts[most], len(parts[own])
+}
+
+// hopBack is the name n hops back in via, "" before the first.
+func hopBack(via []string, n int) string {
+	if n > len(via) {
+		return ""
+	}
+	return via[len(via)-n]
+}
+
+func (r *Relay) unplace(in net.Conn) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	delete(r.pipes, in)
-	if r.load[who]--; r.load[who] == 0 {
-		delete(r.load, who)
+	r.drop(in)
+}
+
+// drop forgets c, if it is still there. r.mu is held.
+func (r *Relay) drop(c io.Closer) {
+	p, ok := r.pipes[c]
+	if !ok {
+		return
+	}
+	delete(r.pipes, c)
+	if r.load[p.who]--; r.load[p.who] == 0 {
+		delete(r.load, p.who)
 	}
 }
 
-// join copies both ways until one end is done.
+// join copies both ways until one end is done, or neither says anything.
 func join(a, b net.Conn) {
+	silent := time.AfterFunc(silentMost, func() { _ = b.Close() })
+	defer silent.Stop()
 	done := make(chan struct{}, 2)
 	one := func(to, from net.Conn) {
-		_, _ = io.Copy(to, from)
+		_, _ = io.Copy(to, heard{from, silent})
 		done <- struct{}{}
 	}
 	go one(a, b)
@@ -224,4 +298,18 @@ func join(a, b net.Conn) {
 	go func() { _ = a.Close() }()
 	_ = b.Close()
 	<-done
+}
+
+// heard puts the timer back at everything that is read.
+type heard struct {
+	io.Reader
+	silent *time.Timer
+}
+
+func (h heard) Read(b []byte) (int, error) {
+	n, err := h.Reader.Read(b)
+	if n > 0 {
+		h.silent.Reset(silentMost)
+	}
+	return n, err
 }

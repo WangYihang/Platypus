@@ -81,6 +81,8 @@ Four things that this does not say:
 |---|---|
 | Without a certificate | 256 connections in all, 32 for one address, 10 s. A machine with 8 addresses, easy with IPv6, can take all places; what is carried goes on |
 | With one | 128 connections and 8 questions at each host, 4 KiB for a request, 8 hops |
+| By way of several others | A host that is full ends a connection of the branch that takes most, for one that takes less than half as many. Each names who passed it on (`Via`), the last name is checked against the certificate, and names count only within the share of the neighbour that gave them. So naming others hurts only oneself |
+| By saying nothing | What is carried ends after 5 silent minutes; a link asks every 2 s |
 
 ## Changed at the server
 
@@ -90,13 +92,7 @@ agent id is proven as before.
 
 ## Open before the review
 
-1. One host can take 128 connections at each of four others and so fill a gateway (512).
-   To solve: refuse a request whose last name in `Via` is not who asks, which is not
-   checked today, and then count by each name in it.
-2. A carried connection that says nothing is ended only by the server, which does not end
-   one that has made an HTTP request and is kept open. To solve: B ends what was silent
-   for some minutes; the link asks every 2 s.
-3. Whether the server's port should have a way to accept only the agent's requests from
+1. Whether the server's port should have a way to accept only the agent's requests from
    gateways. It would need a port or a name of its own.
-4. Limits by address at the server, with many hosts behind one gateway.
-5. Revocation while the server is away: see [mesh.md](mesh.md#the-hard-questions).
+2. Limits by address at the server, with many hosts behind one gateway.
+3. Revocation while the server is away: see [mesh.md](mesh.md#the-hard-questions).
