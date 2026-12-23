@@ -1,8 +1,8 @@
 # What is new since 2.0.0-rc.1
 
-What the main branch has and the release v2.0.0-rc.1 does not. It is not
-released yet. This page is the overview; every change, with its routes and
-settings, is in the [changelog](../CHANGELOG.md).
+What the next release has and v2.0.0-rc.1 does not. This page is the overview;
+every change, with its routes and settings, is in the
+[changelog](../CHANGELOG.md).
 
 **(updated agent)** marks what the agent of rc.1 cannot do.
 [Upgrade the agents](upgrading.md#agents-of-v200-rc1) of all hosts at once.
@@ -12,6 +12,10 @@ settings, is in the [changelog](../CHANGELOG.md).
 These change something you may rely on. [Upgrading](upgrading.md) has the
 steps for each deployment.
 
+- **Upgrade even if you need nothing below.** Many security problems of rc.1
+  are fixed, some of them serious; the [changelog](../CHANGELOG.md) marks them
+  with "(security)".
+- **Back up first.** Migrations only go forward: to go back you need the backup.
 - **Upgrade the agents soon after the server.** Agents enrolled with rc.1
   have certificates of 30 days that they cannot renew, and most cannot
   upgrade themselves: **Upgrade agents** fails for them. Newer agents get 90
@@ -27,8 +31,17 @@ steps for each deployment.
 - **One agent per data directory.** A second one exits. To move a host to
   another server, stop its agent before you run the install command. See
   [one agent per data directory](agent-link.md#one-agent-per-data-directory).
+- **An agent that is installed again waits for approval**, as a new host. When
+  you approve it, you choose whether it takes the place of the old one. See
+  [host records and approval](agent-link.md#host-records-and-approval).
+- **Agents never go back to an older version by themselves.** To go back,
+  install the old one again.
+- **No agent for MIPS and 32-bit FreeBSD any more.** One that is there keeps
+  running and gets no new version.
 - **Scripts:** every list has pages, of 50 rows by default, and every error is
   JSON with a stable `code`. See [Using the REST API](api.md).
+  `/api/v1/auth/token` answers 410 once there is an admin: use an access token.
+  When an admin resets a password, the access tokens of that user end.
 - **Plugins:** an upgrade that asks for more permissions waits for your
   approval. A new server refuses plugins of unknown publishers; one that you
   upgrade keeps accepting them until you turn that off. See
@@ -46,6 +59,8 @@ steps for each deployment.
 - **PostgreSQL:** the server opens at most 30 connections. Raise
   `--database-max-connections` if you need more. See
   [configuration](configuration.md).
+- **Several servers:** `PLATYPUS_REPLICA_SECRET` needs at least 32 bytes; with a
+  shorter one the server does not start.
 - **The mesh** stays on in a deployment that you upgrade and is off in a new
   one. No host needs it, so you can turn it off. See
   [the mesh](agent-link.md#the-mesh).
