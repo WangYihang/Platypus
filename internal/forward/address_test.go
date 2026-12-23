@@ -39,7 +39,8 @@ func TestAllows_Never(t *testing.T) {
 func TestAllows_Metadata(t *testing.T) {
 	for _, s := range []string{
 		"169.254.169.254", "::ffff:169.254.169.254", "64:ff9b::169.254.169.254", "64:ff9b::a9fe:a9fe%eth0",
-		"169.254.170.2", "169.254.170.23", "169.254.0.23", "100.100.100.200", "168.63.129.16", "192.0.0.192", "fd00:ec2::254", "fd20:ce::254",
+		"169.254.170.2", "169.254.170.23", "169.254.0.23", "169.254.10.10", "100.100.100.200", "168.63.129.16", "192.0.0.192",
+		"fd00:ec2::254", "fd00:ec2::23", "fd00:c1::a9fe:a9fe", "fd20:ce::254",
 	} {
 		ip := netip.MustParseAddr(s)
 		if !IsMetadata(ip) || !(Grant{Networks: everything}).allows(ip, nil) {

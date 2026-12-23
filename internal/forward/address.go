@@ -10,13 +10,28 @@ import (
 )
 
 // metadata are the services from which a cloud machine gets its own
-// credentials: AWS and most others, AWS containers (two), Tencent,
-// Alibaba, Azure, Oracle, AWS and Google over IPv6. Only a network in the
-// list opens them, not a name: whoever answers for the name would choose.
+// credentials. Only a network in the list opens them, not a name: whoever
+// answers for the name would choose.
 var metadata = ipranges.Parse(
-	"169.254.169.254/32", "169.254.170.2/32", "169.254.170.23/32", "169.254.0.23/32",
-	"100.100.100.200/32", "168.63.129.16/32", "192.0.0.192/32",
-	"fd00:ec2::/32", "fd20:ce::254/128",
+	// AWS, with IPv6 for metadata and containers; most others too.
+	// docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html
+	"169.254.169.254/32", "fd00:ec2::/32",
+	// AWS ECS. docs.aws.amazon.com/sdkref/latest/guide/feature-container-credentials.html
+	"169.254.170.2/32",
+	// AWS EKS. docs.aws.amazon.com/eks/latest/userguide/pod-identities.html
+	"169.254.170.23/32",
+	// Tencent. cloud.tencent.com/document/product/248/44702
+	"169.254.0.23/32", "169.254.10.10/32",
+	// Alibaba. www.alibabacloud.com/help/en/ecs/user-guide/view-instance-metadata
+	"100.100.100.200/32",
+	// Azure. learn.microsoft.com/en-us/azure/virtual-network/what-is-ip-address-168-63-129-16
+	"168.63.129.16/32",
+	// Oracle. docs.oracle.com/en-us/iaas/Content/Compute/Tasks/gettingmetadata.htm
+	"fd00:c1::a9fe:a9fe/128",
+	// Oracle Classic. docs.oracle.com/en/cloud/iaas/compute-iaas-cloud/stcsg/retrieving-instance-metadata.html
+	"192.0.0.192/32",
+	// Google. docs.cloud.google.com/compute/docs/metadata/querying-metadata
+	"fd20:ce::254/128",
 )
 
 // never are addresses no list can allow, except for metadata in them:

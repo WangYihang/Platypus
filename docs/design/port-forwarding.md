@@ -117,8 +117,9 @@ the **address** it is about to dial, so a name cannot lead past the list:
 ### Cloud metadata
 
 `169.254.169.254` and its like (`169.254.170.2`, `169.254.170.23`,
-`169.254.0.23`, `100.100.100.200`, `168.63.129.16`, `192.0.0.192`,
-`fd00:ec2::/32`, `fd20:ce::254`) give a cloud machine its own credentials.
+`169.254.0.23`, `169.254.10.10`, `100.100.100.200`, `168.63.129.16`,
+`192.0.0.192`, `fd00:ec2::/32`, `fd00:c1::a9fe:a9fe`, `fd20:ce::254`; sources
+in `internal/forward/address.go`) give a cloud machine its own credentials.
 **Whoever can forward to them can take these and act as the machine in the
 cloud account**, also after the tunnel has ended. Operators can open tunnels,
 so an entry that covers such an address gives them this. A wide one such as
@@ -329,7 +330,7 @@ the targets are not.
 Tests: the target rules with names that change their address between two
 lookups; each row of the table in "Ending at once" with bytes flowing, on one
 server and on two replicas; the periodic check without any event, with a check
-that hangs and one that fails, and over days with a clock of the test; the
+that hangs, not only one that fails, and over days with a clock of the test; the
 start afresh after 24 h with a connection open; an older agent; e2e with the
 real CLI, `curl` through SOCKS, and a tunnel ended in the browser.
 
