@@ -1,7 +1,7 @@
 # Disk space, services, disk health and backups (#582 to #585)
 
-**Status: proposed.** Nothing is built. The [decisions](#decisions-for-the-owner)
-come first. Written against `main` at 8d6b1f31, which has #466.
+**Status: accepted** with the [decisions](#decisions-of-the-owner). Not built yet;
+it is released after 2.0.0. Written against `main` at 8d6b1f31, which has #466.
 
 Measured in a container (4 cores, ext4) and in an emulated virtual machine
 (systemd 255, smartctl 7.4, md, Btrfs, ZFS 2.2), which is several times slower
@@ -156,7 +156,7 @@ available: neither systemd nor OpenRC".
 
 **Collected:** every 5 minutes, setting `inventory.services_interval_minutes` (0 =
 off). For 5,000 hosts that is 17 collections a second; the server did 140 to 216 with
-instant agents. **Alert:** on ([decisions 1 and 2](#decisions-for-the-owner)).
+instant agents. **Alert:** on ([decisions 1 and 2](#decisions-of-the-owner)).
 **Who:** `inventory:read`.
 
 ## Disk health and arrays (#584)
@@ -187,7 +187,7 @@ once a day.
   disk, emulated. JSON needs smartctl 7.0 or later (2018); older: "too old".
 - **The permission covers the program, not its arguments.** `smartctl -s off`
   really switched SMART off in the test. The plugin only has the fixed line
-  above, but the [threat model](threat-model.md) has to name it ([decision 3](#decisions-for-the-owner)).
+  above, but the [threat model](threat-model.md) has to name it ([decision 3](#decisions-of-the-owner)).
 
 | Finding | Severity |
 |---|---|
@@ -287,65 +287,20 @@ sizes leave the host, no content.
 
 ## Not measured
 
-A physical machine, and so real failing disks (#584 asks for one); SATA disks that
+A physical machine, and so real failing disks (see decision 8); SATA disks that
 fail; file systems on hard disks, where a walk takes minutes rather than
 seconds; more than a million files; PostgreSQL for *Problems*; the cost of an hourly hardware
 collection; Borg 2, and other versions of restic; systemd before 255.
 
-## Decisions for the owner
+## Decisions of the owner
 
-1. **How soon is a failed service noticed?**
-   A: within 5 minutes, by asking each host. B: within an hour, less load. C: at once, by a new
-   connection in the agent, more code. **Recommended: A**; a longer interval can be set.
-   > **服务挂了，多久要知道？** A：5 分钟内（服务器定时去问）。B：1 小时内，更省资源。C：马上知道，但要在
-   > agent 里多写不少代码。**建议 A**，以后可以自己改间隔。
-2. **Which alerts are on from the start?**
-   A: failed services, disk health and backups. B: only disk health and backups; services are in
-   the list, no message. C: none. With A, hosts with services that often fail send messages until
-   those are marked as expected. Problems that exist at the upgrade send none. A project that
-   set the rule itself keeps its choice. **Recommended: A.**
-   > **哪些告警默认打开？** A：服务失败、硬盘健康、备份，全开。B：只开硬盘和备份，服务问题只在列表里看。
-   > C：全关。选 A，刚开始可能消息多一点，把"本来就会失败"的标记一下就安静了。升级前就有的问题不会发消息，
-   > 只在列表里。**建议 A。**
-3. **May the built-in hardware plugin run `smartctl` as root?**
-   A: yes, with one fixed command. It is the only way to see that most disks are about to fail;
-   but a permission is for the whole program, which could also change disk settings if the plugin were
-   ever replaced by a bad one signed with your key. B: the agent reads the disks itself: no such
-   permission, but much more code of our own for each type of disk. C: no; only arrays and
-   temperature. **Recommended: A.**
-   > **内置硬件插件可以用 root 运行 `smartctl`（读硬盘健康的工具）吗？** A：可以，命令是写死的，只读。
-   > 风险：权限是给整个程序的，这个程序也能改硬盘设置；除非有人拿到你的签名密钥做了坏插件，否则不会发生。
-   > B：agent 自己去读，不用这个权限，但代码多很多。C：不要，那就只能看到阵列和温度，看不出硬盘快坏了。
-   > **建议 A。**
-4. **Is the result of a disk space search kept?**
-   A: the last one for each disk; you see it again without a new search, and AI tools can read it.
-   B: not at all; it is gone when the page is closed. It has folder and file names, so
-   either way only people who may read files see it. **Recommended: A.**
-   > **"谁占了磁盘"的结果要保存吗？** A：每个磁盘只留最近一次，下次打开还能看，AI 工具也能读。
-   > B：不保存，关掉页面就没了。结果里有文件夹和文件名，所以两种都只给有"读文件"权限的人看。**建议 A。**
-5. **Who may mark a problem as "expected"?**
-   A: operators and admins, as for changed files. B: admins only. C: also a role that may only
-   write notes. A mark silences an alert for everybody; who did it and when is
-   shown. **Recommended: A.**
-   > **谁可以把问题标记为"预期的"（以后不再提醒）？** A：运维和管理员，和文件变更一样。B：只有管理员。
-   > C：能写备注的人也可以。标记后所有人都收不到这个提醒，但会显示是谁、什么时候标的。**建议 A。**
-6. **When is a backup "much smaller than before"?**
-   A: under half of the usual size. B: under 80%: finds more, but also normal
-   changes. C: each check sets its own. **Recommended: A**, one rule for all; the minimum size is
-   set per check anyway.
-   > **备份小到什么程度算"突然变小"？** A：不到平时的一半。B：不到平时的 80%，发现得多，误报也多。
-   > C：每个检查自己设。**建议 A**，简单；另外每个检查本来就能设最小大小。
-7. **May Platypus ever know the password of a backup repository?**
-   A: no; it looks at files and at the result of the systemd job. It cannot say whether a backup can be
-   restored, and says so. B: yes, later; then it could test the contents, but whoever breaks into the
-   server could read all backups. **Recommended: A.**
-   > **要不要让 Platypus 知道备份仓库的密码？** A：不要，只看文件和定时任务的结果。它不能保证备份能恢复，
-   > 页面会写明。B：以后可以，这样能检查内容，但服务器一旦被攻破，所有备份也会泄露。**建议 A。**
-8. **Can you give us a physical machine for a test, and do you use a hardware RAID
-   card?**
-   A: you run one read-only command on a real machine and send the output without the serial number; RAID cards come later, if you
-   have one. B: we build from emulated disks only; #584 then stays open, as it asks for a real machine.
-   **Recommended: A.**
-   > **能不能找一台真实的机器（不是虚拟机）测一下？你有没有用硬件 RAID 卡？** A：你在真机上跑一条只读命令，
-   > 把输出（去掉序列号）发给我们；RAID 卡先不做，你有的话以后再加。B：只用模拟的硬盘来做，但 #584 要求真机验证，
-   > 所以不能关闭。**建议 A。**
+| | Question | Decided |
+|---|---|---|
+| 1 | How soon is a failed service noticed? | Within 5 minutes, by asking each host; the interval can be set |
+| 2 | Which alerts are on from the start? | All three: services, disk health, backups. What is there at the upgrade sends none, and a project that set the rule itself keeps its choice |
+| 3 | May the built-in hardware plugin run `smartctl` as root? | Yes, with the one fixed command |
+| 4 | Is the result of a disk space search kept? | The last one per file system. The search runs only on request. Before it starts, the page says that it reads the names and sizes of all files and how long the last one took; it can be cancelled |
+| 5 | Who may mark a problem as expected? | Operators and admins (`inventory:accept`) |
+| 6 | When is a backup much smaller than before? | Under half of the usual size, the same for all checks |
+| 7 | May Platypus know the password of a backup repository? | No |
+| 8 | Is there a physical machine for a test? | No. #584 is built with emulated disks and recorded outputs; the page and the docs say that it has not been verified on a physical disk |
