@@ -6,7 +6,7 @@
     "dev": "node scripts/prepare.mjs && ASTRO_TELEMETRY_DISABLED=1 astro dev",
     "build": "node scripts/prepare.mjs && ASTRO_TELEMETRY_DISABLED=1 astro build && pagefind --site dist",
     "preview": "astro preview",
-    "check": "node scripts/check-data.mjs && node scripts/zh.mjs && node scripts/check-links.mjs && node scripts/release.mjs --check",
+    "check": "node scripts/check-data.mjs && node scripts/zh.mjs && node scripts/check-install.mjs && node scripts/check-links.mjs && node scripts/release.mjs --check",
     "zh:done": "node scripts/zh.mjs --done",
     "since": "node scripts/since.mjs",
     "release:save": "node scripts/release.mjs --save",

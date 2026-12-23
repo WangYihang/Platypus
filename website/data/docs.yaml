@@ -5,7 +5,7 @@ versions:
   - { id: v2.0.0-rc.1, path: docs/v2.0.0-rc.1, tag: v2.0.0-rc.1, label: 2.0.0-rc.1 }
 sidebar:
   - title: Start
-    pages: [quickstart.md, whats-new.md, configuration.md, upgrading.md]
+    pages: [install.md, quickstart.md, whats-new.md, configuration.md, upgrading.md]
   - title: Deploy
     pages: [deploy-compose.md, deploy-kubernetes.md, database.md, object-storage.md, observability.md, performance.md]
   - title: Use

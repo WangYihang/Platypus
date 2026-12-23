@@ -5,7 +5,7 @@ description: "The server, the agent and the command line tool of Platypus for ea
 crumb: Download
 h1: Download Platypus
 lead: "The newest release is {tag}, published on {day}."
-install: 'This command installs the server on Linux and macOS. The <a href="/docs/quickstart/">quickstart</a> describes the first start and how to add hosts.'
+install: 'This command installs the server on Linux and macOS. The <a href="/docs/quickstart/">quickstart</a> describes the first start and how to add hosts. The commands for Docker, Docker Compose and Helm are on the <a href="/docs/install/">install page</a>.'
 yours:
   h: Files for this computer
   p: "Your browser reports {system}."

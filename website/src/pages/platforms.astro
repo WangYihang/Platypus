@@ -17,11 +17,11 @@ const notes = (row) => {
 };
 const tested = (row) => targets.filter((t) => row.cells[t.id].test);
 ---
-<Base title="Platforms: what Platypus can do on your system" description="Every feature of Platypus on Linux distributions, macOS and Windows: tested, expected, limited or not supported." crumb="Platforms">
+<Base title="Platforms, Platypus" description="Every feature of Platypus on Linux distributions, macOS and Windows: tested, expected, limited or not supported." crumb="Platforms">
   <div class="wrap page">
     <div class="page-head">
-      <h1>What works on your system</h1>
-      <p class="lead">“Tested” means that a recorded test ran there and passed. Everything else says what it is. Open a row for what it reads, what it needs and what is missing.</p>
+      <h1>Platforms</h1>
+      <p class="lead">The features of Platypus on each system. “Tested” means that a recorded test ran there and passed. Open a row to see what the feature reads, what it needs and what is missing.</p>
       <p class="soft small" id="cell-hint" hidden>Point at a mark, or tap it, to see since which version it is there and what the last test saw. With the keyboard, go to a mark with Tab and to the others with the arrow keys. A version says that the feature was in it, not that it was tested then.</p>
       <ul class="legend">{Object.entries(STATUS).map(([k, v]) => <li><Mark status={k} />{v} <span class="soft">{count(k)}</span></li>)}</ul>
     </div>
@@ -59,7 +59,7 @@ const tested = (row) => targets.filter((t) => row.cells[t.id].test);
     <script is:inline type="application/json" id="cell-words" set:html={JSON.stringify(about.list).replaceAll("<", "\\u003c")} />
 
     <section>
-      <h2>How this was tested</h2>
+      <h2>How the tests work</h2>
       <p class="soft">A script starts a real server, connects a real agent in a container of each distribution, lets the server install its signed plugins, and calls each one. Before a call it puts something known on the host, such as a cron job or an SSH key, and looks for it in the answer. Containers are tested with Podman, not with Docker or containerd. A container has no systemd and does not reboot, and it shares the kernel of the machine it runs on, so services, the journal, reboots and upgrades stay untested until they run on a real machine (<a href={`${REPOSITORY}/issues/489`}>issue 489</a>).</p>
       <div class="scroll" tabindex="0" role="region" aria-label="Test runs"><table class="plain">
         <thead><tr><th scope="col">System</th><th scope="col">CPU</th><th scope="col">Where</th><th scope="col">Passed</th><th scope="col">Agent</th><th scope="col">Date</th></tr></thead>
@@ -71,7 +71,7 @@ const tested = (row) => targets.filter((t) => row.cells[t.id].test);
 
     <section>
       <h2>Processors</h2>
-      <p class="soft">What a release has an agent for. Being built is not being tested: the runs above were all on amd64. The server and the command line tool are built for Linux, macOS and Windows on amd64 and arm64.</p>
+      <p class="soft">The systems and processors a release has an agent for. The runs above were all on amd64; the other builds have not been tested. The server and the command line tool are built for Linux, macOS and Windows on amd64 and arm64.</p>
       <div class="scroll" tabindex="0" role="region" aria-label="Agent builds by processor"><table class="plain arch">
         <thead><tr><th scope="col">Agent for</th>{arch.map((a) => <th scope="col" class="mono">{a}</th>)}</tr></thead>
         <tbody>{os.map((o) => <tr><th scope="row">{NAMES[o.goos] ?? o.goos}</th>{arch.map((a) => <td>{o.built.includes(a) ? "built" : <span aria-label="not built">–</span>}</td>)}</tr>)}</tbody>
