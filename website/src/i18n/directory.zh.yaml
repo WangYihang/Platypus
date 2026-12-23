@@ -1,6 +1,6 @@
 # 插件目录里各项内容的中文。英文分散在几个地方，`pnpm check` 会按条目检查英文
 # 有没有改过；改了以后，先改这里，再运行 "pnpm zh:done"。
-#   risks, permissions: desktop/frontend/src/lib/capabilities.ts
+#   risks, permissions: desktop/frontend/src/i18n/locales/en-US/plugins.json
 #   status:             src/lib/matrix.mjs
 #   features:           data/features.yaml
 #   plugins:            examples/plugins/system/<name>/platforms.yaml，name 来自 plugin.yaml

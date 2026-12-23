@@ -197,7 +197,7 @@ The entries of the BSDs were written by hand after a test in `qemu-system-x86_64
 
 One entry is one function, such as "See disk usage", with its packages for each system: plugins with the same `feature` are one entry. Its page shows each package with its own permissions.
 
-The risk badge is the web UI's own (`desktop/frontend/src/lib/capabilities.ts`): the highest risk among the permissions, with the names of the permissions that cause it beside it. The list explains the scale above the entries, folded; the link on a plugin's page opens it.
+The risk badge is the web UI's own (`desktop/frontend/src/lib/capabilityData.ts`): the highest risk among the permissions, with the names of the permissions that cause it beside it. The list explains the scale above the entries, folded; the link on a plugin's page opens it.
 
 The index keeps the server's format (`internal/core/plugin/catalog.go`) with two more fields, `manifest_sha256_hex` and `os_targets`, which today's servers ignore. Built-in plugins are shown on the site but are **not in the index**: a server would offer to install what it already has. Permissions come from each manifest, in the words of the web UI, whose `capabilities.ts` is imported.
 
