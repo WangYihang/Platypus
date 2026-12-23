@@ -6,11 +6,12 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 
 import "./style.css";
 import "./i18n";
-import { router } from "./routes";
+import { pageCode, router } from "./routes";
 import UploadQuestions from "@/components/UploadQuestions";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { isForbidden } from "./lib/apiError";
+import { loadFonts } from "./lib/fonts";
 import { openLinksInBrowser } from "./platform/desktop";
 
 openLinksInBrowser();
@@ -34,9 +35,7 @@ const queryClient = new QueryClient({
     },
 });
 
-// The terminal measures its cells once, when it opens, so the mono face
-// has to be loaded by then.
-void document.fonts?.load('1em "Geist Mono"');
+void loadFonts(queryClient, pageCode);
 
 const container = document.getElementById("root");
 const root = createRoot(container!);

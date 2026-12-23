@@ -25,6 +25,7 @@ import {
 } from "./style";
 import type { Placed } from "./linkLayout";
 import { type Position, ringPositions } from "./rings";
+import { loadFont } from "@/lib/fonts";
 import ZoomButtons from "@/components/ZoomButtons";
 import { palette } from "@/layout/theme";
 import { cssValue } from "@/lib/cssValue";
@@ -236,6 +237,7 @@ function Graph({ simple, ...props }: MeshGraphProps & { simple: boolean }) {
         cyRef.current = cy;
         place(cy);
         lastIdHashRef.current = currentHash;
+        void loadFont("Geist").then((loaded) => loaded && !cy.destroyed() && cy.style(topologyStylesheet(true)));
         // The box fills the page, which may still change around it.
         cy.on("resize", () => refit(cy));
 

@@ -24,6 +24,17 @@ export type PagedList<T> = Pick<
     "items" | "hasMore" | "loadMore" | "loadingMore" | "isPlaceholderData" | "error" | "isFetching"
 > & { refetch: () => unknown };
 
+/** What usePagedList asks for, so that it can be asked for earlier. */
+export const pagedQuery = <T, P extends Page<T> = Page<T>>(
+    queryKey: readonly unknown[],
+    fetchPage: (cursor?: string) => Promise<P & Page<T>>,
+) => ({
+    queryKey,
+    queryFn: ({ pageParam }: { pageParam: string | null }) => fetchPage(pageParam ?? undefined),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last: P & Page<T>) => last.next_cursor || null,
+});
+
 /**
  * usePagedList reads a server-paged list (#518) page by page: the
  * first page on mount, the next one on loadMore. items are the rows of
@@ -40,10 +51,7 @@ export function usePagedList<T, P extends Page<T> = Page<T>>(
     opts: { enabled?: boolean; keepPrevious?: boolean; refetchInterval?: number; once?: boolean } = {},
 ) {
     const query = useInfiniteQuery({
-        queryKey,
-        queryFn: ({ pageParam }) => fetchPage(pageParam ?? undefined),
-        initialPageParam: null as string | null,
-        getNextPageParam: (last) => last.next_cursor || null,
+        ...pagedQuery(queryKey, fetchPage),
         enabled: opts.enabled ?? true,
         placeholderData: opts.keepPrevious ? keepPreviousData : undefined,
         refetchInterval: opts.refetchInterval,

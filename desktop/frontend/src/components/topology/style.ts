@@ -16,9 +16,11 @@ import { cssValue } from "@/lib/cssValue";
 // widen the argument. Keeps this file uncluttered by per-value
 // string coercions.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function topologyStylesheet(): any[] {
+export function topologyStylesheet(fontLoaded = false): any[] {
     const text = {
-        "font-family": cssValue(font.sans),
+        // Cytoscape keeps the size and picture of a label for as long as
+        // its style is the same, so with the font there it has to differ.
+        "font-family": cssValue(font.sans) + (fontLoaded ? ", sans-serif" : ""),
         "font-size": cssValue(font.size.xs),
     };
     return [

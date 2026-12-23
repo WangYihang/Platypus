@@ -22,6 +22,7 @@ import { type SessionUser, getSessionUser, getSession } from "../lib/auth";
 import { startHostOnlineNotifications } from "../lib/hostNotifications";
 import { useLiveAlerts } from "../lib/queries/alerts";
 import { useLiveHosts } from "@/pages/fleet/fleetPolling";
+import { useEarlyHostList } from "../lib/queries/hosts";
 import { useLiveBulkTasks } from "../lib/queries/bulkTasks";
 import { listServers, setActiveServerId } from "../lib/servers";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
@@ -105,6 +106,7 @@ export default function ProjectShell() {
     useLiveBulkTasks(projectID);
     useLiveAlerts(projectID);
     useLiveHosts(projectID);
+    useEarlyHostList(projectID);
     const seesTransfers = useSeesTransfers(user, projectID);
 
     if (!user) return null;

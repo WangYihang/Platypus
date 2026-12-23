@@ -11,6 +11,7 @@ import {
 } from "@/platform/App.web";
 import { EventsOff, EventsOn } from "@/platform/runtime.web";
 import { font, palette } from "../layout/theme";
+import { loadFont } from "@/lib/fonts";
 import { cssValue } from "@/lib/cssValue";
 import { readPreference } from "../lib/preferences";
 import { terminalClosedMessage } from "../lib/terminalClose";
@@ -132,12 +133,24 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
         xterm.loadAddon(fit);
         xterm.open(containerRef.current);
         fit.fit();
+        let tellSize = () => {};
 
         xtermRef.current = xterm;
         fitRef.current = fit;
 
         let cancelled = false;
         let cleanupFns: Array<() => void> = [];
+
+        // xterm keeps the size of a cell until its font is set to another.
+        void loadFont("Geist Mono").then((loaded) => {
+            if (cancelled || !loaded) return;
+            xterm.options.fontFamily = "monospace";
+            xterm.options.fontFamily = cssValue(font.mono);
+            // A hidden one fits when it shows.
+            if (!containerRef.current?.clientWidth) return;
+            fit.fit();
+            tellSize();
+        });
 
         OpenTerminal(projectID, sessionHash, shell)
             .then((id: string) => {
@@ -255,11 +268,15 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
                 // forward at least MIN_TERM_* — better than a 9×7
                 // PTY; the next ResizeObserver fire delivers the
                 // steady-state size.
-                void ResizeTerminal(
-                    id,
-                    Math.max(xterm.cols, MIN_TERM_COLS),
-                    Math.max(xterm.rows, MIN_TERM_ROWS),
-                );
+                tellSize = () => {
+                    [lastCols, lastRows] = [xterm.cols, xterm.rows];
+                    void ResizeTerminal(
+                        id,
+                        Math.max(xterm.cols, MIN_TERM_COLS),
+                        Math.max(xterm.rows, MIN_TERM_ROWS),
+                    );
+                };
+                tellSize();
 
                 // Type the shell's one-shot command. The "Open in terminal here"
                 // action in the file browser sets this to a

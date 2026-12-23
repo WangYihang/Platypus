@@ -1,5 +1,6 @@
-import { useMemo } from "react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo } from "react";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocation, useMatch } from "react-router-dom";
 
 import type { FilterLook, FilterValues } from "@/components/DataTable";
 
@@ -13,17 +14,58 @@ import {
     pendingApprovalCount,
 } from "../api";
 import { hostName } from "../hostName";
-import { usePagedList } from "./paged";
+import { pagedQuery, usePagedList } from "./paged";
 import { qk } from "../queryKeys";
 import { useDebouncedValue } from "../useDebouncedValue";
+import { type TableSort, type TableState, tableOf } from "../useTableState";
 
 /** The states of the hosts that are listed: those waiting for approval
  *  are in a band above the list. */
 export const DECIDED = ["online", "offline", "rejected"];
 
+// The filters and the orders of the host list: columns, and parameters of
+// the hosts API.
+export const HOST_FILTERS = ["status", "tag", "os", "agent", "machine_type"] as const;
+type HostFilter = (typeof HOST_FILTERS)[number];
+export const HOST_SORTS: readonly string[] = ["hostname", "os", "last_seen", "cpu", "memory"];
+export const HOSTS_BY_NAME: TableSort = { id: "hostname", desc: false };
+
+/** What the host list asks for with this search, filters and order. An
+ *  edited link may ask for an order that no column has. */
+export function hostListQuery({
+    q,
+    filters,
+    sort,
+}: Pick<TableState<HostFilter>, "q" | "filters" | "sort">): HostQuery {
+    const by = sort && HOST_SORTS.includes(sort.id) ? sort : HOSTS_BY_NAME;
+    return {
+        ...filters,
+        q: q.trim(),
+        status: filters.status.length > 0 ? filters.status : DECIDED,
+        sort: by.id,
+        desc: by.desc,
+    };
+}
+
+const hostPages = (projectID: string, query: HostQuery) =>
+    [qk.hostPages(projectID, query), (cursor?: string) => listHostPage(projectID, query, cursor)] as const;
+
+/** useEarlyHostList asks for the host list while the code of its page is
+ *  still on its way. The page then finds the same request, and makes none. */
+export function useEarlyHostList(projectID: string | undefined) {
+    const client = useQueryClient();
+    const { search } = useLocation();
+    const open = useMatch("/projects/:projectSlug/hosts") !== null;
+    useEffect(() => {
+        if (!open || !projectID) return;
+        const query = hostListQuery(tableOf(new URLSearchParams(search), HOST_FILTERS, HOSTS_BY_NAME));
+        void client.prefetchInfiniteQuery(pagedQuery(...hostPages(projectID, query)));
+    }, [client, open, projectID, search]);
+}
+
 /** The hosts matching query, page by page. */
 export function useHostPages(projectID: string, query: HostQuery, refetchInterval?: number) {
-    return usePagedList(qk.hostPages(projectID, query), (cursor) => listHostPage(projectID, query, cursor), {
+    return usePagedList(...hostPages(projectID, query), {
         keepPrevious: true,
         refetchInterval,
     });
