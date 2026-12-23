@@ -13,14 +13,9 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// installSysInfo wires the staged sys-info wasm into a fresh
-// registry. The plugin needs sysinfo + fs.read (it parses /proc).
-//
-// Source of truth is internal/server/sysplugins/embedded/ — the same
-// tree the server binary ships. A missing artefact here means
-// scripts/stage_system_plugins didn't run after a rust source change
-// (or a fresh clone never produced one); fail loud instead of
-// silently skipping.
+// installSysInfo installs sys-info from internal/server/sysplugins/embedded,
+// the tree in the server's binary. A missing file fails the test:
+// scripts/stage_system_plugins was not run.
 func installSysInfo(t *testing.T) *plugin.Registry {
 	t.Helper()
 	wasm := stagedWasmBytes(t, "com.platypus.sys-info", stagedVersion(t, "com.platypus.sys-info"), "sys_info_plugin.wasm")

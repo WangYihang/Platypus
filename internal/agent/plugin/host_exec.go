@@ -44,16 +44,10 @@ type execRequest struct {
 	Env       map[string]string `json:"env"`
 	CWD       string            `json:"cwd"`
 	TimeoutMS uint32            `json:"timeout_ms"`
-	// MaxOutputBytes caps each captured stream independently. 0 (the
-	// field absent, as in every plugin built before the cap existed)
-	// means DefaultMaxOutputBytes; any value is clamped to
-	// hardMaxOutputBytes. When a stream overflows, its TAIL is kept —
-	// the end of a command's output (the final lines of a log, the
-	// error that ended it) is what a plugin usually needs — and the
-	// matching *Truncated flag is set. Plugins that rely on the cap
-	// being enforced or on the truncated flags must declare the
-	// plugincompat.FeatureExecMaxOutput feature; an older agent
-	// ignores this field and never truncates.
+	// MaxOutputBytes caps each stream: 0 means DefaultMaxOutputBytes, and no
+	// more than hardMaxOutputBytes. Of a longer stream the end is kept, which
+	// says most, and *Truncated is set. A plugin that relies on this requires
+	// plugincompat.FeatureExecMaxOutput, as older agents ignore the field.
 	MaxOutputBytes uint64 `json:"max_output_bytes"`
 }
 
@@ -163,14 +157,9 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 		}
 		cmd.Env = env
 	}
-	// Capture stdout + stderr into separate bounded buffers. The
-	// previous cmd.Output() form lost stderr on exit_code=0 because
-	// *only* ExitError carries the .Stderr fallback; a successful run
-	// with stderr writes (e.g. progress messages) silently dropped
-	// them. tailCapture keeps only the last max bytes of each stream
-	// so a flooding command cannot grow the agent's memory without
-	// bound; the tail is kept because the end of the output is what a
-	// plugin usually needs.
+	// Not cmd.Output, which loses stderr when the command succeeds. The end of
+	// each stream is kept, so a command that floods does not fill the agent's
+	// memory.
 	limit := resolveMaxOutputBytes(req.MaxOutputBytes)
 	stdout := &tailCapture{limit: limit}
 	stderr := &tailCapture{limit: limit}

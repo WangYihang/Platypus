@@ -15,18 +15,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// noopWasm is the minimal valid WebAssembly module exporting one
-// function `noop` that takes no params, returns nothing, and just
-// executes `end`. Hand-assembled to avoid pulling Rust into the
-// integration test toolchain.
-//
-// Layout (per WebAssembly Core 1 spec):
-//
-//	magic + version (8 bytes)
-//	type section:    one ()->() func type
-//	function section: one function of type 0
-//	export section:  "noop" -> function 0
-//	code section:    one body, no locals, just `end`
+// noopWasm is the smallest module that exports a function: `noop`, without
+// parameters or result. By hand, so that these tests need no Rust: magic and
+// version, one type ()->(), one function of it, its export and its body.
 var noopWasm = []byte{
 	0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, // \0asm v1
 	0x01, 0x04, 0x01, 0x60, 0x00, 0x00, // type: func ()->()

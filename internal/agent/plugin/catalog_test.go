@@ -88,15 +88,8 @@ func TestCatalog_SetEnabledAndRemove(t *testing.T) {
 	}
 }
 
-// TestCatalog_ConfigJSON_Roundtrip: PR 3.6 lands the config_json
-// field on CatalogEntry so the agent can persist the operator's
-// resolved plugin config across restarts. After reload, the
-// stored config decodes to the same JSON value the operator
-// authored — whitespace / key ordering can differ (catalog.json
-// is pretty-printed for human reads), but every value at every
-// path matches. Pinning equivalence rather than byte-identity
-// keeps the catalog file readable without sacrificing the
-// "plugin sees what was authored" guarantee.
+// The configuration survives a reload of the catalog. Compared as JSON, not
+// byte for byte: catalog.json is indented for people to read.
 func TestCatalog_ConfigJSON_Roundtrip(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "catalog.json")

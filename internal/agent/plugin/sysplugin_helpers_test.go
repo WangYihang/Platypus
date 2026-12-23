@@ -64,14 +64,9 @@ func stagedManifestBytes(t *testing.T, pluginID, version string) []byte {
 	return data
 }
 
-// rewriteManifestKeyID swaps the manifest's signature.key_id field for
-// the supplied hex string, preserving comments and surrounding
-// formatting. Integration tests sign with a fresh per-test keypair;
-// the staged manifest's key_id is whatever scripts/stage_system_plugins
-// minted at build time, so the keys won't match without rewriting.
-//
-// String-level rewrite (rather than yaml round-trip) so we don't lose
-// comments or blank lines that yaml.Marshal would drop.
+// rewriteManifestKeyID replaces signature.key_id, as a test signs with a key
+// of its own. It edits the text, because yaml.Marshal would drop comments and
+// blank lines.
 func rewriteManifestKeyID(src, keyID string) string {
 	const marker = "key_id:"
 	idx := strings.Index(src, marker)

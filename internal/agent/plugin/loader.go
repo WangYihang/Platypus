@@ -17,14 +17,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// loaded is the live representation of one installed plugin: its
-// manifest, granted capabilities, the compiled module and the pool of
-// instances made from it (pool.go), and the log buffer host_log
-// writes into.
-//
-// The module is compiled on first use and instances are made lazily, so
-// cold start stays cheap: the first call pays the wazero compile, later
-// instances only instantiate.
+// loaded is one installed plugin: its manifest, capabilities, compiled module,
+// pool of instances (pool.go) and log. The module is compiled at the first
+// use, and instances are made when they are needed.
 type loaded struct {
 	id       string
 	manifest *pluginbundle.Manifest

@@ -16,15 +16,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// installSysSystemd wires the staged sys-systemd-linux wasm into a
-// fresh registry. The plugin needs CapExec (the systemctl shell-out)
-// — sysinfo / fs.read aren't required because every read goes through
-// systemctl(1)'s parsed output.
-//
-// Source-of-truth for artefacts is the staged tree under
-// internal/server/sysplugins/embedded/system-plugins/. A missing
-// artefact fails the test loudly (D-tests-era convention) so a
-// skipped re-stage doesn't hide a real bug.
+// installSysSystemd installs sys-systemd-linux from the tree in the server's
+// binary, with CapExec alone: it reads everything from systemctl. A missing
+// file fails the test.
 func installSysSystemd(t *testing.T) *plugin.Registry {
 	t.Helper()
 	const id = "com.platypus.sys-systemd-linux"

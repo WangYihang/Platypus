@@ -8,27 +8,15 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// Registry is the agent's process-wide plugin runtime. One instance is
-// constructed at agent startup, wired into AgentRPCHandlers.PluginCall
-// and AgentHandlerDeps.PluginMgmt, and lives until the agent exits.
+// Registry is the agent's plugin runtime, one for the process. Its lock
+// protects only the map of plugins and the catalog; calls run in the pools
+// (pool.go).
 //
-// Concurrency model: Registry's RWMutex protects only the plugins map
-// and the catalog handle. Each *loaded serves calls from a pool of
-// wasm instances (pool.go): extism.Plugin is not goroutine-safe, so an
-// instance runs one call or stream at a time, and calls to the same
-// plugin run in parallel up to the pool size.
-//
-// Method placement across files:
-//
-//	registry.go              this file: ctor, lifecycle, types
-//	registry_invoke.go       Invoke + audit + exportDeclared
-//	registry_lifecycle.go    List, Tail, SetEnabled, Remove
-//	pool.go                  instance pool + PoolStats
-//	mgmt_stream.go           HandleMgmt + per-op write helpers
-//	install.go               handleInstall (entry point)
-//	install_receive.go       receive + chunk parsing + sha256
-//	install_persist.go       persistInstall + hotLoad
-//	upload.go                file uploads in parts
+//	registry_invoke.go      Invoke
+//	registry_lifecycle.go   List, Tail, SetEnabled, Remove
+//	mgmt_stream.go          HandleMgmt
+//	install*.go             installs
+//	upload.go               file uploads in parts
 type Registry struct {
 	paths   Paths
 	catalog *Catalog

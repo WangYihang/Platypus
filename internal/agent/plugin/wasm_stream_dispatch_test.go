@@ -15,18 +15,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// TDD for Registry.DispatchPluginStream — the entry point the agent
-// dispatcher calls for STREAM_TYPE_PLUGIN_STREAM. Parses the
-// PluginStreamRequest header, looks up the plugin + the matching
-// streams[] manifest entry, validates the host_handler's wasm:
-// marker, then runs runActiveStream + the two pumps on top of the
-// wire stream.
-//
-// These tests cover the parse + lookup + validation error paths
-// — i.e. the bits that don't need a real wasm plugin. The happy
-// path (a real plugin echoes inbound bytes outbound through the
-// pumps) lives in the integration test that ships alongside the
-// first wasm-streaming plugin.
+// How DispatchPluginStream reads a request, finds the plugin and refuses. The
+// test with the echo-stream plugin covers a stream that works.
 
 func TestDispatchPluginStream_BadMetadataReturnsParseError(t *testing.T) {
 	reg := emptyRegistry(t)
