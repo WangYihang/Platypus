@@ -236,7 +236,8 @@ func TestRealCancel(t *testing.T) {
 		s.usable(t, after)
 	})
 	t.Run("rz killed", func(t *testing.T) {
-		src := source("new2", randomBytes(20_000_000))
+		// Commands, not random bytes: as keys, those crash bash 5.2 at times.
+		src := source("new2", bytes.Repeat([]byte("touch ran\n"), 2_000_000))
 		src.Reader = &cancelReader{src.Reader, 2_000_000, func() { _ = exec.Command("pkill", "-KILL", "-P", strconv.Itoa(s.pid), "-x", "rz").Run() }}
 		old := idleTimeout
 		idleTimeout = time.Second
@@ -250,6 +251,9 @@ func TestRealCancel(t *testing.T) {
 		_, _ = s.Write([]byte("\x03"))
 		_ = (&session{link: s}).drain()
 		s.usable(t, []byte("ready> "))
+		if _, err := os.Stat(filepath.Join(s.dir, "ran")); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("the shell ran a line of the file: %v", err)
+		}
 	})
 }
 

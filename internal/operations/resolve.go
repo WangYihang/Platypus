@@ -173,6 +173,7 @@ const (
 	ObjectAlertDelivery   = "delivery"
 	ObjectInspection      = "inspection"
 	ObjectInspectionRun   = "inspection run"
+	ObjectTunnel          = "tunnel"
 )
 
 // Personal object kinds Scope.Personal can name: objects of one user.
@@ -216,6 +217,12 @@ func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, 
 		return s.alertObjectByID(ctx, ref)
 	case ObjectInspection, ObjectInspectionRun:
 		return s.inspectionObjectByID(ctx, ref)
+	case ObjectTunnel:
+		t, err := s.db.Tunnels().Get(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "load tunnel")
+		}
+		return t.ProjectID, t, nil
 	}
 	return s.enrollmentObjectByID(ctx, ref)
 }

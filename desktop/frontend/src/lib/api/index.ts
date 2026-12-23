@@ -44,5 +44,6 @@ export * from "./problems";
 export * from "./containers";
 export * from "./auth_events";
 export * from "./listeners";
+export * from "./tunnels";
 export * from "./alerts";
 export * from "./inspections";

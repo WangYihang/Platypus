@@ -6,8 +6,28 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
+
+func TestKeepForwardingOff(t *testing.T) {
+	plain := []string{"agent.exe", "--data-dir", `C:\a b`}
+	flagged := append(slices.Clone(plain), "--no-forwarding")
+	for _, tc := range []struct {
+		name      string
+		had, want []string
+		off, kept bool
+	}{
+		{"not asked for", plain, plain, false, false},
+		{"asked for", plain, flagged, true, false},
+		{"asked for again", flagged, flagged, true, false},
+		{"installed again without it", flagged, flagged, false, true},
+	} {
+		if got, kept := keepForwardingOff(tc.had, tc.off); !slices.Equal(got, tc.want) || kept != tc.kept {
+			t.Errorf("%s: %q, %v", tc.name, got, kept)
+		}
+	}
+}
 
 func TestTakeOverIdentity(t *testing.T) {
 	if taken, lock, err := takeOverIdentity(quietLogger(), filepath.Join(t.TempDir(), "none"), t.TempDir()); taken || lock != nil || err != nil {

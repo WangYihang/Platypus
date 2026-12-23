@@ -1,0 +1,23 @@
+# For cargo-about (licenses.sh). A licence that is not in this list stops it.
+accepted = ["MIT", "Apache-2.0", "BSD-3-Clause", "Unicode-3.0"]
+targets = ["wasm32-unknown-unknown"]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+private = { ignore = true }
+
+# These crates come without the licence file of their repository.
+[extism-convert.clarify]
+license = "BSD-3-Clause"
+[[extism-convert.clarify.git]]
+path = "LICENSE"
+checksum = "d01e60805075b591cbecc63b8582788e54e190f699037f1af19fb5294b7a47ab"
+[extism-convert-macros.clarify]
+license = "BSD-3-Clause"
+[[extism-convert-macros.clarify.git]]
+path = "LICENSE"
+checksum = "d01e60805075b591cbecc63b8582788e54e190f699037f1af19fb5294b7a47ab"
+[extism-manifest.clarify]
+license = "BSD-3-Clause"
+[[extism-manifest.clarify.git]]
+path = "LICENSE"
+checksum = "d01e60805075b591cbecc63b8582788e54e190f699037f1af19fb5294b7a47ab"

@@ -50,6 +50,8 @@ check "produces $(basename "$tgz")" "$(exists "$tgz")"
 check "prints the artifact path" "$([ "$out" = "$tgz" ] && echo yes || echo no)"
 check "tarball contains the binary under its wails.json name" \
     "$(tar -tzf "$tgz" 2>/dev/null | grep -qx "$BINARY_NAME" && echo yes || echo no)"
+check "tarball contains the licences" \
+    "$([ "$(tar -tzf "$tgz" | grep -cxE 'LICENSE|THIRD_PARTY_NOTICES.md')" = 2 ] && echo yes || echo no)"
 
 # --- windows ----------------------------------------------------------
 echo "windows:"
@@ -88,6 +90,8 @@ zipf="$d/${PRODUCT_NAME}-${VERSION}-macos-universal.zip"
 check "produces the zip fallback" "$(exists "$zipf")"
 check "zip contains the .app bundle" \
     "$(unzip -l "$zipf" 2>/dev/null | grep -q "${PRODUCT_NAME}.app/" && echo yes || echo no)"
+check "zip contains the licences" \
+    "$([ "$(unzip -Z1 "$zipf" | grep -cxE 'LICENSE|THIRD_PARTY_NOTICES.md')" = 2 ] && echo yes || echo no)"
 check "prints the zip path" "$([ "$out" = "$zipf" ] && echo yes || echo no)"
 
 # --- argument handling -----------------------------------------------

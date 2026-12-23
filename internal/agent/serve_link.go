@@ -20,6 +20,7 @@ import (
 //   - RPC          — STREAM_TYPE_RPC, the unary-RPC carrier
 //   - Upgrade      — STREAM_TYPE_AGENT_UPGRADE, agent self-update
 //   - PluginMgmt   — STREAM_TYPE_PLUGIN_MGMT, install/uninstall/list
+//   - TCPConnect   — STREAM_TYPE_TCP_CONNECT, port forwarding
 //   - DiskSpace    — STREAM_TYPE_DISK_SPACE, what uses the space
 //   - PluginStream — pre-dispatch hook owned by the plugin runtime
 //
@@ -37,6 +38,11 @@ type AgentHandlerDeps struct {
 	Upgrade    UpgradeHandler
 	PluginMgmt PluginMgmtHandler
 	DiskSpace  DiskSpaceHandler
+
+	// TCPConnect serves STREAM_TYPE_TCP_CONNECT, port forwarding (#491):
+	// (*forward.Connector).Serve. Its ctx also ends with the link. Nil
+	// (--no-forwarding) rejects the stream type.
+	TCPConnect func(ctx context.Context, stream io.ReadWriteCloser, metadata []byte) error
 
 	// PluginStream is the dispatch hook the plugin runtime injects.
 	// Called before the per-type switch below; when it returns
@@ -119,6 +125,11 @@ func ServeLink(ctx context.Context, sess *link.Session, deps AgentHandlerDeps) e
 	var wg sync.WaitGroup
 	defer wg.Wait()
 
+	// A connection attempt to a target must not hold up the next link.
+	linkCtx, linkEnded := context.WithCancel(ctx)
+	defer linkEnded()
+	deps.TCPConnect = untilDone(linkCtx, deps.TCPConnect)
+
 	for {
 		hdr, stream, err := sess.Accept()
 		if err != nil {
@@ -144,8 +155,21 @@ func ServeLink(ctx context.Context, sess *link.Session, deps AgentHandlerDeps) e
 	}
 }
 
-// dispatchStream handles the server's drain notice and passes every
-// other stream to dispatchAgentStream.
+// untilDone returns serve with a ctx that also ends with link.
+func untilDone(link context.Context, serve func(context.Context, io.ReadWriteCloser, []byte) error) func(context.Context, io.ReadWriteCloser, []byte) error {
+	if serve == nil {
+		return nil
+	}
+	return func(ctx context.Context, stream io.ReadWriteCloser, metadata []byte) error {
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		defer context.AfterFunc(link, cancel)()
+		return serve(ctx, stream, metadata)
+	}
+}
+
+// dispatchStream handles the server's drain notice and forwarded
+// connections, and passes every other stream to dispatchAgentStream.
 func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser, deps AgentHandlerDeps) {
 	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_LINK_DRAIN && deps.OnDrain != nil {
 		within, reason, err := ReadLinkDrain(hdr, stream)
@@ -154,6 +178,13 @@ func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadW
 			return
 		}
 		deps.OnDrain(within, reason)
+		return
+	}
+	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_TCP_CONNECT && deps.TCPConnect != nil {
+		// Never a plugin's, and one line each would flood the log.
+		if err := deps.TCPConnect(ctx, stream, hdr.GetMetadata()); err != nil {
+			log.Debug("agent: forwarded connection %s: %v", hdr.GetCorrelationId(), err)
+		}
 		return
 	}
 	dispatchAgentStream(ctx, hdr, stream, deps)

@@ -5,6 +5,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+What to do before you upgrade, and what is new, in short:
+[docs/whats-new.md](docs/whats-new.md). Here is every change.
+
 ### Breaking changes
 
 - (agents) **There is no agent for MIPS and for 32-bit FreeBSD any more**
@@ -447,6 +450,25 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (cli, server, agent, ui) **Port forwarding** (#491): reach a service in a
+  host's network from your own computer, for example a database, with
+  `platypus-cli forward`: `-L` for one target, `-D` for a SOCKS proxy. You sign
+  in with a one-time code from *Port forwarding* on the page of the host, or
+  with an access token that names the scope `tunnels:open`. See
+  [port forwarding](docs/port-forwarding.md).
+  - Nothing can be reached until an administrator turns it on under *Admin →
+    Settings → Port forwarding*, and a project turns it on and lists the
+    targets under *Settings → Port forwarding*. Then everyone with the new
+    permission `tunnels:open` can open tunnels to all of them: the roles
+    operator and admin, and custom roles with all other permissions of admin.
+  - A wide address range in that list can include the cloud's metadata address,
+    and with it the credentials of cloud machines.
+  - The agents have to be upgraded. One that is started with
+    `--no-forwarding` never forwards; the Windows service keeps the option.
+  - The activity log has each tunnel and its targets, not what was sent.
+  - A tunnel takes at most 96 MiB of the server's memory; one whose client
+    does not close its connections ends. The other limits are settings
+    (`tunnels.*`).
 - (inventory) **Problems of all hosts in one list** (#581): *Inventory →
   Problems* has a row for each thing that is broken, such as a RAID without a
   disk, and says on how many hosts nothing is known. A known problem can be
@@ -745,6 +767,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (web) *Clear filters* clears all of them. While the page was busy, a filter
+  could come back, or one set right after typing in the search could be lost.
 - (web) *Load more* in a list always loads the next page. A live update at the
   same moment ended the loading before, without a word, and a click during an
   update ended that.
@@ -1583,6 +1607,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   every week. It found css-what in the website's build
   (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff), now
   8.1.0: only the build used it, on this repository's own files (#558).
+
+- (build) A release, its images (`/licenses`) and the desktop packages carry
+  the licence texts of the Go, npm and Rust libraries inside, in
+  `THIRD_PARTY_NOTICES.md`.
 
 - (build) A release carries `sbom.cdx.json`, the packages it is built from
   (CycloneDX), covered by the signed `checksums.txt`. Base images and

@@ -112,7 +112,7 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) err
 			return fmt.Errorf("copy the agent to %s: %w", program, err)
 		}
 	}
-	s, err := registerService(m, bin, data)
+	s, err := registerService(m, bin, data, opts.NoForwarding)
 	if err != nil {
 		return err
 	}
@@ -169,16 +169,22 @@ func enrollForService(opts *options.Options, data string, enrolled func()) (pend
 }
 
 // registerService creates the service, or opens the one that is there: its
-// settings are the same for every agent.
-func registerService(m *mgr.Mgr, bin, data string) (*mgr.Service, error) {
+// settings are the same for every agent, but for noForwarding.
+func registerService(m *mgr.Mgr, bin, data string, noForwarding bool) (*mgr.Service, error) {
 	s, err := m.OpenService(serviceName)
-	if err != nil {
+	if err == nil {
+		if err := updateForwarding(s, noForwarding); err != nil {
+			_ = s.Close()
+			return nil, err
+		}
+	} else {
+		args, _ := keepForwardingOff([]string{"--data-dir", data}, noForwarding)
 		// CreateService quotes the path of bin.
 		s, err = m.CreateService(serviceName, bin, mgr.Config{
 			StartType:   mgr.StartAutomatic,
 			DisplayName: "Platypus agent",
 			Description: serviceDescription,
-		}, "--data-dir", data)
+		}, args...)
 		if err != nil {
 			return nil, fmt.Errorf("create the service %s: %w", serviceName, err)
 		}
@@ -197,6 +203,30 @@ func registerService(m *mgr.Mgr, bin, data string) (*mgr.Service, error) {
 		return nil, fmt.Errorf("let Windows restart the service %s: %w", serviceName, err)
 	}
 	return s, nil
+}
+
+// updateForwarding applies noForwarding to a service that exists.
+func updateForwarding(s *mgr.Service, noForwarding bool) error {
+	c, err := s.Config()
+	if err != nil {
+		return fmt.Errorf("read the settings of the service %s: %w", serviceName, err)
+	}
+	had, err := windows.DecomposeCommandLine(c.BinaryPathName)
+	if err != nil {
+		return fmt.Errorf("read the command line of the service %s: %w", serviceName, err)
+	}
+	args, kept := keepForwardingOff(had, noForwarding)
+	if kept {
+		fmt.Printf("platypus-agent: the service keeps %s. To lift it, remove the service and install it again\n", noForwardingFlag)
+	}
+	if len(args) == len(had) {
+		return nil
+	}
+	c.BinaryPathName = windows.ComposeCommandLine(args)
+	if err := s.UpdateConfig(c); err != nil {
+		return fmt.Errorf("add %s to the service %s: %w", noForwardingFlag, serviceName, err)
+	}
+	return nil
 }
 
 func waitForState(s *mgr.Service, want svc.State) error {

@@ -13,6 +13,7 @@ const OPERATOR: Permission[] = [
     "inventory:accept",
     "inventory:refresh",
     "rpc:invoke",
+    "tunnels:open",
 ];
 const ADMIN: Permission[] = [
     ...OPERATOR,

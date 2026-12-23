@@ -185,6 +185,7 @@ func (s *Service) deleteProject(ctx context.Context, c *Call, req *DeleteProject
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "delete project", Err: err}
 	}
+	s.tunnels.Recheck()
 	return &Done{}, nil
 }
 
@@ -271,6 +272,7 @@ func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest)
 	if err != nil {
 		return nil, memberChanged(err, "add member")
 	}
+	s.tunnels.Recheck()
 	return &Done{}, nil
 }
 
@@ -310,6 +312,7 @@ func (s *Service) removeMember(ctx context.Context, c *Call, req *RemoveMemberRe
 	if err != nil {
 		return nil, memberChanged(err, "remove member")
 	}
+	s.tunnels.Recheck()
 	return &Done{}, nil
 }
 

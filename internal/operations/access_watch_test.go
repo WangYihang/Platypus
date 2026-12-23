@@ -3,7 +3,9 @@ package operations
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -47,4 +49,63 @@ func TestHostAccess_Watch(t *testing.T) {
 	if ctx.Err() == nil || AccessEnded(ctx) {
 		t.Errorf("after stop: %v, cause %v; want an end that is not the access's", ctx.Err(), context.Cause(ctx))
 	}
+}
+
+// Without an answer the access ends, whatever the check does instead of
+// giving one.
+func TestHostAccess_EndsWithoutAnswer(t *testing.T) {
+	never := make(chan struct{})
+	for name, check := range map[string]func(context.Context) error{
+		"it fails": func(context.Context) error { return errors.New("database is down") },
+		"it takes too long": func(ctx context.Context) error {
+			<-ctx.Done()
+			return ctx.Err()
+		},
+		"it hangs and ignores its deadline": func(context.Context) error {
+			<-never
+			return nil
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				never = make(chan struct{})
+				defer close(never)
+				var bad atomic.Bool
+				a := &hostAccess{every: 10 * time.Second, timeout: 5 * time.Second, unknownFor: 30 * time.Second, check: func(ctx context.Context) error {
+					if bad.Load() {
+						return check(ctx)
+					}
+					return nil
+				}}
+				ctx, stop := a.WatchAccess(t.Context())
+				defer stop()
+				time.Sleep(10*24*time.Hour + time.Second)
+				if ctx.Err() != nil {
+					t.Fatal("ended while every answer was yes")
+				}
+				bad.Store(true)
+				start := time.Now()
+				<-ctx.Done()
+				if d := time.Since(start); d < 20*time.Second || d > 30*time.Second || !AccessEnded(ctx) {
+					t.Errorf("ended after %s, cause %v; want 30 s after the last yes", d, context.Cause(ctx))
+				}
+			})
+		})
+	}
+}
+
+// A check that is asked for comes at once, and its reason stays.
+func TestHostAccess_ChecksWhenAsked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		now := make(chan struct{}, 1)
+		a := &hostAccess{every: time.Hour, now: now, check: func(context.Context) error { return &tunnelEnd{TunnelTurnedOff} }}
+		ctx, stop := a.WatchAccess(t.Context())
+		defer stop()
+		start := time.Now()
+		now <- struct{}{}
+		<-ctx.Done()
+		if time.Since(start) != 0 || !AccessEnded(ctx) || tunnelReason(ctx) != TunnelTurnedOff {
+			t.Errorf("ended after %s because %v", time.Since(start), context.Cause(ctx))
+		}
+	})
 }
