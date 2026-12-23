@@ -94,7 +94,7 @@
 |---|---|
 | `GET report/contents` | 现在生成报告会有什么：各个章节的状态、数据有多旧、缺少什么 |
 | `POST reports` | 生成报告：`{"sections": [...], "commands": true, "values": true}`，都是可选的。返回 `201` 和它在列表中的条目 |
-| `GET reports` | 报告列表，最新的在前，[分页返回](hosts.md#主机列表分页) |
+| `GET reports` | 报告列表，最新的在前，[分页返回](api.md#列表和分页) |
 | `GET reports/{rid}` | 报告内容；`format` 是 `html`（默认）或 `json`。`download=true` 会把这次访问记为下载 |
 | `DELETE reports/{rid}` | 删除报告 |
 
