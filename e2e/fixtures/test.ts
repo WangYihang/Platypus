@@ -34,7 +34,7 @@ const IGNORE_PATTERNS: RegExp[] = [
     /Failed to load resource: net::/i,
     // Firefox and WebKit say more when a test leaves a page that is still
     // loading: about its code, its requests and what it had fetched early.
-    /Loading failed for the module with source/,
+    /Loading failed for the module with source|Importing a module script failed|error loading dynamically imported module/,
     /due to access control checks|Load request cancelled|was preloaded using link preload but not used/,
     // Their words for net::ERR_, and advice about sticky headers.
     /scroll-linked positioning effect|downloadable font: download failed|CORS request did not succeed|Could not connect to |Peer failed to perform TLS handshake|failed: Error receiving data|wss:\S+ was interrupted while|Failed to load resource \(blob:/,

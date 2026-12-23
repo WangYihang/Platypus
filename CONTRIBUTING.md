@@ -204,6 +204,11 @@ the run; `devURL` in `e2e/fixtures/env.ts` is vite's dev server, for tests
 that need it. `loginAsAdmin` goes through the login form once per worker
 and then reuses the session; tests about signing in call `loginWithForm`.
 
+It runs in Chromium. For another engine, install it once with
+`pnpm exec playwright install --with-deps firefox` and set `E2E_BROWSER=firefox`,
+or the same with `webkit`, which is close to Safari. `92-chinese-pages` also
+checks every page with axe, for the keyboard and screen readers.
+
 In a test binary that imports `internal/storage/storagetest`, `storage.Open`
 fills an empty database with a copy of a migrated one; only the tests of
 migrations run them all.
