@@ -17,7 +17,8 @@ import { qk } from "@/lib/queryKeys";
 import { saveBlob } from "@/lib/saveBlob";
 import { FIXED_TABLE } from "@/lib/useTableState";
 import { RedactionNotice } from "@/pages/host/plugins/shared/InventoryNotice";
-import type { Noun } from "@/lib/nouns";
+import { type Noun, nameOf, spaced } from "@/lib/nouns";
+import { type T, useT } from "@/i18n";
 
 /** What a match says of the host it is on. */
 interface OnHost {
@@ -44,7 +45,7 @@ interface Props<D, R extends OnHost, P extends SearchPage<R>> {
      *  is picked from a list, which applies at once. */
     fields: (draft: D, change: (to: Partial<D>) => void, choose: (to: Partial<D>) => void) => ReactNode;
     search: (projectID: string, draft: D, cursor?: string) => Promise<P & Page<R>>;
-    columns: readonly ServerColumn<R>[];
+    columns: (t: T) => readonly ServerColumn<R>[];
     rowID: (row: R) => string;
     total?: (pages: readonly P[]) => number;
     /** What else to say about the pages loaded so far. */
@@ -62,7 +63,8 @@ interface Props<D, R extends OnHost, P extends SearchPage<R>> {
 export default function SearchPanel<D extends object, R extends OnHost, P extends SearchPage<R>>(
     props: Props<D, R, P>,
 ) {
-    const { id, noun, blank, fields, search, note, total } = props;
+    const t = useT();
+    const { id, noun, blank, fields, search, note, total, view, columns: ownColumns } = props;
     const project = useCurrentProject();
     const [draft, setDraft] = useState(blank);
     const [asked, setAsked] = useState(blank);
@@ -73,8 +75,8 @@ export default function SearchPanel<D extends object, R extends OnHost, P extend
     );
     const pages = page.data?.pages ?? [];
     const columns = useMemo(
-        () => [hostColumn<R>(project.slug, props.view), ...props.columns],
-        [project.slug, props.view, props.columns],
+        () => [hostColumn<R>(t, project.slug, view), ...ownColumns(t)],
+        [t, project.slug, view, ownColumns],
     );
     const said = note?.(pages);
     const same = (a: D, b: D) => hashKey([a]) === hashKey([b]);
@@ -100,7 +102,7 @@ export default function SearchPanel<D extends object, R extends OnHost, P extend
                 {fields(draft, change, choose)}
                 {/* Another search need not wait for this one. */}
                 <Button type="submit" size="sm" loading={submitted && page.isFetching && !page.loadingMore}>
-                    Search
+                    {t("inventory:search.do")}
                 </Button>
             </form>
             {page.first && <RedactionNotice redaction={page.first.redaction} masked={page.first.masked_values} />}
@@ -124,15 +126,15 @@ export default function SearchPanel<D extends object, R extends OnHost, P extend
                         <ExportButtons kind={props.export.kind} params={page.first ? props.export.params(asked) : null} />
                     )
                 }
-                empty={<StateView state="empty" title={same(asked, blank) ? `No ${noun} collected yet` : `No ${noun} matches`} />}
+                empty={<StateView state="empty" title={t(same(asked, blank) ? "inventory:search.none" : "inventory:search.noMatch", { what: spaced(nameOf(t, noun, 1)) })} />}
             />
         </>
     );
 }
 
-const hostColumn = <R extends OnHost>(slug: string, view: string): ServerColumn<R> => ({
+const hostColumn = <R extends OnHost>(t: T, slug: string, view: string): ServerColumn<R> => ({
     id: "host",
-    header: "Host",
+    header: t("inventory:column.host"),
     primary: true,
     cell: (r) => <HostLink project={slug} id={r.host_id} name={r.hostname} view={view} />,
 });
@@ -162,11 +164,12 @@ export function SearchField({
 
 /** HostField limits a search to one host. */
 export function HostField({ value, onChange }: { value: readonly string[]; onChange: (ids: readonly string[]) => void }) {
+    const t = useT();
     const host = useHostFilter(useCurrentProject().id, value);
     const name = host.options?.find((o) => value.includes(o.value))?.label;
     return (
         <FilterMenu
-            filter={{ ...host, id: "host", label: name ? `Host: ${name}` : "Host", text: "Find a host" }}
+            filter={{ ...host, id: "host", label: name ? t("inventory:search.hostIs", { name }) : t("inventory:column.host"), text: t("inventory:findHost") }}
             on={value}
             set={onChange}
         />
@@ -176,6 +179,7 @@ export function HostField({ value, onChange }: { value: readonly string[]; onCha
 /** The results that params ask for, over more pages than are shown; null
  *  while there is nothing to export. */
 export function ExportButtons({ kind, params }: { kind: InventoryExport; params: URLSearchParams | null }) {
+    const t = useT();
     const project = useCurrentProject();
     const [busy, setBusy] = useState(false);
     const run = async (format: "csv" | "json") => {
@@ -184,10 +188,10 @@ export function ExportButtons({ kind, params }: { kind: InventoryExport; params:
         try {
             const { blob, truncated } = await exportInventoryBlob(project.id, kind, params, format);
             saveBlob(blob, `inventory-${kind}-${project.slug}.${format}`);
-            if (truncated) toast.warning("The export is not complete: there are more rows than one file takes. Narrow it down.");
-            else toast.success(`Exported as ${format.toUpperCase()}`);
+            if (truncated) toast.warning(t("inventory:export.truncated"));
+            else toast.success(t("inventory:export.done", { format: format.toUpperCase() }));
         } catch (e) {
-            toast.error(`export: ${humanizeError(e)}`);
+            toast.error(t("inventory:export.failed", { error: humanizeError(e) }));
         } finally {
             setBusy(false);
         }
@@ -196,7 +200,7 @@ export function ExportButtons({ kind, params }: { kind: InventoryExport; params:
         <div className="flex gap-2">
             {(["csv", "json"] as const).map((f) => (
                 <Button key={f} size="sm" variant="outline" disabled={!params || busy} onClick={() => void run(f)}>
-                    Export {f.toUpperCase()}
+                    {t("inventory:export.do", { format: f.toUpperCase() })}
                 </Button>
             ))}
         </div>

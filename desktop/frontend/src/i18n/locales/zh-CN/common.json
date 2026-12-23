@@ -398,5 +398,12 @@
         "medium": "{{n}} 个中危",
         "low": "{{n}} 个低危",
         "info": "{{n}} 个提示"
+    },
+    "severity": {
+        "critical": "严重",
+        "high": "高",
+        "medium": "中",
+        "low": "低",
+        "info": "提示"
     }
 }

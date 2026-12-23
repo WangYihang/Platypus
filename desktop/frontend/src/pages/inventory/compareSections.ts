@@ -1,71 +1,99 @@
+import type { TextKey } from "@/i18n";
 import type { Noun } from "@/lib/nouns";
 
 // The sections of a host comparison, as the server names them.
 export interface CompareSection {
     value: string;
-    label: string;
+    label: TextKey;
     /** One row, in lower case. */
     noun: Noun;
     /** What the search box looks in. */
-    search: string;
+    search: TextKey;
     /** The view of a host that has the same data. */
     view: string;
     /** The rows have names of ours, not machine values. */
     prose?: true;
     /** What a row belongs to. */
-    group?: string;
+    group?: TextKey;
     /** Read from the agents only when someone asks for it. */
     onRequest?: true;
     /** What the hosts' time says, where it is not a collection. */
     seen?: true;
     /** Why no host has data, where that can be. */
-    whenEmpty?: string;
+    whenEmpty?: TextKey;
     /** What to say when the hosts have data, but no row comes of it. */
-    none?: string;
+    none?: TextKey;
 }
 
-const collected = "It is collected when the agent connects, on a schedule, and with “Collect now” in the host's own view.";
-const onRequest = "It is not collected automatically. An operator can read it from the hosts with “Read now”.";
-
 export const SECTIONS: readonly CompareSection[] = [
-    { value: "facts", label: "Facts", noun: "fact", search: "facts", view: "info", seen: true, prose: true },
-    { value: "tags", label: "Tags", noun: "tag", search: "tags", view: "info", none: "None of these hosts has a tag" },
+    {
+        value: "facts",
+        label: "inventory:compare.section.facts",
+        noun: "fact",
+        search: "inventory:compare.search.facts",
+        view: "info",
+        seen: true,
+        prose: true,
+    },
+    {
+        value: "tags",
+        label: "inventory:compare.section.tags",
+        noun: "tag",
+        search: "inventory:compare.search.tags",
+        view: "info",
+        none: "inventory:compare.noTag",
+    },
     {
         value: "environment",
-        label: "Environment",
+        label: "inventory:compare.section.environment",
         noun: "variable",
-        search: "variables, processes and files",
+        search: "inventory:compare.search.environment",
         view: "environment",
-        group: "Process or file",
-        whenEmpty: collected,
+        group: "inventory:compare.processOrFile",
+        whenEmpty: "inventory:compare.collected",
     },
-    { value: "processes", label: "Processes", noun: "process", search: "process names", view: "processes", whenEmpty: collected },
-    { value: "ssh", label: "SSH", noun: "setting", search: "settings", view: "ssh", group: "Applies to", whenEmpty: collected },
+    {
+        value: "processes",
+        label: "inventory:compare.section.processes",
+        noun: "process",
+        search: "inventory:compare.search.processes",
+        view: "processes",
+        whenEmpty: "inventory:compare.collected",
+    },
+    {
+        value: "ssh",
+        label: "inventory:compare.section.ssh",
+        noun: "setting",
+        search: "inventory:compare.search.ssh",
+        view: "ssh",
+        group: "inventory:compare.appliesTo",
+        whenEmpty: "inventory:compare.collected",
+    },
     {
         value: "packages",
-        label: "Packages",
+        label: "inventory:compare.section.packages",
         noun: "package",
-        search: "packages",
+        search: "inventory:compare.search.packages",
         view: "packages",
         onRequest: true,
-        whenEmpty: onRequest,
+        whenEmpty: "inventory:compare.onRequest",
     },
     {
         value: "services",
-        label: "Services",
+        label: "inventory:compare.section.services",
         noun: "service",
-        search: "services",
+        search: "inventory:compare.search.services",
         view: "services",
         onRequest: true,
-        whenEmpty: onRequest,
+        whenEmpty: "inventory:compare.onRequest",
     },
     {
         value: "listeners",
-        label: "Listening ports",
+        label: "inventory:compare.section.listeners",
         noun: "port",
-        search: "ports",
+        search: "inventory:compare.search.listeners",
         view: "network",
         onRequest: true,
-        whenEmpty: onRequest,
+        whenEmpty: "inventory:compare.onRequest",
     },
 ];

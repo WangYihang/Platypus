@@ -17,6 +17,7 @@ import {
 } from "@/pages/host/plugins/sys-logins/authEventColumns";
 
 import SearchPanel, { HostField, SearchField } from "./SearchPanel";
+import { t } from "@/i18n";
 
 const BLANK = {
     kind: "",
@@ -41,7 +42,7 @@ const toOpts = ({ user, remote, fingerprint, since, until, ...d }: Draft): AuthE
 });
 
 const { user, kind, time, remote, details, source } = AUTH_EVENT_COLUMNS;
-const COLUMNS: ServerColumn<AuthEventMatch>[] = [
+const columns = (): ServerColumn<AuthEventMatch>[] => [
     { ...user, primary: false, phone: "below" },
     kind,
     remote,
@@ -51,8 +52,7 @@ const COLUMNS: ServerColumn<AuthEventMatch>[] = [
 ];
 
 const note = ([first]: readonly AuthEventSearchPage[]) =>
-    first?.names_hidden &&
-    "Names that may be passwords typed by mistake read “Hidden”: your project role lacks inventory:secrets.";
+    first?.names_hidden && t("inventory:search.namesHidden");
 
 // LoginSearch finds who logged in, tried to, or used sudo, and where from.
 export default function LoginSearch() {
@@ -74,24 +74,24 @@ export default function LoginSearch() {
                 );
                 return (
                     <>
-                        <SearchField label="User" value={d.user} onChange={(user) => change({ user })} />
-                        <SearchField label="Address or host" value={d.remote} onChange={(remote) => change({ remote })} />
+                        <SearchField label={t("inventory:column.user")} value={d.user} onChange={(user) => change({ user })} />
+                        <SearchField label={t("inventory:search.remote")} value={d.remote} onChange={(remote) => change({ remote })} />
                         <SearchField
-                            label="Key fingerprint"
+                            label={t("inventory:search.fingerprint")}
                             value={d.fingerprint}
                             onChange={(fingerprint) => change({ fingerprint })}
                         />
-                        {select("kind", "Kind", "All kinds", KIND_OPTIONS)}
-                        {select("result", "Result", "Any result", RESULT_OPTIONS)}
-                        {select("source", "Log", "All logs", SOURCE_OPTIONS)}
-                        <DayField label="Since" value={d.since} onChange={(since) => change({ since })} />
-                        <DayField label="Until" value={d.until} onChange={(until) => change({ until })} />
+                        {select("kind", t("inventory:search.kind"), t("inventory:search.allKinds"), KIND_OPTIONS)}
+                        {select("result", t("inventory:search.result"), t("inventory:search.anyResult"), RESULT_OPTIONS)}
+                        {select("source", t("inventory:search.log"), t("inventory:search.allLogs"), SOURCE_OPTIONS)}
+                        <DayField label={t("inventory:search.since")} value={d.since} onChange={(since) => change({ since })} />
+                        <DayField label={t("inventory:search.until")} value={d.until} onChange={(until) => change({ until })} />
                         <HostField value={d.hosts} onChange={(hosts) => choose({ hosts })} />
                     </>
                 );
             }}
             search={(projectID, d, cursor) => searchProjectAuthEvents(projectID, toOpts(d), cursor)}
-            columns={COLUMNS}
+            columns={columns}
             rowID={(e) => `${e.host_id} ${e.id}`}
             note={note}
             export={{ kind: "auth-events", params: (d) => authEventSearchParams(toOpts(d)) }}

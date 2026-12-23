@@ -519,5 +519,12 @@
         "medium": "{{n}} medium",
         "low": "{{n}} low",
         "info": "{{n}} info"
+    },
+    "severity": {
+        "critical": "critical",
+        "high": "high",
+        "medium": "medium",
+        "low": "low",
+        "info": "info"
     }
 }
