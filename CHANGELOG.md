@@ -626,6 +626,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `ftp` to download with, and OpenBSD no `base64`. On NetBSD the certificate of
   a server with an IP address instead of a name is not accepted;
   give the server a name, or install curl first (#489).
+- (server) When the server has no agents to offer, the error says that it has to
+  be restarted after agents were put into `<data-dir>/releases` (#489).
 - (agent) `/dev/pts` on NetBSD, and other file systems of the BSDs that take no
   space, are no longer shown as full disks (#489).
 - (api) The API description shows the output of bulk commands and the payload

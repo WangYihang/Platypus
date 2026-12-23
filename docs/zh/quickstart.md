@@ -70,7 +70,7 @@ Android 都能识别，直接使用 `android/arm64`，不会退回到 `linux/arm
 
 如果服务端访问不了 github.com，安装链接会返回明确的错误（HTTP 503，并说明原因）。这时有三种
 办法：用 `--release-url` 指向一个与 GitHub 目录结构相同的镜像；使用“完整构建”（见下文）；或者把
-agent 放到 `./data/releases/`（在源码目录里运行 `task release:dev`）。
+agent 放到 `./data/releases/`（在源码目录里运行 `task release:dev`），再重启服务端。
 
 ## 4. 作为服务长期运行（Linux）
 

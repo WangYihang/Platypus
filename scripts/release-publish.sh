@@ -10,8 +10,9 @@
 #
 # Operators rsync the resulting tree onto the server's data volume
 # (or mount the same directory directly in dev / single-host setups);
-# the server picks it up on the next manifest fetch — no restart
-# required.
+# the server picks it up on the next manifest fetch. It chooses where
+# its agents come from when it starts, so the first tree needs a restart:
+# without one, a server that found no agents keeps answering 503.
 #
 # Required environment variables:
 #
