@@ -88,6 +88,7 @@
         "deleted_other": "已删除 {{count}} 项",
         "moved": "已移动 {{name}} → {{to}}",
         "copiedPath": "已复制路径",
+        "notCopied": "没有复制：名称含有无法输入的字符。",
         "copiedName": "已复制名称"
     },
     "uploading": "正在上传 {{name}}（{{n}}/{{total}}）",

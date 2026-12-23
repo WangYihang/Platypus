@@ -72,8 +72,7 @@ pub struct Defender {
     pub forced_passive: Option<i64>,
     pub signatures_unix: Option<i64>,
     /// The GUIDs of the antivirus programs that registered. Desktops only.
-    #[serde(deserialize_with = "list")]
-    pub registered: Vec<String>,
+    pub registered: Option<Vec<String>>,
 }
 
 #[derive(Deserialize, Default)]

@@ -133,7 +133,8 @@
 在 Windows 主机上，*更新和软件源* 显示缺少的更新及其 KB 编号和严重程度、Windows 上次检查和上次安装更新的时间、
 更新会不会自动安装，以及是否在等待重启。检查项有 `security_updates_pending`、`lists_outdated`（按上次检查的时间）和 `restart_needed`。
 
-**从不让 Windows 检查更新。** 视图显示的是 Windows 自己检查到的结果。Windows 从未检查过、已经没有上次的结果、更新服务被禁用，
+**从不让 Windows 检查更新。** 视图显示的是 Windows 自己检查到的结果。更新服务如果没有运行，Windows 可能会为了回答而启动它。
+Windows 从未检查过、已经没有上次的结果、更新服务被禁用，
 或者 80 秒内没有回答时，更新显示为 *未知*，并写明原因。
 
 超过 80 秒时，原因是 *PowerShell took too long*，这次采集的内容全部未知，包括是否需要重启。这不代表主机已经是最新的。

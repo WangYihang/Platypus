@@ -46,13 +46,19 @@ type execRequest struct {
 }
 
 type execResponse struct {
-	ExitCode int    `json:"exit_code"`
+	ExitCode int32  `json:"exit_code"`
 	Stdout   string `json:"stdout"`
 	Stderr   string `json:"stderr"`
 	// StdoutTruncated / StderrTruncated report that the stream
 	// produced more than MaxOutputBytes and only its tail was kept.
 	StdoutTruncated bool `json:"stdout_truncated"`
 	StderrTruncated bool `json:"stderr_truncated"`
+}
+
+// signedExitCode is the exit code as plugins and the protocol take it. Windows
+// has codes over an int32, such as 0x80131506: those become negative.
+func signedExitCode(code int) int32 {
+	return int32(uint32(code)) //nolint:gosec // G115: the same 32 bits
 }
 
 // resolveMaxOutputBytes applies the default for an absent field and
@@ -170,7 +176,7 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 		StderrTruncated: stderr.truncated(),
 	}
 	if exitErr, ok := err.(*exec.ExitError); ok {
-		resp.ExitCode = exitErr.ExitCode()
+		resp.ExitCode = signedExitCode(exitErr.ExitCode())
 		if errors.Is(cctx.Err(), context.DeadlineExceeded) {
 			// On Windows a killed process just exits with 1; say why.
 			resp.Stderr += fmt.Sprintf("timed out after %d ms", req.TimeoutMS)

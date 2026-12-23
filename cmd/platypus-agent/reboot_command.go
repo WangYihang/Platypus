@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/agent"
+	"github.com/WangYihang/Platypus/internal/shellquote"
 	"github.com/WangYihang/Platypus/pkg/options"
 )
 
@@ -104,15 +105,15 @@ func rebootCommand(bin string, opts *options.Options) (string, error) {
 	var b strings.Builder
 	if opts.RemoteHost != "" && opts.RemotePort != 0 {
 		b.WriteString("export PLATYPUS_SERVER=")
-		b.WriteString(shellQuoteArg(fmt.Sprintf("%s:%d", opts.RemoteHost, opts.RemotePort)))
+		b.WriteString(shellquote.Sh(fmt.Sprintf("%s:%d", opts.RemoteHost, opts.RemotePort)))
 		b.WriteString("; ")
 	}
 	b.WriteString("exec ")
-	b.WriteString(shellQuoteArg(bin))
+	b.WriteString(shellquote.Sh(bin))
 	b.WriteString(" --detach")
 	if opts.DataDir != "" {
 		b.WriteString(" --data-dir ")
-		b.WriteString(shellQuoteArg(opts.DataDir))
+		b.WriteString(shellquote.Sh(opts.DataDir))
 	}
 	if opts.NoForwarding {
 		b.WriteString(" " + noForwardingFlag)
@@ -213,10 +214,6 @@ func writeFileAtomic0600(path string, data []byte) error {
 		return err
 	}
 	return nil
-}
-
-func shellQuoteArg(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // rebootWarning tells who runs the install command that the agent will not

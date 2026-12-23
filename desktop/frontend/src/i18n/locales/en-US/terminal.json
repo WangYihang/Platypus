@@ -77,6 +77,7 @@
         "shell": "{{shell}} could not start on this host"
     },
     "tooMany": "Up to {{n}} terminals can be open. Close one to open another.",
+    "notTyped": "The terminal opened in its usual folder: the name of this folder has characters that cannot be typed into {{shell}}.",
     "notApproved": "Approve the host first",
     "hostOffline": "The host is offline"
 }

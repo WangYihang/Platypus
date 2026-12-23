@@ -447,7 +447,7 @@ func relayPipes(ctx context.Context, wire io.ReadWriter, h *processHandle) proce
 func waitInfoFor(cmd *exec.Cmd, waitErr error) *v2pb.ExitInfo {
 	info := &v2pb.ExitInfo{}
 	if cmd.ProcessState != nil {
-		info.Code = int32(cmd.ProcessState.ExitCode())
+		info.Code = signedExitCode(cmd.ProcessState.ExitCode())
 	} else if waitErr != nil {
 		info.Code = -1
 	}

@@ -1,8 +1,10 @@
 import { fireEvent, render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { copyText } from "@/lib/clipboard";
 
 // The file listing has one context menu (#414), not one per row: a
 // right-click is resolved to the row or tile under the pointer through
@@ -19,7 +21,7 @@ const { PAGE } = vi.hoisted(() => {
         isDir,
         isSymlink: false,
     });
-    const entries = [f("docs", true), f("a.txt"), f("b.txt")];
+    const entries = [f("docs", true), f("a.txt"), f("b.txt"), f("c\x15id")];
     return {
         PAGE: {
             entries,
@@ -53,6 +55,8 @@ vi.mock("@/platform/App.web", () => ({
     PickFileToUpload: vi.fn(async () => ""),
     PickSaveLocation: vi.fn(async () => ""),
 }));
+
+vi.mock("@/lib/clipboard", () => ({ copyText: vi.fn() }));
 
 vi.mock("../../../components/TransfersDrawer", () => ({
     useTransfersDrawer: () => ({ setOpen: vi.fn() }),
@@ -88,6 +92,23 @@ describe.each(["grid", "list"])("FileBrowser context menu (%s view)", (viewMode)
         expect(await findByRole("menuitem", { name: /^Rename/ })).toBeInTheDocument();
         const row = container.querySelector('[data-entry-name="a.txt"]');
         expect(row).toHaveAttribute("data-selected", "true");
+    });
+
+    it("copies a name, but none with control characters", async () => {
+        const warning = vi.spyOn(toast, "warning");
+        const { findByText, findByRole, container } = renderBrowser();
+        await findByText("a.txt");
+        for (const name of ["a.txt", "c\x15id"]) {
+            const entry = [...container.querySelectorAll("[data-entry-name]")].find((e) => e.getAttribute("data-entry-name") === name)!;
+            for (const item of ["Copy path", "Copy name"]) {
+                fireEvent.contextMenu(entry);
+                fireEvent.click(await findByRole("menuitem", { name: item }));
+            }
+        }
+        expect(vi.mocked(copyText).mock.calls).toEqual([["/a.txt", "Copied path"], ["a.txt", "Copied name"]]);
+        vi.mocked(copyText).mockClear();
+        expect(warning).toHaveBeenCalledTimes(2);
+        warning.mockRestore();
     });
 
     it("offers no change the caller may not make", async () => {

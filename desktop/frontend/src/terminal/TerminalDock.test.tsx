@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter } from "react-router-dom";
+import { toast } from "sonner";
 
 import type { Host } from "@/lib/api";
 import { nth } from "@/lib/list";
@@ -216,11 +217,28 @@ describe("<TerminalDock>", () => {
         expect(localStorage.getItem("platypus.pref.terminal.dockHeight")).toBe(seam.getAttribute("aria-valuenow"));
     });
 
-    it("types the command it was opened with, once", async () => {
+    const typed = () => SendTerminalInput.mock.calls.map(([, bytes]) => new TextDecoder().decode(new Uint8Array(bytes as number[])));
+
+    it("goes to its directory once, in the words of the shell that started", async () => {
         renderDock();
-        act(() => useTerminals.getState().openShell({ projectID: "p1", host: host(), initialCommand: "cd /etc\n" }));
-        await waitFor(() => expect(SendTerminalInput).toHaveBeenCalledTimes(1));
-        expect(nth(useTerminals.getState().shells, 0).initialCommand).toBeUndefined();
+        act(() => useTerminals.getState().openShell({ projectID: "p1", host: host({ os: "windows" }), initialDir: "C:\\a & b" }));
+        await waitFor(() => expect(events.has("terminal:shell:t1")).toBe(true));
+        expect(typed()).toEqual([]);
+        // The default has no PowerShell here.
+        await started("t1", "cmd.exe");
+        await started("t1", "cmd.exe");
+        expect(typed()).toEqual(['cd /d "C:\\a & b"\r']);
+    });
+
+    it("types nothing for a directory whose name cannot be typed, and says so", async () => {
+        const warning = vi.spyOn(toast, "warning");
+        renderDock();
+        act(() => useTerminals.getState().openShell({ projectID: "p1", host: host(), initialDir: "/tmp/a\x15id #" }));
+        await started("t1", "/bin/bash");
+        expect(typed()).toEqual([]);
+        expect(warning.mock.calls).toEqual([
+            ["The terminal opened in its usual folder: the name of this folder has characters that cannot be typed into bash."],
+        ]);
     });
 
     it("ends every shell when it goes away, so none starts again by itself", async () => {

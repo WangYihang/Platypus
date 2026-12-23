@@ -64,6 +64,13 @@ describe("ServicesView", () => {
         expect(screen.getByText("journalctl -u db.service")).toBeInTheDocument();
     });
 
+    it("quotes the name of a service in what to do", async () => {
+        vi.mocked(invokePluginRPC).mockResolvedValue({ entries: [] });
+        show({ items: [{ ...DB, name: "disk-by\\x2did.mount" }] });
+        await open("disk-by");
+        expect(screen.getByText("journalctl -u 'disk-by\\x2did.mount'")).toBeInTheDocument();
+    });
+
     it.each([
         ["the agent is not root", { error: "journalctl exit 1: No journal files were opened due to insufficient permissions." }, /may not read the journal/],
         ["there are no lines", { entries: [] }, /no lines of this service, or the agent may not read them/],

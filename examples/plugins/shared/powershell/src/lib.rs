@@ -6,7 +6,24 @@ use collector::host::{ExecOutput, HostError};
 use collector::text::clean;
 use serde::de::DeserializeOwned;
 
-/// What every script starts with: it fills $out and wraps in Try-To what may
+/// First in every script. An agent that was started from PowerShell 7 hands on
+/// its modules, which do not load here. Get-Package is below Program Files.
+pub const MODULES: &str = "$env:PSModulePath = \"$PSHOME\\Modules;$([Environment]::GetFolderPath('ProgramFiles'))\\WindowsPowerShell\\Modules\"\n";
+
+/// literal is s as a string of PowerShell, which takes typographic quotes for
+/// plain ones and expands nothing between single quotes.
+pub fn literal(s: &str) -> String {
+    let mut out = String::from("'");
+    for c in s.chars() {
+        if matches!(c, '\'' | '\u{2018}'..='\u{201b}') {
+            out.push(c);
+        }
+        out.push(c);
+    }
+    out + "'"
+}
+
+/// What the scripts for run start with: it fills $out and wraps in Try-To what may
 /// fail, so that one part that cannot be read does not cost the others.
 #[cfg(target_arch = "wasm32")]
 const PRELUDE: &str = include_str!("prelude.ps1");
@@ -26,7 +43,8 @@ pub fn explain(code: &str) -> String {
 #[cfg(target_arch = "wasm32")]
 pub fn run(script: &str, timeout_ms: u32) -> Result<ExecOutput, HostError> {
     const PROGRAM: &str = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
-    let script = format!("{PRELUDE}{script}ConvertTo-Json -Compress -Depth 5 -InputObject $out");
+    let script =
+        format!("{MODULES}{PRELUDE}{script}ConvertTo-Json -Compress -Depth 5 -InputObject $out");
     let args = ["-NoProfile", "-NonInteractive", "-Command", &script];
     collector::wasm::exec(PROGRAM, &args.map(String::from), &[], timeout_ms, 8 << 20)
 }
@@ -96,6 +114,12 @@ mod tests {
         assert_eq!(killed, Err("PowerShell took too long".into()));
         let refused = answer::<u32>(Err(HostError::OutOfScope)).unwrap_err();
         assert!(refused.starts_with("PowerShell: "), "{refused}");
+    }
+
+    #[test]
+    fn literals() {
+        assert_eq!(literal("MSSQL$X"), "'MSSQL$X'");
+        assert_eq!(literal("a'b\u{2019}c"), "'a''b\u{2019}\u{2019}c'");
     }
 
     #[test]

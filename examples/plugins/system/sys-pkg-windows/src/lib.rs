@@ -105,7 +105,9 @@ fn is_zero_u32(n: &u32) -> bool {
 
 const DEFAULT_MAX_RESULTS: u32 = 5_000;
 
+// Warnings go to stdout, and without internet Get-Package has some.
 const LIST_INSTALLED_PS: &str = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; \
+    $WarningPreference = 'SilentlyContinue'; \
     Get-Package | Select-Object Name,Version,@{Name='Source';Expression={$_.ProviderName}} | \
     ConvertTo-Json -Compress -Depth 2";
 
@@ -147,7 +149,14 @@ pub fn list_installed(req: Json<ListInstalledRequest>) -> FnResult<String> {
             ),
         })?);
     }
-    let mut packages = parse_get_package_json(&exec_resp.stdout);
+    let Some(mut packages) = parse_get_package_json(&exec_resp.stdout) else {
+        return Ok(serde_json::to_string(&ListInstalledResponse {
+            packages: Vec::new(),
+            backend: "get-package".to_string(),
+            truncated_at: 0,
+            error: "the answer of Get-Package could not be read".to_string(),
+        })?);
+    };
     if !r.query.is_empty() {
         packages.retain(|p| p.name.contains(&r.query));
     }
@@ -207,7 +216,7 @@ fn run_powershell(script: &str, timeout_ms: u32) -> Result<ExecResponse, String>
         "-OutputFormat".to_string(),
         "Text".to_string(),
         "-Command".to_string(),
-        script.to_string(),
+        format!("{}{}", powershell::MODULES, script),
     ];
     let req = ExecRequest {
         command: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe".to_string(),
@@ -236,22 +245,19 @@ fn run_powershell(_script: &str, _timeout_ms: u32) -> Result<ExecResponse, Strin
 // parse_get_package_json handles array / single-object / empty
 // shapes (same as the other windows plugins). Each row's fields
 // from the PS expression: Name, Version, Source (the provider —
-// e.g. "msi", "Programs", "Chocolatey").
-pub fn parse_get_package_json(stdout: &str) -> Vec<Package> {
+// e.g. "msi", "Programs", "Chocolatey"). None when it is no JSON.
+pub fn parse_get_package_json(stdout: &str) -> Option<Vec<Package>> {
     let trimmed = stdout.trim();
     if trimmed.is_empty() || trimmed == "null" {
-        return Vec::new();
+        return Some(Vec::new());
     }
-    let v: serde_json::Value = match serde_json::from_str(trimmed) {
-        Ok(v) => v,
-        Err(_) => return Vec::new(),
-    };
+    let v: serde_json::Value = serde_json::from_str(trimmed).ok()?;
     let rows: Vec<&serde_json::Value> = match &v {
         serde_json::Value::Array(arr) => arr.iter().collect(),
         serde_json::Value::Object(_) => vec![&v],
-        _ => return Vec::new(),
+        _ => return Some(Vec::new()),
     };
-    rows.into_iter().filter_map(extract_package).collect()
+    Some(rows.into_iter().filter_map(extract_package).collect())
 }
 
 fn extract_package(row: &serde_json::Value) -> Option<Package> {
@@ -369,7 +375,7 @@ mod tests {
             {"Name":"Visual Studio Code","Version":"1.93.1","Source":"Programs"},
             {"Name":"7-Zip 24.07","Version":"24.07.00.0","Source":"msi"}
         ]"#;
-        let got = parse_get_package_json(stdout);
+        let got = parse_get_package_json(stdout).unwrap();
         assert_eq!(got.len(), 2);
         assert_eq!(got[0].name, "Visual Studio Code");
         assert_eq!(got[0].version, "1.93.1");
@@ -380,7 +386,7 @@ mod tests {
     #[test]
     fn parse_get_package_single_object() {
         let stdout = r#"{"Name":"PowerShell-7","Version":"7.4.1","Source":"msi"}"#;
-        let got = parse_get_package_json(stdout);
+        let got = parse_get_package_json(stdout).unwrap();
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].name, "PowerShell-7");
     }
@@ -388,14 +394,14 @@ mod tests {
     #[test]
     fn parse_get_package_drops_empty_name() {
         let stdout = r#"[{"Version":"1.0","Source":"msi"}]"#;
-        assert!(parse_get_package_json(stdout).is_empty());
+        assert!(parse_get_package_json(stdout).unwrap().is_empty());
     }
 
     #[test]
     fn parse_get_package_garbage_or_empty() {
-        assert!(parse_get_package_json("").is_empty());
-        assert!(parse_get_package_json("null").is_empty());
-        assert!(parse_get_package_json("not json").is_empty());
+        assert!(parse_get_package_json("").unwrap().is_empty());
+        assert!(parse_get_package_json("null").unwrap().is_empty());
+        assert!(parse_get_package_json("WARNING: x\n[]").is_none());
     }
 
     #[test]

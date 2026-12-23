@@ -72,6 +72,7 @@ import EmptyDirectoryState from "./EmptyDirectoryState";
 import IncompleteListingNotice from "./IncompleteListingNotice";
 import { pickViewerKind } from "./viewerKind";
 import { copyText } from "@/lib/clipboard";
+import { hasControlChar } from "@/lib/shellWord";
 import StateView from "@/components/StateView";
 import { useT } from "@/i18n";
 
@@ -498,6 +499,13 @@ export default function FileBrowser({
         onOpenTerminal?.(targetDir);
     }
 
+    // A path is often pasted into a terminal, which takes control characters
+    // for keys.
+    function copyName(name: string, done: string) {
+        if (hasControlChar(name)) toast.warning(t("files:done.notCopied"));
+        else void copyText(name, done);
+    }
+
     function handleInternalMove(from: FileEntryDTO, toDirName: string) {
         const sourcePath = joinPath(dir.path, from.name);
         const sibling = visibleEntries.find((e) => e.name === toDirName && e.isDir);
@@ -607,8 +615,8 @@ export default function FileBrowser({
                 isEditable: isEditableEntry,
                 rename: change.rename,
                 chmod: change.chmod,
-                copyPath: (e) => void copyText(joinPath(dir.path, e.name), t("files:done.copiedPath")),
-                copyName: (e) => void copyText(e.name, t("files:done.copiedName")),
+                copyPath: (e) => copyName(joinPath(dir.path, e.name), t("files:done.copiedPath")),
+                copyName: (e) => copyName(e.name, t("files:done.copiedName")),
                 openInTerminal: onOpenTerminal ? handleOpenInTerminal : undefined,
             })}
             onDownload={handleDownloadClick}

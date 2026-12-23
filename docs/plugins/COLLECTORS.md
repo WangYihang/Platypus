@@ -24,6 +24,9 @@ its answer, for `sys-pkg-audit-windows` and `sys-security-windows`. It is a
 crate of its own because a change of `collector` is a new version of every
 plugin that uses it.
 
+`examples/plugins/shared/shell` puts a path of the host into a command that a
+finding shows. Use it for every such command: anyone can choose a file name.
+
 ## The limits a page must fit
 
 | Limit | Value | Where |

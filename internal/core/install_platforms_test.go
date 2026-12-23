@@ -15,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/WangYihang/Platypus/internal/core/artifact"
+	"github.com/WangYihang/Platypus/internal/shellquote"
 )
 
 // TestCanonicalAgentTargetsMatchGoreleaser: the bootstrap script picks from
@@ -107,10 +108,10 @@ func installFakeMktemp(t *testing.T, binDir string, denyPrefixes ...string) {
 	b.WriteString("case \"$1\" in\n")
 	for _, prefix := range denyPrefixes {
 		prefix = strings.TrimSuffix(prefix, "/") + "/platypus-"
-		b.WriteString("  " + shellQuote(prefix) + "*) exit 1 ;;\n")
+		b.WriteString("  " + shellquote.Sh(prefix) + "*) exit 1 ;;\n")
 	}
 	b.WriteString("esac\n")
-	b.WriteString("exec " + shellQuote(realMktemp) + " \"$@\"\n")
+	b.WriteString("exec " + shellquote.Sh(realMktemp) + " \"$@\"\n")
 	writeExecutable(t, binDir, "mktemp", b.String())
 }
 

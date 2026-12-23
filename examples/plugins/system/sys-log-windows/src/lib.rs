@@ -174,6 +174,12 @@ pub fn query(req: Json<QueryRequest>) -> FnResult<String> {
         Ok(v) => v,
         Err(e) => return ok_response(QueryResponse { error: e, ..Default::default() }),
     };
+    if exec_resp.exit_code == EXIT_BAD_REQUEST {
+        return ok_response(QueryResponse {
+            error: exec_resp.stderr.trim().to_string(),
+            ..Default::default()
+        });
+    }
     if exec_resp.exit_code != 0 {
         return ok_response(QueryResponse {
             error: format!(
@@ -285,9 +291,9 @@ fn build_ps_script(r: &QueryRequest, lines: u32) -> String {
     } else {
         "System".to_string()
     };
-    filters.push(format!("LogName = '{}'", escape_ps_str(&log_name)));
+    filters.push(format!("LogName = {}", powershell::literal(&log_name)));
     if !r.unit.is_empty() && log_name == "System" && !r.unit.eq_ignore_ascii_case("System") {
-        filters.push(format!("ProviderName = '{}'", escape_ps_str(&r.unit)));
+        filters.push(format!("ProviderName = {}", powershell::literal(&r.unit)));
     }
     if !r.priority.is_empty() {
         if let Some(level) = priority_to_level(&r.priority) {
@@ -301,17 +307,17 @@ fn build_ps_script(r: &QueryRequest, lines: u32) -> String {
     if r.boot == "0" {
         prelude.push_str("$start = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime\n");
         if !r.since.is_empty() {
-            prelude.push_str(&format!(
-                "$since = Get-Date '{}'\nif ($since -gt $start) {{ $start = $since }}\n",
-                escape_ps_str(&r.since)
-            ));
+            prelude.push_str(&read_date("since", &r.since));
+            prelude.push_str("if ($since -gt $start) { $start = $since }\n");
         }
         filters.push("StartTime = $start".to_string());
     } else if !r.since.is_empty() {
-        filters.push(format!("StartTime = (Get-Date '{}')", escape_ps_str(&r.since)));
+        prelude.push_str(&read_date("since", &r.since));
+        filters.push("StartTime = $since".to_string());
     }
     if !r.until.is_empty() {
-        filters.push(format!("EndTime = (Get-Date '{}')", escape_ps_str(&r.until)));
+        prelude.push_str(&read_date("until", &r.until));
+        filters.push("EndTime = $until".to_string());
     }
     let hashtable = format!("@{{ {} }}", filters.join("; "));
 
@@ -329,7 +335,7 @@ fn build_ps_script(r: &QueryRequest, lines: u32) -> String {
         where_clauses.push(format!("$_.RecordId -lt {}", id));
     }
     if !r.grep.is_empty() {
-        where_clauses.push(format!("$_.Message -match '{}'", escape_ps_regex(&r.grep)));
+        where_clauses.push(format!("$_.Message -match {}", powershell::literal(&r.grep.replace('\\', r"\\"))));
     }
     let where_filter = if where_clauses.is_empty() {
         String::new()
@@ -355,6 +361,18 @@ $out | ConvertTo-Json -Compress -Depth 4"#
     )
 }
 
+/// The script ends with it when the request itself is wrong, and says why.
+const EXIT_BAD_REQUEST: i32 = 3;
+
+// read_date sets the variable of a field, or ends the script: without the
+// date the answer would look like a log without entries.
+fn read_date(field: &str, value: &str) -> String {
+    format!(
+        "try {{ ${field} = Get-Date {} }} catch {{ [Console]::Error.Write('{field} is not a date'); exit {EXIT_BAD_REQUEST} }}\n",
+        powershell::literal(value)
+    )
+}
+
 fn priority_to_level(priority: &str) -> Option<u8> {
     // Windows Event Levels (Get-WinEvent -Level): 1=Critical,
     // 2=Error, 3=Warning, 4=Informational, 5=Verbose.
@@ -366,18 +384,6 @@ fn priority_to_level(priority: &str) -> Option<u8> {
         "7" | "debug" | "verbose" => 5,
         _ => return None,
     })
-}
-
-fn escape_ps_str(s: &str) -> String {
-    s.replace('\'', "''")
-}
-
-fn escape_ps_regex(s: &str) -> String {
-    // Inside a Where-Object -match, Powershell uses .NET regex.
-    // Escape single quotes (terminate the literal) and backslashes;
-    // leave other regex metacharacters alone — operators may want
-    // them literal or as patterns at their discretion.
-    s.replace('\'', "''").replace('\\', r"\\")
 }
 
 // ---- pure parser ----
@@ -460,7 +466,7 @@ fn run_powershell(script: &str, timeout_ms: u32) -> Result<ExecResponse, String>
             "-OutputFormat".to_string(),
             "Text".to_string(),
             "-Command".to_string(),
-            script.to_string(),
+            format!("{}{}", powershell::MODULES, script),
         ],
         timeout_ms,
     };
@@ -557,7 +563,41 @@ mod tests {
         let r = QueryRequest { since: "2026-01-01".to_string(), ..Default::default() };
         let s = build_ps_script(&r, 10);
         assert!(!s.contains("LastBootUpTime"));
-        assert!(s.contains("StartTime = (Get-Date '2026-01-01')"));
+        assert!(s.contains("$since = Get-Date '2026-01-01' }") && s.contains("StartTime = $since"));
+    }
+
+    #[test]
+    fn values_of_a_request_stay_values() {
+        let value = "x\u{2019}); y $(z)'";
+        let quoted = "'x\u{2019}\u{2019}); y $(z)'''";
+        let req = |set: fn(&mut QueryRequest, String), v: String| {
+            let mut r = QueryRequest::default();
+            set(&mut r, v);
+            build_ps_script(&r, 10)
+        };
+        for script in [
+            req(|r, v| r.unit = v, value.into()),
+            req(|r, v| r.after_cursor = v, format!("1@{value}")),
+            req(|r, v| r.since = v, value.into()),
+            req(|r, v| (r.since, r.boot) = (v, "0".into()), value.into()),
+            req(|r, v| r.until = v, value.into()),
+            req(|r, v| r.grep = v, value.into()),
+        ] {
+            assert!(script.contains(quoted), "{script}");
+        }
+        let with_slash = req(|r, v| r.unit = v, format!("a/{value}"));
+        assert!(with_slash.contains(&format!("LogName = 'a/{}", &quoted[1..])), "{with_slash}");
+    }
+
+    #[test]
+    fn a_date_that_cannot_be_read_ends_the_script() {
+        let r = QueryRequest { since: "a".into(), until: "b".into(), ..Default::default() };
+        let s = build_ps_script(&r, 10);
+        for (field, value) in [("since", "a"), ("until", "b")] {
+            let line = format!("try {{ ${field} = Get-Date '{value}' }} catch {{ [Console]::Error.Write('{field} is not a date'); exit 3 }}\n");
+            assert!(s.contains(&line), "{s}");
+        }
+        assert!(s.contains("EndTime = $until"));
     }
 
     #[test]
@@ -597,6 +637,8 @@ mod tests {
         let s = build_ps_script(&r, 100);
         assert!(s.contains("Where-Object"));
         assert!(s.contains("'failed'"));
+        let r = QueryRequest { grep: "can\u{2019}t".to_string(), ..Default::default() };
+        assert!(build_ps_script(&r, 100).contains("'can\u{2019}\u{2019}t'"));
     }
 
     #[test]
@@ -627,11 +669,6 @@ mod tests {
         assert!(parse_ps_output("").is_empty());
         assert!(parse_ps_output("null").is_empty());
         assert!(parse_ps_output("not json").is_empty());
-    }
-
-    #[test]
-    fn escape_ps_str_doubles_quote() {
-        assert_eq!(escape_ps_str("alice's"), "alice''s");
     }
 
     // ---- cursor pagination ----

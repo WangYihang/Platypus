@@ -13,6 +13,7 @@ import { type HostAudit, type HostService, type InventoryFinding, hostServices }
 import { findingText } from "@/lib/findingText";
 import { qk } from "@/lib/queryKeys";
 import { severityTone } from "@/lib/severity";
+import { withWord } from "@/lib/shellWord";
 
 import { useHostContext } from "../../HostContext";
 import type { PluginUIProps } from "../registry";
@@ -105,7 +106,7 @@ function Details({ service: s, findings, ...props }: PluginUIProps & { service: 
                 items={[
                     ...(description ? [{ label: t("problems:detail.meaning"), value: description }] : []),
                     ...(remediation
-                        ? [{ label: t("problems:detail.remedy"), value: <Commands text={remediation.replaceAll("NAME", s.name)} /> }]
+                        ? [{ label: t("problems:detail.remedy"), value: <Commands text={withWord(remediation, "NAME", s.name)} /> }]
                         : []),
                     ...(s.restarts
                         ? [{ label: t("services:detail.restarts"), value: t("services:detail.recent", { total: s.restarts, recent }) }]

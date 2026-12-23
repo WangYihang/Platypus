@@ -656,17 +656,17 @@
         "cloud.aws.world_readable": {
             "title": "任何用户都能读取凭据文件",
             "description": "这个凭据文件的权限允许任何本地用户读取。AWS / gcloud / kube 的命令行工具默认用 600，放宽后，主机上的每个进程都能读到这些凭据。",
-            "remediation": "恢复严格的权限：执行 `chmod 600 {{path}}`。"
+            "remediation": "恢复严格的权限：执行 `chmod 600 {{shellPath}}`。"
         },
         "ssh.private_keys.unencrypted_private": {
             "title": "磁盘上有未加密的 SSH 私钥",
             "description": "这个文件里有 PEM 格式的 SSH 私钥，没有密码短语。任何能读取它的人，都能用它以所有者的身份通过认证。",
-            "remediation": "加上密码短语：执行 `ssh-keygen -p -f {{path}}`。更好的办法是把密钥放在 ssh-agent 里（`ssh-add`），并更换可能已经泄露的密钥。自动使用密钥的程序无法输入密码短语：这样的密钥，改为在授权了它的主机上用 `from=` 和 `restrict,command=` 限制。"
+            "remediation": "加上密码短语：执行 `ssh-keygen -p -f {{shellPath}}`。更好的办法是把密钥放在 ssh-agent 里（`ssh-add`），并更换可能已经泄露的密钥。自动使用密钥的程序无法输入密码短语：这样的密钥，改为在授权了它的主机上用 `from=` 和 `restrict,command=` 限制。"
         },
         "ssh.private_keys.private_world_readable": {
             "title": "任何用户都能读取 SSH 私钥",
             "description": "如果私钥的权限允许所有者以外的人读取，OpenSSH 会拒绝使用它；主机上的其他进程也都能读到这个文件，造成泄露。",
-            "remediation": "恢复严格的权限：执行 `chmod 600 {{path}}`。"
+            "remediation": "恢复严格的权限：执行 `chmod 600 {{shellPath}}`。"
         },
         "ssh.private_keys.authorized_no_options": {
             "title": "authorized_keys 中有一条没有任何限制",
@@ -713,7 +713,7 @@
         "webapp.config.world_readable": {
             "title": "任何用户都能读取 Web 应用的配置文件",
             "description": "这个配置文件的权限允许任何本地用户读取。如果里面有机密信息，影响范围就是整台主机，而不只是 Web 应用自己的 UID。",
-            "remediation": "执行 `chmod 640 {{path}}`（或 600），并确保它的所有者是运行 Web 应用的用户。"
+            "remediation": "执行 `chmod 640 {{shellPath}}`（或 600），并确保它的所有者是运行 Web 应用的用户。"
         },
         "*.aws-access-token": {
             "title": "AWS 访问密钥 ID"
@@ -970,6 +970,11 @@
             "description": "最新文件的大小不到平时的一半。平时的大小取它之前最多 5 个文件的中位数。文件存在不代表能恢复。",
             "remediation": "检查备份是否缺少数据。如果是清理数据后的正常变化，就标记为预期内。"
         },
+        "windows.defender.off": {
+            "title": "主机没有防病毒软件保护",
+            "description": "Microsoft Defender 没有运行，Windows 里也没有登记别的防病毒软件。进入主机的恶意软件可以直接运行。",
+            "remediation": "如果主机装了不在 Windows 里登记的防病毒软件，就不用处理。否则在“Windows 安全中心”的“病毒和威胁防护”里开启 Defender。如果开启后又被关闭，查看是不是有策略关闭了它（`HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender`）。"
+        },
         "windows.defender.realtime_off": {
             "title": "Microsoft Defender 的实时保护已关闭",
             "description": "这台主机的防病毒软件是 Defender，但它不会在打开文件和运行程序时检查它们。进入主机的恶意软件可以直接运行。",
@@ -1104,7 +1109,7 @@
         },
         "windows.defender": {
             "title": "Microsoft Defender 在保护主机",
-            "description": "检查实时保护和病毒库的新旧。登记了其他防病毒软件的主机不判断。Defender 处于被动模式、已停止或没有安装时，Windows Server 不会说明有没有别的防病毒软件在运行，所以结果是未知。"
+            "description": "检查实时保护和病毒库的新旧。登记了其他防病毒软件的主机不判断。桌面版 Windows 上如果两者都没有，会报告出来。Defender 处于被动模式或没有安装，或在 Windows Server 上已停止时，Windows 不会说明有没有别的防病毒软件在运行，所以结果是未知。"
         },
         "windows.firewall": {
             "title": "Windows 防火墙已开启",
@@ -1140,6 +1145,9 @@
         }
     },
     "note": {
+        "path.not_shown": {
+            "text": "这个文件或目录的名称含有控制字符，所以这里用 `<path>` 代替。请自己输入命令，并按 Tab 让 shell 补全名称。"
+        },
         "ssh_audit.medium": {
             "text": "可信度：中。这是根据配置文件推断的，或者只在某个 Match 块生效时才成立；sshd 没有确认。"
         },

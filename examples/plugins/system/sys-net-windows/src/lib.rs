@@ -356,7 +356,7 @@ fn run_powershell(timeout_ms: u32) -> Result<ExecResponse, String> {
         "-OutputFormat".to_string(),
         "Text".to_string(),
         "-Command".to_string(),
-        PS_SCRIPT.to_string(),
+        format!("{}{}", powershell::MODULES, PS_SCRIPT),
     ];
     let req = ExecRequest {
         command: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe".to_string(),

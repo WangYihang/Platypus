@@ -32,6 +32,7 @@ import { useHostFilter, useHostFilters } from "@/lib/queries/hosts";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { severityOptions, severityTone } from "@/lib/severity";
+import { withWord } from "@/lib/shellWord";
 import { sortOf, useTableState } from "@/lib/useTableState";
 import { useIsPhone } from "@/lib/useMediaQuery";
 
@@ -258,7 +259,7 @@ function Details({ problem: p, mark }: { problem: Problem; mark?: (p: Problem) =
     const t = useT();
     const { description: meaning, remediation = "" } = problemText(p);
     // The commands for a service have NAME in them.
-    const remedy = remediation.replaceAll("NAME", p.name ?? "NAME");
+    const remedy = withWord(remediation, "NAME", p.name);
     const who = p.expected?.marked_by || t("problems:detail.someone");
     return (
         <div className="grid justify-items-start gap-3">

@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-tasks-windows
 name: Scheduled tasks (windows)
-version: 1.0.3
+version: 1.0.4
 author:
   name: Platypus
   email: dev@example.com

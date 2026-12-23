@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/shellquote"
 )
 
 // downloader makes the install one-liners of one tool on one family of
@@ -134,12 +135,8 @@ func renderCommandsForURLs(insecureURL, strictURL, targetOS string, asBundle boo
 // Unix tools print to stdout, and the output goes to `| sh` or into
 // `platypus-agent "$(…)"`. For PowerShell the inner command sets the protocol,
 // and when insecure the certificate callback, and ends in `| iex` or in the
-// arguments of platypus-agent.exe.
-
-// quoted keeps the shell from reading the "?" of the URL as a pattern. zsh, the
-// shell of macOS, stops at a pattern that matches no file. The URL is made of
-// characters that need no escape.
-func quoted(url string) string { return "'" + url + "'" }
+// arguments of platypus-agent.exe. The URL is quoted for its shell also because
+// zsh, the shell of macOS, stops at a "?" that matches no file.
 
 func renderCurl(url string, opts renderOpts) string {
 	// --tlsv1.2 sidesteps macOS LibreSSL curl's TLS 1.0 ClientHello
@@ -149,7 +146,7 @@ func renderCurl(url string, opts renderOpts) string {
 	if opts.insecure {
 		flag = "-k "
 	}
-	fetch := "curl -fsSL --tlsv1.2 " + flag + quoted(url)
+	fetch := "curl -fsSL --tlsv1.2 " + flag + shellquote.Sh(url)
 	return wrapUnix(fetch, opts)
 }
 
@@ -158,44 +155,33 @@ func renderWget(url string, opts renderOpts) string {
 	if opts.insecure {
 		flag = "--no-check-certificate "
 	}
-	fetch := "wget -qO- " + flag + quoted(url)
+	fetch := "wget -qO- " + flag + shellquote.Sh(url)
 	return wrapUnix(fetch, opts)
 }
 
 func renderPython3(url string, opts renderOpts) string {
-	// Single-quoted URL to keep shell-escaping minimal — the install
-	// URL is base32+token-safe so no embedded quotes can leak through.
-	var fetch string
+	// Here and in PHP and Ruby the URL is an argument, not part of the code.
+	code := `import sys,urllib.request as u;print(u.urlopen(sys.argv[1]).read().decode())`
 	if opts.insecure {
-		fetch = "python3 -c \"import ssl,urllib.request as u;print(u.urlopen('" +
-			url + "',context=ssl._create_unverified_context()).read().decode())\""
-	} else {
-		fetch = "python3 -c \"import urllib.request as u;print(u.urlopen('" +
-			url + "').read().decode())\""
+		code = `import ssl,sys,urllib.request as u;print(u.urlopen(sys.argv[1],context=ssl._create_unverified_context()).read().decode())`
 	}
-	return wrapUnix(fetch, opts)
+	return wrapUnix("python3 -c "+shellquote.Sh(code)+" "+shellquote.Sh(url), opts)
 }
 
 func renderPHP(url string, opts renderOpts) string {
-	var fetch string
+	code := `echo file_get_contents($argv[1]);`
 	if opts.insecure {
-		fetch = "php -r \"echo file_get_contents('" + url +
-			"',false,stream_context_create(['ssl'=>['verify_peer'=>false,'verify_peer_name'=>false]]));\""
-	} else {
-		fetch = "php -r \"echo file_get_contents('" + url + "');\""
+		code = `echo file_get_contents($argv[1],false,stream_context_create(["ssl"=>["verify_peer"=>false,"verify_peer_name"=>false]]));`
 	}
-	return wrapUnix(fetch, opts)
+	return wrapUnix("php -r "+shellquote.Sh(code)+" "+shellquote.Sh(url), opts)
 }
 
 func renderRuby(url string, opts renderOpts) string {
-	var fetch string
+	code := `puts URI.open(ARGV[0]).read`
 	if opts.insecure {
-		fetch = "ruby -ropen-uri -e \"puts URI.open('" + url +
-			"',ssl_verify_mode: 0).read\""
-	} else {
-		fetch = "ruby -ropen-uri -e \"puts URI.open('" + url + "').read\""
+		code = `puts URI.open(ARGV[0],ssl_verify_mode: 0).read`
 	}
-	return wrapUnix(fetch, opts)
+	return wrapUnix("ruby -ropen-uri -e "+shellquote.Sh(code)+" "+shellquote.Sh(url), opts)
 }
 
 // renderFetch is for FreeBSD.
@@ -204,7 +190,7 @@ func renderFetch(url string, opts renderOpts) string {
 	if opts.insecure {
 		flag = "--no-verify-peer --no-verify-hostname "
 	}
-	return wrapUnix("fetch -qo - "+flag+quoted(url), opts)
+	return wrapUnix("fetch -qo - "+flag+shellquote.Sh(url), opts)
 }
 
 // The ftp of OpenBSD and that of NetBSD are different programs: they turn the
@@ -214,7 +200,7 @@ func renderFtpOpenBSD(url string, opts renderOpts) string {
 	if opts.insecure {
 		flag = "-S dont "
 	}
-	return wrapUnix("ftp -VMo - "+flag+quoted(url), opts)
+	return wrapUnix("ftp -VMo - "+flag+shellquote.Sh(url), opts)
 }
 
 func renderFtpNetBSD(url string, opts renderOpts) string {
@@ -222,7 +208,7 @@ func renderFtpNetBSD(url string, opts renderOpts) string {
 	if opts.insecure {
 		env = "FTPSSLNOVERIFY=1 "
 	}
-	return wrapUnix(env+"ftp -Vo - "+quoted(url), opts)
+	return wrapUnix(env+"ftp -Vo - "+shellquote.Sh(url), opts)
 }
 
 func renderPowerShell(url string, opts renderOpts) string {
@@ -241,10 +227,10 @@ func renderPowerShell(url string, opts renderOpts) string {
 		// runs in a script block so the SecurityProtocol override is
 		// scoped to this invocation only (defensive — we don't want
 		// to leave the runspace's TLS state mutated).
-		body := setup + "& platypus-agent.exe " + agentFlags(opts) + "(Invoke-RestMethod -UseBasicParsing -Uri '" + url + "')"
+		body := setup + "& platypus-agent.exe " + agentFlags(opts) + "(Invoke-RestMethod -UseBasicParsing -Uri " + shellquote.PowerShell(url) + ")"
 		return `powershell -ExecutionPolicy Bypass -Command "& { ` + body + ` }"`
 	}
-	body := setup + "iwr -useb '" + url + "' | iex"
+	body := setup + "iwr -useb " + shellquote.PowerShell(url) + " | iex"
 	return `powershell -ExecutionPolicy Bypass -Command "` + body + `"`
 }
 
@@ -260,10 +246,10 @@ func renderPwsh(url string, opts renderOpts) string {
 		skip = "-SkipCertificateCheck "
 	}
 	if opts.asBundle {
-		body := setup + "& platypus-agent.exe " + agentFlags(opts) + "(Invoke-RestMethod " + skip + "-UseBasicParsing -Uri '" + url + "')"
+		body := setup + "& platypus-agent.exe " + agentFlags(opts) + "(Invoke-RestMethod " + skip + "-UseBasicParsing -Uri " + shellquote.PowerShell(url) + ")"
 		return `pwsh -ExecutionPolicy Bypass -Command "& { ` + body + ` }"`
 	}
-	body := setup + "iwr -useb " + skip + "'" + url + "' | iex"
+	body := setup + "iwr -useb " + skip + shellquote.PowerShell(url) + " | iex"
 	return `pwsh -ExecutionPolicy Bypass -Command "` + body + `"`
 }
 

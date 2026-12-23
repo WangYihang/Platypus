@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-procs-windows
 name: Process list (windows)
-version: 1.0.1
+version: 1.0.2
 author:
   name: Platypus
   email: dev@example.com

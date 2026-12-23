@@ -102,6 +102,7 @@ func TestEnrollmentAndCARoutes_DenialsMatchMiddleware(t *testing.T) {
 		routeCase{role: "admin", method: "PUT", path: presets + otherPreset, body: `{"name":"x"}`, status: 404, want: `{"error":"preset not found"}`},
 		routeCase{role: "admin", method: "DELETE", path: presets + otherPreset, status: 404},
 		routeCase{role: "admin", method: "POST", path: proj + "/enrollment-presets", body: `{"name":" "}`, status: 400, want: `{"error":"name is required"}`},
+		routeCase{role: "admin", method: "POST", path: proj + "/enrollment-presets", body: `{"name":"x","server_endpoint":"srv:0"}`, status: 400},
 		routeCase{role: "admin", method: "POST", path: proj + "/enrollment-presets", body: `{"name":"mine"}`, status: 201},
 		routeCase{role: "admin", method: "POST", path: proj + "/enrollment-presets", body: `{"name":"mine"}`, status: 409,
 			want: `{"error":"a preset with that name already exists in this project"}`},

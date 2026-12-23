@@ -42,6 +42,7 @@ mod integrity;
 
 use extism_pdk::*;
 use serde::{Deserialize, Serialize};
+use shell::remedy;
 
 #[cfg(target_arch = "wasm32")]
 #[host_fn("platypus")]
@@ -687,7 +688,7 @@ fn path_writable_finding(dir: &str, mode: u32) -> SecurityFinding {
         title: "World-writable directory on PATH".to_string(),
         description: "Any local user can replace binaries in this directory. The next time root (or any other account) invokes a command that resolves here, it executes attacker-controlled code.".to_string(),
         evidence: format!("{} mode={:04o}", dir, mode),
-        remediation: format!("chmod o-w {dir}; investigate how the directory got created with this mode (often a packaging bug or a misconfigured deploy script)."),
+        remediation: remedy("chmod o-w {path}; investigate how the directory got created with this mode (often a packaging bug or a misconfigured deploy script).", dir),
         references: Vec::new(),
     }
 }
@@ -1312,6 +1313,9 @@ PermitRootLogin no  # but this is fine
         assert_eq!(f.severity, "critical");
         assert!(f.evidence.contains("/opt/custom-bin"));
         assert!(f.evidence.contains("0757"));
+        assert!(f.remediation.starts_with("chmod o-w /opt/custom-bin; "));
+        let f = path_writable_finding("/opt/a;id", 0o757);
+        assert!(f.remediation.starts_with("chmod o-w '/opt/a;id'; "));
     }
 
     // ---- suid_outlier_finding --------------------------------

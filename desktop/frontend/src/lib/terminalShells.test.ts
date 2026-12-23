@@ -50,13 +50,27 @@ describe("terminal shell choices (#500)", () => {
 
 describe("going to a directory", () => {
     it.each([
-        ["linux", "", "/a b/it's", "cd '/a b/it'\\''s'\r"],
-        ["windows", "", "C:\\a b\\it's", "cd -LiteralPath 'C:\\a b\\it''s'\r"],
+        ["/bin/bash", "/a b/it's\\", "cd '/a b/it'\\''s\\'\r"],
+        // fish takes a backslash between quotes for an escape.
+        ["/usr/bin/fish", "/x\\';id;'", "cd '/x\\\\\\';id;\\''\r"],
+        ["powershell.exe", "C:\\a & b\\it's", "cd -LiteralPath 'C:\\a & b\\it''s'\r"],
         // PowerShell ends a string at these as well.
-        ["windows", "pwsh.exe", "C:\\a\u2019;b", "cd -LiteralPath 'C:\\a\u2019\u2019;b'\r"],
-        ["windows", "cmd.exe", "D:\\a & b", 'cd /d "D:\\a & b"\r'],
-    ])("on %s with %s", (os, shell, dir, want) => {
-        expect(cdCommand(dir, os, shell)).toBe(want);
+        ["C:\\Program Files\\PowerShell\\7\\pwsh.exe", "C:\\a\u2019;b", "cd -LiteralPath 'C:\\a\u2019\u2019;b'\r"],
+        ["CMD.EXE", "D:\\a & b", 'cd /d "D:\\a & b"\r'],
+        ["cmd.exe", "D:\\%PATH%", null],
+        ["cmd.exe", 'D:\\a"&b', null],
+        ["/bin/tcsh", "/srv/数据-1", "cd /srv/数据-1\r"],
+        ["/bin/tcsh", "/srv/a!b", null],
+    ])("in %s to %s", (shell, dir, want) => {
+        expect(cdCommand(dir, shell)).toBe(want);
+    });
+
+    it("types no control character into any shell", () => {
+        for (const c of ["\x00", "\x03", "\n", "\r", "\x15", "\x1b", "\x7f", "\x80", "\x9b", "\x9f"]) {
+            for (const shell of ["/bin/bash", "/usr/bin/fish", "pwsh.exe", "cmd.exe", "/bin/tcsh"]) {
+                expect(cdCommand(`/a${c}id #`, shell), JSON.stringify(c)).toBeNull();
+            }
+        }
     });
 });
 

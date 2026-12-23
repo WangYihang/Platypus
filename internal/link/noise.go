@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strconv"
 	"strings"
 
 	"github.com/flynn/noise"
@@ -143,6 +144,23 @@ func NormalizeHost(hostport string) string {
 	}
 	h = strings.TrimSuffix(strings.TrimPrefix(h, "["), "]")
 	return strings.TrimSuffix(strings.ToLower(h), ".")
+}
+
+// CheckEndpoint refuses a server address that is not HOST:PORT.
+func CheckEndpoint(endpoint string) error {
+	host, port, err := net.SplitHostPort(endpoint)
+	if err != nil || host == "" {
+		return fmt.Errorf("%q is not HOST:PORT", endpoint)
+	}
+	return CheckPort(port)
+}
+
+// CheckPort refuses a port that is not a number from 1 to 65535.
+func CheckPort(port string) error {
+	if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
+		return fmt.Errorf("port %q is not a number from 1 to 65535", port)
+	}
+	return nil
 }
 
 // KeyResolver returns the server static keypair for a key id. It

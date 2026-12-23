@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -22,11 +23,9 @@ type InstallTokensHandler struct {
 	enroll *enrollment.Service
 	ops    *operations.Service
 
-	// defaultDistributorBase is what we prepend to "/api/v1/install/<id>" when
-	// composing the curl command we hand back to admins. Exposed as a
-	// field so server bootstrap can inject something like
-	// "http://1.2.3.4:13339" derived from distributor config.
-	defaultDistributorBase string
+	// distributorBase is what "/api/v1/install/<id>" is appended to in the
+	// commands for admins. It is configured, never taken from a request.
+	distributorBase string
 
 	// allowHost, when set, vets the host of server_endpoint: agents
 	// bind that hostname into the link handshake and the server only
@@ -39,10 +38,10 @@ type InstallTokensHandler struct {
 
 func NewInstallTokensHandler(db *storage.DB, enroll *enrollment.Service, distributorBase string, dist *core.Distributor) *InstallTokensHandler {
 	h := &InstallTokensHandler{
-		db:                     db,
-		enroll:                 enroll,
-		defaultDistributorBase: distributorBase,
-		dist:                   dist,
+		db:              db,
+		enroll:          enroll,
+		distributorBase: distributorBase,
+		dist:            dist,
 	}
 	h.ops = h.newOps()
 	return h
@@ -240,8 +239,8 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		return
 	}
 
-	scriptInsecure, scriptStrict, scriptDefault, _ := h.renderInstallCommands(c.Request, res.PlaintextDownloadToken, res.TargetOS)
-	bundleInsecure, bundleStrict, _, _ := h.renderBundleCommands(c.Request, res.PlaintextDownloadToken, res.TargetOS)
+	scriptInsecure, scriptStrict, scriptDefault, _ := h.renderInstallCommands(res.PlaintextDownloadToken, res.TargetOS)
+	bundleInsecure, bundleStrict, _, _ := h.renderBundleCommands(c.Request.Context(), res.PlaintextDownloadToken, res.TargetOS)
 	c.JSON(http.StatusCreated, issueInstallResponse{
 		DownloadID:            res.DownloadID,
 		DownloadToken:         res.PlaintextDownloadToken,
@@ -256,40 +255,20 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		InstallCommandsStrict: scriptStrict,
 		BundleCommands:        bundleInsecure,
 		BundleCommandsStrict:  bundleStrict,
-		BundleURL:             h.distributorBase(c.Request) + "/api/v1/install/" + res.PlaintextDownloadToken + "?format=bundle",
+		BundleURL:             h.distributorBase + "/api/v1/install/" + res.PlaintextDownloadToken + "?format=bundle",
 	})
-}
-
-// distributorBase returns the base URL of the install links.
-func (h *InstallTokensHandler) distributorBase(req *http.Request) string {
-	base := h.defaultDistributorBase
-	if base != "" {
-		return base
-	}
-	scheme := "http"
-	if fwd := req.Header.Get("X-Forwarded-Proto"); fwd != "" {
-		scheme = fwd
-	} else if req.TLS != nil {
-		scheme = "https"
-	}
-	host := req.Host
-	if fwd := req.Header.Get("X-Forwarded-Host"); fwd != "" {
-		host = fwd
-	}
-	return scheme + "://" + host
 }
 
 // renderInstallCommands returns the one-liner for every downloader
 // (install_downloaders.go), as a system's own curl may not get along with the
 // server's certificate. One token serves all of them.
 //
-// The token has only base32 characters, "." and "_", so it needs no escaping
-// in a single-quoted string; the renderers rely on that.
+// The token has only base32 characters, "." and "_", so it needs no escaping in
+// a URL.
 func (h *InstallTokensHandler) renderInstallCommands(
-	req *http.Request, token, targetOS string,
+	token, targetOS string,
 ) (insecure, strict map[string]string, insecureDefault, strictDefault string) {
-	base := h.distributorBase(req)
-	url := base + "/api/v1/install/" + token
+	url := h.distributorBase + "/api/v1/install/" + token
 	if downloaderOSFamily(targetOS) == osFamilyWindows {
 		// Server-side os hint helps the distributor pick PS1 vs the
 		// POSIX script when it serves the URL. Unix targets get the
@@ -309,11 +288,11 @@ func (h *InstallTokensHandler) renderInstallCommands(
 // the pinst_ token, and the command gives that to platypus-agent instead of
 // piping a script to a shell. A bundle is the same for every system.
 func (h *InstallTokensHandler) renderBundleCommands(
-	req *http.Request, token, targetOS string,
+	ctx context.Context, token, targetOS string,
 ) (insecure, strict map[string]string, insecureDefault, strictDefault string) {
-	bundleURL := h.distributorBase(req) + "/api/v1/install/" + token + "?format=bundle"
+	bundleURL := h.distributorBase + "/api/v1/install/" + token + "?format=bundle"
 	// Best effort: without the key the bundle's own copy applies.
-	serverKey, _ := core.InstallServerKey(req.Context())
+	serverKey, _ := core.InstallServerKey(ctx)
 	return renderBundleCommandsFor(bundleURL, targetOS, serverKey)
 }
 

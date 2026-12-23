@@ -16,8 +16,8 @@ export interface ShellEntry {
     host: Host;
     // The host's name, numbered from its second shell on.
     label: string;
-    // Typed once, when the shell first opens.
-    initialCommand?: string;
+    // Where to go, once, when the shell has started.
+    initialDir?: string;
     // shell is the shell asked for ("" = the server's per-OS default, see
     // lib/terminalShells); startedShell is the one the server reports it
     // started, which for the default may be a fallback.
@@ -28,7 +28,7 @@ export interface ShellEntry {
 export interface OpenShellInput {
     projectID: string;
     host: Host;
-    initialCommand?: string;
+    initialDir?: string;
     // Omitted, the host's remembered shell. Once it starts it becomes the
     // remembered one.
     shell?: string;
@@ -48,8 +48,8 @@ interface TerminalsState {
     activate: (id: string) => void;
     setOpen: (open: boolean) => void;
     setMaximized: (maximized: boolean) => void;
-    // The one-shot command of a shell, which it then forgets.
-    takeInitialCommand: (id: string) => string | undefined;
+    // The directory a shell is to go to, which it then forgets.
+    takeInitialDir: (id: string) => string | undefined;
     setStartedShell: (id: string, shell: string) => void;
 }
 
@@ -65,7 +65,7 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
     open: false,
     maximized: false,
     focus: 0,
-    openShell: ({ projectID, host, initialCommand, shell = rememberedShell(host.id) }) => {
+    openShell: ({ projectID, host, initialDir, shell = rememberedShell(host.id) }) => {
         const { shells, focus } = get();
         if (shells.length >= MAX_SHELLS) {
             toast.warning(t("terminal:tooMany", { n: MAX_SHELLS }));
@@ -77,7 +77,7 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
         let label = name;
         for (let n = 2; taken.has(label); n++) label = `${name} (${n})`;
         set({
-            shells: [...shells, { id, projectID, host, label, initialCommand, shell }],
+            shells: [...shells, { id, projectID, host, label, initialDir, shell }],
             activeID: id,
             open: true,
             focus: focus + 1,
@@ -97,10 +97,10 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
     activate: (id) => set(({ focus }) => ({ activeID: id, open: true, focus: focus + 1 })),
     setOpen: (open) => set(({ focus, maximized }) => ({ open, maximized: open && maximized, focus: focus + 1 })),
     setMaximized: (maximized) => set(({ focus }) => ({ maximized, open: true, focus: focus + 1 })),
-    takeInitialCommand: (id) => {
-        const command = get().shells.find((s) => s.id === id)?.initialCommand;
-        if (command) patch(set, id, { initialCommand: undefined });
-        return command;
+    takeInitialDir: (id) => {
+        const dir = get().shells.find((s) => s.id === id)?.initialDir;
+        if (dir) patch(set, id, { initialDir: undefined });
+        return dir;
     },
     // A shell becomes the host's remembered choice only once it has
     // started, so a picked shell the host lacks is never remembered.

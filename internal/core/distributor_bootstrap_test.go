@@ -46,6 +46,23 @@ func TestServeInstallScript_BootstrapToken(t *testing.T) {
 		}
 	}
 
+	for host, want := range map[string]int{"srv": 200, "srv:443": 200, "[::1]:443": 200, "srv:0": 400, "srv:x;y": 400} {
+		rec = httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/install/"+token, nil)
+		req.Host = host
+		r.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Errorf("Host %q: status = %d, want %d", host, rec.Code, want)
+		}
+	}
+	SetBootstrapInstall(token, "localhost:x")
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/install/"+token, nil))
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("a link with a bad port: status = %d, want 400", rec.Code)
+	}
+	SetBootstrapInstall(token, "localhost:29443")
+
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
 		"/api/v1/install/"+token+"?format=bundle", nil))

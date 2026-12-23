@@ -47,8 +47,9 @@ func TestInstallTrust(t *testing.T) {
 	}
 }
 
-// Issue refuses a server_endpoint the agent link would not answer.
-func TestInstallIssue_RejectsUnservedHost(t *testing.T) {
+// Issue refuses a server_endpoint the agent link would not answer, and one
+// whose port is none.
+func TestInstallIssue_RejectsBadEndpoints(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db, err := storage.Open(":memory:")
 	if err != nil {
@@ -63,12 +64,19 @@ func TestInstallIssue_RejectsUnservedHost(t *testing.T) {
 	})
 	h := (&InstallTokensHandler{db: db}).WithAllowedHosts(func(h string) bool { return h == "platypus.example.com" })
 	r.POST("/projects/:pid/issue", h.Issue)
-	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/projects/"+proj.ID+"/issue",
-		strings.NewReader(`{"server_endpoint":"other.example.com:443"}`))
-	req.Header.Set("Content-Type", "application/json")
-	r.ServeHTTP(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400; body = %s", w.Code, w.Body.String())
+	for endpoint, want := range map[string]string{
+		"other.example.com:443":                     "not a hostname this server answers agents on",
+		"platypus.example.com":                      "not HOST:PORT",
+		"platypus.example.com:0":                    "not a number from 1 to 65535",
+		"platypus.example.com:443\u2019; x; \u2018": "not a number from 1 to 65535",
+	} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/projects/"+proj.ID+"/issue",
+			strings.NewReader(`{"server_endpoint":"`+endpoint+`"}`))
+		req.Header.Set("Content-Type", "application/json")
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), want) {
+			t.Errorf("%q: status = %d, body = %s; want 400 and %q", endpoint, w.Code, w.Body.String(), want)
+		}
 	}
 }

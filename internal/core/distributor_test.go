@@ -142,7 +142,7 @@ func TestRenderInstallScript_DownloadCascade(t *testing.T) {
 		t.Fatalf("script missing download_with_fallback function:\n%s", got)
 	}
 	if !strings.Contains(got, "download_with_fallback "+
-		"https://distributor.example.com/v1/artifacts/\"$OS\"/\"$ARCH\"/latest \"$BIN\"") {
+		"'https://distributor.example.com'/v1/artifacts/\"$OS\"/\"$ARCH\"/latest \"$BIN\"") {
 		t.Errorf("script does not invoke download_with_fallback for the binary download:\n%s", got)
 	}
 
@@ -235,6 +235,28 @@ func TestRenderInstallScriptPS1_Service(t *testing.T) {
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("script lacks %q\n%s", want, got)
+		}
+	}
+}
+
+// Whatever the values hold, they stay strings of the script.
+func TestRenderInstallScript_Quotes(t *testing.T) {
+	odd := &enrollment.ConsumeResult{ServerEndpoint: "a;b:443\u2019; x; '", PATPlaintext: "$(x)"}
+	const host = "d;x&\u2018'"
+	sh := renderInstallScript(odd, testPinsWithCA, host, false)
+	ps := renderInstallScriptPS1(odd, testPinsWithCA, host, false)
+	for _, c := range []struct{ script, want string }{
+		{sh, "\nAGENT_HOST='a;b'\n"},
+		{sh, "\nAGENT_PORT='443\u2019; x; '\\'''\n"},
+		{sh, "\nAGENT_TOKEN='$(x)'\n"},
+		{sh, "\ndownload_with_fallback 'https://d;x&\u2018'\\'''/v1/artifacts/\"$OS\""},
+		{ps, "\n$AgentHost = 'a;b'\r\n"},
+		{ps, "\n$AgentPort = '443\u2019\u2019; x; '''\r\n"},
+		{ps, "\n$AgentToken = '$(x)'\r\n"},
+		{ps, "\n$DistBase  = 'https://d;x&\u2018\u2018'''\r\n"},
+	} {
+		if !strings.Contains(c.script, c.want) {
+			t.Errorf("no %q in\n%s", c.want, c.script)
 		}
 	}
 }

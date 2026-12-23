@@ -892,8 +892,37 @@ What to do before you upgrade, and what is new, in short:
     (`sys-tasks-windows` 1.0.3), the firewall rules took minutes
     (`sys-firewall-windows` 1.0.2), and files in a downloaded folder had the
     whole path as their name (`sys-files-read` 1.1.1).
+- (plugins) The Windows plugins that ask PowerShell also work when the agent
+  was started from PowerShell 7, which hands its module path on:
+  `sys-env-windows` and `sys-log-windows` 1.1.1, `sys-tasks-windows` 1.0.4,
+  `sys-firewall-windows` 1.0.3, and 1.0.2 of `sys-disk-windows`,
+  `sys-mounts-windows`, `sys-net-windows`, `sys-pkg-windows`,
+  `sys-procs-windows`, `sys-services-windows` and `sys-users-windows`.
+- (plugins) On Windows, starting and stopping a service with a `$` in its name
+  works, such as `MSSQL$SQLEXPRESS`, and so does a search of the log with a
+  typographic quote.
+- (plugins) On Windows, a service is started and stopped by its exact name, and
+  an unknown name is an error (`sys-services-windows` 1.0.2). A search of the
+  log with a date that cannot be read says so (`sys-log-windows` 1.1.1). The
+  packages of a host without internet are listed (`sys-pkg-windows` 1.0.2).
+- (agent) A command on Windows that ends with an exit code over 2147483647 has
+  its output and the code, as a negative number, in place of an error.
+- (server, install) The install commands and scripts quote unusual characters
+  in an address.
+- (plugins, ui) Commands in what to do about a finding or a failed service quote
+  unusual characters in the name of a file or service. For a name with control
+  characters the text says how to type the command. Needs `sys-config-audit`
+  3.2.2 and `sys-security` 3.1.3.
+- (api, server) An install link or an enrollment preset with a server address
+  that has no port, or one that is no number from 1 to 65535, is refused.
 - (ui) *Open terminal here* works in PowerShell and `cmd`, with the right quotes
   and the command run at once.
+- (ui) *Open terminal here* writes the folder for the shell that started, also
+  when that is `cmd` in place of PowerShell. A folder whose name has control
+  characters, or that the shell has no quotes for, opens the terminal in the
+  usual folder, and the page says so. Such names are not copied either.
+- (ui) The form for an install link fills in the port, 443, when it takes the
+  address you signed in at.
 - (agent, install) On Windows the agent restricts its data directory to
   SYSTEM, the administrators and its own user, and the install script also
   checks the host name in the server's certificate.

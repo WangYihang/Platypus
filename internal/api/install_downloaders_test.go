@@ -24,7 +24,7 @@ func TestInstallDownloaders_RenderShape(t *testing.T) {
 		{name: "curl", insecureMarker: "-k ", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(curl `},
 		{name: "wget", insecureMarker: "--no-check-certificate", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(wget `},
 		{name: "python3", insecureMarker: "_create_unverified_context", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(python3 `},
-		{name: "php", insecureMarker: "verify_peer'=>false", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(php `},
+		{name: "php", insecureMarker: "verify_peer\"=>false", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(php `},
 		{name: "ruby", insecureMarker: "ssl_verify_mode: 0", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(ruby `},
 		{name: "fetch", insecureMarker: "--no-verify-peer --no-verify-hostname", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(fetch `},
 		{name: "ftp-openbsd", insecureMarker: "-S dont", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(ftp `},
@@ -95,9 +95,18 @@ func TestInstallDownloaders_RenderShape(t *testing.T) {
 // zsh reads an unquoted "?" as a pattern and stops.
 func TestInstallDownloaders_QuoteTheURL(t *testing.T) {
 	const url = "https://example.test/api/v1/install/dl_abc.def?download_tls=insecure"
+	const odd = "https://a'b\u2019c\u2018/?x"
 	for _, d := range installDownloaders {
-		if got := d.render(url, renderOpts{insecure: true}); !strings.Contains(got, "'"+url+"'") {
-			t.Errorf("%s: the URL is not quoted: %s", d.name, got)
+		wantOdd := `'https://a'\''b` + "\u2019c\u2018/?x'"
+		if d.osFamily == osFamilyWindows {
+			wantOdd = "'https://a''b\u2019\u2019c\u2018\u2018/?x'"
+		}
+		for _, opts := range []renderOpts{{}, {insecure: true}, {asBundle: true}, {asBundle: true, insecure: true}} {
+			for u, want := range map[string]string{url: "'" + url + "'", odd: wantOdd} {
+				if got := d.render(u, opts); strings.Count(got, want) != 1 {
+					t.Errorf("%s %+v: want %s in %s", d.name, opts, want, got)
+				}
+			}
 		}
 	}
 }

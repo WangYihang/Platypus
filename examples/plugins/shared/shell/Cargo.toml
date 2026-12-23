@@ -1,0 +1,10 @@
+[package]
+name = "shell"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Commands that a finding shows to people. It is not in collector, as every
+# change there is a new version of all plugins that use it.
+
+[dependencies]

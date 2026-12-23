@@ -17,7 +17,7 @@ $users = @(foreach ($sid in $hku.GetSubKeyNames()) {
 })
 ConvertTo-Json -Compress -Depth 5 -InputObject @{
   pid = [int]$agent; name = $process.ProcessName; path = $process.Path
-  process = [Environment]::GetEnvironmentVariables('Process')
+  process = $environment
   machine = [Environment]::GetEnvironmentVariables('Machine')
   users = $users
 }

@@ -163,7 +163,7 @@ In `internal`, besides `agent`:
   permissions, for both sides; `internal/agent/plugin` runs it),
   `server/sysplugins`, `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
-- the rest: `settings`, `utils`, `apierror`, `httpgzip`, `llm`,
+- the rest: `settings`, `utils`, `apierror`, `httpgzip`, `llm`, `shellquote`,
   `ipinfo`, `geoplace`, `recording`, `zmodem`, `website` (its address)
 
 `.golangci.yml` says which of these may not import each other. Only the agent
