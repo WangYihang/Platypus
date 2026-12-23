@@ -45,7 +45,8 @@
         "links_other": "{{count}} 条连接",
         "through": "经由 {{host}} 连接",
         "allOnline": "全部在线",
-        "more_other": "另外 {{n}} 台主机"
+        "more_other": "另外 {{n}} 台主机",
+        "high_other": "{{n}} 台用量高"
     },
     "link": {
         "up": "已连接",

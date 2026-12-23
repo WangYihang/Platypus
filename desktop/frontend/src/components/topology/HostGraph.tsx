@@ -8,6 +8,7 @@ import ZoomButtons from "@/components/ZoomButtons";
 import { type T, useT } from "@/i18n";
 import type { TopologyLink } from "@/lib/api";
 import { written } from "@/lib/nouns";
+import { usesMuch } from "@/lib/usage";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { LOW, scaleOf, type Size } from "./arrange";
@@ -17,6 +18,7 @@ import { type HostEdge, HostLine, type SharedEdge, SharedLine } from "./lines";
 import { MORE, picture, type Picture } from "./picture";
 import { busyOf, isSlow, rttText, type Traffic, trafficText } from "./quality";
 import { scrollPast } from "./scrollPast";
+import { useHigh } from "./useHigh";
 
 type GraphNode = HostNode | ServerNode | MoreNode;
 type GraphEdge = HostEdge | SharedEdge;
@@ -78,7 +80,8 @@ function Graph({ label, tree, traffic, slug, onOpenHost, onOpenLink, pageScrolls
     // The user has moved or zoomed it: it then stays where it is.
     const moved = useRef(false);
 
-    const shown = useMemo(() => picture(tree, roomIn(size), !pageScrolls), [tree, size, pageScrolls]);
+    const high = useHigh(tree);
+    const shown = useMemo(() => picture(tree, roomIn(size), !pageScrolls, high), [tree, size, pageScrolls, high]);
     const nodes = useMemo(() => nodesOf(shown, tree, traffic, slug, onOpenHost), [shown, tree, traffic, slug, onOpenHost]);
     const edges = useMemo(() => edgesOf(t, shown, tree, traffic), [t, shown, tree, traffic]);
     const all = useMemo(() => middle(shown.arranged, size), [shown, size]);
@@ -166,7 +169,7 @@ function nodesOf({ arranged, rest }: Picture, { hosts }: HostTree, traffic: Traf
         // Elements that cannot be selected get no clicks without this.
         const place = { id: id || "server", position: { x, y }, ...arranged.card, style: { pointerEvents: "all" as const } };
         if (id === SERVER) return { ...place, height: LOW, type: "server", data: count(hosts) };
-        if (id === MORE) return { ...place, type: "more", data: { ...count(rest), slug } };
+        if (id === MORE) return { ...place, type: "more", data: { ...count(rest), high: rest.filter((h) => usesMuch(h.machine.usage)).length, slug } };
         const host = byId.get(id)!;
         return { ...place, type: "host", data: { host, through: byId.get(host.parent)?.name, traffic: traffic.get(id), slug, onOpen } };
     });

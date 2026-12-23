@@ -20,7 +20,7 @@ import { isSlow, rttText, type Traffic, trafficText } from "./quality";
 
 export type HostNode = Node<{ host: TreeHost; through?: string; traffic?: Traffic; slug: string; onOpen: (id: string) => void }, "host">;
 export type ServerNode = Node<{ hosts: number; online: number }, "server">;
-export type MoreNode = Node<{ hosts: number; online: number; slug: string }, "more">;
+export type MoreNode = Node<{ hosts: number; online: number; high: number; slug: string }, "more">;
 
 const LOOK =
     "flex size-full flex-col justify-center gap-0.5 rounded-lg border border-border bg-surface px-3 text-xs text-text-secondary";
@@ -162,7 +162,7 @@ export const ServerCard = memo(function ServerCard({ data: { hosts, online } }: 
 });
 
 /** The hosts there is no room for. It leads to the list of all. */
-export const MoreCard = memo(function MoreCard({ data: { hosts, online, slug } }: NodeProps<MoreNode>) {
+export const MoreCard = memo(function MoreCard({ data: { hosts, online, high, slug }, height = LOW }: NodeProps<MoreNode>) {
     const t = useT();
     return (
         <>
@@ -171,9 +171,13 @@ export const MoreCard = memo(function MoreCard({ data: { hosts, online, slug } }
                 <Name icon={<Layers aria-hidden className="size-3.5 shrink-0 text-text-secondary" />}>
                     {t("topology:graph.more", { count: hosts, n: written(hosts) })}
                 </Name>
-                <span className="truncate pl-5.5">
-                    {online === hosts ? t("topology:graph.allOnline") : t("topology:places.online", { online: written(online), all: written(hosts) })}
-                </span>
+                {/* A low card has room for one of both. */}
+                {(high === 0 || height > LOW) && (
+                    <span className="truncate pl-5.5">
+                        {online === hosts ? t("topology:graph.allOnline") : t("topology:places.online", { online: written(online), all: written(hosts) })}
+                    </span>
+                )}
+                {high > 0 && <span className="truncate pl-5.5 text-warning">{t("topology:graph.high", { count: high, n: written(high) })}</span>}
             </Link>
         </>
     );

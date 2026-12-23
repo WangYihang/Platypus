@@ -8,7 +8,7 @@ import { MORE, picture } from "./picture";
 const FULL = { width: 1260, height: 560, usage: true };
 const CARD = { width: 880, height: 320, usage: false };
 const PHONE = { width: 318, height: 430, usage: true };
-const draw = (hosts: TreeHost[], room: typeof FULL) => picture({ hosts }, room, room.usage);
+const draw = (hosts: TreeHost[], room: typeof FULL, high: string[] = []) => picture({ hosts }, room, room.usage, new Set(high));
 
 const host = (id: string, parent = SERVER, state: TreeHost["state"] = "online", last_seen_at = "2026-01-01T00:00:00Z") =>
     ({ id, name: id, parent, state, machine: { last_seen_at } }) as TreeHost;
@@ -104,12 +104,14 @@ describe("picture", () => {
         }
     });
 
-    it("shows who waits, then who went offline last, when not all fit, each with its way", () => {
+    it("shows who waits, then who uses much, then who went offline last, when not all fit, each with its way", () => {
         const gone = (id: string, day: string, parent = SERVER) => host(id, parent, "offline", `2026-01-${day}T00:00:00Z`);
         const hosts = [gone("a", "03"), gone("b", "09"), ...many(300), gone("x", "05", "h0200"), host("y", SERVER, "pending")];
-        const { arranged, rest } = draw(hosts, CARD);
+        const { arranged, rest } = draw(hosts, CARD, ["h0100", "h0007"]);
         const order = ids(arranged);
-        expect(order.slice(1, 4)).toEqual(["y", "b", "a"]);
+        expect(order.slice(1, 6)).toEqual(["y", "h0007", "h0100", "b", "a"]);
+        // By name as ever when all fit.
+        expect(ids(draw(many(12), CARD, ["h0009"]).arranged).slice(1)).toEqual(many(12).map((h) => h.id));
         expect(order).toEqual(expect.arrayContaining(["x", "h0200"]));
         expect(order.at(-1)).toBe(MORE);
         expect(rest.every((h) => h.state === "online")).toBe(true);

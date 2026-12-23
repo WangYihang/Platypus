@@ -51,7 +51,9 @@
         "through": "connected through {{host}}",
         "allOnline": "all online",
         "more_one": "{{n}} more host",
-        "more_other": "{{n}} more hosts"
+        "more_other": "{{n}} more hosts",
+        "high_one": "{{n}} with high usage",
+        "high_other": "{{n}} with high usage"
     },
     "link": {
         "up": "connected",

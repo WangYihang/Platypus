@@ -1,4 +1,5 @@
-import { screen, within } from "@testing-library/react";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -10,6 +11,7 @@ vi.mock("@/lib/api", async (original) => ({
 }));
 
 import { fetchTopologySnapshot, fetchTopologyTraffic, type TopologyLink, type TopologyMachine, type TopologySnapshot } from "@/lib/api";
+import { refreshPage } from "@/lib/refreshPage";
 import HostTopology from "@/pages/fleet/HostTopology";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
@@ -125,6 +127,50 @@ it("does not show the usage on the overview, where it could not be read", async 
 it("counts the hosts that do not fit, with the way to the list", async () => {
     show(Array.from({ length: 300 }, (_, i) => machine(`web-${i}`)));
     expect(await card(/more hosts.*all online$/)).toHaveAttribute("href", "/projects/shop/hosts");
+});
+
+it("brings hosts with high usage forward, but moves no card by itself", async () => {
+    let time = 0;
+    const answer = (busy: string[], hosts = 300) =>
+        vi.mocked(fetchTopologySnapshot).mockResolvedValue({
+            generated_at: String(time++),
+            machines: Array.from({ length: hosts }, (_, i) => machine(`web-${i}`, usage(busy.includes(`web-${i}`) ? 95 : 5))),
+            mesh_nodes: [],
+            links: [],
+        } as unknown as TopologySnapshot);
+    let client!: QueryClient;
+    const Client = () => {
+        client = useQueryClient();
+        return null;
+    };
+    const first = () => screen.getAllByRole("link", { hidden: true })[0];
+    answer(["web-250"]);
+    renderWithQueryClient(
+        <MemoryRouter>
+            <Client />
+            <HostTopology project={{ id: "p1", slug: "shop" }} />
+        </MemoryRouter>,
+    );
+    await card("web-250, Linux, Online, CPU 95%");
+    expect(first()).toHaveAccessibleName(/^web-250,/);
+
+    // As each minute: other values, the same places.
+    answer(["web-251", "web-252"]);
+    await act(() => client.refetchQueries());
+    await card(/more hosts.*2 with high usage$/);
+    expect(first()).toHaveAccessibleName("web-250, Linux, Online, CPU 5%");
+
+    // The refresh button, with the same values.
+    answer(["web-251", "web-252"]);
+    await act(() => refreshPage(client));
+    await card("web-251, Linux, Online, CPU 95%");
+    expect(first()).toHaveAccessibleName(/^web-251,/);
+
+    // A host has gone.
+    answer(["web-253"], 299);
+    await act(() => client.refetchQueries());
+    await card("web-253, Linux, Online, CPU 95%");
+    expect(first()).toHaveAccessibleName(/^web-253,/);
 });
 
 it("says that there are no hosts, though the server is always there", async () => {

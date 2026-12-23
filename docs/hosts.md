@@ -383,8 +383,11 @@ connections of the host, or its line for those of the connection;
 with Ctrl or Cmd a click opens the host itself in a new tab.
 
 The cards stay large enough to read. When not all hosts fit, those that are
-wait for approval come first, then those that went offline last, and the last
-card counts the rest and leads to the host list. A larger window shows more.
+wait for approval come first, then those with an amber value of their CPU,
+memory or disk, then those that went offline last, and the last card counts the
+rest and leads to the host list. A larger window shows more. The cards are put
+in order when the page is opened or refreshed and when a host comes or goes, not
+each time a value changes.
 
 On the Hosts page, the card of an online host also has its CPU and memory use
 of the last minute [recorded](#usage), and a disk that is 80 % full or more.
