@@ -118,7 +118,7 @@ func setupBulkRPC(t *testing.T, agentIDs []string, handler func(agentID string, 
 
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	RegisterV2BulkRPCRoutes(r, svc, rbac)
+	RegisterV2BulkRPCRoutes(r, svc, rbac, nil)
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -29,7 +29,7 @@ func TestHostPlugins_ReplaceReported(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	scopes := []agentplugin.CapabilityScope{{Family: "log"}, {Family: "fs.read", Paths: []string{"/etc"}}}
+	scopes := []pluginbundle.CapabilityScope{{Family: "log"}, {Family: "fs.read", Paths: []string{"/etc"}}}
 	now := time.Unix(1_700_000_000, 0)
 	if err := repo.ReplaceReported(ctx, h.ID, []storage.ReportedPlugin{
 		{PluginID: "a", Version: "1.0.0", PublisherKeyID: "ABCD", Granted: []string{"fs.read"}, Scopes: scopes, Enabled: true},

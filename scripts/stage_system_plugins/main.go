@@ -41,7 +41,7 @@ import (
 	"github.com/jedisct1/go-minisign"
 	"gopkg.in/yaml.v3"
 
-	plugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/scripts/systemkey"
 )
 
@@ -79,7 +79,7 @@ func run(newKey bool) error {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(stagedRoot, "publisher.pub"),
-		[]byte(plugin.EncodePublicKey(pk, publisherName)), 0o644); err != nil {
+		[]byte(pluginbundle.EncodePublicKey(pk, publisherName)), 0o644); err != nil {
 		return fmt.Errorf("write publisher.pub: %w", err)
 	}
 
@@ -121,8 +121,8 @@ func run(newKey bool) error {
 		if err := os.MkdirAll(stagedDir, 0o755); err != nil {
 			return err
 		}
-		manifest := plugin.SetKeyID(raw, pk)
-		sig, err := plugin.SignPackage(sk, manifest, wasmBytes)
+		manifest := pluginbundle.SetKeyID(raw, pk)
+		sig, err := pluginbundle.SignPackage(sk, manifest, wasmBytes)
 		if err != nil {
 			return fmt.Errorf("sign %s: %w", ms.ID, err)
 		}
@@ -139,7 +139,7 @@ func run(newKey bool) error {
 		fmt.Printf("  staged %s@%s -> %s\n", ms.ID, ms.Version, stagedDir)
 		staged++
 	}
-	fmt.Printf("staged %d plugin(s) under %s with key %s\n", staged, stagedRoot, plugin.HumanKeyID(pk))
+	fmt.Printf("staged %d plugin(s) under %s with key %s\n", staged, stagedRoot, pluginbundle.HumanKeyID(pk))
 	good, err := verifyStaged(stagedRoot, pk)
 	fmt.Printf("verified: %d staged package(s) have a signature that covers wasm and plugin.yaml\n", good)
 	return err
@@ -169,7 +169,7 @@ func verifyDir(dir string, pk minisign.PublicKey) error {
 	if err != nil {
 		return err
 	}
-	m, err := plugin.ParseManifest(manifest)
+	m, err := pluginbundle.ParseManifest(manifest)
 	if err != nil {
 		return err
 	}
@@ -181,7 +181,7 @@ func verifyDir(dir string, pk minisign.PublicKey) error {
 	if err != nil {
 		return err
 	}
-	if _, err := plugin.VerifyPackage(pk, manifest, wasm, sig); err != nil {
+	if _, err := pluginbundle.VerifyPackage(pk, manifest, wasm, sig); err != nil {
 		return err
 	}
 	if want := filepath.Join(m.ID, m.Version); !strings.HasSuffix(dir, want) {

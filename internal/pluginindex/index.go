@@ -16,7 +16,7 @@ import (
 
 	"github.com/jedisct1/go-minisign"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/website"
 	"github.com/WangYihang/Platypus/pkg/version"
 )
@@ -88,7 +88,7 @@ var ErrSignature = errors.New("the plugin index is not signed by Platypus, or wa
 // SystemKey is the key that signs the official index: the one of the
 // built-in plugins, compiled into every server.
 func SystemKey() minisign.PublicKey {
-	pk, _, err := plugin.LoadPublicKeyFromBytes([]byte(plugin.SystemPublisherKey))
+	pk, _, err := pluginbundle.LoadPublicKeyFromBytes([]byte(pluginbundle.SystemPublisherKey))
 	if err != nil {
 		panic("pluginindex: the compiled-in key: " + err.Error())
 	}
@@ -98,7 +98,7 @@ func SystemKey() minisign.PublicKey {
 // Verify returns the index in data if signature, a .minisig file, is one
 // of pk over an index, and its content follows the rules of Check.
 func Verify(pk minisign.PublicKey, data, signature []byte) (*Index, error) {
-	sig, err := plugin.LoadSignatureFromBytes(signature)
+	sig, err := pluginbundle.LoadSignatureFromBytes(signature)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrSignature, err)
 	}
@@ -119,16 +119,16 @@ func Verify(pk minisign.PublicKey, data, signature []byte) (*Index, error) {
 }
 
 // Sign returns the file of idx and its signature.
-func Sign(sk plugin.SecretKey, idx *Index) (data, signature []byte, err error) {
+func Sign(sk pluginbundle.SecretKey, idx *Index) (data, signature []byte, err error) {
 	if data, err = json.MarshalIndent(idx, "", "  "); err != nil {
 		return nil, nil, err
 	}
 	data = append(data, '\n')
-	sig, err := plugin.Sign(sk, data, comment)
+	sig, err := pluginbundle.Sign(sk, data, comment)
 	if err != nil {
 		return nil, nil, err
 	}
-	signature = []byte(plugin.EncodeSignature(sig))
+	signature = []byte(pluginbundle.EncodeSignature(sig))
 	if _, err := Verify(sk.PublicKey(), data, signature); err != nil {
 		return nil, nil, err
 	}
@@ -219,13 +219,13 @@ func (e *Entry) check() error {
 	if err != nil {
 		return fmt.Errorf("publisher key: %w", err)
 	}
-	pk, id, err := plugin.LoadPublicKeyFromBytes(file)
+	pk, id, err := pluginbundle.LoadPublicKeyFromBytes(file)
 	switch {
 	case err != nil:
 		return fmt.Errorf("publisher key: %w", err)
-	case id == plugin.SystemPublisherKeyID():
+	case id == pluginbundle.SystemPublisherKeyID():
 		return errors.New("the key of the built-in plugins cannot be a publisher's")
-	case !plugin.KeyIDMatches(e.PublisherKeyID, pk):
+	case !pluginbundle.KeyIDMatches(e.PublisherKeyID, pk):
 		return fmt.Errorf("publisher_key_id is %s, the key is %s", e.PublisherKeyID, id)
 	}
 	return nil

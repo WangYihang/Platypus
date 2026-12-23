@@ -62,7 +62,7 @@ export function keyIDs(publicKey: string): [string, string] {
 // verify checks one bundle the way a server and an agent do: the wasm has the
 // publisher's minisign signature, whose trusted comment has the sha256 of
 // plugin.yaml, and the manifest names that key (VerifyPackage in
-// internal/agent/plugin/package.go). It throws on the first thing wrong and
+// internal/pluginbundle/package.go). It throws on the first thing wrong and
 // returns what the index needs.
 export function verify({ dir, id, version, manifest }: Bundle, pubFile: string) {
     const fail = (why: string) => { throw new Error(`${id} ${version}: ${why}`); };

@@ -8,9 +8,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // inspectRequest carries the manifest of a plugin the operator built
@@ -23,7 +23,7 @@ type inspectRequest struct {
 // inspectResponse is the parsed manifest. KeyIDError is set when the
 // manifest's signature.key_id does not name the supplied public key.
 type inspectResponse struct {
-	*agentplugin.BundleInfo
+	*pluginbundle.BundleInfo
 	// Set when the manifest's key id does not name the public key.
 	KeyIDError string `json:"key_id_error,omitempty"`
 	// PublisherStatus is how the server would classify the public key
@@ -76,9 +76,9 @@ func inspectManifest(c *gin.Context, ops *operations.Service) {
 		badRequest(c, "manifest_b64: %s", err)
 		return
 	}
-	info, err := agentplugin.InspectBundle(manifest, []byte(body.PublisherPubkey))
+	info, err := pluginbundle.InspectBundle(manifest, []byte(body.PublisherPubkey))
 	switch {
-	case errors.Is(err, agentplugin.ErrPublisherKeyIDMismatch):
+	case errors.Is(err, pluginbundle.ErrPublisherKeyIDMismatch):
 		c.JSON(http.StatusOK, inspectResponse{BundleInfo: info, KeyIDError: fmt.Sprintf(
 			"plugin.yaml names publisher key %s, but this public key is %s", info.ManifestKeyID, info.PublisherKeyID)})
 	case err != nil:

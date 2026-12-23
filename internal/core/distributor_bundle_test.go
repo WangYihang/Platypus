@@ -64,7 +64,7 @@ func TestServeInstallScript_BundleFormat(t *testing.T) {
 	// Install token consumed once below; bundle response is the only
 	// chance to retrieve the PAT.
 	r := gin.New()
-	r.GET("/api/v1/install/:token", serveInstallScript)
+	r.GET("/api/v1/install/:token", (&Distributor{}).serveInstallScript)
 
 	req := httptest.NewRequest("GET",
 		"/api/v1/install/"+mint.PlaintextDownloadToken+"?format=bundle", nil)
@@ -134,7 +134,7 @@ func TestServeInstallScript_NoServerKeyKeepsToken(t *testing.T) {
 		ServerEndpoint: "h:1", TTL: time.Minute, PATTTL: time.Minute,
 	})
 	r := gin.New()
-	r.GET("/api/v1/install/:token", serveInstallScript)
+	r.GET("/api/v1/install/:token", (&Distributor{}).serveInstallScript)
 	url := "/api/v1/install/" + mint.PlaintextDownloadToken + "?format=bundle"
 
 	w := httptest.NewRecorder()
@@ -182,7 +182,7 @@ func TestServeInstallScript_BundleConsumeAlreadyUsed(t *testing.T) {
 	})
 
 	r := gin.New()
-	r.GET("/api/v1/install/:token", serveInstallScript)
+	r.GET("/api/v1/install/:token", (&Distributor{}).serveInstallScript)
 
 	first := httptest.NewRecorder()
 	r.ServeHTTP(first, httptest.NewRequest("GET",

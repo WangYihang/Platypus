@@ -7,10 +7,10 @@ import (
 	"io"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -145,9 +145,9 @@ func CheckBuildSize(manifest, wasm, sig []byte) error {
 		name      string
 		size, max int
 	}{
-		{"manifest", len(manifest), plugin.MaxManifestBytes},
-		{"wasm", len(wasm), plugin.MaxWasmBytes},
-		{"signature", len(sig), plugin.MaxSignatureBytes},
+		{"manifest", len(manifest), pluginbundle.MaxManifestBytes},
+		{"wasm", len(wasm), pluginbundle.MaxWasmBytes},
+		{"signature", len(sig), pluginbundle.MaxSignatureBytes},
 	} {
 		if part.size > part.max {
 			return Errorf(apierror.CodeInvalidArgument, "the plugin's %s is %d bytes; an agent takes at most %d (%.3g MiB)", part.name, part.size, part.max, float64(part.max)/(1<<20))
@@ -185,7 +185,7 @@ type hostPlan struct {
 // its scope change over the installed plugin. An upgrade of a plugin h
 // does not have is apierror.CodeNotFound.
 func (s *Service) planHost(ctx context.Context, h *storage.Host, p *pushPlan) (*hostPlan, error) {
-	m, err := plugin.ParseManifest(p.build.Manifest)
+	m, err := pluginbundle.ParseManifest(p.build.Manifest)
 	if err != nil {
 		return nil, Errorf(apierror.CodeInvalidArgument, "manifest: %v", err)
 	}

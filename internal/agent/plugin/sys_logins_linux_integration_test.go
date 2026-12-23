@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -41,7 +42,7 @@ type loginsPage struct {
 func installLogins(t *testing.T) *plugin.Registry {
 	t.Helper()
 	return installSourceInventoryPluginCaps(t, "sys-logins-linux", loginsID,
-		"sys_logins_linux.wasm", []plugin.CapabilityID{"fs.read", "exec"})
+		"sys_logins_linux.wasm", []pluginbundle.CapabilityID{"fs.read", "exec"})
 }
 
 // collectLogins pages collect_auth_events to the end and returns the

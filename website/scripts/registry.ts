@@ -39,7 +39,7 @@ export const safe = (text: unknown, ascii = false) => String(text)
     .replace(ascii ? /[^ -~]/gu : /[\p{C}\p{Zl}\p{Zp}]/gu, (c) => `\\u{${c.codePointAt(0)?.toString(16)}}`)
     .replaceAll("##[", "## [");
 
-// What an agent takes, internal/agent/plugin/install_receive.go. It takes a wasm
+// What an agent takes, internal/pluginbundle/package.go. It takes a wasm
 // of 64 MiB, but Cloudflare serves no file above 25.
 const LIMITS: Record<File, number> = { manifest: 1 << 20, wasm: 20 << 20, signature: 8 << 10 };
 

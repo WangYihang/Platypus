@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	plugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 const id = "io.github.anna.disk"
@@ -18,7 +18,7 @@ const id = "io.github.anna.disk"
 type fixture struct {
 	*directory
 	t         *testing.T
-	author    plugin.SecretKey
+	author    pluginbundle.SecretKey
 	versions  string
 	withdrawn string
 	said      *bytes.Buffer
@@ -31,15 +31,15 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{t: t, author: author, said: &bytes.Buffer{}}
 	f.directory = &directory{
 		registry: filepath.Join(root, "registry"), packages: filepath.Join(root, "packages"), index: filepath.Join(root, "data", "plugin-index.json"),
-		key: system.PublicKey(), load: func() (plugin.SecretKey, error) { return system, nil }, out: f.said,
+		key: system.PublicKey(), load: func() (pluginbundle.SecretKey, error) { return system, nil }, out: f.said,
 		now: func() time.Time { return time.Unix(1000, 0) },
 	}
 	return f
 }
 
-func key(t *testing.T) plugin.SecretKey {
+func key(t *testing.T) pluginbundle.SecretKey {
 	t.Helper()
-	sk, _, err := plugin.GenerateKeyPair()
+	sk, _, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func (f *fixture) write(name, data string) {
 // add makes, signs and lists a version that may read paths.
 func (f *fixture) add(version string, paths ...string) {
 	f.t.Helper()
-	manifest := plugin.SetKeyID([]byte(fmt.Sprintf(`api_version: 1
+	manifest := pluginbundle.SetKeyID([]byte(fmt.Sprintf(`api_version: 1
 id: %s
 name: "Disk\u001b[2J"
 version: %s
@@ -75,7 +75,7 @@ signature:
   sig_file: disk.wasm.minisig
 `, id, version, strings.Join(paths, ", "))), f.author.PublicKey())
 	wasm := "\x00asm" + version
-	sig, err := plugin.SignPackage(f.author, manifest, []byte(wasm))
+	sig, err := pluginbundle.SignPackage(f.author, manifest, []byte(wasm))
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ signature:
 
 func (f *fixture) list() {
 	f.t.Helper()
-	text := "id: " + id + "\ncategory: look\nrepository: https://github.com/anna/disk\npublic_key: " + plugin.PublicKeyLine(f.author.PublicKey()) + "\n"
+	text := "id: " + id + "\ncategory: look\nrepository: https://github.com/anna/disk\npublic_key: " + pluginbundle.PublicKeyLine(f.author.PublicKey()) + "\n"
 	if f.versions != "" {
 		text += "versions:\n" + f.versions
 	}
@@ -201,7 +201,7 @@ func TestRefuses(t *testing.T) {
 	f.list()
 
 	system := f.load
-	f.load = func() (plugin.SecretKey, error) { return key(t), nil }
+	f.load = func() (pluginbundle.SecretKey, error) { return key(t), nil }
 	f.refuses("not signed by Platypus")
 	f.load = system
 	f.signs()

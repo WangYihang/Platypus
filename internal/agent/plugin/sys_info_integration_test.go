@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 	"github.com/WangYihang/Platypus/pkg/version"
 )
@@ -27,15 +28,15 @@ func installSysInfo(t *testing.T) *plugin.Registry {
 
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
-	sk, pk, err := plugin.GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(paths.PublishersDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(paths.PublisherKeyFile(plugin.HumanKeyID(pk)),
-		[]byte(plugin.EncodePublicKey(pk, "")), 0o600); err != nil {
+	if err := os.WriteFile(paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk)),
+		[]byte(pluginbundle.EncodePublicKey(pk, "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	// The staged manifest's key_id field is a hex literal that
@@ -45,8 +46,8 @@ func installSysInfo(t *testing.T) *plugin.Registry {
 	// key_id is purely informational, see manifest_validate.go) —
 	// so swap whatever's there for this test's freshly-minted key
 	// to keep the manifest internally consistent.
-	manifestStr := rewriteManifestKeyID(string(manifestBytes), plugin.HumanKeyID(pk))
-	sig, err := plugin.SignPackage(sk, []byte(manifestStr), wasm)
+	manifestStr := rewriteManifestKeyID(string(manifestBytes), pluginbundle.HumanKeyID(pk))
+	sig, err := pluginbundle.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,12 +60,12 @@ func installSysInfo(t *testing.T) *plugin.Registry {
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            "com.platypus.sys-info",
 		Version:             stagedVersion(t, "com.platypus.sys-info"),
-		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
+		PublisherPubkey:     []byte(pluginbundle.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
 		Signature:           sig,
 		Actor:               "test",
-		GrantedCapabilities: []plugin.CapabilityID{"sysinfo", "fs.read"},
+		GrantedCapabilities: []pluginbundle.CapabilityID{"sysinfo", "fs.read"},
 	}, nil); err != nil {
 		t.Fatal(err)
 	}

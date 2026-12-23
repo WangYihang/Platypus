@@ -21,8 +21,6 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/api"
-	"github.com/WangYihang/Platypus/internal/app"
-	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/mesh"
 	"github.com/WangYihang/Platypus/internal/objstore"
@@ -89,10 +87,7 @@ func (s *accessServer) run(t *testing.T, dir string, cfg *config.Options) {
 	cfg.DataDir, cfg.MCPEnabled, cfg.MCPAllowExec, cfg.MCPAllowActions, cfg.ObjectsPresignTTL = dir, true, true, true, time.Minute
 	objects, err := objstore.NewLocal(filepath.Join(dir, "objects"))
 	must(t, err)
-	oldCtx := core.Ctx
-	core.Ctx = app.New(cfg)
-	core.Ctx.Storage = db
-	t.Cleanup(func() { core.Ctx = oldCtx; activity.SetRecorder(nil) })
+	t.Cleanup(func() { activity.SetRecorder(nil) })
 	certs := pki.New(db)
 	cl := setupCluster(cfg, db)
 	cl.startBus(ctx)

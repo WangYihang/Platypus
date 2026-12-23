@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/objstore"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // pluginArtefactPrefix is where verified marketplace artefacts are
@@ -88,7 +88,7 @@ func (h *AgentPluginsHandler) loadArtefacts(ctx context.Context, row Marketplace
 func (h *AgentPluginsHandler) cachedArtefacts(ctx context.Context, dir string, row MarketplaceRow) ([]byte, []byte, []byte, bool) {
 	var out [3][]byte
 	for i, name := range artefactNames {
-		data, err := objstore.ReadAll(ctx, h.artefacts, dir+name, agentplugin.MaxWasmBytes)
+		data, err := objstore.ReadAll(ctx, h.artefacts, dir+name, pluginbundle.MaxWasmBytes)
 		if err != nil {
 			return nil, nil, nil, false
 		}

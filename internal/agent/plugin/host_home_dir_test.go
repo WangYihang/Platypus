@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 func TestPluginHomeDirUsesEnvironmentHome(t *testing.T) {
@@ -41,8 +43,8 @@ func TestCheckFSWritePath_HomeRelativeResolvesSymlinkedHome(t *testing.T) {
 	t.Setenv("HOME", linkHome)
 	t.Setenv("USERPROFILE", linkHome)
 
-	pctx := &pluginCtx{manifest: &Manifest{
-		Capabilities: ManifestCapabilities{FSWrite: &CapFSWriteSpec{Paths: []string{"~/.platypus"}}},
+	pctx := &pluginCtx{manifest: &pluginbundle.Manifest{
+		Capabilities: pluginbundle.ManifestCapabilities{FSWrite: &pluginbundle.CapFSWriteSpec{Paths: []string{"~/.platypus"}}},
 	}}
 
 	// .platypus does not exist yet; both the home symlink and the
@@ -58,8 +60,8 @@ func TestCheckFSWritePath_HomeRelativeResolvesSymlinkedHome(t *testing.T) {
 	}
 	// Plain absolute allowlist entries also resolve when missing below
 	// a symlinked home.
-	pctxAbs := &pluginCtx{manifest: &Manifest{
-		Capabilities: ManifestCapabilities{FSWrite: &CapFSWriteSpec{Paths: []string{filepath.Join(linkHome, ".platypus")}}},
+	pctxAbs := &pluginCtx{manifest: &pluginbundle.Manifest{
+		Capabilities: pluginbundle.ManifestCapabilities{FSWrite: &pluginbundle.CapFSWriteSpec{Paths: []string{filepath.Join(linkHome, ".platypus")}}},
 	}}
 	if _, err := pctxAbs.checkFSWritePath(proof); err != nil {
 		t.Fatalf("absolute allowed path under symlinked home: %v", err)

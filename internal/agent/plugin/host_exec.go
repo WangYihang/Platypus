@@ -9,6 +9,8 @@ import (
 	"time"
 
 	extism "github.com/extism/go-sdk"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // DefaultMaxOutputBytes bounds a captured stream when a host_exec
@@ -113,7 +115,7 @@ func (t *tailCapture) truncated() bool { return t.total > int64(t.limit) }
 func (t *tailCapture) String() string { return outputText(t.buf) }
 
 func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapExec] {
+	if !pctx.granted[pluginbundle.CapExec] {
 		returnEnvelope(p, stack, denied("exec"))
 		return
 	}

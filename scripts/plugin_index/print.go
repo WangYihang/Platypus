@@ -5,7 +5,7 @@ import (
 	"io"
 	"slices"
 
-	plugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/pluginindex"
 	"github.com/WangYihang/Platypus/pkg/version"
 )
@@ -13,7 +13,7 @@ import (
 // printChanges says what idx has that old does not, and the other way
 // round. Texts by publishers are quoted, so that they cannot move the
 // cursor or look like a line of this command.
-func printChanges(w io.Writer, old, idx *pluginindex.Index, manifests map[string]*plugin.Manifest) {
+func printChanges(w io.Writer, old, idx *pluginindex.Index, manifests map[string]*pluginbundle.Manifest) {
 	before := byVersion(old)
 	printWithdrawn(w, old, idx)
 	for _, x := range idx.Withdrawn {
@@ -87,7 +87,7 @@ func previous(idx *pluginindex.Index, e *pluginindex.Entry) *pluginindex.Entry {
 // printNew describes a version that was not listed. signed is the version
 // before it in the last index, older the one in this index, whose manifest
 // is there to compare the permissions with.
-func printNew(w io.Writer, e, signed, older *pluginindex.Entry, manifests map[string]*plugin.Manifest) {
+func printNew(w io.Writer, e, signed, older *pluginindex.Entry, manifests map[string]*pluginbundle.Manifest) {
 	what := "NEW PLUGIN"
 	if signed != nil {
 		what = "NEW VERSION"
@@ -98,7 +98,7 @@ func printNew(w io.Writer, e, signed, older *pluginindex.Entry, manifests map[st
 		fmt.Fprintf(w, "  ANOTHER KEY THAN %s, which has %s\n", signed.Version, signed.PublisherKeyID)
 	}
 	m := manifests[e.PluginID+" "+e.Version]
-	var before []plugin.CapabilityScope
+	var before []pluginbundle.CapabilityScope
 	if older != nil {
 		fmt.Fprintf(w, "  permissions, compared with %s:\n", older.Version)
 		before = manifests[older.PluginID+" "+older.Version].CapabilityScopes()
@@ -115,11 +115,11 @@ func printNew(w io.Writer, e, signed, older *pluginindex.Entry, manifests map[st
 
 // printScopes prints what a allows and b does not, and says how many lines
 // it printed.
-func printScopes(w io.Writer, sign string, a, b []plugin.CapabilityScope) int {
-	d := plugin.DiffScopes(b, a, nil)
+func printScopes(w io.Writer, sign string, a, b []pluginbundle.CapabilityScope) int {
+	d := pluginbundle.DiffScopes(b, a, nil)
 	n := 0
 	for _, s := range a {
-		if s.Family == string(plugin.CapLog) {
+		if s.Family == string(pluginbundle.CapLog) {
 			continue
 		}
 		added := slices.Contains(d.AddedFamilies, s.Family)

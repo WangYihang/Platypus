@@ -10,6 +10,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -17,7 +18,7 @@ import (
 // server embeds) into a fresh registry. Caller picks which
 // capabilities to grant (the merged plugin declares both `exec` and
 // `process` independently).
-func installSysProcess(t *testing.T, granted []plugin.CapabilityID) *plugin.Registry {
+func installSysProcess(t *testing.T, granted []pluginbundle.CapabilityID) *plugin.Registry {
 	t.Helper()
 	const id = "com.platypus.sys-process"
 	ver := stagedVersion(t, id)
@@ -26,19 +27,19 @@ func installSysProcess(t *testing.T, granted []plugin.CapabilityID) *plugin.Regi
 
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
-	sk, pk, err := plugin.GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(paths.PublishersDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(paths.PublisherKeyFile(plugin.HumanKeyID(pk)),
-		[]byte(plugin.EncodePublicKey(pk, "")), 0o600); err != nil {
+	if err := os.WriteFile(paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk)),
+		[]byte(pluginbundle.EncodePublicKey(pk, "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	manifestStr := rewriteManifestKeyID(string(manifestBytes), plugin.HumanKeyID(pk))
-	sig, err := plugin.SignPackage(sk, []byte(manifestStr), wasm)
+	manifestStr := rewriteManifestKeyID(string(manifestBytes), pluginbundle.HumanKeyID(pk))
+	sig, err := pluginbundle.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +52,7 @@ func installSysProcess(t *testing.T, granted []plugin.CapabilityID) *plugin.Regi
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            id,
 		Version:             ver,
-		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
+		PublisherPubkey:     []byte(pluginbundle.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
 		Signature:           sig,
@@ -72,7 +73,7 @@ func TestProcessExec_Stdout(t *testing.T) {
 	if _, err := os.Stat("/bin/echo"); err != nil {
 		t.Skipf("/bin/echo not present: %v", err)
 	}
-	reg := installSysProcess(t, []plugin.CapabilityID{"exec"})
+	reg := installSysProcess(t, []pluginbundle.CapabilityID{"exec"})
 
 	resp := bridge.Exec(reg)(context.Background(), &v2pb.ExecRequest{
 		Command:   "/bin/echo",
@@ -99,7 +100,7 @@ func TestProcessExec_NonZeroExit(t *testing.T) {
 	if _, err := os.Stat("/bin/sh"); err != nil {
 		t.Skipf("/bin/sh not present: %v", err)
 	}
-	reg := installSysProcess(t, []plugin.CapabilityID{"exec"})
+	reg := installSysProcess(t, []pluginbundle.CapabilityID{"exec"})
 
 	resp := bridge.Exec(reg)(context.Background(), &v2pb.ExecRequest{
 		Command:   "/bin/sh",
@@ -117,7 +118,7 @@ func TestProcessExec_TimeoutSaysSo(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("sleep not available on windows")
 	}
-	reg := installSysProcess(t, []plugin.CapabilityID{"exec"})
+	reg := installSysProcess(t, []pluginbundle.CapabilityID{"exec"})
 	resp := bridge.Exec(reg)(context.Background(), &v2pb.ExecRequest{
 		Command: "sleep", Args: []string{"30"}, TimeoutMs: 300,
 	})
@@ -134,7 +135,7 @@ func TestProcessExec_DeniedWithoutCapability(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("/bin/echo not available on windows")
 	}
-	reg := installSysProcess(t, []plugin.CapabilityID{"process"}) // exec NOT granted
+	reg := installSysProcess(t, []pluginbundle.CapabilityID{"process"}) // exec NOT granted
 
 	resp := bridge.Exec(reg)(context.Background(), &v2pb.ExecRequest{
 		Command:   "/bin/echo",
@@ -159,7 +160,7 @@ func TestProcessExec_StderrCapture(t *testing.T) {
 	if _, err := os.Stat("/bin/sh"); err != nil {
 		t.Skipf("/bin/sh not present: %v", err)
 	}
-	reg := installSysProcess(t, []plugin.CapabilityID{"exec"})
+	reg := installSysProcess(t, []pluginbundle.CapabilityID{"exec"})
 
 	resp := bridge.Exec(reg)(context.Background(), &v2pb.ExecRequest{
 		Command:   "/bin/sh",
@@ -184,7 +185,7 @@ func TestProcessExec_ChildKeepsOutputOpen(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("needs /bin/sh")
 	}
-	reg := installSysProcess(t, []plugin.CapabilityID{"exec"})
+	reg := installSysProcess(t, []pluginbundle.CapabilityID{"exec"})
 	for name, tc := range map[string]struct {
 		script string
 		ok     bool

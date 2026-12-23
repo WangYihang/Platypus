@@ -183,12 +183,12 @@ The model in detail: [plugin security](../plugins/SECURITY.md).
 
 | Id | What must hold | Protected by |
 |---|---|---|
-| PLG-1 | Code or a manifest that its publisher did not sign does not run. Both are checked by the server, when installed and at each load. | One signature for both, `agent/plugin/package.go:65-93` (#568); `api/plugin_sync.go:156-165`; `agent/plugin/install.go:141-148`; `agent/plugin/loader.go:92-99`. Plugins signed the old way, over the code only, are refused |
+| PLG-1 | Code or a manifest that its publisher did not sign does not run. Both are checked by the server, when installed and at each load. | One signature for both, `pluginbundle/package.go:73-99` (#568); `api/plugin_sync.go:156-165`; `agent/plugin/install.go:141-148`; `agent/plugin/loader.go:92-99`. Plugins signed the old way, over the code only, are refused |
 | PLG-2 | A plugin has no files, commands or network of its own, only the agent's functions. | `agent/plugin/loader.go:101-133` |
 | PLG-3 | Each of these functions stays within what the manifest lists and a person granted. | Commands and their environment, `agent/plugin/exec_allow.go:28-60`, `agent/plugin/exec_env.go:26-71`; files are opened without following links again, `agent/plugin/host_fs_at.go`; at most 128 open handles, `agent/plugin/handle_limit.go:9-20` |
 | PLG-4 | A new server refuses publishers it does not trust. | `settings/keys.go:149-153`; `operations/ops_plugins_install.go:89-125` |
 | PLG-5 | An upgrade that asks for more waits for approval. | `operations/ops_plugins_install.go:216-221` |
-| PLG-6 | Nobody else can sign as the publisher of the built-in plugins. | The key is compiled into the agent, `agent/plugin/publisher_pin.go:37-70` |
+| PLG-6 | Nobody else can sign as the publisher of the built-in plugins. | The key is compiled into the agent, `pluginbundle/system_publisher.go:14-40`, `agent/plugin/publisher_pin.go` |
 | PLG-7 | Each built-in plugin asks only for what it needs. | A test compares what each asks for with the functions it uses, `agent/plugin/sysplugin_need_test.go` |
 
 ### Upgrades, installers and releases (A5, A7)
@@ -262,7 +262,7 @@ other tests or were only read. No outside party took part.
 | A tunnel ends with the access, on one server and on several replicas; a name that changes its address; the limits (FWD-1 to FWD-6) | `cmd/platypus-server/access_tunnel_test.go`, `internal/operations/tunnels_test.go`, `internal/forward/address_test.go`, `forward_test.go` |
 | Parallel guesses of a password (SRV-6) | `cmd/platypus-server/access_open_test.go` |
 | Frames and handshakes of the link and of enrollment (LINK-1, LINK-3, AGT-2) | `internal/link/fuzz_test.go` |
-| Manifest, signature and imports of a plugin (PLG-1) | `internal/agent/plugin/fuzz_test.go`, `internal/plugincompat/fuzz_test.go` |
+| Manifest, signature and imports of a plugin (PLG-1) | `internal/pluginbundle/fuzz_test.go`, `internal/plugincompat/fuzz_test.go` |
 | Terminal recordings, install bundles, continued uploads | `internal/llm/fuzz_test.go`, `pkg/installbundle/fuzz_test.go`, `internal/resumable/fuzz_test.go` |
 
 `scripts/task fuzz` runs the generated input for as long as you like; in

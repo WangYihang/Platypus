@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // The installed-plugin snapshot (#475): what each agent last reported
@@ -24,7 +24,7 @@ type ReportedPlugin struct {
 	Granted        []string
 	// Scopes is the installed manifest's declared scopes; nil when the
 	// agent did not report them.
-	Scopes      []agentplugin.CapabilityScope
+	Scopes      []pluginbundle.CapabilityScope
 	Enabled     bool
 	InstalledAt time.Time
 }

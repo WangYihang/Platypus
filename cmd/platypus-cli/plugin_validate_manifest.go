@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // pluginValidateManifestCmd parses + validates a plugin.yaml without
@@ -21,7 +21,7 @@ func (c *pluginValidateManifestCmd) Run(_ *runContext) error {
 	if err != nil {
 		return fmt.Errorf("read manifest: %w", err)
 	}
-	m, err := plugin.ParseManifest(data)
+	m, err := pluginbundle.ParseManifest(data)
 	if err != nil {
 		return err
 	}

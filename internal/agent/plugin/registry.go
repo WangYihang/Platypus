@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // Registry is the agent's process-wide plugin runtime. One instance is
@@ -54,7 +55,7 @@ type AuditRecord struct {
 	PluginID            string
 	Method              string
 	CorrelationID       string
-	GrantedCapabilities []CapabilityID
+	GrantedCapabilities []pluginbundle.CapabilityID
 	FuelUsed            uint64
 	MemPeakBytes        uint64
 	ElapsedMS           int64

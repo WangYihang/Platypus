@@ -10,7 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 func postInspect(t *testing.T, body any) (int, map[string]any) {
@@ -29,17 +29,17 @@ func postInspect(t *testing.T, body any) (int, map[string]any) {
 }
 
 func TestInspectPluginManifest(t *testing.T) {
-	_, pk, err := agentplugin.GenerateKeyPair()
+	_, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest := strings.Replace(systemTestManifest, "0000000000000000", agentplugin.HumanKeyID(pk), 1)
+	manifest := strings.Replace(systemTestManifest, "0000000000000000", pluginbundle.HumanKeyID(pk), 1)
 	code, out := postInspect(t, map[string]string{
 		"manifest_b64":     base64.StdEncoding.EncodeToString([]byte(manifest)),
-		"publisher_pubkey": agentplugin.EncodePublicKey(pk, ""),
+		"publisher_pubkey": pluginbundle.EncodePublicKey(pk, ""),
 	})
 	if code != http.StatusOK || out["plugin_id"] != "com.platypus.sys-test" || out["version"] != "1.0.0" ||
-		out["publisher_key_id"] != agentplugin.HumanKeyID(pk) || out["key_id_error"] != nil {
+		out["publisher_key_id"] != pluginbundle.HumanKeyID(pk) || out["key_id_error"] != nil {
 		t.Fatalf("code=%d out=%v", code, out)
 	}
 	caps, _ := out["capabilities"].([]any)
@@ -49,15 +49,15 @@ func TestInspectPluginManifest(t *testing.T) {
 }
 
 func TestInspectPluginManifestKeyMismatch(t *testing.T) {
-	_, pk, err := agentplugin.GenerateKeyPair()
+	_, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	code, out := postInspect(t, map[string]string{
 		"manifest_b64":     base64.StdEncoding.EncodeToString([]byte(systemTestManifest)),
-		"publisher_pubkey": agentplugin.EncodePublicKey(pk, ""),
+		"publisher_pubkey": pluginbundle.EncodePublicKey(pk, ""),
 	})
-	if code != http.StatusOK || !strings.Contains(out["key_id_error"].(string), "but this public key is "+agentplugin.HumanKeyID(pk)) {
+	if code != http.StatusOK || !strings.Contains(out["key_id_error"].(string), "but this public key is "+pluginbundle.HumanKeyID(pk)) {
 		t.Fatalf("code=%d out=%v", code, out)
 	}
 }

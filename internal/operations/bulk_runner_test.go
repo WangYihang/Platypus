@@ -120,7 +120,7 @@ type bulkServer struct {
 }
 
 func newBulkServer(db *storage.DB, links *core.AgentLinkService, runner, killAt string) *bulkServer {
-	b := NewBulkTasks(db, links)
+	b := NewBulkTasks(db, links, nil)
 	b.Runner = runner
 	s := &bulkServer{links: links, killAt: killAt, killed: make(chan struct{}), stop: func() {}}
 	b.probe = func(point string) error {

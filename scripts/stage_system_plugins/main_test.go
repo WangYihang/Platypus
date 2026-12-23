@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	plugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/scripts/systemkey"
 )
 
@@ -49,18 +49,18 @@ func wantError(t *testing.T, err error, texts ...string) {
 func TestStageNeedsTheSystemKey(t *testing.T) {
 	t.Chdir(t.TempDir())
 	write(t, pluginsRoot+"/one/plugin.yaml", manifest)
-	wantError(t, run(false), "no signing key", plugin.SystemPublisherKeyID(), systemkey.Path, "--new-key")
+	wantError(t, run(false), "no signing key", pluginbundle.SystemPublisherKeyID(), systemkey.Path, "--new-key")
 
 	write(t, systemkey.Path, "garbage")
 	wantError(t, run(false), "unreadable")
 	wantError(t, run(true), "unreadable")
 
-	sk, _, err := plugin.GenerateKeyPair()
+	sk, _, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
-	write(t, systemkey.Path, plugin.EncodeSecretKey(sk))
-	wantError(t, run(false), "compiled in", plugin.HumanKeyID(sk.PublicKey()))
+	write(t, systemkey.Path, pluginbundle.EncodeSecretKey(sk))
+	wantError(t, run(false), "compiled in", pluginbundle.HumanKeyID(sk.PublicKey()))
 	if _, err := os.Stat(stagedRoot); !os.IsNotExist(err) {
 		t.Errorf("staged something: %v", err)
 	}
@@ -85,19 +85,19 @@ func TestStageSignsAndVerifies(t *testing.T) {
 		t.Error("--new-key replaced a key that was there")
 	}
 
-	sk, err := plugin.DecodeSecretKey(string(key))
+	sk, err := pluginbundle.DecodeSecretKey(string(key))
 	if err != nil {
 		t.Fatal(err)
 	}
 	other := filepath.Join(stagedRoot, "com.platypus.two", "1.0.0")
-	sig, err := plugin.Sign(sk, []byte("\x00asm"), "com.platypus.two@1.0.0")
+	sig, err := pluginbundle.Sign(sk, []byte("\x00asm"), "com.platypus.two@1.0.0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	write(t, other+"/plugin.yaml", strings.ReplaceAll(manifest, ".one", ".two"))
 	write(t, other+"/one.wasm", "\x00asm")
-	write(t, other+"/one.wasm.minisig", plugin.EncodeSignature(sig))
-	wantError(t, run(true), other, plugin.ErrManifestNotSigned.Error())
+	write(t, other+"/one.wasm.minisig", pluginbundle.EncodeSignature(sig))
+	wantError(t, run(true), other, pluginbundle.ErrManifestNotSigned.Error())
 	if n, _ := verifyStaged(stagedRoot, sk.PublicKey()); n != 1 {
 		t.Errorf("verified %d", n)
 	}

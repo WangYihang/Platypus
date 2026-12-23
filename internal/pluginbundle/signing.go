@@ -1,4 +1,4 @@
-package plugin
+package pluginbundle
 
 import (
 	"crypto/ed25519"
@@ -143,6 +143,16 @@ func EncodePublicKey(pk minisign.PublicKey, comment string) string {
 			strings.ToUpper(hex.EncodeToString(pk.KeyId[:]))
 	}
 	return comment + "\n" + PublicKeyLine(pk) + "\n"
+}
+
+// PublicKeyLine is the key line of pk's minisign .pub file (base64 of
+// algorithm, key id and key): the key without its comment, the form
+// the server stores and compares (#475).
+func PublicKeyLine(pk minisign.PublicKey) string {
+	body := append([]byte{}, pk.SignatureAlgorithm[:]...)
+	body = append(body, pk.KeyId[:]...)
+	body = append(body, pk.PublicKey[:]...)
+	return base64.StdEncoding.EncodeToString(body)
 }
 
 // EncodeSecretKey serialises a SecretKey to the Platypus-internal

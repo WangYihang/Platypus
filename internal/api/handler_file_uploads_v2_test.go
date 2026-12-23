@@ -30,6 +30,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -81,19 +82,19 @@ func writePlugin(t *testing.T) *agentplugin.Registry {
 	}
 	wasm := read("sys_files_write.wasm")
 	paths := agentplugin.NewPaths(t.TempDir())
-	sk, pk, err := agentplugin.GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
-	pub := []byte(agentplugin.EncodePublicKey(pk, ""))
+	pub := []byte(pluginbundle.EncodePublicKey(pk, ""))
 	if err := os.MkdirAll(paths.PublishersDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(paths.PublisherKeyFile(agentplugin.HumanKeyID(pk)), pub, 0o600); err != nil {
+	if err := os.WriteFile(paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk)), pub, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	manifest := agentplugin.SetKeyID(read("plugin.yaml"), pk)
-	sig, err := agentplugin.SignPackage(sk, manifest, wasm)
+	manifest := pluginbundle.SetKeyID(read("plugin.yaml"), pk)
+	sig, err := pluginbundle.SignPackage(sk, manifest, wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +106,7 @@ func writePlugin(t *testing.T) *agentplugin.Registry {
 	if err := reg.InstallFromBytes(context.Background(), agentplugin.InstallParams{
 		PluginID: "com.platypus.sys-files-write", Version: filepath.Base(src[0]), PublisherPubkey: pub,
 		Manifest: manifest, Wasm: wasm, Signature: sig,
-		Actor: "test", GrantedCapabilities: []agentplugin.CapabilityID{"fs.write"},
+		Actor: "test", GrantedCapabilities: []pluginbundle.CapabilityID{"fs.write"},
 	}, nil); err != nil {
 		t.Fatal(err)
 	}

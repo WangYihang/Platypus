@@ -34,8 +34,8 @@ import (
 
 	"github.com/jedisct1/go-minisign"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/pluginindex"
 )
 
@@ -110,7 +110,7 @@ func (c *Catalog) WithHTTPClient(client *http.Client) *Catalog {
 }
 
 // WithSystemKey lets the index list built-in ids signed with key, the key
-// file of the server's system bundle (plugin.MaySignID).
+// file of the server's system bundle (pluginbundle.MaySignID).
 func (c *Catalog) WithSystemKey(key []byte) *Catalog {
 	c.systemKey = key
 	return c
@@ -349,13 +349,13 @@ func pubkeyOf(e IndexEntry) []byte {
 }
 
 // reservedID reports, and logs, that e has an id its key may not sign
-// (plugin.MaySignID).
+// (pluginbundle.MaySignID).
 func (c *Catalog) reservedID(e IndexEntry) bool {
-	if !strings.HasPrefix(e.PluginID, agentplugin.ReservedIDPrefix) {
+	if !strings.HasPrefix(e.PluginID, pluginbundle.ReservedIDPrefix) {
 		return false // whatever the key: an install says what is wrong with it
 	}
-	pk, _, err := agentplugin.LoadPublicKeyFromBytes(pubkeyOf(e))
-	if err == nil && agentplugin.MaySignID(e.PluginID, pk, c.systemKey) {
+	pk, _, err := pluginbundle.LoadPublicKeyFromBytes(pubkeyOf(e))
+	if err == nil && pluginbundle.MaySignID(e.PluginID, pk, c.systemKey) {
 		return false
 	}
 	log.L.Warn("plugin catalog: entry ignored: its id is reserved for the plugins that come with Platypus",
@@ -395,7 +395,7 @@ func (c *Catalog) fetchIndex(ctx context.Context, url string) (*Index, bool, err
 	idx.Resolve(url)
 	idx.Plugins = slices.DeleteFunc(idx.Plugins, c.reservedID)
 	idx.Withdrawn = slices.DeleteFunc(idx.Withdrawn, func(w pluginindex.Withdrawn) bool {
-		return strings.HasPrefix(w.PluginID, agentplugin.ReservedIDPrefix)
+		return strings.HasPrefix(w.PluginID, pluginbundle.ReservedIDPrefix)
 	})
 	return idx, signed, nil
 }

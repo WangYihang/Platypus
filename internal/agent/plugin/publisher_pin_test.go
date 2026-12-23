@@ -4,36 +4,19 @@ import (
 	"context"
 	"errors"
 	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/jedisct1/go-minisign"
 
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// The compiled-in system publisher key must be the key the server
-// ships its system plugins with.
-func TestSystemPublisherKeyMatchesEmbedded(t *testing.T) {
-	disk, err := os.ReadFile(filepath.Join("..", "..", "server", "sysplugins", "embedded", "system-plugins", "publisher.pub"))
-	if err != nil {
-		t.Fatalf("read embedded publisher.pub: %v", err)
-	}
-	want, wantID, err := LoadPublicKeyFromBytes(disk)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, gotID := systemPublisher()
-	if gotID != wantID || !sameMinisignKey(got, want) {
-		t.Fatalf("SystemPublisherKey (id %s) differs from embedded publisher.pub (id %s); update SystemPublisherKey", gotID, wantID)
-	}
-}
-
 // keyPairWithID returns a fresh key pair whose key id is forced to id,
 // i.e. a different key claiming an existing key id.
-func keyPairWithID(t *testing.T, id [8]byte) (SecretKey, minisign.PublicKey) {
+func keyPairWithID(t *testing.T, id [8]byte) (pluginbundle.SecretKey, minisign.PublicKey) {
 	t.Helper()
-	sk, pk, err := GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,10 +24,10 @@ func keyPairWithID(t *testing.T, id [8]byte) (SecretKey, minisign.PublicKey) {
 	return sk, pk
 }
 
-func installSigned(t *testing.T, reg *Registry, id string, sk SecretKey, pk minisign.PublicKey) (string, error) {
+func installSigned(t *testing.T, reg *Registry, id string, sk pluginbundle.SecretKey, pk minisign.PublicKey) (string, error) {
 	t.Helper()
-	manifest := []byte(installManifestFor(id, "1.2.3", HumanKeyID(pk)))
-	sig, err := SignPackage(sk, manifest, edgeNoopWasm)
+	manifest := []byte(installManifestFor(id, "1.2.3", pluginbundle.HumanKeyID(pk)))
+	sig, err := pluginbundle.SignPackage(sk, manifest, edgeNoopWasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +35,7 @@ func installSigned(t *testing.T, reg *Registry, id string, sk SecretKey, pk mini
 	err = reg.InstallFromBytes(context.Background(), InstallParams{
 		PluginID:        id,
 		Version:         "1.2.3",
-		PublisherPubkey: []byte(EncodePublicKey(pk, "")),
+		PublisherPubkey: []byte(pluginbundle.EncodePublicKey(pk, "")),
 		Manifest:        manifest,
 		Wasm:            edgeNoopWasm,
 		Signature:       sig,
@@ -80,14 +63,14 @@ func newPinRegistry(t *testing.T) (*Registry, Paths) {
 // key stays.
 func TestInstall_RefusesReplacingPinnedPublisherKey(t *testing.T) {
 	reg, paths := newPinRegistry(t)
-	sk, pk, err := GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if code, err := installSigned(t, reg, "com.example.first", sk, pk); err != nil {
 		t.Fatalf("first install: %v (%s)", err, code)
 	}
-	keyFile := paths.PublisherKeyFile(HumanKeyID(pk))
+	keyFile := paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk))
 	before, err := os.ReadFile(keyFile)
 	if err != nil {
 		t.Fatalf("publisher key not stored: %v", err)
@@ -115,7 +98,7 @@ func TestInstall_RefusesReplacingPinnedPublisherKey(t *testing.T) {
 		t.Fatal("pinned publisher key was replaced")
 	}
 	// Also enforced at the persistence step.
-	if err := reg.persistPublisherKey(HumanKeyID(pk2), []byte(EncodePublicKey(pk2, ""))); !errors.Is(err, ErrPublisherKeyConflict) {
+	if err := reg.persistPublisherKey(pluginbundle.HumanKeyID(pk2), []byte(pluginbundle.EncodePublicKey(pk2, ""))); !errors.Is(err, ErrPublisherKeyConflict) {
 		t.Fatalf("persistPublisherKey over a pinned key: %v, want ErrPublisherKeyConflict", err)
 	}
 }
@@ -124,13 +107,13 @@ func TestInstall_RefusesReplacingPinnedPublisherKey(t *testing.T) {
 // key, even on an agent that has never stored it.
 func TestInstall_RefusesForgedSystemPublisherKey(t *testing.T) {
 	reg, paths := newPinRegistry(t)
-	sys, _ := systemPublisher()
+	sys, _ := pluginbundle.SystemPublisher()
 	sk, pk := keyPairWithID(t, sys.KeyId)
 	code, err := installSigned(t, reg, "com.platypus.sys-forged", sk, pk)
 	if err == nil || code != "publisher_key_conflict" {
 		t.Fatalf("forged system key install: err=%v code=%q, want publisher_key_conflict", err, code)
 	}
-	if _, statErr := os.Stat(paths.PublisherKeyFile(HumanKeyID(pk))); !os.IsNotExist(statErr) {
+	if _, statErr := os.Stat(paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk))); !os.IsNotExist(statErr) {
 		t.Fatalf("forged system key was stored: %v", statErr)
 	}
 }
@@ -139,19 +122,19 @@ func TestInstall_RefusesForgedSystemPublisherKey(t *testing.T) {
 // to whatever publishers/<id>.pub holds.
 func TestFilesystemResolverPinsSystemKey(t *testing.T) {
 	paths := NewPaths(t.TempDir())
-	sys, sysID := systemPublisher()
+	sys, sysID := pluginbundle.SystemPublisher()
 	_, forged := keyPairWithID(t, sys.KeyId)
 	if err := os.MkdirAll(paths.PublishersDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(paths.PublisherKeyFile(sysID), []byte(EncodePublicKey(forged, "")), 0o600); err != nil {
+	if err := os.WriteFile(paths.PublisherKeyFile(sysID), []byte(pluginbundle.EncodePublicKey(forged, "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	got, err := FilesystemPublisherResolver(paths)(sysID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !sameMinisignKey(got, sys) {
+	if !pluginbundle.IsSystemPublisherKey(got) {
 		t.Fatal("resolver returned the on-disk key for the system key id")
 	}
 }

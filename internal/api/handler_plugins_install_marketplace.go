@@ -14,10 +14,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // installMarketplaceRequest is the POST body for the
@@ -30,9 +30,9 @@ import (
 // granted_capabilities mirrors the operator-confirmed dialog: the
 // agent enforces this set on every host_fn call.
 type installMarketplaceRequest struct {
-	PluginID            string                     `json:"plugin_id" binding:"required"`
-	Version             string                     `json:"version" binding:"required"`
-	GrantedCapabilities []agentplugin.CapabilityID `json:"granted_capabilities,omitempty"`
+	PluginID            string                      `json:"plugin_id" binding:"required"`
+	Version             string                      `json:"version" binding:"required"`
+	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty"`
 	scopeApprovalJSON
 }
 
@@ -101,7 +101,7 @@ func (h *AgentPluginsHandler) marketplaceBuildFrom(ctx context.Context, body *in
 	return &operations.PluginBuild{
 		PluginID: body.PluginID, Version: body.Version, PublisherPubkey: row.PublisherPubkey,
 		Manifest: manifestBytes, Wasm: wasmBytes, Signature: sigBytes,
-		GrantedCapabilities: agentplugin.CapabilityIDsToStrings(body.GrantedCapabilities),
+		GrantedCapabilities: pluginbundle.CapabilityIDsToStrings(body.GrantedCapabilities),
 		ListedPubkey:        row.PublisherPubkey,
 		Requirements:        req, RequirementsErr: reqErr,
 	}, nil
@@ -198,7 +198,7 @@ type httpArtefactFetcher struct {
 // itself, and only from its directory. No artefact may be larger than
 // the wasm an agent takes.
 func NewHTTPArtefactFetcher(client *http.Client, indexURL string) ArtefactFetcher {
-	f := &httpArtefactFetcher{client: client, maxBytes: agentplugin.MaxWasmBytes}
+	f := &httpArtefactFetcher{client: client, maxBytes: pluginbundle.MaxWasmBytes}
 	if path, ok := strings.CutPrefix(indexURL, "file://"); ok {
 		f.dir = filepath.Dir(path)
 	}

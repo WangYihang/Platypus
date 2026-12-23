@@ -15,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat/wasmtest"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
@@ -291,14 +292,14 @@ func TestInstallWriteFails(t *testing.T) {
 // A build above what the agent takes is refused before anything is sent,
 // naming the limit; one at the limit is not.
 func TestInstallTooLarge(t *testing.T) {
-	ok := make([]byte, plugin.MaxWasmBytes)
-	if err := CheckBuildSize(ok[:plugin.MaxManifestBytes], ok, ok[:plugin.MaxSignatureBytes]); err != nil {
+	ok := make([]byte, pluginbundle.MaxWasmBytes)
+	if err := CheckBuildSize(ok[:pluginbundle.MaxManifestBytes], ok, ok[:pluginbundle.MaxSignatureBytes]); err != nil {
 		t.Errorf("at the limit: %v", err)
 	}
 	f, _, pushed := publisherFixture(t)
 	bulkTestPublisher.trust(t, f.db)
 	b := bulkTestPublisher.build()
-	b.Wasm = make([]byte, plugin.MaxWasmBytes+1)
+	b.Wasm = make([]byte, pluginbundle.MaxWasmBytes+1)
 	refused := func(name string, err error) {
 		t.Helper()
 		if KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(err.Error(), "wasm") || !strings.Contains(err.Error(), "64 MiB") {

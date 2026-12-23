@@ -5,20 +5,21 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 )
 
 // functionsOf lists the host functions each capability opens.
-var functionsOf = map[CapabilityID][]string{
-	CapKV:        {"host_kv_get", "host_kv_put"},
-	CapSysInfo:   {"host_uname", "host_home_dir"},
-	CapExec:      {"host_exec"},
-	CapFSRead:    {"host_fs_read", "host_fs_read_range", "host_fs_listdir", "host_fs_listdir_page", "host_fs_stat", "host_fs_readlink"},
-	CapFSWrite:   {"host_fs_write", "host_fs_write_range", "host_fs_mkdir", "host_fs_chmod", "host_fs_delete", "host_fs_rename"},
-	CapNetHTTP:   {"host_http"},
-	CapProcess:   {"host_process_spawn", "host_process_relay", "host_process_kill"},
-	CapNetDial:   {"host_net_dial", "host_net_relay", "host_net_close"},
-	CapNetListen: {"host_net_listen", "host_net_accept", "host_net_close"},
+var functionsOf = map[pluginbundle.CapabilityID][]string{
+	pluginbundle.CapKV:        {"host_kv_get", "host_kv_put"},
+	pluginbundle.CapSysInfo:   {"host_uname", "host_home_dir"},
+	pluginbundle.CapExec:      {"host_exec"},
+	pluginbundle.CapFSRead:    {"host_fs_read", "host_fs_read_range", "host_fs_listdir", "host_fs_listdir_page", "host_fs_stat", "host_fs_readlink"},
+	pluginbundle.CapFSWrite:   {"host_fs_write", "host_fs_write_range", "host_fs_mkdir", "host_fs_chmod", "host_fs_delete", "host_fs_rename"},
+	pluginbundle.CapNetHTTP:   {"host_http"},
+	pluginbundle.CapProcess:   {"host_process_spawn", "host_process_relay", "host_process_kill"},
+	pluginbundle.CapNetDial:   {"host_net_dial", "host_net_relay", "host_net_close"},
+	pluginbundle.CapNetListen: {"host_net_listen", "host_net_accept", "host_net_close"},
 }
 
 // A built-in plugin asks for no capability whose functions it does not
@@ -33,7 +34,7 @@ func TestSystemPluginsAskForWhatTheyUse(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		m, err := ParseManifest(raw)
+		m, err := pluginbundle.ParseManifest(raw)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -50,7 +51,7 @@ func TestSystemPluginsAskForWhatTheyUse(t *testing.T) {
 			used[i.Name] = true
 		}
 		for _, c := range m.DeclaredCapabilities() {
-			if c == CapLog { // every plugin has it
+			if c == pluginbundle.CapLog { // every plugin has it
 				continue
 			}
 			fns, known := functionsOf[c]

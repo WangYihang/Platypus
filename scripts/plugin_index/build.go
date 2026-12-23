@@ -15,7 +15,7 @@ import (
 	"github.com/jedisct1/go-minisign"
 	"gopkg.in/yaml.v3"
 
-	plugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/pluginindex"
 	"github.com/WangYihang/Platypus/pkg/version"
 )
@@ -48,13 +48,13 @@ type file struct {
 
 // build makes the index from the registry and the packages, and returns
 // the manifests by "<id> <version>". It has no date yet.
-func (d *directory) build() (*pluginindex.Index, map[string]*plugin.Manifest, error) {
+func (d *directory) build() (*pluginindex.Index, map[string]*pluginbundle.Manifest, error) {
 	names, err := filepath.Glob(filepath.Join(d.registry, "*.yaml"))
 	if err != nil {
 		return nil, nil, err
 	}
 	slices.Sort(names)
-	idx, manifests := &pluginindex.Index{Plugins: []pluginindex.Entry{}}, map[string]*plugin.Manifest{}
+	idx, manifests := &pluginindex.Index{Plugins: []pluginindex.Entry{}}, map[string]*pluginbundle.Manifest{}
 	for _, name := range names {
 		raw, err := os.ReadFile(name)
 		if err != nil {
@@ -76,12 +76,12 @@ func (d *directory) build() (*pluginindex.Index, map[string]*plugin.Manifest, er
 	return idx, manifests, nil
 }
 
-func (d *directory) add(idx *pluginindex.Index, manifests map[string]*plugin.Manifest, e *entry) error {
+func (d *directory) add(idx *pluginindex.Index, manifests map[string]*pluginbundle.Manifest, e *entry) error {
 	for _, w := range e.Withdrawn {
 		idx.Withdrawn = append(idx.Withdrawn, pluginindex.Withdrawn{PluginID: e.ID, Version: w.Version, Reason: strings.TrimSpace(w.Reason)})
 	}
 	pub := []byte("untrusted comment: publisher of " + e.ID + "\n" + e.PublicKey + "\n")
-	pk, keyID, err := plugin.LoadPublicKeyFromBytes(pub)
+	pk, keyID, err := pluginbundle.LoadPublicKeyFromBytes(pub)
 	if err != nil {
 		return err
 	}
@@ -112,12 +112,12 @@ func (d *directory) add(idx *pluginindex.Index, manifests map[string]*plugin.Man
 
 // readPackage returns the manifest of the package in dir, if its files are
 // the listed ones and pk signed them.
-func readPackage(dir string, pk minisign.PublicKey, v listed) (*plugin.Manifest, error) {
+func readPackage(dir string, pk minisign.PublicKey, v listed) (*pluginbundle.Manifest, error) {
 	manifest, err := readSum(dir, "plugin.yaml", v.Manifest.SHA256)
 	if err != nil {
 		return nil, err
 	}
-	m, err := plugin.ParseManifest(manifest)
+	m, err := pluginbundle.ParseManifest(manifest)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +129,7 @@ func readPackage(dir string, pk minisign.PublicKey, v listed) (*plugin.Manifest,
 	if err != nil {
 		return nil, err
 	}
-	if _, err := plugin.VerifyPackage(pk, manifest, wasm, sig); err != nil {
+	if _, err := pluginbundle.VerifyPackage(pk, manifest, wasm, sig); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -137,10 +137,10 @@ func readPackage(dir string, pk minisign.PublicKey, v listed) (*plugin.Manifest,
 
 // families are the permissions of m by name, without the log every plugin
 // has.
-func families(m *plugin.Manifest) []string {
+func families(m *pluginbundle.Manifest) []string {
 	out := []string{}
 	for _, c := range m.DeclaredCapabilities() {
-		if c != plugin.CapLog {
+		if c != pluginbundle.CapLog {
 			out = append(out, string(c))
 		}
 	}

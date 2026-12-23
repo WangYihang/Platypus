@@ -12,10 +12,10 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -47,13 +47,13 @@ func (p testPublisher) upBuild(version, caps string) *PluginBuild {
 // caps, granted granted; legacy agents report no declared scopes.
 func (p testPublisher) installedAs(t *testing.T, version, caps string, granted []string, legacy bool) *v2pb.PluginInfo {
 	t.Helper()
-	m, err := plugin.ParseManifest(p.capsManifest(version, caps))
+	m, err := pluginbundle.ParseManifest(p.capsManifest(version, caps))
 	if err != nil {
 		t.Fatal(err)
 	}
 	info := &v2pb.PluginInfo{Id: upPlugin, Version: version, PublisherKeyId: p.id, Capabilities: granted, Enabled: true}
 	if !legacy {
-		info.DeclaredScopes = plugin.ScopesToProto(m.CapabilityScopes())
+		info.DeclaredScopes = pluginbundle.ScopesToProto(m.CapabilityScopes())
 	}
 	return info
 }
@@ -593,7 +593,7 @@ func TestListPluginsPublisherStatusAndPaging(t *testing.T) {
 	f, fl, rec := upgradeFixture(t)
 	ctx := context.Background()
 	p := newTestPublisher()
-	sys := &v2pb.PluginInfo{Id: "sys", Version: "1.0.0", PublisherKeyId: plugin.SystemPublisherKeyID()}
+	sys := &v2pb.PluginInfo{Id: "sys", Version: "1.0.0", PublisherKeyId: pluginbundle.SystemPublisherKeyID()}
 	fl.set(f.hostA.AgentID, p.installedAs(t, "1.0.0", capsV1, nil, false), sys)
 	if _, err := f.db.PluginPublishers().RecordSeen(ctx, p.id, "", "test", 1); err != nil {
 		t.Fatal(err)

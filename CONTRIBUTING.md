@@ -149,7 +149,7 @@ In `internal`, besides `agent`:
 - a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
 - who may do what: `authn`, `authz`, `user`, `optoken`, `enrollment`
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
-- connections: `link`, `mesh`, `core`, `session`, `cluster`, `drain`,
+- connections: `link`, `mesh`, `core`, `cluster`, `drain`,
   `forward` (port forwarding), `ipranges` (address lists for checks)
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
@@ -157,13 +157,15 @@ In `internal`, besides `agent`:
   `networksecurity`, `packageaudit`, `sshaudit` hold one kind each
 - watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
-- plugins and shipped files: `server`, `plugincompat`, `pluginindex`,
-  `resumable`, `releases`, `bundled`
+- plugins and shipped files: `pluginbundle` (manifest, signature and
+  permissions, for both sides; `internal/agent/plugin` runs it), `server`,
+  `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
-- the rest: `app`, `settings`, `utils`, `apierror`, `httpgzip`, `llm`,
+- the rest: `settings`, `utils`, `apierror`, `httpgzip`, `llm`,
   `ipinfo`, `geoplace`, `recording`, `zmodem`, `website` (its address)
 
-`.golangci.yml` says which of these may not import each other.
+`.golangci.yml` says which of these may not import each other. Only the agent
+imports `internal/agent`; the server does so in tests, to run a real one.
 
 ## Commits and pull requests
 
@@ -216,6 +218,7 @@ explains what's in scope and how to report privately.
 
 Worth knowing before you change agent- or plugin-side code: the plugin
 sandbox's filesystem allowlist (`internal/agent/plugin/host_fs.go`,
-`host_fs_write.go`) is a real security boundary, and so is enrollment
+`host_fs_write.go`) is a real security boundary, and so are the check of a
+plugin's signature (`internal/pluginbundle`), enrollment
 and the agent link handshake between agent and server. Changes there get read
 closely, and they need tests.

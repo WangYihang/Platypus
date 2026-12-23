@@ -17,7 +17,7 @@ import (
 
 	"github.com/jedisct1/go-minisign"
 
-	plugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/pluginindex"
 	"github.com/WangYihang/Platypus/scripts/systemkey"
 )
@@ -29,7 +29,7 @@ func main() {
 	flag.Parse()
 	d := directory{
 		registry: "website/registry", packages: "website/.registry", index: indexPath,
-		key: pluginindex.SystemKey(), load: func() (plugin.SecretKey, error) { return systemkey.Load(false) },
+		key: pluginindex.SystemKey(), load: func() (pluginbundle.SecretKey, error) { return systemkey.Load(false) },
 		in: os.Stdin, out: os.Stdout, now: time.Now,
 	}
 	run := d.sign
@@ -46,7 +46,7 @@ func main() {
 type directory struct {
 	registry, packages, index string
 	key                       minisign.PublicKey
-	load                      func() (plugin.SecretKey, error)
+	load                      func() (pluginbundle.SecretKey, error)
 	in                        io.Reader
 	out                       io.Writer
 	now                       func() time.Time

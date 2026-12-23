@@ -6,26 +6,26 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/website"
 )
 
-func newKey(t *testing.T) plugin.SecretKey {
+func newKey(t *testing.T) pluginbundle.SecretKey {
 	t.Helper()
-	sk, _, err := plugin.GenerateKeyPair()
+	sk, _, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	return sk
 }
 
-func sample(sk plugin.SecretKey) *Index {
+func sample(sk pluginbundle.SecretKey) *Index {
 	pk, sum := sk.PublicKey(), strings.Repeat("ab", 32)
 	at := func(v string) Entry {
 		dir := "io.github.anna.disk/" + v + "/"
 		return Entry{
 			PluginID: "io.github.anna.disk", Version: v, LatestVersion: "1.10.0", Name: "Disk",
-			PublisherKeyID: plugin.HumanKeyID(pk), PublisherPubkeyB64: base64.StdEncoding.EncodeToString([]byte(plugin.EncodePublicKey(pk, ""))),
+			PublisherKeyID: pluginbundle.HumanKeyID(pk), PublisherPubkeyB64: base64.StdEncoding.EncodeToString([]byte(pluginbundle.EncodePublicKey(pk, ""))),
 			WasmURL: dir + "disk.wasm", ManifestURL: dir + "plugin.yaml", SignatureURL: dir + "disk.wasm.minisig",
 			WasmSHA256Hex: sum, ManifestSHA256Hex: sum, SignatureSHA256Hex: sum, Capabilities: []string{},
 		}
@@ -46,11 +46,11 @@ func TestSignAndVerify(t *testing.T) {
 
 	// Signatures of the same key that are no signature of an index.
 	other := func(comment string) []byte {
-		s, err := plugin.Sign(sk, data, comment)
+		s, err := pluginbundle.Sign(sk, data, comment)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return []byte(plugin.EncodeSignature(s))
+		return []byte(pluginbundle.EncodeSignature(s))
 	}
 	pk := sk.PublicKey()
 	for name, c := range map[string]struct{ data, sig []byte }{
@@ -76,7 +76,7 @@ func TestSignAndVerify(t *testing.T) {
 // The signature of an index is none of a plugin.
 func TestIndexSignatureIsNoPluginSignature(t *testing.T) {
 	sk := newKey(t)
-	manifest := plugin.SetKeyID([]byte(`api_version: 1
+	manifest := pluginbundle.SetKeyID([]byte(`api_version: 1
 id: io.github.anna.disk
 name: Disk
 version: 1.0.0
@@ -94,14 +94,14 @@ signature:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := plugin.VerifyPackage(sk.PublicKey(), manifest, data, sig); !errors.Is(err, plugin.ErrManifestNotSigned) {
+	if _, err := pluginbundle.VerifyPackage(sk.PublicKey(), manifest, data, sig); !errors.Is(err, pluginbundle.ErrManifestNotSigned) {
 		t.Errorf("as a plugin: %v", err)
 	}
 }
 
 func TestCheck(t *testing.T) {
 	sk := newKey(t)
-	systemFile := base64.StdEncoding.EncodeToString([]byte(plugin.SystemPublisherKey))
+	systemFile := base64.StdEncoding.EncodeToString([]byte(pluginbundle.SystemPublisherKey))
 	for want, change := range map[string]func(*Index){
 		"no date":                 func(i *Index) { i.GeneratedAt = 0 },
 		"io.github.<account>":     func(i *Index) { i.Plugins[0].PluginID = "com.platypus.sys-disk" },

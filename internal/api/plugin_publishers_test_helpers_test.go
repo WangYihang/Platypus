@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -17,22 +17,22 @@ type testPublisher struct {
 	// Pubkey is the .pub file.
 	Pubkey string
 	KeyID  string
-	sk     agentplugin.SecretKey
+	sk     pluginbundle.SecretKey
 }
 
 func newTestPublisher(t *testing.T) testPublisher {
 	t.Helper()
-	sk, pk, err := agentplugin.GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return testPublisher{Pubkey: agentplugin.EncodePublicKey(pk, ""), KeyID: agentplugin.HumanKeyID(pk), sk: sk}
+	return testPublisher{Pubkey: pluginbundle.EncodePublicKey(pk, ""), KeyID: pluginbundle.HumanKeyID(pk), sk: sk}
 }
 
 // sign is the .minisig file of a package.
 func (p testPublisher) sign(t *testing.T, manifest, wasm []byte) []byte {
 	t.Helper()
-	sig, err := agentplugin.SignPackage(p.sk, manifest, wasm)
+	sig, err := pluginbundle.SignPackage(p.sk, manifest, wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,11 +52,11 @@ func (p testPublisher) manifest(id, version string) []byte { return manifestFor(
 // trust stores p as trusted in db.
 func (p testPublisher) trust(t *testing.T, db *storage.DB) {
 	t.Helper()
-	pk, _, err := agentplugin.LoadPublicKeyFromBytes([]byte(p.Pubkey))
+	pk, _, err := pluginbundle.LoadPublicKeyFromBytes([]byte(p.Pubkey))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.PluginPublishers().SetTrust(context.Background(), p.KeyID, agentplugin.PublicKeyLine(pk), "test", true, "user:test", time.Now().Unix()); err != nil {
+	if err := db.PluginPublishers().SetTrust(context.Background(), p.KeyID, pluginbundle.PublicKeyLine(pk), "test", true, "user:test", time.Now().Unix()); err != nil {
 		t.Fatal(err)
 	}
 }

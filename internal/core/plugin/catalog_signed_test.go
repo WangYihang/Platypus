@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/pluginindex"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
@@ -19,13 +19,13 @@ import (
 type site struct {
 	*httptest.Server
 	index, sig []byte
-	key        agentplugin.SecretKey
+	key        pluginbundle.SecretKey
 	asked      int
 }
 
 func newSite(t *testing.T) *site {
 	t.Helper()
-	sk, _, err := agentplugin.GenerateKeyPair()
+	sk, _, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,13 +52,13 @@ func (s *site) url() string { return s.URL + "/plugins/index.json" }
 // sign publishes an index with one plugin, made at madeAt.
 func (s *site) sign(t *testing.T, madeAt int64) {
 	t.Helper()
-	_, pk, err := agentplugin.GenerateKeyPair()
+	_, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	const id, sum = "io.github.anna.disk", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-	file := agentplugin.EncodePublicKey(pk, "")
-	_, keyID, err := agentplugin.LoadPublicKeyFromBytes([]byte(file))
+	file := pluginbundle.EncodePublicKey(pk, "")
+	_, keyID, err := pluginbundle.LoadPublicKeyFromBytes([]byte(file))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestCatalog_OfficialIndexMustBeSigned(t *testing.T) {
 			s.index = []byte(strings.Replace(string(s.index), "Disk", "Dusk", 1))
 		}, pluginindex.ErrSignature, "signature_error"},
 		"another key": {func(t *testing.T, s *site) {
-			sk, _, err := agentplugin.GenerateKeyPair()
+			sk, _, err := pluginbundle.GenerateKeyPair()
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -199,15 +199,15 @@ func TestCatalog_OwnIndexStaysSigned(t *testing.T) {
 	c.indexKey = s.key.PublicKey()
 	s.sign(t, 100)
 	signature := s.sig
-	sk, _, err := agentplugin.GenerateKeyPair()
+	sk, _, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
-	byAnother, err := agentplugin.Sign(sk, s.index, "")
+	byAnother, err := pluginbundle.Sign(sk, s.index, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, sig := range map[string][]byte{"no signature": nil, "a page": []byte("<!doctype html>"), "the operator's": []byte(agentplugin.EncodeSignature(byAnother))} {
+	for name, sig := range map[string][]byte{"no signature": nil, "a page": []byte("<!doctype html>"), "the operator's": []byte(pluginbundle.EncodeSignature(byAnother))} {
 		s.sig = sig
 		if n, err := c.Refresh(t.Context()); err != nil || n != 1 {
 			t.Fatalf("%s = %d, %v", name, n, err)

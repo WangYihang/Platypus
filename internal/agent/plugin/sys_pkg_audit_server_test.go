@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/packageaudit"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -18,8 +18,8 @@ import (
 // the two real plugins on this machine, whatever its package manager says.
 func TestSysPkgAuditLinux_CollectedByServer(t *testing.T) {
 	reg, paths := newInventoryRegistry(t)
-	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-audit-linux", inventory.PackageAuditPluginID, "sys_pkg_audit_linux.wasm", []plugin.CapabilityID{"fs.read"})
-	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-linux", "com.platypus.sys-pkg-linux", "sys_pkg_linux.wasm", []plugin.CapabilityID{"exec"})
+	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-audit-linux", inventory.PackageAuditPluginID, "sys_pkg_audit_linux.wasm", []pluginbundle.CapabilityID{"fs.read"})
+	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-linux", "com.platypus.sys-pkg-linux", "sys_pkg_linux.wasm", []pluginbundle.CapabilityID{"exec"})
 	ctx := context.Background()
 	db, host := serverWithHost(t, "agent-packages")
 	kind := storage.InventoryKindPackageAudit

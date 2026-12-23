@@ -11,8 +11,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/WangYihang/Platypus/internal/app"
-	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -29,7 +27,6 @@ func infoSmokeReq(_ *testing.T, r *gin.Engine, method, path, tok string) *httpte
 
 func setupInfoV1Router(t *testing.T) (*gin.Engine, string) {
 	t.Helper()
-	core.Ctx = app.New(nil)
 	auth := NewAuth()
 	r := gin.New()
 	RegisterV1Routes(r, auth)
@@ -69,7 +66,7 @@ func TestInfoV1_Happy(t *testing.T) {
 	if body.StartedAt == "" {
 		t.Errorf("started_at missing")
 	}
-	// Fresh core.Ctx has no servers or agents.
+	// A fresh server has no agents.
 	if body.SessionCount != 0 {
 		t.Errorf("session_count=%d, want 0", body.SessionCount)
 	}

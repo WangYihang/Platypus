@@ -13,7 +13,7 @@ only when it is signed under a new version and in the server.
 5. `scripts/task plugins:stage` builds, signs and verifies all of them.
 6. `(cd website && pnpm install && pnpm docs:matrix)` updates the platform table.
 7. `scripts/task plugins:changes` says `0 new, 0 with a new version`.
-8. `go test ./internal/agent/plugin ./internal/api ./internal/server/...`
+8. `go test ./internal/pluginbundle ./internal/agent/plugin ./internal/api ./internal/server/...`
 9. Commit `internal/server/sysplugins` and `docs/plugins/CROSS_PLATFORM.md`,
    and push.
 10. Without the key, also later or by others: repeat `pnpm test:platforms` for

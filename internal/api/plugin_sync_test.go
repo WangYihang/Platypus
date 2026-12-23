@@ -17,8 +17,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/activity"
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/plugincompat/wasmtest"
 	"github.com/WangYihang/Platypus/internal/server/sysplugins"
@@ -381,7 +381,7 @@ func TestReconcileSystemPlugins_InstalledByAnotherKey(t *testing.T) {
 		key      string
 		installs int
 	}{
-		"system key":  {agentplugin.SystemPublisherKeyID(), 0},
+		"system key":  {pluginbundle.SystemPublisherKeyID(), 0},
 		"bundle key":  {bundlePublisher(t).KeyID, 0},
 		"no key":      {"", 0},
 		"another key": {"1234567890abcdef", 1},
@@ -727,7 +727,7 @@ func TestReconcileSystemPlugins_ForwardsConfigJsonFromHostSpecs(t *testing.T) {
 	specs := []storage.PluginSpec{
 		{
 			PluginID:            "com.platypus.syslog-fwd",
-			GrantedCapabilities: []agentplugin.CapabilityID{"net.dial"},
+			GrantedCapabilities: []pluginbundle.CapabilityID{"net.dial"},
 			ConfigOverrides:     []byte(`{"destination":"udp://10.0.0.1:514"}`),
 			SchemaVersion:       1,
 		},
@@ -832,7 +832,7 @@ func TestReconcileSystemPlugins_RecordsInstalledPublisherKeys(t *testing.T) {
 	stageBundle(t, root, "com.platypus.sys-info", "2.0.0", nil)
 	sess := &fakeSession{
 		installedVersions: map[string]string{"com.platypus.sys-info": "2.0.0", "com.acme.x": "1.0.0"},
-		publisherKeys:     map[string]string{"com.platypus.sys-info": agentplugin.SystemPublisherKeyID(), "com.acme.x": "1234567890abcdef"},
+		publisherKeys:     map[string]string{"com.platypus.sys-info": pluginbundle.SystemPublisherKeyID(), "com.acme.x": "1234567890abcdef"},
 	}
 	if err := reconcileSystemPlugins(ctx, sess, "agent-keys", nil, "linux", "amd64", os.DirFS(root), newPluginGate(ctx, db, "agent-keys")); err != nil {
 		t.Fatal(err)
@@ -876,7 +876,7 @@ func TestReconcileSystemPlugins_RecordsScopeWidening(t *testing.T) {
 	stageBundle(t, root, "com.platypus.sys-info", "2.0.0", nil)
 	stageBundle(t, root, "com.platypus.sys-process", "2.0.0", nil)
 	stageBundle(t, root, "com.platypus.sys-network", "2.0.0", nil)
-	sysKey := agentplugin.SystemPublisherKeyID()
+	sysKey := pluginbundle.SystemPublisherKeyID()
 	logOnly := []*v2pb.PluginCapabilityScope{{Family: "log"}}
 	withSysinfo := []*v2pb.PluginCapabilityScope{{Family: "log"}, {Family: "sysinfo"}}
 	sess := &fakeSession{
@@ -940,11 +940,11 @@ func TestSystemCatalogVerifiesPackages(t *testing.T) {
 	stageBundle(t, root, "com.example.bad", "1.0.0", nil)
 	rewrite("com.example.bad", "1.0.0", "name: com.example.bad", "name: Another name")
 	stageBundle(t, root, "com.example.old", "1.0.0", nil)
-	sig, err := agentplugin.Sign(bundlePublisher(t).sk, wasmtest.Module(), "com.example.old@1.0.0")
+	sig, err := pluginbundle.Sign(bundlePublisher(t).sk, wasmtest.Module(), "com.example.old@1.0.0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "com.example.old", "1.0.0", "plugin.wasm.minisig"), []byte(agentplugin.EncodeSignature(sig)), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "com.example.old", "1.0.0", "plugin.wasm.minisig"), []byte(pluginbundle.EncodeSignature(sig)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
