@@ -482,13 +482,6 @@
       "lang": "ts",
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/host/files/FileBrowser.tsx",
-      "func": "handleDelete",
-      "score": 16
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/host/files/FileBrowser.tsx",
       "func": "onKey",
       "score": 31
     },

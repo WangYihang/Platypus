@@ -4,6 +4,7 @@ import { getHostAnnotations } from "@/lib/api";
 import { deniedPermission } from "@/lib/apiError";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
+import { t } from "@/i18n";
 
 // useHostAnnotations is a host's note and tags (#501), and whether the
 // caller may edit them: the server says so in can_edit.
@@ -38,5 +39,5 @@ export function useAnnotate<T>(projectID: string, hostID: string, edit: (value: 
 export function annotateError(e: unknown): string | null {
     if (!e) return null;
     const permission = deniedPermission(e);
-    return permission ? `You need the ${permission} permission to edit notes and tags.` : humanizeError(e);
+    return permission ? t("host:note.denied", { permission }) : humanizeError(e);
 }

@@ -9,6 +9,7 @@ import { useRemotePreviewURL } from "./remoteFile";
 // import specifier as written, before relative-path resolution.
 import workerSrc from "@/pages/host/files/pdfWorkerSrc";
 import StateView from "@/components/StateView";
+import { useT } from "@/i18n";
 
 // react-pdf needs an explicit worker URL. The URL comes from a
 // dedicated module so Vite can rewrite the `?url` import to the
@@ -25,13 +26,14 @@ interface Props {
 }
 
 export default function PdfViewer({ projectID, sessionHash, path }: Props) {
+    const t = useT();
     const { url, error: loadError } = useRemotePreviewURL({
         projectID,
         sessionHash,
         path,
     });
 
-    if (!url) return <StateView state="loading" what="the file" error={loadError} />;
+    if (!url) return <StateView state="loading" what={t("files:theFile")} error={loadError} />;
 
     // Keyed on the url so page position and page count are discarded
     // when the document changes. They belong to one document, so the
@@ -42,13 +44,14 @@ export default function PdfViewer({ projectID, sessionHash, path }: Props) {
 }
 
 function PdfDocument({ url, path }: { url: string; path: string }) {
+    const t = useT();
     const [numPages, setNumPages] = useState(0);
     const [pageNumber, setPageNumber] = useState(1);
     const [renderError, setRenderError] = useState<string | null>(null);
 
     if (renderError) {
         return (
-            <StateView state="error" what="the PDF" error={renderError} />
+            <StateView state="error" what={t("files:pdf.document")} error={renderError} />
         );
     }
 
@@ -63,27 +66,27 @@ function PdfDocument({ url, path }: { url: string; path: string }) {
                                 type="button"
                                 size="sm"
                                 variant="ghost"
-                                aria-label="Previous page"
+                                aria-label={t("files:pagination.prev")}
                                 disabled={pageNumber <= 1}
                                 onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
                             >
                                 <ChevronLeft className="size-3.5" />
-                                Prev
+                                {t("files:paged.prev")}
                             </Button>
                             <span className="text-xs textate-muted-foreground">
-                                Page {pageNumber} of {numPages}
+                                {t("files:pagination.pageOf", { page: pageNumber, pages: numPages })}
                             </span>
                             <Button
                                 type="button"
                                 size="sm"
                                 variant="ghost"
-                                aria-label="Next page"
+                                aria-label={t("files:pagination.next")}
                                 disabled={pageNumber >= numPages}
                                 onClick={() =>
                                     setPageNumber((p) => Math.min(numPages, p + 1))
                                 }
                             >
-                                Next
+                                {t("files:paged.next")}
                                 <ChevronRight className="size-3.5" />
                             </Button>
                         </>
@@ -98,7 +101,7 @@ function PdfDocument({ url, path }: { url: string; path: string }) {
                         setRenderError(err instanceof Error ? err.message : String(err))
                     }
                     loading={
-                        <StateView state="loading" what="the page" />
+                        <StateView state="loading" what={t("files:pdf.page")} />
                     }
                 >
                     <Page pageNumber={pageNumber} />

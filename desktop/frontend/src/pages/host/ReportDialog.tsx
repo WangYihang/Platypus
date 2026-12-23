@@ -29,6 +29,7 @@ import {
 import { hostName } from "@/lib/hostName";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
+import { translated, useT } from "@/i18n";
 
 async function readList(pid: string, hid: string, section: string) {
     const { hosts } = await readHostLists(pid, section, [hid]);
@@ -62,6 +63,7 @@ interface Props {
 // ReportDialog makes a report on a host from what is stored about it, and
 // says beforehand what will be in it and how old that is. Then it opens it.
 export default function ReportDialog({ host, canRefresh, onClose }: Props) {
+    const t = useT();
     const pid = host.project_id;
     const project = useCurrentProject();
     const navigate = useNavigate();
@@ -95,9 +97,9 @@ export default function ReportDialog({ host, canRefresh, onClose }: Props) {
         <FormDialog
             open
             onOpenChange={onClose}
-            title={`Report on ${hostName(host)}`}
-            description="What the server has stored about this host, in one document. Nothing is asked of the host. The report is kept under Reports and never changes."
-            submitLabel="Create report"
+            title={t("host:report.title", { host: hostName(host) })}
+            description={t("host:report.what")}
+            submitLabel={t("host:report.create")}
             submitDisabled={chosen.length === 0}
             onSubmit={create}
             data-testid="host-report-dialog"
@@ -120,29 +122,31 @@ export default function ReportDialog({ host, canRefresh, onClose }: Props) {
                     ))}
                 </ul>
             ) : (
-                <StateView state="loading" what="the sections" error={contents.error} onRetry={contents.refetch} />
+                <StateView state="loading" what={t("host:report.theSections")} error={contents.error} onRetry={contents.refetch} />
             )}
             <div className="space-y-1">
                 <div className="flex flex-wrap gap-x-6 gap-y-1">
                     <CheckboxLabel checked={commands} onChange={setCommands}>
-                        Include commands
+                        {t("host:report.commands")}
                     </CheckboxLabel>
                     <CheckboxLabel checked={values} onChange={setValues} disabled={!mayValues}>
-                        Include environment values
+                        {t("host:report.values")}
                     </CheckboxLabel>
                 </div>
                 {contents.data && !mayValues && (
                     <p className="text-xs text-text-secondary">
-                        Environment values need the permission inventory:secrets.
+                        {t("host:report.valuesDenied")}
                     </p>
                 )}
                 <p className="text-xs text-text-secondary">
-                    Secrets in them are masked by pattern, which can miss one. Read the report before you pass it on.
+                    {t("host:report.masked")}
                 </p>
             </div>
         </FormDialog>
     );
 }
+
+const titleOf = (s: ReportSection) => translated("host:report.sections", s.section, s.title);
 
 function SectionRow({
     section: s,
@@ -159,7 +163,7 @@ function SectionRow({
         <li className="flex items-center justify-between gap-2 px-3 py-1.5">
             <div className="min-w-0 flex-1 gap-3 sm:flex sm:items-center sm:justify-between">
                 <CheckboxLabel checked={on} onChange={onChange} disabled={s.state === "not_permitted"}>
-                    <span className={s.state === "not_permitted" ? "text-text-muted" : "text-text-primary"}>{s.title}</span>
+                    <span className={s.state === "not_permitted" ? "text-text-muted" : "text-text-primary"}>{titleOf(s)}</span>
                 </CheckboxLabel>
                 <p className="pl-6 text-xs wrap-anywhere text-text-secondary sm:pl-0 sm:text-right" title={s.notes?.join("\n")}>
                     <SectionState section={s} />
@@ -171,31 +175,35 @@ function SectionRow({
 }
 
 function SectionState({ section: s }: { section: ReportSection }) {
-    if (s.state === "not_permitted") return `You need the permission ${s.needs}.`;
-    if (!s.collected_at_unix) return ["No data.", ...(s.notes ?? [])].join(" ");
-    if (s.section === "alerts") return "Current";
+    const t = useT();
+    if (s.state === "not_permitted") return t("host:report.sectionDenied", { permission: s.needs ?? "" });
+    if (!s.collected_at_unix) return [t("host:report.noData"), ...(s.notes ?? [])].join(" ");
+    if (s.section === "alerts") return t("host:report.current");
     return (
         <>
             <RelativeTime value={new Date(s.collected_at_unix * 1000)} />
-            {s.old && <span className="text-warning">, old</span>}
-            {s.incomplete && ", incomplete"}
+            {s.old && <span className="text-warning">{t("host:report.old")}</span>}
+            {s.incomplete && t("host:report.incomplete")}
         </>
     );
 }
 
 // Refresh asks the host for the section's data. What shows that data
 // elsewhere is reloaded with it.
-function Refresh({ host, section: { section, title } }: { host: Host; section: ReportSection }) {
+function Refresh({ host, section: s }: { host: Host; section: ReportSection }) {
+    const t = useT();
     const client = useQueryClient();
+    const { section } = s;
+    const title = titleOf(s);
     const load = REFRESH[section];
     const run = useMutation({
         mutationFn: () => load(host.project_id, host.id, section),
-        onError: (e) => toast.error(`${title}: ${humanizeError(e)}`),
+        onError: (e) => toast.error(t("host:report.collectFailed", { section: title, error: humanizeError(e) })),
         onSettled: () =>
             client.invalidateQueries({ predicate: (q) => q.queryKey[1] === host.project_id && q.queryKey[2] === host.id }),
     });
     if (!load) return null;
     return (
-        <IconButton label={`Collect ${title} now`} icon={<RefreshCw />} loading={run.isPending} onClick={() => run.mutate()} />
+        <IconButton label={t("host:report.collect", { section: title })} icon={<RefreshCw />} loading={run.isPending} onClick={() => run.mutate()} />
     );
 }

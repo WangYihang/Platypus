@@ -11,6 +11,7 @@ import {
 import Mono from "../../components/Mono";
 import { palette, space } from "../../layout/theme";
 import { Badge } from "@/components/ui/badge";
+import { t, type TextKey, useT } from "@/i18n";
 
 // Small presentational helpers shared across the Host Info / Sessions
 // surfaces. Co-located so adding a new pill / status mapping doesn't
@@ -25,13 +26,14 @@ export function ApprovalStatusPill({
 }: {
     status: "pending" | "approved" | "rejected";
 }) {
+    const t = useT();
     if (status === "approved") {
-        return <Badge tone="success">approved</Badge>;
+        return <Badge tone="success">{t("common:approval.approved")}</Badge>;
     }
     if (status === "rejected") {
-        return <Badge tone="danger">rejected</Badge>;
+        return <Badge tone="danger">{t("common:approval.rejected")}</Badge>;
     }
-    return <Badge tone="warning">Pending approval</Badge>;
+    return <Badge tone="warning">{t("common:host.pending")}</Badge>;
 }
 
 // BuildVersionValue renders the host's running agent build_version
@@ -52,27 +54,35 @@ export function BuildVersionValue({
     version: string | undefined;
     latest: string | undefined;
 }) {
+    const t = useT();
     if (!version) return <Dim>—</Dim>;
     const cmp = !latest ? "unknown" : version === latest ? "match" : "mismatch";
     return (
         <span style={{ display: "inline-flex", alignItems: "center", gap: space[2] }}>
             <Mono size="sm">{version}</Mono>
-            {cmp === "match" && <Badge tone="success">up to date</Badge>}
+            {cmp === "match" && <Badge tone="success">{t("common:agentVersion.current")}</Badge>}
             {cmp === "mismatch" && (
-                <Badge tone="warning">{`outdated · latest ${latest}`}</Badge>
+                <Badge tone="warning">{t("common:agentVersion.outdated", { latest: latest! })}</Badge>
             )}
         </span>
     );
 }
 
+const machineType = (label: TextKey, Icon: LucideIcon) => ({
+    Icon,
+    get label() {
+        return t(label);
+    },
+});
+
 // What a host is, by its machine_type.
 export const MACHINE_TYPES: Record<string, { label: string; Icon: LucideIcon }> = {
-    container: { label: "Container", Icon: Boxes },
-    vm: { label: "Virtual machine", Icon: Layers },
-    bare_metal: { label: "Bare metal", Icon: Server },
-    laptop: { label: "Laptop", Icon: Laptop },
-    desktop: { label: "Desktop", Icon: Monitor },
-    unknown: { label: "Unknown", Icon: HelpCircle },
+    container: machineType("common:machineType.container", Boxes),
+    vm: machineType("common:machineType.vm", Layers),
+    bare_metal: machineType("common:machineType.bare_metal", Server),
+    laptop: machineType("common:machineType.laptop", Laptop),
+    desktop: machineType("common:machineType.desktop", Monitor),
+    unknown: machineType("common:machineType.unknown", HelpCircle),
 };
 
 function Dim({ children }: { children: React.ReactNode }) {

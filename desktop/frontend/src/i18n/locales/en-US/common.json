@@ -10,7 +10,15 @@
         "close": "Close",
         "copy": "Copy",
         "rename": "Rename",
-        "remove": "Remove"
+        "remove": "Remove",
+        "add": "Add",
+        "edit": "Edit",
+        "delete": "Delete",
+        "archive": "Archive",
+        "install": "Install",
+        "more": "More actions",
+        "create": "Create",
+        "download": "Download"
     },
     "labels": {
         "username": "Username",
@@ -27,7 +35,8 @@
     "host": {
         "pending": "Pending approval",
         "online": "Online",
-        "offline": "Offline"
+        "offline": "Offline",
+        "isOffline": "The host is offline"
     },
     "time": {
         "justNow": "just now",
@@ -519,5 +528,22 @@
         "medium": "{{n}} medium",
         "low": "{{n}} low",
         "info": "{{n}} info"
+    },
+    "approval": {
+        "approved": "approved",
+        "rejected": "rejected",
+        "pending": "pending"
+    },
+    "machineType": {
+        "container": "Container",
+        "vm": "Virtual machine",
+        "bare_metal": "Bare metal",
+        "laptop": "Laptop",
+        "desktop": "Desktop",
+        "unknown": "Unknown"
+    },
+    "agentVersion": {
+        "current": "up to date",
+        "outdated": "outdated · latest {{latest}}"
     }
 }
