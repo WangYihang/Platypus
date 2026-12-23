@@ -406,6 +406,33 @@ definitions:
         description: Version is empty when no file says it.
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_fileintegrity.Line:
+    properties:
+      new:
+        type: integer
+      old:
+        description: Old and New are its number in each version, 0 where it is not.
+        type: integer
+      op:
+        description: |-
+          Op is "+" for a line that is only in the later version, "-" for one that
+          is only in the earlier, " " for one in both and "@" for a gap.
+        enum:
+        - +
+        - '-'
+        - ' '
+        - '@'
+        type: string
+      text:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_fileintegrity.Unread:
+    properties:
+      path:
+        type: string
+      reason:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_geoplace.Precision:
     enum:
     - city
@@ -1057,6 +1084,24 @@ definitions:
       value:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_operations.AcceptFileChangesRequest:
+    properties:
+      ids:
+        items:
+          type: string
+        type: array
+      note:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AcceptFileGroupRequest:
+    properties:
+      note:
+        type: string
+      path:
+        type: string
+      state_hash:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.AcknowledgedAlerts:
     properties:
       acknowledged:
@@ -1412,6 +1457,7 @@ definitions:
         - host_health
         - oom_kill
         - item_new
+        - file_changed
         type: string
       last_alert_at_ms:
         description: |-
@@ -1503,6 +1549,7 @@ definitions:
         - host_health
         - oom_kill
         - item_new
+        - file_changed
         type: string
       last_seen_at_ms:
         type: integer
@@ -2663,6 +2710,181 @@ definitions:
         description: 'ValuesHiddenByMCP: see HostEnvironmentResult.'
         type: boolean
     type: object
+  github_com_WangYihang_Platypus_internal_operations.FileChanges:
+    properties:
+      changes:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.FileVersionView'
+        type: array
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      next_cursor:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.FileChangesAccepted:
+    properties:
+      accepted:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.FileDiff:
+    properties:
+      before_id:
+        type: string
+      cut:
+        description: 'Cut: there are more lines, or longer ones.'
+        type: boolean
+      id:
+        type: string
+      lines:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_fileintegrity.Line'
+        type: array
+      path:
+        type: string
+      reason:
+        description: Reason is why there are no lines; empty when there are.
+        enum:
+        - private
+        - owner_only
+        - too_large
+        - not_kept
+        - binary
+        - same_content
+        - none
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.FileGroup:
+    properties:
+      first_seen_unix:
+        type: integer
+      hosts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.FileGroupHost'
+        type: array
+      hosts_total:
+        type: integer
+      last_seen_unix:
+        type: integer
+      path:
+        type: string
+      severity:
+        type: string
+      state:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.FileState'
+      state_hash:
+        description: StateHash names the new state in AcceptFileGroupRequest.
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.FileGroupHost:
+    properties:
+      host_id:
+        type: string
+      hostname:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.FileGroups:
+    properties:
+      groups:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.FileGroup'
+        type: array
+      total:
+        description: Total may be more than are listed.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.FileVersionView:
+    properties:
+      accepted:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.FileState'
+        description: 'Accepted is the state that was accepted before; absent: there
+          was no file.'
+      after_at_unix:
+        type: integer
+      change:
+        description: Change is empty for a file as the first scan found it.
+        enum:
+        - added
+        - removed
+        - changed
+        type: string
+      host_id:
+        type: string
+      id:
+        type: string
+      note:
+        type: string
+      package:
+        type: string
+      path:
+        type: string
+      review:
+        enum:
+        - open
+        - accepted
+        - package
+        - undone
+        - superseded
+        - unwatched
+        - baseline
+        type: string
+      reviewed_at_unix:
+        type: integer
+      reviewed_by:
+        type: string
+      seen_at_unix:
+        description: The change came between the scan at AfterAtUnix and that at SeenAtUnix.
+        type: integer
+      severity:
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
+      state:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.FileState'
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.FileWatchView:
+    properties:
+      defaults:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.FileWatchEntry'
+        type: array
+      disabled:
+        items:
+          type: string
+        type: array
+      entries:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.FileWatchEntry'
+        type: array
+      max_entries:
+        type: integer
+      updated_at_unix:
+        type: integer
+      updated_by:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HeldBackPlugin:
     properties:
       hosts:
@@ -3164,6 +3386,51 @@ definitions:
         type: string
       value:
         type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostFileIntegrity:
+    properties:
+      baseline_at_unix:
+        description: 'BaselineAtUnix is the first scan: what was there then is no
+          change.'
+        type: integer
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      files:
+        type: integer
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      not_reviewed:
+        type: integer
+      open:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts'
+        description: Open are the changes that nobody has reviewed.
+      policy_mode:
+        type: string
+      unread:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_fileintegrity.Unread'
+        type: array
+      warnings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostaudit.Warning'
+        type: array
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostInventoryChanges:
     properties:
@@ -4566,6 +4833,18 @@ definitions:
       status:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_operations.PutFileWatchRequest:
+    properties:
+      disabled:
+        description: Disabled are the paths of defaults that are not watched.
+        items:
+          type: string
+        type: array
+      entries:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.FileWatchEntry'
+        type: array
+    type: object
   github_com_WangYihang_Platypus_internal_operations.RecordingPage:
     properties:
       items:
@@ -5716,6 +5995,15 @@ definitions:
       size:
         type: integer
     type: object
+  github_com_WangYihang_Platypus_internal_operations.WatchedFiles:
+    properties:
+      files:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.FileVersionView'
+        type: array
+      next_cursor:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_packageaudit.Automatic:
     properties:
       settings:
@@ -6502,6 +6790,55 @@ definitions:
       protocol:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_storage.FileState:
+    properties:
+      gid:
+        type: integer
+      mode:
+        type: integer
+      mtime_unix:
+        description: ModifiedAt is what the host says. It can be set to anything.
+        type: integer
+      owner_only:
+        description: 'OwnerOnly: only owner and mode are looked at.'
+        type: boolean
+      private:
+        description: Private is why the content stays on the host.
+        type: string
+      sha256:
+        description: SHA256 is empty when it is not known, and for a private file.
+        type: string
+      size:
+        type: integer
+      target:
+        type: string
+      type:
+        type: string
+      uid:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.FileWatchEntry:
+    properties:
+      exclude:
+        description: Exclude are names or, with a /, whole paths to leave out.
+        items:
+          type: string
+        type: array
+      owner_only:
+        description: OwnerOnly looks at owner and mode, not at the content.
+        type: boolean
+      path:
+        description: Path may have * and ?, which stay within a name.
+        type: string
+      severity:
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_storage.FindingsCategory:
     properties:
       category:
@@ -7153,6 +7490,7 @@ definitions:
         - host_health
         - oom_kill
         - item_new
+        - file_changed
         type: string
       name:
         type: string
@@ -7187,6 +7525,7 @@ definitions:
         - host_health
         - oom_kill
         - item_new
+        - file_changed
         type: string
       params:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params'
@@ -14344,7 +14683,7 @@ paths:
         type: string
       - description: 'only these kinds, separated by commas: ssh_key_added, login_after_failures,
           finding_new, login_failures, host_offline, usage_high, host_health, oom_kill,
-          item_new'
+          item_new, file_changed'
         in: query
         name: kind
         type: string
@@ -17030,6 +17369,310 @@ paths:
       security:
       - BearerAuth: []
       summary: Host environment summary
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/file-integrity:
+    get:
+      description: |-
+        How many files the last scan looked at, how many changes nobody has reviewed,
+        by severity, and what could not be read. Needs inventory:read.
+      operationId: get_host_file_integrity
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostFileIntegrity'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Watched files of a host
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/file-integrity/accept:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Makes the versions with these ids the ones that later scans compare with, and ends
+        the alerts about them. All or none: 409 when one of the files changed again. It
+        changes nothing on the host. Needs inventory:accept.
+      operationId: accept_file_changes
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Ids of changes, and a note
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AcceptFileChangesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.FileChangesAccepted'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:accept
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a file changed again
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Accept changes of watched files
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/file-integrity/changes:
+    get:
+      description: |-
+        One page of the changes, the last first, with the state before and after. A change
+        happened between after_at_unix and seen_at_unix; who made it is not known. With a
+        path, also the file as the first scan found it. Checksums need files:read, the rest
+        inventory:read.
+      operationId: list_file_changes
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Exact path of a file
+        in: query
+        name: path
+        type: string
+      - collectionFormat: multi
+        description: open | accepted | package | undone | superseded | unwatched |
+          baseline; may be repeated
+        in: query
+        items:
+          type: string
+        name: review
+        type: array
+      - description: Changes per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.FileChanges'
+        "400":
+          description: invalid filter, limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Changes of the watched files of a host
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/file-integrity/changes/{id}/diff:
+    get:
+      description: |-
+        The lines that differ from the accepted version, or from the one before, with some
+        around them. reason says why there are none: the file is private, too large or
+        binary, for example. Every call is in the activity log. Needs files:read.
+      operationId: diff_file_change
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: ID of the change
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: accepted (the default) or previous
+        in: query
+        name: against
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.FileDiff'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Which lines of a watched file changed
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/file-integrity/files:
+    get:
+      description: |-
+        One page of the watched files by path, each in its last known state. One that is
+        known not to exist has the type missing. Checksums need files:read, the rest
+        inventory:read.
+      operationId: list_watched_files
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Substring of the path
+        in: query
+        name: q
+        type: string
+      - description: Files per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.WatchedFiles'
+        "400":
+          description: invalid limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List the watched files of a host
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/file-integrity/refresh:
+    post:
+      description: |-
+        Looks at the watched files, records what changed and answers as the read does.
+        Rate limited. Needs inventory:refresh.
+      operationId: refresh_host_file_integrity
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostFileIntegrity'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: collector missing, or collection disabled by policy
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Scan the watched files of a host now
       tags:
       - inventory
   /api/v1/projects/{pid}/hosts/{hid}/git-repositories:
@@ -21072,6 +21715,166 @@ paths:
       security:
       - BearerAuth: []
       summary: Search environment variables across a project
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/inventory/file-changes:
+    get:
+      description: |-
+        The changes of watched files that nobody has reviewed. The same new state of the
+        same path on several hosts is one, those on the most hosts first; at most 200.
+        Needs inventory:read.
+      operationId: list_file_groups
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Substring of the path
+        in: query
+        name: q
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.FileGroups'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Changed files on the hosts of a project
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/inventory/file-changes/accept:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Accepts the new state of a path on every host of the project that has it now. It
+        changes nothing on the hosts. Needs inventory:accept.
+      operationId: accept_file_group
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Path and state_hash of the change, and a note
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AcceptFileGroupRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.FileChangesAccepted'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:accept
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a file changed again
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Accept a change on all hosts
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/inventory/file-watch:
+    get:
+      description: |-
+        The defaults, which of them are off, and the project's own paths. Needs
+        inventory:read.
+      operationId: get_file_watch
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.FileWatchView'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Which files a project watches
+      tags:
+      - inventory
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Replaces the project's own paths, at most 50, and the defaults that are off. The
+        next scan of each host uses it. Needs inventory:policy.
+      operationId: put_file_watch
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: New list
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PutFileWatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.FileWatchView'
+        "400":
+          description: a path that cannot be watched
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:policy
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Change which files a project watches
       tags:
       - inventory
   /api/v1/projects/{pid}/inventory/policy:

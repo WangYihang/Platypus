@@ -19,6 +19,7 @@ export type Permission =
     | "hosts:read"
     | "hosts:scan"
     | "hosts:upgrade"
+    | "inventory:accept"
     | "inventory:history"
     | "inventory:policy"
     | "inventory:read"

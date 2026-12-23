@@ -6,7 +6,6 @@ package neighbours
 import (
 	"cmp"
 	"context"
-	"math"
 	"net"
 	"slices"
 	"strings"
@@ -72,7 +71,7 @@ func onCards(list []neighbour, cards map[int]string, gateways map[string]bool) (
 	if len(out) <= maxNeighbours {
 		return out, 0
 	}
-	return out[:maxNeighbours], uint32(min(len(out)-maxNeighbours, math.MaxUint32))
+	return out[:maxNeighbours], uint32(len(out) - maxNeighbours)
 }
 
 // Outside says whether others on the network can see an interface: see

@@ -36,8 +36,9 @@ security](#network-security), what can be reached on it; a ninth, [updates and
 package trust](#updates-and-package-trust), how far behind its packages
 are; a tenth, [hardware](#hardware), the hardware, kernel modules and boot health; an
 eleventh, [developer tools](#developer-tools), its language runtimes and tools;
-a twelfth, [Git repositories](#git-repositories); a thirteenth, switched off until
-you want it, the [machines on its networks](#machines-on-the-networks).
+a twelfth, [Git repositories](#git-repositories); a thirteenth, [file
+integrity](#file-integrity), which important files changed; a fourteenth, switched
+off until you want it, the [machines on its networks](#machines-on-the-networks).
 **Containers**, **Updates & trust**, **Hardware**, **Developer tools** and **Repositories** are
 under *System*, the others are under
 *Security & network*. **SSH** shows the findings, the settings sshd
@@ -1041,6 +1042,83 @@ programs).
 Pages hold 50 rows by default, at most 200. Limits per collection: 20 000
 repositories, 500 in one home, 20 remotes of one repository.
 
+## File integrity
+
+*File integrity* (#466) answers which important files of a Linux host changed
+since somebody last said they were fine, what changed, and whether it was a
+package update. It is the kind `file_integrity`, collected every hour with the
+SSH audit, and needs `sys-files-read` 1.1.0. `sys-pkg-linux` 1.3.0 tells
+package updates apart; without it every update has to be reviewed.
+
+**It finds changes, not intruders.** Root on the host can stop the agent or lie
+to it. What is changed and put back between two scans is not seen, and nobody
+knows who made a change.
+
+**What is watched** by default: accounts, `sudo`, SSH, PAM, the dynamic linker,
+scheduled jobs, systemd units, shell startup files, kernel settings, and the
+sources of the package manager. A change of `/etc/ld.so.preload` is critical;
+of accounts, `sudo`, PAM and SSH high; of the others, and of `/etc/shadow`, which
+every new password changes, medium. If every user can write to the file after
+it, a change is high at least. *Settings → Data collection → Watched files* has the list:
+an admin turns defaults off and adds up to 50 paths of the project, with a
+severity. A directory counts with what is below it, `*` and `?` stay within a
+name, and *Only owner and mode* leaves the content alone. `/`, `/proc`, `/sys`,
+`/dev` and `/run` are refused.
+
+**A change is open until it is dealt with.** The first scan is the baseline. After that
+a file that was added, removed or changed is *to review*. It ends when
+
+- somebody accepts it, with a note if they like: later scans compare with that
+  state. If the file changed again meanwhile, accepting is refused.
+- the file is again as it was accepted (*undone*).
+- it is exactly what a package delivers (*from a package*). Owner and mode must
+  be right too, and the package database is as trustworthy as the host.
+
+Files that the scripts of a package write are in no package's list, so after an
+update they stay to review. On Debian that was `common-session` of PAM and
+`sshd_config` when going from release 12 to 13, on Rocky `/etc/group` when an
+update added a group. Files that an update removes stay to review too.
+
+A new modification time alone is no change. *Inventory → File changes* lists
+the open changes of the project; the same change on many hosts is one row and
+is accepted on all of them at once. The rule *Watched file changed* opens an
+[alert](alerts.md#rules) from high on.
+
+**What is kept.** The server keeps every version of a file up to 256 KB, and
+shows which lines changed. Of a larger file it keeps hash, times, owner and
+mode.
+
+- The content of **password files and private keys never leaves the host**:
+  `/etc/shadow`, `/etc/gshadow` and their backups by path, and any file with a
+  private key by its content. The hash of such a file is not shown either. The
+  database has only a keyed hash, which is no use for guessing a password
+  without the server's key.
+- Content and hashes need `files:read` (operators and admins). A viewer sees
+  that a file changed. Content is in no alert, export, activity log or MCP
+  tool, and each look at the lines is in the activity log.
+- **Other files can hold secrets too**, such as a password in a configuration
+  file. They are then in the database and its backups. Add such a path with
+  *Only owner and mode*.
+- The same content is stored once a project, compressed, however many hosts have it. Of a
+  file with more than 20 versions in 7 days only the first content of each day
+  stays, with the accepted and the current one; what changed is still listed.
+- Versions stay for ever, or as long as `inventory.file_versions_retention_days`
+  says. The accepted and the current one always stay.
+
+**Limits:** 2 000 files, 8 directories deep, 16 MiB a file and 64 MiB a scan.
+What is left out is named, and never counts as removed.
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/file-integrity` (counts, what could not be read) | `inventory:read` |
+| `GET hosts/{hid}/file-integrity/files` (`q`, `limit`, `cursor`) | `inventory:read` |
+| `GET hosts/{hid}/file-integrity/changes` (`path`, `review`, `limit`, `cursor`) | `inventory:read` |
+| `GET hosts/{hid}/file-integrity/changes/{id}/diff` (`against=accepted\|previous`) | `files:read` |
+| `POST hosts/{hid}/file-integrity/refresh` | `inventory:refresh` |
+| `POST hosts/{hid}/file-integrity/accept`, `POST inventory/file-changes/accept` | `inventory:accept` |
+| `GET inventory/file-changes` (`q`) | `inventory:read` |
+| `GET`, `PUT inventory/file-watch` | `inventory:read` to read, `inventory:policy` to change |
+
 ## Machines on the networks
 
 Which machines in the networks of your hosts have no agent (#490)? A Linux
@@ -1222,7 +1300,8 @@ Both take `kind`, `change` (`added`, `removed`, `changed`, `many`) and
 | `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security, Updates & trust, Developer tools, Repositories, Neighbours and Hardware views, serial numbers masked; the [machines on the networks](#machines-on-the-networks); open the [changes](#changes), commands masked | viewer, operator, admin |
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, serial numbers, module parameters and the kernel command line, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
-| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools, Git repositories and neighbours on demand | operator, admin |
+| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools, Git repositories, watched files and neighbours on demand | operator, admin |
+| `inventory:accept` | Accept [changes of watched files](#file-integrity) | operator, admin |
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
@@ -1326,6 +1405,8 @@ updates (`inventory.package_audit.view`, `.list`, `.refresh`, `.check_files`), o
 (`inventory.git_repositories.view`, `.list`, `.refresh`) and of neighbours
 (`inventory.neighbours.view`, `.list`, `.refresh`). The machines of a project
 are `inventory.machines.list` and `inventory.machines.mark`.
+Those of [watched files](#file-integrity) are `inventory.file_integrity.*`; a look
+at changed lines and accepting are recorded each time.
 Views of [changes](#changes) are `inventory.changes.view` for a host and
 `inventory.changes.list` for a project.
 Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
@@ -1356,6 +1437,7 @@ The MCP server offers the inventory as bounded, paginated tools
 `get_host_hardware`, `list_host_hardware`,
 `get_host_developer_tools`, `list_host_developer_tools`,
 `get_host_git_repositories`, `list_host_git_repositories`,
+`get_host_file_integrity`, `list_file_changes`,
 `get_host_neighbours`, `list_host_neighbours`, `list_network_machines`,
 `list_host_changes`, `list_inventory_changes`,
 `get_inventory_status`, `compare_hosts`), under the same permissions and policy. Over MCP
@@ -1365,14 +1447,14 @@ with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` ex
 
 ## Scheduled collection
 
-The environment, command history, SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools, Git repositories and, where switched on, neighbours are
+The environment, command history, SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools, Git repositories, watched files and, where switched on, neighbours are
 collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
 schedule, on which the leader replica re-collects every connected host:
 
 | Setting (Admin → Settings → inventory) | Default | Collects |
 |---|---|---|
 | `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, updates, hardware, developer tools, Git repositories and neighbours; `0` turns the schedule off for **every** kind |
-| `inventory.access_interval_hours` | 1 | SSH audit, login events and network security (listening ports, firewall, certificates), which most [alerts](alerts.md) are based on; `0` turns only these off |
+| `inventory.access_interval_hours` | 1 | SSH audit, login events, [watched files](#file-integrity) and network security (listening ports, firewall, certificates), which most [alerts](alerts.md) are based on; `0` turns only these off |
 
 The number of other hosts that have a key, in the findings, can be up to
 10 minutes old for a key that is on 100 hosts or more.
@@ -1400,9 +1482,9 @@ others for 5 seconds at most each time it is asked.
 
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
-`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true, "package_audit": true, "hardware": true, "developer_tools": true, "git_repositories": true, "neighbours": false}`.
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true, "package_audit": true, "hardware": true, "developer_tools": true, "git_repositories": true, "file_integrity": true, "neighbours": false}`.
 Environment or command history left out is on; `ssh_audit`,
-`auth_events`, `autostart`, `containers`, `credential_files`, `network_security`, `package_audit`, `hardware`, `developer_tools`, `git_repositories` or `neighbours` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
+`auth_events`, `autostart`, `containers`, `credential_files`, `network_security`, `package_audit`, `hardware`, `developer_tools`, `git_repositories`, `file_integrity` or `neighbours` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
 all the time, and works like the latter. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works, except for `neighbours`, which is off by
@@ -1467,7 +1549,7 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 
 Those of the [SSH audit](#ssh-audit), the
 [login timeline](#login-timeline), [autostart](#autostart),
-[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools), [Git repositories](#git-repositories), [machines on the networks](#machines-on-the-networks), [changes](#changes) and the [network](#network) are in their sections. All
+[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools), [Git repositories](#git-repositories), [file integrity](#file-integrity), [machines on the networks](#machines-on-the-networks), [changes](#changes) and the [network](#network) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host), `host_audits`
@@ -1598,6 +1680,7 @@ run hourly on the leader replica, deletes:
 | `inventory.neighbours_retention_days` | 0 (off) | [machines on the networks](#machines-on-the-networks), unless someone marked them, and their addresses, not seen for this many days; also what a host saw at a collection that long ago |
 | `inventory.changes_retention_days` | 180 | [changes](#changes) older than this many days |
 | `inventory.changes_max_per_host` | 20000 | the oldest changes of a host over this count |
+| `inventory.file_versions_retention_days` | 0 (off) | versions of [watched files](#file-integrity) older than this many days, except the accepted and the current one |
 
 `0` turns a limit off. Edits apply on the next sweep. An entry still in
 a host's history file is collected again on the next refresh, so keep
@@ -1627,7 +1710,7 @@ changes.
 
 Every stage is bounded, and the bounds are tested (#480). Those of the
 [SSH audit](#ssh-audit), the [login timeline](#login-timeline),
-[autostart](#autostart), [containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools), [Git repositories](#git-repositories) and [machines on the networks](#machines-on-the-networks) are above, and stored login events have none by default:
+[autostart](#autostart), [containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools), [Git repositories](#git-repositories), [file integrity](#file-integrity) and [machines on the networks](#machines-on-the-networks) are above, and stored login events have none by default:
 
 | Stage | Bound | When reached |
 |---|---|---|

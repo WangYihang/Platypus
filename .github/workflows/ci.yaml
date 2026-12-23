@@ -78,6 +78,28 @@ jobs:
       - name: golangci-lint
         run: $(go env GOPATH)/bin/golangci-lint run ./...
 
+  # The other jobs compile for the runner only; a release has agents for
+  # many more platforms.
+  targets:
+    name: release targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+          # A key of its own: the cache of the other jobs has one platform.
+          cache-dependency-path: |
+            go.sum
+            .goreleaser.yaml
+
+      - name: task build:targets
+        run: scripts/task build:targets
+
   # The Python client, generated from docs/swagger.json, against a server
   # and an agent built from source. The runner has Java, which the
   # generator needs. Not part of `task check`.

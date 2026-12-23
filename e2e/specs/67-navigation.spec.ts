@@ -34,7 +34,7 @@ test("tabs and sub-tabs show where you are", async ({ page }) => {
     await main(page).getByRole("link", { name: "Settings" }).click();
     await page.getByRole("link", { name: "Data collection" }).click();
     for (const kind of ["Environment", "Command history", "SSH configuration and keys", "Logins"]) {
-        await expect(page.getByRole("checkbox", { name: kind })).toBeChecked();
+        await expect(page.getByRole("checkbox", { name: kind, exact: true })).toBeChecked();
     }
 });
 
@@ -224,6 +224,7 @@ test.describe("on a phone", () => {
             "/security/inspections/runs/r3",
             "/inventory",
             "/inventory/compare",
+            "/inventory/file-changes",
             "/inventory/compare?section=environment&host=host-web&host=host-cache&host=host-ad",
             "/settings/general",
             "/settings/members",

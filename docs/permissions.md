@@ -49,6 +49,7 @@ role lost [reading files](#reading-files).
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, and names in failed logins that may be passwords | | ✓ | ✓ |
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
+| `inventory:accept` | Accept changes of [watched files](host-inventory.md#file-integrity), so that later scans compare with them | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
 | `hosts:annotate` | **Edit host notes and tags**; mark machines on the networks as expected | | | ✓ |
@@ -58,7 +59,7 @@ role lost [reading files](#reading-files).
 | `hosts:logs` | Read the agent and plugin logs a host forwards | | | ✓ |
 | `plugins:read` | List a host's plugins, their logs, its plugin compatibility | | | ✓ |
 | `plugins:manage` | **Install** (one host, from files, or in bulk), upgrade, remove, enable and disable plugins; read every bulk install and upgrade of the project, whoever started it, cancel and retry it; refresh the marketplace index | | | ✓ |
-| `inventory:policy` | Change the inventory policy | | | ✓ |
+| `inventory:policy` | Change the inventory policy and [which files are watched](host-inventory.md#file-integrity) | | | ✓ |
 | `projects:settings` | Change the project's settings and members (every member may see them) | | | ✓ |
 | `projects:secrets` | The project's secrets | | | ✓ |
 | `projects:pki` | The project CA, issued certificates (revoke), the CRL | | | ✓ |

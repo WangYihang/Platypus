@@ -85,6 +85,10 @@ groups:
         impossible: { on: [darwin, windows], text: Capabilities of files are a feature of Linux. }
       - { id: containers, title: See containers and their risks }
       - { id: devtools, title: See developer tools and their versions }
+      - id: file-integrity
+        title: Notice changes of important files
+        os: [linux]
+        reads: sys-files-read reads accounts, sudo, SSH, PAM, jobs, services and the paths an admin adds. The content of password files and private keys stays on the host.
       - { id: git-repos, title: See Git repositories and their remotes }
   - title: Housekeeping
     features:

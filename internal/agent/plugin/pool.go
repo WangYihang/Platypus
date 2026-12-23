@@ -71,8 +71,8 @@ func poolSize(m *Manifest) int {
 	if m.Resources.MaxInstances > 0 {
 		n = int(m.Resources.MaxInstances)
 	}
-	if mb := int(m.Resources.MaxMemoryMB); mb > 0 && n*mb > poolMemoryBudgetMB {
-		n = poolMemoryBudgetMB / mb
+	if mb := m.Resources.MaxMemoryMB; mb > 0 {
+		n = min(n, int(poolMemoryBudgetMB/mb))
 	}
 	return max(n, 1)
 }

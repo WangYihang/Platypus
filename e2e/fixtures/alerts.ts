@@ -26,6 +26,7 @@ const RULES = [
     ["host_health", "Host health", "high", false, { min_severity: "high" }, undefined],
     ["oom_kill", "Out of memory", "medium", true, {}, 40 * MIN],
     ["item_new", "New on a host", "medium", false, { items: ["entry", "container", "port"] }, undefined],
+    ["file_changed", "Watched file changed", "high", true, { min_severity: "high" }, undefined],
 ] as const;
 
 function rules() {

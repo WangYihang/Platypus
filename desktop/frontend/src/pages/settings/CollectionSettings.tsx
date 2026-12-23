@@ -1,5 +1,6 @@
 import { useCurrentProject, useShell } from "@/layout/ProjectShell";
 
+import FileWatchCard from "./FileWatchCard";
 import InventoryPolicyCard from "./InventoryPolicyCard";
 import LogForwardingCard from "./LogForwardingCard";
 
@@ -15,6 +16,7 @@ export default function CollectionSettings() {
                 onChanged={refresh}
             />
             <InventoryPolicyCard projectID={project.id} />
+            <FileWatchCard projectID={project.id} />
         </div>
     );
 }

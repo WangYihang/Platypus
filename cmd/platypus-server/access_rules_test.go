@@ -125,6 +125,7 @@ alerts:manage
 files:delete
 	DELETE /api/v1/projects/:pid/agents/:agent_id/fs/remove
 files:read
+	GET /api/v1/projects/:pid/hosts/:hid/file-integrity/changes/:id/diff
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/archive
 	GET /api/v1/projects/:pid/agents/:agent_id/fs/list
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/preview-token
@@ -240,6 +241,9 @@ hosts:upgrade
 	POST /api/v1/projects/:pid/agent_upgrades
 	GET /api/v1/projects/:pid/agent_upgrades/:batch_id
 	POST /api/v1/projects/:pid/agents/:agent_id/upgrade
+inventory:accept
+	POST /api/v1/projects/:pid/hosts/:hid/file-integrity/accept
+	POST /api/v1/projects/:pid/inventory/file-changes/accept
 inventory:history
 	GET /api/v1/projects/:pid/hosts/:hid/auth-events
 	GET /api/v1/projects/:pid/hosts/:hid/auth-events/summary
@@ -250,6 +254,7 @@ inventory:history
 	GET /api/v1/projects/:pid/inventory/command-history/search
 inventory:policy
 	PUT /api/v1/projects/:pid/hosts/:hid/inventory/policy
+	PUT /api/v1/projects/:pid/inventory/file-watch
 	PUT /api/v1/projects/:pid/inventory/policy
 inventory:read
 	GET /api/v1/projects/:pid/hosts/:hid/autostart
@@ -264,6 +269,9 @@ inventory:read
 	GET /api/v1/projects/:pid/hosts/:hid/env
 	GET /api/v1/projects/:pid/hosts/:hid/env/summary
 	GET /api/v1/projects/:pid/hosts/:hid/changes
+	GET /api/v1/projects/:pid/hosts/:hid/file-integrity
+	GET /api/v1/projects/:pid/hosts/:hid/file-integrity/changes
+	GET /api/v1/projects/:pid/hosts/:hid/file-integrity/files
 	GET /api/v1/projects/:pid/hosts/:hid/git-repositories
 	GET /api/v1/projects/:pid/hosts/:hid/git-repositories/items
 	GET /api/v1/projects/:pid/hosts/:hid/neighbours
@@ -283,6 +291,8 @@ inventory:read
 	GET /api/v1/projects/:pid/inventory/env/export
 	GET /api/v1/projects/:pid/inventory/changes
 	GET /api/v1/projects/:pid/inventory/env/search
+	GET /api/v1/projects/:pid/inventory/file-changes
+	GET /api/v1/projects/:pid/inventory/file-watch
 	GET /api/v1/projects/:pid/inventory/policy
 	GET /api/v1/projects/:pid/inventory/ssh-keys/search
 	GET /api/v1/projects/:pid/network-machines
@@ -294,6 +304,7 @@ inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/credential-files/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/developer-tools/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/env/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/file-integrity/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/git-repositories/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/hardware/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/neighbours/refresh
@@ -389,6 +400,7 @@ inventory:read
 	get_host_credential_files
 	get_host_developer_tools
 	get_host_environment_summary
+	get_host_file_integrity
 	get_host_git_repositories
 	get_host_neighbours
 	get_host_hardware
@@ -396,6 +408,7 @@ inventory:read
 	get_host_package_audit
 	get_host_ssh_audit
 	get_inventory_status
+	list_file_changes
 	list_host_autostart
 	list_host_container_images
 	list_host_containers
@@ -427,6 +440,7 @@ inventory:refresh
 	refresh_host_credential_files
 	refresh_host_developer_tools
 	refresh_host_environment
+	refresh_host_file_integrity
 	refresh_host_git_repositories
 	refresh_host_neighbours
 	refresh_host_hardware

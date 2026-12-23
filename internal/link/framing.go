@@ -97,7 +97,7 @@ func ReadFrame(r io.Reader, m proto.Message) error {
 		return err
 	}
 	length := binary.BigEndian.Uint32(header)
-	if int(length) > FrameMaxBytes {
+	if length > FrameMaxBytes {
 		return fmt.Errorf("%w: %d > %d", ErrFrameTooLarge, length, FrameMaxBytes)
 	}
 	payload, err := readPayload(r, int(length))

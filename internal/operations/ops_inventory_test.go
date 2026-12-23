@@ -32,6 +32,8 @@ var inventoryOps = []string{
 	"get_host_hardware", "list_host_hardware", "refresh_host_hardware",
 	"get_host_developer_tools", "list_host_developer_tools", "refresh_host_developer_tools",
 	"get_host_git_repositories", "list_host_git_repositories", "refresh_host_git_repositories",
+	"get_host_file_integrity", "list_watched_files", "list_file_changes", "list_file_groups", "get_file_watch",
+	"refresh_host_file_integrity", "put_file_watch",
 	"get_host_neighbours", "list_host_neighbours", "refresh_host_neighbours", "list_network_machines", "mark_network_machine",
 	"list_host_changes", "list_inventory_changes",
 	"compare_hosts", "export_host_comparison", "read_host_lists",
@@ -119,6 +121,20 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.ListHostDeveloperTools.Do(ctx, c, &AuditItemsRequest{HostTarget: target})
 	case "refresh_host_developer_tools":
 		_, err = f.svc.RefreshHostDeveloperTools.Do(ctx, c, &RefreshRequest{HostTarget: target})
+	case "get_host_file_integrity":
+		_, err = f.svc.GetHostFileIntegrity.Do(ctx, c, &HostAuditRequest{HostTarget: target})
+	case "list_watched_files":
+		_, err = f.svc.ListWatchedFiles.Do(ctx, c, &WatchedFilesRequest{HostTarget: target})
+	case "list_file_changes":
+		_, err = f.svc.ListFileChanges.Do(ctx, c, &FileChangesRequest{HostTarget: target})
+	case "refresh_host_file_integrity":
+		_, err = f.svc.RefreshHostFileIntegrity.Do(ctx, c, &RefreshRequest{HostTarget: target})
+	case "list_file_groups":
+		_, err = f.svc.ListFileGroups.Do(ctx, c, &FileGroupsRequest{Project: h.ProjectID})
+	case "get_file_watch":
+		_, err = f.svc.GetFileWatch.Do(ctx, c, &FileWatchRequest{Project: h.ProjectID})
+	case "put_file_watch":
+		_, err = f.svc.PutFileWatch.Do(ctx, c, &PutFileWatchRequest{FileWatchRequest: FileWatchRequest{Project: h.ProjectID}})
 	case "get_host_git_repositories":
 		_, err = f.svc.GetHostGitRepositories.Do(ctx, c, &HostAuditRequest{HostTarget: target})
 	case "list_host_git_repositories":
@@ -182,6 +198,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_hardware", "list_host_hardware",
 			"get_host_developer_tools", "list_host_developer_tools",
 			"get_host_git_repositories", "list_host_git_repositories",
+			"get_host_file_integrity", "list_watched_files", "list_file_changes", "list_file_groups", "get_file_watch",
 			"get_host_neighbours", "list_host_neighbours", "list_network_machines",
 			"list_host_changes", "list_inventory_changes",
 			"compare_hosts", "export_host_comparison",
@@ -200,6 +217,8 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_hardware", "list_host_hardware", "refresh_host_hardware",
 			"get_host_developer_tools", "list_host_developer_tools", "refresh_host_developer_tools",
 			"get_host_git_repositories", "list_host_git_repositories", "refresh_host_git_repositories",
+			"get_host_file_integrity", "list_watched_files", "list_file_changes", "list_file_groups", "get_file_watch",
+			"refresh_host_file_integrity",
 			"get_host_neighbours", "list_host_neighbours", "refresh_host_neighbours", "list_network_machines",
 			"list_host_changes", "list_inventory_changes",
 			"compare_hosts", "export_host_comparison", "read_host_lists",
@@ -483,7 +502,7 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 	}
 	for _, k := range res.Kinds {
 		want := int64(86400)
-		if slices.Contains([]string{storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindNetworkSecurity}, k.Kind) {
+		if slices.Contains([]string{storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindNetworkSecurity, storage.InventoryKindFileIntegrity}, k.Kind) {
 			want = 3600
 		}
 		if k.IntervalSeconds != want {

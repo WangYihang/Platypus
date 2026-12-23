@@ -97,6 +97,8 @@ var systemPluginRules = func() map[string]map[string]pluginRule {
 	add(map[string]pluginRule{
 		"list_dir": file(authz.FilesRead, "file.list", "path"),
 		"stat":     file(authz.FilesRead, "file.stat", "path"),
+		// Of the watched files, which have operations.
+		"hash_files": {refused: refusedCollector}, "file_contents": {refused: refusedCollector},
 	}, "files-read")
 	add(map[string]pluginRule{
 		"mkdir":  file(authz.FilesWrite, "file.mkdir", "path", "mode", "mkdirs"),
@@ -137,7 +139,7 @@ var systemPluginRules = func() map[string]map[string]pluginRule {
 	// changed_files, which reads every installed file, has an operation.
 	add(map[string]pluginRule{
 		"list_installed": list, "list_upgradable": list, "pending_updates": needs(authz.InventoryRead),
-		"changed_files": {refused: refusedCollector},
+		"changed_files": {refused: refusedCollector}, "config_checksums": {refused: refusedCollector},
 	}, "pkg-linux")
 	// The processes behind a listener come with their arguments.
 	add(map[string]pluginRule{"list_listeners": {argv: []string{"args"}}, "list_connections": list}, perOS("net")...)

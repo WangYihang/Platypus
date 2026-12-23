@@ -16,7 +16,8 @@ export type AlertKind =
     | "usage_high"
     | "host_health"
     | "oom_kill"
-    | "item_new";
+    | "item_new"
+    | "file_changed";
 
 export type AlertState = "open" | "acknowledged" | "resolved";
 
