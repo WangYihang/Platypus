@@ -32,7 +32,8 @@ const (
 	proofAge = 3 * time.Second
 	lookTime = 2 * time.Minute // between looks for a better way
 	longHeld = time.Hour
-	slowOnes = 3 // slow answers in a row until it looks for another way
+	slowOnes = 3           // slow answers in a row until it looks for another way
+	poor     = time.Second // a round trip that is slow, whatever was said of it
 )
 
 // watcher follows one link. Only its own goroutine uses it.
@@ -110,7 +111,11 @@ func firstPing(ctx context.Context, link Link) (time.Duration, error) {
 
 func (h *watcher) run(ctx context.Context) error {
 	pongs := make(chan time.Duration, 1)
-	timer, look := time.NewTimer(beat), time.NewTimer(lookIn(lookTime))
+	first := lookTime
+	if h.rtt >= poor { // the only offer when it began, perhaps
+		first = beat
+	}
+	timer, look := time.NewTimer(beat), time.NewTimer(lookIn(first))
 	defer timer.Stop()
 	defer look.Stop()
 	for {
@@ -248,7 +253,7 @@ func (h *watcher) look(ctx context.Context) {
 		return
 	}
 	h.looking = true
-	v := view{way: h.way, rtt: h.rtt, slow: h.slow >= slowOnes}
+	v := view{way: h.way, rtt: h.rtt, slow: h.slow >= slowOnes || h.rtt >= poor}
 	h.r.measured(func(w *Way) { v.way.Load = w.Load })
 	idle := h.link.Idle()
 	go func() {

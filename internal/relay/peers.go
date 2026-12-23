@@ -132,8 +132,9 @@ func (r *Relay) Add(addr string) {
 }
 
 // known returns whom to ask, those that answered last first, and then those
-// that are listed: anybody in the network can answer a search. One
-// address in four is another by chance, as those may all be gone.
+// that are listed: anybody in the network can answer a search. One address in
+// four is another by chance, as those may all be gone, and half of these are of
+// the search: a host that was moved knows only hosts that are far away.
 func (r *Relay) known() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -157,7 +158,14 @@ func (r *Relay) known() []string {
 	const best = mostAsked * 3 / 4
 	rest := all[best:]
 	rand.Shuffle(len(rest), func(i, j int) { rest[i], rest[j] = rest[j], rest[i] })
-	return append(all[:best], rest[:mostAsked-best]...)
+	found := 0
+	for i, a := range rest {
+		if found < (mostAsked-best)/2 && !r.peers[a].listed {
+			rest[found], rest[i] = rest[i], rest[found]
+			found++
+		}
+	}
+	return all[:mostAsked]
 }
 
 func (r *Relay) saw(addr, name string) {

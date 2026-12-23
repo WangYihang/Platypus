@@ -81,6 +81,24 @@ func (c lateConn) Read(b []byte) (int, error) {
 	return n, err
 }
 
+// A host that is slow from the start, and was the only offer then, is left as
+// soon as there is another.
+func TestSlowFromTheStart(t *testing.T) {
+	in(t, func(t *testing.T, w *world) {
+		w.add("g1", "0", "a").delay = 20 * time.Millisecond
+		w.add("bad", "0", "a").lie("slow")
+		w.add("a1", "a").start()
+		for !slices.Contains(w.path("a1"), "bad") {
+			time.Sleep(100 * time.Millisecond)
+		}
+		w.hosts["g1"].start()
+		time.Sleep(10 * time.Second)
+		if got := w.path("a1"); !slices.Equal(got, []string{"g1"}) {
+			t.Errorf("goes through %q", got)
+		}
+	})
+}
+
 func TestLiars(t *testing.T) {
 	skipSlow(t)
 	for how, most := range map[string]time.Duration{"drop": 5 * time.Second, "stall": 11 * time.Second, "slow": 5 * time.Second} {
@@ -516,6 +534,23 @@ func TestKnown_SearchCannotCrowdOut(t *testing.T) {
 	for _, a := range want {
 		if !slices.Contains(got, a) {
 			t.Errorf("does not ask %s", a)
+		}
+	}
+}
+
+// A host that was moved knows many hosts that it does not reach, and one that
+// the search found.
+func TestKnown_AsksWhomTheSearchFound(t *testing.T) {
+	r := New(Config{Name: "a"})
+	l := List{}
+	for i := range 250 {
+		l.Hosts = append(l.Hosts, Host{Name: fmt.Sprint("far", i), Addrs: []string{fmt.Sprintf("far%d:7420", i)}})
+	}
+	r.Learn(l)
+	r.Add("near:7420")
+	for range 100 {
+		if got := r.known(); !slices.Contains(got, "near:7420") || len(got) != mostAsked {
+			t.Fatalf("asks %q", got)
 		}
 	}
 }
