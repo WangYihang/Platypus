@@ -37,4 +37,4 @@ other:
     - h: Test on Windows and macOS
       p: 'There are agents for Windows and macOS, but nobody has recorded a test on either system. <a href="{repository}/issues/489">Issue 489</a> lists what has to be tried, and you can write your results there.'
     - h: Translate
-      p: 'The web interface and part of this website exist in English and Chinese. The texts are in the repository: <a href="{repository}/tree/main/desktop/frontend/src/i18n/locales">web interface</a>, <a href="{repository}/tree/main/website/src/i18n">website</a> and <a href="{repository}/tree/main/docs/zh">guides</a>. Send corrections and new translations as a <a href="{repository}/blob/main/CONTRIBUTING.md">pull request</a>.'
+      p: 'Parts of the web interface and of this website exist in Chinese as well. The texts are in the repository: <a href="{repository}/tree/main/desktop/frontend/src/i18n/locales">web interface</a>, <a href="{repository}/tree/main/website/src/i18n">website</a> and <a href="{repository}/tree/main/docs/zh">guides</a>. Send corrections and new translations as a <a href="{repository}/blob/main/CONTRIBUTING.md">pull request</a>.'
