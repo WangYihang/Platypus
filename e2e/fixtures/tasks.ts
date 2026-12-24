@@ -83,13 +83,13 @@ function tasks(): FakeTask[] {
         {
             id: "task-upgrade",
             kind: "agent_upgrade",
-            title: "2.6.0 (stable)",
-            request: { target_version: "2.6.0", channel: "stable" },
+            title: "v2.0.0 (stable)",
+            request: { target_version: "v2.0.0", channel: "stable" },
             created_at_ms: now - 2 * MIN,
             rows: hosts(
                 now - 2 * MIN,
-                { state: "succeeded", upgrade: { phase: "", resolved_version: "2.6.0" } },
-                { state: "succeeded", upgrade: { phase: "", resolved_version: "2.6.0" } },
+                { state: "succeeded", upgrade: { phase: "", resolved_version: "v2.0.0" } },
+                { state: "succeeded", upgrade: { phase: "", resolved_version: "v2.0.0" } },
                 { state: "running", upgrade: { phase: "PHASE_DOWNLOAD", bytes_done: 48, bytes_total: 100 } },
                 { state: "running", upgrade: { phase: "PHASE_VERIFY" } },
                 { state: "queued" },

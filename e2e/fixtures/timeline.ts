@@ -37,7 +37,7 @@ function rows(hidden: boolean): Row[] {
         command: { id, command: text, username: "deploy", shell: dated ? "zsh" : "bash", source_path: "/home/deploy/.zsh_history", entry_index: 1, occurred_at_unix: dated ? at(ago) : 0, first_seen_at_unix: at(ago) },
     });
     const session = (id: string, from: number, to?: number) => ({
-        id, project_id: "p", host_id: "host-web", ingress_addr: "platypus.example.com:9443", user: "root", remote_addr: "192.0.2.10:41112", version: "2.6.0",
+        id, project_id: "p", host_id: "host-web", ingress_addr: "platypus.example.com:9443", user: "root", remote_addr: "192.0.2.10:41112", version: "v2.0.0",
         connected_at: iso(from), ...(to && { disconnected_at: iso(to) }),
     });
     const connection = (s: ReturnType<typeof session>, online: boolean, ago: number) => ({

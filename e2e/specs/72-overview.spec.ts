@@ -59,7 +59,7 @@ test("plugin updates open their bulk upgrade, after a choice when there are seve
     const review = attention(page).getByRole("button", { name: "Review upgrades…" });
     await review.click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText("Upgrade com.platypus.sys-net-linux to 1.4.0 on 2 hosts");
+    await expect(dialog).toContainText("Upgrade com.platypus.sys-net-linux to 1.1.1 on 2 hosts");
     await expect(dialog).not.toContainText("db-fra-01");
     await dialog.getByRole("button", { name: "Cancel" }).click();
 
