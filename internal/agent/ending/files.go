@@ -116,6 +116,9 @@ func (e *Ender) clean(left *leftovers, last bool) {
 	}
 	e.removeProgram(left)
 	if last {
+		if root != nil {
+			_ = root.Close() // Windows keeps a folder that is open
+		}
 		removeEmpty(append(e.dirs(), own))
 	}
 }
