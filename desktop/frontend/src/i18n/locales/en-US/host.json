@@ -75,7 +75,7 @@
             "restart": "Windows deletes it at its next restart",
             "failed": "Could not be deleted"
         },
-        "offline": "The agent was not connected. The server refuses it from now on, but its files are still on the host.",
+        "offline": "The agent was not connected. The server refuses it from now on, but its files may still be on the host.",
         "too_old": "This agent is too old to delete its files. The server refuses it from now on, and it has ended, but its files are still on the host.",
         "no_answer": "The agent did not say whether it deleted its files. The server refuses it from now on.",
         "cleanup": "To delete the files, run this on the host, as the user that the agent ran as. With a data directory of its own, delete that one instead.",
