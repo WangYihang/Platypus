@@ -47,7 +47,7 @@ func trackLink(t *testing.T, f *fixture, links *core.AgentLinkService, serial in
 	}
 	c := &countingCloser{}
 	untrack := links.Track(core.LinkCredential{
-		AgentID: f.hostA.AgentID, ProjectID: "A", Serial: serial, NotAfter: notAfter,
+		AgentID: f.hostA.AgentID, ProjectID: "A", Serial: serial, Key: "x", NotAfter: notAfter,
 	}, c)
 	t.Cleanup(untrack)
 	return c
