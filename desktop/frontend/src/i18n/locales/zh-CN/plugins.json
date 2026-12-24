@@ -66,8 +66,8 @@
     "search": "按插件名称、ID 或说明搜索…",
     "none": "无",
     "grant": {
-        "title": "安装 <name/> <version/>",
-        "change": "<name/> <version/> 的权限",
+        "title": "安装“<name/>” <version/>",
+        "change": "“<name/>” <version/> 的权限",
         "description": "这里列出了插件要求的全部内容：每一条命令、每一个路径和地址。只勾选它完成工作所需的最少权限。没有授予的权限在运行时会被拒绝，插件用到它时就会出错。",
         "included": "这里列出了插件要求的全部内容：每一条命令、每一个路径和地址。全部授予才能得到完整的结果。不希望插件做的，可以取消勾选。",
         "noneDeclared": "这个插件没有声明任何权限。它在沙箱里运行，不能读取文件、运行命令或访问网络。",
@@ -257,7 +257,7 @@
     },
     "upgrade": {
         "changed": "实际变化和预览的不一样，重新确认一下。",
-        "title": "更换 {{plugin}} 的版本",
+        "title": "更换“{{plugin}}”的版本",
         "description": "已安装 {{version}}。从插件市场选一个版本：较新的是升级，较旧的是回滚。已授予的权限，只要所选版本仍然请求，就会保留。",
         "ownDescription": "已安装 {{version}}。这个插件由服务端自带，只有服务端带的这一个版本可选。已授予的权限，只要该版本仍然请求，就会保留。",
         "preview": "预览",
@@ -329,10 +329,10 @@
         "title": "服务端自带的插件",
         "hint": "这些插件由 Platypus 提供，不会自动安装。需要时在主机上安装，新版本随服务端一起更新。",
         "install": "安装到主机",
-        "choose": "安装 {{plugin}}",
+        "choose": "安装“{{plugin}}”",
         "next": "选择主机。安装之前，会先列出这个插件能做什么。",
         "project": "项目",
-        "otherSystem": "{{plugin}} 不能在 {{system}} 上运行。"
+        "otherSystem": "“{{plugin}}”不能在 {{system}} 上运行。"
     },
     "name": {
         "sys-autostart": "自启动项",
