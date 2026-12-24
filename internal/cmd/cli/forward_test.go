@@ -80,7 +80,7 @@ func TestForward_KnowsEveryEnd(t *testing.T) {
 		operations.TunnelAccessEnded, operations.TunnelEndedByUser, operations.TunnelTurnedOff, operations.TunnelOverLimit,
 		operations.TunnelIdle, operations.TunnelTimeLimit, operations.TunnelLinkLost, operations.TunnelAgentReconnected, drain.CloseReason,
 	} {
-		if tunnelEnds[reason] == "" {
+		if ends[reason] == "" {
 			t.Errorf("no words for %q", reason)
 		}
 	}

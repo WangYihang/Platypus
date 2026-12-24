@@ -23,18 +23,19 @@ import (
 type commands struct {
 	Version kong.VersionFlag `help:"Print platypus-cli version and exit."`
 
-	Login    loginCmd   `cmd:"" help:"Sign in to a server with a code from the web UI."`
-	Logout   logoutCmd  `cmd:"" help:"Sign out: revoke the access token and forget it."`
-	Status   statusCmd  `cmd:"" help:"Show where you are signed in, and whether that still works."`
-	Profiles profileCmd `cmd:"" name:"profile" help:"Work with several servers or users: one profile each."`
-	Projects projectCmd `cmd:"" name:"project" help:"List the projects, and choose the one to work with."`
-	Host     hostCmd    `cmd:"" help:"List hosts, and show one."`
-	Alert    alertCmd   `cmd:"" help:"List, show and acknowledge alerts."`
-	Problem  problemCmd `cmd:"" help:"List what is broken on hosts now."`
-	Exec     execCmd    `cmd:"" help:"Run a command on hosts."`
-	Task     taskCmd    `cmd:"" help:"List, follow, cancel and repeat what runs on many hosts."`
-	Forward  forwardCmd `cmd:"" help:"Forward ports, or a SOCKS proxy, through a host."`
-	Plugin   pluginCmd  `cmd:"" help:"Plugin author tooling: keygen, sign, verify, validate."`
+	Login    loginCmd    `cmd:"" help:"Sign in to a server with a code from the web UI."`
+	Logout   logoutCmd   `cmd:"" help:"Sign out: revoke the access token and forget it."`
+	Status   statusCmd   `cmd:"" help:"Show where you are signed in, and whether that still works."`
+	Profiles profileCmd  `cmd:"" name:"profile" help:"Work with several servers or users: one profile each."`
+	Projects projectCmd  `cmd:"" name:"project" help:"List the projects, and choose the one to work with."`
+	Host     hostCmd     `cmd:"" help:"List hosts, and show one."`
+	Alert    alertCmd    `cmd:"" help:"List, show and acknowledge alerts."`
+	Problem  problemCmd  `cmd:"" help:"List what is broken on hosts now."`
+	Exec     execCmd     `cmd:"" help:"Run a command on hosts."`
+	Terminal terminalCmd `cmd:"" help:"Open a terminal on a host."`
+	Task     taskCmd     `cmd:"" help:"List, follow, cancel and repeat what runs on many hosts."`
+	Forward  forwardCmd  `cmd:"" help:"Forward ports, or a SOCKS proxy, through a host."`
+	Plugin   pluginCmd   `cmd:"" help:"Plugin author tooling: keygen, sign, verify, validate."`
 
 	Completion completionCmd `cmd:"" help:"Print the script that completes commands, flags and host names in a shell."`
 }

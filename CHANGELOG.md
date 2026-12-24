@@ -46,6 +46,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (cli) **`platypus-cli exec`** runs a command on one host, on several, on those
   with a tag or on all, and `task` lists, follows, cancels and repeats what runs
   on many (#629).
+- (cli) **`platypus-cli terminal`** opens a shell on a host in your terminal, and
+  ends with its exit code (#629).
 
 ### Changed
 

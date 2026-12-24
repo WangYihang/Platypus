@@ -17,9 +17,10 @@ import (
 
 // The kinds of a message (open_terminal in the API).
 const (
-	terminalData  = '0' // both ways
-	terminalSize  = '1'
-	terminalShell = '4'
+	terminalData     = '0' // both ways
+	terminalSize     = '1'
+	terminalTransfer = '2' // both ways
+	terminalShell    = '4'
 )
 
 const (
@@ -27,8 +28,33 @@ const (
 	terminalChunk     = 128 << 10 // less than it takes in one
 )
 
-// ErrTerminal is in the error of a terminal that ended before its shell did.
-var ErrTerminal = errors.New("the terminal ended")
+// TerminalError is the end of a terminal whose shell did not end by itself.
+type TerminalError struct {
+	// Code and Reason are those of the WebSocket: open_terminal in the API
+	// lists them.
+	Code   int
+	Reason string
+}
+
+func (e *TerminalError) Error() string {
+	return fmt.Sprintf("the terminal ended: %s (%d)", e.Reason, e.Code)
+}
+
+// TerminalOption changes Terminal.
+type TerminalOption func(*terminalOptions)
+
+type terminalOptions struct {
+	shell      string
+	onTransfer func()
+}
+
+// WithShell starts this shell, such as /usr/bin/fish. Without it the host's
+// usual one starts.
+func WithShell(shell string) TerminalOption { return func(o *terminalOptions) { o.shell = shell } }
+
+// OnTransfer is called by Read when somebody starts sz or rz on the host. The
+// terminal cancels both: use Upload and Download.
+func OnTransfer(f func()) TerminalOption { return func(o *terminalOptions) { o.onTransfer = f } }
 
 // Terminal is a shell on a host with a terminal. One goroutine may read while
 // another writes and resizes.
@@ -39,6 +65,8 @@ type Terminal struct {
 	// ended it.
 	ExitCode int
 
+	onTransfer func()
+
 	ctx  context.Context // of Terminal: Read and Write have none
 	ws   *websocket.Conn
 	rest []byte // read from ws, not yet by the caller
@@ -46,17 +74,21 @@ type Terminal struct {
 
 // Terminal starts a shell on the host in a terminal of this size. It ends with
 // ctx or Close.
-func (h *Host) Terminal(ctx context.Context, columns, rows int) (*Terminal, error) {
+func (h *Host) Terminal(ctx context.Context, columns, rows int, opts ...TerminalOption) (*Terminal, error) {
+	var o terminalOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
 	project, err := h.client.ProjectID(ctx)
 	if err != nil {
 		return nil, err
 	}
-	ws, err := h.client.api.OpenTerminal(ctx, project, h.AgentID, "")
+	ws, err := h.client.api.OpenTerminal(ctx, project, h.AgentID, o.shell)
 	if err != nil {
 		return nil, err
 	}
 	ws.SetReadLimit(terminalReadLimit)
-	t := &Terminal{ctx: ctx, ws: ws}
+	t := &Terminal{ctx: ctx, ws: ws, onTransfer: o.onTransfer}
 	err = t.Resize(columns, rows) // the server waits for it
 	if err == nil {
 		err = t.awaitShell()
@@ -103,7 +135,7 @@ func (t *Terminal) end(err error) error {
 			return io.EOF
 		}
 	}
-	return fmt.Errorf("%w: %s (%d)", ErrTerminal, closed.Reason, closed.Code)
+	return &TerminalError{Code: int(closed.Code), Reason: closed.Reason}
 }
 
 // Read gives the output. It returns io.EOF when the shell has exited.
@@ -113,14 +145,38 @@ func (t *Terminal) Read(p []byte) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		if kind == terminalData {
+		switch kind {
+		case terminalData:
 			t.rest = data
+		case terminalTransfer:
+			if err := t.cancelTransfer(data); err != nil {
+				return 0, err
+			}
 		}
 	}
 	n := copy(p, t.rest)
 	t.rest = t.rest[n:]
 	return n, nil
 }
+
+// cancelTransfer answers the question of sz or rz, which would wait for ever.
+func (t *Terminal) cancelTransfer(data []byte) error {
+	var question struct {
+		Type string `json:"type"`
+		ID   int    `json:"id"`
+	}
+	if json.Unmarshal(data, &question) != nil || question.Type != "offer" && question.Type != "pick" {
+		return nil
+	}
+	if t.onTransfer != nil {
+		t.onTransfer()
+	}
+	return t.send(terminalTransfer, fmt.Appendf(nil, `{"type":"cancel","id":%d}`, question.ID))
+}
+
+// Ping asks the server whether the connection still works. Another goroutine
+// has to be in Read.
+func (t *Terminal) Ping(ctx context.Context) error { return t.ws.Ping(ctx) }
 
 // Write types p.
 func (t *Terminal) Write(p []byte) (int, error) {

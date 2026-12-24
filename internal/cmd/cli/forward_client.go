@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -163,25 +162,4 @@ type tunnelEnded struct {
 // change (accessEndedCloseCode in internal/api).
 const tunnelFinal = 4004
 
-// tunnelEnds says what the reasons of the server mean (operations.Tunnel…,
-// drain.CloseReason).
-var tunnelEnds = map[string]string{
-	"access_ended":      "you may not use it any more: you signed out, the access token was revoked or has expired, or your role changed",
-	"ended":             "it was ended in Platypus, or your account, the project or the host was deleted",
-	"turned_off":        "port forwarding was turned off, on the server or in the project",
-	"too_many_tunnels":  "fewer tunnels are allowed now than were open",
-	"idle":              "it had no connection for too long",
-	"time_limit":        "it reached the longest time that the server allows",
-	"streams_left_open": "too many of its connections were not closed",
-	"link_lost":         "the host is not connected to the server any more",
-	"agent_reconnected": "the host connected to the server again",
-	"connection_moved":  "the server is stopping or starting again",
-}
-
-func (e *tunnelEnded) Error() string {
-	why, ok := tunnelEnds[e.reason]
-	if !ok {
-		why = fmt.Sprintf("%s (close code %d)", e.reason, e.code)
-	}
-	return "the tunnel ended: " + why
-}
+func (e *tunnelEnded) Error() string { return "the tunnel ended: " + endText(e.code, e.reason) }

@@ -35,7 +35,7 @@ fmt.Print(result.Stdout)
 | `host.Exec` | Runs a command and waits for it |
 | `host.Upload`, `Download` | Copy a file |
 | `host.Files`, `ReadFile` | A directory; the contents of a small file |
-| `host.Terminal` | A shell in a terminal |
+| `host.Terminal` | A shell in a terminal; `WithShell` chooses it |
 | `Alerts`, `Acknowledge`, `Problems` | What needs attention |
 | `API`, `ProjectID` | Every operation of the API, and the ID that most of them need |
 

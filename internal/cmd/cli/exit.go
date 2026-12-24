@@ -80,6 +80,9 @@ func classify(err error) (exit int, code string) {
 	if e, ok := errors.AsType[*api.Error](err); ok {
 		return apiExit(e.Code), string(e.Code)
 	}
+	if e, ok := errors.AsType[*platypus.TerminalError](err); ok {
+		return terminalExit(e.Code)
+	}
 	if _, ok := errors.AsType[usageError](err); ok {
 		return exitUsage, "usage"
 	}
@@ -98,6 +101,7 @@ func classify(err error) (exit int, code string) {
 		{platypus.ErrAmbiguous, exitUsage, "ambiguous"},
 		{platypus.ErrFilter, exitUsage, "usage"},
 		{errNotSignedIn, exitRefused, "unauthenticated"},
+		{errConnectionLost, exitUnreachable, "unreachable"},
 	} {
 		if errors.Is(err, c.is) {
 			return c.exit, c.code
@@ -136,6 +140,9 @@ func explain(err error) string {
 	}
 	if e, ok := errors.AsType[*api.Error](err); ok { // and what is around it
 		return strings.Replace(err.Error(), e.Error(), explainRefusal(e), 1)
+	}
+	if e, ok := errors.AsType[*platypus.TerminalError](err); ok {
+		return "the terminal ended: " + endText(e.Code, e.Reason)
 	}
 	if errors.Is(err, context.Canceled) {
 		return "interrupted"

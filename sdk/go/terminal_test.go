@@ -76,10 +76,41 @@ func TestTerminal(t *testing.T) {
 	}
 }
 
+// sz and rz wait for an answer.
+func TestTerminal_Transfer(t *testing.T) {
+	var got []string
+	c := terminalServer(t, func(ws *websocket.Conn, r *http.Request) {
+		if shell := r.URL.Query().Get("shell"); shell != "/bin/zsh" {
+			t.Errorf("shell = %q", shell)
+		}
+		for _, text := range []string{"4/bin/zsh", `2{"type":"offer","id":3,"name":"x"}`, `2{"type":"end"}`, "0after"} {
+			_ = ws.Write(r.Context(), websocket.MessageBinary, []byte(text))
+		}
+		for range 2 {
+			_, data, _ := ws.Read(r.Context())
+			got = append(got, string(data))
+		}
+		_ = ws.Close(websocket.StatusNormalClosure, "exit:0")
+	})
+	asked := 0
+	term, err := testHost(c).Terminal(t.Context(), 80, 24, WithShell("/bin/zsh"), OnTransfer(func() { asked++ }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := io.ReadAll(term); err != nil || string(out) != "after" || asked != 1 || got[1] != `2{"type":"cancel","id":3}` {
+		t.Errorf("output = %q, %v; asked %d times; sent %q", out, err, asked, got)
+	}
+}
+
+func isEnd(err error, code int, reason string) bool {
+	e, ok := errors.AsType[*TerminalError](err)
+	return ok && e.Code == code && e.Reason == reason
+}
+
 // An end that is not that of the shell must not look like one.
 func TestTerminal_Ends(t *testing.T) {
 	c := terminalServer(t, func(ws *websocket.Conn, _ *http.Request) { _ = ws.Close(4001, "no shell") })
-	if _, err := testHost(c).Terminal(t.Context(), 80, 24); !errors.Is(err, ErrTerminal) || !strings.Contains(err.Error(), "no shell") {
+	if _, err := testHost(c).Terminal(t.Context(), 80, 24); !isEnd(err, 4001, "no shell") {
 		t.Errorf("err = %v, want the reason", err)
 	}
 	other, err := New(WithServer(c.address, "pat_other"), WithProject("p1"))
