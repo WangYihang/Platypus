@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"sync"
 	"testing"
 	"time"
 
@@ -25,7 +26,10 @@ func endFixture(t *testing.T, reply *v2pb.AgentEndReply) (f *fixture, asked chan
 	issueTestCert(t, f, f.dbA.AgentID, 1)
 	asked, ended = make(chan v2pb.AgentEndRequest_Action, 1), make(chan bool, 1)
 	links := newLinks()
+	var answering sync.WaitGroup
 	links.Register(f.dbA.AgentID, fakeStreamSession(t, func(hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
+		answering.Add(1)
+		defer answering.Done()
 		var req v2pb.AgentEndRequest
 		if hdr.Type != v2pb.StreamType_STREAM_TYPE_AGENT_END || proto.Unmarshal(hdr.Metadata, &req) != nil {
 			t.Errorf("stream %v", hdr)
@@ -39,6 +43,7 @@ func endFixture(t *testing.T, reply *v2pb.AgentEndReply) (f *fixture, asked chan
 		_, _ = io.Copy(io.Discard, stream)
 		ended <- certRevoked(t, f, 1)
 	}))
+	t.Cleanup(answering.Wait) // it reads the database, which closes after this
 	f.svc = New(Deps{DB: f.db, Links: links})
 	diskSpaceAgent(t, f, plugincompat.FeatureAgentEnd)
 	return f, asked, ended

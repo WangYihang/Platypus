@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -42,6 +43,7 @@ func TestMain(m *testing.M) {
 		}
 		fmt.Println("ready")
 		time.Sleep(time.Minute)
+		runtime.KeepAlive(l) // the garbage collector would close its file and free the lock
 	}
 }
 
