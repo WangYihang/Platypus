@@ -23,6 +23,20 @@ func (w writer) findingText(f *operations.ReportFinding) findingText {
 	return w.chinese(id, "", findingText{f.Title, f.Description, f.Remediation})
 }
 
+// evidence of hardware and services is written by the server, a detail in
+// each line. That of other checks is what stands on the host.
+func (w writer) evidence(f *operations.ReportFinding) string {
+	kind, _, _ := strings.Cut(f.CheckID, ".")
+	if kind != "hardware" && kind != "services" {
+		return f.Evidence
+	}
+	lines := strings.Split(f.Evidence, "\n")
+	for i, line := range lines {
+		lines[i], _ = translate.Language(w.Language).Detail(line)
+	}
+	return strings.Join(lines, "\n")
+}
+
 func (w writer) leakText(k *operations.ReportLeak) findingText {
 	return w.chinese(k.LeakID, k.Location, findingText{title: k.Title, remediation: k.Remediation})
 }
