@@ -11,7 +11,7 @@
         "src/pages/host/ReachabilityView.tsx": 221,
         "src/pages/host/UsageTab.tsx": 344,
         "src/pages/host/diskspace/DiskSpaceView.tsx": 226,
-        "src/pages/host/files/FileEditor.tsx": 354,
+        "src/pages/host/files/FileEditor.tsx": 372,
         "src/pages/host/files/FileViewerPaged.tsx": 354,
         "src/pages/host/files/ImageViewer.tsx": 218,
         "src/pages/host/files/MarkdownViewer.tsx": 262,

@@ -17,7 +17,7 @@ import type { Project } from "@/lib/api";
 import { type SystemPlugin, listSystemPlugins } from "@/lib/api/system_plugins";
 import { osName, runsOn } from "@/lib/os";
 import { useHost } from "@/lib/queries/hosts";
-import { useProjectsWhere } from "@/lib/useAccess";
+import { useProjectsWhere } from "@/lib/useProjectsWhere";
 import PluginItem from "@/pages/host/PluginItem";
 
 // IncludedPlugins are those that come with the server and that not every host gets. They

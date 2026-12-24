@@ -79,7 +79,7 @@ export default function CapabilityConfirmDialog({
     error,
     onRetry,
     ticked,
-    installed = false,
+    installed: atOpening = false,
     onApprove,
 }: CapabilityConfirmDialogProps) {
     const t = useT();
@@ -89,6 +89,8 @@ export default function CapabilityConfirmDialog({
     // surprise an operator who expected each install confirmation to
     // be independent.
     const [granted, setGranted] = useState<Set<string>>(() => new Set(ticked));
+    // It is installed before the dialog is gone, and would change its title.
+    const [installed] = useState(atOpening);
     const [submitting, setSubmitting] = useState(false);
 
     // Reset for another plugin too, not only when the dialog opens.

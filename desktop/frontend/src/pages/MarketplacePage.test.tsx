@@ -11,8 +11,9 @@ vi.mock("../lib/api/marketplace", async (orig) => ({
 }));
 vi.mock("../lib/useAccess", async () => {
     const { toAccess } = await import("../lib/permissions");
-    return { useAccess: () => toAccess([{ slug: "admin:settings", description: "", held: held.settings }]), useProjectsWhere: (projects: object[]) => (held.install ? projects : []) };
+    return { useAccess: () => toAccess([{ slug: "admin:settings", description: "", held: held.settings }]) };
 });
+vi.mock("../lib/useProjectsWhere", () => ({ useProjectsWhere: (projects: object[]) => (held.install ? projects : []) }));
 vi.mock("../lib/api/system_plugins", () => ({ listSystemPlugins: vi.fn(async () => []) }));
 vi.mock("../layout/ProjectShell", () => ({ useShell: () => ({ projects: [{ id: "p1", slug: "prod", name: "Prod" }] }) }));
 vi.mock("../components/HostPicker", () => ({ default: (p: { onChange: (id: string) => void }) => <button onClick={() => p.onChange("h1")}>web-01</button> }));

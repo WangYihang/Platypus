@@ -1,8 +1,9 @@
-import { type ComponentType, type ReactNode, useState } from "react";
+import { type ComponentType, type ReactNode, Suspense, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ArrowUpCircle, Cable, Layers, PackageCheck, Puzzle, Tag, Terminal } from "lucide-react";
 import { toast } from "sonner";
 
+import { asDialog, lazyPart } from "@/components/lazyPart";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -18,13 +19,15 @@ import { useAccess } from "@/lib/useAccess";
 
 import BulkConnectDialog from "./BulkConnectDialog";
 import BulkExecDialog from "./BulkExecDialog";
-import BulkInstallPluginDialog from "./BulkInstallPluginDialog";
 import BulkTagDialog from "./BulkTagDialog";
 import BulkUpdatesDialog from "./BulkUpdatesDialog";
 import BulkUpgradeDialog from "./BulkUpgradeDialog";
 import { type BulkDialogProps } from "./BulkStartDialog";
 import { selectorLabel } from "./bulkTargets";
-import { type TextKey, useT } from "@/i18n";
+import { type TextKey, useT, withTexts } from "@/i18n";
+
+// Loaded when somebody opens it: it brings the permissions of plugins with it.
+const BulkInstallPluginDialog = lazyPart(withTexts(() => import("./BulkInstallPluginDialog"), "hosts", "plugins"), asDialog);
 
 export interface BulkAction {
     label: TextKey;
@@ -65,14 +68,16 @@ export function useBulkActions(projectID: string): BulkActions {
         actions: BULK_ACTIONS.filter((a) => can(a.needs)),
         start: (action, hosts, selector = "") => setOpen({ action, hosts, selector, key: Date.now() }),
         dialog: open && (
-            <open.action.Dialog
-                key={open.key}
-                projectID={projectID}
-                hosts={open.hosts}
-                selector={open.selector}
-                open
-                onOpenChange={(o) => !o && setOpen(null)}
-            />
+            <Suspense>
+                <open.action.Dialog
+                    key={open.key}
+                    projectID={projectID}
+                    hosts={open.hosts}
+                    selector={open.selector}
+                    open
+                    onOpenChange={(o) => !o && setOpen(null)}
+                />
+            </Suspense>
         ),
     };
 }
