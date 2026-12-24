@@ -5,7 +5,7 @@ name: Website
 # pages.yaml does, and calls this workflow for the build.
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, dev]
     paths: &paths
       - "website/**"
       - "docs/**"

@@ -6,7 +6,7 @@ name: Relay
 # memory are in every CI run.
 on:
   push:
-    branches: [master, main]
+    branches: [master, main, dev]
     paths: &paths
       - "internal/relay/**"
       - "internal/link/**"
@@ -16,7 +16,7 @@ on:
       - "scripts/relay_nettest/**"
       - ".github/workflows/relay.yaml"
   pull_request:
-    branches: [master, main]
+    branches: [master, main, dev]
     paths: *paths
   schedule:
     - cron: "41 2 * * *"

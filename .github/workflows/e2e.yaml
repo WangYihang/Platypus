@@ -2,9 +2,9 @@ name: e2e
 
 on:
   push:
-    branches: [master, main]
+    branches: [master, main, dev]
   pull_request:
-    branches: [master, main]
+    branches: [master, main, dev]
   workflow_dispatch:
 
 # Least privilege: nothing in this workflow writes to the repository.
