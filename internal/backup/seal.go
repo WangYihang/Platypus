@@ -18,8 +18,9 @@ var ErrIncomplete = errors.New("the backup is not complete: its end is missing, 
 
 const ageMagic = "age-encryption.org/v1\n"
 
-// workFactor makes each try of a password take about half a second.
-var workFactor = 18
+// WorkFactor makes each try of a password take about half a second. Only tests
+// change it.
+var WorkFactor = 18
 
 // seal encrypts what is written to the result. Its Close writes the end,
 // without which open fails.
@@ -28,7 +29,7 @@ func seal(w io.Writer, password string) (io.WriteCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.SetWorkFactor(workFactor)
+	r.SetWorkFactor(WorkFactor)
 	return age.Encrypt(w, r)
 }
 

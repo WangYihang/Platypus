@@ -11057,6 +11057,88 @@ definitions:
     - category
     - id
     type: object
+  internal_api.backupFileJSON:
+    properties:
+      job:
+        allOf:
+        - $ref: '#/definitions/internal_api.backupJobJSON'
+        x-nullable: true
+      keep_hours:
+        description: KeepHours is how long the server keeps the file.
+        type: integer
+      min_password:
+        description: MinPassword is how many characters the password of a backup needs.
+        type: integer
+      supported:
+        description: Supported is false with PostgreSQL, which pg_dump backs up.
+        type: boolean
+    required:
+    - job
+    - keep_hours
+    - min_password
+    - supported
+    type: object
+  internal_api.backupJobJSON:
+    properties:
+      bytes:
+        description: Bytes is the size of the file, once it is done.
+        type: integer
+      ended_at:
+        description: |-
+          EndedAt and ExpiresAt are null while it runs. The server forgets it at
+          ExpiresAt.
+        type: string
+        x-nullable: true
+      error:
+        description: Error says why it failed; NoSpace that the disk was full.
+        type: string
+      expires_at:
+        type: string
+        x-nullable: true
+      no_space:
+        type: boolean
+      packed:
+        description: Packed of Total bytes are in the file; 0 while the database is
+          copied.
+        type: integer
+      recordings:
+        type: boolean
+      started_at:
+        type: string
+      state:
+        enum:
+        - running
+        - done
+        - failed
+        - interrupted
+        type: string
+      total:
+        type: integer
+      username:
+        description: Username is who started it.
+        type: string
+    required:
+    - bytes
+    - ended_at
+    - expires_at
+    - no_space
+    - packed
+    - recordings
+    - started_at
+    - state
+    - total
+    - username
+    type: object
+  internal_api.backupLinkJSON:
+    properties:
+      path:
+        description: |-
+          Path downloads the file, without a token, as long as the session that
+          asked for it lasts and it is used every five minutes.
+        type: string
+    required:
+    - path
+    type: object
   internal_api.bootstrapRequest:
     properties:
       password:
@@ -12452,6 +12534,13 @@ definitions:
     - risk
     - title
     type: object
+  internal_api.linkBackupRequest:
+    properties:
+      account_password:
+        type: string
+    required:
+    - account_password
+    type: object
   internal_api.listActivitiesResponse:
     properties:
       items:
@@ -13268,6 +13357,21 @@ definitions:
         type: string
     required:
     - key
+    type: object
+  internal_api.startBackupRequest:
+    properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      password:
+        description: Password encrypts the backup. The server does not keep it.
+        minLength: 12
+        type: string
+      recordings:
+        type: boolean
+    required:
+    - account_password
+    - password
     type: object
   internal_api.supervisedJSON:
     properties:
@@ -14713,6 +14817,188 @@ paths:
       summary: Get the last backup of the server
       tags:
       - settings
+  /api/v1/admin/backup/download/{key}:
+    get:
+      description: |-
+        Takes a Range header, so a browser can go on with a download that broke off.
+        The link stands for the session that asked for it.
+      operationId: open_backup_download
+      parameters:
+      - description: From link_backup
+        in: path
+        name: key
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: the range
+          schema:
+            type: file
+        "401":
+          description: the session has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: no longer a full administrator
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: the link or the backup is gone
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "416":
+          description: the range is not in the file
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Download the backup with a link
+      tags:
+      - settings
+      x-web-ui: true
+  /api/v1/admin/backup/file:
+    delete:
+      description: Needs a browser session of a full administrator.
+      operationId: delete_backup
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: an access token (session_required), or not a full administrator
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: there is none
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Stop or delete the backup on the server
+      tags:
+      - settings
+      x-web-ui: true
+    get:
+      description: |-
+        One made from the web UI: its progress, or until when its file can be
+        downloaded. Needs a browser session of a full administrator.
+      operationId: get_backup_job
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.backupFileJSON'
+        "403":
+          description: an access token (session_required), or not a full administrator
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: Get the backup that the server makes or keeps
+      tags:
+      - settings
+      x-web-ui: true
+    post:
+      consumes:
+      - application/json
+      description: |-
+        One at a time, only with SQLite. It replaces the file of the one before. Needs
+        a browser session of a full administrator, and the password of the account.
+      operationId: start_backup
+      parameters:
+      - description: The two passwords
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.startBackupRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/internal_api.backupFileJSON'
+        "400":
+          description: the password of the backup is too short
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: wrong password of the account, an access token (session_required),
+            or not a full administrator
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "409":
+          description: one is being made (already_running), or the database is PostgreSQL
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many wrong passwords
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "507":
+          description: the disk has no room for it
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Back up the server in the background
+      tags:
+      - settings
+      x-web-ui: true
+  /api/v1/admin/backup/file/link:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        It ends with the session, and five minutes after it was last used. Needs a
+        browser session of a full administrator, and the password of the account.
+      operationId: link_backup
+      parameters:
+      - description: The password of the account
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.linkBackupRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.backupLinkJSON'
+        "400":
+          description: no password
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: wrong password of the account, an access token (session_required),
+            or not a full administrator
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: there is no finished backup
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many wrong passwords
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get a link to download the backup
+      tags:
+      - settings
+      x-web-ui: true
   /api/v1/admin/new-version:
     get:
       description: |-

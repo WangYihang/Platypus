@@ -18,6 +18,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/core"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
@@ -29,6 +30,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/settings"
+	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
 // isAnswer reports whether body answers status as want says. want is the
@@ -118,6 +120,7 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1TopologyRoutes(r, NewTopologyHandler(db), rbac)
 	RegisterV1IPInfoRoutes(r, NewIPInfoHandler(), rbac)
 	RegisterV1AdminSettingsRoutes(r, NewAdminSettingsHandler(reg), rbac)
+	RegisterV1ServerBackupRoutes(r, operations.NewServerBackups(backup.NewJobs(&config.Options{DataDir: t.TempDir()}, db)), nil, rbac)
 	RegisterMCPInfoRoute(r, rbac, MCPOffer{})
 	return r, f
 }

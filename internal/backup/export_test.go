@@ -1,8 +1,14 @@
 package backup
 
-import "io"
+import (
+	"context"
+	"io"
+	"time"
 
-func init() { workFactor = 1 }
+	"github.com/WangYihang/Platypus/internal/utils/config"
+)
+
+func init() { WorkFactor = 1 }
 
 // Unpack unpacks a backup into dir as a restore does.
 func Unpack(r io.Reader, password func() (string, error), dir string, withKEK bool) error {
@@ -12,4 +18,16 @@ func Unpack(r io.Reader, password func() (string, error), dir string, withKEK bo
 	}
 	b.withKEK = withKEK
 	return b.unpack(dir)
+}
+
+// SetCreate replaces what makes the backup.
+func (j *Jobs) SetCreate(f func(context.Context, *config.Options, CreateOptions, io.Writer) (*Manifest, error)) {
+	j.create = f
+}
+
+// SetNow replaces the clock.
+func (j *Jobs) SetNow(f func() time.Time) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.now = f
 }

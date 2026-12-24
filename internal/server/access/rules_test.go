@@ -11,6 +11,7 @@ const (
 	needAgentCert = "agent certificate" // no user gets in
 	needSignedIn  = "signed in"
 	needPerson    = "a person" // signed in, not with an access token
+	needFullAdmin = "a person who is an administrator"
 )
 
 // routeRules says what each route needs: a line for the need, then the
@@ -22,6 +23,7 @@ const routeRules = `
 nothing
 	GET /
 	GET /api/v1/agent/link
+	GET /api/v1/admin/backup/download/:key
 	POST /api/v1/agents/enroll
 	POST /api/v1/auth/bootstrap
 	GET /api/v1/auth/info
@@ -70,6 +72,11 @@ a person
 	DELETE /api/v1/account/pat/:tid
 	PATCH /api/v1/auth/password
 	DELETE /api/v1/auth/sessions/:sid
+a person who is an administrator
+	GET /api/v1/admin/backup/file
+	POST /api/v1/admin/backup/file
+	DELETE /api/v1/admin/backup/file
+	POST /api/v1/admin/backup/file/link
 everywhere activity:read
 	GET /api/v1/activities
 everywhere activity:export

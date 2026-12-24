@@ -37,6 +37,9 @@ func NewAuthHandler(db *storage.DB, verifier *TokenVerifier, bootstrapSecret str
 	return &AuthHandler{deps: deps, ops: operations.New(deps)}
 }
 
+// PasswordThrottle limits the checks of the password of a signed-in user.
+func (h *AuthHandler) PasswordThrottle() operations.LoginThrottle { return h.deps.PasswordThrottle }
+
 // OnBootstrapped runs fn once bootstrap has created the first admin.
 func (h *AuthHandler) OnBootstrapped(fn func()) *AuthHandler {
 	h.deps.Hooks.Bootstrapped = fn

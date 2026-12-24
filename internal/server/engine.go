@@ -15,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/api"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/core"
 	corepluginpkg "github.com/WangYihang/Platypus/internal/core/plugin"
@@ -181,6 +182,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret()).
 		OnBootstrapped(func() { removeBootstrapSecret(cfg) })
 	cl.sharedLogins(authH, db)
+	backups := operations.NewServerBackups(backup.NewJobs(cfg, db))
 	// Every user-level revocation (admin password reset, role change,
 	// user delete) clears that user's cached tokens before the
 	// response goes out.
@@ -272,6 +274,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterWebSocketRoutes(rest, auth, notifyHub)
 	api.RegisterV1Routes(rest, auth)
 	api.RegisterV1AuthRoutes(rest, authH, usersH, rbac)
+	api.RegisterV1ServerBackupRoutes(rest, backups, authH.PasswordThrottle(), rbac)
 	api.RegisterV1ProjectsRoutes(rest, projectsH, rbac)
 	api.RegisterV1HostsRoutes(rest, hostsH, rbac)
 	hostLogsH := api.NewHostLogsHandler(db, logHub)

@@ -18,8 +18,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shirou/gopsutil/v4/disk"
-
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -34,6 +32,11 @@ type CreateOptions struct {
 	Recordings bool
 	// WithoutDatabase is needed with PostgreSQL.
 	WithoutDatabase bool
+	// WorkDir is where the copy of the database lies meanwhile, "" for a new
+	// folder beside the database.
+	WorkDir string
+	// Progress, if set, is called with the bytes that were read and packed.
+	Progress func(bytes int64)
 }
 
 // ErrPostgres means that the caller has to accept a backup without the
@@ -59,7 +62,7 @@ func Create(ctx context.Context, cfg *config.Options, opts CreateOptions, w io.W
 	if err != nil {
 		return nil, err
 	}
-	copied, cleanUp, err := copyDatabase(ctx, l, db)
+	copied, cleanUp, err := copyDatabase(ctx, l, db, opts.WorkDir)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +83,7 @@ func Create(ctx context.Context, cfg *config.Options, opts CreateOptions, w io.W
 	if err != nil {
 		return nil, err
 	}
-	pw := &packer{tw: tar.NewWriter(zw), at: m.At}
+	pw := &packer{tw: tar.NewWriter(zw), at: m.At, progress: opts.Progress}
 	closers = append(closers, zw, pw.tw)
 	if err := pw.fill(l, cfg.CAKEK, m, copied); err != nil {
 		return nil, err
@@ -95,6 +98,11 @@ func Create(ctx context.Context, cfg *config.Options, opts CreateOptions, w io.W
 }
 
 func checkCreate(cfg *config.Options, l layout, opts CreateOptions) error {
+	if opts.Password != "" {
+		if err := CheckNewPassword(opts.Password); err != nil {
+			return err
+		}
+	}
 	switch {
 	case l.database == "" && !opts.WithoutDatabase:
 		return ErrPostgres
@@ -133,13 +141,7 @@ func describe(ctx context.Context, cfg *config.Options, db *storage.DB, opts Cre
 	}
 	m := &Manifest{
 		Format: format, Version: version.Version, Schema: schema, At: time.Now().UTC().Truncate(time.Second),
-		Database: !opts.WithoutDatabase, Keys: opts.Password != "", KEK: mark, LeftOut: slices.Clone(neverIn),
-	}
-	if !opts.Recordings {
-		m.LeftOut = append(m.LeftOut, "recordings")
-	}
-	if !m.Keys {
-		m.LeftOut = append(m.LeftOut, keyFiles...)
+		Database: !opts.WithoutDatabase, Keys: opts.Password != "", KEK: mark, LeftOut: leftOut(opts),
 	}
 	if cfg.ObjectsBackend == objstore.BackendS3 {
 		m.Bucket = cfg.ObjectsS3Bucket
@@ -147,17 +149,31 @@ func describe(ctx context.Context, cfg *config.Options, db *storage.DB, opts Cre
 	return m, nil
 }
 
-// copyDatabase copies the database next to itself: it can be larger than
-// /tmp, which in the container is in memory.
-func copyDatabase(ctx context.Context, l layout, db *storage.DB) (path string, cleanUp func(), err error) {
+func leftOut(opts CreateOptions) []string {
+	out := slices.Clone(neverIn)
+	if !opts.Recordings {
+		out = append(out, "recordings")
+	}
+	if opts.Password == "" {
+		out = append(out, keyFiles...)
+	}
+	return out
+}
+
+// copyDatabase copies the database next to itself, or into workDir: it can be
+// larger than /tmp, which in the container is in memory.
+func copyDatabase(ctx context.Context, l layout, db *storage.DB, workDir string) (path string, cleanUp func(), err error) {
 	if l.database == "" {
 		return "", func() {}, nil
 	}
-	if err := EnoughSpace(l.database, 1); err != nil {
-		return "", nil, err
+	if workDir == "" {
+		if err := EnoughSpace(l.database, 1); err != nil {
+			return "", nil, err
+		}
+		removeOldWork(filepath.Dir(l.database))
+		workDir = filepath.Dir(l.database)
 	}
-	removeOldWork(filepath.Dir(l.database))
-	dir, err := os.MkdirTemp(filepath.Dir(l.database), workPrefix)
+	dir, err := os.MkdirTemp(workDir, workPrefix)
 	if err != nil {
 		return "", nil, err
 	}
@@ -180,22 +196,6 @@ func removeOldWork(dir string) {
 	}
 }
 
-// EnoughSpace checks that copies of the database fit beside it.
-func EnoughSpace(database string, copies uint64) error {
-	st, err := os.Stat(database)
-	if err != nil {
-		return err
-	}
-	usage, err := disk.Usage(filepath.Dir(database))
-	if err != nil {
-		return nil //nolint:nilerr // not known: the copy itself fails then
-	}
-	if need := copies * uint64(st.Size()); usage.Free < need { //nolint:gosec // G115: a size
-		return fmt.Errorf("%s has %d MB free, and up to %d MB are needed for copies of the database", filepath.Dir(database), usage.Free>>20, need>>20)
-	}
-	return nil
-}
-
 // packer writes the entries and notes their checksums.
 type packer struct {
 	tw   *tar.Writer
@@ -203,6 +203,8 @@ type packer struct {
 	sums strings.Builder
 	// parts are in the order of the tar, so only the last one grows.
 	parts []Part
+
+	progress func(bytes int64)
 }
 
 func (p *packer) count(name string, size int64) {
@@ -236,13 +238,7 @@ func (p *packer) fill(l layout, kek string, m *Manifest, database string) error 
 			return err
 		}
 	}
-	// WalkDir does not follow a link, and with systemd's DynamicUser the data
-	// directory is one.
-	root, err := filepath.EvalSymlinks(l.dataDir)
-	if err != nil {
-		return err
-	}
-	if err := p.dataDir(l, root, m.LeftOut); err != nil {
+	if err := l.walk(m.LeftOut, p.file); err != nil {
 		return err
 	}
 	return p.bytes(sumsName, []byte(p.sums.String()))
@@ -260,8 +256,16 @@ func (p *packer) keys(l layout, kek string) error {
 	return nil
 }
 
-// dataDir adds the files under root, the data directory without links.
-func (p *packer) dataDir(l layout, root string, leftOut []string) error {
+// walk calls add with each file of the data directory that is in a backup, and
+// its name there.
+func (l layout) walk(leftOut []string, add func(name, path string) error) error {
+	// WalkDir does not follow a link, and with systemd's DynamicUser the data
+	// directory is one.
+	root, err := filepath.EvalSymlinks(l.dataDir)
+	if err != nil {
+		return err
+	}
+	database := l.databaseFiles()
 	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		rel, relErr := filepath.Rel(root, path)
 		if relErr != nil || rel == "." {
@@ -276,10 +280,10 @@ func (p *packer) dataDir(l layout, root string, leftOut []string) error {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil // deleted by the server meanwhile
 		}
-		if err != nil || d.IsDir() {
+		if err != nil || d.IsDir() || isOneOf(path, database) {
 			return err
 		}
-		return p.file(filesPrefix+filepath.ToSlash(rel), path)
+		return add(filesPrefix+filepath.ToSlash(rel), path)
 	})
 }
 
@@ -321,7 +325,11 @@ func (p *packer) entry(name string, size int64, at time.Time, r io.Reader) error
 		return err
 	}
 	sum := sha256.New()
-	n, err := io.Copy(io.MultiWriter(p.tw, sum), r)
+	to := []io.Writer{p.tw, sum}
+	if p.progress != nil {
+		to = append(to, progressWriter(p.progress))
+	}
+	n, err := io.Copy(io.MultiWriter(to...), r)
 	if err != nil {
 		return err
 	}
@@ -344,4 +352,26 @@ func (s *stopWriter) Write(p []byte) (int, error) {
 		return 0, err
 	}
 	return s.w.Write(p)
+}
+
+type progressWriter func(bytes int64)
+
+func (f progressWriter) Write(p []byte) (int, error) {
+	f(int64(len(p)))
+	return len(p), nil
+}
+
+// contentSize is how many bytes Create packs for opts, without the database.
+func (l layout) contentSize(opts CreateOptions) (n int64, err error) {
+	err = l.walk(leftOut(opts), func(_, path string) error {
+		st, err := os.Stat(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err == nil {
+			n += st.Size()
+		}
+		return err
+	})
+	return n, err
 }

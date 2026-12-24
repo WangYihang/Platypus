@@ -89,7 +89,7 @@ Every error is JSON with two fields that are always there:
 | `manifest_not_signed` | 400 | The plugin's signature does not cover `plugin.yaml`. | after signing the plugin again |
 | `unauthenticated` | 401 | No valid session or access token. | after signing in |
 | `forbidden` | 403 | The role or the token does not allow this. `permission` names what is missing. | no |
-| `session_required` | 403 | An access token cannot do this: it changes the account of its owner. | after signing in |
+| `session_required` | 403 | An access token cannot do this: it changes the account of its owner, or backs up the server. | after signing in |
 | `not_found` | 404 | It does not exist, or the caller may not know that it does. | no |
 | `offline` | 404 | The host's agent is not connected. | once the host is back |
 | `canceled` | 408 | Somebody canceled the transfer. | no |

@@ -323,20 +323,15 @@ func (s *Service) tokenRevoked(tokenID string) {
 // how many of each were revoked.
 func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswordRequest) (*Done, error) {
 	c.setTarget("user", c.Caller.UserID, c.Caller.Username)
-	// Counted per session or token, not per user, so that sessions do
-	// not limit each other.
-	end, retryAfter := beginAttempt(ctx, s.passwordThrottle, c.Caller.IP, c.Caller.TokenID)
-	if end == nil {
-		return nil, &Error{Kind: apierror.CodeRateLimited, Msg: "too many wrong passwords — wait a moment and try again", RetryAfter: retryAfter}
+	u, err := s.db.Users().GetByID(ctx, c.Caller.UserID)
+	if err != nil {
+		return nil, userLookup(err, "lookup user")
+	}
+	end, err := s.checkOwnPassword(ctx, c, u, req.OldPassword)
+	if err != nil {
+		return nil, err
 	}
 	defer end(LoginUnchecked)
-	u, err := s.db.Users().GetByID(ctx, c.Caller.UserID)
-	if err != nil || !user.VerifyPassword(u.PasswordHash, req.OldPassword) {
-		end(LoginFailed)
-		// Not apierror.CodeUnauthenticated: the caller is signed in, and clients
-		// read a 401 as a lost session.
-		return nil, Errorf(apierror.CodeForbidden, "current password is incorrect")
-	}
 	hashed, err := user.HashPassword(req.NewPassword)
 	end(LoginSucceeded) // both hashes ran in the one turn
 	if err != nil {
@@ -371,6 +366,39 @@ func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswo
 	}
 	c.setMeta("tokens_revoked", len(pats))
 	return &Done{}, nil
+}
+
+// checkOwnPassword checks the password of the signed-in caller u. The returned
+// function ends the attempt, after what else needs the turn.
+func (s *Service) checkOwnPassword(ctx context.Context, c *Call, u *user.User, password string) (end func(LoginOutcome), err error) {
+	// Counted per session or token, not per user, so that sessions do
+	// not limit each other.
+	end, retryAfter := beginAttempt(ctx, s.passwordThrottle, c.Caller.IP, c.Caller.TokenID)
+	if end == nil {
+		return nil, &Error{Kind: apierror.CodeRateLimited, Msg: "too many wrong passwords — wait a moment and try again", RetryAfter: retryAfter}
+	}
+	if !user.VerifyPassword(u.PasswordHash, password) {
+		end(LoginFailed)
+		// Not apierror.CodeUnauthenticated: the caller is signed in, and clients
+		// read a 401 as a lost session.
+		return nil, Errorf(apierror.CodeForbidden, "current password is incorrect")
+	}
+	return end, nil
+}
+
+// confirmIdentity asks a signed-in caller again who they are, before something
+// that would give a thief of the session everything.
+func (s *Service) confirmIdentity(ctx context.Context, c *Call, password string) error {
+	u, err := s.db.Users().GetByID(ctx, c.Caller.UserID)
+	if err != nil {
+		return userLookup(err, "lookup user")
+	}
+	end, err := s.checkOwnPassword(ctx, c, u, password)
+	if err != nil {
+		return err
+	}
+	end(LoginSucceeded)
+	return nil
 }
 
 func (s *Service) listAuthSessions(ctx context.Context, c *Call, _ *AuthRequest) (*AuthSessions, error) {

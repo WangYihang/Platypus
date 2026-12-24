@@ -622,5 +622,9 @@
         "missing": "no agent {{latest}} for {{platform}}"
     },
     "notifications": "Notifications",
-    "closeNotification": "Close toast"
+    "closeNotification": "Close toast",
+    "accountPassword": {
+        "label": "Password of your account",
+        "hint": "To make sure that it is you."
+    }
 }

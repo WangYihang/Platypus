@@ -491,5 +491,9 @@
         "missing": "{{latest}} 没有 {{platform}} 的 agent"
     },
     "notifications": "通知",
-    "closeNotification": "关闭通知"
+    "closeNotification": "关闭通知",
+    "accountPassword": {
+        "label": "你的账号密码",
+        "hint": "用来确认是你本人在操作。"
+    }
 }

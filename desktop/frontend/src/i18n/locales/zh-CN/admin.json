@@ -133,7 +133,46 @@
         "never": "还没有备份过",
         "size": "大小",
         "old_other": "上次备份已经是 {{count}} 天多以前了。<guide>如何备份服务端</guide>。如果你用别的方式备份，可以在<settings>设置</settings>里关掉这个提醒。",
-        "none": "这个服务端还没有备份过。<guide>如何备份服务端</guide>。如果你用别的方式备份，可以在<settings>设置</settings>里关掉这个提醒。"
+        "none": "这个服务端还没有备份过。<guide>如何备份服务端</guide>。如果你用别的方式备份，可以在<settings>设置</settings>里关掉这个提醒。",
+        "web": {
+            "make": "立即备份",
+            "makeNew": "重新备份",
+            "intro": "生成一个加密的文件供你下载。文件只在服务端保留 {{hours}} 小时，不能代替<guide>每晚自动备份</guide>到另一台机器。",
+            "postgres": "这个服务端的数据在 PostgreSQL 里，请用 pg_dump 备份：<guide>操作方法</guide>。",
+            "loadFailed": "无法加载备份信息",
+            "copying": "正在复制数据库…",
+            "packing": "正在打包文件…",
+            "by": "由 {{user}} 发起。离开这个页面，备份也会继续。",
+            "stop": "停止",
+            "stopTitle": "停止备份？",
+            "stopText": "已经写好的部分会被删除。",
+            "ready": "备份已完成：{{size}}",
+            "readyMeta": "由 {{user}} 创建，<time/>。文件会自动删除：<expires/>。",
+            "withRecordings": "包含终端录像。",
+            "download": "下载",
+            "delete": "删除",
+            "deleteTitle": "删除这个备份？",
+            "deleteText": "文件会从服务端删除，你已经下载的副本不受影响。",
+            "failedTitle": "备份失败",
+            "noSpace": "服务端的磁盘满了。请先腾出空间，再试一次。",
+            "interrupted": "备份过程中服务端停止了，请重新备份。",
+            "form": {
+                "title": "备份服务端",
+                "description": "把数据库、文件和密钥写进一个加密的文件。",
+                "password": "备份的密码",
+                "passwordHint": "至少 {{count}} 个字符。没有它，备份就毫无用处，而且谁也找不回来：请保存到密码管理器里。",
+                "repeat": "再输入一次密码",
+                "mismatch": "两次输入的密码不一致。",
+                "recordings": "包含终端录像",
+                "recordingsHint": "录像可能很大。",
+                "submit": "开始备份"
+            },
+            "downloadForm": {
+                "title": "下载备份",
+                "description": "文件里有属于这个服务端的一切。请放在安全的地方，不要和密码放在一起。",
+                "busy": "下载已经开始。"
+            }
+        }
     },
     "publishers": {
         "trust": {

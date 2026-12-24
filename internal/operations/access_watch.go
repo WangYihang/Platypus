@@ -47,8 +47,8 @@ func endReason(err error) string {
 	return ""
 }
 
-// hostAccess is one caller's access to one host, for as long as a handle
-// uses it.
+// hostAccess is one caller's access to one host, or to the backup of the
+// server, for as long as a handle uses it.
 type hostAccess struct {
 	// check says no with an *authz.Denied or an error that is an
 	// ErrAccessEnded, which is then the cause. Another error is no answer.
@@ -64,30 +64,28 @@ type hostAccess struct {
 // newHostAccess is the access call c was just granted on its host.
 func (s *Service) newHostAccess(c *Call) *hostAccess {
 	caller, action, host := *c.Caller, c.Spec.Action, *c.Host
-	every := s.accessRecheck
-	if every <= 0 {
-		every = accessRecheckInterval
-	}
-	return &hostAccess{every: every, check: func(ctx context.Context) error {
+	return &hostAccess{every: s.recheckEvery(), check: func(ctx context.Context) error {
 		return s.mayStillUse(ctx, &caller, action, &host)
 	}}
+}
+
+func (s *Service) recheckEvery() time.Duration {
+	if s.accessRecheck <= 0 {
+		return accessRecheckInterval
+	}
+	return s.accessRecheck
 }
 
 // mayStillUse is nil while caller, as they are now, may do action on
 // host, as it is now. Only an *authz.Denied or an *accessEnd is a no.
 func (s *Service) mayStillUse(ctx context.Context, caller *Caller, action authz.Action, host *storage.Host) error {
-	p := caller.Principal
-	if p.Grant != nil {
+	if caller.Grant != nil {
 		return nil // a signed URL: whoever has it may use it, for one file only
 	}
-	if s.refresh != nil {
-		cur, err := s.refresh(ctx, &p)
-		if err != nil {
-			return err
-		}
-		p = *cur
+	p, err := s.principalNow(ctx, caller)
+	if err != nil {
+		return err
 	}
-	p.BindScopes(caller.Origin == OriginREST)
 	now, err := s.db.Hosts().GetByID(ctx, host.ID)
 	if errors.Is(err, storage.ErrNotFound) {
 		return &accessEnd{TunnelEndedByUser} // deleted with its project
@@ -95,10 +93,24 @@ func (s *Service) mayStillUse(ctx context.Context, caller *Caller, action authz.
 	if err != nil {
 		return fmt.Errorf("host lookup: %w", err)
 	}
-	return s.authz.Authorize(ctx, &p, action, authz.Resource{
+	return s.authz.Authorize(ctx, p, action, authz.Resource{
 		ProjectID: host.ProjectID,
 		Hosts:     []authz.Host{{ID: now.ID, ProjectID: now.ProjectID, AgentID: now.AgentID}},
 	})
+}
+
+// principalNow is a signed-in caller as they are now.
+func (s *Service) principalNow(ctx context.Context, caller *Caller) (*authz.Principal, error) {
+	p := caller.Principal
+	if s.refresh != nil {
+		cur, err := s.refresh(ctx, &p)
+		if err != nil {
+			return nil, err
+		}
+		p = *cur
+	}
+	p.BindScopes(caller.Origin == OriginREST)
+	return &p, nil
 }
 
 // WatchAccess returns a context that also ends, with a cause that is an

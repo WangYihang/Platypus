@@ -15,6 +15,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   old (`backup.warn_days`, 0 = never), and there is the metric
   `platypus_last_backup_timestamp_seconds`. PostgreSQL stays with `pg_dump`. See
   [backing up and restoring](docs/backup.md).
+- (server, web) **Back up the server in the web UI** (#642), under *Admin →
+  Server status*: the server makes the encrypted file in the background, and a global
+  admin downloads it within 24 hours. It asks for the password of the account, and no access
+  token can do it. SQLite only. It does not replace a backup every night. See
+  [the guide](docs/backup.md#in-the-web-ui).
 - (server) **Upgrade the server with one command** (#640), with Docker Compose or
   systemd: `scripts/upgrade.sh` checks the signature of the new release, backs up,
   starts it, and goes back by itself when it does not start. `--dry-run` says

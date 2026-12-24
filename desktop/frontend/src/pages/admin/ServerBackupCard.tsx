@@ -13,11 +13,16 @@ import { BACKUP_DOCS_URL } from "@/lib/docsLinks";
 import { formatBytes } from "@/lib/format";
 import { qk } from "@/lib/queryKeys";
 
+import WebBackup from "./WebBackup";
+
+// A download of the backup below becomes the last backup when it ends.
+const POLL_MS = 5_000;
+
 // ServerBackupCard tells when the server was last backed up, and warns when
 // that is too long ago.
 export default function ServerBackupCard() {
     const t = useT();
-    const { data, error, refetch } = useQuery({ queryKey: qk.serverBackup(), queryFn: getServerBackup });
+    const { data, error, refetch } = useQuery({ queryKey: qk.serverBackup(), queryFn: getServerBackup, refetchInterval: POLL_MS });
     const guide = <a href={BACKUP_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" />;
     return (
         <Card header={t("admin:backup.title")}>
@@ -41,6 +46,9 @@ export default function ServerBackupCard() {
                     />
                 </div>
             )}
+            <div className="mt-4 border-t border-border pt-4">
+                <WebBackup guide={guide} />
+            </div>
         </Card>
     );
 }

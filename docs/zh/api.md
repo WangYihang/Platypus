@@ -75,7 +75,7 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 | `manifest_not_signed` | 400 | 插件的签名没有包括 `plugin.yaml`。 | 重新给插件签名后 |
 | `unauthenticated` | 401 | 没有有效的会话或访问令牌。 | 登录后 |
 | `forbidden` | 403 | 角色或令牌不允许这样做。`permission` 写明缺少哪个权限。 | 否 |
-| `session_required` | 403 | 访问令牌不能这样做，因为这会改动令牌所有者的账号。 | 登录后 |
+| `session_required` | 403 | 访问令牌不能这样做，因为这会改动令牌所有者的账号，或者备份服务端。 | 登录后 |
 | `not_found` | 404 | 不存在，或者调用者无权知道它存在。 | 否 |
 | `offline` | 404 | 主机的 agent 没有连接。 | 主机恢复在线后 |
 | `canceled` | 408 | 有人取消了传输。 | 否 |

@@ -264,7 +264,7 @@ export class InvalidCredentialsError extends Error {
 
 // refusedCredential handles a rejected request: an HTTP `status` answer
 // becomes an InvalidCredentialsError, any other error is passed on.
-function refusedCredential(status: number, message: string) {
+export function refusedCredential(status: number, message: string) {
     return (err: unknown): never => {
         if (statusOf(err) === status) throw new InvalidCredentialsError(message);
         throw err;

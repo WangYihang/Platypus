@@ -154,6 +154,10 @@ const (
 	// browser session: whoever finds a token must not be able to make
 	// another one, or to lock its owner out.
 	ChangeAccount Action = "account:change"
+	// BackUpServer makes, downloads and deletes backups of the whole server.
+	// The backup has every password hash and key, so it takes a browser session
+	// of a full administrator, and no role or token can be given it.
+	BackUpServer Action = "server:backup"
 	// HostsEnroll issues, lists and revokes a project's enrollment
 	// tokens and install links, and manages its enrollment presets.
 	HostsEnroll Action = "hosts:enroll"
@@ -371,8 +375,8 @@ var (
 	ErrUnauthenticated = errors.New("unauthenticated")
 	ErrForbidden       = errors.New("forbidden")
 	ErrNotFound        = errors.New("not found")
-	// ErrSessionRequired is the ErrForbidden of a token that would change
-	// its owner's account.
+	// ErrSessionRequired is the ErrForbidden of a token for what takes a
+	// browser session.
 	ErrSessionRequired = fmt.Errorf("%w: needs a browser session", ErrForbidden)
 )
 
@@ -660,8 +664,11 @@ func CheckScope(p *Principal, action Action) error {
 	if agentAction(action) {
 		return deny(ErrForbidden, "only agents may %s", action)
 	}
-	if action == ChangeAccount && p.Token {
+	if p.Token && action == ChangeAccount {
 		return denyAccount()
+	}
+	if p.Token && action == BackUpServer {
+		return deny(ErrSessionRequired, "an access token cannot back up the server from here: sign in to do this")
 	}
 	if p.Grant != nil {
 		if action != p.Grant.Action {
@@ -678,7 +685,7 @@ func CheckScope(p *Principal, action Action) error {
 // scoped reports whether action is a permission a token's scopes
 // limit: every one but the pseudo-actions that need no permission.
 func scoped(action Action) bool {
-	return action != Authenticated && action != Public && action != ChangeAccount
+	return action != Authenticated && action != Public && action != ChangeAccount && action != BackUpServer
 }
 
 // Can is Authorize as a yes/no answer for decisions that shape a

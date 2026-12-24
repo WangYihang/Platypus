@@ -28,6 +28,11 @@ var webUIOnly = map[string]string{
 	"session_stats":             "figures of a page",
 	"link_traffic":              "figures of a page",
 	"marketplace_status":        "figures of a page",
+	"get_backup_job":            "a backup, which asks for the password of the account",
+	"start_backup":              "a backup, which asks for the password of the account",
+	"delete_backup":             "a backup, which asks for the password of the account",
+	"link_backup":               "a backup, which asks for the password of the account",
+	"open_backup_download":      "a backup, which asks for the password of the account",
 	"lookup_ip":                 "a hint beside an address",
 
 	"fs_preview_token":         "previews of files",

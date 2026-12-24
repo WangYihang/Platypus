@@ -1,0 +1,116 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type ReactElement, useState } from "react";
+
+import ConfirmDialog from "@/components/ConfirmDialog";
+import InlineError from "@/components/InlineError";
+import RelativeTime from "@/components/RelativeTime";
+import UsageBar from "@/components/UsageBar";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
+import { type ServerBackupJob, deleteServerBackup, getServerBackupFile } from "@/lib/api";
+import { formatBytes } from "@/lib/format";
+import { palette } from "@/layout/theme";
+import { qk } from "@/lib/queryKeys";
+
+import { DownloadBackupDialog, StartBackupDialog } from "./ServerBackupDialogs";
+
+const RUNNING_POLL_MS = 1_000;
+// Another administrator may start one.
+const IDLE_POLL_MS = 15_000;
+
+// WebBackup makes a backup of the server in the background, and hands out its
+// file for a day.
+export default function WebBackup({ guide }: { guide: ReactElement }) {
+    const t = useT();
+    const client = useQueryClient();
+    const key = qk.serverBackupFile();
+    const { data: file, error, refetch } = useQuery({
+        queryKey: key,
+        queryFn: getServerBackupFile,
+        refetchInterval: (q) => (q.state.data?.job?.state === "running" ? RUNNING_POLL_MS : IDLE_POLL_MS),
+    });
+    const [dialog, setDialog] = useState<"start" | "download" | "delete">();
+    const close = () => setDialog(undefined);
+
+    if (!file) return <InlineError error={error} what={t("admin:backup.web.loadFailed")} onRetry={refetch} />;
+    if (!file.supported) return <p className="text-sm text-text-secondary"><Trans k="admin:backup.web.postgres" parts={{ guide }} /></p>;
+    const { job } = file;
+    const running = job?.state === "running";
+
+    return (
+        <div className="flex flex-col gap-3" data-testid="web-backup">
+            <InlineError error={error} what={t("admin:backup.web.loadFailed")} onRetry={refetch} />
+            {job && <JobState job={job} />}
+            <p className="text-sm text-text-secondary">
+                <Trans k="admin:backup.web.intro" values={{ hours: file.keep_hours }} parts={{ guide }} />
+            </p>
+            <div className="flex flex-wrap gap-2">
+                {job?.state === "done" && <Button onClick={() => setDialog("download")}>{t("admin:backup.web.download")}</Button>}
+                {!running && (
+                    <Button variant={job?.state === "done" ? "outline" : "default"} onClick={() => setDialog("start")}>
+                        {t(job?.state === "done" ? "admin:backup.web.makeNew" : "admin:backup.web.make")}
+                    </Button>
+                )}
+                {(running || job?.state === "done") && (
+                    <Button variant="outline" onClick={() => setDialog("delete")}>
+                        {t(running ? "admin:backup.web.stop" : "admin:backup.web.delete")}
+                    </Button>
+                )}
+            </div>
+            {dialog === "start" && (
+                <StartBackupDialog
+                    minPassword={file.min_password}
+                    onClose={close}
+                    onStarted={(started) => {
+                        client.setQueryData(key, started);
+                        close();
+                    }}
+                />
+            )}
+            {dialog === "download" && <DownloadBackupDialog onClose={close} />}
+            <ConfirmDialog
+                open={dialog === "delete"}
+                onOpenChange={close}
+                title={t(running ? "admin:backup.web.stopTitle" : "admin:backup.web.deleteTitle")}
+                description={t(running ? "admin:backup.web.stopText" : "admin:backup.web.deleteText")}
+                confirmLabel={t(running ? "admin:backup.web.stop" : "admin:backup.web.delete")}
+                destructive
+                onConfirm={async () => {
+                    await deleteServerBackup();
+                    await client.invalidateQueries({ queryKey: key });
+                }}
+            />
+        </div>
+    );
+}
+
+function JobState({ job }: { job: ServerBackupJob }) {
+    const t = useT();
+    switch (job.state) {
+        case "running":
+            return (
+                <div className="flex flex-col gap-1.5 text-sm" role="status">
+                    <span>{t(job.packed ? "admin:backup.web.packing" : "admin:backup.web.copying")}</span>
+                    <UsageBar value={job.total ? (100 * job.packed) / job.total : 0} width={240} color={palette.textSecondary} label={t("admin:backup.title")} />
+                    <span className="text-xs text-text-muted">{t("admin:backup.web.by", { user: job.username })}</span>
+                </div>
+            );
+        case "done":
+            return (
+                <Alert tone="success" title={t("admin:backup.web.ready", { size: formatBytes(job.bytes) })}>
+                    <Trans
+                        k="admin:backup.web.readyMeta"
+                        values={{ user: job.username }}
+                        parts={{ time: <RelativeTime value={job.ended_at} />, expires: <RelativeTime value={job.expires_at} /> }}
+                    />
+                    {job.recordings && ` ${t("admin:backup.web.withRecordings")}`}
+                </Alert>
+            );
+        case "interrupted":
+            return <Alert tone="danger" title={t("admin:backup.web.failedTitle")}>{t("admin:backup.web.interrupted")}</Alert>;
+        case "failed":
+            return <Alert tone="danger" title={t("admin:backup.web.failedTitle")}>{job.no_space ? t("admin:backup.web.noSpace") : job.error}</Alert>;
+    }
+}

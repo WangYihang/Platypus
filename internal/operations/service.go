@@ -110,6 +110,9 @@ type Deps struct {
 	Settings *settings.Registry
 	// AgentLinks configures serving agent links.
 	AgentLinks AgentLinkDeps
+	// Backups makes backups of the server from the web UI. Nil makes those
+	// operations unavailable.
+	Backups *ServerBackups
 }
 
 // Hooks are callbacks an operation runs after its change is stored and
@@ -183,6 +186,7 @@ type Service struct {
 	agentHostAllowed func(string) bool
 	settings         *settings.Registry
 	agentLinks       AgentLinkDeps
+	backups          *ServerBackups
 	chain            []Interceptor
 	specs            []Spec
 	// now is the clock of certificate renewal and usage history.
@@ -539,6 +543,12 @@ type Service struct {
 
 	// ops_server_backup.go.
 	GetServerBackup *Op[SettingsRequest, ServerBackup]
+
+	GetBackupJob       *Op[BackupJobRequest, BackupJob]
+	StartBackup        *Op[StartBackupRequest, BackupJob]
+	DeleteBackup       *Op[BackupJobRequest, Done]
+	LinkBackup         *Op[LinkBackupRequest, BackupLink]
+	OpenBackupDownload *Op[BackupDownloadRequest, BackupDownload]
 	// ops_new_version.go.
 	GetNewVersion  *Op[SettingsRequest, NewVersion]
 	HideNewVersion *Op[HideNewVersionRequest, Done]
@@ -561,7 +571,7 @@ func New(d Deps) *Service {
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle,
 		refresh: d.Refresh, accessRecheck: d.AccessRecheck,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
-		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
+		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
 		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
 	}
@@ -613,6 +623,7 @@ func New(d Deps) *Service {
 	s.registerUsers()
 	s.registerRoles()
 	s.registerSessions()
+	s.registerServerBackups()
 	s.registerTerminal()
 	s.registerTunnels()
 	s.registerRecordings()

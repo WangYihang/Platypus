@@ -76,10 +76,10 @@ func makeBackup(ctx context.Context, cfg *config.Options, cmd backupCmd, stdout,
 		}
 	}
 	started := time.Now()
-	size := &counter{w: stdout}
+	size := &backup.Counter{W: stdout}
 	var m *backup.Manifest
 	write := func(w io.Writer) (err error) {
-		size.w = w
+		size.W = w
 		m, err = backup.Create(ctx, cfg, opts, size)
 		return err
 	}
@@ -87,19 +87,19 @@ func makeBackup(ctx context.Context, cfg *config.Options, cmd backupCmd, stdout,
 	if cmd.Output == "" {
 		err = write(stdout)
 	} else {
-		err = writeWhole(cmd.Output, write)
+		err = backup.WriteWhole(cmd.Output, write)
 	}
 	if err != nil {
 		return err
 	}
 	describeBackup(say, m)
-	fmt.Fprintf(say, "Size         %.1f MB, in %.0f s\n", float64(size.n)/(1<<20), time.Since(started).Seconds())
+	fmt.Fprintf(say, "Size         %.1f MB, in %.0f s\n", float64(size.N)/(1<<20), time.Since(started).Seconds())
 	if cmd.NoEncryption {
 		fmt.Fprintln(say, "Not encrypted, and without the keys: it can only be restored on this server.")
 		return nil
 	}
 	fmt.Fprintln(say, passwordWarning)
-	rememberBackup(ctx, cfg, m, size.n, say)
+	rememberBackup(ctx, cfg, m, size.N, say)
 	return nil
 }
 
@@ -122,7 +122,7 @@ func describeBackup(say io.Writer, m *backup.Manifest) {
 func rememberBackup(ctx context.Context, cfg *config.Options, m *backup.Manifest, size int64, say io.Writer) {
 	db, err := storage.OpenExisting(cfg.DatabaseDSN())
 	if err == nil {
-		err = errors.Join(db.SetState(ctx, storage.StateLastBackup, storage.LastBackup{At: m.At, Version: m.Version, Bytes: size}), db.Close())
+		err = errors.Join(backup.Remember(ctx, db, m.At, m.Version, size), db.Close())
 	}
 	if err != nil {
 		fmt.Fprintln(say, "The backup is complete, but the server could not be told of it:", err)
@@ -239,29 +239,4 @@ func inside(dir, path string) bool {
 func isTerminal(w io.Writer) bool {
 	f, ok := w.(*os.File)
 	return ok && term.IsTerminal(int(f.Fd())) //nolint:gosec // G115: a file descriptor
-}
-
-// writeWhole writes path only as a whole: a backup that breaks off does not
-// get the name of a good one.
-func writeWhole(path string, write func(io.Writer) error) error {
-	part := path + ".part"
-	f, err := os.OpenFile(part, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) //nolint:gosec // G304: the operator's own path
-	if err != nil {
-		return err
-	}
-	if err := errors.Join(f.Chmod(0o600), write(f), f.Sync(), f.Close()); err != nil {
-		return errors.Join(err, os.Remove(part))
-	}
-	return os.Rename(part, path)
-}
-
-type counter struct {
-	w io.Writer
-	n int64
-}
-
-func (c *counter) Write(p []byte) (int, error) {
-	n, err := c.w.Write(p)
-	c.n += int64(n)
-	return n, err
 }

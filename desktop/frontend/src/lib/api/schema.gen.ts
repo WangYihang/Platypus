@@ -1163,11 +1163,51 @@ export interface BackupFile {
     size: number;
 }
 
+export interface BackupFileJSON {
+    job: BackupJobJSON | null;
+    /** KeepHours is how long the server keeps the file. */
+    keep_hours: number;
+    /** MinPassword is how many characters the password of a backup needs. */
+    min_password: number;
+    /** Supported is false with PostgreSQL, which pg_dump backs up. */
+    supported: boolean;
+}
+
 export interface BackupFiles {
     check: BackupCheck;
     cut?: InventoryCut;
     files: BackupFile[];
     next_cursor?: string;
+}
+
+export interface BackupJobJSON {
+    /** Bytes is the size of the file, once it is done. */
+    bytes: number;
+    /**
+     * EndedAt and ExpiresAt are null while it runs. The server forgets it at
+     * ExpiresAt.
+     */
+    ended_at: string | null;
+    /** Error says why it failed; NoSpace that the disk was full. */
+    error?: string;
+    expires_at: string | null;
+    no_space: boolean;
+    /** Packed of Total bytes are in the file; 0 while the database is copied. */
+    packed: number;
+    recordings: boolean;
+    started_at: string;
+    state: "running" | "done" | "failed" | "interrupted";
+    total: number;
+    /** Username is who started it. */
+    username: string;
+}
+
+export interface BackupLinkJSON {
+    /**
+     * Path downloads the file, without a token, as long as the session that
+     * asked for it lasts and it is used every five minutes.
+     */
+    path: string;
 }
 
 export interface Body {
@@ -4164,6 +4204,10 @@ export interface Line {
     text: string;
 }
 
+export interface LinkBackupRequest {
+    account_password: string;
+}
+
 export interface ListActivitiesResponse {
     items: ActivityView[];
     next_cursor?: string;
@@ -5962,6 +6006,14 @@ export interface SshauditWarning {
     line?: number;
     message: string;
     path?: string;
+}
+
+export interface StartBackupRequest {
+    /** AccountPassword is that of the caller. */
+    account_password: string;
+    /** Password encrypts the backup. The server does not keep it. */
+    password: string;
+    recordings?: boolean;
 }
 
 export interface StartResumableJobRequest {

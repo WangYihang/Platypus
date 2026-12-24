@@ -14,6 +14,7 @@ platypus-server restore platypus.tar.gz.age
 
 * [What is in it](#what-is-in-it)
 * [Make a backup](#make-a-backup)
+* [In the web UI](#in-the-web-ui)
 * [Every night](#every-night)
 * [Restore](#restore)
 * [PostgreSQL and S3](#postgresql-and-s3)
@@ -75,6 +76,30 @@ the copy took 5 seconds.
 restored on the same server, which still has its keys. It is meant for a
 copy just before an upgrade; do not take it elsewhere, as anyone can
 read it.
+
+## In the web UI
+
+A server administrator can also make a backup under *Admin → Server status*, for
+example before a change, or to move to another machine:
+
+1. **Back up now** asks for a password for the file, of at least 12 characters, and for the
+   password of your account.
+2. The server makes the backup in the background, one at a time. You can leave the page.
+3. **Download** asks for the password of your account again. A browser can go on with a
+   download that broke off, as long as you are signed in and begin again within five minutes.
+
+The server deletes the file after 24 hours, or when you do. Until then it lies in the folder
+`.backup-web` in the data directory. The server needs free space there: twice the
+size of the database, plus that of the files. It does not keep the password. If it stops while it makes the
+backup, the page says so and you make a new one.
+
+This takes a full administrator who signed in with the browser: an
+[access token](api.md) or an AI agent cannot do it. Start, end, download and
+deletion are in the activity log. With PostgreSQL the page shows no button: use
+[`pg_dump`](#postgresql-and-s3).
+
+It does not replace a backup every night on another machine. The warning about an old
+backup goes away once a download is complete, not before.
 
 ## Every night
 

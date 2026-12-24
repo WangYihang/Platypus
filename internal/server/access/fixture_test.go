@@ -37,6 +37,7 @@ import (
 type accessServer struct {
 	db     *storage.DB
 	engine *gin.Engine
+	dir    string
 	root   *user.User
 	// here is the project the callers of a test have a role in; there is
 	// the other one. Both hold one object of each kind.
@@ -92,7 +93,7 @@ func (s *accessServer) run(t *testing.T, dir string, cfg *config.Options) {
 	engine, links, _ := server.NewEngine(ctx, cfg, db, certs, settings.New(db, cfg), linkkey.New(db), objects, cl)
 	_, err = server.SetupObservability(ctx, cfg, db, engine, links, objects)
 	must(t, err)
-	s.engine = engine
+	s.engine, s.dir = engine, dir
 	if cfg.Cluster {
 		cl.Start(ctx, engine)
 		t.Cleanup(func() { cl.Close(context.Background()) })
