@@ -361,7 +361,7 @@ func (r *ActivityRepo) List(ctx context.Context, f ActivityFilter) ([]*Activity,
 	q += ` ORDER BY at DESC, id DESC LIMIT ?`
 	args = append(args, limit+1) // over-fetch one to detect "more"
 
-	rows, err := r.db.QueryContext(ctx, q, args...)
+	rows, err := r.db.QueryContext(ctx, q, activityArgs(f, r.dialect, args)...)
 	if err != nil {
 		return nil, "", err
 	}
@@ -415,7 +415,7 @@ func (r *ActivityRepo) Count(ctx context.Context, f ActivityFilter) (n int64, ca
 	where, args := activityWhere(f, r.dialect)
 	q := appendWhere(`SELECT 1 FROM activities`, where) + ` LIMIT ?`
 	args = append(args, ActivityCountCap+1)
-	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM (`+q+`)`, args...).Scan(&n); err != nil {
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM (`+q+`)`, activityArgs(f, r.dialect, args)...).Scan(&n); err != nil {
 		return 0, false, err
 	}
 	if n > ActivityCountCap {
