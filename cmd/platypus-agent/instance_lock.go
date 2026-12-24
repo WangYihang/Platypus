@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent"
+	"github.com/WangYihang/Platypus/internal/agent/ending"
 	"github.com/WangYihang/Platypus/pkg/options"
 )
 
@@ -148,6 +149,14 @@ func (l *instanceLock) release() {
 	l.held = false
 }
 
+// close frees the lock for good, and the file with it.
+func (l *instanceLock) close() {
+	if l.file != nil {
+		_ = l.file.Close()
+		l.file = nil
+	}
+}
+
 func readPID(f io.ReaderAt) int {
 	buf := make([]byte, 20)
 	n, _ := f.ReadAt(buf, 0)
@@ -165,6 +174,6 @@ func lockInstance(logger *slog.Logger, opts *options.Options) *instanceLock {
 		maybeSelfDelete(slog.New(slog.DiscardHandler), opts.SelfDelete)
 		os.Exit(1)
 	}
-	agent.RestrictState(logger, l.dir, instanceLockFile, serverAddrFile, rebootCommandFile, legacyRebootCAFile, installedBinDir, serviceLogDir)
+	agent.RestrictState(logger, l.dir, instanceLockFile, serverAddrFile, rebootCommandFile, legacyRebootCAFile, installedBinDir, serviceLogDir, ending.StoppedFile)
 	return l
 }

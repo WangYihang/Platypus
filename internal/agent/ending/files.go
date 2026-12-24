@@ -1,0 +1,284 @@
+package ending
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/WangYihang/Platypus/internal/agent"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+)
+
+// maxLeft bounds the answer: the data directory may be somebody's home.
+const maxLeft = 50
+
+var identity = strings.Repeat("[0-9a-f]", 16)
+
+// made is every file that the agent makes in its data directory, as patterns
+// of path.Match, also with ".tmp" at its end. A file that is missing here
+// stays on the host and is reported as not the agent's: whoever adds a file
+// to the agent adds it here.
+var made = []string{
+	"active", "server", "reboot-command", "reboot-ca.crt",
+	// The identity, also in the layout of the first versions.
+	identity + "/client.key", identity + "/client.crt", identity + "/project_ca.crt",
+	identity + "/server_keys", identity + "/tls_ca.crt",
+	"client.key", "client.crt", "project_ca.crt", "server_keys", "tls_ca.crt",
+	"bin/platypus-agent", "bin/platypus-agent.bak", "bin/platypus-agent.new", "bin/platypus-agent.[0-9]*.new",
+	"bin/platypus-agent.exe", "bin/platypus-agent.exe.bak", "bin/platypus-agent.exe.new", "bin/platypus-agent.exe.[0-9]*.new",
+	"plugins/catalog.json", "plugins/publishers/*.pub",
+	"plugins/installed/*/*/plugin.yaml", "plugins/installed/*/*/*.wasm", "plugins/installed/*/*/*.wasm.minisig",
+	"plugins/installed/*/state/kv/*", "plugins/quarantine/*/*",
+	"plugins/uploads/*.json", "plugins/uploads/new-*",
+}
+
+// inUse are those that the agent needs until it ends.
+var inUse = []string{StoppedFile, "agent.lock", "agent.log", "logs/agent.log", "logs/agent.log.[0-9]", "logs/stderr.log"}
+
+func matches(patterns []string, p string) bool {
+	return slices.ContainsFunc(patterns, func(pattern string) bool {
+		whole, _ := path.Match(pattern, p)
+		tmp, _ := path.Match(pattern, strings.TrimSuffix(p, ".tmp"))
+		return whole || tmp
+	})
+}
+
+// leadsTo reports whether files of the patterns can be in the directory p.
+func leadsTo(patterns []string, p string) bool {
+	depth := strings.Count(p, "/") + 1
+	return slices.ContainsFunc(patterns, func(pattern string) bool {
+		parts := strings.Split(pattern, "/")
+		if len(parts) <= depth {
+			return false
+		}
+		ok, _ := path.Match(strings.Join(parts[:depth], "/"), p)
+		return ok
+	})
+}
+
+// leftovers is what is still on the host.
+type leftovers struct {
+	list []*v2pb.AgentLeftover
+	more uint32
+}
+
+func (l *leftovers) add(path, reason, message string) {
+	if len(l.list) == maxLeft {
+		l.more++
+		return
+	}
+	l.list = append(l.list, &v2pb.AgentLeftover{Path: path, Reason: reason, Message: message})
+}
+
+func (l *leftovers) failed(path string, err error) {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		l.add(path, "failed", err.Error())
+	}
+}
+
+// clean deletes the agent's files; last also those it uses until it ends.
+func (e *Ender) clean(left *leftovers, last bool) {
+	for _, file := range e.DropUploads() {
+		left.add(file, "failed", "the part file of an upload")
+	}
+	for _, name := range []string{"platypus-agent", ".platypus-agent.tmp"} {
+		e.removeOurs(left, e.host.cronDir, name, e.ourJob)
+	}
+	own := filepath.Join(e.host.home, ".platypus")
+	for _, name := range []string{"proof.json", ".proof.json.tmp"} {
+		e.removeOurs(left, own, name, isProof)
+	}
+	e.sweep(left, last)
+	e.removeProgram(left)
+	if last {
+		for _, dir := range append(e.dirs(), own) {
+			// Fails if something is still in it.
+			if fi, err := os.Lstat(dir); err == nil && fi.IsDir() {
+				_ = os.Remove(dir)
+			}
+		}
+	}
+}
+
+// dirs are the data directory and the folder around it, if that is ours.
+func (e *Ender) dirs() []string {
+	dirs := []string{e.Data}
+	if parent := filepath.Dir(e.Data); filepath.Base(parent) == ".platypus" || filepath.Base(parent) == "Platypus" {
+		dirs = append(dirs, parent)
+	}
+	return dirs
+}
+
+// removeUnit keeps systemd from starting the agent, and deletes the unit that
+// docs/agent-link.md describes. A unit from elsewhere stays.
+func (e *Ender) removeUnit(left *leftovers) {
+	if _, err := e.host.systemctl("disable", e.sup.name); err != nil {
+		left.failed(e.sup.name, err)
+	}
+	out, _ := e.host.systemctl("show", "--property=FragmentPath", "--value", e.sup.name)
+	file := strings.TrimSpace(out)
+	if file == filepath.Join(e.host.unitDir, ServiceName+".service") {
+		e.removeOurs(left, e.host.unitDir, filepath.Base(file), e.ourUnit)
+	} else if file != "" {
+		left.add(file, "not_ours", "")
+	}
+}
+
+// removeOurs deletes the regular file name in dir if ours knows its content.
+func (e *Ender) removeOurs(left *leftovers, dir, name string, ours func(content string) bool) {
+	file := filepath.Join(dir, name)
+	root, err := agent.OpenStateRoot(dir)
+	if err != nil {
+		if _, statErr := os.Stat(file); statErr == nil {
+			left.failed(file, err)
+		}
+		return
+	}
+	defer func() { _ = root.Close() }()
+	if fi, err := root.Lstat(name); err != nil {
+		left.failed(file, err)
+		return
+	} else if !fi.Mode().IsRegular() {
+		left.add(file, "not_ours", "")
+		return
+	}
+	content, err := root.ReadFile(name)
+	if err != nil {
+		left.failed(file, err)
+		return
+	}
+	if !ours(string(content)) {
+		left.add(file, "not_ours", "")
+		return
+	}
+	left.failed(file, root.Remove(name))
+}
+
+// ourJob reports whether a file of /etc/cron.d starts this agent, and not one
+// with another data directory. sys-cron-reboot-linux writes it.
+func (e *Ender) ourJob(content string) bool {
+	return e.reboot != "" && strings.HasSuffix(strings.TrimSpace(content), "\n@reboot root "+e.reboot)
+}
+
+// ourUnit reports whether a unit starts this agent.
+func (e *Ender) ourUnit(content string) bool {
+	for line := range strings.Lines(content) {
+		if start, ok := strings.CutPrefix(strings.TrimSpace(line), "ExecStart="); ok {
+			program, _, _ := strings.Cut(strings.TrimLeft(start, "-@:+!"), " ")
+			return strings.Trim(program, `"'`) == e.Program
+		}
+	}
+	return false
+}
+
+// isProof reports whether content is what sys-home-proof writes.
+func isProof(content string) bool {
+	var proof struct {
+		Schema int    `json:"schema"`
+		Token  string `json:"token"`
+		HostID string `json:"host_id"`
+	}
+	return json.Unmarshal([]byte(content), &proof) == nil && proof.Schema != 0 && proof.Token != "" && proof.HostID != ""
+}
+
+// sweep deletes the agent's files in the data directory.
+func (e *Ender) sweep(left *leftovers, last bool) {
+	root, err := os.OpenRoot(e.Data)
+	if err != nil {
+		left.failed(e.Data, err)
+		return
+	}
+	defer func() { _ = root.Close() }()
+	e.sweepDir(left, root, ".", last)
+}
+
+func (e *Ender) sweepDir(left *leftovers, root *os.Root, dir string, last bool) (empty bool) {
+	entries, err := fs.ReadDir(root.FS(), dir)
+	if err != nil {
+		left.failed(filepath.Join(e.Data, dir), err)
+		return false
+	}
+	empty = true
+	for _, entry := range entries {
+		name := path.Join(dir, entry.Name())
+		full := filepath.Join(e.Data, filepath.FromSlash(name))
+		switch {
+		case entry.IsDir() && (leadsTo(made, name) || leadsTo(inUse, name)):
+			if !e.sweepDir(left, root, name, last) {
+				empty = false
+				continue
+			}
+		case entry.Type().IsRegular() && matches(inUse, name):
+			if !last {
+				empty = false
+				continue
+			}
+		case entry.Type().IsRegular() && matches(made, name):
+		default:
+			left.add(full, "not_ours", "")
+			empty = false
+			continue
+		}
+		if err := root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			empty = false
+			if !sameFile(full, e.Program) {
+				left.failed(full, err)
+			}
+		}
+	}
+	return empty
+}
+
+// removeProgram deletes the agent's binary, or says why it is still there.
+func (e *Ender) removeProgram(left *leftovers) {
+	inside, err := filepath.Rel(e.Data, e.Program)
+	inside = filepath.ToSlash(inside)
+	ours := e.OwnProgram || err == nil && filepath.IsLocal(inside) && matches(made, inside)
+	if !ours || e.OwnProgram {
+		// An upgrade left these, wherever the program is.
+		beside, _ := filepath.Glob(quoteGlob(e.Program) + ".[0-9]*.new")
+		for _, file := range append(beside, e.Program+".bak", e.Program+".new") {
+			if fi, err := os.Lstat(file); err == nil && fi.Mode().IsRegular() {
+				left.failed(file, os.Remove(file))
+			}
+		}
+	}
+	if fi, err := os.Lstat(e.Program); err != nil || !fi.Mode().IsRegular() {
+		return
+	}
+	if !ours {
+		left.add(e.Program, "program", "")
+		return
+	}
+	// Still there: Windows keeps a running program.
+	dirs := []string{filepath.Dir(e.Program)}
+	if !e.OwnProgram {
+		dirs = append(dirs, e.dirs()...)
+	}
+	moved, err := e.host.deleteAtRestart(e.Program, dirs)
+	if err != nil {
+		left.failed(e.Program, err)
+		return
+	}
+	left.add(moved, "restart", "")
+}
+
+// quoteGlob is p as a pattern that matches only p. Windows has no quoting
+// there, and these characters are rare enough in its paths.
+func quoteGlob(p string) string {
+	if filepath.Separator == '\\' {
+		return p
+	}
+	return strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`).Replace(p)
+}
+
+func sameFile(a, b string) bool {
+	x, errA := os.Lstat(a)
+	y, errB := os.Lstat(b)
+	return errA == nil && errB == nil && os.SameFile(x, y)
+}

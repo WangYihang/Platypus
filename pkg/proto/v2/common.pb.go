@@ -163,6 +163,13 @@ const (
 	// advertise the "disk_space" feature; an older one answers StreamReject,
 	// which decodes as a DiskSpaceReply carrying error "unsupported_type".
 	StreamType_STREAM_TYPE_DISK_SPACE StreamType = 18
+	// server->agent. Stop the agent, or remove it from its host (#608,
+	// agent_end.proto); metadata: AgentEndRequest. The agent serves it itself,
+	// before any plugin is asked, answers with one AgentEndReply and ends.
+	// Agents that have it advertise the "agent_end" feature; an older one
+	// answers StreamReject, which decodes as an AgentEndReply carrying error
+	// "unsupported_type".
+	StreamType_STREAM_TYPE_AGENT_END StreamType = 19
 )
 
 // Enum value maps for StreamType.
@@ -187,6 +194,7 @@ var (
 		16: "STREAM_TYPE_TCP_CONNECT",
 		17: "STREAM_TYPE_LINK_ARRIVALS",
 		18: "STREAM_TYPE_DISK_SPACE",
+		19: "STREAM_TYPE_AGENT_END",
 	}
 	StreamType_value = map[string]int32{
 		"STREAM_TYPE_UNSPECIFIED":   0,
@@ -208,6 +216,7 @@ var (
 		"STREAM_TYPE_TCP_CONNECT":   16,
 		"STREAM_TYPE_LINK_ARRIVALS": 17,
 		"STREAM_TYPE_DISK_SPACE":    18,
+		"STREAM_TYPE_AGENT_END":     19,
 	}
 )
 
@@ -508,7 +517,7 @@ const file_common_proto_rawDesc = "" +
 	"\fStreamAccept\"<\n" +
 	"\fStreamReject\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage*\xa6\x04\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage*\xc1\x04\n" +
 	"\n" +
 	"StreamType\x12\x1b\n" +
 	"\x17STREAM_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
@@ -530,7 +539,8 @@ const file_common_proto_rawDesc = "" +
 	"\x17STREAM_TYPE_FILE_UPLOAD\x10\x0f\x12\x1b\n" +
 	"\x17STREAM_TYPE_TCP_CONNECT\x10\x10\x12\x1d\n" +
 	"\x19STREAM_TYPE_LINK_ARRIVALS\x10\x11\x12\x1a\n" +
-	"\x16STREAM_TYPE_DISK_SPACE\x10\x12B2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
+	"\x16STREAM_TYPE_DISK_SPACE\x10\x12\x12\x19\n" +
+	"\x15STREAM_TYPE_AGENT_END\x10\x13B2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
 
 var (
 	file_common_proto_rawDescOnce sync.Once

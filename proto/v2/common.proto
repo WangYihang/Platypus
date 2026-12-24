@@ -160,6 +160,14 @@ enum StreamType {
   // advertise the "disk_space" feature; an older one answers StreamReject,
   // which decodes as a DiskSpaceReply carrying error "unsupported_type".
   STREAM_TYPE_DISK_SPACE = 18;
+
+  // server->agent. Stop the agent, or remove it from its host (#608,
+  // agent_end.proto); metadata: AgentEndRequest. The agent serves it itself,
+  // before any plugin is asked, answers with one AgentEndReply and ends.
+  // Agents that have it advertise the "agent_end" feature; an older one
+  // answers StreamReject, which decodes as an AgentEndReply carrying error
+  // "unsupported_type".
+  STREAM_TYPE_AGENT_END = 19;
 }
 
 // LinkDrain is the StreamHeader.metadata of STREAM_TYPE_LINK_DRAIN.

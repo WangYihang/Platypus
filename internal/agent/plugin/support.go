@@ -77,6 +77,8 @@ func SupportedFeatures() []string {
 		plugincompat.FeatureFileUploadParts,
 		// STREAM_TYPE_DISK_SPACE (internal/agent/diskspace).
 		plugincompat.FeatureDiskSpace,
+		// STREAM_TYPE_AGENT_END (internal/agent/ending).
+		plugincompat.FeatureAgentEnd,
 		// bridge.securityPluginID.
 		plugincompat.FeatureWindowsSecurity,
 	}

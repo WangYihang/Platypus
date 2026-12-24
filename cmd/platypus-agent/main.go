@@ -23,6 +23,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/agent/androiddns"
 	"github.com/WangYihang/Platypus/internal/agent/diskspace"
+	"github.com/WangYihang/Platypus/internal/agent/ending"
 	"github.com/WangYihang/Platypus/internal/agent/neighbours"
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
 	pluginbridge "github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
@@ -58,9 +59,24 @@ func main() {
 	run(ctx, opts, os.Stderr)
 }
 
-// run is the agent: it returns when ctx ends, and exits the process on what
-// it cannot go on from. Its log goes to logTo.
-func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
+// run is the agent: it returns when ctx ends or, with stopped, when the server
+// stopped or removed the agent, and exits the process on what it cannot go on
+// from. Its log goes to logTo.
+func run(ctx context.Context, opts *options.Options, logTo io.Writer) (stopped bool) {
+	if stayStopped(opts) {
+		return true
+	}
+	end := runLinked(ctx, opts, logTo)
+	if end.Begun() {
+		end.Finish()
+	}
+	return end.Begun()
+}
+
+// runLinked is run until the agent ends.
+func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *ending.Ender {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
 	// The bootstrap script passes the install token via env; clear it
 	// as soon as options are parsed so child processes spawned through
 	// plugins cannot inherit it. The parsed opts.Token remains usable
@@ -162,9 +178,17 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 	// always trusted; server identity rests on the pinned link key.
 	tlsCAPEM := agent.ResolveTLSCA(identityDir, opts.TLSCAPEM)
 
+	upgrades := newUpgradeRunner(logger, opts, fmt.Sprintf("https://%s", endpoint), tlsCAPEM, installedBin)
+	end := newEnder(opts, identityDir, installedBin, stop)
+	end.HoldUpgrades, end.DropUploads = upgrades.Hold, pluginRegistry.DropUploads
+	end.CloseFiles = func() { lock.close(); closeLogs(logTo) }
+
 	var connectAttempt int
 	expiry := newExpiryGuard(identityDir, logger, endpoint, lock)
 	connect := func() (time.Duration, error) {
+		if end.Begun() {
+			<-ctx.Done()
+		}
 		if err := expiry.stopped(ctx); err != nil {
 			return 0, agent.Permanent(err)
 		}
@@ -220,11 +244,12 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 				Neighbours:         neighbours.Handle,
 				PluginCall:         pluginRegistry.Invoke,
 			},
-			Upgrade:      buildUpgradeHandler(logger, opts, fmt.Sprintf("https://%s", endpoint), tlsCAPEM, installedBin),
+			Upgrade:      upgradeHandler(upgrades),
 			PluginMgmt:   pluginRegistry.HandleMgmt,
 			PluginStream: pluginRegistry.DispatchStream,
 			TCPConnect:   forwarding(opts),
 			DiskSpace:    disks.Handle,
+			End:          end.Handle,
 			OnDrain: func(within time.Duration, reason string) {
 				logger.Info("server is draining; reconnecting after a random delay",
 					slog.String("reason", reason), slog.Duration("within", within))
@@ -258,6 +283,7 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 		os.Exit(1)
 	}
 	logger.Info("agent stopped")
+	return end
 }
 
 // bootstrapOptions is what enrolls and links the agent of opts.
@@ -490,11 +516,19 @@ func installAndroidDNS(logger *slog.Logger) {
 	}
 }
 
-// buildUpgradeHandler returns the handler of self-upgrades, nil when this
+// upgradeHandler is the handler of runner, nil without one.
+func upgradeHandler(runner *agent.UpgradeRunner) agent.UpgradeHandler {
+	if runner == nil {
+		return nil
+	}
+	return runner.Handle
+}
+
+// newUpgradeRunner returns what upgrades the agent, nil when this
 // binary cannot do them safely: it has no signing key, or its own path is
 // unknown. Both are logged once at the start, and the server gets
 // "unsupported_type".
-func buildUpgradeHandler(logger *slog.Logger, opts *options.Options, distributorBaseURL string, tlsCAPEM []byte, installedBin string) agent.UpgradeHandler {
+func newUpgradeRunner(logger *slog.Logger, opts *options.Options, distributorBaseURL string, tlsCAPEM []byte, installedBin string) *agent.UpgradeRunner {
 	if agent.SigningPublicKey == "" {
 		logger.Warn("self-upgrade disabled: AGENT_SIGNING_PUBKEY not baked into this build (build with -ldflags '-X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey=<base64-pubkey>')")
 		return nil
@@ -512,7 +546,7 @@ func buildUpgradeHandler(logger *slog.Logger, opts *options.Options, distributor
 			return nil
 		}
 	}
-	runner := &agent.UpgradeRunner{
+	return &agent.UpgradeRunner{
 		DistributorBaseURL:  distributorBaseURL,
 		HTTPClient:          newDistributorHTTPClient(logger, tlsCAPEM),
 		SigningPublicKeyB64: agent.SigningPublicKey,
@@ -520,7 +554,6 @@ func buildUpgradeHandler(logger *slog.Logger, opts *options.Options, distributor
 		Restart:             restartFn(opts, binPath),
 		CurrentVersion:      version.Version,
 	}
-	return runner.Handle
 }
 
 // newDistributorHTTPClient returns the client for downloads of an upgrade. It

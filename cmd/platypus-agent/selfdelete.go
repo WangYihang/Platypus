@@ -47,6 +47,9 @@ func maybeDetach(opts *options.Options) bool {
 	if !opts.Detach {
 		return false
 	}
+	if stayStopped(opts) {
+		return true
+	}
 	// Refuse a second agent here, where the user sees it: the child only
 	// has the log. The child takes the lock itself.
 	lockInstance(slog.New(slog.DiscardHandler), opts).release()
